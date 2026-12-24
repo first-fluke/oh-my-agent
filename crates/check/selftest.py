@@ -2,7 +2,8 @@
 
 Every question gets answers in the form of `oma-code` whose grade is known: the truth, the truth with everything neutral, one line too few with and without a
 word about it, one line too many. The changes on disk are done as in a real run, so this also shows that the repositories are the ones the questions were
-written for: every line and column is looked up in the text. A small program stands in for the binary, and the rules of expected.json are tried, too.
+written for: every line and column is looked up in the text. A small program stands in for the binary, the examples of oma-code-core are read, and the rules of
+expected.json are tried.
 """
 import collections
 import json
@@ -125,6 +126,32 @@ def program(base):
     return bad
 
 
+def examples():
+    """The examples that hold `oma-code` to its form: does this check ask like them, and can it read their replies?"""
+    bad = []
+    for file in sorted((pathlib.Path(__file__).resolve().parents[1] / "oma-code-core" / "tests" / "json").glob("*.json")):
+        example = json.loads(file.read_text(encoding="utf-8"))
+        asked, data = example["question"], example["reply"]
+        kind = {"symbols": "outline"}.get(asked["operation"], asked["operation"])
+        try:
+            if kind == "definitions":
+                answers = wire.read_many(asked["places"], data)
+                fine = [bool(answer.items) or bool(answer.open) for answer in answers] == [True] * len(asked["places"])
+            elif kind in grade.KINDS:
+                answer = wire.read(kind, data)
+                whole = data["status"] == "complete" and "excluded" not in data
+                fine = answer.status == ("refused" if data["status"] == "refused" else "ok") and (whole and not answer.open or not whole and bool(answer.open or answer.why))
+                if fine and kind == "references" and "column" not in asked:
+                    fine = wire.form({"kind": kind, **asked}, None) == asked
+            else:
+                continue  # search, files, body and status are not asked here
+        except (wire.Form, KeyError, TypeError) as error:
+            fine, answer = False, repr(error)
+        if not fine:
+            bad.append(f"the example {file.name} is read as {answer}")
+    return bad
+
+
 def rules():
     """expected.json: what fails, what goes, what may be added"""
     rows = [{"id": one, "repo": "r", "grade": mark} for one, mark in (("ts-a", "right"), ("ts-b", "open"), ("py-a", "wrong"), ("py-b", "right"), ("dart-a", "refused"))]
@@ -146,7 +173,7 @@ def rules():
 
 
 def selftest(by, base, folder):
-    count, bad = collections.Counter(), program(pathlib.Path(folder)) + rules()
+    count, bad = collections.Counter(), program(pathlib.Path(folder)) + examples() + rules()
 
     def look(question, tree, name):
         wire.form(question, tree)  # finds the column of a definition question
