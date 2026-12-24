@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | 参数 | 必填 | 说明 |
 |---|---|---|
-| `agent-id` | 是 | 传给 `oma agent spawn` 的智能体：规范 ID（`architecture`、`design`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`judge`、`docs`、`tf-infra`、`explore`），或 `qa-reviewer`、`backend-engineer` 这样的定义名称。注册时不会校验，因此创建任务后请运行一次 `oma schedule run <id>`。 |
+| `agent-id` | 是 | 传给 `oma agent spawn` 的智能体：规范 ID（`architecture`、`design`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`judge`、`docs`、`tf-infra`、`explore`），或 `qa-reviewer`、`backend-engineer` 这样的定义名称。注册时不会校验，因此创建任务后请运行一次 `oma schedule run <id>`。 |
 | `prompt` | 是 | 运行时传给智能体的任务描述 |
 
 **选项：**

@@ -190,6 +190,7 @@ Your own agent leads the team. In `/work` and `/ultrawork` it hands each job to 
 | **Refactorer** (`refactor-engineer`) | oma-refactor | `/ultrawork`'s REFINE phase | Behavior-preserving changes in small steps and a `result-<agent>` file per task |
 | **Docs curator** (`docs-curator`) | oma-docs | `/docs`, or "verify docs" | `docs/generated/doc-refs.json` and the doc patches you approve |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | a research request | Cited sources with their provenance; market briefs in `.agents/results/market/` |
+| **Engineer** (`engineer`) | the skills that the change needs | `/oma-mode`, `/work` | One change across skills, such as an API with its screen, and a `result-<agent>` file |
 | **Judge** (`judge`) | — | `/oma-mode` | A verdict for each completion criterion, in `.agents/results/` |
 
 The infra engineer (`tf-infra-engineer`) is told to ask before any destructive or production `apply` or `destroy`. The remaining skills (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, content and media) have no dedicated role. Your agent loads them itself, and for most of them the skill injector suggests the right one from your prompt.

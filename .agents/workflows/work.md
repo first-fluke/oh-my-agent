@@ -23,7 +23,7 @@ Read only when it happens:
 
 ## 0. Does this need a team?
 
-When one agent can finish the change and the user did not ask for a team, use the owning skill, or give the work to the one role that has it, and stop here. Create no session, no plan and no notes.
+When one agent can finish the change and the user did not ask for a team, use the owning skill, or give the work to the one role that has it (`engineer` when no single role has all its skills), and stop here. Create no session, no plan and no notes.
 
 ## 1. Plan
 

@@ -181,6 +181,7 @@ Zespołem kieruje Twój własny agent. W `/work` i `/ultrawork` przekazuje każd
 | **Refaktoryzator** (`refactor-engineer`) | oma-refactor | faza REFINE w `/ultrawork` | Modyfikacje w małych krokach, które nie zmieniają zachowania, i plik `result-<agent>` dla każdego zadania |
 | **Opiekun dokumentacji** (`docs-curator`) | oma-docs | `/docs` albo „verify docs” | `docs/generated/doc-refs.json` i poprawki dokumentacji, które zatwierdzisz |
 | **Badacz** (`research-explorer`) | oma-search, oma-market, oma-scholar | prośba o research | Cytowane źródła ze wskazaniem ich pochodzenia; briefy rynkowe w `.agents/results/market/` |
+| **Inżynier** (`engineer`) | umiejętności, których wymaga zmiana | `/oma-mode`, `/work` | Jedna zmiana obejmująca kilka umiejętności, np. API wraz z ekranem, i plik `result-<agent>` |
 | **Sędzia** (`judge`) | — | `/oma-mode` | Werdykt dla każdego kryterium ukończenia w `.agents/results/` |
 
 Inżynier infrastruktury (`tf-infra-engineer`) ma polecenie pytać przed każdym destrukcyjnym lub produkcyjnym `apply` albo `destroy`. Pozostałe umiejętności (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, treści i media) nie mają dedykowanej roli. Agent ładuje je sam, a dla większości z nich skill injector podpowiada właściwą na podstawie Twojego promptu.

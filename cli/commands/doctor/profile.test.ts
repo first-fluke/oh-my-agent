@@ -244,6 +244,7 @@ describe("collectProfileReport — Antigravity runtime detection", () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
 
     expect(report.isAntigravity).toBe(true);
+    expect(report.antigravityFallbackRoles).toContain("engineer");
     expect(report.antigravityFallbackRoles).toContain("backend");
     expect(report.antigravityFallbackRoles).toContain("frontend");
     expect(report.antigravityFallbackRoles).toContain("mobile");

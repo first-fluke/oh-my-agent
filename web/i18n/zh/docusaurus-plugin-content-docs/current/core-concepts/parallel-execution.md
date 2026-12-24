@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | 参数 | 必填 | 说明 |
 |-----------|----------|-------------|
-| `agent-id` | 是 | 规范调度角色：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 或 `explore` |
+| `agent-id` | 是 | 规范调度角色：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 或 `explore` |
 | `prompt` | 是 | 任务说明（带引号的字符串或提示文件路径） |
 | `session-id` | 是 | 将处理同一功能的智能体归入同一组。格式为 `YYYYMMDD-HHmmss` 或任意唯一字符串。 |
 | `options` | 否 | 参见下面的选项表 |

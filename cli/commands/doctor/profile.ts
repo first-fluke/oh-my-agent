@@ -50,6 +50,7 @@ import {
  * runtime no longer surfaces a fallback warning.
  */
 const IMPL_ROLES: readonly string[] = [
+  "engineer",
   "backend",
   "frontend",
   "mobile",

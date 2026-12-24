@@ -203,7 +203,7 @@ Each entry is an `AgentSpec` object:
 | `thinking` | boolean | No | Enable extended thinking (model-specific) |
 | `memory` | `user` \| `project` \| `local` | No | Memory scope for the agent |
 
-Valid agent IDs: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, and `eval`. Built-in presets do not define `eval`, so it follows the runtime unless you override it.
+Valid agent IDs: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, and `eval`. Built-in presets do not define `eval`, so it follows the runtime unless you override it.
 
 The merge is shallow: each field in your override replaces the preset value for that field. Fields you omit keep their preset value.
 

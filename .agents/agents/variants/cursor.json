@@ -5,6 +5,11 @@
   "modelDefault": "inherit",
   "toolsDefault": [],
   "agents": {
+    "engineer": {
+      "extra": {
+        "is_background": true
+      }
+    },
     "backend-engineer": {
       "extra": {
         "is_background": true

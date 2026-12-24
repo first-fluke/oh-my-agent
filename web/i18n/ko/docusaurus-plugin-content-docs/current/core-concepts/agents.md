@@ -65,6 +65,7 @@ OMA는 [스킬](../getting-started/glossary.md#skill), 디스패치 역할, [에
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | 없음: `/oma-mode`가 `judge-protocol.md`를 전달 |
+| `engineer` | `engineer.md` | | 없음: 브리프가 지정 |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

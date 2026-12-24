@@ -21,7 +21,7 @@ Record the way once per CLI, with the subject `orchestration.route-selection` (`
 
 ## Roles
 
-`architecture-reviewer`, `backend-engineer`, `db-engineer`, `debug-investigator`, `design-reviewer`, `docs-curator`, `frontend-engineer`, `judge`, `mobile-engineer`, `pm-planner`, `qa-reviewer`, `refactor-engineer`, `research-explorer`, `tf-infra-engineer`.
+`architecture-reviewer`, `backend-engineer`, `db-engineer`, `debug-investigator`, `design-reviewer`, `docs-curator`, `engineer`, `frontend-engineer`, `judge`, `mobile-engineer`, `pm-planner`, `qa-reviewer`, `refactor-engineer`, `research-explorer`, `tf-infra-engineer`.
 
 Role files and own tools use these names. The config and `oma agent spawn` use the part before the last hyphen (`backend`, `tf-infra`), and `explore` for `research-explorer`.
 

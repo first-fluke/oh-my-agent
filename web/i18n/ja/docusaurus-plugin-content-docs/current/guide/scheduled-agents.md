@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | 引数 | 必須 | 説明 |
 |---|---|---|
-| `agent-id` | はい | `oma agent spawn` に渡すエージェント。標準 ID（`architecture`、`design`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`judge`、`docs`、`tf-infra`、`explore`）、または `qa-reviewer` や `backend-engineer` などの定義名を指定します。登録時には検証されないため、ジョブを作成した後に一度 `oma schedule run <id>` を実行してください。 |
+| `agent-id` | はい | `oma agent spawn` に渡すエージェント。標準 ID（`architecture`、`design`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`judge`、`docs`、`tf-infra`、`explore`）、または `qa-reviewer` や `backend-engineer` などの定義名を指定します。登録時には検証されないため、ジョブを作成した後に一度 `oma schedule run <id>` を実行してください。 |
 | `prompt` | はい | 実行時にエージェントへ渡すタスクの説明 |
 
 **オプション:**

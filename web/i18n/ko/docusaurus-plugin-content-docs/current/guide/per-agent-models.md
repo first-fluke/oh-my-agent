@@ -202,7 +202,7 @@ agents:
 | `thinking` | boolean | 선택 | 확장 thinking 활성화 (모델별 동작) |
 | `memory` | `user` \| `project` \| `local` | 선택 | 에이전트의 메모리 스코프 |
 
-유효한 에이전트 ID: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, `eval`. 빌트인 프리셋은 `eval`을 정의하지 않으므로, 오버라이드하지 않으면 런타임을 따릅니다.
+유효한 에이전트 ID: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, `eval`. 빌트인 프리셋은 `eval`을 정의하지 않으므로, 오버라이드하지 않으면 런타임을 따릅니다.
 
 병합은 얕게 이루어집니다. 오버라이드에 정의한 각 필드가 해당 필드의 프리셋 값을 대체하며, 생략한 필드는 프리셋 값을 그대로 유지합니다.
 

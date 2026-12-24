@@ -65,6 +65,7 @@ O runtime faz o dispatch por papel canônico. Cada papel tem uma definição ver
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | nenhuma: `/oma-mode` entrega a ele `judge-protocol.md` |
+| `engineer` | `engineer.md` | | nenhuma: o briefing as nomeia |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

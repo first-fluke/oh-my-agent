@@ -188,6 +188,7 @@ oma install --preset marketing --yes
 | **리팩터러** (`refactor-engineer`) | oma-refactor | `/ultrawork`의 REFINE phase | 동작을 보존하는 작은 단계의 변경, 태스크마다 `result-<agent>` 파일 |
 | **문서 큐레이터** (`docs-curator`) | oma-docs | `/docs`, 또는 "verify docs" | `docs/generated/doc-refs.json`과 승인한 문서 패치 |
 | **리서처** (`research-explorer`) | oma-search, oma-market, oma-scholar | 리서치 요청 | 어디서 어떻게 얻었는지가 표시된 출처, `.agents/results/market/`의 시장 브리프 |
+| **엔지니어** (`engineer`) | 변경에 필요한 스킬 | `/oma-mode`, `/work` | API와 그 화면처럼 여러 스킬에 걸친 변경과 `result-<agent>` 파일 |
 | **판정 에이전트** (`judge`) | — | `/oma-mode` | 완료 기준마다의 판정, `.agents/results/`에 저장 |
 
 인프라 엔지니어(`tf-infra-engineer`)는 파괴적이거나 프로덕션을 대상으로 하는 `apply`, `destroy`를 실행하기 전에 먼저 묻도록 지시받습니다. 나머지 스킬(brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, 콘텐츠와 미디어)에는 전담 역할이 없습니다. 에이전트가 직접 불러오며, 대부분은 스킬 인젝터가 프롬프트를 보고 알맞은 스킬을 제안합니다.

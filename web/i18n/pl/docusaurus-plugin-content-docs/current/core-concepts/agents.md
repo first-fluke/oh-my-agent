@@ -65,6 +65,7 @@ Runtime wykonuje dispatch według kanonicznej roli. Każda rola ma jedną śledz
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | brak: `/oma-mode` przekazuje mu `judge-protocol.md` |
+| `engineer` | `engineer.md` | | brak: wskazuje je zlecenie |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

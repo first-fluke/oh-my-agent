@@ -570,7 +570,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Có | Mô tả task. Có thể là văn bản inline hoặc đường dẫn tới một file. |
 | `session-id` | Có | Định danh session (định dạng: `YYYYMMDD-HHmmss`) |
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-type` | Có | Một vai trò: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`) |
+| `agent-type` | Có | Một vai trò: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`) |
 
 **Tùy chọn:**
 

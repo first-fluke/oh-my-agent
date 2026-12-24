@@ -202,7 +202,7 @@ Cada entrada es un objeto `AgentSpec`:
 | `thinking` | boolean | No | Habilita el thinking extendido (específico del modelo) |
 | `memory` | `user` \| `project` \| `local` | No | Alcance de memoria del agente |
 
-Los IDs de agente válidos son: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` y `eval`. Los presets integrados no definen `eval`, así que sigue al runtime salvo que lo sobrescribas.
+Los IDs de agente válidos son: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` y `eval`. Los presets integrados no definen `eval`, así que sigue al runtime salvo que lo sobrescribas.
 
 La combinación es superficial: cada campo de la sobrescritura reemplaza el valor del preset para ese campo. Los campos que omitas conservan el valor del preset.
 

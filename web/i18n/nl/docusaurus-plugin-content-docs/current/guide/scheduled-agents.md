@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argument | Vereist | Beschrijving |
 |---|---|---|
-| `agent-id` | Ja | Agent die aan `oma agent spawn` wordt doorgegeven: een canonieke ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) of een definitienaam zoals `qa-reviewer` of `backend-engineer`. Deze wordt bij registratie niet gevalideerd, dus voer na het aanmaken van de job één keer `oma schedule run <id>` uit. |
+| `agent-id` | Ja | Agent die aan `oma agent spawn` wordt doorgegeven: een canonieke ID (`architecture`, `design`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) of een definitienaam zoals `qa-reviewer` of `backend-engineer`. Deze wordt bij registratie niet gevalideerd, dus voer na het aanmaken van de job één keer `oma schedule run <id>` uit. |
 | `prompt` | Ja | Taakbeschrijving die tijdens runtime aan de agent wordt doorgegeven |
 
 **Opties:**

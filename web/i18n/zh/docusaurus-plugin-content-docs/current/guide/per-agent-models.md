@@ -202,7 +202,7 @@ agents:
 | `thinking` | boolean | 否 | 启用扩展思考（取决于模型） |
 | `memory` | `user` \| `project` \| `local` | 否 | 智能体的记忆范围 |
 
-有效的智能体 ID：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` 和 `eval`。内置预设没有定义 `eval`，因此除非你覆盖它，否则它跟随运行时。
+有效的智能体 ID：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` 和 `eval`。内置预设没有定义 `eval`，因此除非你覆盖它，否则它跟随运行时。
 
 合并采用浅层方式：覆盖中的每个字段都会替换预设中该字段的值。省略的字段保留预设值。
 

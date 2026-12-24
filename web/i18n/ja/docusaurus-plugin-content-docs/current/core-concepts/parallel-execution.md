@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | パラメーター | 必須 | 説明 |
 |-----------|----------|-------------|
-| `agent-id` | Yes | 正規のディスパッチロール：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | Yes | 正規のディスパッチロール：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | Yes | タスクの説明（引用符で囲んだ文字列またはプロンプトファイルのパス） |
 | `session-id` | Yes | 同じ機能に取り組むエージェントをグループ化します。形式は `YYYYMMDD-HHmmss` または任意の一意な文字列です。 |
 | `options` | No | 下のオプション表を参照してください。 |

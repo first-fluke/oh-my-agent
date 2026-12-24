@@ -202,7 +202,7 @@ Cada entrada é um objeto `AgentSpec`:
 | `thinking` | boolean | Não | Ativa o extended thinking (específico do modelo) |
 | `memory` | `user` \| `project` \| `local` | Não | Escopo de memória do agente |
 
-IDs de agentes válidos: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` e `eval`. Os presets integrados não definem `eval`, então ele segue o runtime, a menos que você o substitua.
+IDs de agentes válidos: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` e `eval`. Os presets integrados não definem `eval`, então ele segue o runtime, a menos que você o substitua.
 
 A mesclagem é superficial: cada campo da sua substituição substitui o valor do preset para esse campo. Campos omitidos mantêm o valor do preset.
 
