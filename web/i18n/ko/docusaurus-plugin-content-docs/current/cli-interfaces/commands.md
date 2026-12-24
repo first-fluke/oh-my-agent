@@ -73,7 +73,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -729,6 +729,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle
+
+리뷰를 한 번 더 할 수 있는지 알려 줍니다. 변경 하나에 리뷰는 2라운드까지이고, 수정하면 두 번째 라운드가 필요합니다. 답은 그 리뷰의 실행 영수증에서 나오므로 누가 세어 둘 필요가 없고, 물어봐도 바뀌는 것이 없습니다. `/work`, `/ultrawork`, `/review`는 지적 사항을 고치게 하기 전에 이 명령으로 확인합니다.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**옵션:**
+
+| 플래그 | 설명 |
+|:-----|:-----------|
+| `--session-id <id>` | 리뷰가 실행되는 세션입니다. `/ultrawork`와 `/review`에서는 `{sessionId}-reviews`입니다. 필수입니다. |
+| `--task-id <id>` | 리뷰의 태스크 ID입니다. 필수입니다. |
+| `--max <n>` | 변경 하나에 허용할 리뷰 라운드 수입니다. 기본값은 `2`입니다. |
+
+**동작 참고:**
+- 끝까지 마친 리뷰 실행 하나가 한 라운드입니다. 중간에 끊긴 실행은 세지 않지만, 시도가 3회(또는 계획의 `max_attempts`)에 이르면 역시 남은 라운드가 없습니다.
+- 계획을 이어받은 새 세션(`lineage_id`)에서도 처음부터 다시 세지 않습니다.
+
+**종료 코드:** 라운드를 더 시작할 수 있으면 `0`, 남은 라운드가 없으면 `3`, 답할 수 없으면(예: 계획에 그 태스크가 없음) `1`.
+
+**예시:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

@@ -73,7 +73,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -764,6 +764,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle
+
+Cho biết một review có được thực hiện thêm lần nữa hay không. Mỗi thay đổi có hai vòng review, và việc sửa cần đến vòng thứ hai. Câu trả lời lấy từ biên nhận run của review đó: không ai phải đếm, và việc hỏi không thay đổi gì. `/work`, `/ultrawork` và `/review` hỏi trước khi cho sửa một phát hiện.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Tùy chọn:**
+
+| Flag | Mô tả |
+|:-----|:-----------|
+| `--session-id <id>` | Session mà review chạy trong đó; với `/ultrawork` và `/review`, đó là `{sessionId}-reviews`. Bắt buộc. |
+| `--task-id <id>` | Task ID của review. Bắt buộc. |
+| `--max <n>` | Số vòng review mà thay đổi được phép có. Mặc định: `2`. |
+
+**Ghi chú hành vi:**
+- Mỗi run hoàn tất của review là một vòng. Run bị gián đoạn thì không tính, nhưng sau 3 lần thử (hoặc `max_attempts` của plan) cũng không còn vòng nào.
+- Session mới tiếp tục plan (`lineage_id`) không đếm lại từ đầu.
+
+**Mã thoát:** `0` khi có thể bắt đầu thêm một vòng; `3` khi không còn vòng nào; `1` khi không có câu trả lời, ví dụ vì plan không có task đó.
+
+**Ví dụ:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

@@ -108,7 +108,7 @@ The `flow` and the `release` review, then step 8 of `/work`. The report also nam
 | REFINE | the cleanup again, with what is still wrong |
 | SHIP | back to the phase where the fault belongs, then the reviews that the repair touches |
 
-Repair as step 7 of `/work` says. A repeated review gets a new reviewer. One pass through the reviews of a phase is a review round; how many rounds and attempts there are stands under Limits in `dispatch.md`. When they are used up, stop, in whatever phase you are, keep the results and report `partial` with the checks that still fail.
+Repair as step 7 of `/work` says. Before you repair what a review found, ask `oma goal cycle --session-id {sessionId}-reviews --task-id {id}` whether it can take place once more (Limits in `dispatch.md`); a repeated review gets a new reviewer. When no round (exit code 3) or no attempt is left, stop, in whatever phase you are, keep the results and report `partial` with the checks that still fail.
 
 ## When the request names a measurement
 

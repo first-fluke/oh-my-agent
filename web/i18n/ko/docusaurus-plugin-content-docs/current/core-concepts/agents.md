@@ -971,7 +971,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 끝난 태스크는 먼저 검사합니다. 계획의 필수 검사가 담긴 receipt를 보고, `oma verify agent`로 범위, 비밀 값, 역할별 항목을 확인합니다. 이 검사는 기계적입니다. 설계 품질과 인수 기준은 합친 결과에 대한 QA 리뷰 한 번으로 판단합니다. 에이전트는 자기 결과물을 후하게 평가하는 경향이 있기 때문입니다. CRITICAL과 HIGH 지적은 코드를 맡은 에이전트에게 돌아가고, MEDIUM 지적은 보고서에 적습니다.
 
-한도는 `.agents/skills/_shared/core/dispatch.md`에 적혀 있습니다. 시도는 태스크당 3회이고 재시도와 탐색 가설도 셉니다. 그다음 시도는 `oma agent begin`과 `oma agent spawn`이 거절합니다. 리뷰는 변경당 2라운드이며, 그 뒤에는 사용자에게 보고합니다. 한도에 이르면 결과와 실패한 검사를 남기고 `partial` 또는 `failed`로 보고합니다. 단계 그림은 [`/work`](./workflows.md#work)에 있습니다.
+한도는 `.agents/skills/_shared/core/dispatch.md`에 적혀 있습니다. 시도는 태스크당 3회이고 재시도와 탐색 가설도 셉니다. 그다음 시도는 `oma agent begin`과 `oma agent spawn`이 거절합니다. 리뷰는 변경당 2라운드이며([`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle)이 셉니다), 그 뒤에는 사용자에게 보고합니다. 한도에 이르면 결과와 실패한 검사를 남기고 `partial` 또는 `failed`로 보고합니다. 단계 그림은 [`/work`](./workflows.md#work)에 있습니다.
 
 ---
 

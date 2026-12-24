@@ -73,7 +73,7 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -740,6 +740,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle {#goal-cycle}
+
+Informa se uma revisão pode acontecer mais uma vez. Uma mudança tem duas rodadas de revisão, e uma correção precisa da segunda. A resposta vem dos recibos de execução dessa revisão: ninguém precisa contar, e perguntar não muda nada. `/work`, `/ultrawork` e `/review` perguntam antes de mandar corrigir um achado.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Opções:**
+
+| Opção | Descrição |
+|:-----|:-----------|
+| `--session-id <id>` | Sessão em que a revisão é executada; em `/ultrawork` e `/review`, é `{sessionId}-reviews`. Obrigatório. |
+| `--task-id <id>` | ID da tarefa da revisão. Obrigatório. |
+| `--max <n>` | Rodadas de revisão que a mudança pode ter. Padrão: `2`. |
+
+**Notas de comportamento:**
+- Cada execução concluída da revisão é uma rodada. Uma execução interrompida não é, mas depois de 3 tentativas (ou `max_attempts` do plano) também não resta nenhuma rodada.
+- Uma nova sessão que continua o plano (`lineage_id`) não reinicia a contagem.
+
+**Códigos de saída:** `0` se outra rodada pode começar; `3` se não resta nenhuma; `1` se não há resposta, por exemplo porque o plano não tem essa tarefa.
+
+**Exemplo:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

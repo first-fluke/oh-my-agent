@@ -971,7 +971,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 每个完成的任务先接受检查：查看带有计划必需检查的回执，再用 `oma verify agent` 检查范围、密钥和角色相关项。这些检查是机械性的。设计质量和验收标准由一次针对合并结果的 QA 审查来判断，因为智能体往往会高估自己的输出。CRITICAL 和 HIGH 发现退回给代码的负责方，MEDIUM 发现写入报告。
 
-上限写在 `.agents/skills/_shared/core/dispatch.md` 中。每个任务有 3 次尝试，重试和探索假设也计算在内，再下一次会被 `oma agent begin` 和 `oma agent spawn` 拒绝。每项变更有 2 轮审查，之后由该运行向你报告。达到上限时，它保留结果和失败的检查，并报告 `partial` 或 `failed`。[`/work`](./workflows.md#work) 以图示展示各步骤。
+上限写在 `.agents/skills/_shared/core/dispatch.md` 中。每个任务有 3 次尝试，重试和探索假设也计算在内，再下一次会被 `oma agent begin` 和 `oma agent spawn` 拒绝。每项变更有 2 轮审查（由 [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle) 计数），之后由该运行向你报告。达到上限时，它保留结果和失败的检查，并报告 `partial` 或 `failed`。[`/work`](./workflows.md#work) 以图示展示各步骤。
 
 ---
 

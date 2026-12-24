@@ -74,7 +74,7 @@ sidebar_label: CLI 命令
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -729,6 +729,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle（审查轮次） {#goal-cycle}
+
+告诉你某项审查能否再进行一次。每项变更有两轮审查，修复之后需要用到第二轮。答案来自该审查的运行回执：不需要谁来计数，询问也不会改变任何东西。`/work`、`/ultrawork` 和 `/review` 会在安排修复之前先询问。
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**选项**：
+
+| 标志 | 说明 |
+|:-----|:-----------|
+| `--session-id <id>` | 运行该审查的会话；在 `/ultrawork` 和 `/review` 中为 `{sessionId}-reviews`。必填。 |
+| `--task-id <id>` | 该审查的任务 ID。必填。 |
+| `--max <n>` | 变更允许的审查轮数。默认：`2`。 |
+
+**行为说明**：
+- 审查的每次已完成运行算一轮。中途中断的运行不算，但达到 3 次尝试（或计划的 `max_attempts`）后，同样不再有剩余轮次。
+- 延续同一计划的新会话（`lineage_id`）不会重新计数。
+
+**退出码**：`0` 表示可以再开始一轮；`3` 表示没有剩余轮次；`1` 表示无法回答，例如计划中没有这个任务。
+
+**示例**：
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

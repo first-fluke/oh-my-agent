@@ -80,6 +80,18 @@ describe("shared execution policy", () => {
       expect(review).not.toMatch(point);
     }
   });
+  // Runs of another session or task would be counted as rounds of the review.
+  it("asks for a review round where the review runs", () => {
+    const asks = (workflow: string) =>
+      /`oma goal cycle --session-id (\S+) --task-id ([^\s`]+)`/
+        .exec(
+          readFileSync(join(root, `.agents/workflows/${workflow}.md`), "utf8"),
+        )
+        ?.slice(1);
+    expect(asks("work")).toEqual(["{sessionId}", "{task.id}"]);
+    expect(asks("ultrawork")).toEqual(["{sessionId}-reviews", "{id}"]);
+    expect(asks("review")).toEqual(["{sessionId}-reviews", "review"]);
+  });
   // Projects receive .agents/ only: a path into cli/ leads nowhere there.
   it("names no source file of the CLI in the texts that projects receive", () => {
     const texts = ["skills", "workflows", "rules", "agents"].flatMap((folder) =>

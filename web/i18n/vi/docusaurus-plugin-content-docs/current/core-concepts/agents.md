@@ -971,7 +971,7 @@ Khi chạy workflow đa agent (`/work`):
 
 Mỗi task đã xong được kiểm tra trước: receipt kèm các kiểm tra bắt buộc của plan, rồi `oma verify agent` cho phạm vi, secret và kiểm tra theo vai trò. Các kiểm tra này mang tính cơ học. Chất lượng thiết kế và tiêu chí chấp nhận được đánh giá trong một lần QA review trên kết quả đã merge, vì agent thường đánh giá quá cao kết quả của chính mình. Phát hiện CRITICAL và HIGH quay về bên phụ trách code; phát hiện MEDIUM được ghi vào báo cáo.
 
-Các giới hạn nằm trong `.agents/skills/_shared/core/dispatch.md`. Mỗi task có 3 lần thử, tính cả retry và giả thuyết khám phá: `oma agent begin` và `oma agent spawn` từ chối lần tiếp theo. Mỗi thay đổi có 2 vòng review; sau đó lần chạy báo cáo cho bạn. Khi chạm giới hạn, nó giữ lại kết quả và các kiểm tra thất bại rồi báo cáo `partial` hoặc `failed`. [`/work`](./workflows.md#work) trình bày các bước bằng sơ đồ.
+Các giới hạn nằm trong `.agents/skills/_shared/core/dispatch.md`. Mỗi task có 3 lần thử, tính cả retry và giả thuyết khám phá: `oma agent begin` và `oma agent spawn` từ chối lần tiếp theo. Mỗi thay đổi có 2 vòng review, do [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle) đếm; sau đó lần chạy báo cáo cho bạn. Khi chạm giới hạn, nó giữ lại kết quả và các kiểm tra thất bại rồi báo cáo `partial` hoặc `failed`. [`/work`](./workflows.md#work) trình bày các bước bằng sơ đồ.
 
 ---
 

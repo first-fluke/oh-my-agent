@@ -971,7 +971,7 @@ Al ejecutar un flujo multiagente (`/work`):
 
 Cada tarea terminada se comprueba primero: su receipt con las comprobaciones obligatorias del plan y después `oma verify agent` para el alcance, los secretos y las comprobaciones del rol. Son comprobaciones mecánicas. La calidad del diseño y los criterios de aceptación se juzgan en una revisión de QA del resultado fusionado, porque los agentes tienden a sobrevalorar su propio trabajo. Los hallazgos CRITICAL y HIGH vuelven al responsable del código; los MEDIUM van al informe.
 
-Los límites están en `.agents/skills/_shared/core/dispatch.md`. Una tarea tiene 3 intentos, y los reintentos y las hipótesis de exploración cuentan: `oma agent begin` y `oma agent spawn` rechazan el siguiente. Un cambio tiene 2 rondas de revisión; después la ejecución te informa. Al llegar a un límite conserva los resultados y las comprobaciones fallidas e informa `partial` o `failed`. [`/work`](./workflows.md#work) muestra los pasos en un diagrama.
+Los límites están en `.agents/skills/_shared/core/dispatch.md`. Una tarea tiene 3 intentos, y los reintentos y las hipótesis de exploración cuentan: `oma agent begin` y `oma agent spawn` rechazan el siguiente. Un cambio tiene 2 rondas de revisión, contadas por [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle); después la ejecución te informa. Al llegar a un límite conserva los resultados y las comprobaciones fallidas e informa `partial` o `failed`. [`/work`](./workflows.md#work) muestra los pasos en un diagrama.
 
 ---
 

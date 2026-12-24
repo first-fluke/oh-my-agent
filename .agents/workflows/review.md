@@ -26,4 +26,4 @@ When the scope is too large for this session, one `qa-reviewer` does step 2. Sta
 
 ## Repair
 
-Here a `qa-reviewer` does every review, never this session or an agent that repaired something. While a CRITICAL or HIGH finding is open, give it to the role that owns the code (`backend-engineer`, `frontend-engineer`, …), with the way to repair it. Then a new reviewer looks at the change again. How many review rounds there are stands under Limits in `dispatch.md`. When they are used up, stop and report what is still open.
+Here a `qa-reviewer` does every review, never this session or an agent that repaired something. While a CRITICAL or HIGH finding is open and `oma goal cycle --session-id {sessionId}-reviews --task-id review` ends with exit code 0, give it to the role that owns the code (`backend-engineer`, `frontend-engineer`, …), with the way to repair it. Then a new reviewer looks at the change again. Exit code 3 means that no review round is left (Limits in `dispatch.md`): stop and report what is still open.

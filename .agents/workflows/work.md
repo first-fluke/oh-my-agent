@@ -68,7 +68,7 @@ When the project has a `docs/CODE-REVIEW.md`, that is its checklist.
 <!-- oma-docs:ignore-end -->
 
 - `PASS`, or `WARNING` (only MEDIUM findings): accepted. The findings go into the report.
-- `FAIL` (a CRITICAL or HIGH finding): step 7.
+- `FAIL` (a CRITICAL or HIGH finding): step 7, when another round of the review is left. `oma goal cycle --session-id {sessionId} --task-id {task.id}`, with the task of the review, ends with exit code 3 when none is: then stop, as the end of step 7 says.
 - `NOT_ASSESSED`: get the evidence that it names and ask for the verdict again. It never counts as passed.
 
 Record the verdict of each round. `{sid}` is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot it is `{sessionId}`. Without the option, the decision can land in the session of another chat. Call the commands directly, not through a shell helper.

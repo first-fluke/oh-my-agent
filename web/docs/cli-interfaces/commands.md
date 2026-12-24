@@ -73,7 +73,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -785,6 +785,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle
+
+Tell whether a review may take place once more. One change gets two review rounds, and a repair needs the second one. The answer comes from the run receipts of that review: nobody has to count, and asking changes nothing. `/work`, `/ultrawork` and `/review` ask before they have a finding repaired.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Options:**
+
+| Flag | Description |
+|:-----|:-----------|
+| `--session-id <id>` | Session that the review runs in; in `/ultrawork` and `/review` it is `{sessionId}-reviews`. Required. |
+| `--task-id <id>` | Task ID of the review. Required. |
+| `--max <n>` | Review rounds that the change may have. Default: `2`. |
+
+**Behavior notes:**
+- Each finished run of the review is a round. A run that broke off is not, but after 3 attempts (or `max_attempts` of the plan) no round is left either.
+- A new session that continues the plan (`lineage_id`) does not start the count again.
+
+**Exit codes:** `0` another round may start; `3` no round is left; `1` there is no answer, for example because the plan has no such task.
+
+**Example:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

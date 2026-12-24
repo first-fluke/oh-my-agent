@@ -73,7 +73,7 @@ Utilisez `--help` de chaque famille ou `oma describe <path>` pour connaître la 
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -729,6 +729,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle {#goal-cycle}
+
+Indique si une revue peut avoir lieu encore une fois. Un changement a droit à deux tours de revue, et une correction a besoin du second. La réponse vient des reçus d’exécution de cette revue : personne n’a à compter, et poser la question ne change rien. `/work`, `/ultrawork` et `/review` la posent avant de faire corriger un constat.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Options :**
+
+| Option | Description |
+|:-----|:-----------|
+| `--session-id <id>` | Session dans laquelle la revue s’exécute ; pour `/ultrawork` et `/review`, c’est `{sessionId}-reviews`. Obligatoire. |
+| `--task-id <id>` | ID de tâche de la revue. Obligatoire. |
+| `--max <n>` | Tours de revue auxquels le changement a droit. Par défaut : `2`. |
+
+**Notes de comportement :**
+- Chaque exécution terminée de la revue est un tour. Une exécution interrompue n’en est pas un, mais après 3 tentatives (ou `max_attempts` du plan), il ne reste plus de tour non plus.
+- Une nouvelle session qui poursuit le plan (`lineage_id`) ne remet pas le compte à zéro.
+
+**Codes de sortie :** `0` si un autre tour peut commencer ; `3` s’il ne reste aucun tour ; `1` s’il n’y a pas de réponse, par exemple parce que le plan ne contient pas cette tâche.
+
+**Exemple :**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

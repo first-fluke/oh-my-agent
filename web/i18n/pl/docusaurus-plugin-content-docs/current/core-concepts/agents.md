@@ -971,7 +971,7 @@ Podczas workflowu wieloagentowego (`/work`):
 
 Każde ukończone zadanie jest najpierw sprawdzane: jego potwierdzenie z wymaganymi sprawdzeniami planu, a potem `oma verify agent` dla zakresu, sekretów i sprawdzeń roli. To sprawdzenia mechaniczne. Jakość projektu i kryteria akceptacji ocenia jeden przegląd QA scalonego wyniku, ponieważ agenci zwykle przeceniają własną pracę. Ustalenia CRITICAL i HIGH wracają do właściciela kodu, a ustalenia MEDIUM trafiają do raportu.
 
-Limity są zapisane w `.agents/skills/_shared/core/dispatch.md`. Zadanie ma 3 próby, a ponowienia i hipotezy eksploracyjne też się liczą: `oma agent begin` i `oma agent spawn` odrzucają następną. Zmiana ma 2 rundy przeglądu; potem uruchomienie składa raport użytkownikowi. Po osiągnięciu limitu zachowuje wyniki i nieudane sprawdzenia oraz zgłasza `partial` lub `failed`. [`/work`](./workflows.md#work) pokazuje kroki na diagramie.
+Limity są zapisane w `.agents/skills/_shared/core/dispatch.md`. Zadanie ma 3 próby, a ponowienia i hipotezy eksploracyjne też się liczą: `oma agent begin` i `oma agent spawn` odrzucają następną. Zmiana ma 2 rundy przeglądu, które liczy [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle); potem uruchomienie składa raport użytkownikowi. Po osiągnięciu limitu zachowuje wyniki i nieudane sprawdzenia oraz zgłasza `partial` lub `failed`. [`/work`](./workflows.md#work) pokazuje kroki na diagramie.
 
 ---
 

@@ -73,7 +73,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -764,6 +764,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle
+
+Сообщает, можно ли провести ревью ещё раз. На изменение даётся два раунда ревью, и исправлению нужен второй. Ответ берётся из квитанций запусков этого ревью: никому не нужно считать, а сам вопрос ничего не меняет. `/work`, `/ultrawork` и `/review` спрашивают, прежде чем отдать находку на исправление.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Параметры:**
+
+| Флаг | Описание |
+|:-----|:-----------|
+| `--session-id <id>` | Сессия, в которой выполняется ревью; для `/ultrawork` и `/review` это `{sessionId}-reviews`. Обязателен. |
+| `--task-id <id>` | ID задачи ревью. Обязателен. |
+| `--max <n>` | Сколько раундов ревью может быть у изменения. По умолчанию: `2`. |
+
+**Примечания о поведении:**
+- Каждый завершённый запуск ревью — это раунд. Прерванный запуск раундом не считается, но после 3 попыток (или `max_attempts` из плана) раундов тоже не остаётся.
+- Новая сессия, продолжающая план (`lineage_id`), не начинает счёт заново.
+
+**Коды выхода:** `0` — можно начать ещё один раунд; `3` — раундов не осталось; `1` — ответа нет, например потому, что в плане нет такой задачи.
+
+**Пример:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---
