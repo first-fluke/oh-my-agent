@@ -9,7 +9,7 @@ use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
 use crate::class::is_made;
 use crate::disk::Disk;
 use crate::parts;
-use crate::pinned::{Kind, Part, symbols};
+use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Handle, Reply, Symbol};
 use crate::role::{Role, is_pattern};
 use crate::subject::is_member;
@@ -202,7 +202,15 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
     let Some(type_) = checker.expected_at(file, object)? else {
         return Ok(None);
     };
-    let found = declarations(checker.property(&type_, &name.text())?);
+    let mut found = Vec::new();
+    let mut parts = vec![type_];
+    while let Some(part) = parts.pop() {
+        match checker.property(&part, &name.text())? {
+            Some(property) => found.extend(property.declarations),
+            None if part.flags.has(types::UNION) => parts.extend(checker.parts(&part)?),
+            None => {}
+        }
+    }
     Ok((!found.is_empty()).then_some(found))
 }
 

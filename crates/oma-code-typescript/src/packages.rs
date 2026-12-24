@@ -18,7 +18,7 @@ pub fn speaking(
 ) -> Vec<String> {
     let mut found = Vec::new();
     for (spec, files) in graph.foreign_paths() {
-        let mut files = files.iter();
+        let mut files = files.into_iter();
         let file = files.find(|file| configs.of(file).as_deref() == config);
         if file.is_some_and(|file| speaks(disk, file, spec)) {
             found.push(spec.to_owned());

@@ -92,6 +92,8 @@ interface SharedThing { size: number; } // is:SharedThing/size
 === apps/shop/src/globals.ts
 export const count = sharedCount; // use:sharedCount
 export const size = ({} as SharedThing).size; // use:SharedThing/size
+=== apps/shop/src/build.js
+export const entries = ["globals.ts", "./globals.ts", "src/globals.ts"];
 === apps/alone/tsconfig.json
 { "extends": "../../tsconfig.base.json", "include": ["src"] }
 === apps/alone/src/globals.ts
@@ -204,5 +206,5 @@ export class Sticky extends Note {
 import { Note, Person, PostIt, Sticky, Worker } from "./notes";
 export const note: Note = { owner: new Person(), secret: "" }; // use:Note/owner use:Note/secret other:Sticky/owner
 export const postIt = { owner: new Worker() } as PostIt; // use:PostIt/owner other:Note/owner other:Sticky/owner
-export const wanted: { [K in keyof PostIt]?: true } = { owner: true }; // use:PostIt/owner other:Note/owner other:Sticky/owner
+export const wanted: { [K in keyof PostIt]?: true } | string[] = { owner: true }; // use:PostIt/owner other:Note/owner other:Sticky/owner
 export const secrets = [note.secret, new Sticky("").secret]; // use:Note/secret use:Sticky/secret
