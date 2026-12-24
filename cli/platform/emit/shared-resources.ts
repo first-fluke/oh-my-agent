@@ -18,7 +18,10 @@ const FILE_PATH =
 const SHARED_BRACE_PATH =
   /(?<![\w./:\\-])((?:\.agents\/skills\/)?_shared\/(?:[\w.-]+\/)*)\{([\w.-]+(?:,[\w.-]+)+)\}(\.[a-zA-Z0-9]+)(?![\w./-])/g;
 
-/** Place shared references inside a skill bundle or a package-level tree. */
+/**
+ * Place the shared documents and rules that a skill names inside its bundle, or
+ * in a package-level tree. Rules go to `rules/` of that tree.
+ */
 export function bundleSharedResources(
   repoRoot: string,
   sourceDir: string,
@@ -28,10 +31,25 @@ export function bundleSharedResources(
   resolveShorthand = false,
 ): void {
   const sharedDir = resolve(repoRoot, ".agents/skills/_shared");
+  const rulesDir = resolve(repoRoot, ".agents/rules");
   const bundledDir = join(outDir, "references", "_shared");
   const destinationDir = sharedOutDir ?? bundledDir;
   const copied = new Set<string>();
   rmSync(bundledDir, { recursive: true, force: true });
+
+  /** Where a shared document or rule goes, or undefined for any other file. */
+  function placeOf(target: string): string | undefined {
+    for (const [source, folder] of [
+      [sharedDir, ""],
+      [rulesDir, "rules"],
+    ] as const) {
+      const path = relative(source, target);
+      if (path !== "" && path !== ".." && !path.startsWith(`..${sep}`)) {
+        return join(folder, path);
+      }
+    }
+    return undefined;
+  }
 
   function rewrite(
     content: string,
@@ -39,24 +57,22 @@ export function bundleSharedResources(
     destFile: string,
   ): string {
     const rewritePath = (literal: string): string => {
-      const target = literal.startsWith(".agents/skills/_shared/")
+      const target = /^\.agents\/(?:skills\/_shared|rules)\//.test(literal)
         ? resolve(repoRoot, literal)
         : resolveShorthand && literal.startsWith("_shared/")
           ? resolve(sharedDir, literal.slice("_shared/".length))
           : resolve(dirname(sourceFile), literal);
-      const sharedPath = relative(sharedDir, target);
+      const place = placeOf(target);
       if (
-        sharedPath === "" ||
-        sharedPath === ".." ||
-        sharedPath.startsWith(`..${sep}`) ||
-        sharedPath.split(sep).some((part) => excludedNames.has(part)) ||
+        place === undefined ||
+        place.split(sep).some((part) => excludedNames.has(part)) ||
         !existsSync(target) ||
         !statSync(target).isFile()
       ) {
         return literal;
       }
 
-      const bundledFile = join(destinationDir, sharedPath);
+      const bundledFile = join(destinationDir, place);
       if (!copied.has(target)) {
         copied.add(target);
         mkdirSync(dirname(bundledFile), { recursive: true });

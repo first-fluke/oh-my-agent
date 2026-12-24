@@ -302,6 +302,11 @@ describe("emitAgentSkills", () => {
         ].join("\n"),
         ".agents/skills/_shared/conditional/diagram.md":
           "Read `_shared/runtime/checklist.md` before drawing.",
+        ".agents/rules/style.md": [
+          "# Style",
+          "## Naming",
+          "Follow `.agents/skills/_shared/core/policy.md`.",
+        ].join("\n"),
       };
       for (const [relativePath, content] of Object.entries(files)) {
         const filePath = path.join(repoRoot, relativePath);
@@ -365,6 +370,28 @@ describe("emitAgentSkills", () => {
       expect(
         existsSync(
           path.join(installedSkill, "references/_shared/runtime/checklist.md"),
+        ),
+      ).toBe(true);
+    });
+
+    it("brings the rule files that a skill names", () => {
+      const installedSkill = emitIsolatedSkill(
+        "Read `../../rules/style.md` §Naming and `.agents/rules/style.md`.",
+      );
+      expect(
+        readFileSync(path.join(installedSkill, "SKILL.md"), "utf8"),
+      ).toContain(
+        "`references/_shared/rules/style.md` §Naming and `references/_shared/rules/style.md`",
+      );
+      expect(
+        readFileSync(
+          path.join(installedSkill, "references/_shared/rules/style.md"),
+          "utf8",
+        ),
+      ).toContain("Follow `../core/policy.md`.");
+      expect(
+        existsSync(
+          path.join(installedSkill, "references/_shared/core/policy.md"),
         ),
       ).toBe(true);
     });

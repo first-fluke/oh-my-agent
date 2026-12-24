@@ -85,14 +85,14 @@ Reads and edits frontend routes, components, styles, hooks, and tests, and possi
 ### Guardrails
 Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
 
-`../../rules/frontend.md` is the source for the React/Next.js core rules (component reuse, design fidelity, rendering strategy, accessibility, request proxy convention, prop drilling, auth boundary, animation library, framework version), the FSD-lite architecture, and naming. The guardrails below add what it does not state.
+`references/_shared/rules/frontend.md` is the source for the React/Next.js core rules (component reuse, design fidelity, rendering strategy, accessibility, request proxy convention, prop drilling, auth boundary, animation library, framework version), the FSD-lite architecture, and naming. The guardrails below add what it does not state.
 1. Treat `components/ui/*` as read-only; customize through wrappers or `cva` composition.
 2. Use project sources of truth for design tokens, i18n strings, and shared utilities before adding local alternatives.
 3. Check the applicable checklist items before handoff and report what was verified and what was not.
-4. **Self-describing file names**: every new file follows the File Naming convention in `../../rules/frontend.md` §Naming Conventions — domain + role readable from the basename alone (`order-summary-card.tsx`, `use-order-polling.ts`, `cart.atoms.ts`). Grab-bag names (`utils.ts`, `helpers.ts`, `misc.ts`) and version suffixes (`*-v2`, `*-final`) are banned.
+4. **Self-describing file names**: every new file follows the File Naming convention in `references/_shared/rules/frontend.md` §Naming Conventions — domain + role readable from the basename alone (`order-summary-card.tsx`, `use-order-polling.ts`, `cart.atoms.ts`). Grab-bag names (`utils.ts`, `helpers.ts`, `misc.ts`) and version suffixes (`*-v2`, `*-final`) are banned.
 5. Use the project's Link prefetch policy; adjust specific routes only when measured behavior or the task requires it.
 6. **Angular projects follow `resources/angular-rules.md`**: standalone components + `OnPush` (the default from Angular 22) + signals-first, `inject()` DI, lazy routes, new control flow. **Any non-trivial RxJS pipeline MUST ship with a marble test (`TestScheduler` from `rxjs/testing`)** — a stream without a marble test fails review. React/Next.js-specific rules (shadcn workflow, Libraries table below) do not apply in Angular projects.
-7. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use composition through `children` or slots; (3) only when composition does not fit, use the project's Jotai atoms or Zustand store for genuine shared client state (add one if the project has neither, and report it). Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `../../rules/frontend.md` §Core Rules 7.
+7. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use composition through `children` or slots; (3) only when composition does not fit, use the project's Jotai atoms or Zustand store for genuine shared client state (add one if the project has neither, and report it). Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `references/_shared/rules/frontend.md` §Core Rules 7.
 
 ### Libraries
 
@@ -174,7 +174,7 @@ To extend: add `resources/<name>.md` and append a row above.
 - Interaction quality: `references/_shared/ui-interaction-quality.md` (motion, feedback, touch, interruption, or performance changes)
 - Local code tools: `references/_shared/core/code-intelligence.md` (code search/navigation)
 
-- Project frontend rules: `../../rules/frontend.md` (implementing or reviewing React/Next.js code: core rules, FSD-lite architecture, naming)
+- Project frontend rules: `references/_shared/rules/frontend.md` (implementing or reviewing React/Next.js code: core rules, FSD-lite architecture, naming)
 - Execution steps (follow for the selected task): `resources/execution-protocol.md`
 - Checklist (applicable items before handoff): `resources/checklist.md`
 - Error recovery: `resources/error-playbook.md`
