@@ -105,17 +105,15 @@ fn compare(case: &str) -> String {
         .iter()
         .map(|open| format!("open: {:?}: {}", open.why, open.message));
     // Those in installed packages lie in the folder, too, and the others in the library.
-    let root = std::fs::canonicalize(folder.root().path()).unwrap();
     let mut library = BTreeSet::new();
     let found = found.into_iter().filter_map(|mut one| {
         if let Location::Outside(path) = &one.path {
-            let Ok(inside) = path.strip_prefix(&root) else {
+            let Some(inside) = folder.root().relative(path) else {
                 let file = path.file_name().unwrap().to_string_lossy().into_owned();
                 library.insert(format!("leads to {file}"));
                 return None;
             };
-            let inside = inside.to_string_lossy().replace('\\', "/");
-            one.path = Location::Project(ProjectPath::new(&inside).unwrap());
+            one.path = Location::Project(inside);
         }
         Some(one)
     });
