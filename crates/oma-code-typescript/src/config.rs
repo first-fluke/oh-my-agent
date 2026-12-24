@@ -101,6 +101,8 @@ struct Written {
 /// The configs that a question came across.
 pub struct Configs<'d> {
     disk: &'d Disk<'d>,
+    /// All configs of the repository.
+    all: Vec<ProjectPath>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
@@ -109,14 +111,26 @@ pub struct Configs<'d> {
 }
 
 impl<'d> Configs<'d> {
-    pub fn new(disk: &'d Disk<'d>, exact: bool) -> Self {
+    /// `files` are all files of the repository.
+    pub fn new(disk: &'d Disk<'d>, exact: bool, files: &[ProjectPath]) -> Self {
+        let is_config = |path: &&ProjectPath| {
+            let name = path.name();
+            let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
+            begins && path.extension() == Some("json")
+        };
         Self {
             disk,
+            all: files.iter().filter(is_config).cloned().collect(),
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
             owners: RefCell::default(),
         }
+    }
+
+    /// Every config of the repository, whether a file belongs to it or not.
+    pub fn all(&self) -> impl Iterator<Item = String> {
+        self.all.iter().map(|path| self.disk.full(path))
     }
 
     /// The config of the project that a file belongs to: the nearest one that contains it, also by way of
@@ -674,7 +688,7 @@ mod tests {
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();
         let exact = about["useCaseSensitiveFileNames"].as_bool().unwrap();
-        let read = Configs::new(&disk, exact);
+        let read = Configs::new(&disk, exact, &[]);
         for (config, text) in configs {
             let config = join(disk.root(), config);
             let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
@@ -725,7 +739,7 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let configs = Configs::new(&disk, true, &[]);
         for (file, config) in [
             ("apps/web/src/a.ts", "apps/web/tsconfig.app.json"),
             ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
@@ -743,7 +757,7 @@ mod tests {
         let project = Project::new(&[("a.ts", "")]);
         let context = project.context();
         let disk = Disk::new(&context);
-        assert_eq!(owner(&Configs::new(&disk, true), "a.ts"), "none");
+        assert_eq!(owner(&Configs::new(&disk, true, &[]), "a.ts"), "none");
     }
 
     #[test]
@@ -765,7 +779,7 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let configs = Configs::new(&disk, true, &[]);
         let paths = |config: &str| {
             let config = configs.read(&join(disk.root(), config));
             let paths = config.paths().iter().map(|(spec, targets)| {
@@ -803,7 +817,7 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let configs = Configs::new(&disk, true, &[]);
         let [a, b, c, d] = ["a", "b", "c", "d"]
             .map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
         assert_eq!(a.meaning(), b.meaning());

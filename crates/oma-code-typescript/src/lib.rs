@@ -5,15 +5,18 @@
 pub mod api;
 pub mod config;
 pub mod disk;
+pub mod graph;
+pub mod names;
 pub mod own;
 pub mod pinned;
+pub mod statements;
 #[cfg(test)]
 mod testing;
 pub mod tree;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Reason, Refusal,
-    Symbol, TextToCheck, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
+    Reason, Refusal, Symbol, TextToCheck, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -50,4 +53,15 @@ impl Engine for TypeScript {
 
 fn not_built() -> Refusal {
     Refusal::new(Reason::Unsupported, "TypeScript is not built yet")
+}
+
+/// The items of an answer, and what is open in it.
+fn parts<T>(found: Found<T>) -> (T, Vec<Open>) {
+    match found {
+        Found::Complete(all) => (all.into_items(), Vec::new()),
+        Found::Incomplete(some) => {
+            let open = some.open().to_vec();
+            (some.into_items(), open)
+        }
+    }
 }

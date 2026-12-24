@@ -47,9 +47,13 @@ pub struct Source {
 
 pub struct Own<'d> {
     disk: &'d Disk<'d>,
+    /// All files of the repository, in the order of their paths.
+    files: &'d [ProjectPath],
     /// Every `package.json` of the repository.
     packages: Vec<ProjectPath>,
     names: OnceCell<HashMap<String, Vec<String>>>,
+    /// The folders of those that have `imports`, for paths like `#inner`.
+    importing: OnceCell<Vec<Rc<str>>>,
     folders: RefCell<HashMap<String, Option<Rc<str>>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
 }
@@ -68,11 +72,15 @@ fn is_declaration(path: &str) -> bool {
 }
 
 impl<'d> Own<'d> {
-    pub fn new(disk: &'d Disk<'d>, packages: Vec<ProjectPath>) -> Self {
+    /// `files` are all files of the repository, in the order of their paths.
+    pub fn new(disk: &'d Disk<'d>, files: &'d [ProjectPath]) -> Self {
+        let packages = files.iter().filter(|path| path.name() == "package.json");
         Self {
             disk,
-            packages,
+            files,
+            packages: packages.cloned().collect(),
             names: OnceCell::new(),
+            importing: OnceCell::new(),
             folders: RefCell::default(),
             abouts: RefCell::default(),
         }
@@ -136,6 +144,18 @@ impl<'d> Own<'d> {
         })
     }
 
+    fn importing(&self) -> &[Rc<str>] {
+        self.importing.get_or_init(|| {
+            let homes = self.packages.iter().map(ProjectPath::folder);
+            let homes = homes.map(|home| self.disk.full(&home));
+            let imports = |home: &String| {
+                let targets = &self.about(home).targets;
+                targets.iter().any(|(key, _)| key.starts_with('#'))
+            };
+            homes.filter(imports).map(Rc::from).collect()
+        })
+    }
+
     /// Does a file in this folder find the package in a `node_modules`?
     fn is_installed(&self, package: &str, folder: &str) -> bool {
         let inside = format!("node_modules/{package}");
@@ -147,50 +167,81 @@ impl<'d> Own<'d> {
     /// The file with source that a path stands for, whatever its ending is, or a folder.
     fn source_at(&self, path: &str) -> Option<String> {
         let mut tries = SOURCES.iter().map(|ending| bare(path).to_owned() + ending);
-        tries.find(|path| self.disk.is_file(path))
+        tries.find(|path| {
+            let path = self.disk.inside(path);
+            path.is_some_and(|path| self.files.binary_search(&path).is_ok())
+        })
+    }
+
+    /// What an import path stands for in the package that lies in this folder: paths from there, and
+    /// whether `package.json` names them. The one that it says itself comes last.
+    fn ways(&self, home: &str, spec: &str) -> Vec<(String, bool)> {
+        let named = targets(&self.about(home), spec).into_iter();
+        let named = named.map(|way| (join("", &way), true));
+        let inside = &spec[package(spec).len()..];
+        let itself = (!spec.starts_with('#')).then(|| (inside.trim_matches('/').to_owned(), false));
+        named.chain(itself).collect()
     }
 
     /// The source file that an import path of an own package means.
     pub fn source(&self, spec: &str) -> Option<Source> {
-        let name = package(spec);
-        let home = self.folder(name)?;
-        let inside = spec[name.len()..].trim_matches('/');
-        let about = self.about(&home);
-        let named = about.targets.iter().filter_map(|(key, target)| {
-            if let Some((begin, end)) = key.split_once('*') {
-                let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
-                return Some(target.replace('*', star));
-            }
-            let rest = spec.strip_prefix(key.as_str())?;
-            (rest.is_empty() || key.ends_with('/')).then(|| target.clone() + rest)
-        });
-        let mut ways: Vec<_> = named.map(|way| join("", &way)).collect();
-        let built = |way: &String| is_declaration(way) && self.disk.is_file(&join(&home, way));
-        let built = ways.iter().any(built);
-        ways.push(inside.to_owned());
+        let home = self.folder(package(spec))?;
+        self.source_of(&home, &self.ways(&home, spec))
+    }
 
+    fn source_of(&self, home: &str, ways: &[(String, bool)]) -> Option<Source> {
+        let built =
+            |(way, _): &(String, bool)| is_declaration(way) && self.disk.is_file(&join(home, way));
         // An entry can be source itself.
-        if let Some(file) = ways
+        let source = ways
             .iter()
-            .find_map(|way| self.source_at(&join(&home, way)))
-        {
-            let plain = !built;
+            .find_map(|(way, _)| self.source_at(&join(home, way)));
+        if let Some(file) = source {
+            let plain = !ways.iter().any(built);
             return Some(Source { file, plain });
         }
         // `dist/types/a.d.ts` was made from `src/a.ts`, or from `a.ts`.
-        let made_from = |(number, way): (usize, &String)| {
-            let named = number + 1 < ways.len();
+        let made_from = |(way, named): &(String, bool)| {
             let ends = std::iter::successors(Some(way.as_str()), |way| {
                 way.split_once('/').map(|(_, rest)| rest)
             });
-            ends.skip(usize::from(named)).find_map(|end| {
+            ends.skip(usize::from(*named)).find_map(|end| {
                 let folders = ["src", "source", "lib", ""];
                 let mut tries = folders.iter().map(|at| format!("{at}/{end}"));
-                tries.find_map(|path| self.source_at(&join(&home, &path)))
+                tries.find_map(|path| self.source_at(&join(home, &path)))
             })
         };
-        let file = ways.iter().enumerate().find_map(made_from)?;
+        let file = ways.iter().find_map(made_from)?;
         Some(Source { file, plain: false })
+    }
+
+    /// The import paths that `"imports": {"#ui": "@acme/ui"}` stands for, in any package.
+    pub fn renamed(&self, spec: &str) -> Vec<String> {
+        if !spec.starts_with('#') {
+            return Vec::new();
+        }
+        let homes = self.importing().iter();
+        let targets = homes.flat_map(|home| targets(&self.about(home), spec));
+        let elsewhere = |target: &String| !target.starts_with(['.', '#']);
+        targets.filter(elsewhere).collect()
+    }
+
+    /// Every path that an import path can lead to in the repository, without its ending: each one that a
+    /// `package.json` names for it, built or not, and the source behind them. For a path like `#inner`
+    /// those of all packages, because only the compiler knows whose it is.
+    pub fn leads(&self, spec: &str) -> Vec<String> {
+        let homes = match spec.starts_with('#') {
+            true => self.importing().to_vec(),
+            false => Vec::from_iter(self.folder(package(spec))),
+        };
+        let leads = |home: &Rc<str>| {
+            let ways = self.ways(home, spec);
+            let source = self.source_of(home, &ways).map(|source| source.file);
+            let named = ways.iter().map(|(way, _)| join(home, way));
+            let all = named.chain(source).map(|path| bare(&path).to_owned());
+            all.collect::<Vec<_>>()
+        };
+        homes.iter().flat_map(leads).collect()
     }
 
     /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find
@@ -214,6 +265,19 @@ impl<'d> Own<'d> {
         }
         out
     }
+}
+
+/// What a `package.json` gives for an import path.
+fn targets(about: &About, spec: &str) -> Vec<String> {
+    let targets = about.targets.iter().filter_map(|(key, target)| {
+        if let Some((begin, end)) = key.split_once('*') {
+            let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
+            return Some(target.replace('*', star));
+        }
+        let rest = spec.strip_prefix(key.as_str())?;
+        (rest.is_empty() || key.ends_with('/')).then(|| target.clone() + rest)
+    });
+    targets.collect()
 }
 
 /// Reads what decides over import paths, with all conditions: `types` and `import` lead to files that
@@ -253,6 +317,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+    use crate::parts;
 
     const UI: &str = r##"{"name": "@acme/ui", "types": "dist/index.d.ts",
         "exports": {
@@ -282,15 +347,8 @@ mod tests {
     fn with_own(project: &Project, check: impl FnOnce(&Disk, &Own)) {
         let context = project.context();
         let disk = Disk::new(&context);
-        let packages = [
-            "examples/deep/ui",
-            "packages/ui",
-            "packages/plain",
-            "apps/web",
-            ".",
-        ];
-        let packages = packages.map(|at| ProjectPath::new(&format!("{at}/package.json")).unwrap());
-        check(&disk, &Own::new(&disk, packages.to_vec()));
+        let (files, _) = parts(context.files().unwrap());
+        check(&disk, &Own::new(&disk, &files));
     }
 
     fn specs(all: &[(&str, &str)]) -> BTreeMap<String, BTreeSet<ProjectPath>> {
@@ -341,6 +399,23 @@ mod tests {
             }
             assert_eq!(own.source("@acme/ui/gone"), None);
             assert_eq!(own.source("react"), None);
+            for (spec, leads) in [
+                ("@acme/ui/theme.js", ["src/theme", "theme"].as_slice()),
+                (
+                    "@acme/ui/parts/button",
+                    &["dist/parts/button", "src/parts/button"],
+                ),
+                ("@acme/ui/gone", &["gone"]),
+                ("#inner", &["src/inner"]),
+                ("react", &[]),
+            ] {
+                let found = own.leads(spec);
+                let has = |path: &&str| {
+                    found.contains(&join(disk.root(), &format!("packages/ui/{path}")))
+                };
+                assert!(leads.iter().all(has), "{spec}: {found:?}");
+                assert_eq!(found.is_empty(), leads.is_empty(), "{spec}: {found:?}");
+            }
             let ui = own.folder("@acme/ui").unwrap();
             let about = own.about(&ui);
             let inner = ("#inner".to_owned(), "./src/inner.ts".to_owned());
