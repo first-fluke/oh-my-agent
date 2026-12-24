@@ -1648,7 +1648,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` kiểm tra các tham chiếu cục bộ và tạo lại `docs/generated/doc-refs.json`; `--urls-sync` chờ lượt kiểm tra URL tùy chọn bằng `lychee`. `sync` mặc định dùng các thay đổi đã stage, sau đó là `HEAD~1..HEAD`, và phát ra các candidate `{doc, changedFiles, matchedRefs}`. `i18n` báo cáo drift về cấu trúc giữa bản tiếng Anh và bản dịch, còn `lint` báo cáo các vấn đề văn phong của tài liệu đã dịch. Không lệnh con nào trong số này tự động sửa tài liệu.
+`verify` kiểm tra các tham chiếu cục bộ và tạo lại `docs/generated/doc-refs.json`; `--urls-sync` chờ lượt kiểm tra URL tùy chọn bằng `lychee`. `sync` mặc định dùng các thay đổi đã stage, sau đó là `HEAD~1..HEAD`, và phát ra các candidate `{doc, changedFiles, matchedRefs}`. `i18n` báo cáo drift về cấu trúc giữa tài liệu gốc và bản dịch, còn `lint` báo cáo các vấn đề văn phong của tài liệu đã dịch. Cả hai đọc `web/docs` và các thư mục Docusaurus trong `web/i18n`; vị trí khác được khai báo bằng [`docs.i18n` trong `oma-config.yaml`](../guide/configuration-reference.md). Lượt kiểm tra không tìm thấy tài liệu nào sẽ kết thúc với lỗi. Không lệnh con nào trong số này tự động sửa tài liệu.
 
 ### slide
 

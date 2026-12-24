@@ -1648,7 +1648,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` comprueba las referencias locales y regenera `docs/generated/doc-refs.json`; `--urls-sync` espera la pasada opcional de URLs con `lychee`. `sync` usa por defecto los cambios staged y después `HEAD~1..HEAD`, y emite candidatos `{doc, changedFiles, matchedRefs}`. `i18n` informa del drift estructural entre inglés y traducción, mientras que `lint` informa de problemas de estilo en los documentos traducidos. Ninguno de estos subcomandos edita automáticamente los docs.
+`verify` comprueba las referencias locales y regenera `docs/generated/doc-refs.json`; `--urls-sync` espera la pasada opcional de URLs con `lychee`. `sync` usa por defecto los cambios staged y después `HEAD~1..HEAD`, y emite candidatos `{doc, changedFiles, matchedRefs}`. `i18n` informa del drift estructural entre los documentos de origen y sus traducciones, mientras que `lint` informa de problemas de estilo en los documentos traducidos. Ambos leen `web/docs` y las carpetas de Docusaurus en `web/i18n`; otras ubicaciones se indican con [`docs.i18n` en `oma-config.yaml`](../guide/configuration-reference.md). Una comprobación que no encuentra ningún documento termina con un error. Ninguno de estos subcomandos edita automáticamente los docs.
 
 ### slide {#slide}
 

@@ -69,11 +69,21 @@ const AgentsMapSchema = z
   })
   .catchall(AgentOverrideSchema);
 
+export const DocsI18nSchema = z
+  .object({
+    locales: z.array(z.string().min(1)).min(1),
+    paths: z
+      .record(z.string().min(1), z.string().includes("{lang}"))
+      .refine((paths) => Object.keys(paths).length > 0),
+  })
+  .strict();
+
 const OmaDocsConfigSchema = z
   .object({
     auto_verify: z.boolean().optional(),
     check_urls: z.boolean().optional(),
     exclude: z.array(z.string()).optional(),
+    i18n: DocsI18nSchema.optional(),
   })
   .strict();
 

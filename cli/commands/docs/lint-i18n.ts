@@ -11,7 +11,7 @@
  *   oma-translation language profiles, em-dashes in CJK should be structurally
  *   restructured into separate clauses, parentheses, or coordinated noun
  *   phrases — never used as direct substitution from English.
- * - wrong-language: file lives under web/i18n/<lang>/... but the detected
+ * - wrong-language: file is a translation into <lang>, but the detected
  *   language of its prose body doesn't match <lang>. Catches untranslated
  *   placeholder copies (most common: EN copied as bootstrap for every locale
  *   and the translator never came back to fill it in).
@@ -21,9 +21,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { eld } from "eld/medium";
-import { findLocales, findMarkdownFiles, localeDocsDir } from "./i18n-files.js";
+import { findTranslatedDocs, nothingFound } from "./i18n-files.js";
 
 export type I18nStyleRule = "cjk-em-dash" | "wrong-language";
 
@@ -35,7 +35,8 @@ export interface I18nStyleIssue {
   match: string;
 }
 
-const DEFAULT_CJK_LOCALES = ["ko", "ja", "zh"];
+/** Also with a region or script: `zh-Hans`, `zh_CN`. */
+const CJK_LOCALE = /^(ko|ja|zh)([-_]|$)/i;
 /** Language detection is unreliable on shorter bodies. */
 const MIN_DETECTION_CHARS = 200;
 const EM_DASH = "—";
@@ -228,25 +229,40 @@ function checkWrongLanguage(
   ];
 }
 
+/** Throws when there is no translation to read, or none for a named locale. */
 export function lintI18nStyle(opts: {
   repoRoot: string;
   cjkLocales?: string[];
 }): I18nStyleIssue[] {
+  const sets = findTranslatedDocs(opts.repoRoot);
+  const files = sets.flatMap(({ translations }) =>
+    translations.flatMap(({ lang, path, docs }) =>
+      docs.map((rel) => ({ lang, file: posix.join(path, rel) })),
+    ),
+  );
+  if (files.length === 0) throw nothingFound("checked", sets);
+  const locales = [...new Set(files.map(({ lang }) => lang))];
+  const missing = opts.cjkLocales?.filter((lang) => !locales.includes(lang));
+  if (missing?.length) {
+    throw new Error(
+      `No translations in ${missing.join(", ")}. Found: ${locales.join(", ")}.`,
+    );
+  }
+
+  const cjkLocales =
+    opts.cjkLocales ?? locales.filter((lang) => CJK_LOCALE.test(lang));
   const scan = (
     langs: string[],
     check: (file: string, lang: string, text: string) => I18nStyleIssue[],
   ) =>
-    langs.flatMap((lang) => {
-      const dir = localeDocsDir(lang);
-      return findMarkdownFiles(join(opts.repoRoot, dir)).flatMap((rel) => {
-        const file = join(dir, rel);
-        const text = readFileSync(join(opts.repoRoot, file), "utf-8");
-        return check(file, lang, text);
-      });
-    });
+    files
+      .filter(({ lang }) => langs.includes(lang))
+      .flatMap(({ lang, file }) =>
+        check(file, lang, readFileSync(join(opts.repoRoot, file), "utf-8")),
+      );
   return [
-    ...scan(opts.cjkLocales ?? DEFAULT_CJK_LOCALES, checkCjkEmDash),
-    ...scan(findLocales(opts.repoRoot), checkWrongLanguage),
+    ...scan(cjkLocales, checkCjkEmDash),
+    ...scan(locales, checkWrongLanguage),
   ];
 }
 

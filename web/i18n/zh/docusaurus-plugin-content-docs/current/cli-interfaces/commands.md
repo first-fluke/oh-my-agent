@@ -1596,7 +1596,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` 检查本地引用并重新生成 `docs/generated/doc-refs.json`；`--urls-sync` 会等待可选的 `lychee` URL 检查完成。`sync` 默认使用暂存区的变更，没有暂存变更时改用 `HEAD~1..HEAD`，并输出 `{doc, changedFiles, matchedRefs}` 形式的候选。`i18n` 报告英文原文与译文之间的结构漂移，`lint` 报告译文的风格问题。这些子命令都不会自动编辑文档。
+`verify` 检查本地引用并重新生成 `docs/generated/doc-refs.json`；`--urls-sync` 会等待可选的 `lychee` URL 检查完成。`sync` 默认使用暂存区的变更，没有暂存变更时改用 `HEAD~1..HEAD`，并输出 `{doc, changedFiles, matchedRefs}` 形式的候选。`i18n` 报告原文与译文之间的结构漂移，`lint` 报告译文的风格问题。两者都读取 `web/docs` 和 `web/i18n` 下的 Docusaurus 文件夹；其他位置在 [`oma-config.yaml` 的 `docs.i18n`](../guide/configuration-reference.md) 中指定。找不到任何文档的检查会以错误结束。这些子命令都不会自动编辑文档。
 
 ### slide（幻灯片） {#slide}
 

@@ -71,6 +71,20 @@ describe("actual CLI command surface dispatch", () => {
     ).toBe(true);
   });
 
+  it("answers a wrong call without printing removed option names", async () => {
+    const search = registeredCommands().find(
+      ({ path }) => path === "scholar search",
+    )?.command;
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    search?.exitOverride();
+    await expect(search?.parseAsync([], { from: "user" })).rejects.toThrow(
+      "missing required argument",
+    );
+    const printed = stderr.mock.calls.map(([text]) => String(text)).join("");
+    expect(printed).toContain("--help");
+    expect(printed).not.toContain("--max");
+  });
+
   it("never swallows an executable command as implicit group help", () => {
     const surface = createCommandSurface(program);
     const help = vi.spyOn(Command.prototype, "outputHelp").mockReturnThis();

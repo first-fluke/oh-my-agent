@@ -1,8 +1,8 @@
 /**
  * i18n drift detection for docs.
  *
- * Compares each English source doc against its translations under
- * web/i18n/{lang}/docusaurus-plugin-content-docs/current/{rel-path}.
+ * Compares each source doc with its translations; `i18n-files.ts` knows where
+ * both are.
  *
  * Emits structural drift signals (line count, heading count, last-modified
  * timestamp) so the host LLM (oma-translation runtime) can decide which
@@ -12,14 +12,9 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { tryGit } from "../../io/git.js";
-import {
-  DOCS_DIR,
-  findLocales,
-  findMarkdownFiles,
-  localeDocsDir,
-} from "./i18n-files.js";
+import { findTranslatedDocs, nothingFound } from "./i18n-files.js";
 
 export interface I18nDriftPair {
   source: string;
@@ -80,9 +75,14 @@ const SEVERITY_RANK: Record<I18nDriftPair["severity"], number> = {
   LOW: 1,
 };
 
+export const isSeverity = (value: string): value is I18nDriftPair["severity"] =>
+  Object.hasOwn(SEVERITY_RANK, value);
+
 /**
  * Scan all (en-doc, translation) pairs and return drift signals.
  * Ordered by severity (CRITICAL → LOW), then by linesDiffPct descending.
+ * Throws when there is nothing to compare, so no caller can take an empty
+ * result for translations that are in sync.
  */
 export function detectI18nDrift(opts: {
   repoRoot: string;
@@ -90,18 +90,28 @@ export function detectI18nDrift(opts: {
   minSeverity?: I18nDriftPair["severity"];
 }): I18nDriftPair[] {
   const minRank = SEVERITY_RANK[opts.minSeverity ?? "LOW"];
-  const locales = findLocales(opts.repoRoot);
+  const sets = findTranslatedDocs(opts.repoRoot);
+  const empty = sets.filter(
+    ({ docs, translations }) => docs.length === 0 || translations.length === 0,
+  );
+  if (empty.length > 0) throw nothingFound("compared", empty);
 
+  const sources = sets.flatMap(({ source, docs, translations }) =>
+    docs.map((rel) => ({
+      rel,
+      sourceRel: posix.join(source, rel),
+      translations,
+    })),
+  );
   const pairs: I18nDriftPair[] = [];
-  for (const rel of findMarkdownFiles(join(opts.repoRoot, DOCS_DIR))) {
-    const sourceRel = `${DOCS_DIR}/${rel}`;
+  for (const { rel, sourceRel, translations } of sources) {
     const enText = readFileSync(join(opts.repoRoot, sourceRel), "utf-8");
     const enLines = countLines(enText);
     const enHeadings = countHeadings(enText);
     const enMtime = gitLastCommitUnix(opts.repoRoot, sourceRel);
 
-    for (const lang of locales) {
-      const tgtRel = `${localeDocsDir(lang)}/${rel}`;
+    for (const { lang, path } of translations) {
+      const tgtRel = posix.join(path, rel);
       const tgtAbs = join(opts.repoRoot, tgtRel);
       if (!existsSync(tgtAbs)) {
         const missing: I18nDriftPair = {

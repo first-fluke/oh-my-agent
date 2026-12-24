@@ -25,7 +25,7 @@ const extractMock = vi.hoisted(() => ({
   extractDocRefs: vi.fn(async () => ({
     schemaVersion: 1,
     generator: "test",
-    docs: [],
+    docs: [{ path: "a.md", refs: [] }],
   })),
   writeDocRefsIndex: vi.fn(),
 }));
@@ -66,16 +66,17 @@ vi.mock("./command/url-check.js", () => urlCheckMock);
 vi.mock("./sync-propose.js", () => syncMock);
 vi.mock("./i18n-drift.js", () => ({
   detectI18nDrift: vi.fn(() => []),
+  isSeverity: (value: string) => value === "MEDIUM",
   summarizeDrift: vi.fn(),
 }));
 vi.mock("./lint-i18n.js", () => ({
   lintI18nStyle: vi.fn(() => []),
   summarizeStyleIssues: vi.fn(),
 }));
-vi.mock("../../io/gitignore.js", () => ({ ensureGitignored: vi.fn() }));
 
 import { Command } from "commander";
 import { registerDocsCommands } from "./command.js";
+import { detectI18nDrift } from "./i18n-drift.js";
 
 function buildProgram(): Command {
   const program = new Command();
@@ -125,6 +126,55 @@ describe("oma docs verify --report-file", () => {
     await runVerify("--json", "--no-urls");
 
     expect(fsMock.writeFileSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("oma docs with nothing to look at", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it("fails verify for a path that matches no doc and keeps the old index", async () => {
+    extractMock.extractDocRefs.mockResolvedValueOnce({
+      schemaVersion: 1,
+      generator: "test",
+      docs: [],
+    });
+    await runVerify("nope.md", "--no-urls");
+
+    expect(process.exitCode).toBe(1);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining("Nothing checked: no Markdown file matches nope"),
+    );
+    expect(console.log).not.toHaveBeenCalled();
+    expect(extractMock.writeDocRefsIndex).not.toHaveBeenCalled();
+  });
+
+  it("reports the reason on stdout with --json", async () => {
+    vi.mocked(detectI18nDrift).mockImplementationOnce(() => {
+      throw new Error("Nothing compared.");
+    });
+    await buildProgram().parseAsync(["node", "oma", "docs", "i18n", "--json"]);
+
+    expect(process.exitCode).toBe(1);
+    expect(console.log).toHaveBeenCalledWith(
+      JSON.stringify({ error: "Nothing compared." }, null, 2),
+    );
+  });
+
+  it("rejects an unknown severity instead of finding no drift", async () => {
+    const argv = ["node", "oma", "docs", "i18n", "--min-severity", "hihg"];
+    await buildProgram().parseAsync(argv);
+
+    expect(process.exitCode).toBe(1);
+    expect(detectI18nDrift).not.toHaveBeenCalled();
   });
 });
 

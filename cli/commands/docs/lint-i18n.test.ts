@@ -14,6 +14,67 @@ function writeFile(root: string, rel: string, content: string): void {
   writeFileSync(abs, content);
 }
 
+describe("lintI18nStyle - what it reads", () => {
+  it("refuses to answer when there is no translation to read", () => {
+    const root = mkrepo();
+    try {
+      writeFile(root, "docs/ko/guide.md", "본문 — 설명\n");
+      expect(() => lintI18nStyle({ repoRoot: root })).toThrow(
+        /Nothing checked.*web\/i18n\/\{lang\}/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the translations that docs.i18n names", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        ".agents/oma-config.yaml",
+        'docs: { i18n: { locales: [ko], paths: { docs/en: "docs/{lang}" } } }\n',
+      );
+      writeFile(root, "docs/ko/guide.md", "본문 — 설명\n");
+      const issues = lintI18nStyle({ repoRoot: root });
+      expect(issues.map(({ file }) => file)).toEqual(["docs/ko/guide.md"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("names a requested locale that has no translations", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/ja/docusaurus-plugin-content-docs/current/a.md",
+        "本文\n",
+      );
+      expect(() =>
+        lintI18nStyle({ repoRoot: root, cjkLocales: ["jp"] }),
+      ).toThrow("No translations in jp. Found: ja.");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("checks a CJK locale with a script or region by default", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        "web/i18n/zh-Hans/docusaurus-plugin-content-docs/current/a.md",
+        "正文 — 说明\n",
+      );
+      const issues = lintI18nStyle({ repoRoot: root });
+      expect(issues.map(({ lang }) => lang)).toEqual(["zh-Hans"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("lintI18nStyle - cjk-em-dash rule", () => {
   it("returns no issues for CJK file without em-dashes", () => {
     const root = mkrepo();

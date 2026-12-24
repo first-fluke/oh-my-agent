@@ -60,7 +60,7 @@ oma doctor --profile
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次の `oma agent spawn` の前に確認する、記録されたトークン使用量と起動数の上限。ネイティブサブエージェントと Orca ワーカーは数えません。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で Serena の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
-| `docs` | `auto_verify`、`check_urls`、`exclude` | `false`、`true`、`[]` | `oma docs verify` の動作とスキャン除外。 |
+| `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` の Docusaurus フォルダー | `oma docs verify` の動作とスキャン除外。`i18n` は、`oma docs i18n` と `oma docs lint` が読む原文と翻訳の場所を指定します。例: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena MCP のトランスポートと更新動作。2 つの制限は、使われていない言語サーバーと共有 Serena を停止します。`0` で無効になります。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox`、または `[]` | 未設定 = 既存の設定をそのままにする | 調整時に使うブラウザー DevTools MCP の選択。空のリストを明示すると、選択したブラウザーのエントリを削除します。 |
 | `video` | スキルが所有する部分的なマップ | スキルのデフォルト。[動画生成](/docs/guide/video-generation)を参照 | 動画のルーティング、プロバイダー順、出力、コスト、上限、HyperFrames の更新設定。 |

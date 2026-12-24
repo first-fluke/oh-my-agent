@@ -1594,7 +1594,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify`는 로컬 참조를 검사하고 `docs/generated/doc-refs.json`을 재생성합니다. `--urls-sync`는 선택적 `lychee` URL 검사가 끝날 때까지 기다립니다. `sync`는 staged 변경을 기본으로 사용하고, 없으면 `HEAD~1..HEAD`를 사용하며 `{doc, changedFiles, matchedRefs}` 후보를 출력합니다. `i18n`은 영어와 번역의 구조적 드리프트를 보고하고, `lint`는 번역 문서의 스타일 문제를 보고합니다. 이 서브커맨드들은 문서를 자동으로 수정하지 않습니다.
+`verify`는 로컬 참조를 검사하고 `docs/generated/doc-refs.json`을 재생성합니다. `--urls-sync`는 선택적 `lychee` URL 검사가 끝날 때까지 기다립니다. `sync`는 staged 변경을 기본으로 사용하고, 없으면 `HEAD~1..HEAD`를 사용하며 `{doc, changedFiles, matchedRefs}` 후보를 출력합니다. `i18n`은 원문과 번역의 구조적 드리프트를 보고하고, `lint`는 번역 문서의 스타일 문제를 보고합니다. 둘 다 `web/docs`와 `web/i18n`의 Docusaurus 폴더를 읽습니다. 다른 위치는 [`oma-config.yaml`의 `docs.i18n`](../guide/configuration-reference.md)에 적습니다. 읽을 문서를 찾지 못한 검사는 오류로 끝납니다. 이 서브커맨드들은 문서를 자동으로 수정하지 않습니다.
 
 ### slide
 

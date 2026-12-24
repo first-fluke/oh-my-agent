@@ -26,7 +26,7 @@ oma docs verify --no-urls
 # Block until lychee finishes (CI scenarios needing complete URL data)
 oma docs verify --urls-sync
 
-# Exit code: 0 = clean, 1 = broken refs found in core check.
+# Exit code: 0 = clean, 1 = broken refs found in core check, or no doc matched.
 # URL drift, if any, is reported separately at docs/generated/url-drift.json
 # and does NOT affect this exit code.
 ```
@@ -51,7 +51,7 @@ oma docs sync main..feature-branch
 # docs/generated/doc-refs.json.
 ```
 
-**i18n mode** detects structural drift between English source docs (`web/docs`) and translations (`web/i18n/{lang}/...`); report-only, never edits translations:
+**i18n mode** detects structural drift between source docs and their translations; report-only, never edits translations:
 
 ```bash
 # Default: severity ≥ MEDIUM, markdown summary to stdout
@@ -67,9 +67,20 @@ oma docs i18n --json --min-severity HIGH
 **lint mode** checks translated docs for content-level style anti-patterns (report-only, no auto-fix):
 
 ```bash
-# Default CJK locales: ko,ja,zh
+# --locales narrows the CJK em-dash rule (default: every ko, ja, zh locale)
 oma docs lint
 oma docs lint --json --locales ko,ja
+```
+
+i18n and lint read `web/docs` and `web/i18n/{lang}/docusaurus-plugin-content-docs/current`. They fail with `Nothing compared` or `Nothing checked` when no doc is there. Other places go into `oma-config.yaml`:
+
+```yaml
+docs:
+  i18n:
+    locales: [ko, ja] # languages of the translations
+    paths: # source folder or file: the same in another language
+      docs/en: "docs/{lang}"
+      README.md: "README.{lang}.md"
 ```
 
 **Workflow hook (opt-in)** runs verify automatically at workflow completion when `docs.auto_verify: true` in `oma-config.yaml`:

@@ -55,7 +55,7 @@ oma doctor --profile
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次 `oma agent spawn` 前检查已记录的 token 用量和生成次数限制；原生子智能体和 Orca worker 不计入。请参阅[会话配额上限](#session-quota-caps)。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 Serena 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
-| `docs` | `auto_verify`、`check_urls`、`exclude` | `false`、`true`、`[]` | `oma docs verify` 的行为和扫描排除项。 |
+| `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` 下的 Docusaurus 文件夹 | `oma docs verify` 的行为和扫描排除项。`i18n` 告诉 `oma docs i18n` 和 `oma docs lint` 原文和译文在哪里，例如 `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena MCP 传输和更新行为。两个时限用于停止闲置的语言服务器和共享 Serena；`0` 表示关闭该时限。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox` 或 `[]` | unset = 保留现有设置 | 协调时选择浏览器 DevTools MCP。明确的空列表会移除所选浏览器条目。 |
 | `video` | 技能拥有的 sparse 映射 | 技能默认值；请参阅[视频生成](/docs/guide/video-generation) | 视频路由、供应商顺序、输出、成本、限制和 HyperFrames 刷新设置。 |
