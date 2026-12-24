@@ -207,6 +207,40 @@ describe("collectRecap", () => {
     expect(result.stats.topProjects[0]?.name).toBe("beta");
   });
 
+  it("reads the days from --since to --until", async () => {
+    const day = 86_400_000;
+    const at = (offset: number) => NOW + offset * day;
+    const iso = (offset: number) =>
+      new Date(at(offset)).toISOString().slice(0, 10);
+    writeHistory(
+      ".claude",
+      [-9, -5, -1].map((offset) =>
+        JSON.stringify({
+          display: `day ${offset}`,
+          timestamp: at(offset),
+          project: "/proj",
+        }),
+      ),
+    );
+
+    const result = await collectRecap({
+      since: iso(-7),
+      until: iso(-3),
+      tool: "claude",
+    });
+
+    expect(result.entries.map((entry) => entry.prompt)).toEqual(["day -5"]);
+  });
+
+  it.each([
+    [{ since: "2026-04-01", window: "7d" }, "cannot be combined"],
+    [{ since: "2026-04-01", date: "2026-04-02" }, "cannot be combined"],
+    [{ until: "2026-04-02", window: "7d" }, "cannot be combined"],
+    [{ until: "2026-04-02" }, "--until needs --since"],
+  ])("refuses the period %o", async (options, message) => {
+    await expect(collectRecap(options)).rejects.toThrow(message);
+  });
+
   it("includes window bounds and timezone", async () => {
     const result = await collectRecap({ window: "1d" });
 

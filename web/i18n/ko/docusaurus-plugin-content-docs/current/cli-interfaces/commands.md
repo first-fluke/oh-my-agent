@@ -363,7 +363,7 @@ oma stats reset
 Claude, Codex, Antigravity, Qwen, Cursor, Grok 세션에 걸친 AI 도구 대화 이력을 요약합니다.
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 **옵션:**
@@ -372,6 +372,8 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 시간 구간: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | 특정 날짜(`YYYY-MM-DD`). `--window`보다 우선합니다 | |
+| `--since <date>` | 기간의 첫날(`YYYY-MM-DD`). `--window`, `--date`와 함께 쓸 수 없습니다 | |
+| `--until <date>` | 기간의 마지막 날, 그날 포함(`YYYY-MM-DD`). `--since`가 필요합니다 | 오늘 |
 | `--tool <tools>` | 쉼표로 구분한 필터: `grok,claude,codex,qwen,cursor,antigravity` | 전체 |
 | `--top <n>` | 상위 N개 프로젝트와 주제 표시 | |
 | `--sort <metric>` | `count` 또는 `duration` 기준 정렬 | `count` |
@@ -387,6 +389,7 @@ oma recap --window 7d                         # 최근 7일
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph
+oma recap --since 2026-04-13 --until 2026-04-19  # One week, both days included
 ```
 
 ### retro

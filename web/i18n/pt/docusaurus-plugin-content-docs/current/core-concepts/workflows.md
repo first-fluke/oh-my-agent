@@ -390,7 +390,7 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/recap`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Detectar o modo e resolver a janela (`daily` por padrão com hoje; `period` para um período de calendário como "this week" ou um móvel como "지난 7일") → Extrair um filtro `--tool` somente quando o usuário nomear explicitamente ferramentas (`grok, claude, codex, qwen, cursor, antigravity`) → Executar `oma recap --json` (daily: `--date YYYY-MM-DD`; período de calendário: uma chamada `--date` por dia; período móvel: `--window 7d` / `30d`) → Sintetizar e salvar conforme o contrato da skill (limiar de tema de 15 minutos, template diário ou de vários dias) → Relatar um TL;DR de 3 bullets e o caminho salvo.
+**Etapas:** Detectar o modo e resolver a janela (`daily` por padrão com hoje; `period` para um período de calendário como "this week" ou um móvel como "지난 7일") → Extrair um filtro `--tool` somente quando o usuário nomear explicitamente ferramentas (`grok, claude, codex, qwen, cursor, antigravity`) → Executar `oma recap --json` (daily: `--date YYYY-MM-DD`; período de calendário ou intervalo de datas: `--since` / `--until`; período móvel: `--window 7d` / `30d`) → Sintetizar e salvar conforme o contrato da skill (limiar de tema de 15 minutos, template diário ou de vários dias) → Relatar um TL;DR de 3 bullets e o caminho salvo.
 
 **Regras:** Nunca modifique `.agents/` (SSOT). Nunca traduza automaticamente termos técnicos (nomes de projeto, ferramentas e flags CLI) no recap salvo. Não invente um recap quando nenhuma fonte estiver disponível.
 

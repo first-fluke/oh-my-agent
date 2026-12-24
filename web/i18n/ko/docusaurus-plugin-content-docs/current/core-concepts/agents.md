@@ -593,7 +593,7 @@ flowchart TD
 
 **프로세스:**
 1. 자연어 입력(today, yesterday, last Monday, 명시적 날짜)에서 날짜 또는 시간 범위 해석
-2. 달력 기준 하루는 `oma recap --date YYYY-MM-DD --json`, 이번 주 같은 달력 기간은 하루마다 같은 호출을 하고, 이동 구간은 `oma recap --window 7d --json`(`1d`, `3d`, `7d`, `2w`, `30d`)으로 대화 데이터를 가져오고, `--tool`로 범위를 좁힘
+2. 달력 기준 하루는 `oma recap --date YYYY-MM-DD --json`, 이번 주 같은 달력 기간이나 날짜 범위는 `--date` 대신 `--since YYYY-MM-DD --until YYYY-MM-DD`를 쓰고, 이동 구간은 `oma recap --window 7d --json`(`1d`, `3d`, `7d`, `2w`, `30d`)으로 대화 데이터를 가져오고, `--tool`로 범위를 좁힘
 3. 도구가 아니라 내용(프로젝트와 테마)별로 그룹핑. 3일 이상 구간은 날짜가 아니라 프로젝트별로 그룹핑
 4. 테마 추출(작업한 기능, 수정한 버그, 탐색한 도구)
 5. 주제별 일/기간 요약 렌더링

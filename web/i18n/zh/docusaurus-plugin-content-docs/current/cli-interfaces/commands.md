@@ -363,7 +363,7 @@ oma stats reset
 回顾 Claude、Codex、Antigravity、Qwen、Cursor 和 Grok 会话中的 AI 工具对话历史。
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 **选项**：
@@ -372,6 +372,8 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 时间窗口：`1d`、`3d`、`7d`、`2w`、`30d` | `1d` |
 | `--date <date>` | 指定日期（`YYYY-MM-DD`）；优先于 `--window` | |
+| `--since <date>` | 时间段的第一天（`YYYY-MM-DD`）；不能与 `--window` 或 `--date` 同时使用 | |
+| `--until <date>` | 时间段的最后一天（包含当天，`YYYY-MM-DD`）；需要 `--since` | 今天 |
 | `--tool <tools>` | 逗号分隔的过滤条件：`grok,claude,codex,qwen,cursor,antigravity` | 全部 |
 | `--top <n>` | 显示前 N 个项目或主题 | |
 | `--sort <metric>` | 按 `count` 或 `duration` 排序 | `count` |
@@ -387,6 +389,7 @@ oma recap --window 7d                         # 最近 7 天
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph
+oma recap --since 2026-04-13 --until 2026-04-19  # One week, both days included
 ```
 
 ### retro（复盘） {#retro}

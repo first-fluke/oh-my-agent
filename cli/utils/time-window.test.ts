@@ -3,6 +3,7 @@ import { loadTimezone } from "./config.js";
 import {
   getCompareWindows,
   parseTimeWindow,
+  resolveRangeBounds,
   resolveWindowBounds,
 } from "./time-window.js";
 
@@ -222,5 +223,74 @@ describe("resolveWindowBounds", () => {
   ])("window always spans exactly 24h in %s", (tz) => {
     const { start, end } = resolveWindowBounds(undefined, "2026-06-15", tz);
     expect(end - start).toBe(86_400_000);
+  });
+});
+
+describe("resolveRangeBounds", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("includes both the first and the last day", () => {
+    const { start, end } = resolveRangeBounds(
+      "2026-12-21",
+      "2026-12-25",
+      "UTC",
+    );
+
+    expect(start).toBe(Date.UTC(2026, 11, 21));
+    expect(end).toBe(Date.UTC(2026, 11, 26));
+  });
+
+  it("takes the days in the given timezone", () => {
+    const { start, end } = resolveRangeBounds(
+      "2026-12-21",
+      "2026-12-21",
+      "Asia/Seoul",
+    );
+
+    expect(start).toBe(Date.UTC(2026, 11, 20, 15));
+    expect(end - start).toBe(86_400_000);
+  });
+
+  it("ends today in that timezone when no last day is given", () => {
+    vi.useFakeTimers();
+    // 2026-12-24 20:00 UTC is already the 25th in Seoul.
+    vi.setSystemTime(Date.UTC(2026, 11, 24, 20));
+
+    const { end } = resolveRangeBounds("2026-12-01", undefined, "Asia/Seoul");
+
+    expect(end).toBe(Date.UTC(2026, 11, 25, 15));
+  });
+
+  it("is not capped at 30 days", () => {
+    const { start, end } = resolveRangeBounds(
+      "2026-01-01",
+      "2026-03-31",
+      "UTC",
+    );
+
+    expect(end - start).toBe(90 * 86_400_000);
+  });
+
+  it("refuses a period that ends before it starts", () => {
+    expect(() => resolveRangeBounds("2026-12-25", "2026-12-21", "UTC")).toThrow(
+      "--until 2026-12-21 is before --since 2026-12-25",
+    );
+  });
+
+  it("refuses a first day after today", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.UTC(2026, 11, 25));
+
+    expect(() => resolveRangeBounds("2027-01-01", undefined, "UTC")).toThrow(
+      "--since 2027-01-01 is after today",
+    );
+  });
+
+  it("refuses a date that does not exist", () => {
+    expect(() => resolveRangeBounds("2026-02-30", undefined, "UTC")).toThrow(
+      "Invalid date: 2026-02-30",
+    );
   });
 });

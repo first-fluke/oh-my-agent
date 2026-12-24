@@ -362,7 +362,7 @@ oma stats reset
 Claude、Codex、Antigravity、Qwen、Cursor、Grok のセッションにまたがる AI ツールの会話履歴を振り返ります。
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 **オプション:**
@@ -371,6 +371,8 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 期間: `1d`、`3d`、`7d`、`2w`、`30d` | `1d` |
 | `--date <date>` | 指定日（`YYYY-MM-DD`）。`--window` より優先されます。 | |
+| `--since <date>` | 期間の最初の日（`YYYY-MM-DD`）。`--window` や `--date` とは併用できません。 | |
+| `--until <date>` | 期間の最後の日（当日を含む、`YYYY-MM-DD`）。`--since` が必要です。 | 今日 |
 | `--tool <tools>` | カンマ区切りのフィルター: `grok,claude,codex,qwen,cursor,antigravity` | すべて |
 | `--top <n>` | 上位 N 件のプロジェクトまたはトピックを表示します。 | |
 | `--sort <metric>` | `count` または `duration` で並べ替えます。 | `count` |
@@ -386,6 +388,7 @@ oma recap --window 7d                         # 直近 7 日
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph
+oma recap --since 2026-04-13 --until 2026-04-19  # One week, both days included
 ```
 
 ### retro {#retro}

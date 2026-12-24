@@ -33,11 +33,14 @@ export function formatTerminal(output: RecapOutput): string {
   const at = (timestamp: number, pattern: string) =>
     format(new TZDate(timestamp, timezone), pattern);
   const days = new Set(
-    [window.start, window.end].map((timestamp) => at(timestamp, "yyyy-MM-dd")),
+    // `end` is the first moment after the period.
+    [window.start, window.end - 1].map((timestamp) =>
+      at(timestamp, "yyyy-MM-dd"),
+    ),
   );
   const title = pc.bgMagenta(pc.white(` Recap for ${[...days].join(" ~ ")} `));
   if (entries.length === 0)
-    return `${title}\n\nNo prompts found in the given window. Try a wider window with --window`;
+    return `${title}\n\nNo prompts found in this period. Try a wider --window, or an earlier --since.`;
 
   const tools = Object.entries(stats.byTool).sort(([, a], [, b]) => b - a);
   const mostUsed = Math.max(...tools.map(([, count]) => count));

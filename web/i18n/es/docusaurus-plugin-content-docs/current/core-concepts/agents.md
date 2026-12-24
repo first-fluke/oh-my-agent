@@ -593,7 +593,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 **Proceso:**
 1. Resolver fecha o ventana de tiempo desde entrada en lenguaje natural (today, yesterday, last Monday, fecha explícita)
-2. Obtener datos de conversación con `oma recap --date YYYY-MM-DD --json` para un día natural, una llamada así por cada día de un periodo natural como esta semana, o `oma recap --window 7d --json` para una ventana móvil (`1d`, `3d`, `7d`, `2w`, `30d`); acotarla con `--tool`
+2. Obtener datos de conversación con `oma recap --date YYYY-MM-DD --json` para un día natural, con `--since YYYY-MM-DD --until YYYY-MM-DD` en lugar de `--date` para un periodo natural como esta semana o un rango de fechas, o `oma recap --window 7d --json` para una ventana móvil (`1d`, `3d`, `7d`, `2w`, `30d`); acotarla con `--tool`
 3. Agrupar por contenido (proyectos y temas), no por herramienta; una ventana de 3 días o más agrupa por proyecto en lugar de por día
 4. Extraer temas (funcionalidades trabajadas, bugs corregidos, herramientas exploradas)
 5. Renderizar resumen temático diario/periódico

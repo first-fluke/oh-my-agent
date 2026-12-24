@@ -162,6 +162,9 @@ Verwenden Sie `/recap` (oder bitten Sie den Agenten um einen Recap) für evidenz
 # A calendar day
 oma recap --date "$(date +%F)" --json
 
+# A week or any range of days, both ends included
+oma recap --since 2026-12-21 --until 2026-12-25 --json
+
 # A rolling 24-hour window ending now
 oma recap --json
 

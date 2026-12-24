@@ -593,7 +593,7 @@ flowchart TD
 
 **流程：**
 1. 从自然语言输入（今天、昨天、上周一、明确日期）解析日期或时间窗口
-2. 通过 `oma recap --date YYYY-MM-DD --json` 获取某个日历日的对话数据，本周这类日历周期则对每一天各调用一次，或通过 `oma recap --window 7d --json` 获取滚动窗口（`1d`、`3d`、`7d`、`2w`、`30d`）的数据；使用 `--tool` 缩小范围
+2. 通过 `oma recap --date YYYY-MM-DD --json` 获取某个日历日的对话数据，本周这类日历周期或某个日期范围则用 `--since YYYY-MM-DD --until YYYY-MM-DD` 代替 `--date`，或通过 `oma recap --window 7d --json` 获取滚动窗口（`1d`、`3d`、`7d`、`2w`、`30d`）的数据；使用 `--tool` 缩小范围
 3. 按内容（项目和主题）而不是按工具分组；3 天或以上的窗口按项目而非按天分组
 4. 提取主题（完成的功能、修复的 Bug、探索的工具）
 5. 生成主题化的每日或周期摘要

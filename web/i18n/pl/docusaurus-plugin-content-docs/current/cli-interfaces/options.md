@@ -355,13 +355,15 @@ Sposób zapisywania uruchomień opisuje [Wyniki agentów i wznawianie](../guide/
 ### recap
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 | Flaga | Opis | Domyślnie |
 |:-----|:-----------|:--------|
 | `--window <period>` | Okno czasowe w postaci `<n>h`, `<n>d` lub `<n>w` (na przykład `1d`, `3d`, `7d`, `2w`, `30d`). Wartości powyżej 30 dni są przycinane do 30 dni z ostrzeżeniem. Ignorowane, gdy ustawiono `--date`. | `1d` |
 | `--date <date>` | Konkretna data (`YYYY-MM-DD`). Ma pierwszeństwo przed `--window`. | |
+| `--since <date>` | Pierwszy dzień okresu (`YYYY-MM-DD`); nie łączy się z `--window` ani `--date` | |
+| `--until <date>` | Ostatni dzień okresu, włącznie (`YYYY-MM-DD`); wymaga `--since` | dzisiaj |
 | `--tool <tools>` | Filtruje sesje według narzędzia. Wartości rozdzielane przecinkami: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | wszystkie narzędzia |
 | `--top <n>` | Pokazuje w podsumowaniu tylko N najważniejszych projektów/tematów. | bez limitu |
 | `--sort <metric>` | Sortuje sesje według `count` lub `duration`. | `count` |
@@ -655,7 +657,7 @@ Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `no
 | `profile run` | `<slot> <command> [args...]` | — | Run one command with OMA_PROFILE set for the child process |
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
-| `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
+| `recap` | — | `--window <period>`, `--date <date>`, `--since <date>`, `--until <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
 | `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |

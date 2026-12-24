@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { addDays, parse, startOfDay } from "date-fns";
+import { addDays, format, parse, startOfDay } from "date-fns";
 import { loadTimezone } from "../utils/config.js";
 
 export interface TimeWindow {
@@ -56,6 +56,44 @@ export function getCompareWindows(arg?: string): {
   };
 }
 
+/** Midnight that starts the `YYYY-MM-DD` day in `tz`. */
+function dayStart(date: string, tz: string): Date {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? startOfDay(parse(date, "yyyy-MM-dd", new TZDate(Date.now(), tz)))
+    : undefined;
+  if (!day || Number.isNaN(day.getTime())) {
+    throw new Error(`Invalid date: ${date}. Use YYYY-MM-DD format.`);
+  }
+  return day;
+}
+
+/**
+ * Bounds of the calendar days from `since` to `until`, both included.
+ * `until` is today when it is left out.
+ */
+export function resolveRangeBounds(
+  since: string,
+  until?: string,
+  timezone?: string,
+): { start: number; end: number; timezone: string } {
+  const tz = timezone || loadTimezone();
+  const today = format(new TZDate(Date.now(), tz), "yyyy-MM-dd");
+  const first = dayStart(since, tz);
+  const last = dayStart(until ?? today, tz);
+  if (last < first) {
+    throw new Error(
+      until
+        ? `--until ${until} is before --since ${since}.`
+        : `--since ${since} is after today (${today}).`,
+    );
+  }
+  return {
+    start: first.getTime(),
+    end: addDays(last, 1).getTime(),
+    timezone: tz,
+  };
+}
+
 /**
  * Resolve a time window to absolute Unix ms boundaries.
  * Uses timezone from oma-config.yaml for date boundaries.
@@ -69,19 +107,10 @@ export function resolveWindowBounds(
   const now = Date.now();
 
   if (dateArg) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateArg)) {
-      throw new Error(`Invalid date: ${dateArg}. Use YYYY-MM-DD format.`);
-    }
-    const dayStart = startOfDay(
-      parse(dateArg, "yyyy-MM-dd", new TZDate(now, tz)),
-    );
-    if (Number.isNaN(dayStart.getTime())) {
-      throw new Error(`Invalid date: ${dateArg}. Use YYYY-MM-DD format.`);
-    }
-    const dayEnd = addDays(dayStart, 1);
+    const day = dayStart(dateArg, tz);
     return {
-      start: dayStart.getTime(),
-      end: dayEnd.getTime(),
+      start: day.getTime(),
+      end: addDays(day, 1).getTime(),
       timezone: tz,
     };
   }
