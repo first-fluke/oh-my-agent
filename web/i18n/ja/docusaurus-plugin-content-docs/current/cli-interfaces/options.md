@@ -302,7 +302,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | なし | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | なし（プロンプトは位置引数） |
-| cursor | `cursor-agent` | ベンダー固有 | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | ベンダー固有 | `-p` |
 | opencode | `opencode` | ベンダー固有 | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | ベンダー固有 | `-p` |
@@ -332,9 +332,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | ステータス | 意味 |
@@ -345,7 +347,8 @@ flowchart TD
 | `legacy-<status>` | 登録済みの実行がなく、`result-{agent}.md` に `## Status: <status>` ヘッダーがある |
 | `unverified` | 登録済みの実行がなく、`result-{agent}.md` にステータスヘッダーがない |
 | `legacy-completed` | 実行も結果ファイルもなく、セッションの `.status` ファイルが `completed` を示している（それ以外の値はそのまま出力されます） |
-| `crashed` | 何も見つからない、または旧来の PID ファイルが終了済みのプロセスを指している |
+| `crashed` | 旧来の PID ファイルが終了済みのプロセスを指している |
+| `not-found` | 実行、結果ファイル、ステータスファイル、PID ファイルのいずれもない |
 
 実行の記録方法は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。
 

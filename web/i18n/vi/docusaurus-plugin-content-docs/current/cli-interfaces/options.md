@@ -302,7 +302,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (không có) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (không có; prompt là đối số vị trí) |
-| cursor | `cursor-agent` | tùy vendor | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | tùy vendor | `-p` |
 | opencode | `opencode` | tùy vendor | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | tùy vendor | `-p` |
@@ -332,9 +332,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | Trạng thái | Ý nghĩa |
@@ -345,7 +347,8 @@ flowchart TD
 | `legacy-<status>` | Không có run đã đăng ký; `result-{agent}.md` có header `## Status: <status>` |
 | `unverified` | Không có run đã đăng ký; `result-{agent}.md` không có header trạng thái |
 | `legacy-completed` | Không có run hay file kết quả; file `.status` của session ghi `completed` (mọi giá trị khác được in nguyên trạng) |
-| `crashed` | Không tìm thấy gì, hoặc file PID cũ trỏ tới một tiến trình đã chết |
+| `crashed` | File PID cũ trỏ tới một tiến trình đã chết |
+| `not-found` | Không có run, file kết quả, file trạng thái hay file PID |
 
 Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cách các run được ghi lại.
 

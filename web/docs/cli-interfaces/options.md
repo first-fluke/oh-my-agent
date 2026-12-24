@@ -318,7 +318,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (none) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (none; prompt is positional) |
-| cursor | `cursor-agent` | vendor-specific | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | vendor-specific | `-p` |
 | opencode | `opencode` | vendor-specific | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | vendor-specific | `-p` |
@@ -348,9 +348,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | Status | Meaning |
@@ -361,7 +363,8 @@ flowchart TD
 | `legacy-<status>` | No registered run; `result-{agent}.md` has a `## Status: <status>` header |
 | `unverified` | No registered run; `result-{agent}.md` has no status header |
 | `legacy-completed` | No run or result file; the session's `.status` file says `completed` (any other value is printed as is) |
-| `crashed` | Nothing found, or the legacy PID file points to a dead process |
+| `crashed` | The legacy PID file points to a dead process |
+| `not-found` | No run, result file, status file, or PID file |
 
 See [Agent results and resume](../guide/agent-results-and-resume.md) for how runs are recorded.
 

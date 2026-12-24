@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | 直前の実行に基づく証拠チェーンへリトライをリンクします。 |
 | `--fallback-vendors <vendors>` | | プライマリが実行できない場合に使う、順序付きのカンマ区切りベンダーフォールバックです。 |
 | `--task-id <id>` | | セッションプランのタスク ID にスポーンを関連付けます。 |
-| `--isolation <mode>` | | `worktree` を指定すると、一時 OMA ワークツリー領域に新しい Git ワークツリーを作成します。レビューやマージ、破棄のためにワークツリーは残ります。 |
+| `--isolation <mode>` | | `worktree` を指定すると、一時 OMA ワークツリー領域に新しい Git ワークツリーを作成します。エージェントの変更は未コミットのままワークツリーに残るため、レビューしてからコミットとマージ、または破棄ができます。 |
 | `--read-only` | | スポーンしたエージェントを非破壊ツールに制限します。 |
 
 ### 使用例
@@ -184,7 +184,7 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 oma agent status <session-id> <agent-id>
 ```
 
-特定エージェントの現在の状態（running、completed、failed）、ターン数、最後のアクティビティを返します。
+`{agent-id}:{status}` を出力します（例: `backend:running`）。
 
 ---
 

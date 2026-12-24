@@ -3,6 +3,7 @@
 // (falls back to legacy `cursor agent --list-models`).
 
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
+import { cursorCommand } from "../../../vendors/cursor/command.js";
 
 export type CursorModel = {
   slug: string;
@@ -88,11 +89,13 @@ function resultFromSpawn(
 }
 
 function runCursorModelsCommand(args: readonly string[]): CursorResult {
-  const commandLabel = `cursor agent ${args.join(" ")}`.trim();
+  const cursor = cursorCommand();
+  const argv = [...cursor.args, ...args];
+  const commandLabel = [cursor.command, ...argv].join(" ");
 
   let result: SpawnSyncReturns<string>;
   try {
-    result = spawnSync("cursor", ["agent", ...args], {
+    result = spawnSync(cursor.command, argv, {
       encoding: "utf-8",
       timeout: 15_000,
     });

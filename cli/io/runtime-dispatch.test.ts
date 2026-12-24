@@ -99,6 +99,12 @@ describe("detectRuntimeVendor", () => {
   });
 });
 
+// Which programs this machine has must not decide how Cursor starts.
+vi.mock("../utils/find-executable.js", async (original) => ({
+  ...(await original<typeof import("../utils/find-executable.js")>()),
+  findExecutable: (name: string) => `/usr/bin/${name}`,
+}));
+
 const minimalVendorConfigCursor = {
   command: "cursor",
   model_flag: "--model",

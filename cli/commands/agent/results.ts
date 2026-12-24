@@ -12,6 +12,7 @@ import {
   verifyAgentRunAsync,
   verifyRequiredChecksAsync,
 } from "../../state/agent-results.js";
+import { loadSessionPlan, sessionPlanPath } from "../../state/task-contract.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { buildGraph, selectGraph } from "../../utils/graph.js";
 import { beginSessionExecution } from "./common.js";
@@ -26,6 +27,10 @@ export function beginResult(
   const execution = beginSessionExecution(sessionId, root, options);
   try {
     execution.assertActive();
+    if (!loadSessionPlan(root, sessionId))
+      console.error(
+        `No plan at ${sessionPlanPath(root, sessionId)}: this run has no required checks, so "completed" will only mean that the agent said so. If the plan is in another checkout, copy it here and begin again.`,
+      );
     // The session that begins a native run is the one doing the work, so its
     // vendor is the run's vendor even when a coordinator on another vendor
     // reads the receipt later.

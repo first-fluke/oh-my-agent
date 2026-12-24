@@ -513,7 +513,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. |
 | `--resumed-from <run-id>` | 재시도를 선행 run ID에 연결합니다. |
 | `--task-id <id>` | 세션 계획의 태스크 ID입니다. 기본값은 에이전트 ID입니다. |
-| `--isolation <mode>` | 스폰별 격리 모드입니다. 현재 `worktree`를 지원하며, `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`에 `oma/{sessionId}/{agentId}` 브랜치로 새 git 워크트리를 만들고 거기서 에이전트를 실행합니다. 종료 후에도 워크트리는 남으며, 수동 검토용 머지·폐기 명령을 출력합니다(자동 머지는 하지 않습니다). |
+| `--isolation <mode>` | 스폰별 격리 모드입니다. 현재 `worktree`를 지원하며, `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`에 `oma/{sessionId}/{agentId}` 브랜치로 새 git 워크트리를 만들고 거기서 에이전트를 실행합니다. 종료 후에도 워크트리는 에이전트의 변경이 커밋되지 않은 채로 남으며, 확인·커밋·머지·폐기 명령을 출력합니다(자동 머지는 하지 않습니다). |
 | `--read-only` | 스폰된 에이전트를 비파괴 도구로 제한합니다(자동 승인 플래그를 억제합니다). `oma skill eval --live`가 두 평가 갈래 모두에 내부적으로 씁니다. |
 | `--fallback-vendors <vendors>` | 설정된 CLI 벤더를 최대 3개까지 쉼표로 구분해 순서대로 나열한 체인을 명시적으로 선택합니다. 이어서 실행하려면 인식된 쿼터/속도 제한/일시적 실패가 발생했고, 안전하게 인계할 수 있는 최신 체크포인트가 있어야 합니다. |
 
@@ -526,7 +526,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | 코드 | 의미 |
 |:-----|:--------|
 | `0` | 실행 기록이 `completed`로 끝났습니다. |
-| `3` | 벤더 프로세스는 0으로 종료했지만 실행이 검증된 `completed` 실행으로 끝나지 않았고(예: `partial`, `blocked`, `failed`), 코드 `spawn.incomplete-result`인 `blocker.raised` 이벤트가 기록됩니다. `--fallback-vendors`의 후속 벤더를 시작할 수 없을 때도 반환합니다. 스폰이 완료된 것으로 취급하지 마세요. |
+| `3` | 벤더 프로세스는 0으로 종료했지만 실행이 검증된 `completed` 실행으로 끝나지 않았고(예: `partial`, `blocked`, `failed`), 코드 `spawn.incomplete-result`인 `blocker.raised` 이벤트가 기록됩니다. `--fallback-vendors`의 후속 벤더를 시작할 수 없을 때도 반환합니다. 스폰이 완료된 것으로 취급하지 마세요. 이유와 결과 파일 경로를 출력합니다. |
 | `130` | 중단되었습니다(Ctrl+C 또는 SIGTERM). |
 | 그 외 | 벤더 프로세스 자체가 실패했으며, 그 종료 코드를 그대로 전달합니다. |
 
@@ -582,11 +582,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 실행 기록, 메모리, PID 파일을 확인할 프로젝트 | 현재 디렉토리 |
 
 **상태 값:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다.
+- `running`, `completed`, `partial`, `blocked`, `failed`: 세션에서 해당 에이전트의 최신 실행 기록 상태입니다. 실행 프로세스가 사라진 `running` 기록은 `failed`로 보고합니다. 역할의 짧은 이름과 긴 이름(`backend`, `backend-engineer`)은 같은 실행을 찾습니다.
 - `stale`: 실행은 `completed`로 기록되었지만 그 증거가 더 이상 검증되지 않습니다.
 - `legacy-<status>`, `unverified`, `legacy-completed`: 실행 기록이 없을 때 예전 `result-<agent>.md` 파일이나 임시 상태 파일에서 읽은 값입니다.
 - PID 파일 기반 `running` / `crashed`: 프로세스가 살아 있거나 사라졌습니다.
-- `crashed`: 실행 기록, 결과 파일, 상태 파일, PID 파일을 하나도 찾지 못했습니다.
+- `not-found`: 실행 기록, 결과 파일, 상태 파일, PID 파일을 하나도 찾지 못했습니다.
 
 **출력 형식:** 에이전트당 한 줄: `{agent-id}:{status}`
 
@@ -1714,7 +1714,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context`는 그래프가 선택한 컨텍스트를 읽습니다. `begin`은 실행을 시작하고 생성된 run ID와 클레임 경로를 출력합니다. `verify`는 해당 run ID를 받아 고정된 검사(`--required`)를 실행하거나, `--affected`로 범위를 줄이거나, `--` 뒤의 명령을 실행하고 그 종료 코드를 기록합니다. `finish`는 run ID와 클레임 파일 경로를 받습니다. `agent resume <session-id> --dry-run`은 준비되어 재사용할 수 있는 태스크를 보고하며, `agent resume <session-id> --max-attempts <n>`(기본값 `3`)은 계획이 허용하는 태스크만 재시도합니다. `agent verify`와 `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다. 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고합니다. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`、`agent review`를 사용하면 됩니다.
+`agent context`는 그래프가 선택한 컨텍스트를 읽습니다. `begin`은 실행을 시작하고 생성된 run ID와 클레임 경로를 출력하며, 이 체크아웃에 세션의 계획이 없으면 경고합니다. `verify`는 해당 run ID를 받아 고정된 검사(`--required`)를 실행하거나, `--affected`로 범위를 줄이거나, `--` 뒤의 명령을 실행하고 그 종료 코드를 기록합니다. `finish`는 run ID와 클레임 파일 경로를 받습니다. `agent resume <session-id> --dry-run`은 준비되어 재사용할 수 있는 태스크를 보고하며, `agent resume <session-id> --max-attempts <n>`(기본값 `3`)은 계획이 허용하는 태스크만 재시도합니다. `agent verify`와 `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다. 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고합니다. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`、`agent review`를 사용하면 됩니다.
 
 ### memory
 

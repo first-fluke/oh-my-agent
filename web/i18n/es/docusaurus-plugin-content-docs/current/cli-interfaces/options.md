@@ -302,7 +302,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (ninguno) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (ninguno; el prompt es posicional) |
-| cursor | `cursor-agent` | específico del proveedor | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | específico del proveedor | `-p` |
 | opencode | `opencode` | específico del proveedor | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | específico del proveedor | `-p` |
@@ -332,9 +332,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | Estado | Significado |
@@ -345,7 +347,8 @@ flowchart TD
 | `legacy-<status>` | No hay ejecución registrada; `result-{agent}.md` tiene un encabezado `## Status: <status>` |
 | `unverified` | No hay ejecución registrada; `result-{agent}.md` no tiene encabezado de estado |
 | `legacy-completed` | No hay ejecución ni archivo de resultado; el archivo `.status` de la sesión indica `completed` (cualquier otro valor se imprime tal cual) |
-| `crashed` | No se encontró nada, o el archivo PID heredado apunta a un proceso terminado |
+| `crashed` | El archivo PID heredado apunta a un proceso terminado |
+| `not-found` | No hay ejecución, archivo de resultado, archivo de estado ni archivo PID |
 
 Consulta [Resultados de agentes y reanudación](../guide/agent-results-and-resume.md) para ver cómo se registran las ejecuciones.
 

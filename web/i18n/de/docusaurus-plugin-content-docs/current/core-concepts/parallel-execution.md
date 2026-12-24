@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | Retry mit dem vorherigen evidenzbasierten Lauf verknüpfen. |
 | `--fallback-vendors <vendors>` | | Geordnete, durch Kommas getrennte Vendor-Fallbacks, wenn der primäre Vendor nicht laufen kann. |
 | `--task-id <id>` | | Den Spawn an eine Task-ID aus dem Sitzungsplan binden. |
-| `--isolation <mode>` | | `worktree` erstellt ein frisches Git-Worktree unter dem temporären OMA-Worktree-Verzeichnis. Es bleibt für Review und Merge/Verwerfen erhalten. |
+| `--isolation <mode>` | | `worktree` erstellt ein frisches Git-Worktree unter dem temporären OMA-Worktree-Verzeichnis. Es bleibt mit den nicht committeten Änderungen des Agenten erhalten, damit Sie sie prüfen, committen und mergen oder verwerfen können. |
 | `--read-only` | | Den gestarteten Agenten auf nicht-destruktive Tools beschränken. |
 
 ### Beispiele
@@ -184,7 +184,7 @@ Dieselbe Dispatch-Regel gilt für alle Vendors:
 oma agent status <session-id> <agent-id>
 ```
 
-Gibt den aktuellen Status eines bestimmten Agenten zurück: running, completed oder failed, zusammen mit Zugzähler und letzter Aktivität.
+Gibt `{agent-id}:{status}` aus, zum Beispiel `backend:running`.
 
 ---
 

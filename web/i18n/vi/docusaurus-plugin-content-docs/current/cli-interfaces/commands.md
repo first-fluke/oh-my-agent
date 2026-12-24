@@ -535,7 +535,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | Thư mục làm việc của agent. Nếu bỏ qua hoặc đặt là `.`, dùng thư mục thông dụng đầu tiên của vai trò có tồn tại, ví dụ `apps/web`; nếu không có thì dùng thư mục hiện tại. |
 | `--resumed-from <run-id>` | Liên kết một lần retry với run ID trước đó. |
 | `--task-id <id>` | Task ID trong session plan. Mặc định là agent ID. |
-| `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát; các lệnh merge hoặc discard được in ra để review thủ công (không tự động merge). |
+| `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát, với các thay đổi chưa commit của agent; các lệnh để review, commit, merge hoặc discard được in ra (không tự động merge). |
 | `--read-only` | Giới hạn agent được spawn ở các tool không phá hủy (vô hiệu các flag auto-approve). Được `oma skill eval --live` dùng nội bộ cho cả hai eval arm. |
 | `--fallback-vendors <vendors>` | Opt-in một chuỗi có thứ tự, phân tách bằng dấu phẩy, gồm tối đa ba CLI vendor đã cấu hình. Việc tiếp tục yêu cầu một lỗi quota/rate-limit/tạm thời được nhận diện và một checkpoint safe-handoff mới. |
 
@@ -548,7 +548,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Mã | Ý nghĩa |
 |:-----|:--------|
 | `0` | Run record kết thúc với trạng thái `completed`. |
-| `3` | Tiến trình vendor thoát với mã 0, nhưng run không kết thúc thành một run `completed` đã được xác minh (ví dụ `partial`, `blocked` hoặc `failed`), và một event `blocker.raised` với mã `spawn.incomplete-result` được ghi lại. Cũng được trả về khi một vendor kế nhiệm trong `--fallback-vendors` không thể khởi động. Đừng coi lần spawn đó là đã hoàn tất. |
+| `3` | Tiến trình vendor thoát với mã 0, nhưng run không kết thúc thành một run `completed` đã được xác minh (ví dụ `partial`, `blocked` hoặc `failed`), và một event `blocker.raised` với mã `spawn.incomplete-result` được ghi lại. Cũng được trả về khi một vendor kế nhiệm trong `--fallback-vendors` không thể khởi động. Đừng coi lần spawn đó là đã hoàn tất. Lý do và đường dẫn của file kết quả được in ra. |
 | `130` | Bị ngắt (Ctrl+C hoặc SIGTERM). |
 | khác | Bản thân tiến trình vendor thất bại; exit code của nó được chuyển tiếp nguyên vẹn. |
 
@@ -617,11 +617,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project có run record, memory và file PID được kiểm tra | Thư mục hiện tại |
 
 **Giá trị trạng thái:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`.
+- `running`, `completed`, `partial`, `blocked`, `failed`: trạng thái của run record mới nhất cho agent đó trong session. Một record `running` mà tiến trình runner đã biến mất được báo là `failed`. Tên ngắn và tên dài của một role (`backend`, `backend-engineer`) tìm thấy cùng các run.
 - `stale`: run được ghi là `completed`, nhưng evidence của nó không còn hợp lệ.
 - `legacy-<status>`, `unverified`, `legacy-completed`: đọc từ một file `result-<agent>.md` cũ hơn hoặc một file trạng thái tạm thời khi không có run record.
 - `running` / `crashed` từ một file PID: tiến trình còn sống, hoặc đã biến mất.
-- `crashed`: không tìm thấy run record, file kết quả, file trạng thái hay file PID nào.
+- `not-found`: không tìm thấy run record, file kết quả, file trạng thái hay file PID nào.
 
 **Định dạng đầu ra:** Mỗi agent một dòng: `{agent-id}:{status}`
 
@@ -1768,7 +1768,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` nạp context do graph chọn; `begin` bắt đầu một run và in ra run ID được tạo cùng claim path; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
+`agent context` nạp context do graph chọn; `begin` bắt đầu một run, in ra run ID được tạo cùng claim path và cảnh báo khi checkout này không có plan của session; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
 
 ### memory
 

@@ -530,7 +530,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | エージェントの作業ディレクトリです。省略または `.` の場合は、`apps/web` など、その役割でよく使うフォルダのうち最初に見つかったものを使い、なければ現在のディレクトリを使います。 |
 | `--resumed-from <run-id>` | 再試行を直前の実行の run ID に関連付けます。 |
 | `--task-id <id>` | セッションプランのタスク ID。省略時はエージェント ID です。 |
-| `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、マージまたは破棄のコマンドを確認用に表示します（自動マージはしません）。 |
+| `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、エージェントの変更は未コミットのまま残ります。確認、コミット、マージ、破棄のコマンドを表示します（自動マージはしません）。 |
 | `--read-only` | 起動したエージェントを非破壊ツールに制限します（自動承認フラグを抑止します）。`oma skill eval --live` が 2 つの評価アームで内部的に使います。 |
 | `--fallback-vendors <vendors>` | 最大 3 つの設定済み CLI ベンダーを順序付きカンマ区切りで指定するフォールバックチェーンを有効にします。継続には、認識済みのクォータ・レート制限・一時的障害と、新しい安全な引き継ぎチェックポイントが必要です。 |
 
@@ -543,7 +543,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | コード | 意味 |
 |:-----|:--------|
 | `0` | 実行記録が `completed` として終了しました。 |
-| `3` | ベンダープロセスは 0 で終了したものの、実行は検証済みの `completed` として終了せず（例: `partial`、`blocked`、`failed`）、コード `spawn.incomplete-result` の `blocker.raised` イベントが記録されます。`--fallback-vendors` の後続試行を開始できない場合にも返されます。起動完了とは扱わないでください。 |
+| `3` | ベンダープロセスは 0 で終了したものの、実行は検証済みの `completed` として終了せず（例: `partial`、`blocked`、`failed`）、コード `spawn.incomplete-result` の `blocker.raised` イベントが記録されます。`--fallback-vendors` の後続試行を開始できない場合にも返されます。起動完了とは扱わないでください。理由と結果ファイルのパスが表示されます。 |
 | `130` | 中断されました（Ctrl+C または SIGTERM）。 |
 | その他 | ベンダープロセス自体が失敗し、その終了コードをそのまま返します。 |
 
@@ -610,11 +610,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 実行記録、メモリ、PID ファイルを確認するプロジェクト | カレントディレクトリ |
 
 **ステータス値:**
-- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。runner プロセスが終了している `running` 記録は `failed` として報告されます。
+- `running`、`completed`、`partial`、`blocked`、`failed`: セッション内でそのエージェントの最新の実行記録の状態です。runner プロセスが終了している `running` 記録は `failed` として報告されます。ロールの短い名前と長い名前（`backend`、`backend-engineer`）は同じ実行を見つけます。
 - `stale`: 実行は `completed` として記録されていますが、その証拠がもう検証を通りません。
 - `legacy-<status>`、`unverified`、`legacy-completed`: 実行記録がない場合に、古い `result-<agent>.md` ファイルまたは一時ステータスファイルから読み取った状態です。
 - PID ファイルからの `running` / `crashed`: プロセスが稼働中か、終了しているかを示します。
-- `crashed`: 実行記録、結果ファイル、ステータスファイル、PID ファイルのいずれも見つかりませんでした。
+- `not-found`: 実行記録、結果ファイル、ステータスファイル、PID ファイルのいずれも見つかりませんでした。
 
 **出力形式:** エージェントごとに 1 行で `{agent-id}:{status}` を出力します。
 
@@ -1758,7 +1758,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
+`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始し、このチェックアウトにセッションのプランがなければ警告します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
 
 ### memory {#memory}
 

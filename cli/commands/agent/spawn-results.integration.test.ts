@@ -16,7 +16,7 @@ import {
   listAgentRuns,
   verifyAgentRun,
 } from "../../state/agent-results.js";
-import { spawnAgent } from "./spawn-status.js";
+import { checkStatus, spawnAgent } from "./spawn-status.js";
 
 vi.mock("../../io/owned-process.js", async () =>
   (await import("../../test/agent-execution-fixture.js")).ownedProcessFixture(),
@@ -74,6 +74,7 @@ describe("spawn structured result integration", () => {
     vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -104,8 +105,44 @@ describe("spawn structured result integration", () => {
     await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(3), {
       timeout: 10_000,
     });
-    expect(listAgentRuns(root)[0]?.status).toBe("partial");
+    const run = listAgentRuns(root)[0];
+    if (!run) throw new Error("Run was not registered");
+    expect(run.status).toBe("partial");
     expect(process.exit).toHaveBeenCalledWith(3);
+    // Exit code 3 alone does not say what is missing.
+    const message = vi.mocked(console.error).mock.calls.flat().join("\n");
+    expect(message).toContain(
+      "The task is partial: Missing or invalid structured result",
+    );
+    expect(message).toContain(`Result file: ${claimPath(root, run.runId)}`);
+  });
+
+  it("names the program that could not be started", async () => {
+    fakeSpawn.mockReturnValue(new EventEmitter());
+    vi.mocked(process.exit).mockImplementation(() => {
+      throw new Error("process.exit");
+    });
+    await expect(
+      spawnAgent("qa-reviewer", "Review", "s1", root),
+    ).rejects.toThrow("process.exit");
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toContain(
+      "Could not start `unused`. Is it installed and on PATH?",
+    );
+  });
+
+  it("finds a run under the short and the long name of its role", async () => {
+    await spawnAgent("qa-reviewer", "Review", "s1", root);
+    const log = vi.mocked(console.log).mockClear();
+    await checkStatus("s1", ["qa-reviewer", "qa", "mobile"], root);
+    expect(log.mock.calls.flat()).toEqual([
+      "qa-reviewer:running",
+      "qa:running",
+      "mobile:not-found",
+    ]);
+    child.emit("exit", 0);
+    await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(3), {
+      timeout: 10_000,
+    });
   });
 
   it("keeps concurrent same-agent stdout and native usage bound to each launch", async () => {

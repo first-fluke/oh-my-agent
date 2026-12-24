@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | Lie une reprise au run précédent étayé par des preuves. |
 | `--fallback-vendors <vendors>` | | Fournisseurs de repli dans l’ordre lorsque le fournisseur principal ne peut pas s’exécuter. |
 | `--task-id <id>` | | Lie le lancement à une tâche du plan de session. |
-| `--isolation <mode>` | | `worktree` crée un worktree Git séparé dans le répertoire temporaire des worktrees OMA. Le worktree reste disponible pour revue et fusion/suppression. |
+| `--isolation <mode>` | | `worktree` crée un worktree Git séparé dans le répertoire temporaire des worktrees OMA. Le worktree reste disponible, avec les changements non commités de l’agent, pour les relire, les commiter et les fusionner ou les supprimer. |
 | `--read-only` | | Limite l’agent aux outils non destructifs. |
 
 ### Exemples
@@ -184,7 +184,7 @@ La même règle de dispatch s’applique à tous les fournisseurs :
 oma agent status <session-id> <agent-id>
 ```
 
-La commande renvoie l’état actuel de l’agent (running, completed ou failed), le nombre de tours et la dernière activité.
+Affiche `{agent-id}:{status}`, par exemple `backend:running`.
 
 ---
 

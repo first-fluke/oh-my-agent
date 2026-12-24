@@ -5,6 +5,10 @@ import { fetchCursorModels } from "./cursor.js";
 vi.mock("node:child_process", () => ({
   spawnSync: vi.fn(),
 }));
+vi.mock("../../../utils/find-executable.js", async (original) => ({
+  ...(await original<typeof import("../../../utils/find-executable.js")>()),
+  findExecutable: (name: string) => `/usr/bin/${name}`,
+}));
 
 const SAMPLE_STDOUT = `Available models
 

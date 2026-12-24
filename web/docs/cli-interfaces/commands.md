@@ -556,7 +556,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | Working directory for the agent. If omitted or `.`, the first usual folder of the role that exists, such as `apps/web`, or else the current directory. |
 | `--resumed-from <run-id>` | Link a retry to its preceding run ID. |
 | `--task-id <id>` | Task ID from the session plan. Defaults to the agent ID. |
-| `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit; merge or discard commands are printed for manual review (no auto-merge). |
+| `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit, with the agent's changes uncommitted; the commands to review, commit, merge, or discard them are printed (no auto-merge). |
 | `--read-only` | Restrict the spawned agent to non-destructive tools (suppresses auto-approve flags). Used internally by `oma skill eval --live` for both eval arms. |
 | `--fallback-vendors <vendors>` | Opt in to an ordered, comma-separated chain of up to three configured CLI vendors. Continuation requires a recognized quota/rate-limit/transient failure and a fresh safe-handoff checkpoint. |
 
@@ -569,7 +569,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Code | Meaning |
 |:-----|:--------|
 | `0` | The run record finished as `completed`. |
-| `3` | The vendor process exited 0, but the run did not finish as a verified `completed` run (for example `partial`, `blocked`, or `failed`), and a `blocker.raised` event with code `spawn.incomplete-result` is recorded. Also returned when a `--fallback-vendors` successor cannot start. Do not treat the spawn as completed. |
+| `3` | The vendor process exited 0, but the run did not finish as a verified `completed` run (for example `partial`, `blocked`, or `failed`), and a `blocker.raised` event with code `spawn.incomplete-result` is recorded. Also returned when a `--fallback-vendors` successor cannot start. Do not treat the spawn as completed. The reasons and the path of the result file are printed. |
 | `130` | Interrupted (Ctrl+C or SIGTERM). |
 | other | The vendor process itself failed; its exit code is passed through. |
 
@@ -638,11 +638,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project whose run records, memories, and PID files are checked | Current directory |
 
 **Status values:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: the status of the latest run record for that agent in the session. A `running` record whose runner process is gone is reported as `failed`.
+- `running`, `completed`, `partial`, `blocked`, `failed`: the status of the latest run record for that agent in the session. A `running` record whose runner process is gone is reported as `failed`. The short and the long name of a role (`backend`, `backend-engineer`) find the same runs.
 - `stale`: the run is recorded as `completed`, but its evidence no longer validates.
 - `legacy-<status>`, `unverified`, `legacy-completed`: read from an older `result-<agent>.md` file or a temporary status file when no run record exists.
 - `running` / `crashed` from a PID file: the process is alive, or it is gone.
-- `crashed`: no run record, result file, status file, or PID file was found.
+- `not-found`: no run record, result file, status file, or PID file was found.
 
 **Output format:** One line per agent: `{agent-id}:{status}`
 
@@ -1795,7 +1795,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` loads graph-selected context; `begin` starts a run and prints a generated run ID plus claim path; `verify` receives that run ID and executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--` and records its exit code; `finish` receives the run ID and the claim file path. `agent resume <session-id> --dry-run` reports ready and reusable tasks, and `agent resume <session-id> --max-attempts <n>` (default `3`) retries only tasks allowed by the plan. `agent verify` and `agent resume` accept `--project-root <path>` to target another project. See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
+`agent context` loads graph-selected context; `begin` starts a run, prints a generated run ID plus claim path, and warns when it finds no plan for the session in this checkout; `verify` receives that run ID and executes the pinned checks (`--required`), narrows them with `--affected`, or runs the command after `--` and records its exit code; `finish` receives the run ID and the claim file path. `agent resume <session-id> --dry-run` reports ready and reusable tasks, and `agent resume <session-id> --max-attempts <n>` (default `3`) retries only tasks allowed by the plan. `agent verify` and `agent resume` accept `--project-root <path>` to target another project. See [Agent results and resume](../guide/agent-results-and-resume.md) for the plan and claim shape. These commands are for the OMA execution contract; ordinary user work can use `agent spawn` or `agent review` instead.
 
 ### memory
 

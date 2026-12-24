@@ -11,6 +11,7 @@ import {
   loadInlineUserModels,
   ownerToVendor,
 } from "../../platform/model-registry.js";
+import { cursorCommand } from "../../vendors/cursor/command.js";
 
 export type ProbeStatus =
   "accepted" | "rejected" | "auth_required" | "quota_exceeded" | "unknown";
@@ -41,11 +42,13 @@ function buildPingCommand(cli: string, cliModel: string): CliArgs | null {
       return { bin: "codex", args: ["exec", "-m", cliModel, "ping"] };
     case "qwen":
       return { bin: "qwen", args: ["-p", "ping", "-m", cliModel] };
-    case "cursor":
+    case "cursor": {
+      const { command, args } = cursorCommand();
       return {
-        bin: "cursor",
-        args: ["agent", "-p", "--yolo", "--trust", "--model", cliModel, "ping"],
+        bin: command,
+        args: [...args, "-p", "--yolo", "--trust", "--model", cliModel, "ping"],
       };
+    }
     default:
       return null;
   }

@@ -6,7 +6,7 @@
  * Creates a fresh worktree + branch per spawn so parallel agents do not
  * step on each other's working tree. Cleanup is intentionally manual:
  * after the agent exits we surface the path + branch and let the user
- * merge or discard via the regular git/scm workflow. Auto-merge is
+ * commit and merge, or discard, via the regular git/scm workflow. Auto-merge is
  * out of scope because it would re-introduce the LLM-judgment failure
  * mode that `oma verify` was built to avoid.
  *
@@ -82,16 +82,18 @@ export function createWorktree(
 }
 
 /**
- * Format a one-line summary the spawner can print after the child exits.
+ * What the spawner prints after the child exits. Agents leave their work
+ * uncommitted, so a merge of the branch alone brings nothing.
  * Intentionally does NOT remove the worktree; the user merges or discards.
  */
 export function formatWorktreeSummary(handle: WorktreeHandle): string {
-  return (
-    `worktree: ${handle.path}\n` +
-    `branch: ${handle.branch} (from ${handle.base})\n` +
-    `merge:  git -C ${JSON.stringify(handle.path)} log --oneline; ` +
-    `git merge ${handle.branch}\n` +
-    `discard: git worktree remove ${JSON.stringify(handle.path)} --force && ` +
-    `git branch -D ${handle.branch}`
-  );
+  const worktree = JSON.stringify(handle.path);
+  return [
+    `worktree: ${handle.path}`,
+    `branch: ${handle.branch} (from ${handle.base})`,
+    `review: git -C ${worktree} status --short`,
+    `commit: git -C ${worktree} add <the task's files> && git -C ${worktree} commit`,
+    `merge (after the commit): git merge ${handle.branch}`,
+    `discard (loses uncommitted work): git worktree remove ${worktree} --force && git branch -D ${handle.branch}`,
+  ].join("\n");
 }

@@ -302,7 +302,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (нет) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (нет; промпт передаётся позиционно) |
-| cursor | `cursor-agent` | зависит от вендора | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | зависит от вендора | `-p` |
 | opencode | `opencode` | зависит от вендора | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | зависит от вендора | `-p` |
@@ -332,9 +332,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | Статус | Значение |
@@ -345,7 +347,8 @@ flowchart TD
 | `legacy-<status>` | Зарегистрированного запуска нет; `result-{agent}.md` содержит заголовок `## Status: <status>` |
 | `unverified` | Зарегистрированного запуска нет; в `result-{agent}.md` нет заголовка статуса |
 | `legacy-completed` | Нет ни запуска, ни файла результата; файл `.status` сессии содержит `completed` (любое другое значение печатается как есть) |
-| `crashed` | Ничего не найдено, либо устаревший PID-файл указывает на завершившийся процесс |
+| `crashed` | Устаревший PID-файл указывает на завершившийся процесс |
+| `not-found` | Нет ни запуска, ни файла результата, ни файла статуса, ни PID-файла |
 
 О том, как записываются запуски, см. [Результаты агентов и возобновление](../guide/agent-results-and-resume.md).
 

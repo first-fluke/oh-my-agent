@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | 재시도를 앞선 근거 기반 실행에 연결합니다. |
 | `--fallback-vendors <vendors>` | | 기본 벤더를 실행할 수 없을 때 사용할 쉼표로 구분한 벤더 폴백 순서입니다. |
 | `--task-id <id>` | | 세션 계획의 태스크 ID에 스폰을 연결합니다. |
-| `--isolation <mode>` | | `worktree`는 임시 OMA 워크트리 디렉토리 아래에 새 git 워크트리를 만듭니다. 검토와 머지/폐기를 위해 워크트리를 유지합니다. |
+| `--isolation <mode>` | | `worktree`는 임시 OMA 워크트리 디렉토리 아래에 새 git 워크트리를 만듭니다. 에이전트의 변경은 커밋되지 않은 채로 워크트리에 남으므로, 검토한 뒤 커밋하고 머지하거나 폐기할 수 있습니다. |
 | `--read-only` | | 스폰된 에이전트를 비파괴 도구만 사용하도록 제한합니다. |
 
 ### 예제
@@ -184,7 +184,7 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 oma agent status <session-id> <agent-id>
 ```
 
-특정 에이전트의 현재 상태를 반환합니다. 실행 중 / 완료 / 실패 상태와 함께 턴 수와 마지막 활동을 보여줍니다.
+`{agent-id}:{status}`를 출력합니다. 예: `backend:running`.
 
 ---
 

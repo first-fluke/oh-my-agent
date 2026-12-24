@@ -302,7 +302,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (aucun) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (aucun ; le prompt est positionnel) |
-| cursor | `cursor-agent` | propre au fournisseur | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | propre au fournisseur | `-p` |
 | opencode | `opencode` | propre au fournisseur | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | propre au fournisseur | `-p` |
@@ -332,9 +332,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | État | Signification |
@@ -345,7 +347,8 @@ flowchart TD
 | `legacy-<status>` | Aucune exécution enregistrée ; `result-{agent}.md` contient un en-tête `## Status: <status>` |
 | `unverified` | Aucune exécution enregistrée ; `result-{agent}.md` n’a pas d’en-tête d’état |
 | `legacy-completed` | Aucune exécution ni fichier de résultat ; le fichier `.status` de la session indique `completed` (toute autre valeur est affichée telle quelle) |
-| `crashed` | Rien n’a été trouvé, ou l’ancien fichier PID pointe vers un processus arrêté |
+| `crashed` | L’ancien fichier PID pointe vers un processus arrêté |
+| `not-found` | Aucune exécution, aucun fichier de résultat, d’état ou PID |
 
 Consultez [Résultats d’agents et reprise](../guide/agent-results-and-resume.md) pour savoir comment les exécutions sont enregistrées.
 
