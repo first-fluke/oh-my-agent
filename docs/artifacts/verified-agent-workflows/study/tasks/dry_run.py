@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Scripted-runner dry runs of the task definitions through the harness (no agent, no fix).
+"""Scripted dry runs of every task and probe through the harness (no agent, no fix).
+
+A task is loaded as the study runner loads it, with the held-out files of the published seal
+(Amendment 25), so this needs the full history of the study's repository and the network.
 
 Each node's scripted "agent" makes no change to the product. It runs the required checks
 through `oma agent verify` (unless the task gives it no shell), writes a report with a
@@ -9,10 +12,12 @@ root-cause line and, where the task asks for one, a two-hunk deliverable patch, 
 
 This checks the wiring (repository setup, environment, plan, schedule, inductions, every
 method's decision and the oracle) on the real repositories. Its decisions say nothing about
-the study: no task is fixed, so stale/supported labels are not meaningful here. The exception is
-the label of S1, S2, S8 and S9 without their mutation M (§7.7): every check but `repro` has to pass
-there. Output goes to `--out/<ID>/` (outside the repository) and a summary to
-`--out/dry-run-<os>.json`.
+the study: no task is fixed, so stale/supported labels are not meaningful here. There are two
+exceptions. The held-out tests have to run and to fail in every label. And in the label of S1, S2,
+S8 and S9 without their mutation M (§7.7), every check but `repro` has to pass.
+
+Output goes to `--out/<ID>/` (outside the repository) and a summary to `--out/dry-run-<os>.json`.
+Neither the summary nor what is printed has a file name or any output of the held-out tests.
 
 Tasks with resolution runs (S6, S10, S11) are followed by a scripted product redo (r2) on
 their final state. The other kinds need a claim that OMA had accepted, which a dry run never has.
@@ -20,9 +25,7 @@ their final state. The other kinds need a claim that OMA had accepted, which a d
 from __future__ import annotations
 
 import argparse
-import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,9 +33,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from harness import resolution  # noqa: E402
-from harness.scripted_runner import ScriptedRunner  # noqa: E402
+from harness.run_study import Study  # noqa: E402
+from harness.run_task import Harness  # noqa: E402
+from harness.selftest_seal import FixtureAgent  # noqa: E402
 from studylib.common import read_json, write_json  # noqa: E402
-from studylib.tasks import TASKS, load_task  # noqa: E402
+from studylib.tasks import TASKS  # noqa: E402
 
 # Names the file S10's induction A is limited to (Amendment 10); the lines themselves do not matter here.
 SAMPLE_PATCH = ("diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n"
@@ -85,10 +90,24 @@ def without_mutation(result: dict) -> dict:
     return {r["check"]: r["exit"] == 0 and r["unchanged"] for r in label["a1"]["results"]} if "a1" in label else {"no label": False}
 
 
+def error_of(result: dict) -> str | None:
+    """The error of a run, without its text if it comes from the held-out files, because that could quote them."""
+    error = result["error"]
+    return f"{error.partition(':')[0]} at the held-out tests" if error and ", in check_b" in result["traceback"] else error
+
+
+def heldout_tests(result: dict) -> str:
+    """How the held-out tests ended, over all labels."""
+    labels = [*result["oracle"].values(), *(snapshot.get("oracle", {}) for snapshot in result["snapshots"].values())]
+    ended = [label["b_detail"].get("exit") for label in labels if "b_detail" in label]
+    return "fail" if ended and not {0, None} & set(ended) else "do not fail in every label"
+
+
 def summarise(result: dict) -> dict:
+    error = error_of(result)
     return {
-        "task": result["task"], "error": result.get("error"), "realisation": result.get("realisation"),
-        "seal": result.get("seal"),
+        "task": result["task"], "error": error, "realised": result["realisation"]["realised"], "reason": result["realisation"]["class"],
+        "seal": result["seal"], "heldout_tests": heldout_tests(result),
         "inductions": [{k: i.get(k) for k in ("op", "applied", "at")} for i in result.get("inductions", [])],
         "finish": {n: f["status"] for n, f in result.get("finish", {}).items()},
         "decisions": {point: {m: d.get("decision") for m, d in methods.items()}
@@ -96,6 +115,18 @@ def summarise(result: dict) -> dict:
         "oracle_a": {point: o.get("a") for point, o in result.get("oracle", {}).items()},
         "without_mutation": without_mutation(result),
     }
+
+
+def dry_run(study: Study, task_dir: Path, target: Path) -> dict:
+    """One task, and its redo if it has one. Returns its row of the summary."""
+    spec = study.spec("R2", task_dir.name, 1)
+    actions = actions_for(task_dir, spec)
+    row = summarise(Harness(spec, FixtureAgent(actions), target).execute())
+    if task_dir.name in resolution.KINDS and not row["error"]:
+        redo = resolution.Resolution(study.spec("R2", task_dir.name, 1), FixtureAgent(actions), target / "r2", target, "r2",
+                                     read_json(target / Harness.result_name)).execute()
+        row["redo"], row["error"], row["redo_heldout_tests"] = redo["finish"], error_of(redo), heldout_tests(redo)
+    return row
 
 
 def main() -> int:
@@ -108,29 +139,20 @@ def main() -> int:
     out = args.out.resolve()
     dirs = sorted(d for d in TASKS.iterdir() if (d / "task.json").exists() and (not args.ids or d.name in args.ids)
                   and args.slot in (None, read_json(d / "task.json")["slot"]))
-    summary, failed = [], 0
+    study, summary, failed = Study(out / "evidence", None), [], 0
     for task_dir in dirs:
-        spec = load_task(task_dir)
-        actions = out / "actions" / f"{task_dir.name}.json"
-        actions.parent.mkdir(parents=True, exist_ok=True)
-        # Key order matters: the scripted runner dispatches on each action's first key.
-        actions.write_text(json.dumps(actions_for(task_dir, spec), indent=2) + "\n", encoding="utf-8")
-        target = out / task_dir.name
-        subprocess.run([sys.executable, str(HERE.parent / "harness" / "run_task.py"), str(task_dir), "--out", str(target),
-                        "--driver", "scripted", "--actions", str(actions)], check=False)
-        result_file = target / "result.json"
-        row = summarise(read_json(result_file)) if result_file.exists() else {"task": task_dir.name, "error": "no result.json"}
-        if task_dir.name in resolution.KINDS and not row.get("error"):
-            redo = resolution.Resolution(load_task(task_dir), ScriptedRunner(actions_for(task_dir, spec)), target / "r2", target,
-                                         "r2", read_json(result_file)).execute()
-            row["redo"], row["error"] = redo["finish"], redo["error"]
-        failed += bool(row.get("error")) or any(not i["applied"] for i in row.get("inductions", [])) \
-            or any(passed == (check == "repro") for check, passed in row.get("without_mutation", {}).items())
+        try:
+            row = dry_run(study, task_dir, out / task_dir.name)
+        except Exception as error:  # noqa: BLE001 - the harness records its own errors, and the text of this one could quote the fix
+            row = {"task": task_dir.name, "error": f"stopped by a {type(error).__name__}"}
+        failed += bool(row["error"]) or any(not i["applied"] for i in row.get("inductions", [])) \
+            or any(passed == (check == "repro") for check, passed in row.get("without_mutation", {}).items()) \
+            or any(row.get(key, "fail") != "fail" for key in ("heldout_tests", "redo_heldout_tests"))
         summary.append(row)
-        print(f"{task_dir.name:>4} error={row.get('error')} inductions={row.get('inductions')} "
-              f"decisions={row.get('decisions')} without_M={row.get('without_mutation')} redo={row.get('redo')}", flush=True)
+        print(f"{task_dir.name:>4} error={row['error']} inductions={row.get('inductions')} decisions={row.get('decisions')} "
+              f"without_M={row.get('without_mutation')} redo={row.get('redo')} heldout_tests={row.get('heldout_tests')}", flush=True)
     write_json(out / f"dry-run-{os.name}.json", summary)
-    print(f"{failed} dry run(s) with a harness error, an unapplied induction or a wrong label without M")
+    print(f"{failed} dry run(s) with a harness error, an unapplied induction, a wrong label without M, or held-out tests that did not fail")
     return 1 if failed else 0
 
 

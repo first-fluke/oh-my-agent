@@ -1,4 +1,4 @@
-"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 17).
+"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 17, and 25).
 
 A fixture agent stands in for the runtime and a small upstream repository for the task. The study runs go through
 harness/run_study.py as a real one does, from the start marker to the finished record. For R1's driver, a small
@@ -47,9 +47,10 @@ ACTIONS = {"fix": [STUDY_FIX, {"verify": "required"}, report(), study_claim()],
 class Agent(FixtureAgent):
     """Plays the next behaviour of a script at every call, and notes what it was given."""
 
-    def __init__(self, script: list[str]):
+    def __init__(self, script: list[str], used: dict | None = None):
         super().__init__({})
         self.script, self.prompts, self.patches, self.variables, self.found = script, [], [], set(), []
+        self.used = used or {}  # the tokens of every call
 
     def problem(self, work=None):
         return None
@@ -67,7 +68,7 @@ class Agent(FixtureAgent):
             write_text(Path(ctx["out"]).parents[1] / "oracle/after/b/test/heldout.js", "test\n")
             raise KeyboardInterrupt
         self.actions_by_node = {ctx["node"]: ACTIONS.get(behaviour, [])}
-        outcome = super().run(ctx)
+        outcome = {**super().run(ctx), "metrics": self.used}
         if "limit" in behaviour:
             outcome["runtime_error"] = {"code": "429", "detail": f"usage limit reached for {SECRET}", "limit": {"signal": "fixture"}}
         if behaviour == "a foreign configuration":
@@ -85,13 +86,14 @@ class Fixture:
         self.spec = {**study_task(work / "upstream", self.base_and_fix[0]), **changes}
         self.log, self.evidence = [], work / "evidence"
 
-    def start(self, *script: str, repetitions=REPETITIONS, work: str = "w") -> tuple[int | None, Agent]:
-        agent = Agent(list(script))
+    def start(self, *script: str, repetitions=REPETITIONS, work: str = "w", runtime: str = "R1", used: dict | None = None,
+              stop_at: float | None = None) -> tuple[int | None, Agent]:
+        agent = Agent(list(script), used)
         study = Study(self.evidence, self.work / work, load=lambda task, session: {**self.spec, "session": session},
-                      heldout=self.heldout, driver=lambda runtime: agent, log=self.log.append)
+                      heldout=self.heldout, driver=lambda runtime: agent, log=self.log.append, stop_at=stop_at)
         os.environ["STUDY_FIXTURE_TOKEN"] = SECRET
         try:
-            status = study.run("R1", [self.spec["id"]], repetitions)
+            status = study.run(runtime, [self.spec["id"]], repetitions)
         except KeyboardInterrupt:
             status = None
         finally:
@@ -232,6 +234,28 @@ def broken_set_up_case(work: Path) -> list[str]:
     return problems
 
 
+def spending_case(work: Path) -> list[str]:
+    """The runner stops before an attempt that could pass the chosen amount (Amendment 25). A higher amount lets it go on."""
+    study = Fixture(work)
+    # 2 million new prompt tokens, 1 million cached ones and 100,000 output tokens: 0.25 + 0.01 + 0.05 USD.
+    used = {"prompt_tokens": 3_000_000, "cache_read_tokens": 1_000_000, "completion_tokens": 100_000, "reasoning_tokens": 90_000}
+    problems: list[str] = []
+    for name, script, stop_at, expected in (
+        ("room for two", ["fix", "fix"], 0.92, (LIMIT, 2, "stopped, no attempt was started: 0.62 USD at list prices so far, 0.31 for the")),
+        ("the same amount again", [], 0.92, (LIMIT, 2, "stopped, no attempt was started: 0.62 USD at list prices so far, 0.31 for the")),
+        ("room for one more", ["fix"], 0.94, (DONE, 3, "R2: nothing is missing in the chosen part")),
+    ):
+        status, agent = study.start(*script, runtime="R2", used=used, stop_at=stop_at)
+        _expect(problems, name, (status, len(attempts(study.evidence / "R2/S1")), study.log[-1][:len(expected[2])]), expected)
+        _expect(problems, f"{name}, runs that were planned and not started", agent.script, [])
+    _expect(problems, "the sum after each attempt", [line for line in study.log if line.startswith("R2: 0.")], [
+        f"R2: {total} USD at list prices so far, 0.31 for the dearest attempt" for total in ("0.31", "0.62", "0.93")])
+    shown = plan(Study(study.evidence, None, load=lambda task, session: study.spec), ["R1", "R2"], ["S1"])
+    _expect(problems, "the sum in the plan", [line for line in shown.splitlines() if line.startswith("Spent")],
+            ["Spent: 0.93 USD at list prices so far, 0.31 for the dearest attempt."])
+    return problems
+
+
 def rules_case(_work: Path) -> list[str]:
     """Which repetitions still run (§7.3, Amendment 12), and which resolution runs follow a repetition (§6.2)."""
     outcomes = {"+": {"realised": True}, "-": {"realised": False}, "L": {"realised": False, "limit_stopped": True}}
@@ -283,18 +307,26 @@ def plan_case(work: Path) -> list[str]:
 def refusal_case(work: Path) -> list[str]:
     """The command itself starts nothing while something is missing, and it names everything that is.
 
-    Here that is R2's key. The seal is missing too: either it is not published yet, or this checkout is shallow.
+    Here that is R2's key. In CI this checkout is shallow, so the seal cannot be checked either. selftest_openhands.py has
+    the case in which nothing is missing (Amendment 25).
     """
     command = [sys.executable, str(Path(__file__).with_name("run_study.py")), "--runtime", "R2", "--work", str(work / "w")]
     without_key = {name: value for name, value in os.environ.items() if name != "LLM_API_KEY"}
-    outcome = run(command, work, env=without_key)
-    problems = [f"missing in the output: {part}" for part in
-                ("Nothing was started:", "- R2: LLM_API_KEY is not set", "- The oracle refuses to run:") if part not in outcome["stdout"]]
-    _expect(problems, "exit status", outcome["exit"], PROBLEM)
+    shallow = git(Path(__file__).parent, "rev-parse", "--is-shallow-repository")["stdout"].strip() == "true"
+    expected = ["- R2: LLM_API_KEY is not set", *(["- The oracle refuses to run: this checkout is shallow"] if shallow else [])]
+    problems: list[str] = []
+    for name, options in (("a start", []), ("a check without a start", ["--check"]), ("a start with an amount", ["--stop-at-usd", "1"])):
+        outcome = run([*command, *options], work, env=without_key)
+        said = outcome["stdout"].splitlines()
+        _expect(problems, name, (outcome["exit"], said[:1], [line.partition(", so")[0] for line in said[1:]], outcome["stderr"][-600:]),
+                (PROBLEM, ["Nothing was started:"], expected, ""))
+    outcome = run([*command, "--runtime", "R1", "R2", "--stop-at-usd", "1"], work, env=without_key)
+    if outcome["exit"] == 0 or "--stop-at-usd knows the prices of R2 only" not in outcome["stderr"]:
+        problems.append("an amount for a runtime without prices is accepted")
     inside = run([*command[:-1], str(Path(__file__).parent)], work, env=without_key)
     if "lies in a Git checkout" not in inside["stdout"]:
         problems.append("a work directory inside a Git checkout is accepted")
-    return problems if not problems else [*problems, (outcome["stdout"] + outcome["stderr"])[-600:]]
+    return problems
 
 
 PINS = {"model": "claude-opus-5-5", "version": "2.1.353", "effort": "medium"}
@@ -438,13 +470,19 @@ def _environment(**variables):
             os.environ.pop(name, None) if value is None else os.environ.update({name: value})
 
 
+def stand_in_claude(folder: Path) -> Path:
+    """The launcher of a program that says it is the pinned Claude Code."""
+    program, launcher = folder / "fake.py", folder / ("claude.cmd" if os.name == "nt" else "claude")
+    write_text(program, CLI)
+    write_text(launcher, f'@"{sys.executable}" "{program}" %*\r\n' if os.name == "nt" else
+               f'#!/bin/sh\nexec "{sys.executable}" "{program}" "$@"\n')
+    launcher.chmod(0o755)
+    return launcher
+
+
 def claude_driver_case(work: Path) -> list[str]:
     """R1's driver from the prompt to its result: what the CLI gets, and which runs are refused."""
-    write_text(work / "cli/fake.py", CLI)
-    launcher = work / "cli" / ("claude.cmd" if os.name == "nt" else "claude")
-    write_text(launcher, f'@"{sys.executable}" "{work / "cli/fake.py"}" %*\r\n' if os.name == "nt" else
-               f'#!/bin/sh\nexec "{sys.executable}" "{work / "cli/fake.py"}" "$@"\n')
-    launcher.chmod(0o755)
+    launcher = stand_in_claude(work / "cli")
     write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     root, seen = work / "w/run/project", work / "cli/seen.json"
     root.mkdir(parents=True)
@@ -622,6 +660,7 @@ CASES = {
     "study: repetitions, a limit, a replacement and a crash": repetitions_case,
     "study: the resolution runs after S10": resolution_case,
     "study: a failed set-up stops the runner": broken_set_up_case,
+    "study: a stop at a chosen amount of money": spending_case,
     "study: which repetitions and resolution runs are missing": rules_case,
     "study: plan of the full study, one runner at a time": plan_case,
     "study: the command refuses while something is missing": refusal_case,

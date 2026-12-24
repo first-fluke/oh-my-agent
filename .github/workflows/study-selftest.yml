@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: "Run every task and probe through the harness with a scripted runner (no agent, no fix)"
+        description: "Run every task and probe through the harness with the published seal and a scripted runner (no agent, no fix)"
         type: boolean
         default: false
       contracts:
@@ -123,6 +123,8 @@ jobs:
 
   # R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendments 14 and 15): no model is called and
   # no key is needed. The CLI is installed as on mini-win, with the lock of its release as constraints.
+  # The job also asks the study runner whether the study could start (Amendment 25). As on mini-win, that
+  # takes a full clone: the seal rests on the order of commits.
   openhands:
     name: openhands (${{ matrix.os }})
     if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none') }}
@@ -139,6 +141,8 @@ jobs:
       LOCK: https://raw.githubusercontent.com/OpenHands/OpenHands-CLI/2963442dacc7cea44e39b7c4e73724295c853465 # tag 1.16.0
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
@@ -158,7 +162,7 @@ jobs:
           export UV_TOOL_DIR="$RUNNER_TEMP/openhands/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/openhands/bin"
           uv tool install openhands==1.16.0 --python 3.12 --constraints constraints.txt
           python -c "import os, shutil; print('STUDY_OPENHANDS=' + shutil.which('openhands', path=os.environ['UV_TOOL_BIN_DIR']))" >> "$GITHUB_ENV"
-      - name: Isolation, model settings and API errors of R2 (the real CLI, a stand-in endpoint)
+      - name: Whether the study could start; isolation, model settings and API errors of R2 (the real CLI, a stand-in endpoint)
         run: python "$STUDY/harness/selftest_openhands.py" --out "$RUNNER_TEMP/study-openhands"
       - name: Upload the recordings (not evidence)
         if: always()
@@ -448,8 +452,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Every task and probe through the whole harness on its real repository, with a scripted runner in
-  # place of the agent (tasks/dry_run.py). Nothing is fixed, so the decisions say nothing about the study.
+  # Every task and probe through the whole harness on its real repository and with the published seal, as in
+  # a study run, with a scripted runner in place of the agent (tasks/dry_run.py, DESIGN.md Amendment 25).
+  # Nothing is fixed, so the decisions say nothing about the study.
   dry-run:
     name: dry-run (${{ matrix.os }}, ${{ matrix.slot }})
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -465,6 +470,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the seal rests on the order of commits
       - uses: actions/setup-node@v7
         with:
           node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)

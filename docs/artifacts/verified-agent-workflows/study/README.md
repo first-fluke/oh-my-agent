@@ -9,15 +9,16 @@
 |---|---|
 | `tasks/select/` | Metadata-only change selection (`select.py list/assign`) and the fail-before/pass-after check (`verify_candidates.py`). Run only by the manual `selection` job of `.github/workflows/study-selftest.yml`, after the freeze (first amendment). `heldout_files.py` holds the held-out files rule and its check on the 16 tasks (manual `heldout` job, Amendment 11). |
 | `harness/run_task.py` | One task end to end: begin, agent, claim-time snapshot, induction, finish, D1/D2 decisions of all four methods, oracle labels. |
-| `harness/run_study.py` | The study: repetitions, replacements, resume, limits, records, plan mode (Amendment 12). See below. |
+| `harness/run_study.py` | The study: repetitions, replacements, resume, limits, records, plan mode (Amendment 12), a check without a start and a stop at a chosen amount (Amendment 25). See below. |
 | `harness/resolution.py` | The resolution runs after S6, S10 and S11 (DESIGN.md §6.2). |
 | `tasks/contracts_on_fixes.py` | Whether the 16 contracts pass on the upstream fixes (Amendment 19). It ran once, from `main`, in the manual job `contracts` with the input `fixes`; Amendment 20 has the result. With the input `rehearsal` it takes the same steps without any fix. |
 | `tasks/trial_fixes.py`, `tasks/trial/` | A trial fix for each of the five tasks whose contract does not accept the upstream fix, and the script that runs it on that contract and on upstream's tests (Amendment 21). It ran once, from `main`, in the manual job `contracts` with the input `trial`; Amendment 22 has the result. With the input `trial-rehearsal` it takes known tests in place of upstream's. No agent of the study gets these fixes. |
 | `tasks/open_heldout.py` | The held-out files of S2, S6 and S9 and what they print on the trial fixes, encrypted for the one session that was to repair these three contracts (Amendment 23). It ran once, in the manual job `open-heldout`, which starts only from the branch of that change; Amendment 24 has the result. With the input `open-rehearsal` it takes known tests in place of upstream's. |
+| `tasks/dry_run.py` | Every task and probe through the whole harness with a script in place of the agent, in the manual job `dry-run`. Since Amendment 25 it uses the published seal, as a study run does. |
 | `tasks/installed_versions.py` | Whether an installed copy of a task's own package is newer than the task's base (Amendment 12). `tasks/verify_tasks.py` runs it in CI, the harness in every study run. |
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4), and taking M back for one more label (§7.7). |
-| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17) and for the decisions on the claim-time snapshots (Amendment 18). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16). Output goes to a temp directory, never to `evidence/`. |
+| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17) and for the decisions on the claim-time snapshots (Amendment 18). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16), and it asks the runner whether the study could start (Amendment 25). Output goes to a temp directory, never to `evidence/`. |
 | `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Both ran on mini-win (native Windows) with the set-up of Amendment 16, in the second smoke test (Amendment 17). What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. |
@@ -28,17 +29,23 @@ Nothing here is run on a developer laptop; the `Study self-test` workflow runs i
 
 ## Running the study
 
-On the machine with the agents (DESIGN.md §2.4), from a full clone (`git fetch --unshallow`) with the sealed manifest published:
+On the machine with the agents (DESIGN.md §2.4), from a full clone (`git fetch --unshallow`). A shallow one does not show that the contracts came before the sealed manifest, so the runner refuses it.
 
 ```bash
 export STUDY_OMA='["node", "<prefix>/node_modules/oh-my-agent/bin/cli.js"]'   # oh-my-agent@27.6.1
 python harness/run_study.py --plan                                            # what is missing, with an estimate
-python harness/run_study.py --runtime R1 --work <short path outside of any Git checkout>
+python harness/run_study.py --check --runtime R1 --work <path>                # whether it could start, without a start
+python harness/run_study.py --runtime R1 --work <path>                        # a short path outside of any Git checkout
 ```
 
 - `--runtime`, `--task` and `--repetition` choose a part. The same command goes on after a stop.
+- `--check` asks what a start asks, and it also fetches the held-out files of every chosen task. It calls no model (Amendment 25).
+- `--stop-at-usd N`, for R2 only: the runner adds up what the records of R2 cost at OpenAI's list prices. It stops before the next attempt if that one, as dear as the dearest so far, could bring the sum above N USD. The same command with a higher N goes on (Amendment 25).
+  - The sum is in the output after every attempt. `--plan` shows it at any time, also from a second terminal.
+  - It is an upper bound, with two exceptions. An attempt that was cut off has no tokens in its record, and a prompt of more than 272,000 tokens has a higher price.
+  - The runner looks only between two attempts. What ends a run under way is a hard spend limit at OpenAI. The API then answers with HTTP 429, and the runner stops as at every limit.
 - Keep the path of `--work` below 50 characters. Long paths are off on mini-win, and the repositories need up to about 200 characters below it. The directory must also lie outside of any Git checkout, because an agent reads instruction files from the directories above its project. The runner checks only the second point (Amendment 17).
-- Exit status 0: nothing is missing in the chosen part. 1: stopped by a problem. 3: stopped by a usage, quota or rate limit, or by a key that the API refused during a run.
+- Exit status 0: nothing is missing in the chosen part. 1: stopped by a problem. 3: stopped by a usage, quota or rate limit, by a key that the API refused during a run, or by `--stop-at-usd`.
 - An agent gets an allowlist of the machine's variables (`studylib/common.py`), not the whole environment. On R2 the agent's shell can read the API key (DESIGN.md §9).
 - R2 needs only `LLM_API_KEY`, an OpenAI API key. Its endpoint, model and effort level are pinned in `harness/drivers/__init__.py` (Amendment 15). Before every attempt the runner reads OpenAI's page of the model and asks the API whether this key may use it. That calls no model.
 - No `.env` file may lie in a directory above the installation of OpenHands, for example in the home directory (Amendment 14).
@@ -47,3 +54,4 @@ python harness/run_study.py --runtime R1 --work <short path outside of any Git c
 - If a version manager such as mise does not trust this clone, start Python by its full path. The runner asks every tool for its version in the `--work` directory, where the agents work, and starts nothing if one does not answer. In a record, `npm` is what the harness and R1 use, and `npm (R2)` is what the agents of R2 get in their own home (Amendment 16).
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.
+- After the last run, commit `evidence/<runtime>/` and the tables. Git ignores this directory, so it takes `git add -f`. `evidence/runner.lock` is only a lock. A clone then has the raw output (`raw.zip`), but the archives that GitHub builds of the repository leave it out (`../.gitattributes`): CI limits their size.

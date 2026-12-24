@@ -15,6 +15,9 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
   project. CI also has PowerShell 7, which OpenHands would prefer, so the test hides it.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
+
+Before all that it asks the study runner whether the real study could start here, for both runtimes and with the published
+seal (Amendment 25). This needs the full history of the study's repository and the network. R1 has a stand-in for its CLI.
 """
 from __future__ import annotations
 
@@ -29,15 +32,16 @@ import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness.drivers import RUNTIMES, openhands  # noqa: E402
 from harness.drivers.base import NOT_PINNED, own_home, own_variables  # noqa: E402
-from harness.run_study import DONE, LIMIT, PROBLEM, Study, attempts  # noqa: E402
+from harness.run_study import DONE, LIMIT, PROBLEM, TASK_IDS, Study, attempts, problems  # noqa: E402
 from harness.selftest_cases import report  # noqa: E402
 from harness.selftest_seal import STUDY_FIX, study_claim  # noqa: E402
-from harness.selftest_study import Fixture  # noqa: E402
+from harness.selftest_study import Fixture, stand_in_claude  # noqa: E402
 from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, run, write_json, write_text  # noqa: E402
 
 KEY = "stand-in-key-of-the-self-test"
@@ -252,6 +256,9 @@ def main() -> int:
     endpoint, machine, page, failed, said = Endpoint(), out / "machine", out / "documentation.md", [], []
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
+    with mock.patch.dict(RUNTIMES["R2"], endpoint=pins["endpoint"], documentation=pins["documentation"]), \
+            mock.patch.dict(os.environ, LLM_API_KEY=KEY, STUDY_CLAUDE=str(stand_in_claude(out / "claude"))):
+        stands_against = problems(list(RUNTIMES), out / "ready", TASK_IDS)
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
     os.environ["PATH"] = os.pathsep.join(folder for folder in os.environ["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
     # GitHub's image has a prepared cache for Windows PowerShell, which this variable names. A run does not get the variable.
@@ -274,6 +281,8 @@ def main() -> int:
             endpoint.steps = work_steps(ctx)
             return super().run(ctx)
 
+    expect(f"and R1 with a stand-in for its CLI: the study could start, and the held-out files of {len(TASK_IDS)} tasks are there",
+           stands_against, [])
     study = Fixture(out / "study")
     runner = Study(study.evidence, out / "w", load=lambda task, session: {**study.spec, "session": session}, heldout=study.heldout,
                    driver=lambda runtime: Scripted(**pins, timeout=600), log=log)
@@ -294,6 +303,8 @@ def main() -> int:
            (endpoint.url, pins["model"], pins["effort"], pins["documented_version"], True))
     expect("the recorded answers, also those to the subagent", (len((raw / "answers.jsonl").read_text().splitlines()), len(list(
         raw.rglob("base_state.json")))), (asked, 2))
+    expect("the tokens of all its requests, also those of the subagent", (metrics["prompt_tokens"], metrics["completion_tokens"]),
+           (100 * asked, 10 * asked))
     expect("API, effort level and tools of its requests", endpoint.asked(), {(RESPONSES, "medium", True)})
     expect("the fields of its requests", endpoint.fields(RESPONSES), [
         "include", "input", "instructions", "max_output_tokens", "model", "parallel_tool_calls", "prompt_cache_key", "reasoning", "store",
