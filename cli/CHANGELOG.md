@@ -1,5 +1,28 @@
 # Changelog
 
+## [28.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.3...cli-v28.1.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **agents:** give agents the tools of the session, and no reviewer an edit tool ([450810e](https://github.com/first-fluke/oh-my-agent/commit/450810ef6129c0cbf0c5cbc3d04081540eb1f25d))
+* **architecture:** stakeholder agents start as Orca workers inside Orca ([53867e5](https://github.com/first-fluke/oh-my-agent/commit/53867e5d56cf142eec004fd192fe344bdf4e0669))
+* **hooks:** let a persistent workflow wait for its workers ([cd77de4](https://github.com/first-fluke/oh-my-agent/commit/cd77de41c26a4564d1ae0374926b53893ba020b6))
+* **link:** link skills and commands into a fresh checkout ([6c20d27](https://github.com/first-fluke/oh-my-agent/commit/6c20d275b537ddca0f6af63ba83105616635b2ec))
+* **observability:** the Collector examples start and collect, and answers contain the files ([d9312fc](https://github.com/first-fluke/oh-my-agent/commit/d9312fcf20c7889185c8ea849333c4df6ccf6c20))
+* **oma-dev-workflow:** hooks from mise.toml install beside OMA's own hook and stay current ([a159da8](https://github.com/first-fluke/oh-my-agent/commit/a159da832a970c8fea199789920ef305b22f640b))
+* **skills:** keep a week's recap in that week and write papers in their language ([8f3bc9e](https://github.com/first-fluke/oh-my-agent/commit/8f3bc9ec5daa5725007866a7a1913178e5ddc0bc))
+* **slide:** keep titles, lists, tables and notes when a PowerPoint file is imported ([276693b](https://github.com/first-fluke/oh-my-agent/commit/276693be793024907c95a9f9ce6113b0f6006391))
+
+
+### Refactoring
+
+* **frontend:** say the proxy.ts and design review advice once ([f0744db](https://github.com/first-fluke/oh-my-agent/commit/f0744dbcd3df54281d680fab5b6310346d3994e3))
+* **mobile:** load only the platform rules of the platform in use ([6d1bed4](https://github.com/first-fluke/oh-my-agent/commit/6d1bed4ebdaccd0e1ed428594d1541b68e8291d0))
+* **qa:** the test-smell guide is short, and --explain says what a smell means ([b9b2e53](https://github.com/first-fluke/oh-my-agent/commit/b9b2e539b985a7a1148fe39d5a5e719ee591e551))
+* **security:** scan results follow a short contract, not a 28 KB schema ([a2b7f8a](https://github.com/first-fluke/oh-my-agent/commit/a2b7f8ae46e5ffc2bfbd69e312d963e1eb2cc5da))
+* **tf-infra:** the Terraform rules stand in SKILL.md only ([73ac2e9](https://github.com/first-fluke/oh-my-agent/commit/73ac2e9de7eab12c36104c7a7b9ec5aa407bf192))
+
 ## [28.1.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.2...cli-v28.1.3) (2026-12-24)
 
 
