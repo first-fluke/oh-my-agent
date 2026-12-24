@@ -35,6 +35,7 @@ OMA использует три расположения: `docs/` для под�
 | `.agents/results/explain/` | HTML-объяснения |
 | `.agents/results/api-contracts/` | Черновики API-контрактов |
 | `.agents/results/plan-{sessionId}.json` | Текущий план задач |
+| `.agents/results/reviews-{sessionId}.json` | Какие ревью `/ultrawork` нужны и почему |
 | `.agents/state/memories/` | Сводки сессий, доски задач, прогресс, уроки и записи экспериментов |
 | Runtime `agent-runs/` | Структурированные квитанции, claim и доказательства проверки |
 | Runtime `agent-plans/` | Замороженные планы выполнения |

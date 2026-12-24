@@ -12,7 +12,7 @@ oh-my-agent adds a repository-owned layer around the agent CLIs your team alread
 OMA is a useful fit when you need one or more of these:
 
 - **Several agent hosts or vendors.** `model_preset: auto` uses the current runtime's native configuration. Fixed and custom presets can route roles to other vendors; `oma agent spawn` handles non-native dispatch.
-- **A repeatable team workflow.** `/oma-mode` takes a goal, picks the route, and has an independent judge check the result, `/work` loads or writes a plan, builds a multi-domain feature in parallel with per-task verification, and reviews it, and `/ultrawork` adds an isolated review at every stage.
+- **A repeatable team workflow.** `/oma-mode` takes a goal, picks the route, and has an independent judge check the result, `/work` loads or writes a plan, builds a multi-domain feature in parallel with per-task verification, and reviews it, and `/ultrawork` adds isolated reviews, as many as the change needs.
 - **Repository-owned instructions.** Skills, workflows, rules, and agent definitions live beside the code. `oma link` projects the selected files into supported vendor formats.
 - **Mechanical checks and durable results.** Agent runs can write structured status and result receipts, while `oma verify agent <agent-type>` and `oma docs verify` provide explicit checks.
 

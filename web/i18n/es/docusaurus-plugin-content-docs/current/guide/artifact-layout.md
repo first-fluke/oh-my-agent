@@ -35,6 +35,7 @@ Usa un índice de documentos del proyecto, como `docs/README.md`, para enlazar l
 | `.agents/results/explain/` | Explicaciones HTML |
 | `.agents/results/api-contracts/` | Borradores de contratos de API |
 | `.agents/results/plan-{sessionId}.json` | Plan de tareas actual |
+| `.agents/results/reviews-{sessionId}.json` | Qué revisiones de `/ultrawork` corresponden y por qué |
 | `.agents/state/memories/` | Resúmenes de sesión, tableros de tareas, progreso, lecciones y registros de experimentos |
 | `agent-runs/` de runtime | Registros de verificación estructurados, declaraciones de resultados y evidencia de verificación |
 | `agent-plans/` de runtime | Planes de ejecución congelados |

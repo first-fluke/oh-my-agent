@@ -35,6 +35,7 @@ Użyj indeksu dokumentów projektu, na przykład `docs/README.md`, aby linkować
 | `.agents/results/explain/` | Wyjaśnienia HTML |
 | `.agents/results/api-contracts/` | Szkice kontraktów API |
 | `.agents/results/plan-{sessionId}.json` | Bieżący plan zadań |
+| `.agents/results/reviews-{sessionId}.json` | Które przeglądy `/ultrawork` są potrzebne i dlaczego |
 | `.agents/state/memories/` | Podsumowania sesji, tablice zadań, postęp, lekcje i rekordy eksperymentów |
 | Runtime `agent-runs/` | Ustrukturyzowane pokwitowania, zgłoszenia i dowody weryfikacji |
 | Runtime `agent-plans/` | Zamrożone plany wykonania |

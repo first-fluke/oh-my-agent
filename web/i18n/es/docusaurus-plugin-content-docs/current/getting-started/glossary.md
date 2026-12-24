@@ -74,7 +74,7 @@ El registro de eventos es el historial de solo anexado de una sesión de OMA, gu
 
 ### Revisión entre contextos (CCR) {#cross-context-review-ccr}
 
-La revisión entre contextos (cross-context review) es la regla según la cual cada paso de revisión de `/ultrawork` se ejecuta en un subagente revisor nuevo y con el contexto aislado. El revisor recibe solo los artefactos que revisa, referenciados por ruta (diff, archivos modificados, plan, salida de las pruebas), más la guía de esa revisión concreta; nunca ve el historial de la sesión principal ni el razonamiento del implementador. Cada revisor escribe un veredicto estructurado que recopila el coordinador de la fase. Consulta [/ultrawork](../core-concepts/workflows.md#ultrawork).
+La revisión entre contextos (cross-context review) es la regla según la cual las revisiones de `/ultrawork` se ejecutan en subagentes revisores nuevos y con el contexto aislado, uno por cada grupo de revisiones. El revisor recibe solo los artefactos que revisa, referenciados por ruta (diff, archivos modificados, plan, salida de las pruebas), más la guía de su grupo; nunca ve el historial de la sesión principal ni el razonamiento del implementador. Cada revisor escribe un veredicto estructurado que recopila el coordinador de la fase. Consulta [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

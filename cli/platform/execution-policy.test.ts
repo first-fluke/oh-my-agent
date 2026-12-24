@@ -132,11 +132,13 @@ describe("shared execution policy", () => {
     expect(ultraworkSpawns.every((line) => line.includes("--task-id"))).toBe(
       true,
     );
-    // The first run of a session freezes its plan, and these reviews change it.
-    const planReviews = ultrawork.match(/^oma agent .*plan-review-.+$/gm) ?? [];
-    expect(planReviews).toHaveLength(4);
+    // The first run of a session freezes its plan, and a review can change the
+    // plan or become due later: none of them runs in the session of the work.
+    const reviewRuns =
+      ultrawork.match(/^\s*oma agent (?:begin|spawn) .+$/gm) ?? [];
+    expect(reviewRuns).toHaveLength(2);
     expect(
-      planReviews.every((line) => line.includes(" {sessionId}-planreview")),
+      reviewRuns.every((line) => line.includes(" {sessionId}-reviews")),
     ).toBe(true);
     expect(work).toContain("report `partial` or `failed`, never `completed`");
     // A gate that passes ends the workflow wherever it stands, so only the last
@@ -236,22 +238,43 @@ describe("shared execution policy", () => {
       );
     }
   });
-  // The prompt of a reviewer names one section, so a step without a guide sends
-  // it nowhere.
-  it("has a guide for each review step of /ultrawork", () => {
+  // A reviewer finds its section by the id of its row, and a program finds in the
+  // record by the same id whether that row was due.
+  it("names the reviews of /ultrawork alike in the table, the guide and the record", () => {
     const read = (file: string) =>
       readFileSync(join(root, ".agents/workflows", file), "utf8");
-    const steps = [
-      ...read("ultrawork.md").matchAll(/^\| [A-Z]* ?\| ([^|]+) \|[^|]*\|$/gm),
-    ].flatMap(([, column = ""]) => column.match(/\d+ [a-z][a-z ]+/g) ?? []);
-    const guides = [
-      ...read("ultrawork/resources/multi-review-protocol.md").matchAll(
-        /^## \d+\. (.+) \(step (\d+)\)$/gm,
-      ),
-    ].map(([, name = "", step]) => `${step} ${name.toLowerCase()}`);
-    const work = ["1 plan", "4 the work", "12 cleanup"];
-    expect(steps).toEqual(expect.arrayContaining(work));
-    expect(guides).toHaveLength(10);
-    expect(steps.filter((step) => !work.includes(step))).toEqual(guides);
+    const ultrawork = read("ultrawork.md");
+    const table = [
+      ...ultrawork.matchAll(/^\| [A-Z]+ \| `([a-z]+)` \| ([a-z, ]+) \|/gm),
+    ].map(([, id = "", reviews = ""]) => ({
+      id,
+      reviews: reviews.split(", "),
+    }));
+    expect(table.flatMap(({ reviews }) => reviews)).toHaveLength(10);
+
+    const [, , ...sections] = read(
+      "ultrawork/resources/multi-review-protocol.md",
+    ).split(/^## /m);
+    expect(
+      sections.map((section) => ({
+        id: section.split("\n", 1)[0],
+        reviews: [...section.matchAll(/^- \*\*(.+?)\*\*:/gm)].map(
+          ([, name = ""]) => name.toLowerCase(),
+        ),
+      })),
+    ).toEqual(table);
+
+    expect(ultrawork).toContain(
+      "its entry is in `.agents/results/reviews-{sessionId}.json`",
+    );
+    const record: Record<string, unknown> = JSON.parse(
+      ultrawork.match(/^```json\n([\s\S]+?)^```$/m)?.[1] ?? "{}",
+    );
+    expect(Object.keys(record)).toEqual(table.map(({ id }) => id));
+    for (const entry of Object.values(record))
+      expect(entry).toEqual({
+        due: expect.any(Boolean),
+        why: expect.any(String),
+      });
   });
 });

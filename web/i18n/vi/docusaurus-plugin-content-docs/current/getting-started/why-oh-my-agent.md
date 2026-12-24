@@ -12,7 +12,7 @@ oh-my-agent bổ sung một lớp do repository sở hữu quanh các CLI agent 
 OMA phù hợp khi bạn cần một hoặc nhiều điều sau:
 
 - **Nhiều host hoặc vendor agent.** `model_preset: auto` dùng cấu hình native của runtime hiện tại. Preset cố định và preset tùy chỉnh có thể định tuyến role tới vendor khác; `oma agent spawn` xử lý dispatch không native.
-- **Workflow team có thể lặp lại.** `/oma-mode` nhận một mục tiêu, chọn route và để một judge độc lập kiểm tra kết quả, `/work` tải hoặc viết plan, build song song một tính năng đa lĩnh vực với xác minh theo từng task rồi review, còn `/ultrawork` thêm một lượt review cô lập ở mọi giai đoạn.
+- **Workflow team có thể lặp lại.** `/oma-mode` nhận một mục tiêu, chọn route và để một judge độc lập kiểm tra kết quả, `/work` tải hoặc viết plan, build song song một tính năng đa lĩnh vực với xác minh theo từng task rồi review, còn `/ultrawork` thêm các lượt review cô lập, chỉ những lượt mà thay đổi cần.
 - **Instruction do repository sở hữu.** Skill, workflow, rule và định nghĩa agent nằm cạnh mã nguồn. `oma link` chiếu các tệp đã chọn sang định dạng của vendor được hỗ trợ.
 - **Kiểm tra cơ học và kết quả bền vững.** Lần chạy agent có thể ghi receipt status và result có cấu trúc, còn `oma verify agent <agent-type>` và `oma docs verify` cung cấp các kiểm tra rõ ràng.
 

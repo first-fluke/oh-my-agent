@@ -74,7 +74,7 @@ Event log là bản ghi chỉ-nối-thêm (append-only) của một session OMA,
 
 ### Cross-context review (CCR) {#cross-context-review-ccr}
 
-Cross-context review là quy tắc yêu cầu mỗi bước review trong `/ultrawork` chạy trong một subagent reviewer mới, cô lập context. Reviewer chỉ nhận các artifact cần review, được tham chiếu bằng path (diff, file đã thay đổi, plan, output test), cùng hướng dẫn của riêng lần review đó; reviewer không bao giờ thấy lịch sử của session chính hoặc lập luận của người triển khai. Mỗi reviewer ghi một verdict có cấu trúc để coordinator của phase thu thập. Xem [/ultrawork](../core-concepts/workflows.md#ultrawork).
+Cross-context review là quy tắc yêu cầu các review trong `/ultrawork` chạy trong những subagent reviewer mới, cô lập context, mỗi nhóm review một subagent. Reviewer chỉ nhận các artifact cần review, được tham chiếu bằng path (diff, file đã thay đổi, plan, output test), cùng hướng dẫn của nhóm mình; reviewer không bao giờ thấy lịch sử của session chính hoặc lập luận của người triển khai. Mỗi reviewer ghi một verdict có cấu trúc để coordinator của phase thu thập. Xem [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

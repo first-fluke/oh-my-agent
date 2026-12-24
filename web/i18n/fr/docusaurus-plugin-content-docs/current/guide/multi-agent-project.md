@@ -184,7 +184,7 @@ Les contrats d'API sont le mécanisme de synchronisation entre les agents. La r�
 
 4. **Les violations de contrat sont détectées avant la fusion.** L'étape 4 de `/work` utilise le fournisseur d'intelligence du code configuré pour vérifier l'alignement des contrats d'API entre agents.
 
-5. **La revue QA vérifie le respect des contrats.** La revue d'alignement de l'agent QA (étape 5 d'ultrawork) compare explicitement l'implémentation au plan, y compris les contrats d'API.
+5. **La revue QA vérifie le respect des contrats.** La revue d'alignement de l'agent QA (phase VERIFY d'ultrawork) compare explicitement l'implémentation au plan, y compris les contrats d'API.
 
 Sans contrats, un agent backend peut renvoyer `{ "user_id": 1 }` alors que l'agent frontend consomme `{ "userId": 1 }`. La règle contract-first évite cette classe de bug d'intégration.
 
@@ -275,7 +275,7 @@ Une fois que tous les agents ont terminé leurs tâches individuelles, l'intégr
 
 5. **Alignement du schéma de base de données :** si l'agent de base de données crée des migrations, les modèles ORM du backend doivent correspondre exactement au schéma.
 
-La revue d'alignement de l'agent QA (étape 5 d'ultrawork, étape 6 de work) effectue cette validation inter-domaines de façon systématique.
+La revue d'alignement de l'agent QA (phase VERIFY d'ultrawork, étape 6 de work) effectue cette validation inter-domaines de façon systématique.
 
 ---
 

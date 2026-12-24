@@ -15,7 +15,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | 自主模式：说出目标，它会选定路由、运行，并持续到目标达成 | 是 |
 | [`/work`](#work) | 一次运行完成跨多个领域的构建：加载计划或由 PM 编写计划，并行实现并逐任务检查，QA 审查，修复循环 | 是 |
-| [`/ultrawork`](#ultrawork) | 包含 10 个隔离审查步骤的 5 阶段质量工作流 | 是 |
+| [`/ultrawork`](#ultrawork) | 5 阶段质量工作流，最多 10 次隔离审查，只做变更需要的审查 | 是 |
 | [`/plan`](#plan) | PM 任务分解，包含依赖关系和 API 契约 | 否 |
 | [`/brainstorm`](#brainstorm) | 规划前以设计为先的创意探索 | 否 |
 | [`/architecture`](#architecture) | 架构决策、评审和 ADR | 否 |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**说明**：以质量为核心的工作流：在 `/work` 的基础上增加十次隔离审查。包含 5 个阶段、15 个步骤。每个阶段都有必须通过才能继续的关卡。
+**说明**：以质量为核心的工作流：在 `/work` 的基础上增加最多十次隔离审查，只做变更需要的审查。包含 5 个阶段。每个阶段都有必须通过才能继续的关卡。
 
 **持久化：** 是。状态文件：`.agents/state/ultrawork-state-{sessionId}.json`。
 
@@ -146,20 +146,21 @@ flowchart TD
 |------|-------|
 | 显式（持久） | "ultrawork"、"ulw"、"울트라워크" |
 
-**阶段和步骤：**
+**阶段和审查：**
 
-| 阶段 | 步骤 | 智能体 | 审查视角 |
-|------|------|-------|---------|
-| **PLAN** | 1-3 | PM 智能体（编写者，步骤 1）+ CCR 审查者（步骤 2-3） | 完整性、过度工程/简洁性 |
-| **IMPL** | 4 | 开发智能体（启动） | 实现 |
-| **VERIFY** | 5-7 | CCR 审查者 | 对齐性、安全性（OWASP）、回归预防 |
-| **REFINE** | 8-12 | 重构智能体（步骤 8、10、12）+ CCR 审查者（步骤 9、11） | 文件拆分、复用性、级联影响、一致性、死代码 |
-| **SHIP** | 13-15 | CCR 审查者 | 代码质量（lint/覆盖率）、UX 流程、部署就绪 |
+| 阶段 | 审查 | 何时需要 |
+|---|---|---|
+| **PLAN** | 完整性、简洁性 | 计划中的工作任务不止一个 |
+| **IMPL** | 无；开发智能体并行工作 | – |
+| **VERIFY** | 对齐性、安全性（OWASP）、回归 | 始终 |
+| **REFINE** | 复用性、一致性、质量（lint、类型、覆盖率）；随后由重构智能体清理 | 变更超过 50 行 |
+| **SHIP** | 用户流程 | 变更涉及用户看到的界面、路由或文案 |
+| **SHIP** | 发布 | 变更涉及迁移、密钥或部署 |
 
-每个审查步骤都由各自的全新上下文审查子智能体执行（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。PM 智能体不会在流程内审查自己的计划。审查者自己不运行检查。每个阶段开始前，会话会把审查者需要的内容运行一次（先是测试和审计，之后是 lint、类型检查和覆盖率），并把输出交给他们。
+每一行的审查由一个专属的、全新上下文的审查子智能体完成（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。`.agents/results/reviews-{sessionId}.json` 记录每一行是否需要以及原因。PM 智能体不会在流程内审查自己的计划。审查者自己不运行检查。每个阶段开始前，会话会把审查者需要的内容运行一次（先是测试和审计，之后是 lint、类型检查和覆盖率），并把输出交给他们。
 
 **关卡定义：**
-- **PLAN_GATE：** 计划已文档化、假设已列出、替代方案已考虑、过度工程审查已完成、工作范围已获授权。
+- **PLAN_GATE：** 计划已文档化、假设已列出、替代方案已考虑、已排除过度工程、工作范围已获授权。
 - **IMPL_GATE：** 适用的不生成产物的检查和测试通过、仅修改了计划中的文件、已为实际实验记录基线证据。只有明确要求时才运行构建检查。
 - **VERIFY_GATE：** 实现匹配需求、零 CRITICAL、零 HIGH、无回归、适用的项目测量目标已达成。
 - **REFINE_GATE：** 遵循项目的可维护性规则、集成机会已捕获、副作用已验证、代码已清理、无未解决的回归。
@@ -167,23 +168,23 @@ flowchart TD
 
 **关卡失败行为：**
 - 返回相关步骤并修复根因：已知原因时，带着发现重试一次；原因不明时，并行尝试两个不同的假设。
-- 限制：PLAN 失败只有在首次分派任务之前才会返回步骤 1（此后计划不可更改）。在每个阶段，每个任务总共有 3 次尝试（或 `max_attempts`），每项变更有 2 轮审查。`session.quota_cap` 只统计 `oma agent spawn` 的运行。达到上限时，工作流停止、保留结果，并以 `partial` 报告仍未通过的检查。
+- 限制：PLAN 失败后，只有在首次分派任务之前才能修改计划（此后计划不可更改）。在每个阶段，每个任务总共有 3 次尝试（或 `max_attempts`），每项变更有 2 轮审查。`session.quota_cap` 只统计 `oma agent spawn` 的运行。达到上限时，工作流停止、保留结果，并以 `partial` 报告仍未通过的检查。
 
 ```mermaid
 flowchart TD
-  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
+  S1["Write the plan JSON, cleanup included"] --> PR["plan review, when due: completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  PG -->|pass| S4["Implementation agents in parallel, then decide which reviews are due"]
   S4 --> IG{"IMPL_GATE"}
   IG -->|"fail: only the failed tasks"| S4
-  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
+  IG -->|pass| VR["verify review, always: alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
   VG -->|"fail: root-cause fix"| S4
-  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
+  VG -->|pass| RF["refine review, when due: reuse, consistency, quality; then the Refactor Agent"]
   RF --> RG{"REFINE_GATE"}
   RG -->|"fail: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
+  RG -->|"pass, or not due"| SR["flow and release reviews, when due"]
   SR --> SG{"SHIP_GATE"}
   SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
@@ -191,8 +192,6 @@ flowchart TD
 ```
 
 **条件增强：** 已定义指标的对比、实验决策与证据、有预算限制的假设探索，以及有可复用原因支撑的经验教训。
-
-**REFINE 跳过条件：** 50 行以下的简单任务。
 
 **何时使用**：在决定结果是否达到发布条件前运行完整的审查流程。工作流会记录检查和发现，但不会替你做出生产就绪决定。
 
@@ -568,7 +567,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 | 把目标从头到尾交出去 | `/oma-mode` → 选择路由 → 持续到完成条件成立 → 报告 |
 | 复杂多领域项目 | `/work` → PM 规划 → 在授权范围内审查 → 启动智能体 → QA 审查 → 修复问题 → 报告 |
 | 执行已确定的计划 | `/plan` → 任务分解 → `/work` → 解析依赖关系 → 启动独立任务 → 逐任务验证 → 报告 |
-| 最高质量交付 | `/ultrawork` → PLAN（计划 + 2 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（2 次审查 + 3 个重构操作）→ SHIP（3 次审查） |
+| 最高质量交付 | `/ultrawork` → PLAN（计划 + 2 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（3 次审查 + 清理）→ SHIP（2 次审查）；只运行变更需要的审查 |
 | Bug 调查 | `/debug` → 复现 → 根本原因 → 最小修复 → 回归测试 → 类似模式扫描 |
 | 设计到实现的流水线 | `/brainstorm` → 设计文档 → `/plan` → 任务分解 → `/work` → 并行实现 → `/review` → `/scm` |
 | 新代码库设置 | `/deepinit` → AGENTS.md |

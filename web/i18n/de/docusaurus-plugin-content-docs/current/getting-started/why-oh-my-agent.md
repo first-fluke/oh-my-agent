@@ -12,7 +12,7 @@ oh-my-agent ergänzt die Agenten-CLIs Ihres Teams um eine vom Repository verwalt
 OMA passt gut, wenn Sie mindestens eines dieser Ziele haben:
 
 - **Mehrere Agenten-Hosts oder Vendors.** `model_preset: auto` verwendet die native Konfiguration der aktuellen Laufzeit. Feste und benutzerdefinierte Presets können Rollen an andere Vendors weiterleiten; `oma agent spawn` übernimmt nicht nativen Dispatch.
-- **Einen wiederholbaren Team-Workflow.** `/oma-mode` nimmt ein Ziel entgegen, wählt die Route und lässt das Ergebnis von einem unabhängigen Judge prüfen, `/work` lädt oder schreibt einen Plan, baut ein domänenübergreifendes Feature parallel mit Verifikation pro Aufgabe und prüft es, und `/ultrawork` ergänzt in jeder Phase ein isoliertes Review.
+- **Einen wiederholbaren Team-Workflow.** `/oma-mode` nimmt ein Ziel entgegen, wählt die Route und lässt das Ergebnis von einem unabhängigen Judge prüfen, `/work` lädt oder schreibt einen Plan, baut ein domänenübergreifendes Feature parallel mit Verifikation pro Aufgabe und prüft es, und `/ultrawork` ergänzt isolierte Reviews, so viele, wie die Änderung braucht.
 - **Vom Repository verwaltete Anweisungen.** Skills, Workflows, Regeln und Agentendefinitionen liegen neben dem Code. `oma link` überträgt die ausgewählten Dateien in unterstützte Vendor-Formate.
 - **Mechanische Prüfungen und dauerhafte Ergebnisse.** Agentenläufe können strukturierte Status- und Ausführungsbelege schreiben, während `oma verify agent <agent-type>` und `oma docs verify` ausdrückliche Prüfungen bereitstellen.
 

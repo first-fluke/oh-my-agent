@@ -35,6 +35,7 @@ OMA は 3 つの場所を使います。保守するプロジェクト文書は 
 | `.agents/results/explain/` | HTML の説明 |
 | `.agents/results/api-contracts/` | API 契約の下書き |
 | `.agents/results/plan-{sessionId}.json` | 現在のタスクプラン |
+| `.agents/results/reviews-{sessionId}.json` | `/ultrawork` のどのレビューが対象か、またその理由 |
 | `.agents/state/memories/` | セッションの要約、タスクボード、進捗、教訓、実験の記録 |
 | ランタイムの `agent-runs/` | 構造化された受領記録、申告、検証の証拠 |
 | ランタイムの `agent-plans/` | 凍結した実行プラン |

@@ -200,7 +200,7 @@ Inżynier infrastruktury (`tf-infra-engineer`) ma polecenie pytać przed każdym
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który czyta `/plan`, a `/plan` zapisuje plan, w którym każde zadanie ma agenta, zależności, kryteria akceptacji i polecenie sprawdzające. `/work` ładuje istniejący `plan-*.json` (albo tworzy go przez PM, jeśli żadnego nie ma), uruchamia inżynierów równolegle poziom po poziomie, weryfikuje zadania i prowadzi pętle przeglądu i poprawek QA. `/ultrawork` dodaje pięć faz z bramkami i odizolowanymi przeglądami na każdym etapie. Pomiń każdy etap, którego nie potrzebujesz; każdy etap działa też samodzielnie.
+Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który czyta `/plan`, a `/plan` zapisuje plan, w którym każde zadanie ma agenta, zależności, kryteria akceptacji i polecenie sprawdzające. `/work` ładuje istniejący `plan-*.json` (albo tworzy go przez PM, jeśli żadnego nie ma), uruchamia inżynierów równolegle poziom po poziomie, weryfikuje zadania i prowadzi pętle przeglądu i poprawek QA. `/ultrawork` dodaje pięć faz z bramkami i odizolowanymi przeglądami, tyloma, ilu wymaga zmiana. Pomiń każdy etap, którego nie potrzebujesz; każdy etap działa też samodzielnie.
 
 **Który workflow ma pokierować zespołem?**
 
@@ -209,7 +209,7 @@ Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który 
 | Podać cel i pozwolić oma poprowadzić pracę | `/oma-mode` | Wybiera trasę, wykonuje ją bez pytania, której użyć, i kontynuuje, aż sędzia ze świeżym kontekstem zaliczy każde kryterium ukończenia; zatrzymuje się z raportem częściowym, gdy kryteria są zablokowane, albo po 5 iteracjach |
 | Tylko planu | `/plan` | Plik planu dla pracy obejmującej wiele obszarów albo bezpośrednia rekomendacja dla małej pracy |
 | Funkcja obejmująca kilka obszarów albo wykonanie istniejącego pliku `/plan` | `/work` | Ładuje istniejący `plan-*.json` albo tworzy go przez PM, uruchamia inżynierów równolegle poziom po poziomie, weryfikuje checki każdego zadania (do 3 prób) i prowadzi pętle przeglądu i poprawek QA (ustalenia CRITICAL i HIGH, do 2 rund przeglądu) |
-| Tej samej budowy z przeglądem na każdym etapie | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i 10 przeglądów w 15 krokach; każdy przegląd odbywa się w świeżej sesji recenzenta |
+| Tej samej budowy z odizolowanymi przeglądami | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i do 10 przeglądów, tyle, ile wymaga zmiana, zawsze w świeżej sesji recenzenta |
 | Zespołu działającego według harmonogramu | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Jeden log Markdown na przebieg w `~/.oma/schedule/runs/<id>/` |
 
 Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środowiskach z prompt hookiem i tak dostaje podpowiedź umiejętności: wielojęzyczne banki słów kluczowych dopasowują prompt i wskazują agentowi pasujące umiejętności („run a security audit” przywołuje `oma-qa`). Podpowiedź ma charakter doradczy, a słowa kluczowe w blokach kodu są ignorowane.

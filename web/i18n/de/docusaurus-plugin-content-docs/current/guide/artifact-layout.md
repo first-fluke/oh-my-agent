@@ -35,6 +35,7 @@ Verwenden Sie einen Projekt-Dokumentindex, etwa `docs/README.md`, um auf die gep
 | `.agents/results/explain/` | HTML-Erklärungen |
 | `.agents/results/api-contracts/` | Entwürfe von API-Verträgen |
 | `.agents/results/plan-{sessionId}.json` | Aktueller Aufgabenplan |
+| `.agents/results/reviews-{sessionId}.json` | Welche Reviews von `/ultrawork` fällig sind und warum |
 | `.agents/state/memories/` | Sitzungszusammenfassungen, Task-Boards, Fortschritt, Lessons und Experimentaufzeichnungen |
 | Laufzeit `agent-runs/` | Strukturierte Ausführungsbelege (Receipts), Ergebnisdeklarationen (Claims) und Verifikationsbelege |
 | Laufzeit `agent-plans/` | Eingefrorene Ausführungspläne |

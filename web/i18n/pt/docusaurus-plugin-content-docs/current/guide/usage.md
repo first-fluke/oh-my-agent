@@ -200,38 +200,36 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**O que acontece (5 fases, 15 etapas, 10 etapas de revisão isoladas):**
+**O que acontece (5 fases, até 10 revisões isoladas):**
 
-**Fase 1, PLAN (etapa 1 nesta sessão, etapas 2-3 por novos revisores QA):**
-- Etapa 1: Criar plano com breakdown de tarefas, contratos de API e dependências
-- Etapa 2: Revisão do plano (verificação de completude; todos os requisitos estão mapeados?)
-- Etapa 3: Revisão de over-engineering (foco em MVP, sem complexidade desnecessária)
+**Fase 1, PLAN (o plano nesta sessão, as revisões dele por um novo revisor QA):**
+- Criar plano com breakdown de tarefas, contratos de API e dependências
+- Revisão de completude (todos os requisitos estão mapeados?)
+- Revisão de simplicidade (foco em MVP, sem complexidade desnecessária)
 - PLAN_GATE: Plano documentado, suposições listadas e escopo autorizado
 
-**Fase 2, IMPL (etapa 4, agentes Dev iniciados):**
+**Fase 2, IMPL (agentes Dev iniciados):**
 - O agente backend implementa a integração Stripe (webhooks, idempotência, tratamento de erros)
 - O agente frontend cria o fluxo de checkout e a UI do status do pagamento
 - Registrar um baseline somente quando uma comparação de medição definida for necessária
 - IMPL_GATE: As verificações aplicáveis sem emissão e os testes passam, somente arquivos planejados foram modificados; verificações de build são executadas apenas quando solicitadas explicitamente
 
-**Fase 3, VERIFY (etapas 5-7, um novo revisor QA para cada uma):**
-- Etapa 5: Revisão de alinhamento (a implementação corresponde ao plano?)
-- Etapa 6: Revisão de segurança e bugs (OWASP, npm audit, práticas recomendadas de segurança do Stripe)
-- Etapa 7: Revisão de melhoria e regressão (nenhuma regressão foi introduzida)
+**Fase 3, VERIFY (sempre, um novo revisor QA):**
+- Revisão de alinhamento (a implementação corresponde ao plano?)
+- Revisão de segurança (OWASP, npm audit, práticas recomendadas de segurança do Stripe)
+- Revisão de regressão (nenhuma regressão foi introduzida)
 - VERIFY_GATE: Zero CRITICAL, zero HIGH, metas de medição aplicáveis do projeto atingidas
 
-**Fase 4, REFINE (etapas 8-12, revisores QA para as etapas 9 e 11, depois o agente de refatoração):**
-- Etapa 8: Dividir arquivos grandes (> 500 linhas) e funções (> 50 linhas)
-- Etapa 9: Revisão de integração e reuso (eliminar lógica duplicada)
-- Etapa 10: Revisão de efeitos colaterais (rastrear o impacto em cascata com `s.lsp.find_referencing_symbols`)
-- Etapa 11: Revisão completa das mudanças (consistência de nomes, alinhamento de estilo)
-- Etapa 12: Limpar código morto
+**Fase 4, REFINE (mais de 50 linhas alteradas: um novo revisor QA, depois o agente de refatoração):**
+- Revisão de reuso (eliminar lógica duplicada)
+- Revisão de consistência (consistência de nomes, alinhamento de estilo)
+- Revisão de qualidade (lint, tipos, cobertura)
+- Agente de refatoração: dividir arquivos grandes (> 500 linhas) e funções (> 50 linhas), verificar cada uso dos símbolos alterados, limpar código morto
 - REFINE_GATE: nenhuma regressão medida pendente, código limpo
 
-**Fase 5, SHIP (etapas 13-15, um novo revisor QA para cada uma):**
-- Etapa 13: Revisão de qualidade do código (lint, tipos, cobertura)
-- Etapa 14: Verificação do fluxo UX (jornada de pagamento do usuário de ponta a ponta)
-- Etapa 15: Prontidão para deploy (verificação final do impacto em cascata, gerenciamento de secrets, scripts de migração, plano de rollback)
+**Fase 5, SHIP (um novo revisor QA para cada revisão):**
+- Revisão dos fluxos do usuário, porque as telas de checkout mudam (jornada de pagamento de ponta a ponta)
+- Revisão de release, porque as chaves do Stripe são secrets (gerenciamento de secrets, scripts de migração, SHIP_GATE)
 - SHIP_GATE: Todas as verificações passam; reutilize a autorização existente. Publicar ou fazer deploy exige autorização para essa ação.
 
 ---
@@ -242,7 +240,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 |---------|------|-----------|-------------|
 | `/oma-mode` | Persistente | Recebe um objetivo, seleciona a rota, executa-a e continua até que a condição de término seja satisfeita ou um limite seja atingido | Quando você quer delegar um objetivo em vez de escolher um workflow |
 | `/work` | Persistente | Workflow canônico de equipe multiagente: carrega um `plan-*.json` existente ou cria um via PM, despacha especialistas em paralelo, verifica as tarefas e executa a revisão de QA | Funcionalidades que abrangem vários domínios ou a execução de um plano do `/plan` |
-| `/ultrawork` | Persistente | Workflow de qualidade em 5 fases e 15 etapas com 10 checkpoints de revisão isolados | Entrega de qualidade máxima, código crítico para produção |
+| `/ultrawork` | Persistente | Workflow de qualidade em 5 fases com até 10 revisões isoladas, tantas quantas a mudança precisar | Entrega de qualidade máxima, código crítico para produção |
 | `/plan` | Não persistente | Breakdown de tarefas conduzido pelo PM, contratos de API e artefatos de plano acompanhados em `docs/plans/work/` (arquivos sequenciais `NNN-name.md`, campo Status para o ciclo de vida) | Antes de qualquer trabalho complexo com vários agentes; funcionalidades complexas que precisam de progresso acompanhado e registros de decisão |
 | `/brainstorm` | Não persistente | Exploração de abordagens com 2-3 propostas e um rascunho em `docs/decisions/` | Antes de se comprometer com uma abordagem de implementação |
 | `/deepinit` | Não persistente | Escreve no AGENTS.md o que o código não diz; outros documentos sob pedido | Configurar o oh-my-agent em um codebase existente |
@@ -389,7 +387,7 @@ A flag `-w` em `agent spawn` isola um agente em um diretório específico. Isso 
 
 9. **Configure `model_preset`.** Comece com `auto`, escolha um preset fixo como `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` ou `mixed`, ou use `free` com seu gateway local. Adicione substituições `agents:` para controle detalhado. Consulte [Modelos por agente](./per-agent-models.md).
 
-10. **Use `/ultrawork` quando quiser explicitamente seu processo completo de revisão.** O workflow de 5 fases executa 10 etapas de revisão isoladas; carregar skills, por si só, não executa essas verificações.
+10. **Use `/ultrawork` quando quiser explicitamente seu processo completo de revisão.** O workflow de 5 fases executa até 10 revisões isoladas, tantas quantas a mudança precisar; carregar skills, por si só, não as executa.
 
 ---
 
