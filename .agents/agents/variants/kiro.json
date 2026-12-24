@@ -4,6 +4,9 @@
   "destDir": ".kiro/agents",
   "modelDefault": "inherit",
   "maxTurnsDefault": 100,
+  "extraDefault": {
+    "includeMcpJson": true
+  },
   "toolsDefault": [
     "read",
     "write",
@@ -11,30 +14,23 @@
     "grep",
     "glob",
     "code",
-    "subagent"
+    "subagent",
+    "web",
+    "@mcp"
   ],
   "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/kiro.md",
   "agents": {
     "architecture-reviewer": {
-      "tools": ["read", "write", "grep", "glob", "code"]
+      "tools": ["read", "write", "grep", "glob", "code", "web", "@mcp"]
     },
     "pm-planner": {
-      "tools": ["read", "write", "grep", "glob", "shell"]
+      "tools": ["read", "write", "grep", "glob", "shell", "web", "@mcp"]
     },
     "qa-reviewer": {
-      "tools": ["read", "grep", "glob", "shell"]
+      "tools": ["read", "grep", "glob", "shell", "web", "@mcp"]
     },
-    "research-explorer": {
-      "tools": [
-        "read",
-        "write",
-        "shell",
-        "grep",
-        "glob",
-        "code",
-        "subagent",
-        "web"
-      ]
+    "design-reviewer": {
+      "tools": ["read", "grep", "glob", "shell", "web", "@mcp"]
     }
   }
 }

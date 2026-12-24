@@ -44,6 +44,9 @@
     "qa-reviewer": {
       "tools": ["read_file", "grep", "glob", "shell_command"]
     },
+    "design-reviewer": {
+      "tools": ["read_file", "grep", "glob", "shell_command"]
+    },
     "docs-curator": {
       "tools": [
         "read_file",

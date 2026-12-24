@@ -4,26 +4,18 @@
   "destDir": ".claude/agents",
   "modelDefault": "inherit",
   "maxTurnsDefault": 100,
-  "toolsDefault": "Read, Write, Edit, Bash, Grep, Glob",
+  "toolsDefault": "",
   "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/claude.md",
   "agents": {
-    "architecture-reviewer": {
-      "tools": "Read, Write, Edit, Bash, Grep, Glob"
-    },
-    "tf-infra-engineer": {
-      "tools": "Read, Write, Edit, Bash, Grep, Glob"
-    },
-    "pm-planner": {
-      "tools": "Read, Write, Grep, Glob, Bash"
-    },
     "qa-reviewer": {
-      "tools": "Read, Grep, Glob, Bash"
+      "extra": {
+        "disallowedTools": "Write, Edit, NotebookEdit, Agent"
+      }
     },
-    "docs-curator": {
-      "tools": "Read, Write, Edit, Bash, Grep, Glob"
-    },
-    "research-explorer": {
-      "tools": "Read, Write, Edit, Bash, Grep, Glob, WebSearch, WebFetch"
+    "design-reviewer": {
+      "extra": {
+        "disallowedTools": "Write, Edit, NotebookEdit, Agent"
+      }
     }
   }
 }
