@@ -209,7 +209,7 @@ impl Finder<'_> {
 
         if !speaking.is_empty() {
             // `declare module "./cart"` adds to a module, but only in projects that have the file with it.
-            let by_import = self.graph.reach(home)?;
+            let by_import = self.graph.loading(home)?;
             let mut sight = Sight::new(self, speaking.clone())?;
             let mut knowing = BTreeSet::new();
             for file in importers {
@@ -339,7 +339,7 @@ impl<'f> Sight<'f> {
         let graph = finder.graph;
         let reach = graph.reach(files)?;
         let speaking = reach.iter().filter(|file| graph.speaks_for_everyone(file));
-        let around = graph.reach(speaking.cloned())?;
+        let around = graph.loading(speaking.cloned())?;
         Ok(Self {
             finder,
             reach,
@@ -386,7 +386,7 @@ impl<'f> Sight<'f> {
             if self.has(&file) {
                 return Ok(true);
             }
-            for importer in self.finder.graph.importers(&file) {
+            for importer in self.finder.graph.loaders(&file) {
                 if seen.insert(importer.clone()) {
                     queue.push(importer);
                 }
