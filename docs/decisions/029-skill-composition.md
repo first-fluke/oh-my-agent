@@ -193,7 +193,7 @@ oma-frontend
 
 ## oma-image
 
-근거: [SKILL.md](../../skills/oma-image/SKILL.md), [provider 선택](../../skills/oma-image/resources/vendor-matrix.md), [호출 규약](../../skills/oma-image/resources/invocation.md).
+근거: [SKILL.md](../../skills/oma-image/SKILL.md), [호출 규약](../../skills/oma-image/resources/invocation.md). provider마다 할 수 있는 일과 그림 한 장의 비용은 `oma image doctor`가 알려 준다.
 
 ```text
 oma-image
@@ -207,12 +207,12 @@ oma-image
 ├── API / host
 │   └── Pollinations HTTP; native image tools through provider subprocesses
 └── OMA-owned specs
-    ├── vendor-matrix.md / invocation.md
+    ├── invocation.md
     ├── prompt-tips.md / checklist.md
     └── image config and output manifest contract
 ```
 
-현재는 OMA image CLI가 provider 연결을 맡는다. 상세 호출 규약의 Gemini 계열 경로는 Antigravity(`agy`, Gemini Code Assist)다. 직접 Gemini API/CLI 경로는 deprecated로 표시되어 있다. 별도 외부 이미지 스킬을 설치·호출하는 연결은 현재 정의에 없다.
+현재는 OMA image CLI가 provider 연결을 맡는다. Gemini 계열 경로는 Antigravity(`agy`, Gemini Code Assist)이며, 직접 Gemini API/CLI 경로는 없다. 별도 외부 이미지 스킬을 설치·호출하는 연결은 현재 정의에 없다.
 
 ## oma-voice
 

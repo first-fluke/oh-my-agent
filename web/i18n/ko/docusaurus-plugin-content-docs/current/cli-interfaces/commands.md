@@ -1543,7 +1543,7 @@ oma image <subcommand> ...
 | 서브커맨드 | 용도 |
 |:-----------|:--------|
 | `generate <prompt...>` | `codex`(ChatGPT 플랜), `antigravity`(`agy` CLI, Gemini Code Assist 로그인 시 무료), `pollinations`(API 키, pollen 잔액에서 차감)로 이미지를 생성합니다 |
-| `doctor` | 벤더별 인증과 설치 상태를 확인합니다 |
+| `doctor` | 벤더별로 사용할 수 있는지, 무엇을 할 수 있는지, 이미지 한 장의 비용을 보여 줍니다 |
 | `vendor list` | 등록된 벤더와 지원 모델을 나열합니다 |
 
 **`image generate` 옵션:**
@@ -1558,7 +1558,7 @@ oma image <subcommand> ...
 | `--allow-external-output` | `$PWD` 밖의 출력 경로 허용 | `false` |
 | `--model <name>` | `pollinations` 벤더의 모델입니다. `codex`와 `antigravity`는 모델을 스스로 선택합니다. | `flux` |
 | `--timeout <duration>` | 이미지당 타임아웃 | `180s` |
-| `-r, --reference <path>` | 참조 이미지입니다. 반복하거나 쉼표로 구분합니다. `codex`와 `antigravity`에서 지원하고 `pollinations`에서는 거부합니다. 각각 5MB 이하의 PNG/JPEG/GIF/WebP(매직 바이트로 검증)이며 최대 10개입니다. | |
+| `-r, --reference <path>` | 참조 이미지입니다. 반복하거나 쉼표로 구분합니다. `codex`는 5장까지, `antigravity`는 3장까지 받고 `pollinations`는 받지 않습니다. 각각 5MB 이하의 PNG/JPEG/GIF/WebP(매직 바이트로 검증)입니다. | |
 | `-y, --yes` | 비용 확인 생략 | `false` |
 | `--no-prompt-in-manifest` | 원문 대신 프롬프트의 SHA256 저장 | `false` |
 | `--dry-run` | 계획과 비용 추정만 출력하고 실행하지 않음 | `false` |

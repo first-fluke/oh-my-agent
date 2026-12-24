@@ -38,12 +38,10 @@ Example: `minimalist product photography: single white ceramic coffee cup on dar
 
 ## Vendor Nuances
 
-- **Codex (chooses its own model)**: prefers slightly longer, descriptive prompts. Its image tool has no option for size or quality, so name a format that matters in the prompt: "a wide 16:9 banner".
-- **Antigravity (model chosen internally by agy)**: robust on CJK-composed scenes ("hanok", "cherry blossom"); slightly stronger on illustrated/painterly styles. Driven via the `agy` CLI's agentic loop — output is JPEG by default even if `.png` is requested (the provider sniffs magic bytes and renames the extension accordingly).
+- **Codex**: prefers slightly longer, descriptive prompts. It takes no size or quality setting, so name a format that matters in the prompt: "a wide 16:9 banner".
+- **Antigravity**: robust on CJK-composed scenes ("hanok", "cherry blossom"); slightly stronger on illustrated/painterly styles.
 
-## Comparing Output
-
-`--vendor all` generates the same prompt on every registered provider and writes each result (PNG or JPEG, per provider) into a `…-compare/` folder with a single `manifest.json`. Use it for A/B picking when starting a new visual style.
+`--vendor all` is a good start for a new visual style: compare, then pick one vendor.
 
 ## External Prompt Libraries (agent reference only)
 

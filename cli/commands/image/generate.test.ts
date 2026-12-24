@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
@@ -19,9 +19,12 @@ vi.mock("./registry.js", () => ({
 function vendor(
   name: string,
   problem?: VendorError | "not ready",
+  maxReferences = 0,
 ): VendorProvider {
   return {
     name,
+    capabilities: { maxReferences, size: "hint", models: [] },
+    billing: "test",
     health: async () =>
       problem === "not ready"
         ? { ok: false, reason: "not-authenticated", hint: "log in" }
@@ -89,6 +92,43 @@ describe("oma image generate", () => {
     expect(result).toEqual({ exitCode: 0, statuses: ["ok"] });
     expect(state.ran).toEqual(["b"]);
   });
+
+  function pictures(count: number): string[] {
+    return Array.from({ length: count }, (_, i) => {
+      const file = path.join(dir, `ref-${i}.png`);
+      writeFileSync(file, Buffer.from("\x89PNG\r\n\x1a\n", "latin1"));
+      return file;
+    });
+  }
+
+  it("leaves out a vendor that takes fewer pictures than are given", async () => {
+    const result = await generate(
+      [vendor("a", undefined, 1), vendor("b", undefined, 2)],
+      { vendor: "auto", reference: pictures(2) },
+    );
+    expect(result).toEqual({ exitCode: 0, statuses: ["ok"] });
+    expect(state.ran).toEqual(["b"]);
+  });
+
+  it.each(["a", "all"])(
+    "refuses too many pictures before anything runs with --vendor %s",
+    async (name) => {
+      state.vendors = [vendor("a", undefined, 1), vendor("b", undefined, 2)];
+      const exitCode = await runGenerate({
+        prompt: "a red cup",
+        opts: {
+          vendor: name,
+          reference: pictures(2),
+          allowExternalOut: true,
+        },
+      });
+      expect(exitCode).toBe(4);
+      expect(String(vi.mocked(console.error).mock.lastCall?.[0])).toContain(
+        "a takes at most 1 reference pictures, not 2. Use --vendor b.",
+      );
+      expect(state.ran).toEqual([]);
+    },
+  );
 
   it("goes on to the next vendor when one fails", async () => {
     const result = await generate(

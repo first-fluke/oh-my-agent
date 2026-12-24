@@ -8,7 +8,11 @@ import type {
   VendorProvider,
 } from "./types.js";
 
+const NONE = { maxReferences: 0, size: "hint" as const, models: [] };
+
 class FakeProvider implements VendorProvider {
+  readonly capabilities = NONE;
+  readonly billing = "fake";
   constructor(
     public readonly name: string,
     private healthResult: HealthResult,
@@ -52,6 +56,8 @@ describe("Registry", () => {
   it("captures thrown health errors as unhealthy", async () => {
     class BrokenProvider implements VendorProvider {
       readonly name = "broken";
+      readonly capabilities = NONE;
+      readonly billing = "broken";
       async health(): Promise<HealthResult> {
         throw new Error("boom");
       }

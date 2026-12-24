@@ -7,6 +7,7 @@ import type {
   GenerateInput,
   GenerateResult,
   HealthResult,
+  VendorCapabilities,
   VendorError,
   VendorProvider,
 } from "../types.js";
@@ -28,11 +29,39 @@ const MODELS = [
   "gptimage-large",
   "gpt-image-2",
 ];
+// Models that only bought pollen pays for, from
+// https://gen.pollinations.ai/image/models (`paid_only`) on 2026-12-25.
+const BOUGHT_POLLEN_ONLY = [
+  "qwen-image",
+  "wan-image",
+  "gptimage",
+  "gptimage-large",
+  "gpt-image-2",
+];
+
 // Every image is paid from the account's pollen balance; none is free.
-const CHEAPEST = "flux 0.002, zimage 0.004 pollen per image";
+function cheapest(config: ImageConfig | undefined): string {
+  if (!config) return "see oma image doctor";
+  const prices = MODELS.map((model) => ({
+    model,
+    price: imagePrice(config, "pollinations", model, "auto"),
+  }))
+    .sort((a, b) => a.price - b.price)
+    .slice(0, 2)
+    .map(({ model, price }) => `${model} ${price}`);
+  return `${prices.join(", ")} pollen per image`;
+}
 
 export class PollinationsProvider implements VendorProvider {
   readonly name = "pollinations";
+  // A reference picture would have to be at a public URL, so none is taken.
+  readonly capabilities: VendorCapabilities = {
+    maxReferences: 0,
+    size: "sent",
+    models: MODELS,
+  };
+  readonly billing =
+    `paid from your pollen balance (1 pollen = $1); only bought pollen pays for ${BOUGHT_POLLEN_ONLY.join(", ")}`;
 
   constructor(private config?: ImageConfig) {}
 
@@ -50,7 +79,7 @@ export class PollinationsProvider implements VendorProvider {
             "Sign in with Google/GitHub (free).",
             "Open 'API Keys' → 'Create secret key' → copy `sk_...`.",
             'export POLLINATIONS_API_KEY="sk_..."',
-            `Images are paid from your pollen balance (1 pollen = $1): ${CHEAPEST}.`,
+            `Images are paid from your pollen balance (1 pollen = $1): ${cheapest(this.config)}.`,
           ],
         },
       };
@@ -58,8 +87,15 @@ export class PollinationsProvider implements VendorProvider {
     return {
       ok: true,
       supportedModels: MODELS,
-      estimatedCostPerImage: { auto: 0.002 },
-      detail: `paid from your pollen balance: ${CHEAPEST}`,
+      estimatedCostPerImage: this.config && {
+        auto: imagePrice(
+          this.config,
+          this.name,
+          this.config.vendors.pollinations?.model ?? DEFAULT_MODEL,
+          "auto",
+        ),
+      },
+      detail: `paid from your pollen balance: ${cheapest(this.config)}`,
     };
   }
 
@@ -86,6 +122,7 @@ export class PollinationsProvider implements VendorProvider {
         size: normalizeSize(input.size),
         signal: input.signal,
         timeoutMs,
+        cheapestModels: cheapest(this.config),
       });
       const ext = bytes[0] === 0x89 ? "png" : "jpg";
       const name = buildOutputFilename({
@@ -128,6 +165,7 @@ interface GenerateOneArgs {
   size: string;
   signal: AbortSignal;
   timeoutMs: number;
+  cheapestModels: string;
 }
 
 async function generateOne(args: GenerateOneArgs): Promise<Buffer> {
@@ -174,7 +212,7 @@ async function generateOne(args: GenerateOneArgs): Promise<Buffer> {
         throw {
           kind: "invalid-input",
           field: "model",
-          reason: `your pollen balance does not pay for ${args.model}: ${msg} Cheapest models: ${CHEAPEST}.`,
+          reason: `your pollen balance does not pay for ${args.model}: ${msg} Cheapest models: ${args.cheapestModels}.`,
         } as VendorError;
       }
       throw {

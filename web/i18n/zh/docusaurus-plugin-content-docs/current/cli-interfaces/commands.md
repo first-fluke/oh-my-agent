@@ -1545,7 +1545,7 @@ oma image <subcommand> ...
 | 子命令 | 用途 |
 |:-----------|:--------|
 | `generate <prompt...>` | 通过 `codex`（你的 ChatGPT 套餐）、`antigravity`（`agy` CLI，登录 Gemini Code Assist 后免费）或 `pollinations`（API 密钥，从 pollen 余额中扣费）生成图像 |
-| `doctor` | 检查每个供应商的身份验证和安装状态 |
+| `doctor` | 列出每个供应商是否就绪、能做什么以及一张图片的费用 |
 | `vendor list` | 列出已注册的供应商和支持的模型 |
 
 **`image generate` 选项**：
@@ -1560,7 +1560,7 @@ oma image <subcommand> ...
 | `--allow-external-output` | 允许输出路径位于 `$PWD` 之外 | `false` |
 | `--model <name>` | `pollinations` 供应商的模型；`codex` 和 `antigravity` 自行选择模型。 | `flux` |
 | `--timeout <duration>` | 每张图像的超时时间 | `180s` |
-| `-r, --reference <path>` | 参考图像；可重复指定，也可用逗号分隔。`codex` 和 `antigravity` 支持，`pollinations` 会拒绝。每张须为不超过 5MB 的 PNG/JPEG/GIF/WebP（按魔数字节校验），最多 10 张。 | |
+| `-r, --reference <path>` | 参考图像；可重复指定，也可用逗号分隔。`codex` 最多接受 5 张，`antigravity` 最多 3 张，`pollinations` 不接受。每张须为不超过 5MB 的 PNG/JPEG/GIF/WebP（按魔数字节校验）。 | |
 | `-y, --yes` | 跳过成本确认 | `false` |
 | `--no-prompt-in-manifest` | 存储提示词的 SHA256，而不是原始文本 | `false` |
 | `--dry-run` | 打印计划和成本估算，不实际执行 | `false` |

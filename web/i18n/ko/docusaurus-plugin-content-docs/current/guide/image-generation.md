@@ -54,7 +54,7 @@ description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex, Poll
 
 ## 빠른 시작
 
-처음 생성하기 전에 어떤 프로바이더가 준비되었는지 확인하고, 지원되는 방법 중 하나로 인증합니다.
+처음 생성하기 전에 어떤 프로바이더가 준비되었는지 확인하고, 지원되는 방법 중 하나로 인증합니다. `oma image doctor`는 프로바이더마다 할 수 있는 일(참조 이미지, 크기, 모델 선택)과 이미지 한 장의 비용도 보여 줍니다. `--output json`에서는 각 프로바이더에 `health`와 함께 `capabilities`, `cost` 필드가 있습니다.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | 출력 디렉토리이며, 파일이 이 디렉토리에 바로 저장됩니다. 기본값은 `.agents/results/images/{timestamp}-{shortid}/`입니다. `$PWD` 외부 경로에는 `--allow-external-output`이 필요합니다. |
 | `--allow-external-output` | `$PWD` 외부의 출력 디렉토리를 허용합니다. |
 | `--model <name>` | `pollinations` 벤더의 모델입니다(예: `--vendor pollinations --model zimage`). `codex`와 `antigravity`는 모델을 스스로 선택하므로 무시합니다. |
-| `-r, --reference <path>` | 최대 10개의 참조 이미지(PNG/JPEG/GIF/WebP, 각 ≤ 5 MB). 반복하거나 쉼표로 구분합니다. `codex`와 `antigravity`에서 지원하며 `pollinations`에서는 거부됩니다. |
+| `-r, --reference <path>` | 참조 이미지(PNG/JPEG/GIF/WebP, 각 ≤ 5 MB). 반복하거나 쉼표로 구분합니다. `codex`는 5장까지, `antigravity`는 3장까지 받고 `pollinations`는 받지 않습니다. |
 | `-y, --yes` | `$0.20` 이상으로 추정되는 실행에서 비용 확인 프롬프트를 생략. `OMA_IMAGE_YES=1`로도 가능. |
 | `--no-prompt-in-manifest` | `manifest.json`에 원문 대신 프롬프트의 SHA-256 저장. |
 | `--dry-run` | 비용 없이 계획과 비용 추정값만 출력. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## 참조 이미지
 
-스타일, 피사체 정체성, 또는 구도를 안내하기 위해 최대 10개의 참조 이미지를 첨부합니다.
+스타일, 피사체 정체성, 또는 구도를 안내하기 위해 참조 이미지를 첨부합니다. 이름으로 지정한 프로바이더가 받는 장수가 모자라거나 아예 받지 않으면 exit code 4로 거부하며, `--vendor auto`는 그 프로바이더를 제외합니다.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | 벤더 | 참조 지원 | 방식 |
 |---|---|---|
-| `codex` | 예 | `codex exec`에 `-i <path>` 전달. Codex는 최대 5장까지 사용 |
-| `antigravity` | 예 | 참조 이미지를 실행별 디렉토리에 복사하고 `agy`가 접근하도록 합니다 |
+| `codex` | 최대 5장 | `codex exec`에 `-i <path>` 전달 |
+| `antigravity` | 최대 3장 | 참조 이미지를 실행별 디렉토리에 복사하고 `agy`가 접근하도록 합니다 |
 | `pollinations` | 아니오 | exit code 4로 거부 (URL 호스팅 필요) |
 
 ### 첨부 이미지 위치
@@ -273,7 +273,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 | 증상 | 가능한 원인 | 해결 |
 |---|---|---|
 | Exit code `5` (auth-required) | 선택한 벤더가 인증되지 않음 | `oma image doctor`로 로그인이 필요한 벤더를 확인합니다. 그런 다음 `codex login`, `agy` 로그인, 또는 `POLLINATIONS_API_KEY` 설정을 진행합니다. |
-| `--reference`에서 Exit code `4` | `pollinations`가 참조를 거부했거나 파일이 너무 크거나 형식이 잘못됨 | `--vendor codex` 또는 `--vendor antigravity`로 전환합니다. 각 참조는 5 MB 이하이고 PNG/JPEG/GIF/WebP여야 합니다. |
+| `--reference`에서 Exit code `4` | 프로바이더가 받는 장수보다 많거나(`pollinations`는 받지 않음) 파일이 너무 크거나 형식이 잘못됨 | 참조 이미지를 줄이거나 `--vendor codex`로 전환합니다. 각 참조는 5 MB 이하이고 PNG/JPEG/GIF/WebP여야 합니다. |
 | `--reference`가 인식되지 않음 | 로컬 CLI가 오래됨 | `oma update`를 실행하고 재시도. 말로 풀어 설명하는 방식으로 되돌아가지 말 것. |
 | 비용 확인이 자동화를 차단 | 실행이 `$0.20` 이상으로 추정됨 | `-y`를 전달하거나 `OMA_IMAGE_YES=1`을 설정합니다. 더 저렴한 벤더를 써도 됩니다. `pollinations`의 `flux`는 이미지당 0.002 pollen입니다. |
 | `--vendor all`이 즉시 중단됨 | 요청한 벤더 중 하나가 정상이 아님 (엄격 모드) | 누락된 벤더를 설치하거나 로그인하고, 또는 특정 `--vendor`를 선택. |

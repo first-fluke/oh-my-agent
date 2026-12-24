@@ -54,7 +54,7 @@ Mode vendor tích hợp sẵn là `auto`: một vendor tạo ảnh, và vendor t
 
 ## Bắt đầu nhanh
 
-Trước lần sinh đầu tiên, kiểm tra provider sẵn sàng và xác thực một path được hỗ trợ:
+Trước lần sinh đầu tiên, kiểm tra provider sẵn sàng và xác thực một path được hỗ trợ: `oma image doctor` cũng cho biết với từng provider nó làm được gì (ảnh tham chiếu, size, chọn model) và một ảnh tốn bao nhiêu; với `--output json`, mỗi provider có thêm trường `capabilities` và `cost` bên cạnh `health`.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | Thư mục output; file được ghi thẳng vào đó. Mặc định `.agents/results/images/{timestamp}-{shortid}/`. Path ngoài `$PWD` cần `--allow-external-output`. |
 | `--allow-external-output` | Cho phép output directory nằm ngoài `$PWD`. |
 | `--model <name>` | Model của vendor `pollinations`, ví dụ `--vendor pollinations --model zimage`. `codex` và `antigravity` tự chọn model nên bỏ qua flag này. |
-| `-r, --reference <path>` | Tối đa 10 ảnh tham chiếu (PNG/JPEG/GIF/WebP, ≤ 5 MB mỗi ảnh). Có thể lặp hoặc phân tách bằng comma. Hỗ trợ Codex và Antigravity; Pollinations từ chối. |
+| `-r, --reference <path>` | Ảnh tham chiếu (PNG/JPEG/GIF/WebP, ≤ 5 MB mỗi ảnh). Có thể lặp hoặc phân tách bằng comma. `codex` nhận tối đa 5, `antigravity` tối đa 3, `pollinations` không nhận. |
 | `-y, --yes` | Bỏ qua prompt xác nhận cho run ước tính ≥ `$0.20`. Cũng có thể dùng `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Lưu SHA-256 của prompt thay vì raw text trong `manifest.json`. |
 | `--dry-run` | In plan và cost estimate mà không tiêu tiền. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## Ảnh tham chiếu
 
-Đính kèm tối đa 10 ảnh tham chiếu để định hướng style, identity của subject hoặc composition.
+Đính kèm ảnh tham chiếu để định hướng style, identity của subject hoặc composition. Provider được chỉ đích danh mà nhận ít ảnh hơn, hoặc không nhận ảnh, sẽ bị từ chối với exit code 4; `--vendor auto` bỏ qua provider đó.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Hỗ trợ tham chiếu | Cách thực hiện |
 |---|---|---|
-| `codex` | Có | Truyền `-i <path>` vào `codex exec`; Codex dùng tối đa năm ảnh |
-| `antigravity` | Có | Copy reference vào thư mục theo run và cấp quyền cho `agy` |
+| `codex` | Tối đa 5 | Truyền `-i <path>` vào `codex exec` |
+| `antigravity` | Tối đa 3 | Copy reference vào thư mục theo run và cấp quyền cho `agy` |
 | `pollinations` | Không | Từ chối với exit code 4, cần URL hosting |
 
 ### Ảnh đính kèm nằm ở đâu
@@ -273,7 +273,7 @@ Agent dùng những gì bạn nói và lấp chỗ trống bằng giá trị sá
 | Triệu chứng | Nguyên nhân khả năng | Cách khắc phục |
 |---|---|---|
 | Exit code `5` (auth-required) | Vendor đã chọn chưa được xác thực | Chạy `oma image doctor` để xem vendor cần đăng nhập, rồi `codex login`, đăng nhập `agy` hoặc đặt `POLLINATIONS_API_KEY`. |
-| Exit code `4` ở `--reference` | Pollinations từ chối reference, hoặc file quá lớn/sai format | Chuyển sang `--vendor codex` hoặc `--vendor antigravity`. Mỗi reference tối đa 5 MB và phải là PNG/JPEG/GIF/WebP. |
+| Exit code `4` ở `--reference` | Nhiều ảnh hơn mức provider nhận (`pollinations` không nhận ảnh nào), hoặc file quá lớn/sai format | Đính kèm ít ảnh hơn hoặc chuyển sang `--vendor codex`. Mỗi reference tối đa 5 MB và phải là PNG/JPEG/GIF/WebP. |
 | Không nhận diện `--reference` | Local CLI đã cũ | Chạy `oma update` rồi retry, không fallback về mô tả prose. |
 | Xác nhận chi phí chặn automation | Run ước tính ≥ `$0.20` | Truyền `-y` hoặc đặt `OMA_IMAGE_YES=1`. Hoặc dùng vendor rẻ hơn: `flux` trên `pollinations` tốn 0.002 pollen mỗi ảnh. |
 | `--vendor all` abort ngay | Một vendor yêu cầu chưa healthy, do strict mode | Cài/đăng nhập vendor thiếu hoặc chọn `--vendor` cụ thể. |

@@ -1,28 +1,12 @@
 # Image Invocation Reference
 
-### Vendors
-
-This skill follows oh-my-agent's CLI-first concept: whenever a vendor's native CLI can drive generation (and return raw bytes), the subprocess path is preferred over direct API keys. Direct API is only used as a fallback for vendors whose CLI can't yet emit raw image bytes.
-
-| Vendor | Strategy | Models | Trigger |
-|--------|----------|--------|---------|
-| `codex` | CLI-first via `codex exec` over ChatGPT OAuth (`codex login`), built-in `image_gen` | (opaque — chosen by Codex) | Logged in via Codex CLI (no API key). Images count toward the usage limits of the ChatGPT plan; the Free plan has none. |
-| `pollinations` | Direct HTTP via `gen.pollinations.ai/v1/images/generations` | `flux` (default) and others, see `vendor-matrix.md` | `POLLINATIONS_API_KEY` set (free at https://enter.pollinations.ai); each image is paid from the pollen balance. No native CLI exists. |
-| `antigravity` | `agy acp` via `oma agent:acp agy --dangerously-skip-permissions --add-dir <outDir> -p …` — Antigravity's agentic CLI runs over the user's Gemini Code Assist subscription. agy writes raw bytes to absolute target paths we embed in the prompt; the provider sniffs format via magic bytes and renames the file extension to match. Model selection is opaque — agy picks internally, we never name a model. | (opaque — chosen by agy) | `agy` CLI installed + signed in. No API key, no per-image charge. |
-
-Since `agy` 1.2.16, native image requests use the built-in `image-generator` subagent. OMA asks agy to use that route when available, with `generate_image` as the fallback for older sessions, and to wait for completion before copying the generated image bytes to the requested paths.
-
-### Invocation
-
-#### Standalone
+## Commands
 
 ```
 /oma-image a red apple on white background
 /oma-image --vendor all --size 1536x1024 jeju coastline at sunset
 /oma-image -n 3 --quality high --output-dir ./hero "minimalist dashboard hero illustration"
 ```
-
-#### Shell CLI
 
 ```
 oma image generate "<prompt>" [--vendor auto|codex|pollinations|antigravity|all] [-n 1..5] \
@@ -37,26 +21,18 @@ oma image doctor
 oma image vendor list
 ```
 
-`--model <name>` picks the Pollinations model for this run: `--vendor pollinations --model zimage`. `codex` and `antigravity` choose their model themselves and ignore it.
+`--model <name>` picks a model of a vendor for which `oma image doctor` lists models; the others pick their own and ignore it.
 
-#### Reference-guided regeneration (`-r`, `--reference`)
+## Reference-guided regeneration (`-r`, `--reference`)
 
-Attach up to 10 reference images (PNG/JPEG/GIF/WebP, ≤ 5MB each) to guide a **newly generated** image's style, subject identity, lighting, or composition. Repeatable or comma-separated. The output is a new generation, not a pixel-preserving edit of the input.
+Attach images to guide a **newly generated** image's style, subject identity, lighting, or composition. Repeatable or comma-separated. The output is a new generation, not a pixel-preserving edit of the input.
 
 ```
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting"
 oma image generate -r a.png -r b.png "blend these two styles"
 ```
 
-Supported vendors:
-
-| Vendor | Support | How |
-|--------|---------|-----|
-| `codex` | PASS | Passes `-i <path>` to `codex exec` (repeatable); the Codex CLI also enforces the 5MB-per-file cap, and its image tool uses at most five references |
-| `antigravity` | PASS | Refs copied to a per-run temp dir so agy's sandbox needs no access to the originals' parent directory; `agy --add-dir <tmpdir>` grants access, paths inlined into the prompt |
-| `pollinations` | N/A | Rejected with exit code 4 when explicitly selected (requires URL hosting). Under `--vendor auto` it is silently left out instead. |
-
-All paths are validated in `reference-guard.ts` (magic-byte MIME check + size + count + duplicate rejection) before dispatch. The detected MIME is passed to the vendor as-is; the file extension is never trusted for MIME type.
+`oma image doctor` says how many images each vendor takes and which files. `--vendor auto` leaves out a vendor that cannot take them; a vendor asked for by name is refused with exit code 4. The file type is read from the file's content, not from its extension. `manifest.json` lists the images under `reference_images`.
 
 **Paths**: absolute or relative to `$CWD`. Host CLIs usually expose attached images via:
 - **Claude Code**: `~/.claude/image-cache/<session-uuid>/<N>.png` (surfaced in system messages as `[Image: source: <path>]`; undocumented, and the cache is cleared when the session ends)
@@ -65,13 +41,13 @@ All paths are validated in `reference-guard.ts` (magic-byte MIME check + size + 
 
 Prefer a user-supplied explicit path over a host-cache path when the file must outlive the session.
 
-#### Agent Behavior: Auto-forward Attached References (MANDATORY)
+## Agent Behavior: Auto-forward Attached References (MANDATORY)
 
 When ALL of the following are true, the calling agent MUST pass the attached image via `--reference <path>` automatically. Never describe the image in prose as a workaround.
 
 1. The user asks for a new generated variation (for example, "same subject in dramatic lighting", "make a new illustration in this style", or "regenerate this at a different angle").
 2. A host-surfaced attached image is visible to the agent (e.g. a Claude Code system message with `[Image: source: <path>]`, or an Antigravity workspace upload path, or an explicit filesystem path in the user's message).
-3. The selected vendor supports references (`codex` or `antigravity`; `auto` takes one that does).
+3. The selected vendor takes reference images (`auto` takes one that does).
 
 **Required action**: invoke `oma image generate --reference <absolute-path> "<prompt>"`, with `--vendor` only if the user named one. Do NOT:
 
@@ -85,13 +61,13 @@ When ALL of the following are true, the calling agent MUST pass the attached ima
 
 **Unsupported edit requests**: Do not route requests such as "remove this object", "change only the background", "paint inside this mask", "keep every pixel except", "crop", "resize", or "convert this file" through `--reference`. They need pixel/mask editing or deterministic image processing, neither of which this CLI provides. Say whether the request can instead be phrased as a reference-guided regeneration; otherwise route to an appropriate image editor or processing tool.
 
-#### Shared Infrastructure (from other skills)
+## Shared Infrastructure (from other skills)
 
 Other skills call `oma image generate --output json` and parse the JSON manifest from stdout.
 
-### Output Layout
+## Output Layout
 
-Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segment is omitted for `codex` and `antigravity` (opaque model), the extension reflects the sniffed format (JPEG is common), and `-<n>` appears only when `-n` > 1.
+Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segment is omitted when the vendor picks the model, the extension reflects the file's real format (JPEG is common), and `-<n>` appears only when `-n` > 1.
 
 ```
 .agents/results/images/

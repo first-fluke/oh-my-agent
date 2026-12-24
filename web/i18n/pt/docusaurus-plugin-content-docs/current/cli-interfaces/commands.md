@@ -1557,7 +1557,7 @@ oma image <subcommand> ...
 | Subcomando | Função |
 |:-----------|:--------|
 | `generate <prompt...>` | Gera imagens via `codex` (seu plano do ChatGPT), `antigravity` (CLI `agy`, gratuito com login no Gemini Code Assist) ou `pollinations` (chave de API, pago com o saldo de pollen) |
-| `doctor` | Verifica a autenticação e o estado de instalação para cada vendor |
+| `doctor` | Mostra, para cada vendor, se está pronto, o que faz e quanto custa uma imagem |
 | `vendor list` | Lista os vendors registrados e os modelos compatíveis |
 
 **Opções de `image generate`:**
@@ -1572,7 +1572,7 @@ oma image <subcommand> ...
 | `--allow-external-output` | Autoriza os caminhos de saída fora de `$PWD` | `false` |
 | `--model <name>` | Modelo do vendor `pollinations`; `codex` e `antigravity` escolhem o próprio modelo. | `flux` |
 | `--timeout <duration>` | Tempo limite por imagem | `180s` |
-| `-r, --reference <path>` | Imagem(ns) de referência; repetível ou separada por vírgulas. Compatível com `codex` e `antigravity`, recusada por `pollinations`. Cada arquivo ≤5 MB em PNG/JPEG/GIF/WebP (validação por magic bytes), no máximo 10. | |
+| `-r, --reference <path>` | Imagem(ns) de referência; repetível ou separada por vírgulas. `codex` aceita até 5, `antigravity` até 3 e `pollinations` nenhuma. Cada arquivo ≤5 MB em PNG/JPEG/GIF/WebP (validação por magic bytes). | |
 | `-y, --yes` | Ignora a confirmação de custo | `false` |
 | `--no-prompt-in-manifest` | Armazena o SHA256 do prompt em vez do texto bruto | `false` |
 | `--dry-run` | Exibe o plano e a estimativa de custo; não executa nada | `false` |

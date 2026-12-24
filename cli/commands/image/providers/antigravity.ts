@@ -21,6 +21,7 @@ import type {
   HealthResult,
   ImageMime,
   ReferenceImage,
+  VendorCapabilities,
   VendorError,
   VendorProvider,
 } from "../types.js";
@@ -28,6 +29,15 @@ import { runCapture } from "./codex.js";
 
 export class AntigravityProvider implements VendorProvider {
   readonly name = "antigravity";
+  // Three is the limit of agy's `generate_image` tool (`ImagePaths`). A size
+  // can only be a sentence of the instruction.
+  readonly capabilities: VendorCapabilities = {
+    maxReferences: 3,
+    size: "hint",
+    models: [],
+  };
+  readonly billing =
+    "counts against the quota of your Antigravity sign-in; no separate charge per picture";
 
   async health(): Promise<HealthResult> {
     const versionCheck = await runCapture("agy", ["--version"]);
@@ -60,7 +70,8 @@ export class AntigravityProvider implements VendorProvider {
       ok: true,
       supportedModels: [],
       estimatedCostPerImage: { auto: 0 },
-      detail: `Antigravity CLI ${versionCheck.stdout.trim() || "unknown"} (model selected by agy)`,
+      // `agy --version` cannot tell whether anyone is signed in.
+      detail: `Antigravity CLI ${versionCheck.stdout.trim() || "unknown"} (model selected by agy; sign-in not checked)`,
     };
   }
 

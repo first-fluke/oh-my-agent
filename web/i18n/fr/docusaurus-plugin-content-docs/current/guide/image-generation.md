@@ -54,7 +54,7 @@ Le mode fournisseur intégré est `auto` : un fournisseur crée l'image, et le s
 
 ## Démarrage rapide
 
-Avant la première génération, vérifiez quel fournisseur est prêt et authentifiez l'un des chemins pris en charge :
+Avant la première génération, vérifiez quel fournisseur est prêt et authentifiez l'un des chemins pris en charge : `oma image doctor` indique aussi, pour chaque fournisseur, ce qu'il sait faire (images de référence, taille, choix du modèle) et ce que coûte une image ; avec `--output json`, chaque fournisseur a les champs `capabilities` et `cost` à côté de `health`.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | Répertoire de sortie ; les fichiers y sont écrits directement. Par défaut : `.agents/results/images/{timestamp}-{shortid}/`. Les chemins hors de `$PWD` nécessitent `--allow-external-output`. |
 | `--allow-external-output` | Autorise un répertoire de sortie situé hors de `$PWD`. |
 | `--model <name>` | Modèle du fournisseur `pollinations`, par exemple `--vendor pollinations --model zimage`. `codex` et `antigravity` choisissent eux-mêmes leur modèle et l'ignorent. |
-| `-r, --reference <path>` | Jusqu'à 10 images de référence (PNG/JPEG/GIF/WebP, ≤ 5 Mo chacune). Répétable ou séparé par des virgules. Pris en charge par `codex` et `antigravity` ; rejeté par `pollinations`. |
+| `-r, --reference <path>` | Images de référence (PNG/JPEG/GIF/WebP, ≤ 5 Mo chacune). Répétable ou séparé par des virgules. `codex` en prend jusqu'à 5, `antigravity` jusqu'à 3, `pollinations` aucune. |
 | `-y, --yes` | Ignore la confirmation de coût pour les exécutions estimées à ≥ `$0.20`. Également disponible via `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Stocke le SHA-256 du prompt au lieu du texte brut dans `manifest.json`. |
 | `--dry-run` | Affiche le plan et l'estimation de coût sans dépenser. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## Images de référence
 
-Joignez jusqu'à 10 images de référence pour guider le style, l'identité du sujet ou la composition.
+Joignez des images de référence pour guider le style, l'identité du sujet ou la composition. Un fournisseur demandé par son nom qui en prend moins, ou aucune, est refusé avec le code de sortie 4 ; `--vendor auto` l'écarte.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Fournisseur | Prise en charge des références | Méthode |
 |---|---|---|
-| `codex` | Oui | Passe `-i <path>` à `codex exec` ; Codex en utilise au plus cinq |
-| `antigravity` | Oui | Copie les références dans un répertoire propre à l'exécution et en donne l'accès à `agy` |
+| `codex` | Jusqu'à 5 | Passe `-i <path>` à `codex exec`  |
+| `antigravity` | Jusqu'à 3 | Copie les références dans un répertoire propre à l'exécution et en donne l'accès à `agy` |
 | `pollinations` | Non | Rejeté avec le code de sortie 4 (nécessite un hébergement par URL) |
 
 ### Où se trouvent les images jointes
@@ -273,7 +273,7 @@ Pour voir exactement ce qui a été envoyé au fournisseur, consultez le champ `
 | Symptôme | Cause probable | Correction |
 |---|---|---|
 | Code de sortie `5` (auth-required) | Le fournisseur sélectionné n'est pas authentifié | Exécutez `oma image doctor` pour voir quel fournisseur nécessite une connexion. Puis utilisez `codex login`, connectez-vous à `agy` ou définissez `POLLINATIONS_API_KEY`. |
-| Code de sortie `4` sur `--reference` | `pollinations` rejette les références, ou le fichier est trop volumineux ou dans un mauvais format | Passez à `--vendor codex` ou `--vendor antigravity`. Chaque référence doit faire au maximum 5 Mo et être au format PNG/JPEG/GIF/WebP. |
+| Code de sortie `4` sur `--reference` | Plus d'images que le fournisseur n'en prend (`pollinations` n'en prend aucune), ou fichier trop volumineux ou dans un mauvais format | Joignez moins d'images ou passez à `--vendor codex`. Chaque référence doit faire au maximum 5 Mo et être au format PNG/JPEG/GIF/WebP. |
 | `--reference` non reconnu | CLI local obsolète | Exécutez `oma update` et réessayez. Ne remplacez pas la référence par une description en prose. |
 | La confirmation de coût bloque l'automatisation | L'exécution est estimée à ≥ `$0.20` | Passez `-y` ou définissez `OMA_IMAGE_YES=1`. Ou utilisez un fournisseur moins cher : `flux` sur `pollinations` coûte 0.002 pollen par image. |
 | `--vendor all` s'interrompt immédiatement | L'un des fournisseurs demandés n'est pas sain (mode strict) | Installez ou connectez le fournisseur manquant, ou choisissez un `--vendor` précis. |

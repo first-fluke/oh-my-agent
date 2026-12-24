@@ -58,8 +58,21 @@ export type HealthResult =
       };
     };
 
+/** What a vendor can do with a request. `generate` and the doctor go by it. */
+export interface VendorCapabilities {
+  /** Reference pictures that one run can take; 0 for none. */
+  maxReferences: number;
+  /** "sent": the service gets WxH as a setting. "hint": only words in the prompt. */
+  size: "sent" | "hint";
+  /** Models that `--model` can pick; empty when the service picks. */
+  models: readonly string[];
+}
+
 export interface VendorProvider {
   name: string;
+  capabilities: VendorCapabilities;
+  /** Who pays for a picture, in words. The prices come from the config. */
+  billing: string;
   health(): Promise<HealthResult>;
   generate(input: GenerateInput): Promise<GenerateResult[]>;
 }
