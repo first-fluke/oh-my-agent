@@ -90,6 +90,38 @@ b.md
     assert_eq!(host.end(), Some(0));
 }
 
+/// Node leaves such streams behind when it becomes this program.
+#[cfg(unix)]
+#[test]
+fn streams_that_do_not_wait() {
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+
+    let stream = || {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        theirs.set_nonblocking(true).unwrap();
+        (OwnedFd::from(ours), OwnedFd::from(theirs))
+    };
+    let project = Project::new(&[("a.md", "")]);
+    let (input, its_input) = stream();
+    let (output, its_output) = stream();
+    let mut server = Command::new(PROGRAM);
+    server.args(["mcp", "--project"]);
+    server.arg(project.root().path());
+    server.stdin(its_input).stdout(its_output);
+    let mut host = Host {
+        server: spawn(&mut server).unwrap(),
+        input: Some(input.into()),
+        output: BufReader::new(ChildStdout::from(output)).lines(),
+    };
+    drop(server);
+    // While it looks for the first answer it waits for the next question.
+    for _ in 0..2 {
+        let files = host.call("code_files", json!({}));
+        assert_eq!(files, "Complete: 1 file.\n\na.md\n");
+    }
+    assert_eq!(host.end(), Some(0));
+}
+
 /// While a session runs an update can take the program away, or put another one in its place.
 #[test]
 fn an_update_during_a_session() {
