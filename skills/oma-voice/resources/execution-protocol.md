@@ -62,8 +62,8 @@ parameter: skip directly to its audio checks and then `voicebox_transcribe`.
    Create one in the app, or ask me to design one from a description
    (or to clone a voice whose owner permits it), then retry.
    ```
-3. Resolve the target profile in this order (config: `voice:` in `.agents/oma-config.yaml`,
-   then `config/voice-config.yaml` for keys it does not set):
+3. Resolve the target profile in this order (settings: `voice:`, read as
+   `../references/_shared/core/skill-config.md` says):
    1. Explicit `profile` argument from the user.
    2. `notification_profile` when mode is `notify`.
    3. `asset_profile` when mode is `asset` and the user did not specify one.
