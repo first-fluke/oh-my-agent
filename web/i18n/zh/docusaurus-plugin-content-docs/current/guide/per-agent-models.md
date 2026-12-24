@@ -96,6 +96,8 @@ model_preset: auto
 
 `oma doctor --profile` 会对继承的智能体显示 `(vendor agent default)`，并显示显式覆盖解析出的模型。原生智能体文件保留供应商定义；自动模式下的同供应商覆盖会在安装或更新生成这些文件时应用。
 
+Claude Code 的智能体现在使用会话的模型（`.claude/agents/` 中为 `model: inherit`）；之前的版本固定使用 Sonnet。如果你使用 Opus 工作，智能体现在也会在 Opus 上运行，费用会比以前高。如需改回 Sonnet，请设置 `model_preset: claude`（大多数角色使用 Sonnet）或 `agents.<id>.model`，然后运行 `oma link claude`。
+
 ## 本地配置 {#local-configuration}
 
 请将机器专属设置放在 `.agents/oma-config.local.yaml`。安装、链接和更新命令会将该文件加入 `.gitignore`。

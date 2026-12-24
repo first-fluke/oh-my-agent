@@ -65,6 +65,7 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         "memory",
         "permissionMode",
       ],
+      presetPinnedInherit: true,
       codeIntelligenceGrant: (server) => ({ tools: [`mcp__${server}__*`] }),
       subagents:
         "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",

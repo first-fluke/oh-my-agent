@@ -96,6 +96,8 @@ Bei `auto` verwendet OMA, wenn verfügbar, den nativen Subagentenpfad der aktuel
 
 `oma doctor --profile` zeigt für geerbte Agenten `(vendor agent default)` und für explizite Überschreibungen das aufgelöste Modell. Native Agenten-Dateien behalten ihre Vendor-Definitionen; Überschreibungen desselben Vendors im Auto-Modus werden angewendet, wenn diese Dateien von install oder update generiert werden.
 
+Die Agenten von Claude Code verwenden jetzt das Modell der Sitzung (`model: inherit` in `.claude/agents/`); frühere Versionen haben Sonnet fest vorgegeben. Wenn Sie mit Opus arbeiten, laufen nun auch Ihre Agenten auf Opus, was mehr kostet als bisher. Wenn Sie Sonnet zurückhaben möchten, setzen Sie `model_preset: claude` (Sonnet für die meisten Rollen) oder `agents.<id>.model` und führen Sie anschließend `oma link claude` aus.
+
 ## Lokale Konfiguration
 
 Lokale Einstellungen stehen in `.agents/oma-config.local.yaml`. Install, Link und Update tragen die Datei in `.gitignore` ein.

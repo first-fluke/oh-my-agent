@@ -11,7 +11,8 @@ vendors:
     output_format: "json"
     auto_approve_flag: "--dangerously-skip-permissions"
     model_flag: "--model"
-    default_model: "sonnet"
+    # No default_model: without a preset or `agents:` override, Claude Code
+    # starts on the user's own default model.
     # JSON output parsing
     response_jq: ".result"
     isolation_method: "flags"

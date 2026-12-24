@@ -96,6 +96,8 @@ model_preset: auto
 
 `oma doctor --profile` は、継承したエージェントには `(vendor agent default)` と表示し、明示した上書きには解決済みモデルを表示します。ネイティブエージェントファイルにはベンダー固有の定義が残ります。`auto` モードで同じベンダーの上書きを指定した場合、そのファイルが install または update で生成されるときに適用されます。
 
+Claude Code のエージェントは、セッションのモデルを使うようになりました（`.claude/agents/` の `model: inherit`）。以前のバージョンは Sonnet に固定していました。Opus で作業している場合はエージェントも Opus で動くため、以前よりコストが高くなります。Sonnet に戻すには、`model_preset: claude`（ほとんどのロールが Sonnet）または `agents.<id>.model` を設定してから `oma link claude` を実行してください。
+
 ## ローカル設定
 
 マシン固有の設定は `.agents/oma-config.local.yaml` に書きます。インストール、リンク、更新時に、このファイルが `.gitignore` に追加されます。
