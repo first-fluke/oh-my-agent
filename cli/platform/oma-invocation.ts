@@ -33,14 +33,22 @@ export function currentOmaInvocation(
 export function startOmaDetached(
   args: readonly string[],
   cwd: string,
+  invocation: readonly string[] = currentOmaInvocation(),
 ): ChildProcess {
-  const [command = "oma", ...prefix] = currentOmaInvocation();
-  return spawn(command, [...prefix, ...args], {
+  const [command = "oma", ...rest] = [...invocation, ...args];
+  const options = {
     cwd,
     detached: true,
     stdio: "ignore",
     windowsHide: true,
-  });
+  } as const;
+  // npm installs `oma.cmd` on Windows. Node throws "spawn EINVAL" for a `.cmd`
+  // unless a shell starts it.
+  if (process.platform === "win32" && !/\.exe$/i.test(command)) {
+    const line = [command, ...rest].map((word) => `"${word}"`).join(" ");
+    return spawn(line, { ...options, shell: true });
+  }
+  return spawn(command, rest, options);
 }
 
 /** Service PATH with the pinned runtime's directory first. */

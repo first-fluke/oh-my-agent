@@ -1,10 +1,20 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { writeLauncher } from "../test/launcher.js";
 import {
   currentOmaInvocation,
   pinnedServicePath,
+  startOmaDetached,
   systemdExecStart,
   windowsTaskExec,
 } from "./oma-invocation.js";
@@ -19,6 +29,34 @@ describe("currentOmaInvocation", () => {
 
   it("falls back to a PATH lookup without an entry script", () => {
     expect(currentOmaInvocation("/opt/node/bin/node", "")).toEqual(["oma"]);
+  });
+});
+
+describe("startOmaDetached", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "oma start ")));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const report = `
+    const said = [process.cwd(), ...process.argv.slice(2)];
+    require("node:fs").writeFileSync("said.json", JSON.stringify(said));
+  `;
+  const said = () => JSON.parse(readFileSync(join(root, "said.json"), "utf8"));
+
+  it("starts the launcher that npm installs, on Windows a .cmd", async () => {
+    const oma = writeLauncher(join(root, "oma"), "node", report);
+    const child = startOmaDetached(["serena", "handshake"], root, [oma]);
+    expect(await once(child, "exit")).toEqual([0, null]);
+    expect(said()).toEqual([root, "serena", "handshake"]);
+  });
+
+  it("starts Node with the script of an oma without a launcher", async () => {
+    const script = join(root, "cli.cjs");
+    writeFileSync(script, report);
+    const child = startOmaDetached(["code", "install"], root, [
+      process.execPath,
+      script,
+    ]);
+    expect(await once(child, "exit")).toEqual([0, null]);
+    expect(said()).toEqual([root, "code", "install"]);
   });
 });
 
