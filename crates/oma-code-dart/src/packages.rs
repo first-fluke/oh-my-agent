@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use crate::paths;
 use crate::world::{F, World, found};
+use crate::yaml;
 
 /// `.dart_tool/package_config.json`, which `pub get` writes.
 #[derive(Deserialize)]
@@ -68,7 +69,7 @@ pub struct Packages<'a> {
 }
 
 impl<'a> Packages<'a> {
-    fn read(world: &World<'a>, config: F<'a>) -> Self {
+    pub fn read(world: &World<'a>, config: F<'a>) -> Self {
         let mut packages = Self {
             configs: vec![config],
             ..Self::default()
@@ -146,6 +147,11 @@ impl<'a> Packages<'a> {
         self.folders.get(name).copied()
     }
 
+    /// The `lib` folders of all packages.
+    pub fn folders(&self) -> impl Iterator<Item = &'a str> {
+        self.folders.values().copied()
+    }
+
     /// Can a package outside of the project export something of ours? Only when it needs, itself or through others, a
     /// package that lies in the project.
     pub fn leads_back(&self, world: &World<'a>, file: F<'a>) -> bool {
@@ -175,7 +181,7 @@ impl<'a> Packages<'a> {
             if !needs.contains_key(**name) {
                 // An older pub writes no graph.
                 let pubspec = world.file(&paths::join(folder, "../pubspec.yaml"));
-                needs.insert((**name).to_owned(), needs_in(world.text(pubspec)));
+                needs.insert((**name).to_owned(), needs_in(&says(world, pubspec)));
             }
         }
         loop {
@@ -242,24 +248,18 @@ impl<'a> Packages<'a> {
     }
 }
 
-/// The names below `dependencies` in a pubspec.yaml.
-fn needs_in(pubspec: &str) -> Vec<String> {
-    let lines = pubspec.lines();
-    let behind = lines
-        .skip_while(|line| !line.starts_with("dependencies:"))
-        .skip(1);
-    let below = behind.take_while(|line| !line.starts_with(|c: char| c.is_ascii_lowercase()));
-    let keys = below.filter_map(|line| {
-        let (key, _) = line.split_once(':')?;
-        let name = key.trim_start();
-        let is_name = name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
-        is_name.then_some((key.len() - name.len(), name))
-    });
-    let keys: Vec<(usize, &str)> = keys.collect();
-    // What stands deeper says where a package comes from.
-    let depth = keys.first().map_or(0, |(depth, _)| *depth);
-    let names = keys.iter().filter(|(at, _)| *at == depth);
-    names.map(|&(_, name)| name.to_owned()).collect()
+/// What a `pubspec.yaml` says. One that is broken or not there says nothing.
+fn says<'a>(world: &World<'a>, pubspec: F<'a>) -> Option<yaml::Node> {
+    yaml::read(world.text(pubspec))
+}
+
+/// The packages that one needs, by its `pubspec.yaml`.
+fn needs_in(pubspec: &Option<yaml::Node>) -> Vec<String> {
+    let needs = pubspec.as_ref().and_then(|says| says.get("dependencies"));
+    let names = needs.into_iter().flat_map(|needs| needs.entries());
+    names
+        .filter_map(|(name, _)| name.text().map(str::to_owned))
+        .collect()
 }
 
 /// The path of `dart:name` in `_embedder.yaml`, where a line is like `"dart:async": "async/async.dart"`.
@@ -300,9 +300,11 @@ pub fn own<'a>(world: &World<'a>) -> FxHashMap<&'a str, &'a str> {
     let mut packages = FxHashMap::default();
     for path in files.iter().filter(|path| path.name() == "pubspec.yaml") {
         let file = world.own_file(path);
-        if let Some(name) = value(world.text(file), "name") {
+        if let Some(says) = says(world, file)
+            && let Some(name) = says.value("name")
+        {
             let lib = world.file(&paths::join(paths::folder(file.path), "lib"));
-            packages.entry(name).or_insert(lib.path);
+            packages.entry(world.arena.text(name)).or_insert(lib.path);
         }
     }
     packages
@@ -319,7 +321,7 @@ pub struct Outside {
 
 impl Outside {
     /// For the package that a file lies in. Others see its `lib` folder, and nothing when it says `publish_to: none`.
-    pub fn of(world: &World, file: F) -> Self {
+    pub fn of<'a>(world: &World<'a>, file: F<'a>) -> Self {
         let folders = std::iter::successors(Some(paths::folder(file.path)), |folder| {
             Some(paths::folder(folder)).filter(|folder| !folder.is_empty())
         });
@@ -329,17 +331,17 @@ impl Outside {
         else {
             return Self::default();
         };
-        let text = world.text(pubspec);
-        let is_published = file.path[folder.len()..].starts_with("/lib/")
-            && value(text, "publish_to") != Some("none");
+        let own = says(world, pubspec);
+        let to = own.as_ref().and_then(|own| own.value("publish_to"));
+        let is_published = file.path[folder.len()..].starts_with("/lib/") && to != Some("none");
         let mut needed = FxHashSet::default();
-        let mut waiting = needs_in(text);
+        let mut waiting = needs_in(&own);
         while let Some(name) = waiting.pop() {
             if let Some(lib) = world.own_packages().get(name.as_str())
                 && !needed.contains(&name)
             {
                 let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
-                waiting.extend(needs_in(world.text(pubspec)));
+                waiting.extend(needs_in(&says(world, pubspec)));
             }
             needed.insert(name);
         }
@@ -353,14 +355,6 @@ impl Outside {
     pub fn can_need_it(&self, name: &str) -> bool {
         self.is_published && !self.needed.contains(name)
     }
-}
-
-/// What stands behind a key at the left of a pubspec.yaml.
-fn value<'t>(pubspec: &'t str, key: &str) -> Option<&'t str> {
-    let mut lines = pubspec.lines();
-    let value = lines.find_map(|line| line.strip_prefix(key)?.strip_prefix(':'))?;
-    let value = value.split('#').next().unwrap_or_default();
-    Some(value.trim().trim_matches(['"', '\'']))
 }
 
 /// Which packages count for which file.
@@ -437,14 +431,11 @@ mod tests {
 
     #[test]
     fn dependencies_in_a_pubspec() {
+        let needs = |text: &str| needs_in(&yaml::read(text));
         let text = "name: a\ndependencies:\n  bloc: ^8.0.0\n# x: y\n\n  flutter:\n    sdk: flutter\n  # x: y\ndev_dependencies:\n  test: any\n";
-        assert_eq!(needs_in(text), ["bloc", "flutter"]);
-        assert_eq!(needs_in("dependencies:\r\n    bloc:\r\n"), ["bloc"]);
-        assert!(needs_in("dev_dependencies:\n  bloc:\n").is_empty());
-        assert_eq!(value(text, "name"), Some("a"));
-        assert_eq!(value(text, "publish_to"), None);
-        let text = "names: a\npublish_to: 'none' # ours\n";
-        assert_eq!(value(text, "publish_to"), Some("none"));
-        assert_eq!(value(text, "name"), None);
+        assert_eq!(needs(text), ["bloc", "flutter"]);
+        assert_eq!(needs("dependencies:\r\n    bloc:\r\n"), ["bloc"]);
+        assert!(needs("dev_dependencies:\n  bloc:\n").is_empty());
+        assert!(needs("dependencies: [").is_empty());
     }
 }

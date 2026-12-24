@@ -80,6 +80,12 @@ jobs:
           python check/check.py tools "$RUNNER_TEMP/tools"
           echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
 
+      # Dart is asked in the version that a project has. The tests take the one of
+      # the PATH.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+
       - uses: jdx/mise-action@v5
         if: matrix.os == 'ubuntu-latest'
         with:

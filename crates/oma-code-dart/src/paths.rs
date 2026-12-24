@@ -16,6 +16,15 @@ pub fn from_system(path: &Path) -> String {
     }
 }
 
+/// As the system writes it.
+pub fn to_system(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('/', "\\")
+    } else {
+        path.to_owned()
+    }
+}
+
 /// From `file:///…`. Nothing for any other address.
 pub fn from_uri(uri: &str) -> Option<String> {
     let path = decoded(uri.strip_prefix("file://")?);

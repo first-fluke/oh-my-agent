@@ -1,0 +1,5 @@
+name: settings
+publish_to: none
+environment:
+  sdk: ^3.6.0
+workspace: [all, app, app/member]

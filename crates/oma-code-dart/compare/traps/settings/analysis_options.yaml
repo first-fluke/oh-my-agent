@@ -1,0 +1,13 @@
+# Which files the options leave out. Every file in Dart here has a mistake.
+include: shared/options.yaml
+analyzer:
+  exclude:
+    - app
+    - app/other/**
+    - gen/**
+    - "**/*.g.dart"
+    - lib/[ab]?.dart
+    - "{x,y}/**/z.dart"
+    - "lib/{one,two/*}.dart"
+    - /lib/slash.dart
+    - ./lib/dot.dart

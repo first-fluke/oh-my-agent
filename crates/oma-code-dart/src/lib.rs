@@ -2,7 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+mod analyzer;
 mod definition;
+mod diagnostics;
 mod doubt;
 mod kin;
 mod meaning;
@@ -13,15 +15,19 @@ mod project;
 mod refs;
 mod scope;
 mod sdk;
+mod settings;
 pub mod syntax;
 #[cfg(test)]
 mod testing;
 mod types;
 mod world;
+mod yaml;
+
+use std::time::Duration;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Reason, Refusal,
-    Symbol, TextToCheck, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Limits, Operation,
+    Place, Reason, Refusal, Symbol, TextToCheck, Use,
 };
 
 /// How much stack a question may use. Texts can nest deeply, and the main thread of Windows has 1 MB.
@@ -36,13 +42,27 @@ impl Engine for Dart {
         Language::Dart
     }
 
-    fn status(&self, _: &Context) -> EngineStatus {
+    fn status(&self, context: &Context) -> EngineStatus {
+        let sdk = sdk::Sdk::of(context);
+        let ready = sdk.as_ref().map_err(Clone::clone);
+        let ready = ready.and_then(sdk::Sdk::analysis_server);
         EngineStatus {
             language: Language::Dart,
             engine: "dart".to_owned(),
-            version: None,
-            ready: false,
-            message: Some(not_built().message),
+            version: sdk.ok().map(|sdk| sdk.version),
+            ready: ready.is_ok(),
+            message: ready.err().map(|why| why.message),
+        }
+    }
+
+    fn limits(&self, operation: Operation) -> Limits {
+        match operation {
+            // The first question on a new computer: the analyzer has to read the whole of Flutter.
+            Operation::Diagnostics => Limits {
+                memory_mb: 2500,
+                time: Duration::from_secs(180),
+            },
+            _ => Limits::default(),
         }
     }
 
@@ -56,8 +76,8 @@ impl Engine for Dart {
         deep(|| definition::definition(context, places, sdk.as_deref()))
     }
 
-    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {
-        Err(not_built())
+    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+        deep(|| diagnostics::diagnostics(context, texts))
     }
 }
 
@@ -85,8 +105,4 @@ fn deep<T: Send>(answer: impl FnOnce() -> Answer<T> + Send) -> Answer<T> {
             Err(error) => failed(&error.to_string()),
         }
     })
-}
-
-fn not_built() -> Refusal {
-    Refusal::new(Reason::Unsupported, "Dart is not built yet")
 }

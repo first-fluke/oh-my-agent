@@ -1,9 +1,11 @@
-//! Compares the answers of this crate with the index of the Dart analyzer, which `compare/bin/index.dart` writes.
+//! Compares the answers of this crate with the index of the Dart analyzer, which `compare/bin/index.dart` writes, or with
+//! the findings of `dart analyze`, which `compare/bin/diagnostics.dart` writes.
 //!
-//! `compare definitions|references <root> <index.jsonl> [most differences to show] [ask only one of so many]`. It ends
-//! with 1 when there is a difference.
+//! `compare definitions|references|diagnostics <root> <file.jsonl> [most differences to show] [ask only one of so many]`.
+//! It ends with 1 when there is a difference.
 
 mod definitions;
+mod diagnostics;
 mod index;
 mod references;
 
@@ -11,7 +13,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use oma_code_core::{Context, Limits, Root, Tools};
+use oma_code_core::{Context, Engine, Limits, Operation, Root, Tools};
+use oma_code_dart::Dart;
 
 /// Deep trees need it.
 const STACK: usize = 512 * 1024 * 1024;
@@ -26,9 +29,9 @@ fn main() -> ExitCode {
 
 fn compare() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [what, root, index, rest @ ..] = arguments.as_slice() else {
+    let [what, root, said, rest @ ..] = arguments.as_slice() else {
         eprintln!(
-            "compare definitions|references <root> <index.jsonl> [most differences to show] [ask only one of so many]"
+            "compare definitions|references|diagnostics <root> <file.jsonl> [most differences to show] [ask only one of so many]"
         );
         return ExitCode::from(2);
     };
@@ -39,15 +42,23 @@ fn compare() -> ExitCode {
     let root = Root::open(Path::new(root)).expect("the root");
     let limits = Limits {
         time: Duration::from_secs(6 * 3600),
-        ..Limits::default()
+        ..Dart.limits(Operation::Diagnostics)
     };
-    let tools = Tools::in_folder(Path::new("/").to_path_buf());
-    let context = Context::new(root, tools, limits);
-    let index = index::read(&context, Path::new(index));
+    let question = || {
+        let tools = Tools::in_folder(Path::new("/").to_path_buf());
+        Context::new(root.clone(), tools, limits)
+    };
+    let said = Path::new(said);
     let begin = Instant::now();
-    let differences = match what.as_str() {
-        "definitions" => definitions::compare(&context, &index.files),
-        _ => references::compare(&context, &index, number(1, 1).max(1)),
+    let differences = if what == "diagnostics" {
+        diagnostics::compare(question, said)
+    } else {
+        let context = question();
+        let index = index::read(&context, said);
+        match what.as_str() {
+            "definitions" => definitions::compare(&context, &index.files),
+            _ => references::compare(&context, &index, number(1, 1).max(1)),
+        }
     };
     println!(
         "{:.1} s, {} differences",
