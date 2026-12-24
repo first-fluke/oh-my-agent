@@ -23,6 +23,14 @@ type CommandCheck = {
   skip_if_missing?: string;
 };
 
+type RawSqlCheck = {
+  /** `finding` is the text that marks a hit in the output, such as a rule id. */
+  linter?: { cmd: string; finding: string; skip_if_missing?: string };
+  patterns: string[];
+  include_glob?: string;
+  exclude_dirs?: string[];
+};
+
 export type StackManifest = {
   language: string;
   framework?: string;
@@ -32,11 +40,7 @@ export type StackManifest = {
     detect?: string;
     syntax?: CommandCheck;
     tests?: CommandCheck;
-    raw_sql?: {
-      patterns: string[];
-      include_glob?: string;
-      exclude_dirs?: string[];
-    };
+    raw_sql?: RawSqlCheck;
   };
 };
 
@@ -71,7 +75,7 @@ export function loadStackManifest(
 /**
  * Run a manifest `cmd` string safely without passing it through a shell.
  *
- * stack.yaml `verify.syntax.cmd` and `verify.tests.cmd` are plain strings like
+ * The commands under stack.yaml `verify:` are plain strings like
  * `"bun run typecheck"` or `"npx tsc --noEmit"`. Passing them to execSync
  * routes them through `/bin/sh -c`, which interprets shell metacharacters —
  * a malicious manifest can therefore achieve RCE. Instead we split on
@@ -153,19 +157,46 @@ export function checkBackendTests(
 }
 
 /**
- * In-process replacement for the old
- * `grep -rn --include=GLOB -E PATTERN . | grep -v DIR ... | head -1`
- * pipeline, which silently no-oped on Windows (no grep → null → false
- * "pass"). include_glob matches like grep --include (basename glob via
- * matchBase); exclude_dirs keep grep -v semantics (term matched against the
- * whole path:line:content output line). Returns the first matching file.
+ * The verdict of the manifest's linter, or null when it reached none: it is
+ * not installed, or it stopped without a finding (no network to fetch it, a
+ * file it cannot parse). Such a stop is not a clean result.
+ */
+function lintRawSql(
+  name: string,
+  linter: NonNullable<RawSqlCheck["linter"]>,
+  workspace: string,
+): VerifyCheck | null {
+  if (linter.skip_if_missing && !hasBinary(linter.skip_if_missing, workspace)) {
+    return null;
+  }
+  const result = runManifestCmd(linter.cmd, workspace);
+  const hit = result.stdout
+    .split(/\r?\n/)
+    .find((line) => line.includes(linter.finding));
+  if (hit) return createCheck(name, "fail", hit.trim());
+  if (result.error || result.signal || result.exitCode !== 0) return null;
+  return createCheck(
+    name,
+    "pass",
+    `No ${linter.finding} finding (one linter rule, not a proof)`,
+  );
+}
+
+/**
+ * The first file whose text matches a pattern. Runs in-process, so that it
+ * works without grep, and tests the whole text, so that a statement which
+ * spans lines is found too. include_glob matches the basename (matchBase).
  */
 function firstRawSqlFile(
   workspace: string,
   includeGlob: string | undefined,
-  pattern: RegExp,
-  excludeTerms: string[],
+  patterns: RegExp[],
+  excludeDirs: string[],
 ): string | null {
+  const excluded = new Set(["node_modules", ".git"]);
+  for (const dir of excludeDirs) {
+    excluded.add(dir.replace(/^\.\//, "").replace(/\/+$/, ""));
+  }
   const walk = (dir: string): string | null => {
     let entries: Dirent[];
     try {
@@ -175,12 +206,14 @@ function firstRawSqlFile(
     }
     for (const entry of entries) {
       const full = join(dir, entry.name);
+      const rel = relative(workspace, full).split(sep).join("/");
       if (entry.isDirectory()) {
-        if (entry.name === "node_modules" || entry.name === ".git") continue;
+        // Whole folder names, or a path below the workspace: `test` must not
+        // hide `src/latest_orders.py`.
+        if (excluded.has(entry.name) || excluded.has(rel)) continue;
         const hit = walk(full);
         if (hit) return hit;
       } else if (entry.isFile()) {
-        const rel = relative(workspace, full).split(sep).join("/");
         if (
           includeGlob &&
           !minimatch(rel, includeGlob, { matchBase: true, dot: true })
@@ -194,12 +227,7 @@ function firstRawSqlFile(
         } catch {
           continue; // Unreadable/binary file — skip like grep does.
         }
-        const lines = content.split("\n");
-        for (let i = 0; i < lines.length; i++) {
-          const text = lines[i] ?? "";
-          if (!pattern.test(text)) continue;
-          const grepLine = `./${rel}:${i + 1}:${text}`;
-          if (excludeTerms.some((term) => grepLine.includes(term))) continue;
+        if (patterns.some((pattern) => pattern.test(content))) {
           return `./${rel}`;
         }
       }
@@ -220,22 +248,28 @@ export function checkBackendRawSql(
   if (!cfg || cfg.patterns.length === 0) {
     return createCheck(name, "skip", "No raw_sql check configured");
   }
-  let pattern: RegExp;
+  const linted = cfg.linter ? lintRawSql(name, cfg.linter, workspace) : null;
+  if (linted) return linted;
+  let patterns: RegExp[];
   try {
-    pattern = new RegExp(cfg.patterns.join("|"));
+    patterns = cfg.patterns.map((pattern) => new RegExp(pattern, "m"));
   } catch {
     return createCheck(name, "warn", "Invalid raw_sql pattern in stack.yaml");
   }
   const file = firstRawSqlFile(
     workspace,
     cfg.include_glob,
-    pattern,
+    patterns,
     cfg.exclude_dirs ?? [],
   );
   if (file) {
     return createCheck(name, "fail", `Raw SQL pattern in ${file}`);
   }
-  return createCheck(name, "pass", "None detected");
+  return createCheck(
+    name,
+    "pass",
+    "No raw SQL pattern found (a text search, not a proof)",
+  );
 }
 
 function titleCase(value: string): string {

@@ -22,14 +22,18 @@ verify:                          # consumed by `oma verify agent backend` (see _
   tests:
     cmd: "{test_cmd}"            # e.g. bunx vitest run
     skip_if_missing: "{optional_binary}"
-  raw_sql:                       # raw-SQL injection grep scan — omit only when the stack has no raw-query escape hatch
-    patterns:
-      - "{raw_sql_pattern}"      # ORM-appropriate ERE, e.g. "\\$queryRawUnsafe\\(" (Prisma), "f[\"'].*(SELECT|INSERT|UPDATE|DELETE)" (Python)
+  raw_sql:                       # search for SQL built from strings — omit only when the stack has no raw-query escape hatch
+    linter:                      # only when a linter has a rule for it; its verdict then counts instead of the patterns
+      cmd: "{linter_cmd}"        # that rule alone, run without a shell
+      finding: "{rule_id}"       # text that marks a finding in its output, e.g. S608 (ruff)
+      skip_if_missing: "{linter_binary}"
+    patterns:                    # JavaScript RegExps, each tested against the whole text of a file
+      - "{raw_sql_pattern}"      # the ORM's raw-query calls, e.g. "\\$queryRawUnsafe\\(" (Prisma); SQL keywords in upper and lower case
     include_glob: "{source_glob}" # e.g. "*.ts", "*.py"
-    exclude_dirs: [{build_and_dep_dirs}]  # e.g. node_modules, dist, .venv, target
+    exclude_dirs: [{build_and_dep_dirs}]  # folder names, e.g. node_modules, dist, .venv, target
 ```
 
-Seed `raw_sql` patterns from the shipped preset for the language when the install has it: the existing `stack/stack.yaml` of a preset install, or `variants/{language}/stack.yaml` where the variants are present (node, python, and rust ship tested patterns). Otherwise derive patterns from the detected ORM's raw-query APIs.
+Take `raw_sql` from the shipped preset for the language when the install has it: the existing `stack/stack.yaml` of a preset install, or `variants/{language}/stack.yaml` where the variants are present (node, python, and rust ship tested patterns, python also a linter). Otherwise derive patterns from the detected ORM's raw-query APIs.
 
 ### tech-stack.md
 Generate tech stack reference with these MANDATORY sections:

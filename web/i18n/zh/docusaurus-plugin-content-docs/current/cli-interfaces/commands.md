@@ -1025,7 +1025,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 <!-- oma-docs:ignore-start -->
 | 智能体类型 | 附加检查 |
 |:-----------|:-----------------|
-| `backend` | 语法校验、SQL 注入检测（原始 SQL 模式）和测试执行，均来自 `.agents/skills/oma-backend/stack/stack.yaml`（由 `/stack-set` 生成）中的 `verify` 命令。该文件不存在时跳过 |
+| `backend` | 语法校验、查找可能的 SQL 注入（Python 通过 `uvx` 使用 ruff 规则 `S608`，其他语言使用文本模式）和测试执行，均来自 `.agents/skills/oma-backend/stack/stack.yaml`（由 `/stack-set` 生成）中的 `verify` 命令。该文件不存在时跳过 |
 | `frontend` | 语法校验和测试执行，来自 `.agents/skills/oma-frontend/stack/stack.yaml`（若已安装 `angular-developer` 技能，也可为 `.agents/skills/angular-developer/stack/stack.yaml`）中的 `verify` 命令；该文件不存在时改为 TypeScript 编译（`tsc --noEmit`）和前端测试（`vitest`）。始终运行：内联样式检测（`style={{`，仅警告）、`any` 类型使用情况（超过 3 处则失败） |
 | `mobile` | 语法校验和测试执行，来自 `.agents/skills/oma-mobile/stack/stack.yaml` 中的 `verify` 命令；该文件不存在时改为 Flutter/Dart 分析（`flutter analyze` 或 `dart analyze`）和 Flutter 测试（`flutter test`） |
 | `qa` | 没有机械检查；仅记录一项 `QA Report` 检查为 `PASS` |

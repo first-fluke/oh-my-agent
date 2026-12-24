@@ -14,8 +14,7 @@ verify:
     skip_if_missing: bunx
   raw_sql:
     patterns:
-      - "\\$queryRawUnsafe\\("
-      - "\\$executeRawUnsafe\\("
-      - "sql\\.raw\\("
+      - \$(?:query|execute)RawUnsafe\s*(?:<[^(]*>)?\(
+      - sql\.raw\(
     include_glob: "*.ts"
     exclude_dirs: [node_modules, dist, build, coverage]

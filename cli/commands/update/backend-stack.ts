@@ -6,6 +6,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, parseDocument } from "yaml";
 import {
   barePresetStubLanguage,
   type SeededStackSource,
@@ -64,6 +66,7 @@ export function migrateBackendStack(
   // variant's manifest for a stub that was never edited; a customized or
   // generated manifest is the user's and stays as it is.
   repairBarePresetStub(stackDir, repoDir);
+  refreshReplacedChecks(stackDir, repoDir);
 
   // Not needed at runtime.
   rmSync(join(skill, "variants"), { recursive: true, force: true });
@@ -92,6 +95,102 @@ function repairBarePresetStub(backendStackDir: string, repoDir: string): void {
     manifestPath,
     manifestForEarlierInstall(variantDir, language, "preset"),
   );
+}
+
+/**
+ * Checks of earlier releases, by language, that the current variants replaced:
+ * they passed code with raw SQL in it, or failed code without a fault.
+ */
+const REPLACED_CHECKS: ReadonlyMap<
+  unknown,
+  { syntax?: object; raw_sql?: object }
+> = new Map([
+  [
+    "node",
+    {
+      raw_sql: {
+        patterns: [
+          "\\$queryRawUnsafe\\(",
+          "\\$executeRawUnsafe\\(",
+          "sql\\.raw\\(",
+        ],
+        include_glob: "*.ts",
+        exclude_dirs: ["node_modules", "dist", "build", "coverage"],
+      },
+    },
+  ],
+  [
+    "python",
+    {
+      syntax: { cmd: "python -m compileall -q ." },
+      raw_sql: {
+        patterns: ["f[\"'].*(SELECT|INSERT|UPDATE|DELETE)"],
+        include_glob: "*.py",
+        exclude_dirs: ["test", "tests", "node_modules", ".venv"],
+      },
+    },
+  ],
+  [
+    "rust",
+    {
+      raw_sql: {
+        patterns: [
+          'sqlx::query(_as|_scalar)?\\("[^"]*\\{',
+          'format!\\("[^"]*(SELECT|INSERT|UPDATE|DELETE)',
+        ],
+        include_glob: "*.rs",
+        exclude_dirs: ["target", "node_modules"],
+      },
+    },
+  ],
+]);
+
+/**
+ * Give an installed manifest the current form of each check that it still
+ * holds exactly as an earlier release shipped it. An edited check is the
+ * user's and stays, like the rest of the file with its comments.
+ */
+function refreshReplacedChecks(backendStackDir: string, repoDir: string): void {
+  const manifestPath = join(backendStackDir, "stack.yaml");
+  if (!existsSync(manifestPath)) return;
+  const installed = parseDocument(readFileSync(manifestPath, "utf-8"));
+  if (installed.errors.length > 0 || !isMap(installed.contents)) return;
+  const language = installed.get("language");
+  const replaced = REPLACED_CHECKS.get(language);
+  const variantPath = join(
+    repoDir,
+    ".agents",
+    "skills",
+    "oma-backend",
+    "variants",
+    String(language),
+    "stack.yaml",
+  );
+  if (!replaced || !existsSync(variantPath)) return;
+  const current = parseDocument(readFileSync(variantPath, "utf-8"));
+
+  let changed = false;
+  for (const [check, shipped] of Object.entries(replaced)) {
+    // The syntax check runs in the preset's own toolchain, which a stack
+    // detected from another project need not have. The search needs none.
+    if (check === "syntax" && !isSeeded(installed.get("source"))) continue;
+    const path = ["verify", check];
+    const node = installed.getIn(path, true);
+    if (!isMap(node) || !isDeepStrictEqual(node.toJS(installed), shipped)) {
+      continue;
+    }
+    installed.setIn(path, current.getIn(path, true));
+    changed = true;
+  }
+  if (!changed) return;
+  writeFileSync(
+    manifestPath,
+    installed.toString({ lineWidth: 0, flowCollectionPadding: false }),
+  );
+}
+
+function isSeeded(source: unknown): boolean {
+  return source === "preset" || source === "migrated";
 }
 
 /**

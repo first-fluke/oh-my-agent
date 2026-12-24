@@ -1107,7 +1107,7 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 <!-- oma-docs:ignore-start -->
 | Agent Type | Additional Checks |
 |:-----------|:-----------------|
-| `backend` | Syntax check, SQL injection detection (raw SQL patterns), and tests, all from the `verify` commands in `.agents/skills/oma-backend/stack/stack.yaml` (written by `/stack-set`). Skipped when that file is missing |
+| `backend` | Syntax check, search for possible SQL injection (for Python with ruff's rule `S608` through `uvx`, otherwise with text patterns), and tests, all from the `verify` commands in `.agents/skills/oma-backend/stack/stack.yaml` (written by `/stack-set`). Skipped when that file is missing |
 | `frontend` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-frontend/stack/stack.yaml` (or `.agents/skills/angular-developer/stack/stack.yaml` when that skill is installed); without it, TypeScript compilation (`tsc --noEmit`) and frontend tests (`vitest`). Always: inline style detection (`style={{`, warns only), `any` type usage (fails if > 3) |
 | `mobile` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-mobile/stack/stack.yaml`; without it, Flutter/Dart analysis (`flutter analyze` or `dart analyze`) and Flutter tests (`flutter test`) |
 | `qa` | No mechanical checks; records a single `QA Report` check as `PASS` |
