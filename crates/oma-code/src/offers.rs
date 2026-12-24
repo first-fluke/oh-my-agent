@@ -1,5 +1,5 @@
-//! What can be asked, as the MCP server offers it. A language model reads these texts to choose a tool, and
-//! they are part of every session, so they are short.
+//! What can be asked, over MCP and on the command line. A language model reads these texts to choose a tool,
+//! and they are part of every session, so they are short.
 
 use oma_code_core::{Question, Reason, Refusal};
 use serde_json::{Map, Value, json};
@@ -17,20 +17,22 @@ pub const INSTRUCTIONS: &str = "Answers questions about the code of this project
 pub struct Offer {
     pub operation: &'static str,
     title: &'static str,
-    help: &'static str,
-    fields: &'static [Field],
+    pub help: &'static str,
+    pub fields: &'static [Field],
+    /// Fields that need no name on the command line, in this order.
+    words: &'static [&'static str],
 }
 
 #[derive(Debug)]
-struct Field {
-    name: &'static str,
-    kind: Kind,
-    needed: bool,
-    help: &'static str,
+pub struct Field {
+    pub name: &'static str,
+    pub kind: Kind,
+    pub needed: bool,
+    pub help: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub enum Kind {
     Text,
     Texts,
     Number,
@@ -92,12 +94,14 @@ pub const OFFERS: &[Offer] = &[
             field("context", Kind::Number, "So many lines around each match"),
             LIMIT,
         ],
+        words: &["pattern", "paths"],
     },
     Offer {
         operation: "files",
         title: "List files",
         help: "Lists the files of the project, all or by pattern and folder",
         fields: &[GLOBS, PATHS, IGNORED, LIMIT],
+        words: &["paths"],
     },
     Offer {
         operation: "symbols",
@@ -109,6 +113,7 @@ pub const OFFERS: &[Offer] = &[
             field("path", Kind::Text, "The file"),
             LIMIT,
         ],
+        words: &["path"],
     },
     Offer {
         operation: "body",
@@ -123,6 +128,7 @@ pub const OFFERS: &[Offer] = &[
                 "Its line, if the file declares this name several times",
             ),
         ],
+        words: &["path", "name"],
     },
     Offer {
         operation: "definition",
@@ -139,6 +145,7 @@ pub const OFFERS: &[Offer] = &[
                 "The column in which the name begins",
             ),
         ],
+        words: &["path", "line", "name"],
     },
     Offer {
         operation: "references",
@@ -160,6 +167,7 @@ pub const OFFERS: &[Offer] = &[
             ),
             LIMIT,
         ],
+        words: &["path", "name"],
     },
     Offer {
         operation: "diagnostics",
@@ -174,20 +182,31 @@ pub const OFFERS: &[Offer] = &[
             ),
             LIMIT,
         ],
+        words: &["paths"],
     },
     Offer {
         operation: "status",
         title: "Show the state",
         help: "Shows the project folder and which languages are ready, and why not",
         fields: &[],
+        words: &[],
     },
 ];
 
 impl Offer {
+    pub fn of(operation: &str) -> Option<&'static Self> {
+        OFFERS.iter().find(|offer| offer.operation == operation)
+    }
+
     /// `code_search` and so on.
     pub fn find(tool: &str) -> Option<&'static Self> {
-        let operation = tool.strip_prefix("code_")?;
-        OFFERS.iter().find(|offer| offer.operation == operation)
+        tool.strip_prefix("code_").and_then(Self::of)
+    }
+
+    pub fn words(&self) -> impl Iterator<Item = &'static Field> {
+        let (words, fields) = (self.words, self.fields);
+        let field = |name: &&str| fields.iter().find(|field| field.name == *name);
+        words.iter().filter_map(field)
     }
 
     pub fn tool(&self) -> Value {
@@ -288,6 +307,24 @@ mod tests {
                 let later = ["pattern", "paths"].contains(&name.as_str());
                 assert_eq!(without.is_ok(), later, "{}: {name}", offer.operation);
             }
+        }
+    }
+
+    #[test]
+    fn words_of_the_command_line() {
+        for offer in OFFERS {
+            let words: Vec<_> = offer.words().collect();
+            assert_eq!(words.len(), offer.words.len(), "each is a field");
+            let named = |field: &&Field| offer.words.contains(&field.name);
+            assert!(
+                { offer.fields.iter() }
+                    .filter(|field| field.needed)
+                    .all(|field| named(&field))
+            );
+            // Several take everything that is left, and what is needed cannot come after what is not.
+            let last = words.len().saturating_sub(1);
+            assert!({ words.iter().take(last) }.all(|word| word.kind != Kind::Texts));
+            assert!(words.is_sorted_by_key(|word| !word.needed));
         }
     }
 

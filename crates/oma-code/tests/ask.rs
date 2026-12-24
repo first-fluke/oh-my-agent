@@ -1,6 +1,7 @@
 //! The program as others start it.
 
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use oma_code_core::testing::Project;
@@ -49,6 +50,40 @@ fn a_reply_for_every_question() {
     );
     let nothing = ask(&project, b"");
     assert_eq!(nothing["reason"], "invalidQuestion");
+}
+
+#[test]
+fn a_question_in_the_arguments() {
+    let files = [("src/a.ts", "const größe = 1;\n"), ("b.md", "größe\n")];
+    let project = Project::new(&files);
+    project.write(".git/HEAD", "");
+    let run = |folder: &str, arguments: &[&str]| {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_oma-code"));
+        program.current_dir(project.root().path().join(folder));
+        let output = program.args(arguments).output().unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        (output.status.code().unwrap(), text)
+    };
+    let both = "Complete: 2 matching lines in 2 files.\n\nb.md\n1:1: größe\n\nsrc/a.ts\n1:7: const größe = 1;\n";
+    assert_eq!(run("src", &["search", "größe"]), (0, both.to_owned()));
+    let here = "Complete: 1 matching line in 1 file.\n\nsrc/a.ts\n1:7: const größe = 1;\n";
+    assert_eq!(run("src", &["search", "größe", "."]), (0, here.to_owned()));
+
+    let (code, text) = run(".", &["files", "--limit", "1"]);
+    assert!(text.starts_with("INCOMPLETE: 1 file, and 1 more that `limit` left out."));
+    assert_eq!(code, 0);
+    let (code, text) = run(".", &["files", "--limit", "1", "--json"]);
+    let reply: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!((code, &reply["status"]), (0, &json!("incomplete")));
+
+    let (code, text) = run("src", &["search", "größe", "b.md"]);
+    let missing = Path::new("src").join("b.md");
+    assert!(
+        text.starts_with("No answer (noSuchFile): there is no "),
+        "{text}"
+    );
+    assert!(text.contains(missing.to_str().unwrap()), "{text}");
+    assert_eq!(code, 2);
 }
 
 #[test]

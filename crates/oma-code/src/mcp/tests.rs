@@ -193,13 +193,15 @@ impl Drop for Host {
     }
 }
 
-const FOUND_NOTHING: &str = "Complete: no declarations.\n";
+const FOUND_NOTHING: &str = "Complete: no declarations.";
 
 #[test]
 fn an_answer_does_not_wait_for_its_process() {
     let mut host = Host::new(2, 60_000);
     host.ask(1, "tidy a");
-    assert_eq!(host.answer(), (1, FOUND_NOTHING.to_owned(), false));
+    let (question, text, refused) = host.answer();
+    assert_eq!((question, refused), (1, false));
+    assert!(text.starts_with(FOUND_NOTHING), "{text}");
     assert!(host.runs("a.question"));
     // It cannot be cancelled any more, so it can finish what it is doing.
     host.cancel(1);

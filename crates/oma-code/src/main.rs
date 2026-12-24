@@ -1,14 +1,14 @@
-//! Answers questions about the code of a project and leaves nothing running: one question with `ask`, or many
-//! of a coding agent with `mcp`.
+//! Answers questions about the code of a project and leaves nothing running: one question in the arguments or
+//! with `ask`, or many of a coding agent with `mcp`.
 
 mod answer;
+mod arguments;
 mod mcp;
 mod offers;
 mod project;
 mod respond;
 mod text;
 
-use std::ffi::OsString;
 use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 use std::thread;
@@ -20,7 +20,9 @@ use oma_code_core::{
 };
 
 use crate::answer::{Experts, Results};
+use crate::arguments::{Command, command, help};
 use crate::respond::{Options, print, respond};
+use crate::text::text;
 
 /// The allocator of musl serves one thread at a time, and a question about symbols takes two to six times as
 /// long with it. This one takes its place, also for the C code of the parsers.
@@ -30,24 +32,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const HELP: &str = r#"Answers questions about the code of a project and leaves nothing running.
-
-  oma-code ask [--project <folder>] [--timeout <seconds>]
-      Reads one question as JSON from the standard input and writes the reply as JSON, like
-      {"operation": "references", "path": "src/cart.ts", "name": "Cart/total"}
-  oma-code mcp [--project <folder>] [--timeout <seconds>]
-      Answers a coding agent over the Model Context Protocol, on standard input and output.
-  oma-code --version
-
-The project is the repository around the current folder, or the folder that is named here. Without
---timeout a question gets as much time as its language needs, usually 60 seconds.
-"#;
-
 /// More is no question. The longest part of one is the earlier text of a file.
 const LARGEST_QUESTION: u64 = 16 * 1024 * 1024;
-
-/// In seconds. Nobody waits longer for an answer.
-const LONGEST_TIME: u64 = 3600;
 
 /// The crates of this workspace.
 struct Crates;
@@ -85,87 +71,54 @@ impl Experts for Crates {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-enum Command {
-    Ask(Options),
-    Mcp(Options),
-    /// What `mcp` starts for each question, and nobody else. With the version of the server.
-    Call(String, Options),
-    Help,
-    Version,
-}
-
 fn main() -> ExitCode {
-    let written = match command(std::env::args_os().skip(1)) {
+    let here = std::env::current_dir().unwrap_or_default();
+    let done = match command(std::env::args_os().skip(1), &here) {
+        Ok(Command::One {
+            question,
+            json,
+            options,
+        }) => with_room(|| one(&question, json, &options)),
         Ok(Command::Ask(options)) => with_room(|| ask(&options)),
-        Ok(Command::Mcp(options)) => serve(options),
+        Ok(Command::Mcp(options)) => serve(options).map(|()| 0),
         Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
-        Ok(Command::Help) => print(HELP.trim_end()),
-        Ok(Command::Version) => print(&format!("oma-code {VERSION}")),
-        Err(message) => Err(format!("{message}\n\n{HELP}")),
+        Ok(Command::Help(help)) => print(help.trim_end()).map(|()| 0),
+        Ok(Command::Version) => print(&format!("oma-code {VERSION}")).map(|()| 0),
+        Err(message) => Err(message),
     };
-    match written {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("oma-code: {message}");
-            ExitCode::from(2)
-        }
-    }
+    ExitCode::from(done.unwrap_or_else(|message| {
+        eprintln!("oma-code: {}", message.trim_end());
+        2
+    }))
 }
 
-fn command(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, String> {
-    let mut arguments = arguments.into_iter();
-    let first = arguments.next().unwrap_or_default();
-    let server = match first.to_str() {
-        Some("ask" | "mcp") => String::new(),
-        Some("call") => arguments
-            .next()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into(),
-        Some("--version" | "-V") => return Ok(Command::Version),
-        Some("--help" | "-h" | "help") => return Ok(Command::Help),
-        Some("") => return Err("say what to do".to_owned()),
-        _ => return Err(format!("`{}` is no command", first.display())),
-    };
-    let mut options = Options::default();
-    while let Some(name) = arguments.next() {
-        let name = name.to_string_lossy();
-        if !["--project", "--timeout", "--waited"].contains(&&*name) {
-            return Err(format!("`{name}` is no option"));
-        }
-        let value = arguments.next();
-        let value = value.ok_or_else(|| format!("`{name}` needs a value"))?;
-        let number = value.to_str().and_then(|number| number.parse().ok());
-        match &*name {
-            "--project" => options.project = Some(value.into()),
-            "--timeout" => {
-                let seconds = number.filter(|seconds| (1..=LONGEST_TIME).contains(seconds));
-                let wrong = || format!("`{name}` needs seconds, from 1 to {LONGEST_TIME}");
-                options.time = Some(Duration::from_secs(seconds.ok_or_else(wrong)?));
-            }
-            _ => options.waited = Duration::from_millis(number.unwrap_or_default()),
-        }
-    }
-    Ok(match first.to_str() {
-        Some("call") => Command::Call(server, options),
-        Some("mcp") => Command::Mcp(options),
-        _ => Command::Ask(options),
+/// A question from a shell. There a command that has no answer has failed. One with an incomplete answer has
+/// not: coding agents would throw the answer away, and its first line says what it is.
+fn one(question: &Question, json: bool, options: &Options) -> Result<u8, String> {
+    let asked = question.clone();
+    respond(question, options, &Crates, move |reply| {
+        let written = match json {
+            true => serde_json::json!(reply).to_string(),
+            false => text(Some(&asked), reply).trim_end().to_owned(),
+        };
+        let failed = matches!(reply, Reply::Refused { .. });
+        (written, if failed { 2 } else { 0 })
     })
 }
 
-/// One question and its reply. It counts as done when there is a reply, whatever that says.
-fn ask(options: &Options) -> Result<(), String> {
+/// A question from a program. It counts as done when there is a reply, whatever that says.
+fn ask(options: &Options) -> Result<u8, String> {
     let input = std::io::stdin();
     if input.is_terminal() {
         return Err(format!(
-            "`ask` reads the question from the standard input\n\n{HELP}"
+            "`ask` reads the question from the standard input\n\n{}",
+            help()
         ));
     }
-    let json = |reply: &Reply<Results>| serde_json::json!(reply).to_string();
+    let json = |reply: &Reply<Results>| (serde_json::json!(reply).to_string(), 0);
     match read(input.lock()) {
         Ok(question) => respond(&question, options, &Crates, json),
-        Err(refusal) => print(&json(&refusal.into())),
+        Err(refusal) => print(&json(&refusal.into()).0).map(|()| 0),
     }
 }
 
@@ -214,46 +167,7 @@ fn read(mut input: impl Read) -> Result<Question, Refusal> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
-
-    fn read_command(arguments: &[&str]) -> Result<Command, String> {
-        command(arguments.iter().map(OsString::from))
-    }
-
-    #[test]
-    fn what_to_do() {
-        let none = Options::default();
-        assert_eq!(read_command(&["ask"]), Ok(Command::Ask(none.clone())));
-        assert_eq!(read_command(&["mcp"]), Ok(Command::Mcp(none.clone())));
-        let options = Options {
-            project: Some(PathBuf::from("a")),
-            time: Some(Duration::from_secs(90)),
-            ..none
-        };
-        let both = ["ask", "--timeout", "90", "--project", "a"];
-        assert_eq!(read_command(&both), Ok(Command::Ask(options.clone())));
-        let call = [&["call", "1.2.3", "--waited", "1500"], &both[1..]].concat();
-        let options = Options {
-            waited: Duration::from_millis(1500),
-            ..options
-        };
-        let expected = Command::Call("1.2.3".to_owned(), options);
-        assert_eq!(read_command(&call), Ok(expected));
-        assert_eq!(read_command(&["--version"]), Ok(Command::Version));
-        assert_eq!(read_command(&["-h"]), Ok(Command::Help));
-        for wrong in [
-            &[][..],
-            &["asks"],
-            &["ask", "--root", "a"],
-            &["ask", "--project"],
-            &["ask", "--timeout", "0"],
-            &["ask", "--timeout", "1m"],
-        ] {
-            assert!(read_command(wrong).is_err(), "{wrong:?}");
-        }
-    }
 
     #[test]
     fn what_is_no_question() {

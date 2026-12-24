@@ -21,7 +21,8 @@ pub struct Options {
     pub waited: Duration,
 }
 
-/// Writes one reply, in the form that `line` gives it, and leaves nothing running.
+/// Writes one reply and leaves nothing running. `form` says how the reply looks, and with which exit code the
+/// process ends.
 ///
 /// # Errors
 /// The reply cannot be written.
@@ -29,45 +30,48 @@ pub fn respond(
     question: &Question,
     options: &Options,
     experts: &dyn Experts,
-    line: impl Fn(&Reply<Results>) -> String + Send + Sync + 'static,
-) -> Result<(), String> {
+    form: impl Fn(&Reply<Results>) -> (String, u8) + Send + Sync + 'static,
+) -> Result<u8, String> {
+    let first = Arc::new(First {
+        form,
+        code: Mutex::default(),
+    });
     let root = match project::root(options.project.as_deref()) {
         Ok(root) => root,
-        Err(refusal) => return print(&line(&refusal.into())),
+        Err(refusal) => return first.print(&refusal.into()),
     };
     let mut context = Context::new(root, tools(), Limits::default(), Cancel::default());
     context.has_waited(options.waited);
-    let first = Arc::new(First {
-        line,
-        done: Mutex::default(),
-    });
     let guard = first.clone();
     context.guard(move |refusal| {
-        // When nobody reads it there is nobody to tell.
-        let _ = guard.print(&refusal.into());
-        process::exit(0);
+        // When nobody reads it, there is nobody for the exit code either.
+        let code = guard.print(&refusal.into()).unwrap_or_default();
+        process::exit(code.into());
     });
     let reply = answer(question, &mut context, experts, options.time);
     context.set_answered();
-    first.print(&reply)?;
+    let code = first.print(&reply)?;
     context.finish();
-    Ok(())
+    Ok(code)
 }
 
 /// Only the first reply is written: that of the work, or of the guard that ends the work.
 struct First<F> {
-    line: F,
-    done: Mutex<bool>,
+    form: F,
+    /// The exit code of the reply that was written.
+    code: Mutex<Option<u8>>,
 }
 
-impl<F: Fn(&Reply<Results>) -> String> First<F> {
-    fn print(&self, reply: &Reply<Results>) -> Result<(), String> {
+impl<F: Fn(&Reply<Results>) -> (String, u8)> First<F> {
+    fn print(&self, reply: &Reply<Results>) -> Result<u8, String> {
         // Whoever comes second waits here until the first reply is out.
-        let mut done = self.done.lock().unwrap_or_else(PoisonError::into_inner);
-        if std::mem::replace(&mut *done, true) {
-            return Ok(());
+        let mut known = self.code.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(code) = *known {
+            return Ok(code);
         }
-        print(&(self.line)(reply))
+        let (text, code) = (self.form)(reply);
+        *known = Some(code);
+        print(&text).map(|()| code)
     }
 }
 
@@ -80,13 +84,13 @@ fn tools() -> Tools {
     }))
 }
 
-/// Writes one line.
+/// Writes a text, and ends its last line.
 ///
 /// # Errors
 /// Nobody reads it.
-pub fn print(line: &str) -> Result<(), String> {
+pub fn print(text: &str) -> Result<(), String> {
     let mut output = io::stdout().lock();
-    let written = output.write_all(format!("{line}\n").as_bytes());
+    let written = output.write_all(format!("{text}\n").as_bytes());
     let written = written.and_then(|()| output.flush());
     written.map_err(|error| format!("cannot write: {error}"))
 }
