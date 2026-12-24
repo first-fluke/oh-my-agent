@@ -1069,7 +1069,7 @@ Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `om
 <!-- oma-docs:ignore-start -->
 | Typ agenta | Dodatkowe kontrole |
 |:-----------|:-----------------|
-| `backend` | Walidacja składni, wykrywanie SQL injection (wzorce surowego SQL) i testy, wszystko z poleceń `verify` w `.agents/skills/oma-backend/stack/stack.yaml` (zapisywanym przez `/stack-set`). Pomijane, gdy tego pliku brak |
+| `backend` | Walidacja składni, wyszukiwanie możliwych SQL injection (dla Pythona regułą `S608` programu ruff przez `uvx`, w innych przypadkach wzorcami tekstowymi) i testy, wszystko z poleceń `verify` w `.agents/skills/oma-backend/stack/stack.yaml` (zapisywanym przez `/stack-set`). Pomijane, gdy tego pliku brak |
 | `frontend` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-frontend/stack/stack.yaml` (lub `.agents/skills/angular-developer/stack/stack.yaml`, jeśli ta umiejętność jest zainstalowana); bez tego pliku kompilacja TypeScript (`tsc --noEmit`) i testy frontendu (`vitest`). Zawsze: wykrywanie stylów inline (`style={{`, tylko ostrzeżenie), użycie typu `any` (błąd powyżej 3) |
 | `mobile` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-mobile/stack/stack.yaml`; bez tego pliku analiza Flutter/Dart (`flutter analyze` lub `dart analyze`) i testy Flutter (`flutter test`) |
 | `qa` | Brak sprawdzeń mechanicznych; zapisuje jedno sprawdzenie `QA Report` jako `PASS` |

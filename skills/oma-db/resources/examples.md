@@ -148,11 +148,12 @@
 3. Switch (reads behind flag)
    - Reads flip to product_tags / price_amount; old paths kept for rollback; 1-week soak
 4. Contract (separate deploy, after soak + final backup)
-   - Drop products.tags and products.price; VALIDATE NOT NULL on price_amount via CHECK NOT VALID first
+   - NOT NULL on price_amount: CHECK NOT VALID -> VALIDATE -> SET NOT NULL -> drop the CHECK
+   - Then drop products.tags and products.price
 
 ## Verification
 - ANALYZE products; EXPLAIN (ANALYZE, BUFFERS) before/after recorded: Seq Scan -> Index Scan, p95 420ms -> 6ms
-- lock_timeout = '2s' + retry on every DDL; no COPY-algorithm DDL on the hot table
+- lock_timeout = '2s' + retry on every DDL (an invalid index is dropped before its retry); no COPY-algorithm DDL on the hot table
 ```
 
 ## Example 6: New Order Approval Flow

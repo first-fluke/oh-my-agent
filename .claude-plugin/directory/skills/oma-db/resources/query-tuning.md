@@ -11,6 +11,7 @@ Never tune from guesswork. Follow MENTOR (Measure, Explain, Nominate, Test, Opti
    - Rank by total time, not just per-call time: a 10ms query at 1k QPS beats a 2s report query
 2. **Explain** - read the real plan
    - PostgreSQL: `EXPLAIN (ANALYZE, BUFFERS)`; MySQL: `EXPLAIN ANALYZE`
+   - `ANALYZE` runs the statement for real. For a statement that writes, use plain `EXPLAIN`, or on a test copy `BEGIN; EXPLAIN (ANALYZE, BUFFERS) UPDATE ...; ROLLBACK;`
    - Run with production-representative parameters; plans change with parameter selectivity
 3. **Nominate** - identify the dominant cost node before changing anything
 4. **Test** - reproduce the slowness on production-like data volume
@@ -51,7 +52,7 @@ Look for these, roughly in order:
 
 ## Verification
 
-- Compare before/after with `EXPLAIN (ANALYZE, BUFFERS)` on the same data and parameters; record both plans
+- Compare before/after with `EXPLAIN (ANALYZE, BUFFERS)` on the same data and parameters (a statement that writes: rolled back, on a test copy); record both plans
 - Watch p95/p99 under concurrency, not a single warm-cache run
 - Check plan stability across parameter values (skewed tenants, empty vs huge accounts)
 - Confirm write-path latency did not regress after adding indexes

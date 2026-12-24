@@ -1061,7 +1061,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 <!-- oma-docs:ignore-start -->
 | エージェント種別 | 追加チェック |
 |:-----------|:-----------------|
-| `backend` | `.agents/skills/oma-backend/stack/stack.yaml`（`/stack-set` が生成）の `verify` コマンドによる構文検証、SQL インジェクション検出（raw SQL パターン）、テスト実行。このファイルがない場合はスキップ |
+| `backend` | `.agents/skills/oma-backend/stack/stack.yaml`（`/stack-set` が生成）の `verify` コマンドによる構文検証、SQL インジェクションの疑いがある箇所の検索（Python は `uvx` 経由の ruff ルール `S608`、それ以外はテキストパターン）、テスト実行。このファイルがない場合はスキップ |
 | `frontend` | `.agents/skills/oma-frontend/stack/stack.yaml`（`angular-developer` スキルがインストールされていれば `.agents/skills/angular-developer/stack/stack.yaml`）の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は TypeScript コンパイル（`tsc --noEmit`）とフロントエンドテスト（`vitest`）。常に実行: インラインスタイル検出（`style={{`、警告のみ）、`any` 型使用（3 件超で失敗） |
 | `mobile` | `.agents/skills/oma-mobile/stack/stack.yaml` の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は Flutter/Dart 解析（`flutter analyze` または `dart analyze`）と Flutter テスト（`flutter test`） |
 | `qa` | 機械的なチェックはありません。`QA Report` チェックを 1 件 `PASS` として記録します |

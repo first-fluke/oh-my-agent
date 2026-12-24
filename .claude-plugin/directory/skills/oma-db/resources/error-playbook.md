@@ -45,6 +45,7 @@
 
 ## Symptom: Migration failed midway
 - Determine what actually applied: transactional DDL engines roll back cleanly; others leave partial state to inspect object-by-object
-- Make migration steps idempotent (`IF NOT EXISTS`, guarded DML) so re-running is safe
+- Make migration steps idempotent (`IF NOT EXISTS`, guarded DML) so re-running is safe. `CREATE INDEX CONCURRENTLY` is the exception: a failed build leaves an invalid index, and `IF NOT EXISTS` skips it without an error
+- Before you build a concurrent index again (PostgreSQL), look for the invalid one: `SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('orders_ref_key') AND NOT indisvalid`. If it is there, run `DROP INDEX CONCURRENTLY orders_ref_key`, then create the index
 - Resume batched backfills from their checkpoint rather than restarting from zero
 - If the failure was a lock timeout, that is the playbook working: retry at a quieter window per `resources/migration-playbook.md`

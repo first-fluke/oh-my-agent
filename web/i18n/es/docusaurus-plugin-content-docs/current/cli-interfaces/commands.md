@@ -1069,7 +1069,7 @@ La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma ve
 <!-- oma-docs:ignore-start -->
 | Tipo de agente | Comprobaciones adicionales |
 |:-----------|:-----------------|
-| `backend` | Validación de sintaxis, detección de inyección SQL (patrones de SQL sin procesar) y pruebas, todo a partir de los comandos `verify` de `.agents/skills/oma-backend/stack/stack.yaml` (generado por `/stack-set`). Se omiten si ese archivo no existe |
+| `backend` | Validación de sintaxis, búsqueda de posibles inyecciones SQL (en Python con la regla `S608` de ruff mediante `uvx`; en los demás casos, con patrones de texto) y pruebas, todo a partir de los comandos `verify` de `.agents/skills/oma-backend/stack/stack.yaml` (generado por `/stack-set`). Se omiten si ese archivo no existe |
 | `frontend` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-frontend/stack/stack.yaml` (o de `.agents/skills/angular-developer/stack/stack.yaml` si esa habilidad está instalada); sin ese archivo, compilación de TypeScript (`tsc --noEmit`) y pruebas de frontend (`vitest`). Siempre: detección de estilos inline (`style={{`, solo advierte), uso del tipo `any` (falla si supera 3) |
 | `mobile` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-mobile/stack/stack.yaml`; sin ese archivo, análisis de Flutter/Dart (`flutter analyze` o `dart analyze`) y pruebas de Flutter (`flutter test`) |
 | `qa` | Sin chequeos mecánicos; registra un único chequeo `QA Report` como `PASS` |

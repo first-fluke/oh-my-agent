@@ -39,14 +39,34 @@
         },
         "raw_sql": {
           "type": "object",
-          "description": "Raw-SQL injection scan: an in-process line-by-line regex scan of the workspace (node_modules and .git are always skipped).",
+          "description": "Search for SQL built from strings. The linter decides when it can run, otherwise the patterns do.",
           "required": ["patterns"],
           "properties": {
+            "linter": {
+              "type": "object",
+              "description": "Linter whose verdict counts instead of the patterns. The patterns decide when it is missing, or when it stops with an error and no finding.",
+              "required": ["cmd", "finding"],
+              "properties": {
+                "cmd": {
+                  "type": "string",
+                  "description": "Command run in the workspace, without a shell. Exit code 0 means no finding."
+                },
+                "finding": {
+                  "type": "string",
+                  "description": "Text that marks a finding in its output, usually the rule id (e.g., `S608`)."
+                },
+                "skip_if_missing": {
+                  "type": "string",
+                  "description": "Binary that, if absent from PATH, leaves the decision to the patterns (e.g., uvx)."
+                }
+              },
+              "additionalProperties": false
+            },
             "patterns": {
               "type": "array",
               "items": { "type": "string" },
               "minItems": 1,
-              "description": "Patterns joined with `|` into one JavaScript RegExp and tested against each line."
+              "description": "JavaScript regular expressions (flag `m`), each tested against the whole text of a file."
             },
             "include_glob": {
               "type": "string",
@@ -55,7 +75,7 @@
             "exclude_dirs": {
               "type": "array",
               "items": { "type": "string" },
-              "description": "Terms that exclude a hit when they appear anywhere in its `./path:line:text` record; usually directory names."
+              "description": "Folders the pattern search does not enter: a name (`tests`), or a path below the workspace (`src/generated`). node_modules and .git are always left out."
             }
           },
           "additionalProperties": false

@@ -20,21 +20,21 @@ def affected_apps(paths):
     return [app for app in APPS if app in affected]
 
 def changed_paths(repo, *, staged=False, base=None):
-    prefix = ["git", "-C", str(repo)]
+    def git(*args, check=True):
+        return subprocess.run(["git", "-C", str(repo), *args], check=check, capture_output=True)
+    # A moved file counts for the app that lost it and for the app that got it.
+    diff = ["diff", "--name-only", "--no-renames", "-z"]
     if staged:
-        args = ["diff", "--cached", "--name-only", "-z"]
-        result = subprocess.run(prefix + args, check=True, capture_output=True)
-        return [p.decode("utf-8", "surrogateescape") for p in result.stdout.split(b"\0") if p]
-    if not base:
-        return None # unknown base: run every app instead of silently skipping
-    result = subprocess.run(prefix + ["diff", "--name-only", "-z", f"{base}...HEAD"],
-                            capture_output=True)
-    if result.returncode:
-        return None
-    working = subprocess.run(prefix + ["diff", "--name-only", "-z", "HEAD"],
-                             check=True, capture_output=True)
-    return [p.decode("utf-8", "surrogateescape")
-            for p in (result.stdout + working.stdout).split(b"\0") if p]
+        found = git(*diff, "--cached").stdout
+    else:
+        if not base:
+            return None # unknown base: run every app instead of silently skipping
+        branch = git(*diff, f"{base}...HEAD", check=False)
+        if branch.returncode:
+            return None
+        found = (branch.stdout + git(*diff, "HEAD").stdout
+                 + git("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/").stdout)
+    return [p.decode("utf-8", "surrogateescape") for p in found.split(b"\0") if p]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -47,12 +47,14 @@ def main():
     paths = changed_paths(args.repo, staged=args.staged, base=args.base)
     apps = list(APPS) if paths is None else affected_apps(paths)
     apps = [app for app in apps if app in CHECK_APPS[args.kind]]
+    failed = []
     for app in apps:
         if args.list:
             print(app)
-        else:
-            subprocess.run(["mise", "run", f"//apps/{app}:{args.kind}"],
-                           cwd=args.repo, check=True)
+        elif subprocess.run(["mise", "run", f"//apps/{app}:{args.kind}"], cwd=args.repo).returncode:
+            failed.append(app)
+    if failed:
+        raise SystemExit(f"{args.kind} failed: {', '.join(failed)}")
 
 if __name__ == "__main__":
     main()

@@ -14,7 +14,9 @@ verify:
     skip_if_missing: cargo
   raw_sql:
     patterns:
-      - "sqlx::query(_as|_scalar)?\\(\"[^\"]*\\{"
-      - "format!\\(\"[^\"]*(SELECT|INSERT|UPDATE|DELETE)"
+      - sqlx::query(?:_as|_scalar)?\(\s*"[^"]*\{
+      # SQL in format!: upper case anywhere in the text, lower case at its start.
+      - format!\(\s*r?#*"[^"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*\b(?:FROM|INTO|SET)\b
+      - format!\(\s*r?#*"\s*(?:select\b[^"]*\bfrom|insert\s+into|update\b[^"]*\bset|delete\s+from)\b
     include_glob: "*.rs"
     exclude_dirs: [target, node_modules]

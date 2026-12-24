@@ -8,6 +8,7 @@ const skillsRoot = fileURLToPath(new URL("../../../skills/", import.meta.url));
 // Git hooks are disabled inside the fixtures; no app checks or installs run.
 const regressionScript = String.raw`import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -64,6 +65,49 @@ class RecipeRegression(unittest.TestCase):
             (repo/path).write_text("example")
             git(repo,"add",".")
             self.assertEqual(affected.changed_paths(repo,staged=True),[path])
+
+    def test_moved_and_new_files_affect_their_apps(self):
+        with tempfile.TemporaryDirectory(prefix="oma-moved-test-") as directory:
+            repo=Path(directory);git(repo,"init","-b","main")
+            for app in ("api","web"):
+                (repo/"apps"/app).mkdir(parents=True)
+                (repo/"apps"/app/"main.ts").write_text(app)
+            (repo/"apps/api/price.ts").write_text("price\n"*40)
+            (repo/".gitignore").write_text("build.log\n")
+            git(repo,"add",".");git(repo,"commit","-m","initial")
+            git(repo,"checkout","-b","feature")
+            git(repo,"mv","apps/api/price.ts","apps/web/price.ts")
+            self.assertEqual(affected.affected_apps(affected.changed_paths(repo,staged=True)),["web","api"])
+            git(repo,"commit","-m","move")
+            self.assertEqual(affected.affected_apps(affected.changed_paths(repo,base="main")),["web","api"])
+            (repo/"apps/mobile/src").mkdir(parents=True)
+            (repo/"apps/mobile/src/main.ts").write_text("new")
+            (repo/"build.log").write_text("ignored")
+            for start in (repo,repo/"apps/web"):
+                paths=affected.changed_paths(start,base="main")
+                self.assertIn("apps/mobile/src/main.ts",paths)
+                self.assertNotIn("build.log",paths)
+                self.assertEqual(affected.affected_apps(paths),["web","api","mobile"])
+
+    def test_every_app_runs_after_one_failed(self):
+        with tempfile.TemporaryDirectory(prefix="oma-failed-test-") as directory:
+            repo=Path(directory)
+            (repo/"bin").mkdir()
+            mise=repo/"bin/mise"
+            mise.write_text("#!/bin/sh\necho $2 >> ran.txt\ntest $2 != //apps/web:test\n")
+            mise.chmod(0o700)
+            path=os.environ["PATH"]
+            os.environ["PATH"]=f"{repo/'bin'}{os.pathsep}{path}"
+            argv,sys.argv=sys.argv,["affected-checks.py","--kind","test","--repo",str(repo)]
+            try:
+                with self.assertRaises(SystemExit) as stopped:
+                    affected.main()
+            finally:
+                sys.argv=argv
+                os.environ["PATH"]=path
+            self.assertEqual(stopped.exception.code,"test failed: web")
+            self.assertEqual((repo/"ran.txt").read_text().split(),
+                             ["//apps/web:test","//apps/api:test","//apps/mobile:test"])
 
     def test_git_churn_and_measurement_do_not_execute_filenames(self):
         with tempfile.TemporaryDirectory(prefix="oma-hotspot-test-") as directory:
@@ -127,6 +171,18 @@ describe("skill recipe helpers", { skip: process.platform === "win32" }, () => {
         "test_staged_first_commit_works_and_preserves_unusual_paths",
       ),
     ).toMatchObject(PASSED);
+  });
+
+  it("checks both apps of a moved file, and new files before git add", () => {
+    expect(
+      runRegression("test_moved_and_new_files_affect_their_apps"),
+    ).toMatchObject(PASSED);
+  });
+
+  it("runs the remaining apps after one failed and names it", () => {
+    expect(runRegression("test_every_app_runs_after_one_failed")).toMatchObject(
+      PASSED,
+    );
   });
 
   it("passes hostile file names as single arguments without executing them", () => {

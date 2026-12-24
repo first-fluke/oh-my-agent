@@ -123,3 +123,126 @@ describe("migrateBackendStack — installs from an earlier preset", () => {
     expect(existsSync(join(backendStackDir, "snippets.md"))).toBe(false);
   });
 });
+
+// Regression: `oma update` keeps stack/, so a project that never touched its
+// preset went on with checks that let raw SQL pass.
+describe("migrateBackendStack — checks that a release replaced", () => {
+  interface Manifest {
+    framework?: string;
+    verify: Record<string, unknown>;
+  }
+  const EARLIER_PYTHON = [
+    "language: python",
+    "framework: fastapi",
+    "orm: sqlalchemy",
+    "source: preset",
+    "",
+    "verify:",
+    "  detect: pyproject.toml",
+    "  syntax:",
+    '    cmd: "python -m compileall -q ."',
+    "  # runs the slow ones too",
+    "  tests:",
+    '    cmd: "uv run pytest --slow"',
+    "    skip_if_missing: uv",
+    "  raw_sql:",
+    "    patterns:",
+    '      - "f[\\"\'].*(SELECT|INSERT|UPDATE|DELETE)"',
+    '    include_glob: "*.py"',
+    "    exclude_dirs: [test, tests, node_modules, .venv]",
+    "",
+  ].join("\n");
+
+  function shipped(language: string): Manifest {
+    return parseYaml(
+      readFileSync(
+        join(
+          repoRoot,
+          ".agents/skills/oma-backend/variants",
+          language,
+          "stack.yaml",
+        ),
+        "utf-8",
+      ),
+    );
+  }
+
+  /** The manifest's text after an update. */
+  function update(manifest: string): string {
+    const { cwd, manifestPath } = projectWithManifest(manifest);
+    migrateBackendStack(cwd, repoRoot, hasLegacyPythonStack(cwd));
+    return readFileSync(manifestPath, "utf-8");
+  }
+
+  it("gives an unedited check its current form and keeps the rest", () => {
+    const updated = update(EARLIER_PYTHON);
+
+    const manifest = parseYaml(updated) as Manifest;
+    const current = shipped("python").verify;
+    expect(manifest.framework).toBe("fastapi");
+    expect(manifest.verify).toEqual({
+      ...current,
+      tests: { cmd: "uv run pytest --slow", skip_if_missing: "uv" },
+    });
+    expect(updated).toContain("# runs the slow ones too");
+    expect(update(updated)).toBe(updated);
+  });
+
+  it.each([
+    [
+      "node",
+      [
+        '      - "\\\\$queryRawUnsafe\\\\("',
+        '      - "\\\\$executeRawUnsafe\\\\("',
+        '      - "sql\\\\.raw\\\\("',
+        '    include_glob: "*.ts"',
+        "    exclude_dirs: [node_modules, dist, build, coverage]",
+      ],
+    ],
+    [
+      "rust",
+      [
+        '      - "sqlx::query(_as|_scalar)?\\\\(\\"[^\\"]*\\\\{"',
+        '      - "format!\\\\(\\"[^\\"]*(SELECT|INSERT|UPDATE|DELETE)"',
+        '    include_glob: "*.rs"',
+        "    exclude_dirs: [target, node_modules]",
+      ],
+    ],
+  ])("replaces the earlier search of the %s preset", (language, rawSql) => {
+    const updated = update(
+      [
+        `language: ${language}`,
+        "source: preset",
+        "verify:",
+        "  raw_sql:",
+        "    patterns:",
+        ...rawSql,
+        "",
+      ].join("\n"),
+    );
+
+    expect((parseYaml(updated) as Manifest).verify).toEqual({
+      raw_sql: shipped(language).verify.raw_sql,
+    });
+  });
+
+  it("keeps a check that the user edited", () => {
+    const edited = EARLIER_PYTHON.replace("[test, tests,", "[test, e2e,");
+
+    const { verify } = parseYaml(update(edited)) as Manifest;
+
+    expect(verify.raw_sql).toEqual(
+      (parseYaml(edited) as Manifest).verify.raw_sql,
+    );
+    expect(verify.syntax).toEqual(shipped("python").verify.syntax);
+  });
+
+  it("keeps the syntax command of a stack detected from the project", () => {
+    const detected = EARLIER_PYTHON.replace("preset", "detected");
+
+    const { verify } = parseYaml(update(detected)) as Manifest;
+
+    expect(verify.syntax).toEqual({ cmd: "python -m compileall -q ." });
+    expect(verify.raw_sql).toEqual(shipped("python").verify.raw_sql);
+  });
+});

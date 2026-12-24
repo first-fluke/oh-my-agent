@@ -7,12 +7,23 @@ source: variant
 verify:
   detect: pyproject.toml
   syntax:
-    cmd: "python -m compileall -q ."
+    # Leaves installed packages out, and installs none.
+    cmd: uv run --no-sync python -m compileall -q -x '[/\\]([.]?venv|node_modules)[/\\]' .
+    skip_if_missing: uv
   tests:
     cmd: "uv run pytest"
     skip_if_missing: uv
   raw_sql:
+    linter:
+      cmd: "uvx ruff check --isolated --select S608 --extend-exclude test,tests --output-format concise ."
+      finding: S608
+      skip_if_missing: uvx
     patterns:
-      - "f[\"'].*(SELECT|INSERT|UPDATE|DELETE)"
+      # SQL in an f-string: upper case anywhere in it, lower case at its start.
+      - \b(?:f|rf|fr)("""|'''|"|')(?:(?!\1)[\s\S])*?\b(?:SELECT|INSERT|UPDATE|DELETE)\b(?:(?!\1)[\s\S])*?\b(?:FROM|INTO|SET)\b
+      - \b(?:f|rf|fr)("""|'''|"|')\s*(?:select|insert|update|delete)\b(?:(?!\1)[\s\S])*?\b(?:from|into|set)\b
+      # The same in a string that %, .format() or + puts values into.
+      - ("""|'''|"|')(?:(?!\1)[\s\S])*?\b(?:SELECT|INSERT|UPDATE|DELETE)\b(?:(?!\1)[\s\S])*?\b(?:FROM|INTO|SET)\b(?:(?!\1)[\s\S])*?\1\s*(?:%|\.format\(|\+\s*[^\s"'])
+      - ("""|'''|"|')\s*(?:select|insert|update|delete)\b(?:(?!\1)[\s\S])*?\b(?:from|into|set)\b(?:(?!\1)[\s\S])*?\1\s*(?:%|\.format\(|\+\s*[^\s"'])
     include_glob: "*.py"
-    exclude_dirs: [test, tests, node_modules, .venv]
+    exclude_dirs: [test, tests, node_modules, .venv, venv]

@@ -49,8 +49,8 @@ Know what each statement locks on your engine and version before running it agai
 
 - Always set a lock timeout so DDL waits fail fast instead of queueing behind long transactions and blocking all traffic behind them (e.g. PostgreSQL `SET lock_timeout = '2s'` + retry loop).
 - PostgreSQL highlights:
-  - `CREATE INDEX CONCURRENTLY` instead of plain `CREATE INDEX` on live tables (not inside a transaction)
-  - Add `NOT NULL` via `CHECK (... IS NOT NULL) NOT VALID` then `VALIDATE CONSTRAINT` (validation takes a weaker lock)
+  - `CREATE INDEX CONCURRENTLY` instead of plain `CREATE INDEX` on live tables (not inside a transaction). Drop the invalid index that a failed build leaves before you retry (`resources/error-playbook.md`)
+  - Add `NOT NULL` in four statements: `ADD CONSTRAINT c CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE CONSTRAINT c` (takes a weaker lock), `ALTER COLUMN col SET NOT NULL` (the valid check saves the table scan), `DROP CONSTRAINT c`
   - Column type changes that rewrite the table (`ALTER TYPE`) need a dual-column expand-contract instead
   - Adding a column with a constant default is metadata-only on modern versions; volatile defaults rewrite
 - MySQL highlights:
