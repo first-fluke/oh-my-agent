@@ -83,7 +83,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 | 에이전트 | 역할 | 핵심 기능 |
 |-------|------|-----------------|
 | **oma-qa** | 품질 보증 | 보안 감사 (OWASP Top 10), 성능 분석, 접근성 (WCAG 2.2 AA), 코드 품질 리뷰. 심각도: CRITICAL/HIGH/MEDIUM/LOW(파일:라인 및 수정 코드 포함). ISO/IEC 25010 품질 특성 및 ISO/IEC 29119 테스트 정렬 지원. 스캐너 기반 스캔과 침투 테스트는 `oma-security`가 담당합니다. 리소스: `execution-protocol.md`, `iso-quality.md`, `checklist.md`, `error-playbook.md`. |
-| **oma-debug** | 버그 진단 및 수정 | 재현 우선 방법론. 근본 원인 분석, 최소 수정, 필수 회귀 테스트, 유사 패턴 스캔. 심볼 추적에 코드 인텔리전스 MCP 도구(Gortex 또는 Serena) 사용. 리소스: `execution-protocol.md`, `checklist.md`, `debugging-checklist.md`(축약 버그 리포트, 도구 레퍼런스, 인계 라우팅), `bug-report-template.md`(Complex 또는 CRITICAL/HIGH 버그), `error-playbook.md`. |
+| **oma-debug** | 버그 진단 및 수정 | 재현 우선 방법론. 근본 원인 분석, 최소 수정, 필수 회귀 테스트, 유사 패턴 스캔. 심볼 추적에 코드 인텔리전스 MCP 도구(Gortex 또는 Serena) 사용. 리소스: `execution-protocol.md`, `bug-report-template.md`, `error-playbook.md`. |
 | **oma-refactor** | 동작을 보존하는 리팩터링 | 특성화 테스트 안전망으로 게이팅하는 안전한 점진적 구조 개선. 핫스팟 타기팅(복잡도 × 변경 빈도), 코드 스멜과 SATD 선별, 실패 시 미카도 방식 되돌리기, 상태 변경에는 expand-contract, 리팩터링만 하는 작은 단계(동작 변경을 섞지 않음). 엔진 우선 변환(IDE rename, jscodeshift/ast-grep)과 설치된 `lizard` / `radon` 기반 지표를 씁니다. 성공 기준은 가독성이며 지표는 대리 지표일 뿐입니다. |
 
 ### 현지화, 조율 및 Git

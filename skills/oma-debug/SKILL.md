@@ -37,11 +37,11 @@ Reproduce, diagnose, minimally fix, and regression-test bugs while preserving sc
 - A bug report under `.agents/results/bugs/` when step 7 of the workflow path calls for one
 
 ### Dependencies
-- `resources/execution-protocol.md`, `resources/checklist.md`, and `resources/debugging-checklist.md`
+- `resources/execution-protocol.md`
 - Local codebase search and symbol/reference tools
 - Project test, lint, typecheck, and runtime commands
 - Project logging commands
-- `resources/bug-report-template.md` and the tools reference in `resources/debugging-checklist.md`
+- `resources/bug-report-template.md`
 
 ## Structural Flow
 
@@ -84,11 +84,9 @@ Reads logs, the failing source, tests, and related patterns; edits source and te
 ## References
 - Local code tools: `references/_shared/core/code-intelligence.md` (code search/navigation)
 
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Checklist (pre-submit self-verification): `resources/checklist.md`
+- Execution steps and browser checks (follow for the selected task): `resources/execution-protocol.md`
 - Error recovery: `resources/error-playbook.md`
-- Bug report template (Complex or CRITICAL/HIGH bugs): `resources/bug-report-template.md`
-- Condensed bug report, tools reference, and handoff routing: `resources/debugging-checklist.md`
+- Bug report template: `resources/bug-report-template.md`
 - Context loading: `references/_shared/core/context-loading.md`
 - Lessons learned: `references/_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — traces/logs by `trace_id`, 6-dim forensics

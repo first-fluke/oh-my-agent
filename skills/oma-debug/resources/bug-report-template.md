@@ -4,11 +4,9 @@ oma-docs: skip
 
 # Bug Report Template
 
-Use this template for Complex or CRITICAL/HIGH severity bugs. For Simple/Medium bugs, the condensed template in `debugging-checklist.md` §Documentation Template is sufficient.
-
 Save to: `.agents/results/bugs/bug-YYYYMMDD-[short-description].md`
 
-Fill in the sections that apply and delete the rest. Record only what was actually observed, changed, or run.
+Fill in the sections that apply and delete the rest. For a Simple or Medium bug, the problem, root cause, fix, verification, and prevention are enough. Record only what was actually observed, changed, or run.
 
 ---
 
