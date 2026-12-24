@@ -107,7 +107,7 @@ bunx oh-my-agent@latest
 | **mobile** | 모바일 앱만 | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | 인프라, CI/CD, 관측성(observability) 작업 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | 보안 스캔, 코드 리뷰, 수정 | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | 논문, 시장 조사, PDF/HWP 변환 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | 논문, 시장 조사, PDF/HWP/Office 변환 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | 디자인 에셋, 이미지, 음성, 글 콘텐츠 | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
 프리셋은 스킬 묶음이며 스킬마다 서브에이전트 정의를 하나씩 만들지 않습니다. `all` 프리셋은 실제 스킬 레지스트리에서 확장되므로 저장소에 따라 목록이 늘어날 수 있습니다. 엄선된 역할 번들과 기존 도메인 프리셋은 해당 분야의 스킬만 포함합니다.

@@ -116,7 +116,7 @@ A role bundle chosen in the interactive prompt or with `--preset all|engineer|re
 | **mobile** | A mobile app only | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Infrastructure, CI/CD, and observability work | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Security scanning, code review, and remediation | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Papers, market research, and PDF/HWP conversion | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Papers, market research, and PDF/HWP/Office conversion | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Design assets, images, voice, and written content | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
 Presets are skill bundles; they do not create one subagent definition per skill. The `all` preset expands from the live skill registry, so the list can grow with the repository. The curated role bundles and the legacy domain presets include only the skills for that focus.

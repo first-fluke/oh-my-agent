@@ -60,7 +60,7 @@ Los **workflows** son lo que escribes (o simplemente dices). Convocan a los **ro
 | **Workflows** | Slash commands desde `/brainstorm` y `/plan` hasta `/review`, `/debug` y `/scm`. Los modos persistentes también arrancan cuando una petición en lenguaje natural los nombra | "ultrawork: add rate limiting" |
 | **Skills** | Conocimiento de dominio que solo se carga cuando una tarea lo necesita: UI, APIs, esquemas, Terraform, CI, seguridad, git, observabilidad | se carga sola, p. ej. "add a Terraform S3 bucket" |
 | **Archivos que puedes abrir** | Planes, documentos de diseño, contratos de API, ADRs, notas de bugs, resultados por agente, evidencias de seguridad, explicadores HTML, resúmenes | `ls .agents/results` |
-| **Investigación y contenido** | Búsqueda con citas, investigación de mercado, artículos académicos, presentaciones, videos MP4, imágenes, voz local, PDF/HWP a Markdown | `/video`, `/convert` |
+| **Investigación y contenido** | Búsqueda con citas, investigación de mercado, artículos académicos, presentaciones, videos MP4, imágenes, voz local, PDF/HWP/Office a Markdown | `/video`, `/convert` |
 | **Una carpeta, muchos runtimes** | Un único directorio `.agents/` portable, escrito en los propios archivos de configuración de cada runtime | `oma link cursor` |
 
 **[Instalación](#install)** · **[Primeros 5 minutos](#your-first-5-minutes)** · **[El equipo](#meet-the-team)** · **[¿Qué workflow?](#how-the-team-works-together)** · **[Todo lo que incluye](#everything-in-the-box)** · **[Compatibilidad](#works-with)** · **[Preguntas frecuentes](#faq)** · **[Docs](https://firstfluke.com/oh-my-agent/)**
@@ -223,7 +223,7 @@ Un slash command inicia un workflow. Una petición en lenguaje natural no lo hac
 |---------|--------------|
 | `/architecture` | Sopesa los trade-offs de diseño y produce una recomendación, una revisión o un ADR |
 | `/brainstorm` | Explora ideas y restricciones y produce un diseño aprobado antes de planificar |
-| `/convert` | Convierte PDF/HWP a Markdown, o transcodifica imágenes, video y audio con ffmpeg |
+| `/convert` | Convierte PDF/HWP/Office a Markdown, o transcodifica imágenes, video y audio con ffmpeg |
 | `/debug` | Reproduce un bug, corrige la causa raíz, escribe un test de regresión y busca patrones similares |
 | `/deepinit` | Escribe el AGENTS.md que necesita una base de código existente; otros documentos a pedido |
 | `/design` | Delimita una tarea de diseño y entrega hallazgos, DESIGN.md o tokens mediante oma-design |
@@ -324,7 +324,7 @@ Una prueba evalúa la precisión de activación con un corpus etiquetado de 212 
 | oma-slide | Decks HTML de 1920×1080, exportados a PDF, PNG o PPTX | `.agents/results/slides/<session>/` |
 | oma-image | Imágenes a través de las CLI de los vendors en las que tienes sesión iniciada, comparadas lado a lado | `.agents/results/images/<run>/` |
 | oma-voice | Texto a voz y transcripción locales a través de la app Voicebox | `.agents/results/voice/<run>/` |
-| `/convert` | PDF o HWP a Markdown; conversión de imagen, video y audio con ffmpeg | Junto al archivo de entrada |
+| `/convert` | PDF, HWP u Office a Markdown; conversión de imagen, video y audio con ffmpeg | Junto al archivo de entrada |
 
 Estos pipelines informan de que falta una fuente o una clave de vendor en lugar de devolver en silencio un resultado más pobre.
 
@@ -409,7 +409,7 @@ Los agentes se coordinan mediante archivos simples en `.agents/state/`, sin ning
 | **oma-docs** | Detecta referencias rotas en la documentación, la sincroniza con los cambios de código y señala la deriva de traducción |
 | **oma-explanation** | Convierte un diff, PR, rama o tema en un explicador HTML autónomo, con cuestionario para los cambios de código |
 | **oma-frontend** | Construye UI con React/Next.js o Angular |
-| **oma-hwp** | Convierte archivos HWP, HWPX y HWPML a Markdown |
+| **oma-hwp** | Lee archivos HWP, HWPX, HWPML, Word, Excel y PowerPoint como Markdown |
 | **oma-image** | Genera imágenes y variaciones guiadas por referencias, y puede comparar proveedores de IA lado a lado |
 | **oma-market** | Investiga tu mercado a partir de señales de comunidad y lo encuadra con SWOT, 5F y PESTEL |
 | **oma-mobile** | Construye apps móviles con Flutter, React Native o Swift nativo |

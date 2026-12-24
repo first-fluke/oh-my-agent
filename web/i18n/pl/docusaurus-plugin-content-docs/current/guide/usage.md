@@ -253,7 +253,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 | `/scm` | Nietrwały | Workflow SCM dla Git (branch/merge/conflict/worktree/baseline) oraz generowanie Conventional Commit z automatycznym rozpoznaniem typu/zakresu i podziałem funkcjonalności | Po zakończeniu zmian kodu albo przy zadaniach związanych z zarządzaniem konfiguracją repozytorium |
 | `/stack-set` | Nietrwały | Automatyczne wykrywanie stosu technologicznego projektu i generowanie odwołań backendowych, frontendowych albo mobilnych (Swift/Kotlin/Flutter/RN) | Konfiguracja konwencji kodowania właściwych dla języka |
 | `/architecture` | Nietrwały | Diagnoza architektury, porównanie i zapisy decyzji | Przegląd granic albo wybór architektury |
-| `/convert` | Nietrwały | Kierowanie konwersji dokumentów do właściwej umiejętności | Konwersja plików źródłowych HWP/HWPX albo PDF |
+| `/convert` | Nietrwały | Kierowanie konwersji dokumentów do właściwej umiejętności | Konwersja plików źródłowych PDF, HWP/HWPX albo Office |
 | `/docs` | Nietrwały | Weryfikacja dokumentacji i propozycje synchronizacji celowane diffem | Sprawdzanie dokumentacji względem bieżącej bazy kodu |
 | `/explain` | Nietrwały | Generowanie offline'owego objaśnienia HTML dla zmiany kodu lub tematu, walidacja przez `oma explain validate` i otwarcie przez `oma explain render --open` | Nauczanie na podstawie diffu, PR-a, brancha albo zakresu commitów lub objaśnianie tematu |
 | `/recap` | Nietrwały | Podsumowanie pracy z historii obsługiwanych narzędzi AI | Retrospektywa dnia lub okresu |
@@ -305,7 +305,7 @@ Preset instalatora `all` korzysta z aktywnego rejestru. Tabela grupuje wszystkie
 | **oma-docs** | Uszkodzone odnośniki i dryf dokumentacji | Raport verify albo kandydaci synchronizacji celowani diffem |
 | **oma-explanation** | Przejścia po diffie, PR-ze, branchu albo commitach; objaśnienia tematów | Offline'owe objaśnienie HTML (Background, Intuition, Code i Quiz dla zmiany) |
 | **oma-frontend** | Komponenty UI, formularze, strony, stylowanie Angulara albo Reacta | Zmiany frontendu i właściwe kontrole |
-| **oma-hwp** | Konwersja HWP/HWPX/HWPML | Markdown z nagłówkami, tabelami, obrazami i linkami |
+| **oma-hwp** | Konwersja HWP/HWPX/HWPML i Office | Markdown z nagłówkami, tabelami, obrazami i linkami |
 | **oma-image** | Generowanie obrazów i zasobów wizualnych | Odtwarzalny przebieg obrazu z manifestem |
 | **oma-market** | Problemy, trendy, konkurencja i badania odkrywcze | Brief badawczy zgodny z LAW i frameworkami |
 | **oma-mobile** | Praca we Flutterze, React Native, Swift iOS i Kotlin Android | Ekrany mobilne, stan, integracja platformy i testy |

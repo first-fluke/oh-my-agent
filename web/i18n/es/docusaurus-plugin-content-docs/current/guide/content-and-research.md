@@ -1,7 +1,7 @@
 ---
 title: "Guía: Flujos de contenido e investigación"
 sidebar_label: Descripción general
-description: Elige la ruta adecuada de oh-my-agent, con sus requisitos previos, para extraer PDF y HWP, trabajar con voz, investigar bibliografía y la web, crear diapositivas, imágenes, vídeo, explicaciones de código, diagramas, investigación de mercado, resúmenes, traducción y redacción académica.
+description: Elige la ruta adecuada de oh-my-agent, con sus requisitos previos, para extraer PDF, HWP y Office, trabajar con voz, investigar bibliografía y la web, crear diapositivas, imágenes, vídeo, explicaciones de código, diagramas, investigación de mercado, resúmenes, traducción y redacción académica.
 ---
 
 # Flujos de contenido e investigación
@@ -10,8 +10,8 @@ Elige según el artefacto que necesitas y después usa el comando o punto de ent
 
 | Necesidad | Punto de entrada | Requisitos previos | Primer resultado | Guía |
 |---|---|---|---|---|
-| Extraer un PDF | habilidad `oma-pdf` o los comandos `uvx opendataloader-pdf` de abajo | `uv` (para `uvx`), Java 11+ | Markdown, texto, JSON o un informe breve de extracción | [abajo](#extract-pdf-content) |
-| Extraer HWP/HWPX/HWPML | habilidad `oma-hwp` y `bunx kordoc@latest` | Bun | Markdown o JSON/chunks estructurados | [abajo](#extract-hwp-family-documents) |
+| Extraer un PDF | habilidad `oma-pdf` o los comandos `uvx opendataloader-pdf` de abajo | `uv` (para `uvx`), Java 11+; Bun para escaneos en coreano e inglés | Markdown, texto, JSON o un informe breve de extracción | [abajo](#extract-pdf-content) |
+| Extraer archivos HWP, Word, Excel o PowerPoint | habilidad `oma-hwp` y `bunx kordoc@latest` | Bun | Markdown o JSON/chunks estructurados | [abajo](#extract-hwp-family-documents) |
 | Generar voz o transcribir audio | `/oma-voice` | App Voicebox en `127.0.0.1:17493` o VoiceStudio en `127.0.0.1:3900` | Audio con manifest, o `transcript.md` con manifest | [abajo](#generate-speech-or-transcribe-audio) |
 | Buscar y validar artículos | `oma scholar` | ninguno; opcionales `S2_API_KEY`, `OPENALEX_API_KEY` | Resultados de búsqueda, un sidecar recuperado o un informe de lint | [abajo](#search-and-validate-scholarly-material) |
 | Buscar en la web u obtener una página | habilidad `oma-search`, `oma search` | opcionales Chrome, `curl_cffi` de Python, `yt-dlp`, `gh` (compruébalo con `oma search doctor`) | JSON en stdout | [Comandos CLI: search](../cli-interfaces/commands.md#search) |
@@ -30,7 +30,7 @@ Cada comando `oma` nombrado abajo es un comando público registrado. `uvx`, `bun
 
 ## Extraer contenido PDF {#extract-pdf-content}
 
-Usa la habilidad `oma-pdf` cuando la entrada sea un PDF y la salida necesite una estructura legible para una persona, un LLM o un pipeline de recuperación. La habilidad examina primero la capa de texto antes de elegir extracción estándar, etiquetada o OCR híbrida.
+Usa la habilidad `oma-pdf` cuando la entrada sea un PDF y la salida necesite una estructura legible para una persona, un LLM o un pipeline de recuperación. La habilidad examina primero la capa de texto antes de elegir extracción estándar o etiquetada, o una ruta de OCR si es un escaneo.
 
 Para comprobar rápidamente la capa de texto, muestra un rango pequeño de páginas sin crear un archivo de salida:
 
@@ -45,14 +45,26 @@ OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
 ```
 
-Elige un rango con `--pages` para documentos grandes. Si la capa de texto es legible, mantén la extracción estándar. Si existe estructura etiquetada pero el orden de lectura es incorrecto, vuelve a intentarlo con `--use-struct-tree`; para tablas rotas, prueba `--table-method cluster` o `--markdown-with-html` antes de cambiar a OCR.
+Elige un rango con `--pages` para documentos grandes. Si la capa de texto es legible, mantén la extracción estándar. Si existe estructura etiquetada pero el orden de lectura es incorrecto, vuelve a intentarlo con `--use-struct-tree`; para tablas rotas, prueba kordoc (`--ocr-mode off`), `--table-method cluster` o `--markdown-with-html` antes de cambiar a OCR.
 
-Para un PDF escaneado o basado en imágenes, inicia el servidor híbrido y después ejecuta el conversor híbrido:
+Sin Java o `uv`, un PDF con texto se convierte igualmente con kordoc. Puede perder algunos títulos y mezclar el orden del texto en páginas con varias columnas y recuadros, así que usa la ruta con Java cuando puedas. Mantén `--ocr-mode off`: una vez descargado el modelo de OCR, el valor por defecto también lee las imágenes y puede tardar 100 segundos en lugar de 1,5.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode off
+```
+
+Con un PDF escaneado o basado en imágenes, comprueba primero el idioma. kordoc lee escaneos en coreano e inglés sin servidor. Con otras escrituras imprime caracteres sin sentido y aun así termina con éxito. El texto coreano pierde muchos espacios entre palabras.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode on
+```
+
+Para cualquier otra escritura, o para fórmulas y descripciones de imágenes, inicia el servidor híbrido y después ejecuta el conversor híbrido:
 
 ```bash
 # Terminal 1: leave this local server running while the conversion runs.
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid \
-  --port 5002 --force-ocr --ocr-lang "ko,en"
+  --port 5002 --force-ocr --ocr-lang "ja,en"
 ```
 
 En un segundo terminal, define el directorio de salida y ejecuta el conversor:
@@ -65,9 +77,9 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 El artefacto correcto es el archivo Markdown o de texto del directorio de salida elegido, acompañado por el número de páginas y cualquier nota de calidad. Los PDF cifrados requieren una copia desbloqueada o una contraseña. Los archivos grandes pueden necesitar rangos de páginas y directorios de salida separados para que las ejecuciones repetidas no sobrescriban el mismo nombre base. No trates las conjeturas del OCR como hechos de la fuente; informa de las tablas inciertas o ausentes.
 
-## Extraer documentos de la familia HWP {#extract-hwp-family-documents}
+## Extraer documentos HWP y Office {#extract-hwp-family-documents}
 
-Usa `oma-hwp` para archivos `.hwp`, `.hwpx` y `.hwpml`. Ejecuta `kordoc` mediante Bun y escribe todas las tablas como tablas GFM con barras verticales.
+Usa `oma-hwp` para archivos `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx` y `.pptx`. Ejecuta `kordoc` mediante Bun y escribe todas las tablas como tablas GFM con barras verticales. Lee estos archivos y no los crea ni los edita; un PPTX que vaya a convertirse en presentación corresponde a `oma-slide`.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
@@ -82,7 +94,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 La salida predeterminada es Markdown. Para un AST estructurado usa `bunx kordoc@latest "<input.hwp>" --format json`; para fragmentos orientados a recuperación usa `--format chunks`. Las opciones de conversión `--dedupe-headers`, `--keep-empty-cols` y `--inline-images` controlan casos habituales de tablas e imágenes. Comprueba encabezados, tablas anidadas o combinadas, listas, imágenes, notas al pie y enlaces antes de entregar el resultado a otra skill.
 
-`bun` y `bunx` son requisitos previos. Una salida vacía puede indicar contenido escaneado como imagen; vuelve a ejecutar con `--ocr-mode on`, que incluye OCR en coreano y descarga un modelo de unos 18 MB la primera vez. Para un documento protegido con contraseña, pásala en `KORDOC_PASSWORD`. El material limitado por DRM puede quedar incompleto. Las entradas PDF, DOCX y XLSX corresponden a sus skills respectivas, aunque `kordoc` tenga otros subcomandos de autoría y análisis.
+`bun` y `bunx` son requisitos previos; la primera ejecución instala unos 400 MB. Una salida vacía puede indicar contenido escaneado como imagen; vuelve a ejecutar con `--ocr-mode on`, que incluye OCR en coreano e inglés y descarga un modelo de unos 18 MB la primera vez. Para un documento HWP protegido con contraseña, pásala en `KORDOC_PASSWORD`; un archivo de Office bloqueado no se puede abrir. El material limitado por DRM puede quedar incompleto. Las entradas PDF corresponden a `oma-pdf`.
 
 ## Generar voz o transcribir audio {#generate-speech-or-transcribe-audio}
 
@@ -203,7 +215,7 @@ Usa `oma scholar` para descubrir fuentes y evidencia del sidecar antes de redact
 
 | Síntoma | Siguiente acción |
 |---|---|
-| La salida está vacía o tiene una estructura incorrecta | Comprueba el tipo de entrada y elige el modo etiquetado, de tablas u OCR para PDF; en HWP verifica Bun y vuelve a procesar las páginas de solo imagen con `--ocr-mode on`. |
+| La salida está vacía o tiene una estructura incorrecta | Comprueba el tipo de entrada y elige el modo etiquetado, de tablas u OCR para PDF; en HWP y Office verifica Bun y vuelve a procesar las páginas de solo imagen con `--ocr-mode on`. |
 | Una habilidad local no puede conectarse | Comprueba el servicio o CLI local propietario (`Voicebox`, `Chrome`, `uvx`, `bunx`) antes de cambiar la solicitud de contenido. |
 | Un resultado de investigación es escaso | Amplía la consulta, inspecciona el estado del fallback o la fuente y conserva la incertidumbre en el informe. |
 | Falla una exportación de diapositivas | Ejecuta `oma slide validate --workspace <dir> --output json`, corrige los hallazgos de geometría o fuentes y exporta de nuevo. |

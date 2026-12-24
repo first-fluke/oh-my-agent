@@ -348,15 +348,15 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 ### /convert
 
-**说明：** 按媒体类别路由，将文件从一种格式转换为另一种格式。**文档**（PDF 通过 `opendataloader-pdf`/`oma-pdf`；HWP/HWPX/HWPML 通过 `kordoc`/`oma-hwp`）提取为 Markdown。**图像**、**视频**和**音频**文件通过 `ffmpeg` 转码为目标格式（`oma-video` 已预先配置）。
+**说明：** 按媒体类别路由，将文件从一种格式转换为另一种格式。**文档**（PDF 通过 `opendataloader-pdf`/`oma-pdf`；HWP/HWPX/HWPML/DOCX/XLSX/PPTX 通过 `kordoc`/`oma-hwp`）提取为 Markdown。**图像**、**视频**和**音频**文件通过 `ffmpeg` 转码为目标格式（`oma-video` 已预先配置）。
 
 **触发关键词：** 无（须使用输入文件路径显式调用）。
 
-**步骤：** 验证输入并按类别路由（文档 `.pdf`/`.hwp*`；图像 `.jpg`/`.png`/`.webp`/…；视频 `.mp4`/`.mov`/…；音频 `.mp3`/`.wav`/…）-> 确定目标格式（文档默认 = Markdown；媒体 = 显式 `--to`）-> 转换（PDF：`uvx opendataloader-pdf`，扫描 PDF 使用混合 OCR；HWP：`bunx kordoc@latest --table-format gfm`；媒体：`ffmpeg`）-> 验证（读取 Markdown / `ffprobe` 检查媒体）-> 报告源→目标格式以及任何质量/编解码器选择。
+**步骤：** 验证输入并按类别路由（文档 `.pdf`/`.hwp*`/`.docx`/`.xlsx`/`.pptx`；图像 `.jpg`/`.png`/`.webp`/…；视频 `.mp4`/`.mov`/…；音频 `.mp3`/`.wav`/…）-> 确定目标格式（文档默认 = Markdown；媒体 = 显式 `--to`）-> 转换（PDF：`uvx opendataloader-pdf`，扫描 PDF 使用 kordoc 或混合 OCR；HWP/Office：`bunx kordoc@latest --table-format gfm`；媒体：`ffmpeg`）-> 验证（读取 Markdown / `ffprobe` 检查媒体）-> 报告源→目标格式以及任何质量/编解码器选择。
 
 **规则：** 按类别路由：切勿对媒体文件运行文档转换器，反之亦然。默认输出位置是与输入文件相同的目录。报告媒体的质量/编解码器选择（转码并非无损）。永远不要跳过步骤。响应语言遵循 `.agents/oma-config.yaml`。
 
-**何时使用：** 将 PDF 或韩文 HWP 系列文档转换为 Markdown 以用于 LLM/RAG 摄取，或在不同格式间转码图像（jpg→webp/png）、视频（mov→mp4、mp4→gif）和音频（wav→mp3）。
+**何时使用：** 将 PDF、HWP 系列或 Office 文档转换为 Markdown 以用于 LLM/RAG 摄取，或在不同格式间转码图像（jpg→webp/png）、视频（mov→mp4、mp4→gif）和音频（wav→mp3）。
 
 ---
 

@@ -62,7 +62,7 @@ oh-my-agent（`oma`）は、Claude Code、Codex CLI、Cursor とほかのコー�
 | **ワークフロー** | `/brainstorm` や `/plan` から `/review`、`/debug`、`/scm` までのスラッシュコマンド。persistent モードは、普通の依頼で名前を挙げても始まります | "ultrawork: add rate limiting" |
 | **スキル** | タスクが必要とするときだけ読み込まれるドメインのノウハウ: UI、API、スキーマ、Terraform、CI、セキュリティ、git、オブザーバビリティ | 自動で読み込まれる。例: "add a Terraform S3 bucket" |
 | **開いて確認できるファイル** | 計画、設計ドキュメント、API コントラクト、ADR、バグノート、エージェント別の結果、セキュリティのエビデンス、HTML 解説、振り返りサマリー | `ls .agents/results` |
-| **リサーチとコンテンツ** | 出典つき検索、市場調査、論文、スライドデッキ、MP4 動画、画像、ローカル音声、PDF/HWP から Markdown への変換 | `/video`、`/convert` |
+| **リサーチとコンテンツ** | 出典つき検索、市場調査、論文、スライドデッキ、MP4 動画、画像、ローカル音声、PDF/HWP/Office から Markdown への変換 | `/video`、`/convert` |
 | **1 つのフォルダー、多数のランタイム** | 移植可能な `.agents/` ディレクトリ 1 つを、各ランタイム自身の設定ファイルに書き出す | `oma link cursor` |
 
 **[インストール](#install)** · **[最初の 5 分](#your-first-5-minutes)** · **[チーム](#meet-the-team)** · **[どのワークフロー？](#how-the-team-works-together)** · **[機能一覧](#everything-in-the-box)** · **[対応ランタイム](#works-with)** · **[FAQ](#faq)** · **[ドキュメント](https://firstfluke.com/oh-my-agent/)**
@@ -226,7 +226,7 @@ oma install --preset frontend --yes
 |---------|--------------|
 | `/architecture` | 設計のトレードオフを比較検討し、推奨案、レビュー、または ADR を作成 |
 | `/brainstorm` | アイデアと制約を探り、計画前に承認済みの設計をまとめる |
-| `/convert` | PDF/HWP を Markdown に変換、または ffmpeg で画像・動画・音声をトランスコード |
+| `/convert` | PDF/HWP/Office を Markdown に変換、または ffmpeg で画像・動画・音声をトランスコード |
 | `/debug` | バグを再現して根本原因を修正し、リグレッションテストを書き、類似パターンをスキャン |
 | `/deepinit` | 既存のコードベースに必要な AGENTS.md を作成（他の文書は依頼時） |
 | `/design` | デザインタスクのスコープを定め、oma-design を通じて指摘、DESIGN.md、またはトークンを提供 |
@@ -327,7 +327,7 @@ oma install --preset frontend --yes
 | oma-slide | 1920×1080 の HTML デッキ。PDF、PNG、PPTX にエクスポート | `.agents/results/slides/<session>/` |
 | oma-image | サインイン済みのベンダー CLI で画像を生成し、並べて比較 | `.agents/results/images/<run>/` |
 | oma-voice | Voicebox アプリによるローカルの音声合成と文字起こし | `.agents/results/voice/<run>/` |
-| `/convert` | PDF や HWP から Markdown への変換。ffmpeg による画像・動画・音声の変換 | 入力ファイルの隣 |
+| `/convert` | PDF、HWP、Office から Markdown への変換。ffmpeg による画像・動画・音声の変換 | 入力ファイルの隣 |
 
 これらのパイプラインは、ソースやベンダーキーがないとき、黙って中身の薄い結果を返さずにそのことを報告します。
 
@@ -412,7 +412,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 | **oma-docs** | ドキュメントの参照切れを検出してコード変更に同期させ、翻訳のずれを指摘する |
 | **oma-explanation** | diff、PR、ブランチ、トピックを自己完結型のHTML解説にまとめる（コード変更にはクイズ付き） |
 | **oma-frontend** | React/Next.jsまたはAngularでUIを構築する |
-| **oma-hwp** | HWP、HWPX、HWPMLファイルをMarkdownに変換する |
+| **oma-hwp** | HWP、HWPX、HWPML、Word、Excel、PowerPointファイルをMarkdownとして読み込む |
 | **oma-image** | 画像や参照画像ベースのバリエーションを生成し、AIベンダーを並べて比較することもできる |
 | **oma-market** | コミュニティのシグナルから市場を調査し、SWOT・5F・PESTELで整理する |
 | **oma-mobile** | Flutter、React Native、ネイティブSwiftでモバイルアプリを構築する |

@@ -3,12 +3,13 @@
 ## Diagnosing conversion issues
 
 ### 1. "지원하지 않는 파일 형식" / unsupported file format
-- Verify the extension matches the content. HWP5 files should start with `D0 CF 11 E0` (OLE compound). HWPX starts with `50 4B 03 04` (ZIP).
+- Verify the extension matches the content. HWP5 files should start with `D0 CF 11 E0` (OLE compound). HWPX, DOCX, XLSX, and PPTX start with `50 4B 03 04` (ZIP); such an Office file starting with `D0 CF 11 E0` is locked or in the old binary format.
 - Check with: `xxd "{file}" | head -1`
 - If the extension is wrong, rename and retry.
-- If the file is genuinely a different format (e.g., Word, Excel), it is outside this skill's scope (`SKILL.md`, When NOT to use).
+- If the file is genuinely a different format, check `SKILL.md`, Supported Formats.
 
-### 2. Encrypted or password-protected HWP
+### 2. Encrypted or password-protected documents
+- A locked Word, Excel, or PowerPoint file cannot be opened, with or without `KORDOC_PASSWORD`: ask for an unlocked copy.
 - kordoc reports `암호로 보호된 … 문서` (code `ENCRYPTED`).
 - Password-locked document (HWPX, HWP3, HWP5): ask the user for the password, then retry with it in `KORDOC_PASSWORD`. `--password <pw>` also works but shows in the process list.
 - DRM "distribution-only" HWP (배포용): kordoc ports rhwp's AES-128 ECB algorithm and often succeeds. If it still fails, note as best-effort and continue with other files.
@@ -16,7 +17,7 @@
 
 ### 3. Empty Markdown output
 Most likely causes:
-- The document holds only scanned images, so the output is empty or only image links → retry with `--ocr-mode on` (built-in Korean OCR; the first use downloads a model of about 18 MB).
+- The document holds only scanned images, so the output is empty or only image links → retry with `--ocr-mode on` (built-in OCR for Korean and English only; the first use downloads a model of about 18 MB).
 - kordoc bug on a specific document → try `bunx kordoc@latest`; if still empty, report upstream with a sample.
 
 ### 4. Missing or broken tables

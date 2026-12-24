@@ -29,13 +29,13 @@ Ce tableau est la liste de référence des compétences installées. Il est gén
 | [`oma-docs`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-docs/SKILL.md) | Check documentation references, sync docs to code changes, and detect translation drift. Use for documentation maintenance in a repository. |
 | [`oma-explanation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-explanation/SKILL.md) | Create an offline HTML explanation of a code change (diff, PR, branch) or topic, or route codebase knowledge-graph, interactive dashboard, onboarding, domain-flow, and wiki-graph requests to Understand-Anything. |
 | [`oma-frontend`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-frontend/SKILL.md) | Implement or modify web UI in React, Next.js, or Angular. Use for components, pages, styles, forms, and frontend state or data flows. |
-| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Convert Hangul HWP, HWPX, or HWPML documents to Markdown with kordoc. Use for text, table, and image extraction from these formats. |
+| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Read HWP, HWPX, HWPML, DOCX, XLSX, and PPTX files as Markdown with kordoc: text, tables, images. Reads only, never creates or edits these files; a PPTX that is to become a deck belongs to oma-slide. |
 | [`oma-image`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-image/SKILL.md) | Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor. |
 | [`oma-market`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-market/SKILL.md) | Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis. |
 | [`oma-mobile`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-mobile/SKILL.md) | Implement Flutter, React Native, native Swift, or native Kotlin Android apps. Use for mobile screens, widgets, platform integrations, and application data flows. |
 | [`oma-observability`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-observability/SKILL.md) | Design or troubleshoot telemetry, SLOs, and incident diagnostics. Route to the relevant signal, system boundary, or vendor guide. |
 | [`oma-orchestration`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-orchestration/SKILL.md) | Dispatch and supervise parallel specialist agents with durable task state. Use for automated multi-agent execution, to coordinate agents step by step, or to hand a task to a named vendor or model. |
-| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation. |
+| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown with opendataloader-pdf; Korean and English scans with kordoc. Use for PDF parsing, not PDF layout creation. |
 | [`oma-pm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pm/SKILL.md) | Turn product requirements into scoped tasks with dependencies and acceptance criteria. Use for implementation planning and prioritization. |
 | [`oma-qa`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-qa/SKILL.md) | Review changes for correctness, security, accessibility, and performance. Use for scoped quality reviews or verification plans; bug fixes use oma-debug. |
 | [`oma-recap`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-recap/SKILL.md) | Summarize AI conversation histories for a specified date or period. Use for daily work recaps and cross-tool activity summaries. |
@@ -130,7 +130,7 @@ flowchart TD
 | **Git** | oma-scm | Génération de Conventional Commits et découpage de commits par fonctionnalité |
 | **Recherche et récupération** | oma-search | Routeur de recherche pour les sources externes avec citations (docs Context7, fournisseurs web, code distant `gh`/`glab`, récupération d’URL connues) |
 | **Rétrospective** | oma-recap | Analyse de l’historique de conversations inter-outils et résumés thématiques du travail |
-| **Traitement de documents** | oma-hwp, oma-pdf | Conversion HWP/HWPX/HWPML et PDF en Markdown pour ingestion LLM/RAG |
+| **Traitement de documents** | oma-hwp, oma-pdf | Conversion HWP, Office (DOCX/XLSX/PPTX) et PDF en Markdown pour ingestion LLM/RAG |
 | **Documentation** | oma-docs | Maintenance de la documentation : références cassées, docs touchées par un diff, dérive des traductions et lint des docs traduites |
 | **Explication** | oma-explanation | Explications HTML hors ligne d’un changement de code (diff, PR, branche, plage de commits) ou d’un sujet, d’un système ou d’une question |
 | **Écriture académique** | oma-academic-writing, oma-scholar | Rédaction/audit de prose académique de niveau publication, et recherche, lecture critique et peer review académiques avec sidecars Knows |
@@ -595,11 +595,11 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 ### oma-hwp
 
-**Domaine :** Conversion HWP / HWPX / HWPML (traitement de texte coréen) vers Markdown avec `kordoc`.
+**Domaine :** Conversion HWP / HWPX / HWPML (traitement de texte coréen) et DOCX / XLSX / PPTX vers Markdown avec `kordoc`.
 
-**Quand l’utiliser :** convertir des documents HWP coréens (`.hwp`, `.hwpx`, `.hwpml`) en Markdown, préparer des documents gouvernementaux/d’entreprise coréens pour le contexte d’un LLM ou du RAG, extraire le contenu structuré (tableaux, titres, listes, images, notes de bas de page, hyperliens) d’un HWP.
+**Quand l’utiliser :** convertir des documents HWP (`.hwp`, `.hwpx`, `.hwpml`) et Office (`.docx`, `.xlsx`, `.pptx`) en Markdown, préparer des documents gouvernementaux/d’entreprise coréens pour le contexte d’un LLM ou du RAG, extraire le contenu structuré (tableaux, titres, listes, images, notes de bas de page, hyperliens) de ces fichiers.
 
-**Quand NE PAS l’utiliser :** fichiers PDF (utiliser oma-pdf), XLSX/DOCX (hors périmètre), génération/édition de HWP (hors périmètre), fichiers déjà textuels (utiliser directement l’outil Read).
+**Quand NE PAS l’utiliser :** fichiers PDF (utiliser oma-pdf), création/édition de ces fichiers (hors périmètre), PPTX destiné à devenir un deck (utiliser oma-slide), fichiers déjà textuels (utiliser directement l’outil Read).
 
 **Règles fondamentales :**
 - utiliser `bunx kordoc@latest` pour l’exécution (aucune installation requise) ; toujours passer `@latest` ou une version fixée ;
@@ -614,18 +614,18 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 ### oma-pdf
 
-**Domaine :** Conversion PDF vers Markdown avec `opendataloader-pdf`.
+**Domaine :** Conversion PDF vers Markdown avec `opendataloader-pdf` ; scans en coréen et en anglais avec `kordoc`.
 
 **Quand l’utiliser :** convertir des documents PDF en Markdown pour le contexte d’un LLM ou du RAG, extraire le contenu structuré (tableaux, titres, listes) des PDF, préparer des données PDF pour leur consommation par l’IA.
 
 **Quand NE PAS l’utiliser :** générer/créer des PDF (utiliser les outils documentaires appropriés), modifier des PDF existants (hors périmètre), simple lecture de fichiers déjà textuels (utiliser directement l’outil Read).
 
 **Règles fondamentales :**
-- utiliser `uvx opendataloader-pdf` pour l’exécution ; il faut `uv` et Java 11 ou plus récent ;
+- utiliser `uvx opendataloader-pdf` pour l’exécution ; il faut `uv` et Java 11 ou plus récent. Sans eux, un PDF avec du texte se convertit avec `kordoc`, qui peut perdre des titres et l’ordre de lecture des pages à plusieurs colonnes ;
 - le format de sortie par défaut est Markdown ;
 - sans répertoire de sortie, écrire dans le même répertoire que le PDF d’entrée ;
 - préserver la structure du document (titres, tableaux, listes, images) ;
-- pour les PDF scannés, utiliser le mode hybride avec OCR ;
+- pour les PDF scannés, vérifier d’abord la langue : coréen et anglais avec `kordoc --ocr-mode on`, autres écritures en mode hybride ;
 - valider que le Markdown produit est lisible et bien structuré ;
 - signaler à l’utilisateur tout problème de conversion (tableaux manquants, texte corrompu).
 

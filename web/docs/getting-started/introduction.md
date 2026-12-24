@@ -100,8 +100,8 @@ The checked-in definition files cover the runtime roles, one file per role: `res
 |-------|------|-----------------|
 | **oma-search** | Search router for external sources | Selects one primary route per request: `docs` (Context7, official-site discovery when needed), `web` (the configured `native`, `brave`, or `exa` provider), `code` (`oma search code` over `gh`/`glab`), or `fetch` (a known URL). Returns sources with the route, actual provider, content-read status, supporting evidence, and limitations; it does not assign numeric trust scores. Another route is added only when an evidence gap needs it, and a failed explicit provider is reported, not silently replaced. Flags: `--docs`, `--code`, `--web`, `--strict`, `--wide`, `--gitlab`. Local code navigation uses the configured code tools. |
 | **oma-recap** | Cross-tool work retrospective | Analyzes conversation histories from Grok, Claude, Codex, Qwen, Cursor, and Antigravity. Resolves natural-language date/window input, groups by work content (by project for windows of 3 days or more), extracts themes, renders daily/period summaries, and records when the CLI caps a requested window at 30 days. |
-| **oma-hwp** | HWP/HWPX/HWPML → Markdown | Korean word-processor document conversion via `bunx kordoc@latest`. Preserves headings, tables (incl. nested), footnotes, hyperlinks, images. Writes tables as GFM pipe tables. |
-| **oma-pdf** | PDF → Markdown | PDF document conversion via `uvx opendataloader-pdf`. Preserves headings, tables, lists, images; OCR hybrid mode for scanned PDFs; needs Java 11+. |
+| **oma-hwp** | HWP and Office → Markdown | HWP/HWPX/HWPML, DOCX, XLSX, and PPTX conversion via `bunx kordoc@latest`. Preserves headings, tables (incl. nested), footnotes, hyperlinks, images. Writes tables as GFM pipe tables. Reads only. |
+| **oma-pdf** | PDF → Markdown | PDF document conversion via `uvx opendataloader-pdf`. Preserves headings, tables, lists, images; Korean and English scans through `kordoc`, other scripts through OCR hybrid mode; needs Java 11+. |
 
 ### Academic and research writing
 

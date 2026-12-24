@@ -61,7 +61,7 @@ After installing, run `oma doctor`. [Your first 5 minutes](#your-first-5-minutes
 | **Workflows** | Slash commands from `/brainstorm` and `/plan` to `/review`, `/debug` and `/scm`. The persistent modes also start when a plain request names them | "ultrawork: add rate limiting" |
 | **Skills** | Domain know-how that loads only when a task needs it: UI, APIs, schemas, Terraform, CI, security, git, observability | loads by itself, e.g. "add a Terraform S3 bucket" |
 | **Files you can open** | Plans, design docs, API contracts, ADRs, bug notes, per-agent results, security evidence, HTML explainers, recaps | `ls .agents/results` |
-| **Research and content** | Cited search, market research, papers, slide decks, MP4 videos, images, local voice, PDF/HWP to Markdown | `/video`, `/convert` |
+| **Research and content** | Cited search, market research, papers, slide decks, MP4 videos, images, local voice, PDF/HWP/Office to Markdown | `/video`, `/convert` |
 | **One folder, many runtimes** | One portable `.agents/` directory, written into each runtime's own config files | `oma link cursor` |
 
 **[Install](#install)** · **[First 5 minutes](#your-first-5-minutes)** · **[The team](#meet-the-team)** · **[Which workflow?](#how-the-team-works-together)** · **[Everything in the box](#everything-in-the-box)** · **[Works with](#works-with)** · **[FAQ](#faq)** · **[Docs](https://firstfluke.com/oh-my-agent/)**
@@ -231,7 +231,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 |---------|--------------|
 | `/architecture` | Weighs design tradeoffs and produces a recommendation, review, or ADR |
 | `/brainstorm` | Explores ideas and constraints and produces an approved design before planning |
-| `/convert` | Converts PDF/HWP to Markdown, or transcodes images, video, and audio with ffmpeg |
+| `/convert` | Converts PDF/HWP/Office to Markdown, or transcodes images, video, and audio with ffmpeg |
 | `/debug` | Reproduces a bug, fixes the root cause, writes a regression test, and scans for similar patterns |
 | `/deepinit` | Writes the AGENTS.md an existing codebase needs; other documents on request |
 | `/design` | Scopes a design task and delivers findings, DESIGN.md, or tokens through oma-design |
@@ -332,7 +332,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 | oma-slide | 1920×1080 HTML decks, exported to PDF, PNG or PPTX | `.agents/results/slides/<session>/` |
 | oma-image | Images through the vendor CLIs you're signed into, compared side by side | `.agents/results/images/<run>/` |
 | oma-voice | Local text-to-speech and transcription through the Voicebox app | `.agents/results/voice/<run>/` |
-| `/convert` | PDF or HWP to Markdown; image, video and audio conversion through ffmpeg | Next to the input file |
+| `/convert` | PDF, HWP, or Office files to Markdown; image, video and audio conversion through ffmpeg | Next to the input file |
 
 These pipelines report a missing source or vendor key instead of silently returning a thinner result.
 
@@ -417,7 +417,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 | **oma-docs** | Checks docs for broken references, syncs them with code changes, and flags translation drift. |
 | **oma-explanation** | Turns a diff, PR, branch, or topic into a self-contained HTML explainer, with a quiz for code changes. |
 | **oma-frontend** | Builds UI in React/Next.js or Angular. |
-| **oma-hwp** | Converts HWP, HWPX, and HWPML files to Markdown. |
+| **oma-hwp** | Reads HWP, HWPX, HWPML, Word, Excel, and PowerPoint files as Markdown. |
 | **oma-image** | Generates images and reference-guided variations, and can compare AI vendors side by side. |
 | **oma-market** | Researches your market from community signals and frames it with SWOT, 5F, and PESTEL. |
 | **oma-mobile** | Builds mobile apps with Flutter, React Native, or native Swift. |

@@ -95,7 +95,7 @@ Wählen Sie das Preset, das zur Arbeit im Repository passt. Die Skill-Namen unte
 | **mobile** | Nur eine Mobile-App | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Arbeit an Infrastruktur, CI/CD und Observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Sicherheitsscans, Code-Review und Behebung | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Papers, Marktforschung und PDF/HWP-Konvertierung | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Papers, Marktforschung und PDF/HWP/Office-Konvertierung | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Design-Assets, Bilder, Sprache und schriftliche Inhalte | design, image, voice, academic-writing, translation, scm | 6 |
 
 Presets sind Skill-Bundles; sie erzeugen keine eigene Subagentendefinition pro Skill. Das Preset `all` wird aus der aktuellen Skill-Registry erweitert, daher kann die Liste mit dem Repository wachsen. Domänen-Presets enthalten nur die Skills für diesen Schwerpunkt.

@@ -29,13 +29,13 @@ Deze tabel is de gezaghebbende lijst van geïnstalleerde skills. `cli/scripts/ge
 | [`oma-docs`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-docs/SKILL.md) | Check documentation references, sync docs to code changes, and detect translation drift. Use for documentation maintenance in a repository. |
 | [`oma-explanation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-explanation/SKILL.md) | Create an offline HTML explanation of a code change (diff, PR, branch) or topic, or route codebase knowledge-graph, interactive dashboard, onboarding, domain-flow, and wiki-graph requests to Understand-Anything. |
 | [`oma-frontend`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-frontend/SKILL.md) | Implement or modify web UI in React, Next.js, or Angular. Use for components, pages, styles, forms, and frontend state or data flows. |
-| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Convert Hangul HWP, HWPX, or HWPML documents to Markdown with kordoc. Use for text, table, and image extraction from these formats. |
+| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Read HWP, HWPX, HWPML, DOCX, XLSX, and PPTX files as Markdown with kordoc: text, tables, images. Reads only, never creates or edits these files; a PPTX that is to become a deck belongs to oma-slide. |
 | [`oma-image`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-image/SKILL.md) | Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor. |
 | [`oma-market`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-market/SKILL.md) | Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis. |
 | [`oma-mobile`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-mobile/SKILL.md) | Implement Flutter, React Native, native Swift, or native Kotlin Android apps. Use for mobile screens, widgets, platform integrations, and application data flows. |
 | [`oma-observability`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-observability/SKILL.md) | Design or troubleshoot telemetry, SLOs, and incident diagnostics. Route to the relevant signal, system boundary, or vendor guide. |
 | [`oma-orchestration`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-orchestration/SKILL.md) | Dispatch and supervise parallel specialist agents with durable task state. Use for automated multi-agent execution, to coordinate agents step by step, or to hand a task to a named vendor or model. |
-| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation. |
+| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown with opendataloader-pdf; Korean and English scans with kordoc. Use for PDF parsing, not PDF layout creation. |
 | [`oma-pm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pm/SKILL.md) | Turn product requirements into scoped tasks with dependencies and acceptance criteria. Use for implementation planning and prioritization. |
 | [`oma-qa`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-qa/SKILL.md) | Review changes for correctness, security, accessibility, and performance. Use for scoped quality reviews or verification plans; bug fixes use oma-debug. |
 | [`oma-recap`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-recap/SKILL.md) | Summarize AI conversation histories for a specified date or period. Use for daily work recaps and cross-tool activity summaries. |
@@ -130,7 +130,7 @@ flowchart TD
 | **Git** | oma-scm | Conventional Commits genereren en commits per functie opsplitsen |
 | **Zoeken en ophalen** | oma-search | Zoekrouter voor externe bronnen met bronvermelding (Context7-documentatie, webproviders, externe code via `gh`/`glab` en het ophalen van bekende URL's) |
 | **Retrospectief** | oma-recap | Conversatiegeschiedenis over tools heen analyseren en thematische werksamenvattingen maken |
-| **Documentverwerking** | oma-hwp, oma-pdf | HWP/HWPX/HWPML en PDF naar Markdown converteren voor LLM/RAG-inname |
+| **Documentverwerking** | oma-hwp, oma-pdf | HWP, Office (DOCX/XLSX/PPTX) en PDF naar Markdown voor LLM/RAG-inname |
 | **Documentatie** | oma-docs | Documentatieonderhoud: kapotte verwijzingen, docs die door een diff worden geraakt, vertaaldrift en linting van vertaalde docs |
 | **Uitleg** | oma-explanation | Offline HTML-uitleg van een codewijziging (diff, PR, branch, commitreeks) of van een onderwerp, systeem of vraag |
 | **Academisch schrijven** | oma-academic-writing, oma-scholar | Publicatieklare academische tekst opstellen/controleren en Knows-sidecars voor onderzoek, zoeken en peerreview |
@@ -595,11 +595,11 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 ### oma-hwp
 
-**Domein:** HWP/HWPX/HWPML (Koreaanse tekstverwerker) naar Markdown converteren met `kordoc`.
+**Domein:** HWP / HWPX / HWPML (Koreaanse tekstverwerker) en DOCX / XLSX / PPTX naar Markdown converteren met `kordoc`.
 
-**Wanneer gebruiken:** Koreaanse HWP-documenten (`.hwp`, `.hwpx`, `.hwpml`) naar Markdown converteren, Koreaanse overheids- of bedrijfsdocumenten voorbereiden voor LLM-context of RAG, en gestructureerde inhoud (tabellen, koppen, lijsten, afbeeldingen, voetnoten, hyperlinks) uit HWP halen.
+**Wanneer gebruiken:** HWP- (`.hwp`, `.hwpx`, `.hwpml`) en Office-documenten (`.docx`, `.xlsx`, `.pptx`) naar Markdown converteren, Koreaanse overheids- en bedrijfsdocumenten voorbereiden voor LLM-context of RAG en gestructureerde inhoud (tabellen, koppen, lijsten, afbeeldingen, voetnoten, hyperlinks) uit deze bestanden halen.
 
-**Wanneer NIET gebruiken:** PDF-bestanden (gebruik oma-pdf), XLSX/DOCX (buiten scope), HWP genereren/bewerken (buiten scope) of al-tekstbestanden (gebruik de Read-tool direct).
+**Wanneer NIET gebruiken:** PDF-bestanden (gebruik oma-pdf), deze bestanden maken of bewerken (buiten scope), een PPTX die een deck moet worden (gebruik oma-slide) of al-tekstbestanden (gebruik de Read-tool direct).
 
 **Kernregels:**
 - Gebruik `bunx kordoc@latest` (geen installatie nodig); geef altijd `@latest` of een gepinde versie door
@@ -614,18 +614,18 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 ### oma-pdf
 
-**Domein:** PDF naar Markdown converteren met `opendataloader-pdf`.
+**Domein:** PDF naar Markdown converteren met `opendataloader-pdf`; Koreaanse en Engelse scans met `kordoc`.
 
 **Wanneer gebruiken:** PDF's naar Markdown converteren voor LLM-context of RAG, gestructureerde inhoud (tabellen, koppen, lijsten) uit PDF's halen en PDF-gegevens voorbereiden voor AI-gebruik.
 
 **Wanneer NIET gebruiken:** PDF's genereren of maken (gebruik passende documenttools), bestaande PDF's bewerken (buiten scope) of al-tekstbestanden eenvoudig lezen (gebruik de Read-tool direct).
 
 **Kernregels:**
-- Gebruik `uvx opendataloader-pdf`; hiervoor zijn `uv` en Java 11 of nieuwer nodig
+- Gebruik `uvx opendataloader-pdf`; hiervoor zijn `uv` en Java 11 of nieuwer nodig. Zonder die twee wordt een PDF met tekst met `kordoc` geconverteerd, wat koppen en de leesvolgorde van pagina's met meerdere kolommen kan kosten
 - Het standaarduitvoerformaat is Markdown
 - Zonder uitvoermap komt de uitvoer in dezelfde map als de invoer-PDF
 - Behoud de documentstructuur (koppen, tabellen, lijsten en afbeeldingen)
-- Gebruik voor gescande PDF's de hybride modus met OCR
+- Controleer bij gescande PDF's eerst de taal: Koreaans en Engels met `kordoc --ocr-mode on`, andere schriften in de hybride modus
 - Valideer dat de Markdown leesbaar en goed gestructureerd is
 - Meld conversieproblemen (ontbrekende tabellen, verminkte tekst) aan de gebruiker
 

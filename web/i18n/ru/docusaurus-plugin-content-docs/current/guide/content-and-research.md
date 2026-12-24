@@ -1,7 +1,7 @@
 ---
 title: "Руководство: workflow контента и исследований"
 sidebar_label: Обзор
-description: Выберите правильный путь oh-my-agent и его предварительные требования для извлечения PDF и HWP, работы с голосом, научных и web-исследований, слайдов, изображений, видео, объяснения кода, диаграмм, исследования рынка, recap, перевода и академического письма.
+description: Выберите правильный путь oh-my-agent и его предварительные требования для извлечения PDF, HWP и Office, работы с голосом, научных и web-исследований, слайдов, изображений, видео, объяснения кода, диаграмм, исследования рынка, recap, перевода и академического письма.
 ---
 
 # Workflow контента и исследований
@@ -10,8 +10,8 @@ description: Выберите правильный путь oh-my-agent и ег�
 
 | Задача | Точка входа | Предварительные требования | Первый результат | Руководство |
 |---|---|---|---|---|
-| Извлечь PDF | skill `oma-pdf` или команды `uvx opendataloader-pdf` ниже | `uv` (для `uvx`), Java 11+ | Markdown, text, JSON или краткий отчёт об извлечении | [ниже](#extract-pdf-content) |
-| Извлечь HWP/HWPX/HWPML | skill `oma-hwp` и `bunx kordoc@latest` | Bun | Markdown или структурированный JSON/chunks | [ниже](#extract-hwp-family-documents) |
+| Извлечь PDF | skill `oma-pdf` или команды `uvx opendataloader-pdf` ниже | `uv` (для `uvx`), Java 11+; Bun для сканов на корейском и английском | Markdown, text, JSON или краткий отчёт об извлечении | [ниже](#extract-pdf-content) |
+| Извлечь файлы HWP, Word, Excel или PowerPoint | skill `oma-hwp` и `bunx kordoc@latest` | Bun | Markdown или структурированный JSON/chunks | [ниже](#extract-hwp-family-documents) |
 | Озвучить или транскрибировать аудио | `/oma-voice` | приложение Voicebox на `127.0.0.1:17493` или VoiceStudio на `127.0.0.1:3900` | Аудио с manifest или `transcript.md` с manifest | [ниже](#generate-speech-or-transcribe-audio) |
 | Найти и проверить статьи | `oma scholar` | нет; необязательно `S2_API_KEY`, `OPENALEX_API_KEY` | Результаты поиска, полученный sidecar или lint report | [ниже](#search-and-validate-scholarly-material) |
 | Искать в web или получить страницу | skill `oma-search`, `oma search` | необязательно Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (проверка — `oma search doctor`) | JSON в stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
@@ -30,7 +30,7 @@ description: Выберите правильный путь oh-my-agent и ег�
 
 ## Извлечение PDF {#extract-pdf-content}
 
-Используйте skill `oma-pdf`, когда вход — PDF, а результат должен иметь читаемую структуру для человека, LLM или retrieval pipeline. Skill сначала проверяет текстовый слой, затем выбирает standard, tagged или hybrid OCR extraction.
+Используйте skill `oma-pdf`, когда вход — PDF, а результат должен иметь читаемую структуру для человека, LLM или retrieval pipeline. Skill сначала проверяет текстовый слой, затем выбирает standard или tagged extraction, а для скана — путь с OCR.
 
 Для быстрой проверки текстового слоя выведите небольшой диапазон страниц, не создавая файл результата:
 
@@ -45,14 +45,26 @@ OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
 ```
 
-Для большого документа выбирайте диапазон с `--pages`. Если текстовый слой читаем, оставайтесь на standard extraction. Если структурированные теги есть, но порядок чтения плохой, повторите с `--use-struct-tree`; для повреждённых таблиц попробуйте `--table-method cluster` или `--markdown-with-html` перед переходом к OCR.
+Для большого документа выбирайте диапазон с `--pages`. Если текстовый слой читаем, оставайтесь на standard extraction. Если структурированные теги есть, но порядок чтения плохой, повторите с `--use-struct-tree`; для повреждённых таблиц попробуйте kordoc (`--ocr-mode off`), `--table-method cluster` или `--markdown-with-html` перед переходом к OCR.
 
-Для отсканированного или основанного на изображениях PDF сначала запустите hybrid server, затем hybrid converter:
+Без Java или `uv` PDF с текстом всё равно конвертируется через kordoc. При этом могут потеряться заголовки и перепутаться порядок текста на страницах с несколькими колонками и врезками, поэтому по возможности используйте путь с Java. Не убирайте `--ocr-mode off`: после загрузки модели OCR режим по умолчанию читает и картинки, и это может занять 100 секунд вместо 1,5.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode off
+```
+
+Для отсканированного или основанного на изображениях PDF сначала проверьте язык. kordoc читает сканы на корейском и английском без сервера. Для других письменностей он выдаёт бессмыслицу и всё равно завершается успешно. Корейский текст теряет много пробелов между словами.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode on
+```
+
+Для любой другой письменности, а также для формул и описаний картинок сначала запустите hybrid server, затем hybrid converter:
 
 ```bash
 # Terminal 1: leave this local server running while the conversion runs.
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid \
-  --port 5002 --force-ocr --ocr-lang "ko,en"
+  --port 5002 --force-ocr --ocr-lang "ja,en"
 ```
 
 Во втором терминале задайте каталог вывода и запустите converter:
@@ -65,9 +77,9 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 Успешный артефакт — Markdown или текстовый файл в выбранном каталоге вывода с количеством страниц и заметками о качестве. Для зашифрованных PDF нужна разблокированная копия или пароль. Большим файлам могут потребоваться отдельные диапазоны страниц и каталоги вывода, чтобы повторные запуски не перезаписывали одно и то же базовое имя. Не считайте догадки OCR фактами источника; отмечайте неопределённые или отсутствующие таблицы.
 
-## Извлечение документов семейства HWP {#extract-hwp-family-documents}
+## Извлечение документов HWP и Office {#extract-hwp-family-documents}
 
-Используйте `oma-hwp` для файлов `.hwp`, `.hwpx` и `.hwpml`. Skill запускает `kordoc` через Bun и записывает каждую таблицу как таблицу GFM.
+Используйте `oma-hwp` для файлов `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx` и `.pptx`. Skill запускает `kordoc` через Bun и записывает каждую таблицу как таблицу GFM. Он только читает эти файлы и не создаёт и не редактирует их; PPTX, из которого нужно сделать презентацию, относится к `oma-slide`.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
@@ -82,7 +94,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 По умолчанию результатом является Markdown. Для структурированного AST используйте `bunx kordoc@latest "<input.hwp>" --format json`; для фрагментов, ориентированных на retrieval, — `--format chunks`. Параметры конвертации `--dedupe-headers`, `--keep-empty-cols` и `--inline-images` управляют распространёнными случаями таблиц и изображений. Перед передачей результата другому skill проверьте заголовки, вложенные или объединённые таблицы, списки, изображения, сноски и ссылки.
 
-`bun` и `bunx` — обязательные зависимости. Пустой результат может означать отсканированное содержимое; в этом случае повторите запуск с `--ocr-mode on`. Распознавание корейского текста встроено и при первом использовании загружает модель объёмом около 18 МБ. Для документа с паролем передайте пароль в `KORDOC_PASSWORD`. Ограниченный DRM материал может остаться неполным. PDF, DOCX и XLSX относятся к соответствующим skills, хотя у `kordoc` есть и другие команды authoring и parsing.
+`bun` и `bunx` — обязательные зависимости; первый запуск устанавливает около 400 МБ. Пустой результат может означать отсканированное содержимое; в этом случае повторите запуск с `--ocr-mode on`. Распознавание корейского и английского текста встроено и при первом использовании загружает модель объёмом около 18 МБ. Для документа HWP с паролем передайте пароль в `KORDOC_PASSWORD`; заблокированный файл Office открыть нельзя. Ограниченный DRM материал может остаться неполным. PDF относится к `oma-pdf`.
 
 ## Генерация речи и транскрибация audio {#generate-speech-or-transcribe-audio}
 
@@ -203,7 +215,7 @@ Review this draft in review mode and return the compliance report with recommend
 
 | Симптом | Следующее действие |
 |---|---|
-| Результат пуст или структурно повреждён | Проверьте тип input, затем для PDF выберите tagged, table или OCR mode; для HWP проверьте Bun и повторно обработайте страницы только с изображениями с `--ocr-mode on`. |
+| Результат пуст или структурно повреждён | Проверьте тип input, затем для PDF выберите tagged, table или OCR mode; для HWP и Office проверьте Bun и повторно обработайте страницы только с изображениями с `--ocr-mode on`. |
 | Локальный skill не подключается | Проверьте сервис или CLI владельца (`Voicebox`, `Chrome`, `uvx`, `bunx`) до изменения content request. |
 | Результат исследования слишком слабый | Расширьте query, проверьте fallback/source status и сохраните неопределённость в report. |
 | Экспорт slide не удался | Запустите `oma slide validate --workspace <dir> --output json`, исправьте geometry или font findings, затем повторите export. |

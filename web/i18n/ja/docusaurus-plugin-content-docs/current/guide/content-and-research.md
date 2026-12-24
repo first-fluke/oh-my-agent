@@ -1,7 +1,7 @@
 ---
 title: "ガイド：コンテンツとリサーチのワークフロー"
 sidebar_label: 概要
-description: PDF と HWP の抽出、音声、学術リサーチと Web リサーチ、スライド、画像、動画、コード解説、ダイアグラム、市場調査、作業回顧、翻訳、アカデミックライティングに適した oh-my-agent の経路を、その前提条件とともに選びます。
+description: PDF、HWP、Office の抽出、音声、学術リサーチと Web リサーチ、スライド、画像、動画、コード解説、ダイアグラム、市場調査、作業回顧、翻訳、アカデミックライティングに適した oh-my-agent の経路を、その前提条件とともに選びます。
 ---
 
 # コンテンツとリサーチのワークフロー
@@ -10,8 +10,8 @@ description: PDF と HWP の抽出、音声、学術リサーチと Web リサ�
 
 | 必要なもの | 入口 | 前提条件 | 最初の結果 | ガイド |
 |---|---|---|---|---|
-| PDF を抽出する | `oma-pdf` スキル、または下記の `uvx opendataloader-pdf` コマンド | `uv`（`uvx` 用）、Java 11+ | Markdown、テキスト、JSON、または短い抽出レポート | [下記](#extract-pdf-content) |
-| HWP/HWPX/HWPML を抽出する | `oma-hwp` スキルと `bunx kordoc@latest` | Bun | Markdown または構造化 JSON／チャンク | [下記](#extract-hwp-family-documents) |
+| PDF を抽出する | `oma-pdf` スキル、または下記の `uvx opendataloader-pdf` コマンド | `uv`（`uvx` 用）、Java 11+、韓国語と英語のスキャンには Bun | Markdown、テキスト、JSON、または短い抽出レポート | [下記](#extract-pdf-content) |
+| HWP、Word、Excel、PowerPoint を抽出する | `oma-hwp` スキルと `bunx kordoc@latest` | Bun | Markdown または構造化 JSON／チャンク | [下記](#extract-hwp-family-documents) |
 | 音声を合成または文字起こしする | `/oma-voice` | `127.0.0.1:17493` で動作する Voicebox アプリ、または `127.0.0.1:3900` の VoiceStudio | マニフェスト付きの音声、またはマニフェスト付きの `transcript.md` | [下記](#generate-speech-or-transcribe-audio) |
 | 論文を探して検証する | `oma scholar` | なし。任意で `S2_API_KEY`、`OPENALEX_API_KEY` | 検索結果、取得したサイドカー、または lint レポート | [下記](#search-and-validate-scholarly-material) |
 | Web を検索する、またはページを取得する | `oma-search` スキル、`oma search` | 任意で Chrome、Python の `curl_cffi`、`yt-dlp`、`gh`（`oma search doctor` で確認） | 標準出力の JSON | [CLI コマンド：search](../cli-interfaces/commands.md#search) |
@@ -30,7 +30,7 @@ description: PDF と HWP の抽出、音声、学術リサーチと Web リサ�
 
 ## PDF の内容を抽出する {#extract-pdf-content}
 
-入力が PDF で、人、LLM、検索パイプラインが読める構造を必要とする場合は `oma-pdf` スキルを使います。スキルはテキストレイヤーを確認してから、標準、タグ付き、ハイブリッド OCR の抽出方法を選びます。
+入力が PDF で、人、LLM、検索パイプラインが読める構造を必要とする場合は `oma-pdf` スキルを使います。スキルはテキストレイヤーを確認してから、標準かタグ付きの抽出を選び、スキャンなら OCR の経路を選びます。
 
 小さなページ範囲を出力ファイルなしで確認するには、次を実行します。
 
@@ -45,14 +45,26 @@ OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
 ```
 
-大きな文書では `--pages` で範囲を選びます。テキストレイヤーが読める場合は標準抽出を続けます。タグ付き構造があるものの読み順が悪い場合は `--use-struct-tree` で再試行します。表が壊れる場合は OCR に切り替える前に `--table-method cluster` または `--markdown-with-html` を試してください。
+大きな文書では `--pages` で範囲を選びます。テキストレイヤーが読める場合は標準抽出を続けます。タグ付き構造があるものの読み順が悪い場合は `--use-struct-tree` で再試行します。表が壊れる場合は OCR に切り替える前に kordoc (`--ocr-mode off`)、`--table-method cluster` または `--markdown-with-html` を試してください。
 
-スキャンまたは画像ベースの PDF では、最初にハイブリッドサーバーを起動し、ハイブリッドコンバーターを実行します。
+Java や `uv` がなくても、テキスト PDF は kordoc で変換できます。見出しが一部失われたり、複数の段や囲みがあるページで文章の順序が乱れたりすることがあるため、可能なら Java の経路を使ってください。`--ocr-mode off` は外さないでください。OCR モデルのダウンロード後は、既定値が画像も読み取るため、1.5 秒が 100 秒になることがあります。
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode off
+```
+
+スキャンまたは画像ベースの PDF では、先に言語を確認します。kordoc はサーバーなしで韓国語と英語のスキャンを読み取ります。ほかの文字では意味のない文字列を出力しながら、正常終了します。韓国語の文章は単語間の空白が多く失われます。
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode on
+```
+
+ほかの文字の場合や、数式・画像の説明が必要な場合は、ハイブリッドサーバーを起動してからハイブリッドコンバーターを実行します。
 
 ```bash
 # Terminal 1: leave this local server running while the conversion runs.
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid \
-  --port 5002 --force-ocr --ocr-lang "ko,en"
+  --port 5002 --force-ocr --ocr-lang "ja,en"
 ```
 
 2 つ目のターミナルで、出力ディレクトリを定義してコンバーターを実行します。
@@ -65,9 +77,9 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 成功した成果物は、選択した出力ディレクトリの Markdown またはテキストファイルです。ページ数と品質に関する注意も添えられます。暗号化された PDF には、ロックを解除したコピーまたはパスワードが必要です。大きなファイルではページ範囲と出力ディレクトリを分け、繰り返しの実行が同じベース名を上書きしないようにします。OCR の推測を原文の事実として扱わず、不確実または欠落した表を報告してください。
 
-## HWP 系文書を抽出する {#extract-hwp-family-documents}
+## HWP と Office の文書を抽出する {#extract-hwp-family-documents}
 
-`.hwp`、`.hwpx`、`.hwpml` ファイルには `oma-hwp` を使います。Bun 経由で `kordoc` を実行し、すべての表を GFM のパイプ表として書き出します。
+`.hwp`、`.hwpx`、`.hwpml`、`.docx`、`.xlsx`、`.pptx` ファイルには `oma-hwp` を使います。Bun 経由で `kordoc` を実行し、すべての表を GFM のパイプ表として書き出します。これらのファイルは読み取るだけで、作成や編集はしません。デッキにする PPTX は `oma-slide` が担当します。
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
@@ -82,7 +94,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 デフォルトの出力は Markdown です。構造化 AST には `bunx kordoc@latest "<input.hwp>" --format json` を使い、検索向けのチャンクには `--format chunks` を使います。`--dedupe-headers`、`--keep-empty-cols`、`--inline-images` は一般的な表と画像のケースを制御します。別のスキルへ渡す前に、見出し、ネストまたは結合された表、リスト、画像、脚注、リンクを結果で確認してください。
 
-`bun` と `bunx` は前提条件です。出力が空なら、画像だけの内容である可能性があります。`--ocr-mode on` を付けて再実行してください。韓国語 OCR が組み込まれており、初回だけ約 18 MB のモデルをダウンロードします。パスワードで保護された文書は、パスワードを `KORDOC_PASSWORD` で渡します。DRM で制限された資料は不完全なままになることがあります。PDF、DOCX、XLSX は対応するスキルに渡します。`kordoc` に別の作成・解析サブコマンドがあっても同じです。
+`bun` と `bunx` は前提条件で、初回の実行時に約 400 MB をインストールします。出力が空なら、画像だけの内容である可能性があります。`--ocr-mode on` を付けて再実行してください。韓国語と英語の OCR が組み込まれており、初回だけ約 18 MB のモデルをダウンロードします。パスワードで保護された HWP 文書は、パスワードを `KORDOC_PASSWORD` で渡します。ロックされた Office ファイルは開けません。DRM で制限された資料は不完全なままになることがあります。PDF は `oma-pdf` に渡します。
 
 ## 音声を生成または文字起こしする {#generate-speech-or-transcribe-audio}
 
@@ -203,7 +215,7 @@ Review this draft in review mode and return the compliance report with recommend
 
 | 症状 | 次の操作 |
 |---|---|
-| 出力が空、または構造が壊れている | 入力種別を確認し、PDF ではタグ付き、表、OCR のモードを選びます。HWP では Bun を確認し、画像だけのページは `--ocr-mode on` で再実行します。 |
+| 出力が空、または構造が壊れている | 入力種別を確認し、PDF ではタグ付き、表、OCR のモードを選びます。HWP と Office のファイルでは Bun を確認し、画像だけのページは `--ocr-mode on` で再実行します。 |
 | ローカルスキルが接続できない | 内容の依頼を変える前に、所有するローカルサービスまたは CLI（`Voicebox`、`Chrome`、`uvx`、`bunx`）を確認します。 |
 | リサーチ結果が薄い | クエリを広げ、フォールバック／ソースの状態を確認し、不確実性をレポートに残します。 |
 | スライドのエクスポートが失敗する | `oma slide validate --workspace <dir> --output json` を実行し、ジオメトリまたはフォントの所見を修正してからエクスポートします。 |

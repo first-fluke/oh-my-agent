@@ -348,15 +348,15 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 ### /convert
 
-**Mô tả:** Chuyển đổi file từ định dạng này sang định dạng khác, định tuyến theo loại media. **Tài liệu** (PDF qua `opendataloader-pdf`/`oma-pdf`; HWP/HWPX/HWPML qua `kordoc`/`oma-hwp`) được trích xuất sang Markdown. File **hình ảnh**, **video** và **âm thanh** được transcode sang định dạng đích qua `ffmpeg` (đã được cấp sẵn cho `oma-video`).
+**Mô tả:** Chuyển đổi file từ định dạng này sang định dạng khác, định tuyến theo loại media. **Tài liệu** (PDF qua `opendataloader-pdf`/`oma-pdf`; HWP/HWPX/HWPML/DOCX/XLSX/PPTX qua `kordoc`/`oma-hwp`) được trích xuất sang Markdown. File **hình ảnh**, **video** và **âm thanh** được transcode sang định dạng đích qua `ffmpeg` (đã được cấp sẵn cho `oma-video`).
 
 **Từ khóa trigger:** Không có (gọi tường minh với đường dẫn file đầu vào).
 
-**Các bước:** Xác minh đầu vào & định tuyến theo loại (tài liệu `.pdf`/`.hwp*`; hình ảnh `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; âm thanh `.mp3`/`.wav`/…) -> xác định định dạng đích (tài liệu mặc định = Markdown; media = `--to` tường minh) -> chuyển đổi (PDF: `uvx opendataloader-pdf`, PDF scan dùng OCR hybrid; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> xác minh (đọc Markdown / `ffprobe` media) -> báo cáo định dạng nguồn→đích và mọi lựa chọn chất lượng/codec.
+**Các bước:** Xác minh đầu vào & định tuyến theo loại (tài liệu `.pdf`/`.hwp*`/`.docx`/`.xlsx`/`.pptx`; hình ảnh `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; âm thanh `.mp3`/`.wav`/…) -> xác định định dạng đích (tài liệu mặc định = Markdown; media = `--to` tường minh) -> chuyển đổi (PDF: `uvx opendataloader-pdf`, PDF scan dùng kordoc hoặc OCR hybrid; HWP/Office: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> xác minh (đọc Markdown / `ffprobe` media) -> báo cáo định dạng nguồn→đích và mọi lựa chọn chất lượng/codec.
 
 **Quy tắc:** Định tuyến theo loại — không bao giờ chạy bộ chuyển đổi tài liệu trên file media hoặc ngược lại. Vị trí đầu ra mặc định là cùng thư mục với file đầu vào. Báo cáo lựa chọn chất lượng/codec cho media (transcode có mất mát). Không bao giờ bỏ qua bước. Ngôn ngữ phản hồi theo `.agents/oma-config.yaml`.
 
-**Khi sử dụng:** Chuyển đổi tài liệu PDF hoặc dòng HWP của Hàn Quốc sang Markdown để nạp vào LLM/RAG, hoặc transcode hình ảnh (jpg→webp/png), video (mov→mp4, mp4→gif) và âm thanh (wav→mp3) giữa các định dạng.
+**Khi sử dụng:** Chuyển đổi tài liệu PDF, dòng HWP hoặc Office sang Markdown để nạp vào LLM/RAG, hoặc transcode hình ảnh (jpg→webp/png), video (mov→mp4, mp4→gif) và âm thanh (wav→mp3) giữa các định dạng.
 
 ---
 

@@ -253,7 +253,7 @@ oma stats get
 | `/scm` | 非永続 | Git（ブランチ、マージ、競合、ワークツリー、ベースライン）と Conventional Commit 生成を自動的に型・スコープ検出して扱う | コード変更後、リポジトリ構成の管理 |
 | `/stack-set` | 非永続 | プロジェクトの技術スタックを自動検出し、バックエンド、フロントエンド、またはモバイル（Swift / Kotlin / Flutter / RN）のリファレンスを生成 | 言語固有のコーディング規約を設定するとき |
 | `/architecture` | 非永続 | アーキテクチャの診断、比較、意思決定記録 | 境界をレビュー、アーキテクチャを選択するとき |
-| `/convert` | 非永続 | ドキュメント変換を適切なスキルへルーティング | HWP/HWPX または PDF の変換 |
+| `/convert` | 非永続 | ドキュメント変換を適切なスキルへルーティング | PDF、HWP/HWPX、Office の変換 |
 | `/docs` | 非永続 | ドキュメントの検証と、差分対象の同期提案 | コードベースに対してドキュメントを確認するとき |
 | `/explain` | 非永続 | コード変更またはトピック向けのオフライン HTML 解説を生成し、`oma explain validate` で検証、`oma explain render --open` で開く | 差分、PR、ブランチ、コミット範囲の解説やトピックの説明 |
 | `/recap` | 非永続 | 対応する AI ツールの履歴を要約 | 日次または期間の振り返り |
@@ -305,7 +305,7 @@ oma stats get
 | **oma-docs** | 壊れた参照とドキュメントドリフト | 検証レポートまたは差分対象の同期候補 |
 | **oma-explanation** | 差分、PR、ブランチ、コミットの解説やトピックの説明 | オフライン HTML 解説（変更の場合は Background、Intuition、Code、Quiz） |
 | **oma-frontend** | UI コンポーネント、フォーム、ページ、Angular / React のスタイリング | フロントエンドの変更と関連チェック |
-| **oma-hwp** | HWP / HWPX / HWPML の変換 | 見出し、表、画像、リンクを含む Markdown |
+| **oma-hwp** | HWP / HWPX / HWPML と Office の変換 | 見出し、表、画像、リンクを含む Markdown |
 | **oma-image** | 画像生成とビジュアルアセット | マニフェスト付きの再現可能な画像実行 |
 | **oma-market** | ペインポイント、トレンド、競合、発見調査 | フレームワーク付き LAW 準拠の調査ブリーフ |
 | **oma-mobile** | Flutter、React Native、Swift iOS、Kotlin Android の作業 | モバイル画面、状態、プラットフォーム統合、テスト |

@@ -35,13 +35,13 @@ This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only w
 - **oma-docs** Check documentation references, sync docs to code changes, and detect translation drift. Use for documentation maintenance in a repository.
 - **oma-explanation** Create an offline HTML explanation of a code change (diff, PR, branch) or topic, or route codebase knowledge-graph, interactive dashboard, onboarding, domain-flow, and wiki-graph requests to Understand-Anything.
 - **oma-frontend** Implement or modify web UI in React, Next.js, or Angular. Use for components, pages, styles, forms, and frontend state or data flows.
-- **oma-hwp** Convert Hangul HWP, HWPX, or HWPML documents to Markdown with kordoc. Use for text, table, and image extraction from these formats.
+- **oma-hwp** Read HWP, HWPX, HWPML, DOCX, XLSX, and PPTX files as Markdown with kordoc: text, tables, images. Reads only, never creates or edits these files; a PPTX that is to become a deck belongs to oma-slide.
 - **oma-image** Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor.
 - **oma-market** Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis.
 - **oma-mobile** Implement Flutter, React Native, native Swift, or native Kotlin Android apps. Use for mobile screens, widgets, platform integrations, and application data flows.
 - **oma-observability** Design or troubleshoot telemetry, SLOs, and incident diagnostics. Route to the relevant signal, system boundary, or vendor guide.
 - **oma-orchestration** Dispatch and supervise parallel specialist agents with durable task state. Use for automated multi-agent execution, to coordinate agents step by step, or to hand a task to a named vendor or model.
-- **oma-pdf** Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation.
+- **oma-pdf** Extract PDF text, headings, tables, and images into Markdown with opendataloader-pdf; Korean and English scans with kordoc. Use for PDF parsing, not PDF layout creation.
 - **oma-pm** Turn product requirements into scoped tasks with dependencies and acceptance criteria. Use for implementation planning and prioritization.
 - **oma-qa** Review changes for correctness, security, accessibility, and performance. Use for scoped quality reviews or verification plans; bug fixes use oma-debug.
 - **oma-recap** Summarize AI conversation histories for a specified date or period. Use for daily work recaps and cross-tool activity summaries.

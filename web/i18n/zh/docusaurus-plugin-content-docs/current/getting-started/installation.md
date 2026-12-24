@@ -95,7 +95,7 @@ bunx oh-my-agent@latest
 | **mobile** | 仅移动应用 | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | 基础设施、CI/CD 和可观测性工作 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | 安全扫描、代码审查和修复 | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | 论文、市场研究以及 PDF/HWP 转换 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | 论文、市场研究以及 PDF/HWP/Office 转换 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | 设计素材、图像、语音和文字内容 | design, image, voice, academic-writing, translation, scm | 6 |
 
 预设是技能集合，不会为每项技能创建一个子智能体定义。`all` 预设从实时技能注册表展开，因此列表可以随着仓库增长。领域预设只包含该方向所需的技能。

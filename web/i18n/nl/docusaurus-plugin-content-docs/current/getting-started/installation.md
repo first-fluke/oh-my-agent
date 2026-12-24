@@ -95,7 +95,7 @@ Kies de preset die past bij het werk dat de repository nodig heeft. In de onders
 | **mobile** | Alleen een mobiele app | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Werk aan infrastructuur, CI/CD en observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Securityscans, code review en remediatie | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Papers, marktonderzoek en PDF/HWP-conversie | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Papers, marktonderzoek en PDF/HWP/Office-conversie | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Design-assets, afbeeldingen, voice en geschreven content | design, image, voice, academic-writing, translation, scm | 6 |
 
 Presets zijn bundels van skills; ze maken niet voor elke skill één subagentdefinitie aan. De `all`-preset wordt opgebouwd uit het live skillregister, dus de lijst kan meegroeien met de repository. Domeinpresets bevatten alleen de skills voor hun focus.

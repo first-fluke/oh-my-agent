@@ -95,7 +95,7 @@ Chọn preset khớp với công việc mà repository cần. Tên skill bên d�
 | **mobile** | Chỉ ứng dụng mobile | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Công việc hạ tầng, CI/CD và observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Quét bảo mật, review mã và khắc phục | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Paper, nghiên cứu thị trường và chuyển đổi PDF/HWP | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Paper, nghiên cứu thị trường và chuyển đổi PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Design asset, hình ảnh, giọng nói và nội dung viết | design, image, voice, academic-writing, translation, scm | 6 |
 
 Preset là các bundle skill, không tạo một định nghĩa subagent cho mỗi skill. Preset `all` mở rộng từ registry skill đang chạy, nên danh sách có thể tăng cùng repository. Preset domain chỉ bao gồm skill cần cho trọng tâm đó.

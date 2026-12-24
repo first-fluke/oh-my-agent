@@ -96,7 +96,7 @@ Choisissez le preset qui correspond au travail dont le dépôt a besoin. Les nom
 | **mobile** | Une application mobile uniquement | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Du travail d'infrastructure, de CI/CD et d'observabilité | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | De l'analyse de sécurité, de la revue de code et de la remédiation | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Des articles, des études de marché et la conversion PDF/HWP | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Des articles, des études de marché et la conversion PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Des ressources de design, des images, de la voix et du contenu rédigé | design, image, voice, academic-writing, translation, scm | 6 |
 
 Les presets sont des ensembles de compétences ; ils ne créent pas une définition de sous-agent par compétence. Le preset `all` est développé à partir du registre de compétences actif, de sorte que la liste peut s'allonger avec le dépôt. Les presets de domaine ne contiennent que les compétences de leur spécialité.

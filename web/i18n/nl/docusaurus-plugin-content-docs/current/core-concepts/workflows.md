@@ -348,15 +348,15 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 ### /convert
 
-**Beschrijving:** Een bestand van het ene formaat naar het andere converteren, gerouteerd op mediacategorie. **Documenten** (PDF via `opendataloader-pdf`/`oma-pdf`; HWP/HWPX/HWPML via `kordoc`/`oma-hwp`) worden naar Markdown geëxtraheerd. **Afbeeldingen**, **video** en **audio** worden met `ffmpeg` naar een doelindeling getranscodeerd (al beschikbaar voor `oma-video`).
+**Beschrijving:** Een bestand van het ene formaat naar het andere converteren, gerouteerd op mediacategorie. **Documenten** (PDF via `opendataloader-pdf`/`oma-pdf`; HWP/HWPX/HWPML/DOCX/XLSX/PPTX via `kordoc`/`oma-hwp`) worden naar Markdown geëxtraheerd. **Afbeeldingen**, **video** en **audio** worden met `ffmpeg` naar een doelindeling getranscodeerd (al beschikbaar voor `oma-video`).
 
 **Trigger-keywords:** Geen (wordt expliciet met een invoerpad aangeroepen).
 
-**Stappen:** Invoer valideren en routeren op categorie (document `.pdf`/`.hwp*`; afbeelding `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> doelindeling oplossen (documentstandaard = Markdown; media = expliciete `--to`) -> converteren (PDF: `uvx opendataloader-pdf`, gescande PDF's gebruiken hybride OCR; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> verifiëren (Markdown lezen / media met `ffprobe`) -> bron→doelindeling en kwaliteits-/codeckeuzes rapporteren.
+**Stappen:** Invoer valideren en routeren op categorie (document `.pdf`/`.hwp*`/`.docx`/`.xlsx`/`.pptx`; afbeelding `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> doelindeling oplossen (documentstandaard = Markdown; media = expliciete `--to`) -> converteren (PDF: `uvx opendataloader-pdf`, gescande PDF's gebruiken kordoc of hybride OCR; HWP/Office: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> verifiëren (Markdown lezen / media met `ffprobe`) -> bron→doelindeling en kwaliteits-/codeckeuzes rapporteren.
 
 **Regels:** Routeer op categorie; draai nooit een documentconverter op media of omgekeerd. De standaardoutput staat in dezelfde map als de invoer. Rapporteer kwaliteits-/codeckeuzes voor media (transcoding is niet lossless). Sla geen stappen over. De responstaal volgt `.agents/oma-config.yaml`.
 
-**Wanneer gebruiken:** PDF of Koreaanse HWP-familiedocumenten naar Markdown converteren voor LLM/RAG-inname, of afbeeldingen (jpg→webp/png), video (mov→mp4, mp4→gif) en audio (wav→mp3) transcoderen.
+**Wanneer gebruiken:** PDF-, HWP- of Office-documenten naar Markdown converteren voor LLM/RAG-inname, of afbeeldingen (jpg→webp/png), video (mov→mp4, mp4→gif) en audio (wav→mp3) transcoderen.
 
 ---
 

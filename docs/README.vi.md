@@ -62,7 +62,7 @@ Sau khi cài, chạy `oma doctor`. [5 phút đầu tiên](#your-first-5-minutes)
 | **Workflow** | Slash command từ `/brainstorm` và `/plan` đến `/review`, `/debug` và `/scm`. Các chế độ persistent cũng khởi động khi một yêu cầu thông thường gọi tên chúng | "ultrawork: add rate limiting" |
 | **Skill** | Kiến thức chuyên môn chỉ được tải khi task cần: UI, API, schema, Terraform, CI, bảo mật, git, observability | tự tải, ví dụ "add a Terraform S3 bucket" |
 | **File bạn có thể mở** | Kế hoạch, design doc, API contract, ADR, ghi chú bug, kết quả theo từng agent, bằng chứng bảo mật, tài liệu giải thích HTML, bản tóm tắt | `ls .agents/results` |
-| **Nghiên cứu và nội dung** | Tìm kiếm có trích dẫn, nghiên cứu thị trường, bài báo khoa học, slide deck, video MP4, hình ảnh, giọng nói cục bộ, PDF/HWP sang Markdown | `/video`, `/convert` |
+| **Nghiên cứu và nội dung** | Tìm kiếm có trích dẫn, nghiên cứu thị trường, bài báo khoa học, slide deck, video MP4, hình ảnh, giọng nói cục bộ, PDF/HWP/Office sang Markdown | `/video`, `/convert` |
 | **Một thư mục, nhiều runtime** | Một thư mục `.agents/` di động duy nhất, được ghi vào file cấu hình riêng của từng runtime | `oma link cursor` |
 
 **[Cài đặt](#install)** · **[5 phút đầu tiên](#your-first-5-minutes)** · **[Đội ngũ](#meet-the-team)** · **[Chọn workflow nào?](#how-the-team-works-together)** · **[Mọi thứ trong hộp](#everything-in-the-box)** · **[Hoạt động với](#works-with)** · **[FAQ](#faq)** · **[Tài liệu](https://firstfluke.com/oh-my-agent/)**
@@ -226,7 +226,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 |---------|--------------|
 | `/architecture` | Cân nhắc trade-off thiết kế và đưa ra khuyến nghị, review hoặc ADR |
 | `/brainstorm` | Khám phá ý tưởng và ràng buộc, đưa ra một thiết kế đã được duyệt trước khi lập kế hoạch |
-| `/convert` | Chuyển PDF/HWP sang Markdown, hoặc chuyển mã ảnh, video và âm thanh bằng ffmpeg |
+| `/convert` | Chuyển PDF/HWP/Office sang Markdown, hoặc chuyển mã ảnh, video và âm thanh bằng ffmpeg |
 | `/debug` | Tái hiện bug, sửa nguyên nhân gốc, viết regression test và quét các pattern tương tự |
 | `/deepinit` | Viết AGENTS.md mà codebase hiện có cần; tài liệu khác khi được yêu cầu |
 | `/design` | Xác định phạm vi của một task thiết kế và bàn giao các phát hiện, DESIGN.md hoặc token thông qua oma-design |
@@ -327,7 +327,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 | oma-slide | Deck HTML 1920×1080, xuất sang PDF, PNG hoặc PPTX | `.agents/results/slides/<session>/` |
 | oma-image | Tạo ảnh qua các CLI của vendor mà bạn đã đăng nhập, so sánh song song | `.agents/results/images/<run>/` |
 | oma-voice | Chuyển văn bản thành giọng nói và gỡ băng cục bộ qua ứng dụng Voicebox | `.agents/results/voice/<run>/` |
-| `/convert` | PDF hoặc HWP sang Markdown; chuyển đổi ảnh, video và âm thanh qua ffmpeg | Cạnh file đầu vào |
+| `/convert` | PDF, HWP hoặc Office sang Markdown; chuyển đổi ảnh, video và âm thanh qua ffmpeg | Cạnh file đầu vào |
 
 Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì âm thầm trả về kết quả mỏng hơn.
 
@@ -412,7 +412,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 | **oma-docs** | Kiểm tra tham chiếu hỏng trong tài liệu, đồng bộ tài liệu theo thay đổi code và cảnh báo bản dịch bị lệch |
 | **oma-explanation** | Biến diff, PR, nhánh hoặc một chủ đề thành tài liệu giải thích HTML độc lập, kèm quiz cho thay đổi code |
 | **oma-frontend** | Xây dựng giao diện với React/Next.js hoặc Angular |
-| **oma-hwp** | Chuyển đổi file HWP, HWPX và HWPML sang Markdown |
+| **oma-hwp** | Đọc file HWP, HWPX, HWPML, Word, Excel và PowerPoint dưới dạng Markdown |
 | **oma-image** | Tạo ảnh và biến thể dựa trên ảnh tham chiếu, đồng thời có thể so sánh song song các nhà cung cấp AI |
 | **oma-market** | Nghiên cứu thị trường từ tín hiệu cộng đồng và trình bày theo khung SWOT, 5F và PESTEL |
 | **oma-mobile** | Xây dựng ứng dụng di động với Flutter, React Native hoặc Swift native |

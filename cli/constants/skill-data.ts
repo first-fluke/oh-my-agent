@@ -68,7 +68,7 @@ export const SKILLS: SkillsRegistry = {
     },
     {
       name: "oma-hwp",
-      desc: `Convert Hangul HWP, HWPX, or HWPML documents to Markdown with kordoc. Use for text, table, and image extraction from these formats.`,
+      desc: `Read HWP, HWPX, HWPML, DOCX, XLSX, and PPTX files as Markdown with kordoc: text, tables, images. Reads only, never creates or edits these files; a PPTX that is to become a deck belongs to oma-slide.`,
     },
     {
       name: "oma-image",
@@ -80,7 +80,7 @@ export const SKILLS: SkillsRegistry = {
     },
     {
       name: "oma-pdf",
-      desc: `Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation.`,
+      desc: `Extract PDF text, headings, tables, and images into Markdown with opendataloader-pdf; Korean and English scans with kordoc. Use for PDF parsing, not PDF layout creation.`,
     },
     {
       name: "oma-recap",

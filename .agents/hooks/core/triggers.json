@@ -514,7 +514,22 @@
           "parse hwpx",
           "extract hwp content",
           "hangul word processor",
-          "hwp ingestion"
+          "hwp ingestion",
+          "read this docx",
+          "read the docx",
+          "docx to markdown",
+          "parse docx",
+          "read this xlsx",
+          "read the xlsx",
+          "xlsx to markdown",
+          "parse xlsx",
+          "read this pptx",
+          "read the pptx",
+          "pptx to markdown",
+          "convert pptx to markdown",
+          "parse pptx",
+          "read the word document",
+          "read the excel file"
         ],
         "ko": [
           "한글 문서에서",
@@ -525,10 +540,48 @@
           "hwp 파싱",
           "hwp 마크다운",
           "hwpx 변환",
-          "hwpx 파싱"
+          "hwpx 파싱",
+          "docx 내용",
+          "docx 읽",
+          "docx 파싱",
+          "docx 마크다운",
+          "xlsx 내용",
+          "xlsx 읽",
+          "xlsx 파싱",
+          "xlsx 마크다운",
+          "pptx 내용",
+          "pptx 읽",
+          "pptx 파싱",
+          "pptx 마크다운",
+          "워드 파일 읽",
+          "엑셀 파일 읽",
+          "파워포인트 내용",
+          "파워포인트 읽"
         ],
-        "ja": ["hwp変換", "hwpをマークダウン", "hwpを解析", "韓国語ワープロ"],
-        "zh": ["hwp 转换", "hwp 解析", "hwp 转 markdown", "韩文文档"]
+        "ja": [
+          "hwp変換",
+          "hwpをマークダウン",
+          "hwpを解析",
+          "韓国語ワープロ",
+          "docxをマークダウン",
+          "xlsxをマークダウン",
+          "pptxをマークダウン",
+          "docxを解析",
+          "xlsxを解析",
+          "pptxを解析"
+        ],
+        "zh": [
+          "hwp 转换",
+          "hwp 解析",
+          "hwp 转 markdown",
+          "韩文文档",
+          "docx 解析",
+          "xlsx 解析",
+          "pptx 解析",
+          "docx 转 markdown",
+          "xlsx 转 markdown",
+          "pptx 转 markdown"
+        ]
       }
     },
     "oma-mobile": {

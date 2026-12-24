@@ -253,7 +253,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | `/scm` | Niet-persistent | SCM-workflow voor Git (branch/merge/conflict/worktree/baseline) plus Conventional Commit-generatie met automatische type-/scopedetectie en featuresplitsing | Na codewijzigingen of bij repository configuration management |
 | `/stack-set` | Niet-persistent | Projecttechstack automatisch detecteren en backend-, frontend- of mobile-referenties genereren (Swift/Kotlin/Flutter/RN) | Taalspecifieke codeconventies instellen |
 | `/architecture` | Niet-persistent | Architectuur diagnosticeren, vergelijken en beslisrecords maken | Grenzen reviewen of architectuur kiezen |
-| `/convert` | Niet-persistent | Documentconversie naar de passende skill routeren | HWP/HWPX- of PDF-bronbestanden converteren |
+| `/convert` | Niet-persistent | Documentconversie naar de passende skill routeren | PDF-, HWP/HWPX- of Office-bronbestanden converteren |
 | `/docs` | Niet-persistent | Documentatie verifiëren en diffgerichte syncvoorstellen maken | Docs tegen de huidige codebase controleren |
 | `/explain` | Niet-persistent | Offline HTML-uitleg genereren voor een codewijziging of een onderwerp, valideren met `oma explain validate` en openen met `oma explain render --open` | Een diff, PR, branch of commitreeks onderwijzend uitleggen, of een onderwerp verklaren |
 | `/recap` | Niet-persistent | Werk samenvatten uit ondersteunde AI-toolgeschiedenissen | Dagelijkse of periodieke retrospective |
@@ -305,7 +305,7 @@ De `all`-preset van de installer volgt de live registry. De tabel groepeert elke
 | **oma-docs** | Kapotte verwijzingen en documentatiedrift | Verificatierapport of diffgerichte synckandidaten |
 | **oma-explanation** | Diff-, PR-, branch- of commitwalkthroughs; uitleg over onderwerpen | Offline HTML-uitleg (Background, Intuition, Code en Quiz voor een wijziging) |
 | **oma-frontend** | UI-componenten, formulieren, pagina's, Angular- of React-styling | Frontendwijzigingen en relevante checks |
-| **oma-hwp** | HWP/HWPX/HWPML-conversie | Markdown met koppen, tabellen, afbeeldingen en links |
+| **oma-hwp** | HWP/HWPX/HWPML- en Office-conversie | Markdown met koppen, tabellen, afbeeldingen en links |
 | **oma-image** | Afbeeldingen en visuele assets genereren | Reproduceerbare beeldrun met manifest |
 | **oma-market** | Pijnpunten, trends, concurrentie en discovery onderzoeken | LAW-conforme onderzoeksbrief met frameworks |
 | **oma-mobile** | Flutter-, React Native-, Swift-iOS- en Kotlin-Android-werk | Mobiele schermen, state, platformintegratie en tests |

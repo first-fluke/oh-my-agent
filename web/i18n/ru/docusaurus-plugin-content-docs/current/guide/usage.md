@@ -253,7 +253,7 @@ oma stats get
 | `/scm` | Non-persistent | SCM workflow для Git (branch/merge/conflict/worktree/baseline) и Conventional Commit с автоопределением type/scope и splitting features | После code changes или при задачах repository configuration management |
 | `/stack-set` | Non-persistent | Автоопределение tech stack и генерация backend, frontend или mobile (Swift/Kotlin/Flutter/RN) references | Настройка language-specific coding conventions |
 | `/architecture` | Non-persistent | Диагностика архитектуры, сравнение вариантов и decision records | Ревью границ или выбор архитектуры |
-| `/convert` | Non-persistent | Направляет conversion документа в нужный skill | Конвертация HWP/HWPX или PDF |
+| `/convert` | Non-persistent | Направляет conversion документа в нужный skill | Конвертация PDF, HWP/HWPX или Office |
 | `/docs` | Non-persistent | Проверка документации и diff-targeted sync proposals | Сверка docs с текущей кодовой базой |
 | `/explain` | Non-persistent | Генерирует автономный HTML-объяснитель для изменения кода или темы, проверяет его через `oma explain validate` и открывает через `oma explain render --open` | Объяснение diff, PR, ветки, диапазона коммитов или темы |
 | `/recap` | Non-persistent | Суммирует работу по истории поддерживаемых AI tools | Daily или period retrospectives |
@@ -305,7 +305,7 @@ oma stats get
 | **oma-docs** | Broken references и documentation drift | Verify report или diff-targeted sync candidates |
 | **oma-explanation** | Diff, PR, branch или commit walkthroughs; объяснение тем | Offline HTML explainer (Background, Intuition, Code и Quiz для изменения) |
 | **oma-frontend** | UI components, forms, pages, Angular или React styling | Frontend changes и relevant checks |
-| **oma-hwp** | HWP/HWPX/HWPML conversion | Markdown с headings, tables, images и links |
+| **oma-hwp** | HWP/HWPX/HWPML и Office conversion | Markdown с headings, tables, images и links |
 | **oma-image** | Image generation и visual assets | Reproducible image run с manifest |
 | **oma-market** | Pain points, trends, competitor и discovery research | LAW-compliant research brief с frameworks |
 | **oma-mobile** | Flutter, React Native, Swift iOS и Kotlin Android работа | Mobile screens, state, platform integration и tests |
