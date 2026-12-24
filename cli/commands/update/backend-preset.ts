@@ -16,14 +16,17 @@ export const SHIPPED_PRESET_FILES: Readonly<
     "api-template.ts": [
       "4b06a320b1af57b25234f68ad24118baee3a1d5a0deb332ba482250fb80c9229",
       "f5ccbbacbf4311dce940df6874d92d383fdc722425d6a8abc739bb4152e23d8a",
+      "a40b2df62b1e76c0a87ce1d6df43b02b6f0179a81cecd23d5b64dec62f25c417",
     ],
     "snippets.md": [
       "e96a61b869072ed8139fde9ce3eabea30c546c2d73dcc23268707f2e125179f0",
       "db667c926361318d111ddc32d8313d4c0d4023a0f479d3f456ecfb9dd879f0be",
+      "5cb7eed3a53f759cea17a663a90e1bb1ebd16689c0dab0d2b2bdbe8171f805bb",
     ],
     "tech-stack.md": [
       "3f6a85bb22e46f732e581e32e083ed8d6f6dc2942d74987984b689d226f59288",
       "3efb3d844cbfed2acc1a6c683ad800aed0b7493a237c7e382b2cc939e56a39bc",
+      "d323d5bf9027f8dbef26fb23f83b4ec45def3009e47f2e3680ca19355652f630",
     ],
   },
   python: {

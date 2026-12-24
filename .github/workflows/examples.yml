@@ -1,0 +1,91 @@
+name: Examples
+
+# Code that agents take from the skills is copied out of the projects in
+# examples/ (scripts/cut-snippets.ts). This builds and tests those projects.
+# The weekly run does it with the newest releases that they allow, so that a
+# release which breaks an example turns main red.
+on:
+  pull_request:
+    paths:
+      - examples/**
+      - .agents/skills/oma-backend/variants/node/api-template.ts
+      - .agents/skills/oma-backend/variants/node/snippets.md
+      - scripts/cut-snippets.ts
+      - .github/workflows/examples.yml
+  schedule:
+    - cron: "37 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/backend-node
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      JWT_SECRET: only-for-this-job-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun node
+
+      - name: The skills show the same code
+        working-directory: ${{ github.workspace }}
+        run: bun scripts/cut-snippets.ts --check
+
+      - name: Install
+        run: bun ci
+
+      - name: Take the newest releases
+        if: github.event_name != 'pull_request'
+        run: bun update
+
+      - name: Typecheck
+        run: |
+          bunx prisma generate
+          bunx tsc --noEmit
+
+      - name: Test without a database
+        run: bunx vitest run
+
+      # The exit code is 2 when the migrations lead to other tables than the schema.
+      - name: Migrate
+        run: |
+          bunx prisma migrate deploy
+          bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      - name: Test with the database
+        run: bunx vitest run --config ./vitest.config.e2e.ts
+
+      - name: Build and start
+        run: |
+          bunx tsc -p tsconfig.build.json
+          node dist/main.js &
+          status=$(curl --silent --retry 20 --retry-delay 1 --retry-connrefused \
+            --output /dev/null --write-out '%{http_code}' http://localhost:3000/api/resources)
+          test "$status" = 401

@@ -1,0 +1,34 @@
+# Examples
+
+Small projects that CI builds and tests (`.github/workflows/examples.yml`). The skills show code from them,
+so what an agent copies from a skill works. They are not part of the npm package or of a plugin archive.
+
+| Project | Texts that show its files |
+|---|---|
+| `backend-node` | `snippets.md` and `api-template.ts` in `.agents/skills/oma-backend/variants/node/` |
+
+## Change an example
+
+1. Edit the file in the project, never the copy in the skill.
+2. Run `bun scripts/cut-snippets.ts`. It copies the files whose paths stand in the texts.
+3. Run `bun cli/cli.ts emit --target all`.
+4. When a text of a backend preset has changed, add its new checksum to `cli/commands/update/backend-preset.ts`.
+   `oma update` replaces only copies that it finds there.
+
+To show one more file, write its path as a comment into a code block of the text (`// src/main.ts`) and run
+the script.
+
+## Run a project
+
+`backend-node` needs PostgreSQL and the two variables of its `.env.example`:
+
+```bash
+cd examples/backend-node
+cp .env.example .env
+bun install
+bun run generate
+bun run migrate
+bun run typecheck
+bun run test
+bun run test:e2e
+```

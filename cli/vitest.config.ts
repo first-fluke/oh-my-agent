@@ -30,6 +30,14 @@ export default defineConfig({
       "./test/setup-session-storage.ts",
       "./test/setup-orca-context.ts",
     ],
+    // `--changed` runs the whole suite when one of these has changed. The
+    // default takes every package.json and vitest.config.*, also those of the
+    // projects in examples/, which no test here reads.
+    forceRerunTriggers: [
+      CLI_DIR.replace(/cli\/$/, "package.json"),
+      `${CLI_DIR}package.json`,
+      `${CLI_DIR}vitest.config.ts`,
+    ],
     // The suite spawns many `bun cli.ts …` subprocesses (hook e2e, vendor
     // probes, install flows). Under full parallel load those routinely blow
     // vitest's 5s default even though they pass in isolation, so give every

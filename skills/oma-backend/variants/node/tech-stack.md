@@ -2,9 +2,9 @@
 
 ## Primary Stack
 - **Runtime**: Node.js 22.12+ / Bun 1.2+
-- **Language**: TypeScript 5.4+ (strict mode)
+- **Language**: TypeScript 6 (strict mode; `nest new` installs it, and the Nest CLI builds with it)
 - **Framework**: NestJS 12 (new projects are ES modules: relative imports end in `.js`); keep the major version of an existing project
-- **ORM**: Prisma 7 (install `prisma@7` and `@prisma/client@7`; `prisma-client` generator with a driver adapter; connection URL in `prisma.config.ts`)
+- **ORM**: Prisma 7 (install `prisma@7` and `@prisma/client@7`: Prisma 8 has other packages and another API; `prisma-client` generator with a driver adapter; connection URL in `prisma.config.ts`)
 - **Validation**: Zod 4+
 - **Type utilities**: type-fest (`SetRequired`, `Merge`, `JsonValue`, `Promisable`, etc.; prefer over hand-rolled conditional-type gymnastics)
 - **Database**: PostgreSQL 16+, Redis 7+

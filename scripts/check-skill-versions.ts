@@ -77,6 +77,8 @@ const PRODUCTS: Record<string, string> = {
  * commit that was read.
  */
 const CHECKED: Record<string, string> = {
+  // The Nest CLI depends on TypeScript 6.
+  "oma-backend npm:typescript": "7",
   // Expo SDK 58 comes with React Native 0.88 and TypeScript 6.
   "oma-mobile npm:react-native": "0.89",
   "oma-mobile npm:@react-native/jest-preset": "0.89",
