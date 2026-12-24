@@ -88,7 +88,10 @@ export async function fixture(t, settings = {}, initialized = true) {
     async waitStarted() {
       for (let i = 0; i < 100; i += 1) {
         try {
-          return Number(await readFile(join(cwd, "pid"), "utf8"));
+          // The file exists before its content does. An empty read is pid 0,
+          // which signals this test process instead of the hook.
+          const pid = Number(await readFile(join(cwd, "pid"), "utf8"));
+          if (pid > 0) return pid;
         } catch {}
         await new Promise((resolve) => fixtureTimer(resolve, 10));
       }
