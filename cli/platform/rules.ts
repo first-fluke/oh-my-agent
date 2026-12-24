@@ -292,7 +292,7 @@ function buildVendorBlock(
       : []),
     "## Workflows",
     "",
-    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read and follow `.agents/workflows/{name}.md`. Continue active workflows until complete or explicitly cancelled.",
+    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read and follow `.agents/workflows/{name}.md`. Continue active workflows until complete or explicitly cancelled. After a context compaction, first read again the file of the workflow or skill that you are following, and the files it tells you to read.",
     "",
   ];
 

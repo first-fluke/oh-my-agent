@@ -34,6 +34,18 @@ describe("shared execution policy", () => {
     expect(budget).not.toMatch(/\bscripts\//);
     expect(budget).toContain("`wc -c`");
   });
+  // Claude Code loads a workflow as a skill. After a compaction it puts back the
+  // first 5,000 tokens of a skill, about 12,000 characters of such a text, and
+  // the last steps of a longer one are lost in the middle of the work.
+  it("keeps every workflow short enough to outlast a compaction", () => {
+    const folder = join(root, ".agents/workflows");
+    const tooLong = readdirSync(folder).filter(
+      (file) =>
+        file.endsWith(".md") &&
+        readFileSync(join(folder, file), "utf8").length > 12_000,
+    );
+    expect(tooLong).toEqual([]);
+  });
   it("does not reintroduce unconditional approval for authorized fixes or plans", () => {
     for (const workflow of ["debug", "work", "plan", "brainstorm", "design"]) {
       const body = readFileSync(
