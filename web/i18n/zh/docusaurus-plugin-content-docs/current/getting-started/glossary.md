@@ -33,7 +33,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 持久化工作流 {#persistent-workflow}
 
-持久化工作流会跨轮次持续运行，直到工作完成或你将其停用。持久化工作流包括 `/oma-mode`、`/work` 和 `/ultrawork`，只有显式调用才会激活持久化模式。工作流处于活动状态时，钩子会在每条提示中重新注入 `[OMA PERSISTENT MODE: ...]`，Stop 钩子会阻止会话结束，直到达到强化次数上限或过期超时。说 `workflow done` 即可停用。参见[持久化模式机制](../core-concepts/workflows.md#persistent-mode-mechanics)。
+持久化工作流会跨轮次持续运行，直到工作完成或你将其停用。持久化工作流包括 `/oma-mode`、`/work` 和 `/ultrawork`，只有显式调用才会激活持久化模式。工作流处于活动状态时，如果智能体过早停止，Stop 钩子会以 `[OMA PERSISTENT MODE: ...]` 回应并让它继续工作，直到达到强化次数上限。说 `workflow done` 即可停用。参见[持久化模式机制](../core-concepts/workflows.md#persistent-mode-mechanics)。
 
 ### 停止关卡 {#stop-gate}
 

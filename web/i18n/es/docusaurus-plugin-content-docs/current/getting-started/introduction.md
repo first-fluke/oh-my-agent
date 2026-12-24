@@ -267,7 +267,7 @@ Un comando slash inicia un flujo de trabajo. Para una solicitud en lenguaje natu
 - **Todos los demás flujos de trabajo** → se inician solo desde su `/command`.
 - **Entrada informativa** (por ejemplo, "what is ultrawork?") → se filtra y no activa ningún flujo de trabajo.
 - **`/command` explícito** → el hook omite la detección para evitar duplicados.
-- **Flujos de trabajo persistentes activos** → vuelven a inyectar el contexto en cada mensaje hasta que digas "workflow done".
+- **Flujos de trabajo persistentes activos** → devuelven al agente al trabajo cuando intenta detenerse antes de tiempo, hasta que digas "workflow done".
 
 Cada evento del hook se entrega mediante la ABI canónica `oma hook run`: el proveedor ejecuta `oma-hook.sh --vendor <v> --event <nativeEvent>`, que lo dirige a la cadena de handlers en proceso y emite el dialecto específico del proveedor por stdout (siempre termina con 0, fail-open).
 

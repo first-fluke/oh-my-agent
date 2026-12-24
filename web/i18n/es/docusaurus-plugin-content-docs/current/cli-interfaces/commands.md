@@ -705,7 +705,8 @@ Pasa al menos uno de `--gate`, `--budget-minutes` o `--description`; de lo contr
 
 **Notas de comportamiento:**
 - Si la puerta pasa, el flujo de trabajo se desactiva, se emite `gate.passed` y se permite la parada.
-- Cada ejecución de la puerta tiene un presupuesto de 25 segundos (`OMA_GATE_TIMEOUT_MS` solo puede reducirlo). El fallo de la puerta y el timeout cuentan para el límite de refuerzo (5), de modo que una puerta permanentemente roja no puede bloquear las paradas para siempre; la caducidad por antigüedad de 2 horas sigue siendo el último respaldo. Usa `--gate test` solo cuando el script `test` termine holgadamente dentro de ese presupuesto.
+- Cada ejecución de la puerta tiene un presupuesto de 25 segundos (`OMA_GATE_TIMEOUT_MS` solo puede reducirlo). El fallo de la puerta y el timeout cuentan para el límite de refuerzo (5), de modo que una puerta permanentemente roja no puede bloquear las paradas para siempre. Usa `--gate test` solo cuando el script `test` termine holgadamente dentro de ese presupuesto.
+- Mientras la sesión espera a sus subagentes o comandos en segundo plano, y siempre [dentro de Orca](../core-concepts/parallel-execution.md#inside-orca), la parada se permite y la puerta no se ejecuta. `--budget-minutes` sigue contando.
 - Sin un contrato de objetivo, el modo persistente se comporta exactamente igual que antes (solo prompts de refuerzo): el contrato es completamente opt-in.
 
 **Ejemplos:**

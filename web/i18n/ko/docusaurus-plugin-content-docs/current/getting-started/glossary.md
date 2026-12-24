@@ -33,7 +33,7 @@ description: 스킬, 워크플로우, 프리셋, OMA 세션과 벤더 세션, �
 
 ### 지속 워크플로우 {#persistent-workflow}
 
-지속 워크플로우는 작업이 끝나거나 사용자가 비활성화할 때까지 여러 턴에 걸쳐 계속 실행됩니다. 지속 워크플로우는 `/oma-mode`, `/work`, `/ultrawork`이며, 명시적으로 호출했을 때만 지속 모드가 활성화됩니다. 지속 워크플로우가 활성인 동안에는 훅이 프롬프트마다 `[OMA PERSISTENT MODE: ...]`를 다시 주입하고, Stop 훅은 강화 한도나 상태 만료(staleness) 타임아웃에 도달할 때까지 세션 종료를 막습니다. 비활성화하려면 `workflow done`이라고 말하세요. [지속 모드 메커니즘](../core-concepts/workflows.md#persistent-mode-mechanics)을 참고하세요.
+지속 워크플로우는 작업이 끝나거나 사용자가 비활성화할 때까지 여러 턴에 걸쳐 계속 실행됩니다. 지속 워크플로우는 `/oma-mode`, `/work`, `/ultrawork`이며, 명시적으로 호출했을 때만 지속 모드가 활성화됩니다. 지속 워크플로우가 활성인 동안 에이전트가 일찍 멈추면 Stop 훅이 `[OMA PERSISTENT MODE: ...]`로 답하고, 강화 한도에 도달할 때까지 다시 작업으로 돌려보냅니다. 비활성화하려면 `workflow done`이라고 말하세요. [지속 모드 메커니즘](../core-concepts/workflows.md#persistent-mode-mechanics)을 참고하세요.
 
 ### 정지 게이트 {#stop-gate}
 

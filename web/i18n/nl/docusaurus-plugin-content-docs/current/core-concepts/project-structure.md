@@ -373,7 +373,7 @@ De handlerbronnen zijn de SSOT in `.agents/hooks/core/` en draaien in-process vi
 2. Vergelijkt de opgeschoonde invoer met trigger-`keywords`
 3. Controleert informatieve patronen in een venster van 60 tekens rond elke match
 4. Past de reinforcement guard toe (onderdrukt dezelfde workflow als die binnen 60s twee keer of vaker is getriggerd)
-5. Geeft een `context`-resultaat terug dat `[OMA WORKFLOW: ...]` of `[OMA PERSISTENT MODE: ...]` injecteert
+5. Geeft een `context`-resultaat terug dat `[OMA WORKFLOW: ...]` injecteert
 
 **`persistent-mode.ts`**: pure handler (`run()`) die actieve statusbestanden in `.agents/state/` controleert en persistente workflowuitvoering opnieuw afdwingt. Wordt bij `Stop`-events in-process aangeroepen via `oma hook run`.
 

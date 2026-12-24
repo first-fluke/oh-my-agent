@@ -135,6 +135,7 @@ In [Orca](https://github.com/stablyai/orca) behält oma den Inhalt eines Laufs (
 | Dispatch | Nativer Subagent, wenn der Vendor übereinstimmt, sonst `oma agent spawn` | Jeder Agent ist ein Orca-Worker: `orca orchestration worker-start --agent <vendor>`, mit `--model` und `--effort`, wenn die Konfiguration ein Modell festlegt. Jeder Vendor, den Orca installiert hat, kann eine Rolle ausführen |
 | Aufgabenstatus | `task-board-*.md`- und `progress-*.md`-Dateien | Orca-Tasks, erstellt mit `orca orchestration task-create --deps` |
 | Warten | Abschlussbenachrichtigungen oder Polling von `oma agent status` und Fortschrittsdateien | Der Koordinator beendet seinen Zug; Orca weckt ihn, wenn ein Worker `worker_done` sendet oder eine Frage stellt. Kein Polling |
+| Zu frühe Stopps | Der Stop-Hook schickt einen persistenten Workflow zurück an die Arbeit | Der Stop-Hook hält sich zurück, weil er die Worker nicht sehen kann. Hört der Koordinator zu früh auf, sagen Sie ihm, dass er weitermachen soll |
 | Evidenz | Belege von `oma agent begin`/`verify`/`finish` | Unverändert. Jeder Worker führt diese Befehle selbst aus, und der Beleg hält den Vendor des Workers fest |
 | Schreibgeschützte Reviewer | `oma agent spawn --read-only` | Nur per Anweisung: Die Spezifikation des Workers sagt „do not edit files“ |
 | Kosten- und Zeitlimits | `session.quota_cap`, `session.execution` | Werden nicht angewendet. Beide zählen nur `oma agent spawn`-Läufe |

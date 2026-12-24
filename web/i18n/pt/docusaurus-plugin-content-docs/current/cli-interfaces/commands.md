@@ -681,7 +681,8 @@ Informe pelo menos uma das opções `--gate`, `--budget-minutes` ou `--descripti
 
 **Notas de comportamento:**
 - Gate aprovado → o workflow é desativado, `gate.passed` é emitido e a parada é permitida.
-- Cada execução do gate tem um orçamento de 25 segundos (`OMA_GATE_TIMEOUT_MS` só pode reduzi-lo). Falha do gate e estouro do prazo contam, ambos, para o limite de reforços (5); assim, um gate que falha continuamente não pode bloquear paradas indefinidamente. A expiração por inatividade de 2 horas permanece como a última rede de segurança. Prefira `--gate test` somente quando o script `test` terminar com folga dentro desse orçamento.
+- Cada execução do gate tem um orçamento de 25 segundos (`OMA_GATE_TIMEOUT_MS` só pode reduzi-lo). Falha do gate e estouro do prazo contam, ambos, para o limite de reforços (5); assim, um gate que falha continuamente não pode bloquear paradas indefinidamente. Prefira `--gate test` somente quando o script `test` terminar com folga dentro desse orçamento.
+- Enquanto a sessão espera seus subagentes ou comandos em segundo plano, e sempre [dentro do Orca](../core-concepts/parallel-execution.md#inside-orca), a parada é permitida e o gate não é executado. `--budget-minutes` continua contando.
 - Sem contrato de objetivo, o modo persistente se comporta exatamente como antes (apenas os prompts de reforço se aplicam): o contrato é totalmente opcional.
 
 **Exemplos:**

@@ -59,7 +59,7 @@ description: OMA 워크플로우 레퍼런스입니다. 슬래시 명령, 지속
 
 ## 지속 워크플로우 {#persistent-workflows}
 
-지속 워크플로우는 모든 태스크가 완료될 때까지 계속 실행됩니다. `.agents/state/`에 상태를 유지하고, 명시적으로 비활성화될 때까지 매 사용자 메시지에 `[OMA PERSISTENT MODE: ...]` 컨텍스트를 재주입합니다.
+지속 워크플로우는 모든 태스크가 완료될 때까지 계속 실행됩니다. `.agents/state/`에 상태를 유지하고, 에이전트가 일찍 멈추려 하면 Stop 훅이 다시 작업으로 돌려보냅니다.
 
 지속 모드는 **명시적 호출**, 즉 워크플로우의 슬래시 커맨드(`/ultrawork`, 또는 `/oma:ultrawork` 같은 네임스페이스 형식)나 평문으로 쓴 워크플로우 자체의 이름으로 호출할 때만 시작됩니다(`triggers.json`의 `explicit` 목록: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). 키워드 훅은 그 밖의 문장으로는 워크플로우를 열지 않습니다.
 
@@ -487,7 +487,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 
 1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, `oma` 바이너리에 인라인됨): `workflows` 표는 `oma-mode`, `ultrawork`, `work`만 키워드로 라우팅하고, 각 모드의 명시적 이름만 사용합니다. 같은 파일의 skill 키워드 힌트는 그대로입니다.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): 사용자 입력에서 그 명시적 이름을 찾아 워크플로우 활성화 컨텍스트를 주입하는 TypeScript 로직.
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): 활성 상태 파일을 확인하고 워크플로우 컨텍스트를 다시 주입해 지속 워크플로우 실행을 강제합니다.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): `Stop`에서 실행되어 지속 워크플로우 실행을 강제합니다. 활성 상태 파일이 있는 동안 에이전트를 다시 작업으로 돌려보냅니다.
 
 ### 감지 흐름
 
@@ -552,7 +552,9 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 
 ### 강화
 
-지속 워크플로우가 활성인 동안 `persistent-mode.ts` 훅이 모든 사용자 메시지에 `[OMA PERSISTENT MODE: {workflow-name}]`를 주입합니다. 이를 통해 대화 턴이 바뀌어도 워크플로우가 계속 실행됩니다.
+지속 워크플로우가 활성인 동안 `persistent-mode.ts` 훅은 종료를 막고 `[OMA PERSISTENT MODE: {workflow-name}]`로 답합니다. 워크플로우를 다시 읽고 결과가 없는 첫 단계부터 이어서 하라는 내용입니다. 사용자 메시지 없이 5번 막으면 세션 종료를 허용하고 워크플로우를 실패로 기록합니다.
+
+세션이 기다리는 동안에는 막지도 세지도 않습니다. 서브에이전트나 백그라운드 명령이 아직 실행 중이거나, 워커가 별도의 세션인 [Orca 안](./parallel-execution.md#inside-orca)에서 실행 중일 때입니다.
 
 ### 목표 계약 (선택적 정지 게이트와 예산)
 
@@ -567,7 +569,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 
 지속 워크플로우를 비활성화하려면 사용자가 "workflow done"(또는 설정 언어의 동등 표현)이라고 말합니다. 그러면 다음이 일어납니다:
 1. `.agents/state/`에서 상태 파일 삭제
-2. 지속 모드 컨텍스트 주입 중지
+2. 세션 종료를 다시 허용
 3. 정상 동작으로 복귀
 
 모든 스텝이 완료되고 마지막 게이트를 통과하면 자연스럽게 종료될 수도 있습니다. `goal set` 게이트가 설정되어 있으면 그 게이트를 통과할 때 워크플로우가 자동으로 비활성화됩니다.

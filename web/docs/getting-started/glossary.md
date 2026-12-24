@@ -33,7 +33,7 @@ The model preset is the `model_preset` value in `.agents/oma-config.yaml`. It de
 
 ### Persistent workflow
 
-A persistent workflow keeps running across turns until its work is done or you deactivate it. The persistent workflows are `/oma-mode`, `/work`, and `/ultrawork`, and only an explicit invocation activates persistent mode. While one is active, a hook re-injects `[OMA PERSISTENT MODE: ...]` on each prompt, and the Stop hook blocks the session from ending until a reinforcement limit or staleness timeout is reached. Say `workflow done` to deactivate it. See [Persistent mode mechanics](../core-concepts/workflows.md#persistent-mode-mechanics).
+A persistent workflow keeps running across turns until its work is done or you deactivate it. The persistent workflows are `/oma-mode`, `/work`, and `/ultrawork`, and only an explicit invocation activates persistent mode. While one is active, the Stop hook answers an early stop with `[OMA PERSISTENT MODE: ...]` and sends the agent back to work, until a reinforcement limit is reached. Say `workflow done` to deactivate it. See [Persistent mode mechanics](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop gate
 

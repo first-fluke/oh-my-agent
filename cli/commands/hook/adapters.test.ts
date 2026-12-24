@@ -251,6 +251,42 @@ describe("nativeEventToKind — SessionStart is vendor-scoped", () => {
   });
 });
 
+describe("normalizeInput — background work at a Stop", () => {
+  const stop = (payload: object) =>
+    normalizeInput(
+      "claude",
+      "Stop",
+      JSON.stringify({
+        hook_event_name: "Stop",
+        session_id: "abc123",
+        cwd: "/tmp/p",
+        ...payload,
+      }),
+    );
+
+  it("tells a waiting session from an idle one", () => {
+    expect(
+      stop({
+        background_tasks: [
+          { id: "t1", type: "subagent", status: "running", description: "x" },
+        ],
+      }),
+    ).toMatchObject({ kind: "stop", backgroundWork: true });
+    expect(stop({ background_tasks: [] })).toMatchObject({
+      kind: "stop",
+      backgroundWork: false,
+    });
+  });
+
+  it("claims nothing when the host does not say", () => {
+    expect(stop({})).toEqual({
+      kind: "stop",
+      cwd: "/tmp/p",
+      responseText: undefined,
+    });
+  });
+});
+
 describe("normalizeInput — cursor post_tool cwd", () => {
   it("falls back to workspace_roots[0] when a local tool call omits cwd", () => {
     // Cursor sets top-level cwd only on server-requested tool calls; the base

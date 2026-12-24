@@ -135,6 +135,7 @@ Bên trong [Orca](https://github.com/stablyai/orca), oma giữ nội dung của 
 | Dispatch | Native subagent khi vendor khớp, nếu không thì `oma agent spawn` | Mọi agent là một Orca worker: `orca orchestration worker-start --agent <vendor>`, kèm `--model` và `--effort` khi cấu hình ghim model. Bất kỳ vendor nào Orca đã cài đều có thể chạy một role |
 | Trạng thái task | Các file `task-board-*.md` và `progress-*.md` | Orca Task được tạo bằng `orca orchestration task-create --deps` |
 | Chờ | Thông báo hoàn tất, hoặc polling `oma agent status` và các file progress | Coordinator kết thúc lượt; Orca đánh thức nó khi một worker gửi `worker_done` hoặc đặt câu hỏi. Không polling |
+| Dừng sớm | Stop hook đưa workflow liên tục quay lại làm việc | Stop hook không can thiệp, vì nó không thấy được các worker. Nếu coordinator dừng quá sớm, hãy bảo nó tiếp tục |
 | Bằng chứng | Biên nhận `oma agent begin`/`verify`/`finish` | Không đổi. Mỗi worker tự chạy các lệnh đó, và biên nhận ghi lại vendor của worker |
 | Reviewer chỉ đọc | `oma agent spawn --read-only` | Chỉ bằng chỉ dẫn: spec của worker ghi "do not edit files" |
 | Giới hạn chi phí và thời gian | `session.quota_cap`, `session.execution` | Không áp dụng. Cả hai chỉ tính các lần chạy `oma agent spawn` |

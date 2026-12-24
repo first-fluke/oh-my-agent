@@ -48,11 +48,10 @@ Loop safety:
   session) and the `agent_settled` payload (so persistent-mode reads the matching
   file). Without a session id the whole loop is inert.
 - **Primary terminator.** persistent-mode's own state file caps reinforcements
-  (5) and expires on staleness — after that it returns no `block` and the loop
-  ends. The re-injected reason begins with `[OMA PERSISTENT MODE:`; the bridge
-  detects that sentinel in `before_agent_start` and **skips** re-injection for
-  its own re-entry turns, so keyword-detector never re-activates the workflow and
-  never resets that cap.
+  (5) — after that it returns no `block` and the loop ends. The re-injected
+  reason begins with `[OMA PERSISTENT MODE:`; the bridge detects that sentinel in
+  `before_agent_start` and **skips** re-injection for its own re-entry turns, so
+  keyword-detector never re-activates the workflow and never resets that cap.
 - **Backstop.** A hard ceiling of 50 consecutive re-entries per process (reset on
   every genuine user turn) guards against a pathological state file.
 - **Pending input / idle.** Re-entry is skipped when `ctx.hasPendingMessages()`

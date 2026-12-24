@@ -269,7 +269,7 @@ HUD 由 `.agents/hooks/core/hud.ts` 提供，使用 Claude Code 的 `statusLine`
 - **其他所有工作流**只能通过各自的 `/command` 启动
 - **信息性输入**（例如“ultrawork 是什么？”）会被过滤，不触发工作流
 - **显式 `/command`** 会跳过检测，避免重复
-- **活动中的持久化工作流**会在每条消息中重新注入上下文，直到你说“workflow done”
+- **活动中的持久化工作流**会在智能体想提前停下时让它继续工作，直到你说“workflow done”
 
 每个钩子事件都通过规范的 `oma hook run` ABI 传递：供应商触发 `oma-hook.sh --vendor <v> --event <nativeEvent>`，该命令路由到进程内处理器链，并在标准输出中产生供应商特定的方言（始终以 0 退出，故障开放）。
 

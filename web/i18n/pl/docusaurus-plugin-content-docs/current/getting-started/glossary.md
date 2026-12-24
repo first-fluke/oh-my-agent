@@ -33,7 +33,7 @@ Preset modelu to wartość `model_preset` w `.agents/oma-config.yaml`. Decyduje,
 
 ### Workflow trwały {#persistent-workflow}
 
-Workflow trwały działa przez kolejne tury, dopóki jego praca nie zostanie ukończona albo dopóki go nie dezaktywujesz. Workflowy trwałe to `/oma-mode`, `/work` i `/ultrawork`, a tryb trwały aktywuje wyłącznie jawne wywołanie. Gdy taki workflow jest aktywny, hook ponownie wstrzykuje `[OMA PERSISTENT MODE: ...]` przy każdym prompcie, a hook Stop nie pozwala zakończyć sesji, dopóki nie zostanie osiągnięty limit wzmocnień albo timeout nieaktualności. Powiedz `workflow done`, aby go dezaktywować. Zobacz [Mechanika trybu trwałego](../core-concepts/workflows.md#persistent-mode-mechanics).
+Workflow trwały działa przez kolejne tury, dopóki jego praca nie zostanie ukończona albo dopóki go nie dezaktywujesz. Workflowy trwałe to `/oma-mode`, `/work` i `/ultrawork`, a tryb trwały aktywuje wyłącznie jawne wywołanie. Gdy taki workflow jest aktywny, hook Stop odpowiada na zbyt wczesne zatrzymanie komunikatem `[OMA PERSISTENT MODE: ...]` i odsyła agenta do pracy, dopóki nie zostanie osiągnięty limit wzmocnień. Powiedz `workflow done`, aby go dezaktywować. Zobacz [Mechanika trybu trwałego](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Bramka zatrzymania (stop gate) {#stop-gate}
 

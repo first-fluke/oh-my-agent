@@ -58,14 +58,13 @@ export function recordSubagentStop(projectDir: string, agentId: string): void {
 }
 
 /**
- * Open subagents that can edit the working tree. Records of another host
- * session are skipped when both session ids are known; expired and unreadable
- * records are removed.
+ * All open subagents. Records of another host session are skipped when both
+ * session ids are known; expired and unreadable records are removed.
  */
-export function listOpenSubagents(
+function readOpenSubagents(
   projectDir: string,
-  vendorSid?: string,
-  nowMs: number = Date.now(),
+  vendorSid: string | undefined,
+  nowMs: number,
 ): OpenSubagent[] {
   const dir = join(projectDir, OPEN_SUBAGENTS_RELDIR);
   if (!existsSync(dir)) return [];
@@ -87,8 +86,27 @@ export function listOpenSubagents(
     }
     if (vendorSid && record.vendorSid && record.vendorSid !== vendorSid)
       continue;
-    if (NON_EDITING_AGENT_TYPES.has(record.agentType)) continue;
     open.push(record);
   }
   return open;
+}
+
+/** Open subagents that can edit the working tree. */
+export function listOpenSubagents(
+  projectDir: string,
+  vendorSid?: string,
+  nowMs: number = Date.now(),
+): OpenSubagent[] {
+  return readOpenSubagents(projectDir, vendorSid, nowMs).filter(
+    (record) => !NON_EDITING_AGENT_TYPES.has(record.agentType),
+  );
+}
+
+/** True while any subagent of the session runs, one that only reads included. */
+export function hasOpenSubagents(
+  projectDir: string,
+  vendorSid?: string,
+  nowMs: number = Date.now(),
+): boolean {
+  return readOpenSubagents(projectDir, vendorSid, nowMs).length > 0;
 }

@@ -33,7 +33,7 @@ Model preset là giá trị `model_preset` trong `.agents/oma-config.yaml`. Giá
 
 ### Workflow liên tục {#persistent-workflow}
 
-Workflow liên tục tiếp tục chạy qua nhiều lượt cho đến khi công việc xong hoặc bạn vô hiệu hóa nó. Các workflow liên tục là `/oma-mode`, `/work` và `/ultrawork`, và chỉ lời gọi tường minh mới kích hoạt chế độ liên tục. Trong khi một workflow đang hoạt động, hook đưa lại `[OMA PERSISTENT MODE: ...]` vào mỗi prompt, và Stop hook chặn session kết thúc cho đến khi đạt giới hạn tăng cường hoặc hết thời gian chờ do trạng thái cũ. Nói `workflow done` để vô hiệu hóa. Xem [Cơ chế chế độ liên tục](../core-concepts/workflows.md#persistent-mode-mechanics).
+Workflow liên tục tiếp tục chạy qua nhiều lượt cho đến khi công việc xong hoặc bạn vô hiệu hóa nó. Các workflow liên tục là `/oma-mode`, `/work` và `/ultrawork`, và chỉ lời gọi tường minh mới kích hoạt chế độ liên tục. Trong khi một workflow đang hoạt động, Stop hook trả lời việc dừng sớm bằng `[OMA PERSISTENT MODE: ...]` và đưa agent quay lại làm việc, cho đến khi đạt giới hạn tăng cường. Nói `workflow done` để vô hiệu hóa. Xem [Cơ chế chế độ liên tục](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop gate {#stop-gate}
 

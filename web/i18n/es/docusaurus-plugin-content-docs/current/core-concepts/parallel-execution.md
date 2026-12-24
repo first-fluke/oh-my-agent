@@ -135,6 +135,7 @@ Dentro de [Orca](https://github.com/stablyai/orca), oma conserva el contenido de
 | Despacho | Subagente nativo cuando el proveedor coincide; si no, `oma agent spawn` | Cada agente es un worker de Orca: `orca orchestration worker-start --agent <vendor>`, con `--model` y `--effort` cuando la configuración fija un modelo. Cualquier proveedor que Orca tenga instalado puede ejecutar un rol |
 | Estado de las tareas | Archivos `task-board-*.md` y `progress-*.md` | Tareas de Orca creadas con `orca orchestration task-create --deps` |
 | Espera | Notificaciones de finalización, o sondeo de `oma agent status` y de los archivos de progreso | El coordinador termina su turno; Orca lo despierta cuando un worker envía `worker_done` o hace una pregunta. Sin sondeo |
+| Paradas prematuras | El hook Stop devuelve al trabajo un flujo persistente | El hook Stop no interviene, porque no puede ver los workers. Si el coordinador se detiene antes de tiempo, dile que continúe |
 | Evidencia | Recibos de `oma agent begin`/`verify`/`finish` | Sin cambios. Cada worker ejecuta esos comandos por sí mismo, y el recibo registra el proveedor del worker |
 | Revisores de solo lectura | `oma agent spawn --read-only` | Solo por instrucción: la especificación del worker dice "do not edit files" |
 | Límites de coste y tiempo | `session.quota_cap`, `session.execution` | No se aplican. Ambos cuentan solo ejecuciones de `oma agent spawn` |

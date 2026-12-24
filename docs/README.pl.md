@@ -211,7 +211,7 @@ Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który 
 
 Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środowiskach z prompt hookiem i tak dostaje podpowiedź umiejętności: wielojęzyczne banki słów kluczowych dopasowują prompt i wskazują agentowi pasujące umiejętności („run a security audit” przywołuje `oma-qa`). Podpowiedź ma charakter doradczy, a słowa kluczowe w blokach kodu są ignorowane.
 
-`/oma-mode`, `/work` i `/ultrawork` są **persystentne**, gdy wywołujesz je po nazwie, jako slash command albo zwykłym tekstem („ultrawork: add rate limiting”). Agent jest wtedy odsyłany do pracy, gdy próbuje zatrzymać się zbyt wcześnie (najwyżej 5 razy lub przez najwyżej 2 godziny), dopóki nie powiesz **„workflow done”**. Tylko te workflowy można uruchomić zwykłym zdaniem, i to wyłącznie po nazwie.
+`/oma-mode`, `/work` i `/ultrawork` są **persystentne**, gdy wywołujesz je po nazwie, jako slash command albo zwykłym tekstem („ultrawork: add rate limiting”). Agent jest wtedy odsyłany do pracy, gdy próbuje zatrzymać się zbyt wcześnie (najwyżej 5 razy po każdej Twojej wiadomości), dopóki nie powiesz **„workflow done”**. Tylko te workflowy można uruchomić zwykłym zdaniem, i to wyłącznie po nazwie.
 
 **Zmierzono, z zastrzeżeniami.** W [benchmarku](../benchmarks/README.md) (jeden prompt, Claude Code w pięciu różnych konfiguracjach dodatków, w tym bez dodatków, `claude-opus-4-6`, po jednym buildzie) oma uzyskało 80.6 wobec 70.7 dla czystego Claude Code, przy 1.7x koszcie ($4.04 vs $2.37) i 1.8x czasie.
 
@@ -336,7 +336,7 @@ Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu z
 |---|---|---|
 | Start po słowie kluczowym | Uruchamia `/oma-mode`, `/work` lub `/ultrawork`, gdy zwykła prośba wymienia go po nazwie | Pytania, wklejony tekst i bloki kodu są pomijane |
 | Skill injector | Wskazuje agentowi właściwe umiejętności dla promptu | Wstrzymany, gdy aktywny jest persystentny workflow |
-| Bramka Stop | Odsyła persystentny workflow do pracy; z `oma goal set --gate test` zatrzymanie jest dozwolone, gdy ten skrypt zakończy się kodem 0 w ciągu 25 s | Powiedz „workflow done”; hook przestaje też blokować po 5 blokadach albo 2 godzinach |
+| Bramka Stop | Odsyła persystentny workflow do pracy, ale nie w Orca ani wtedy, gdy jego subagenci jeszcze działają; z `oma goal set --gate test` zatrzymanie jest dozwolone, gdy ten skrypt zakończy się kodem 0 w ciągu 25 s | Powiedz „workflow done”; hook przestaje też blokować po 5 blokadach bez wiadomości od Ciebie |
 | Strażnik refaktoryzacji | Przy zatrzymaniu oznacza dla `refactor-engineer` edytowane pliki dłuższe niż 500 linii | Opt-in: `refactor_guard.enabled` |
 | Strażnik sekretów | Blokuje `git add` plików `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` i podobnych | Poprzedź to jedno polecenie `OMA_SCM_ALLOW_SECRETS=1` |
 | Strażnik wyszukiwania kodu | Blokuje natywne rekurencyjne wyszukiwanie w projekcie, aby agent używał Serena lub Gortex | `providers.code_intelligence_guard: off` |
@@ -585,7 +585,7 @@ Zwykle tak. Umiejętności ładują się tylko wtedy, gdy zadanie ich potrzebuje
 <details>
 <summary><strong>Hook Stop ciągle blokuje. Jak z tego wyjść?</strong></summary>
 
-Powiedz „workflow done” (albo „workflow complete” / „workflow finished”, albo odpowiednik w innych obsługiwanych językach) lub usuń `.agents/state/<workflow>-state-<sid>.json`. Jeśli nie zrobisz żadnej z tych rzeczy, hook sam przestanie blokować po 5 blokadach albo 2 godzinach.
+Powiedz „workflow done” (albo „workflow complete” / „workflow finished”, albo odpowiednik w innych obsługiwanych językach) lub usuń `.agents/state/<workflow>-state-<sid>.json`. Jeśli nie zrobisz żadnej z tych rzeczy, hook sam przestanie blokować po 5 blokadach bez wiadomości od Ciebie i zapisze workflow jako nieudany.
 
 </details>
 

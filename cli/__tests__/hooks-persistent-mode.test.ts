@@ -25,7 +25,6 @@ vi.mock("../../.agents/hooks/core/state-emit.ts", () => ({
 const childProcess = await import("node:child_process");
 const stateEmit = await import("../../.agents/hooks/core/state-emit.ts");
 const {
-  isStale,
   deactivate,
   run,
   sweepOrphanedModeStates,
@@ -83,53 +82,6 @@ describe("persistent-mode", () => {
     vi.restoreAllMocks();
   });
 
-  describe("isStale", () => {
-    it("should return false for recent state", () => {
-      const state: ModeState = {
-        workflow: "orchestrate",
-        sessionId: "test-session",
-        activatedAt: new Date().toISOString(),
-        reinforcementCount: 0,
-      };
-      expect(isStale(state)).toBe(false);
-    });
-
-    it("should return true for state older than 2 hours", () => {
-      const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000);
-      const state: ModeState = {
-        workflow: "orchestrate",
-        sessionId: "test-session",
-        activatedAt: threeHoursAgo.toISOString(),
-        reinforcementCount: 5,
-      };
-      expect(isStale(state)).toBe(true);
-    });
-
-    it("should return false for state just under 2 hours", () => {
-      const justUnder = new Date(
-        Date.now() - 1 * 60 * 60 * 1000 - 59 * 60 * 1000,
-      );
-      const state: ModeState = {
-        workflow: "orchestrate",
-        sessionId: "test-session",
-        activatedAt: justUnder.toISOString(),
-        reinforcementCount: 0,
-      };
-      expect(isStale(state)).toBe(false);
-    });
-
-    it("should return true for state exactly at 2 hours", () => {
-      const exactlyTwoHours = new Date(Date.now() - 2 * 60 * 60 * 1000 - 1);
-      const state: ModeState = {
-        workflow: "orchestrate",
-        sessionId: "test-session",
-        activatedAt: exactlyTwoHours.toISOString(),
-        reinforcementCount: 0,
-      };
-      expect(isStale(state)).toBe(true);
-    });
-  });
-
   describe("run() goal contract (stop gate + wall-clock budget)", () => {
     const projectDir = "/tmp/project";
     const sid = "sess-1";
@@ -143,9 +95,17 @@ describe("persistent-mode", () => {
 
     const mockFsFor = (
       state: ModeState,
-      opts: { hasPkg?: boolean; bunLock?: boolean } = {},
+      opts: {
+        hasPkg?: boolean;
+        bunLock?: boolean;
+        scripts?: Record<string, string>;
+      } = {},
     ) => {
-      const { hasPkg = true, bunLock = true } = opts;
+      const {
+        hasPkg = true,
+        bunLock = true,
+        scripts = { typecheck: "tsc --noEmit", test: "vitest", lint: "biome" },
+      } = opts;
       (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
         (p: string) => {
           if (p === statePath) return true;
@@ -158,14 +118,7 @@ describe("persistent-mode", () => {
         fs.readFileSync as unknown as ReturnType<typeof vi.fn>
       ).mockImplementation((p: string) => {
         if (p === statePath) return JSON.stringify(state);
-        if (p === pkgPath)
-          return JSON.stringify({
-            scripts: {
-              typecheck: "tsc --noEmit",
-              test: "vitest",
-              lint: "biome",
-            },
-          });
+        if (p === pkgPath) return JSON.stringify({ scripts });
         throw new Error(`unexpected read: ${p}`);
       });
     };
@@ -316,6 +269,61 @@ describe("persistent-mode", () => {
       expect(fs.unlinkSync).not.toHaveBeenCalledWith(statePath);
     });
 
+    it("tells a stopped agent what to read again and where to go on", async () => {
+      mockFsFor(baseState());
+
+      const result = await run(stopInput, ctx);
+
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toContain("Read .agents/workflows/ultrawork.md again");
+      expect(reason).toContain("session-ultrawork*.md");
+      expect(reason).toContain("the first step that has no result");
+    });
+
+    it.each<[Record<string, string>, string]>([
+      [{ typecheck: "tsc", lint: "biome", test: "vitest" }, "typecheck"],
+      [{ lint: "biome", test: "vitest" }, "lint"],
+    ])(
+      "asks for a passing check instead of the state file: %j",
+      async (scripts, gate) => {
+        mockFsFor(baseState(), { scripts });
+
+        const result = await run(stopInput, ctx);
+
+        const reason = (result as { reason: string }).reason;
+        expect(reason).toContain(
+          `\`oma goal set --workflow ultrawork --session-id ${sid} --gate ${gate}\``,
+        );
+        expect(reason).not.toContain("Delete the state file");
+        expect(reason).toContain('"workflow done"');
+        // The hook proposes the check; running it is the agent's next step.
+        expect(childProcess.spawn).not.toHaveBeenCalled();
+      },
+    );
+
+    it("never proposes the test suite as proof", async () => {
+      mockFsFor(baseState(), { scripts: { test: "vitest" } });
+
+      const result = await run(stopInput, ctx);
+
+      const reason = (result as { reason: string }).reason;
+      expect(reason).not.toContain("--gate test");
+      expect(reason).toContain(
+        `Delete the state file: .agents/state/ultrawork-state-${sid}.json`,
+      );
+    });
+
+    it("does not offer the state file as a way around a failing gate", async () => {
+      mockFsFor(baseState({ goal: { completion: { gate: "typecheck" } } }));
+      spawnMock().mockImplementation(() => exitingGate(1));
+
+      const result = await run(stopInput, ctx);
+
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toContain('ask the user to say "workflow done"');
+      expect(reason).not.toMatch(/delete/i);
+    });
+
     it("allows an honest partial stop when the wall-clock budget is exhausted", async () => {
       mockFsFor(
         baseState({
@@ -376,6 +384,23 @@ describe("persistent-mode", () => {
       expect(fs.unlinkSync).toHaveBeenCalledWith(
         join(stateDir, "ralph-state-dead.json"),
       );
+    });
+
+    it("counts from the last sign of life, not from the start", () => {
+      mockStateDir({
+        "work-state-busy.json": JSON.stringify({
+          activatedAt: hoursAgo(70),
+          lastActiveAt: hoursAgo(3),
+        }),
+        "work-state-silent.json": JSON.stringify({
+          activatedAt: hoursAgo(70),
+          lastActiveAt: hoursAgo(30),
+        }),
+      });
+
+      expect(sweepOrphanedModeStates(projectDir, "current", now)).toEqual([
+        "work-state-silent.json",
+      ]);
     });
 
     it("never touches the current session's own file, however old", () => {

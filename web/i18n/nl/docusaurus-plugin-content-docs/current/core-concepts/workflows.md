@@ -58,7 +58,7 @@ Planreview hergebruikt de autorisatie die al voor de taak is gegeven. Agenten vr
 
 ## Persistente workflows {#persistent-workflows}
 
-Persistente workflows blijven lopen totdat alle taken klaar zijn. Ze bewaren state in `.agents/state/` en injecteren bij elk gebruikersbericht opnieuw context met `[OMA PERSISTENT MODE: ...]` totdat ze expliciet worden gedeactiveerd.
+Persistente workflows blijven lopen totdat alle taken klaar zijn. Ze bewaren state in `.agents/state/`, en de Stop-hook zet de agent weer aan het werk wanneer hij te vroeg probeert te stoppen.
 
 De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of de eigen naam van de workflow in gewone tekst (de lijst `explicit` in `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). De keyword-hook opent een workflow niet vanuit een andere zin.
 
@@ -476,7 +476,7 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 
 1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, inline in de `oma`-binary): de tabel `workflows` routeert via keywords alleen `oma-mode`, `ultrawork` en `work`, en alleen op de expliciete naam van elke modus. Keywordhints voor skills staan in hetzelfde bestand en zijn ongewijzigd.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScriptlogica die gebruikersinvoer tegen die expliciete namen scant en workflowactivatiecontext injecteert.
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): dwingt persistente workflowuitvoering af door actieve statusbestanden te controleren en workflowcontext opnieuw te injecteren.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): draait bij `Stop` en dwingt persistente workflowuitvoering af: zolang er een statusbestand actief is, zet hij de agent weer aan het werk.
 
 ### Detectiestroom
 
@@ -537,11 +537,13 @@ Persistente workflows (oma-mode, ultrawork, work) maken statusbestanden in `.age
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork.md`, niet hier.
+`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd, laatste activiteit en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork.md`, niet hier.
 
 ### Reinforcement
 
-Wanneer een persistente workflow actief is, injecteert de `persistent-mode.ts`-hook `[OMA PERSISTENT MODE: {workflow-name}]` in elk gebruikersbericht. Zo blijft de workflow ook over meerdere gespreksturns heen actief.
+Zolang een persistente workflow actief is, blokkeert de `persistent-mode.ts`-hook een stop en antwoordt hij met `[OMA PERSISTENT MODE: {workflow-name}]`: lees de workflow opnieuw en ga verder bij de eerste stap zonder resultaat. Na 5 blokkades zonder bericht van jou laat hij de sessie stoppen en legt hij de workflow als mislukt vast.
+
+Hij blokkeert en telt niet zolang de sessie wacht: haar subagenten of achtergrondcommando's draaien nog, of ze draait [binnen Orca](./parallel-execution.md#inside-orca), waar workers eigen sessies zijn.
 
 ### Goal contract (optionele stop gate + budget)
 
@@ -556,7 +558,7 @@ Zonder contract werkt de persistente modus zoals hierboven beschreven — het co
 
 Om een persistente workflow te deactiveren, zegt de gebruiker "workflow done" (of het equivalent in de ingestelde taal). Dit:
 1. verwijdert het statusbestand uit `.agents/state/`;
-2. stopt het injecteren van de persistente context;
+2. laat de sessie weer stoppen;
 3. keert terug naar de normale werking.
 
 De workflow kan ook natuurlijk eindigen wanneer alle stappen klaar zijn en de laatste gate slaagt. Met een geconfigureerde `goal set`-gate deactiveert een geslaagde gate de workflow automatisch.

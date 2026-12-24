@@ -266,7 +266,7 @@ Une commande slash démarre un workflow. Pour une demande simple, le système de
 - **Tous les autres workflows** → démarrent uniquement depuis leur `/command`
 - **Saisie informationnelle** (par exemple « what is ultrawork? ») → filtrée, aucun workflow déclenché
 - **`/command` explicite** → le hook ignore la détection pour éviter les doublons
-- **Workflows persistants actifs** → le contexte est réinjecté à chaque message jusqu'à ce que vous disiez « workflow done »
+- **Workflows persistants actifs** → l'agent est renvoyé au travail quand il essaie de s'arrêter trop tôt, jusqu'à ce que vous disiez « workflow done »
 
 Chaque événement de hook passe par l'ABI canonique `oma hook run` : le fournisseur déclenche `oma-hook.sh --vendor <v> --event <nativeEvent>`, qui route l'événement vers la chaîne de handlers in-process et écrit le dialecte propre au fournisseur sur stdout (toujours avec le code 0, en fail-open).
 

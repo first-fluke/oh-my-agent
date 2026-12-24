@@ -33,7 +33,7 @@ O preset de modelo é o valor de `model_preset` em `.agents/oma-config.yaml`. El
 
 ### Workflow persistente {#persistent-workflow}
 
-Um workflow persistente continua em execução entre turnos até que seu trabalho termine ou você o desative. Os workflows persistentes são `/oma-mode`, `/work` e `/ultrawork`, e somente uma invocação explícita ativa o modo persistente. Enquanto um deles está ativo, um hook reinjeta `[OMA PERSISTENT MODE: ...]` a cada prompt, e o hook Stop impede que a sessão termine até que um limite de reforço ou um timeout por inatividade seja atingido. Diga `workflow done` para desativá-lo. Consulte [Mecânica do modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
+Um workflow persistente continua em execução entre turnos até que seu trabalho termine ou você o desative. Os workflows persistentes são `/oma-mode`, `/work` e `/ultrawork`, e somente uma invocação explícita ativa o modo persistente. Enquanto um deles está ativo, o hook Stop responde a uma parada antecipada com `[OMA PERSISTENT MODE: ...]` e manda o agente de volta ao trabalho, até que um limite de reforço seja atingido. Diga `workflow done` para desativá-lo. Consulte [Mecânica do modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Portão de parada {#stop-gate}
 

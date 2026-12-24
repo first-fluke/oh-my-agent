@@ -59,7 +59,7 @@ Plan review reuses authorization already given for the task. Agents ask only for
 
 ## Persistent workflows
 
-Persistent workflows keep running until all tasks are done. They maintain state in `.agents/state/` and reinject `[OMA PERSISTENT MODE: ...]` context on each user message until explicitly deactivated.
+Persistent workflows keep running until all tasks are done. They maintain state in `.agents/state/`, and the Stop hook sends the agent back to work when it tries to stop early.
 
 Persistent mode starts only on an **explicit invocation**: the workflow's slash command (`/ultrawork`, or a namespaced form such as `/oma:ultrawork`), or the workflow's own name in plain text (the `explicit` list in `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). The keyword hook does not open a workflow from any other sentence.
 
@@ -491,7 +491,7 @@ oh-my-agent uses a `UserPromptSubmit` hook that runs before each user message is
 
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScript logic that scans the user's input against those explicit names and injects workflow activation context.
 
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Enforces persistent workflow execution by checking for active state files and reinjecting workflow context.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Runs on `Stop` and enforces persistent workflow execution: while a state file is active, it sends the agent back to work.
 
 ### Detection flow
 
@@ -552,11 +552,13 @@ Persistent workflows (oma-mode, ultrawork, work) create state files in `.agents/
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` is the host session ID, so concurrent sessions do not share a file. A file records the workflow name, session ID, activation time, and reinforcement count, plus the goal contract after `oma goal set`. Phase progress is kept in memory files such as `session-ultrawork.md`, not here.
+`{sessionId}` is the host session ID, so concurrent sessions do not share a file. A file records the workflow name, session ID, activation time, last activity, and reinforcement count, plus the goal contract after `oma goal set`. Phase progress is kept in memory files such as `session-ultrawork.md`, not here.
 
 ### Reinforcement
 
-While a persistent workflow is active, the `persistent-mode.ts` hook injects `[OMA PERSISTENT MODE: {workflow-name}]` into every user message. This ensures the workflow continues executing even across conversation turns.
+While a persistent workflow is active, the `persistent-mode.ts` hook blocks a stop and answers with `[OMA PERSISTENT MODE: {workflow-name}]`: read the workflow again and continue at the first step that has no result. After 5 blocks without a message from you, it lets the session stop and records the workflow as failed.
+
+It neither blocks nor counts while the session waits: its subagents or background commands still run, or it runs [inside Orca](./parallel-execution.md#inside-orca), where workers are sessions of their own.
 
 ### Goal contract (optional stop gate + budget)
 
@@ -571,7 +573,7 @@ Without a contract, persistent mode behaves as described above — the contract 
 
 To deactivate a persistent workflow, the user says "workflow done" (or equivalent in their configured language). This:
 1. Deletes the state file from `.agents/state/`
-2. Stops injecting the persistent mode context
+2. Lets the session stop again
 3. Returns to normal operation
 
 The workflow can also end naturally when all steps are completed and the final gate passes. When a `goal set` gate is configured, passing that gate deactivates the workflow automatically.

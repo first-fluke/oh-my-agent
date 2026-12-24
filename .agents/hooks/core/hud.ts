@@ -140,7 +140,8 @@ function maybeDumpDebugPayload(raw: string): void {
 
 // ── Active Workflow Detection ─────────────────────────────────
 
-const STALE_WORKFLOW_MS = 2 * 60 * 60 * 1000;
+/** Without a sign of life for this long, a workflow is no longer shown. */
+const SILENT_WORKFLOW_MS = 2 * 60 * 60 * 1000;
 
 /**
  * The persistent workflow to show. With a session id (Claude/Qwen
@@ -172,9 +173,9 @@ export function getActiveWorkflow(
       continue;
     }
     if (!state || typeof state.workflow !== "string") continue;
-    const activatedMs = new Date(state.activatedAt).getTime();
-    if (!Number.isFinite(activatedMs)) continue;
-    if (Date.now() - activatedMs > STALE_WORKFLOW_MS) continue;
+    const lastMs = Date.parse(state.lastActiveAt ?? state.activatedAt);
+    if (!Number.isFinite(lastMs)) continue;
+    if (Date.now() - lastMs > SILENT_WORKFLOW_MS) continue;
     return state;
   }
   return null;

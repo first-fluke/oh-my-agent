@@ -726,7 +726,8 @@ Pass at least one of `--gate`, `--budget-minutes`, or `--description`; otherwise
 
 **Behavior notes:**
 - Gate pass → workflow deactivates, `gate.passed` is emitted, the stop is allowed.
-- Each gate run has a 25-second budget (`OMA_GATE_TIMEOUT_MS` can only lower it). Gate failure and timeout both count toward the reinforcement limit (5), so a permanently red gate cannot block stops forever; the 2-hour staleness expiry remains as the final backstop. Prefer `--gate test` only when the `test` script finishes well within that budget.
+- Each gate run has a 25-second budget (`OMA_GATE_TIMEOUT_MS` can only lower it). Gate failure and timeout both count toward the reinforcement limit (5), so a permanently red gate cannot block stops forever. Prefer `--gate test` only when the `test` script finishes well within that budget.
+- While the session waits for its subagents or background commands, and always [inside Orca](../core-concepts/parallel-execution.md#inside-orca), the stop is allowed and the gate does not run. `--budget-minutes` still counts.
 - Without a goal contract, persistent mode behaves exactly as before (reinforcement prompts only) — the contract is fully opt-in.
 
 **Examples:**

@@ -267,7 +267,7 @@ Um comando de barra inicia um workflow. Para um pedido em linguagem natural, o s
 - **Todos os demais workflows** → iniciam somente pelo respectivo `/command`
 - **Entrada informativa** (por exemplo, “o que é ultrawork?”) → filtrada, nenhum workflow é acionado
 - **`/command` explícito** → o hook ignora a detecção para evitar duplicação
-- **Workflows persistentes ativos** reinjetam o contexto em cada mensagem até você dizer “workflow done”
+- **Workflows persistentes ativos** mandam o agente de volta ao trabalho quando ele tenta parar antes da hora, até você dizer “workflow done”
 
 Cada evento de hook é entregue pela ABI canônica `oma hook run`: o vendor executa `oma-hook.sh --vendor <v> --event <nativeEvent>`, que encaminha para a cadeia de handlers em processo e emite o dialeto específico do vendor em stdout (sempre sai com código 0, fail-open).
 

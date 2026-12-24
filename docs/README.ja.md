@@ -214,7 +214,7 @@ oma install --preset frontend --yes
 
 ワークフローはスラッシュコマンドで始まります。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。多言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。
 
-`/oma-mode`、`/work`、`/ultrawork` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」と言うまで作業に戻されます（最大 5 回または 2 時間）。平文で始められるワークフローはこれらだけで、それも名前で呼び出した場合に限ります。
+`/oma-mode`、`/work`、`/ultrawork` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」と言うまで作業に戻されます（メッセージを送るたびに最大 5 回）。平文で始められるワークフローはこれらだけで、それも名前で呼び出した場合に限ります。
 
 **計測結果と注意点。** [ベンチマーク](../benchmarks/README.md)（プロンプト 1 つ、素の構成を含むアドオン構成の異なる 5 種類の Claude Code、`claude-opus-4-6`、それぞれ 1 回のビルド）では、oma は素の Claude Code の 70.7 に対して 80.6 を記録しました。コストは 1.7 倍（$4.04 対 $2.37）、時間は 1.8 倍でした。
 
@@ -339,7 +339,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | キーワード起動 | 普通の依頼が `/oma-mode`、`/work`、`/ultrawork` のいずれかを名前で挙げたとき、そのワークフローを始めます | 質問、貼り付けたテキスト、コードブロックはスキップ |
 | スキルインジェクター | プロンプトに合ったスキルをエージェントに示します | persistent workflow が動いている間は一時停止 |
-| Stop ゲート | persistent workflow を作業に戻します。`oma goal set --gate test` を設定すると、そのスクリプトが 25 秒以内に 0 で終了したときに終了を許可します | 「workflow done」と言う。5 回のブロックまたは 2 時間でも解除 |
+| Stop ゲート | persistent workflow を作業に戻します（Orca の中と、サブエージェントの実行中を除く）。`oma goal set --gate test` を設定すると、そのスクリプトが 25 秒以内に 0 で終了したときに終了を許可します | 「workflow done」と言う。あなたのメッセージがないまま 5 回ブロックした場合も解除 |
 | リファクタガード | 終了時に、500 行を超える編集済みファイルを `refactor-engineer` 向けにフラグ付けします | オプトイン: `refactor_guard.enabled` |
 | シークレットガード | `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` などのファイルの `git add` をブロックします | そのコマンドにだけ `OMA_SCM_ALLOW_SECRETS=1` を前置 |
 | コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに Serena か Gortex を使わせます | `providers.code_intelligence_guard: off` |
@@ -588,7 +588,7 @@ agents:
 <details>
 <summary><strong>Stop hook がブロックし続けます。どうすれば抜けられますか？</strong></summary>
 
-「workflow done」と言うか（「workflow complete」/「workflow finished」、またはほかの対応言語での同等の表現でもかまいません）、`.agents/state/<workflow>-state-<sid>.json` を削除してください。どちらもしなくても、5 回のブロックまたは 2 時間で自動的に解除されます。
+「workflow done」と言うか（「workflow complete」/「workflow finished」、またはほかの対応言語での同等の表現でもかまいません）、`.agents/state/<workflow>-state-<sid>.json` を削除してください。どちらもしなくても、あなたのメッセージがないまま 5 回ブロックすると自動的に解除され、ワークフローは失敗として記録されます。
 
 </details>
 

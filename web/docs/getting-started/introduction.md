@@ -273,7 +273,7 @@ A slash command starts a workflow. For a plain request, oh-my-agent's hook syste
 - **Every other workflow** → starts from its `/command` only
 - **Informational input** (e.g., "what is ultrawork?") → filtered out, no workflow triggered
 - **Explicit `/command`** → hook skips detection to avoid duplication
-- **Active persistent workflows** reinject context on every message until you say "workflow done"
+- **Active persistent workflows** send the agent back to work when it tries to stop early, until you say "workflow done"
 
 Every hook event is delivered through the `oma hook run` canonical ABI: the vendor fires `oma-hook.sh --vendor <v> --event <nativeEvent>`, which routes to the in-process handler chain and emits the vendor-specific dialect on stdout (always exit 0, fail-open).
 

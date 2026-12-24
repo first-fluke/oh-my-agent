@@ -95,8 +95,8 @@ const REENTRY_SENTINEL = "[OMA PERSISTENT MODE:";
 
 // Runaway backstop: hard ceiling on consecutive programmatic re-entries within
 // a single pi process, reset on every genuine user turn. persistent-mode's own
-// state file (5-reinforcement + staleness cap) is the primary terminator; this
-// only defends against a pathological state file that never exhausts.
+// state file (5-reinforcement cap) is the primary terminator; this only defends
+// against a pathological state file that never exhausts.
 //
 // Env-overridable for tests: each re-entry spawns a real oma
 // subprocess (spawnSync), so proving the cap at 50 costs 55 sequential

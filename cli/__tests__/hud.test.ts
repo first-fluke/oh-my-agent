@@ -502,6 +502,24 @@ describe("hud.ts", () => {
       expect(getActiveWorkflow(projectDir, "s1")).toBeNull();
     });
 
+    it("keeps showing a workflow that started long ago and is still alive", async () => {
+      const { getActiveWorkflow } = await import(
+        "../../.agents/hooks/core/hud.ts"
+      );
+      writeFileSync(
+        join(projectDir, ".agents", "state", "work-state-s1.json"),
+        JSON.stringify({
+          workflow: "work",
+          sessionId: "s1",
+          activatedAt: new Date(Date.now() - 9 * 3_600_000).toISOString(),
+          lastActiveAt: new Date(Date.now() - 3_600_000).toISOString(),
+          reinforcementCount: 0,
+        }),
+      );
+
+      expect(getActiveWorkflow(projectDir, "s1")?.workflow).toBe("work");
+    });
+
     it("renders this session's workflow end-to-end from the session_id on stdin", () => {
       writeModeState("ralph-state-other-session.json", "ralph", 4);
       writeModeState("work-state-my-session.json", "work", 1);

@@ -58,7 +58,7 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 
 ## 永続ワークフロー {#persistent-workflows}
 
-永続ワークフローはすべてのタスクが完了するまで続きます。`.agents/state/` に状態を保持し、明示的に無効化するまで各ユーザーメッセージに `[OMA PERSISTENT MODE: ...]` コンテキストを再注入します。
+永続ワークフローはすべてのタスクが完了するまで続きます。`.agents/state/` に状態を保持し、エージェントが早めに止まろうとすると Stop フックが作業に戻します。
 
 永続モードが始まるのは、**明示的な呼び出し**があったときだけです。明示的な呼び出しとは、ワークフローのスラッシュコマンド（`/ultrawork`、または `/oma:ultrawork` のような名前空間付きの形式）か、平文で書いたワークフロー自身の名前を指します（`triggers.json` の `explicit` リスト："oma-mode"、"ultrawork"/"ulw"、"work mode"/"work workflow"）。キーワードフックが、それ以外の文からワークフローを開くことはありません。
 
@@ -483,7 +483,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 
 1. **`triggers.json`**（`.agents/hooks/core/triggers.json`、`oma` バイナリに埋め込み）：`workflows` テーブルがキーワードでルーティングするのは `oma-mode`、`ultrawork`、`work` だけで、それも各モードの明示的な名前による場合に限ります。スキルのキーワードヒントは同じファイルにあり、変更はありません。
 2. **`keyword-detector.ts`**（`.agents/hooks/core/keyword-detector.ts`）：ユーザー入力をこれらの明示的な名前と照合し、ワークフローの起動コンテキストを注入する TypeScript ロジックです。
-3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：状態ファイルを確認して永続ワークフローの実行を強制し、ワークフローコンテキストを再注入します。
+3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：`Stop` で実行され、永続ワークフローの実行を強制します。有効な状態ファイルがある間は、エージェントを作業に戻します。
 
 ### 検出フロー
 
@@ -545,11 +545,13 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` はホストのセッション ID なので、同時に実行しているセッションがファイルを共有することはありません。ファイルにはワークフロー名、セッション ID、アクティベーション時刻、再強化の回数を記録し、`oma goal set` の後は goal contract も記録します。フェーズの進捗はここではなく、`session-ultrawork.md` などのメモリファイルに保存します。
+`{sessionId}` はホストのセッション ID なので、同時に実行しているセッションがファイルを共有することはありません。ファイルにはワークフロー名、セッション ID、アクティベーション時刻、最後のアクティビティの時刻、再強化の回数を記録し、`oma goal set` の後は goal contract も記録します。フェーズの進捗はここではなく、`session-ultrawork.md` などのメモリファイルに保存します。
 
 ### 再注入
 
-永続ワークフローが有効な間、`persistent-mode.ts` フックは各ユーザーメッセージに `[OMA PERSISTENT MODE: {workflow-name}]` を注入します。これにより会話ターンをまたいでも実行が続きます。
+永続ワークフローが有効な間、`persistent-mode.ts` フックは停止をブロックし、`[OMA PERSISTENT MODE: {workflow-name}]` で応答します。ワークフローを読み直し、結果のない最初のステップから続けるよう求める内容です。あなたのメッセージがないまま 5 回ブロックすると、セッションの停止を許可し、ワークフローを失敗として記録します。
+
+セッションが待機している間は、ブロックも加算もしません。サブエージェントやバックグラウンドコマンドがまだ動いている場合と、ワーカーが独立したセッションになる [Orca の中](./parallel-execution.md#inside-orca)で動いている場合です。
 
 ### Goal contract（任意の停止ゲートと予算）
 
@@ -565,7 +567,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 永続ワークフローを無効化するには、ユーザーが「workflow done」（設定言語での同等表現）と言います。次の処理を行います。
 
 1. `.agents/state/` から状態ファイルを削除します。
-2. 永続モードコンテキストの注入を停止します。
+2. セッションの停止を再び許可します。
 3. 通常の動作に戻ります。
 
 すべてのステップが完了して最終ゲートを通過すると、ワークフローは自然に終了することもあります。`goal set` のゲートが設定されている場合は、ゲートの合格で自動的に無効化されます。

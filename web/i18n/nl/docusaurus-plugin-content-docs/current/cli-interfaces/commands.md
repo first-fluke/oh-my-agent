@@ -704,7 +704,8 @@ Geef minstens één van `--gate`, `--budget-minutes` of `--description` op; ande
 
 **Gedragsnotities:**
 - Gate geslaagd → de workflow wordt gedeactiveerd, `gate.passed` wordt uitgegeven en de stop wordt toegestaan.
-- Elke gaterun heeft een budget van 25 seconden (`OMA_GATE_TIMEOUT_MS` kan dit alleen verlagen). Een gatefout en een time-out tellen beide mee voor de reinforcementlimiet (5), zodat een permanent rode gate stops niet eindeloos blokkeert; de vervaltijd van 2 uur bij veroudering blijft de laatste beveiliging. Gebruik `--gate test` alleen wanneer het `test`-script ruim binnen dat budget klaar is.
+- Elke gaterun heeft een budget van 25 seconden (`OMA_GATE_TIMEOUT_MS` kan dit alleen verlagen). Een gatefout en een time-out tellen beide mee voor de reinforcementlimiet (5), zodat een permanent rode gate stops niet eindeloos blokkeert. Gebruik `--gate test` alleen wanneer het `test`-script ruim binnen dat budget klaar is.
+- Zolang de sessie op haar subagenten of achtergrondcommando's wacht, en [binnen Orca](../core-concepts/parallel-execution.md#inside-orca) altijd, is stoppen toegestaan en draait de gate niet. `--budget-minutes` telt wel door.
 - Zonder doelcontract gedraagt de persistente modus zich precies als voorheen (alleen reinforcementprompts); het contract is volledig opt-in.
 
 **Voorbeelden:**

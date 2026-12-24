@@ -670,7 +670,8 @@ Passez au moins l’une des options `--gate`, `--budget-minutes` ou `--descripti
 
 **Notes de comportement :**
 - Garde réussie → le workflow est désactivé, `gate.passed` est émis et l’arrêt est autorisé.
-- Chaque exécution de la garde dispose d’un budget de 25 secondes (`OMA_GATE_TIMEOUT_MS` peut seulement le réduire). Échec de la garde et dépassement du délai comptent tous deux dans la limite de renforcement (5) ; une garde durablement en échec ne peut donc pas bloquer les arrêts indéfiniment. L’expiration de péremption à 2 heures reste le dernier filet de sécurité. Ne préférez `--gate test` que si le script `test` se termine largement dans ce budget.
+- Chaque exécution de la garde dispose d’un budget de 25 secondes (`OMA_GATE_TIMEOUT_MS` peut seulement le réduire). Échec de la garde et dépassement du délai comptent tous deux dans la limite de renforcement (5) ; une garde durablement en échec ne peut donc pas bloquer les arrêts indéfiniment. Ne préférez `--gate test` que si le script `test` se termine largement dans ce budget.
+- Tant que la session attend ses sous-agents ou ses commandes en arrière-plan, et toujours [dans Orca](../core-concepts/parallel-execution.md#inside-orca), l’arrêt est autorisé et la garde ne s’exécute pas. `--budget-minutes` continue de compter.
 - Sans contrat d’objectif, le mode persistant se comporte exactement comme auparavant (seuls les prompts de renforcement s’appliquent) : le contrat est entièrement facultatif.
 
 **Exemples :**

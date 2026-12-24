@@ -58,7 +58,7 @@ La revisión del plan reutiliza la autorización ya concedida para la tarea. Los
 
 ## Flujos de trabajo persistentes {#persistent-workflows}
 
-Los flujos de trabajo persistentes continúan ejecutándose hasta que todas las tareas terminan. Mantienen el estado en `.agents/state/` y vuelven a inyectar el contexto `[OMA PERSISTENT MODE: ...]` en cada mensaje del usuario hasta que se desactivan explícitamente.
+Los flujos de trabajo persistentes continúan ejecutándose hasta que todas las tareas terminan. Mantienen el estado en `.agents/state/`, y el hook Stop devuelve al agente al trabajo cuando intenta detenerse antes de tiempo.
 
 El modo persistente solo se inicia con una **invocación explícita**: el comando slash del flujo (`/ultrawork`, o una forma con namespace como `/oma:ultrawork`), o el propio nombre del flujo en texto plano (la lista `explicit` de `triggers.json`: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"`). El hook de palabras clave no abre ningún flujo desde ninguna otra frase.
 
@@ -478,7 +478,7 @@ oh-my-agent usa un hook `UserPromptSubmit` que se ejecuta antes de procesar cada
 
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): lógica TypeScript que compara la entrada del usuario con esos nombres explícitos e inyecta el contexto de activación del flujo.
 
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): impone la ejecución de flujos de trabajo persistentes comprobando archivos de estado activos y volviendo a inyectar su contexto.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): se ejecuta en `Stop` e impone la ejecución de flujos de trabajo persistentes: mientras hay un archivo de estado activo, devuelve al agente al trabajo.
 
 ### Flujo de detección
 
@@ -539,11 +539,13 @@ Los flujos persistentes (oma-mode, ultrawork, work) crean archivos de estado en 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` es el ID de sesión del host, de modo que las sesiones concurrentes no comparten archivo. Un archivo registra el nombre del flujo, el ID de sesión, la hora de activación y el recuento de refuerzos, además del contrato de objetivo después de `oma goal set`. El progreso de las fases se guarda en archivos de memoria como `session-ultrawork.md`, no aquí.
+`{sessionId}` es el ID de sesión del host, de modo que las sesiones concurrentes no comparten archivo. Un archivo registra el nombre del flujo, el ID de sesión, la hora de activación, la última actividad y el recuento de refuerzos, además del contrato de objetivo después de `oma goal set`. El progreso de las fases se guarda en archivos de memoria como `session-ultrawork.md`, no aquí.
 
 ### Refuerzo
 
-Mientras un flujo persistente está activo, el hook `persistent-mode.ts` inyecta `[OMA PERSISTENT MODE: {workflow-name}]` en cada mensaje del usuario. Así el flujo continúa ejecutándose entre turnos de la conversación.
+Mientras un flujo persistente está activo, el hook `persistent-mode.ts` bloquea una parada y responde con `[OMA PERSISTENT MODE: {workflow-name}]`: volver a leer el flujo y continuar en el primer paso que no tiene resultado. Tras 5 bloqueos sin un mensaje tuyo, deja que la sesión se detenga y registra el flujo como fallido.
+
+No bloquea ni cuenta mientras la sesión espera: sus subagentes o comandos en segundo plano siguen en marcha, o se ejecuta [dentro de Orca](./parallel-execution.md#inside-orca), donde los workers son sesiones propias.
 
 ### Contrato de objetivo (puerta de parada y presupuesto opcionales)
 
@@ -558,7 +560,7 @@ Sin contrato, el modo persistente se comporta como se describió arriba: el cont
 
 Para desactivar un flujo persistente, el usuario dice "workflow done" (o su equivalente en el idioma configurado). Esto:
 1. Elimina el archivo de estado de `.agents/state/`.
-2. Deja de inyectar el contexto de modo persistente.
+2. Permite que la sesión vuelva a detenerse.
 3. Devuelve la operación al funcionamiento normal.
 
 El flujo también puede terminar de forma natural cuando se completan todos los pasos y pasa la puerta final. Si se configura una puerta mediante `goal set`, superar esa puerta desactiva el flujo automáticamente.

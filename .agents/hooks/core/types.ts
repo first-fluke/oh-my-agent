@@ -47,6 +47,9 @@ export interface ModeState {
   workflow: string;
   sessionId: string;
   activatedAt: string;
+  /** Last user message or Stop of the session; unset until the first one. */
+  lastActiveAt?: string;
+  /** Stops blocked since the last user message. */
   reinforcementCount: number;
   /**
    * L1 session id (`oma-…`) recorded at activation so the Stop hook can emit
@@ -103,6 +106,11 @@ export type HookInput =
        * deactivate via the central `oma hook run` path, matching the standalone path.
        */
       responseText?: string;
+      /**
+       * Whether a subagent or background command still runs and will wake the
+       * session. Undefined on a host that does not say.
+       */
+      backgroundWork?: boolean;
     };
 
 /**
