@@ -48,6 +48,9 @@ vi.mock("../../../vendors/host-settings.js", () => ({
 vi.mock("../../../platform/host-mcp.js", () => ({
   seedHostMcp: vi.fn(() => []),
 }));
+vi.mock("../../../vendors/remote-mcp.js", () => ({
+  syncRemoteMcp: vi.fn(() => ({ written: [], notes: [] })),
+}));
 
 vi.mock("../../../platform/pi-extension-composer.js", () => ({
   installPiExtension: vi.fn(),
@@ -132,6 +135,7 @@ import * as safeWrite from "../../../utils/safe-write.js";
 import * as antigravity from "../../../vendors/antigravity/hud.js";
 import * as hostSettings from "../../../vendors/host-settings.js";
 import * as hostTrust from "../../../vendors/host-trust.js";
+import * as remoteMcp from "../../../vendors/remote-mcp.js";
 import { link } from "../run.js";
 
 describe("link kernel", () => {
@@ -355,6 +359,28 @@ describe("link kernel", () => {
         path: "/x.json",
         kind: "write",
         reason: "host settings",
+      });
+    });
+
+    it("writes the MCP servers with an address for every vendor", () => {
+      const projectDir = makeProject(["claude", "pi"]);
+      setInstallContext({ installRoot: projectDir, mode: "project" });
+      vi.mocked(remoteMcp.syncRemoteMcp).mockReturnValueOnce({
+        written: ["/pi.json"],
+        notes: [],
+      });
+
+      const { plan } = link({ quiet: true, dryRun: true });
+
+      expect(remoteMcp.syncRemoteMcp).toHaveBeenCalledWith(
+        projectDir,
+        ["claude", "pi"],
+        { global: false, dryRun: true },
+      );
+      expect(plan).toContainEqual({
+        path: "/pi.json",
+        kind: "write",
+        reason: "MCP servers with an address",
       });
     });
   });

@@ -292,10 +292,11 @@ Bez `--global` link kieruje do `<cwd>/.agents/`, a z nim do `~/.oma/.agents/` (l
 1. Ponownie buduje pliki agentów właściwe dla dostawcy z `.agents/agents/`
 2. Odświeża hooki i ustawienia lokalne wybranych dostawców
 3. Regeneruje blok integracji `AGENTS.md` dla każdego skonfigurowanego dostawcy, w tym Claude Code. `CLAUDE.md` i `GEMINI.md` nigdy nie są tworzone ani nie otrzymują bloku OMA. Claude Code ≥ 2.1.277 odczytuje `AGENTS.md` natywnie, ale ignoruje go za każdym razem, gdy istnieje `CLAUDE.md`, więc gdy obecny jest należący do użytkownika `CLAUDE.md`, link dopisuje pojedynczą linię importu `@AGENTS.md`; `oma update` usuwa też starszy blok OMA z `CLAUDE.md`, gdy wykryje tę wersję
-4. Dowiązuje umiejętności i workflow w folderze umiejętności każdego vendora i tworzy folder, gdy go brakuje; folder w Twoim HOME (Antigravity, Hermes, Kimi) powstaje tylko dla vendora wymienionego w `vendors`. Odświeża powiązanie MCP Cursor, gdy ma to zastosowanie
+4. Dowiązuje umiejętności i workflow w folderze umiejętności każdego vendora i tworzy folder, gdy go brakuje; folder w Twoim HOME (Antigravity, Hermes, Kimi) powstaje tylko dla vendora wymienionego w `vendors`.
 5. Usuwa osierocone wrappery oma z każdego katalogu dostawcy, nie tylko u linkowanych dostawców: dowiązania do `.agents/` i wygenerowane pliki wrapperów, których workflow lub umiejętność już nie istnieje. Plik, który został przez ciebie napisany lub zmieniony, zostaje. `--dry-run` wypisuje, co zostałoby usunięte
+6. Zapisuje każdy serwer z adresem (`url`) z `.agents/mcp.json` w pliku MCP każdego vendora, w postaci, której ten vendor oczekuje, i podaje, gdzie się do niego zalogować. Vendor zachowuje serwer, który ma już pod tą nazwą; Cursor i Antigravity podążają za wspólnym plikiem. Serwer, którego nagłówki lub adres zawierają klucz albo odwołanie, nie trafia do żadnego kolejnego vendora; link wymienia vendorów, którym go brakuje
 
-Użyj tego po edycji `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` lub definicji hooków.
+Użyj tego po edycji `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` lub definicji hooków.
 
 **Zachowanie modeli:**
 - Natywny dispatch tego samego dostawcy używa modelu z wygenerowanego pliku agenta dostawcy.

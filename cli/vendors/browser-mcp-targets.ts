@@ -17,6 +17,8 @@ export type BrowserMcpTarget = {
   keys: string[];
   format: "json" | "jsonc" | "toml" | "yaml";
   entry?: "opencode" | "copilot" | "stdio" | "qwen" | "antigravity";
+  /** The host that reads the file; none for `.agents/mcp.json` itself. */
+  vendor?: CliVendor;
   removeOnly?: boolean;
   cleanupOnly?: boolean;
   /** Set for the hosts oma registers its code server with, not only keeps in sync. */
@@ -259,7 +261,9 @@ export function browserMcpTargets(
   for (const vendor of new Set(vendors)) {
     if (!Object.hasOwn(targets, vendor))
       throw new Error(`Unsupported browser MCP vendor: ${vendor}`);
-    result.push(...targets[vendor as CliVendor]());
+    const host = vendor as CliVendor;
+    for (const target of targets[host]())
+      result.push({ ...target, vendor: host });
   }
   return [...new Map(result.map((target) => [target.path, target])).values()];
 }

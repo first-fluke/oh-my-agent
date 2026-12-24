@@ -42,9 +42,7 @@
 
 4. For `import-canva`: probe Canva MCP with `search-designs` using the discovered tool schema.
    - If Canva MCP is not configured: offer auto-provisioning (see `resources/canva-integration.md`
-     §Auto-Provisioning). Add the `canva` entry to project MCP config files and optionally
-     the agy CLI global config (`~/.gemini/antigravity-cli/mcp_config.json`) with user approval.
-     Notify that a session restart may be needed, then retry the probe.
+     §Auto-Provisioning), then retry the probe.
    - If configured and authed: `export-design` (PPTX, using the discovered tool schema), then `oma slide import pptx` on the
      downloaded file. Skip Phase 1 and continue at Phase 2 for style selection.
    - If configured but unauthed: notify user about OAuth; skip to local import path.

@@ -15,6 +15,7 @@ import {
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
+import { holdsKeyOrReference, remoteEntry } from "../vendors/remote-mcp.js";
 import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
 
 const TRANSPORT_KEYS = ["command", "url", "httpUrl", "tcp", "serverUrl"];
@@ -42,12 +43,18 @@ function openConfig(
   }
 }
 
-/** agy names a remote server's address `serverUrl` and takes few other keys. */
+/**
+ * The host's own form of an address. agy takes few other fields, and no headers
+ * that hold a key or a reference.
+ */
 function catalogEntry(target: BrowserMcpTarget, server: unknown): unknown {
-  if (target.entry !== "antigravity" || !isRecord(server)) return server;
-  const { command, args, env, url, serverUrl = url } = server;
+  if (!isRecord(server)) return server;
+  const remote = remoteEntry(target, server);
+  if (target.entry !== "antigravity") return { ...server, ...remote };
+  const { command, args, env } = server;
+  const headers = holdsKeyOrReference(server) ? undefined : remote?.headers;
   return Object.fromEntries(
-    Object.entries({ command, args, env, serverUrl }).filter(
+    Object.entries({ command, args, env, ...remote, headers }).filter(
       ([, value]) => value !== undefined,
     ),
   );
