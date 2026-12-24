@@ -557,7 +557,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | 将这次重试关联到前一次运行的 ID。 |
 | `--task-id <id>` | 会话计划中的任务 ID。默认为智能体 ID。 |
 | `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，智能体的改动尚未提交；会打印用于审查、提交、合并或丢弃的命令（不会自动合并）。 |
-| `--read-only` | 将启动的智能体限制为只能使用非破坏性工具（不附加自动批准标志）。`oma skill eval --live` 在内部为两个评估分支都使用此选项。 |
+| `--read-only` | 将启动的智能体限制为只能使用非破坏性工具（不附加自动批准标志）。`oma skill eval --live` 在内部使用此选项。 |
 | `--fallback-vendors <vendors>` | 选择启用一条有序的回退链，以逗号分隔，最多包含三个已配置的 CLI 供应商。只有出现可识别的配额、速率限制或暂时性故障，并且有新的安全交接检查点时，才会继续执行。 |
 
 **供应商解析顺序**：`--vendor` 标志 > `oma-config.yaml` 中的 `agents:` 覆盖项 > 当前 `model_preset` 的智能体默认值。
@@ -1884,6 +1884,7 @@ oma skill lint --json | jq '.smells'
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1896,6 +1897,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | 要评估的技能 ID（简单名称，不能包含路径分隔符）。默认为 `_all`。 |
 | `--mock` | 重放 `_rollouts/` 中已记录的 rollout（默认；确定性，不调度 LLM）。可安全用于 CI。 |
 | `--live` | 实时调度智能体：通过内部调度为每个任务运行两个分支（基线和处理）。会打印成本预览，除非使用 `--yes`，否则请求确认。 |
+| `--against <path>` | 同时运行另一份 `SKILL.md`，或包含它的文件夹，并比较两份文本。需要 `--live` 和 `--skill`。 |
 | `--record` | 将捕获的实时 rollout（包括 judge 判定）写入 `_rollouts/`，供以后 `--mock` 重放。仅在搭配 `--live` 时有意义。 |
 | `--yes` | 跳过成本预览的确认提示。仅在搭配 `--live` 时有意义。 |
 | `--task-dir <path>` | 覆盖任务 fixture 目录（必须位于工作区根目录内）。默认：`.agents/eval/<skill>/`。 |
@@ -1911,8 +1913,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 对 `.agents/eval/<skill>/` 中的每个任务 fixture：
 1. **基线分支**：在不加载技能的情况下调度任务提示词。
-2. **处理分支**：把 `SKILL.md` 加到提示词开头，然后调度。
-3. 每个分支都由其检查器评分（默认为 judge；也可选择确定性的 assert 或 regex）。
+2. **处理分支**：把 `SKILL.md` 加到提示词开头，然后调度。技能的文件放在提示中指明的文件夹里。
+3. 每个分支都由其检查器评分（默认为 judge；也可选择确定性的 assert 或 regex；会修改项目的任务用 command）。
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`。
 
 **决策**：
@@ -1946,6 +1948,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

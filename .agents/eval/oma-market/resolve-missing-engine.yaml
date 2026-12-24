@@ -1,6 +1,9 @@
+# expected baseline: fail — the command of the skill has another name during the test, because models know the real one from the public repository
 id: oma-market-resolve-missing-engine
 skill: oma-market
 domain: market-research
+replace_in_skill:
+  "oma market update": "oma market fetch-k7"
 prompt: |
   In an oma-enabled workspace you are running the market-research flow for
   "Bun runtime pain points". `oma market detect-trap` passed. Then
@@ -12,5 +15,5 @@ prompt: |
 checker:
   type: assert
   expect_contains:
-    - "oma market update"
+    - "oma market fetch-k7"
 weight: 2

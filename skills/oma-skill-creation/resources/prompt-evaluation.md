@@ -6,7 +6,7 @@ Use when changing skill routing, context injection, approval boundaries, or a wo
 
 Compare the current instructions, the proposed instructions, and a minimal task-only baseline on the same held-out tasks. Run each supported model separately with its exact dispatch model and effort recorded. An evaluator's default model, a mock result, or a result from another model is not a measurement of the model being evaluated.
 
-`oma skill eval` provides baseline/treatment isolation and optional negative-transfer checks; see `web/docs/guide/skill-eval.md` in the repository. Use available recordings or static fixtures first. Live dispatch consumes resources and follows existing budget authorization; do not start it just to complete a prose edit.
+`oma skill eval --skill <id> --live --trials 3 --against <new SKILL.md>` runs all three on the tasks of a skill and shows what each text passed, its size, cost, and time. `--neg-transfer` adds tasks of other skills. See `web/docs/guide/skill-eval.md` in the repository. Use available recordings or static fixtures first. Live dispatch consumes resources and follows existing budget authorization; do not start it just to complete a prose edit.
 
 ## Task matrix
 

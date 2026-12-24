@@ -33,9 +33,9 @@ import {
  * REGEX_PATTERN_MAX_LEN are scored 0 without execution; output strings are
  * truncated to REGEX_OUTPUT_MAX_LEN before matching.
  *
- * For judge checkers: pass `recordedScore` (from the rollout entry) to replay
- * a verdict deterministically in --mock mode. Without a recorded score, the
- * function throws — callers in mock mode must check for recorded verdicts first.
+ * For judge and command checkers: pass `recordedScore` (from the rollout entry)
+ * to replay a verdict deterministically in --mock mode. Without a recorded score,
+ * the function throws — callers in mock mode must check for one first.
  */
 export function scoreChecker(
   checker: TaskChecker,
@@ -62,22 +62,38 @@ export function scoreChecker(
         return 0;
       }
     }
-    case "judge": {
-      // Judge verdict must come from a live judge call or a recorded score.
+    case "judge":
+    case "command": {
+      // The verdict must come from a live run or a recorded score.
       // Passing recordedScore here enables deterministic --mock replay.
       if (recordedScore !== undefined) {
         return recordedScore;
       }
       throw new Error(
-        "judge checker requires --live (M2) or a recorded score; unsupported in --mock mode without recorded verdict",
+        `${checker.type} checker requires --live (M2) or a recorded score; unsupported in --mock mode without recorded verdict`,
       );
     }
   }
 }
 
+/** Score of a run; null when its verdict is missing. */
+export function scoreRollout(
+  { checker }: TaskFixture,
+  entry: RolloutEntry,
+): number | null {
+  if (checker.type === "judge" || checker.type === "command")
+    return entry.score ?? null;
+  try {
+    return scoreChecker(checker, entry.output);
+  } catch {
+    // broken checker — deterministic 0 (kept from the single-trial contract)
+    return 0;
+  }
+}
+
 // --- Statistics ---
 
-function weightedMean(values: number[], weights: number[]): number {
+export function weightedMean(values: number[], weights: number[]): number {
   if (values.length === 0) return 0;
   const totalWeight = weights.reduce((s, w) => s + w, 0);
   if (totalWeight === 0) return 0;
@@ -155,8 +171,8 @@ export interface ComputeUtilityOptions {
  * Deterministic: same inputs → identical output. No Date.now/Math.random.
  * Scoring is weight-aware: each task's lift is weighted by `task.weight`.
  *
- * Judge-checker tasks: the recorded `score` field from each rollout entry is
- * used directly (set by `--live --record`). If a judge task has NO recorded
+ * Judge and command tasks: the recorded `score` field from each rollout entry is
+ * used directly (set by `--live --record`). If such a task has NO recorded
  * score on an arm, that task is EXCLUDED from scoring with a console.warn.
  * This keeps --mock strictly offline/deterministic.
  *
@@ -219,7 +235,7 @@ export function computeUtility(
   >(tasks.map((t) => [t.id, { baseline: new Map(), treatment: new Map() }]));
   for (const entry of rollouts) {
     const existing = rolloutMap.get(entry.taskId);
-    if (!existing) continue;
+    if (!existing || entry.arm === "draft") continue;
     const arm =
       entry.arm === "baseline" ? existing.baseline : existing.treatment;
     const trial = entry.trial ?? 0;
@@ -237,19 +253,6 @@ export function computeUtility(
   const armUsage: DispatchUsage[] = [];
   const judgeUsage: DispatchUsage[] = [];
   const models = new Set<string>();
-
-  const scoreEntry = (
-    task: TaskFixture,
-    entry: RolloutEntry,
-  ): number | null => {
-    if (task.checker.type === "judge") return entry.score ?? null;
-    try {
-      return scoreChecker(task.checker, entry.output);
-    } catch {
-      // broken checker — deterministic 0 (kept from the single-trial contract)
-      return 0;
-    }
-  };
 
   for (const task of tasks) {
     const arms = rolloutMap.get(task.id) ?? {
@@ -285,8 +288,8 @@ export function computeUtility(
       const b = arms.baseline.get(trial);
       const t = arms.treatment.get(trial);
       if (!b || !t) continue;
-      const bs = scoreEntry(task, b);
-      const ts = scoreEntry(task, t);
+      const bs = scoreRollout(task, b);
+      const ts = scoreRollout(task, t);
       if (bs === null || ts === null) {
         verdictMissing = true;
         break;
@@ -305,7 +308,7 @@ export function computeUtility(
       // If either arm is missing its recorded verdict, exclude the task
       // from scoring — warn and skip rather than silently score 0.
       console.warn(
-        `[oma skill eval] judge task ${task.id} has no recorded verdict; run --live --record to populate scores. Excluding from report.`,
+        `[oma skill eval] ${task.checker.type} task ${task.id} has no recorded verdict; run --live --record to populate scores. Excluding from report.`,
       );
       continue;
     }

@@ -579,7 +579,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Связывает повторный запуск с ID предыдущего запуска. |
 | `--task-id <id>` | ID задачи из плана сессии. По умолчанию — ID агента. |
 | `--isolation <mode>` | Режим изоляции для отдельного запуска. Сейчас поддерживается `worktree`: создаёт новый git worktree в `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` на ветке `oma/{sessionId}/{agentId}` и запускает агента там. После завершения worktree сохраняется, а изменения агента остаются незакоммиченными; выводятся команды, чтобы просмотреть их, закоммитить, выполнить merge или отбросить (автоматического merge нет). |
-| `--read-only` | Ограничивает запущенного агента неразрушающими инструментами (отключает флаги автоподтверждения). Используется внутри `oma skill eval --live` для обеих ветвей оценки. |
+| `--read-only` | Ограничивает запущенного агента неразрушающими инструментами (отключает флаги автоподтверждения). Используется внутри `oma skill eval --live`. |
 | `--fallback-vendors <vendors>` | Включает упорядоченную цепочку (через запятую) не более чем из трёх настроенных CLI-вендоров. Продолжение возможно только при распознанном сбое из-за квоты, rate limit или временной ошибки и при свежей контрольной точке safe-handoff. |
 
 **Порядок определения вендора:** флаг `--vendor` > переопределение `agents:` в `oma-config.yaml` > значения агента по умолчанию из активного `model_preset`.
@@ -1936,6 +1936,7 @@ oma skill lint --json | jq '.smells'
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1948,6 +1949,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | ID оцениваемого навыка (простое имя без разделителей пути). По умолчанию — `_all`. |
 | `--mock` | Воспроизводит записанные rollouts из `_rollouts/` (по умолчанию; детерминированно, без вызовов LLM). Безопасно для CI. |
 | `--live` | Реальный запуск агентов — для каждой задачи выполняет две ветви (baseline и treatment) через внутреннюю диспетчеризацию. Показывает предварительную оценку стоимости и запрашивает подтверждение, если не указан `--yes`. |
+| `--against <path>` | Дополнительно запускает другой `SKILL.md` или папку с ним и сравнивает тексты. Нужны `--live` и `--skill`. |
 | `--record` | Записывает полученные live rollouts (включая вердикты judge) в `_rollouts/` для последующего воспроизведения с `--mock`. Имеет смысл только с `--live`. |
 | `--yes` | Пропускает запрос подтверждения после оценки стоимости. Имеет смысл только с `--live`. |
 | `--task-dir <path>` | Переопределяет каталог fixture задач (должен находиться внутри корня рабочего пространства). По умолчанию: `.agents/eval/<skill>/`. |
@@ -1963,8 +1965,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 Для каждой fixture задачи в `.agents/eval/<skill>/`:
 1. **Ветвь baseline** — промпт задачи отправляется без загруженного навыка.
-2. **Ветвь treatment** — `SKILL.md` добавляется в начало промпта, затем промпт отправляется.
-3. Каждая ветвь оценивается своим чекером (по умолчанию judge; assert или regex — для детерминированных проверок по выбору).
+2. **Ветвь treatment** — `SKILL.md` добавляется в начало промпта, затем промпт отправляется. Файлы skill лежат в папке, которую называет prompt.
+3. Каждая ветвь оценивается своим чекером (по умолчанию judge; assert или regex — для детерминированных проверок по выбору; command — для задач, которые меняют проект).
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`.
 
 **Решения:**
@@ -1998,6 +2000,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

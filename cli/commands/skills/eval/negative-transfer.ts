@@ -12,6 +12,7 @@ import {
   writeRolloutRecord,
 } from "./rollouts.js";
 import { scoreChecker } from "./scoring.js";
+import type { SkillVersion } from "./skill-version.js";
 import type {
   EvalRunner,
   JudgeDispatchFn,
@@ -66,7 +67,11 @@ export function discoverNeighborTasks(
     } catch {
       continue;
     }
-    const { fixtures } = loadTaskFixtures(otherDir);
+    // A project costs many turns, too many for a side check, and a made-up name
+    // stands only in the skill of the task itself.
+    const fixtures = loadTaskFixtures(otherDir).fixtures.filter(
+      (task) => !task.project && !task.replace_in_skill,
+    );
     if (fixtures.length === 0) continue;
     perSkill.push({ otherSkill: entry, tasks: fixtures });
     for (const task of fixtures) {
@@ -104,17 +109,10 @@ type NeighborScores = {
 /** Candidate recordings are separate from the neighbor's own evaluation. */
 export function negativeTransferRecordDir(
   evalRoot: string,
-  skillId: string,
+  skill: SkillVersion,
   otherSkill: string,
-  body: string,
 ): string {
-  return join(
-    evalRoot,
-    skillId,
-    "_negative-transfer",
-    otherSkill,
-    contentHash(body),
-  );
+  return join(evalRoot, skill.id, "_negative-transfer", otherSkill, skill.hash);
 }
 
 function scorePair(
@@ -187,35 +185,33 @@ export function scoreNeighborInMock(
   return null;
 }
 
-/** Run both arms now, with the same dispatch and separate empty workspaces. */
+/** Run both arms now, with the same dispatch and separate workspaces. */
 async function collectNeighborPair(
   task: TaskFixture,
-  body: string,
+  skill: SkillVersion,
   dispatchFn: LiveDispatchFn,
-  judgeDispatchFn: JudgeDispatchFn | undefined,
-  candidateSkill: string,
+  judgeFn: JudgeDispatchFn | undefined,
   runner: EvalRunner | undefined,
 ): Promise<{ scores: NeighborScores; rollouts: RolloutEntry[] } | null> {
-  if (task.checker.type === "judge" && !judgeDispatchFn) {
+  if (task.checker.type === "judge" && !judgeFn) {
     console.warn(
       `[oma skill eval] neg-transfer: skipping judge neighbor task ${task.id}: no judge dispatch function.`,
     );
     return null;
   }
-  const collected = await collectLiveRollouts(
-    [task],
-    body,
+  const collected = await collectLiveRollouts({
+    tasks: [task],
+    skill,
     dispatchFn,
-    "",
-    judgeDispatchFn,
-  );
+    judgeFn,
+  });
   collected.cleanupTmp();
   const comparisonId = randomUUID();
   const rollouts = collected.rollouts.map((entry) => ({
     ...entry,
-    candidateSkill,
+    candidateSkill: skill.id,
     comparisonId,
-    skillBodyHash: contentHash(body),
+    skillBodyHash: skill.hash,
     ...(runner ? { runner } : {}),
   }));
   const scores = scorePair(task, rollouts);
@@ -223,12 +219,11 @@ async function collectNeighborPair(
 }
 
 export interface MeasureNegativeTransferOptions {
-  skill: string;
+  skill: SkillVersion;
   domains: Set<string>;
   evalRoot: string;
   mode: "mock" | "live";
   maxTasks?: number;
-  body: string;
   dispatchFn?: LiveDispatchFn;
   judgeFn?: JudgeDispatchFn;
   runner?: EvalRunner;
@@ -242,17 +237,9 @@ export async function measureNegativeTransfer(
   entries: NegativeTransfer[];
   coverage: NegativeTransferCoverage;
 }> {
-  const {
-    skill,
-    domains,
-    evalRoot,
-    mode,
-    maxTasks,
-    body,
-    dispatchFn,
-    judgeFn,
-  } = options;
-  const neighbors = discoverNeighborTasks(skill, domains, evalRoot);
+  const { skill, domains, evalRoot, mode, maxTasks, dispatchFn, judgeFn } =
+    options;
+  const neighbors = discoverNeighborTasks(skill.id, domains, evalRoot);
   const sampled =
     maxTasks !== undefined && maxTasks > 0
       ? neighbors.slice(0, maxTasks)
@@ -266,27 +253,21 @@ export async function measureNegativeTransfer(
     otherSkill,
     task,
   }: NeighborTask): Promise<NegativeTransfer | null> => {
-    const recordDir = negativeTransferRecordDir(
-      evalRoot,
-      skill,
-      otherSkill,
-      body,
-    );
+    const recordDir = negativeTransferRecordDir(evalRoot, skill, otherSkill);
     let scored: NeighborScores | null;
     if (mode === "mock") {
       scored = scoreNeighborInMock(
         task,
         recordDir,
-        buildRolloutExpectation([task], body),
-        skill,
+        buildRolloutExpectation([task], skill.hash),
+        skill.id,
       );
     } else if (dispatchFn) {
       const comparison = await collectNeighborPair(
         task,
-        body,
+        skill,
         dispatchFn,
         judgeFn,
-        skill,
         options.runner,
       );
       scored = comparison?.scores ?? null;
@@ -300,8 +281,8 @@ export async function measureNegativeTransfer(
       otherSkill,
       domain: task.domain,
       taskId: task.id,
-      candidateSkill: skill,
-      skillBodyHash: contentHash(body),
+      candidateSkill: skill.id,
+      skillBodyHash: skill.hash,
       ...(scored.runner ? { runner: scored.runner } : {}),
       delta: scored.scoreWithX - scored.scoreWithoutX,
     };

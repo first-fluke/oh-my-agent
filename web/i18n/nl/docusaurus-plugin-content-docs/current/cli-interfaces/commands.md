@@ -579,7 +579,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Koppelt een nieuwe poging aan de run-ID van de vorige run. |
 | `--task-id <id>` | Taak-ID uit het sessieplan. Standaard de agent-ID. |
 | `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden, met de niet-gecommitte wijzigingen van de agent; de commando's om ze te bekijken, te committen, te mergen of weg te gooien worden afgedrukt (geen automatische merge). |
-| `--read-only` | Beperk de gespawnde agent tot niet-destructieve tools (onderdrukt auto-approve-vlaggen). Intern gebruikt door `oma skill eval --live` voor beide evalarmen. |
+| `--read-only` | Beperk de gespawnde agent tot niet-destructieve tools (onderdrukt auto-approve-vlaggen). Intern gebruikt door `oma skill eval --live`. |
 | `--fallback-vendors <vendors>` | Kies expliciet voor een geordende, kommagescheiden keten van maximaal drie geconfigureerde CLI-vendors. Doorgaan vereist een herkende quota-, rate-limit- of tijdelijke fout en een nieuw safe-handoff-checkpoint. |
 
 **Volgorde voor vendorresolutie:** vlag `--vendor` > `agents:`-overschrijving in `oma-config.yaml` > standaardwaarden van agenten in de actieve `model_preset`.
@@ -1932,6 +1932,7 @@ Meet de bruikbaarheid per skill: verbetert het laden van een skill de resultaten
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1944,6 +1945,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | Te evalueren skill-ID (eenvoudige naam, zonder padscheidingstekens). Standaard `_all`. |
 | `--mock` | Speel vastgelegde rollouts uit `_rollouts/` opnieuw af (standaard; deterministisch, zonder LLM-dispatch). Veilig voor CI. |
 | `--live` | Live agent-dispatch — voert per taak twee armen (baseline en treatment) uit via interne dispatch. Print een kostenpreview en vraagt om bevestiging, tenzij `--yes`. |
+| `--against <path>` | Voer ook een andere `SKILL.md` uit, of een map met zo’n bestand, en vergelijk de teksten. Vereist `--live` en `--skill`. |
 | `--record` | Schrijf vastgelegde live-rollouts (inclusief judgeverdicten) naar `_rollouts/` voor later afspelen met `--mock`. Alleen zinvol met `--live`. |
 | `--yes` | Sla de bevestigingsvraag voor de kostenpreview over. Alleen zinvol met `--live`. |
 | `--task-dir <path>` | Overschrijf de map met taakfixtures (moet binnen de workspaceroot liggen). Standaard: `.agents/eval/<skill>/`. |
@@ -1959,8 +1961,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 Voor elke taakfixture in `.agents/eval/<skill>/`:
 1. **Baseline-arm** — de taakprompt wordt verstuurd zonder de skill te laden.
-2. **Treatment-arm** — `SKILL.md` wordt voor de prompt geplaatst en daarna verstuurd.
-3. Elke arm wordt door zijn checker gescoord (standaard judge; assert of regex voor deterministische opt-ins).
+2. **Treatment-arm** — `SKILL.md` wordt voor de prompt geplaatst en daarna verstuurd. De bestanden van de skill staan in een map die de prompt noemt.
+3. Elke arm wordt door zijn checker gescoord (standaard judge; assert of regex voor deterministische opt-ins; command voor taken die een project wijzigen).
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`.
 
 **Beslissingen:**
@@ -1994,6 +1996,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

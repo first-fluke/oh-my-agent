@@ -17,7 +17,9 @@ description: Как создавать fixture задач evaluation для oma 
 Для каждой fixture задачи команда запускает две стороны:
 
 1. **Baseline arm** — prompt задачи передаётся агенту без target skill.
-2. **Treatment arm** — `SKILL.md` добавляется в начало prompt, затем передаётся та же задача.
+2. **Treatment arm** — `SKILL.md` добавляется в начало prompt, затем передаётся та же задача. Файлы skill лежат в папке, которую называет prompt.
+
+Обе arm могут открывать файлы в своей папке. [`--against`](#compare-two-texts) добавляет третью arm с другим текстом skill.
 
 Каждая сторона получает оценку (0 = fail, 1 = pass) через checker задачи. Главная метрика:
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | Да | Оцениваемый skill (совпадает с именем родительского каталога). |
 | `domain` | Да | Метка домена для группировки и выбора соседних task для проверки negative transfer. |
 | `prompt` | Да | Prompt task, dispatchимый обеим сторонам. |
+| `project` | Нет | Папка с небольшим проектом, который меняют обе arm (см. [command](#command)) |
+| `replace_in_skill` | Нет | Слова из skill и вымышленные слова, которые заменяют их на время запуска. Для имён, которые модели помнят наизусть из публичного репозитория: вымышленное имя может назвать только агент, прочитавший skill. |
 | `checker` | Нет | Способ оценить output arm. Если отсутствует, используется `{ type: judge }`. |
 | `weight` | Да | Относительный вес для взвешенного среднего score (используйте `1`, если task одинаково важны). |
 
@@ -212,6 +216,34 @@ checker:
 
 Pattern длиннее 200 символов получает score 0 (защита от ReDoS). Перед сопоставлением output обрезается до 10 000 символов.
 
+#### command (задачи с проектом) {#command}
+
+Оценивает работу, а не ответ. Агент меняет копию небольшого проекта, затем команда проверяет результат. Код выхода 0 означает успех.
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+Агент может редактировать файлы и выполнять команды в своей копии. Claude выполняет команды в своей [песочнице](https://code.claude.com/docs/en/sandboxing) (macOS, Linux и WSL2), Codex — в режиме `workspace-write`. Другие CLI не могут выполнять такие задачи. Проверка запускается после этого на вашем компьютере без песочницы, то есть выполняет код, написанный агентом.
+
+Checker `judge` тоже работает с проектом. Тогда judge видит и изменения.
+
 ---
 
 ## Режимы выполнения
@@ -225,7 +257,7 @@ Pattern длиннее 200 символов получает score 0 (защит
 
 Если для task judge в `_rollouts/` нет записанного score, task исключается из report (с предупреждением в консоли). Так mock mode остаётся строго offline.
 
-Перед использованием записи также проверяются на устаревание. Изменения body skill, prompt, контрактов task/checker, эффективных rubric judge и ревизий протокола evaluator делают соответствующие entry недействительными. Отсутствующий provenance также отбрасывается с предупреждением, где указаны файл и количество. Если после этого остаётся меньше `MIN_TASKS` оцениваемых task, запуск сообщает `coverage: "insufficient"`, а не verdict.
+Перед использованием записи также проверяются на устаревание. Изменения файлов skill, prompt, контрактов task/checker, эффективных rubric judge и ревизий протокола evaluator делают соответствующие entry недействительными. Отсутствующий provenance также отбрасывается с предупреждением, где указаны файл и количество. Если после этого остаётся меньше `MIN_TASKS` оцениваемых task, запуск сообщает `coverage: "insufficient"`, а не verdict.
 
 Безопасно для CI.
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-Отправляет каждую arm в режиме read-only в CLI роли агента `eval` (см. [Выбор модели для оценки](#choose-the-evaluation-model)). Каждая arm задачи работает в собственном временном workspace, поэтому файлы, созданные одной arm, не влияют на другую. Сбои процесса, конверты ошибок API и сбои judge исключают всё парное сравнение из оценки и записи; частичный output — это диагностические данные.
+Отправляет каждую arm в режиме read-only в CLI роли агента `eval` (см. [Выбор модели для оценки](#choose-the-evaluation-model)). В [проекте](#command) arm может и менять файлы. Каждая arm задачи работает в собственном временном workspace, поэтому файлы, созданные одной arm, не влияют на другую. Сбои процесса, конверты ошибок API и сбои judge исключают этот trial задачи из оценки и записи для всех arm; частичный output — это диагностические данные.
 
 Перед dispatch команда печатает предварительную оценку стоимости: количество задач, dispatch arm, dispatch judge, а также разрешённые вендор и модель. Подтвердите `y` или пропустите с `--yes`.
 
@@ -243,6 +275,7 @@ oma skill eval --skill oma-scholar
 
 | Параметр | Действие |
 | --- | --- |
+| `--against <path>` | Дополнительно запускает другой текст skill и сравнивает его с установленным (см. [Сравнение двух текстов](#compare-two-texts)). |
 | `--task-dir <path>` | Оценивает fixture из каталога, отличного от `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Ограничивает число fixture для bounded live run. |
 | `--trials <n>` | Повторяет каждую arm `n` раз (1-10). Arm, запущенная первой, чередуется между trial, оценки по task усредняются, а report получает внутризадачную дисперсию. Соседние task из `--neg-transfer` выполняются один раз. Для `pass` нужно не менее 2. |
@@ -270,9 +303,23 @@ agents:
 
 Без `agents.eval` роль `eval` следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Только защищённый профиль Claude обеспечивает `isolation: enforced` (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).
 
+#### Сравнение двух текстов {#compare-two-texts}
+
+`--against <path>` выполняет каждую задачу в третий раз с другим текстом skill: это файл вместо `SKILL.md` или папка со своим `SKILL.md` и файлами. Нужны `--live` и `--skill`. В report видно, чего достиг каждый текст и сколько он стоил:
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+Для задач из нескольких доменов есть отдельный столбец на каждый домен. Report не выбирает текст: интервал, содержащий ноль, означает, что на этих задачах разницы не видно. `No room left` означает, что со skill проходят все задачи. Лучший текст там не может себя проявить, поэтому добавьте задачи труднее.
+
 #### Измерение negative transfer
 
-С `--neg-transfer` каждая выбранная соседняя task выполняется дважды: сначала свежий baseline без candidate, затем treatment с внедрённым точным body candidate. Соседние task — это task других skill в том же `domain`. Если ни один другой skill не использует этот домен, вместо этого берётся ограниченная междоменная выборка (до шести task, распределённых по другим skill), а `negativeTransferCoverage.scope` сообщает `cross-domain`; влияние внедрённого body не ограничено его собственным доменом, и уникальный домен не должен делать проверку невозможной. Обе arm используют один и тот же evaluator и отдельные пустые workspace. Delta — это score treatment минус score baseline; отрицательное значение означает, что candidate навредил этой соседней task. Предварительная оценка стоимости в live-режиме учитывает эти дополнительные dispatch arm и judge. `--max-tasks` также ограничивает выборку соседей, с предупреждением, если task пропущены.
+С `--neg-transfer` каждая выбранная соседняя task выполняется дважды: сначала свежий baseline без candidate, затем treatment с внедрённым точным body candidate. Соседние task — это task других skill в том же `domain`, кроме тех, которым нужен `project` или `replace_in_skill`. Если ни один другой skill не использует этот домен, вместо этого берётся ограниченная междоменная выборка (до шести task, распределённых по другим skill), а `negativeTransferCoverage.scope` сообщает `cross-domain`; влияние внедрённого body не ограничено его собственным доменом, и уникальный домен не должен делать проверку невозможной. Обе arm используют один и тот же evaluator и отдельные workspace. Delta — это score treatment минус score baseline; отрицательное значение означает, что candidate навредил этой соседней task. Предварительная оценка стоимости в live-режиме учитывает эти дополнительные dispatch arm и judge. `--max-tasks` также ограничивает выборку соседей, с предупреждением, если task пропущены.
 
 Используйте `--live --neg-transfer --record`, чтобы сохранить сравнения для конкретного candidate в `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Mock replay требует совпадения идентичности candidate, hash body, полного hash task/checker и общего ID сравнения для обеих arm. Обычные записи оценки соседа не могут заменить это измерение.
 
@@ -282,7 +329,7 @@ agents:
 
 `utilityLift` имеет смысл только если **baseline arm запускается без target skill**. Проблема в том, что dispatchированный agent автоматически загружает все skill, установленные в его runtime, поэтому наивный baseline всё равно подхватил бы skill, который должен измеряться без него — сравнение загрязняется (baseline ≈ treatment, lift ≈ 0).
 
-Чтобы этого не произошло, `--live` запускает **обе стороны в отдельных временных workspace**. Защищённый профиль Claude отключает автоматическое обнаружение skill/инструкций и инструменты агента. Treatment получает target **только** через внедрённый `SKILL.md`. Exploratory-профили используют отфильтрованный каталог skill без target, но одно это не доказывает изоляцию.
+Чтобы этого не произошло, `--live` запускает **обе стороны в отдельных временных workspace**. Защищённый профиль Claude отключает автоматическое обнаружение skill/инструкций, а его файловые инструменты ничего не открывают за пределами папки запуска. Treatment получает target **только** через внедрённый `SKILL.md` и скопированные рядом с ним файлы. Exploratory-профили используют отфильтрованный каталог skill без target, но одно это не доказывает изоляцию.
 
 Чистый рабочий каталог скрывает локальное для проекта обнаружение skill, но изоляция runtime зависит и от профиля vendor. Report показывает проверенный уровень в поле `isolation`:
 
@@ -307,7 +354,7 @@ Judge запускаются в свежих временных каталога
 
 | Поле | Записывается для | Сравнивается с |
 |---|---|---|
-| `skillBodyHash` | только `treatment` | body SKILL.md, который оценивается |
+| `skillBodyHash` | `treatment`, `draft` | SKILL.md и файлы рядом с ним |
 | `promptHash` | обе arm | текущий `prompt` fixture |
 | `taskHash` | обе arm | полная task, эффективный checker/default judge rubric и `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | обе arm | CLI и модель роли `eval`; о различии сообщается, но запись остаётся действительной |
@@ -321,22 +368,22 @@ Baseline arm скрывает skill, поэтому одно лишь редак
 Записи, созданные до введения полного provenance task/evaluator, необходимо пересоздать через `--live --record` (и `--neg-transfer` для сравнений соседей); добавление новых hash к старым score не позволяет их проверить. Поддерживайте `SKILL_EVAL_PROTOCOL_REVISION`, увеличивая значение при изменении поведения scorer, prompt judge/разбора verdict или другого неявного поведения evaluator.
 
 :::caution `_rollouts/` — только локальный каталог, не коммитьте его
-Recording воспроизводится только для точного body SKILL.md, с которым создан. После изменения skill treatment recording отбрасывается при следующем `--mock`, поэтому закоммиченный recording устареет при следующем изменении SKILL.md и выдаст warning всем, кто его получит. Каталог игнорируется Git; записывайте его локально.
+Recording воспроизводится только для тех же файлов skill, с которыми создан. После изменения skill treatment recording отбрасывается при следующем `--mock`, поэтому закоммиченный recording устареет при следующем изменении SKILL.md и выдаст warning всем, кто его получит. Каталог игнорируется Git; записывайте его локально.
 :::
 
 ```bash
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-После успешного live run report содержит оценки baseline и treatment, `utilityLift`, `coverage: "ok"`, статус isolation и решение pass/warn/fail. Последующий mock run использует только записи, у которых prompt задачи и body treatment skill по-прежнему совпадают.
+После успешного live run report содержит оценки baseline и treatment, `utilityLift`, `coverage: "ok"`, статус isolation и решение pass/warn/fail. Последующий mock run использует только записи, у которых prompt задачи и файлы treatment skill по-прежнему совпадают.
 
 ---
 
 ### Параллелизм и timeout dispatch
 
-Live arm, arm соседей, вызовы judge и зондирующие запросы маршрутизации используют один общий пул из `OMA_SKILL_EVAL_CONCURRENCY` подпроцессов (по умолчанию 4, не более 16). Две arm одного trial запускаются одна за другой в отдельных пустых каталогах, причём arm, запущенная первой, чередуется между trial, а результаты сохраняют порядок task, поэтому записи и score такие же, как при последовательном запуске. Задайте для переменной значение 1, чтобы выполнять последовательно.
+Live arm, arm соседей, вызовы judge и зондирующие запросы маршрутизации используют один общий пул из `OMA_SKILL_EVAL_CONCURRENCY` подпроцессов (по умолчанию 4, не более 16). Две arm одного trial запускаются одна за другой в отдельных каталогах, причём arm, запущенная первой, чередуется между trial, а результаты сохраняют порядок task, поэтому записи и score такие же, как при последовательном запуске. Задайте для переменной значение 1, чтобы выполнять последовательно.
 
-Каждая live arm и каждый вызов judge принудительно завершаются по истечении `OMA_SKILL_EVAL_TIMEOUT_MS` (по умолчанию 180000). Dispatch, завершившийся по timeout, повторяется один раз, прежде чем task исключается из report, потому что один медленный ответ — это сбой transport, а не ответ; второй timeout исключает task. Увеличьте лимит для fixture, которым действительно нужны длинные ответы.
+Каждая live arm и каждый вызов judge принудительно завершаются по истечении `OMA_SKILL_EVAL_TIMEOUT_MS` (по умолчанию 180000). Dispatch, завершившийся по timeout, повторяется один раз, прежде чем trial исключается из report, потому что один медленный ответ — это сбой transport, а не ответ; второй timeout исключает trial. Увеличьте лимит для fixture, которым действительно нужны длинные ответы. Запуск в проекте получает 900000 и не повторяется, потому что первая попытка уже изменила проект.
 
 ## Маршрутизация: выбирается ли skill?
 
@@ -366,6 +413,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -399,6 +451,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -408,6 +464,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts` перечисляет для каждого текста число успешных и всех запусков (также по доменам), размер в токенах (по четыре байта), среднюю стоимость и среднее время запуска. С `--against` поле `draft` содержит взвешенную разницу с установленным текстом и её 95% интервал.
 
 `models` называет CLI и модель оцениваемых arm: модель, о которой сообщил vendor, а если он не сообщил — настроенную.
 
@@ -456,7 +514,10 @@ Skill может содержать набор eval task, если fixture ра�
 
 | Сообщение или симптом | Причина | Исправление |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | В fixture отсутствует `id`, `skill`, `domain`, `prompt` или числовой `weight`. Либо `checker.type` не равен `judge`, `assert` или `regex`, либо нет `expect_contains` или `pattern`. | Добавьте или исправьте поле, например `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | В fixture отсутствует `id`, `skill`, `domain`, `prompt` или числовой `weight`. Либо `checker.type` не равен `judge`, `assert`, `regex` или `command`, либо нет `expect_contains` или `pattern`. | Добавьте или исправьте поле, например `weight: 1`. |
+| `Task <id> replaces "<words>", which <skill> does not contain` | В skill больше нет этих слов. | Исправьте `replace_in_skill`. |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | Роль `eval` указывает на CLI, которая не удерживает агента в его папке. | Укажите в `agents.eval` модель Claude или Codex. |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | Сбой процесса, вызова API, judge или проверки. | Прочитайте причину. Остальные trial этой задачи учитываются. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | После записи изменились body skill, prompt, checker или протокол evaluator. | Снова выполните `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | После пропусков и исключений оценено меньше пяти task. | Исправьте warning, напечатанные выше этого сообщения, затем снова сделайте запись. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude (см. [Выбор модели для оценки](#choose-the-evaluation-model)). |

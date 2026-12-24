@@ -574,7 +574,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | 再試行を直前の実行の run ID に関連付けます。 |
 | `--task-id <id>` | セッションプランのタスク ID。省略時はエージェント ID です。 |
 | `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、エージェントの変更は未コミットのまま残ります。確認、コミット、マージ、破棄のコマンドを表示します（自動マージはしません）。 |
-| `--read-only` | 起動したエージェントを非破壊ツールに制限します（自動承認フラグを抑止します）。`oma skill eval --live` が 2 つの評価アームで内部的に使います。 |
+| `--read-only` | 起動したエージェントを非破壊ツールに制限します（自動承認フラグを抑止します）。`oma skill eval --live` が内部的に使います。 |
 | `--fallback-vendors <vendors>` | 最大 3 つの設定済み CLI ベンダーを順序付きカンマ区切りで指定するフォールバックチェーンを有効にします。継続には、認識済みのクォータ・レート制限・一時的障害と、新しい安全な引き継ぎチェックポイントが必要です。 |
 
 **ベンダー解決順序:** `--vendor` フラグ > `oma-config.yaml` の `agents:` 上書き > 有効な `model_preset` のエージェントデフォルト値。
@@ -1926,6 +1926,7 @@ oma skill lint --json | jq '.smells'
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1938,6 +1939,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | 評価するスキル ID（単純名、パス区切りなし）。デフォルトは `_all`。 |
 | `--mock` | `_rollouts/` の記録済みロールアウトを再生します（デフォルト、決定的、LLM ディスパッチなし）。CI で安全です。 |
 | `--live` | ライブエージェントディスパッチ。タスクごとに baseline と treatment の 2 アームを内部ディスパッチで実行します。コスト見積もりを表示し、`--yes` なしでは確認を求めます。 |
+| `--against <path>` | 別の `SKILL.md`、またはそれを含むフォルダーも実行し、本文を比較します。`--live` と `--skill` が必要です。 |
 | `--record` | ライブロールアウト（judge の判定を含む）を `_rollouts/` に記録し、後で `--mock` 再生できるようにします。`--live` 時だけ意味があります。 |
 | `--yes` | コスト見積もり確認を省略します。`--live` 時だけ意味があります。 |
 | `--task-dir <path>` | タスクフィクスチャディレクトリを上書きします（workspace ルート内が必須）。デフォルトは `.agents/eval/<skill>/`。 |
@@ -1953,8 +1955,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 `.agents/eval/<skill>/` の各タスクフィクスチャについて、
 1. **Baseline arm:** スキルを読み込まずにタスクプロンプトをディスパッチします。
-2. **Treatment arm:** `SKILL.md` をプロンプトの先頭に付けてからディスパッチします。
-3. 各アームをチェッカーで採点します（デフォルトは judge、決定的なオプトインでは assert または regex）。
+2. **Treatment arm:** `SKILL.md` をプロンプトの先頭に付けてからディスパッチします。スキルのファイルは、プロンプトが示すフォルダーに置かれます。
+3. 各アームをチェッカーで採点します（デフォルトは judge、決定的なオプトインでは assert または regex、プロジェクトを変更するタスクでは command）。
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)` を計算します。
 
 **判定:**
@@ -1988,6 +1990,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

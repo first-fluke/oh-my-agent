@@ -1,15 +1,8 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import pMap from "p-map";
-import { INSTALLED_SKILLS_DIR } from "../../../constants/index.js";
 import { sha256Hex } from "../../../utils/hash.js";
 import { evalConcurrency } from "./concurrency.js";
 import {
@@ -18,6 +11,14 @@ import {
   unwrapVendorEnvelope,
 } from "./envelope.js";
 import {
+  checkProject,
+  prepareProject,
+  projectDiff,
+  projectHash,
+} from "./project.js";
+import { placeSkill, type SkillVersion } from "./skill-version.js";
+import {
+  type EvalArm,
   JUDGE_DEFAULT_RUBRIC,
   type JudgeDispatchFn,
   type LiveDispatchFn,
@@ -30,24 +31,9 @@ import {
 // --- Live execution (M2) ---
 
 /**
- * Load SKILL.md body for a given skill from the installed skills directory.
- * Returns empty string when the file does not exist.
- */
-export function loadSkillMdBody(skillId: string, workspace: string): string {
-  try {
-    return readFileSync(
-      join(workspace, INSTALLED_SKILLS_DIR, skillId, "SKILL.md"),
-      "utf-8",
-    );
-  } catch {
-    return "";
-  }
-}
-
-/**
  * Deterministic short content hash (sha256, first 16 hex chars).
- * Used for rollout provenance (SKILL.md body, task prompt) so `--mock` can tell
- * a recording apart from one made against different inputs.
+ * Used for rollout provenance (task and prompt) so `--mock` can tell a recording
+ * apart from one made against different inputs.
  */
 export function contentHash(text: string): string {
   return sha256Hex(text).slice(0, 16);
@@ -68,6 +54,8 @@ export function taskFixtureHash(task: TaskFixture): string {
       prompt: task.prompt,
       checker,
       weight: task.weight,
+      replaceInSkill: task.replace_in_skill,
+      project: task.project && projectHash(task.project),
     }),
   );
 }
@@ -76,17 +64,16 @@ export function taskFixtureHash(task: TaskFixture): string {
  * Build the {@link RolloutExpectation} describing the inputs currently on disk,
  * for `loadRolloutEntries` to validate recorded rollouts against.
  *
- * Pass `skillMdBody: undefined` when there is no single body to compare — the
- * `_all` aggregate spans many skills — which skips body validation while still
+ * Pass `skillBodyHash: undefined` when there is no single skill to compare — the
+ * `_all` aggregate spans many skills — which skips that validation while still
  * checking the task/evaluator contract and prompt drift.
  */
 export function buildRolloutExpectation(
   tasks: TaskFixture[],
-  skillMdBody: string | undefined,
+  skillBodyHash: string | undefined,
 ): RolloutExpectation {
   return {
-    skillBodyHash:
-      skillMdBody === undefined ? undefined : contentHash(skillMdBody),
+    skillBodyHash,
     promptHashes: new Map(tasks.map((t) => [t.id, contentHash(t.prompt)])),
     taskHashes: new Map(tasks.map((task) => [task.id, taskFixtureHash(task)])),
   };
@@ -165,31 +152,41 @@ export async function judgeVerdict(
   };
 }
 
-/**
- * Run TWO arms (baseline + treatment) for each task fixture using the provided
- * dispatch function. Returns a flat array of RolloutEntry[].
- *
- * - baseline: task.prompt alone (skill withheld)
- * - treatment: SKILL.md body prepended to task.prompt (skill loaded)
- *
- * For judge-checker tasks, when a judgeDispatchFn is provided the verdict
- * (0|1) is computed immediately after each arm completes and stored in
- * entry.score. This enables deterministic --mock replay without re-calling
- * the LLM (design 016 amendment 2026-06-04).
- *
- * Every arm runs in its own empty directory under a session temp directory.
- * cleanupTmp() removes all of them, including failed comparisons.
- */
 export const MAX_TRIALS = 10;
 
-export async function collectLiveRollouts(
-  tasks: TaskFixture[],
-  skillMdBody: string,
-  dispatchFn: LiveDispatchFn,
-  workspace: string,
-  judgeDispatchFn?: JudgeDispatchFn,
+export interface LiveRolloutOptions {
+  tasks: TaskFixture[];
+  /** The installed skill, which the treatment arm gets. */
+  skill: SkillVersion;
+  /** Another version of it for a third arm. */
+  draft?: SkillVersion;
+  dispatchFn: LiveDispatchFn;
+  judgeFn?: JudgeDispatchFn;
+  trials?: number;
+}
+
+/**
+ * Run every task once per trial without the skill (baseline), with the installed
+ * one (treatment) and, when given, with the draft. A skill is loaded by its text
+ * in front of the task, and its files lie in the folder that this text names.
+ *
+ * Judge tasks and commands get their verdict (0|1) right after the run. It is
+ * stored in `entry.score`, so that --mock replays without a model.
+ *
+ * Every arm runs in a folder of its own under a session temp directory.
+ * cleanupTmp() removes all of them, including failed comparisons.
+ */
+export async function collectLiveRollouts({
+  tasks,
+  skill,
+  draft,
+  dispatchFn,
+  judgeFn,
   trials = 1,
-): Promise<{ rollouts: RolloutEntry[]; cleanupTmp: () => void }> {
+}: LiveRolloutOptions): Promise<{
+  rollouts: RolloutEntry[];
+  cleanupTmp: () => void;
+}> {
   if (!Number.isInteger(trials) || trials < 1 || trials > MAX_TRIALS)
     throw new Error(`trials must be an integer between 1 and ${MAX_TRIALS}`);
   // A throwaway workspace keeps arms away from project files. The model can see
@@ -203,90 +200,93 @@ export async function collectLiveRollouts(
     }
   };
 
-  // Provenance for staleness detection at replay time. The body hash is fixed
-  // for the whole run; the prompt hash is per task.
-  const bodyHash = contentHash(skillMdBody);
+  const versions: Array<[EvalArm, SkillVersion | undefined]> = [
+    ["baseline", undefined],
+    ["treatment", skill],
+  ];
+  if (draft) versions.push(["draft", draft]);
+
+  const runArm = async (
+    task: TaskFixture,
+    arm: EvalArm,
+    version: SkillVersion | undefined,
+  ): Promise<RolloutEntry> => {
+    const { checker, project } = task;
+    const runDir = mkdtempSync(join(tmpBase, "work-"));
+    const start = project ? prepareProject(project, runDir) : "";
+    // Trust boundary: SKILL.md and task.prompt are user-authored content from the
+    // local workspace, and --live is an explicit opt-in.
+    const prompt = version?.body
+      ? `${placeSkill(version, runDir, task.replace_in_skill)}\n\n---\n\n${task.prompt}`
+      : task.prompt;
+    const { output, usage } = await awaitDispatchResult(
+      dispatchFn(arm, prompt, runDir, project ? "work" : "read"),
+    );
+    const entry: RolloutEntry = {
+      taskId: task.id,
+      arm,
+      output,
+      ...(usage.status === "actual" ? { usage } : {}),
+      // No skillBodyHash on the baseline: it withholds the skill, so editing
+      // SKILL.md does not invalidate that arm.
+      ...(version ? { skillBodyHash: version.hash } : {}),
+      promptHash: contentHash(task.prompt),
+      taskHash: taskFixtureHash(task),
+      ...(project ? { diff: projectDiff(runDir, start) } : {}),
+    };
+    if (checker.type === "judge" && judgeFn) {
+      const verdict = await judgeVerdict(
+        task.prompt,
+        project
+          ? `${output}\n\n## Changes in the project\n${entry.diff || "none"}`
+          : output,
+        checker.rubric ?? JUDGE_DEFAULT_RUBRIC,
+        judgeFn,
+      );
+      entry.score = verdict.score;
+      entry.judgeResponse = verdict.response;
+      if (verdict.usage.status === "actual") entry.judgeUsage = verdict.usage;
+    }
+    if (checker.type === "command" && project) {
+      const check = await checkProject(project, runDir, checker.run);
+      entry.score = check.score;
+      entry.check = check.output;
+    }
+    return entry;
+  };
 
   const collectTask = async (task: TaskFixture): Promise<RolloutEntry[]> => {
     const collected: RolloutEntry[] = [];
-    try {
-      const promptHash = contentHash(task.prompt);
-      const taskHash = taskFixtureHash(task);
-      const { checker } = task;
-      // Trust boundary: both skillMdBody (SKILL.md) and task.prompt are user-authored
-      // content from the local workspace. The --live flag is an explicit opt-in; this
-      // concat does not introduce external/untrusted input beyond what the user controls.
-      const treatmentPrompt = skillMdBody
-        ? `${skillMdBody}\n\n---\n\n${task.prompt}`
-        : task.prompt;
-
-      const runArm = async (
-        arm: "baseline" | "treatment",
-        trial: number,
-      ): Promise<RolloutEntry> => {
-        const armDir = mkdtempSync(join(tmpBase, "work-"));
-        const { output, usage } = await awaitDispatchResult(
-          dispatchFn(
-            arm,
-            arm === "baseline" ? task.prompt : treatmentPrompt,
-            armDir,
-          ),
-        );
-        const entry: RolloutEntry = {
-          taskId: task.id,
-          arm,
-          output,
-          ...(usage.status === "actual" ? { usage } : {}),
-          // No skillBodyHash on the baseline: it withholds the skill, so editing
-          // SKILL.md does not invalidate that arm.
-          ...(arm === "treatment" ? { skillBodyHash: bodyHash } : {}),
-          promptHash,
-          taskHash,
-          ...(trials > 1 ? { trial } : {}),
-        };
-        if (checker.type === "judge" && judgeDispatchFn) {
-          const verdict = await judgeVerdict(
-            task.prompt,
-            output,
-            checker.rubric ?? JUDGE_DEFAULT_RUBRIC,
-            judgeDispatchFn,
-          );
-          entry.score = verdict.score;
-          entry.judgeResponse = verdict.response;
-          if (verdict.usage.status === "actual")
-            entry.judgeUsage = verdict.usage;
-        }
-        return entry;
-      };
-
-      for (let trial = 0; trial < trials; trial += 1) {
-        // Both arms of a trial start together in separate directories; the
-        // arm started first alternates so position cannot favor one arm.
-        const order: Array<"baseline" | "treatment"> =
-          trial % 2 === 0
-            ? ["baseline", "treatment"]
-            : ["treatment", "baseline"];
-        const pair = await Promise.all(order.map((arm) => runArm(arm, trial)));
-        collected.push(...pair.sort((a, b) => a.arm.localeCompare(b.arm)));
-      }
-      return collected;
-    } catch (error) {
-      console.warn(
-        `[oma skill eval] task ${task.id} could not be measured: ${error instanceof Error ? error.message : String(error)}. Excluding both arms.`,
+    for (let trial = 0; trial < trials; trial += 1) {
+      // The arms of a trial start together in separate folders; the arm started
+      // first changes with the trial, so that position cannot favor one arm.
+      const shift = trial % versions.length;
+      const order = [...versions.slice(shift), ...versions.slice(0, shift)];
+      const runs = await Promise.allSettled(
+        order.map(([arm, version]) => runArm(task, arm, version)),
       );
-      return [];
+      const failure = runs.find((run) => run.status === "rejected");
+      if (failure) {
+        const { reason } = failure;
+        console.warn(
+          `[oma skill eval] trial ${trial + 1} of task ${task.id} could not be measured: ${reason instanceof Error ? reason.message : String(reason)}. Excluding it for every arm.`,
+        );
+        continue;
+      }
+      collected.push(
+        ...runs
+          .flatMap((run) => (run.status === "fulfilled" ? [run.value] : []))
+          .map((entry) => (trials > 1 ? { ...entry, trial } : entry))
+          .sort((a, b) => a.arm.localeCompare(b.arm)),
+      );
     }
+    return collected;
   };
 
   const perTask = await pMap(tasks, collectTask, {
     concurrency: evalConcurrency(),
   });
-  const rollouts: RolloutEntry[] = perTask.flat();
-
-  // Pass tmpBase back as workspace context (unused after collection)
-  void workspace;
-
-  return { rollouts, cleanupTmp };
+  return { rollouts: perTask.flat(), cleanupTmp };
 }
 
 /**

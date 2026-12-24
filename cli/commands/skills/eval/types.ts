@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DraftResult, TextResult } from "./compare-texts.js";
 import type { DispatchResult, DispatchUsage } from "./envelope.js";
 import type { RoutingOutcome, SkillRoutingSummary } from "./routing.js";
 // --- Constants (design 016, T1-a) ---
@@ -25,9 +26,13 @@ export const JUDGE_DEFAULT_RUBRIC =
   "Does the answer correctly and completely satisfy the task prompt?";
 
 /** Bump when scorer semantics, judge prompt/parsing, or implicit evaluator behavior changes. */
-export const SKILL_EVAL_PROTOCOL_REVISION = "2";
+export const SKILL_EVAL_PROTOCOL_REVISION = "3";
 
 // --- Interfaces (design 016) ---
+
+/** No skill, the installed text, and the text given to `--against`. */
+const evalArmSchema = z.enum(["baseline", "treatment", "draft"]);
+export type EvalArm = z.infer<typeof evalArmSchema>;
 
 const evalRunnerSchema = z.object({
   vendor: z.string(),
@@ -143,6 +148,10 @@ export interface SkillUtilityReport {
   /** CLI and model behind the scored arms; several when recordings were mixed. */
   models?: string[];
   findings: SkillUtilityFinding[];
+  /** Passes, size, cost and time of every text that ran. */
+  texts?: TextResult[];
+  /** The draft against the installed text; absent without --against. */
+  draft?: DraftResult;
   negativeTransfer: NegativeTransfer[];
   /** A requested check is measured only when every selected neighbor was scored. */
   negativeTransferCoverage?: NegativeTransferCoverage;
@@ -172,34 +181,51 @@ const taskCheckerSchema = z.discriminatedUnion("type", [
     /** Grading instruction. Falls back to JUDGE_DEFAULT_RUBRIC when absent. */
     rubric: z.string().optional(),
   }),
+  /** Runs in the changed project; exit code 0 is a pass. */
+  z.object({ type: z.literal("command"), run: z.string() }),
 ]);
 export type TaskChecker = z.infer<typeof taskCheckerSchema>;
 
-export const taskFixtureSchema = z.object({
-  id: z.string(),
-  skill: z.string(),
-  domain: z.string(),
-  prompt: z.string(),
-  checker: taskCheckerSchema,
-  weight: z.number(),
-});
+export const taskFixtureSchema = z
+  .object({
+    id: z.string(),
+    skill: z.string(),
+    domain: z.string(),
+    prompt: z.string(),
+    /**
+     * Folder with the project that the arm changes. `repo/` is copied for the
+     * arm, `setup.sh` runs in the copy first, and `hidden/` joins it for the check.
+     */
+    project: z.string().optional(),
+    /** Words of the skill → made-up ones, for names that a model knows by heart. */
+    replace_in_skill: z.record(z.string(), z.string()).optional(),
+    checker: taskCheckerSchema,
+    weight: z.number(),
+  })
+  .refine((task) => task.checker.type !== "command" || task.project, {
+    message: "a command check needs a project",
+  });
 export type TaskFixture = z.infer<typeof taskFixtureSchema>;
 
 // --- Rollout fixture schema ---
 
 export const rolloutEntrySchema = z.object({
   taskId: z.string(),
-  arm: z.enum(["baseline", "treatment"]),
+  arm: evalArmSchema,
   output: z.string(),
   /** Zero-based repetition index when an arm ran more than once; absent means 0. */
   trial: z.number().int().min(0).optional(),
   /**
-   * Recorded judge verdict for this arm (0 = FAIL, 1 = PASS). During `--mock`
-   * it replaces a live judge call, so mock mode stays offline.
+   * Recorded verdict of the judge or of the command for this arm (0 = FAIL,
+   * 1 = PASS). During `--mock` it replaces a live one, so mock mode stays offline.
    */
   score: z.literal([0, 1]).optional(),
   /** Judge text behind `score`, unwrapped and bounded; absent for non-judge tasks. */
   judgeResponse: z.string().optional(),
+  /** What the arm changed in the project of its task. */
+  diff: z.string().optional(),
+  /** End of the output of a `command` check. */
+  check: z.string().optional(),
   /** What answered this arm, as configured; `usage.model` is what the vendor reported. */
   runner: evalRunnerSchema.optional(),
   /** Tokens and cost of this arm's dispatch, when the vendor reported them. */
@@ -207,10 +233,9 @@ export const rolloutEntrySchema = z.object({
   /** Tokens and cost of the judge call behind `score`. */
   judgeUsage: z.custom<DispatchUsage>().optional(),
   /**
-   * Provenance: `contentHash` of the SKILL.md body prepended to the treatment
-   * prompt at record time. Recorded on `arm: "treatment"` only, because the
-   * baseline arm withholds the skill. `--mock` discards the entry when the
-   * current body differs.
+   * Provenance: hash of the SKILL.md body and of the files beside it at record
+   * time. Absent on the baseline, which withholds the skill. `--mock` discards
+   * the entry when the current skill differs.
    */
   skillBodyHash: z.string().optional(),
   /** Provenance: `contentHash` of `task.prompt` at record time, on both arms. */
@@ -236,8 +261,8 @@ export type RolloutEntry = z.infer<typeof rolloutEntrySchema>;
  */
 export interface RolloutExpectation {
   /**
-   * `contentHash` of the SKILL.md body being evaluated. Treatment entries
-   * recorded under a different body are discarded.
+   * Hash of the skill being evaluated. Treatment entries recorded under a
+   * different SKILL.md or with different files beside it are discarded.
    */
   skillBodyHash?: string;
   /**
@@ -268,9 +293,11 @@ export interface LoadTaskFixturesResult {
 
 /** Internal dispatch function type — injectable for tests. */
 export type LiveDispatchFn = (
-  arm: "baseline" | "treatment",
+  arm: EvalArm,
   prompt: string,
   workspace: string,
+  /** What the arm may do in its workspace; `read` when absent. */
+  access?: "none" | "read" | "work",
 ) => DispatchResult | Promise<DispatchResult>;
 
 /**
@@ -291,6 +318,8 @@ export interface SkillsEvalOptions {
   record?: boolean;
   /** Skip the cost-preview confirmation prompt. Only meaningful with --live. */
   yes?: boolean;
+  /** Another SKILL.md, or a folder with one, to run as a third arm. Needs --live. */
+  against?: string;
   taskDir?: string;
   maxTasks?: number;
   requireCoverage?: boolean;

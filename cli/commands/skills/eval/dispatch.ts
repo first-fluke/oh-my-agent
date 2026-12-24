@@ -5,11 +5,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import {
   CLI_SKILLS_DIR,
   INSTALLED_SKILLS_DIR,
@@ -17,6 +18,7 @@ import {
 } from "../../../constants/vendors.js";
 import {
   getProtectedTextCapability,
+  type ProtectedAccess,
   protectTextInvocation,
   selectedArgs,
 } from "../../../io/protected-text.js";
@@ -36,6 +38,7 @@ import {
   UNKNOWN_USAGE,
   unwrapVendorEnvelope,
 } from "./envelope.js";
+import { NEUTRAL_GIT } from "./project.js";
 import type {
   EvalRunner,
   IsolationStatus,
@@ -44,6 +47,8 @@ import type {
 } from "./types.js";
 
 export const EVAL_DISPATCH_TIMEOUT_MS = 180_000;
+/** Changing a project takes many turns. */
+const EVAL_WORK_TIMEOUT_MS = 900_000;
 
 /** A failed process or API envelope is missing evaluation data, not an answer. */
 export class EvalDispatchError extends Error {
@@ -58,19 +63,20 @@ export class EvalDispatchError extends Error {
   }
 }
 
-export function evalDispatchTimeoutMs(): number {
+export function evalDispatchTimeoutMs(work = false): number {
   const configured = Number.parseInt(
     process.env.OMA_SKILL_EVAL_TIMEOUT_MS ?? "",
     10,
   );
-  return Number.isFinite(configured) && configured >= 1_000
-    ? configured
-    : EVAL_DISPATCH_TIMEOUT_MS;
+  if (Number.isFinite(configured) && configured >= 1_000) return configured;
+  return work ? EVAL_WORK_TIMEOUT_MS : EVAL_DISPATCH_TIMEOUT_MS;
 }
 
 export interface EvalInvocation extends Invocation {
   input?: string;
   outputKind?: "text" | "vendor-envelope";
+  /** The process changes its working directory. */
+  work?: boolean;
 }
 
 /**
@@ -111,8 +117,10 @@ export async function runEvalDispatch(
     return await attempt();
   } catch (err) {
     // A timed-out dispatch is a transport failure, not an answer; one retry
-    // keeps a single slow response from voiding a whole task.
-    if (!(err instanceof EvalDispatchError && err.timedOut)) throw err;
+    // keeps a single slow response from voiding a run. A project has no second
+    // try, because the first one has already changed it.
+    if (!(err instanceof EvalDispatchError && err.timedOut) || invocation.work)
+      throw err;
     console.warn("[oma skill eval] retrying the timed-out dispatch once.");
     return attempt();
   }
@@ -133,7 +141,7 @@ function runEvalDispatchOnce(
         env: invocation.env,
         encoding: "utf-8",
         maxBuffer: 64 * 1024 * 1024,
-        timeout: evalDispatchTimeoutMs() + 1_000,
+        timeout: evalDispatchTimeoutMs(invocation.work) + 1_000,
         killSignal: "SIGTERM",
       },
       (error, stdout, stderr) => {
@@ -144,6 +152,7 @@ function runEvalDispatchOnce(
                 stdout: typeof stdout === "string" ? stdout : "",
                 stderr: typeof stderr === "string" ? stderr : "",
               }),
+              evalDispatchTimeoutMs(invocation.work),
             ),
           );
           return;
@@ -175,7 +184,10 @@ function interpretDispatchOutput(
 }
 
 /** Map a child-process failure to the typed dispatch error and warn once. */
-function mapDispatchFailure(err: unknown): EvalDispatchError {
+function mapDispatchFailure(
+  err: unknown,
+  timeoutMs: number,
+): EvalDispatchError {
   if (err instanceof EvalDispatchError) return err;
   const e = err as {
     code?: number | string;
@@ -184,7 +196,7 @@ function mapDispatchFailure(err: unknown): EvalDispatchError {
   };
   const stdout = typeof e.stdout === "string" ? e.stdout : "";
   if (isDispatchTimeout(err)) {
-    const seconds = Math.round(evalDispatchTimeoutMs() / 1000);
+    const seconds = Math.round(timeoutMs / 1000);
     console.warn(`[oma skill eval] dispatch timed out after ${seconds}s.`);
     return new EvalDispatchError(
       `Evaluation dispatch timed out after ${seconds}s`,
@@ -352,13 +364,14 @@ export function isolateEvalMemory(invocation: Invocation): Invocation {
 function codexEvalInvocation(
   invocation: Invocation,
   prompt: string,
+  work: boolean,
 ): EvalInvocation {
   return {
     ...isolateEvalMemory(invocation),
     args: [
       "exec",
       "--sandbox",
-      "read-only",
+      work ? "workspace-write" : "read-only",
       "--ephemeral",
       "--skip-git-repo-check",
       ...selectedArgs(invocation.args, ["-m", "--model", "-c"]),
@@ -385,7 +398,9 @@ function planEvalInvocation(
   vendorConfig: VendorConfig,
   promptFlag: string | null,
   prompt: string,
+  access: ProtectedAccess,
 ): EvalInvocation {
+  const work = typeof access === "object";
   const { invocation } = planDispatch(
     "eval-agent",
     vendor,
@@ -396,26 +411,37 @@ function planEvalInvocation(
     { readOnly: true },
   );
   if (getProtectedTextCapability(vendor).supported)
-    return protectTextInvocation(invocation, vendor, prompt);
-  if (vendor === "codex") return codexEvalInvocation(invocation, prompt);
+    return {
+      ...protectTextInvocation(invocation, vendor, prompt, access),
+      work,
+    };
+  if (vendor === "codex")
+    return { ...codexEvalInvocation(invocation, prompt, work), work };
   return isolateEvalMemory(invocation);
+}
+
+/** The checks lie in the project under test, and the other runs beside this one. */
+function workAccess(runDir: string, workspace: string): ProtectedAccess {
+  const dir = realpathSync(runDir);
+  return { dir, closed: [realpathSync(workspace), dirname(dir)] };
+}
+
+/** Whether a task with a project can run: only these CLIs keep an agent in its folder. */
+export function canWorkInProject(vendor: string): boolean {
+  return getProtectedTextCapability(vendor).supported || vendor === "codex";
 }
 
 /**
  * Build the real live-dispatch function that spawns a subprocess via planDispatch
  * and captures its stdout.
  *
- * Skill isolation (plan 013): when `excludeSkillId` is set and the caller passes a
- * per-call workspace (the throwaway tmpBase from collectLiveRollouts), BOTH arms run
- * with `cwd = tmpBase` seeded with every skill EXCEPT the target — so the baseline
- * arm cannot auto-load the installed target skill. The treatment arm re-adds the
- * skill ONLY via the injected SKILL.md (prompt), making that injection the single
- * controlled variable. Without a per-call workspace (legacy/tests), cwd falls back
- * to `workspace` (repo root) and no isolation is applied.
- *
- * Supported vendors use the shared protected text profile, which suppresses all
- * discovery and supplies the skill only through the treatment prompt. Other
- * vendors retain exploratory dispatch and cannot claim enforced isolation.
+ * Skill isolation (plan 013): every arm runs in a folder of its own, and only the
+ * caller puts the skill there and into the prompt, so that the skill is the single
+ * controlled variable. The protected profile switches discovery off. For the other
+ * vendors the folder is seeded with every skill EXCEPT `excludeSkillId`, so that
+ * the baseline cannot load the installed one; they cannot claim enforced isolation.
+ * Without a per-call workspace (legacy/tests), cwd falls back to `workspace` (repo
+ * root) and no isolation is applied.
  */
 export function buildLiveDispatchFn(
   workspace: string,
@@ -428,11 +454,13 @@ export function buildLiveDispatchFn(
   // its filtered skill discovery setup.
   const isolatedBases = new Set<string>();
 
-  return (_arm, prompt, perCallWorkspace) => {
+  const discovers = !getProtectedTextCapability(vendor).supported;
+
+  return (_arm, prompt, perCallWorkspace, access = "read") => {
     let cwd = workspace;
     if (perCallWorkspace) {
       cwd = perCallWorkspace;
-      if (excludeSkillId && !isolatedBases.has(perCallWorkspace)) {
+      if (discovers && excludeSkillId && !isolatedBases.has(perCallWorkspace)) {
         setupIsolatedSkillsDir(
           perCallWorkspace,
           vendor,
@@ -448,7 +476,10 @@ export function buildLiveDispatchFn(
       vendorConfig,
       promptFlag,
       prompt,
+      access === "work" ? workAccess(cwd, workspace) : access,
     );
+    if (access === "work")
+      invocation.env = { ...invocation.env, ...NEUTRAL_GIT };
     return runEvalDispatch(invocation, cwd, prompt, promptFlag);
   };
 }
@@ -483,6 +514,7 @@ export function buildJudgeDispatchFn(): JudgeDispatchFn {
       vendorConfig,
       promptFlag,
       gradingPrompt,
+      "none",
     );
     const judgeWorkspace = mkdtempSync(join(tmpdir(), "oma-eval-judge-"));
     // The workspace must outlive the subprocess; removing it in a synchronous

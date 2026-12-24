@@ -17,7 +17,9 @@ description: "说明如何为 oma skill eval 编写评估任务 fixture、使用
 对于每个任务 fixture，命令运行两个分支：
 
 1. **基线分支**：将任务提示调度给一个不提供该技能的智能体。
-2. **处理分支**：把 `SKILL.md` 加到提示开头，然后调度相同任务。
+2. **处理分支**：把 `SKILL.md` 加到提示开头，然后调度相同任务。技能的文件放在提示中指明的文件夹里。
+
+两个分支都可以打开各自文件夹中的文件。[`--against`](#compare-two-texts) 会增加第三个分支，使用技能的另一份文本。
 
 每个分支都由任务的检查器评分（0 = 失败，1 = 通过）。主要指标是：
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | 是 | 要评估的技能（与父目录名称匹配） |
 | `domain` | 是 | 用于分组和选择负迁移邻居任务的领域标签 |
 | `prompt` | 是 | 调度给两个分支的任务提示 |
+| `project` | 否 | 两个分支都会修改的小项目所在的文件夹（参见 [command](#command)） |
+| `replace_in_skill` | 否 | 技能中的词语，以及运行期间用来替换它们的虚构词语。用于模型从公开仓库中背下来的名称：只有读过技能的智能体才能说出虚构的名称。 |
 | `checker` | 否 | 如何评分分支输出。省略时默认为 `{ type: judge }`。 |
 | `weight` | 是 | 加权平均分使用的相对权重（除非任务重要性不同，否则使用 `1`） |
 
@@ -212,6 +216,34 @@ checker:
 
 为防止 ReDoS，超过 200 个字符的模式评分为 0。匹配前会将输出截断到 10,000 个字符。
 
+#### command（带项目的任务） {#command}
+
+评分的对象是实际工作，而不是答案。智能体修改一个小项目的副本，然后由一条命令检查结果。退出码为 0 即通过。
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+智能体可以在自己的副本中编辑文件和运行命令。Claude 在自带的[沙箱](https://code.claude.com/docs/en/sandboxing)中运行命令（macOS、Linux 和 WSL2），Codex 以 `workspace-write` 运行。其他 CLI 无法运行这类任务。随后的检查在你的电脑上运行，没有沙箱，因此会执行智能体编写的代码。
+
+`judge` 检查器也可以用于项目。这时 judge 还会看到所做的更改。
+
 ---
 
 ## 执行模式 {#execution-modes}
@@ -225,7 +257,7 @@ checker:
 
 如果 judge 任务在 `_rollouts/` 中没有记录的分数，它会从报告中排除（并打印控制台警告）。这样能让 mock 模式严格保持离线。
 
-记录在使用前也会检查是否过期。技能正文、提示、任务/检查器契约、实际生效的 judge rubric 以及评估器协议修订版本发生变化，都会使受影响的条目失效。缺少来源信息的条目同样会被丢弃，并给出包含文件和数量的警告。如果剩余可评分任务少于 `MIN_TASKS`，运行会报告 `coverage: "insufficient"` 而不是结论。
+记录在使用前也会检查是否过期。技能文件、提示、任务/检查器契约、实际生效的 judge rubric 以及评估器协议修订版本发生变化，都会使受影响的条目失效。缺少来源信息的条目同样会被丢弃，并给出包含文件和数量的警告。如果剩余可评分任务少于 `MIN_TASKS`，运行会报告 `coverage: "insufficient"` 而不是结论。
 
 适合 CI。
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### --live {#--live}
 
-以只读方式将每个分支调度到 `eval` 智能体角色的 CLI（参见[选择评估模型](#choose-the-evaluation-model)）。每个任务分支都在各自的临时工作区中运行，因此一个分支产生的文件不会影响另一个分支。进程失败、API 错误信封和 judge 失败会把整个成对比较排除在评分和记录之外；部分输出只是诊断数据。
+以只读方式将每个分支调度到 `eval` 智能体角色的 CLI（参见[选择评估模型](#choose-the-evaluation-model)）。在[项目](#command)中，分支还可以修改文件。每个任务分支都在各自的临时工作区中运行，因此一个分支产生的文件不会影响另一个分支。进程失败、API 错误信封和 judge 失败会把该任务的这次试验在所有分支中排除在评分和记录之外；部分输出只是诊断数据。
 
 调度前，命令会打印成本预览，其中列出任务数、分支调度数、judge 调度数，以及解析出的供应商和模型。使用 `y` 确认，或使用 `--yes` 跳过确认。
 
@@ -243,6 +275,7 @@ oma skill eval --skill oma-scholar
 
 | 选项 | 作用 |
 | --- | --- |
+| `--against <path>` | 同时运行技能的另一份文本，并与已安装的文本比较（参见[比较两份文本](#compare-two-texts)）。 |
 | `--task-dir <path>` | 从 `.agents/eval/<skill>` 之外的目录评估 fixture。 |
 | `--max-tasks <n>` | 为有界实时运行限制 fixture 数量。 |
 | `--trials <n>` | 将每个分支重复 `n` 次（1 到 10）。先启动的分支在各次试验之间交替，每个任务的分数取平均，报告会增加任务内方差。`--neg-transfer` 的邻居任务只运行一次。`pass` 至少需要 2 次。 |
@@ -270,9 +303,23 @@ agents:
 
 没有 `agents.eval` 时，`eval` 角色遵循当前的 `model_preset`，在 `model_preset: auto` 下则遵循 `agents.default.cli`。只有受保护的 Claude 配置档能提供 `isolation: enforced`（参见[技能隔离](#skill-isolation-keeping-the-baseline-honest)）。
 
+#### 比较两份文本 {#compare-two-texts}
+
+`--against <path>` 会用技能的另一份文本把每个任务再运行一次：可以是代替 `SKILL.md` 的文件，也可以是自带 `SKILL.md` 和文件的文件夹。它需要 `--live` 和 `--skill`。报告会列出每份文本的结果和成本：
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+任务来自多个领域时，每个领域单独一列。报告不会替你选择文本：区间包含零，表示这些任务看不出差异。`No room left` 表示有技能时所有任务都通过。更好的文本在那里显现不出来，因此请添加更难的任务。
+
 #### 负迁移测量 {#negative-transfer-measurement}
 
-使用 `--neg-transfer` 时，每个被选中的邻居任务会运行两次：先是不含候选的全新基线，再是注入了确切候选正文的处理分支。邻居是同一 `domain` 中属于其他技能的任务。如果没有其他技能共享该领域，则改用有上限的跨领域样本（最多六个任务，分散在其他技能中），并且 `negativeTransferCoverage.scope` 报告 `cross-domain`；注入正文造成的干扰并不局限于它自己的领域；技能独占某个领域，也不能让这项检查无法进行。两个分支使用同一个评估器和各自独立的空工作区。差值为处理组分数减去基线分数；负值表示候选损害了该邻居任务。实时预览包含这些额外的分支和 judge 调度。`--max-tasks` 同样会限制邻居样本，并在有任务被省略时给出警告。
+使用 `--neg-transfer` 时，每个被选中的邻居任务会运行两次：先是不含候选的全新基线，再是注入了确切候选正文的处理分支。邻居是同一 `domain` 中属于其他技能的任务，但不包括需要 `project` 或 `replace_in_skill` 的任务。如果没有其他技能共享该领域，则改用有上限的跨领域样本（最多六个任务，分散在其他技能中），并且 `negativeTransferCoverage.scope` 报告 `cross-domain`；注入正文造成的干扰并不局限于它自己的领域；技能独占某个领域，也不能让这项检查无法进行。两个分支使用同一个评估器和各自独立的工作区。差值为处理组分数减去基线分数；负值表示候选损害了该邻居任务。实时预览包含这些额外的分支和 judge 调度。`--max-tasks` 同样会限制邻居样本，并在有任务被省略时给出警告。
 
 使用 `--live --neg-transfer --record`，可将针对候选的比较保存到 `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` 下。mock 重放要求候选标识、正文哈希、完整的任务/检查器哈希，以及两个分支共用的比较 ID 全部匹配。邻居任务的普通评估记录不能代替这项测量。
 
@@ -282,7 +329,7 @@ agents:
 
 只有当**基线分支在没有目标技能的情况下运行**时，`utilityLift` 才有意义。问题在于：被调度的智能体会自动加载其运行时安装的所有技能，因此一个朴素的基线仍会加载本应被测量为“不提供”的技能，导致比较被污染（基线约等于处理组，提升约等于 0）。
 
-为防止这种情况，`--live` 会**让两个分支各自在独立的临时工作区中运行**。受保护的 Claude 配置档会禁用自动的技能/指令发现以及智能体工具。处理分支**只**通过注入的 `SKILL.md` 获得目标技能。探索性配置档使用不含目标技能的已过滤技能目录，但仅凭这一点不能证明已经隔离。
+为防止这种情况，`--live` 会**让两个分支各自在独立的临时工作区中运行**。受保护的 Claude 配置档会禁用自动的技能/指令发现，其文件工具也打不开运行文件夹以外的任何内容。处理分支**只**通过注入的 `SKILL.md` 和复制到它旁边的文件获得目标技能。探索性配置档使用不含目标技能的已过滤技能目录，但仅凭这一点不能证明已经隔离。
 
 干净的工作目录会隐藏项目本地的技能发现，但运行时隔离还取决于供应商配置档。报告通过 `isolation` 字段声明经过验证的级别：
 
@@ -307,7 +354,7 @@ judge 在全新的临时目录中运行，并禁用 AgentMemory。judge 使用�
 
 | 字段 | 记录于 | 比较对象 |
 |---|---|---|
-| `skillBodyHash` | 仅 `treatment` | 正在评估的 SKILL.md 正文 |
+| `skillBodyHash` | `treatment`、`draft` | SKILL.md 及其旁边的文件 |
 | `promptHash` | 两个分支 | fixture 当前的 `prompt` |
 | `taskHash` | 两个分支 | 完整任务、实际生效的检查器/默认 judge rubric，以及 `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | 两个分支 | `eval` 角色的 CLI 和模型；有差异时会提示，但条目仍然有效 |
@@ -321,22 +368,22 @@ judge 在全新的临时目录中运行，并禁用 AgentMemory。judge 使用�
 早于完整任务/评估器来源信息的记录，必须用 `--live --record` 重新生成（邻居比较还要加上 `--neg-transfer`）；给旧分数补上新哈希无法验证它们。当评分器行为、judge 提示/判定解析或其他隐含的评估器行为发生变化时，请通过递增来维护 `SKILL_EVAL_PROTOCOL_REVISION`。
 
 :::caution `_rollouts/` 仅限本地使用，请勿提交
-记录只对创建它时的确切 SKILL.md 正文重放。编辑技能后，处理记录会在下一次 `--mock` 运行中被丢弃，因此已提交的记录会在下一次 SKILL.md 更改时过期，并为所有拉取该仓库的人产生警告。该目录已加入 gitignore，请在本地记录。
+记录只对创建它时的确切技能文件重放。编辑技能后，处理记录会在下一次 `--mock` 运行中被丢弃，因此已提交的记录会在下一次 SKILL.md 更改时过期，并为所有拉取该仓库的人产生警告。该目录已加入 gitignore，请在本地记录。
 :::
 
 ```bash
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-成功的实时运行后，报告包含基线和处理组计数、`utilityLift`、`coverage: "ok"`、隔离状态以及 pass/warn/fail 决策。之后的 mock 运行只会复用任务提示和处理技能正文仍然匹配的记录。
+成功的实时运行后，报告包含基线和处理组计数、`utilityLift`、`coverage: "ok"`、隔离状态以及 pass/warn/fail 决策。之后的 mock 运行只会复用任务提示和处理技能文件仍然匹配的记录。
 
 ---
 
 ### 并发与调度超时 {#concurrency-and-dispatch-timeouts}
 
-实时分支、邻居分支、judge 调用和路由探测共用一个最多包含 `OMA_SKILL_EVAL_CONCURRENCY` 个子进程的池（默认 4，最多 16）。一次试验的两个分支在各自独立的空目录中先后紧接着启动，先启动的分支在各次试验之间交替，结果保持任务顺序，因此记录和分数与串行运行相同。将该变量设为 1 即可串行执行。
+实时分支、邻居分支、judge 调用和路由探测共用一个最多包含 `OMA_SKILL_EVAL_CONCURRENCY` 个子进程的池（默认 4，最多 16）。一次试验的两个分支在各自独立的目录中先后紧接着启动，先启动的分支在各次试验之间交替，结果保持任务顺序，因此记录和分数与串行运行相同。将该变量设为 1 即可串行执行。
 
-每个实时分支和 judge 调用会在 `OMA_SKILL_EVAL_TIMEOUT_MS`（默认 180000）到期后被终止。超时的调度会先重试一次，之后才把任务排除出报告，因为一次缓慢的响应是传输失败，而不是答案；第二次超时会排除该任务。如果 fixture 确实需要长答案，请调高该限制。
+每个实时分支和 judge 调用会在 `OMA_SKILL_EVAL_TIMEOUT_MS`（默认 180000）到期后被终止。超时的调度会先重试一次，之后才把这次试验排除出报告，因为一次缓慢的响应是传输失败，而不是答案；第二次超时会排除这次试验。如果 fixture 确实需要长答案，请调高该限制。在项目中运行时上限为 900000，并且不会重试，因为第一次运行已经改动了项目。
 
 ## 路由：技能会被选中吗？ {#routing-does-the-skill-get-selected}
 
@@ -366,6 +413,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -399,6 +451,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -408,6 +464,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts` 列出每份文本的通过次数和运行次数（也按领域列出）、以 token 计的大小（每个 token 四个字节），以及一次运行的平均成本和时间。使用 `--against` 时，`draft` 给出与已安装文本的加权差值及其 95% 区间。
 
 `models` 给出已评分分支所用的 CLI 和模型：采用供应商报告的模型，没有报告时采用配置的模型。
 
@@ -456,7 +514,10 @@ mock 的确定性来自于：在 `--live --record` 期间将 judge 的二元判�
 
 | 消息或症状 | 原因 | 修复 |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | fixture 缺少 `id`、`skill`、`domain`、`prompt` 或数值型 `weight`。或者 `checker.type` 不是 `judge`、`assert` 或 `regex`，或缺少 `expect_contains` 或 `pattern`。 | 补上或更正字段，例如 `weight: 1`。 |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | fixture 缺少 `id`、`skill`、`domain`、`prompt` 或数值型 `weight`。或者 `checker.type` 不是 `judge`、`assert`、`regex` 或 `command`，或缺少 `expect_contains` 或 `pattern`。 | 补上或更正字段，例如 `weight: 1`。 |
+| `Task <id> replaces "<words>", which <skill> does not contain` | 技能中已经没有这些词语。 | 更正 `replace_in_skill`。 |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | `eval` 角色解析到了无法把智能体限制在其文件夹内的 CLI。 | 将 `agents.eval` 设置为 Claude 或 Codex 模型。 |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | 进程、API 调用、judge 或检查失败。 | 查看原因。该任务的其他试验仍然计入。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 记录之后，技能正文、提示、检查器或评估器协议发生了变化。 | 再次运行 `--live --record`。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 经过跳过和排除后，已评分任务少于五个。 | 修复其上方打印的警告，然后重新记录。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 角色解析到了没有受保护配置档的供应商。 | 将 `agents.eval` 设置为 Claude 模型（参见[选择评估模型](#choose-the-evaluation-model)）。 |

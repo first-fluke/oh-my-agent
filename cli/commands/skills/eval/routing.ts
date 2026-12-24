@@ -153,7 +153,9 @@ export async function measureRouting(args: {
       try {
         // The routing arm withholds the target body exactly like the baseline.
         output = (
-          await awaitDispatchResult(args.dispatchFn("baseline", prompt, dir))
+          await awaitDispatchResult(
+            args.dispatchFn("baseline", prompt, dir, "none"),
+          )
         ).output;
       } catch (error) {
         console.warn(
