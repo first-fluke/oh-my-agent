@@ -148,9 +148,9 @@ Guidance:
 3. **Default-free does not mean optional analysis**: if neither atomic nor single-store clearly
    fits, the state probably belongs in TanStack Query (server) or nuqs (URL), not here.
 
-## Optional Serena examples
+## Before you add or change a component
 
-Run these examples in `serena_repl` when Serena is the configured provider. Otherwise use the project-selected provider or native search under the shared code-intelligence contract.
-- `s.lsp.find_symbol("ComponentName")`: locate existing component
-- `s.lsp.get_symbols_overview("src/components/Button.tsx")`: inspect the symbols in the component file
-- `s.lsp.find_referencing_symbols("Button", "src/components/Button.tsx")`: find usages before changes
+Ask the configured code-intelligence provider (operations: `../../_shared/core/code-intelligence.md`):
+- Find `ComponentName`: does it exist already, and where?
+- Outline of `src/components/Button.tsx`: what else does this file declare?
+- References of `Button` in `src/components/Button.tsx`: who uses it?

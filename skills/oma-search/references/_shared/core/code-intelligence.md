@@ -31,6 +31,27 @@ requirement in a workflow or skill.
 The fallback is valid evidence when it covers the requested scope; it is not a
 reason to stop independent work or to silently switch to another provider.
 
+## Operations
+
+Skills and workflows name operations. The tools of the configured provider carry them out.
+
+| Operation | Question |
+|---|---|
+| Search | Which lines contain a text or match a pattern? |
+| Files | Which files are there, by pattern or folder? |
+| Outline | What does a file declare? |
+| Find | Where is something with this name declared? |
+| Body | What is the whole text of one function, class or other declaration? |
+| Definition | Where is the name at this place declared, through imports and types? |
+| References | Where is this symbol used, without what only has the same name? |
+| Diagnostics | What does the compiler or type checker say about these files? |
+
+- Search and Files work for every text file. The others depend on the language. If
+  the provider does not know the language of a file, search for the name, read the
+  places, and record this limit in the result.
+- An answer can say that it is incomplete and name places it could not decide.
+  Look at them before you conclude that something is unused or does not exist.
+
 ## State is independent of code intelligence
 
 Workflow session, progress, result, and lesson artifacts use the configured

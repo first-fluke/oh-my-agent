@@ -88,7 +88,7 @@ The phase coordinator collects these verdicts and folds them into the phase's `r
 
 ### 10. Deployment Readiness Review (Step 15)
 - **Question**: "Is this ready to deploy without unhandled side effects?"
-- **Check**: Final cascade impact (`find_referencing_symbols`), hardcoded secrets, migration safety, and complete SHIP_GATE checklist verification
+- **Check**: Final cascade impact (References of every changed symbol), hardcoded secrets, migration safety, and complete SHIP_GATE checklist verification
 - **Pass Condition**: Readiness criteria in `phase-gates.md` → SHIP_GATE are met; authorization follows the shared execution policy
 
 ---

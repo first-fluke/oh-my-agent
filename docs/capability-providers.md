@@ -253,10 +253,10 @@ New OMA entries explicitly select the [compact MCP surface](https://github.com/z
 Existing custom Gortex entries keep their chosen preset. An inherited
 `GORTEX_TOOLS` environment variable takes precedence over the CLI flag.
 
-Generated agent instructions route code-intelligence work to Gortex and override
-Serena-specific skill routing. The `code-intelligence-primer` hook detects the active
-code-intelligence provider and injects Gortex primer guidance (`[OMA GORTEX PRIMER]`)
-into sessions, replacing the Serena primer.
+Generated agent instructions route code-intelligence work to Gortex. Skills and
+workflows name operations, not the tools of one provider. The `code-intelligence-primer`
+hook detects the active code-intelligence provider and injects Gortex primer guidance
+(`[OMA GORTEX PRIMER]`) into sessions, replacing the Serena primer.
 
 ### Project setup (install and update)
 
