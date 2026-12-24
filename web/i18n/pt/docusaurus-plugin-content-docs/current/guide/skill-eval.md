@@ -25,7 +25,7 @@ Cada braço recebe uma pontuação (0 = falha, 1 = aprovação) pelo verificador
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Uma skill passa quando `utilityLift ≥ 5%`. Abaixo desse limiar, ela recebe aviso (lift marginal) ou falha (sem lift). São necessárias pelo menos 5 tarefas pontuáveis para obter um veredicto.
+Uma skill passa quando `utilityLift ≥ 5%`, cada braço foi executado pelo menos duas vezes (`--trials`) e o intervalo de 95% do lift fica acima de zero. Se faltar uma dessas condições, ela recebe aviso; sem lift, falha. São necessárias pelo menos 5 tarefas pontuáveis para obter um veredicto.
 
 ---
 
@@ -102,10 +102,12 @@ A execução live imprime uma prévia antes do dispatch. Com essas cinco fixture
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Uma única execução por tarefa dá no máximo `[WARN]`. Acrescente `--trials 3` para um veredicto que possa passar.
 
 Em seguida, leia o resultado conforme descrito em [Ler o relatório](#reading-the-report).
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 Envia cada braço, em modo somente leitura, para a CLI do papel de agente `eval` (consulte [Escolher o modelo de avaliação](#choose-the-evaluation-model)). Cada braço de tarefa é executado em seu próprio workspace temporário, de modo que os arquivos produzidos por um braço não afetam outro. Falhas de processo, envelopes de erro de API e falhas do juiz excluem toda a comparação emparelhada da pontuação e da gravação; a saída parcial é um dado de diagnóstico.
 
-Antes do dispatch, o comando imprime uma prévia de custo com a quantidade de tarefas, dispatches de braços, dispatches do juiz e vendor resolvido. Confirme com `y` ou ignore com `--yes`.
+Antes do dispatch, o comando imprime uma prévia de custo com a quantidade de tarefas, dispatches de braços, dispatches do juiz, além do vendor e do modelo resolvidos. Confirme com `y` ou ignore com `--yes`.
 
 Os outros controles são úteis no CI e em investigações de cobertura:
 
@@ -243,7 +245,7 @@ Os outros controles são úteis no CI e em investigações de cobertura:
 | --- | --- |
 | `--task-dir <path>` | Avalia fixtures de um diretório diferente de `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Limita a quantidade de fixtures em uma execução live delimitada. |
-| `--trials <n>` | Repete cada braço `n` vezes (1-10). O braço iniciado primeiro alterna entre as tentativas, as pontuações de cada tarefa são calculadas pela média e o relatório passa a incluir a variância dentro da tarefa. As tarefas vizinhas de `--neg-transfer` são executadas uma única vez. |
+| `--trials <n>` | Repete cada braço `n` vezes (1-10). O braço iniciado primeiro alterna entre as tentativas, as pontuações de cada tarefa são calculadas pela média e o relatório passa a incluir a variância dentro da tarefa. As tarefas vizinhas de `--neg-transfer` são executadas uma única vez. Um `pass` exige pelo menos 2. |
 | `--neg-transfer` | Mede a skill candidata em tarefas do mesmo domínio que pertencem a outras skills; desativado por padrão. |
 | `--routing` | Mede a ativação: para cada tarefa, pergunta qual skill instalada seria carregada, com base no `description` de cada skill. O modo live realiza a medição (um dispatch extra por tarefa); o mock reproduz uma gravação de roteamento feita sob o mesmo catálogo. |
 | `--require-coverage` | Sai com código diferente de zero quando restarem menos de cinco tarefas emparelhadas pontuáveis ou quando uma verificação de transferência negativa solicitada estiver incompleta. |
@@ -308,6 +310,7 @@ Cada entrada carrega proveniência para que uma reprodução posterior possa ver
 | `skillBodyHash` | `treatment` somente | o corpo SKILL.md avaliado |
 | `promptHash` | os dois braços | o `prompt` atual da fixture |
 | `taskHash` | os dois braços | a tarefa completa, o verificador efetivo ou a rubrica padrão do juiz e `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | os dois braços | a CLI e o modelo do papel `eval`; uma diferença é avisada, mas a entrada continua válida |
 | `trial` | os dois braços (`--trials` > 1) | emparelha o baseline e o tratamento de uma mesma tentativa; ausente quando há uma única tentativa |
 | `judgeResponse` | tarefas judge | o texto do veredicto do juiz, desempacotado (com tamanho limitado), mantido para que um `score` armazenado possa ser auditado |
 
@@ -331,7 +334,7 @@ Depois de uma execução live bem-sucedida, o relatório inclui as contagens de 
 
 ### Concorrência e timeouts de dispatch
 
-Braços live, braços de tarefas vizinhas, chamadas do juiz e sondas de roteamento são executados por meio de um pool limitado de `OMA_SKILL_EVAL_CONCURRENCY` subprocessos (padrão 4, no máximo 16). Os dois braços de uma tentativa sempre são executados juntos, em diretórios vazios separados, com o braço iniciado primeiro alternando entre as tentativas, e os resultados mantêm a ordem das tarefas, de modo que as gravações e as pontuações são as mesmas de uma execução serial. Defina a variável como 1 para serializar.
+Braços live, braços de tarefas vizinhas, chamadas do juiz e sondas de roteamento compartilham um único pool de `OMA_SKILL_EVAL_CONCURRENCY` subprocessos (padrão 4, no máximo 16). Os dois braços de uma tentativa começam um logo após o outro, em diretórios vazios separados, com o braço iniciado primeiro alternando entre as tentativas, e os resultados mantêm a ordem das tarefas, de modo que as gravações e as pontuações são as mesmas de uma execução serial. Defina a variável como 1 para serializar.
 
 Os braços live e as chamadas do juiz são encerrados após `OMA_SKILL_EVAL_TIMEOUT_MS` (padrão 180000). Um dispatch que excede o tempo limite é tentado novamente uma vez antes de a tarefa ser excluída do relatório, porque uma resposta lenta é uma falha de transporte, não uma resposta; um segundo timeout exclui a tarefa. Aumente o limite para fixtures que legitimamente precisam de respostas longas.
 
@@ -356,16 +359,18 @@ Isso mede a descrição em relação ao catálogo por meio do transporte protegi
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -381,20 +386,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -403,9 +409,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` informa a CLI e o modelo dos braços pontuados: o modelo que o vendor reportou ou, na falta dele, o configurado.
+
 `usage` soma o que o vendor reportou para os braços pontuados e, separadamente, para as respectivas chamadas do juiz: contagem de dispatches, tokens de entrada e de saída (incluindo leituras e gravações de cache) e custo em USD. `status` é `actual` quando todo dispatch reportou uso, `partial` quando alguns não reportaram e `unknown` quando nenhum reportou (um transporte somente de texto, como o Codex, não reporta nada). Os rollouts registrados carregam `usage` e `judgeUsage` por entrada, de modo que uma reprodução mock informa o custo da gravação que reutiliza, e não zero.
 
-`repeatability` separa a variação entre tarefas da variação entre repetições. `liftCi95` é um intervalo t emparelhado de 95% sobre os lifts por tarefa (null com menos de duas tarefas pontuadas). Com `--trials` igual a dois ou mais, `withinTaskStdDev` é o desvio-padrão médio por tarefa do lift por tentativa, e `status` é `stable` somente quando o intervalo exclui o zero no mesmo lado do lift; caso contrário, é `unstable` e um `pass` é rebaixado para `warn`. Uma execução de tentativa única reporta `single-trial`: ela pode mostrar lift, mas não pode mostrar que o lift se repete.
+`repeatability` separa a variação entre tarefas da variação entre repetições. `liftCi95` é um intervalo t emparelhado de 95% sobre os lifts por tarefa, ponderado como o próprio lift (null com menos de duas tarefas pontuadas). Com `--trials` igual a dois ou mais, `withinTaskStdDev` é o desvio-padrão médio por tarefa do lift por tentativa, e `status` é `stable` somente quando o intervalo exclui o zero no mesmo lado do lift; caso contrário, é `unstable`. Uma execução de tentativa única reporta `single-trial`: ela pode mostrar lift, mas não pode mostrar que o lift se repete. Só um lift `stable` pode dar `pass`; qualquer outro dá no máximo `warn`.
 
 `ok` é `true` somente quando `coverage === "ok"`, `decision === "pass"` e qualquer verificação de transferência negativa solicitada tem cobertura suficiente. O campo `isolation` informa se o braço de baseline realmente executou sem a skill-alvo (consulte [Isolamento da skill](#skill-isolation-keeping-the-baseline-honest)); `isolation` é `"n/a"` no modo `--mock`.
 
@@ -453,4 +461,5 @@ Estas mensagens vêm de `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Menos de cinco tarefas foram pontuadas depois das omissões e exclusões. | Corrija os avisos impressos acima dela e grave novamente. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | O papel `eval` resolve para um vendor sem perfil protegido. | Defina `agents.eval` como um modelo Claude (consulte [Escolher o modelo de avaliação](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Uma chamada de braço ou do juiz excedeu `OMA_SKILL_EVAL_TIMEOUT_MS`. | Aumente `OMA_SKILL_EVAL_TIMEOUT_MS` para fixtures que precisam de respostas longas. |
+| `[oma skill eval] recorded with <modelo>; the eval role now runs <modelo>.` | `agents.eval` ou o preset mudou depois da gravação. | Execute `--live --record` novamente antes de comparar pontuações. |
 | `Choose either --live or --mock` | As duas flags foram passadas. | Passe apenas uma delas. |

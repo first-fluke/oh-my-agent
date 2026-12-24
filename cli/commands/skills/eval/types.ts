@@ -29,6 +29,14 @@ export const SKILL_EVAL_PROTOCOL_REVISION = "2";
 
 // --- Interfaces (design 016) ---
 
+const evalRunnerSchema = z.object({
+  vendor: z.string(),
+  /** Absent when the CLI picked its own model. */
+  model: z.string().optional(),
+});
+/** The CLI and model that the `eval` role resolved to. */
+export type EvalRunner = z.infer<typeof evalRunnerSchema>;
+
 export interface SkillUtilityFinding {
   taskId: string;
   /** Mean over trials; a single-trial arm is its own mean. */
@@ -50,6 +58,7 @@ export interface NegativeTransfer {
   taskId?: string;
   candidateSkill?: string;
   skillBodyHash?: string;
+  runner?: EvalRunner;
 }
 
 export interface NegativeTransferCoverage {
@@ -131,6 +140,8 @@ export interface SkillUtilityReport {
    * what the vendor reported. `partial` means some dispatches reported nothing.
    */
   usage?: SkillUsageSummary;
+  /** CLI and model behind the scored arms; several when recordings were mixed. */
+  models?: string[];
   findings: SkillUtilityFinding[];
   negativeTransfer: NegativeTransfer[];
   /** A requested check is measured only when every selected neighbor was scored. */
@@ -189,6 +200,8 @@ export const rolloutEntrySchema = z.object({
   score: z.literal([0, 1]).optional(),
   /** Judge text behind `score`, unwrapped and bounded; absent for non-judge tasks. */
   judgeResponse: z.string().optional(),
+  /** What answered this arm, as configured; `usage.model` is what the vendor reported. */
+  runner: evalRunnerSchema.optional(),
   /** Tokens and cost of this arm's dispatch, when the vendor reported them. */
   usage: z.custom<DispatchUsage>().optional(),
   /** Tokens and cost of the judge call behind `score`. */

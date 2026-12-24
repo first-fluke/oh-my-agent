@@ -49,6 +49,7 @@ export function serializeSkillUtilityReport(
         liftStdDev: Number((f.liftStdDev ?? 0).toFixed(4)),
         ...(f.routing ? { routing: f.routing } : {}),
       })),
+      ...(report.models ? { models: report.models } : {}),
       ...(report.usage
         ? {
             usage: {
@@ -81,9 +82,21 @@ export function serializeSkillUtilityReport(
 
 // --- Rendering ---
 
+/** Why a measured lift is not a pass. */
+function warnReason(report: SkillUtilityReport): string {
+  if (report.utilityLift < UTILITY_WARN_LIFT)
+    return `Low lift (< ${(UTILITY_WARN_LIFT * 100).toFixed(0)}%). Skill shows marginal improvement.`;
+  if (report.repeatability?.status === "single-trial")
+    return "One run per task cannot show that the lift repeats. Use --trials 3 or more.";
+  if (report.repeatability?.status === "unstable")
+    return "The interval includes zero, so the lift may be chance. Use more tasks or trials.";
+  return "The skill made a task of another skill worse.";
+}
+
 export function renderSkillUtilityReport(report: SkillUtilityReport): void {
   console.log(`\nSkill utility eval  (skill: ${report.skill})`);
   console.log(`  tasks: ${report.taskCount}`);
+  if (report.models) console.log(`  model: ${report.models.join(", ")}`);
   const transferCoverage = report.negativeTransferCoverage;
   if (transferCoverage && transferCoverage.status !== "not-requested") {
     console.log(
@@ -169,9 +182,7 @@ export function renderSkillUtilityReport(report: SkillUtilityReport): void {
       `  No measurable lift (≤ ${(UTILITY_FAIL_LIFT * 100).toFixed(0)}%). Skill does not improve task outcomes.`,
     );
   } else if (report.decision === "warn") {
-    console.log(
-      `  Low lift (< ${(UTILITY_WARN_LIFT * 100).toFixed(0)}%). Skill shows marginal improvement.`,
-    );
+    console.log(`  ${warnReason(report)}`);
   } else {
     console.log(
       `  Skill shows positive utility lift ≥ ${(UTILITY_WARN_LIFT * 100).toFixed(0)}%.`,
@@ -183,7 +194,7 @@ export function renderSkillUtilityReport(report: SkillUtilityReport): void {
     for (const f of report.findings) {
       const liftSign = f.lift >= 0 ? "+" : "";
       console.log(
-        `    ${f.taskId}: baseline=${f.baseline} treatment=${f.treatment} lift=${liftSign}${f.lift.toFixed(3)}`,
+        `    ${f.taskId}: baseline=${Number(f.baseline.toFixed(3))} treatment=${Number(f.treatment.toFixed(3))} lift=${liftSign}${f.lift.toFixed(3)}`,
       );
     }
   }

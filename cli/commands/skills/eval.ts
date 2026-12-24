@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { AGENTS_DIR } from "../../constants/paths.js";
-import { resolveVendor } from "../../platform/agent-config.js";
+import { createDispatchPool } from "./eval/concurrency.js";
 import {
   buildJudgeDispatchFn,
   buildLiveDispatchFn,
+  resolveEvalRunner,
   resolveSkillIsolation,
 } from "./eval/dispatch.js";
+import { modelLabel } from "./eval/envelope.js";
 import { loadRolloutEntries, loadTaskFixtures } from "./eval/fixtures.js";
 import {
   discoverNeighborTasks,
@@ -38,7 +40,10 @@ import {
 } from "./eval/routing.js";
 import { computeUtility } from "./eval/scoring.js";
 import type {
+  EvalRunner,
   IsolationStatus,
+  JudgeDispatchFn,
+  LiveDispatchFn,
   SkillsEvalOptions,
   SkillUtilityReport,
   TaskFixture,
@@ -118,7 +123,7 @@ async function measureTransfer(
   body: string,
   live?: Pick<
     MeasureNegativeTransferOptions,
-    "dispatchFn" | "judgeFn" | "record"
+    "dispatchFn" | "judgeFn" | "runner" | "record"
   >,
 ): ReturnType<typeof measureNegativeTransfer> {
   if (options.negTransfer && target)
@@ -145,7 +150,7 @@ async function measureTransfer(
 async function confirmLiveEval(
   { options, skillId, target, taskDir, tasks, evalRoot, domains }: EvalRun,
   trials: number,
-  vendor: string,
+  runner: EvalRunner,
   info: (line: string) => void,
 ): Promise<boolean> {
   const neighbors =
@@ -168,7 +173,7 @@ async function confirmLiveEval(
   info(
     `  tasks: ${tasks.length}  trials: ${trials}  spawns: ${arms} arm + ${judges} judge${routing ? ` + ${routing} routing` : ""} = ${arms + judges + routing} dispatches`,
   );
-  info(`  vendor/model: ${vendor}`);
+  info(`  vendor/model: ${modelLabel(runner)}`);
   info("  read-only: enforced (all spawns use readOnly: true)");
   if (options.record)
     info(`  record: rollouts will be written to ${taskDir}/_rollouts/`);
@@ -187,8 +192,8 @@ async function evaluateLive(
   if (!Number.isInteger(trials) || trials < 1 || trials > MAX_TRIALS) {
     throw new Error(`--trials must be an integer between 1 and ${MAX_TRIALS}`);
   }
-  const { vendor } = resolveVendor("eval-agent");
-  if (!(await confirmLiveEval(run, trials, vendor, info))) {
+  const runner = resolveEvalRunner();
+  if (!(await confirmLiveEval(run, trials, runner, info))) {
     info("Aborted by user. No spawns issued.");
     return null;
   }
@@ -196,7 +201,7 @@ async function evaluateLive(
   const body = target ? loadSkillMdBody(target, workspace) : "";
   // The target skill is withheld from runtime discovery in both arms. That can
   // only be claimed for the real dispatch path and a single skill.
-  const isolationVendor = options._liveDispatchFn ? undefined : vendor;
+  const isolationVendor = options._liveDispatchFn ? undefined : runner.vendor;
   const isolation: IsolationStatus =
     isolationVendor && target
       ? resolveSkillIsolation(isolationVendor, target)
@@ -206,13 +211,16 @@ async function evaluateLive(
       `[oma skill eval] isolation: ${isolation} for vendor ${isolationVendor} — baseline may be contaminated; result is low-confidence.`,
     );
   }
-  const dispatchFn =
+  const live =
     options._liveDispatchFn ?? buildLiveDispatchFn(workspace, target);
-  const judgeFn = options._judgeDispatchFn ?? buildJudgeDispatchFn();
+  const judge = options._judgeDispatchFn ?? buildJudgeDispatchFn();
+  const pool = createDispatchPool();
+  const dispatchFn: LiveDispatchFn = (...args) => pool(() => live(...args));
+  const judgeFn: JudgeDispatchFn = (prompt) => pool(() => judge(prompt));
 
   // Judge tasks get their verdict computed inline.
   info("Running live arms...");
-  const { rollouts, cleanupTmp } = await collectLiveRollouts(
+  const { rollouts: answers, cleanupTmp } = await collectLiveRollouts(
     tasks,
     body,
     dispatchFn,
@@ -221,12 +229,14 @@ async function evaluateLive(
     trials,
   );
   try {
+    const rollouts = answers.map((entry) => ({ ...entry, runner }));
     // Judge verdicts (entry.score) are persisted so --mock replay is offline.
     if (options.record)
       info(`Rollouts recorded: ${writeRolloutRecord(taskDir, rollouts)}`);
     const transfer = await measureTransfer(run, body, {
       dispatchFn,
       judgeFn,
+      runner,
       record: options.record,
     });
     const report = computeUtility(skillId, {
@@ -245,16 +255,17 @@ async function evaluateLive(
         // Which skill would be loaded for each task, given every installed
         // description. The baseline dispatch keeps the target body withheld.
         const catalog = loadSkillCatalog(workspace);
-        const routingBase = mkdtempSync(join(tmpdir(), "oma-eval-routing-"));
+        const routingBase = mkdtempSync(join(tmpdir(), "oma-run-"));
         let entries: RoutingEntry[];
         try {
-          entries = await measureRouting({
+          const choices = await measureRouting({
             tasks,
             target,
             catalog,
             dispatchFn,
             workspace: routingBase,
           });
+          entries = choices.map((entry) => ({ ...entry, runner }));
         } finally {
           rmSync(routingBase, { recursive: true, force: true });
         }
@@ -277,6 +288,20 @@ async function evaluateLive(
   }
 }
 
+/** Say when a replayed recording was made with another CLI or model. */
+function warnOnChangedModel(entries: Array<{ runner?: EvalRunner }>): void {
+  const recorded = new Set(
+    entries.flatMap(({ runner }) => (runner ? [modelLabel(runner)] : [])),
+  );
+  if (recorded.size === 0) return;
+  const current = modelLabel(resolveEvalRunner());
+  recorded.delete(current);
+  if (recorded.size > 0)
+    console.warn(
+      `[oma skill eval] recorded with ${[...recorded].join(" and ")}; the eval role now runs ${current}. Do not compare these scores with new ones.`,
+    );
+}
+
 /** Replay recorded rollouts and judge scores; no LLM dispatch. */
 async function evaluateMock(run: EvalRun): Promise<SkillUtilityReport> {
   const { options, workspace, skillId, target, taskDir, tasks } = run;
@@ -285,13 +310,21 @@ async function evaluateMock(run: EvalRun): Promise<SkillUtilityReport> {
   // are still checked.
   const body = target ? loadSkillMdBody(target, workspace) : undefined;
   const transfer = await measureTransfer(run, body ?? "");
+  const rollouts = loadRolloutEntries(
+    taskDir,
+    buildRolloutExpectation(tasks, body),
+  );
   const report = computeUtility(skillId, {
     tasks,
-    rollouts: loadRolloutEntries(taskDir, buildRolloutExpectation(tasks, body)),
+    rollouts,
     skippedFiles: run.skippedFiles,
     negativeTransfer: transfer.entries,
     negativeTransferCoverage: transfer.coverage,
   });
+  const replayed: Array<{ runner?: EvalRunner }> = [
+    ...rollouts,
+    ...transfer.entries,
+  ];
   if (options.routing) {
     if (!target) {
       attachRouting(report, tasks, [], "unavailable", 0);
@@ -304,8 +337,10 @@ async function evaluateMock(run: EvalRun): Promise<SkillUtilityReport> {
         tasks,
       );
       attachRouting(report, tasks, entries, status, catalog.length);
+      replayed.push(...entries);
     }
   }
+  warnOnChangedModel(replayed);
   return report;
 }
 

@@ -13,6 +13,7 @@ import {
 } from "./rollouts.js";
 import { scoreChecker } from "./scoring.js";
 import type {
+  EvalRunner,
   JudgeDispatchFn,
   LiveDispatchFn,
   NegativeTransfer,
@@ -94,7 +95,11 @@ export function discoverNeighborTasks(
   return crossDomain;
 }
 
-type NeighborScores = { scoreWithoutX: number; scoreWithX: number };
+type NeighborScores = {
+  scoreWithoutX: number;
+  scoreWithX: number;
+  runner?: EvalRunner;
+};
 
 /** Candidate recordings are separate from the neighbor's own evaluation. */
 export function negativeTransferRecordDir(
@@ -132,7 +137,7 @@ function scorePair(
     );
     if (!Number.isFinite(scoreWithoutX) || !Number.isFinite(scoreWithX))
       return null;
-    return { scoreWithoutX, scoreWithX };
+    return { scoreWithoutX, scoreWithX, runner: treatment.runner };
   } catch {
     console.warn(
       `[oma skill eval] neg-transfer: skipping neighbor task ${task.id}: missing or invalid checker score.`,
@@ -189,6 +194,7 @@ async function collectNeighborPair(
   dispatchFn: LiveDispatchFn,
   judgeDispatchFn: JudgeDispatchFn | undefined,
   candidateSkill: string,
+  runner: EvalRunner | undefined,
 ): Promise<{ scores: NeighborScores; rollouts: RolloutEntry[] } | null> {
   if (task.checker.type === "judge" && !judgeDispatchFn) {
     console.warn(
@@ -210,6 +216,7 @@ async function collectNeighborPair(
     candidateSkill,
     comparisonId,
     skillBodyHash: contentHash(body),
+    ...(runner ? { runner } : {}),
   }));
   const scores = scorePair(task, rollouts);
   return scores ? { scores, rollouts } : null;
@@ -224,6 +231,7 @@ export interface MeasureNegativeTransferOptions {
   body: string;
   dispatchFn?: LiveDispatchFn;
   judgeFn?: JudgeDispatchFn;
+  runner?: EvalRunner;
   record?: boolean;
 }
 
@@ -279,6 +287,7 @@ export async function measureNegativeTransfer(
         dispatchFn,
         judgeFn,
         skill,
+        options.runner,
       );
       scored = comparison?.scores ?? null;
       if (comparison && options.record)
@@ -293,6 +302,7 @@ export async function measureNegativeTransfer(
       taskId: task.id,
       candidateSkill: skill,
       skillBodyHash: contentHash(body),
+      ...(scored.runner ? { runner: scored.runner } : {}),
       delta: scored.scoreWithX - scored.scoreWithoutX,
     };
   };

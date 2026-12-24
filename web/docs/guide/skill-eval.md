@@ -25,7 +25,7 @@ Each arm is scored (0 = fail, 1 = pass) by the task's checker. The primary metri
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-A skill passes when `utilityLift ≥ 5%`. Below that threshold it is warned (marginal lift) or failed (no lift). At least 5 scoreable tasks are required for a verdict.
+A skill passes when `utilityLift ≥ 5%`, every arm ran at least twice (`--trials`), and the 95% interval of the lift stays above zero. A lift that misses one of these gets a warning, and no lift is a failure. At least 5 scoreable tasks are required for a verdict.
 
 ---
 
@@ -102,10 +102,12 @@ The live run prints a preview before dispatching. With these five fixtures it sh
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+One run per task is at most a `[WARN]`. Add `--trials 3` for a verdict that can pass.
 
 Next, read the result as described in [Reading the report](#reading-the-report).
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 Dispatches each arm read-only to the CLI of the `eval` agent role (see [Choose the evaluation model](#choose-the-evaluation-model)). Each task arm runs in its own temporary workspace, so files produced by one arm do not affect another. Process failures, API error envelopes, and judge failures exclude the entire paired comparison from scoring and recording; partial output is diagnostic data.
 
-Before dispatching, the command prints a cost preview listing the number of tasks, arm dispatches, judge dispatches, and the resolved vendor. Confirm with `y` or skip with `--yes`.
+Before dispatching, the command prints a cost preview listing the number of tasks, arm dispatches, judge dispatches, and the resolved vendor and model. Confirm with `y` or skip with `--yes`.
 
 The other controls are useful in CI and coverage investigations:
 
@@ -243,7 +245,7 @@ The other controls are useful in CI and coverage investigations:
 | --- | --- |
 | `--task-dir <path>` | Evaluate fixtures from a directory other than `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Cap the number of fixtures for a bounded live run. |
-| `--trials <n>` | Repeat every arm `n` times (1-10). The arm started first alternates between trials, per-task scores are averaged, and the report gains within-task variance. Neighbor tasks from `--neg-transfer` run once. |
+| `--trials <n>` | Repeat every arm `n` times (1-10). The arm started first alternates between trials, per-task scores are averaged, and the report gains within-task variance. Neighbor tasks from `--neg-transfer` run once. A `pass` needs at least 2. |
 | `--neg-transfer` | Measure the candidate skill on same-domain tasks belonging to other skills; off by default. |
 | `--routing` | Measure activation: for each task, ask which installed skill would be loaded given every skill's `description`. Live measures (one extra dispatch per task); mock replays a routing recording made under the same catalog. |
 | `--require-coverage` | Exit non-zero when fewer than five scoreable paired tasks remain, or a requested negative-transfer check is incomplete. |
@@ -310,6 +312,7 @@ Each entry carries provenance so a later replay can tell whether it still applie
 | `skillBodyHash` | `treatment` only | the SKILL.md body being evaluated |
 | `promptHash` | both arms | the fixture's current `prompt` |
 | `taskHash` | both arms | full task, effective checker/default judge rubric, and `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | both arms | the CLI and model of the `eval` role; a difference is reported, but the entry stays valid |
 | `trial` | both arms (`--trials` > 1) | pairs the baseline and treatment of one repetition; absent for a single trial |
 | `judgeResponse` | judge tasks | the judge's unwrapped verdict text (bounded), kept so a stored `score` can be audited |
 
@@ -336,7 +339,7 @@ After a successful live run, the report includes baseline and treatment counts, 
 
 ### Concurrency and dispatch timeouts
 
-Live arms, neighbor arms, judge calls, and routing probes run through a bounded pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial always run together in separate empty directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
+Live arms, neighbor arms, judge calls, and routing probes share one pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial start right after each other in separate empty directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
 
 
 Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the task is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the task. Raise the limit for fixtures that legitimately need long answers.
@@ -362,16 +365,18 @@ This measures the description against the catalog through the protected transpor
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -387,20 +392,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -409,9 +415,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` names the CLI and model behind the scored arms: the model that the vendor reported, else the configured one.
+
 `usage` sums what the vendor reported for the scored arms and, separately, for their judge calls: dispatch count, input and output tokens (including cache reads and writes), and cost in USD. `status` is `actual` when every dispatch reported usage, `partial` when some did not, and `unknown` when none did (a text-only transport such as Codex reports nothing). Recorded rollouts carry `usage` and `judgeUsage` per entry, so a mock replay reports the cost of the recording it reuses rather than zero.
 
-`repeatability` separates task-level variation from rerun variation. `liftCi95` is a paired 95% t-interval over the per-task lifts (null below two scored tasks). With `--trials` of two or more, `withinTaskStdDev` is the mean per-task standard deviation of the per-trial lift, and `status` is `stable` only when the interval excludes zero on the lift's side; otherwise it is `unstable` and a `pass` is downgraded to `warn`. A single-trial run reports `single-trial`: it can show lift, but it cannot show that the lift repeats.
+`repeatability` separates task-level variation from rerun variation. `liftCi95` is a paired 95% t-interval over the per-task lifts, weighted like the lift itself (null below two scored tasks). With `--trials` of two or more, `withinTaskStdDev` is the mean per-task standard deviation of the per-trial lift, and `status` is `stable` only when the interval excludes zero on the lift's side; otherwise it is `unstable`. A single-trial run reports `single-trial`: it can show lift, but it cannot show that the lift repeats. Only a `stable` lift can `pass`; any other is at most a `warn`.
 
 `ok` is `true` only when `coverage === "ok"`, `decision === "pass"`, and any requested negative-transfer check has sufficient coverage. The `isolation` field reports whether the
 baseline arm was genuinely run without the target skill (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest));
@@ -461,4 +469,5 @@ These messages come from `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Fewer than five tasks were scored after skips and exclusions. | Fix the warnings printed above it, then record again. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude model (see [Choose the evaluation model](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | An arm or judge call exceeded `OMA_SKILL_EVAL_TIMEOUT_MS`. | Raise `OMA_SKILL_EVAL_TIMEOUT_MS` for fixtures that need long answers. |
+| `[oma skill eval] recorded with <model>; the eval role now runs <model>.` | `agents.eval` or the preset changed after the recording. | Run `--live --record` again before you compare scores. |
 | `Choose either --live or --mock` | Both flags were passed. | Pass one of them. |

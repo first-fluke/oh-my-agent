@@ -25,7 +25,7 @@ description: "说明如何为 oma skill eval 编写评估任务 fixture、使用
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-`utilityLift ≥ 5%` 时技能通过。低于该阈值时会标记为警告（提升有限）或失败（没有提升）。得出结论至少需要 5 个可评分任务。
+当 `utilityLift ≥ 5%`、每个分支至少运行两次（`--trials`），且提升的 95% 区间高于零时，技能通过。缺少其中任何一项时标记为警告，没有提升则为失败。得出结论至少需要 5 个可评分任务。
 
 ---
 
@@ -102,10 +102,12 @@ oma skill eval --skill oma-scholar --json
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+每个任务只运行一次时，最多得到 `[WARN]`。要得到能够通过的结论，请加上 `--trials 3`。
 
 接下来，按照[阅读报告](#reading-the-report)中的说明解读结果。
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 以只读方式将每个分支调度到 `eval` 智能体角色的 CLI（参见[选择评估模型](#choose-the-evaluation-model)）。每个任务分支都在各自的临时工作区中运行，因此一个分支产生的文件不会影响另一个分支。进程失败、API 错误信封和 judge 失败会把整个成对比较排除在评分和记录之外；部分输出只是诊断数据。
 
-调度前，命令会打印成本预览，其中列出任务数、分支调度数、judge 调度数和解析出的供应商。使用 `y` 确认，或使用 `--yes` 跳过确认。
+调度前，命令会打印成本预览，其中列出任务数、分支调度数、judge 调度数，以及解析出的供应商和模型。使用 `y` 确认，或使用 `--yes` 跳过确认。
 
 以下控制项对 CI 和覆盖率调查有帮助：
 
@@ -243,7 +245,7 @@ oma skill eval --skill oma-scholar
 | --- | --- |
 | `--task-dir <path>` | 从 `.agents/eval/<skill>` 之外的目录评估 fixture。 |
 | `--max-tasks <n>` | 为有界实时运行限制 fixture 数量。 |
-| `--trials <n>` | 将每个分支重复 `n` 次（1 到 10）。先启动的分支在各次试验之间交替，每个任务的分数取平均，报告会增加任务内方差。`--neg-transfer` 的邻居任务只运行一次。 |
+| `--trials <n>` | 将每个分支重复 `n` 次（1 到 10）。先启动的分支在各次试验之间交替，每个任务的分数取平均，报告会增加任务内方差。`--neg-transfer` 的邻居任务只运行一次。`pass` 至少需要 2 次。 |
 | `--neg-transfer` | 在属于其他技能的同领域任务上测量候选技能，默认关闭。 |
 | `--routing` | 测量激活情况：对每个任务，根据每个技能的 `description` 询问会加载哪个已安装技能。live 会实际测量（每个任务多一次调度）；mock 会重放在同一技能目录下录制的路由记录。 |
 | `--require-coverage` | 可评分的成对任务少于五个，或所请求的负迁移检查不完整时，以非零状态退出。 |
@@ -308,6 +310,7 @@ judge 在全新的临时目录中运行，并禁用 AgentMemory。judge 使用�
 | `skillBodyHash` | 仅 `treatment` | 正在评估的 SKILL.md 正文 |
 | `promptHash` | 两个分支 | fixture 当前的 `prompt` |
 | `taskHash` | 两个分支 | 完整任务、实际生效的检查器/默认 judge rubric，以及 `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | 两个分支 | `eval` 角色的 CLI 和模型；有差异时会提示，但条目仍然有效 |
 | `trial` | 两个分支（`--trials` > 1） | 将同一次重复中的基线和处理分支配对；单次试验时不存在 |
 | `judgeResponse` | judge 任务 | judge 解包后的判定文本（有长度上限），保留它以便审计已存储的 `score` |
 
@@ -331,7 +334,7 @@ oma skill eval --skill oma-scholar --live --record --yes
 
 ### 并发与调度超时 {#concurrency-and-dispatch-timeouts}
 
-实时分支、邻居分支、judge 调用和路由探测通过一个最多包含 `OMA_SKILL_EVAL_CONCURRENCY` 个子进程的有界池运行（默认 4，最多 16）。一次试验的两个分支总是一起在各自独立的空目录中运行，先启动的分支在各次试验之间交替，结果保持任务顺序，因此记录和分数与串行运行相同。将该变量设为 1 即可串行执行。
+实时分支、邻居分支、judge 调用和路由探测共用一个最多包含 `OMA_SKILL_EVAL_CONCURRENCY` 个子进程的池（默认 4，最多 16）。一次试验的两个分支在各自独立的空目录中先后紧接着启动，先启动的分支在各次试验之间交替，结果保持任务顺序，因此记录和分数与串行运行相同。将该变量设为 1 即可串行执行。
 
 每个实时分支和 judge 调用会在 `OMA_SKILL_EVAL_TIMEOUT_MS`（默认 180000）到期后被终止。超时的调度会先重试一次，之后才把任务排除出报告，因为一次缓慢的响应是传输失败，而不是答案；第二次超时会排除该任务。如果 fixture 确实需要长答案，请调高该限制。
 
@@ -356,16 +359,18 @@ JSON 报告带有 `routing`，其中包含 `status`、各项计数、`activation
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -381,20 +386,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -403,9 +409,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` 给出已评分分支所用的 CLI 和模型：采用供应商报告的模型，没有报告时采用配置的模型。
+
 `usage` 汇总供应商为已评分分支报告的用量，并单独汇总其 judge 调用的用量：调度次数、输入和输出 token（包括缓存读取和写入），以及以美元计的费用。每次调度都报告了用量时，`status` 为 `actual`；部分调度没有报告时为 `partial`；全都没有报告时为 `unknown`（Codex 这类纯文本传输不会报告任何内容）。已记录的 rollout 在每个条目中都带有 `usage` 和 `judgeUsage`，因此 mock 重放报告的是它所复用记录的费用，而不是零。
 
-`repeatability` 把任务层面的差异与重跑差异区分开。`liftCi95` 是对各任务提升值做的成对 95% t 区间（已评分任务少于两个时为 null）。`--trials` 为 2 或更大时，`withinTaskStdDev` 是各任务的试验间提升值标准差的平均值，并且只有当区间在提升值所在一侧排除零时，`status` 才为 `stable`；否则为 `unstable`，`pass` 会被降级为 `warn`。单次试验的运行会报告 `single-trial`：它可以显示提升，但不能证明这种提升可以重复出现。
+`repeatability` 把任务层面的差异与重跑差异区分开。`liftCi95` 是对各任务提升值做的成对 95% t 区间，权重与提升值本身相同（已评分任务少于两个时为 null）。`--trials` 为 2 或更大时，`withinTaskStdDev` 是各任务的试验间提升值标准差的平均值，并且只有当区间在提升值所在一侧排除零时，`status` 才为 `stable`；否则为 `unstable`。单次试验的运行会报告 `single-trial`：它可以显示提升，但不能证明这种提升可以重复出现。只有 `stable` 的提升才能 `pass`，其余最多为 `warn`。
 
 只有当 `coverage === "ok"`、`decision === "pass"`，并且所请求的任何负迁移检查都有足够覆盖时，`ok` 才为 `true`。`isolation` 字段报告基线分支是否确实在没有目标技能的情况下运行（请参阅[技能隔离](#skill-isolation-keeping-the-baseline-honest)）；在 `--mock` 模式下，`isolation` 为 `"n/a"`。
 
@@ -453,4 +461,5 @@ mock 的确定性来自于：在 `--live --record` 期间将 judge 的二元判�
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 经过跳过和排除后，已评分任务少于五个。 | 修复其上方打印的警告，然后重新记录。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 角色解析到了没有受保护配置档的供应商。 | 将 `agents.eval` 设置为 Claude 模型（参见[选择评估模型](#choose-the-evaluation-model)）。 |
 | `[oma skill eval] dispatch timed out after <N>s.` | 某个分支或 judge 调用超过了 `OMA_SKILL_EVAL_TIMEOUT_MS`。 | 对需要长答案的 fixture，调高 `OMA_SKILL_EVAL_TIMEOUT_MS`。 |
+| `[oma skill eval] recorded with <模型>; the eval role now runs <模型>.` | 记录之后更改了 `agents.eval` 或预设。 | 比较分数之前，重新运行 `--live --record`。 |
 | `Choose either --live or --mock` | 同时传入了两个标志。 | 只传入其中一个。 |

@@ -1,0 +1,113 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runSkillsEval } from "../eval.js";
+import { resolveEvalRunner } from "./dispatch.js";
+import { MIN_TASKS, type SkillsEvalOptions } from "./types.js";
+
+vi.mock("./dispatch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dispatch.js")>()),
+  resolveEvalRunner: vi.fn(),
+}));
+
+describe("runSkillsEval — live runs", () => {
+  let root: string;
+  let options: SkillsEvalOptions;
+  let report: ReturnType<typeof vi.spyOn>;
+  let notes: ReturnType<typeof vi.spyOn>;
+  let warnings: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.mocked(resolveEvalRunner).mockReturnValue({
+      vendor: "claude",
+      model: "model-a",
+    });
+    report = vi.spyOn(console, "log").mockImplementation(() => {});
+    notes = vi.spyOn(console, "error").mockImplementation(() => {});
+    warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    root = mkdtempSync(join(tmpdir(), "oma-live-run-"));
+    const taskDir = join(root, ".agents", "eval", "oma-test");
+    mkdirSync(taskDir, { recursive: true });
+    for (let index = 0; index < MIN_TASKS; index += 1) {
+      const task = {
+        id: `task-${index}`,
+        skill: "oma-test",
+        domain: "test",
+        prompt: `Task ${index}`,
+        checker: { type: "judge" },
+        weight: 1,
+      };
+      // JSON is YAML.
+      writeFileSync(join(taskDir, `${task.id}.yaml`), JSON.stringify(task));
+    }
+    options = {
+      skill: "oma-test",
+      taskDir,
+      _workspace: root,
+      _liveDispatchFn: (arm) => arm,
+      _judgeDispatchFn: (prompt) =>
+        prompt.includes("\ntreatment\n") ? "PASS" : "FAIL",
+    };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const printedModels = () =>
+    (JSON.parse(String(report.mock.lastCall?.[0])) as { models?: string[] })
+      .models;
+
+  it("shows and records the model, and says when a replay used another one", async () => {
+    await runSkillsEval(true, {
+      ...options,
+      live: true,
+      record: true,
+      yes: true,
+      trials: 2,
+    });
+    expect(notes.mock.calls.flat()).toContain(
+      "  vendor/model: claude / model-a",
+    );
+    expect(printedModels()).toEqual(["claude / model-a"]);
+
+    await runSkillsEval(true, options);
+    expect(printedModels()).toEqual(["claude / model-a"]);
+    expect(warnings).not.toHaveBeenCalled();
+
+    vi.mocked(resolveEvalRunner).mockReturnValue({
+      vendor: "claude",
+      model: "model-b",
+    });
+    await runSkillsEval(true, options);
+    expect(printedModels()).toEqual(["claude / model-a"]);
+    expect(String(warnings.mock.lastCall?.[0])).toContain(
+      "recorded with claude / model-a; the eval role now runs claude / model-b",
+    );
+  });
+
+  it("starts no more models at a time than OMA_SKILL_EVAL_CONCURRENCY says", async () => {
+    vi.stubEnv("OMA_SKILL_EVAL_CONCURRENCY", "3");
+    let running = 0;
+    let most = 0;
+    const slowly = async <T>(answer: T): Promise<T> => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setImmediate(resolve));
+      running -= 1;
+      return answer;
+    };
+    const { _liveDispatchFn: live, _judgeDispatchFn: judge } = options;
+    await runSkillsEval(true, {
+      ...options,
+      live: true,
+      yes: true,
+      _liveDispatchFn: async (...args) => slowly((await live?.(...args)) ?? ""),
+      _judgeDispatchFn: async (prompt) => slowly((await judge?.(prompt)) ?? ""),
+    });
+    expect(most).toBe(3);
+  });
+});

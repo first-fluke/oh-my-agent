@@ -86,6 +86,25 @@ function resolveConfiguredPlan(
   return null;
 }
 
+/**
+ * The model that `planDispatch` passes to the CLI for an agent, or undefined
+ * when the CLI picks its own.
+ */
+export function plannedModel(
+  agentId: string,
+  targetVendor: string,
+  vendorConfig: VendorConfig,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const plan = resolveConfiguredPlan(
+    agentId,
+    targetVendor,
+    detectRuntimeVendor(env),
+    env,
+  );
+  return plan ? planModel(plan) : vendorConfig.default_model;
+}
+
 export interface PlanDispatchOptions extends InvocationOptions {
   /** Launch with this model, spelled as the target CLI expects it. Replaces the
    * configured per-agent plan, so its effort and provider route do not apply. */

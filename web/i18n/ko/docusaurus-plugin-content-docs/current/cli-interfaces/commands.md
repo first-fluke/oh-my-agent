@@ -1870,8 +1870,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | 판정 | 조건 |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | 2회 이상 시행에서 `utilityLift ≥ 5%`이고, 95% 구간이 0보다 위 |
+| `warn` | `utilityLift > 0%`이지만 `pass`에는 모자람 |
 | `fail` | `utilityLift ≤ 0%` (종료 코드 1) |
 | `insufficient` | 채점 가능한 태스크가 5개 미만 (`--require-coverage`일 때만 종료 코드 1) |
 

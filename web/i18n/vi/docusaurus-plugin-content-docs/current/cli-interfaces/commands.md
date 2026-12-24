@@ -1924,8 +1924,8 @@ Với mỗi task fixture trong `.agents/eval/<skill>/`:
 
 | Quyết định | Điều kiện |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` với ít nhất 2 trial, và khoảng 95% nằm trên 0 |
+| `warn` | `utilityLift > 0%` nhưng chưa đủ để `pass` |
 | `fail` | `utilityLift ≤ 0%` (mã thoát 1) |
 | `insufficient` | Ít hơn 5 task có thể chấm điểm (mã thoát 1 chỉ khi có `--require-coverage`) |
 

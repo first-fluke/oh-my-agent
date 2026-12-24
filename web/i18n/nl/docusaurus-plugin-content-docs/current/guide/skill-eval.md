@@ -25,7 +25,7 @@ Elke arm krijgt een score (0 = mislukt, 1 = geslaagd) van de checker van de taak
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Een skill slaagt wanneer `utilityLift ≥ 5%`. Onder die drempel krijgt de skill een waarschuwing (marginale lift) of faalt die (geen lift). Voor een beslissing zijn minstens 5 scorebare taken nodig.
+Een skill slaagt wanneer `utilityLift ≥ 5%`, elke arm minstens twee keer is uitgevoerd (`--trials`) en het 95%-interval van de lift boven nul blijft. Ontbreekt een van deze, dan krijgt de skill een waarschuwing; zonder lift faalt die. Voor een beslissing zijn minstens 5 scorebare taken nodig.
 
 ---
 
@@ -102,10 +102,12 @@ De live run print vóór het dispatchen een preview. Met deze vijf fixtures toon
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Eén run per taak levert hoogstens `[WARN]` op. Voeg `--trials 3` toe voor een oordeel dat kan slagen.
 
 Lees het resultaat bij [Het rapport lezen](#reading-the-report).
 
@@ -233,7 +235,7 @@ oma skill eval --skill oma-scholar
 
 Dispatcht elke arm read-only naar de CLI van de agentrol `eval` (zie [Het evaluatiemodel kiezen](#choose-the-evaluation-model)). Elke taakarm draait in een eigen tijdelijke workspace, zodat bestanden die door de ene arm worden geproduceerd, geen invloed hebben op een andere. Procesfouten, API-foutenveloppen en judge-fouten sluiten de volledige gepaarde vergelijking uit van scoring en vastlegging; gedeeltelijke uitvoer is diagnostische data.
 
-Voor dispatchen print het commando een kostenpreview met het aantal taken, arm-dispatches, judge-dispatches en de opgeloste vendor. Bevestig met `y` of sla de bevestiging over met `--yes`.
+Voor dispatchen print het commando een kostenpreview met het aantal taken, arm-dispatches, judge-dispatches en de opgeloste vendor en het model. Bevestig met `y` of sla de bevestiging over met `--yes`.
 
 De volgende controles zijn ook nuttig in CI en bij onderzoeken naar dekking:
 
@@ -241,7 +243,7 @@ De volgende controles zijn ook nuttig in CI en bij onderzoeken naar dekking:
 | --- | --- |
 | `--task-dir <path>` | Evalueer fixtures uit een andere map dan `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Beperk het aantal fixtures voor een begrensde live run. |
-| `--trials <n>` | Herhaal elke arm `n` keer (1-10). De arm die als eerste start, wisselt per proef af, scores per taak worden gemiddeld en het rapport krijgt variantie binnen taken. Buurtaken van `--neg-transfer` draaien één keer. |
+| `--trials <n>` | Herhaal elke arm `n` keer (1-10). De arm die als eerste start, wisselt per proef af, scores per taak worden gemiddeld en het rapport krijgt variantie binnen taken. Buurtaken van `--neg-transfer` draaien één keer. Voor een `pass` zijn er minstens 2 nodig. |
 | `--neg-transfer` | Meet de kandidaat-skill op taken uit hetzelfde domein die bij andere skills horen; standaard uitgeschakeld. |
 | `--routing` | Meet activering: vraag voor elke taak welke geïnstalleerde skill zou worden geladen, gegeven de `description` van elke skill. Live meet (één extra dispatch per taak); mock speelt een routingopname af die onder dezelfde catalogus is gemaakt. |
 | `--require-coverage` | Eindig met een niet-nul exitcode wanneer minder dan vijf scorebare gepaarde taken overblijven of een gevraagde negative-transfercontrole onvolledig is. |
@@ -306,6 +308,7 @@ Elke invoer bevat provenance, zodat een latere replay kan bepalen of die nog van
 | `skillBodyHash` | alleen `treatment` | de SKILL.md-body die wordt geëvalueerd |
 | `promptHash` | beide armen | de huidige `prompt` van de fixture |
 | `taskHash` | beide armen | volledige taak, effectieve checker/standaard-judge-rubric en `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | beide armen | de CLI en het model van de rol `eval`; een verschil wordt gemeld, maar de invoer blijft geldig |
 | `trial` | beide armen (`--trials` > 1) | koppelt de baseline en behandeling van één herhaling; afwezig bij één enkele proef |
 | `judgeResponse` | judge-taken | de uitgepakte oordeeltekst van de judge (begrensd), bewaard zodat een opgeslagen `score` kan worden geauditeerd |
 
@@ -329,7 +332,7 @@ Na een geslaagde live run bevat het rapport baseline- en behandelingsaantallen, 
 
 ### Gelijktijdigheid en time-outs van dispatches {#concurrency-and-dispatch-timeouts}
 
-Live-armen, buurarmen, judge-aanroepen en routingprobes draaien via een begrensde pool van `OMA_SKILL_EVAL_CONCURRENCY` subprocessen (standaard 4, maximaal 16). De twee armen van een proef draaien altijd samen in aparte lege mappen, waarbij de arm die als eerste start per proef afwisselt, en de resultaten behouden de taakvolgorde, zodat opnames en scores gelijk zijn aan die van een seriële run. Stel de variabele in op 1 om te serialiseren.
+Live-armen, buurarmen, judge-aanroepen en routingprobes delen één pool van `OMA_SKILL_EVAL_CONCURRENCY` subprocessen (standaard 4, maximaal 16). De twee armen van een proef starten vlak na elkaar in aparte lege mappen, waarbij de arm die als eerste start per proef afwisselt, en de resultaten behouden de taakvolgorde, zodat opnames en scores gelijk zijn aan die van een seriële run. Stel de variabele in op 1 om te serialiseren.
 
 Elke live-arm en judge-aanroep wordt afgebroken na `OMA_SKILL_EVAL_TIMEOUT_MS` (standaard 180000). Een dispatch met een time-out wordt één keer opnieuw geprobeerd voordat de taak uit het rapport wordt uitgesloten, omdat één trage reactie een transportfout is en geen antwoord; een tweede time-out sluit de taak uit. Verhoog de limiet voor fixtures die legitiem lange antwoorden nodig hebben.
 
@@ -354,16 +357,18 @@ Dit meet de beschrijving ten opzichte van de catalogus via het beschermde transp
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -379,20 +384,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -401,9 +407,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` noemt de CLI en het model van de gescoorde armen: het model dat de vendor rapporteerde, anders het geconfigureerde.
+
 `usage` telt op wat de vendor heeft gerapporteerd voor de gescoorde armen en, afzonderlijk, voor hun judge-aanroepen: aantal dispatches, invoer- en uitvoertokens (inclusief cachelezingen en cacheschrijfacties) en kosten in USD. `status` is `actual` wanneer elke dispatch verbruik heeft gerapporteerd, `partial` wanneer sommige dat niet deden en `unknown` wanneer geen enkele dat deed (een transport met alleen tekst, zoals Codex, rapporteert niets). Vastgelegde rollouts bevatten per invoer `usage` en `judgeUsage`, zodat een mock-replay de kosten rapporteert van de opname die hij hergebruikt in plaats van nul.
 
-`repeatability` scheidt variatie tussen taken van variatie tussen herhaalde runs. `liftCi95` is een gepaard 95%-t-interval over de lifts per taak (`null` bij minder dan twee gescoorde taken). Met `--trials` van twee of meer is `withinTaskStdDev` de gemiddelde standaarddeviatie per taak van de lift per proef en is `status` alleen `stable` wanneer het interval nul uitsluit aan de kant van de lift; anders is het `unstable` en wordt een `pass` verlaagd naar `warn`. Een run met één proef rapporteert `single-trial`: die kan lift tonen, maar niet aantonen dat de lift zich herhaalt.
+`repeatability` scheidt variatie tussen taken van variatie tussen herhaalde runs. `liftCi95` is een gepaard 95%-t-interval over de lifts per taak, gewogen zoals de lift zelf (`null` bij minder dan twee gescoorde taken). Met `--trials` van twee of meer is `withinTaskStdDev` de gemiddelde standaarddeviatie per taak van de lift per proef en is `status` alleen `stable` wanneer het interval nul uitsluit aan de kant van de lift; anders is het `unstable`. Een run met één proef rapporteert `single-trial`: die kan lift tonen, maar niet aantonen dat de lift zich herhaalt. Alleen een lift met `stable` kan `pass` opleveren; elke andere hoogstens `warn`.
 
 `ok` is alleen `true` wanneer `coverage === "ok"`, `decision === "pass"` en een eventueel gevraagde negative-transfercontrole voldoende dekking heeft. Het veld `isolation` meldt of de baseline-arm werkelijk zonder de doel-skill draaide (zie [Skillisolatie](#skill-isolation-keeping-the-baseline-honest)); in `--mock`-modus is `isolation` `"n/a"`.
 
@@ -451,4 +459,5 @@ Deze meldingen komen van `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Na overslaan en uitsluitingen zijn minder dan vijf taken gescoord. | Los de waarschuwingen op die erboven worden geprint en neem daarna opnieuw op. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | De rol `eval` wordt opgelost naar een vendor zonder beschermd profiel. | Stel `agents.eval` in op een Claude-model (zie [Het evaluatiemodel kiezen](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Een arm- of judge-aanroep overschreed `OMA_SKILL_EVAL_TIMEOUT_MS`. | Verhoog `OMA_SKILL_EVAL_TIMEOUT_MS` voor fixtures die lange antwoorden nodig hebben. |
+| `[oma skill eval] recorded with <model>; the eval role now runs <model>.` | `agents.eval` of de preset is na de opname gewijzigd. | Voer `--live --record` opnieuw uit voordat je scores vergelijkt. |
 | `Choose either --live or --mock` | Beide vlaggen zijn meegegeven. | Geef er één mee. |

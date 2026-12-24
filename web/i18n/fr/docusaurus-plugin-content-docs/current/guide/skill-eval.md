@@ -25,7 +25,7 @@ Chaque bras reçoit un score (0 = échec, 1 = réussite) par le vérificateur de
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Une compétence réussit lorsque `utilityLift ≥ 5%`. En dessous de ce seuil, elle reçoit un avertissement (gain marginal) ou échoue (aucun gain). Au moins 5 tâches évaluables sont requises pour rendre un verdict.
+Une compétence réussit lorsque `utilityLift ≥ 5%`, que chaque bras a été exécuté au moins deux fois (`--trials`) et que l’intervalle à 95 % du gain reste au-dessus de zéro. S’il manque l’une de ces conditions, elle reçoit un avertissement ; sans gain, elle échoue. Au moins 5 tâches évaluables sont requises pour rendre un verdict.
 
 ---
 
@@ -102,10 +102,12 @@ L’exécution live affiche un aperçu avant la répartition. Avec ces cinq fixt
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Une seule exécution par tâche donne au mieux `[WARN]`. Ajoutez `--trials 3` pour un verdict qui peut réussir.
 
 Lisez ensuite le résultat comme décrit dans [Lire le rapport](#reading-the-report). Les sections suivantes constituent la documentation de référence.
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 Répartit chaque bras en lecture seule vers la CLI du rôle d’agent `eval` (voir [Choisir le modèle d’évaluation](#choose-the-evaluation-model)). Chaque bras de tâche s’exécute dans son propre espace de travail temporaire, de sorte que les fichiers produits par un bras n’affectent pas un autre. Les échecs de processus, les enveloppes d’erreur d’API et les échecs du juge excluent toute la comparaison appariée du scoring et de l’enregistrement ; la sortie partielle est une donnée de diagnostic.
 
-Avant la répartition, la commande affiche un aperçu du coût indiquant le nombre de tâches, de répartitions de bras, de répartitions de juges et le fournisseur résolu. Confirmez avec `y` ou passez outre avec `--yes`.
+Avant la répartition, la commande affiche un aperçu du coût indiquant le nombre de tâches, de répartitions de bras, de répartitions de juges, ainsi que le fournisseur et le modèle résolus. Confirmez avec `y` ou passez outre avec `--yes`.
 
 Les autres contrôles sont utiles dans la CI et pour les analyses de couverture :
 
@@ -243,7 +245,7 @@ Les autres contrôles sont utiles dans la CI et pour les analyses de couverture 
 | --- | --- |
 | `--task-dir <path>` | Évalue les fixtures depuis un répertoire autre que `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Limite le nombre de fixtures pour une exécution live bornée. |
-| `--trials <n>` | Répète chaque bras `n` fois (1 à 10). Le bras démarré en premier alterne entre les essais, les scores par tâche sont moyennés et le rapport ajoute la variance intra-tâche. Les tâches voisines de `--neg-transfer` ne s’exécutent qu’une fois. |
+| `--trials <n>` | Répète chaque bras `n` fois (1 à 10). Le bras démarré en premier alterne entre les essais, les scores par tâche sont moyennés et le rapport ajoute la variance intra-tâche. Les tâches voisines de `--neg-transfer` ne s’exécutent qu’une fois. Un `pass` en demande au moins 2. |
 | `--neg-transfer` | Mesure la compétence candidate sur des tâches du même domaine appartenant à d’autres compétences ; désactivé par défaut. |
 | `--routing` | Mesure l’activation : pour chaque tâche, demande quelle compétence installée serait chargée d’après la `description` de chaque compétence. En live, mesure (une répartition supplémentaire par tâche) ; en mock, rejoue un enregistrement d’acheminement réalisé avec le même catalogue. |
 | `--require-coverage` | Retourne un code non nul lorsqu’il reste moins de cinq tâches appariées évaluables, ou lorsqu’une vérification demandée du transfert négatif est incomplète. |
@@ -308,6 +310,7 @@ Chaque entrée porte une provenance pour qu’une reprise ultérieure puisse dé
 | `skillBodyHash` | `treatment` uniquement | le corps SKILL.md évalué |
 | `promptHash` | les deux bras | le `prompt` courant de la fixture |
 | `taskHash` | les deux bras | la tâche complète, le vérificateur effectif ou la grille de juge par défaut, et `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | les deux bras | la CLI et le modèle du rôle `eval` ; une différence est signalée, mais l’entrée reste valable |
 | `trial` | les deux bras (`--trials` > 1) | apparie la référence et le traitement d’une même répétition ; absent pour un essai unique |
 | `judgeResponse` | tâches judge | le texte du verdict du juge, extrait de l’enveloppe (borné), conservé afin qu’un `score` stocké puisse être audité |
 
@@ -331,7 +334,7 @@ Après une exécution live réussie, le rapport contient les comptes de référe
 
 ### Concurrence et délais d’expiration des répartitions
 
-Les bras live, les bras de tâches voisines, les appels de juge et les sondes d’acheminement passent par un pool borné de sous-processus dont la taille est fixée par `OMA_SKILL_EVAL_CONCURRENCY` (4 par défaut, 16 au maximum). Les deux bras d’un essai s’exécutent toujours ensemble dans des répertoires vides distincts, le bras démarré en premier alternant entre les essais, et les résultats conservent l’ordre des tâches ; les enregistrements et les scores sont donc identiques à ceux d’une exécution en série. Définissez la variable à 1 pour exécuter en série.
+Les bras live, les bras de tâches voisines, les appels de juge et les sondes d’acheminement partagent un même pool de sous-processus dont la taille est fixée par `OMA_SKILL_EVAL_CONCURRENCY` (4 par défaut, 16 au maximum). Les deux bras d’un essai démarrent l’un à la suite de l’autre dans des répertoires vides distincts, le bras démarré en premier alternant entre les essais, et les résultats conservent l’ordre des tâches ; les enregistrements et les scores sont donc identiques à ceux d’une exécution en série. Définissez la variable à 1 pour exécuter en série.
 
 Chaque bras live et chaque appel de juge est arrêté de force après `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 par défaut). Une répartition ayant dépassé son délai est relancée une fois avant que la tâche soit exclue du rapport, car une réponse lente est une défaillance de transport plutôt qu’une réponse ; un second dépassement exclut la tâche. Augmentez la limite pour les fixtures qui nécessitent légitimement de longues réponses.
 
@@ -356,16 +359,18 @@ Cela mesure la description par rapport au catalogue via le transport protégé. 
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -381,20 +386,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -403,9 +409,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` nomme la CLI et le modèle des bras notés : le modèle que le fournisseur a rapporté, sinon celui de la configuration.
+
 `usage` additionne ce que le fournisseur a rapporté pour les bras notés et, séparément, pour leurs appels de juge : nombre de répartitions, tokens d’entrée et de sortie (lectures et écritures de cache comprises) et coût en USD. `status` vaut `actual` lorsque chaque répartition a rapporté sa consommation, `partial` lorsque certaines ne l’ont pas fait, et `unknown` lorsqu’aucune ne l’a fait (un transport texte seul tel que Codex ne rapporte rien). Les rollouts enregistrés portent `usage` et `judgeUsage` par entrée ; un rejeu mock rapporte donc le coût de l’enregistrement qu’il réutilise plutôt que zéro.
 
-`repeatability` sépare la variation entre tâches de la variation d’une nouvelle exécution à l’autre. `liftCi95` est un intervalle t apparié à 95 % sur les lifts par tâche (null en dessous de deux tâches notées). Avec `--trials` égal ou supérieur à deux, `withinTaskStdDev` est l’écart-type moyen par tâche du lift par essai, et `status` vaut `stable` uniquement lorsque l’intervalle exclut zéro du côté du lift ; sinon il vaut `unstable` et un `pass` est rétrogradé en `warn`. Une exécution à essai unique rapporte `single-trial` : elle peut montrer un lift, mais pas que ce lift se reproduit.
+`repeatability` sépare la variation entre tâches de la variation d’une nouvelle exécution à l’autre. `liftCi95` est un intervalle t apparié à 95 % sur les lifts par tâche, pondéré comme le lift lui-même (null en dessous de deux tâches notées). Avec `--trials` égal ou supérieur à deux, `withinTaskStdDev` est l’écart-type moyen par tâche du lift par essai, et `status` vaut `stable` uniquement lorsque l’intervalle exclut zéro du côté du lift ; sinon il vaut `unstable`. Une exécution à essai unique rapporte `single-trial` : elle peut montrer un lift, mais pas que ce lift se reproduit. Seul un lift `stable` peut donner `pass` ; tout autre donne au mieux `warn`.
 
 `ok` vaut `true` uniquement lorsque `coverage === "ok"`, `decision === "pass"` et que toute vérification demandée du transfert négatif a une couverture suffisante. Le champ `isolation` indique si le bras de référence a réellement été exécuté sans la compétence cible (voir [Isolation de la compétence](#skill-isolation-keeping-the-baseline-honest)) ; `isolation` vaut `"n/a"` en mode `--mock`.
 
@@ -453,4 +461,5 @@ Ces messages proviennent de `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Moins de cinq tâches ont été notées après les omissions et exclusions. | Corrigez les avertissements affichés au-dessus, puis enregistrez à nouveau. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Le rôle `eval` se résout vers un fournisseur sans profil protégé. | Définissez `agents.eval` sur un modèle Claude (voir [Choisir le modèle d’évaluation](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Un bras ou un appel de juge a dépassé `OMA_SKILL_EVAL_TIMEOUT_MS`. | Augmentez `OMA_SKILL_EVAL_TIMEOUT_MS` pour les fixtures qui nécessitent de longues réponses. |
+| `[oma skill eval] recorded with <modèle>; the eval role now runs <modèle>.` | `agents.eval` ou le preset a changé depuis l’enregistrement. | Relancez `--live --record` avant de comparer des scores. |
 | `Choose either --live or --mock` | Les deux options ont été passées. | Passez l’une des deux. |

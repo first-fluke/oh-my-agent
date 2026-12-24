@@ -12,7 +12,7 @@ import { parseFrontmatter } from "../../../utils/frontmatter.js";
 import { evalConcurrency } from "./concurrency.js";
 import { awaitDispatchResult, unwrapVendorEnvelope } from "./envelope.js";
 import { contentHash, taskFixtureHash, taskSetHash } from "./rollouts.js";
-import type { LiveDispatchFn, TaskFixture } from "./types.js";
+import type { EvalRunner, LiveDispatchFn, TaskFixture } from "./types.js";
 
 /**
  * Routing measurement (activation).
@@ -42,6 +42,7 @@ export interface RoutingEntry {
   outcome: RoutingOutcome;
   promptHash: string;
   taskHash: string;
+  runner?: EvalRunner;
 }
 
 export interface SkillRoutingSummary {
@@ -146,7 +147,7 @@ export async function measureRouting(args: {
     args.tasks,
     async (task, index): Promise<RoutingEntry | null> => {
       const prompt = buildRoutingPrompt(args.catalog, task.prompt);
-      const dir = join(args.workspace, `routing-${index}`);
+      const dir = join(args.workspace, `work-${index}`);
       mkdirSync(dir, { recursive: true });
       let output: string;
       try {

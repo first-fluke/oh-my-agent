@@ -1,5 +1,6 @@
 import {
   type DispatchUsage,
+  modelLabel,
   sumUsage,
   UNKNOWN_USAGE,
   unwrapVendorEnvelope,
@@ -112,15 +113,24 @@ function sampleStdDev(values: number[]): number {
   return Math.sqrt(variance);
 }
 
-/** Paired 95% t-interval over per-task lifts; null below two tasks. */
+/**
+ * Paired 95% t-interval over per-task lifts, weighted like the lift itself, so
+ * that the lift is its center. Null below two tasks or without any weight.
+ */
 export function pairedLiftInterval(
   lifts: number[],
+  weights: number[] = lifts.map(() => 1),
 ): { lower: number; upper: number } | null {
   const n = lifts.length;
-  if (n < 2) return null;
-  const mean = lifts.reduce((s, v) => s + v, 0) / n;
-  const halfWidth =
-    ((T_975[n - 2] ?? 1.96) * sampleStdDev(lifts)) / Math.sqrt(n);
+  const totalWeight = weights.reduce((s, w) => s + w, 0);
+  if (n < 2 || totalWeight === 0) return null;
+  const mean = weightedMean(lifts, weights);
+  const squares = lifts.reduce(
+    (s, v, i) => s + ((weights[i] ?? 1) * (v - mean)) ** 2,
+    0,
+  );
+  const standardError = Math.sqrt((squares * n) / (n - 1)) / totalWeight;
+  const halfWidth = (T_975[n - 2] ?? 1.96) * standardError;
   return { lower: mean - halfWidth, upper: mean + halfWidth };
 }
 
@@ -226,6 +236,7 @@ export function computeUtility(
   let commonTrials = Number.POSITIVE_INFINITY;
   const armUsage: DispatchUsage[] = [];
   const judgeUsage: DispatchUsage[] = [];
+  const models = new Set<string>();
 
   const scoreEntry = (
     task: TaskFixture,
@@ -286,6 +297,8 @@ export function computeUtility(
         armUsage.push(entry.usage ?? UNKNOWN_USAGE);
         if (task.checker.type === "judge")
           judgeUsage.push(entry.judgeUsage ?? UNKNOWN_USAGE);
+        const model = modelLabel(entry.runner, entry.usage?.model);
+        if (model) models.add(model);
       }
     }
     if (verdictMissing) {
@@ -354,10 +367,10 @@ export function computeUtility(
     decision = "warn";
   }
 
-  // Repeatability: a single lucky run is not a repeatable improvement. With
-  // repeated trials, a pass requires the paired interval to exclude zero.
+  // Repeatability: a single lucky run is not a repeatable improvement. A pass
+  // requires repeated trials and a paired interval that excludes zero.
   const trials = Number.isFinite(commonTrials) ? commonTrials : 0;
-  const liftCi95 = pairedLiftInterval(liftValues);
+  const liftCi95 = pairedLiftInterval(liftValues, taskWeights);
   const withinTaskStdDev =
     withinTaskStdDevs.length > 0
       ? withinTaskStdDevs.reduce((s, v) => s + v, 0) / withinTaskStdDevs.length
@@ -374,7 +387,7 @@ export function computeUtility(
           ? "stable"
           : "unstable",
   };
-  if (repeatability.status === "unstable" && decision === "pass") {
+  if (repeatability.status !== "stable" && decision === "pass") {
     decision = "warn";
   }
   const usage = { ...sumUsage(armUsage), judge: sumUsage(judgeUsage) };
@@ -389,6 +402,7 @@ export function computeUtility(
     utilityStdDev,
     repeatability,
     usage,
+    ...(models.size > 0 ? { models: [...models] } : {}),
     findings,
     negativeTransfer: negativeTransferInput,
     negativeTransferCoverage: options.negativeTransferCoverage,

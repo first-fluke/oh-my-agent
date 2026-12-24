@@ -9,7 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildExternalInvocation } from "./runtime-dispatch/invocations.js";
-import { detectRuntimeVendor, planDispatch } from "./runtime-dispatch.js";
+import {
+  detectRuntimeVendor,
+  planDispatch,
+  plannedModel,
+} from "./runtime-dispatch.js";
 
 /** The agy argv an ACP-driver invocation carries (`… agent:acp <agy> …`). */
 function agyArgv(args: string[]): string[] {
@@ -572,23 +576,28 @@ describe("planDispatch — plan integration (T10b)", () => {
       "language: en\nmodel_preset: auto\nagents:\n  backend:\n    model: anthropic/claude-opus-9-9\n",
     );
 
+    const vendorConfig = {
+      ...minimalVendorConfig,
+      model_flag: "--model",
+      default_model: "sonnet",
+    };
+    const env = { CLAUDECODE: "1" };
     const { invocation } = planDispatch(
       "backend",
       "claude",
-      {
-        ...minimalVendorConfig,
-        model_flag: "--model",
-        default_model: "sonnet",
-      },
+      vendorConfig,
       "-p",
       "hi",
-      { CLAUDECODE: "1" },
+      env,
     );
 
     expect(invocation.args[invocation.args.indexOf("--model") + 1]).toBe(
       "claude-opus-9-9",
     );
     expect(invocation.args).not.toContain("sonnet");
+    expect(plannedModel("backend", "claude", vendorConfig, env)).toBe(
+      "claude-opus-9-9",
+    );
   });
 
   it("refuses an unknown model of the target CLI instead of running another one", () => {

@@ -1920,8 +1920,8 @@ Voor elke taakfixture in `.agents/eval/<skill>/`:
 
 | Beslissing | Voorwaarde |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` met minstens 2 proeven en een 95%-interval boven nul |
+| `warn` | `utilityLift > 0%`, maar niet genoeg voor een `pass` |
 | `fail` | `utilityLift ≤ 0%` (exitcode 1) |
 | `insufficient` | Minder dan 5 scorebare taken (exitcode 1 alleen met `--require-coverage`) |
 
