@@ -49,6 +49,7 @@ Użyj `--help` danej rodziny albo `oma describe <path>`, aby poznać dokładną 
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Tworzy ranking plików z kodem, które często się zmieniają i są złożone: to pierwsi kandydaci do refaktoryzacji.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Argumenty:**
+
+| Argument | Opis | Domyślnie |
+|:---------|:-----------|:--------|
+| `path` | Folder, którego pliki trafiają do rankingu | Bieżący katalog |
+
+**Opcje:**
+
+| Flaga | Opis |
+|:-----|:-----------|
+| `--limit <n>` | Liczba wyświetlanych plików (domyślnie: `30`) |
+| `--json` | Wyjście w formacie JSON |
+| `--output <format>` | Format wyjścia (`text` lub `json`) |
+
+**Co wyświetla:** dla każdego pliku `changes` (commity z ostatniego roku), `complexity` (łączna złożoność cyklomatyczna wszystkich funkcji) i `score` (iloczyn obu wartości), od najwyższego wyniku. Mierzy 300 najczęściej zmienianych plików z kodem.
+
+Wymaga [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` lub `pip install lizard`.
+
+**Przykład:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

@@ -295,6 +295,11 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     shipped: /^# (?:Prompt Structure|Task Handoffs)$/m,
     note: "file merged into _shared/core/context-loading.md",
   },
+  {
+    path: ".agents/skills/oma-refactor/resources/hotspots.py",
+    shipped: /lizard is not installed; report that measurement is unavailable/,
+    note: "retired script; use `oma code hotspots`",
+  },
   // kordoc writes GFM tables itself, so oma-hwp ships no script any more.
   ...(
     [

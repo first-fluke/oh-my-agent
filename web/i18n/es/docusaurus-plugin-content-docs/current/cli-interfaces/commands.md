@@ -49,6 +49,7 @@ Usa el `--help` de cada familia o `oma describe <path>` para la gramática exact
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Ordena los archivos de código que cambian a menudo y son complejos: los primeros candidatos para una refactorización.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Argumentos:**
+
+| Argumento | Descripción | Predeterminado |
+|:---------|:-----------|:--------|
+| `path` | Carpeta cuyos archivos se clasifican | Directorio actual |
+
+**Opciones:**
+
+| Flag | Descripción |
+|:-----|:-----------|
+| `--limit <n>` | Número de archivos que se muestran (predeterminado: `30`) |
+| `--json` | Salida como JSON |
+| `--output <format>` | Formato de salida (`text` o `json`) |
+
+**Qué muestra:** para cada archivo, `changes` (commits del último año), `complexity` (la complejidad ciclomática de todas sus funciones en conjunto) y `score` (el producto de ambos), de mayor a menor. Mide los 300 archivos de código que más han cambiado.
+
+Requiere [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` o `pip install lizard`.
+
+**Ejemplo:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

@@ -49,6 +49,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+変更が多く複雑なコードファイルを順位付けします。最初にリファクタリングすべき候補です。
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**引数:**
+
+| 引数 | 説明 | デフォルト |
+|:---------|:-----------|:--------|
+| `path` | 順位付けするファイルがあるフォルダー | カレントディレクトリ |
+
+**オプション:**
+
+| フラグ | 説明 |
+|:-----|:-----------|
+| `--limit <n>` | 表示するファイル数です（デフォルト: `30`）。 |
+| `--json` | JSON として出力します。 |
+| `--output <format>` | 出力形式（`text` または `json`）です。 |
+
+**表示内容:** ファイルごとに、`changes`（過去 1 年のコミット数）、`complexity`（全関数の循環的複雑度の合計）、`score`（両者の積）を、スコアの高い順に表示します。測定するのは、変更が最も多い 300 個のコードファイルです。
+
+[lizard](https://github.com/terryyin/lizard) が必要です。`uv tool install lizard` または `pip install lizard` でインストールします。
+
+**例:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

@@ -39,16 +39,16 @@ search policy. Treat self-admitted debt as a signal, not a required refactor.
 
 `hotspot = complexity (L1) x change frequency (L2)` - the quantified form of the economic property.
 
-[hotspots.py](hotspots.py) ranks the 300 code files that changed most in the last
-year by this product. It needs an already-installed `lizard`, installs nothing, and
-never puts a file name into shell code. In a subfolder it ranks that folder only.
+`oma code hotspots` ranks the 300 code files that changed most in the last year by
+this product. It needs an already-installed `lizard` and installs nothing. In a
+subfolder, or with one as argument, it ranks that folder only.
 
 ```bash
-python3 <skill-directory>/resources/hotspots.py --repo . --limit 30
+oma code hotspots --limit 30
 ```
 
-If lizard is unavailable, report that measurement gap rather than downloading it
-as part of a scoped refactor.
+If `oma` or lizard is unavailable, report that measurement gap rather than
+downloading it as part of a scoped refactor.
 
 ## Layer 4 - Safety-net instrumentation: "where refactoring is safe NOW"
 

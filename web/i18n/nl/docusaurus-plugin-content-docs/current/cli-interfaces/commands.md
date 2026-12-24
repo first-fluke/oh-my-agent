@@ -49,6 +49,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Rangschikt de codebestanden die vaak veranderen en complex zijn: de eerste kandidaten voor een refactoring.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Argumenten:**
+
+| Argument | Beschrijving | Standaard |
+|:---------|:-----------|:--------|
+| `path` | Map waarvan de bestanden worden gerangschikt | Huidige map |
+
+**Opties:**
+
+| Vlag | Beschrijving |
+|:-----|:-----------|
+| `--limit <n>` | Aantal getoonde bestanden (standaard: `30`) |
+| `--json` | Geef uitvoer als JSON |
+| `--output <format>` | Uitvoerformaat (`text` of `json`) |
+
+**Wat het toont:** per bestand `changes` (commits van het afgelopen jaar), `complexity` (de cyclomatische complexiteit van alle functies samen) en `score` (het product van beide), de hoogste score eerst. Gemeten worden de 300 codebestanden die het vaakst zijn gewijzigd.
+
+Vereist [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` of `pip install lizard`.
+
+**Voorbeeld:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

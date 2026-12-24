@@ -49,6 +49,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Ранжирует файлы с кодом, которые часто меняются и сложны: это первые кандидаты на рефакторинг.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Аргументы:**
+
+| Аргумент | Описание | По умолчанию |
+|:---------|:-----------|:--------|
+| `path` | Папка, файлы которой ранжируются | Текущий каталог |
+
+**Параметры:**
+
+| Флаг | Описание |
+|:-----|:-----------|
+| `--limit <n>` | Количество выводимых файлов (по умолчанию: `30`) |
+| `--json` | Вывод в формате JSON |
+| `--output <format>` | Формат вывода (`text` или `json`) |
+
+**Что показывает:** для каждого файла `changes` (коммиты за последний год), `complexity` (суммарная цикломатическая сложность всех его функций) и `score` (их произведение), начиная с наибольшего. Измеряются 300 файлов с кодом, которые менялись чаще всего.
+
+Нужен [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` или `pip install lizard`.
+
+**Пример:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---
