@@ -15,6 +15,7 @@ use toml::Table;
 
 use crate::around::Around;
 use crate::files::{Files, Module, module_at};
+use crate::missing::Missing;
 use crate::settings;
 use crate::setup::Step;
 use crate::tokens::{Kind, Tokens};
@@ -318,6 +319,12 @@ pub struct Group<'f> {
     around: Rc<Around<'f>>,
     /// The folders that come before all others.
     first: Vec<ProjectPath>,
+}
+
+impl Group<'_> {
+    pub fn missing(&self) -> Missing<'_> {
+        Missing::new(&self.around)
+    }
 }
 
 /// What can mean something else than `ty` has said.

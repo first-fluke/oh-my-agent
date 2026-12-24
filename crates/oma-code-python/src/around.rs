@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::LazyLock;
 use std::{iter, slice};
 
-use oma_code_core::{Language, ProjectPath};
+use oma_code_core::{Language, ProjectPath, Why};
 
 use crate::environment::{End, Installed, layout};
 use crate::files::{Files, Module, PACKAGE, PROJECT, Where, joined};
@@ -103,6 +103,8 @@ pub type Leads = Rc<Vec<Lead>>;
 
 pub struct Lead {
     dots: usize,
+    /// Does it take every name of the module?
+    star: bool,
     module: Vec<String>,
     /// What it takes from the module.
     pub names: Vec<String>,
@@ -157,7 +159,8 @@ struct Hit {
 }
 
 /// Modules of Python that are there before the first file is read. No other one can take their names.
-const BUILT_IN: [&str; 11] = [
+const BUILT_IN: [&str; 12] = [
+    "__future__",
     "atexit",
     "builtins",
     "errno",
@@ -193,7 +196,7 @@ const UNSEARCHED: [&str; 18] = [
 ];
 /// The other modules of Python that a file can hide.
 static STANDARD: LazyLock<HashSet<&str>> = LazyLock::new(|| {
-    "abc annotationlib antigravity argparse ast asyncio base64 bdb bisect bz2 cProfile calendar \
+    "_thread _typeshed abc annotationlib antigravity argparse ast asyncio base64 bdb bisect bz2 cProfile calendar \
     cmd code codecs codeop collections colorsys compileall compression concurrent configparser \
     contextlib contextvars copy copyreg csv ctypes curses dataclasses datetime dbm decimal \
     difflib dis doctest email encodings ensurepip enum filecmp fileinput fnmatch fractions ftplib \
@@ -308,13 +311,49 @@ impl<'f> Around<'f> {
     pub fn plugins(&self, path: &ProjectPath, tokens: &Tokens) -> Leads {
         let plugins = tokens.plugins().into_iter();
         let leads = plugins.flat_map(|module| self.follow(path, (0, true), &module, &[]));
+        // The file itself gets no names from them.
+        let leads = leads.map(|lead| Lead {
+            star: false,
+            ..lead
+        });
         Rc::new(leads.collect())
     }
 
-    /// Why an import can lead elsewhere when these folders come first.
-    pub fn why(&self, first: &[ProjectPath], path: &ProjectPath, lead: &Lead) -> Option<String> {
+    /// Why an import can lead elsewhere when these folders come first, or what is missing to know what it gives.
+    pub fn why(
+        &self,
+        first: &[ProjectPath],
+        path: &ProjectPath,
+        lead: &Lead,
+    ) -> Option<(Why, String)> {
         let hidden = self.hidden(first, path, lead);
-        hidden.or_else(|| self.replaced(first, path, lead))
+        let undecided = hidden.or_else(|| self.replaced(first, path, lead));
+        let undecided = undecided.map(|why| (Why::Undecided, why));
+        undecided.or_else(|| Some((Why::Missing, self.unknown(first, path, lead)?)))
+    }
+
+    /// Does nobody know which names a star import gives? `ty` says that it finds no such module, and nothing about the names.
+    fn unknown(&self, first: &[ProjectPath], path: &ProjectPath, lead: &Lead) -> Option<String> {
+        if !lead.star || lead.meant.is_some() {
+            return None;
+        }
+        let module: Vec<_> = lead.module.iter().map(String::as_str).collect();
+        let is_pythons = lead.dots == 0 && is_standard(&module);
+        if is_pythons || self.ends(first, path, lead.dots, &module).is_some() {
+            return None;
+        }
+        let gone = self.gone(lead.dots, &module);
+        Some(format!(
+            "{gone}, and nobody knows which names a star import takes from it"
+        ))
+    }
+
+    /// Says about a module that it is missing.
+    fn gone(&self, dots: usize, module: &[&str]) -> String {
+        let is_own = |name: &&str| !self.everywhere(&[name]).modules.is_empty();
+        let is_foreign = dots == 0 && !module.first().is_some_and(is_own);
+        let gone = if is_foreign { "installed" } else { "there" };
+        format!("`{}{}` is not {gone}", ".".repeat(dots), module.join("."))
     }
 
     /// Does it lead to another module?
@@ -504,6 +543,7 @@ impl<'f> Around<'f> {
         // Nothing of the project may take the name of what is not in it.
         let foreign = |names| Lead {
             dots,
+            star,
             module: owned(module),
             names: owned(names),
             meant: None,
@@ -532,6 +572,7 @@ impl<'f> Around<'f> {
             files.extend(inside);
             Some(Lead {
                 dots,
+                star,
                 module: owned(module),
                 names: owned(names),
                 meant,
@@ -1133,6 +1174,29 @@ impl<'f> Around<'f> {
         is_there(module) || inside.any(|module| is_there(&module)) && shared()
     }
 
+    /// Says which module is missing when an import wants one that is neither in the project nor installed.
+    pub fn lacks(&self, lead: &Lead) -> Option<String> {
+        let module: Vec<_> = lead.module.iter().map(String::as_str).collect();
+        let is_pythons = lead.dots == 0 && is_standard(&module);
+        if is_pythons || lead.meant.is_some() || !matches!(lead.way, Way::Open) {
+            return None;
+        }
+        let is_there =
+            |module: &[&str]| lead.dots == 0 && self.installed(module) == Some(End::There);
+        // Of a plain folder one part can be there, and another one not.
+        let names = lead.names.iter().map(String::as_str);
+        let mut parts = names.map(|name| [&module[..], &[name]].concat());
+        if is_there(&module) || parts.clone().any(|part| is_there(&part)) {
+            return None;
+        }
+        let has = |name: &&str| self.installed.as_ref().is_some_and(|all| all.has(name));
+        let is_part = module
+            .first()
+            .is_none_or(|name| lead.dots == 0 && has(name));
+        let module = parts.next().filter(|_| is_part).unwrap_or(module);
+        Some(self.gone(lead.dots, &module))
+    }
+
     /// How the search for a module ends at the installed packages. Copies of what the project has itself are none.
     fn installed(&self, module: &[&str]) -> Option<End> {
         let all = self.installed.as_ref()?;
@@ -1395,7 +1459,7 @@ mod tests {
             let first: Vec<_> = first.collect();
             for number in group.numbers {
                 let unsure = unsure.get(&paths[number]).into_iter().flatten();
-                let unsure = unsure.map(|(_, why)| why.clone());
+                let unsure = unsure.map(|(_, (_, why))| why.clone());
                 let needs: Vec<_> = first.iter().cloned().chain(unsure).collect();
                 all[number] = needs.join("; ");
             }

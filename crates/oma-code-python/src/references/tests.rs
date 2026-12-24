@@ -119,6 +119,16 @@ fn a_star_that_leads_nowhere() {
     ]);
 }
 
+/// `ty` passes over it, and takes what the file has under this name.
+#[test]
+fn a_star_import_from_a_missing_package() {
+    check(&[(
+        "a.py",
+        "def make(): ...  # is:make\nfrom gone import *\nmake()  # open:make\n\
+         def own(): ...  # is:own\nown()  # use:own\n",
+    )]);
+}
+
 /// Who asks for the source has to hear of a use that leads to a stub with the same name.
 #[test]
 fn a_stub_somewhere_else() {

@@ -68,12 +68,19 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
             let checked = environments.check(&group, ty.seen()?);
             drop(ty);
             let doubts = Doubts::new(&files, &checked.unsure)?;
+            let missing = group.missing();
             for (at, answer) in group.numbers.iter().zip(answers) {
                 let (number, spot) = &asked[*at];
                 let mut answer = judge(&files, spot, answer)?;
                 let doubt = doubts.at(spot);
                 if let Some(why) = doubt {
-                    answer.open = Some((Why::Undecided, why.to_owned()));
+                    answer.open = Some(why.clone());
+                }
+                if step == Step::Real
+                    && let Some((why @ Why::Untyped, message)) = &mut answer.open
+                    && let Some(better) = missing.at(spot)
+                {
+                    (*why, *message) = (Why::Missing, better);
                 }
                 let can_change = match step {
                     Step::Hidden => answer.open.is_some(),
@@ -442,6 +449,27 @@ mod tests {
         let (found, open) = declared(&project, &places);
         assert_eq!(found, ["app.py:1:18", "shop.py:2:5"]);
         assert_eq!(open, [(2, Why::Missing)]);
+    }
+
+    /// `ty` passes over it, and takes what the file or Python has under this name. A folder with its name says nothing.
+    #[test]
+    fn a_star_import_from_a_missing_package() {
+        let text = "def make(): ...\nfrom gone import *\nmake()\nopen()\ndef own(): ...\nown()\n";
+        let places = [
+            ("a.py", "\n|make()"),
+            ("a.py", "|open()"),
+            ("a.py", "\n|own()"),
+        ];
+        for other in ["other/notes.md", "gone/notes.md"] {
+            let project = Project::new(&[("a.py", text), (other, "")]);
+            let (found, open) = declared(&project, &places);
+            assert_eq!(found[2], "a.py:5:5");
+            assert_eq!(open, [(3, Why::Missing), (4, Why::Missing)]);
+            environment(&project, ".venv", "gone.py", "def make(): ...\n");
+            let (found, open) = declared(&project, &places);
+            assert!(found[0].ends_with("gone.py:1:5"), "{found:?}");
+            assert_eq!(open, []);
+        }
     }
 
     #[test]

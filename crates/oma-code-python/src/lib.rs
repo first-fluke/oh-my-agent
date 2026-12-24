@@ -21,6 +21,7 @@ mod files;
 mod fixtures;
 mod influence;
 mod mentions;
+mod missing;
 mod references;
 mod settings;
 mod setup;
