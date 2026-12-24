@@ -73,6 +73,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1063,6 +1064,21 @@ Schakel dit uit met `serena.mode: stdio` in `.agents/oma-config.yaml`.
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Geeft op basis van de manifesten de backend-, frontend- en mobile-onderdelen van een project weer. Het commando leest alleen: de bestanden die Git volgt of niet negeert, zonder dependency- en buildmappen. `/stack-set` begint ermee.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Zonder `dir` leest het de projectroot. Elk onderdeel heeft een `path`, `language`, `framework`, `skill` (waarvan de `stack/` het beschrijft), `from` (de bestanden die het antwoord gaven) en `details` (versies en bibliotheken). Een map zonder eenduidig antwoord staat met de reden onder `unsure`, bijvoorbeeld wanneer `package.json` en `pyproject.toml` naast elkaar staan.
+
+**Voorbeeld:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

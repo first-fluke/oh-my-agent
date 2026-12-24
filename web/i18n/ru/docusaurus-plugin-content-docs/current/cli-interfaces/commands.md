@@ -73,6 +73,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1066,6 +1067,21 @@ flowchart LR
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Перечисляет по manifests части проекта: backend, frontend и mobile. Команда только читает: файлы, которые Git отслеживает или не игнорирует, без папок зависимостей и сборки. С неё начинается `/stack-set`.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Без `dir` читается корень проекта. У каждой части есть `path`, `language`, `framework`, `skill` (чей `stack/` её описывает), `from` (файлы, по которым получен ответ) и `details` (версии и библиотеки). Папка без однозначного ответа попадает в `unsure` с причиной, например когда рядом лежат `package.json` и `pyproject.toml`.
+
+**Пример:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

@@ -401,7 +401,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 **触发关键词**：无（排除在自动检测之外）。
 
 <!-- oma-docs:ignore-start -->
-**步骤**：检测（扫描清单：pyproject.toml、package.json、Cargo.toml、pom.xml、go.mod、mix.exs、Gemfile、*.csproj、Package.swift、*.xcodeproj、pubspec.yaml）-> 确认（显示检测到的技术栈并获取用户确认）-> 生成（`stack/stack.yaml`、`stack/tech-stack.md`、包含 8 个必需模式的 `stack/snippets.md`，后端还有 `stack/api-template.*`；移动端技术栈把 API service 或 repository 代码片段保存在 `stack/snippets.md` 中）-> 验证。
+**步骤**：检测（`oma stack detect --json` 读取每个文件夹中的清单）-> 展示（显示每个部分，只询问不确定的地方）-> 生成（`stack/stack.yaml`、`stack/tech-stack.md`、包含 8 个必需模式的 `stack/snippets.md`，后端还有 `stack/api-template.*`；移动端技术栈把 API service 或 repository 代码片段保存在 `stack/snippets.md` 中）-> 验证。
 <!-- oma-docs:ignore-end -->
 
 **输出**：写入已解析领域技能的 `stack/` 目录，例如 `.agents/skills/oma-backend/stack/` 或 `.agents/skills/oma-mobile/stack/`。不会修改 SKILL.md 或 `resources/`。

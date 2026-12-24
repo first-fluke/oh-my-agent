@@ -73,6 +73,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1104,6 +1105,21 @@ Opt out with `serena.mode: stdio` in `.agents/oma-config.yaml`.
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+List the backend, frontend and mobile parts of a project from its manifests. It only reads: the files Git tracks or does not ignore, without dependency and build folders. `/stack-set` starts with it.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Without `dir` it reads the project root. Each part has its `path`, `language`, `framework`, `skill` (whose `stack/` describes it), `from` (the files that gave the answer) and `details` (versions and libraries). A folder without one clear answer is listed under `unsure` with the reason, for example when `package.json` and `pyproject.toml` lie side by side.
+
+**Example:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

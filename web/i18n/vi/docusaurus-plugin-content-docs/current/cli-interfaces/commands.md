@@ -73,6 +73,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1066,6 +1067,21 @@ flowchart LR
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Liệt kê các phần backend, frontend và mobile của dự án dựa trên manifest. Lệnh chỉ đọc: các tệp mà Git theo dõi hoặc không bỏ qua, không gồm thư mục phụ thuộc và thư mục build. `/stack-set` bắt đầu bằng lệnh này.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Không có `dir` thì lệnh đọc thư mục gốc của dự án. Mỗi phần có `path`, `language`, `framework`, `skill` (skill có `stack/` mô tả phần đó), `from` (các tệp cho ra câu trả lời) và `details` (phiên bản và thư viện). Thư mục không có một câu trả lời rõ ràng được liệt kê trong `unsure` kèm lý do, ví dụ khi `package.json` và `pyproject.toml` nằm cạnh nhau.
+
+**Ví dụ:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

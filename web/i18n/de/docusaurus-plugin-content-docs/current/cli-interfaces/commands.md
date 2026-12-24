@@ -73,6 +73,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1066,6 +1067,21 @@ Opt-out mit `serena.mode: stdio` in `.agents/oma-config.yaml`.
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Listet anhand der Manifeste die Backend-, Frontend- und Mobile-Teile eines Projekts auf. Der Befehl liest nur: die Dateien, die Git verfolgt oder nicht ignoriert, ohne Abhängigkeits- und Build-Ordner. `/stack-set` beginnt damit.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Ohne `dir` liest er das Projektverzeichnis. Jeder Teil hat `path`, `language`, `framework`, `skill` (dessen `stack/` ihn beschreibt), `from` (die Dateien, aus denen die Antwort stammt) und `details` (Versionen und Bibliotheken). Ein Ordner ohne eindeutige Antwort steht mit Begründung unter `unsure`, zum Beispiel wenn `package.json` und `pyproject.toml` nebeneinander liegen.
+
+**Beispiel:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

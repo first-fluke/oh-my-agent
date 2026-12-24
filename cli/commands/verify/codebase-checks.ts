@@ -1,14 +1,7 @@
-import { execFileSync } from "node:child_process";
-import {
-  type Dirent,
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-} from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { projectFiles } from "../../io/project-files.js";
 import type { VerifyCheck } from "../../types/index.js";
 import {
   checkCommandResult,
@@ -16,97 +9,6 @@ import {
   findBinary,
   runCheckCommand,
 } from "./check-utils.js";
-
-/**
- * What Git tracks below `workspace` and what it does not ignore, relative to
- * it. Null without Git, and for a folder that Git ignores as a whole.
- */
-function gitFiles(workspace: string): string[] | null {
-  const git = (args: string[]) =>
-    execFileSync("git", args, {
-      cwd: workspace,
-      encoding: "utf-8",
-      stdio: "pipe",
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  const list = (...args: string[]) =>
-    String(git(["ls-files", "-z", ...args]))
-      .split("\0")
-      .filter(Boolean);
-  try {
-    const files = [
-      ...list("--cached", "--recurse-submodules"),
-      ...list("--others", "--exclude-standard"),
-    ];
-    if (files.length > 0) return files;
-  } catch {
-    return null;
-  }
-  try {
-    git(["check-ignore", "-q", "."]);
-    return null;
-  } catch {
-    return [];
-  }
-}
-
-/** Every file below `workspace`, for a folder that Git cannot list. */
-function walkedFiles(
-  workspace: string,
-  skipped: ReadonlySet<string>,
-  strict: boolean,
-): string[] {
-  const files: string[] = [];
-  const pending = [""];
-  while (pending.length > 0) {
-    const directory = pending.pop() as string;
-    let entries: Dirent[];
-    try {
-      entries = readdirSync(join(workspace, directory), {
-        withFileTypes: true,
-      });
-    } catch (error) {
-      if (strict) throw error;
-      continue;
-    }
-    for (const entry of entries) {
-      const path = directory ? `${directory}/${entry.name}` : entry.name;
-      if (entry.isFile()) files.push(path);
-      else if (entry.isDirectory() && !skipped.has(entry.name))
-        pending.push(path);
-    }
-  }
-  return files;
-}
-
-function isRegularFile(path: string): boolean {
-  try {
-    return lstatSync(path).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The project's own files below `workspace`, outside the `skipped` folders.
- * With `strict` a folder that cannot be read is an error, not an empty one.
- */
-export function projectFiles(
-  workspace: string,
-  skipped: ReadonlySet<string>,
-  strict = false,
-): string[] {
-  const listed = gitFiles(workspace);
-  if (!listed) return walkedFiles(workspace, skipped, strict);
-  return listed.filter(
-    (file) =>
-      !file
-        .split("/")
-        .slice(0, -1)
-        .some((directory) => skipped.has(directory)) &&
-      isRegularFile(join(workspace, file)),
-  );
-}
 
 export function checkHardcodedSecrets(workspace: string): VerifyCheck {
   const excludedDirectories = new Set([

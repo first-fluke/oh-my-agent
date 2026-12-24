@@ -401,7 +401,7 @@ Umiejętność `security-audit` od Cloudflare to opcjonalny silnik, używany w j
 **Słowa kluczowe wyzwalające:** Brak (wyłączone z automatycznego wykrywania).
 
 <!-- oma-docs:ignore-start -->
-**Kroki:** Wykryj (przeskanuj manifesty: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> potwierdź (wyświetl wykryty stos i uzyskaj potwierdzenie użytkownika) -> wygeneruj (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` z 8 wymaganymi wzorcami, a dla backendu `stack/api-template.*`; stos mobile trzyma fragment usługi API lub repozytorium w `stack/snippets.md`) -> zweryfikuj.
+**Kroki:** Wykryj (`oma stack detect --json` czyta manifesty ze wszystkich folderów) -> przedstaw (pokaż każdą część i pytaj tylko o to, co niepewne) -> wygeneruj (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` z 8 wymaganymi wzorcami, a dla backendu `stack/api-template.*`; stos mobile trzyma fragment usługi API lub repozytorium w `stack/snippets.md`) -> zweryfikuj.
 <!-- oma-docs:ignore-end -->
 
 **Wynik:** Pliki w katalogu `stack/` rozstrzygniętej umiejętności domenowej (np. `.agents/skills/oma-backend/stack/` albo `.agents/skills/oma-mobile/stack/`). Nie modyfikuje SKILL.md ani `resources/`.

@@ -73,6 +73,7 @@ Utilisez `--help` de chaque famille ou `oma describe <path>` pour connaître la 
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1023,6 +1024,21 @@ Désactivez ce comportement avec `serena.mode: stdio` dans `.agents/oma-config.y
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Liste, à partir des manifestes, les parties backend, frontend et mobile d’un projet. La commande ne fait que lire : les fichiers que Git suit ou n’ignore pas, sans les dossiers de dépendances et de build. `/stack-set` commence par elle.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Sans `dir`, elle lit la racine du projet. Chaque partie a ses `path`, `language`, `framework`, `skill` (dont le `stack/` la décrit), `from` (les fichiers qui ont donné la réponse) et `details` (versions et bibliothèques). Un dossier sans réponse claire figure sous `unsure` avec la raison, par exemple quand `package.json` et `pyproject.toml` se trouvent côte à côte.
+
+**Exemple :**
+```bash
+oma stack detect --json
 ```
 
 ### verify

@@ -402,7 +402,7 @@ Cloudflare의 `security-audit` 스킬은 검토한 커밋 하나로만 쓰는 �
 **트리거 키워드:** 없음 (자동 감지에서 제외).
 
 <!-- oma-docs:ignore-start -->
-**단계:** 감지 (매니페스트 스캔: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> 확인 (감지된 스택 표시, 사용자 확인) -> 생성 (`stack/stack.yaml`, `stack/tech-stack.md`, 필수 패턴 8개가 담긴 `stack/snippets.md`, 백엔드의 경우 `stack/api-template.*`. 모바일 스택은 API 서비스 또는 리포지토리 스니펫을 `stack/snippets.md`에 둡니다) -> 검증.
+**단계:** 감지 (`oma stack detect --json`이 모든 폴더의 매니페스트를 읽습니다) -> 제시 (각 부분을 보여 주고 불확실한 것만 묻습니다) -> 생성 (`stack/stack.yaml`, `stack/tech-stack.md`, 필수 패턴 8개가 담긴 `stack/snippets.md`, 백엔드의 경우 `stack/api-template.*`. 모바일 스택은 API 서비스 또는 리포지토리 스니펫을 `stack/snippets.md`에 둡니다) -> 검증.
 <!-- oma-docs:ignore-end -->
 
 **출력:** 해석된 도메인 스킬의 `stack/` 디렉토리에 파일 생성(예: `.agents/skills/oma-backend/stack/` 또는 `.agents/skills/oma-mobile/stack/`). SKILL.md나 `resources/`는 수정하지 않습니다.

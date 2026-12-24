@@ -73,6 +73,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1058,6 +1059,21 @@ flowchart LR
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+マニフェストから、プロジェクトの backend、frontend、mobile の各パートを一覧表示します。読み取りのみで、Git が追跡しているか無視していないファイルが対象です。依存関係とビルドのフォルダーは除きます。`/stack-set` はこのコマンドから始まります。
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+`dir` を省略するとプロジェクトルートを読みます。各パートには `path`、`language`、`framework`、`skill`（その `stack/` がこのパートを説明するスキル）、`from`（判定の根拠となったファイル）、`details`（バージョンとライブラリ）があります。答えが一つに定まらないフォルダーは、理由とともに `unsure` に入ります。たとえば `package.json` と `pyproject.toml` が同じ場所にある場合です。
+
+**例：**
+```bash
+oma stack detect --json
 ```
 
 ### verify {#verify}

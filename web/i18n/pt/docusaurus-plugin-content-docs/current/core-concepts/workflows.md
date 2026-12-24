@@ -401,7 +401,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 **Palavras-chave gatilho:** Nenhuma (excluído da auto-detecção).
 
 <!-- oma-docs:ignore-start -->
-**Etapas:** Detectar (escanear manifestos: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> Confirmar (exibir a stack detectada e obter confirmação do usuário) -> Gerar (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` com 8 padrões obrigatórios e, para backend, `stack/api-template.*`; uma stack mobile mantém seu snippet de serviço de API ou de repositório em `stack/snippets.md`) -> Verificar.
+**Etapas:** Detectar (`oma stack detect --json` lê os manifestos de cada pasta) -> Apresentar (mostrar cada parte e perguntar só sobre o que está incerto) -> Gerar (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` com 8 padrões obrigatórios e, para backend, `stack/api-template.*`; uma stack mobile mantém seu snippet de serviço de API ou de repositório em `stack/snippets.md`) -> Verificar.
 <!-- oma-docs:ignore-end -->
 
 **Saída:** Arquivos no diretório `stack/` da skill de domínio resolvida (por exemplo, `.agents/skills/oma-backend/stack/` ou `.agents/skills/oma-mobile/stack/`). Não modifica SKILL.md nem `resources/`.
