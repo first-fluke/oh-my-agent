@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       contracts:
-        description: "Each runs once, only from main. 'fixes': the 16 contracts on the upstream fixes (Amendment 19, done). 'trial': the trial fixes (Amendment 21). The rehearsals read no seal"
+        description: "Each runs once, only from main. 'fixes': the 16 contracts on the upstream fixes (Amendment 19, done). 'trial': the trial fixes (Amendment 21, done). The rehearsals read no seal"
         type: choice
         options: [none, rehearsal, fixes, trial-rehearsal, trial]
         default: none
