@@ -1,9 +1,15 @@
 name: Test
 
 on:
+  # crates/ is the Rust workspace and code-tool.yml checks it. The one check here
+  # that reads it, the size of the repository archive, runs there too.
   push:
     branches: [main]
+    paths-ignore:
+      - crates/**
   pull_request:
+    paths-ignore:
+      - crates/**
   # Reusable entry point so release-please.yml can gate publishing on the
   # tests passing for the released commit (audit M5).
   workflow_call:
@@ -20,6 +26,16 @@ on:
 # Steps only check out the repo and run local commands; no write scopes needed.
 permissions:
   contents: read
+
+# A newer commit of a pull request cancels the older run. Every other run has a
+# group of its own: a push to main, and a call from release-please.yml, where
+# github.workflow and github.ref are those of the caller. In a shared group a
+# release would wait for another one, and a third run cancels the waiting one
+# even without cancel-in-progress. inputs.os keeps the two gates of one release
+# run apart.
+concurrency:
+  group: test-${{ github.workflow }}-${{ inputs.os }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
