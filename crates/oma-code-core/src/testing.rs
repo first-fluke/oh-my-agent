@@ -1,6 +1,7 @@
 //! A small project on the disk, for tests of all crates (feature `testing`).
 
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
@@ -67,6 +68,26 @@ impl Project {
 fn tools() -> Tools {
     Tools::in_folder(std::env::var_os("OMA_CODE_TOOLS").map_or_else(PathBuf::new, PathBuf::from))
 }
+
+/// A program for tests that need one: this test program itself, which then runs the one test with this name.
+/// That test does what [`work`] says, and nothing when it runs among the others. So these tests need no other
+/// program and are the same on every system.
+///
+/// # Panics
+/// The system does not tell where this program lies.
+pub fn helper(test: &str, work: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().expect("the path of this program"));
+    command.args(["--exact", test, "--nocapture"]);
+    command.env(WORK, work);
+    command
+}
+
+/// What the test that was started as a [`helper`] has to do.
+pub fn work() -> Option<String> {
+    std::env::var(WORK).ok()
+}
+
+const WORK: &str = "OMA_CODE_TEST_HELPER";
 
 impl Drop for Project {
     fn drop(&mut self) {

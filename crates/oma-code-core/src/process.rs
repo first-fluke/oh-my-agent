@@ -17,7 +17,7 @@ use crate::system::Group;
 use crate::{MemoryStatus, Reason, Refusal};
 
 /// So long lies between two looks at a program.
-const LOOK: Duration = Duration::from_millis(50);
+pub(crate) const LOOK: Duration = Duration::from_millis(50);
 
 /// Whoever finds the output of a program closed waits at most so long to learn why.
 const PATIENCE: Duration = Duration::from_millis(500);
@@ -270,7 +270,7 @@ impl Watch {
     fn look(&self) -> Result<(), Refusal> {
         self.bounds.check()?;
         let mb = u32::try_from(self.group.memory() / 1024 / 1024).unwrap_or(u32::MAX);
-        let limit = self.bounds.limits.memory_mb;
+        let limit = self.bounds.limits().memory_mb;
         if mb > limit {
             let message = format!("`{}` needs more than {limit} MB", self.name);
             return Err(Refusal::new(Reason::MemoryLimit, message));

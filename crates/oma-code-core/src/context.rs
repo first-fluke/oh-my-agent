@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::SystemTime;
 
 use crate::files::{self, Listed};
+use crate::guard;
 use crate::limits::Bounds;
 use crate::process::Programs;
 use crate::{
@@ -144,12 +145,19 @@ impl Context {
     }
 
     pub fn limits(&self) -> Limits {
-        self.bounds.limits
+        self.bounds.limits()
     }
 
-    /// Other limits, for programs that start from here on. The time still counts from the question.
-    pub fn set_limits(&mut self, limits: Limits) {
-        self.bounds.limits = limits;
+    /// Other limits from here on. The time still counts from the question.
+    pub fn set_limits(&self, limits: Limits) {
+        self.bounds.set_limits(limits);
+    }
+
+    /// Looks after this process itself, as after the programs that it starts. For a process that answers
+    /// only this question. `stop` gets the reason when the process goes on for a second after a limit was
+    /// reached, because some work in it never asks [`check`](Self::check), and has to end it.
+    pub fn guard(&self, stop: impl FnOnce(Refusal) + Send + 'static) {
+        guard::guard(self.bounds.clone(), stop);
     }
 
     /// Where a program lies that OMA brings along.

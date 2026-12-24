@@ -1,7 +1,7 @@
 //! How far a question may go.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::{Reason, Refusal};
@@ -38,37 +38,49 @@ impl Cancel {
     }
 }
 
-/// The limits of a question that is on its way. Every thread that works for it can have a copy.
+/// The limits of a question that is on its way. All copies mean the same question.
 #[derive(Debug, Clone)]
-pub(crate) struct Bounds {
-    pub limits: Limits,
+pub(crate) struct Bounds(Arc<Shared>);
+
+#[derive(Debug)]
+struct Shared {
+    limits: Mutex<Limits>,
     begin: Instant,
     cancel: Cancel,
-    over: Arc<OnceLock<Refusal>>,
+    over: OnceLock<Refusal>,
 }
 
 impl Bounds {
     pub fn new(limits: Limits, cancel: Cancel) -> Self {
-        Self {
-            limits,
+        Self(Arc::new(Shared {
+            limits: Mutex::new(limits),
             begin: Instant::now(),
             cancel,
-            over: Arc::default(),
-        }
+            over: OnceLock::new(),
+        }))
+    }
+
+    pub fn limits(&self) -> Limits {
+        *self.0.limits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn set_limits(&self, limits: Limits) {
+        *self.0.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
     }
 
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
         }
-        if self.cancel.is_cancelled() {
+        if self.0.cancel.is_cancelled() {
             return Err(Refusal::new(
                 Reason::Cancelled,
                 "the question was cancelled",
             ));
         }
-        if self.begin.elapsed() > self.limits.time {
-            let seconds = self.limits.time.as_secs();
+        let time = self.limits().time;
+        if self.0.begin.elapsed() > time {
+            let seconds = time.as_secs();
             return Err(Refusal::new(
                 Reason::TimeLimit,
                 format!("it takes longer than {seconds} s"),
@@ -79,12 +91,12 @@ impl Bounds {
 
     /// The question ends here. The first reason counts, because the others follow from it.
     pub fn end(&self, why: Refusal) {
-        let _ = self.over.set(why);
+        let _ = self.0.over.set(why);
     }
 
     /// Why a program of this question was ended before it was done.
     pub fn over(&self) -> Option<Refusal> {
-        self.over.get().cloned()
+        self.0.over.get().cloned()
     }
 }
 

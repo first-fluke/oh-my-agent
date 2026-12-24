@@ -1,29 +1,17 @@
-//! These tests start this same test program again as a helper that does what its environment says. So they
-//! need no other program and are the same on every system.
-
 use std::fs::File;
 use std::io::{Read, Write};
 
 use super::*;
-use crate::testing::Project;
+use crate::testing::{self, Project};
 use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
 
-const WORK: &str = "OMA_CODE_TEST_HELPER";
-
 fn helper(work: &str) -> Command {
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command.args([
-        "--exact",
-        "process::tests::does_what_a_test_wants",
-        "--nocapture",
-    ]);
-    command.env(WORK, work);
-    command
+    testing::helper("process::tests::does_what_a_test_wants", work)
 }
 
 #[test]
 fn does_what_a_test_wants() {
-    let Ok(work) = std::env::var(WORK) else {
+    let Some(work) = testing::work() else {
         return;
     };
     let (work, with) = work.split_once(' ').unwrap_or((&work, ""));
