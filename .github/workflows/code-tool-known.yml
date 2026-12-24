@@ -1,0 +1,198 @@
+name: Code tool, known questions
+
+# Asks the program of crates/ the questions of crates/check, whose answers are
+# known. Each job takes one repository on one system, all at the same time. A
+# pull request asks all six on Linux and one for each language on Windows, main
+# asks all of them on both.
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/**
+      - .github/workflows/code-tool-known.yml
+  pull_request:
+    paths:
+      - crates/**
+      - .github/workflows/code-tool-known.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer commit of a pull request makes the older run useless. Each run on
+  # main has a group of its own, as in code-tool.yml.
+  group: code-tool-known-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  binary:
+    name: Program for ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build
+        working-directory: crates
+        run: cargo build --release --locked --package oma-code
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: known-program-${{ matrix.os }}
+          path: |
+            crates/target/release/oma-code
+            crates/target/release/oma-code.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  known:
+    name: ${{ matrix.repo }} on ${{ matrix.os }}
+    needs: binary
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        repo:
+          [base, typeorm, excalidraw, litestar, opentelemetry-python, localsend]
+        pull_request:
+          - ${{ github.event_name == 'pull_request' }}
+        # excalidraw, litestar and localsend are left for a pull request.
+        exclude:
+          - { os: windows-latest, repo: base, pull_request: true }
+          - { os: windows-latest, repo: typeorm, pull_request: true }
+          - { os: windows-latest, repo: opentelemetry-python, pull_request: true }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TREES: ${{ github.workspace }}/.known/trees
+      OMA_CODE_TOOLS: ${{ github.workspace }}/.known/tools
+      # package_config.json holds the paths of the packages.
+      PUB_CACHE: ${{ github.workspace }}/.known/pub
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      # The Dart SDK of the project answers for Dart, so this is needed also
+      # when the repository comes out of the cache.
+      - if: matrix.repo == 'base' || matrix.repo == 'localsend'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+
+      # A repository with its packages, by its commit and its lock files.
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .known/trees/${{ matrix.repo }}
+            .known/pub
+          key: known-1-${{ runner.os }}-${{ matrix.repo }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Install bun and uv
+        run: |
+          npm install --global bun@1.5.0
+          python -m pip install --disable-pip-version-check uv==0.14.0
+
+      - name: Prepare the repository
+        run: python crates/check/check.py prepare "${{ matrix.repo }}" --trees "$TREES"
+
+      - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .known/trees/${{ matrix.repo }}
+            .known/pub
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # Before the program: are these the files that the questions were written
+      # for, and does the grader tell right from wrong here?
+      - name: Check the check
+        run: python crates/check/check.py selftest --repo "${{ matrix.repo }}" --trees "$TREES"
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: known-program-${{ matrix.os }}
+          path: .known/bin
+
+      - name: Ask
+        run: |
+          chmod +x .known/bin/oma-code* || true
+          python crates/check/check.py tools "$OMA_CODE_TOOLS"
+          python crates/check/check.py run --many \
+            --binary "$(ls .known/bin/oma-code*)" \
+            --repo "${{ matrix.repo }}" --trees "$TREES" \
+            --out "results/${{ matrix.repo }}.jsonl"
+
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: known-results-${{ matrix.os }}-${{ matrix.repo }}
+          path: results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # All parts together, and whether expected.json only got shorter.
+  verdict:
+    name: All together
+    needs: known
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: known-results-*
+          path: results
+
+      - if: github.event_name == 'pull_request'
+        name: Compare expected.json with the branch it goes to
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p before
+          git fetch --quiet --depth 1 origin "$BASE"
+          for file in expected.json questions.json.gz; do
+            git show "$BASE:crates/check/$file" > "before/$file" || rm "before/$file"
+          done
+          python crates/check/check.py shrink before
+
+      - name: Linux
+        run: |
+          echo "## Linux" >> "$GITHUB_STEP_SUMMARY"
+          python crates/check/check.py judge results/known-results-ubuntu-latest-*/*.jsonl
+
+      - name: Windows
+        if: always()
+        run: |
+          echo "## Windows" >> "$GITHUB_STEP_SUMMARY"
+          python crates/check/check.py judge results/known-results-windows-latest-*/*.jsonl

@@ -1,0 +1,18 @@
+diff --git a/package.json b/package.json
+index 36ab1d6..6144da3 100644
+--- a/package.json
++++ b/package.json
+@@ -103,5 +103,13 @@
+     "release:next": "node scripts/release.js --tag=next",
+     "release:latest": "node scripts/release.js --tag=latest",
+     "rm:build": "rimraf --glob excalidraw-app/build excalidraw-app/dist excalidraw-app/dev-dist packages/*/dist packages/*/build examples/*/build examples/*/dist"
++  },
++  "workspaces": [
++    "excalidraw-app",
++    "packages/*",
++    "examples/*"
++  ],
++  "overrides": {
++    "strip-ansi": "6.0.1"
+   }
+ }

@@ -1,0 +1,132 @@
+{
+ "base": {
+  "address": "https://github.com/first-fluke/fullstack-starter",
+  "commit": "808226a6388caf4966dd3d5722c2e3852cb43092",
+  "other_commits": [
+   "79b61f62ce64971d43d3c7baa29c2cd8e753ec7f",
+   "4dbabb4ae2b14c4319d05ce86a078e848d06e4e8",
+   "b9a7d29aca8327e2fc06e28a23e7ec35a51ae57d",
+   "819267e108f2319dfc4c379a9dbefedfef409263"
+  ],
+  "licence": "LicenseRef-MITNC-1.0",
+  "install": [
+   {
+    "run": [
+     "bun",
+     "install",
+     "--frozen-lockfile",
+     "--ignore-scripts"
+    ]
+   },
+   {
+    "run": [
+     "uv",
+     "sync",
+     "--frozen",
+     "--all-packages"
+    ]
+   },
+   {
+    "in": "apps/mobile",
+    "run": [
+     "flutter",
+     "--no-version-check",
+     "pub",
+     "get",
+     "--enforce-lockfile"
+    ]
+   }
+  ]
+ },
+ "typeorm": {
+  "address": "https://github.com/typeorm/typeorm",
+  "commit": "a68efbacdfceca3f2b76ffcbdf7de7c1ab8b09a5",
+  "licence": "MIT",
+  "patches": [
+   "typeorm.patch"
+  ],
+  "files": {
+   "typeorm.bun.lock": "bun.lock"
+  },
+  "install": [
+   {
+    "run": [
+     "bun",
+     "install",
+     "--frozen-lockfile",
+     "--ignore-scripts"
+    ]
+   }
+  ]
+ },
+ "excalidraw": {
+  "address": "https://github.com/excalidraw/excalidraw",
+  "commit": "c2afe49b0c37eef1983e65fc6a4a15d873a1fd0c",
+  "licence": "MIT",
+  "patches": [
+   "excalidraw.patch"
+  ],
+  "files": {
+   "excalidraw.bun.lock": "bun.lock"
+  },
+  "install": [
+   {
+    "run": [
+     "bun",
+     "install",
+     "--frozen-lockfile",
+     "--ignore-scripts"
+    ]
+   }
+  ]
+ },
+ "litestar": {
+  "address": "https://github.com/litestar-org/litestar",
+  "commit": "547cb2c57eb6419c6f35c7d030b414bc649c3268",
+  "licence": "MIT",
+  "install": [
+   {
+    "run": [
+     "uv",
+     "sync",
+     "--frozen",
+     "--all-packages"
+    ]
+   }
+  ]
+ },
+ "opentelemetry-python": {
+  "address": "https://github.com/open-telemetry/opentelemetry-python",
+  "commit": "b616305d38ef8e969ffdb64588343615b0444f28",
+  "licence": "Apache-2.0",
+  "install": [
+   {
+    "run": [
+     "uv",
+     "sync",
+     "--frozen",
+     "--all-packages"
+    ]
+   }
+  ]
+ },
+ "localsend": {
+  "address": "https://github.com/localsend/localsend",
+  "commit": "c9c3e3fc01fbf96a835838b067a30f51787344bc",
+  "licence": "Apache-2.0",
+  "patches": [
+   "localsend.patch"
+  ],
+  "install": [
+   {
+    "run": [
+     "flutter",
+     "--no-version-check",
+     "pub",
+     "get",
+     "--enforce-lockfile"
+    ]
+   }
+  ]
+ }
+}

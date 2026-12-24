@@ -1,0 +1,68 @@
+{
+ "versions": {
+  "tsc": "7.0.2",
+  "ty": "1.5.0"
+ },
+ "platforms": {
+  "linux-x64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.0.2.tgz",
+    "sha512": "EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/e9/55/3bd5e411bc3b41c457fb0c4a61e19db5223b47b2b7ce6a10273d7247fe44/ty-1.5.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "sha256": "af44fb4ec1a86f03c1689e45428886a9c1758307ef39af094f143d067534543a"
+   }
+  },
+  "linux-arm64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz",
+    "sha512": "Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/9f/00/71f2e242fb4194037a6f196e9289d9436fcf7b3161af9769eb1999db7e64/ty-1.5.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "sha256": "6e73da1399c70f802c717f1bc2983e5dc86118f80dc63653788a450c166d45b7"
+   }
+  },
+  "win32-x64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.0.2.tgz",
+    "sha512": "0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/b2/96/e425c6d203dca6ea6a086a9773f48468221743c4fc08618c83adc0631710/ty-1.5.0-py3-none-win_amd64.whl",
+    "sha256": "17498058539ef9ba5fc90259ac0e5837f31e98812ffb7c380316aa59ccdab72a"
+   }
+  },
+  "win32-arm64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-win32-arm64/-/typescript-win32-arm64-7.0.2.tgz",
+    "sha512": "Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/34/c5/c41e424e5727b3406ea243d7d0a29e1bd48a5dc017897bf2842311b95b45/ty-1.5.0-py3-none-win_arm64.whl",
+    "sha256": "f0d81d10f852c4c4436846d66de67469e1694713dc815d3219bdda69bc226c58"
+   }
+  },
+  "darwin-arm64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.0.2.tgz",
+    "sha512": "gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/b2/19/b6681ee5642d6ac2b3b40cc7599c14cd518238b14b7d94d67d8e1ab1f3ff/ty-1.5.0-py3-none-macosx_11_0_arm64.whl",
+    "sha256": "ad9f3530a051f37eae87a95abb52fb41d0ebc664c8dfed5e2b151da626423168"
+   }
+  },
+  "darwin-x64": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-darwin-x64/-/typescript-darwin-x64-7.0.2.tgz",
+    "sha512": "SZ9xZInqApNlNGc9s0W1VSsktYSOe9cFqNOIqmN1Gs8SmkjKZYFt017G4VwPxASInODuAdbTW7sXiFUf893RgA=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/88/96/d7673a811c4977e068269303f4a2d9a98a9bc9a12de45e549bbc29407c9b/ty-1.5.0-py3-none-macosx_10_12_x86_64.whl",
+    "sha256": "8108868f6654f3cd495f022d171397995d3490a22ae200e57c569c0778907402"
+   }
+  }
+ }
+}

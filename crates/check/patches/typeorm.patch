@@ -1,0 +1,15 @@
+diff --git a/package.json b/package.json
+index ff9aa6a..798aadd 100644
+--- a/package.json
++++ b/package.json
+@@ -52,5 +52,9 @@
+       "version": "^12.22.0",
+       "onFail": "download"
+     }
+-  }
++  },
++  "workspaces": [
++    "apps/*",
++    "packages/*"
++  ]
+ }
