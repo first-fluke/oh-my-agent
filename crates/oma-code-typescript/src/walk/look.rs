@@ -54,7 +54,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Call(_) => look.call(node)?,
         Step::Taken(_, name) => {
             let type_ = checker.type_at(&file, node)?;
-            let lack = without(type_.as_ref(), name);
+            let lack = look.without(type_.as_ref(), name)?;
             let found = look.property(type_, name, lack)?;
             look.narrowed(taken_apart(node), name, &found)?;
         }
@@ -62,7 +62,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             let type_ = checker.expected_at(&file, node)?;
             let is_expected = type_.is_some();
             // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
-            let found = look.property(type_, name, Lack::Property(name.clone()))?;
+            let found = look.property(type_, name, Some(Lack::Property(name.clone())))?;
             if is_expected {
                 look.proposed(node, name, &found)?;
             }
@@ -328,12 +328,17 @@ impl<'l> Look<'l, '_> {
             .try_for_each(|symbol| self.meant(Some(symbol)))
     }
 
-    /// Goes on at the property with this name.
-    fn property(&mut self, type_: Option<Type>, name: &str, lack: Lack) -> Reply<Vec<Symbol>> {
+    /// Goes on at the property with this name. `lack`: what is missing when nobody declares it.
+    fn property(
+        &mut self,
+        type_: Option<Type>,
+        name: &str,
+        lack: Option<Lack>,
+    ) -> Reply<Vec<Symbol>> {
         self.seen.is_typed = true;
         let found = self.checker.declared_in(type_, name)?;
         if found.is_empty() {
-            self.seen.lacks.push(lack);
+            self.seen.lacks.extend(lack);
         }
         for property in &found {
             self.declarations(property, false)?;
@@ -379,6 +384,15 @@ impl<'l> Look<'l, '_> {
             Some(target) => self.declarations(&target, is_called),
             None => Ok(()),
         }
+    }
+
+    /// What is missing when a type has no property with this name that somebody declares?
+    fn without(&self, type_: Option<&Type>, name: &str) -> Reply<Option<Lack>> {
+        Ok(match type_.filter(|type_| is_known(Some(type_))) {
+            Some(type_) if self.checker.makes(type_, name)? => None,
+            Some(_) => Some(Lack::Absent(name.to_owned())),
+            None => Some(Lack::Property(name.to_owned())),
+        })
     }
 
     /// What a name means, through imports. Nothing when no loaded file declares it.
@@ -481,7 +495,10 @@ impl<'l> Look<'l, '_> {
                     }
                     _ => None,
                 };
-                without(of.as_ref(), &text)
+                match self.without(of.as_ref(), &text)? {
+                    Some(lack) => lack,
+                    None => return Ok(()),
+                }
             }
             _ if WITHOUT_DECLARATION.contains(&text.as_str()) => return Ok(()),
             _ if outer.child(Part::TagName) == name && is_element(name) => {
@@ -1033,14 +1050,6 @@ fn is_by_index(symbol: Option<&Symbol>) -> bool {
     declared.any(|one| one.kind() == Kind::INDEX_SIGNATURE)
 }
 
-/// A type has no property with this name.
-fn without(type_: Option<&Type>, name: &str) -> Lack {
-    match is_known(type_) {
-        true => Lack::Absent(name.to_owned()),
-        false => Lack::Property(name.to_owned()),
-    }
-}
-
 /// Is there one declaration of all these? A union has one in each of its parts.
 fn is_single(found: &[Symbol]) -> bool {
     let mut declared = found.iter().flat_map(|one| &one.declarations);
@@ -1086,7 +1095,7 @@ fn is_inline(function: Node) -> bool {
 }
 
 /// `as const`
-fn is_const(type_: Node) -> bool {
+pub fn is_const(type_: Node) -> bool {
     let mut names = type_.children();
     type_.kind() == Kind::TYPE_REFERENCE && names.next().is_some_and(|name| name.text() == "const")
 }

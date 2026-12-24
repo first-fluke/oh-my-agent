@@ -7,13 +7,14 @@ use std::collections::HashSet;
 
 use oma_code_core::Why;
 
+use super::made::Made;
 use crate::doubt::Doubts;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::property::{Bound, Proposed};
 use crate::role::{Role, import_path, is_import_path, is_pattern, key};
 use crate::tree::Node;
-use crate::walk::{Behind, WITHOUT_DECLARATION};
+use crate::walk::{Behind, WITHOUT_DECLARATION, Walk};
 
 pub const NO_NAME: &str =
     "no name of the program stands here, but a word of the language, a number, a text or a comment";
@@ -37,6 +38,8 @@ pub struct Meaning {
     pub declared: Vec<Handle>,
     /// Several parts of a union have a declaration of their own.
     pub is_mixed: bool,
+    /// The type has every name, and this is where it says so.
+    pub is_any: bool,
     pub instead: Instead,
     /// Why there can be more declarations than these.
     pub doubt: Option<Doubt>,
@@ -85,6 +88,8 @@ pub struct Lead<'l> {
     pub checker: Checker<'l>,
     pub file: &'l File,
     pub name: Node<'l>,
+    /// It went from this name.
+    pub walk: &'l Walk<'l>,
 }
 
 impl<'l> Lead<'l> {
@@ -125,6 +130,7 @@ impl<'l> Lead<'l> {
 
     /// The declarations of the property with this name, for each part of a type that has some of its own.
     fn properties(self, of: Option<Type>) -> Reply<Vec<Vec<Handle>>> {
+        let name = self.name.text();
         let mut found = Vec::new();
         let mut parts = Vec::from_iter(of);
         while let Some(part) = parts.pop() {
@@ -132,14 +138,24 @@ impl<'l> Lead<'l> {
                 parts.extend(self.checker.parts(&part)?.into_iter().rev());
             } else if !part.flags.has(types::ANY)
                 && !part.flags.has(types::UNKNOWN)
-                && let Some(property) = self.checker.property(&part, &self.name.text())?
-                && !property.declarations.is_empty()
-                && !found.contains(&property.declarations)
+                && let Some(property) = self.checker.property(&part, &name)?
             {
-                found.push(property.declarations);
+                let mut declared = property.declarations;
+                if declared.is_empty() {
+                    // A mapped type makes it.
+                    declared = Made::find(self, &part)?.names;
+                }
+                if !declared.is_empty() && !found.contains(&declared) {
+                    found.push(declared);
+                }
             }
         }
         Ok(found)
+    }
+
+    /// The names that lead to what this one means, those that are near to it first.
+    pub fn names(self) -> Vec<&'l Handle> {
+        self.walk.names(&Handle::new(self.file, self.name))
     }
 
     /// The same for a property that every part has to have, because somebody takes it out.
@@ -201,7 +217,7 @@ impl<'l> Lead<'l> {
             is_mixed: found.len() > 1,
             declared: found.concat(),
             instead: Instead::Itself,
-            doubt: None,
+            ..Meaning::default()
         };
         if found.len() == 1 || !is_expected {
             return Ok((meaning, beside));
@@ -255,7 +271,7 @@ impl<'l> Lead<'l> {
             is_mixed: declared.len() > 1,
             declared,
             instead: Instead::Itself,
-            doubt: None,
+            ..Meaning::default()
         })
     }
 
@@ -275,26 +291,24 @@ impl<'l> Lead<'l> {
         // type before.
         let mut meaning = self.needed(type_.clone())?;
         if meaning.declared.is_empty() {
-            meaning.declared = self.indexed(type_)?;
+            self.allowed(&mut meaning, type_)?;
         }
         Ok(meaning)
     }
 
-    /// `[name: string]: number` declares every name.
-    fn indexed(self, of: Option<Type>) -> Reply<Vec<Handle>> {
-        let name = self.name.text();
-        let mut found = Vec::new();
+    /// `[name: string]: number` declares every name, and a mapped type can make this one.
+    fn allowed(self, meaning: &mut Meaning, of: Option<Type>) -> Reply<()> {
         let mut parts = Vec::from_iter(of);
         while let Some(part) = parts.pop() {
             if part.flags.has(types::UNION) {
                 parts.extend(self.checker.parts(&part)?);
                 continue;
             }
-            let indexes = self.checker.indexes(&part)?.into_iter();
-            let indexes = indexes.filter(|index| index.fits(&name));
-            found.extend(indexes.filter_map(|index| index.declaration));
+            let made = Made::find(self, &part)?;
+            meaning.is_any |= made.is_any;
+            meaning.declared.extend(made.best());
         }
-        Ok(found)
+        Ok(())
     }
 
     fn named(self) -> Reply<Meaning> {

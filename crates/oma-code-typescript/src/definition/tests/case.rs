@@ -53,6 +53,8 @@ pub struct Case {
     pub mine: BTreeSet<Declaration>,
     pub open: Option<Open>,
     pub theirs: BTreeSet<Declaration>,
+    /// The server knows the name as one of a type, but not where it is declared.
+    is_offered: bool,
 }
 
 pub fn is_word_of_language(word: &str) -> bool {
@@ -82,12 +84,7 @@ pub fn cases(folder: &Folder, root: &Root, places: Vec<Place>, alone: bool) -> V
     mine.set_limits(NO_LIMITS);
     theirs.set_limits(NO_LIMITS);
     let (answers, truth) = std::thread::scope(|scope| {
-        let truth = scope.spawn(|| {
-            let mut editor = Editor::start(&theirs);
-            let files: BTreeSet<_> = places.iter().map(|place| &place.path).collect();
-            files.into_iter().for_each(|file| editor.open(file));
-            editor.definition(&places)
-        });
+        let truth = scope.spawn(|| open(&theirs, &places).definition(&places));
         let questions = places.chunks(if alone { 1 } else { places.len().max(1) });
         let answers = questions.flat_map(|places| answers(&mine, places));
         (answers.collect::<Vec<_>>(), truth.join().unwrap())
@@ -99,16 +96,35 @@ pub fn cases(folder: &Folder, root: &Root, places: Vec<Place>, alone: bool) -> V
         Case {
             word: text.as_str()[name].to_owned(),
             line: text.line(place.at.line()).unwrap().trim_end().to_owned(),
+            is_offered: false,
             place,
             mine: found,
             open,
             theirs,
         }
     });
-    let cases = cases.collect();
+    let mut cases: Vec<_> = cases.collect();
+    let unknown = cases.iter_mut().filter(|case| case.is_unknown());
+    let mut unknown: Vec<_> = unknown.collect();
+    if !unknown.is_empty() {
+        // The server may not live longer than it has to: the engine waits until there is memory for it.
+        let places: Vec<_> = unknown.iter().map(|case| case.place.clone()).collect();
+        let mut editor = open(&theirs, &places);
+        for case in &mut unknown {
+            case.is_offered = editor.offers(&case.place, &case.word);
+        }
+    }
     mine.finish();
     theirs.finish();
     cases
+}
+
+/// Starts the language server and shows it the files of these places.
+fn open<'c>(context: &'c Context, places: &[Place]) -> Editor<'c> {
+    let mut editor = Editor::start(context);
+    let files: BTreeSet<_> = places.iter().map(|place| &place.path).collect();
+    files.into_iter().for_each(|file| editor.open(file));
+    editor
 }
 
 /// A declaration with the line around it.
@@ -116,6 +132,8 @@ struct There<'c> {
     place: &'c Declaration,
     before: String,
     behind: String,
+    /// It stands in `declare global { … }`.
+    is_global: bool,
 }
 
 impl<'c> There<'c> {
@@ -126,10 +144,12 @@ impl<'c> There<'c> {
         };
         let at = text.offset(place.at).unwrap();
         let line = text.line_range(place.at.line()).unwrap();
+        let block = text.as_str()[..line.start].rsplit_once("declare global");
         Self {
             place,
             before: text.as_str()[line.start..at].to_owned(),
             behind: text.as_str()[at..line.end].to_owned(),
+            is_global: block.is_some_and(|(_, block)| !block.contains("\n}")),
         }
     }
 
@@ -149,9 +169,19 @@ impl<'c> There<'c> {
     fn is_added(&self) -> bool {
         let line = format!("{}{}", self.before, self.behind);
         let mut adds = ["declare module", "declare global"].iter();
-        self.path().contains("node_modules")
+        self.is_global
+            || self.path().contains("node_modules")
             || self.path().ends_with(".d.ts")
             || adds.any(|words| line.contains(words))
+    }
+
+    /// A mapped type can make a name from `"full"`, from `string` or from its own `K in Kind`.
+    fn is_made(&self, word: &str) -> bool {
+        let text = self.behind.strip_prefix(['"', '\'', '`']);
+        let rest = text.and_then(|text| text.strip_prefix(word));
+        rest.is_some_and(|rest| rest.starts_with(['"', '\'', '`']))
+            || self.behind.starts_with("string")
+            || self.behind.split(' ').nth(1) == Some("in")
     }
 
     /// The server has only the form of a function that is called here. It goes to the first statement of a module,
@@ -204,6 +234,14 @@ impl Case {
         let more: Vec<_> = more.iter().map(|one| There::read(context, one)).collect();
         let less: Vec<_> = less.iter().map(|one| There::read(context, one)).collect();
         let here = Location::Project(self.place.path.clone());
+        // For a name that a mapped type makes the server has nothing, or only the key that it was asked about. It
+        // does not lead to the property behind `Record<keyof Cart, …>`.
+        let is_made = |one: &There| {
+            one.is_made(&self.word) || self.is_offered && one.behind.starts_with(&self.word)
+        };
+        if self.is_unknown() && more.iter().all(is_made) {
+            return true;
+        }
         if theirs.is_empty() {
             // The name is its own declaration, or some type takes this number in brackets.
             let itself = |one: &There| one.line() == (&here, self.place.at.line());
@@ -249,6 +287,13 @@ impl Case {
             && less.iter().all(|one| {
                 one.is_added() || is_added || self.is_called() || more.iter().any(is_known)
             })
+    }
+
+    /// Has only the engine an answer? For some keys the server names the key itself.
+    fn is_unknown(&self) -> bool {
+        let here = Location::Project(self.place.path.clone());
+        let mut theirs = self.theirs.iter();
+        self.mine != self.theirs && theirs.all(|one| one.path == here && one.at == self.place.at)
     }
 
     /// The line in front of the word, and behind it.

@@ -39,6 +39,8 @@ impl Kind {
     pub const NULL_KEYWORD: Kind = Kind(105);
     pub const THIS_KEYWORD: Kind = Kind(109);
     pub const ANY_KEYWORD: Kind = Kind(132);
+    pub const NEVER_KEYWORD: Kind = Kind(146);
+    pub const STRING_KEYWORD: Kind = Kind(154);
     pub const QUALIFIED_NAME: Kind = Kind(167);
     pub const COMPUTED_PROPERTY_NAME: Kind = Kind(168);
     pub const TYPE_PARAMETER: Kind = Kind(169);
@@ -60,6 +62,13 @@ impl Kind {
     pub const CONSTRUCTOR_TYPE: Kind = Kind(186);
     pub const TYPE_LITERAL: Kind = Kind(188);
     pub const CONDITIONAL_TYPE: Kind = Kind(195);
+    pub const MAPPED_TYPE: Kind = Kind(201);
+    pub const TYPE_OPERATOR: Kind = Kind(199);
+    pub const TYPE_QUERY: Kind = Kind(187);
+    pub const INDEXED_ACCESS_TYPE: Kind = Kind(200);
+    pub const INTERSECTION_TYPE: Kind = Kind(194);
+    pub const ARRAY_TYPE: Kind = Kind(189);
+    pub const TUPLE_TYPE: Kind = Kind(190);
     pub const THIS_TYPE: Kind = Kind(198);
     pub const UNION_TYPE: Kind = Kind(193);
     pub const PARENTHESIZED_TYPE: Kind = Kind(197);
@@ -203,6 +212,11 @@ pub enum Part {
     QuestionDotToken,
     Label,
     AsteriskToken,
+    Constraint,
+    DefaultType,
+    NameType,
+    TrueType,
+    FalseType,
 }
 
 /// Which of the children that a node of this kind can have is this one? They stand in the tree in this
@@ -286,6 +300,12 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::Label, 253 | 252 | 257) => 0,
         (Part::AsteriskToken, 230) => 0,
         (Part::AsteriskToken, 263 | 175 | 219) => 1,
+        (Part::Constraint, 337) => 1,
+        (Part::Constraint, 169) => 2,
+        (Part::DefaultType, 169) => 4,
+        (Part::NameType, 201) => 2,
+        (Part::TrueType, 195) => 2,
+        (Part::FalseType, 195) => 3,
         _ => return None,
     })
 }

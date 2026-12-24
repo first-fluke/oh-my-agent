@@ -198,6 +198,18 @@ pub struct Type {
     /// The number of `Promise<T>`, for `Promise<Cart>`.
     #[serde(default)]
     target: Option<u32>,
+    /// The number of `Cart`, for `type Cart = { total: number }`.
+    #[serde(default)]
+    alias_symbol: Option<u64>,
+    #[serde(default)]
+    symbol: Option<u64>,
+}
+
+impl Type {
+    /// Is it written down somewhere? The text `"full"` is the same everywhere.
+    pub fn has_origin(&self) -> bool {
+        self.alias_symbol.is_some() || self.symbol.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -992,7 +1004,33 @@ impl<'c> Checker<'c> {
 
     /// The class, the interface or the object that a type comes from.
     pub fn symbol_of(&self, of: &Type) -> Reply<Option<Symbol>> {
+        if of.symbol.is_none() {
+            return Ok(None);
+        }
         self.ask("getSymbolOfType", json!({ "objectId": of.id }))
+    }
+
+    /// The name that somebody gave to a type, with `type Cart = …`.
+    pub fn alias_of(&self, of: &Type) -> Reply<Option<Symbol>> {
+        if of.alias_symbol.is_none() {
+            return Ok(None);
+        }
+        self.ask("getAliasSymbolOfType", json!({ "objectId": of.id }))
+    }
+
+    /// What an interface or a class extends.
+    pub fn bases(&self, of: &Type) -> Reply<Vec<Type>> {
+        let asked = json!({ "type": of.target.unwrap_or(of.id) });
+        Ok(self
+            .ask::<Option<_>>("getBaseTypes", asked)?
+            .unwrap_or_default())
+    }
+
+    /// What stands behind that name, as for `Record<string, Cart>`.
+    pub fn alias_arguments(&self, of: &Type) -> Reply<Vec<Type>> {
+        let more = json!({ "objectId": of.id });
+        let found = self.ask::<Option<_>>("getAliasTypeArgumentsOfType", more);
+        Ok(found?.unwrap_or_default())
     }
 
     /// What `T extends Action` says about `T`.
