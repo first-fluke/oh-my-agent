@@ -18,6 +18,13 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let environments = Environments::new(&files);
     let mut all: Vec<_> = texts.iter().map(|_| Checked::Excluded).collect();
     let mut open = Vec::new();
+    // Whoever asks about an earlier text as well compares the two, and must not find a difference that
+    // only comes from the threads of `ty`.
+    let start = if texts.iter().any(|asked| asked.text.is_some()) {
+        Ty::start_steady
+    } else {
+        Ty::start
+    };
 
     // `ty` works with the settings of one folder.
     let mut of_folder = BTreeMap::<_, Vec<usize>>::new();
@@ -37,7 +44,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         let paths: Vec<_> = numbers.iter().map(|at| texts[*at].path.clone()).collect();
         for (modules, group) in environments.groups(&paths)? {
             let setup = Setup::for_checks(&modules)?;
-            let mut ty = Ty::start(context, setup.environment.as_deref())?;
+            let mut ty = start(context, setup.environment.as_deref())?;
             ty.begin(&folder, setup)?;
             let group = group.into_iter().map(|at| numbers[at]).collect();
             for round in rounds(texts, group) {
@@ -219,6 +226,55 @@ mod tests {
         let (said, _) = say(&project, &[old, ("shop.py", None), once, twice]);
         let expected = ["", "3 missing-attribute", "", "2 missing-attribute"];
         assert_eq!(said, expected);
+    }
+
+    /// The value of `data` is made from `data`. With several threads `ty` words the error in `add` in one way
+    /// or in another, and then one of three edits that have nothing to do with it seems to bring a new one.
+    #[test]
+    fn an_edit_is_not_blamed_for_what_was_there() {
+        let text = "\
+from collections import defaultdict
+
+class Groups:
+    def __init__(self):
+        self.data = defaultdict(set)
+    def add(self, key):
+        self.data.setdefault(key, self.data.default_factory())
+    def pairs(self):
+        for key, items in self.data.items():
+            yield key, items
+    def sort(self):
+        keys = sorted(self.data)
+        self.data = {key: self.data[key] for key in keys}
+    def freeze(self):
+        for key, items in self.data.items():
+            self.data[key] = sorted(items)
+    def count(self):
+        return sum(len(items) for items in self.data.values())
+";
+        let project = Project::new(&[("a.py", text)]);
+        let context = project.context();
+        let methods = text.match_indices("\n    def ").map(|(at, _)| at);
+        for end in methods.skip(1).cycle().take(15) {
+            let (head, tail) = text.split_at(end);
+            let texts = [None, Some(format!("{head}\n        pass{tail}"))];
+            let texts = texts.map(|text| TextToCheck {
+                path: path("a.py"),
+                text,
+            });
+            let (checked, open) = parts(diagnostics(&context, &texts).unwrap());
+            assert_eq!(open, []);
+            let said = checked.into_iter().map(|checked| {
+                let Checked::Analysed(found) = checked else {
+                    panic!("nothing leaves it out");
+                };
+                let said = found.into_iter().map(|found| found.message);
+                said.collect::<Vec<_>>()
+            });
+            let said: Vec<_> = said.collect();
+            assert!(said[0][0].contains("`default_factory`"), "{said:?}");
+            assert_eq!(said[0], said[1]);
+        }
     }
 
     /// Each app of a repository can have settings of its own for `ty`.
