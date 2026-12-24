@@ -62,6 +62,20 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # Tests of a language run with its compiler, in the version it is made for.
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun
+
+      - name: Fetch the compiler of TypeScript
+        run: |
+          bun oma-code-typescript/scripts/typescript.ts --compiler "$RUNNER_TEMP/tools/tsc/lib"
+          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+
+      - name: Compare the tables with that version
+        if: matrix.os == 'ubuntu-latest'
+        run: bun oma-code-typescript/scripts/typescript.ts --check
+
       - name: Test
         run: cargo test --workspace --locked
 
