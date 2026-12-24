@@ -353,6 +353,16 @@ fn uses_of_a_symbol_by_a_place() {
     assert_eq!(refused(&at(9, 1)), ("noSymbol", behind));
 }
 
+/// In TypeScript a variable can stand beside a member with its name, and `{ total }` means both.
+#[test]
+fn an_attribute_that_two_branches_set() {
+    let text = "def Order/total\nvar total\npay total\n";
+    let project = Project::new(&[("a.py", text), ("a.ts", text)]);
+    let at = |path| references(&project, json!({"path": path, "line": 3, "column": 5}));
+    assert_eq!(places(&at("a.py")), ["a.py:3:5"]);
+    assert_eq!(refused(&at("a.ts")).0, "ambiguousSymbol");
+}
+
 #[test]
 fn where_a_name_is_declared() {
     let shop = shop();

@@ -309,6 +309,15 @@ impl<'a> Desk<'a> {
                     Location::Outside(path) => elsewhere = Some(path),
                 }
             }
+            if language == Language::Python {
+                // `if new: self.total = 0`, `else: self.total = 1` declares one attribute. The outline has it
+                // where it stands first, and the other place is no symbol of its own.
+                let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
+                let name = |symbol: &Symbol| (symbol.place.path.clone(), symbol.own_name.clone());
+                let known = symbols.iter().filter(|symbol| !is_local(symbol));
+                let known: Vec<_> = known.map(name).collect();
+                symbols.retain(|symbol| !is_local(symbol) || !known.contains(&name(symbol)));
+            }
             let refuse = |reason, message| Err(Refusal::new(reason, message));
             match (symbols.pop(), elsewhere, undecided) {
                 (Some(symbol), _, _) if symbols.is_empty() => Ok(Found::new(symbol, vec![])),
