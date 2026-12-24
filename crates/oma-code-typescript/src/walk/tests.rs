@@ -396,6 +396,79 @@ fn behind_a_place() {
     assert_eq!(said, wanted);
 }
 
+/// `check.ok(cart);` can say what the cart is, and only the package knows whether it does. But some calls never
+/// say anything, whatever the package has.
+#[test]
+fn calls_that_stand_alone() {
+    let calls = [
+        ("kit(cart);", true),
+        ("checks.ok(cart);", true),
+        ("(checks.ok)(cart), 1;", true),
+        ("for (const check of all) check(cart);", true),
+        // Nobody has written the type of these.
+        ("made(cart);", false),
+        ("made.ok(cart);", false),
+        ("pair.ok(cart);", false),
+        ("const { ok } = pair; ok(cart);", false),
+        ("((ok = kit) => { ok(cart); })();", false),
+        ("shop.ok(cart);", false),
+        ("all[0](cart);", false),
+        ("checks!.ok(cart);", false),
+        ("made(all[0](cart));", false),
+        // The function says nothing about the cart, so it does not matter what `kit` says about its result.
+        ("kit(count(cart));", false),
+    ];
+    let bodies = calls.map(|(call, _)| {
+        format!("export function _(cart: Cart) {{ {call} return cart.total; }}\n")
+    });
+    let app = format!(
+        "import type {{ Cart }} from \"./cart\";\n\
+         import {{ type Check, kit }} from \"kit\";\n\
+         declare const checks: {{ ok: Check }};\n\
+         declare const all: Check[];\n\
+         declare const shop: any;\n\
+         declare function count(cart: Cart): number;\n\
+         const made = kit;\n\
+         const pair = {{ ok: kit }};\n{}",
+        bodies.concat()
+    );
+    let folder = Folder::new(&[
+        ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions": {"allowJs": true}}"#),
+        ("cart.ts", "export interface Cart { total: number; }\n"),
+        ("app.ts", &app),
+        // In JavaScript the type of `kit` is that of the package.
+        (
+            "old.js",
+            "const kit = require(\"kit\");\n\
+             /** @param {import(\"./cart\").Cart} cart */\n\
+             module.exports = (cart) => { kit.ok(cart); return cart.total; };\n",
+        ),
+    ]);
+    let paths = ["app.ts", "old.js", "cart.ts"].map(|path| ProjectPath::new(path).unwrap());
+    let said = partly(folder.context(), Level::Library, |partial| {
+        let project = Project {
+            files: BTreeSet::from(paths.clone()),
+            ..Project::default()
+        };
+        partial.compiler.load(partial.level, vec![project]).unwrap();
+        let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+        let files = checker.decide(&paths, |path| checker.file(path)).unwrap();
+        let mut said = Vec::new();
+        for (path, file) in paths.iter().zip(files).take(2) {
+            let file = file.unwrap();
+            let names = names(&file).into_iter();
+            let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
+            said.extend(names.map(|name| !partial.ask(path, &name).1.is_certain()));
+        }
+        said
+    });
+    let wanted = calls.into_iter().chain([("in JavaScript", true)]);
+    let (names, wanted): (Vec<_>, Vec<_>) = wanted.unzip();
+    let said: Vec<_> = names.iter().zip(said).collect();
+    assert_eq!(said, names.iter().zip(wanted).collect::<Vec<_>>());
+}
+
 /// The traps for the choices of the compiler.
 #[test]
 fn choices() {

@@ -29,6 +29,7 @@ use crate::own::Own;
 use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
+use crate::ways::Ways;
 use crate::{alone, mixed, packages, parts};
 
 /// What is loaded, one step after the other. The last one has also the packages that hold for everyone
@@ -128,6 +129,7 @@ struct Repository<'q> {
     own: OnceCell<Own<'q>>,
     configs: OnceCell<Configs<'q>>,
     graph: OnceCell<Graph<'q>>,
+    ways: OnceCell<Ways<'q>>,
     paths: OnceCell<Paths>,
 }
 
@@ -138,6 +140,7 @@ struct Around<'q> {
     configs: &'q Configs<'q>,
     /// Who imports whom.
     graph: &'q Graph<'q>,
+    ways: &'q Ways<'q>,
 }
 
 /// A place that nobody can decide.
@@ -188,13 +191,17 @@ impl<'q> Search<'q> {
     /// Reads what is around the file of the declaration.
     fn around(&self, compiler: &mut Compiler) -> Result<Around<'q>, Refusal> {
         let known = self.known;
-        if let (Some(own), Some(configs), Some(graph)) =
-            (known.own.get(), known.configs.get(), known.graph.get())
-        {
+        if let (Some(own), Some(configs), Some(graph), Some(ways)) = (
+            known.own.get(),
+            known.configs.get(),
+            known.graph.get(),
+            known.ways.get(),
+        ) {
             return Ok(Around {
                 own,
                 configs,
                 graph,
+                ways,
             });
         }
         let scanned = match self.others.take().scanned {
@@ -209,10 +216,13 @@ impl<'q> Search<'q> {
         let configs = known.configs.get_or_init(new);
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
+        let new = || Ways::new(self.disk, own, configs, self.texts);
+        let ways = known.ways.get_or_init(new);
         Ok(Around {
             own,
             configs,
             graph,
+            ways,
         })
     }
 
@@ -249,7 +259,7 @@ impl<'q> Search<'q> {
             return Ok(Known::default());
         }
         compiler.load_only(&subject.file)?;
-        Ok(judge(compiler, None, false, subject, &names, &places)?)
+        Ok(judge(compiler, None, subject, &names, &places)?)
     }
 
     /// The files that use a private member in a way that is left to them.
@@ -305,9 +315,7 @@ impl<'q> Search<'q> {
                 break;
             }
             compiler.load(level, projects)?;
-            let imports = (subject.reach != Reach::File).then_some((around.graph, around.own));
-            let is_complete = level == Level::Everything;
-            let found = judge(compiler, imports, is_complete, subject, &names, &wanted)?;
+            let found = judge(compiler, Some(around), subject, &names, &wanted)?;
             if level == Level::Files && !found.doubts.is_empty() {
                 // Then what the files import is needed, and all places are looked at again with it.
                 continue;
@@ -512,17 +520,19 @@ impl<'q> Search<'q> {
     }
 }
 
-/// Asks about the places in the projects that are loaded.
+/// Asks about the places in the projects that are loaded. `around`: not when it is the own file alone.
 fn judge<'q>(
     compiler: &'q Compiler,
-    imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
-    is_complete: bool,
+    around: Option<Around<'q>>,
     subject: &'q Subject,
     names: &'q Names,
     wanted: &Places,
 ) -> Result<Known, Refusal> {
+    let imports = around.filter(|_| subject.reach != Reach::File);
+    let imports = imports.map(|around| (around.graph, around.own));
     let mut known = Known::default();
     for program in compiler.programs() {
+        let is_complete = program.level == Level::Everything;
         let checker = Checker::new(compiler, program);
         let files = &checker.project().files;
         let places = wanted.iter().filter(|(file, _)| files.contains(file));
@@ -531,7 +541,15 @@ fn judge<'q>(
             .collect();
         let judge = Judge::new(checker, subject, names, imports, is_complete)?;
         let verdicts = match judge {
-            Some(judge) => judge.verdicts(&places)?,
+            Some(judge) => {
+                let mut verdicts = judge.verdicts(&places)?;
+                if let Some(around) = around
+                    && !is_complete
+                {
+                    judge.doubt(around.ways, &places, &mut verdicts)?;
+                }
+                verdicts
+            }
             None => {
                 let message = "the compiler knows nothing at the declaration";
                 let count = places.values().map(Vec::len).sum();

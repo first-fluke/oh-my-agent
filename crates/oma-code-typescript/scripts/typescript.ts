@@ -68,6 +68,7 @@ const KINDS = [
   "InstanceOfKeyword",
   "NullKeyword",
   "ThisKeyword",
+  "AnyKeyword",
   "QualifiedName",
   "ComputedPropertyName",
   "TypeParameter",

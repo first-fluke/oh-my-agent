@@ -34,3 +34,34 @@ export const third = choose(nut).width; // use:Right/width other:Left/width
 export const fourth = choose(bolt).width; // use:Left/width other:Right/width
 export const fifth = side(nut).width; // use:Right/width other:Left/width
 export const sixth = side(bolt).width; // use:Left/width other:Right/width
+=== src/first.ts
+export function draw() {} // is:first/draw
+export const name = "first"; // is:first/name
+=== src/second.ts
+export function draw() {} // is:second/draw
+export const name = "second"; // is:second/name
+=== src/modules.ts
+import type { Bolt, Nut } from "kit";
+import * as first from "./first";
+import * as second from "./second";
+export function load(value: Bolt): typeof first;
+export function load(value: Nut): typeof second;
+export function load(value: unknown): typeof first | typeof second { return value ? first : second; }
+=== src/named-modules.ts
+import type { Bolt, Nut } from "kit";
+import * as first from "./first";
+import * as second from "./second";
+export function open(value: Bolt): typeof first;
+export function open(value: Nut): typeof second;
+export function open(value: unknown): typeof first | typeof second { return value ? first : second; }
+first.draw(); // use:first/draw
+second.draw(); // use:second/draw
+=== src/uses-modules.ts
+import { bolt, nut } from "kit";
+import { load } from "./modules";
+import { open } from "./named-modules";
+load(bolt).draw(); // more:first/draw other:second/draw
+load(nut).draw(); // more:second/draw other:first/draw
+open(bolt).draw(); // more:first/draw other:second/draw
+open(nut).draw(); // more:second/draw other:first/draw
+export const { name } = load(nut); // more:second/name other:first/name
