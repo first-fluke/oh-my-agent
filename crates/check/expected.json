@@ -1,5 +1,14 @@
 {
- "dart-*": "any",
- "py-*": "any",
- "ts-*": "any"
+ "dart-def-*": "any",
+ "dart-err-*": "any",
+ "dart-live-*": "any",
+ "dart-ref-*": "any",
+ "py-def-*": "any",
+ "py-err-*": "any",
+ "py-live-*": "any",
+ "py-ref-*": "any",
+ "ts-def-*": "any",
+ "ts-err-*": "any",
+ "ts-live-*": "any",
+ "ts-ref-*": "any"
 }
