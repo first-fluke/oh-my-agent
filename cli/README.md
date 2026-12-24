@@ -219,7 +219,7 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 
 A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: multilingual keyword banks match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
 
-`/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times after each of your messages) until you say **"workflow done"**. These are the only workflows a plain sentence can start, and only by name.
+`/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times after each of your messages) until you say **"workflow done"** or just "stop". These are the only workflows a plain sentence can start, and only by name.
 
 **Not measured yet.** Whether oma gives better results than plain Claude Code is still open. A [trial on one prompt](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md) shows how it works and what it costs: $4.04 to $8.19 for each of four builds with oma, $2.37 for the one build with plain Claude Code. So few builds cannot rank the tools.
 
@@ -342,7 +342,7 @@ These pipelines report a missing source or vendor key instead of silently return
 
 | Hook | What it does | Off switch / limit |
 |---|---|---|
-| Keyword start | Starts `/oma-mode`, `/work` or `/ultrawork` when a plain request names it | Questions, pasted text and code blocks are skipped |
+| Keyword start | Starts `/oma-mode`, `/work` or `/ultrawork` when a plain request names it | Questions, sentences that only mention the name, pasted text and code blocks are skipped |
 | Skill injector | Points your agent at the right skills for the prompt | Paused while a persistent workflow is active |
 | Stop gate | Sends a persistent workflow back to work, except inside Orca or while its subagents still run; with `oma goal set --gate test`, the stop is allowed when that script exits 0 within 25 s | Say "workflow done"; it also releases after 5 blocks without a message from you |
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
@@ -594,7 +594,7 @@ Usually, yes. Skills load only when a task needs them, but multi-agent workflows
 <details>
 <summary><strong>The Stop hook keeps blocking. How do I get out?</strong></summary>
 
-Say "workflow done" (or "workflow complete" / "workflow finished", or the equivalent in the other supported languages), or delete `.agents/state/<workflow>-state-<sid>.json`. If you do neither, it releases on its own after 5 blocks without a message from you and records the workflow as failed.
+Send "stop", "cancel" or "workflow done" as the whole message (the other supported languages work too), or delete `.agents/state/<workflow>-state-<sid>.json`. If you do neither, it releases on its own after 5 blocks without a message from you and records the workflow as failed.
 
 </details>
 

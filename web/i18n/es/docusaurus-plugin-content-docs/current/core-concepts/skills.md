@@ -218,7 +218,7 @@ Estos recursos quedan diferidos hasta que se aplica el disparador de cada uno. L
 Hay tres vías que llevan una habilidad al contexto. Ninguna de ellas inicia un flujo ni autoriza la delegación por sí sola.
 
 1. **Descubrimiento nativo del host.** Los runtimes con soporte de habilidades enumeran las habilidades instaladas, y el modelo lee el SKILL.md que corresponde al resultado solicitado. La mayoría muestra el `name` y la `description` de cada habilidad. Codex CLI (0.176.0 y posteriores) omite las descripciones de forma predeterminada; `omit_skill_descriptions = false` en `[features]` de `~/.codex/config.toml` las recupera.
-2. **Sugerencia por palabras clave de OMA.** Donde OMA instala su hook de prompt, `skill-injector` compara el prompt con palabras clave multilingües de `.agents/hooks/core/triggers.json` y añade una nota orientativa `[OMA SKILLS DETECTED: ...]` con hasta tres rutas de SKILL.md. Para "Build a login form with Tailwind CSS", solo coincide la palabra clave `tailwind`, así que la nota sugiere `oma-frontend`.
+2. **Sugerencia por palabras clave de OMA.** Donde OMA instala su hook de prompt, `skill-injector` compara el prompt con palabras clave multilingües de `.agents/hooks/core/triggers.json` y añade una nota orientativa `[OMA SKILLS DETECTED: ...]` con hasta tres rutas de SKILL.md. Para "Build a login form with Tailwind CSS", coinciden las palabras clave `login form`, `with tailwind` y `css`, así que la nota sugiere `oma-frontend`.
 3. **Invocación explícita.** Un flujo slash como `/plan`, `/review` o `/debug`, o nombrar la habilidad en el prompt.
 
 ### Responsabilidad según el resultado {#ownership-by-outcome}
@@ -260,10 +260,9 @@ Todos estos comportamientos provienen de `.agents/hooks/core/skill-injector.ts`.
 | Síntoma | Causa | Qué hacer |
 |---------|-------|-----------|
 | No aparece ninguna nota `[OMA SKILLS DETECTED]` | El prompt empieza por `/`, hay un [flujo de trabajo persistente](../getting-started/glossary.md#persistent-workflow) activo en la sesión o el mensaje es un mensaje reenviado de un agente | Es lo esperado: el flujo controla el contexto. Nombra la habilidad si la necesitas |
-| Falta en la nota una habilidad esperada | Solo se listan las 3 mejores coincidencias (10 puntos por palabra clave coincidente) | Usa un término más específico o nombra la habilidad |
+| Falta en la nota una habilidad esperada | Solo se listan las 3 mejores coincidencias (10 puntos por palabra clave coincidente; una que está dentro de otra más larga no cuenta) | Usa un término más específico o nombra la habilidad |
 | Una habilidad sugerida antes no vuelve a sugerirse | Cada ruta de SKILL.md se sugiere una vez por sesión; el registro en `.agents/state/skill-sessions.json` caduca tras una hora sin nuevas sugerencias | La sugerencia anterior sigue siendo válida |
 | Se ignora una palabra clave | El texto dentro de bloques de código, backticks o comillas dobles se elimina antes de la comparación | Menciona el término en texto normal |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar u oma-skill-creation nunca se sugieren | Estas habilidades no tienen palabras clave en `triggers.json` | Usa `/docs` o `/explain`, o nombra la habilidad; el descubrimiento del host sigue viendo sus descripciones |
 | La sugerencia nombra una habilidad no relacionada | La comparación se basa en palabras clave y es orientativa | Indica el resultado que quieres; la nota pide al modelo que aplique su criterio |
 
 ---

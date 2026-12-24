@@ -218,7 +218,7 @@ flowchart TD
 스킬이 컨텍스트에 들어오는 경로는 세 가지입니다. 어느 경로도 그 자체로 워크플로우를 시작하거나 위임을 승인하지 않습니다.
 
 1. **호스트 네이티브 탐색.** 스킬을 지원하는 런타임은 설치된 스킬을 나열하고, 모델은 요청한 결과에 맞는 SKILL.md를 읽습니다. 대부분은 스킬마다 `name`과 `description`을 보여 줍니다. Codex CLI(0.176.0 이상)는 기본적으로 설명을 빼며, `~/.codex/config.toml`의 `[features]`에 `omit_skill_descriptions = false`를 두면 다시 보입니다.
-2. **OMA 키워드 힌트.** OMA가 프롬프트 훅을 설치한 곳에서는 `skill-injector`가 프롬프트를 `.agents/hooks/core/triggers.json`의 다국어 키워드와 대조하고, 최대 세 개의 SKILL.md 경로를 나열한 권고성 `[OMA SKILLS DETECTED: ...]` 노트를 추가합니다. "Build a login form with Tailwind CSS"라는 프롬프트에서는 `tailwind` 키워드만 매칭되므로 노트가 `oma-frontend`를 제안합니다.
+2. **OMA 키워드 힌트.** OMA가 프롬프트 훅을 설치한 곳에서는 `skill-injector`가 프롬프트를 `.agents/hooks/core/triggers.json`의 다국어 키워드와 대조하고, 최대 세 개의 SKILL.md 경로를 나열한 권고성 `[OMA SKILLS DETECTED: ...]` 노트를 추가합니다. "Build a login form with Tailwind CSS"라는 프롬프트에서는 `login form`, `with tailwind`, `css` 키워드가 매칭되므로 노트가 `oma-frontend`를 제안합니다.
 3. **명시적 호출.** `/plan`, `/review`, `/debug` 같은 슬래시 워크플로우를 쓰거나 프롬프트에서 스킬 이름을 지정하는 경우입니다.
 
 ### 결과 기준 담당
@@ -260,10 +260,9 @@ flowchart TD
 | 증상 | 원인 | 조치 |
 |---------|-------|------------|
 | `[OMA SKILLS DETECTED]` 노트가 아예 없음 | 프롬프트가 `/`로 시작하거나, 세션에서 [지속 워크플로우](../getting-started/glossary.md#persistent-workflow)가 활성 상태이거나, 메시지가 중계된 에이전트 메시지임 | 정상 동작입니다. 워크플로우가 컨텍스트를 관리합니다. 스킬이 필요하면 이름을 지정하세요 |
-| 기대한 스킬이 노트에 없음 | 상위 3개 매칭만 표시됨 (매칭된 키워드당 10점) | 더 구체적인 용어를 쓰거나 스킬 이름을 지정하세요 |
+| 기대한 스킬이 노트에 없음 | 상위 3개 매칭만 표시됨 (매칭된 키워드당 10점, 더 긴 매칭 안에 든 키워드는 세지 않음) | 더 구체적인 용어를 쓰거나 스킬 이름을 지정하세요 |
 | 앞서 제안된 스킬이 다시 제안되지 않음 | SKILL.md 경로는 세션당 한 번만 제안되며, `.agents/state/skill-sessions.json`의 기록은 새 제안 없이 한 시간이 지나면 만료됨 | 앞선 제안이 여전히 유효합니다 |
 | 키워드가 무시됨 | 코드 펜스, 백틱, 큰따옴표 안의 텍스트는 매칭 전에 제거됨 | 용어를 일반 텍스트로 언급하세요 |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar, oma-skill-creation이 전혀 제안되지 않음 | 이 스킬들은 `triggers.json`에 키워드가 없음 | `/docs`나 `/explain`을 쓰거나 스킬 이름을 지정하세요. 호스트 탐색은 여전히 이 스킬들의 description을 봅니다 |
 | 힌트가 관련 없는 스킬을 가리킴 | 매칭은 키워드 기반이며 권고일 뿐임 | 원하는 결과를 명시하세요. 노트는 모델에게 판단해서 적용하라고 안내합니다 |
 
 ---

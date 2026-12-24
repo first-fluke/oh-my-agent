@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Что происходит:**
 
 1. Запрос охватывает frontend, backend и mobile. Host agent может использовать этот scope, чтобы предложить способ координации.
-2. Keyword-detection hook не запускает workflow по этому предложению: он активирует только `oma-mode`, `ultrawork` или `work`, и только когда промпт называет режим. Он не классифицирует запрос как multi-domain. Используйте явную command, чтобы выбрать нужный workflow.
+2. Keyword-detection hook не запускает workflow по этому предложению: он активирует только `oma-mode`, `ultrawork` или `work`, и только когда фраза вызывает режим по имени. Он не классифицирует запрос как multi-domain. Используйте явную command, чтобы выбрать нужный workflow.
 
 **Использование `/work` (пошагово, под контролем пользователя):**
 
@@ -266,14 +266,17 @@ oma stats get
 
 ## Примеры автодетекции
 
-oh-my-agent обнаруживает workflow keywords на нескольких языках. Ниже примеры того, как естественный язык запускает workflow:
+Хук ключевых слов запускает только постоянные режимы и только тогда, когда фраза вызывает режим по имени. Остальные workflow запускаются своей slash-командой.
 
 | Вы вводите | Обнаруженный workflow | Язык |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
-| "work workflow로 진행해줘" | `/work` | Korean |
+| "work 모드로 고쳐줘" | `/work` | Korean |
+| "OMA mode: fix the login bug" | `/oma-mode` | English |
+
+Фразы вроде "plan the authentication feature", "fix the login bug", "do everything in parallel" и "don't stop until it's done" не запускают workflow. Фраза, в которой имя только упомянуто, например "Add a work mode toggle" или "Delete the oma-mode state file", тоже ничего не запускает.
 
 **Информационные запросы фильтруются:**
 
@@ -402,8 +405,8 @@ oh-my-agent обнаруживает workflow keywords на нескольких
 | CLI не найден при spawn | Выбранный AI CLI не установлен или отсутствует в `PATH` | Выполните `which <selected-cli>` (например, `claude`, `codex`, `agy`, `qwen` или `kiro-cli`), откройте новый shell или установите его по руководству |
 | Агенты создают конфликтующий код | Нет workspace isolation | Используйте отдельные workspaces: `-w ./apps/api`, `-w ./apps/web` |
 | QA report содержит 50+ issues | Для первого review большой codebase это нормально | Сначала разберите CRITICAL и HIGH; MEDIUM/LOW задокументируйте для будущих sprint |
-| Постоянный режим запускается, когда вы лишь упомянули его имя | Промпт называет `oma-mode`, `ultrawork` или `work mode` вне вопроса и code block | Скажите «workflow done», чтобы его выключить. Сообщите о false triggers для улучшения. |
-| Persistent workflow не останавливается | Файл state всё ещё существует | Скажите в чате "workflow done" или вручную удалите state file из `.agents/state/` |
+| Постоянный режим запускается, когда вы лишь упомянули его имя | Фраза читается как вызов, например потому, что начинается с `ultrawork` | Скажите «stop», чтобы его выключить. Сообщите о false triggers для улучшения. |
+| Persistent workflow не останавливается | Файл state всё ещё существует | Отправьте в чате "stop" или "workflow done" отдельным сообщением или вручную удалите state file из `.agents/state/` |
 | Агент заблокирован на HIGH clarification | Требования слишком неоднозначны | Дайте конкретные ответы, которые запросил агент, и запустите снова |
 | MCP tools не работают | Serena не настроена или не запущена | Выполните `oma doctor` для проверки MCP config |
 | Агент превышает execution budget | Задача слишком сложна для одного запуска | Разбейте задачу, используйте workflow с явными границами или повторите с более узким acceptance contract |

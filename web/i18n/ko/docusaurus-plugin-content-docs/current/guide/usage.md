@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **진행 과정:**
 
 1. 이 요청은 프론트엔드, 백엔드, 모바일 작업에 걸쳐 있습니다. 호스트 에이전트는 이 범위를 바탕으로 조율 방식을 추천할 수 있습니다.
-2. 키워드 감지 훅은 이 문장으로 워크플로우를 시작하지 않습니다. 훅은 `oma-mode`, `ultrawork`, `work`만 활성화하며, 그것도 프롬프트가 해당 모드의 이름을 말할 때만 활성화합니다. 요청을 멀티 도메인으로 분류하지도 않습니다. 원하는 워크플로우는 명시적인 명령으로 선택하세요.
+2. 키워드 감지 훅은 이 문장으로 워크플로우를 시작하지 않습니다. 훅은 `oma-mode`, `ultrawork`, `work`만 활성화하며, 그것도 문장이 해당 모드를 이름으로 부를 때만 활성화합니다. 요청을 멀티 도메인으로 분류하지도 않습니다. 원하는 워크플로우는 명시적인 명령으로 선택하세요.
 
 **`/work` 사용 (단계별 사용자 제어):**
 
@@ -266,16 +266,17 @@ oma stats get
 
 ## 자동 감지 예제
 
-키워드 훅은 지속 모드만 시작하고, 프롬프트가 그 모드의 이름을 말할 때만 시작합니다. 나머지 워크플로우는 슬래시 커맨드로 시작합니다.
+키워드 훅은 지속 모드만 시작하고, 문장이 그 모드를 이름으로 부를 때만 시작합니다. 나머지 워크플로우는 슬래시 커맨드로 시작합니다.
 
 | 입력 | 감지된 워크플로우 | 언어 |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | 영어 |
 | "ulw로 고쳐줘" | `/ultrawork` | 한국어 |
 | "Switch to work mode for this refactor." | `/work` | 영어 |
-| "work workflow로 진행해줘" | `/work` | 한국어 |
+| "work 모드로 고쳐줘" | `/work` | 한국어 |
+| "OMA mode: fix the login bug" | `/oma-mode` | 영어 |
 
-"plan the authentication feature", "fix the login bug", "do everything in parallel", "don't stop until it's done" 같은 문장은 워크플로우를 시작하지 않습니다.
+"plan the authentication feature", "fix the login bug", "do everything in parallel", "don't stop until it's done" 같은 문장은 워크플로우를 시작하지 않습니다. "work mode 버튼 추가해줘", "oma-mode 상태 파일 지워줘"처럼 이름을 언급만 하는 문장도 마찬가지입니다.
 
 **정보성 쿼리는 필터링됩니다:**
 
@@ -404,8 +405,8 @@ oma stats get
 | 스폰 시 CLI를 찾을 수 없음 | 선택한 AI CLI가 설치되지 않았거나 `PATH` 밖에 있음 | `which <selected-cli>`(예: `claude`, `codex`, `agy`, `qwen`, `kiro-cli`)를 실행하거나, 새 셸을 열거나, 설치 가이드에 따라 설치 |
 | 에이전트가 충돌하는 코드 생성 | 워크스페이스 격리 없음 | 별도 워크스페이스 사용: `-w ./apps/api`, `-w ./apps/web` |
 | QA 보고서에 50개 이상 이슈 | 대규모 코드베이스의 첫 리뷰에서는 정상 | CRITICAL과 HIGH 심각도에 집중. MEDIUM/LOW는 향후 스프린트를 위해 문서화. |
-| 이름만 언급했는데 지속 모드가 시작됨 | 프롬프트가 질문이나 코드 블록 밖에서 `oma-mode`, `ultrawork`, `work mode`를 언급함 | "workflow done"이라고 말해 해제. 개선을 위해 오탐 보고. |
-| 지속 워크플로우가 중단되지 않음 | 상태 파일이 여전히 존재 | 채팅에서 "workflow done"이라고 말하거나 `.agents/state/`에서 상태 파일 수동 삭제 |
+| 이름만 언급했는데 지속 모드가 시작됨 | 문장이 호출처럼 읽힘(예: `ultrawork`로 시작함) | "그만"이라고 말해 해제. 개선을 위해 오탐 보고. |
+| 지속 워크플로우가 중단되지 않음 | 상태 파일이 여전히 존재 | 채팅에서 "그만"이나 "workflow done"만 적어 보내거나 `.agents/state/`에서 상태 파일 수동 삭제 |
 | 에이전트가 HIGH 명확화로 차단됨 | 요구사항이 너무 모호 | 에이전트가 요청한 구체적인 답변 제공 후 재실행 |
 | MCP 도구가 작동하지 않음 | Serena가 설정되지 않았거나 실행 중이지 않음 | `oma doctor`로 MCP 설정 확인 |
 | 에이전트가 실행 예산을 초과함 | 한 번의 실행으로 처리하기에는 태스크가 너무 복잡함 | 태스크를 분해하거나, 태스크 경계가 명확한 워크플로우를 사용하거나, 더 좁은 작업 완료 조건으로 다시 시도 |

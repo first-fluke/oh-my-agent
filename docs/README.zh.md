@@ -213,7 +213,7 @@ oma install --preset frontend --yes
 
 斜杠命令会启动工作流。普通请求不会，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：多语言关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。
 
-`/oma-mode`、`/work` 和 `/ultrawork` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（你每发一条消息后最多 5 次），直到你说 **“workflow done”**。只有这些工作流能由一句普通的话启动，而且必须点名。
+`/oma-mode`、`/work` 和 `/ultrawork` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（你每发一条消息后最多 5 次），直到你说 **“workflow done”** 或者直接说“停止”。只有这些工作流能由一句普通的话启动，而且必须点名。
 
 **尚未测量。** oma 的结果是否优于纯 Claude Code，目前还不清楚。[用一个 prompt 做的试跑](../benchmarks/README.md)只说明它如何工作、花费多少：用 oma 构建四次，每次 $4.04 到 $8.19；用纯 Claude Code 构建一次，$2.37。构建次数这么少，无法给工具排名。
 
@@ -336,7 +336,7 @@ oma install --preset frontend --yes
 
 | Hook | 作用 | 关闭方式 / 限制 |
 |---|---|---|
-| 关键词启动 | 普通请求点名 `/oma-mode`、`/work` 或 `/ultrawork` 时启动它 | 会跳过提问、粘贴的文本和代码块 |
+| 关键词启动 | 普通请求点名 `/oma-mode`、`/work` 或 `/ultrawork` 时启动它 | 会跳过提问、只是提到名称的句子、粘贴的文本和代码块 |
 | 技能注入器 | 根据 prompt 为 agent 指出合适的技能 | 持久型工作流运行期间暂停 |
 | Stop 门禁 | 把持久型工作流送回去继续工作，但在 Orca 中或其 subagent 仍在运行时除外；设置了 `oma goal set --gate test` 时，只有该脚本在 25 秒内以 0 退出才允许停止 | 说“workflow done”；在没有你的消息的情况下阻止 5 次后也会自动解除 |
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
@@ -588,7 +588,7 @@ agents:
 <details>
 <summary><strong>Stop hook 一直在阻止停止，怎么退出？</strong></summary>
 
-说“workflow done”（或“workflow complete” / “workflow finished”，或其他受支持语言中的对应说法），或者删除 `.agents/state/<workflow>-state-<sid>.json`。两者都不做的话，它会在没有你的消息的情况下阻止 5 次后自行解除，并把该工作流记录为失败。
+把“停止”、“取消”或“workflow done”单独作为一条消息发送（其他受支持的语言也可以），或者删除 `.agents/state/<workflow>-state-<sid>.json`。两者都不做的话，它会在没有你的消息的情况下阻止 5 次后自行解除，并把该工作流记录为失败。
 
 </details>
 

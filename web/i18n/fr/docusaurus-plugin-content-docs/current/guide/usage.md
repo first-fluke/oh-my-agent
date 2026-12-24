@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Ce qui se passe :**
 
 1. La demande couvre frontend, backend et mobile. L’agent hôte peut s’appuyer sur ce périmètre pour recommander une approche de coordination.
-2. Le hook de détection de mots-clés ne démarre pas de workflow à partir de cette phrase : il n’active que `oma-mode`, `ultrawork` ou `work`, et uniquement lorsque le prompt nomme le mode. Il ne classe pas la demande comme multi-domaines. Utilisez une commande explicite pour sélectionner le workflow souhaité.
+2. Le hook de détection de mots-clés ne démarre pas de workflow à partir de cette phrase : il n’active que `oma-mode`, `ultrawork` ou `work`, et uniquement lorsqu’une phrase appelle le mode par son nom. Il ne classe pas la demande comme multi-domaines. Utilisez une commande explicite pour sélectionner le workflow souhaité.
 
 **Avec `/work` (étape par étape, sous contrôle utilisateur) :**
 
@@ -266,16 +266,17 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 
 ## Exemples de détection automatique
 
-Le hook de mots-clés ne démarre que les modes persistants, et uniquement lorsque le prompt nomme le mode. Les autres workflows démarrent depuis leur commande slash.
+Le hook de mots-clés ne démarre que les modes persistants, et uniquement lorsqu’une phrase appelle le mode par son nom. Les autres workflows démarrent depuis leur commande slash.
 
 | Vous saisissez | Workflow détecté | Langue |
 |----------------|------------------|--------|
 | "ultrawork this refactor" | `/ultrawork` | Anglais |
 | "ulw로 고쳐줘" | `/ultrawork` | Coréen |
 | "Switch to work mode for this refactor." | `/work` | Anglais |
-| "work workflow로 진행해줘" | `/work` | Coréen |
+| "work 모드로 고쳐줘" | `/work` | Coréen |
+| "OMA mode: fix the login bug" | `/oma-mode` | Anglais |
 
-Des phrases telles que « plan the authentication feature », « fix the login bug », « do everything in parallel » et « don't stop until it's done » ne démarrent pas de workflow.
+Des phrases telles que « plan the authentication feature », « fix the login bug », « do everything in parallel » et « don't stop until it's done » ne démarrent pas de workflow. Une phrase qui ne fait que mentionner le nom non plus, par exemple « Add a work mode toggle » ou « Delete the oma-mode state file ».
 
 **Les questions informatives sont filtrées :**
 
@@ -404,8 +405,8 @@ Les problèmes courants sont listés ci-dessous. Pour les messages d’erreur, l
 | CLI introuvable au lancement | CLI IA sélectionné non installé ou absent de `PATH` | Exécuter `which <selected-cli>` (par exemple `claude`, `codex`, `agy`, `qwen` ou `kiro-cli`), ouvrir un nouveau shell ou l’installer selon le guide d’installation |
 | Agents produisant du code en conflit | Pas d’isolation des workspaces | Utiliser des workspaces séparés : `-w ./apps/api`, `-w ./apps/web` |
 | Le rapport QA contient plus de 50 problèmes | Normal lors d’une première revue d’un codebase important | Traiter d’abord les sévérités CRITICAL et HIGH ; documenter MEDIUM/LOW pour les prochains sprints |
-| Un mode persistant démarre alors que vous avez seulement mentionné son nom | Le prompt nomme `oma-mode`, `ultrawork` ou `work mode` en dehors d’une question ou d’un bloc de code | Dire « workflow done » pour le libérer. Signaler les faux déclenchements pour améliorer le système. |
-| Le workflow persistant ne s’arrête pas | Le fichier d’état existe encore | Dire « workflow done » dans le chat ou supprimer manuellement le fichier d’état dans `.agents/state/` |
+| Un mode persistant démarre alors que vous avez seulement mentionné son nom | La phrase se lit comme un appel, par exemple parce qu’elle commence par `ultrawork` | Dire « stop » pour le libérer. Signaler les faux déclenchements pour améliorer le système. |
+| Le workflow persistant ne s’arrête pas | Le fichier d’état existe encore | Envoyer « stop » ou « workflow done » dans un message à part ou supprimer manuellement le fichier d’état dans `.agents/state/` |
 | Agent bloqué sur une clarification HIGH | Exigences trop ambiguës | Fournir les réponses demandées, puis relancer |
 | Outils MCP inopérants | Serena mal configuré ou arrêté | Exécuter `oma doctor` pour vérifier la configuration MCP |
 | Agent dépasse son budget d’exécution | Tâche trop complexe pour un seul run | Décomposer la tâche, utiliser un workflow avec limites explicites ou réessayer avec un contrat d’acceptation plus étroit |

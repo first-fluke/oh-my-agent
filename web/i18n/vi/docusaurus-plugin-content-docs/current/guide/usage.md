@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Điều xảy ra:**
 
 1. Yêu cầu này bao phủ frontend, backend và mobile. Host agent có thể dựa trên phạm vi đó để đề xuất cách điều phối.
-2. Hook phát hiện từ khóa không khởi động workflow từ câu này: nó chỉ kích hoạt `oma-mode`, `ultrawork` hoặc `work`, và chỉ khi prompt nêu tên chế độ đó. Hook không phân loại yêu cầu thành đa lĩnh vực. Dùng lệnh tường minh để chọn workflow bạn muốn.
+2. Hook phát hiện từ khóa không khởi động workflow từ câu này: nó chỉ kích hoạt `oma-mode`, `ultrawork` hoặc `work`, và chỉ khi một câu gọi chế độ đó bằng tên. Hook không phân loại yêu cầu thành đa lĩnh vực. Dùng lệnh tường minh để chọn workflow bạn muốn.
 
 **Dùng `/work` (từng bước với quyền kiểm soát của người dùng):**
 
@@ -266,16 +266,17 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 
 ## Ví dụ tự động phát hiện
 
-Hook từ khóa chỉ khởi động các chế độ persistent, và chỉ khi prompt gọi đúng tên chế độ. Các workflow khác khởi động từ lệnh slash của chúng.
+Hook từ khóa chỉ khởi động các chế độ persistent, và chỉ khi một câu gọi chế độ bằng tên của nó. Các workflow khác khởi động từ lệnh slash của chúng.
 
 | Bạn nhập | Workflow phát hiện | Ngôn ngữ |
 |----------|-------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | Tiếng Anh |
 | "ulw로 고쳐줘" | `/ultrawork` | Tiếng Hàn |
 | "Switch to work mode for this refactor." | `/work` | Tiếng Anh |
-| "work workflow로 진행해줘" | `/work` | Tiếng Hàn |
+| "work 모드로 고쳐줘" | `/work` | Tiếng Hàn |
+| "OMA mode: fix the login bug" | `/oma-mode` | Tiếng Anh |
 
-Các câu như "plan the authentication feature", "fix the login bug", "do everything in parallel" và "don't stop until it's done" không khởi động workflow.
+Các câu như "plan the authentication feature", "fix the login bug", "do everything in parallel" và "don't stop until it's done" không khởi động workflow. Một câu chỉ nhắc đến tên, như "Add a work mode toggle" hoặc "Delete the oma-mode state file", cũng vậy.
 
 **Câu hỏi thông tin được lọc:**
 
@@ -404,8 +405,8 @@ Các vấn đề thường gặp được liệt kê bên dưới. Với thông 
 | Không tìm thấy CLI khi spawn | CLI AI đã chọn chưa cài hoặc nằm ngoài `PATH` | Chạy `which <selected-cli>` (ví dụ `claude`, `codex`, `agy`, `qwen` hoặc `kiro-cli`), mở shell mới hoặc cài theo installation guide |
 | Agent tạo code xung đột | Không cô lập workspace | Dùng workspace riêng: `-w ./apps/api`, `-w ./apps/web` |
 | Báo cáo QA có hơn 50 vấn đề | Bình thường ở lần review đầu của codebase lớn | Tập trung CRITICAL và HIGH trước. Ghi MEDIUM/LOW cho sprint tương lai. |
-| Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Prompt nêu `oma-mode`, `ultrawork` hoặc `work mode` ngoài câu hỏi hoặc code block | Nói "workflow done" để tắt nó. Ghi nhận false trigger để cải thiện. |
-| Workflow liên tục không dừng | File trạng thái vẫn tồn tại | Nói "workflow done" trong chat hoặc xóa thủ công file trạng thái từ `.agents/state/` |
+| Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Câu đọc như một lời gọi, ví dụ vì nó bắt đầu bằng `ultrawork` | Nói "stop" để tắt nó. Ghi nhận false trigger để cải thiện. |
+| Workflow liên tục không dừng | File trạng thái vẫn tồn tại | Gửi "stop" hoặc "workflow done" thành một tin nhắn riêng hoặc xóa thủ công file trạng thái từ `.agents/state/` |
 | Agent bị chặn ở clarification HIGH | Yêu cầu quá mơ hồ | Cung cấp câu trả lời cụ thể agent yêu cầu, rồi chạy lại |
 | Tool MCP không hoạt động | Serena chưa cấu hình hoặc chưa chạy | Chạy `oma doctor` để xác minh cấu hình MCP |
 | Agent vượt ngân sách thực thi | Task quá phức tạp cho một run | Phân tách task, dùng workflow có ranh giới rõ hoặc retry với acceptance contract hẹp hơn |

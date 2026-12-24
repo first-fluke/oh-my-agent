@@ -218,7 +218,7 @@ Ces ressources sont différées jusqu’à ce que leurs déclencheurs respectifs
 Trois chemins amènent une compétence dans le contexte. Aucun d’eux ne démarre à lui seul un workflow ni n’autorise une délégation.
 
 1. **Découverte native de l’hôte.** Les runtimes qui prennent en charge les compétences listent les compétences installées, et le modèle lit le SKILL.md qui correspond au résultat demandé. La plupart affichent le `name` et la `description` de chaque compétence. Codex CLI (0.176.0 et versions ultérieures) omet les descriptions par défaut ; `omit_skill_descriptions = false` sous `[features]` dans `~/.codex/config.toml` les rétablit.
-2. **Indication par mots-clés d’OMA.** Là où OMA installe son hook de prompt, `skill-injector` compare le prompt aux mots-clés multilingues de `.agents/hooks/core/triggers.json` et ajoute une note consultative `[OMA SKILLS DETECTED: ...]` qui liste jusqu’à trois chemins de SKILL.md. Pour « Build a login form with Tailwind CSS », seul le mot-clé `tailwind` correspond : la note suggère donc `oma-frontend`.
+2. **Indication par mots-clés d’OMA.** Là où OMA installe son hook de prompt, `skill-injector` compare le prompt aux mots-clés multilingues de `.agents/hooks/core/triggers.json` et ajoute une note consultative `[OMA SKILLS DETECTED: ...]` qui liste jusqu’à trois chemins de SKILL.md. Pour « Build a login form with Tailwind CSS », les mots-clés `login form`, `with tailwind` et `css` correspondent : la note suggère donc `oma-frontend`.
 3. **Invocation explicite.** Un workflow slash comme `/plan`, `/review` ou `/debug`, ou le nom de la compétence dans le prompt.
 
 ### Responsabilité selon le résultat
@@ -260,10 +260,9 @@ Tous ces comportements proviennent de `.agents/hooks/core/skill-injector.ts`.
 | Symptôme | Cause | Que faire |
 |----------|-------|-----------|
 | Aucune note `[OMA SKILLS DETECTED]` | Le prompt commence par `/`, un [workflow persistant](../getting-started/glossary.md#persistent-workflow) est actif pour la session, ou le message est un message d’agent relayé | Comportement attendu : le workflow gère le contexte. Nommez la compétence si vous en avez besoin |
-| Une compétence attendue manque dans la note | Seules les 3 meilleures correspondances sont listées (10 points par mot-clé correspondant) | Utilisez un terme plus précis ou nommez la compétence |
+| Une compétence attendue manque dans la note | Seules les 3 meilleures correspondances sont listées (10 points par mot-clé correspondant ; un mot-clé contenu dans un autre plus long ne compte pas) | Utilisez un terme plus précis ou nommez la compétence |
 | Une compétence suggérée plus tôt n’est plus suggérée | Un chemin de SKILL.md n’est suggéré qu’une fois par session ; l’enregistrement dans `.agents/state/skill-sessions.json` expire après une heure sans nouvelle suggestion | La suggestion précédente reste valable |
 | Un mot-clé est ignoré | Le texte placé dans des blocs de code, entre backticks ou entre guillemets doubles est retiré avant la comparaison | Mentionnez le terme en texte brut |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar ou oma-skill-creation n’est jamais suggéré | Ces compétences n’ont aucun mot-clé dans `triggers.json` | Utilisez `/docs` ou `/explain`, ou nommez la compétence ; la découverte de l’hôte voit toujours leurs descriptions |
 | L’indication nomme une compétence sans rapport | La correspondance repose sur des mots-clés et reste consultative | Énoncez le résultat voulu ; la note demande au modèle d’exercer son jugement |
 
 ---

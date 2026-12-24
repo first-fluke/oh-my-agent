@@ -60,7 +60,7 @@ La revue du plan réutilise l’autorisation déjà accordée pour la tâche. Le
 
 Les workflows persistants continuent jusqu’à la fin de toutes les tâches. Ils conservent leur état dans `.agents/state/`, et le hook Stop renvoie l’agent au travail quand il essaie de s’arrêter trop tôt.
 
-Le mode persistant ne démarre que sur une **invocation explicite** : la commande slash du workflow (`/ultrawork`, ou une forme avec espace de noms comme `/oma:ultrawork`), ou le nom même du workflow en texte libre (la liste `explicit` de `triggers.json` : « oma-mode », « ultrawork »/« ulw », « work mode »/« work workflow »). Le hook de mots-clés n’ouvre un workflow à partir d’aucune autre phrase.
+Le mode persistant ne démarre que sur une **invocation explicite** : la commande slash du workflow (`/ultrawork`, ou une forme avec espace de noms comme `/oma:ultrawork`), ou une phrase qui appelle le workflow par son propre nom : « oma-mode », « ultrawork »/« ulw », « work mode »/« work workflow » (aussi « work 모드 », « oma 모드 »). Une phrase qui ne fait que mentionner le nom (« Add a work mode toggle », « Delete the oma-mode state file ») ne démarre rien, et aucune autre phrase non plus.
 
 ### /oma-mode
 
@@ -71,7 +71,7 @@ Le mode persistant ne démarre que sur une **invocation explicite** : la command
 **Mots-clés de déclenchement :**
 | Langue | Mots-clés |
 |---------|-----------|
-| Explicite (persistant) | "oma-mode" |
+| Explicite (persistant) | "oma-mode", "oma mode", "oma 모드" |
 
 **Étapes :**
 1. **Step 1, Lire l’objectif :** identifier le résultat attendu, tout choix ou toute limite explicite, et la condition de fin, rédigée sous forme de critères de fin portant chacun une vérification exécutable par un juge (le contrôle que vous avez nommé, sinon des contrôles dérivés du comportement que vous avez décrit). Les critères sont fixés avant l’exécution de la première route.
@@ -94,7 +94,7 @@ Le mode persistant ne démarre que sur une **invocation explicite** : la command
 **Mots-clés de déclenchement :**
 | Langue | Mots-clés |
 |---------|-----------|
-| Explicite (persistant) | "work mode", "work workflow" |
+| Explicite (persistant) | "work mode", "work workflow", "work 모드", "work 워크플로우" |
 
 Le simple mot « work » n’est pas un déclencheur — c’est du vocabulaire ordinaire (« Does this work on Windows? »). « step by step » et ses traductions ne démarrent pas non plus ce workflow.
 
@@ -459,7 +459,7 @@ La compétence `security-audit` de Cloudflare est un moteur sur demande, utilis�
 |--------|--------|-----------|
 | **Ce que c’est** | Expertise d’agent (ce qu’un agent sait) | Processus orchestrés (comment les agents collaborent) |
 | **Emplacement** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activation** | L’hôte fait correspondre le nom de la compétence et, sur la plupart des hôtes, la description ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsque le prompt nomme le mode |
+| **Activation** | L’hôte fait correspondre le nom de la compétence et, sur la plupart des hôtes, la description ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsqu’une phrase appelle le mode par son nom |
 | **Périmètre** | Exécution dans un seul domaine | Plusieurs étapes, souvent plusieurs agents |
 | **Exemples** | « Build a React component » | « Plan the feature -> build -> review -> commit » |
 
@@ -471,8 +471,8 @@ La compétence `security-audit` de Cloudflare est un moteur sur demande, utilis�
 
 oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de chaque message utilisateur. Les réglages du fournisseur enregistrent une seule entrée `<hookDir>/oma-hook.sh --vendor <v> --event <e>` qui route vers `oma hook run`, où la chaîne de handlers s’exécute dans le processus. Elle comprend :
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, intégré au binaire `oma`) : la table `workflows` ne route par mots-clés que `oma-mode`, `ultrawork` et `work`, et uniquement par le nom explicite de chaque mode. Les indications de compétences par mots-clés se trouvent dans le même fichier et sont inchangées.
-2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`) : logique TypeScript qui compare l’entrée de l’utilisateur à ces noms explicites et injecte le contexte d’activation du workflow.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, intégré au binaire `oma`) : la table `workflows` ne route par mots-clés que `oma-mode`, `ultrawork` et `work`, et uniquement par le nom explicite de chaque mode. Les indications de compétences par mots-clés se trouvent dans le même fichier.
+2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`) : logique TypeScript qui cherche ces noms dans l’entrée de l’utilisateur et injecte le contexte d’activation du workflow. À côté, `workflow-call.ts` distingue l’appel d’un mode de la simple mention de son nom.
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`) : s’exécute sur `Stop` et impose l’exécution persistante : tant qu’un fichier d’état est actif, il renvoie l’agent au travail.
 
 ### Flux de détection
@@ -482,8 +482,8 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 3. Le hook assainit l’entrée (retire les blocs de code, chaînes entre guillemets et blocs d’écho système collés), puis parcourt les listes de mots-clés `workflows` de `.agents/hooks/core/triggers.json`. Ces listes ne contiennent que les noms explicites d’`oma-mode`, `ultrawork` et `work`.
 4. Lorsqu’il y a correspondance, vérifier si l’entrée correspond à un motif informatif.
 5. Si l’entrée est informative (par exemple « what is ultrawork? »), la filtrer : aucun workflow ne se déclenche.
-6. Si le nom explicite correspond, injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Lorsque plusieurs noms explicites correspondent, le mot-clé le plus long l’emporte, puis celui qui apparaît en premier.
-7. Cette même correspondance explicite écrit le fichier d’état du mode persistant. Nommer le mode dans une courte question le démarre tout de même (`ultrawork로 해줄래?`). Une question sur le mode (`What is ultrawork?`) ne le démarre pas.
+6. Si la phrase appelle le mode (« use ultrawork for this », « work 모드로 고쳐줘 »), injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Une phrase qui ne fait que mentionner le nom (« ultrawork is slow », « Add a work mode toggle ») ne déclenche rien. Lorsque plusieurs noms sont appelés, le plus long l’emporte, puis celui qui apparaît en premier.
+7. Ce même appel écrit le fichier d’état du mode persistant. Nommer le mode dans une courte question le démarre tout de même (`ultrawork로 해줄래?`). Une question sur le mode (`What is ultrawork?`) ne le démarre pas.
 8. L’agent lit la balise injectée et charge le fichier correspondant dans `.agents/workflows/`.
 
 ### Convention des sections de langue
@@ -498,7 +498,7 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 
 Toutes les sections sont toujours chargées : les utilisateurs écrivent leurs prompts dans la langue dans laquelle ils pensent, et le réglage `language` de `.agents/oma-config.yaml` ne contrôle que la langue des réponses. Un mot-clé écrit dans une langue ne peut correspondre qu’à un prompt contenant ce système d’écriture, si bien que la fusion de toutes les sections ne peut pas se déclencher sur des prompts sans rapport.
 
-Les limites de mots dépendent uniquement du mot-clé lui-même, jamais de `language` : les mots-clés ASCII ne correspondent qu’à des mots entiers (« work » ne correspond donc pas à « network », ni « ulw » à un identifiant plus long), tandis que les mots-clés contenant du texte non ASCII correspondent comme sous-chaînes, parce que les particules CJK se collent directement au mot (« 디버그해줘 »).
+Les limites de mots dépendent uniquement du mot-clé lui-même, jamais de `language` : les mots-clés ASCII ne correspondent qu’à des mots entiers (« work » ne correspond donc pas à « network », ni « ulw » à un identifiant plus long), tandis que les mots-clés contenant du texte non ASCII correspondent comme sous-chaînes, parce que les particules CJK se collent directement au mot (« 디버그해줘 »). Si un tel mot-clé commence par un mot ASCII, ce côté garde sa limite : « work 모드 » n’est pas trouvé dans « network 모드 ».
 
 ### Filtrage des motifs informatifs
 
@@ -553,7 +553,7 @@ Sans contrat, le mode persistant se comporte comme décrit ci-dessus ; le contra
 
 ### Désactivation
 
-Pour désactiver un workflow persistant, dire « workflow done » (ou l’équivalent dans la langue configurée). Cela :
+Pour désactiver un workflow persistant, envoyer un message qui ne dit rien d’autre : « stop », « cancel », « workflow done » ou la même chose dans une langue prise en charge. « Stop the dev server » demande autre chose et laisse le workflow actif. La désactivation :
 1. supprime le fichier d’état dans `.agents/state/` ;
 2. laisse de nouveau la session s’arrêter ;
 3. revient au fonctionnement normal.

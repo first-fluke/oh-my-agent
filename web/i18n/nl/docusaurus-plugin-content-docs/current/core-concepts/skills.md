@@ -218,7 +218,7 @@ Deze resources worden uitgesteld totdat hun afzonderlijke triggers van toepassin
 Drie paden brengen een skill in de context. Geen van die paden start op zichzelf een workflow of geeft toestemming voor delegatie.
 
 1. **Host-native discovery.** Runtimes met skillondersteuning tonen de geïnstalleerde skills, en het model leest de SKILL.md die bij het gevraagde resultaat past. De meeste tonen de `name` en `description` van elke skill. Codex CLI (0.176.0 en later) laat de beschrijvingen standaard weg; `omit_skill_descriptions = false` onder `[features]` in `~/.codex/config.toml` haalt ze terug.
-2. **OMA-keywordhint.** Waar OMA zijn prompthook installeert, matcht `skill-injector` de prompt met meertalige keywords in `.agents/hooks/core/triggers.json` en voegt een adviserende `[OMA SKILLS DETECTED: ...]`-notitie toe met maximaal drie SKILL.md-paden. Bij "Build a login form with Tailwind CSS" matcht alleen het keyword `tailwind`, dus de notitie stelt `oma-frontend` voor.
+2. **OMA-keywordhint.** Waar OMA zijn prompthook installeert, matcht `skill-injector` de prompt met meertalige keywords in `.agents/hooks/core/triggers.json` en voegt een adviserende `[OMA SKILLS DETECTED: ...]`-notitie toe met maximaal drie SKILL.md-paden. Bij "Build a login form with Tailwind CSS" matchen de keywords `login form`, `with tailwind` en `css`, dus de notitie stelt `oma-frontend` voor.
 3. **Expliciete invocatie.** Een slash-workflow zoals `/plan`, `/review` of `/debug`, of de skill bij naam noemen in de prompt.
 
 ### Eigenaarschap per resultaat {#ownership-by-outcome}
@@ -260,10 +260,9 @@ Al dit gedrag komt uit `.agents/hooks/core/skill-injector.ts`.
 | Symptoom | Oorzaak | Wat te doen |
 |---------|-------|------------|
 | Helemaal geen `[OMA SKILLS DETECTED]`-notitie | De prompt begint met `/`, er is een [persistente workflow](../getting-started/glossary.md#persistent-workflow) actief voor de sessie, of het bericht is een doorgestuurd agentbericht | Verwacht gedrag: de workflow beheert de context. Noem de skill als je hem nodig hebt |
-| Een verwachte skill ontbreekt in de notitie | Alleen de top 3 matches worden getoond (10 punten per gematcht keyword) | Gebruik een specifiekere term of noem de skill |
+| Een verwachte skill ontbreekt in de notitie | Alleen de top 3 matches worden getoond (10 punten per gematcht keyword; een keyword binnen een langere match telt niet) | Gebruik een specifiekere term of noem de skill |
 | Een eerder voorgestelde skill wordt niet opnieuw voorgesteld | Een SKILL.md-pad wordt één keer per sessie voorgesteld; het record in `.agents/state/skill-sessions.json` verloopt na een uur zonder nieuwe voorstellen | Het eerdere voorstel blijft gelden |
 | Een keyword wordt genegeerd | Tekst in code fences, backticks of dubbele aanhalingstekens wordt vóór het matchen verwijderd | Noem de term in gewone tekst |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar of oma-skill-creation wordt nooit voorgesteld | Deze skills hebben geen keywords in `triggers.json` | Gebruik `/docs` of `/explain`, of noem de skill; host-discovery ziet hun beschrijvingen nog steeds |
 | De hint noemt een niet-gerelateerde skill | Matchen gebeurt op keywords en is adviserend | Formuleer het resultaat dat je wilt; de notitie vraagt het model zelf te oordelen |
 
 ---

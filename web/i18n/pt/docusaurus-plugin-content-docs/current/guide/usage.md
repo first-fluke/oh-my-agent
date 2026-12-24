@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **O que acontece:**
 
 1. Essa solicitação abrange trabalho de frontend, backend e mobile. O agente host pode usar esse escopo para recomendar uma abordagem de coordenação.
-2. O hook de detecção de palavras-chave não inicia um workflow a partir dessa frase: ele ativa somente `oma-mode`, `ultrawork` ou `work`, e apenas quando o prompt cita o modo pelo nome. Ele não classifica a solicitação como multi-domínio. Use um comando explícito para selecionar o workflow desejado.
+2. O hook de detecção de palavras-chave não inicia um workflow a partir dessa frase: ele ativa somente `oma-mode`, `ultrawork` ou `work`, e apenas quando uma frase chama o modo pelo nome. Ele não classifica a solicitação como multi-domínio. Use um comando explícito para selecionar o workflow desejado.
 
 **Usando `/work` (passo a passo com controle do usuário):**
 
@@ -266,16 +266,17 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 
 ## Exemplos de auto-detecção
 
-O hook de palavras-chave inicia somente os modos persistentes, e apenas quando o prompt cita o modo pelo nome. Os demais workflows começam pelo respectivo comando de barra.
+O hook de palavras-chave inicia somente os modos persistentes, e apenas quando uma frase chama o modo pelo nome. Os demais workflows começam pelo respectivo comando de barra.
 
 | Você digita | Workflow detectado | Idioma |
 |-------------|-------------------|--------|
 | "ultrawork this refactor" | `/ultrawork` | Inglês |
 | "ulw로 고쳐줘" | `/ultrawork` | Coreano |
 | "Switch to work mode for this refactor." | `/work` | Inglês |
-| "work workflow로 진행해줘" | `/work` | Coreano |
+| "work 모드로 고쳐줘" | `/work` | Coreano |
+| "OMA mode: fix the login bug" | `/oma-mode` | Inglês |
 
-Frases como "plan the authentication feature", "fix the login bug", "do everything in parallel" e "don't stop until it's done" não iniciam um workflow.
+Frases como "plan the authentication feature", "fix the login bug", "do everything in parallel" e "don't stop until it's done" não iniciam um workflow. Uma frase que só menciona o nome, como "Add a work mode toggle" ou "Delete the oma-mode state file", também não.
 
 **Consultas informativas são filtradas:**
 
@@ -404,8 +405,8 @@ Os problemas comuns estão abaixo. Para mensagens de erro, falhas no resultado d
 | CLI não encontrada ao criar agente | CLI de IA selecionada não instalada ou fora do `PATH` | Execute `which <selected-cli>` (por exemplo, `claude`, `codex`, `agy`, `qwen` ou `kiro-cli`), abra um novo shell ou instale-a conforme o guia de instalação |
 | Agentes produzindo código conflitante | Sem isolamento de workspace | Use workspaces separados: `-w ./apps/api`, `-w ./apps/web` |
 | Relatório QA tem mais de 50 problemas | Normal na primeira revisão de codebases grandes | Concentre-se primeiro na severidade CRITICAL e HIGH. Documente MEDIUM/LOW para sprints futuras. |
-| Um modo persistente inicia quando você só mencionou o nome dele | O prompt cita `oma-mode`, `ultrawork` ou `work mode` fora de uma pergunta ou de um bloco de código | Diga "workflow done" para liberá-lo. Relate falsos acionamentos para melhoria. |
-| Workflow persistente não para | O arquivo de estado ainda existe | Diga "workflow done" no chat ou exclua manualmente o arquivo de estado de `.agents/state/` |
+| Um modo persistente inicia quando você só mencionou o nome dele | A frase parece uma chamada, por exemplo porque começa com `ultrawork` | Diga "stop" para liberá-lo. Relate falsos acionamentos para melhoria. |
+| Workflow persistente não para | O arquivo de estado ainda existe | Envie "stop" ou "workflow done" em uma mensagem própria ou exclua manualmente o arquivo de estado de `.agents/state/` |
 | Agente bloqueado em esclarecimento HIGH | Requisitos muito ambíguos | Forneça as respostas específicas solicitadas pelo agente e execute novamente |
 | Ferramentas MCP não funcionam | Serena não configurado ou não executando | Execute `oma doctor` para verificar a configuração MCP |
 | Agente excede seu orçamento de execução | Tarefa complexa demais para uma execução | Decomponha a tarefa, use um workflow com limites de tarefa explícitos ou tente novamente com um contrato de aceitação mais estreito |

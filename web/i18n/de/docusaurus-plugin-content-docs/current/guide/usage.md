@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Was passiert:**
 
 1. Die Anfrage umfasst Frontend-, Backend- und Mobile-Arbeit. Der Host-Agent kann anhand dieses Umfangs einen Koordinationsansatz empfehlen.
-2. Der Keyword-Erkennungs-Hook startet aus diesem Satz keinen Workflow: Er aktiviert nur `oma-mode`, `ultrawork` oder `work`, und nur, wenn der Prompt den Modus beim Namen nennt. Er klassifiziert die Anfrage nicht als Multi-Domain. Wähle den gewünschten Workflow mit einem ausdrücklichen Befehl.
+2. Der Keyword-Erkennungs-Hook startet aus diesem Satz keinen Workflow: Er aktiviert nur `oma-mode`, `ultrawork` oder `work`, und nur, wenn ein Satz den Modus beim Namen aufruft. Er klassifiziert die Anfrage nicht als Multi-Domain. Wähle den gewünschten Workflow mit einem ausdrücklichen Befehl.
 
 **`/work` verwenden (schrittweise mit Benutzersteuerung):**
 
@@ -266,16 +266,17 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 
 ## Beispiele für Auto-Erkennung
 
-Der Keyword-Hook startet nur die persistenten Modi, und nur, wenn der Prompt den Modus beim Namen nennt. Andere Workflows starten über ihren Slash-Befehl.
+Der Keyword-Hook startet nur die persistenten Modi, und nur, wenn ein Satz den Modus beim Namen aufruft. Andere Workflows starten über ihren Slash-Befehl.
 
 | Eingabe | Erkannter Workflow | Sprache |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | Englisch |
 | "ulw로 고쳐줘" | `/ultrawork` | Koreanisch |
 | "Switch to work mode for this refactor." | `/work` | Englisch |
-| "work workflow로 진행해줘" | `/work` | Koreanisch |
+| "work 모드로 고쳐줘" | `/work` | Koreanisch |
+| "OMA mode: fix the login bug" | `/oma-mode` | Englisch |
 
-Sätze wie "plan the authentication feature", "fix the login bug", "do everything in parallel" und "don't stop until it's done" starten keinen Workflow.
+Sätze wie "plan the authentication feature", "fix the login bug", "do everything in parallel" und "don't stop until it's done" starten keinen Workflow. Auch ein Satz, der den Namen nur erwähnt, startet nichts, zum Beispiel "Add a work mode toggle" oder "Delete the oma-mode state file".
 
 **Informationelle Fragen werden herausgefiltert:**
 
@@ -404,8 +405,8 @@ Häufige Probleme stehen unten. Für Fehlermeldungen, fehlgeschlagene Laufergebn
 | CLI beim Spawning nicht gefunden | Ausgewählte KI-CLI nicht installiert oder nicht im `PATH` | `which <selected-cli>` ausführen (z. B. `claude`, `codex`, `agy`, `qwen` oder `kiro-cli`), neue Shell öffnen oder Installationsanleitung befolgen |
 | Agenten erzeugen widersprüchlichen Code | Keine Workspace-Isolation | Separate Workspaces verwenden: `-w ./apps/api`, `-w ./apps/web` |
 | QA-Bericht enthält mehr als 50 Befunde | Für das erste Review einer großen Codebasis normal | Zuerst CRITICAL und HIGH bearbeiten; MEDIUM/LOW für spätere Sprints dokumentieren |
-| Ein persistenter Modus startet, obwohl du nur seinen Namen erwähnt hast | Der Prompt nennt `oma-mode`, `ultrawork` oder `work mode` außerhalb einer Frage oder eines Codeblocks | „workflow done“ sagen, um ihn freizugeben. Fehltrigger melden, damit die Erkennung verbessert werden kann. |
-| Persistenter Workflow stoppt nicht | Zustandsdatei existiert noch | Im Chat „workflow done“ sagen oder Zustandsdatei manuell aus `.agents/state/` löschen |
+| Ein persistenter Modus startet, obwohl du nur seinen Namen erwähnt hast | Der Satz liest sich wie ein Aufruf, zum Beispiel weil er mit `ultrawork` beginnt | „stop“ sagen, um ihn freizugeben. Fehltrigger melden, damit die Erkennung verbessert werden kann. |
+| Persistenter Workflow stoppt nicht | Zustandsdatei existiert noch | Im Chat „stop“ oder „workflow done“ als eigene Nachricht schicken oder Zustandsdatei manuell aus `.agents/state/` löschen |
 | Agent bei HIGH-Klärung blockiert | Anforderungen zu unklar | Angeforderte Antworten geben und anschließend erneut ausführen |
 | MCP-Tools funktionieren nicht | Serena nicht konfiguriert oder nicht gestartet | `oma doctor` zur Prüfung der MCP-Konfiguration ausführen |
 | Agent überschreitet Ausführungsbudget | Aufgabe zu komplex für einen Lauf | Aufgabe zerlegen, Workflow mit klaren Grenzen verwenden oder mit engerem Akzeptanzvertrag erneut versuchen |

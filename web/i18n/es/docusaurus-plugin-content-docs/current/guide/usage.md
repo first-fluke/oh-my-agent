@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Qué ocurre:**
 
 1. La solicitud abarca frontend, backend y mobile. El agente host puede usar ese alcance para recomendar una forma de coordinación.
-2. El hook de detección de palabras clave no inicia ningún flujo a partir de esta frase: solo activa `oma-mode`, `ultrawork` o `work`, y solo cuando el prompt nombra el modo. No clasifica la solicitud como multidominio. Usa un comando explícito para seleccionar el flujo que quieres.
+2. El hook de detección de palabras clave no inicia ningún flujo a partir de esta frase: solo activa `oma-mode`, `ultrawork` o `work`, y solo cuando una frase llama al modo por su nombre. No clasifica la solicitud como multidominio. Usa un comando explícito para seleccionar el flujo que quieres.
 
 **Con `/work` (paso a paso con control del usuario):**
 
@@ -266,16 +266,17 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 
 ## Ejemplos de autodetección
 
-El hook de palabras clave solo inicia los modos persistentes, y solo cuando el prompt nombra el modo. Los demás flujos se inician desde su comando slash.
+El hook de palabras clave solo inicia los modos persistentes, y solo cuando una frase llama al modo por su nombre. Los demás flujos se inician desde su comando slash.
 
 | Escribes | Flujo detectado | Idioma |
 |----------|-----------------|--------|
 | "ultrawork this refactor" | `/ultrawork` | Inglés |
 | "ulw로 고쳐줘" | `/ultrawork` | Coreano |
 | "Switch to work mode for this refactor." | `/work` | Inglés |
-| "work workflow로 진행해줘" | `/work` | Coreano |
+| "work 모드로 고쳐줘" | `/work` | Coreano |
+| "OMA mode: fix the login bug" | `/oma-mode` | Inglés |
 
-Frases como "plan the authentication feature", "fix the login bug", "do everything in parallel" y "don't stop until it's done" no inician ningún flujo.
+Frases como "plan the authentication feature", "fix the login bug", "do everything in parallel" y "don't stop until it's done" no inician ningún flujo. Tampoco lo hace una frase que solo menciona el nombre, como "Add a work mode toggle" o "Delete the oma-mode state file".
 
 **Las consultas informativas se filtran:**
 
@@ -404,8 +405,8 @@ A continuación se muestran los problemas comunes. Para mensajes de error, fallo
 | No se encuentra la CLI al generar | La CLI seleccionada no está instalada o no está en `PATH` | Ejecuta `which <selected-cli>` (por ejemplo, `claude`, `codex`, `agy`, `qwen` o `kiro-cli`), abre un shell nuevo o instálala según la guía de instalación |
 | Los agentes producen código en conflicto | No hay aislamiento de workspaces | Usa workspaces separados: `-w ./apps/api`, `-w ./apps/web` |
 | El informe QA tiene más de 50 problemas | Es normal en la primera revisión de un código grande | Atiende primero CRITICAL y HIGH; documenta MEDIUM/LOW para sprints futuros |
-| Un modo persistente se inicia cuando solo mencionaste su nombre | El prompt nombra `oma-mode`, `ultrawork` o `work mode` fuera de una pregunta o de un bloque de código | Di "workflow done" para liberarlo e informa de los falsos disparos para mejorar el sistema |
-| El flujo de trabajo persistente no se detiene | El archivo de estado todavía existe | Di "workflow done" en el chat o elimina manualmente el archivo de estado de `.agents/state/` |
+| Un modo persistente se inicia cuando solo mencionaste su nombre | La frase se lee como una llamada, por ejemplo porque empieza por `ultrawork` | Di "stop" para liberarlo e informa de los falsos disparos para mejorar el sistema |
+| El flujo de trabajo persistente no se detiene | El archivo de estado todavía existe | Envía "stop" o "workflow done" en un mensaje aparte o elimina manualmente el archivo de estado de `.agents/state/` |
 | El agente está bloqueado en una aclaración HIGH | Requisitos demasiado ambiguos | Responde las preguntas concretas del agente y vuelve a ejecutarlo |
 | Las herramientas MCP no funcionan | Serena no está configurado o en ejecución | Ejecuta `oma doctor` para verificar la configuración MCP |
 | El agente supera su presupuesto de ejecución | La tarea es demasiado compleja para una sola ejecución | Divide la tarea, usa un flujo con límites explícitos o reintenta con un contrato de aceptación más acotado |

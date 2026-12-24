@@ -363,7 +363,7 @@ Nguồn handler là SSOT tại `.agents/hooks/core/` và chạy trong process qu
 **`keyword-detector.ts`**: Handler thuần (`run(input, ctx): HandlerResult | null`) để phát hiện từ khóa. Logic:
 1. Làm sạch input (bỏ code block, chuỗi được trích dẫn, block system-echo được dán vào)
 2. Quét input đã làm sạch theo `keywords` trigger
-3. Kiểm tra pattern thông tin trong cửa sổ 60 ký tự quanh mỗi match
+3. Kiểm tra pattern thông tin trong cửa sổ 60 ký tự quanh mỗi match, và xem câu có gọi workflow không (`workflow-call.ts`)
 4. Áp dụng guard củng cố (suppress nếu cùng workflow đã trigger từ 2 lần trở lên trong 60 giây)
 5. Trả về result `context` chèn `[OMA WORKFLOW: ...]`
 

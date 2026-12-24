@@ -266,16 +266,17 @@ oma stats get
 
 ## 自动检测示例 {#auto-detection-examples}
 
-关键词钩子只会启动持久化模式，并且只在提示明确点出模式名称时触发。其他工作流都从各自的斜杠命令启动。
+关键词钩子只会启动持久化模式，并且只在句子用名称调用该模式时触发。其他工作流都从各自的斜杠命令启动。
 
 | 你输入 | 检测到的工作流 | 语言 |
 |--------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | 英语 |
 | "ulw로 고쳐줘" | `/ultrawork` | 韩语 |
 | "Switch to work mode for this refactor." | `/work` | 英语 |
-| "work workflow로 진행해줘" | `/work` | 韩语 |
+| "work 모드로 고쳐줘" | `/work` | 韩语 |
+| "OMA mode: fix the login bug" | `/oma-mode` | 英语 |
 
-像“plan the authentication feature”、“fix the login bug”、“do everything in parallel”和“don't stop until it's done”这样的句子不会启动工作流。
+像“plan the authentication feature”、“fix the login bug”、“do everything in parallel”和“don't stop until it's done”这样的句子不会启动工作流。只是提到名称的句子，例如“Add a work mode toggle”或“Delete the oma-mode state file”，也不会。
 
 **信息性查询会被过滤：**
 
@@ -404,8 +405,8 @@ oma stats get
 | 启动时找不到 CLI | 选定的 AI CLI 未安装或不在 `PATH` 中 | 运行 `which <selected-cli>`（例如 `claude`、`codex`、`agy`、`qwen` 或 `kiro-cli`），打开新 shell，或按照安装指南安装 |
 | 智能体生成互相冲突的代码 | 未隔离工作区 | 使用独立工作区：`-w ./apps/api`、`-w ./apps/web` |
 | QA 报告有 50 多个问题 | 大型代码库的首次审查通常如此 | 优先处理 CRITICAL 和 HIGH 严重性问题。将 MEDIUM/LOW 记录到后续迭代。 |
-| 仅提及某个持久化模式的名称却启动了该模式 | 提示在问题或代码块之外提到了 `oma-mode`、`ultrawork` 或 `work mode` | 输入“workflow done”以释放该模式。建议反馈误触发以便持续改进。 |
-| 持久化工作流无法停止 | 状态文件仍然存在 | 在聊天中说“workflow done”，或从 `.agents/state/` 手动删除状态文件 |
+| 仅提及某个持久化模式的名称却启动了该模式 | 句子读起来像是调用，例如以 `ultrawork` 开头 | 输入“停止”以释放该模式。建议反馈误触发以便持续改进。 |
+| 持久化工作流无法停止 | 状态文件仍然存在 | 在聊天中单独发送“停止”或“workflow done”，或从 `.agents/state/` 手动删除状态文件 |
 | 智能体因 HIGH 澄清而阻塞 | 需求过于含糊 | 提供智能体要求的具体答案，然后重新运行 |
 | MCP 工具无法使用 | Serena 未配置或未运行 | 运行 `oma doctor` 检查 MCP 配置 |
 | 智能体超出执行预算 | 任务对单次运行来说过于复杂 | 拆分任务，使用带有明确任务边界的工作流，或使用更窄的验收契约重试 |

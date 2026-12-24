@@ -218,7 +218,7 @@ Các tài nguyên này được hoãn tải cho đến khi trigger riêng của 
 Có ba đường đưa một skill vào ngữ cảnh. Không đường nào tự nó khởi động workflow hay cho phép ủy quyền.
 
 1. **Khám phá native của host.** Các runtime hỗ trợ skill liệt kê những skill đã cài, và model đọc SKILL.md khớp với kết quả được yêu cầu. Đa số hiển thị `name` và `description` của từng skill. Codex CLI (từ 0.176.0) mặc định bỏ phần mô tả; đặt `omit_skill_descriptions = false` trong `[features]` của `~/.codex/config.toml` để hiện lại.
-2. **Gợi ý từ khóa của OMA.** Ở nơi OMA cài prompt hook, `skill-injector` so khớp prompt với các từ khóa đa ngôn ngữ trong `.agents/hooks/core/triggers.json` và thêm ghi chú tư vấn `[OMA SKILLS DETECTED: ...]` liệt kê tối đa ba đường dẫn SKILL.md. Với “Build a login form with Tailwind CSS”, chỉ từ khóa `tailwind` khớp, nên ghi chú gợi ý `oma-frontend`.
+2. **Gợi ý từ khóa của OMA.** Ở nơi OMA cài prompt hook, `skill-injector` so khớp prompt với các từ khóa đa ngôn ngữ trong `.agents/hooks/core/triggers.json` và thêm ghi chú tư vấn `[OMA SKILLS DETECTED: ...]` liệt kê tối đa ba đường dẫn SKILL.md. Với “Build a login form with Tailwind CSS”, các từ khóa `login form`, `with tailwind` và `css` khớp, nên ghi chú gợi ý `oma-frontend`.
 3. **Gọi tường minh.** Một slash workflow như `/plan`, `/review` hoặc `/debug`, hoặc nêu tên skill trong prompt.
 
 ### Quyền sở hữu theo kết quả {#ownership-by-outcome}
@@ -260,10 +260,9 @@ Mọi hành vi dưới đây đều đến từ `.agents/hooks/core/skill-inject
 | Triệu chứng | Nguyên nhân | Cách xử lý |
 |---------|-------|------------|
 | Hoàn toàn không có ghi chú `[OMA SKILLS DETECTED]` | Prompt bắt đầu bằng `/`, một [workflow liên tục](../getting-started/glossary.md#persistent-workflow) đang hoạt động trong session, hoặc tin nhắn là tin nhắn agent được chuyển tiếp | Đúng như dự kiến: workflow sở hữu ngữ cảnh. Hãy nêu tên skill nếu bạn cần |
-| Skill mong đợi không có trong ghi chú | Chỉ 3 kết quả khớp cao nhất được liệt kê (10 điểm cho mỗi từ khóa khớp) | Dùng thuật ngữ cụ thể hơn hoặc nêu tên skill |
+| Skill mong đợi không có trong ghi chú | Chỉ 3 kết quả khớp cao nhất được liệt kê (10 điểm cho mỗi từ khóa khớp; từ khóa nằm trong một từ khóa khớp dài hơn không được tính) | Dùng thuật ngữ cụ thể hơn hoặc nêu tên skill |
 | Skill đã gợi ý trước đó không được gợi ý lại | Mỗi đường dẫn SKILL.md chỉ được gợi ý một lần mỗi session; bản ghi trong `.agents/state/skill-sessions.json` hết hạn sau một giờ không có gợi ý mới | Gợi ý trước đó vẫn còn hiệu lực |
 | Một từ khóa bị bỏ qua | Văn bản bên trong code fence, backtick hoặc dấu ngoặc kép bị loại bỏ trước khi so khớp | Nhắc thuật ngữ đó bằng văn bản thường |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar hoặc oma-skill-creation không bao giờ được gợi ý | Các skill này không có từ khóa trong `triggers.json` | Dùng `/docs` hoặc `/explain`, hoặc nêu tên skill; khám phá của host vẫn thấy description của chúng |
 | Gợi ý nêu một skill không liên quan | So khớp dựa trên từ khóa và chỉ mang tính tư vấn | Nêu kết quả bạn muốn; ghi chú yêu cầu model tự phán đoán |
 
 ---

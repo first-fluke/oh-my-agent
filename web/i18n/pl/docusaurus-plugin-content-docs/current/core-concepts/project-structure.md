@@ -363,7 +363,7 @@ Katalog `hooks/` dostawcy zawiera **wyłącznie pliki, które coś z tego katalo
 **`keyword-detector.ts`**: czysty handler (`run(input, ctx): HandlerResult | null`) do wykrywania słów kluczowych. Logika:
 1. Czyści wejście (usuwa bloki kodu, ciągi w cudzysłowach i wklejone bloki echo systemu)
 2. Skanuje oczyszczone wejście pod kątem wyzwalających `keywords`
-3. Sprawdza wzorce informacyjne w 60-znakowym oknie wokół każdego dopasowania
+3. Sprawdza wzorce informacyjne w 60-znakowym oknie wokół każdego dopasowania oraz to, czy zdanie wywołuje workflow (`workflow-call.ts`)
 4. Stosuje strażnika wzmocnienia (wycisza, jeśli ten sam workflow uruchomił się co najmniej 2 razy w 60 s)
 5. Zwraca wynik `context` wstrzykujący `[OMA WORKFLOW: ...]`
 

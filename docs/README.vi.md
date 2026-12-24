@@ -214,7 +214,7 @@ Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu m�
 
 Slash command khởi động một workflow. Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa đa ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.
 
-`/oma-mode`, `/work` và `/ultrawork` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần sau mỗi tin nhắn của bạn) cho đến khi bạn nói **"workflow done"**. Đây là những workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
+`/oma-mode`, `/work` và `/ultrawork` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần sau mỗi tin nhắn của bạn) cho đến khi bạn nói **"workflow done"** hoặc chỉ cần "stop". Đây là những workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
 
 **Chưa đo.** Chưa rõ oma có cho kết quả tốt hơn Claude Code thuần hay không. Một [lần thử với một prompt](../benchmarks/README.md) cho thấy cách oma làm việc và chi phí: từ $4.04 đến $8.19 cho mỗi lần trong bốn lần build bằng oma, $2.37 cho lần build duy nhất bằng Claude Code thuần. Số lần build ít như vậy không đủ để xếp hạng các công cụ.
 
@@ -337,7 +337,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 
 | Hook | Chức năng | Cách tắt / giới hạn |
 |---|---|---|
-| Khởi động bằng từ khóa | Khởi động `/oma-mode`, `/work` hoặc `/ultrawork` khi một yêu cầu thông thường gọi tên workflow đó | Bỏ qua câu hỏi, văn bản dán vào và code block |
+| Khởi động bằng từ khóa | Khởi động `/oma-mode`, `/work` hoặc `/ultrawork` khi một yêu cầu thông thường gọi tên workflow đó | Bỏ qua câu hỏi, câu chỉ nhắc đến tên, văn bản dán vào và code block |
 | Skill injector | Chỉ cho agent đúng skill cho prompt | Tạm dừng khi có persistent workflow đang hoạt động |
 | Stop gate | Đưa persistent workflow quay lại làm việc, trừ khi ở bên trong Orca hoặc khi subagent của nó còn đang chạy; với `oma goal set --gate test`, việc dừng được cho phép khi script đó thoát với mã 0 trong vòng 25 giây | Nói "workflow done"; nó cũng tự gỡ sau 5 lần chặn mà không có tin nhắn nào của bạn |
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
@@ -589,7 +589,7 @@ Thường là có. Skill chỉ được tải khi task cần đến, nhưng work
 <details>
 <summary><strong>Stop hook cứ chặn mãi. Làm sao thoát ra?</strong></summary>
 
-Hãy nói "workflow done" (hoặc "workflow complete" / "workflow finished", hay câu tương đương ở các ngôn ngữ được hỗ trợ khác), hoặc xóa `.agents/state/<workflow>-state-<sid>.json`. Nếu bạn không làm cách nào trong hai cách đó, nó sẽ tự gỡ sau 5 lần chặn mà không có tin nhắn nào của bạn và ghi nhận workflow là thất bại.
+Hãy gửi "stop", "cancel" hoặc "workflow done" làm toàn bộ tin nhắn (các ngôn ngữ được hỗ trợ khác cũng được), hoặc xóa `.agents/state/<workflow>-state-<sid>.json`. Nếu bạn không làm cách nào trong hai cách đó, nó sẽ tự gỡ sau 5 lần chặn mà không có tin nhắn nào của bạn và ghi nhận workflow là thất bại.
 
 </details>
 

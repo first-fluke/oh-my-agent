@@ -9,21 +9,33 @@
     "work": {
       "persistent": true,
       "keywords": {
-        "*": ["work mode", "work workflow"]
+        "*": ["work mode", "work workflow"],
+        "ko": ["work 모드", "work모드", "work 워크플로우"]
       }
     },
     "oma-mode": {
       "persistent": true,
       "keywords": {
-        "*": ["oma-mode"]
+        "*": ["oma-mode", "oma mode"],
+        "ko": ["oma 모드", "oma모드"]
       }
     }
   },
   "skills": {
     "oma-architecture": {
       "keywords": {
-        "*": [],
+        "*": ["ADR"],
         "en": [
+          "architecture",
+          "split the monolith",
+          "monolith",
+          "microservices",
+          "service boundaries",
+          "project structure",
+          "structure this project",
+          "tradeoffs",
+          "trade-offs",
+          "pros and cons",
           "design the system",
           "architecture doc",
           "high level design",
@@ -31,6 +43,13 @@
           "architecture tradeoffs"
         ],
         "ko": [
+          "아키텍처",
+          "모놀리스",
+          "마이크로서비스",
+          "서비스로 나눠",
+          "서비스로 분리",
+          "프로젝트 구조",
+          "모듈을 어떻게 나누",
           "아키텍처 짜줘",
           "시스템 구조 설계",
           "경계 정의해줘",
@@ -50,8 +69,10 @@
     },
     "oma-backend": {
       "keywords": {
-        "*": ["CRUD", "JWT auth"],
+        "*": ["CRUD", "JWT auth", "backend", "webhook", "endpoint"],
         "en": [
+          "jwt login",
+          "route on the server",
           "build an api",
           "add endpoint",
           "server side logic",
@@ -66,6 +87,13 @@
           "clean architecture"
         ],
         "ko": [
+          "API 추가",
+          "API 구현",
+          "API 하나",
+          "엔드포인트",
+          "백엔드",
+          "웹훅",
+          "서버 로직",
           "api 만들어줘",
           "엔드포인트 추가",
           "백엔드 구현",
@@ -86,6 +114,11 @@
       "keywords": {
         "*": [],
         "en": [
+          "brainstorm",
+          "brainstorming",
+          "a few ideas",
+          "give me ideas",
+          "a few directions",
           "toss around ideas",
           "kick around options",
           "spitball",
@@ -93,6 +126,10 @@
           "ideation session"
         ],
         "ko": [
+          "브레인스토밍",
+          "아이디어 좀",
+          "아이디어 줘",
+          "아이디어 내",
           "아이디어 좀 뽑아줘",
           "같이 고민해줘",
           "아이디어 내보자",
@@ -111,6 +148,13 @@
       "keywords": {
         "*": ["ERD", "vector db"],
         "en": [
+          "query takes",
+          "query is slow",
+          "slow queries",
+          "make this query faster",
+          "design the tables",
+          "database schema",
+          "indexes",
           "design a schema",
           "normalize tables",
           "tune the index",
@@ -127,6 +171,14 @@
           "capacity planning"
         ],
         "ko": [
+          "쿼리가 느",
+          "쿼리가 너무 느",
+          "느린 쿼리",
+          "쿼리 튜닝",
+          "쿼리 최적화",
+          "인덱스가 필요",
+          "테이블에 컬럼",
+          "DB 스키마",
           "스키마 설계",
           "테이블 설계",
           "인덱스 튜닝",
@@ -148,6 +200,33 @@
       "keywords": {
         "*": [],
         "en": [
+          "bug",
+          "crashes",
+          "crashed",
+          "crashing",
+          "test fails",
+          "tests fail",
+          "build fails",
+          "fails on",
+          "fails with",
+          "fails randomly",
+          "keeps failing",
+          "failing test",
+          "failing tests",
+          "throws an error",
+          "throws an exception",
+          "memory leak",
+          "stopped working",
+          "doesn't work",
+          "does not work",
+          "isn't working",
+          "is broken",
+          "get an error",
+          "getting an error",
+          "an error when",
+          "500 error",
+          "flaky",
+          "find out why",
           "find the root cause",
           "why does it crash",
           "write a regression test",
@@ -160,6 +239,42 @@
           "error investigation"
         ],
         "ko": [
+          "버그 고쳐",
+          "버그 잡아",
+          "버그 있",
+          "버그가",
+          "버그를",
+          "버그 수정",
+          "오류가 나",
+          "오류가 뜨",
+          "오류가 발생",
+          "에러가 나",
+          "에러가 뜨",
+          "에러가 발생",
+          "이 안 돼",
+          "가 안 돼",
+          "안 돼요",
+          "이 안 되",
+          "가 안 되",
+          "왜 안 되",
+          "왜 안 돼",
+          "왜 안 나",
+          "왜 안 보",
+          "왜 실패",
+          "자꾸 실패",
+          "계속 실패",
+          "테스트가 실패",
+          "빌드가 실패",
+          "메모리 누수",
+          "원인 찾아줘",
+          "왜 그런지",
+          "깨졌",
+          "이상하게 나",
+          "동작하지 않",
+          "작동하지 않",
+          "동작을 안",
+          "작동을 안",
+          "아무 반응이 없",
           "버그 찾아줘",
           "에러 원인",
           "크래시 분석",
@@ -182,6 +297,13 @@
       "keywords": {
         "*": ["WCAG"],
         "en": [
+          "redesign",
+          "look and feel",
+          "color scheme",
+          "fonts and colors",
+          "design system",
+          "look more modern",
+          "looks outdated",
           "design tokens",
           "build a landing page",
           "pick a color palette",
@@ -195,6 +317,12 @@
           "motion design"
         ],
         "ko": [
+          "디자인해",
+          "디자인이",
+          "디자인 바꿔",
+          "디자인 시스템",
+          "색이랑 폰트",
+          "색 조합",
           "디자인 토큰",
           "랜딩 만들어줘",
           "컬러 팔레트 잡아줘",
@@ -215,8 +343,9 @@
     },
     "oma-dev-workflow": {
       "keywords": {
-        "*": ["mise.toml", "CI/CD"],
+        "*": ["mise.toml", "CI/CD", "CI", "GitHub Actions", "pre-commit"],
         "en": [
+          "git hooks",
           "setup mise task",
           "configure ci pipeline",
           "automate release",
@@ -230,6 +359,12 @@
           "build automation"
         ],
         "ko": [
+          "깃허브 액션",
+          "깃헙 액션",
+          "커밋 전에 린트",
+          "자동 배포",
+          "배포 자동",
+          "릴리즈 자동",
           "mise 태스크",
           "ci 파이프라인",
           "릴리즈 자동화",
@@ -254,18 +389,23 @@
     },
     "oma-frontend": {
       "keywords": {
-        "*": [
-          "shadcn",
-          "FSD",
-          "next.js",
-          "nextjs",
-          "react",
-          "tailwind",
-          "tsx",
-          "frontend",
-          "angular"
-        ],
+        "*": ["shadcn", "FSD", "tsx", "frontend", "css"],
         "en": [
+          "react hook",
+          "next.js app",
+          "with tailwind",
+          "angular component",
+          "web page",
+          "login form",
+          "form validation",
+          "dark mode",
+          "modal",
+          "dropdown",
+          "sidebar",
+          "navbar",
+          "tooltip",
+          "pagination",
+          "autocomplete",
           "make a react component",
           "build a next page",
           "style with tailwind",
@@ -278,6 +418,22 @@
           "FSD architecture"
         ],
         "ko": [
+          "페이지 만들어",
+          "페이지 하나",
+          "페이지 추가",
+          "폼 만들어",
+          "버튼 추가",
+          "버튼 만들어",
+          "버튼 색",
+          "다크 모드",
+          "모달창",
+          "모달 창",
+          "모달 띄",
+          "드롭다운",
+          "사이드바",
+          "페이지네이션",
+          "자동완성",
+          "컴포넌트 만들",
           "리액트 컴포넌트",
           "넥스트 페이지",
           "tailwind로 스타일",
@@ -318,6 +474,7 @@
           "hwp ingestion"
         ],
         "ko": [
+          "한글 문서에서",
           "한글 파일",
           "한글 변환",
           "한글 파싱",
@@ -339,7 +496,12 @@
           "swiftui",
           "swift-openapi-generator",
           "jetpack compose",
-          "ktor client"
+          "ktor client",
+          "react native",
+          "flutter",
+          "android",
+          "iOS",
+          "iPhone"
         ],
         "en": [
           "flutter screen",
@@ -358,6 +520,10 @@
           "ios native app"
         ],
         "ko": [
+          "플러터",
+          "리액트 네이티브",
+          "안드로이드",
+          "아이폰",
           "플러터 화면",
           "리액트 네이티브 화면",
           "다트 위젯",
@@ -386,6 +552,12 @@
       "keywords": {
         "*": [],
         "en": [
+          "complain about",
+          "complaints about",
+          "our competitors",
+          "what do people say",
+          "on reddit",
+          "hacker news",
           "market research",
           "pain point",
           "pain points",
@@ -398,6 +570,11 @@
           "market signal"
         ],
         "ko": [
+          "경쟁사",
+          "불평하는지",
+          "불만인 게",
+          "사람들이 뭐라고",
+          "사용자 반응",
           "시장조사",
           "시장 조사",
           "사용자 페인",
@@ -425,9 +602,6 @@
           "OTLP",
           "W3C Trace Context",
           "traceparent",
-          "MELT",
-          "APM",
-          "RUM",
           "SLO",
           "SLI",
           "burn-rate",
@@ -435,7 +609,6 @@
           "Prometheus",
           "Grafana",
           "Jaeger",
-          "Tempo",
           "Loki",
           "Mimir",
           "Fluent Bit",
@@ -449,9 +622,20 @@
           "Datadog",
           "Sentry",
           "Crashlytics",
-          "Core Web Vitals"
+          "Core Web Vitals",
+          "p95",
+          "p99"
         ],
         "en": [
+          "monitoring",
+          "add logging",
+          "slow in production",
+          "set up APM",
+          "latency",
+          "response time",
+          "response times",
+          "get an alert",
+          "alert me",
           "observability",
           "traceability",
           "telemetry",
@@ -503,6 +687,13 @@
           "fail-closed dependency"
         ],
         "ko": [
+          "모니터링",
+          "로그 추가",
+          "로그 남겨",
+          "로그 레벨",
+          "응답 시간",
+          "운영에서 느려",
+          "운영 환경에서 느려",
           "관측성",
           "관측 가능성",
           "추적성",
@@ -664,18 +855,30 @@
     },
     "oma-orchestration": {
       "keywords": {
-        "*": ["MCP Memory"],
+        "*": ["MCP Memory", "subagents"],
         "en": [
+          "agents in parallel",
+          "several agents",
+          "multiple agents",
+          "parallel agents",
           "multi agent orchestration",
           "manual orchestration",
           "mcp memory coordination"
+        ],
+        "ko": [
+          "서브에이전트",
+          "에이전트 여러",
+          "여러 에이전트",
+          "에이전트로 나눠"
         ]
       }
     },
     "oma-pdf": {
       "keywords": {
-        "*": ["opendataloader-pdf"],
+        "*": ["opendataloader-pdf", ".pdf"],
         "en": [
+          "this pdf",
+          "read the pdf",
           "convert this pdf",
           "pdf to markdown",
           "extract pdf content",
@@ -685,7 +888,16 @@
           "convert pdf",
           "pdf ingestion"
         ],
-        "ko": ["pdf 변환", "pdf 파싱", "pdf 마크다운", "pdf 내용 추출"],
+        "ko": [
+          "PDF에서",
+          "PDF 내용",
+          "PDF 읽어",
+          "PDF를 텍스트로",
+          "pdf 변환",
+          "pdf 파싱",
+          "pdf 마크다운",
+          "pdf 내용 추출"
+        ],
         "ja": ["pdf変換", "pdfをマークダウン", "pdfを解析", "pdfの内容を抽出"],
         "zh": ["pdf 转换", "pdf 解析", "pdf 转 markdown", "提取 pdf 内容"]
       }
@@ -694,6 +906,11 @@
       "keywords": {
         "*": ["PRD", "WBS"],
         "en": [
+          "into tasks",
+          "plan the work",
+          "user stories",
+          "acceptance criteria",
+          "what should we build",
           "break down requirements",
           "write a spec",
           "prioritize features",
@@ -706,6 +923,12 @@
           "prioritization matrix"
         ],
         "ko": [
+          "기획서",
+          "기획해",
+          "작업 계획",
+          "작업으로 나눠",
+          "태스크로 나눠",
+          "할 일로 나눠",
           "요구사항 정리",
           "스펙 문서",
           "우선순위 매겨줘",
@@ -726,8 +949,23 @@
     },
     "oma-qa": {
       "keywords": {
-        "*": ["OWASP", "WCAG", "lighthouse"],
+        "*": ["OWASP", "WCAG"],
         "en": [
+          "code review",
+          "review this",
+          "review these",
+          "review my",
+          "review the code",
+          "review the changes",
+          "review the diff",
+          "review what",
+          "look over my changes",
+          "check my changes",
+          "ready to ship",
+          "accessibility",
+          "lighthouse audit",
+          "lighthouse score",
+          "lighthouse report",
           "run a security audit",
           "accessibility check",
           "performance review",
@@ -738,6 +976,19 @@
           "test coverage"
         ],
         "ko": [
+          "코드 리뷰",
+          "PR 리뷰",
+          "변경 사항 리뷰",
+          "변경사항 리뷰",
+          "리뷰해",
+          "리뷰 좀",
+          "코드 검토",
+          "바꾼 부분 검토",
+          "바뀐 부분 검토",
+          "바꾼 부분 한번 봐",
+          "바꾼 부분 봐",
+          "배포해도 되",
+          "접근성",
           "접근성 점검",
           "성능 점검",
           "커버리지 확인",
@@ -757,6 +1008,10 @@
       "keywords": {
         "*": ["recap"],
         "en": [
+          "what did i do",
+          "what i did",
+          "this week's work",
+          "last week's work",
           "summarize my day",
           "daily recap",
           "weekly summary",
@@ -769,6 +1024,14 @@
           "multi tool recap"
         ],
         "ko": [
+          "어제 뭐 했",
+          "오늘 뭐 했",
+          "한 일 정리",
+          "한 일 요약",
+          "작업한 내용 정리",
+          "이번 주 작업",
+          "지난주 작업",
+          "주간 보고",
           "오늘 한 일 정리",
           "하루 요약",
           "주간 요약",
@@ -789,6 +1052,23 @@
       "keywords": {
         "*": [],
         "en": [
+          "commit",
+          "commits",
+          "and push",
+          "push this",
+          "push to github",
+          "push to origin",
+          "push the branch",
+          "a pull request",
+          "a pr",
+          "create a branch",
+          "new branch",
+          "rebase",
+          "squash",
+          "merge main",
+          "merge this branch",
+          "merge conflict",
+          "merge conflicts",
           "set up branching",
           "resolve merge conflict",
           "rebase my branch",
@@ -803,6 +1083,17 @@
           "git worktree"
         ],
         "ko": [
+          "커밋",
+          "푸시해",
+          "푸시하고",
+          "PR 올려",
+          "PR 만들어",
+          "PR 열어",
+          "브랜치",
+          "머지해",
+          "리베이스",
+          "충돌 난",
+          "충돌 해결",
           "머지 충돌 해결",
           "리베이스해줘",
           "풀 리퀘스트 머지",
@@ -838,6 +1129,14 @@
       "keywords": {
         "*": ["context7"],
         "en": [
+          "look up the latest",
+          "latest docs",
+          "latest version",
+          "newest version",
+          "official docs",
+          "official documentation",
+          "give me the sources",
+          "give me links",
           "look up docs",
           "find the library",
           "search the web",
@@ -851,8 +1150,14 @@
           "context7 docs"
         ],
         "ko": [
+          "최신 문서",
+          "공식 문서",
+          "문서 좀 찾아",
+          "최신 버전",
+          "자료 찾아줘",
+          "웹에서 찾아",
+          "인터넷에서 찾아",
           "검색해줘",
-          "찾아줘",
           "레퍼런스 찾아",
           "문서 찾아줘",
           "라이브러리 찾아줘"
@@ -869,8 +1174,11 @@
     },
     "oma-slide": {
       "keywords": {
-        "*": ["pptx", "keynote"],
+        "*": ["pptx", "keynote", "powerpoint"],
         "en": [
+          "make slides",
+          "slides for",
+          "a deck",
           "make a presentation",
           "create slides",
           "build a deck",
@@ -881,6 +1189,11 @@
           "convert pptx"
         ],
         "ko": [
+          "발표 자료",
+          "발표용",
+          "슬라이드로",
+          "PPT",
+          "파워포인트",
           "발표자료 만들어",
           "슬라이드 만들어",
           "프레젠테이션 만들어",
@@ -898,8 +1211,16 @@
     },
     "oma-tf-infra": {
       "keywords": {
-        "*": ["terraform", "OIDC", "IAM"],
+        "*": [
+          "terraform",
+          "IAM role",
+          "GitHub OIDC",
+          "GitHub Actions OIDC",
+          "VPC"
+        ],
         "en": [
+          "an s3 bucket",
+          "infrastructure as code",
           "terraform plan",
           "provision infrastructure",
           "iac module",
@@ -912,6 +1233,9 @@
           "cost optimization"
         ],
         "ko": [
+          "테라폼",
+          "인프라 구성",
+          "인프라 구축",
           "테라폼 플랜",
           "인프라 프로비저닝",
           "iac 모듈",
@@ -938,6 +1262,14 @@
       "keywords": {
         "*": ["arb", "i18n"],
         "en": [
+          "translate the",
+          "translate it",
+          "translate these",
+          "translate our",
+          "to korean",
+          "into korean",
+          "into english",
+          "into german",
           "translate this",
           "localize the strings",
           "ui translation",
@@ -949,6 +1281,9 @@
           "arb translation"
         ],
         "ko": [
+          "번역",
+          "영어로 옮겨",
+          "한국어로 바꿔",
           "번역해줘",
           "번역 부탁",
           "다국어로",
@@ -974,9 +1309,20 @@
           "mcp-scanner",
           "mcpscanner",
           "ARTEX",
-          "security-audit-skill"
+          "security-audit-skill",
+          "SQL injection",
+          "XSS",
+          "CSRF"
         ],
         "en": [
+          "security review",
+          "security problems",
+          "security issues",
+          "leaked",
+          "hardcoded secrets",
+          "vulnerable dependencies",
+          "vulnerability",
+          "vulnerabilities",
           "scan repo for vulnerabilities",
           "scan the repo for vulns",
           "security scan with an agent",
@@ -995,6 +1341,10 @@
           "validate security findings"
         ],
         "ko": [
+          "보안",
+          "유출",
+          "취약",
+          "비밀 키",
           "취약점 스캔",
           "보안 스캔",
           "딥섹",
@@ -1038,6 +1388,10 @@
           "oma-image"
         ],
         "en": [
+          "a logo",
+          "app icon",
+          "cover image",
+          "an illustration",
           "generate image",
           "generate an image",
           "create image",
@@ -1056,6 +1410,11 @@
           "image of"
         ],
         "ko": [
+          "로고 만들",
+          "아이콘 만들",
+          "표지 이미지",
+          "일러스트",
+          "그림 하나",
           "이미지 만들어",
           "이미지 만들어줘",
           "이미지 생성",
@@ -1119,17 +1478,40 @@
     "oma-unslop": {
       "keywords": {
         "en": [
+          "sounds like ai",
+          "sound like a person",
+          "sound more human",
+          "sound like marketing",
+          "make it sound",
+          "ai-generated text",
           "review landing page copy",
           "tighten product copy",
           "remove filler from copy"
         ],
-        "ko": ["랜딩 페이지 문구 검토", "제품 문구 다듬어줘", "화면 문구 검토"]
+        "ko": [
+          "AI가 쓴",
+          "AI 같",
+          "자연스럽게 고쳐",
+          "문구가 어색",
+          "문구 다듬어",
+          "문장 다듬어",
+          "랜딩 페이지 문구 검토",
+          "제품 문구 다듬어줘",
+          "화면 문구 검토"
+        ]
       }
     },
     "oma-video": {
       "keywords": {
         "*": ["oma-video", "remotion", "shorts", "reels", "screencast"],
         "en": [
+          "a short video",
+          "screen recording",
+          "of this clip",
+          "from this video",
+          "edit this video",
+          "add subtitles",
+          "add captions",
           "generate video",
           "generate a video",
           "create video",
@@ -1149,6 +1531,13 @@
           "video from code"
         ],
         "ko": [
+          "쇼츠",
+          "릴스",
+          "영상 편집",
+          "영상에 자막",
+          "자막 넣어",
+          "자막 달아",
+          "영상 잘라",
           "영상 만들어",
           "영상 만들어줘",
           "영상 생성",
@@ -1217,6 +1606,11 @@
       "keywords": {
         "*": ["voicebox", "oma-voice", "tts", "stt"],
         "en": [
+          "transcribe",
+          "aloud",
+          "into speech",
+          "this recording",
+          "as an mp3",
           "text to speech",
           "speech to text",
           "transcribe audio",
@@ -1230,11 +1624,17 @@
           "speak this",
           "say this",
           "dictation",
-          "voice memo",
           "meeting transcript",
           "audio to text"
         ],
         "ko": [
+          "음성으로 바꿔",
+          "음성으로 변환",
+          "녹음 파일",
+          "녹음 내용",
+          "녹음 정리",
+          "녹음을",
+          "소리 내어 읽",
           "음성으로 알려",
           "음성으로 읽어",
           "음성으로 말해",
@@ -1253,8 +1653,7 @@
           "받아 써",
           "받아써",
           "회의록 만들어",
-          "회의록 작성",
-          "음성 메모"
+          "회의록 작성"
         ],
         "ja": [
           "音声を生成",
@@ -1268,6 +1667,7 @@
           "ボイスオーバー"
         ],
         "zh": [
+          "语音备忘转文字",
           "生成语音",
           "语音生成",
           "朗读这段",
@@ -1275,15 +1675,23 @@
           "语音转文字",
           "音频转写",
           "转录音频",
-          "语音备忘",
           "会议转录"
         ]
       }
     },
     "oma-refactor": {
       "keywords": {
-        "*": ["oma-refactor"],
+        "*": ["oma-refactor", "refactor"],
         "en": [
+          "clean it up",
+          "clean this up",
+          "is a mess",
+          "without changing what it does",
+          "without breaking anything",
+          "split it up",
+          "split this file",
+          "duplicate code",
+          "duplicated code",
           "refactor this",
           "refactoring plan",
           "extract class",
@@ -1298,6 +1706,17 @@
           "clean up this code"
         ],
         "ko": [
+          "코드 정리",
+          "중복 코드",
+          "지저분",
+          "파일 분리",
+          "함수 분리",
+          "파일 쪼개",
+          "클래스 쪼개",
+          "함수 쪼개",
+          "파일 너무 길",
+          "파일이 너무 길",
+          "함수가 너무 길",
           "리팩토링",
           "리팩터링",
           "복잡도 줄여",
@@ -1342,6 +1761,13 @@
       "keywords": {
         "*": ["oma docs"],
         "en": [
+          "update the docs",
+          "update the readme",
+          "update the documentation",
+          "write a readme",
+          "docs are out of date",
+          "readme is out of date",
+          "outdated docs",
           "broken doc links",
           "docs drift",
           "documentation drift",
@@ -1352,6 +1778,13 @@
           "translation drift"
         ],
         "ko": [
+          "문서 업데이트",
+          "문서 최신화",
+          "문서가 코드랑",
+          "README 써",
+          "README 작성",
+          "README 업데이트",
+          "README가 코드랑",
           "문서 동기화",
           "문서 드리프트",
           "깨진 문서 링크",
@@ -1372,6 +1805,10 @@
       "keywords": {
         "*": ["explainer", "understand-anything"],
         "en": [
+          "page that explains",
+          "explains this pull request",
+          "explains this pr",
+          "as an html page",
           "html explainer",
           "explainer document",
           "visual walkthrough",
@@ -1382,6 +1819,8 @@
           "understand dashboard"
         ],
         "ko": [
+          "설명하는 페이지 만들어",
+          "설명 페이지 만들어",
           "해설 문서",
           "설명서 만들어",
           "코드 해설",
@@ -1401,6 +1840,11 @@
       "keywords": {
         "*": ["openalex", "knows.academy"],
         "en": [
+          "papers about",
+          "papers on",
+          "which papers",
+          "research papers",
+          "does the research say",
           "literature search",
           "find papers on",
           "paper sidecar",
@@ -1410,6 +1854,7 @@
           "claims and evidence"
         ],
         "ko": [
+          "논문",
           "논문 검색",
           "논문 찾아",
           "문헌 조사",
@@ -1424,6 +1869,10 @@
       "keywords": {
         "*": ["ssl-lite"],
         "en": [
+          "a skill for",
+          "a skill that",
+          "improve this skill",
+          "of this skill",
           "create a skill",
           "write a skill",
           "new oma skill",
@@ -1431,9 +1880,40 @@
           "skill authoring",
           "audit this skill"
         ],
-        "ko": ["스킬 만들어", "스킬 작성", "스킬 수정", "스킬 추가"],
+        "ko": [
+          "스킬로 만들어",
+          "스킬 하나",
+          "스킬 만들어",
+          "스킬 작성",
+          "스킬 수정",
+          "스킬 추가"
+        ],
         "ja": ["スキルを作成", "スキル作成", "スキルを修正"],
         "zh": ["创建技能", "编写技能", "修改技能"]
+      }
+    },
+    "oma-academic-writing": {
+      "keywords": {
+        "*": [],
+        "en": [
+          "academic writing",
+          "academic style",
+          "sound academic",
+          "literature review",
+          "related work section",
+          "my thesis",
+          "my dissertation",
+          "essay",
+          "citations"
+        ],
+        "ko": [
+          "논문 초록",
+          "논문 서론",
+          "논문 써",
+          "논문 다듬어",
+          "학위 논문",
+          "학술적인 문체"
+        ]
       }
     }
   },

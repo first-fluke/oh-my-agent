@@ -211,7 +211,7 @@ Elke stap geeft een bestand door aan de volgende. `/brainstorm` slaat een ontwer
 
 Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar krijgt op runtimes met een prompt-hook wel een skill-hint: meertalige keywordbanken matchen de prompt en wijzen je agent op de bijbehorende skills ("run a security audit" haalt `oma-qa` erbij). De hint is adviserend, en keywords binnen codeblokken worden genegeerd.
 
-`/oma-mode`, `/work` en `/ultrawork` zijn **persistent** wanneer je ze bij naam aanroept, als slash command of in gewone tekst ("ultrawork: add rate limiting"). De agent wordt dan weer aan het werk gezet als hij te vroeg probeert te stoppen (maximaal 5 keer na elk bericht van jou), totdat je **"workflow done"** zegt. Dit zijn de enige workflows die een gewone zin kan starten, en alleen bij naam.
+`/oma-mode`, `/work` en `/ultrawork` zijn **persistent** wanneer je ze bij naam aanroept, als slash command of in gewone tekst ("ultrawork: add rate limiting"). De agent wordt dan weer aan het werk gezet als hij te vroeg probeert te stoppen (maximaal 5 keer na elk bericht van jou), totdat je **"workflow done"** of gewoon "stop" zegt. Dit zijn de enige workflows die een gewone zin kan starten, en alleen bij naam.
 
 **Nog niet gemeten.** Of oma betere resultaten geeft dan kale Claude Code is nog open. Een [proef met één prompt](../benchmarks/README.md) laat zien hoe het werkt en wat het kost: $4.04 tot $8.19 voor elk van de vier builds met oma, $2.37 voor de ene build met kale Claude Code. Met zo weinig builds valt er geen rangorde te maken.
 
@@ -334,7 +334,7 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 
 | Hook | Wat het doet | Uitschakelen / limiet |
 |---|---|---|
-| Keyword-start | Start `/oma-mode`, `/work` of `/ultrawork` wanneer een gewoon verzoek die bij naam noemt | Vragen, geplakte tekst en codeblokken worden overgeslagen |
+| Keyword-start | Start `/oma-mode`, `/work` of `/ultrawork` wanneer een gewoon verzoek die bij naam noemt | Vragen, zinnen die de naam alleen noemen, geplakte tekst en codeblokken worden overgeslagen |
 | Skill-injector | Wijst je agent op de juiste skills voor de prompt | Gepauzeerd zolang een persistente workflow actief is |
 | Stop-gate | Zet een persistente workflow weer aan het werk, behalve binnen Orca of zolang de subagents nog lopen; met `oma goal set --gate test` is stoppen toegestaan zodra dat script binnen 25 s met 0 eindigt | Zeg "workflow done"; hij stopt ook met blokkeren na 5 blokkades zonder bericht van jou |
 | Refactor-guard | Markeert bij het stoppen bewerkte bestanden van meer dan 500 regels voor `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
@@ -585,7 +585,7 @@ Meestal wel. Skills worden alleen geladen als een taak ze nodig heeft, maar mult
 <details>
 <summary><strong>De Stop-hook blijft blokkeren. Hoe kom ik eruit?</strong></summary>
 
-Zeg "workflow done" (of "workflow complete" / "workflow finished", of het equivalent in de andere ondersteunde talen), of verwijder `.agents/state/<workflow>-state-<sid>.json`. Doe je geen van beide, dan stopt hij vanzelf met blokkeren na 5 blokkades zonder bericht van jou en wordt de workflow als mislukt vastgelegd.
+Stuur "stop", "cancel" of "workflow done" als volledig bericht (de andere ondersteunde talen werken ook), of verwijder `.agents/state/<workflow>-state-<sid>.json`. Doe je geen van beide, dan stopt hij vanzelf met blokkeren na 5 blokkades zonder bericht van jou en wordt de workflow als mislukt vastgelegd.
 
 </details>
 

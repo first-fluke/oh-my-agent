@@ -211,7 +211,7 @@ Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que
 
 Um slash command inicia um workflow. Um pedido em linguagem natural não inicia, mas, em runtimes com prompt hook, ele ainda recebe uma dica de skill: bancos de palavras-chave multilíngues são comparados com o prompt e apontam para o seu agente as skills correspondentes ("run a security audit" traz a `oma-qa`). A dica é apenas uma sugestão, e palavras-chave dentro de blocos de código são ignoradas.
 
-`/oma-mode`, `/work` e `/ultrawork` são **persistentes** quando você os invoca pelo nome, como slash command ou em texto simples ("ultrawork: add rate limiting"). A partir daí, o agente é mandado de volta ao trabalho quando tenta parar antes da hora (até 5 vezes depois de cada mensagem sua), até você dizer **"workflow done"**. Esses são os únicos workflows que uma frase em linguagem natural pode iniciar, e só pelo nome.
+`/oma-mode`, `/work` e `/ultrawork` são **persistentes** quando você os invoca pelo nome, como slash command ou em texto simples ("ultrawork: add rate limiting"). A partir daí, o agente é mandado de volta ao trabalho quando tenta parar antes da hora (até 5 vezes depois de cada mensagem sua), até você dizer **"workflow done"** ou simplesmente "stop". Esses são os únicos workflows que uma frase em linguagem natural pode iniciar, e só pelo nome.
 
 **Ainda não medido.** Ainda não se sabe se o oma dá resultados melhores que o Claude Code sem complementos. Um [teste com um único prompt](../benchmarks/README.md) mostra como ele trabalha e quanto custa: de US$ 4,04 a US$ 8,19 em cada uma das quatro builds com o oma, US$ 2,37 na única build com o Claude Code sem complementos. Tão poucas builds não permitem classificar as ferramentas.
 
@@ -334,7 +334,7 @@ Esses pipelines avisam quando falta uma fonte ou uma chave de vendor, em vez de 
 
 | Hook | O que faz | Como desligar / limite |
 |---|---|---|
-| Início por palavra-chave | Inicia `/oma-mode`, `/work` ou `/ultrawork` quando um pedido em linguagem natural o chama pelo nome | Perguntas, texto colado e blocos de código são ignorados |
+| Início por palavra-chave | Inicia `/oma-mode`, `/work` ou `/ultrawork` quando um pedido em linguagem natural o chama pelo nome | Perguntas, frases que só mencionam o nome, texto colado e blocos de código são ignorados |
 | Skill injector | Aponta para o seu agente as skills certas para o prompt | Pausado enquanto um workflow persistente está ativo |
 | Stop gate | Manda um workflow persistente de volta ao trabalho, exceto dentro do Orca ou enquanto os subagentes dele ainda rodam; com `oma goal set --gate test`, a parada é liberada quando esse script sai com código 0 em até 25 s | Diga "workflow done"; ele também libera depois de 5 bloqueios sem uma mensagem sua |
 | Refactor guard | Na parada, sinaliza para o `refactor-engineer` os arquivos editados com mais de 500 linhas | Opt-in: `refactor_guard.enabled` |
@@ -585,7 +585,7 @@ Normalmente, sim. As skills só são carregadas quando uma tarefa precisa delas,
 <details>
 <summary><strong>O Stop hook continua bloqueando. Como eu saio?</strong></summary>
 
-Diga "workflow done" (ou "workflow complete" / "workflow finished", ou o equivalente nos outros idiomas suportados), ou apague `.agents/state/<workflow>-state-<sid>.json`. Se você não fizer nenhum dos dois, ele se libera sozinho depois de 5 bloqueios sem uma mensagem sua e registra que o workflow falhou.
+Envie "stop", "cancel" ou "workflow done" como a mensagem inteira (os outros idiomas suportados também funcionam), ou apague `.agents/state/<workflow>-state-<sid>.json`. Se você não fizer nenhum dos dois, ele se libera sozinho depois de 5 bloqueios sem uma mensagem sua e registra que o workflow falhou.
 
 </details>
 

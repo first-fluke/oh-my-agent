@@ -60,7 +60,7 @@ Việc đánh giá kế hoạch kế thừa quyền đã được cấp cho task
 
 Workflow liên tục tiếp tục chạy cho đến khi tất cả task hoàn thành. Chúng duy trì trạng thái trong `.agents/state/`, và Stop hook đưa agent quay lại làm việc khi nó cố dừng sớm.
 
-Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc chính tên của workflow dưới dạng văn bản thường (danh sách `explicit` trong `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). Hook từ khóa không mở workflow từ bất kỳ câu nào khác.
+Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc một câu gọi workflow bằng chính tên của nó: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (cả "work 모드", "oma 모드"). Một câu chỉ nhắc đến tên ("Add a work mode toggle", "Delete the oma-mode state file") không khởi động gì, và mọi câu khác cũng vậy.
 
 ### /oma-mode
 
@@ -71,7 +71,7 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 **Từ khóa trigger:**
 | Ngôn ngữ | Từ khóa |
 |----------|----------|
-| Tường minh (liên tục) | "oma-mode" |
+| Tường minh (liên tục) | "oma-mode", "oma mode", "oma 모드" |
 
 **Các bước:**
 1. **Bước 1, Đọc mục tiêu:** Xác định kết quả mong muốn, mọi lựa chọn hoặc giới hạn tường minh, và điều kiện hoàn thành được viết dưới dạng các tiêu chí hoàn thành mà mỗi tiêu chí đều kèm một kiểm tra judge có thể thực thi (kiểm tra bạn nêu tên, nếu không thì các kiểm tra suy ra từ hành vi bạn mô tả). Các tiêu chí được cố định trước khi route đầu tiên chạy.
@@ -94,7 +94,7 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 **Từ khóa trigger:**
 | Ngôn ngữ | Từ khóa |
 |----------|----------|
-| Tường minh (liên tục) | "work mode", "work workflow" |
+| Tường minh (liên tục) | "work mode", "work workflow", "work 모드", "work 워크플로우" |
 
 Từ trần "work" không phải là trigger — đó là từ vựng thông thường ("Does this work on Windows?"). "step by step" và các bản dịch của nó cũng không khởi động workflow này.
 
@@ -459,7 +459,7 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 |--------|--------|-----------|
 | **Là gì** | Chuyên môn agent (agent biết gì) | Quy trình điều phối (agent làm việc cùng nhau thế nào) |
 | **Vị trí** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Kích hoạt** | Host so khớp tên skill, và ở đa số host cả mô tả; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi prompt gọi tên chế độ đó |
+| **Kích hoạt** | Host so khớp tên skill, và ở đa số host cả mô tả; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi một câu gọi chế độ bằng tên của nó |
 | **Phạm vi** | Thực thi đơn lĩnh vực | Nhiều bước, thường đa agent |
 | **Ví dụ** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 
@@ -471,9 +471,9 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn người dùng được xử lý. Setting của vendor đăng ký một entry duy nhất `<hookDir>/oma-hook.sh --vendor <v> --event <e>` định tuyến vào `oma hook run`, nơi chuỗi handler chạy trong process. Chuỗi này gồm:
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, được inline vào binary `oma`): Bảng `workflows` chỉ định tuyến theo từ khóa cho `oma-mode`, `ultrawork` và `work`, và chỉ theo tên tường minh của từng chế độ. Gợi ý từ khóa của skill nằm trong cùng file và không thay đổi.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, được inline vào binary `oma`): Bảng `workflows` chỉ định tuyến theo từ khóa cho `oma-mode`, `ultrawork` và `work`, và chỉ theo tên tường minh của từng chế độ. Gợi ý từ khóa của skill nằm trong cùng file.
 
-2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): Logic TypeScript quét đầu vào người dùng so với các tên tường minh đó và đưa ngữ cảnh kích hoạt workflow vào.
+2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): Logic TypeScript tìm các tên đó trong đầu vào người dùng và đưa ngữ cảnh kích hoạt workflow vào. `workflow-call.ts` bên cạnh phân biệt lời gọi một chế độ với việc chỉ nhắc đến tên của nó.
 
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Chạy ở `Stop` và áp dụng thực thi workflow liên tục: khi còn file trạng thái đang hoạt động, nó đưa agent quay lại làm việc.
 
@@ -484,8 +484,8 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 3. Hook làm sạch đầu vào (loại bỏ code block, chuỗi trích dẫn, các khối system-echo đã dán) rồi quét các danh sách keyword của `workflows` trong `.agents/hooks/core/triggers.json`. Các danh sách đó chỉ chứa tên tường minh của `oma-mode`, `ultrawork` và `work`.
 4. Nếu tìm thấy khớp, kiểm tra xem đầu vào có khớp các mẫu thông tin hay không
 5. Nếu mang tính thông tin (ví dụ: "what is ultrawork?"), lọc ra (không workflow nào được kích hoạt)
-6. Nếu tên tường minh khớp, đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Khi nhiều tên tường minh cùng khớp, từ khóa dài nhất thắng, sau đó đến tên xuất hiện trước
-7. Chính lần khớp tường minh đó ghi file trạng thái chế độ liên tục. Gọi tên chế độ trong một câu hỏi ngắn vẫn khởi động nó (`ultrawork로 해줄래?`). Một câu hỏi về chế độ đó (`What is ultrawork?`) thì không
+6. Nếu câu gọi chế độ ("use ultrawork for this", "work 모드로 고쳐줘"), đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Một câu chỉ nhắc đến tên ("ultrawork is slow", "Add a work mode toggle") không kích hoạt gì. Khi nhiều tên cùng được gọi, tên dài nhất thắng, sau đó đến tên xuất hiện trước
+7. Chính lời gọi đó ghi file trạng thái chế độ liên tục. Gọi tên chế độ trong một câu hỏi ngắn vẫn khởi động nó (`ultrawork로 해줄래?`). Một câu hỏi về chế độ đó (`What is ultrawork?`) thì không
 8. Agent đọc tag được đưa vào và tải file workflow tương ứng từ `.agents/workflows/`
 
 ### Quy ước section ngôn ngữ {#language-section-convention}
@@ -500,7 +500,7 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 
 Mọi section đều luôn được tải: người dùng viết prompt bằng ngôn ngữ họ nghĩ, và cài đặt `language` trong `.agents/oma-config.yaml` chỉ điều khiển ngôn ngữ phản hồi. Một keyword viết bằng một ngôn ngữ chỉ có thể khớp với prompt chứa đúng chữ viết đó, nên việc gộp mọi section không thể kích hoạt nhầm trên các prompt không liên quan.
 
-Ranh giới từ chỉ phụ thuộc vào chính keyword, không bao giờ phụ thuộc vào `language`: keyword ASCII chỉ khớp nguyên từ (nên "work" không khớp "network", và "ulw" không khớp một định danh dài hơn), còn keyword chứa văn bản không phải ASCII khớp như chuỗi con vì trợ từ CJK gắn trực tiếp vào từ ("디버그해줘").
+Ranh giới từ chỉ phụ thuộc vào chính keyword, không bao giờ phụ thuộc vào `language`: keyword ASCII chỉ khớp nguyên từ (nên "work" không khớp "network", và "ulw" không khớp một định danh dài hơn), còn keyword chứa văn bản không phải ASCII khớp như chuỗi con vì trợ từ CJK gắn trực tiếp vào từ ("디버그해줘"). Nếu một keyword như vậy bắt đầu bằng một từ ASCII, phía đó vẫn giữ ranh giới: "work 모드" không được tìm thấy trong "network 모드".
 
 ### Lọc mẫu thông tin {#informational-pattern-filtering}
 
@@ -555,7 +555,7 @@ Không có contract, chế độ liên tục hoạt động như mô tả ở tr
 
 ### Vô hiệu hóa {#deactivation}
 
-Để vô hiệu hóa workflow liên tục, người dùng nói "workflow done" (hoặc câu tương đương trong ngôn ngữ đã cấu hình). Thao tác này:
+Để vô hiệu hóa workflow liên tục, người dùng gửi một tin nhắn không nói gì khác: "stop", "cancel", "workflow done" hoặc câu tương đương trong bất kỳ ngôn ngữ được hỗ trợ nào. "Stop the dev server" yêu cầu việc khác nên workflow vẫn hoạt động. Khi vô hiệu hóa:
 1. Xóa file trạng thái khỏi `.agents/state/`
 2. Cho phép session dừng trở lại
 3. Trở về hoạt động bình thường

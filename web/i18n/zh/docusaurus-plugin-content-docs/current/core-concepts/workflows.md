@@ -60,7 +60,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 
 持久化工作流持续运行直到所有任务完成。它们在 `.agents/state/` 中维护状态；智能体想提前停下时，Stop 钩子会让它继续工作。
 
-只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或以纯文本写出的工作流自己的名称（`triggers.json` 中的 `explicit` 列表：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”）。关键词钩子不会从任何其他句子打开工作流。
+只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或用工作流自己的名称调用它的句子：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”（也包括“work 모드”、“oma 모드”）。只是提到名称的句子（“Add a work mode toggle”、“Delete the oma-mode state file”）以及其他任何句子都不会启动工作流。
 
 ### /oma-mode
 
@@ -71,7 +71,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 **触发关键词：**
 | 语言 | 关键词 |
 |------|-------|
-| 显式（持久） | "oma-mode" |
+| 显式（持久） | "oma-mode"、"oma mode"、"oma 모드" |
 
 **步骤：**
 1. **步骤 1：读取目标** 确定预期结果、任何明确的选择或上限，以及完成条件；完成条件写为一组完成标准，每项标准都带有可供 judge 执行的验证（你点名的检查，否则是从你描述的行为推导出的检查）。这些标准在首个路由运行前固定。
@@ -94,7 +94,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 **触发关键词：**
 | 语言 | 关键词 |
 |------|-------|
-| 显式（持久） | "work mode"、"work workflow" |
+| 显式（持久） | "work mode"、"work workflow"、"work 모드"、"work 워크플로우" |
 
 单独的“work”不是触发词，它只是普通词汇（“Does this work on Windows?”）。“step by step”及其各语言译法也不会启动此工作流。
 
@@ -459,7 +459,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 |--------|--------|-----------|
 | **定义** | 智能体的专业知识（智能体知道什么） | 编排流程（智能体如何协作） |
 | **位置** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **激活方式** | 宿主匹配技能名称（多数宿主还匹配描述）；技能注入器可能添加提示 | 斜杠命令。提示点名模式时，`oma-mode`、`ultrawork` 和 `work` 也会启动 |
+| **激活方式** | 宿主匹配技能名称（多数宿主还匹配描述）；技能注入器可能添加提示 | 斜杠命令。句子用名称调用模式时，`oma-mode`、`ultrawork` 和 `work` 也会启动 |
 | **范围** | 单领域执行 | 多步骤，通常涉及多个智能体 |
 | **示例** | “构建 React 组件” | “规划功能 -> 构建 -> 审查 -> 提交” |
 
@@ -471,8 +471,8 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运行。供应商设置会注册一个 `<hookDir>/oma-hook.sh --vendor <v> --event <e>` 入口，将请求路由到 `oma hook run`，由处理器链在进程内运行。处理器链包括：
 
-1. **`triggers.json`**（`.agents/hooks/core/triggers.json`，内联在 `oma` 二进制中）：`workflows` 表只对 `oma-mode`、`ultrawork` 和 `work` 做关键词路由，而且只按各模式的显式名称。技能关键词提示位于同一文件中，保持不变。
-2. **`keyword-detector.ts`**（`.agents/hooks/core/keyword-detector.ts`）：对照这些显式名称扫描用户输入，并注入工作流激活上下文的 TypeScript 逻辑。
+1. **`triggers.json`**（`.agents/hooks/core/triggers.json`，内联在 `oma` 二进制中）：`workflows` 表只对 `oma-mode`、`ultrawork` 和 `work` 做关键词路由，而且只按各模式的显式名称。技能关键词提示也位于同一文件中。
+2. **`keyword-detector.ts`**（`.agents/hooks/core/keyword-detector.ts`）：在用户输入中查找这些名称，并注入工作流激活上下文的 TypeScript 逻辑。旁边的 `workflow-call.ts` 区分对模式的调用和对名称的单纯提及。
 3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：在 `Stop` 时运行，强制执行持久化工作流：只要有活跃的状态文件，就让智能体继续工作。
 
 ### 检测流程 {#detection-flow}
@@ -482,8 +482,8 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 3. 钩子会清理输入（去除代码块、引号字符串和粘贴的系统回显块），然后扫描 `.agents/hooks/core/triggers.json` 中的 `workflows` 关键词列表。这些列表只包含 `oma-mode`、`ultrawork` 和 `work` 的显式名称。
 4. 如果找到匹配项，检查输入是否匹配信息性模式。
 5. 如果属于信息性问题（例如“什么是 ultrawork？”），将其过滤，不触发工作流。
-6. 如果显式名称匹配，注入 `[OMA WORKFLOW: {workflow-name}]`，并让智能体立即启动该工作流。多个显式名称同时匹配时，最长的关键词优先，其次是最先出现的名称。
-7. 同一次显式匹配会写入持久化模式状态文件。在简短的问句中点名模式仍会启动它（`ultrawork로 해줄래?`）。询问该模式本身的问题（`What is ultrawork?`）则不会。
+6. 如果句子调用了该模式（“use ultrawork for this”、“work 모드로 고쳐줘”），注入 `[OMA WORKFLOW: {workflow-name}]`，并让智能体立即启动该工作流。只是提到名称的句子（“ultrawork is slow”、“Add a work mode toggle”）不会触发任何工作流。同时调用多个名称时，最长的名称优先，其次是最先出现的名称。
+7. 同一次调用会写入持久化模式状态文件。在简短的问句中点名模式仍会启动它（`ultrawork로 해줄래?`）。询问该模式本身的问题（`What is ultrawork?`）则不会。
 8. 智能体读取注入的标签，并从 `.agents/workflows/` 加载对应的工作流文件。
 
 ### 语言分节约定 {#language-section-convention}
@@ -498,7 +498,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 所有区段始终加载：用户会用自己习惯的语言输入提示，而 `.agents/oma-config.yaml` 中的 `language` 设置只控制响应语言。用某种语言写成的关键词，只能匹配含有该种文字的提示，因此合并所有区段不会在无关的提示上触发。
 
-单词边界只取决于关键词本身，与 `language` 无关：ASCII 关键词只匹配完整单词（所以“work”不会匹配“network”，“ulw”不会匹配更长的标识符），而含有非 ASCII 文本的关键词按子串匹配，因为 CJK 的助词会直接附着在词上（“디버그해줘”）。
+单词边界只取决于关键词本身，与 `language` 无关：ASCII 关键词只匹配完整单词（所以“work”不会匹配“network”，“ulw”不会匹配更长的标识符），而含有非 ASCII 文本的关键词按子串匹配，因为 CJK 的助词会直接附着在词上（“디버그해줘”）。如果这样的关键词以 ASCII 单词开头，那一侧仍保留边界：“work 모드”不会在“network 모드”中被找到。
 
 ### 信息性模式过滤 {#informational-pattern-filtering}
 
@@ -554,7 +554,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 ### 停用 {#deactivation}
 
-要停用持久化工作流，用户说“workflow done”（或配置语言中的等价表达）。这会：
+要停用持久化工作流，用户发送一条只包含这层意思的消息：“停止”、“取消”、“workflow done”，或任何受支持语言中的相同说法。“Stop the dev server”是别的请求，工作流会保持活动。停用会：
 
 1. 从 `.agents/state/` 删除状态文件。
 2. 重新允许会话停止。

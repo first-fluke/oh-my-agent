@@ -218,7 +218,7 @@ These resources are deferred until their individual triggers apply. Difficulty a
 Three paths bring a skill into context. None of them starts a workflow or authorizes delegation on its own.
 
 1. **Host-native discovery.** Runtimes with skill support list the installed skills, and the model reads the SKILL.md that matches the requested outcome. Most list each skill's `name` and `description`. Codex CLI (0.176.0 and later) leaves the descriptions out by default; `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml` brings them back.
-2. **OMA keyword hint.** Where OMA installs its prompt hook, `skill-injector` matches the prompt against multilingual keywords in `.agents/hooks/core/triggers.json` and adds an advisory `[OMA SKILLS DETECTED: ...]` note listing up to three SKILL.md paths. For "Build a login form with Tailwind CSS", only the `tailwind` keyword matches, so the note suggests `oma-frontend`.
+2. **OMA keyword hint.** Where OMA installs its prompt hook, `skill-injector` matches the prompt against multilingual keywords in `.agents/hooks/core/triggers.json` and adds an advisory `[OMA SKILLS DETECTED: ...]` note listing up to three SKILL.md paths. For "Build a login form with Tailwind CSS", the keywords `login form`, `with tailwind` and `css` match, so the note suggests `oma-frontend`.
 3. **Explicit invocation.** A slash workflow such as `/plan`, `/review`, or `/debug`, or naming the skill in the prompt.
 
 ### Ownership by outcome
@@ -260,10 +260,9 @@ All of these behaviors come from `.agents/hooks/core/skill-injector.ts`.
 | Symptom | Cause | What to do |
 |---------|-------|------------|
 | No `[OMA SKILLS DETECTED]` note at all | The prompt starts with `/`, a [persistent workflow](../getting-started/glossary.md#persistent-workflow) is active for the session, or the message is a relayed agent message | Expected: the workflow owns context. Name the skill if you need it |
-| An expected skill is missing from the note | Only the top 3 matches are listed (10 points per matched keyword) | Use a more specific term or name the skill |
+| An expected skill is missing from the note | Only the top 3 matches are listed (10 points per matched keyword; one inside a longer matched keyword does not count) | Use a more specific term or name the skill |
 | A skill suggested earlier is not suggested again | A SKILL.md path is suggested once per session; the record in `.agents/state/skill-sessions.json` expires after an hour without new suggestions | The earlier suggestion still applies |
 | A keyword is ignored | Text inside code fences, backticks, or double quotes is removed before matching | Mention the term in plain text |
-| oma-academic-writing is never suggested | This skill has no keywords in `triggers.json` | Name the skill; host discovery still sees its description |
 | The hint names an unrelated skill | Matching is keyword-based and advisory | State the outcome you want; the note tells the model to apply judgement |
 
 ---

@@ -60,7 +60,7 @@ Planreview hergebruikt de autorisatie die al voor de taak is gegeven. Agenten vr
 
 Persistente workflows blijven lopen totdat alle taken klaar zijn. Ze bewaren state in `.agents/state/`, en de Stop-hook zet de agent weer aan het werk wanneer hij te vroeg probeert te stoppen.
 
-De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of de eigen naam van de workflow in gewone tekst (de lijst `explicit` in `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). De keyword-hook opent een workflow niet vanuit een andere zin.
+De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of een zin die de workflow bij zijn eigen naam aanroept: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (ook "work 모드", "oma 모드"). Een zin die de naam alleen noemt ("Add a work mode toggle", "Delete the oma-mode state file") start niets, en elke andere zin ook niet.
 
 ### /oma-mode
 
@@ -71,7 +71,7 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 **Trigger-keywords:**
 | Taal | Keywords |
 |----------|----------|
-| Explicit (persistent) | "oma-mode" |
+| Explicit (persistent) | "oma-mode", "oma mode", "oma 모드" |
 
 **Stappen:**
 1. **Stap 1, Het doel lezen:** Bepaal het resultaat, elke expliciete keuze of limiet en de eindvoorwaarde, uitgeschreven als voltooiingscriteria die elk een verificatie bevatten die een judge kan uitvoeren (de check die je hebt genoemd, anders checks afgeleid uit het gedrag dat je hebt beschreven). De criteria worden vastgelegd voordat de eerste route draait.
@@ -94,7 +94,7 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 **Trigger-keywords:**
 | Taal | Keywords |
 |----------|----------|
-| Explicit (persistent) | "work mode", "work workflow" |
+| Explicit (persistent) | "work mode", "work workflow", "work 모드", "work 워크플로우" |
 
 Het losse woord "work" is geen trigger — het is gewone woordenschat ("Does this work on Windows?"). Ook "step by step" en de vertalingen daarvan starten deze workflow niet.
 
@@ -459,7 +459,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 |--------|--------|-----------|
 | **Wat het zijn** | Agentexpertise (wat een agent weet) | Georchestreerde processen (hoe agenten samenwerken) |
 | **Locatie** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activatie** | De host matcht de naam van de skill en, bij de meeste hosts, de beschrijving; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer de prompt de modus noemt |
+| **Activatie** | De host matcht de naam van de skill en, bij de meeste hosts, de beschrijving; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer een zin de modus bij naam aanroept |
 | **Scope** | Uitvoering binnen één domein | Proces met meerdere stappen, vaak met meerdere agenten |
 | **Voorbeelden** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 
@@ -471,8 +471,8 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruikersbericht wordt verwerkt. De settings van de vendor registreren één `<hookDir>/oma-hook.sh --vendor <v> --event <e>`-entry die naar `oma hook run` routeert; de handlerketen draait in-process. De keten bestaat uit:
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, inline in de `oma`-binary): de tabel `workflows` routeert via keywords alleen `oma-mode`, `ultrawork` en `work`, en alleen op de expliciete naam van elke modus. Keywordhints voor skills staan in hetzelfde bestand en zijn ongewijzigd.
-2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScriptlogica die gebruikersinvoer tegen die expliciete namen scant en workflowactivatiecontext injecteert.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, inline in de `oma`-binary): de tabel `workflows` routeert via keywords alleen `oma-mode`, `ultrawork` en `work`, en alleen op de expliciete naam van elke modus. Keywordhints voor skills staan in hetzelfde bestand.
+2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScriptlogica die gebruikersinvoer op die namen scant en workflowactivatiecontext injecteert. `workflow-call.ts` ernaast onderscheidt een aanroep van een modus van een vermelding van de naam.
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): draait bij `Stop` en dwingt persistente workflowuitvoering af: zolang er een statusbestand actief is, zet hij de agent weer aan het werk.
 
 ### Detectiestroom
@@ -482,8 +482,8 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 3. De hook saneert de invoer (codeblokken, geciteerde strings en geplakte system-echo-blokken strippen) en scant daarna de keywordlijsten onder `workflows` in `.agents/hooks/core/triggers.json`. Die lijsten bevatten alleen de expliciete namen van `oma-mode`, `ultrawork` en `work`.
 4. Als er een match is, controleer je of de invoer bij informatieve patronen past.
 5. Is de vraag informatief (bijvoorbeeld "what is ultrawork?"), filter die dan weg (geen workflowtrigger).
-6. Matcht de expliciete naam, injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Als meerdere expliciete namen matchen, wint het langste keyword en daarna het eerst genoemde.
-7. Dezelfde expliciete match schrijft het statusbestand van de persistente modus. De modus noemen binnen een korte vraag start hem nog steeds (`ultrawork로 해줄래?`). Een vraag over de modus (`What is ultrawork?`) doet dat niet.
+6. Roept de zin de modus aan ("use ultrawork for this", "work 모드로 고쳐줘"), injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Een zin die de naam alleen noemt ("ultrawork is slow", "Add a work mode toggle") triggert niets. Als meerdere namen worden aangeroepen, wint de langste en daarna de eerst genoemde.
+7. Dezelfde aanroep schrijft het statusbestand van de persistente modus. De modus noemen binnen een korte vraag start hem nog steeds (`ultrawork로 해줄래?`). Een vraag over de modus (`What is ultrawork?`) doet dat niet.
 8. De agent leest de geïnjecteerde tag en laadt het bijbehorende workflowbestand uit `.agents/workflows/`.
 
 ### Taalsectieconventie
@@ -498,7 +498,7 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 
 Elke sectie wordt altijd geladen: gebruikers typen hun prompt in de taal waarin ze denken, en de instelling `language` in `.agents/oma-config.yaml` bepaalt alleen de antwoordtaal. Een keyword in één taal kan alleen matchen met een prompt die dat schrift bevat, dus het samenvoegen van alle secties kan niet afgaan op niet-gerelateerde prompts.
 
-Woordgrenzen hangen alleen af van het keyword zelf, nooit van `language`: ASCII-keywords matchen alleen hele woorden (dus "work" matcht niet met "network" en "ulw" niet met een langere identifier), terwijl keywords met niet-ASCII-tekst als substrings matchen, omdat CJK-partikels direct aan het woord vastzitten ("디버그해줘").
+Woordgrenzen hangen alleen af van het keyword zelf, nooit van `language`: ASCII-keywords matchen alleen hele woorden (dus "work" matcht niet met "network" en "ulw" niet met een langere identifier), terwijl keywords met niet-ASCII-tekst als substrings matchen, omdat CJK-partikels direct aan het woord vastzitten ("디버그해줘"). Begint zo'n keyword met een ASCII-woord, dan houdt die kant zijn grens: "work 모드" wordt niet gevonden in "network 모드".
 
 ### Filtering van informatieve patronen
 
@@ -553,7 +553,7 @@ Zonder contract werkt de persistente modus zoals hierboven beschreven — het co
 
 ### Deactivering
 
-Om een persistente workflow te deactiveren, zegt de gebruiker "workflow done" (of het equivalent in de ingestelde taal). Dit:
+Om een persistente workflow te deactiveren, stuurt de gebruiker een bericht waarin niets anders staat: "stop", "cancel", "workflow done" of hetzelfde in een ondersteunde taal. "Stop the dev server" vraagt om iets anders en laat de workflow actief. Het deactiveren:
 1. verwijdert het statusbestand uit `.agents/state/`;
 2. laat de sessie weer stoppen;
 3. keert terug naar de normale werking.

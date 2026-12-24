@@ -363,7 +363,7 @@ De handlerbronnen zijn de SSOT in `.agents/hooks/core/` en draaien in-process vi
 **`keyword-detector.ts`**: pure handler (`run(input, ctx): HandlerResult | null`) voor keyword detection. De logica:
 1. Saniteert de invoer (verwijdert codeblokken, geciteerde strings en geplakte system-echo-blokken)
 2. Vergelijkt de opgeschoonde invoer met trigger-`keywords`
-3. Controleert informatieve patronen in een venster van 60 tekens rond elke match
+3. Controleert informatieve patronen in een venster van 60 tekens rond elke match, en of de zin de workflow aanroept (`workflow-call.ts`)
 4. Past de reinforcement guard toe (onderdrukt dezelfde workflow als die binnen 60s twee keer of vaker is getriggerd)
 5. Geeft een `context`-resultaat terug dat `[OMA WORKFLOW: ...]` injecteert
 

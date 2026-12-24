@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **実行されること：**
 
 1. このリクエストはフロントエンド、バックエンド、モバイルにまたがります。その範囲から、ホストエージェントは調整方法を提案できます。
-2. キーワード検出フックはこの文からはワークフローを開始しません。起動するのは `oma-mode`、`ultrawork`、`work` のみで、プロンプトにモード名が含まれている場合だけです。リクエストをマルチドメインとして分類することもありません。使いたいワークフローを明示的なコマンドで選んでください。
+2. キーワード検出フックはこの文からはワークフローを開始しません。起動するのは `oma-mode`、`ultrawork`、`work` のみで、文がモードを名前で呼び出している場合だけです。リクエストをマルチドメインとして分類することもありません。使いたいワークフローを明示的なコマンドで選んでください。
 
 **`/work` を使う場合（ユーザーが段階ごとに制御）：**
 
@@ -266,16 +266,17 @@ oma stats get
 
 ## 自動検出の例
 
-キーワードフックが起動するのは永続モードのみで、プロンプトにモード名が含まれている場合だけです。他のワークフローはそれぞれのスラッシュコマンドから開始します。
+キーワードフックが起動するのは永続モードのみで、文がモードを名前で呼び出している場合だけです。他のワークフローはそれぞれのスラッシュコマンドから開始します。
 
 | 入力 | 検出されるワークフロー | 言語 |
 |------|------------------|------|
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
-| "work workflow로 진행해줘" | `/work` | Korean |
+| "work 모드로 고쳐줘" | `/work` | Korean |
+| "OMA mode: fix the login bug" | `/oma-mode` | English |
 
-「plan the authentication feature」「fix the login bug」「do everything in parallel」「don't stop until it's done」のような文では、ワークフローは開始しません。
+「plan the authentication feature」「fix the login bug」「do everything in parallel」「don't stop until it's done」のような文では、ワークフローは開始しません。「Add a work mode toggle」「Delete the oma-mode state file」のように名前に触れただけの文でも同じです。
 
 **情報を尋ねる入力は除外されます。**
 
@@ -404,8 +405,8 @@ oma stats get
 | スポーン時に CLI が見つからない | 選択した AI CLI が未インストール、または `PATH` の外にある | `which <selected-cli>`（例：`claude`、`codex`、`agy`、`qwen`、`kiro-cli`）を実行し、新しいシェルを開くかインストールガイドに従ってインストール |
 | エージェントが競合するコードを生成する | ワークスペース分離がない | 別々のワークスペースを使う：`-w ./apps/api`、`-w ./apps/web` |
 | QA レポートに 50 件以上の問題がある | 大きなコードベースの初回レビューでは通常の結果 | まず CRITICAL と HIGH に集中し、MEDIUM / LOW は次のスプリントに記録 |
-| 名前を挙げただけで永続モードが開始される | 質問やコードブロックの外で、プロンプトに `oma-mode`、`ultrawork` 、または `work mode` の名前が含まれている | 「workflow done」と言って解除します。誤トリガーは改善のために報告してください |
-| 永続ワークフローを停止できない | 状態ファイルが残っている | チャットで「workflow done」と言うか、`.agents/state/` から状態ファイルを手動で削除 |
+| 名前を挙げただけで永続モードが開始される | 文が呼び出しのように読める（たとえば `ultrawork` で始まっている） | 「stop」と言って解除します。誤トリガーは改善のために報告してください |
+| 永続ワークフローを停止できない | 状態ファイルが残っている | 「stop」または「workflow done」とだけ書いたメッセージを送るか、`.agents/state/` から状態ファイルを手動で削除 |
 | エージェントが HIGH の明確化で停止する | 要件が曖昧すぎる | エージェントが求めた具体的な回答を示し、再実行 |
 | MCP ツールが動かない | Serena が設定されていない、または起動していない | `oma doctor` を実行して MCP 設定を確認 |
 | エージェントが実行予算を超える | 1 回の実行にはタスクが複雑すぎる | タスクを分解し、明確な境界を持つワークフローを使うか、より狭い受入契約で再試行 |

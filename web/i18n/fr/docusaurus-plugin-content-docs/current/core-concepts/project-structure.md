@@ -364,7 +364,7 @@ Les sources des handlers sont la SSOT dans `.agents/hooks/core/` et s'exécutent
 **`keyword-detector.ts`** : handler pur (`run(input, ctx): HandlerResult | null`) pour la détection de mots-clés. Logique :
 1. Nettoie l'entrée (retire les blocs de code, les chaînes entre guillemets et les blocs d'écho système collés)
 2. Analyse l'entrée nettoyée avec les `keywords` des déclencheurs
-3. Vérifie les patterns informationnels dans une fenêtre de 60 caractères autour de chaque correspondance
+3. Vérifie les patterns informationnels dans une fenêtre de 60 caractères autour de chaque correspondance, et si la phrase appelle le workflow (`workflow-call.ts`)
 4. Applique la protection contre le renforcement (supprime le déclenchement si le même workflow a été déclenché au moins deux fois en 60 s)
 5. Renvoie un résultat `context` injectant `[OMA WORKFLOW: ...]`
 

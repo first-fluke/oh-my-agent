@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Co się dzieje:**
 
 1. To żądanie obejmuje pracę frontendową, backendową i mobilną. Host może użyć tego zakresu, aby zaproponować sposób koordynacji.
-2. Hook wykrywania słów kluczowych nie uruchamia workflowu z tego zdania: aktywuje wyłącznie `oma-mode`, `ultrawork` lub `work` i tylko wtedy, gdy prompt wymienia nazwę trybu. Nie klasyfikuje żądania jako wielodomenowego. Użyj jawnej komendy, aby wybrać potrzebny workflow.
+2. Hook wykrywania słów kluczowych nie uruchamia workflowu z tego zdania: aktywuje wyłącznie `oma-mode`, `ultrawork` lub `work` i tylko wtedy, gdy zdanie wywołuje tryb po nazwie. Nie klasyfikuje żądania jako wielodomenowego. Użyj jawnej komendy, aby wybrać potrzebny workflow.
 
 **Korzystanie z `/work` (krok po kroku, z kontrolą użytkownika):**
 
@@ -266,16 +266,17 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 
 ## Przykłady automatycznego wykrywania
 
-Hook słów kluczowych uruchamia tylko tryby trwałe i tylko wtedy, gdy prompt wymienia nazwę trybu. Pozostałe workflowy startują ze swojego polecenia slash.
+Hook słów kluczowych uruchamia tylko tryby trwałe i tylko wtedy, gdy zdanie wywołuje tryb po nazwie. Pozostałe workflowy startują ze swojego polecenia slash.
 
 | Wpisujesz | Wykryty workflow | Język |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
-| "work workflow로 진행해줘" | `/work` | Korean |
+| "work 모드로 고쳐줘" | `/work` | Korean |
+| "OMA mode: fix the login bug" | `/oma-mode` | English |
 
-Zdania takie jak „plan the authentication feature”, „fix the login bug”, „do everything in parallel” i „don't stop until it's done” nie uruchamiają workflowu.
+Zdania takie jak „plan the authentication feature”, „fix the login bug”, „do everything in parallel” i „don't stop until it's done” nie uruchamiają workflowu. Nie uruchamia go też zdanie, które tylko wspomina nazwę, na przykład „Add a work mode toggle” albo „Delete the oma-mode state file”.
 
 **Zapytania informacyjne są odfiltrowywane:**
 
@@ -404,8 +405,8 @@ Typowe problemy opisano poniżej. Komunikaty błędów, nieudane wyniki uruchomi
 | CLI nie jest znajdowane podczas uruchamiania | Wybrane CLI AI nie jest zainstalowane albo nie ma go w `PATH` | Uruchom `which <selected-cli>` (np. `claude`, `codex`, `agy`, `qwen` albo `kiro-cli`), otwórz nową powłokę lub zainstaluj je według przewodnika instalacji |
 | Agenci tworzą sprzeczny kod | Brak izolacji przestrzeni roboczych | Użyj osobnych przestrzeni: `-w ./apps/api`, `-w ./apps/web` |
 | Raport QA ma ponad 50 problemów | To normalne przy pierwszym przeglądzie dużej bazy kodu | Najpierw zajmij się ważnością CRITICAL i HIGH. MEDIUM/LOW zapisz na przyszłe sprinty. |
-| Tryb trwały uruchamia się, gdy tylko wspomnisz jego nazwę | Prompt wymienia `oma-mode`, `ultrawork` albo `work mode` poza pytaniem lub blokiem kodu | Napisz „workflow done”, aby go zakończyć. Zgłaszaj fałszywe wyzwolenia do poprawy. |
-| Trwałego workflowu nie da się zatrzymać | Plik stanu nadal istnieje | Napisz na czacie „workflow done” albo ręcznie usuń plik stanu z `.agents/state/` |
+| Tryb trwały uruchamia się, gdy tylko wspomnisz jego nazwę | Zdanie brzmi jak wywołanie, na przykład dlatego, że zaczyna się od `ultrawork` | Napisz „stop”, aby go zakończyć. Zgłaszaj fałszywe wyzwolenia do poprawy. |
+| Trwałego workflowu nie da się zatrzymać | Plik stanu nadal istnieje | Wyślij na czacie „stop” albo „workflow done” jako osobną wiadomość albo ręcznie usuń plik stanu z `.agents/state/` |
 | Agent blokuje się na doprecyzowaniu HIGH | Wymagania są zbyt niejednoznaczne | Podaj konkretne odpowiedzi, o które poprosił agent, a następnie uruchom ponownie |
 | Narzędzia MCP nie działają | Serena nie jest skonfigurowana albo nie działa | Uruchom `oma doctor`, aby zweryfikować konfigurację MCP |
 | Agent przekracza budżet wykonania | Zadanie jest zbyt złożone na jeden przebieg | Rozbij zadanie, użyj workflowu z jawnymi granicami zadań albo ponów z węższym kontraktem akceptacji |

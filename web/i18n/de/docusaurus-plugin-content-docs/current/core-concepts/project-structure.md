@@ -362,7 +362,7 @@ Die Handlerquellen sind unter `.agents/hooks/core/` die SSOT und laufen prozessi
 **`keyword-detector.ts`** ist ein reiner Handler (`run(input, ctx): HandlerResult | null`) für die Schlüsselworterkennung. Die Logik:
 1. Bereinigt die Eingabe (entfernt Codeblöcke, zitierte Zeichenketten und eingefügte System-Echo-Blöcke)
 2. Durchsucht die bereinigte Eingabe nach Trigger-`keywords`
-3. Prüft in einem Fenster von 60 Zeichen um jeden Treffer auf Informationsmuster
+3. Prüft in einem Fenster von 60 Zeichen um jeden Treffer auf Informationsmuster und ob der Satz den Workflow aufruft (`workflow-call.ts`)
 4. Wendet eine Verstärkungssperre an (unterdrückt die Auslösung, wenn derselbe Workflow innerhalb von 60 Sekunden mindestens zweimal ausgelöst wurde)
 5. Gibt ein `context`-Ergebnis zurück, das `[OMA WORKFLOW: ...]` injiziert
 
