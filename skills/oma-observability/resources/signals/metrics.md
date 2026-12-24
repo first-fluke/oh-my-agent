@@ -79,17 +79,31 @@ Confirm each metric's stability tier in the semconv registry and confirm that th
 
 ### 3.2 Healthcheck Endpoints and Metrics
 
-Kubernetes readiness and liveness probes (`/readyz`, `/healthz`) are HTTP checks; they are not metrics themselves. The underlying health state MUST also be exposed as a metric so that dashboards and SLO computation can consume it continuously:
+A probe decides about one instance, so it checks only what this instance alone can fail at. What all instances share belongs in a metric:
+
+| Check | What it covers | When it fails |
+|---|---|---|
+| Liveness (`/healthz`) | The process still makes progress. Never a dependency: a restart does not repair it | The container is restarted |
+| Readiness (`/readyz`) | This instance has started (configuration loaded, first connection to each dependency made), and its own parts work, such as the disk or a sidecar | The instance gets no requests |
+| Metric and alert | Shared dependencies: database, cache, other services | On-call is told; the instance keeps answering |
+
+The first connection stops a release with a wrong password before it replaces the running one. After that, a readiness probe MUST NOT fail because a shared dependency is down: all instances would leave the load balancer at once (<https://aws.amazon.com/builders-library/implementing-health-checks/>). Users would get its error page even for what needs no database, and the error rate of the service would stay clean because no request arrives.
+
+While a dependency is down, the service answers what it can (cached or read-only data) and sends 503 for the rest, so that the outage counts in the SLI. Every instance MUST report each of its checks as a gauge, its own parts and the dependencies:
 
 ```promql
-# Prometheus scrape synthetic metric
-up{job="my-service"}
-
-# Custom health gauge from OTel SDK (1 = healthy, 0 = unhealthy)
+# from the OTel SDK (1 = healthy, 0 = unhealthy)
 service_health_status{service="checkout", check="database"} 1
-```
 
-A healthcheck that returns 200 without reflecting dependency health produces false-positive availability. If the database is down, the readiness probe MUST return a non-2xx status and the `service_health_status` gauge MUST read 0.
+# alert: every instance says it, so the dependency is down
+max by (service, check) (service_health_status) == 0
+
+# alert: only some instances say it, so the fault is theirs
+min by (service, check) (service_health_status) < max by (service, check) (service_health_status)
+
+# Prometheus could scrape the instance; says nothing about its dependencies
+up{job="my-service"} 1
+```
 
 ---
 
