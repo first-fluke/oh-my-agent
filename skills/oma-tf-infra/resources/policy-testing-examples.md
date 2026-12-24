@@ -224,7 +224,10 @@ func TestDatabaseModule(t *testing.T) {
 # .github/workflows/terraform.yml
 name: Terraform
 
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main] # the default branch
 
 jobs:
   validate:
