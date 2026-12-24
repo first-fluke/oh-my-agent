@@ -160,7 +160,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link` 会从 `.agents/agents/` 重新生成 `.claude/`、`.codex/`、`.qwen/` 以及其他供应商原生文件。运行时只有当前运行时供应商与该智能体的目标供应商一致时，OMA 才使用原生分发；混合供应商设置仍然可用，但不匹配的智能体会回退到外部 `oma agent spawn`。
+`oma link` 会从 `.agents/` 重新生成 `.claude/`、`.codex/`、`.qwen/` 以及其他供应商原生文件：智能体、钩子、技能和工作流命令。如果 `.agents/oma-config.yaml` 中没有 `vendors` 列表，则会为所有受支持的工具生成；要限制范围，请写出你使用的工具，例如 `oma link claude codex`。运行时只有当前运行时供应商与该智能体的目标供应商一致时，OMA 才使用原生分发；混合供应商设置仍然可用，但不匹配的智能体会回退到外部 `oma agent spawn`。
 
 在 Qwen Code 中，生成的 Markdown 定义位于 `.qwen/agents/`。通过 Agent 工具的 `subagent_type` 选择 OMA 角色，例如 `backend-engineer`。在 Qwen Code 中使用 `/agents manage` 查看可用的定义。原生智能体与 CLI 启动使用相同的[结果生命周期](./agent-results-and-resume.md)：`oma agent begin`、`oma agent verify` 和 `oma agent finish`。使用 `model_preset: free` 时，请使用 `oma agent spawn`，这样子进程才能获得网关配置。
 

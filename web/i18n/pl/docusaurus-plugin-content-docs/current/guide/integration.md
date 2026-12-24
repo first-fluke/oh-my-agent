@@ -160,7 +160,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link` regeneruje `.claude/`, `.codex/`, `.qwen/` i powiązane pliki natywne dla vendorów na podstawie `.agents/agents/`. W czasie działania OMA używa natywnego dispatchu tylko wtedy, gdy vendor bieżącego runtime’u pasuje do docelowego vendora danego agenta. Konfiguracje mieszane vendorów nadal działają, ale niepasujący agenci przechodzą do zewnętrznego `oma agent spawn`.
+`oma link` regeneruje `.claude/`, `.codex/`, `.qwen/` i powiązane pliki natywne dla vendorów na podstawie `.agents/`: agentów, hooki, umiejętności i polecenia workflow. Bez listy `vendors` w `.agents/oma-config.yaml` robi to dla każdego obsługiwanego narzędzia; aby to ograniczyć, podaj narzędzia, których używasz, na przykład `oma link claude codex`. W czasie działania OMA używa natywnego dispatchu tylko wtedy, gdy vendor bieżącego runtime’u pasuje do docelowego vendora danego agenta. Konfiguracje mieszane vendorów nadal działają, ale niepasujący agenci przechodzą do zewnętrznego `oma agent spawn`.
 
 W Qwen Code wygenerowane definicje Markdown znajdują się w `.qwen/agents/`. Rolę OMA wybierasz przez `subagent_type` narzędzia Agent, na przykład `backend-engineer`. Dostępne definicje sprawdzisz poleceniem `/agents manage` w Qwen Code. Natywni agenci korzystają z tego samego [cyklu życia wyniku](./agent-results-and-resume.md) co uruchomienia CLI: `oma agent begin`, `oma agent verify` i `oma agent finish`. Przy `model_preset: free` użyj `oma agent spawn`, aby uruchomienie potomne otrzymało konfigurację bramy.
 

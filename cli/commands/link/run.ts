@@ -51,10 +51,11 @@ import {
   vendorSkillsDir,
 } from "../../platform/skills-installer.js";
 import { installVendorAdaptations } from "../../platform/vendor-adapter.js";
-import type { CliVendor } from "../../types/index.js";
+import type { CliTool, CliVendor } from "../../types/index.js";
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
+  loadOmaConfig,
 } from "../../utils/config.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
@@ -73,7 +74,7 @@ export interface LinkOptions {
   /** Telemetry opt-in. Read from `oma-config.yaml` when omitted. */
   telemetry?: boolean;
   /**
-   * Refresh the skill links of vendors that already have a skill folder
+   * Link skills and workflows into the skill folders of this run's vendors
    * (default). `install` and `update` link them with their own vendor list.
    */
   refreshSymlinks?: boolean;
@@ -375,18 +376,23 @@ export function link(opts: LinkOptions = {}): LinkResult {
     if (added) done("CLAUDE.md: added @AGENTS.md import");
   }
 
-  // 6. Skill and workflow links, in the skill folders that already exist.
+  // 6. Skill and workflow links.
   if (opts.refreshSymlinks !== false) {
+    const existing = detectExistingCliSymlinkDirs(root);
     // An unfiltered run also refreshes folders of unselected vendors, except
     // without a hook vendor: a `.claude/skills` in an OpenCode-only project is
     // the user's, not a folder an earlier link filled.
     const discover = opts.vendorFilter === undefined && hookVendors.length > 0;
-    // HOME folders need the consent `oma install` recorded in oma-config.
-    const recorded = readVendorsFromConfig(root);
-    const clis = detectExistingCliSymlinkDirs(root).filter(
+    // HOME folders need the consent `oma install` recorded in oma-config. A
+    // config without a vendor list records none, so link refreshes only the
+    // ones that are there.
+    const consented = Array.isArray(loadOmaConfig(root)?.vendors)
+      ? readVendorsFromConfig(root)
+      : existing;
+    const clis = (Object.keys(CLI_SKILLS_DIR) as CliTool[]).filter(
       (cli) =>
-        (discover || vendors.includes(cli)) &&
-        (!vendorRequiresHomeConsent(cli) || recorded.includes(cli)),
+        (vendors.includes(cli) || (discover && existing.includes(cli))) &&
+        (!vendorRequiresHomeConsent(cli) || consented.includes(cli)),
     );
     const skills = getInstalledSkillNames(root);
     const workflows = getInstalledWorkflowNames(root);

@@ -115,9 +115,8 @@ describe("link --dry-run (real project writers)", () => {
 
   /**
    * A fixture with enough SSOT for the real installers to have work to do:
-   * rules feed the doc merge and the cursor rule export, a skill plus an
-   * existing `.claude/skills/` dir arms the symlink refresh, and `git init`
-   * arms the .gitignore writer.
+   * rules feed the doc merge and the cursor rule export, a skill arms the
+   * symlink refresh, and `git init` arms the .gitignore writer.
    */
   function makeProject(
     config = "vendors:\n  - claude\n  - cursor\n  - antigravity\n  - kimi\n  - grok\n",
@@ -130,9 +129,6 @@ describe("link --dry-run (real project writers)", () => {
       recursive: true,
     });
     mkdirSync(join(root, ".agents", "workflows"), { recursive: true });
-    // Pre-existing vendor skills dir: detectExistingCliSymlinkDirs only
-    // considers vendors that already have one.
-    mkdirSync(join(root, ".claude", "skills"), { recursive: true });
 
     writeFileSync(join(root, ".agents", "oma-config.yaml"), config, "utf-8");
     writeFileSync(

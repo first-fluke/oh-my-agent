@@ -160,7 +160,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link`는 `.agents/agents/`에서 `.claude/`, `.codex/`, `.qwen/` 및 관련 벤더 네이티브 파일을 다시 생성합니다. 런타임에는 현재 런타임 벤더가 해당 에이전트의 대상 벤더와 일치할 때만 OMA가 네이티브 디스패치를 사용합니다. 벤더가 섞인 설정도 동작하지만, 일치하지 않는 에이전트는 외부 `oma agent spawn`으로 폴백합니다.
+`oma link`는 `.agents/`에서 `.claude/`, `.codex/`, `.qwen/` 및 관련 벤더 네이티브 파일(에이전트, 훅, 스킬, 워크플로 명령)을 다시 생성합니다. `.agents/oma-config.yaml`에 `vendors` 목록이 없으면 지원하는 모든 도구에 대해 생성합니다. 쓰는 도구로만 줄이려면 `oma link claude codex`처럼 이름을 적으세요. 런타임에는 현재 런타임 벤더가 해당 에이전트의 대상 벤더와 일치할 때만 OMA가 네이티브 디스패치를 사용합니다. 벤더가 섞인 설정도 동작하지만, 일치하지 않는 에이전트는 외부 `oma agent spawn`으로 폴백합니다.
 
 Qwen Code에서는 생성된 Markdown 정의가 `.qwen/agents/`에 있습니다. OMA 역할은 Agent 도구의 `subagent_type`으로 선택합니다(예: `backend-engineer`). 사용 가능한 정의는 Qwen Code의 `/agents manage`로 확인합니다. 네이티브 에이전트도 CLI 스폰과 같은 [결과 수명 주기](./agent-results-and-resume.md)를 따릅니다: `oma agent begin`, `oma agent verify`, `oma agent finish`. `model_preset: free`에서는 자식 프로세스가 게이트웨이 설정을 받도록 `oma agent spawn`을 사용하세요.
 

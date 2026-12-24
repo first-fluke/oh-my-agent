@@ -300,7 +300,7 @@ Sem `--global`, o `link` tem como alvo `<cwd>/.agents/`; com essa opção, `~/.o
 1. Reconstrói os arquivos nativos de agentes dos vendors a partir de `.agents/agents/`.
 2. Atualiza os hooks e as configurações locais dos vendors selecionados.
 3. Regenera o bloco de integração `AGENTS.md` para todo vendor configurado, inclusive o Claude Code. `CLAUDE.md` e `GEMINI.md` nunca são criados nem recebem um bloco OMA. O Claude Code ≥ 2.1.277 lê `AGENTS.md` nativamente, mas o ignora sempre que existe um `CLAUDE.md`; por isso, quando há um `CLAUDE.md` pertencente ao usuário, o `oma link` acrescenta uma única linha de importação `@AGENTS.md`; o `oma update` também remove o bloco OMA legado do `CLAUDE.md` assim que essa versão é detectada.
-4. Atualiza a vinculação MCP do Cursor e os links simbólicos das skills da CLI quando aplicável.
+4. Vincula as skills e os workflows na pasta de skills de cada vendor e cria a pasta quando ela não existe; uma pasta no seu HOME (Antigravity, Hermes, Kimi) só é criada para um vendor listado em `vendors`. Atualiza a vinculação MCP do Cursor quando aplicável.
 5. Remove os wrappers órfãos do oma de todas as pastas de vendors, não apenas dos vendors vinculados: links para `.agents/` e arquivos wrapper gerados cujo workflow ou skill não existe mais. Um arquivo que você escreveu ou alterou é mantido. `--dry-run` lista o que seria removido.
 
 Use este comando depois de modificar `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` ou as definições de hooks.

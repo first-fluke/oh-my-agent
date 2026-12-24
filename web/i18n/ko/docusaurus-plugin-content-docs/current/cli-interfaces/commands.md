@@ -290,7 +290,7 @@ oma link opencode --global
 1. `.agents/agents/`에서 벤더 네이티브 에이전트 파일을 다시 만듭니다
 2. 선택한 벤더의 훅과 로컬 설정을 갱신합니다
 3. Claude Code를 포함해 설정된 모든 벤더의 `AGENTS.md` 통합 블록을 재생성합니다. `CLAUDE.md`와 `GEMINI.md`는 생성하지 않고 OMA 블록도 넣지 않습니다. Claude Code ≥ 2.1.277은 `AGENTS.md`를 직접 읽지만 `CLAUDE.md`가 있으면 `AGENTS.md`를 무시하므로, 사용자가 소유한 `CLAUDE.md`가 있을 때 link는 `@AGENTS.md` import 줄을 하나만 추가합니다. 해당 버전이 감지되면 `oma update`가 `CLAUDE.md`에 남은 레거시 OMA 블록도 제거합니다
-4. 필요하면 Cursor MCP 연결과 CLI 스킬 심볼릭 링크를 갱신합니다
+4. 각 벤더의 스킬 폴더에 스킬과 워크플로를 링크하고, 폴더가 없으면 만듭니다. HOME에 있는 폴더(Antigravity, Hermes, Kimi)는 `vendors`에 적힌 벤더일 때만 만듭니다. 필요하면 Cursor MCP 연결을 갱신합니다
 5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 대상이 없는 oma 래퍼를 제거합니다. 워크플로우나 스킬이 더 이상 없는 `.agents/` 링크와 생성된 래퍼 파일이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
 
 `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, 훅 정의를 수정한 뒤에 실행하세요.

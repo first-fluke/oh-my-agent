@@ -322,3 +322,37 @@ describe("link preserves global skill and workflow sources", () => {
     expect(existsSync(join(other, ".agents", "skills", skill))).toBe(true);
   });
 });
+
+// Regression: link only looked for skill folders that were already there. A
+// fresh checkout got agents and hooks, but no skill and no workflow command.
+describe("link fills the skill folders of its vendors", () => {
+  beforeEach(() => {
+    rmSync(join(main, ".cursor"), { recursive: true });
+    rmSync(globalSkills(), { recursive: true });
+  });
+
+  it("creates the folders that are missing", () => {
+    run(main);
+    for (const dir of [join(main, ".cursor", "skills"), globalSkills()]) {
+      expect(readFileSync(join(dir, skill, "SKILL.md"), "utf8")).toBe(
+        "fixture skill",
+      );
+      expect(existsSync(join(dir, workflow, "SKILL.md"))).toBe(true);
+    }
+    expect(existsSync(join(main, ".claude"))).toBe(false);
+  });
+
+  it("creates no HOME folder without a vendor list, and refreshes one that is there", () => {
+    writeFileSync(
+      join(main, ".agents", "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\n",
+    );
+    run(main);
+    expect(existsSync(join(main, ".claude", "skills", skill))).toBe(true);
+    expect(existsSync(globalSkills())).toBe(false);
+
+    mkdirSync(globalSkills(), { recursive: true });
+    run(main);
+    expect(existsSync(join(globalSkills(), skill))).toBe(true);
+  });
+});
