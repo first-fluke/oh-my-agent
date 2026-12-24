@@ -5,10 +5,12 @@
 //! narrow types, and decide which of two statements holds. This says too much, because it knows no types and keeps no
 //! functions apart, and that is better than to say too little.
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 use oma_code_core::{ProjectPath, Unread};
 
@@ -16,7 +18,7 @@ use crate::files::Files;
 use crate::fixtures::asking;
 use crate::tokens::{Import, Kind, Role, Tokens, in_name};
 use crate::ty::Spot;
-use crate::walk::Unsure;
+use crate::walk::{Reason, Unsure};
 
 /// What is in doubt in some files.
 pub struct Doubts(HashMap<ProjectPath, (Rc<Tokens>, Influence)>);
@@ -32,19 +34,18 @@ impl Doubts {
     }
 
     /// Why the name at this place can mean something else than `ty` says.
-    pub fn at(&self, spot: &Spot) -> Option<&str> {
+    pub fn at(&self, spot: &Spot) -> Option<&Reason> {
         let (tokens, influence) = self.0.get(&spot.path)?;
-        influence.on(tokens, tokens.at(spot.offset)?)
+        let number = influence.on(tokens, tokens.at(spot.offset)?)?;
+        Some(&influence.why[number])
     }
 }
 
 #[derive(Debug, Default)]
 struct Influence {
     /// Why something is in doubt.
-    why: Vec<String>,
-    /// The number of the reason for everything in the file.
-    whole: Option<usize>,
-    /// The same for what pytest gives to a test or a fixture.
+    why: Vec<Reason>,
+    /// The number of the reason for what pytest gives to a test or a fixture.
     fixtures: Option<usize>,
     /// The same for the imports, by their first tokens, and for the names that they give.
     imports: HashMap<usize, usize>,
@@ -73,6 +74,30 @@ const KEYWORDS: [&str; 35] = [
     "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while",
     "with", "yield",
 ];
+/// Every file has them without an import.
+static BUILTINS: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    "ArithmeticError AssertionError AttributeError BaseException BaseExceptionGroup \
+    BlockingIOError BrokenPipeError BufferError BytesWarning ChildProcessError \
+    ConnectionAbortedError ConnectionError ConnectionRefusedError ConnectionResetError \
+    DeprecationWarning EOFError Ellipsis EncodingWarning EnvironmentError Exception \
+    ExceptionGroup FileExistsError FileNotFoundError FloatingPointError FutureWarning \
+    GeneratorExit IOError ImportError ImportWarning IndentationError IndexError InterruptedError \
+    IsADirectoryError KeyError KeyboardInterrupt LookupError MemoryError ModuleNotFoundError \
+    NameError NotADirectoryError NotImplemented NotImplementedError OSError OverflowError \
+    PendingDeprecationWarning PermissionError ProcessLookupError PythonFinalizationError \
+    RecursionError ReferenceError ResourceWarning RuntimeError RuntimeWarning StopAsyncIteration \
+    StopIteration SyntaxError SyntaxWarning SystemError SystemExit TabError TimeoutError \
+    TypeError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError \
+    UnicodeTranslateError UnicodeWarning UserWarning ValueError Warning WindowsError \
+    ZeroDivisionError abs aiter all anext any ascii bin bool breakpoint bytearray bytes callable \
+    chr classmethod compile complex copyright credits delattr dict dir divmod enumerate eval exec \
+    exit filter float format frozenset getattr globals hasattr hash help hex id input int \
+    isinstance issubclass iter len license list locals map max memoryview min next object oct \
+    open ord pow print property quit range repr reversed round set setattr slice sorted \
+    staticmethod str sum super tuple type vars zip"
+        .split(' ')
+        .collect()
+});
 /// They begin a line that goes on behind a colon.
 const HEADS: [&str; 14] = [
     "if", "elif", "else", "while", "for", "with", "try", "except", "finally", "def", "class",
@@ -119,6 +144,7 @@ fn is_request(tokens: &Tokens, token: usize) -> bool {
 impl Influence {
     fn new(tokens: &Tokens, unsure: &Unsure) -> Self {
         let mut all = Self::default();
+        let reader = OnceCell::new();
         for (number, (begin, why)) in unsure.iter().enumerate() {
             all.why.push(why.clone());
             let Some(begin) = *begin else {
@@ -129,12 +155,14 @@ impl Influence {
             let Some(import) = tokens.import_from(begin) else {
                 continue;
             };
-            if import.star {
-                all.whole.get_or_insert(number);
-                continue;
-            }
             all.imports.entry(import.all.start).or_insert(number);
-            for name in given(tokens, import) {
+            let names = if import.star {
+                let reader = reader.get_or_init(|| Reader::new(tokens));
+                reader.starred(import)
+            } else {
+                given(tokens, import).collect()
+            };
+            for name in names {
                 all.given.entry(name.to_owned()).or_insert(number);
             }
         }
@@ -144,45 +172,41 @@ impl Influence {
                 all.given.entry(name).or_insert(number);
             }
         }
-        if all.whole.is_none() && !all.given.is_empty() {
-            Reader::new(tokens).spread(&mut all);
+        if !all.given.is_empty() {
+            let reader = reader.get_or_init(|| Reader::new(tokens));
+            reader.spread(&mut all);
         }
         all
     }
 
-    fn on(&self, tokens: &Tokens, token: usize) -> Option<&str> {
-        let is_text = tokens.kind(token) == Some(Kind::Text);
-        let number = self.whole.or_else(|| {
-            if let Some(import) = tokens.import_at(token) {
-                return self.imports.get(&import.all.start).copied();
+    /// The number of the reason why this can mean something else.
+    fn on(&self, tokens: &Tokens, token: usize) -> Option<usize> {
+        if let Some(import) = tokens.import_at(token) {
+            return self.imports.get(&import.all.start).copied();
+        }
+        if tokens.kind(token) == Some(Kind::Text) {
+            let content = &tokens.source().as_str()[tokens.content(token)];
+            let given = words(content).find_map(|word| self.given.get(word));
+            return given
+                .copied()
+                .or(self.fixtures)
+                .or_else(|| self.among(tokens, tokens.around(token), token));
+        }
+        match tokens.role_of(token) {
+            // A call also leads to what makes the object.
+            Role::Name if tokens.is(token + 1, "(") => self.among(tokens, token..token + 1, token),
+            Role::Name => self.given.get(tokens.text(token)).copied(),
+            Role::Attribute => {
+                let value = tokens.value(token - 1)..token - 1;
+                self.among(tokens, value, token)
             }
-            if is_text {
-                let content = &tokens.source().as_str()[tokens.content(token)];
-                let given = words(content).find_map(|word| self.given.get(word));
-                return given
-                    .copied()
-                    .or(self.fixtures)
-                    .or_else(|| self.among(tokens, tokens.around(token), token));
+            Role::Argument => {
+                let bracket = tokens.bracket(token)?;
+                self.among(tokens, tokens.value(bracket)..bracket, token)
             }
-            match tokens.role_of(token) {
-                // A call also leads to what makes the object.
-                Role::Name if tokens.is(token + 1, "(") => {
-                    self.among(tokens, token..token + 1, token)
-                }
-                Role::Name => self.given.get(tokens.text(token)).copied(),
-                Role::Attribute => {
-                    let value = tokens.value(token - 1)..token - 1;
-                    self.among(tokens, value, token)
-                }
-                Role::Argument => {
-                    let bracket = tokens.bracket(token)?;
-                    self.among(tokens, tokens.value(bracket)..bracket, token)
-                }
-                Role::Parameter => self.fixtures.filter(|_| is_request(tokens, token)),
-                Role::Declared | Role::Import | Role::Text | Role::Comment => None,
-            }
-        });
-        number.map(|number| self.why[number].as_str())
+            Role::Parameter => self.fixtures.filter(|_| is_request(tokens, token)),
+            Role::Declared | Role::Import | Role::Text | Role::Comment => None,
+        }
     }
 
     /// The reason for one of these tokens, from the place of another one.
@@ -276,6 +300,50 @@ impl<'t> Reader<'t> {
         reader
     }
 
+    /// The names that a star import can give: all that the file uses and has from nowhere else for sure. One that it binds
+    /// behind the import, whatever happens, is its own from there on.
+    fn starred(&self, import: &Import) -> Vec<&'t str> {
+        let tokens = self.tokens;
+        let is_star = |statement: &Statement| statement.tokens.contains(&import.all.start);
+        let star = self.statements.iter().position(is_star);
+        let star = star.unwrap_or_default();
+        let (mut others, mut certain) = (HashSet::new(), HashSet::new());
+        let mut seen = HashSet::new();
+        for (number, statement) in self.statements.iter().enumerate() {
+            let mut around = iter::successors(statement.around, |at| self.statements[*at].around);
+            if around.any(|at| matches!(self.statements[at].first, "def" | "class")) {
+                // What is bound in here only counts in here. A name can be used before its binding all the same.
+                seen.extend(statement.words.iter().filter(|_| number > star).copied());
+                continue;
+            }
+            let imports = tokens.import_from(tokens.range(statement.tokens.start).start);
+            let imports = imports.into_iter().flat_map(|import| given(tokens, import));
+            let bound = self.given(number).into_iter().chain(self.declared(number));
+            let bound: Vec<_> = bound.chain(imports).collect();
+            let is_head =
+                HEADS.contains(&statement.first) && !matches!(statement.first, "def" | "class");
+            for name in bound {
+                if number > star && statement.around.is_none() && !is_head && !seen.contains(name) {
+                    certain.insert(name);
+                } else {
+                    others.insert(name);
+                }
+            }
+            seen.extend(statement.words.iter().filter(|_| number > star).copied());
+        }
+        // A text can be a type.
+        let used = (0..tokens.len()).filter(|token| tokens.role_of(*token) == Role::Name);
+        let used = used.flat_map(|token| known_words(tokens, token));
+        let used: HashSet<_> = used.filter(|name| !KEYWORDS.contains(name)).collect();
+        let is_open = |name: &&str| {
+            !certain.contains(name)
+                && (others.contains(name) || BUILTINS.contains(name) || !self.own.contains(name))
+        };
+        let mut names: Vec<_> = used.into_iter().filter(is_open).collect();
+        names.sort_unstable();
+        names
+    }
+
     fn spread(&self, all: &mut Influence) {
         let mut next: Vec<(String, usize)> = all.given.clone().into_iter().collect();
         // Which of several reasons is said must not change from one run to the next.
@@ -330,6 +398,8 @@ impl<'t> Reader<'t> {
                 }
                 self.declared(number).into_iter().collect()
             }
+            // What pytest does with a function changes nothing about what that gives.
+            "@" if self.tokens.is(statement.tokens.start + 1, "pytest") => vec![],
             "@" => {
                 let mut below = number + 1..self.statements.len();
                 others.extend(below.find(|below| self.statements[*below].first != "@"));
@@ -593,17 +663,24 @@ impl<'t> Reader<'t> {
 
 #[cfg(test)]
 mod tests {
+    use oma_code_core::Why;
+
     use super::*;
 
-    /// The first import is in doubt, or what pytest gives, and so must be every `total` in a line that says it.
+    /// An import is in doubt, that of a star or else the first one, or what pytest gives. So must be every `total` in a
+    /// line that says it.
     fn check(is_import: bool, text: &str) {
         let tokens = Tokens::of(text);
-        let import = is_import.then(|| tokens.range(tokens.imports()[0].all.start).start);
-        let influence = Influence::new(&tokens, &vec![(import, "why".to_owned())]);
+        let mut imports = tokens.imports().iter();
+        let star = imports.clone().find(|import| import.star);
+        let import = star.or(imports.next()).filter(|_| is_import);
+        let import = import.map(|import| tokens.range(import.all.start).start);
+        let why = (Why::Undecided, "why".to_owned());
+        let influence = Influence::new(&tokens, &vec![(import, why)]);
         let line = |token: usize| tokens.source().position(tokens.range(token).start).line();
         let places = (0..tokens.len()).filter(|token| tokens.text(*token).contains("total"));
         let (doubted, sure): (Vec<_>, Vec<_>) =
-            places.partition(|token| influence.on(&tokens, *token) == Some("why"));
+            places.partition(|token| influence.on(&tokens, *token).is_some());
         for (number, text) in (1..).zip(text.lines()) {
             let is_doubted = doubted.iter().any(|token| line(*token) == number);
             let is_sure = sure.iter().any(|token| line(*token) == number);
@@ -789,7 +866,8 @@ print("total of all")
         check(true, text);
         let text = "from near import Base\nclass Near(Base):\n  def f(cls):\n    cls\n    cls()\n";
         let tokens = Tokens::of(text);
-        let influence = Influence::new(&tokens, &vec![(Some(0), "why".to_owned())]);
+        let why = (Why::Undecided, "why".to_owned());
+        let influence = Influence::new(&tokens, &vec![(Some(0), why)]);
         let places = (0..tokens.len()).filter(|token| tokens.is(*token, "cls"));
         let doubted = places.map(|token| influence.on(&tokens, token).is_some());
         assert_eq!(doubted.collect::<Vec<_>>(), [false, false, true]);
@@ -819,12 +897,40 @@ class TestCart: ...
         );
     }
 
-    /// Nobody knows which names it gives.
+    /// Nobody knows which names it gives. Those of the file count where they are bound behind it, whatever happens.
     #[test]
-    fn everything_from_an_import() {
+    fn what_a_star_import_gives() {
         check(
             true,
-            "from near import *  # and no doubt\ntotal  # doubt\nother.total  # doubt\n",
+            r#"
+from near import *  # and no doubt
+from far import after, other
+other.total
+after().total
+gone.total  # doubt
+def own(size):
+    size.total
+    max(size).total  # doubt
+    for low in size: low.total
+own.total
+if True: early = 1
+early.total  # doubt
+late.total  # doubt
+late = 1
+cart: "Cart" = other
+cart.total  # doubt
+"#,
+        );
+        check(
+            true,
+            "\
+before = 1; other = 1; import json
+from near import *  # and no doubt
+before.total  # doubt
+json.total  # doubt
+other = 2
+other.total
+",
         );
     }
 }

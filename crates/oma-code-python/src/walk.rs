@@ -12,14 +12,17 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
-use oma_code_core::ProjectPath;
+use oma_code_core::{ProjectPath, Why};
 
 use crate::around::{Around, Lead, Leads};
 use crate::tokens::{Import, Tokens};
 
 /// The imports of a file that can lead elsewhere, by the offsets at which they begin, and why. Some can be words in a
 /// text. Nothing stands for what pytest gives to a test.
-pub type Unsure = Vec<(Option<usize>, String)>;
+pub type Unsure = Vec<(Option<usize>, Reason)>;
+
+/// Why an answer is open, and the text for it.
+pub type Reason = (Why, String);
 
 /// In a file with this line `ty` follows imports without a word.
 const SCRIPT: &str = "# /// script";
@@ -228,15 +231,15 @@ impl<'w> Walk<'w> {
     pub fn unsure(&self, first: &[ProjectPath]) -> HashMap<ProjectPath, Unsure> {
         let reasons = self.files.iter().map(|file| {
             let mut leads = file.leads();
-            let why = leads.find_map(|(begin, lead)| self.why(first, file, begin, lead))?;
-            Some(Rc::from(format!("{why} in {}", file.path)))
+            let (why, text) = leads.find_map(|(begin, lead)| self.why(first, file, begin, lead))?;
+            Some(Rc::new((why, format!("{text} in {}", file.path))))
         });
-        let reasons: Vec<Option<Rc<str>>> = reasons.collect();
+        let reasons: Vec<Option<Rc<Reason>>> = reasons.collect();
         if reasons.iter().all(Option::is_none) {
             return HashMap::new();
         }
         let reasons = self.spread(reasons);
-        let reason = |number: usize| reasons[number].as_deref().map(str::to_owned);
+        let reason = |number: usize| reasons[number].as_deref().cloned();
         let mut all = HashMap::new();
         for (own, settings) in &self.starts {
             let file = &self.files[*own];
@@ -244,7 +247,8 @@ impl<'w> Walk<'w> {
             let settings = settings.filter_map(|file| Some((None, reason(*file)?)));
             let imports = file.leads().filter_map(|(begin, lead)| {
                 let why = self.why(first, file, begin, lead);
-                let why = why.map(|why| why + " here").or_else(|| {
+                let why = why.map(|(why, text)| (why, text + " here"));
+                let why = why.or_else(|| {
                     let mut files = lead.files.iter();
                     files.find_map(|file| reason(self.numbers[file]))
                 });
@@ -264,7 +268,7 @@ impl<'w> Walk<'w> {
         file: &Read,
         begin: Option<usize>,
         lead: &Lead,
-    ) -> Option<String> {
+    ) -> Option<Reason> {
         let why = self.around.why(first, &file.path, lead)?;
         self.around.is_import(&file.path, begin).then_some(why)
     }
@@ -334,7 +338,7 @@ mod tests {
         };
         let mut unsure = environments.check(group, seen).unsure;
         let unsure = unsure.remove(&path(file)).unwrap_or_default().into_iter();
-        unsure.map(|(_, why)| why).collect()
+        unsure.map(|(_, (_, why))| why).collect()
     }
 
     fn names(names: &[&str]) -> About {

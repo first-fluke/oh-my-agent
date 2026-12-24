@@ -120,15 +120,15 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
 /// The imports of a file that can lead elsewhere than `ty` says. Everything that comes from them is unsure.
 fn doubts(files: &Files, path: &ProjectPath, unsure: &Unsure) -> Result<Vec<Open>, Unread> {
     let tokens = files.tokens(path)?;
-    let unsure = unsure.iter().filter_map(|(begin, why)| {
-        let (path, why) = (path.clone(), why.clone());
+    let unsure = unsure.iter().filter_map(|(begin, (why, message))| {
+        let (path, message) = (path.clone(), message.clone());
         let Some(begin) = *begin else {
-            return Some(Open::file(path, Why::Undecided, why));
+            return Some(Open::file(path, *why, message));
         };
         // Some are only words in a text.
         tokens.import_from(begin)?;
         let at = tokens.source().position(begin);
-        Some(Open::at(path, at, Why::Undecided, why))
+        Some(Open::at(path, at, *why, message))
     });
     Ok(unsure.collect())
 }

@@ -238,6 +238,14 @@ impl Search<'_> {
         }
         rest.open.extend(texts);
         if is_last {
+            let missing = group.missing();
+            for left in &mut left {
+                if left.why == Why::Untyped
+                    && let Some(message) = missing.at(&left.mention.spot)
+                {
+                    (left.why, left.message) = (Why::Missing, message);
+                }
+            }
             rest.open.extend(left);
         } else {
             rest.left.extend(left);
@@ -258,23 +266,23 @@ impl Search<'_> {
         let doubts = Doubts::new(self.files, unsure)?;
         let mut sure = Vec::new();
         for mention in mentions {
-            match doubts.at(&mention.spot).map(str::to_owned) {
-                Some(why) => {
+            match doubts.at(&mention.spot).cloned() {
+                Some((why, message)) => {
                     self.uses.remove(&mention.spot);
-                    left.push(Left::new(mention, Why::Undecided, why));
+                    left.push(Left::new(mention, why, message));
                 }
                 None => sure.push(mention),
             }
         }
         // What is listed under a name that an import gives is no mention.
         let uses = self.uses.iter();
-        let others = uses.filter_map(|spot| Some((spot.clone(), doubts.at(spot)?.to_owned())));
-        for (spot, why) in others.collect::<Vec<_>>() {
+        let others = uses.filter_map(|spot| Some((spot.clone(), doubts.at(spot)?.clone())));
+        for (spot, (why, message)) in others.collect::<Vec<_>>() {
             self.uses.remove(&spot);
             let token = self.files.tokens(&spot.path)?.at(spot.offset);
             let (token, look) = (token.unwrap_or_default(), Look::Name);
             let mention = Mention { spot, token, look };
-            left.push(Left::new(mention, Why::Undecided, why));
+            left.push(Left::new(mention, why, message));
         }
         Ok(sure)
     }
