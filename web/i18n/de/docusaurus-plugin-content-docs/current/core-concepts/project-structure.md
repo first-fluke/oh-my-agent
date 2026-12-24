@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ Diese Liste deckt die gebräuchlichsten Schlüssel ab. Die unterstützten Schlü
 Hier liegt das Fachwissen der Skills. Es enthält die Skill-Verzeichnisse und die gemeinsamen `_shared`-Ressourcen; das Preset `all` wird aus diesem aktuellen Baum abgeleitet.
 
 **`_shared/`** enthält Ressourcen für alle Agenten:
-- `core/`: Ausführungsrichtlinie, Regeln für Code-Intelligence, Routing, Kontextladen, Prompt-Struktur, Klärungsprotokoll, Kontextbudget, Schwierigkeitsbewertung, Qualitätsprinzipien, Testansatz, Vendor-Erkennung, Sitzungsmetriken, gemeinsame Checkliste, Lessons Learned und Vorlagen für API-Verträge
+- `core/`: Ausführungsrichtlinie, Regeln für Code-Intelligence, Routing, Kontextladen, Prompt-Struktur, Klärungsprotokoll, Kontextbudget, Schwierigkeitsbewertung, Qualitätsprinzipien, Testansatz, Vendor-Erkennung, gemeinsame Checkliste und Vorlagen für API-Verträge
 - `runtime/`: Memory-Protokoll, Event-Spezifikation, Ergebnisvertrag und Vendor-spezifische Ausführungsprotokolle
-- `conditional/`: Messung des Qualitätsscores, Nachverfolgung des Experiment-Ledgers, Protokoll der Explorationsschleife, Diagramm-Engine (nur geladen, wenn ausgelöst)
+- `conditional/`: Experimente und Lessons Learned, Diagramm-Engine (nur geladen, wenn ausgelöst)
 
 **`oma-{skill}/`** enthält die Verzeichnisse der einzelnen Skills. Jedes enthält:
 - `SKILL.md`: Ebene 1, die beim Routing des Skills geladen wird; Identität, Routing und Kernregeln

@@ -169,10 +169,8 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 | **`difficulty-guide.md`** | Choisit la profondeur de planification et les livrables selon les dépendances et les besoins de vérification. | Lorsque la décomposition nécessite une estimation de difficulté |
 | **`quality-principles.md`** | Indications sur le périmètre, la maintenabilité, les preuves et une vérification proportionnée. | Au début des workflows axés qualité (ultrawork) |
 | **`dispatch.md`** | Comment les agents sont lancés, ce qu’ils reçoivent, combien de fois un travail est repris et comment il est fusionné. | Avant le lancement du premier agent |
-| **`session-metrics.md`** | Preuves de session facultatives, sans score de pénalité conversationnel ni d’évaluateur. | Rétrospective demandée ou correction importante |
 | **`common-checklist.md`** | Vérifications transversales applicables ; aucune limite globale du nombre de lignes ni exigence généralisée de catch. | Revue transversale lorsque c’est pertinent |
 | **`runtime-errors.md`** | Que faire quand le quota du fournisseur est épuisé, quand les fichiers du workflow ne peuvent être lus ou écrits, et après des échecs répétés. | Après l'une de ces erreurs |
-| **`lessons-learned.md`** | Consigne et applique des leçons étayées par des preuves, avec des conditions de version et de déclenchement ; aucun seuil RCA automatique. | Référencée après les erreurs et à la fin d’une session |
 | **`anti-ai-prose.md`** | Diagnostics de prose partagés. | Audits de prose académique et revues de style des traductions |
 | **`git-signals.md`** | Commandes qui lisent dans l’historique Git les fichiers les plus modifiés, les auteurs, les fichiers à bugs, la tendance et les reverts. | Choix des cibles de refactoring, évaluation d’un dépôt inconnu |
 | **`stack-verify.schema.json`** | Définitions `verify:` partagées, réutilisées par les schémas de stack backend et mobile. | Validation des schémas de stack |
@@ -204,9 +202,7 @@ Elles ne sont chargées que lorsque les conditions d’exécution correspondante
 
 | Ressource | Condition | Chargée par |
 |-----------|-----------|-------------|
-| **`quality-score.md`** | Un baseline défini ou une comparaison d’expériences est nécessaire | Orchestrator (la transmet au prompt QA) |
-| **`experiment-ledger.md`** | Une hypothèse réelle est comparée à un baseline ou à une autre approche | Coordinateur (tient le registre partagé ; les agents parallèles écrivent des résultats propres à la tâche ou au run, qu’il fusionne) |
-| **`exploration-loop.md`** | La récupération échoue à plusieurs reprises et des alternatives méritent d’être testées dans la limite du budget | Orchestrator (inline, avant les agents d’hypothèses) |
+| **`experiments.md`** | Une autre approche est comparée à une référence, un échec revient, une leçon est consignée ou consultée, ou une rétrospective est demandée | L'agent qui en a besoin ; le coordinateur tient le registre |
 | **`diagram-engine.md`** | Un workflow s’apprête à produire un diagramme structurel (architecture, séquence, flux de données, cycle de vie) | Le workflow qui produit le diagramme |
 
 Ces ressources sont différées jusqu’à ce que leurs déclencheurs respectifs s’appliquent. La difficulté seule ne les injecte pas.
@@ -340,7 +336,7 @@ La référence de stack est complémentaire : les manifestes du projet et le cod
 | Revue de performance | checklist.md (section Performance) |
 | Revue d’accessibilité | checklist.md (section Accessibility) |
 | Audit complet | checklist.md (toutes les sections), plus iso-quality.md lorsqu’une revue fondée sur des normes est demandée |
-| Comparaison d’une métrique définie | quality-score.md (conditionnel) |
+| Comparaison d’une métrique définie | experiments.md (conditionnel) |
 
 ---
 

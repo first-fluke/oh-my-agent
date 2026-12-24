@@ -49,12 +49,12 @@ describe("graph-backed runtime context", () => {
       recursive: true,
     });
     writeFileSync(
-      join(root, ".agents/skills/_shared/conditional/experiment-ledger.md"),
+      join(root, ".agents/skills/_shared/conditional/experiments.md"),
       "EXPERIMENT_BODY",
     );
     writeFileSync(
       join(root, ".agents/skills/custom-skill/SKILL.md"),
-      "# Custom\n[ledger](../_shared/conditional/experiment-ledger.md)\n[other](../unrelated/SKILL.md)",
+      "# Custom\n[ledger](../_shared/conditional/experiments.md)\n[other](../unrelated/SKILL.md)",
     );
     for (const difficulty of ["Simple", "Medium", "Complex"] as const) {
       const context = loadGraphContext("custom-agent", difficulty, root);

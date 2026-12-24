@@ -169,10 +169,8 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | **`difficulty-guide.md`** | Chọn độ sâu lập kế hoạch và sản phẩm bàn giao dựa trên phụ thuộc và nhu cầu xác minh. | Khi việc phân rã cần ước lượng độ khó |
 | **`quality-principles.md`** | Hướng dẫn về phạm vi, khả năng bảo trì, bằng chứng và mức xác minh tương xứng. | Khi workflow tập trung chất lượng (ultrawork) bắt đầu |
 | **`dispatch.md`** | Cách khởi động agent, những gì agent nhận được, công việc được lặp lại bao nhiêu lần và được merge ra sao. | Trước khi agent đầu tiên bắt đầu |
-| **`session-metrics.md`** | Bằng chứng session tùy chọn, không có điểm phạt về hội thoại hay evaluator. | Retrospective được yêu cầu hoặc có sửa hướng đáng kể |
 | **`common-checklist.md`** | Các kiểm tra liên lĩnh vực áp dụng được; không có giới hạn số dòng toàn cục hay yêu cầu catch áp dụng cho mọi trường hợp. | Review liên lĩnh vực khi liên quan |
 | **`runtime-errors.md`** | Cách xử lý khi hết hạn mức của provider, khi không đọc hoặc ghi được tệp workflow, và sau nhiều lần thất bại. | Sau một trong các lỗi này |
-| **`lessons-learned.md`** | Ghi nhận và áp dụng các bài học có bằng chứng kèm điều kiện phiên bản/trigger; không có ngưỡng RCA tự động. | Tham chiếu sau lỗi và khi kết thúc session |
 | **`anti-ai-prose.md`** | Chẩn đoán văn phong dùng chung. | Audit văn phong học thuật và review văn phong bản dịch |
 | **`git-signals.md`** | Các lệnh đọc từ lịch sử Git những file thay đổi nhiều, tác giả, file hay có lỗi, xu hướng và các lần revert. | Khi chọn mục tiêu tái cấu trúc hoặc đánh giá một repository lạ |
 | **`stack-verify.schema.json`** | Định nghĩa `verify:` dùng chung, được tái sử dụng bởi stack schema của backend và mobile. | Xác thực stack schema |
@@ -204,9 +202,7 @@ Chỉ tải khi trong quá trình thực thi có điều kiện tương ứng:
 
 | Tài nguyên | Điều kiện trigger | Agent tải |
 |----------|-------------------|-----------|
-| **`quality-score.md`** | Cần có baseline đã xác định hoặc phép so sánh thử nghiệm | Orchestrator (truyền vào prompt agent QA) |
-| **`experiment-ledger.md`** | Một giả thuyết thực sự được so sánh với baseline hoặc một hướng tiếp cận khác | Coordinator (duy trì ledger dùng chung; các agent song song ghi kết quả theo phạm vi task/run để coordinator gộp lại) |
-| **`exploration-loop.md`** | Phục hồi lặp lại không thành công và có phương án thay thế đáng thử trong ngân sách | Orchestrator (inline, trước khi spawn agent giả thuyết) |
+| **`experiments.md`** | Khi so sánh cách làm khác với mốc ban đầu, cùng một lỗi lặp lại, ghi lại hoặc tra cứu bài học, hoặc được yêu cầu nhìn lại | Agent cần đến; điều phối viên giữ sổ ghi |
 | **`diagram-engine.md`** | Một workflow sắp xuất sơ đồ cấu trúc (kiến trúc, sequence, data-flow, vòng đời) | Workflow xuất sơ đồ đó |
 
 Các tài nguyên này được hoãn tải cho đến khi trigger riêng của từng tài nguyên được đáp ứng. Chỉ riêng độ khó không khiến chúng được inject.
@@ -340,7 +336,7 @@ Tham chiếu stack chỉ mang tính bổ trợ: manifest của dự án và mã 
 | Review hiệu suất | checklist.md (phần Performance) |
 | Review accessibility | checklist.md (phần Accessibility) |
 | Audit đầy đủ | checklist.md (tất cả các phần), cùng iso-quality.md khi có yêu cầu review dựa trên tiêu chuẩn |
-| So sánh số liệu đã xác định | quality-score.md (có điều kiện) |
+| So sánh số liệu đã xác định | experiments.md (có điều kiện) |
 
 ---
 

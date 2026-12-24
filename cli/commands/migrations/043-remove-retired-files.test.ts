@@ -66,6 +66,12 @@ const VENDOR_DETECTION = ".agents/skills/_shared/core/vendor-detection.md";
 const COLLABORATION = ".agents/skills/_shared/core/collaboration-policy.md";
 const MEMORY_SCHEMA =
   ".agents/skills/oma-orchestration/resources/memory-schema.md";
+const SHARED = ".agents/skills/_shared";
+const LESSONS_PATH = `${SHARED}/core/lessons-learned.md`;
+const LESSONS = readFileSync(
+  new URL("./__fixtures__/043-lessons-learned.stock.md", import.meta.url),
+  "utf-8",
+);
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
 const HWP = ".agents/skills/oma-hwp/resources";
@@ -114,6 +120,24 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       `${DEBUG}/debugging-checklist.md`,
       "# Debugging Checklist\n\nQuick list.\n",
     ],
+    [
+      `${SHARED}/conditional/experiment-ledger.md`,
+      "# Experiment Ledger\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/conditional/quality-score.md`,
+      "# Quality Measurements\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/conditional/quality-score.md`,
+      "# Quality Score Continuum\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/conditional/exploration-loop.md`,
+      "# Exploration Loop (Hypothesis-Driven)\n\nLegacy copy.\n",
+    ],
+    [`${SHARED}/core/session-metrics.md`, "# Session Evidence\n\nLegacy.\n"],
+    [LESSONS_PATH, LESSONS],
     [VENDOR_DETECTION, "# Vendor Detection Protocol\n\nLegacy copy.\n"],
     [COLLABORATION, "# Collaboration Policy\n\nLegacy copy.\n"],
     [
@@ -252,6 +276,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [SKILL, described("fixture", "team-coordination")],
     [`${DEBUG}/checklist.md`, "# Our release checklist\n"],
     [COLLABORATION, "# How our team works together\n"],
+    [LESSONS_PATH, `${LESSONS}\n### Our own lesson\n`],
     [JUDGE, "# Custom Project Rubric\n"],
     [`${OBSERVABILITY}/matrix.md`, "# Who watches which service\n"],
     [

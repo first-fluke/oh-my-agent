@@ -151,7 +151,7 @@ wait
 
 If the task needs a measured baseline or experiment comparison with defined metrics:
 
-1. Load `.agents/skills/_shared/conditional/quality-score.md`.
+1. Load `.agents/skills/_shared/conditional/experiments.md`.
 2. Reuse still-current check artifacts or run the relevant measurement commands.
 3. For an actual experiment, record baseline evidence in `experiment-ledger-{sessionId}.md` through the configured coordination store.
 
@@ -233,7 +233,7 @@ Evaluate [the canonical VERIFY_GATE](ultrawork/resources/phase-gates.md#verify_g
 
 **Root-cause-first fix mandate:** when re-spawning implementation agents to address QA findings, the fix prompt MUST require root-cause remediation. Forbid tactical patches (try/catch swallowing the error, validation bypass, hardcoded values, feature flags hiding the bug, silencing the failing test) unless the agent explicitly justifies why a structural fix is out of scope (upstream library bug, deprecated path, hotfix window).
 
-**Gate failure (2nd time on same issue, and termination conditions not yet met)** → Reassess the cause. If a different mechanism needs testing and the shared recovery budget can cover the round, use `.agents/skills/_shared/conditional/exploration-loop.md`:
+**Gate failure (2nd time on same issue, and termination conditions not yet met)** → Reassess the cause. If a different mechanism needs testing and the shared recovery budget can cover the round, use `.agents/skills/_shared/conditional/experiments.md`:
 1. Reserve the 2-3 distinct hypothesis attempts within the existing aggregate attempt and cost budget.
 2. Preserve the baseline and isolate each experiment's owned changes.
 3. Compare required checks and defined measurements; no composite score is required.
@@ -379,7 +379,7 @@ If a defined measurement comparison was active during this session:
 3. Record a lesson in `lessons-{sessionId}.md` only when experiment evidence establishes a reusable cause and prevention action
 4. Link measurement and experiment artifacts in the session result
 
-When review findings expose a reusable success or failure pattern, link the finding and its adjudicating evidence in the existing result artifact. A disputed finding is unresolved until evidence settles it; do not classify every disagreement as a false positive. Use `.agents/skills/_shared/core/session-metrics.md` for a requested retrospective or separate session summary. No weighted evaluator score or rolling-session threshold is required.
+When review findings expose a reusable success or failure pattern, link the finding and its adjudicating evidence in the existing result artifact. A disputed finding is unresolved until evidence settles it; do not classify every disagreement as a false positive. Use `.agents/skills/_shared/conditional/experiments.md` for a requested retrospective or separate session summary. No weighted evaluator score or rolling-session threshold is required.
 
 ### SHIP_GATE
 
@@ -425,10 +425,10 @@ Every review runs in its own fresh context (never inline, never batched) per the
 
 | Pattern | When Active | Reference |
 |---------|-------------|-----------|
-| **Continuous metrics** | When a defined metric comparison is needed | `quality-score.md` (loaded at VERIFY/SHIP) |
-| **Keep/Discard** | When comparing actual experiments | `quality-score.md` acceptance and comparison criteria |
-| **Experiment logging** | When an actual experiment is run | `experiment-ledger.md` (via memory protocol) |
-| **Hypothesis exploration** | On repeated gate failures | `exploration-loop.md` (loaded on trigger) |
+| **Continuous metrics** | When a defined metric comparison is needed | `experiments.md` (loaded at VERIFY/SHIP) |
+| **Keep/Discard** | When comparing actual experiments | `experiments.md` acceptance and comparison criteria |
+| **Experiment logging** | When an actual experiment is run | `experiments.md` (ledger via memory protocol) |
+| **Hypothesis exploration** | On repeated gate failures | `experiments.md` (loaded on trigger) |
 | **Runtime learning** | At session end, if experiments exist | `lessons-{sessionId}.md` |
 
 All protocols are loaded **conditionally** per `context-loading.md`, not at Phase 0.

@@ -114,5 +114,5 @@ File names are relative to the stack reference directory selected above. Load on
 - React Native variant: `variants/react-native/tech-stack.md`, `variants/react-native/snippets.md`
 - Context loading: `../_shared/core/context-loading.md`
 - Clarification: `../_shared/core/clarification-protocol.md`
-- Lessons learned: `../_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
+- Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — offline queuing, crash analytics, battery-aware sampling

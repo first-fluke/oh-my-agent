@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ your-project/
 技能专业知识所在的位置。这里包含技能目录和 `_shared` 资源；`all` 预设从这个实时目录派生。
 
 **`_shared/`**：所有智能体共用的资源：
-- `core/`：执行策略、代码智能规则、路由、上下文加载、提示结构、澄清协议、上下文预算、难度评估、质量原则、测试方法、供应商检测、会话指标、通用检查清单、经验教训和 API 契约模板
+- `core/`：执行策略、代码智能规则、路由、上下文加载、提示结构、澄清协议、上下文预算、难度评估、质量原则、测试方法、供应商检测、通用检查清单和 API 契约模板
 - `runtime/`：记忆协议、事件规范、结果契约以及供应商专用执行协议
-- `conditional/`：质量评分、实验账本、探索循环协议和图表引擎（仅在触发时加载）
+- `conditional/`：实验与经验教训、图表引擎（仅在触发时加载）
 
 **`oma-{skill}/`**：按技能划分的目录。每个目录包含：
 - `SKILL.md`：第一层，路由到该技能时加载，包含身份、路由和核心规则

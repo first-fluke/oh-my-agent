@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie
 Hier staat de skillkennis. Hier staan de skilldirectories plus gedeelde `_shared`-resources; de preset `all` wordt afgeleid van de live skillboom.
 
 **`_shared/`**: resources die alle agenten gebruiken:
-- `core/`: uitvoeringsbeleid, regels voor code-intelligence, routering, context loading, promptstructuur, clarification protocol, contextbudget, moeilijkheidsinschatting, kwaliteitsprincipes, testaanpak, vendordetectie, sessiemetrics, algemene checklist, lessons learned en API-contracttemplates
+- `core/`: uitvoeringsbeleid, regels voor code-intelligence, routering, context loading, promptstructuur, clarification protocol, contextbudget, moeilijkheidsinschatting, kwaliteitsprincipes, testaanpak, vendordetectie, algemene checklist en API-contracttemplates
 - `runtime/`: memoryprotocol, event-specificatie, result contract en vendorspecifieke uitvoeringsprotocollen
-- `conditional/`: kwaliteitsmeting, experimentledger, exploratielus en diagram-engine (alleen geladen wanneer geactiveerd)
+- `conditional/`: experimenten en lessen en diagram-engine (alleen geladen wanneer geactiveerd)
 
 **`oma-{skill}/`**: elke directory per skill bevat:
 - `SKILL.md`: Laag 1, geladen wanneer de skill wordt gerouteerd. Bevat identiteit, routering en kernregels.

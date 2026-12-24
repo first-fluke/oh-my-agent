@@ -169,10 +169,8 @@ Todos os agentes compartilham fundamentos comuns de `.agents/skills/_shared/`. E
 | **`difficulty-guide.md`** | Escolhe a profundidade do planejamento e os entregáveis com base nas dependências e nas necessidades de verificação. | Quando a decomposição precisa de uma estimativa de dificuldade |
 | **`quality-principles.md`** | Orientações sobre escopo, manutenibilidade, evidências e verificação proporcional. | No início de workflows orientados à qualidade (ultrawork) |
 | **`dispatch.md`** | Como os agentes são iniciados, o que recebem, quantas vezes o trabalho é repetido e como é mesclado. | Antes de o primeiro agente começar |
-| **`session-metrics.md`** | Evidências opcionais da sessão, sem pontuações de penalidade conversacional ou do avaliador. | Retrospectiva solicitada ou correção relevante |
 | **`common-checklist.md`** | Verificações aplicáveis entre domínios; sem limites globais de contagem de linhas nem exigência generalizada de catch. | Revisão entre domínios, quando relevante |
 | **`runtime-errors.md`** | O que fazer quando a cota do provider se esgota, quando os arquivos do workflow não podem ser lidos ou gravados e após falhas repetidas. | Depois de um desses erros |
-| **`lessons-learned.md`** | Registra e aplica lições baseadas em evidências, com condições de versão/gatilho; sem limiar automático de RCA. | Consultado após erros e no fim da sessão |
 | **`anti-ai-prose.md`** | Diagnósticos de prosa compartilhados. | Auditorias de prosa acadêmica e revisões de estilo de tradução |
 | **`git-signals.md`** | Comandos que leem do histórico do Git os arquivos que mais mudam, a autoria, os arquivos com bugs, a tendência e os reverts. | Ao escolher alvos de refatoração ou avaliar um repositório desconhecido |
 | **`stack-verify.schema.json`** | Definições `verify:` compartilhadas, reutilizadas pelos schemas de stack do backend e do mobile. | Validação de schema de stack |
@@ -204,9 +202,7 @@ Estes são carregados apenas quando condições específicas são atendidas dura
 
 | Recurso | Condição de Gatilho | Carregado Por |
 |---------|---------------------|--------------|
-| **`quality-score.md`** | É necessária uma baseline definida ou uma comparação de experimentos | Orquestrador (passa para o prompt do agente QA) |
-| **`experiment-ledger.md`** | Uma hipótese real é comparada com uma baseline ou com outra abordagem | Coordenador (mantém o ledger compartilhado; agentes em paralelo gravam resultados com escopo de tarefa/execução para ele mesclar) |
-| **`exploration-loop.md`** | A recuperação falha repetidamente e alternativas merecem ser testadas dentro do orçamento | Orquestrador (inline, antes de spawnar agentes de hipótese) |
+| **`experiments.md`** | Outra abordagem é comparada com uma linha de base, uma falha se repete, uma lição é registrada ou consultada, ou uma retrospectiva é pedida | O agente que precisa; o coordenador mantém o registro |
 | **`diagram-engine.md`** | Um workflow está prestes a emitir um diagrama estrutural (arquitetura, sequência, fluxo de dados, ciclo de vida) | O workflow que emite o diagrama |
 
 Esses recursos ficam adiados até que o gatilho de cada um se aplique. A dificuldade, por si só, não os injeta.
@@ -340,7 +336,7 @@ A referência de stack é complementar: os manifestos do projeto e o código exi
 | Revisão de performance | checklist.md (seção Performance) |
 | Revisão de acessibilidade | checklist.md (seção Accessibility) |
 | Auditoria completa | checklist.md (todas as seções), mais iso-quality.md quando for solicitada uma revisão baseada em normas |
-| Comparação de métrica definida | quality-score.md (condicional) |
+| Comparação de métrica definida | experiments.md (condicional) |
 
 ---
 

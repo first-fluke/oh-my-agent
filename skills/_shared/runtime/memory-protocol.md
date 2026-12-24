@@ -7,8 +7,8 @@ Files through which the agents of one run tell each other what they do. Whoever 
 | `session-{workflow}-{sessionId}.md` | coordinator | at the start, and after each step or phase; the reason when one does not apply |
 | `task-board-{sessionId}.md` | coordinator | when the state of a task changes |
 | `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | that agent | when something changed: a finished part, a blocker, another approach |
-| `lessons-{sessionId}.md` | coordinator | when a cause is worth knowing next time (`../core/lessons-learned.md`) |
-| `experiment-ledger-{sessionId}.md` | coordinator, from the results of the agents | for an experiment (`../conditional/experiment-ledger.md`) |
+| `lessons-{sessionId}.md` | coordinator | when a cause is worth knowing next time (`../conditional/experiments.md`) |
+| `experiment-ledger-{sessionId}.md` | coordinator, from the results of the agents | for an experiment (`../conditional/experiments.md`) |
 | `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | that agent | once, at the end, also after a failure |
 
 Everyone may read a file, only its owner writes it. Inside Orca there is no task board and no progress file, because Orca keeps the state of the tasks.

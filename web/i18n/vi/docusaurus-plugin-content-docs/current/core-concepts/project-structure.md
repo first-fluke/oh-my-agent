@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hìn
 Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục skill cùng tài nguyên `_shared`; preset `all` được suy ra từ cây đang chạy này.
 
 **`_shared/`**: Tài nguyên dùng cho mọi agent:
-- `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, cấu trúc prompt, clarification protocol, context budget, đánh giá độ khó, quality principles, test approach, phát hiện vendor, session metrics, common checklist, lessons learned và API contract template
+- `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, cấu trúc prompt, clarification protocol, context budget, đánh giá độ khó, quality principles, test approach, phát hiện vendor, common checklist và API contract template
 - `runtime/`: Memory protocol, event spec, result contract và execution protocol theo vendor
-- `conditional/`: Đo quality score, theo dõi experiment ledger, protocol exploration loop, diagram engine (chỉ tải khi được kích hoạt)
+- `conditional/`: Thử nghiệm và bài học, diagram engine (chỉ tải khi được kích hoạt)
 
 **`oma-{skill}/`**: Thư mục của từng skill. Mỗi thư mục gồm:
 - `SKILL.md`: Lớp 1, tải khi skill được định tuyến. Chứa identity, định tuyến và quy tắc cốt lõi.

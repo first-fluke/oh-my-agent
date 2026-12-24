@@ -368,7 +368,7 @@ Instalator pobiera najnowszy tarball wydania z wydań GitHub oh-my-agent. Tarbal
 
 - `core/`: routing umiejętności, ładowanie kontekstu, struktura promptu, zasady jakości, wykrywanie vendorów i kontrakty API.
 - `runtime/`: protokół pamięci i protokoły wykonania dla poszczególnych vendorów.
-- `conditional/`: zasoby ładowane tylko przy spełnieniu konkretnych warunków (wynik jakości, pętla eksploracji).
+- `conditional/`: zasoby ładowane tylko przy spełnieniu konkretnych warunków (eksperymenty i wnioski, silnik diagramów).
 
 ### 5. Instalacja workflowów
 

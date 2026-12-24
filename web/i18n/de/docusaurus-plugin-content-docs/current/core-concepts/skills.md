@@ -169,10 +169,8 @@ Alle Agenten teilen gemeinsame Grundlagen aus `.agents/skills/_shared/`. Diese s
 | **`difficulty-guide.md`** | Wählt Planungstiefe und Liefergegenstände anhand von Abhängigkeiten und Verifikationsbedarf. | Wenn die Zerlegung eine Schwierigkeitsschätzung benötigt |
 | **`quality-principles.md`** | Leitlinien zu Umfang, Wartbarkeit, Nachweisen und verhältnismäßiger Verifikation. | Beim Workflow-Start qualitätsorientierter Workflows (ultrawork) |
 | **`dispatch.md`** | Wie Agenten gestartet werden, was sie bekommen, wie oft Arbeit wiederholt wird und wie sie zusammengeführt wird. | Bevor der erste Agent startet |
-| **`session-metrics.md`** | Optionale Sitzungsnachweise ohne gesprächs- oder evaluatorbezogene Strafpunkte. | Angeforderte Retrospektive oder wesentliche Korrektur |
 | **`common-checklist.md`** | Anwendbare domänenübergreifende Prüfungen; keine globalen Zeilenzahl-Limits und keine pauschale Catch-Pflicht. | Domänenübergreifendes Review, wenn relevant |
 | **`runtime-errors.md`** | Vorgehen bei erschöpftem Anbieter-Kontingent, bei nicht les- oder schreibbaren Workflow-Dateien und nach wiederholten Fehlschlägen. | Nach einem dieser Fehler |
-| **`lessons-learned.md`** | Erfassen und Anwenden belegter Lessons mit Versions- und Auslösebedingungen; kein automatischer RCA-Schwellenwert. | Nach Fehlern und am Sitzungsende referenziert |
 | **`anti-ai-prose.md`** | Gemeinsame Diagnosen für Prosa. | Audits akademischer Prosa und Stilprüfungen von Übersetzungen |
 | **`git-signals.md`** | Befehle, die Änderungshäufigkeit, Autorenschaft, Fehlerdateien, Trend und Reverts aus der Git-Historie lesen. | Auswahl von Refactoring-Zielen, Einschätzung eines unbekannten Repositorys |
 | **`stack-verify.schema.json`** | Gemeinsame `verify:`-Definitionen, die von den Stack-Schemata für Backend und Mobile wiederverwendet werden. | Validierung von Stack-Schemata |
@@ -204,9 +202,7 @@ Diese werden nur geladen, wenn bestimmte Bedingungen während der Ausführung er
 
 | Ressource | Auslösebedingung | Geladen von |
 |----------|-------------------|-----------|
-| **`quality-score.md`** | Eine definierte Baseline oder ein Experimentvergleich wird benötigt | Orchestrator (wird an QA-Agent-Prompt übergeben) |
-| **`experiment-ledger.md`** | Eine tatsächliche Hypothese wird mit einer Baseline oder einem anderen Ansatz verglichen | Koordinator (pflegt das gemeinsame Ledger; parallele Agenten schreiben aufgaben- bzw. run-bezogene Ergebnisse, die er zusammenführt) |
-| **`exploration-loop.md`** | Wiederholte Wiederherstellungsversuche scheitern und es lohnt sich, Alternativen im Rahmen des Budgets zu testen | Orchestrator (inline, vor dem Starten von Hypothesen-Agenten) |
+| **`experiments.md`** | Ein anderer Ansatz wird mit einer Ausgangsbasis verglichen, ein Fehler kehrt wieder, eine Erkenntnis wird festgehalten oder nachgeschlagen, oder ein Rückblick ist verlangt | Der Agent, der es braucht; der Koordinator führt das Protokoll |
 | **`diagram-engine.md`** | Ein Workflow ist im Begriff, ein Strukturdiagramm auszugeben (Architektur, Sequenz, Datenfluss, Lebenszyklus) | Der Workflow, der das Diagramm ausgibt |
 
 Diese Ressourcen bleiben zurückgestellt, bis ihre jeweiligen Auslöser zutreffen. Der Schwierigkeitsgrad allein injiziert sie nicht.
@@ -340,7 +336,7 @@ Die Stack-Referenz ist ergänzend: Projektmanifeste und bestehender Code gehen v
 | Performance-Review | checklist.md (Performance-Abschnitt) |
 | Barrierefreiheits-Review | checklist.md (Barrierefreiheitsabschnitt) |
 | Vollständiges Audit | checklist.md (alle Abschnitte), plus iso-quality.md, wenn ein normbasiertes Review angefordert wird |
-| Vergleich einer definierten Metrik | quality-score.md (bedingt) |
+| Vergleich einer definierten Metrik | experiments.md (bedingt) |
 
 ---
 

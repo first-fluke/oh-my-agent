@@ -6,10 +6,10 @@
 
 - `core/`
   - Common policy and task-selected guides; not a task-start reading list.
-  - Examples: context loading, clarification, difficulty, lessons learned.
+  - Examples: context loading, clarification, difficulty.
 - `conditional/`
   - Load only when the workflow reaches a specific trigger.
-  - Examples: quality score, experiment ledger, exploration loop, diagram engine (archify ↔ Mermaid, stack-diagram).
+  - Examples: experiments and lessons, diagram engine (archify ↔ Mermaid, stack-diagram).
 - `runtime/`
   - Runtime-injected or CLI-specific protocols.
   - Examples: memory protocol, vendor execution protocols.

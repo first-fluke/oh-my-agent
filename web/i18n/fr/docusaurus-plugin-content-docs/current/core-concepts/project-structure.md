@@ -31,10 +31,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -53,9 +51,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -269,9 +265,9 @@ Cette liste couvre les clés les plus courantes. Consultez la [référence de co
 C'est ici que se trouve l'expertise des compétences. Il contient les répertoires de compétences et les ressources `_shared` ; le preset `all` est dérivé de cette arborescence active.
 
 **`_shared/`** : ressources utilisées par tous les agents :
-- `core/` : politique d'exécution, règles d'intelligence du code, routage, chargement du contexte, structure des prompts, protocole de clarification, budget de contexte, évaluation de difficulté, principes de qualité, approche de test, détection des fournisseurs, métriques de session, checklist commune, leçons apprises et modèles de contrats d'API
+- `core/` : politique d'exécution, règles d'intelligence du code, routage, chargement du contexte, structure des prompts, protocole de clarification, budget de contexte, évaluation de difficulté, principes de qualité, approche de test, détection des fournisseurs, checklist commune et modèles de contrats d'API
 - `runtime/` : protocole de mémoire, spécification d'événements, contrat de résultat et protocoles d'exécution propres aux fournisseurs
-- `conditional/` : mesure du score de qualité, suivi du registre d'expériences, protocole de boucle d'exploration et moteur de diagrammes (chargés uniquement lorsqu'ils sont déclenchés)
+- `conditional/` : expériences et leçons apprises et moteur de diagrammes (chargés uniquement lorsqu'ils sont déclenchés)
 
 **`oma-{skill}/`** : répertoires propres aux compétences. Chacun contient :
 - `SKILL.md` : couche 1, chargée lorsque la compétence est routée ; identité, routage et règles fondamentales

@@ -169,10 +169,8 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`difficulty-guide.md`** | Kiest planningsdiepte en deliverables op basis van afhankelijkheden en verificatiebehoeften. | Wanneer decompositie een moeilijkheidsinschatting nodig heeft |
 | **`quality-principles.md`** | Richtlijnen voor scope, onderhoudbaarheid, bewijs en evenredige verificatie. | Aan het begin van kwaliteitsworkflows (ultrawork) |
 | **`dispatch.md`** | Hoe agenten worden gestart, wat ze meekrijgen, hoe vaak werk wordt herhaald en hoe het wordt samengevoegd. | Voordat de eerste agent start |
-| **`session-metrics.md`** | Optioneel sessiebewijs zonder strafscores voor gesprekken of evaluators. | Gevraagde retrospective of wezenlijke correctie |
 | **`common-checklist.md`** | Toepasselijke domeinoverstijgende controles; geen globale limieten op het aantal regels en geen algemene catch-verplichting. | Domeinoverstijgende review wanneer relevant |
 | **`runtime-errors.md`** | Wat te doen bij een bereikt providerquotum, bij workflowbestanden die niet te lezen of te schrijven zijn en na herhaalde mislukkingen. | Na een van deze fouten |
-| **`lessons-learned.md`** | Op bewijs gebaseerde lessen vastleggen en toepassen, met versie-/triggervoorwaarden; geen automatische RCA-drempel. | Na fouten en aan het einde van een sessie |
 | **`anti-ai-prose.md`** | Gedeelde diagnostiek voor proza. | Audits van academische tekst en stijlreviews van vertalingen |
 | **`git-signals.md`** | Commando's die churn, auteurs, bugbestanden, trend en reverts uit de Git-geschiedenis lezen. | Refactoringdoelen kiezen, een onbekende repository beoordelen |
 | **`stack-verify.schema.json`** | Gedeelde `verify:`-definities die de stackschema's van backend en mobile hergebruiken. | Validatie van stackschema's |
@@ -204,9 +202,7 @@ Deze worden alleen geladen wanneer tijdens de uitvoering aan specifieke voorwaar
 
 | Resource | Triggerconditie | Geladen door |
 |----------|-----------------|--------------|
-| **`quality-score.md`** | Een gedefinieerde baseline of experimentvergelijking is nodig | Orchestrator (geeft door aan QA-agentprompt) |
-| **`experiment-ledger.md`** | Een daadwerkelijke hypothese wordt vergeleken met een baseline of een andere aanpak | Coördinator (beheert de gedeelde ledger; parallelle agenten schrijven taak-/rungebonden resultaten die hij samenvoegt) |
-| **`exploration-loop.md`** | Herhaald herstel mislukt en alternatieven zijn binnen het budget het testen waard | Orchestrator (inline, vóór hypotheses te spawnen) |
+| **`experiments.md`** | Een andere aanpak wordt met een nulmeting vergeleken, een fout komt steeds terug, een les wordt vastgelegd of opgezocht, of er is om een terugblik gevraagd | De agent die het nodig heeft; de coördinator houdt het logboek bij |
 | **`diagram-engine.md`** | Een workflow staat op het punt een structureel diagram te produceren (architectuur, sequence, dataflow, levenscyclus) | De workflow die het diagram produceert |
 
 Deze resources worden uitgesteld totdat hun afzonderlijke triggers van toepassing zijn. De moeilijkheidsgraad alleen injecteert ze niet.
@@ -340,7 +336,7 @@ De stackreferentie is aanvullend: projectmanifesten en bestaande code gaan voor.
 | Performancereview | checklist.md (sectie Performance) |
 | Toegankelijkheidsreview | checklist.md (sectie Accessibility) |
 | Volledige audit | checklist.md (alle secties), plus iso-quality.md wanneer een review op basis van standaarden wordt gevraagd |
-| Vergelijking van een gedefinieerde metric | quality-score.md (conditioneel) |
+| Vergelijking van een gedefinieerde metric | experiments.md (conditioneel) |
 
 ---
 

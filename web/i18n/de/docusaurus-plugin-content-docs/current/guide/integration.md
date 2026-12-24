@@ -368,7 +368,7 @@ Der Installer lädt das neueste Release-Tarball aus den oh-my-agent-GitHub-Relea
 
 - `core/`: Skill-Routing, Context-Loading, Prompt-Struktur, Qualitätsprinzipien, Vendor-Erkennung und API-Verträge.
 - `runtime/`: Memory-Protokoll und Ausführungsprotokolle pro Vendor.
-- `conditional/`: Ressourcen, die nur bei bestimmten Bedingungen geladen werden (Qualitätsbewertung, Explorationsschleife).
+- `conditional/`: Ressourcen, die nur bei bestimmten Bedingungen geladen werden (Experimente und Lessons Learned, Diagramm-Engine).
 
 ### 5. Workflow-Installation
 

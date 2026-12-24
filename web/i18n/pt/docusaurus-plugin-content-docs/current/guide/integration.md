@@ -368,7 +368,7 @@ O instalador baixa o tarball da versão mais recente das releases do GitHub do o
 
 - `core/`: roteamento de skills, carregamento de contexto, estrutura de prompts, princípios de qualidade, detecção de vendor e contratos de API.
 - `runtime/`: protocolo de memória e protocolos de execução por vendor.
-- `conditional/`: recursos carregados somente quando condições específicas são atendidas (quality score, exploration loop).
+- `conditional/`: recursos carregados somente quando condições específicas são atendidas (experimentos e lições aprendidas, mecanismo de diagramas).
 
 ### 5. Instalação de workflows
 

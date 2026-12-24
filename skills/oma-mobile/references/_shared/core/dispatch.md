@@ -93,7 +93,7 @@ These numbers stand only here.
 | Review rounds of one change | 2, then report to the user | you |
 | Cost and time of a session | `session.quota_cap`, `session.execution` | `oma agent spawn`, for its own runs only |
 
-A new session or task id does not start the count again. After a failed attempt take one of two ways and say which: one retry with the findings when the cause is known, or two different hypotheses side by side (`../conditional/exploration-loop.md`) when it is not. At a limit, stop, keep the results and report `partial` or `failed` with the checks that still fail.
+A new session or task id does not start the count again. After a failed attempt take one of two ways and say which: one retry with the findings when the cause is known, or two different hypotheses side by side (`../conditional/experiments.md`) when it is not. At a limit, stop, keep the results and report `partial` or `failed` with the checks that still fail.
 
 ## At the same time
 

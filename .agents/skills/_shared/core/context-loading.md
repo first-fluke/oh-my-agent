@@ -10,9 +10,7 @@
 
 | Shared resource | Load when |
 |---|---|
-| `../conditional/quality-score.md` | The task needs a defined baseline or an experiment comparison |
-| `../conditional/experiment-ledger.md` | Recording an actual experiment |
-| `../conditional/exploration-loop.md` | Repeated recovery fails on the same issue and other mechanisms are worth testing within budget, or the user asks for exploration |
+| `../conditional/experiments.md` | A measured comparison or another way to try, a failure that keeps coming back, a lesson to keep or look up, or a retrospective |
 | `common-checklist.md` | A broad cross-domain review needs its checks |
 | `../runtime/memory-protocol.md` | Coordinating agents or resuming durable task state |
 

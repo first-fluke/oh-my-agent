@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -267,9 +263,9 @@ This list covers the most common keys. See the [configuration reference](../guid
 Where skill expertise lives. It holds the skill directories plus `_shared` resources; the `all` preset derives from this live tree.
 
 **`_shared/`**: Resources used by all agents:
-- `core/`: Execution policy, code-intelligence rules, routing, context loading, prompt structure, clarification protocol, context budget, difficulty assessment, quality principles, test approach, vendor detection, session metrics, common checklist, lessons learned, API contract templates
+- `core/`: Execution policy, code-intelligence rules, routing, context loading, prompt structure, clarification protocol, context budget, difficulty assessment, quality principles, test approach, vendor detection, common checklist, API contract templates
 - `runtime/`: Memory protocol, event spec, result contract, and vendor-specific execution protocols
-- `conditional/`: Quality score measurement, experiment ledger tracking, exploration loop protocol, diagram engine (loaded only when triggered)
+- `conditional/`: Experiments and lessons, diagram engine (loaded only when triggered)
 
 **`oma-{skill}/`**: Per-skill directories. Each contains:
 - `SKILL.md`: Layer 1, loaded when the skill is routed. Identity, routing, core rules.
