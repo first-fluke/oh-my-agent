@@ -39,9 +39,7 @@ const {
   stripCodeBlocks,
   stripSystemEchoes,
   startsWithSlashCommand,
-  isDeactivationRequest,
   deactivateAllPersistentModes,
-  DEACTIVATION_PHRASES,
   // Guard: relayed inter-agent messages
   isRelayedAgentMessage,
   // Task 3 — CLI invocation guard
@@ -910,115 +908,6 @@ describe("keyword-detector", () => {
     });
   });
 
-  describe("isDeactivationRequest", () => {
-    it("should detect English deactivation phrases", () => {
-      expect(isDeactivationRequest("workflow done")).toBe(true);
-      expect(isDeactivationRequest("workflow complete")).toBe(true);
-      expect(isDeactivationRequest("workflow finished")).toBe(true);
-    });
-
-    it("should detect Korean deactivation phrases", () => {
-      expect(isDeactivationRequest("워크플로우 완료")).toBe(true);
-      expect(isDeactivationRequest("워크플로우 종료")).toBe(true);
-      expect(isDeactivationRequest("워크플로우 끝")).toBe(true);
-    });
-
-    it("should detect Japanese deactivation phrases", () => {
-      expect(isDeactivationRequest("ワークフロー完了")).toBe(true);
-      expect(isDeactivationRequest("ワークフロー終了")).toBe(true);
-    });
-
-    it("should detect Chinese deactivation phrases", () => {
-      expect(isDeactivationRequest("工作流完成")).toBe(true);
-      expect(isDeactivationRequest("工作流结束")).toBe(true);
-    });
-
-    it("should be case insensitive", () => {
-      expect(isDeactivationRequest("Workflow Done")).toBe(true);
-      expect(isDeactivationRequest("WORKFLOW DONE")).toBe(true);
-    });
-
-    it("ends the workflow for the words people stop with", () => {
-      const missed = [
-        "stop",
-        "STOP!!",
-        "please stop",
-        "stop, cancel the workflow",
-        "cancel it",
-        "that's enough",
-        "stop ultrawork",
-        "exit work mode",
-        "could you stop please?",
-        "workflow done, thanks",
-        "그만",
-        "그만해",
-        "그만해 취소",
-        "이제 그만하자",
-        "취소",
-        "중단해줘",
-        "여기서 멈춰",
-        "ultrawork 꺼줘",
-        "work 모드 종료해줘",
-        "그만해줄래?",
-        "좋아, 워크플로우 완료",
-        "やめて",
-        "ワークフローを終了して",
-        "停止",
-        "取消工作流",
-        "cancela el flujo",
-        "arrête tout",
-        "beende den workflow",
-        "cancele o fluxo",
-        "останови это",
-        "stop ermee",
-        "zatrzymaj to",
-      ].filter((prompt) => !isDeactivationRequest(prompt));
-      expect(missed).toEqual([]);
-    });
-
-    it("leaves the workflow on when the message asks for something else", () => {
-      const ended = [
-        "run the workflow",
-        "워크플로우 실행",
-        "hello world",
-        "Stop the dev server",
-        "stop the server and commit",
-        "Add a stop button",
-        "cancel the subscription endpoint",
-        "When the approval workflow completes, send a mail",
-        "The workflow completed successfully",
-        "Is the workflow done?",
-        "don't stop",
-        "never stop until tests pass",
-        "finish the workflow",
-        "취소 버튼 추가해줘",
-        "개발 서버를 멈춰줘",
-        "워크플로우 완료 화면을 추가해줘",
-        "멈추지 마",
-        "이거 취소하지 마",
-        "알림 꺼줘",
-        "이제 작업 끝까지 다 해줘",
-        "停止ボタンを追加して",
-        "不要停",
-        "取消按钮不工作",
-        "no pares",
-        "nicht aufhören",
-        "",
-        "ultrawork",
-        `stop ${"stop ".repeat(50)}`,
-      ].filter((prompt) => isDeactivationRequest(prompt));
-      expect(ended).toEqual([]);
-    });
-
-    it("detects every language's phrases regardless of config language", () => {
-      // Regression: phrases used to be gated by the config `language`, which
-      // silently disabled e.g. Korean deactivation for `language: en` projects.
-      expect(isDeactivationRequest("워크플로우 완료")).toBe(true);
-      expect(isDeactivationRequest("flujo completado")).toBe(true);
-      expect(isDeactivationRequest("workflow abgeschlossen")).toBe(true);
-    });
-  });
-
   describe("deactivateAllPersistentModes", () => {
     it("should delete session-scoped state files matching sessionId", () => {
       (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
@@ -1094,26 +983,6 @@ describe("keyword-detector", () => {
         deactivateAllPersistentModes("/tmp/project", "sess1"),
       ).not.toThrow();
     });
-  });
-
-  describe("DEACTIVATION_PHRASES", () => {
-    it("should have English phrases", () => {
-      expect(DEACTIVATION_PHRASES.en).toBeDefined();
-      expect(DEACTIVATION_PHRASES.en?.length).toBeGreaterThan(0);
-    });
-
-    it("should have Korean phrases", () => {
-      expect(DEACTIVATION_PHRASES.ko).toBeDefined();
-      expect(DEACTIVATION_PHRASES.ko?.length).toBeGreaterThan(0);
-    });
-
-    it.each(["en", "ko", "ja", "zh", "es", "fr", "de", "pt", "ru", "nl", "pl"])(
-      "should cover the supported language %s",
-      (lang) => {
-        expect(DEACTIVATION_PHRASES[lang]).toBeDefined();
-        expect(DEACTIVATION_PHRASES[lang]?.length).toBeGreaterThan(0);
-      },
-    );
   });
 
   // ── Guard 2: Code-block keyword skip ─────────────────────────
@@ -1744,7 +1613,7 @@ memory was written by Serena into its internal store.
           ]),
         ),
       ).toEqual({
-        ultrawork: [true, "ultrawork", "ulw"],
+        ultrawork: [true, "ultrawork", "ulw", "울트라워크", "울트라 워크"],
         work: [
           true,
           "work mode",

@@ -51,6 +51,8 @@ export interface ModeState {
   lastActiveAt?: string;
   /** Stops blocked since the last user message. */
   reinforcementCount: number;
+  /** The last user message asked the agent to wait. */
+  paused?: boolean;
   /**
    * L1 session id (`oma-…`) recorded at activation so the Stop hook can emit
    * gate.passed / gate.failed events onto the same events.jsonl trail.
@@ -107,8 +109,8 @@ export type HookInput =
        */
       responseText?: string;
       /**
-       * Whether a subagent or background command still runs and will wake the
-       * session. Undefined on a host that does not say.
+       * Whether a subagent, a background command or a wake-up that the session
+       * set itself will wake it. Undefined on a host that does not say.
        */
       backgroundWork?: boolean;
     };

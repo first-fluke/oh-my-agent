@@ -60,7 +60,7 @@ Die Planprüfung nutzt die bereits erteilte Autorisierung für die Aufgabe. Agen
 
 Persistente Workflows laufen weiter, bis alle Aufgaben erledigt sind. Sie halten den Zustand in `.agents/state/`, und der Stop-Hook schickt den Agenten zurück an die Arbeit, wenn er zu früh aufhören will.
 
-Der persistente Modus startet nur bei einem **expliziten Aufruf**: dem Slash Command des Workflows (`/ultrawork` oder eine Form mit Namespace wie `/oma:ultrawork`) oder einem Satz, der den Workflow mit seinem eigenen Namen aufruft: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"` (auch `"work 모드"`, `"oma 모드"`). Ein Satz, der den Namen nur erwähnt ("Add a work mode toggle", "Delete the oma-mode state file"), startet nichts, und jeder andere Satz auch nicht.
+Der persistente Modus startet nur bei einem **expliziten Aufruf**: dem Slash Command des Workflows (`/ultrawork` oder eine Form mit Namespace wie `/oma:ultrawork`) oder einem Satz, der den Workflow mit seinem eigenen Namen aufruft: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"` (auch `"work 모드"`, `"oma 모드"`, `"울트라워크"`). Ein Satz, der den Namen nur erwähnt ("Add a work mode toggle", "Delete the oma-mode state file"), startet nichts, und jeder andere Satz auch nicht.
 
 ### /oma-mode
 
@@ -144,7 +144,7 @@ flowchart TD
 **Trigger-Keywords:**
 | Sprache | Keywords |
 |----------|----------|
-| Explizit (persistent) | "ultrawork", "ulw" |
+| Explizit (persistent) | "ultrawork", "ulw", "울트라워크" |
 
 **Phasen und Schritte:**
 
@@ -538,7 +538,7 @@ Persistente Workflows (oma-mode, ultrawork, work) erstellen bei explizitem Aufru
 
 Während ein persistenter Workflow aktiv ist, blockiert der `persistent-mode.ts`-Hook einen Stopp und antwortet mit `[OMA PERSISTENT MODE: {workflow-name}]`: den Workflow noch einmal lesen und beim ersten Schritt ohne Ergebnis weitermachen. Nach 5 Blocks ohne eine Nachricht von Ihnen lässt er die Sitzung anhalten und vermerkt den Workflow als fehlgeschlagen.
 
-Er blockiert und zählt nicht, solange die Sitzung wartet, weil noch Subagenten oder Hintergrundbefehle von ihr laufen oder weil sie [in Orca](./parallel-execution.md#inside-orca) läuft, wo Worker eigene Sitzungen sind.
+Er blockiert und zählt nicht, solange die Sitzung wartet: weil noch Subagenten oder Hintergrundbefehle von ihr laufen, weil sie sich einen einmaligen Weckruf gestellt hat, weil Sie darum gebeten haben oder weil sie [in Orca](./parallel-execution.md#inside-orca) läuft, wo Worker eigene Sitzungen sind.
 
 ### Goal Contract (optionales Stop-Gate und Budget)
 
@@ -551,7 +551,7 @@ Ohne Vertrag verhält sich der persistente Modus wie oben beschrieben; der Vertr
 
 ### Deaktivierung
 
-Um einen persistenten Workflow zu deaktivieren, schickt der Benutzer eine Nachricht, in der nichts anderes steht: "stop", "cancel", "workflow done" oder dasselbe in einer der unterstützten Sprachen. "Stop the dev server" verlangt etwas anderes und lässt den Workflow aktiv. Die Deaktivierung bewirkt:
+Um einen persistenten Workflow zu deaktivieren, schickt der Benutzer "stop", "cancel", "workflow done" oder dasselbe in einer der unterstützten Sprachen, allein oder mit einem letzten Schritt ("stop and commit"). "Stop the dev server" verlangt etwas anderes und lässt den Workflow aktiv. "Wait", "hold on" oder "pause" hält ihn nur bis zur nächsten Nachricht an. Die Deaktivierung bewirkt:
 1. Die Zustandsdatei wird aus `.agents/state/` gelöscht
 2. Die Sitzung darf wieder anhalten
 3. Rückkehr zum Normalbetrieb

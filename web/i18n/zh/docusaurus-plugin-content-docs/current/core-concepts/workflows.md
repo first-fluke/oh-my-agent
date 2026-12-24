@@ -60,7 +60,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 
 持久化工作流持续运行直到所有任务完成。它们在 `.agents/state/` 中维护状态；智能体想提前停下时，Stop 钩子会让它继续工作。
 
-只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或用工作流自己的名称调用它的句子：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”（也包括“work 모드”、“oma 모드”）。只是提到名称的句子（“Add a work mode toggle”、“Delete the oma-mode state file”）以及其他任何句子都不会启动工作流。
+只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或用工作流自己的名称调用它的句子：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”（也包括“work 모드”、“oma 모드”、“울트라워크”）。只是提到名称的句子（“Add a work mode toggle”、“Delete the oma-mode state file”）以及其他任何句子都不会启动工作流。
 
 ### /oma-mode
 
@@ -144,7 +144,7 @@ flowchart TD
 **触发关键词：**
 | 语言 | 关键词 |
 |------|-------|
-| 显式（持久） | "ultrawork"、"ulw" |
+| 显式（持久） | "ultrawork"、"ulw"、"울트라워크" |
 
 **阶段和步骤：**
 
@@ -537,7 +537,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 持久化工作流活跃时，`persistent-mode.ts` 钩子会阻止停止，并以 `[OMA PERSISTENT MODE: {workflow-name}]` 回应：重新阅读工作流，从第一个没有结果的步骤继续。在没有你的消息的情况下阻止 5 次后，它会允许会话停止，并把该工作流记录为失败。
 
-会话处于等待状态时，它既不阻止也不计数：会话的子智能体或后台命令仍在运行，或者会话[在 Orca 中](./parallel-execution.md#inside-orca)运行，那里的每个 worker 都是独立的会话。
+会话处于等待状态时，它既不阻止也不计数：会话的子智能体或后台命令仍在运行，会话为自己设置了一次性唤醒，你让它等待，或者会话[在 Orca 中](./parallel-execution.md#inside-orca)运行，那里的每个 worker 都是独立的会话。
 
 ### 目标契约（可选的停止关卡和预算） {#goal-contract-optional-stop-gate--budget}
 
@@ -550,7 +550,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 ### 停用 {#deactivation}
 
-要停用持久化工作流，用户发送一条只包含这层意思的消息：“停止”、“取消”、“workflow done”，或任何受支持语言中的相同说法。“Stop the dev server”是别的请求，工作流会保持活动。停用会：
+要停用持久化工作流，用户发送“停止”、“取消”、“workflow done”，或任何受支持语言中的相同说法，可以单独发送，也可以附带最后一步（“停下来，提交代码”）。“Stop the dev server”是别的请求，工作流会保持活动。“等一下”、“wait”、“pause”只会让它停到下一条消息为止。停用会：
 
 1. 从 `.agents/state/` 删除状态文件。
 2. 重新允许会话停止。

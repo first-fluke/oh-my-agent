@@ -3,7 +3,8 @@
     "ultrawork": {
       "persistent": true,
       "keywords": {
-        "*": ["ultrawork", "ulw"]
+        "*": ["ultrawork", "ulw"],
+        "ko": ["울트라워크", "울트라 워크"]
       }
     },
     "work": {
@@ -168,7 +169,10 @@
           "vector index",
           "RAG retrieval",
           "data migration",
-          "capacity planning"
+          "capacity planning",
+          "an index for",
+          "an index on",
+          "an index to"
         ],
         "ko": [
           "쿼리가 느",
@@ -184,7 +188,12 @@
           "인덱스 튜닝",
           "쿼리 느려",
           "용량 산정",
-          "인덱스 추가"
+          "인덱스 추가",
+          "인덱스 걸",
+          "인덱스를 걸",
+          "인덱스를 추가",
+          "인덱스 만들",
+          "인덱스를 만들"
         ],
         "ja": [
           "スキーマ設計",
@@ -236,7 +245,19 @@
           "regression test",
           "stack trace",
           "crash fix",
-          "error investigation"
+          "error investigation",
+          "page is blank",
+          "screen is blank",
+          "blank screen",
+          "white screen",
+          "TypeError:",
+          "ReferenceError:",
+          "SyntaxError:",
+          "RangeError:",
+          "a TypeError",
+          "a ReferenceError",
+          "stacktrace",
+          "traceback"
         ],
         "ko": [
           "버그 고쳐",
@@ -281,7 +302,16 @@
           "스택트레이스 봐줘",
           "원인 파악해줘",
           "앱이 죽",
-          "앱이 강제 종료"
+          "앱이 강제 종료",
+          "하얀 화면만",
+          "하얀 화면이",
+          "흰 화면만",
+          "흰 화면이",
+          "빈 화면만",
+          "화면이 하얗",
+          "화면이 하얘",
+          "스택트레이스",
+          "스택 트레이스"
         ],
         "ja": [
           "バグを探して",
@@ -415,7 +445,17 @@
           "tailwind styling",
           "shadcn component",
           "frontend ui",
-          "FSD architecture"
+          "FSD architecture",
+          "a settings page",
+          "a login page",
+          "a signup page",
+          "a sign-up page",
+          "a profile page",
+          "an admin page",
+          "a checkout page",
+          "page with a form",
+          "a contact form",
+          "a signup form"
         ],
         "ko": [
           "페이지 만들어",
@@ -443,7 +483,10 @@
           "목록 화면 만들",
           "목록에 테이블 만들",
           "데이터테이블 만들",
-          "테이블 UI 만들"
+          "테이블 UI 만들",
+          "화면 만들",
+          "화면을 만들",
+          "화면 하나 만들"
         ],
         "ja": [
           "reactコンポーネント",
@@ -530,7 +573,8 @@
           "안드로이드 아이폰 앱",
           "모바일 앱",
           "홈 화면에 위젯",
-          "홈 화면 위젯"
+          "홈 화면 위젯",
+          "앱 화면"
         ],
         "ja": [
           "flutter画面",
@@ -935,7 +979,8 @@
           "스코프 정의",
           "제품 로드맵",
           "작업 단위로 쪼개",
-          "작업 단위로 나눠"
+          "작업 단위로 나눠",
+          "기획안"
         ],
         "ja": [
           "要件を整理",
@@ -993,7 +1038,10 @@
           "성능 점검",
           "커버리지 확인",
           "품질 게이트",
-          "접근성 검토"
+          "접근성 검토",
+          "리뷰 부탁",
+          "리뷰를 부탁",
+          "리뷰 한번"
         ],
         "ja": [
           "アクセシビリティ確認",
@@ -1036,7 +1084,18 @@
           "하루 요약",
           "주간 요약",
           "작업 내용 정리",
-          "대화 요약"
+          "대화 요약",
+          "지난주에 뭐 했",
+          "지난주 뭐 했",
+          "지난 주에 뭐 했",
+          "이번 주에 뭐 했",
+          "이번 주 뭐 했",
+          "이번주에 뭐 했",
+          "지난달에 뭐 했",
+          "지난주에 뭘 했",
+          "이번 주에 뭘 했",
+          "어제 뭘 했",
+          "오늘 뭘 했"
         ],
         "ja": [
           "今日の作業まとめ",
@@ -1104,7 +1163,13 @@
           "브랜칭 전략",
           "브랜치 전략 세워줘",
           "릴리즈 태그 달아줘",
-          "체리픽해줘"
+          "체리픽해줘",
+          "PR 하나 만들",
+          "PR 하나 올려",
+          "PR을 만들",
+          "PR을 올려",
+          "PR로 올려",
+          "PR 생성"
         ],
         "ja": [
           "マージ衝突解決",
@@ -1407,7 +1472,11 @@
           "generate a photo",
           "create picture",
           "picture of",
-          "image of"
+          "image of",
+          "draw an icon",
+          "draw an image",
+          "draw an illustration",
+          "draw an avatar"
         ],
         "ko": [
           "로고 만들",
@@ -1432,7 +1501,12 @@
           "나노 바나나",
           "바나나로 뽑",
           "이미지 생성기",
-          "ai 이미지"
+          "ai 이미지",
+          "아이콘 그려",
+          "아이콘을 그려",
+          "로고 그려",
+          "로고를 그려",
+          "캐릭터 그려"
         ],
         "ja": [
           "画像を生成",
@@ -1775,7 +1849,13 @@
           "update the docs for this diff",
           "doc references",
           "stale docs",
-          "translation drift"
+          "translation drift",
+          "update readme",
+          "update our readme",
+          "update docs",
+          "update documentation",
+          "readme to match",
+          "docs to match"
         ],
         "ko": [
           "문서 업데이트",

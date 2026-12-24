@@ -23,7 +23,6 @@ import {
 } from "./code-fingerprint.ts";
 import { UNKNOWN_SESSION_ID } from "./constants.ts";
 import {
-  DEACTIVATION_PHRASES,
   deactivateAllPersistentModes,
   normalizeForMatching,
   stripSystemEchoes,
@@ -37,6 +36,7 @@ import type {
   HookInput,
   ModeState,
 } from "./types.ts";
+import { DEACTIVATION_PHRASES } from "./workflow-stop.ts";
 
 const MAX_REINFORCEMENTS = 5;
 
@@ -467,9 +467,8 @@ export function deactivate(
  * H4 guard: true ONLY when `text` is a deactivation phrase standing alone —
  * never a substring of a longer narration.
  *
- * The plain substring matcher (keyword-detector's isDeactivationRequest) is
- * correct for a genuine USER prompt but catastrophic for assistant/response/
- * transcript text: "the workflow completed successfully" contains "workflow
+ * `stopWish` reads a genuine USER prompt. Assistant/response/transcript text
+ * narrates: "the workflow completed successfully" contains "workflow
  * complete", and the hook's OWN block reason contains `say "workflow done"`,
  * which vendors that echo prior messages would feed back into the next Stop.
  *
@@ -582,7 +581,8 @@ function incrementReinforcement(
  *
  * Returns a `block` HandlerResult when a persistent workflow is still active and
  * the stop should be blocked, or `null` when no workflow is active, the session
- * waits for its workers, or every workflow has used up its reinforcements.
+ * waits for its workers, the user asked it to wait, or every workflow has used
+ * up its reinforcements.
  *
  * Deactivation (H4): a genuine user "workflow done" arrives through the PROMPT
  * hook (keyword-detector's run() → deactivateAllPersistentModes), which deletes
@@ -674,7 +674,7 @@ export async function run(
       continue;
     }
 
-    if (waiting) {
+    if (waiting || state.paused) {
       saveModeState(projectDir, workflow, sessionId, state);
       continue;
     }

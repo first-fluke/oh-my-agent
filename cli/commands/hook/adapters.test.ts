@@ -278,6 +278,20 @@ describe("normalizeInput — background work at a Stop", () => {
     });
   });
 
+  it.each([
+    ["waits for a wake-up that it set itself", false, true],
+    ["does not wait for a recurring schedule", true, false],
+  ])("%s", (_, recurring, backgroundWork) => {
+    expect(
+      stop({
+        background_tasks: [],
+        session_crons: [
+          { id: "c1", schedule: "30 9 25 12 *", recurring, prompt: "x" },
+        ],
+      }),
+    ).toMatchObject({ kind: "stop", backgroundWork });
+  });
+
   it("claims nothing when the host does not say", () => {
     expect(stop({})).toEqual({
       kind: "stop",

@@ -60,7 +60,7 @@ La revisión del plan reutiliza la autorización ya concedida para la tarea. Los
 
 Los flujos de trabajo persistentes continúan ejecutándose hasta que todas las tareas terminan. Mantienen el estado en `.agents/state/`, y el hook Stop devuelve al agente al trabajo cuando intenta detenerse antes de tiempo.
 
-El modo persistente solo se inicia con una **invocación explícita**: el comando slash del flujo (`/ultrawork`, o una forma con namespace como `/oma:ultrawork`), o una frase que llama al flujo por su propio nombre: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"` (también `"work 모드"`, `"oma 모드"`). Una frase que solo menciona el nombre ("Add a work mode toggle", "Delete the oma-mode state file") no inicia nada, y ninguna otra frase tampoco.
+El modo persistente solo se inicia con una **invocación explícita**: el comando slash del flujo (`/ultrawork`, o una forma con namespace como `/oma:ultrawork`), o una frase que llama al flujo por su propio nombre: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"` (también `"work 모드"`, `"oma 모드"`, `"울트라워크"`). Una frase que solo menciona el nombre ("Add a work mode toggle", "Delete the oma-mode state file") no inicia nada, y ninguna otra frase tampoco.
 
 ### /oma-mode
 
@@ -144,7 +144,7 @@ flowchart TD
 **Palabras clave de activación:**
 | Idioma | Palabras clave |
 |--------|----------------|
-| Explícita (persistente) | "ultrawork", "ulw" |
+| Explícita (persistente) | "ultrawork", "ulw", "울트라워크" |
 
 **Fases y pasos:**
 
@@ -538,7 +538,7 @@ Los flujos persistentes (oma-mode, ultrawork, work) crean archivos de estado en 
 
 Mientras un flujo persistente está activo, el hook `persistent-mode.ts` bloquea una parada y responde con `[OMA PERSISTENT MODE: {workflow-name}]`: volver a leer el flujo y continuar en el primer paso que no tiene resultado. Tras 5 bloqueos sin un mensaje tuyo, deja que la sesión se detenga y registra el flujo como fallido.
 
-No bloquea ni cuenta mientras la sesión espera: sus subagentes o comandos en segundo plano siguen en marcha, o se ejecuta [dentro de Orca](./parallel-execution.md#inside-orca), donde los workers son sesiones propias.
+No bloquea ni cuenta mientras la sesión espera: sus subagentes o comandos en segundo plano siguen en marcha, se ha programado un aviso único para despertarse, le has pedido que espere, o se ejecuta [dentro de Orca](./parallel-execution.md#inside-orca), donde los workers son sesiones propias.
 
 ### Contrato de objetivo (puerta de parada y presupuesto opcionales)
 
@@ -551,7 +551,7 @@ Sin contrato, el modo persistente se comporta como se describió arriba: el cont
 
 ### Desactivación
 
-Para desactivar un flujo persistente, el usuario envía un mensaje que no dice nada más: "stop", "cancel", "workflow done" o lo mismo en cualquier idioma soportado. "Stop the dev server" pide otra cosa y deja el flujo activo. La desactivación:
+Para desactivar un flujo persistente, el usuario envía "stop", "cancel", "workflow done" o lo mismo en cualquier idioma soportado, solo o seguido de un último paso ("stop and commit"). "Stop the dev server" pide otra cosa y deja el flujo activo. "Wait", "hold on" o "pause" solo lo detiene hasta el siguiente mensaje. La desactivación:
 1. Elimina el archivo de estado de `.agents/state/`.
 2. Permite que la sesión vuelva a detenerse.
 3. Devuelve la operación al funcionamiento normal.

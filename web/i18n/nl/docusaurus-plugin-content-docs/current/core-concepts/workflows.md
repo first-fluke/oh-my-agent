@@ -60,7 +60,7 @@ Planreview hergebruikt de autorisatie die al voor de taak is gegeven. Agenten vr
 
 Persistente workflows blijven lopen totdat alle taken klaar zijn. Ze bewaren state in `.agents/state/`, en de Stop-hook zet de agent weer aan het werk wanneer hij te vroeg probeert te stoppen.
 
-De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of een zin die de workflow bij zijn eigen naam aanroept: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (ook "work 모드", "oma 모드"). Een zin die de naam alleen noemt ("Add a work mode toggle", "Delete the oma-mode state file") start niets, en elke andere zin ook niet.
+De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of een zin die de workflow bij zijn eigen naam aanroept: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (ook "work 모드", "oma 모드", "울트라워크"). Een zin die de naam alleen noemt ("Add a work mode toggle", "Delete the oma-mode state file") start niets, en elke andere zin ook niet.
 
 ### /oma-mode
 
@@ -144,7 +144,7 @@ flowchart TD
 **Trigger-keywords:**
 | Taal | Keywords |
 |----------|----------|
-| Explicit (persistent) | "ultrawork", "ulw" |
+| Explicit (persistent) | "ultrawork", "ulw", "울트라워크" |
 
 **Fasen en stappen:**
 
@@ -536,7 +536,7 @@ Persistente workflows (oma-mode, ultrawork, work) maken statusbestanden in `.age
 
 Zolang een persistente workflow actief is, blokkeert de `persistent-mode.ts`-hook een stop en antwoordt hij met `[OMA PERSISTENT MODE: {workflow-name}]`: lees de workflow opnieuw en ga verder bij de eerste stap zonder resultaat. Na 5 blokkades zonder bericht van jou laat hij de sessie stoppen en legt hij de workflow als mislukt vast.
 
-Hij blokkeert en telt niet zolang de sessie wacht: haar subagenten of achtergrondcommando's draaien nog, of ze draait [binnen Orca](./parallel-execution.md#inside-orca), waar workers eigen sessies zijn.
+Hij blokkeert en telt niet zolang de sessie wacht: haar subagenten of achtergrondcommando's draaien nog, ze heeft voor zichzelf een eenmalige wekker gezet, je hebt haar gevraagd te wachten, of ze draait [binnen Orca](./parallel-execution.md#inside-orca), waar workers eigen sessies zijn.
 
 ### Goal contract (optionele stop gate + budget)
 
@@ -549,7 +549,7 @@ Zonder contract werkt de persistente modus zoals hierboven beschreven — het co
 
 ### Deactivering
 
-Om een persistente workflow te deactiveren, stuurt de gebruiker een bericht waarin niets anders staat: "stop", "cancel", "workflow done" of hetzelfde in een ondersteunde taal. "Stop the dev server" vraagt om iets anders en laat de workflow actief. Het deactiveren:
+Om een persistente workflow te deactiveren, stuurt de gebruiker "stop", "cancel", "workflow done" of hetzelfde in een ondersteunde taal, los of gevolgd door een laatste stap ("stop and commit"). "Stop the dev server" vraagt om iets anders en laat de workflow actief. "Wait", "hold on" of "pause" houdt hem alleen tot het volgende bericht tegen. Het deactiveren:
 1. verwijdert het statusbestand uit `.agents/state/`;
 2. laat de sessie weer stoppen;
 3. keert terug naar de normale werking.
