@@ -362,7 +362,7 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 **`keyword-detector.ts`**: Pure handler (`run(input, ctx): HandlerResult | null`) for keyword detection. Logic:
 1. Sanitizes input (strips code blocks, quoted strings, pasted system-echo blocks)
 2. Scans cleaned input against trigger `keywords`
-3. Checks for informational patterns in a 60-character window around each match
+3. Checks for informational patterns in a 60-character window around each match, and whether the sentence calls the workflow (`workflow-call.ts`)
 4. Returns a `context` result injecting `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**: Pure handler (`run()`) that checks for active state files in `.agents/state/` and reinforces persistent workflow execution. Called in-process via `oma hook run` on `Stop` events.

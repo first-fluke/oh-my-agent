@@ -62,6 +62,12 @@ describe("skill-injector", () => {
       expect(review?.test("review 해줘")).toBe(true);
     });
 
+    it("keeps the boundary where a mixed trigger begins with ASCII", () => {
+      const [api] = buildTriggerPatterns(["API 추가"]);
+      expect(api?.test("주문 api 추가해줘")).toBe(true);
+      expect(api?.test("OpenAPI 추가해줘")).toBe(false);
+    });
+
     it("is case-insensitive", () => {
       const [pat] = buildTriggerPatterns(["React Component"]);
       expect(pat?.test("build a react component")).toBe(true);
@@ -103,6 +109,27 @@ describe("skill-injector", () => {
       ["Please review landing page copy before launch", "oma-unslop"],
       ["이 랜딩 페이지 문구 검토 부탁해", "oma-unslop"],
       ["Terraform 플랜 검토해줘", "oma-tf-infra"],
+      ["Since yesterday the checkout crashes with a 500.", "oma-debug"],
+      ["저장 버튼을 누르면 에러가 나요", "oma-debug"],
+      ["There is a bug in the date picker", "oma-debug"],
+      ["Commit this and push it.", "oma-scm"],
+      ["지금까지 바꾼 거 커밋하고 올려줘.", "oma-scm"],
+      ["Look over my changes before I ship them.", "oma-qa"],
+      ["배포하기 전에 바꾼 부분 한번 봐줘.", "oma-qa"],
+      ["코드 리뷰해줘", "oma-qa"],
+      ["Run a lighthouse audit on the start page.", "oma-qa"],
+      ["이 요구사항을 작업 단위로 쪼개줘.", "oma-pm"],
+      ["이 저장소에 비밀 키가 유출됐는지 확인해줘", "oma-security"],
+      ["Are there security issues in this file?", "oma-security"],
+      ["FastAPI 서비스에 로그 추가해줘", "oma-observability"],
+      ["Set up Grafana Tempo for the traces", "oma-observability"],
+      ["모놀리스를 서비스로 나눠야 할까?", "oma-architecture"],
+      ["Add push notifications to the React Native app", "oma-mobile"],
+      ["Look up the latest Next.js caching docs", "oma-search"],
+      ["Build a Next.js page for the pricing.", "oma-frontend"],
+      ["Make a short video about the release", "oma-video"],
+      ["경쟁사 가격 조사해줘", "oma-market"],
+      ["논문 초록 다듬어줘", "oma-academic-writing"],
     ])("recommends the owning skill for %s", (prompt, expected) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)[0]?.name).toBe(
         expected,
@@ -110,10 +137,31 @@ describe("skill-injector", () => {
     });
 
     it.each([
+      ["설정 페이지 열면 앱이 죽어 원인 찾아줘", "oma-debug"],
+      ["I need a hero picture of a lighthouse at dusk, 16:9.", "oma-image"],
+      ["커밋 전에 린트 돌게 해줘", "oma-dev-workflow"],
+    ])("recommends one skill only for %s", (prompt, expected) => {
+      expect(
+        matchSkills(prompt, installedSkills, triggerConfig).map(
+          ({ name }) => name,
+        ),
+      ).toEqual([expected]);
+    });
+
+    it.each([
       "주문 테이블 몇 개야?",
       "이 앱 이름이 뭐야?",
       "내 작업 목록 보여줘",
       "Explain how markdown links work",
+      "음성 메모 파일 이름만 바꿔줘",
+      "이 노래 Tempo가 너무 빨라",
+      "Next.js 앱에 구글 OIDC 로그인 붙여줘",
+      "add a rum cake recipe page",
+      "melt animation for the hero title",
+      "The APM report from accounting is late",
+      "IAM what I am, write a poem",
+      "디버그 모드로 빌드해줘",
+      "크레딧 차감 로직 바꿔줘",
     ])("ignores generic nouns in %s", (prompt) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
     });
@@ -195,6 +243,44 @@ describe("skill-injector", () => {
       const [first, second] = matches;
       if (!first || !second) throw new Error("expected two matches");
       expect(first.score).toBeGreaterThan(second.score);
+    });
+
+    it("does not count a trigger that is part of a longer one", () => {
+      const config = {
+        skills: {
+          "oma-search": { keywords: { en: ["the docs", "read the docs"] } },
+          "oma-translation": { keywords: { en: ["docs"] } },
+        },
+      };
+      expect(matchSkills("read the docs", [skillA, skillB], config)).toEqual([
+        {
+          name: "oma-search",
+          relPath: skillA.relPath,
+          score: 10,
+          matchedTriggers: ["read the docs"],
+        },
+      ]);
+      expect(
+        matchSkills("read the docs, then docs", [skillA, skillB], config).map(
+          ({ name }) => name,
+        ),
+      ).toEqual(["oma-search", "oma-translation"]);
+    });
+
+    it("puts the skill with the longer phrase first when the scores tie", () => {
+      const config = {
+        skills: {
+          "oma-search": { keywords: { en: ["docs"] } },
+          "oma-translation": { keywords: { en: ["translate strings"] } },
+        },
+      };
+      expect(
+        matchSkills(
+          "translate strings in the docs",
+          [skillA, skillB],
+          config,
+        ).map(({ name }) => name),
+      ).toEqual(["oma-translation", "oma-search"]);
     });
 
     it("caps results at top 3", () => {

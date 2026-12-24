@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **What happens:**
 
 1. This request spans frontend, backend, and mobile work. The host agent can use that scope to recommend a coordination approach.
-2. The keyword-detection hook does not start a workflow from this sentence: it activates only `oma-mode`, `ultrawork`, or `work`, and only when the prompt names the mode. It does not classify the request as multi-domain. Use an explicit command to select the workflow you want.
+2. The keyword-detection hook does not start a workflow from this sentence: it activates only `oma-mode`, `ultrawork`, or `work`, and only when a sentence calls the mode by its name. It does not classify the request as multi-domain. Use an explicit command to select the workflow you want.
 
 **Using `/work` (step-by-step with user control):**
 
@@ -265,16 +265,17 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 
 ## Auto-detection examples
 
-The keyword hook starts only the persistent modes, and only when the prompt names the mode. Other workflows start from their slash command.
+The keyword hook starts only the persistent modes, and only when a sentence calls the mode by its name. Other workflows start from their slash command.
 
 | You Type | Detected Workflow | Language |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
-| "work workflow로 진행해줘" | `/work` | Korean |
+| "work 모드로 고쳐줘" | `/work` | Korean |
+| "OMA mode: fix the login bug" | `/oma-mode` | English |
 
-Sentences such as "plan the authentication feature", "fix the login bug", "do everything in parallel", and "don't stop until it's done" do not start a workflow.
+Sentences such as "plan the authentication feature", "fix the login bug", "do everything in parallel", and "don't stop until it's done" do not start a workflow. Neither does one that only mentions the name, such as "Add a work mode toggle" or "Delete the oma-mode state file".
 
 **Informational queries are filtered out:**
 
@@ -403,8 +404,8 @@ Common problems are below. For error messages, run-result failures, schedules, a
 | CLI not found when spawning | Selected AI CLI not installed or outside `PATH` | Run `which <selected-cli>` (for example, `claude`, `codex`, `agy`, `qwen`, or `kiro-cli`), open a new shell, or install it per the installation guide |
 | Agents producing conflicting code | No workspace isolation | Use separate workspaces: `-w ./apps/api`, `-w ./apps/web` |
 | QA report has 50+ issues | Normal for first review of large codebases | Focus on CRITICAL and HIGH severity first. Document MEDIUM/LOW for future sprints. |
-| A persistent mode starts when you only mentioned its name | The prompt names `oma-mode`, `ultrawork`, or `work mode` outside a question or code block | Say "workflow done" to release it. Report false triggers for improvement. |
-| Persistent workflow will not stop | State file still exists | Say "workflow done" in the chat, or manually delete the state file from `.agents/state/` |
+| A persistent mode starts when you only mentioned its name | The sentence reads like a call, for example because it begins with `ultrawork` | Say "stop" to release it. Report false triggers for improvement. |
+| Persistent workflow will not stop | State file still exists | Send "stop" or "workflow done" as a message of its own, or manually delete the state file from `.agents/state/` |
 | Agent blocked on HIGH clarification | Requirements too ambiguous | Provide the specific answers the agent requested, then re-run |
 | MCP tools not working | Serena not configured or not running | Run `oma doctor` to verify MCP config |
 | Agent exceeds its execution budget | Task too complex for one run | Decompose the task, use a workflow with explicit task boundaries, or retry with a narrower acceptance contract |

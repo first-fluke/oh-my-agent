@@ -27,6 +27,7 @@ import type {
   HookInput,
   ModeState,
 } from "./types.ts";
+import { callsWorkflow } from "./workflow-call.ts";
 
 // ── Unicode normalization ─────────────────────────────────────
 
@@ -169,17 +170,20 @@ export function collectLangEntries(bank: Record<string, string[]>): string[] {
  * keyword itself, never on the configured response language: ASCII keywords
  * get hyphen-rejecting word boundaries, keywords containing non-ASCII text
  * (CJK, accented Latin, Cyrillic) match as substrings because those scripts
- * attach particles/inflections directly to the word. Gating this on
- * `language: ko|ja|zh` used to strip the boundaries from EVERY ASCII keyword
- * in CJK-configured projects, so "network" fired `work` and "preview" fired
- * `review`. Hangul/kana/Han are not `\w`, so a boundary-wrapped ASCII keyword
- * still matches when a CJK particle follows it ("ralph로").
+ * attach particles/inflections directly to the word. If such a keyword begins
+ * with an ASCII letter, that side keeps its boundary: "network 모드" holds no
+ * "work 모드". Gating this on `language: ko|ja|zh` used to strip the boundaries
+ * from EVERY ASCII keyword in CJK-configured projects, so "network" fired
+ * `work` and "preview" fired `review`. Hangul/kana/Han are not `\w`, so a
+ * boundary-wrapped ASCII keyword still matches when a CJK particle follows it
+ * ("ralph로").
  */
 export function compileKeyword(kw: string): RegExp {
   const escaped = escapeRegex(kw).replace(/\s+/g, "\\s+");
-  return /[^\p{ASCII}]/u.test(kw)
-    ? new RegExp(escaped, "i")
-    : new RegExp(`(?:^|[^\\w-])${escaped}(?:$|[^\\w-])`, "i");
+  const ascii = !/[^\p{ASCII}]/u.test(kw);
+  const left = ascii || /^\w/.test(kw) ? "(?<![\\w-])" : "";
+  const right = ascii ? "(?![\\w-])" : "";
+  return new RegExp(`${left}${escaped}${right}`, "i");
 }
 
 export function buildPatterns(keywords: Record<string, string[]>): RegExp[] {
@@ -247,16 +251,9 @@ export function isPastedContent(matchIndex: number): boolean {
  */
 export function isTechnicalReference(
   text: string,
-  matchIndex: number,
-  matchText: string,
+  tokenStart: number,
+  token: string,
 ): boolean {
-  // buildPatterns boundaries capture one non-word char on each side of the
-  // keyword (unless the match touches ^ or $) — peel them off to locate the
-  // keyword token itself.
-  const m = matchText.match(/^([^\w-]?)(.*?)([^\w-]?)$/);
-  const leadingNonWord = m?.[1]?.length ?? 0;
-  const token = m?.[2] ?? matchText;
-  const tokenStart = matchIndex + leadingNonWord;
   const tokenEnd = tokenStart + token.length;
 
   const charBefore = tokenStart > 0 ? text[tokenStart - 1] : "";
@@ -378,10 +375,32 @@ function isInterrogativeSentence(line: string): boolean {
 // character ("page?id=1", "ralph.md", "v1.2") is not a terminator.
 const SENTENCE_END = /\?(?=\s|$|["')\]}])|!(?=\s|$)|\.(?=\s|$)|。|\n/g;
 
+/** The sentence that holds the name at `start`–`end`, cut around the name. */
+function sentenceOf(
+  text: string,
+  start: number,
+  end: number,
+): { before: string; after: string; mark: string } {
+  let from = 0;
+  for (const mark of text.matchAll(SENTENCE_END)) {
+    if (mark.index + mark[0].length <= start) {
+      from = mark.index + mark[0].length;
+      continue;
+    }
+    if (mark.index < end) continue;
+    return {
+      before: text.slice(from, start),
+      after: text.slice(end, mark.index),
+      mark: mark[0],
+    };
+  }
+  return { before: text.slice(from, start), after: text.slice(end), mark: "" };
+}
+
 /**
- * True when the keyword at `matchIndex` sits inside an interrogative sentence:
- * either ending with '?' and carrying an interrogative word, or a Korean
- * question sentence without '?' (interrogative word + question ending).
+ * A sentence that asks about the name in it: either ending with '?' and
+ * carrying an interrogative word, or a Korean question sentence without '?'
+ * (interrogative word + question ending).
  * isAnalyticalQuestion only sees a '?' that closes the first or last line, so a
  * question followed by an aside ("왜 orchestrate를 내세우는 거임? 참나") lost
  * its question status and started the workflow. The check is per sentence: a
@@ -389,37 +408,11 @@ const SENTENCE_END = /\?(?=\s|$|["')\]}])|!(?=\s|$)|\.(?=\s|$)|。|\n/g;
  * sentence and still fires, and a polite explicit invocation with no
  * interrogative word ("ultrawork로 해줄래?") is unaffected.
  */
-export function isInsideInterrogativeSentence(
-  text: string,
-  matchIndex: number,
-  matchLength: number,
-): boolean {
-  // buildPatterns boundaries capture one non-word char on each side of the
-  // keyword (e.g. " orchestrate?"), so peel non-word punctuation/whitespace
-  // off the ends to locate the keyword token itself before scanning terminators.
-  const raw = text.slice(matchIndex, matchIndex + matchLength);
-  const leading = raw.match(/^[^\p{L}\p{N}_-]+/u)?.[0].length ?? 0;
-  const trailing = raw.match(/[^\p{L}\p{N}_-]+$/u)?.[0].length ?? 0;
-  const tokenStart = matchIndex + leading;
-  const tokenEnd = Math.max(tokenStart, matchIndex + matchLength - trailing);
-
-  let start = 0;
-  for (const end of text.matchAll(SENTENCE_END)) {
-    if (end.index + end[0].length <= tokenStart) {
-      start = end.index + end[0].length;
-      continue;
-    }
-    if (end.index < tokenEnd) continue;
-    const sentence = text.slice(start, end.index);
-    if (end[0] === "?") {
-      return (
-        INTERROGATIVE_WORD.test(sentence) ||
+function isQuestionSentence(sentence: string, mark: string): boolean {
+  return mark === "?"
+    ? INTERROGATIVE_WORD.test(sentence) ||
         KO_CONFIRMATION_ENDING_WITH_Q.test(sentence.trim())
-      );
-    }
-    return isKoreanQuestionSentence(sentence);
-  }
-  return isKoreanQuestionSentence(text.slice(start));
+    : isKoreanQuestionSentence(sentence);
 }
 
 function firstAndLastLines(prompt: string): [string, string] {
@@ -638,15 +631,93 @@ export const DEACTIVATION_PHRASES: Record<string, string[]> = {
   pl: ["workflow zakończony", "workflow ukończony"],
 };
 
+/**
+ * Per language: words that end a mode, and words that may stand beside them.
+ * A message with any other word is a request of its own: "Stop the dev server",
+ * "취소 버튼 추가해줘".
+ */
+const STOP_WORDS: Record<string, [stop: string, beside: string]> = {
+  en: [
+    "stop|cancel|quit|abort|halt|exit|end|enough|turn off",
+    "please|ok|okay|no|now|just|and|it|this|that's|that|the|all|everything|here|right|work|working|workflow|mode|task|let's|can you|could you|will you|would you|you can|great|thanks",
+  ],
+  ko: [
+    "그만|취소|중단|중지|종료|멈춰|멈추자|스톱|스탑|여기까지|해제|꺼|끄자|끝내자|stop|cancel",
+    "이제|제발|일단|그냥|지금|바로|당장|여기서|작업|워크플로우|워크플로|모드|전부|모두|좋아|오케이|고마워|됐어|아니|하자|할게|하세요|하고|해|줘|주세요|줄래|두자|둬|요|을|를|은|는|만|좀|다|야|workflow|mode",
+  ],
+  ja: [
+    "やめて|やめよう|止めて|とめて|中止|キャンセル|ストップ|停止|終了|終わり",
+    "ワークフロー|モード|作業|もう|ここで|今すぐ|全部|して|しよう|ください|お願いします|を|は",
+  ],
+  zh: [
+    "停止|停下来|停下|停|取消|终止|中止|结束|退出|算了|到此为止",
+    "工作流|模式|任务|请|先|现在|马上|全部|吧|了|一下",
+  ],
+  es: [
+    "para|detente|detén|cancela|termina|basta|alto|stop",
+    "el|la|lo|por favor|ahora|flujo|de trabajo|esto|todo|aquí|ya|y|ok",
+  ],
+  fr: [
+    "arrête|arrêtez|annule|annulez|stop",
+    "le|la|ça|tout|maintenant|s'il te plaît|s'il vous plaît|flux|de travail|workflow|et|ici|ok",
+  ],
+  de: [
+    "stopp|stop|halt|abbrechen|brich|beende|beenden|aufhören|hör auf",
+    "den|das|es|ab|bitte|jetzt|sofort|alles|workflow|und|hier|ok",
+  ],
+  pt: [
+    "pare|para|cancele|cancela|encerre|chega|stop",
+    "o|isso|tudo|agora|por favor|fluxo|de trabalho|e|aqui|ok",
+  ],
+  ru: [
+    "стоп|остановись|останови|остановите|отмени|отмена|прекрати|хватит",
+    "воркфлоу|рабочий процесс|это|всё|все|сейчас|пожалуйста|и|здесь|ок",
+  ],
+  nl: [
+    "stop|stoppen|annuleer|beëindig",
+    "de|het|dit|workflow|nu|alles|alsjeblieft|en|hier|ermee|ok",
+  ],
+  pl: [
+    "stop|zatrzymaj|przestań|anuluj|zakończ|przerwij",
+    "workflow|to|teraz|wszystko|proszę|i|tutaj|się|ok",
+  ],
+};
+
+const WORKFLOW_NAMES = Object.values(TRIGGERS.workflows)
+  .flatMap(({ keywords }) => collectLangEntries(keywords))
+  .map(escapeRegex);
+
+const STOP_MESSAGES = Object.entries(STOP_WORDS).map(
+  ([language, [stop, beside]]) => {
+    const ends = [...(DEACTIVATION_PHRASES[language] ?? []), stop].join("|");
+    // Korean, Japanese and Chinese join particles and endings to the word.
+    const joined = ["ko", "ja", "zh"].includes(language);
+    const word = (words: string) =>
+      joined
+        ? `(?:${words})`
+        : `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`;
+    return {
+      ends: new RegExp(word(ends), "u"),
+      words: new RegExp(
+        `${word([ends, ...WORKFLOW_NAMES, beside].join("|"))}|[\\s,.!~、。…"'“”‘’]+`,
+        "gu",
+      ),
+    };
+  },
+);
+
+/**
+ * True when the whole message asks to end the workflow. All languages count,
+ * whatever the configured one is: users prompt in the language they think in.
+ */
 export function isDeactivationRequest(prompt: string): boolean {
-  // All languages merged, never gated by config language (same rationale as
-  // collectLangEntries): a user prompting in Korean must be able to say
-  // "워크플로우 완료" even when `language: en`. A phrase only matches a prompt
-  // actually written in that language, so merging cannot misfire.
-  const phrases = Object.values(DEACTIVATION_PHRASES).flat();
-  const normalized = normalizeForMatching(prompt);
-  return phrases.some((phrase) =>
-    normalized.includes(normalizeForMatching(phrase)),
+  if (prompt.length > MATCH_LIMIT) return false;
+  let text = normalizeForMatching(prompt);
+  // "workflow done?" asks, but "can you stop?" and "그만해줄래?" do not.
+  if (/^\s*(?:can|could|will|would) you |줄래/.test(text))
+    text = text.replaceAll("?", " ");
+  return STOP_MESSAGES.some(
+    ({ ends, words }) => ends.test(text) && text.replace(words, "") === "",
   );
 }
 
@@ -676,6 +747,63 @@ export function buildWorkflowContext(workflow: string): string {
     `Read and follow \`.agents/workflows/${workflow}.md\` step by step.`,
     `IMPORTANT: Start the workflow IMMEDIATELY. Do not ask for confirmation.`,
   ].join("\n");
+}
+
+interface CalledWorkflow {
+  workflow: string;
+  name: string;
+  index: number;
+}
+
+/** The workflow that a prompt calls by its name. */
+export function calledWorkflow(prompt: string): CalledWorkflow | undefined {
+  // Code blocks, inline code and pasted system-echo blocks are no user intent.
+  // NFKC normalization collapses fullwidth Latin.
+  const cleaned = normalizeForMatching(
+    stripSystemEchoes(stripCodeBlocks(prompt)),
+  );
+  if (shouldSkipAllWorkflows(cleaned) || isAnalyticalQuestion(cleaned)) return;
+
+  // The position limit must reflect the user's ACTUAL prompt: stripping quoted
+  // and code spans shrinks the text and pulls names toward the front.
+  const origPrompt = normalizeForMatching(prompt);
+
+  // The longest name wins, then the earliest one.
+  let called: CalledWorkflow | undefined;
+  for (const [workflow, { keywords }] of Object.entries(TRIGGERS.workflows)) {
+    for (const name of collectLangEntries(keywords)) {
+      for (const match of cleaned.matchAll(
+        new RegExp(compileKeyword(name), "gi"),
+      )) {
+        const start = match.index;
+        const found = origPrompt.indexOf(match[0], start);
+        const index = found >= 0 ? found : start;
+        if (isPastedContent(index)) break;
+        const { before, after, mark } = sentenceOf(
+          cleaned,
+          start,
+          start + match[0].length,
+        );
+        if (
+          // `ralph:verify`, `ralph.md`, `workflows/ralph` name an artifact.
+          isTechnicalReference(cleaned, start, match[0]) ||
+          isInformationalContext(cleaned, start, INFORMATIONAL_PATTERNS) ||
+          isQuestionSentence(before + match[0] + after, mark) ||
+          !callsWorkflow(workflow, before, after)
+        ) {
+          continue;
+        }
+        if (
+          !called ||
+          name.length > called.name.length ||
+          (name.length === called.name.length && index < called.index)
+        ) {
+          called = { workflow, name, index };
+        }
+      }
+    }
+  }
+  return called;
 }
 
 // ── Pure handler (canonical ABI) ─────────────────────────────
@@ -732,58 +860,18 @@ export async function run(
     return null;
   }
 
-  // Guard 2: Strip code blocks, inline code, and pasted system-echo blocks
-  // before scanning for names. NFKC normalization collapses fullwidth Latin.
-  const cleaned = normalizeForMatching(
-    stripSystemEchoes(stripCodeBlocks(prompt)),
-  );
-  if (shouldSkipAllWorkflows(cleaned) || isAnalyticalQuestion(cleaned)) {
-    return null;
-  }
-
-  // The position limit must reflect the user's ACTUAL prompt: stripping quoted
-  // and code spans shrinks the text and pulls names toward the front.
-  const origPrompt = normalizeForMatching(prompt);
-
-  // The longest name wins, then the earliest one.
-  let winner:
-    | { workflow: string; name: string; matchText: string; index: number }
-    | undefined;
-  for (const [workflow, { keywords }] of Object.entries(TRIGGERS.workflows)) {
-    for (const name of collectLangEntries(keywords)) {
-      const match = compileKeyword(name).exec(cleaned);
-      if (!match) continue;
-      const origIndex = origPrompt.indexOf(match[0]);
-      const index = origIndex >= 0 ? origIndex : match.index;
-      if (
-        // `ralph:verify`, `ralph.md`, `workflows/ralph` name an artifact.
-        isTechnicalReference(cleaned, match.index, match[0]) ||
-        isInformationalContext(cleaned, match.index, INFORMATIONAL_PATTERNS) ||
-        isPastedContent(index) ||
-        isInsideInterrogativeSentence(cleaned, match.index, match[0].length)
-      ) {
-        continue;
-      }
-      if (
-        !winner ||
-        name.length > winner.name.length ||
-        (name.length === winner.name.length && index < winner.index)
-      ) {
-        winner = { workflow, name, matchText: match[0], index };
-      }
-    }
-  }
-  if (!winner) return null;
+  const called = calledWorkflow(prompt);
+  if (!called) return null;
 
   // Activate the L1 session first so its sid can be recorded in the
   // persistent-mode state file (the Stop hook emits gate events under it).
-  const { workflow, matchText } = winner;
+  const { workflow, name } = called;
   const omaSid = await activateL1WorkflowSession(
     projectDir,
     workflow,
     vendor,
     sessionId,
-    { source: "user-explicit", matchedKeyword: matchText },
+    { source: "user-explicit", matchedKeyword: name },
   );
   activateMode(projectDir, workflow, sessionId, omaSid);
 

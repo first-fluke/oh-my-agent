@@ -91,17 +91,23 @@ describe("keyword-detector", () => {
       expect(patterns).toHaveLength(3);
     });
 
-    it("should use hyphen-rejecting boundaries for ASCII keywords", () => {
-      const keywords = { "*": ["debug"], en: ["fix bug"] };
-      const patterns = buildPatterns(keywords);
-      // (?:^|[^\w-]) ... (?:$|[^\w-]) — rejects hyphen as token edge
-      expect(patterns[0]?.source).toContain("[^\\w-]");
+    it("matches exactly the keyword, without its neighbours", () => {
+      const [workMode] = buildPatterns({ "*": ["work mode"] });
+      expect(workMode?.exec("이 버그 work mode로 고쳐줘")).toMatchObject({
+        0: "work mode",
+        index: 5,
+      });
     });
 
     it("should not use word boundaries for non-ASCII (CJK) keywords", () => {
-      const keywords = { ko: ["디버그"] };
-      const patterns = buildPatterns(keywords);
-      expect(patterns[0]?.source).not.toContain("[^\\w-]");
+      const [debug] = buildPatterns({ ko: ["디버그"] });
+      expect(debug?.test("재디버그해줘")).toBe(true);
+    });
+
+    it("keeps the boundary where a mixed keyword begins with ASCII", () => {
+      const [workMode] = buildPatterns({ ko: ["work 모드"] });
+      expect(workMode?.test("work 모드로 해줘")).toBe(true);
+      expect(workMode?.test("network 모드로 바꿔줘")).toBe(false);
     });
 
     it("rejects hyphen-suffixed false positives (code-review-bot)", () => {
@@ -764,11 +770,10 @@ describe("keyword-detector", () => {
     // run the workflow — but the word-boundary patterns treat ':', '.', '/'
     // as boundaries, so `ralph:verify` and `ralph.md` matched like prose.
 
-    // Realistic match[0] shapes produced by buildPatterns boundaries: one
-    // non-word char captured on each side of the keyword.
+    const [ralph] = buildPatterns({ "*": ["ralph"] });
+
     function findMatch(text: string): { index: number; matchText: string } {
-      const pattern = /(?:^|[^\w-])ralph(?:$|[^\w-])/i;
-      const m = pattern.exec(text);
+      const m = ralph?.exec(text);
       if (!m) throw new Error(`no ralph match in: ${text}`);
       return { index: m.index, matchText: m[0] };
     }
@@ -828,14 +833,13 @@ describe("keyword-detector", () => {
       );
 
       const secondIdx = prompt.indexOf("ralph:verify");
-      expect(isTechnicalReference(prompt, secondIdx - 1, " ralph:")).toBe(true);
+      expect(isTechnicalReference(prompt, secondIdx, "ralph")).toBe(true);
     });
 
     it("hyphenated tokens never match at the pattern level (ralph-state)", () => {
       // The word-boundary regex excludes '-' so `ralph-state-*.json` cannot
       // match at all — no RC3 needed for hyphen compounds.
-      const pattern = /(?:^|[^\w-])ralph(?:$|[^\w-])/i;
-      expect(pattern.test("rm .agents/state/ralph-state-5666c801.json")).toBe(
+      expect(ralph?.test("rm .agents/state/ralph-state-5666c801.json")).toBe(
         false,
       );
     });
@@ -934,19 +938,76 @@ describe("keyword-detector", () => {
       expect(isDeactivationRequest("WORKFLOW DONE")).toBe(true);
     });
 
-    it("should match phrases within longer messages", () => {
-      expect(
-        isDeactivationRequest("모든 작업이 끝났으니 워크플로우 완료"),
-      ).toBe(true);
-      expect(isDeactivationRequest("I think we're done. workflow done.")).toBe(
-        true,
-      );
+    it("ends the workflow for the words people stop with", () => {
+      const missed = [
+        "stop",
+        "STOP!!",
+        "please stop",
+        "stop, cancel the workflow",
+        "cancel it",
+        "that's enough",
+        "stop ultrawork",
+        "exit work mode",
+        "could you stop please?",
+        "workflow done, thanks",
+        "그만",
+        "그만해",
+        "그만해 취소",
+        "이제 그만하자",
+        "취소",
+        "중단해줘",
+        "여기서 멈춰",
+        "ultrawork 꺼줘",
+        "work 모드 종료해줘",
+        "그만해줄래?",
+        "좋아, 워크플로우 완료",
+        "やめて",
+        "ワークフローを終了して",
+        "停止",
+        "取消工作流",
+        "cancela el flujo",
+        "arrête tout",
+        "beende den workflow",
+        "cancele o fluxo",
+        "останови это",
+        "stop ermee",
+        "zatrzymaj to",
+      ].filter((prompt) => !isDeactivationRequest(prompt));
+      expect(missed).toEqual([]);
     });
 
-    it("should not match unrelated prompts", () => {
-      expect(isDeactivationRequest("run the workflow")).toBe(false);
-      expect(isDeactivationRequest("워크플로우 실행")).toBe(false);
-      expect(isDeactivationRequest("hello world")).toBe(false);
+    it("leaves the workflow on when the message asks for something else", () => {
+      const ended = [
+        "run the workflow",
+        "워크플로우 실행",
+        "hello world",
+        "Stop the dev server",
+        "stop the server and commit",
+        "Add a stop button",
+        "cancel the subscription endpoint",
+        "When the approval workflow completes, send a mail",
+        "The workflow completed successfully",
+        "Is the workflow done?",
+        "don't stop",
+        "never stop until tests pass",
+        "finish the workflow",
+        "취소 버튼 추가해줘",
+        "개발 서버를 멈춰줘",
+        "워크플로우 완료 화면을 추가해줘",
+        "멈추지 마",
+        "이거 취소하지 마",
+        "알림 꺼줘",
+        "이제 작업 끝까지 다 해줘",
+        "停止ボタンを追加して",
+        "不要停",
+        "取消按钮不工作",
+        "no pares",
+        "nicht aufhören",
+        "",
+        "ultrawork",
+        `stop ${"stop ".repeat(50)}`,
+      ].filter((prompt) => isDeactivationRequest(prompt));
+      expect(ended).toEqual([]);
     });
 
     it("detects every language's phrases regardless of config language", () => {
@@ -1684,8 +1745,15 @@ memory was written by Serena into its internal store.
         ),
       ).toEqual({
         ultrawork: [true, "ultrawork", "ulw"],
-        work: [true, "work mode", "work workflow"],
-        "oma-mode": [true, "oma-mode"],
+        work: [
+          true,
+          "work mode",
+          "work workflow",
+          "work 모드",
+          "work모드",
+          "work 워크플로우",
+        ],
+        "oma-mode": [true, "oma-mode", "oma mode", "oma 모드", "oma모드"],
       });
     });
 
@@ -1709,9 +1777,10 @@ memory was written by Serena into its internal store.
 
   describe("M14 — persistent-bank distinctiveness", () => {
     // Upstream removed every everyday-word trigger from persistent workflows:
-    // work fires only on "work mode"/"work workflow". collectLangEntries merges all language banks, so a bare
-    // Latin-script word like "continue" or "work" would match ordinary
-    // prompts in any language — assert no persistent bank reintroduces one.
+    // work fires only on "work mode"/"work workflow". collectLangEntries
+    // merges all language banks, so a bare Latin-script word like "continue"
+    // or "work" would match ordinary prompts in any language — assert no
+    // persistent bank reintroduces one.
     let liveTriggers: {
       workflows: Record<
         string,

@@ -218,7 +218,7 @@ Zasoby te są odroczone do czasu spełnienia ich indywidualnych warunków wyzwal
 Umiejętność trafia do kontekstu jedną z trzech ścieżek. Żadna z nich sama nie uruchamia workflowu ani nie upoważnia do delegowania.
 
 1. **Natywne wykrywanie przez hosta.** Runtime'y obsługujące umiejętności wyświetlają zainstalowane umiejętności, a model odczytuje ten SKILL.md, który pasuje do żądanego wyniku. Większość pokazuje `name` i `description` każdej umiejętności. Codex CLI (od 0.176.0) domyślnie pomija opisy; `omit_skill_descriptions = false` w sekcji `[features]` pliku `~/.codex/config.toml` je przywraca.
-2. **Podpowiedź słów kluczowych OMA.** Tam, gdzie OMA instaluje swój hook promptu, `skill-injector` dopasowuje prompt do wielojęzycznych słów kluczowych z `.agents/hooks/core/triggers.json` i dodaje doradczą notatkę `[OMA SKILLS DETECTED: ...]` z maksymalnie trzema ścieżkami SKILL.md. Dla promptu „Zbuduj formularz logowania z Tailwind CSS” pasuje tylko słowo kluczowe `tailwind`, więc notatka sugeruje `oma-frontend`.
+2. **Podpowiedź słów kluczowych OMA.** Tam, gdzie OMA instaluje swój hook promptu, `skill-injector` dopasowuje prompt do wielojęzycznych słów kluczowych z `.agents/hooks/core/triggers.json` i dodaje doradczą notatkę `[OMA SKILLS DETECTED: ...]` z maksymalnie trzema ścieżkami SKILL.md. Dla promptu „Build a login form with Tailwind CSS” pasują słowa kluczowe `login form`, `with tailwind` i `css`, więc notatka sugeruje `oma-frontend`.
 3. **Jawne wywołanie.** Workflow slash, taki jak `/plan`, `/review` lub `/debug`, albo podanie nazwy umiejętności w prompcie.
 
 ### Własność według wyniku {#ownership-by-outcome}
@@ -260,10 +260,9 @@ Wszystkie te zachowania wynikają z `.agents/hooks/core/skill-injector.ts`.
 | Objaw | Przyczyna | Co zrobić |
 |---------|-------|------------|
 | W ogóle brak notatki `[OMA SKILLS DETECTED]` | Prompt zaczyna się od `/`, w sesji aktywny jest [trwały workflow](../getting-started/glossary.md#persistent-workflow) albo wiadomość jest przekazaną wiadomością agenta | To oczekiwane: kontekstem zarządza workflow. Jeśli potrzebujesz umiejętności, podaj jej nazwę |
-| W notatce brakuje oczekiwanej umiejętności | Wyświetlane są tylko 3 najlepsze dopasowania (10 punktów za każde dopasowane słowo kluczowe) | Użyj bardziej konkretnego terminu albo podaj nazwę umiejętności |
+| W notatce brakuje oczekiwanej umiejętności | Wyświetlane są tylko 3 najlepsze dopasowania (10 punktów za każde dopasowane słowo kluczowe; słowo wewnątrz dłuższego dopasowania się nie liczy) | Użyj bardziej konkretnego terminu albo podaj nazwę umiejętności |
 | Umiejętność zasugerowana wcześniej nie jest sugerowana ponownie | Ścieżka SKILL.md jest sugerowana raz na sesję; wpis w `.agents/state/skill-sessions.json` wygasa po godzinie bez nowych sugestii | Wcześniejsza sugestia nadal obowiązuje |
 | Słowo kluczowe jest ignorowane | Tekst w blokach kodu, backtickach lub podwójnych cudzysłowach jest usuwany przed dopasowaniem | Użyj terminu w zwykłym tekście |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar lub oma-skill-creation nigdy nie są sugerowane | Te umiejętności nie mają słów kluczowych w `triggers.json` | Użyj `/docs` lub `/explain` albo podaj nazwę umiejętności; wykrywanie przez hosta nadal widzi ich opisy |
 | Podpowiedź wskazuje niezwiązaną umiejętność | Dopasowanie opiera się na słowach kluczowych i ma charakter doradczy | Opisz oczekiwany wynik; notatka poleca modelowi kierować się własnym osądem |
 
 ---

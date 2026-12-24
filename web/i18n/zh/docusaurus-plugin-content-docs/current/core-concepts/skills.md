@@ -218,7 +218,7 @@ flowchart TD
 有三条路径会把技能带入上下文。它们本身都不会启动工作流，也不会授权委派。
 
 1. **宿主原生发现。** 支持技能的运行时会列出已安装的技能，模型读取与所需结果匹配的 SKILL.md。大多数运行时会列出每个技能的 `name` 和 `description`。Codex CLI（0.176.0 及更高版本）默认不列出描述；在 `~/.codex/config.toml` 的 `[features]` 下设置 `omit_skill_descriptions = false` 即可恢复。
-2. **OMA 关键词提示。** 在 OMA 安装了提示钩子的地方，`skill-injector` 会将提示与 `.agents/hooks/core/triggers.json` 中的多语言关键词进行匹配，并添加一条建议性的 `[OMA SKILLS DETECTED: ...]` 注释，最多列出三个 SKILL.md 路径。对于“使用 Tailwind CSS 构建登录表单”（Build a login form with Tailwind CSS），只有 `tailwind` 关键词匹配，因此该注释会建议 `oma-frontend`。
+2. **OMA 关键词提示。** 在 OMA 安装了提示钩子的地方，`skill-injector` 会将提示与 `.agents/hooks/core/triggers.json` 中的多语言关键词进行匹配，并添加一条建议性的 `[OMA SKILLS DETECTED: ...]` 注释，最多列出三个 SKILL.md 路径。对于“Build a login form with Tailwind CSS”，关键词 `login form`、`with tailwind` 和 `css` 匹配，因此该注释会建议 `oma-frontend`。
 3. **显式调用。** 使用 `/plan`、`/review` 或 `/debug` 等斜杠工作流，或在提示中点名该技能。
 
 ### 按结果确定归属 {#ownership-by-outcome}
@@ -260,10 +260,9 @@ flowchart TD
 | 现象 | 原因 | 处理方式 |
 |------|------|---------|
 | 完全没有 `[OMA SKILLS DETECTED]` 注释 | 提示以 `/` 开头，会话中有活跃的[持久化工作流](../getting-started/glossary.md#persistent-workflow)，或该消息是转发的智能体消息 | 属于预期行为：上下文由工作流负责。如有需要，请点名技能 |
-| 注释中缺少预期的技能 | 只列出前 3 个匹配项（每个匹配关键词计 10 分） | 使用更具体的术语，或点名技能 |
+| 注释中缺少预期的技能 | 只列出前 3 个匹配项（每个匹配关键词计 10 分；包含在更长匹配中的关键词不计分） | 使用更具体的术语，或点名技能 |
 | 之前建议过的技能不再被建议 | 每个 SKILL.md 路径在每个会话中只建议一次；`.agents/state/skill-sessions.json` 中的记录在一小时内没有新建议后过期 | 之前的建议仍然适用 |
 | 某个关键词被忽略 | 匹配前会移除代码块、反引号或双引号内的文本 | 用普通文本提及该术语 |
-| oma-academic-writing、oma-docs、oma-explanation、oma-scholar 或 oma-skill-creation 从未被建议 | 这些技能在 `triggers.json` 中没有关键词 | 使用 `/docs` 或 `/explain`，或点名技能；宿主发现仍能看到它们的描述 |
 | 提示中出现无关的技能 | 匹配基于关键词，仅供参考 | 说明你想要的结果；该注释会提醒模型自行判断 |
 
 ---

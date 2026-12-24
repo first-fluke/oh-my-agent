@@ -60,7 +60,7 @@ Przegląd planu korzysta z autoryzacji już udzielonej dla zadania. Agenci pytaj
 
 Workflowy trwałe działają do czasu ukończenia wszystkich zadań. Utrzymują stan w `.agents/state/`, a hook Stop odsyła agenta do pracy, gdy próbuje on zatrzymać się zbyt wcześnie.
 
-Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash commandzie workflowu (`/ultrawork` albo formie z przestrzenią nazw, np. `/oma:ultrawork`) lub własnej nazwie workflowu w zwykłym tekście (lista `explicit` w `triggers.json`: „oma-mode”, „ultrawork”/„ulw”, „work mode”/„work workflow”). Hook słów kluczowych nie otwiera workflowu na podstawie żadnego innego zdania.
+Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash commandzie workflowu (`/ultrawork` albo formie z przestrzenią nazw, np. `/oma:ultrawork`) lub zdaniu, które wywołuje workflow jego własną nazwą: „oma-mode”, „ultrawork”/„ulw”, „work mode”/„work workflow” (także „work 모드”, „oma 모드”). Zdanie, które tylko wspomina nazwę („Add a work mode toggle”, „Delete the oma-mode state file”), niczego nie uruchamia, podobnie jak każde inne zdanie.
 
 ### /oma-mode {#oma-mode}
 
@@ -71,7 +71,7 @@ Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash comman
 **Słowa kluczowe wyzwalające:**
 | Język | Słowa kluczowe |
 |----------|----------|
-| Jawne (trwałe) | "oma-mode" |
+| Jawne (trwałe) | "oma-mode", "oma mode", "oma 모드" |
 
 **Kroki:**
 1. **Krok 1, odczytaj cel:** Ustal oczekiwany wynik, każdy jawny wybór lub limit oraz warunek zakończenia, zapisany jako kryteria ukończenia, z których każde zawiera weryfikację możliwą do wykonania przez sędziego (wskazaną przez Ciebie kontrolę, a w przeciwnym razie kontrole wyprowadzone z opisanego zachowania). Kryteria są ustalane przed uruchomieniem pierwszej trasy.
@@ -94,7 +94,7 @@ Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash comman
 **Słowa kluczowe wyzwalające:**
 | Język | Słowa kluczowe |
 |----------|----------|
-| Jawne (trwałe) | "work mode", "work workflow" |
+| Jawne (trwałe) | "work mode", "work workflow", "work 모드", "work 워크플로우" |
 
 Samo słowo „work” nie jest wyzwalaczem — to zwykłe słownictwo („Does this work on Windows?”). „step by step” i jego tłumaczenia również nie uruchamiają tego workflowu.
 
@@ -459,7 +459,7 @@ Umiejętność `security-audit` od Cloudflare to opcjonalny silnik, używany w j
 |--------|--------|-----------|
 | **Czym są** | Wiedza agenta (co agent wie) | Procesy orkiestracji (jak agenci współpracują) |
 | **Lokalizacja** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Aktywacja** | Host dopasowuje nazwę umiejętności, a większość hostów także opis; skill injector może dodać podpowiedzi | Komenda slash. `oma-mode`, `ultrawork` i `work` uruchamiają się też, gdy prompt wymienia nazwę trybu |
+| **Aktywacja** | Host dopasowuje nazwę umiejętności, a większość hostów także opis; skill injector może dodać podpowiedzi | Komenda slash. `oma-mode`, `ultrawork` i `work` uruchamiają się też, gdy zdanie wywołuje tryb po nazwie |
 | **Zakres** | Wykonanie w jednej domenie | Wielokrokowe, często wieloagentowe |
 | **Przykłady** | „Zbuduj komponent React” | „Zaplanuj funkcję -> zbuduj -> przejrzyj -> zatwierdź” |
 
@@ -471,8 +471,8 @@ Umiejętność `security-audit` od Cloudflare to opcjonalny silnik, używany w j
 
 oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem każdej wiadomości użytkownika. Ustawienia dostawcy rejestrują jeden wpis `<hookDir>/oma-hook.sh --vendor <v> --event <e>`, który kieruje do `oma hook run`, gdzie łańcuch handlerów działa w procesie. Łańcuch składa się z:
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, wbudowane w plik binarny `oma`): tabela `workflows` kieruje słowami kluczowymi wyłącznie do `oma-mode`, `ultrawork` i `work`, i to tylko po jawnej nazwie każdego trybu. Podpowiedzi słów kluczowych umiejętności znajdują się w tym samym pliku i pozostają bez zmian.
-2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): logika TypeScript skanująca wejście użytkownika względem tych jawnych nazw i wstrzykująca kontekst aktywacji workflowu.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, wbudowane w plik binarny `oma`): tabela `workflows` kieruje słowami kluczowymi wyłącznie do `oma-mode`, `ultrawork` i `work`, i to tylko po jawnej nazwie każdego trybu. Podpowiedzi słów kluczowych umiejętności znajdują się w tym samym pliku.
+2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): logika TypeScript szukająca tych nazw w wejściu użytkownika i wstrzykująca kontekst aktywacji workflowu. Obok niej `workflow-call.ts` odróżnia wywołanie trybu od samej wzmianki o jego nazwie.
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): działa przy `Stop` i egzekwuje wykonywanie workflowu trwałego: dopóki plik stanu jest aktywny, odsyła agenta do pracy.
 
 ### Przepływ wykrywania {#detection-flow}
@@ -482,8 +482,8 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 3. Hook oczyszcza wejście (usuwa bloki kodu, ciągi w cudzysłowach i wklejone bloki echo systemu), a następnie skanuje listy słów kluczowych `workflows` w `.agents/hooks/core/triggers.json`. Listy te zawierają wyłącznie jawne nazwy `oma-mode`, `ultrawork` i `work`.
 4. Jeśli znaleziono dopasowanie, sprawdź, czy wejście pasuje do wzorców informacyjnych
 5. Jeśli jest informacyjne (np. „what is ultrawork?”), odfiltruj je (workflow nie zostaje wyzwolony)
-6. Jeśli pasuje jawna nazwa, wstrzyknij `[OMA WORKFLOW: {workflow-name}]` i poleć agentowi natychmiast rozpocząć ten workflow. Gdy pasuje kilka jawnych nazw, wygrywa najdłuższe słowo kluczowe, a następnie to, które występuje wcześniej
-7. To samo jawne dopasowanie zapisuje plik stanu trybu trwałego. Wymienienie trybu w krótkim pytaniu nadal go uruchamia (`ultrawork로 해줄래?`). Pytanie o sam tryb (`What is ultrawork?`) go nie uruchamia
+6. Jeśli zdanie wywołuje tryb („use ultrawork for this”, „work 모드로 고쳐줘”), wstrzyknij `[OMA WORKFLOW: {workflow-name}]` i poleć agentowi natychmiast rozpocząć ten workflow. Zdanie, które tylko wspomina nazwę („ultrawork is slow”, „Add a work mode toggle”), niczego nie wyzwala. Gdy wywołanych jest kilka nazw, wygrywa najdłuższa, a następnie ta, która występuje wcześniej
+7. To samo wywołanie zapisuje plik stanu trybu trwałego. Wymienienie trybu w krótkim pytaniu nadal go uruchamia (`ultrawork로 해줄래?`). Pytanie o sam tryb (`What is ultrawork?`) go nie uruchamia
 8. Agent odczytuje wstrzyknięty znacznik i ładuje odpowiadający plik workflowu z `.agents/workflows/`
 
 ### Konwencja sekcji językowych {#language-section-convention}
@@ -498,7 +498,7 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 
 Każda sekcja jest zawsze ładowana: użytkownicy piszą prompty w języku, w którym myślą, a ustawienie `language` w `.agents/oma-config.yaml` steruje wyłącznie językiem odpowiedzi. Słowo kluczowe zapisane w jednym języku może pasować tylko do promptu zawierającego to pismo, więc scalenie wszystkich sekcji nie może wyzwolić workflowu w niepowiązanych promptach.
 
-Granice słów zależą wyłącznie od samego słowa kluczowego, nigdy od `language`: słowa kluczowe ASCII dopasowują się tylko jako całe słowa (więc „work” nie pasuje do „network”, a „ulw” nie pasuje do dłuższego identyfikatora), natomiast słowa kluczowe zawierające tekst spoza ASCII dopasowują się jako podciągi, ponieważ partykuły w językach CJK doklejają się bezpośrednio do słowa („디버그해줘”).
+Granice słów zależą wyłącznie od samego słowa kluczowego, nigdy od `language`: słowa kluczowe ASCII dopasowują się tylko jako całe słowa (więc „work” nie pasuje do „network”, a „ulw” nie pasuje do dłuższego identyfikatora), natomiast słowa kluczowe zawierające tekst spoza ASCII dopasowują się jako podciągi, ponieważ partykuły w językach CJK doklejają się bezpośrednio do słowa („디버그해줘”). Jeśli takie słowo kluczowe zaczyna się od słowa ASCII, ta strona zachowuje granicę: „work 모드” nie zostanie znalezione w „network 모드”.
 
 ### Filtrowanie wzorców informacyjnych {#informational-pattern-filtering}
 
@@ -553,7 +553,7 @@ Bez kontraktu tryb trwały zachowuje się jak opisano wyżej — kontrakt jest o
 
 ### Dezaktywacja {#deactivation}
 
-Aby dezaktywować workflow trwały, użytkownik mówi „workflow done” (albo jego odpowiednik w skonfigurowanym języku). To:
+Aby dezaktywować workflow trwały, użytkownik wysyła wiadomość, która nie zawiera nic innego: „stop”, „cancel”, „workflow done” albo to samo w dowolnym obsługiwanym języku. „Stop the dev server” prosi o coś innego i pozostawia workflow aktywny. Dezaktywacja:
 1. Usuwa plik stanu z `.agents/state/`
 2. Pozwala sesji znów się zatrzymać
 3. Przywraca zwykłe działanie

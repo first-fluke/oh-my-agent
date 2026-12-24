@@ -218,7 +218,7 @@ oma install --preset marketing --yes
 
 워크플로우는 슬래시 커맨드로 시작합니다. 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 다국어 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.
 
-`/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이라고 말할 때까지 다시 작업으로 돌려보냅니다(메시지를 보낼 때마다 최대 5회). 평범한 문장으로 시작할 수 있는 워크플로우는 이들뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
+`/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이나 그냥 "그만"이라고 말할 때까지 다시 작업으로 돌려보냅니다(메시지를 보낼 때마다 최대 5회). 평범한 문장으로 시작할 수 있는 워크플로우는 이들뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
 
 **아직 재지 않았습니다.** oma가 순수 Claude Code보다 나은 결과를 내는지는 아직 알 수 없습니다. [프롬프트 하나로 돌려 본 시험](../benchmarks/README.md)은 oma가 어떻게 작동하고 비용이 얼마나 드는지를 보여 줍니다. oma로 만든 빌드 네 번은 각각 $4.04~$8.19, 순수 Claude Code로 만든 한 번은 $2.37이 들었습니다. 이 정도 횟수로는 도구의 순위를 매길 수 없습니다.
 
@@ -342,7 +342,7 @@ oma install --preset marketing --yes
 
 | Hook | 하는 일 | 끄는 방법 / 한도 |
 |---|---|---|
-| 키워드 시작 | 평범한 요청이 `/oma-mode`, `/work`, `/ultrawork`를 이름으로 부르면 그 워크플로우를 시작합니다 | 질문, 붙여 넣은 텍스트, 코드 블록은 건너뜀 |
+| 키워드 시작 | 평범한 요청이 `/oma-mode`, `/work`, `/ultrawork`를 이름으로 부르면 그 워크플로우를 시작합니다 | 질문, 이름을 언급만 하는 문장, 붙여 넣은 텍스트, 코드 블록은 건너뜀 |
 | 스킬 인젝터 | 프롬프트에 맞는 스킬을 에이전트에 알려 줍니다 | persistent workflow가 활성 상태인 동안 일시 중지 |
 | Stop 게이트 | persistent workflow를 다시 작업으로 돌려보냅니다(Orca 안이거나 서브에이전트가 아직 일하는 동안은 제외). `oma goal set --gate test`를 설정하면 그 스크립트가 25초 안에 0으로 종료될 때 종료를 허용합니다 | "workflow done"이라고 말하기. 메시지 없이 5번 차단돼도 풀림 |
 | 리팩터 가드 | 종료 시점에 500줄이 넘는 수정 파일을 `refactor-engineer`용으로 표시합니다 | 옵트인: `refactor_guard.enabled` |
@@ -593,7 +593,7 @@ agents:
 <details>
 <summary><strong>Stop hook이 계속 막아요. 어떻게 빠져나오나요?</strong></summary>
 
-"workflow done"(또는 "workflow complete" / "workflow finished", 지원하는 다른 언어의 같은 표현)이라고 말하거나 `.agents/state/<workflow>-state-<sid>.json`을 삭제하세요. 둘 다 하지 않아도 메시지 없이 5번 차단되면 저절로 풀리고, 워크플로우는 실패로 기록됩니다.
+"그만", "취소", "workflow done" 중 하나만 적어 보내거나(지원하는 다른 언어로도 됩니다) `.agents/state/<workflow>-state-<sid>.json`을 삭제하세요. 둘 다 하지 않아도 메시지 없이 5번 차단되면 저절로 풀리고, 워크플로우는 실패로 기록됩니다.
 
 </details>
 

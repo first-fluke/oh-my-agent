@@ -218,7 +218,7 @@ Diese Ressourcen bleiben zurückgestellt, bis ihre jeweiligen Auslöser zutreffe
 Drei Wege bringen einen Skill in den Kontext. Keiner davon startet für sich allein einen Workflow oder autorisiert eine Delegation.
 
 1. **Host-native Erkennung.** Laufzeiten mit Skill-Unterstützung listen die installierten Skills auf, und das Modell liest die SKILL.md, die zum angeforderten Ergebnis passt. Die meisten zeigen `name` und `description` jedes Skills. Codex CLI (ab 0.176.0) lässt die Beschreibungen standardmäßig weg; `omit_skill_descriptions = false` unter `[features]` in `~/.codex/config.toml` holt sie zurück.
-2. **OMA-Keyword-Hinweis.** Wo OMA seinen Prompt-Hook installiert, gleicht `skill-injector` den Prompt mit mehrsprachigen Keywords in `.agents/hooks/core/triggers.json` ab und fügt einen beratenden Hinweis `[OMA SKILLS DETECTED: ...]` mit bis zu drei SKILL.md-Pfaden hinzu. Bei "Build a login form with Tailwind CSS" passt nur das Keyword `tailwind`, daher schlägt der Hinweis `oma-frontend` vor.
+2. **OMA-Keyword-Hinweis.** Wo OMA seinen Prompt-Hook installiert, gleicht `skill-injector` den Prompt mit mehrsprachigen Keywords in `.agents/hooks/core/triggers.json` ab und fügt einen beratenden Hinweis `[OMA SKILLS DETECTED: ...]` mit bis zu drei SKILL.md-Pfaden hinzu. Bei "Build a login form with Tailwind CSS" passen die Keywords `login form`, `with tailwind` und `css`, daher schlägt der Hinweis `oma-frontend` vor.
 3. **Expliziter Aufruf.** Ein Slash-Workflow wie `/plan`, `/review` oder `/debug` oder die Nennung des Skills im Prompt.
 
 ### Zuständigkeit nach Ergebnis {#ownership-by-outcome}
@@ -260,10 +260,9 @@ Alle diese Verhaltensweisen stammen aus `.agents/hooks/core/skill-injector.ts`.
 | Symptom | Ursache | Vorgehen |
 |---------|-------|------------|
 | Überhaupt kein Hinweis `[OMA SKILLS DETECTED]` | Der Prompt beginnt mit `/`, für die Sitzung ist ein [persistenter Workflow](../getting-started/glossary.md#persistent-workflow) aktiv, oder die Nachricht ist eine weitergeleitete Agentennachricht | Erwartet: Der Workflow verantwortet den Kontext. Nennen Sie den Skill, wenn Sie ihn benötigen |
-| Ein erwarteter Skill fehlt im Hinweis | Nur die drei besten Treffer werden aufgeführt (10 Punkte pro passendem Keyword) | Einen spezifischeren Begriff verwenden oder den Skill nennen |
+| Ein erwarteter Skill fehlt im Hinweis | Nur die drei besten Treffer werden aufgeführt (10 Punkte pro passendem Keyword; eines innerhalb eines längeren passenden zählt nicht) | Einen spezifischeren Begriff verwenden oder den Skill nennen |
 | Ein früher vorgeschlagener Skill wird nicht erneut vorgeschlagen | Ein SKILL.md-Pfad wird einmal pro Sitzung vorgeschlagen; der Eintrag in `.agents/state/skill-sessions.json` läuft nach einer Stunde ohne neue Vorschläge ab | Der frühere Vorschlag gilt weiterhin |
 | Ein Keyword wird ignoriert | Text in Code-Fences, Backticks oder doppelten Anführungszeichen wird vor dem Abgleich entfernt | Den Begriff im Fließtext erwähnen |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar oder oma-skill-creation wird nie vorgeschlagen | Diese Skills haben keine Keywords in `triggers.json` | `/docs` oder `/explain` verwenden oder den Skill nennen; die Host-Erkennung sieht ihre Beschreibungen weiterhin |
 | Der Hinweis nennt einen unpassenden Skill | Der Abgleich ist keyword-basiert und nur beratend | Das gewünschte Ergebnis nennen; der Hinweis weist das Modell an, nach eigenem Urteil zu handeln |
 
 ---

@@ -363,7 +363,7 @@ Las fuentes de los handlers son la SSOT en `.agents/hooks/core/` y se ejecutan e
 **`keyword-detector.ts`**: handler puro (`run(input, ctx): HandlerResult | null`) para la detección de palabras clave. Lógica:
 1. Sanitiza la entrada (elimina bloques de código, cadenas entrecomilladas y bloques de eco del sistema pegados).
 2. Analiza la entrada limpia contra `keywords` de activación.
-3. Comprueba patrones informativos en una ventana de 60 caracteres alrededor de cada coincidencia.
+3. Comprueba patrones informativos en una ventana de 60 caracteres alrededor de cada coincidencia y si la frase llama al flujo (`workflow-call.ts`).
 4. Aplica el guard de refuerzo (suprime el evento si el mismo flujo de trabajo se activó 2 o más veces en 60 s).
 5. Devuelve un resultado `context` que inyecta `[OMA WORKFLOW: ...]`.
 

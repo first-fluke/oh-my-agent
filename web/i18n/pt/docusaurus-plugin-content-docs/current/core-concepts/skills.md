@@ -218,7 +218,7 @@ Esses recursos ficam adiados até que o gatilho de cada um se aplique. A dificul
 Três caminhos levam uma skill ao contexto. Nenhum deles, por si só, inicia um workflow ou autoriza delegação.
 
 1. **Descoberta nativa do host.** Runtimes com suporte a skills listam as skills instaladas, e o modelo lê o SKILL.md que corresponde ao resultado solicitado. A maioria mostra o `name` e a `description` de cada skill. O Codex CLI (0.176.0 ou mais recente) omite as descrições por padrão; `omit_skill_descriptions = false` em `[features]` no `~/.codex/config.toml` as traz de volta.
-2. **Dica de palavra-chave do OMA.** Onde o OMA instala seu hook de prompt, o `skill-injector` compara o prompt com palavras-chave multilíngues em `.agents/hooks/core/triggers.json` e adiciona uma nota consultiva `[OMA SKILLS DETECTED: ...]` listando até três caminhos de SKILL.md. Para "Build a login form with Tailwind CSS", só a palavra-chave `tailwind` corresponde, então a nota sugere `oma-frontend`.
+2. **Dica de palavra-chave do OMA.** Onde o OMA instala seu hook de prompt, o `skill-injector` compara o prompt com palavras-chave multilíngues em `.agents/hooks/core/triggers.json` e adiciona uma nota consultiva `[OMA SKILLS DETECTED: ...]` listando até três caminhos de SKILL.md. Para "Build a login form with Tailwind CSS", as palavras-chave `login form`, `with tailwind` e `css` correspondem, então a nota sugere `oma-frontend`.
 3. **Invocação explícita.** Um workflow de barra como `/plan`, `/review` ou `/debug`, ou o nome da skill no prompt.
 
 ### Responsabilidade por resultado
@@ -260,10 +260,9 @@ Todos esses comportamentos vêm de `.agents/hooks/core/skill-injector.ts`.
 | Sintoma | Causa | O que fazer |
 |---------|-------|------------|
 | Nenhuma nota `[OMA SKILLS DETECTED]` | O prompt começa com `/`, há um [workflow persistente](../getting-started/glossary.md#persistent-workflow) ativo na sessão ou a mensagem é uma mensagem de agente retransmitida | Esperado: o workflow controla o contexto. Cite a skill pelo nome se precisar dela |
-| Uma skill esperada não aparece na nota | Apenas as 3 melhores correspondências são listadas (10 pontos por palavra-chave correspondente) | Use um termo mais específico ou cite a skill pelo nome |
+| Uma skill esperada não aparece na nota | Apenas as 3 melhores correspondências são listadas (10 pontos por palavra-chave correspondente; uma que está dentro de outra mais longa não conta) | Use um termo mais específico ou cite a skill pelo nome |
 | Uma skill sugerida antes não é sugerida de novo | Um caminho de SKILL.md é sugerido uma vez por sessão; o registro em `.agents/state/skill-sessions.json` expira após uma hora sem novas sugestões | A sugestão anterior continua valendo |
 | Uma palavra-chave é ignorada | Texto dentro de blocos de código, crases ou aspas duplas é removido antes da correspondência | Mencione o termo em texto simples |
-| oma-academic-writing, oma-docs, oma-explanation, oma-scholar ou oma-skill-creation nunca são sugeridas | Essas skills não têm palavras-chave em `triggers.json` | Use `/docs` ou `/explain`, ou cite a skill pelo nome; a descoberta do host continua vendo suas descrições |
 | A dica cita uma skill não relacionada | A correspondência é baseada em palavras-chave e consultiva | Declare o resultado desejado; a nota orienta o modelo a usar seu próprio julgamento |
 
 ---

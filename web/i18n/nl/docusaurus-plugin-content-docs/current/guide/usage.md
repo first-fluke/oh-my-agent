@@ -65,7 +65,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Wat gebeurt er:**
 
 1. Dit verzoek omvat frontend-, backend- en mobilewerk. De hostagent kan die scope gebruiken om een coördinatieaanpak voor te stellen.
-2. De keyword-detection-hook start geen workflow vanuit deze zin: hij activeert alleen `oma-mode`, `ultrawork` of `work`, en alleen wanneer de prompt de modus bij naam noemt. Hij classificeert het verzoek niet als multi-domein. Gebruik een expliciet commando om de gewenste workflow te kiezen.
+2. De keyword-detection-hook start geen workflow vanuit deze zin: hij activeert alleen `oma-mode`, `ultrawork` of `work`, en alleen wanneer een zin de modus bij naam aanroept. Hij classificeert het verzoek niet als multi-domein. Gebruik een expliciet commando om de gewenste workflow te kiezen.
 
 **Met `/work` (stap voor stap met gebruikerscontrole):**
 
@@ -266,16 +266,17 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 
 ## Voorbeelden van autodetectie
 
-De keyword-hook start alleen de persistente modi, en alleen wanneer de prompt de modus bij naam noemt. Andere workflows starten via hun slash-commando.
+De keyword-hook start alleen de persistente modi, en alleen wanneer een zin de modus bij naam aanroept. Andere workflows starten via hun slash-commando.
 
 | Je typt | Gedetecteerde workflow | Taal |
 |----------|------------------|----------|
 | "ultrawork this refactor" | `/ultrawork` | Engels |
 | "ulw로 고쳐줘" | `/ultrawork` | Koreaans |
 | "Switch to work mode for this refactor." | `/work` | Engels |
-| "work workflow로 진행해줘" | `/work` | Koreaans |
+| "work 모드로 고쳐줘" | `/work` | Koreaans |
+| "OMA mode: fix the login bug" | `/oma-mode` | Engels |
 
-Zinnen zoals "plan the authentication feature", "fix the login bug", "do everything in parallel" en "don't stop until it's done" starten geen workflow.
+Zinnen zoals "plan the authentication feature", "fix the login bug", "do everything in parallel" en "don't stop until it's done" starten geen workflow. Een zin die de naam alleen noemt, zoals "Add a work mode toggle" of "Delete the oma-mode state file", doet dat ook niet.
 
 **Informatieve vragen worden gefilterd:**
 
@@ -404,8 +405,8 @@ Veelvoorkomende problemen staan hieronder. Zie [Probleemoplossing](./troubleshoo
 | CLI niet gevonden bij spawnen | Geselecteerde AI-CLI is niet geïnstalleerd of staat niet op `PATH` | Draai `which <selected-cli>` (bijvoorbeeld `claude`, `codex`, `agy`, `qwen` of `kiro-cli`), open een nieuwe shell of installeer volgens de installatiegids |
 | Agenten produceren conflicterende code | Geen werkruimte-isolatie | Gebruik aparte werkruimtes: `-w ./apps/api`, `-w ./apps/web` |
 | QA-rapport heeft 50+ issues | Normaal bij een eerste review van grote codebases | Richt je eerst op CRITICAL en HIGH. Documenteer MEDIUM/LOW voor latere sprints |
-| Een persistente modus start terwijl je alleen de naam noemde | De prompt noemt `oma-mode`, `ultrawork` of `work mode` buiten een vraag of codeblok | Zeg "workflow done" om de modus vrij te geven. Meld false triggers ter verbetering |
-| Persistente workflow stopt niet | Statusbestand bestaat nog | Zeg "workflow done" in de chat, of verwijder het statusbestand handmatig uit `.agents/state/` |
+| Een persistente modus start terwijl je alleen de naam noemde | De zin leest als een aanroep, bijvoorbeeld omdat hij met `ultrawork` begint | Zeg "stop" om de modus vrij te geven. Meld false triggers ter verbetering |
+| Persistente workflow stopt niet | Statusbestand bestaat nog | Stuur "stop" of "workflow done" als apart bericht, of verwijder het statusbestand handmatig uit `.agents/state/` |
 | Agent is geblokkeerd op HIGH-clarification | Requirements zijn te ambigue | Geef de gevraagde antwoorden en voer daarna opnieuw uit |
 | MCP-tools werken niet | Serena is niet geconfigureerd of draait niet | Voer `oma doctor` uit om de MCP-configuratie te controleren |
 | Agent overschrijdt uitvoeringsbudget | Taak is te complex voor één run | Deel de taak op, gebruik een workflow met expliciete taakgrenzen of retry met een smallere acceptatie-omschrijving |
