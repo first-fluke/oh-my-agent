@@ -15,7 +15,7 @@ Cross-skill entry point: `oma-debug` hands production-failure evidence to this p
 
 ## 2. Minimum Required Attributes (MRA)
 
-Every span, log record, and metric data point MUST carry the attributes below before reaching production. Missing attributes break the narrowing flow at the step that depends on them.
+Every span, log record, and metric data point MUST carry the attributes below before reaching production. Missing attributes break the narrowing flow at the step that depends on them. Check them in CI, and in staging with the `debug` exporter of the Collector.
 
 Semconv stability tiers follow `resources/standards.md §3`. Attributes marked Stable are safe for production SLOs and alerting. Attributes marked Development must not be used as SLO inputs.
 
@@ -70,11 +70,11 @@ Every structured log record MUST carry these correlation keys. Without `trace_id
 | `request_id` | `x-request-id` header (injected at API gateway) | `req_7Kp2mNxQr` |
 | `tenant.id` | W3C Baggage propagation (if multi-tenant) | `tnt_A9cBx3` |
 
-`tenant.id` is required only for multi-tenant services. Propagate via W3C Baggage per `resources/standards.md §W3C Baggage`. Do NOT carry user email or session tokens in baggage (`resources/anti-patterns.md` §A).
+`tenant.id` is required only for multi-tenant services. Propagate via W3C Baggage per `resources/standards.md §W3C Baggage`. Do NOT carry user email or session tokens in baggage (`resources/boundaries/cross-application.md` §4).
 
 ### 2.4 Propagation requirement
 
-W3C `traceparent` MUST propagate through every HTTP and gRPC call between your own services; an external vendor gets it only when it is on the allowlist (`resources/boundaries/cross-application.md` §9). Stripping it silently is catalogued in `resources/anti-patterns.md` §F. Verify propagation at every service boundary by checking that `trace_id` is consistent across services in a single request's log stream.
+W3C `traceparent` MUST propagate through every HTTP and gRPC call between your own services; an external vendor gets it only when it is on the allowlist (`resources/boundaries/cross-application.md` §9). Verify propagation at every service boundary by checking that `trace_id` is consistent across services in a single request's log stream.
 
 ---
 
@@ -139,7 +139,7 @@ Classify the failing span's network layer using `span.kind` and span name patter
 | `span.kind` value | Layer | Typical next pivot |
 |---|---|---|
 | `SERVER` or `CLIENT` with HTTP attributes | L7 application | code.function.name |
-| `CLIENT` with `db.*` attributes | L7 DB call | traces.md DB patterns |
+| `CLIENT` with `db.*` attributes | L7 DB call | `signals/traces.md` §2 |
 | `PRODUCER`, `CONSUMER`, or `CLIENT` with `messaging.*` | L7 messaging | check DLQ |
 | eBPF-sourced span (OBI/Beyla, Pixie) | L4 transport | TCP retransmit metrics |
 | Envoy/Istio proxy span | mesh | layers/mesh.md |
@@ -179,7 +179,7 @@ Compare the incident start time to recent deployments of the suspected `service.
 | ≤ 2 hours before incident | Medium; check changelog for risky changes |
 | ≤ 24 hours before incident | Low; consider, but rule out other causes first |
 
-Release markers must be present as structured log events or metric annotations carrying `service.version`, `deployment.environment.name`, and the deployment SHA (propagated via `oma-scm`). Without release markers, this step is blind (`resources/anti-patterns.md` §E).
+Release markers must be present as structured log events or metric annotations carrying `service.version`, `deployment.environment.name`, and the deployment SHA (propagated via `oma-scm`). Without release markers, this step is blind (`resources/boundaries/release.md` §8).
 
 A pod that is killed for memory leaves no useful trace: do this step first, then compare heap profiles of the two versions (`signals/profiles.md`). Such a pod may never fail a request, so a success-rate gate passes the bad version: add a memory check to the canary (`boundaries/release.md`).
 

@@ -273,6 +273,8 @@ Backend
 
 Tier-1 only routes; Tier-2 owns sampling decisions. This prevents trace fragmentation across replicas.
 
+Never run a gateway tier with one replica: a restart or a slow backend then loses all telemetry. Use at least two, better three, and a PodDisruptionBudget, so that they are not evicted together.
+
 ---
 
 ## 7. Federated / Multi-Cluster

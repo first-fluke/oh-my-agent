@@ -1,5 +1,7 @@
 # oma-observability Design Document
 
+**2026-12-25:** The matrix of 112 cells and the file with the intent rules are gone: one table in `.agents/skills/oma-observability/SKILL.md` (§References) names the guide for each question. The rest of this record is the design as it was decided.
+
 > Observability & traceability meta-router across layers, boundaries, and signals.
 
 ## Overview

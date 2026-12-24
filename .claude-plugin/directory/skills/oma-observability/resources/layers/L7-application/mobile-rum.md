@@ -36,7 +36,7 @@ Offline queuing is the defining mobile-specific concern. Mobile networks are int
 | Constraint | Recommended value | Rationale |
 |------------|------------------|-----------|
 | Disk storage cap | 1–5 MB | Balance completeness vs. user storage impact |
-| Event TTL | 24–72 hours | Drop stale events before they mislead dashboards |
+| Event TTL | 24–72 hours | Drop stale events before the upload, so that an old crash does not look like a current incident; count the dropped events in a metric |
 | Duplicate suppression | Idempotency key per event | Retry on reconnect must not produce duplicates |
 | Backoff strategy | Exponential + jitter | Avoid thundering herd on reconnect |
 | Send trigger | Network reachability change + foreground transition | Align with OS connectivity APIs |
@@ -52,7 +52,6 @@ Offline queuing is the defining mobile-specific concern. Mobile networks are int
 Events queued to disk are **PII at rest on user devices**. Requirements:
 - Encrypt the queue using platform-native key storage: iOS Keychain, Android Keystore.
 - Apply the same field-level redaction to queued events as to events sent immediately (mask email, card number, password fields before write, not before send).
-- Anti-pattern: unencrypted telemetry queue on device; see `../../anti-patterns.md §A`.
 
 ---
 
@@ -197,7 +196,7 @@ Database / Queue / External API
 
 **Implementation rules:**
 
-1. The mobile SDK intercepts outbound HTTP requests and injects `traceparent` (and optionally `tracestate`) automatically. Configure the propagator in SDK init, not at call sites.
+1. The mobile SDK intercepts outbound HTTP requests and injects `traceparent` (and optionally `tracestate`) automatically. Configure the propagator in SDK init, not at call sites, and check with a proxy (mitmproxy, Charles) that every call to your own API carries the header.
 2. The `traceparent` trace-flags carry the mobile sampling decision. Backend tail samplers MUST respect the `sampled` flag to avoid dropping traces that the mobile side intends to keep.
 3. The mobile span is `SpanKind.CLIENT`. The backend root span receiving the call is `SpanKind.SERVER`. This pairing is required by OTel span kind semantics.
 4. **Session span challenge:** A mobile user session may span minutes or hours with many backend requests. Each HTTP call starts a new child span under the session root span. Store the session root span context in memory (not disk) to avoid stale context on OS-kill and restart.

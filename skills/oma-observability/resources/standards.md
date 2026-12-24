@@ -44,7 +44,7 @@ Key constraints:
 
 W3C Trace Context defines the `traceparent` and `tracestate` HTTP headers that establish a distributed trace across service boundaries. Level 1 is the production-stable baseline. Check the Level 2 document's current maturity before depending on its additions.
 
-Mandatory propagation rule: every HTTP/gRPC call between your own services MUST forward `traceparent`; an external vendor gets it only when it is on the allowlist (`boundaries/cross-application.md` §9). Stripping it silently is an anti-pattern.
+Mandatory propagation rule: every HTTP/gRPC call between your own services MUST forward `traceparent`; an external vendor gets it only when it is on the allowlist (`boundaries/cross-application.md` §9). Behind a service that strips it, a new trace starts, and nobody can follow the request; assert the header in an integration test.
 
 Vendor header compatibility reference (informative; the full matrix is in `boundaries/cross-application.md`):
 - AWS X-Ray: `X-Amzn-Trace-Id`; bridge via the OTel X-Ray propagator
@@ -156,9 +156,9 @@ span.start_time <= span.end_time
 
 A parent span may end before an asynchronous child completes; the OTel Trace API explicitly allows children to continue after their parent ends. Parent/child interval containment is not a validity invariant or clock-drift detector. Investigate suspicious cross-host ordering using measured clock offsets and the actual synchronous/asynchronous operation semantics. See `resources/meta-observability.md` Section B and <https://opentelemetry.io/docs/specs/otel/trace/api/>.
 
-### Anti-pattern
+### Monitoring
 
-NTP drift left unmonitored is catalogued in `resources/anti-patterns.md` §H: waterfall charts appear causally wrong, leading engineers to chase phantom race conditions. Monitor node-level NTP offset alongside Collector health.
+Monitor the clock offset of every node (`resources/meta-observability.md` Section B). Without it, waterfall charts look causally wrong, and engineers chase race conditions that do not exist.
 
 ---
 

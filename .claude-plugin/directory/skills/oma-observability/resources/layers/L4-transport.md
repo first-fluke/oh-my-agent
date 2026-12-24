@@ -189,7 +189,8 @@ Behind a GCP external Application LB: more than 600 s.
 **WebSocket and gRPC streams**; full lifecycle coverage is deferred to L7 (`../standards.md`).
 Long-lived streams mitigate TIME_WAIT accumulation but introduce reconnection-storm risk on restart:
 a server restart without graceful drain makes every client reconnect at once, and the SYN burst looks
-like ordinary new connections. Count client reconnections and require exponential backoff with jitter.
+like ordinary new connections. Count client reconnections, alert when
+they jump, drain connections before a restart, and require exponential backoff with jitter.
 
 ---
 

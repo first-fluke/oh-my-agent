@@ -48,7 +48,7 @@ Assess whether a person can reasonably be identified, directly or indirectly, us
 | Tokenization | Vault lookup can link the token to the person | Yes | Payment token vaults, HSM-backed services |
 | Hashing (no salt, low entropy) | Enumeration/linkage can identify despite one-way hashing | Yes when reasonably identifiable | SHA-256 without salt on numeric IDs |
 
-**Decision rule.** Evaluate reasonable re-identification, linkage, and singling-out risks and record the assumptions. Treat the result as personal data if identification remains reasonably possible or the assessment is unresolved. A stable hash or deletion of a local lookup key does not by itself prove anonymity.
+**Decision rule.** Evaluate reasonable re-identification, linkage, and singling-out risks and record the assumptions. Treat the result as personal data if identification remains reasonably possible or the assessment is unresolved. A stable hash or deletion of a local lookup key does not by itself prove anonymity. When a data set changes class, update the records of processing activities (GDPR Art. 30).
 
 **Key separation.** Keep additional identifying information and keys separately with independent access controls. Art. 32 requires security measures appropriate to risk; it does not mandate a different geographic region. Select the storage/access boundary according to the threat model, residency policy, and applicable transfer requirements.
 
@@ -88,7 +88,7 @@ Baggage is especially dangerous: values propagate across service boundaries and 
 | Geolocation (precise) | Truncate to city or region | Generalization |
 | User-agent string | Keep major browser family only, or drop | Generalization / drop |
 | Query string | Drop or allowlist known safe params | Drop / allowlist |
-| Request body | Drop on error traces; never capture by default | Drop |
+| Request body | Drop on error traces; never capture by default. If one harmless field is needed, record only that field, in the SDK | Drop |
 
 ---
 
@@ -213,7 +213,7 @@ The `hash` action of the Collector's `attributes` processor uses SHA-256 **witho
 **Requirements for safe pseudonymization:**
 
 1. Apply salt using a vault-managed key (e.g., HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager).
-2. Store the key in an independently access-controlled vault separated from telemetry access. Geographic separation is an optional risk-based design choice, subject to residency and transfer requirements.
+2. Store the key in an independently access-controlled vault separated from telemetry access, with its own audit trail: whoever reaches both can name every person again. Geographic separation is an optional risk-based design choice, subject to residency and transfer requirements.
 3. Rotate the salt on a defined schedule (quarterly recommended); document rotation in the key management policy.
 4. Use HMAC-SHA256 with the salt, not bare SHA-256.
 5. Hash in one place. In the Collector (§6.3), only one service needs the key. Hash at the **SDK layer** instead when the raw ID must not even reach the Collector.

@@ -30,7 +30,7 @@ A WAF rule evaluation produces one of these actions on every request:
 | `log` (detect-only) | Rule matched; request still forwarded | Backend serves normally; signal only | `waf.action = "log"` |
 | `count` (vendor) | Rule matched; counter incremented; pass-through | Backend serves normally | `waf.action = "count"` |
 
-`log` / `count` modes are the safe deploy path for new rules; never promote a rule to `block` until its FP rate is verified at a target ratio (commonly < 0.1% of traffic) over a representative window.
+`log` / `count` modes are the safe deploy path for new rules; never promote a rule to `block` until its FP rate is verified at a target ratio (commonly < 0.1% of traffic) over at least 24 h. Make that a CI gate of the ruleset repository, so that a bypass leaves a trace.
 
 ---
 
@@ -90,6 +90,8 @@ When a WAF rule update over-blocks legitimate traffic, every affected request re
 4. waf.rule.set.version recorded a change at T0 (release marker).
 ```
 
+Alert when the block rate of one `waf.rule.id` rises more than 3σ above its rolling 24 h baseline, and show the actions next to the 5xx rate of the application. Emit a deployment event for every ruleset rollout (`waf.rule.set.version`, `waf.vendor`, full or canary): without it, the application gets rolled back instead of the ruleset.
+
 ### Required correlated artifacts
 
 | Artifact | Source | Purpose |
@@ -125,7 +127,7 @@ WAFs that consult external services (IP reputation, bot scoring, threat-intel AP
 | **Fail-open** | Allow the request; emit `waf.action = "allow"` + `waf.dependency.failed = true` | Brief security gap; legitimate users unaffected |
 | **Fail-closed** | Block the request; emit `waf.action = "block"` + `waf.dependency.failed = true` | Mass legitimate-user blocking when the dependency is down; full outage to your users |
 
-Both policies are valid choices, but the choice must be observable. Required signal:
+Both policies are valid choices, but the choice must be observable: document it per rule and show it on the WAF dashboard. Required signal:
 
 ```
 waf_dependency_failure_total{dependency="ip-reputation-api", policy="fail-open"} = N
@@ -190,7 +192,6 @@ Anti-pattern: a global rule set with no tenant scoping forces every customer ont
 Internal cross-references:
 - `../../standards.md`: stable semconv tiers (`http.*`, `client.*`, `service.*`) used as anchors for the `waf.*` extension
 - `../../incident-forensics.md`: 6-dim narrowing flow; WAF FP storms invert the order (release marker first)
-- `../../anti-patterns.md`: §F Security & Compliance (WAF entries)
 - `../../vendor-categories.md` category (e) SIEM / Enterprise Logs: WAF event routing as audit records
 - `../../signals/audit.md`: WAF block retention and integrity rules
 - `../../signals/privacy.md`: IP-address masking pipeline for `client.address`
