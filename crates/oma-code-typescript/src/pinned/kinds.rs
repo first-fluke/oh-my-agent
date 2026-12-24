@@ -67,6 +67,7 @@ impl Kind {
     pub const NAMED_TUPLE_MEMBER: Kind = Kind(203);
     pub const IMPORT_TYPE: Kind = Kind(206);
     pub const OBJECT_BINDING_PATTERN: Kind = Kind(207);
+    pub const ARRAY_BINDING_PATTERN: Kind = Kind(208);
     pub const BINDING_ELEMENT: Kind = Kind(209);
     pub const ARRAY_LITERAL_EXPRESSION: Kind = Kind(210);
     pub const OBJECT_LITERAL_EXPRESSION: Kind = Kind(211);
@@ -198,6 +199,7 @@ pub enum Part {
     TypeArguments,
     Condition,
     DotDotDotToken,
+    QuestionDotToken,
     Label,
     AsteriskToken,
 }
@@ -279,6 +281,7 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::Condition, 249) => 1,
         (Part::DotDotDotToken, 209 | 203 | 295) => 0,
         (Part::DotDotDotToken, 170) => 1,
+        (Part::QuestionDotToken, 212 | 213 | 214 | 216) => 1,
         (Part::Label, 253 | 252 | 257) => 0,
         (Part::AsteriskToken, 230) => 0,
         (Part::AsteriskToken, 263 | 175 | 219) => 1,

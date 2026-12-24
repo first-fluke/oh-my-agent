@@ -14,11 +14,13 @@ impl<'l> Look<'l, '_> {
     /// Several values can make the type of this node. Has the compiler to compare them?
     pub fn join(&mut self, node: Node<'l>) {
         let values = self.values(node);
-        let mut others = values.iter().filter(|value| !is_bare(**value));
-        let has_several = match node.kind() {
+        let others = values.iter().filter(|value| !is_bare(**value));
+        let has_several = match others.count() {
+            0 => false,
             // The other one is what the pattern takes.
-            Kind::BINDING_ELEMENT => others.next().is_some(),
-            _ => others.nth(1).is_some() && !values.iter().all(|value| is_constant(*value)),
+            _ if node.kind() == Kind::BINDING_ELEMENT => true,
+            1 if is_alone(node, values.len()) => false,
+            _ => !values.iter().all(|value| is_constant(*value)),
         };
         if has_several || is_spread_over(node) {
             self.go(Step::Joined, node);
@@ -63,6 +65,17 @@ impl<'l> Look<'l, '_> {
     pub fn joined(&mut self, node: Node<'l>) -> Reply<()> {
         self.seen.is_typed = true;
         let values = self.values(node);
+        let mut others = values.iter().filter(|value| !is_bare(**value));
+        if let (Some(only), None) = (others.next(), others.next())
+            && node.kind() != Kind::BINDING_ELEMENT
+            && !is_spread_over(node)
+        {
+            // `ok ? cart : null`: only when the cart is a union by itself the compiler can drop something.
+            let only = self.checker.type_at(self.file, *only)?;
+            if self.checker.with_members(only.as_slice())?.len() < 2 {
+                return Ok(());
+            }
+        }
         // All of them are asked at once.
         let types = values
             .iter()
@@ -189,6 +202,20 @@ fn is_spread_over(object: Node) -> bool {
     let mut behind = object.children().skip(1);
     object.kind() == Kind::OBJECT_LITERAL_EXPRESSION
         && behind.any(|one| one.kind() == Kind::SPREAD_ASSIGNMENT)
+}
+
+/// Can nothing else come out than the only one of so many values that has members? A block can also end without
+/// a value.
+fn is_alone(node: Node, count: usize) -> bool {
+    match node.kind() {
+        Kind::VARIABLE_DECLARATION | Kind::PROPERTY_DECLARATION => false,
+        Kind::BLOCK => {
+            let last = node.children().last();
+            let ends_with_it = last.is_some_and(|last| last.kind() == Kind::RETURN_STATEMENT);
+            ends_with_it && returned(node).len() == 1
+        }
+        _ => count == 1,
+    }
 }
 
 /// Has this value no members that something else could have, too? `null`, `1`, `[]`.

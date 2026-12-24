@@ -4,13 +4,14 @@ mod around;
 mod calls;
 mod forms;
 mod joined;
+mod picked;
 
 pub use forms::called;
 use forms::{findings, returned};
 
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
-use super::guards::{reference, way};
+use super::guards::{Test, reference};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
 use crate::graph::is_script;
@@ -42,6 +43,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             let name = node.child(Part::Name);
             let value = checker.shorthand_value(&file, node)?;
             look.tested(name, value.as_ref())?;
+            look.pick(name);
             look.leads(value, name, false)?;
         }
         Step::Module(_) => look.module(node, ALL)?,
@@ -78,6 +80,11 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Inside(_) => look.names(node),
         Step::Test(_) => look.test(node)?,
+        Step::Picked(_) => look.picked(node)?,
+        Step::Based(_) => {
+            look.choose(Choice::Here);
+            extended(node).for_each(|base| look.names(base));
+        }
         Step::Element(_) => {
             let type_ = checker.type_at(&file, node)?;
             match type_.filter(|type_| !type_.flags.has(types::ANY)) {
@@ -207,9 +214,6 @@ impl<'l> Look<'l, '_> {
                 self.names(left);
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
                 self.narrowed(left, &name.text(), symbol.as_slice())?;
-                if !is_single(symbol.as_slice()) {
-                    self.picked(left)?;
-                }
                 let symbol = self.target(symbol, name)?;
                 if is_by_index(symbol.as_ref()) {
                     self.choose(Choice::Here);
@@ -227,9 +231,6 @@ impl<'l> Look<'l, '_> {
                 let type_ = self.checker.type_at(self.file, pattern)?;
                 let found = self.checker.declared_in(type_, &name.text())?;
                 self.narrowed(taken_apart(pattern), &name.text(), &found)?;
-                if !is_single(&found) {
-                    self.picked(taken_apart(pattern))?;
-                }
                 self.meant_all(&found)?;
             }
             Role::Key(object) => {
@@ -298,32 +299,6 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    /// Goes on at everything in this file that says which part of a union a value is: the tests about it, and
-    /// what is assigned to it.
-    fn picked(&mut self, value: Node<'l>) -> Reply<()> {
-        let Some(way) = way(value) else {
-            return Ok(());
-        };
-        let type_ = self.checker.type_at(self.file, value)?;
-        if !type_.is_some_and(|type_| type_.flags.has(types::UNION)) {
-            return Ok(());
-        }
-        for test in self.file.guards().picking(&way, value.end() - 1) {
-            self.names(self.file.tree.node(test.node));
-        }
-        self.assigned(&way);
-        if value.kind() == Kind::IDENTIFIER {
-            // `const cart: Full | Empty = load();`
-            let symbol = self.checker.symbol_at(self.file, value.end() - 1)?;
-            for one in symbol.iter().flat_map(|symbol| &symbol.declarations) {
-                if one.file() == self.file.key {
-                    self.names(self.file.tree.node(one.index()).child(Part::Initializer));
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// A property can be declared by a key. That means something else in turn.
     fn meant(&mut self, symbol: Option<&Symbol>) -> Reply<()> {
         let declarations = symbol.map_or(&[][..], |symbol| &symbol.declarations);
@@ -373,8 +348,10 @@ impl<'l> Look<'l, '_> {
                 self.choose(Choice::Here);
                 self.names(left);
             }
+            self.pick(name.parent());
         } else {
             self.tested(name, symbol.as_ref())?;
+            self.pick(name);
         }
         self.leads(symbol, name, is_called)
     }
@@ -714,6 +691,7 @@ impl<'l> Look<'l, '_> {
         match node.kind() {
             Kind::IDENTIFIER | Kind::PRIVATE_IDENTIFIER => self.word(node),
             Kind::STRING_LITERAL | Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL => self.text(node),
+            Kind::ELEMENT_ACCESS_EXPRESSION => self.pick(node),
             Kind::THIS_KEYWORD | Kind::SUPER_KEYWORD => self.this(node),
             Kind::CALL_EXPRESSION | Kind::NEW_EXPRESSION | Kind::TAGGED_TEMPLATE_EXPRESSION => {
                 self.calling(node);
@@ -828,9 +806,12 @@ impl<'l> Look<'l, '_> {
         is_whole: bool,
     ) -> Reply<Vec<Node<'l>>> {
         let tests = self.file.guards().about(value, at.end() - 1);
-        let tests: Vec<_> = tests
-            .filter(|test| !is_whole || test.way == value)
-            .collect();
+        let tests = tests.filter(|test| !is_whole || test.way == value);
+        self.same(tests.collect(), variable)
+    }
+
+    /// Those of these tests that are about this variable.
+    fn same(&self, tests: Vec<&Test>, variable: Option<&Symbol>) -> Reply<Vec<Node<'l>>> {
         let node = |number| self.file.tree.node(number);
         // All of them are asked at once.
         let others = tests.iter().map(|test| self.variable(node(test.root)));
@@ -848,7 +829,12 @@ impl<'l> Look<'l, '_> {
 
     /// What declares this variable. Nothing for `this`.
     fn variable(&self, name: Node) -> Reply<Option<Symbol>> {
+        let outer = name.parent();
         match name.kind() {
+            // `({ cart } = shop)`
+            _ if outer.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT => {
+                self.checker.shorthand_value(self.file, outer)
+            }
             Kind::IDENTIFIER => self.checker.symbol_at(self.file, name.end() - 1),
             _ => Ok(None),
         }

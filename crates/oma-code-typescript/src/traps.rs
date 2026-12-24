@@ -279,6 +279,12 @@ fn references_behind_a_comparison() {
     check(include_str!("../traps/joined.txt"), false);
 }
 
+/// A value can be one part of a union, and what is assigned to it says which one.
+#[test]
+fn references_behind_a_part_of_a_union() {
+    check(include_str!("../traps/picked.txt"), false);
+}
+
 /// Where a type is missing the compiler expects nothing of an object, and does not say so.
 #[test]
 fn references_behind_an_expected_type() {

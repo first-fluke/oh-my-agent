@@ -26,9 +26,10 @@
 //! goes with everything. So the walk goes on at each such member that both types have (`compare.rs`). What a
 //! conditional type compares can be each type on the way, and these are known only at the end (`branch.rs`).
 //!
-//! Two things are beyond it. What other files add to a module or to everything shows only in a whole project. And
-//! a test like `isFull(cart.content)` can also say which part of a union the cart is, but the walk takes it only
-//! for one about the content.
+//! In the same way it picks a part of a union behind `cart.kind === FULL` and behind `cart = load()`, and when it
+//! does not know the other side, it names all parts and does not say so (`look/picked.rs`).
+//!
+//! One thing is beyond the walk: what other files add to a module or to everything shows only in a whole project.
 
 mod branch;
 mod compare;
@@ -168,6 +169,10 @@ enum Step {
     Inside(Handle),
     /// `shape instanceof Derived`, `isText(node)`: a test that can say more about a value.
     Test(Handle),
+    /// `cart` behind `cart.kind === "full"` or `cart = load()`: which part of a union is it there?
+    Picked(Handle),
+    /// What a type extends. Without that it lacks members.
+    Based(Handle),
     /// `<Cart />` as a value: every tag gives the same type.
     Element(Handle),
     /// `[cart, order]`: the compiler makes one type from several, and drops one that says nothing new.
@@ -194,6 +199,8 @@ impl Step {
             | Self::Told(at)
             | Self::Inside(at)
             | Self::Test(at)
+            | Self::Picked(at)
+            | Self::Based(at)
             | Self::Element(at)
             | Self::Joined(at)
             | Self::Branch(at) => at,

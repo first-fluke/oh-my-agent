@@ -88,7 +88,7 @@ fn check(text: &str) {
     let context = folder.context();
     let files = sources(&context);
     let places = files.iter().flat_map(|file| words(&context, file));
-    let cases = cases(&folder, folder.root(), places.collect());
+    let cases = cases(&folder, folder.root(), places.collect(), false);
     let wrong = wrong(&context, &cases) + &unlike(&cases, &marks);
     assert!(wrong.is_empty(), "{wrong}");
     context.finish();
@@ -120,6 +120,65 @@ fn everywhere_with_choices() {
 fn everywhere_with_comparisons() {
     check(include_str!("../../traps/compared.txt"));
     check(include_str!("../../traps/joined.txt"));
+}
+
+#[test]
+fn everywhere_with_a_part_of_a_union() {
+    check(include_str!("../../traps/picked.txt"));
+    each_alone(include_str!("../../traps/picked.txt"));
+}
+
+/// Asks for each marked use alone. The server has to say exactly what the marks say.
+fn each_alone(text: &str) {
+    let (folder, marks) = write(text);
+    let context = folder.context();
+    let mut wanted: BTreeMap<(&Line, &str), BTreeSet<&str>> = BTreeMap::new();
+    let mut declared = BTreeMap::new();
+    for (key, marks) in &marks {
+        let place = marks.is.clone().unwrap();
+        declared.insert((Location::Project(place.path), place.at), key.as_str());
+        for line in marks.lines("use") {
+            let name = key.rsplit('/').next().unwrap();
+            wanted.entry((line, name)).or_default().insert(key);
+        }
+    }
+    let places = sources(&context).into_iter();
+    let places = places.flat_map(|file| words(&context, &file));
+    let is_marked = |place: &Place| {
+        let text = context.read(&place.path).unwrap();
+        let line = text.line_range(place.at.line()).unwrap();
+        let name = name_at(&text, place.at).unwrap();
+        let is_code = !text.as_str()[line.start..name.start].contains("//");
+        let line = (place.path.clone(), place.at.line());
+        is_code && wanted.contains_key(&(&line, &text.as_str()[name]))
+    };
+    let places: Vec<_> = places.filter(is_marked).collect();
+    let cases: Vec<_> = std::thread::scope(|scope| {
+        let parts = places.chunks(places.len().div_ceil(4));
+        let parts = parts
+            .map(|places| scope.spawn(|| cases(&folder, folder.root(), places.to_vec(), true)));
+        let parts: Vec<_> = parts.collect();
+        let parts = parts.into_iter().map(|part| part.join().unwrap());
+        parts.flatten().collect()
+    });
+    let mut out = wrong(&context, &cases);
+    for case in &cases {
+        let line = (case.place.path.clone(), case.place.at.line());
+        // For the key in `({ total: sum } = shape)` the server knows only itself.
+        let is_key = |one: &Declaration| one.at == case.place.at;
+        let found = match case.theirs.iter().all(is_key) {
+            true => &case.mine,
+            false => &case.theirs,
+        };
+        let found = found.iter();
+        let found = found.map(|one| declared.get(&(one.path.clone(), one.at)).copied());
+        let found: BTreeSet<_> = found.map(|key| key.unwrap_or("nothing marked")).collect();
+        if found != wanted[&(&line, case.word.as_str())] {
+            write!(out, "{found:?}, unlike the marks: {case}").unwrap();
+        }
+    }
+    assert!(out.is_empty(), "{out}");
+    context.finish();
 }
 
 #[test]
@@ -278,7 +337,7 @@ fn random_places() {
             places.push(words.swap_remove(sample.below(words.len())));
         }
     }
-    let cases = cases(&folder, &root, places);
+    let cases = cases(&folder, &root, places, false);
     let count = |is: &dyn Fn(&Case) -> bool| cases.iter().filter(|case| is(case)).count();
     let same = count(&|case| case.mine == case.theirs && case.open.is_none());
     let whys = cases
