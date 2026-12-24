@@ -2,6 +2,7 @@
 
 - [DESIGN.md](DESIGN.md): the pre-registered study design (draft until the owner freezes it).
 - [cli-drift.md](cli-drift.md): OMA 20.10.3 → 27.6.1 drift report.
+- [results-r2.md](results-r2.md): the results of R2 next to the predictions of the design.
 
 ## Credential-free harness (stage 2a)
 
