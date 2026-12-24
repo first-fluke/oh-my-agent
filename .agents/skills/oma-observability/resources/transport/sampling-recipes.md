@@ -26,7 +26,7 @@ The production-standard recipe retains high-signal traces at 100% while keeping 
 2. **100% threshold retention**: traces meeting the configured trace-duration threshold, or carrying a span annotated for retention (Section 3), are kept
 3. **5-10% baseline**: probabilistic sampling also evaluates traces; it adds baseline retention alongside the other policies
 
-This requires the `tail_sampling` processor running in the **gateway tier only**, combined with a `loadbalancing` exporter upstream to ensure trace completeness via consistent hash by `trace_id`. See `collector-topology.md` Section 6.
+This requires the `tail_sampling` processor running in the **gateway tier only**, combined with a `load_balancing` exporter upstream to ensure trace completeness via consistent hash by `trace_id`. See `collector-topology.md` Section 6.
 
 ```yaml
 processors:
@@ -132,17 +132,17 @@ service:
     traces/enterprise:
       receivers: [routing]
       processors: [tail_sampling/enterprise]
-      exporters: [otlp/backend]
+      exporters: [otlp_grpc/backend]
 
     traces/pro:
       receivers: [routing]
       processors: [tail_sampling/pro]
-      exporters: [otlp/backend]
+      exporters: [otlp_grpc/backend]
 
     traces/free:
       receivers: [routing]
       processors: [tail_sampling/free]
-      exporters: [otlp/backend]
+      exporters: [otlp_grpc/backend]
 ```
 
 **Option B: `tail_sampling` with per-tier policies in a shared pipeline**
@@ -203,7 +203,7 @@ processors:
 | Decision wait too short | Spans from slow downstream services arrive after decision is made; those spans are dropped | Set `decision_wait` to exceed your p99 inter-service latency; typically 30-60s |
 | Sample-rate mismatch between gateway tiers | Tier-1 and Tier-2 each apply independent sampling; effective rate is multiplied (e.g., 50% × 20% = 10%) | Assign sampling responsibility to one tier only; the other tier passes all traffic through |
 | `routing_connector` used without a stability check | Components below stable may break on minor version upgrades of collector-contrib | Verify connector stability for the pinned version; use separate collector/exporter pipelines for isolation if necessary. `tail_sampling` `and` changes retention, not routing |
-| Missing `loadbalancing` exporter before tail sampler | Spans for the same trace land on different gateway replicas; sampler on each replica sees an incomplete trace and makes wrong decisions | Always deploy `loadbalancing` exporter (routing_key: traceID) in the tier upstream of `tail_sampling` |
+| Missing `load_balancing` exporter before tail sampler | Spans for the same trace land on different gateway replicas; sampler on each replica sees an incomplete trace and makes wrong decisions | Always deploy `load_balancing` exporter (routing_key: traceID) in the tier upstream of `tail_sampling` |
 
 ---
 

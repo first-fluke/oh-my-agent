@@ -39,7 +39,7 @@ Use cases: `feature_flag.evaluation`, `deployment.completed`, `order.placed`, `u
 
 ## 3. Systemd Journal Integration
 
-On most Linux cloud VMs, systemd-journald is the primary log sink. Map via `journaldreceiver` (alpha; confirm the current stability in the receiver README before depending on it).
+On most Linux cloud VMs, systemd-journald is the primary log sink. Map via the `journald` receiver (alpha; confirm the current stability in the receiver README before depending on it).
 
 ```yaml
 # otelcol-config.yaml
@@ -48,29 +48,31 @@ receivers:
     directory: /var/log/journal
     units: [kubelet.service, containerd.service]
     priority: info
+    convert_to_semantic_conventions: true   # fills body, severity, host.name, and process.pid
 processors:
-  resource:
-    attributes:
-      - { key: host.name, from_attribute: _HOSTNAME, action: upsert }
-      - { key: service.name, from_attribute: _SYSTEMD_UNIT, action: upsert }
+  transform/unit:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["service.name"], attributes["journald._SYSTEMD_UNIT"])
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: "otel-gateway.observability.svc:4317"
 service:
   pipelines:
     logs:
       receivers: [journald]
-      processors: [resource]
-      exporters: [otlp]
+      processors: [transform/unit]
+      exporters: [otlp_grpc]
 ```
 
 Source: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/journaldreceiver>
 
-**journald field mapping:** `MESSAGE` → `Body` · `PRIORITY` → `SeverityNumber` · `_HOSTNAME` → `Resource["host.name"]` · `_SYSTEMD_UNIT` → `Resource["service.name"]` · `_PID` → `Attributes["process.pid"]`
+**journald field mapping:** `MESSAGE` → `Body` · `PRIORITY` → `SeverityNumber` · `_HOSTNAME` → `Resource["host.name"]` · `_SYSTEMD_UNIT` → `Resource["service.name"]` · `_PID` → `Resource["process.pid"]`
 
 **Kubernetes log sources:**
-- kubelet → container stdout/stderr → runtime log files → `filelogreceiver` (`/var/log/pods/*/*/*.log`)
-- Kubernetes events → `k8seventsreceiver` (OTel Collector contrib)
+- kubelet → container stdout/stderr → runtime log files → `file_log` receiver (`/var/log/pods/*/*/*.log`; manifest in `../transport/collector-topology.md §2`)
+- Kubernetes events → `k8s_events` receiver (OTel Collector contrib)
 
 ---
 
@@ -94,7 +96,7 @@ Cross-ref `../vendor-categories.md` category (h) Log Pipeline / Collection.
 
 **EVERY log line from an instrumented service MUST carry `trace_id` + `span_id`.**
 
-Without them, log-trace join fails during incident forensics, adding 15–30 min to MTTR.
+Without them, log-trace join fails during incident forensics.
 
 **Injection mechanisms:**
 
@@ -143,17 +145,17 @@ Cross-ref `../meta-observability.md` (Section D: Retention Matrix) for unified p
 
 | Source | Collection | Notes |
 |---|---|---|
-| systemd-journald | `journaldreceiver` | Primary on Linux; all systemd units |
-| syslog (legacy) | `syslogreceiver` | Facilities: kern, daemon, auth |
+| systemd-journald | `journald` receiver | Primary on Linux; all systemd units |
+| syslog (legacy) | `syslog` receiver | Facilities: kern, daemon, auth |
 | kernel dmesg | journald (forwarded automatically) | OOM kills, NIC errors |
-| Linux auditd | `filelogreceiver` on `/var/log/audit/audit.log` | Route to the audit pipeline; cross-ref `audit.md §3 Audit Event Categories` |
+| Linux auditd | `file_log` receiver on `/var/log/audit/audit.log` | Route to the audit pipeline; cross-ref `audit.md §3 Audit Event Categories` |
 
 ---
 
 ## 9. References
 
 1. OTel log data model: <https://opentelemetry.io/docs/specs/otel/logs/data-model/>
-2. journaldreceiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/journaldreceiver>
+2. `journald` receiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/journaldreceiver>
 3. CNCF Fluentd migration guide: <https://www.cncf.io/blog/2025/10/01/fluentd-to-fluent-bit-a-migration-guide/>
 4. Fluent Bit docs: <https://docs.fluentbit.io>
 5. `../standards.md` · `../matrix.md` · `../incident-forensics.md` · `../meta-observability.md` · `../transport/sampling-recipes.md` · `../vendor-categories.md`

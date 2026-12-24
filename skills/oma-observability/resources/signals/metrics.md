@@ -7,7 +7,7 @@ Metrics are the "M" in MELT+P (Metrics, Events, Logs, Traces + Profiles).
 This file covers the metric decisions that are easy to get wrong in an OTel pipeline:
 - Instrument, temporality, and naming rules that affect aggregation
 - Which auto-instrumented metrics serve as SLI inputs, and the healthcheck rule
-- `hostmetrics` receiver for host-level collection
+- `host_metrics` receiver for host-level collection
 - Kubernetes metric sources
 - Cardinality and tenant-label rules (pointer)
 
@@ -51,7 +51,7 @@ Set the preference via environment variable:
 OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
 ```
 
-For delta OTLP input destined for a cumulative backend, use the Collector delta-to-cumulative processor; check the component ID that the deployed distribution and version accept. `prometheusreceiver` scrapes Prometheus input; it is not a delta OTLP conversion processor. Sources: <https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/> and <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/deltatocumulativeprocessor>.
+For delta OTLP input destined for a cumulative backend, use the Collector `delta_to_cumulative` processor (alpha). The `prometheus` receiver scrapes Prometheus input; it is not a delta OTLP conversion processor. Sources: <https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/> and <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/deltatocumulativeprocessor>.
 
 ### 2.5 Naming and Labels
 
@@ -93,17 +93,17 @@ A healthcheck that returns 200 without reflecting dependency health produces fal
 
 ---
 
-## 4. hostmetrics Receiver (OTel Collector)
+## 4. `host_metrics` Receiver (OTel Collector)
 
 Source: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/hostmetricsreceiver>
 
-The `hostmetrics` receiver collects host-level OS metrics without a separate agent. It runs inside the OTel Collector process and reads from OS interfaces. Deploy it in the DaemonSet agent tier (one Collector per node); see `../transport/collector-topology.md` for the two-tier topology.
+The `host_metrics` receiver collects host-level OS metrics without a separate agent. It runs inside the OTel Collector process and reads from OS interfaces. Deploy it in the DaemonSet agent tier (one Collector per node); see `../transport/collector-topology.md` for the two-tier topology.
 
 ```yaml
 receivers:
-  hostmetrics:
+  host_metrics:
     collection_interval: 30s
-    root_path: /hostfs    # required when running in a container; mount host /proc and /sys
+    root_path: /hostfs    # in a container: mount the host's / there (`../transport/collector-topology.md §2`)
     scrapers:
       cpu: {}
       memory: {}
@@ -129,7 +129,7 @@ receivers:
 
 Several metrics are disabled by default (utilization metrics in particular). Take exact metric names and defaults from the receiver's documentation for the deployed Collector version.
 
-Where the Collector cannot run on the host, Prometheus Node Exporter is the alternative: scrape it with `prometheusreceiver`. Its metric names differ from OTel semconv (`node_cpu_seconds_total` vs `system.cpu.time`), so dashboards are not portable between the two. Prefer `hostmetrics` for new deployments.
+Where the Collector cannot run on the host, Prometheus Node Exporter is the alternative: scrape it with the `prometheus` receiver. Its metric names differ from OTel semconv (`node_cpu_seconds_total` vs `system.cpu.time`), so dashboards are not portable between the two. Prefer `host_metrics` for new deployments.
 
 ---
 
@@ -137,13 +137,13 @@ Where the Collector cannot run on the host, Prometheus Node Exporter is the alte
 
 Three complementary sources cover cluster, node, pod, and container metrics:
 
-| Source | Scope | Collector component |
-|--------|-------|---------------------|
-| `kubeletstats` receiver | Pod and container metrics from kubelet API | `kubeletstatsreceiver` |
-| `k8scluster` receiver | Cluster-level state (node conditions, pod phases, deployment replicas) | `k8sclusterreceiver` |
-| Prometheus operator + ServiceMonitor CRD | Scrape application Prometheus endpoints declaratively | `prometheusreceiver` |
+| Collector receiver | Scope |
+|--------------------|-------|
+| `kubelet_stats` | Pod and container metrics from kubelet API |
+| `k8s_cluster` | Cluster-level state (node conditions, pod phases, deployment replicas) |
+| `prometheus`, with ServiceMonitor CRDs of the Prometheus operator | Scrape application Prometheus endpoints declaratively |
 
-`kubeletstats` belongs in the DaemonSet agent tier; `k8scluster` must run as a single instance, or it duplicates cluster-state metrics. Placement of each component is in `../transport/collector-topology.md`.
+`kubelet_stats` belongs in the DaemonSet agent tier; `k8s_cluster` must run as a single instance, or it duplicates cluster-state metrics. Placement of each component is in `../transport/collector-topology.md`.
 
 ---
 

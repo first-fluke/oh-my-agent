@@ -5,7 +5,8 @@
 1. **Extract flags** from the query string:
    - `--setup`, `--migrate`, `--investigate`, `--alert`, `--trace`, `--tune`, `--route`: force specific intent
    - `--strict`: require Stable semconv only; reject Development/Experimental attributes
-   - `--multi-tenant`, `--multi-cloud`: force boundary dimension to `multi-tenant`
+   - `--multi-tenant`: force boundary dimension to `multi-tenant`
+   - `--multi-cloud`: force boundary dimension to `cross-application`
    - `--layer=L3|L4|mesh|L7`: force specific layer focus
    - `--signal=metrics|logs|traces|profiles|cost|audit|privacy`: force signal focus
 2. **Detect intent signals** in the request; consult `resources/intent-rules.md` only when no flag is present and the intent is not obvious
@@ -48,7 +49,6 @@ Intent vocabulary:
 1. Based on (intent × layer × boundary × signal), identify relevant cells in `resources/matrix.md`
 2. Select one primary intent guide and only the relevant rows or sections for matching `PASS` or `PARTIAL` cells. These describe documentation coverage, not successful verification of the target system.
 3. Flag any N/A cells the user is asking about; redirect to an alternative dimension rather than producing a stub answer
-4. Record the active (layer, boundary, signal) triple for use in Step 6 output header
 
 ## Step 3: Route Dispatch
 
@@ -101,53 +101,18 @@ Load the one guide that matches the observed problem; do not load the transport 
 3. For setup, configuration changes, or label/cardinality design, use the relevant preview in `resources/meta-observability.md` and flag unbounded dimensions. For investigation or routing, load it only when pipeline health or cardinality is implicated
 4. If `--strict` flag is set → reject any semconv attribute in Development or Experimental stability tier; cite stable alternative
 5. If PII is involved → apply `resources/signals/privacy.md` redaction and sampling-aware baggage rules at collection, not only at storage
-6. If `--multi-tenant` or `--multi-cloud` → apply `resources/boundaries/multi-tenant.md` isolation rules; verify data residency is explicit
+6. If `--multi-tenant` → apply `resources/boundaries/multi-tenant.md` isolation rules. If `--multi-cloud` → apply `resources/boundaries/cross-application.md` §6. For both, verify data residency is explicit
 
 ## Step 6: Present
 
-Format output as:
+Answer in this order:
 
-```
-Intent: {intent}  Mode: {auto|flag}
-Layer:  {L3|L4|mesh|L7}    Boundary: {multi-tenant|cross-application|slo|release}    Signal: {metrics|logs|traces|profiles|cost|audit|privacy}
+1. The recommendation in two or three sentences, with the reason and the main risk. For an incident: the suspected cause and its evidence.
+2. The complete files or commands, ready to apply. If a vendor-owned skill or another OMA skill takes over from here, name it.
+3. How the user can see that it works: one command and the output to expect.
+4. What was not checked, and what is still open. Put the checklist items that apply into the user's words.
 
-Primary recommendation:
-  - {file:section} — {1-line rationale}
-
-Secondary considerations:
-  - {file:section} — {caveat or anti-pattern hit}
-
-Delegation target:
-  - {vendor-owned skill name, or /oma-search command}
-
-Checklist items to verify:
-  - [ ] {item from checklist.md}
-  - [ ] {item}
-```
-
-Example output for "setup OTel stack on k8s":
-
-```
-Intent: setup  Mode: auto
-Layer: L7 + mesh    Boundary: cross-application    Signal: metrics + logs + traces
-
-Primary recommendation:
-  - resources/transport/collector-topology.md §Two-tier hybrid — DaemonSet + Deployment gateway
-  - resources/vendor-categories.md §(a) OSS Full-Stack — Grafana LGTM+
-
-Secondary considerations:
-  - resources/transport/sampling-recipes.md §Tail-based — consistent routing via loadbalancing exporter
-  - resources/anti-patterns.md §C — avoid sidecar as default on k8s; use DaemonSet
-
-Delegation target:
-  - No single vendor skill (OSS self-host); use oma-tf-infra for Terraform + /oma-search for component docs
-
-Checklist items to verify:
-  - [ ] memory_limiter processor placed before batch processor in pipeline
-  - [ ] NTP synced on all nodes (< 100 ms drift)
-  - [ ] cardinality budget set per service before enabling high-cardinality labels
-  - [ ] Source support and plugin compatibility checked before selecting a migration path
-```
+Do not name files of this skill, its matrix, or its intents: they are notes for you, not an answer.
 
 ## On Error
 

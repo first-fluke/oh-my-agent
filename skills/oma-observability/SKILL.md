@@ -81,7 +81,7 @@ Load resources conditionally: start with the execution protocol and the one guid
 5. Follow the selected route in §Routes (Intent): route the vendor or category, tune transport, assess meta-observability, or localize the incident. Produce the setup, migration, tuning, alert, trace, or forensics guidance; write observability-as-code, config, or docs only when requested.
 6. When CNCF/vendor status is load-bearing, verify live state at `https://landscape.cncf.io`.
 7. Check pipeline health, clock skew, cardinality, retention, privacy, and audit concerns (Guardrails 3 and 6).
-8. Report the route, evidence, risks, and handoff references.
+8. Report the recommendation, evidence, risks, and handoffs in the order of `resources/execution-protocol.md` Step 6.
 
 ### Resource scope and effects
 Reads observability config, dashboards, alert rules, instrumentation, and the incident symptoms, logs, metrics, traces, and profiles the user supplies. Output is guidance by default; a requested change may modify observability config, dashboards, alert rules, and instrumentation docs. Network access covers vendor or CNCF status checks and telemetry backends when a check needs them. Vendor-specific implementation is routed to vendor-owned skills or external tools.

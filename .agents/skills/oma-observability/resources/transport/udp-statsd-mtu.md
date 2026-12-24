@@ -3,11 +3,11 @@
 ## 1. Scope
 
 This document covers StatsD metric payloads transported over UDP or Unix Domain Socket (UDS)
-into an OpenTelemetry Collector `statsdreceiver` or a DogStatsD agent. It does not address
+into the `statsd` receiver of an OpenTelemetry Collector or a DogStatsD agent. It does not address
 TCP or HTTP transports, or metrics emitted directly via OTLP.
 
 Sources:
-- OTel statsdreceiver: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/statsdreceiver
+- OTel `statsd` receiver: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/statsdreceiver
 - DogStatsD high-throughput: docs.datadoghq.com/developers/dogstatsd/high_throughput/
 - Prometheus statsd_exporter issue #35 (buffer sizing)
 
@@ -58,8 +58,8 @@ ping -D -s 1472 -c 3 <collector-host>
 ```
 
 Decrease `-s` in steps of 10 until you stop seeing "Frag needed" / "Message too long" errors.
-The largest passing value is your PMTU; set `max_packet_size` to that value minus 28 (IPv4)
-or 48 (IPv6) to leave room for IP and UDP headers.
+The largest passing value is already the UDP payload: use it as the buffer size of the client (Section 5).
+The path MTU is that value plus 28 (IPv4) or 48 (IPv6).
 
 ### 4.2 Wireshark Fragment Inspection
 
@@ -91,13 +91,13 @@ Most StatsD client libraries default to sending **one metric per datagram**, whi
 
 | Client library     | Batching config                          | Recommended buffer   |
 |--------------------|------------------------------------------|----------------------|
-| dogstatsd-go       | `WithMaxMessagesPerPayload(N)`           | 1472 (external UDP)  |
-| statsd (npm)       | `maxBufferSize: 1432`                    | 1432 (VPN/default)   |
-| statsd-client (py) | `maxudpsize=1432`                        | 1432                 |
+| datadog-go         | `WithMaxBytesPerPayload(1472)`           | 1472 (external UDP)  |
+| hot-shots (npm)    | `maxBufferSize: 1432`                    | 1432 (VPN/default)   |
+| statsd (PyPI)      | `maxudpsize=1432`, sent by a pipeline    | 1432                 |
 | Any UDS client     | Set buffer ≤ 8192                        | 8192                 |
 
 Rules:
-- For external UDP: keep buffered payload at or below the PMTU value found in section 4.1.
+- For external UDP: keep buffered payload at or below the value found in section 4.1.
 - For UDS (same-host): buffer up to 8192 bytes per send; larger values risk ENOBUFS under load.
 - Never exceed 65507 bytes (IPv4 UDP maximum); the kernel will return EMSGSIZE.
 
@@ -127,26 +127,27 @@ processors:
     check_interval: 1s
     limit_mib: 512
     spike_limit_mib: 128
-  batch:
-    send_batch_size: 8192
-    timeout: 10s
 
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: "otel-collector-tier2:4317"
     compression: gzip
+    sending_queue:
+      batch:
+        flush_timeout: 10s
+        min_size: 8192
 
 service:
   pipelines:
     metrics:
       receivers: [statsd]
-      processors: [memory_limiter, batch]
-      exporters: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc]
 ```
 
-**Bridge pattern**: `StatsD clients` → UDP/UDS → `OTel Collector statsdreceiver` → OTLP gRPC →
+**Bridge pattern**: `StatsD clients` → UDP/UDS → `statsd` receiver of the Collector → OTLP gRPC →
 downstream Collector or backend. This decouples metric ingestion from processing and allows the
-statsdreceiver to be scaled or replaced without changing client configuration.
+receiver to be scaled or replaced without changing client configuration.
 
 For UDS on Linux, set socket permissions to allow the application user:
 

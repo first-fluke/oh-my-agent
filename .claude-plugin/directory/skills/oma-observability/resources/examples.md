@@ -18,8 +18,8 @@
 
 1. Request: `/oma-observability "set up OTel stack on k8s"`. The intent classifies as `setup`.
 2. `vendor-categories.md §(a) OSS Full-Stack` selects **Grafana LGTM+** (Mimir, Loki, Tempo, Grafana) for a team already familiar with Grafana dashboards.
-3. `transport/collector-topology.md §2 Recommended Pattern: Two-Tier Hybrid` determines the deployment pattern: DaemonSet agent per node plus a Deployment gateway. The agent manifest is in that file; do not restate it.
-4. The gateway batches and exports. Loki, Tempo, and Mimir all accept OTLP or remote-write; no backend-specific log exporter is needed.
+3. `transport/collector-topology.md §2 Recommended Pattern: Two-Tier Hybrid` determines the deployment pattern: DaemonSet agent per node plus a Deployment gateway. The answer contains the agent manifest from that file in full.
+4. The gateway batches in its exporters. Loki, Tempo, and Mimir all accept OTLP or remote-write; no backend-specific log exporter is needed.
 
 ```yaml
 # Gateway — key fields only (OpenTelemetryCollector, mode: deployment)
@@ -31,16 +31,21 @@ spec:
       otlp: { protocols: { grpc: { endpoint: 0.0.0.0:4317 } } }
     processors:
       memory_limiter: { check_interval: 1s, limit_percentage: 75, spike_limit_percentage: 20 }
-      batch: {}
+      queue_batch: {}
     exporters:
-      otlphttp/tempo: { endpoint: http://tempo.observability.svc:4318 }
-      otlphttp/loki: { endpoint: http://loki.observability.svc:3100/otlp }
-      prometheusremotewrite: { endpoint: http://mimir.observability.svc:9009/api/v1/push }
+      otlp_http/tempo:
+        endpoint: http://tempo.observability.svc:4318
+        sending_queue: { batch: { flush_timeout: 5s, min_size: 8192 } }
+      otlp_http/loki:
+        endpoint: http://loki.observability.svc:3100/otlp
+        sending_queue: { batch: { flush_timeout: 5s, min_size: 8192 } }
+      prometheus_remote_write: { http: { endpoint: http://mimir.observability.svc:9009/api/v1/push } }
     service:
       pipelines:
-        traces: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlphttp/tempo] }
-        metrics: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [prometheusremotewrite] }
-        logs: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlphttp/loki] }
+        traces: { receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/tempo] }
+        # prometheus_remote_write cannot batch itself
+        metrics: { receivers: [otlp], processors: [memory_limiter, queue_batch], exporters: [prometheus_remote_write] }
+        logs: { receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/loki] }
 ```
 
 5. Collector config is committed to git and applied through the cluster's GitOps controller (`observability-as-code.md`).
@@ -51,7 +56,7 @@ spec:
    - [ ] Gateway has ≥ 2 replicas with a PodDisruptionBudget
    - [ ] Collector self-metrics scraped by an independent instance
 
-**Result shape:** the `execution-protocol.md` Step 6 block with the route, the two primary recommendations above, the checklist items, and an explicit list of checks that were proposed but not run.
+**Result shape:** LGTM+ behind agents and a gateway with the reason, the complete manifests, one query that shows the first trace, and the checks that were proposed but not run.
 
 ---
 
@@ -74,7 +79,7 @@ spec:
 # Fluent Bit DaemonSet — core pipeline (fluent-bit.conf)
 [INPUT]
     Name           tail
-    Path           /var/log/pods/*/*/*.log
+    Path           /var/log/containers/*.log
     Parser         cri
     Tag            kube.*
     Mem_Buf_Limit  5MB
