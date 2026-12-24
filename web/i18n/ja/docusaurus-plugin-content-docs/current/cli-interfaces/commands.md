@@ -1160,6 +1160,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 | `backend` | `.agents/skills/oma-backend/stack/stack.yaml`（`/stack-set` が生成）の `verify` コマンドによる構文検証、SQL インジェクションの疑いがある箇所の検索（Python は `uvx` 経由の ruff ルール `S608`、それ以外はテキストパターン）、テスト実行。このファイルがない場合はスキップ |
 | `frontend` | `.agents/skills/oma-frontend/stack/stack.yaml`（`angular-developer` スキルがインストールされていれば `.agents/skills/angular-developer/stack/stack.yaml`）の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は TypeScript コンパイル（`tsc --noEmit`）とフロントエンドテスト（`vitest`）。常に実行: インラインスタイル検出（`style={{`、警告のみ）、`any` 型使用（3 件超で失敗） |
 | `mobile` | `.agents/skills/oma-mobile/stack/stack.yaml` の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は Flutter/Dart 解析（`flutter analyze` または `dart analyze`）と Flutter テスト（`flutter test`） |
+| `engineer` | 変更が及ぶドメインごとに `backend`、`frontend`、`mobile` のチェックを実行します。対象はプランのタスクがスキル名（`oma-backend`, `oma-frontend`, `oma-mobile`）を挙げたドメインです。プランやその記載がない場合は、`oma stack detect` が示すパートのうち変更ファイルを含むものです。各チェックにはドメイン名が付き、変更ファイルのないドメインは省かれます |
 | `qa` | セッションの QA レポート（`.agents/results/result-qa-*.md`）がない場合、または判定（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）が書かれていない場合は失敗します |
 | `debug` | プロジェクト種別に応じて Python またはフロントエンドのテストを実行します。 |
 | `pm` | `.agents/results/plan-{sessionId}.json` の存在と有効な JSON を確認します。 |
@@ -1173,7 +1174,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 `stack.yaml` はワークスペースから読み込み、なければプロジェクトルートから読み込みます。そのコマンドは、その `.agents/` があるフォルダー、またはその下の `verify.cwd`（モノレポの一部分など）で実行されます。
 
-`refactor`、`db`、`docs`、`tf-infra`、`architecture` のチェックは、プランが書かれて以降にそのロールが変更した内容（コミット済みを含む）を対象とします。プランがない場合は未コミットの変更が対象です。他のタスクのスコープにあるファイルは、そのタスクに任せます。
+`engineer`、`refactor`、`db`、`docs`、`tf-infra`、`architecture` のチェックは、プランが書かれて以降にそのロールが変更した内容（コミット済みを含む）を対象とします。プランがない場合は未コミットの変更が対象です。他のタスクのスコープにあるファイルは、そのタスクに任せます。
 
 **出力形式:**
 各チェックは詳細メッセージ付きで `PASS`、`FAIL`、`WARN`、`SKIP` のいずれかを返します。失敗が 0 件の場合だけ全体結果は `ok: true` です。

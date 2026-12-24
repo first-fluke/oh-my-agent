@@ -4,16 +4,12 @@ import type { VerifyCheck, VerifyResult } from "../../types/index.js";
 import type { AgentType } from "./agent-types.js";
 import { createCheck } from "./check-utils.js";
 import {
-  checkAnyTypes,
-  checkFlutterAnalysis,
-  checkFlutterTests,
   checkFrontendTests,
   checkHardcodedSecrets,
-  checkInlineStyles,
   checkPythonTests,
   checkTodoComments,
-  checkTypeScript,
 } from "./codebase-checks.js";
+import { DOMAIN_CHECKS, engineerChecks } from "./domain-checks.js";
 import {
   checkDeclaredOutputs,
   checkPmPlan,
@@ -33,12 +29,6 @@ import {
   resolveVerifySelection,
   type VerifySelection,
 } from "./run-selection.js";
-import {
-  checkBackendRawSql,
-  checkBackendSyntax,
-  checkBackendTests,
-  findStackManifest,
-} from "./stack-checks.js";
 import { checkTestSmells } from "./test-smells.js";
 
 export type { AgentType } from "./agent-types.js";
@@ -60,56 +50,14 @@ async function runAgentChecks(
   const checks: VerifyCheck[] = [];
   const changes = () => taskChanges(workspace, agentType, selection);
   switch (agentType) {
-    case "backend": {
-      const stack = findStackManifest(workspace, "oma-backend");
-      if (!stack) {
-        checks.push(
-          createCheck(
-            "Backend Stack",
-            "skip",
-            "stack/stack.yaml not found — run /stack-set",
-          ),
-        );
-        break;
-      }
-      checks.push(checkBackendSyntax(stack.manifest, stack.dir));
-      checks.push(checkBackendRawSql(stack.manifest, workspace, stack.dir));
-      checks.push(checkBackendTests(stack.manifest, stack.dir));
+    case "backend":
+    case "frontend":
+    case "mobile":
+      checks.push(...DOMAIN_CHECKS[agentType](workspace));
       break;
-    }
-    case "frontend": {
-      // stack.yaml (written by /stack-set) declares the project's own
-      // type-check and test runners (e.g. `ng test` for Angular); without it,
-      // fall back to the built-in tsc + Vitest checks. /stack-set writes the
-      // Angular manifest under the optional external angular-developer skill
-      // when it is installed, so that location is read as a fallback.
-      const stack =
-        findStackManifest(workspace, "oma-frontend") ??
-        findStackManifest(workspace, "angular-developer");
-      if (stack) {
-        checks.push(checkBackendSyntax(stack.manifest, stack.dir));
-        checks.push(checkInlineStyles(workspace));
-        checks.push(checkAnyTypes(workspace));
-        checks.push(checkBackendTests(stack.manifest, stack.dir));
-      } else {
-        checks.push(checkTypeScript(workspace));
-        checks.push(checkInlineStyles(workspace));
-        checks.push(checkAnyTypes(workspace));
-        checks.push(checkFrontendTests(workspace));
-      }
+    case "engineer":
+      checks.push(...engineerChecks(workspace, selection, changes()));
       break;
-    }
-    case "mobile": {
-      const stack = findStackManifest(workspace, "oma-mobile");
-      if (stack) {
-        checks.push(checkBackendSyntax(stack.manifest, stack.dir));
-        checks.push(checkBackendTests(stack.manifest, stack.dir));
-      } else {
-        checks.push(checkFlutterAnalysis(workspace));
-        checks.push(checkFlutterTests(workspace));
-      }
-      break;
-    }
     case "qa":
       checks.push(checkQaReport(workspace, selection));
       break;

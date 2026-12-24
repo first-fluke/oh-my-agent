@@ -1168,6 +1168,7 @@ Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `om
 | `backend` | Walidacja składni, wyszukiwanie możliwych SQL injection (dla Pythona regułą `S608` programu ruff przez `uvx`, w innych przypadkach wzorcami tekstowymi) i testy, wszystko z poleceń `verify` w `.agents/skills/oma-backend/stack/stack.yaml` (zapisywanym przez `/stack-set`). Pomijane, gdy tego pliku brak |
 | `frontend` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-frontend/stack/stack.yaml` (lub `.agents/skills/angular-developer/stack/stack.yaml`, jeśli ta umiejętność jest zainstalowana); bez tego pliku kompilacja TypeScript (`tsc --noEmit`) i testy frontendu (`vitest`). Zawsze: wykrywanie stylów inline (`style={{`, tylko ostrzeżenie), użycie typu `any` (błąd powyżej 3) |
 | `mobile` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-mobile/stack/stack.yaml`; bez tego pliku analiza Flutter/Dart (`flutter analyze` lub `dart analyze`) i testy Flutter (`flutter test`) |
+| `engineer` | Sprawdzenia `backend`, `frontend` i `mobile` dla każdej domeny, której dotyka zmiana: domeny, których skille wymienia zadanie z planu (`oma-backend`, `oma-frontend`, `oma-mobile`), a bez planu lub takiej nazwy — części z `oma stack detect`, w których leżą zmienione pliki. Każde sprawdzenie podaje swoją domenę, a domena bez zmienionego pliku jest pomijana |
 | `qa` | Kończy się błędem, gdy sesja nie ma raportu QA (`.agents/results/result-qa-*.md`) albo raport nie podaje werdyktu (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Uruchamia testy Pythona lub frontendu na podstawie wykrytego typu projektu |
 | `pm` | Sprawdza, czy `.agents/results/plan-{sessionId}.json` istnieje i zawiera poprawny JSON |
@@ -1181,7 +1182,7 @@ Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `om
 
 `stack.yaml` jest czytany z workspace'u, a jeśli go tam nie ma, z katalogu głównego projektu. Jego polecenia działają w folderze zawierającym ten `.agents/` albo w `verify.cwd` poniżej niego, na przykład w jednej części monorepo.
 
-Sprawdzenia dla `refactor`, `db`, `docs`, `tf-infra` i `architecture` obejmują to, co ta rola zmieniła od napisania planu, łącznie z commitami, a bez planu to, co nie zostało zacommitowane. Pliki z zakresu innego zadania pozostają przy tym zadaniu.
+Sprawdzenia dla `engineer`, `refactor`, `db`, `docs`, `tf-infra` i `architecture` obejmują to, co ta rola zmieniła od napisania planu, łącznie z commitami, a bez planu to, co nie zostało zacommitowane. Pliki z zakresu innego zadania pozostają przy tym zadaniu.
 
 **Format wyjścia:**
 Każda kontrola zgłasza `PASS`, `FAIL`, `WARN` albo `SKIP` wraz ze szczegółowym komunikatem. Wynik ogólny ma `ok: true` tylko wtedy, gdy żadna kontrola nie zakończyła się błędem.

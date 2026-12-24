@@ -1,10 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { listedFiles } from "../../io/project-files.js";
-import {
-  IGNORED_DIRS,
-  LANGUAGE_MARKER_FILES,
-} from "../../io/project-languages.js";
+import { listedFiles } from "./project-files.js";
+import { IGNORED_DIRS, LANGUAGE_MARKER_FILES } from "./project-languages.js";
 
 export type StackDomain = "backend" | "frontend" | "mobile";
 

@@ -1165,6 +1165,7 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 | `backend` | Syntaxisvalidatie, zoeken naar mogelijke SQL-injectie (voor Python met ruff-regel `S608` via `uvx`, anders met tekstpatronen) en tests, allemaal via de `verify`-commando's in `.agents/skills/oma-backend/stack/stack.yaml` (geschreven door `/stack-set`). Overgeslagen als dat bestand ontbreekt |
 | `frontend` | Syntaxisvalidatie en tests via de `verify`-commando's in `.agents/skills/oma-frontend/stack/stack.yaml` (of `.agents/skills/angular-developer/stack/stack.yaml` als die skill geïnstalleerd is); zonder dat bestand TypeScript-compilatie (`tsc --noEmit`) en frontendtests (`vitest`). Altijd: detectie van inline styles (`style={{`, alleen waarschuwing), gebruik van type `any` (faalt bij > 3) |
 | `mobile` | Syntaxisvalidatie en tests via de `verify`-commando's in `.agents/skills/oma-mobile/stack/stack.yaml`; zonder dat bestand Flutter/Dart-analyse (`flutter analyze` of `dart analyze`) en Flutter-tests (`flutter test`) |
+| `engineer` | De checks van `backend`, `frontend` en `mobile` voor elk domein dat de wijziging raakt: de domeinen waarvan de geplande taak de skills noemt (`oma-backend`, `oma-frontend`, `oma-mobile`), of zonder plan of zo’n naam de delen uit `oma stack detect` met gewijzigde bestanden. Elke check noemt zijn domein, en een domein zonder gewijzigd bestand vervalt |
 | `qa` | Faalt als er voor de sessie geen QA-rapport (`.agents/results/result-qa-*.md`) is of als het geen oordeel noemt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Voert Python- of frontendtests uit op basis van het gedetecteerde projecttype |
 | `pm` | Valideert dat `.agents/results/plan-{sessionId}.json` bestaat en geldige JSON bevat |
@@ -1178,7 +1179,7 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 
 `stack.yaml` wordt uit de workspace gelezen, anders uit de projectroot. De commando's erin draaien in de map die dat `.agents/` bevat, of daaronder in `verify.cwd`, zoals een onderdeel van een monorepo.
 
-De checks voor `refactor`, `db`, `docs`, `tf-infra` en `architecture` kijken naar wat die rol heeft gewijzigd sinds het plan is geschreven, commits inbegrepen, of zonder plan naar wat niet is gecommit. Bestanden in de scope van een andere taak blijven aan die taak.
+De checks voor `engineer`, `refactor`, `db`, `docs`, `tf-infra` en `architecture` kijken naar wat die rol heeft gewijzigd sinds het plan is geschreven, commits inbegrepen, of zonder plan naar wat niet is gecommit. Bestanden in de scope van een andere taak blijven aan die taak.
 
 **Uitvoerformaat:**
 Elke controle meldt `PASS`, `FAIL`, `WARN` of `SKIP` met een detailbericht. Het totaalresultaat is alleen `ok: true` als geen enkele controle faalt.

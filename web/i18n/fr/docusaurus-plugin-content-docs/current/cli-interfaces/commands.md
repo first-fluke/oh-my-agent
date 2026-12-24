@@ -1125,6 +1125,7 @@ Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `
 | `backend` | Validation de syntaxe, recherche d’injections SQL possibles (pour Python avec la règle `S608` de ruff via `uvx`, sinon avec des motifs de texte) et tests, à partir des commandes `verify` de `.agents/skills/oma-backend/stack/stack.yaml` (écrit par `/stack-set`). Ignorés si ce fichier est absent |
 | `frontend` | Validation de syntaxe et tests à partir des commandes `verify` de `.agents/skills/oma-frontend/stack/stack.yaml` (ou de `.agents/skills/angular-developer/stack/stack.yaml` si cette compétence est installée) ; sans ce fichier, compilation TypeScript (`tsc --noEmit`) et tests frontend (`vitest`). Toujours : détection des styles inline (`style={{`, avertissement seulement), usage du type `any` (échec au-delà de 3) |
 | `mobile` | Validation de syntaxe et tests à partir des commandes `verify` de `.agents/skills/oma-mobile/stack/stack.yaml` ; sans ce fichier, analyse Flutter/Dart (`flutter analyze` ou `dart analyze`) et tests Flutter (`flutter test`) |
+| `engineer` | Les vérifications `backend`, `frontend` et `mobile` de chaque domaine que la modification touche : les domaines dont la tâche du plan nomme les skills (`oma-backend`, `oma-frontend`, `oma-mobile`) ou, sans plan ou sans ce nom, les parties de `oma stack detect` qui contiennent des fichiers modifiés. Chaque vérification indique son domaine, et un domaine sans fichier modifié est laissé de côté |
 | `qa` | Échoue s’il n’y a pas de rapport QA (`.agents/results/result-qa-*.md`) pour la session ou s’il n’indique aucun verdict (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Exécute les tests Python ou frontend selon le type de projet détecté |
 | `pm` | Vérifie que `.agents/results/plan-{sessionId}.json` existe et contient un JSON valide |
@@ -1138,7 +1139,7 @@ Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `
 
 `stack.yaml` est lu dans le workspace, sinon à la racine du projet. Ses commandes s’exécutent dans le dossier qui contient ce `.agents/`, ou dans `verify.cwd` en dessous, par exemple une partie d’un monorepo.
 
-Les vérifications de `refactor`, `db`, `docs`, `tf-infra` et `architecture` portent sur ce que ce rôle a modifié depuis l’écriture du plan, commits compris, ou, sans plan, sur ce qui n’est pas commité. Les fichiers du périmètre d’une autre tâche lui sont laissés.
+Les vérifications de `engineer`, `refactor`, `db`, `docs`, `tf-infra` et `architecture` portent sur ce que ce rôle a modifié depuis l’écriture du plan, commits compris, ou, sans plan, sur ce qui n’est pas commité. Les fichiers du périmètre d’une autre tâche lui sont laissés.
 
 **Format de sortie :**
 Chaque contrôle signale `PASS`, `FAIL`, `WARN` ou `SKIP` avec un message détaillé. Le résultat global est `ok: true` uniquement si aucun contrôle n’échoue.

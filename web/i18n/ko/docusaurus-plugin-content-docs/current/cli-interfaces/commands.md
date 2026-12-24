@@ -1123,6 +1123,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 | `backend` | `.agents/skills/oma-backend/stack/stack.yaml` (`/stack-set`이 생성)의 `verify` 커맨드로 실행하는 구문 검증, SQL 인젝션이 의심되는 코드 검색 (Python은 `uvx`로 실행하는 ruff 규칙 `S608`, 그 외에는 텍스트 패턴), 테스트 실행. 이 파일이 없으면 건너뜀 |
 | `frontend` | `.agents/skills/oma-frontend/stack/stack.yaml` (`angular-developer` 스킬이 설치되어 있으면 `.agents/skills/angular-developer/stack/stack.yaml`)의 `verify` 커맨드로 실행하는 구문 검증과 테스트 실행. 이 파일이 없으면 TypeScript 컴파일 (`tsc --noEmit`)과 프론트엔드 테스트 (`vitest`). 항상 실행: 인라인 스타일 감지 (`style={{`, 경고만), `any` 타입 사용 (3개 초과 시 실패) |
 | `mobile` | `.agents/skills/oma-mobile/stack/stack.yaml`의 `verify` 커맨드로 실행하는 구문 검증과 테스트 실행. 이 파일이 없으면 Flutter/Dart 분석 (`flutter analyze` 또는 `dart analyze`)과 Flutter 테스트 (`flutter test`) |
+| `engineer` | 변경이 닿는 도메인마다 `backend`, `frontend`, `mobile` 체크를 실행합니다. 대상은 플랜의 태스크가 스킬 이름(`oma-backend`, `oma-frontend`, `oma-mobile`)을 적은 도메인이며, 플랜이나 그런 이름이 없으면 `oma stack detect`가 알려 주는 파트 중 바뀐 파일이 있는 곳입니다. 각 체크에는 도메인이 표시되고, 바뀐 파일이 없는 도메인은 빠집니다 |
 | `qa` | 세션의 QA 보고서(`.agents/results/result-qa-*.md`)가 없거나 판정(`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`)이 없으면 실패 |
 | `debug` | 감지된 프로젝트 타입에 따라 Python 테스트 또는 프론트엔드 테스트 실행 |
 | `pm` | `.agents/results/plan-{sessionId}.json`이 존재하고 유효한 JSON인지 검증 |
@@ -1135,7 +1136,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 `stack.yaml`은 워크스페이스에서 읽고, 없으면 프로젝트 루트에서 읽습니다. 그 안의 명령은 해당 `.agents/`가 있는 폴더, 또는 그 아래의 `verify.cwd`(모노레포의 한 부분 등)에서 실행됩니다.
 
-`refactor`, `db`, `docs`, `tf-infra`, `architecture` 체크는 플랜이 작성된 뒤 해당 역할이 바꾼 내용(커밋 포함)을 대상으로 하며, 플랜이 없으면 커밋하지 않은 변경을 대상으로 합니다. 다른 태스크 스코프의 파일은 그 태스크에 맡깁니다.
+`engineer`, `refactor`, `db`, `docs`, `tf-infra`, `architecture` 체크는 플랜이 작성된 뒤 해당 역할이 바꾼 내용(커밋 포함)을 대상으로 하며, 플랜이 없으면 커밋하지 않은 변경을 대상으로 합니다. 다른 태스크 스코프의 파일은 그 태스크에 맡깁니다.
 
 **출력 형식:**
 각 검사는 `PASS`, `FAIL`, `WARN`, `SKIP` 중 하나를 상세 메시지와 함께 보고합니다. 전체 결과는 실패한 검사가 0건일 때만 `ok: true`입니다.

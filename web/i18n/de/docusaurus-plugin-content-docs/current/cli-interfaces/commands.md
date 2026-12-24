@@ -1166,6 +1166,7 @@ Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebe
 | `backend` | Syntaxprüfung, Suche nach möglicher SQL-Injection (bei Python mit der ruff-Regel `S608` über `uvx`, sonst mit Textmustern) und Tests, jeweils aus den `verify`-Befehlen in `.agents/skills/oma-backend/stack/stack.yaml` (geschrieben von `/stack-set`). Werden übersprungen, wenn diese Datei fehlt |
 | `frontend` | Syntaxprüfung und Tests aus den `verify`-Befehlen in `.agents/skills/oma-frontend/stack/stack.yaml` (oder `.agents/skills/angular-developer/stack/stack.yaml`, wenn dieser Skill installiert ist); ohne diese Datei TypeScript-Kompilierung (`tsc --noEmit`) und Frontend-Tests (`vitest`). Immer: Erkennung von Inline-Stilen (`style={{`, nur Warnung), Verwendung des Typs `any` (Fehler bei > 3) |
 | `mobile` | Syntaxprüfung und Tests aus den `verify`-Befehlen in `.agents/skills/oma-mobile/stack/stack.yaml`; ohne diese Datei Flutter-/Dart-Analyse (`flutter analyze` oder `dart analyze`) und Flutter-Tests (`flutter test`) |
+| `engineer` | Die Checks von `backend`, `frontend` und `mobile` für jede Domäne, die die Änderung berührt: die Domänen, deren Skills der geplante Task nennt (`oma-backend`, `oma-frontend`, `oma-mobile`), oder ohne Plan oder ohne solche Nennung die Teile aus `oma stack detect`, in denen geänderte Dateien liegen. Jeder Check nennt seine Domäne, eine Domäne ohne geänderte Datei entfällt |
 | `qa` | Schlägt fehl, wenn für die Session kein QA-Bericht (`.agents/results/result-qa-*.md`) existiert oder er kein Verdikt nennt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Führt je nach erkanntem Projekttyp Python- oder Frontend-Tests aus |
 | `pm` | Validiert, dass `.agents/results/plan-{sessionId}.json` existiert und gültiges JSON enthält |
@@ -1178,7 +1179,7 @@ Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebe
 
 `stack.yaml` wird aus dem Workspace gelesen, sonst aus dem Projektstamm. Die Befehle darin laufen in dem Ordner, der dieses `.agents/` enthält, oder darunter in `verify.cwd`, etwa in einem Teil eines Monorepos.
 
-Die Checks für `refactor`, `db`, `docs`, `tf-infra` und `architecture` betrachten, was diese Rolle seit dem Schreiben des Plans geändert hat, Commits eingeschlossen, ohne Plan das, was nicht committet ist. Dateien im Scope eines anderen Tasks bleiben diesem Task überlassen.
+Die Checks für `engineer`, `refactor`, `db`, `docs`, `tf-infra` und `architecture` betrachten, was diese Rolle seit dem Schreiben des Plans geändert hat, Commits eingeschlossen, ohne Plan das, was nicht committet ist. Dateien im Scope eines anderen Tasks bleiben diesem Task überlassen.
 
 **Ausgabeformat:**
 Jede Prüfung meldet `PASS`, `FAIL`, `WARN` oder `SKIP` mit einer Detailnachricht. Das Gesamtergebnis ist nur bei null fehlgeschlagenen Prüfungen `ok: true`.

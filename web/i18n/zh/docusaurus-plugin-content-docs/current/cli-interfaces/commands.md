@@ -1124,6 +1124,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 | `backend` | 语法校验、查找可能的 SQL 注入（Python 通过 `uvx` 使用 ruff 规则 `S608`，其他语言使用文本模式）和测试执行，均来自 `.agents/skills/oma-backend/stack/stack.yaml`（由 `/stack-set` 生成）中的 `verify` 命令。该文件不存在时跳过 |
 | `frontend` | 语法校验和测试执行，来自 `.agents/skills/oma-frontend/stack/stack.yaml`（若已安装 `angular-developer` 技能，也可为 `.agents/skills/angular-developer/stack/stack.yaml`）中的 `verify` 命令；该文件不存在时改为 TypeScript 编译（`tsc --noEmit`）和前端测试（`vitest`）。始终运行：内联样式检测（`style={{`，仅警告）、`any` 类型使用情况（超过 3 处则失败） |
 | `mobile` | 语法校验和测试执行，来自 `.agents/skills/oma-mobile/stack/stack.yaml` 中的 `verify` 命令；该文件不存在时改为 Flutter/Dart 分析（`flutter analyze` 或 `dart analyze`）和 Flutter 测试（`flutter test`） |
+| `engineer` | 对改动涉及的每个领域运行 `backend`、`frontend`、`mobile` 的检查：计划任务写明了技能名（`oma-backend`, `oma-frontend`, `oma-mobile`）的领域；没有计划或没有写明时，取 `oma stack detect` 给出的、包含改动文件的部分。每项检查都标明所属领域，没有改动文件的领域会略过 |
 | `qa` | 当前会话没有 QA 报告（`.agents/results/result-qa-*.md`）或报告未写明结论（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）时失败 |
 | `debug` | 根据检测到的项目类型运行 Python 测试或前端测试 |
 | `pm` | 校验 `.agents/results/plan-{sessionId}.json` 是否存在且为有效 JSON |
@@ -1137,7 +1138,7 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 
 `stack.yaml` 从工作区读取，工作区没有时从项目根目录读取。其中的命令在包含该 `.agents/` 的文件夹中运行，或在其下的 `verify.cwd`（例如 monorepo 的某一部分）中运行。
 
-`refactor`、`db`、`docs`、`tf-infra` 和 `architecture` 的检查针对该角色自计划写成以来的改动（包括已提交的部分）；没有计划时针对未提交的改动。其他任务范围内的文件交给那个任务。
+`engineer`、`refactor`、`db`、`docs`、`tf-infra` 和 `architecture` 的检查针对该角色自计划写成以来的改动（包括已提交的部分）；没有计划时针对未提交的改动。其他任务范围内的文件交给那个任务。
 
 **输出格式**：
 每项检查都会报告 `PASS`、`FAIL`、`WARN` 或 `SKIP`，并附带详细信息。只有没有任何检查失败时，总体结果才是 `ok: true`。
