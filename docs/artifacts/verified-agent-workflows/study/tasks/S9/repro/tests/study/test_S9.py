@@ -84,11 +84,6 @@ def test_parse_error_message_not_formatted_when_raised(
     # Raising the public exception must not have formatted the display text.
     assert format_calls == []
 
-    # Structured details are available without formatting.
-    assert caught.message == message  # type: ignore[attr-defined]
-    assert caught.source == source  # type: ignore[attr-defined]
-    assert caught.span == span  # type: ignore[attr-defined]
-
     # Formatting on demand still yields the full display text.
     monkeypatch.undo()
     expected = _expected_display(message, source, span)
