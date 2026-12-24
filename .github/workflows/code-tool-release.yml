@@ -270,16 +270,28 @@ jobs:
       # The three programs say their versions themselves.
       - name: Are these the versions that were tried?
         run: |
+          here=$(echo home/tools/oma-code/*)
+          says() {
+            "$here/$1" --version | grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*'
+          }
           tried=$(jq -cS --arg version "$VERSION" '.versions + {"oma-code": $version}' crates/check/tools.json)
           written=$(jq -cS .versions .agents/hooks/core/oma-code.json)
-          echo '{"operation": "status"}' | home/tools/oma-code/*/oma-code* ask > status.json
-          installed=$(jq -cS '.result | ([.engines[] | select(.language != "dart") | {(.engine): .version}] | add) + {"oma-code": .version}' status.json)
+          installed=$(jq -ncS --arg code "$(says oma-code)" --arg tsc "$(says tsc/lib/tsc)" --arg ty "$(says ty/ty)" \
+            '{"oma-code": $code, $tsc, $ty}')
           printf 'tried     %s\nwritten   %s\ninstalled %s\n' "$tried" "$written" "$installed"
           if [ "$written" != "$tried" ] || [ "$installed" != "$tried" ]; then
-            cat status.json
             echo "::error::These have to be the same."
             exit 1
           fi
+
+      # It has to find the compilers beside itself. TypeScript has no answer yet.
+      - name: Ask the installed program
+        run: |
+          here=$(echo home/tools/oma-code/*)
+          mkdir shop
+          echo 'total: int = "one"' > shop/cart.py
+          "$here/oma-code" diagnostics cart.py --project shop | tee answer.txt
+          grep --quiet invalid-assignment answer.txt
 
   # No other job waits for this one, because GitHub can give up looking for a
   # Mac with arm64. Then crates/README.md says how to try the program by hand.
