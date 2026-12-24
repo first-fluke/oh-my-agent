@@ -159,3 +159,29 @@ export declare function pick<T>(value: Kind<T>): Kind<T>;
 export declare function make<T>(value?: T): T;
 export const picked = pick<Base>(make()).width;
 export const other = (left: Kind<Derived>) => make<Kind<Derived>>(left).width;
+=== src/sides.ts
+export const isOneOf = <T extends string>(all: readonly T[], one: string): one is T => all.some((other) => other === one);
+=== src/opened.ts
+import { isOneOf } from "./sides";
+export type Opened = { name: "help" } | { name: "chart"; side: "left" | "right" };
+export const opened = (side: string): Opened | undefined => isOneOf(["left", "right"], side) ? { name: "chart", side } : undefined;
+=== src/made.ts
+export interface Sale { total: number; }
+interface Action { name: string; run: (amount: number) => Sale | undefined; }
+declare function register<T extends Action>(action: T): T;
+declare const amounts: { amount: number }[];
+export const action = register({
+  /** What it is called. */
+  name: "sell",
+  "run": (amount) => {
+    if (amount > 9) { return { total: 9 }; }
+    return { total: amount };
+  },
+});
+export const sales: Sale[] = amounts.map(({ amount }) => ({ total: amount }));
+export function sell(kind: "one" | "all"): Sale[] {
+  switch (kind) {
+    case "one": return [{ total: 1 }];
+    case "all": return amounts.map(({ amount }) => ({ total: amount }));
+  }
+}

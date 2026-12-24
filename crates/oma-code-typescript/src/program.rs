@@ -18,8 +18,9 @@ use serde_json::{Map, Value, json};
 
 use crate::api::{Api, Each, Failure, Request};
 use crate::disk::{Disk, folder, is_below, join, name};
-use crate::pinned::{Flags, Kind};
+use crate::pinned::{Flags, Kind, symbols, types};
 use crate::tree::{Node, Tree};
+use crate::walk::guards::Guards;
 
 /// How much of a project is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,6 +29,8 @@ pub enum Level {
     Files,
     /// The same with the real library, but without the part of the browser.
     Library,
+    /// The same with that part.
+    Browser,
     /// Also what they import, and the real library. Packages are read as empty files.
     Imports,
     /// Everything.
@@ -40,6 +43,7 @@ impl Level {
         match self {
             Self::Files => 25,
             Self::Library => 60,
+            Self::Browser => 80,
             Self::Imports => 100,
             Self::Everything => 400,
         }
@@ -50,6 +54,10 @@ impl Level {
             Self::Files => json!({ "noResolve": true, "noLib": true, "types": [] }),
             Self::Library => {
                 json!({ "noResolve": true, "noLib": false, "lib": ["esnext"], "types": [] })
+            }
+            Self::Browser => {
+                let library = ["esnext", "dom"];
+                json!({ "noResolve": true, "noLib": false, "lib": library, "types": [] })
             }
             Self::Imports => json!({ "types": [] }),
             Self::Everything => json!({}),
@@ -69,7 +77,7 @@ const LIBRARY: [(&str, &str); 3] = [
 const STAND_INS: &str = "oma-names.d.ts";
 
 /// A project as a question needs it.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Project {
     /// The real config, when there is one.
     pub config: Option<Rc<str>>,
@@ -97,6 +105,10 @@ pub struct Program {
 }
 
 impl Program {
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
     /// Does it have only this file, with nothing that it imports and no config?
     fn is_only(&self, file: &ProjectPath) -> bool {
         let Project {
@@ -195,12 +207,27 @@ struct Predicate {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Index {
+    pub key_type: Type,
     pub value_type: Type,
+    /// Where it is written. `Record<string, number>` has none.
+    #[serde(default)]
+    pub declaration: Option<Handle>,
+}
+
+impl Index {
+    /// Does it say something about this name? `[index: number]: Cart` does so only for numbers.
+    pub fn fits(&self, name: &str) -> bool {
+        let is_number = name.starts_with(|one: char| one.is_ascii_digit());
+        let key = self.key_type.flags;
+        is_number || !key.has(types::NUMBER) && !key.has(types::ES_SYMBOL)
+    }
 }
 
 /// What the compiler's own search found for one meaning of a name.
 #[derive(Debug, Clone, Deserialize)]
 struct Referenced {
+    /// A declaration of it.
+    definition: Handle,
     #[serde(default, deserialize_with = "or_nothing")]
     references: Vec<Handle>,
 }
@@ -216,6 +243,14 @@ pub struct File {
     /// Nothing for a file that lies elsewhere.
     pub path: Option<ProjectPath>,
     pub tree: Tree,
+    guards: OnceCell<Guards>,
+}
+
+impl File {
+    /// Its tests and assignments, read once for all who ask.
+    pub fn guards(&self) -> &Guards {
+        self.guards.get_or_init(|| Guards::read(&self.tree))
+    }
 }
 
 pub struct Compiler<'q> {
@@ -283,7 +318,8 @@ impl<'q> Compiler<'q> {
         self.exact
     }
 
-    /// Says which files there are, to recognise them by the paths that the compiler writes.
+    /// Says which files there are, to recognise them by the paths that the compiler writes. It knows those that
+    /// a project names without this.
     pub fn know(&mut self, files: &[ProjectPath]) {
         let paths = files.iter().map(|path| (self.key(path), path.clone()));
         self.paths = paths.collect();
@@ -306,8 +342,14 @@ impl<'q> Compiler<'q> {
             self.restart(level)?;
         }
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
-        for path in projects.iter().flat_map(|project| &project.outside) {
-            self.outside.insert(self.key_of(path), path.clone());
+        for project in &projects {
+            for path in project.files.union(&project.others) {
+                let key = self.key(path);
+                self.paths.entry(key).or_insert_with(|| path.clone());
+            }
+            for path in &project.outside {
+                self.outside.insert(self.key_of(path), path.clone());
+            }
         }
 
         let mut written = HashMap::new();
@@ -426,7 +468,7 @@ impl<'q> Compiler<'q> {
         let small = match level {
             Level::Files => &LIBRARY[..],
             Level::Library => &LIBRARY[..1],
-            Level::Imports | Level::Everything => &[],
+            Level::Browser | Level::Imports | Level::Everything => &[],
         };
         for (name, text) in small {
             let path = join(self.disk.root(), name);
@@ -588,6 +630,16 @@ impl<'c> Checker<'c> {
         &self.program.project
     }
 
+    /// Is the whole project loaded? Then nothing can be found that is not here.
+    pub fn has_everything(&self) -> bool {
+        self.program.level == Level::Everything
+    }
+
+    /// Is the real library there, and not only the small one?
+    pub fn has_library(&self) -> bool {
+        self.program.level != Level::Files
+    }
+
     fn asked(&self, more: Value) -> Asked<'c> {
         Asked {
             snapshot: self.compiler.snapshot.unwrap_or_default(),
@@ -610,6 +662,15 @@ impl<'c> Checker<'c> {
         look: impl Fn(&P) -> Reply<T>,
     ) -> Result<Each<T>, Refusal> {
         self.compiler.decide(places, look)
+    }
+
+    /// The same for one place. A text says why the compiler has no answer.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn find<T>(&self, look: impl Fn() -> Reply<T>) -> Result<Result<T, String>, Refusal> {
+        let found = self.decide(&[()], |()| look())?.pop();
+        Ok(found.expect("there is one for each place"))
     }
 
     /// What the names at all of these places mean, for each file. Places are UTF-16 units.
@@ -654,6 +715,28 @@ impl<'c> Checker<'c> {
         self.at("getContextualType", file, node)
     }
 
+    /// What the compiler proposes to write at this place.
+    ///
+    /// # Errors
+    /// It fails where it wants to propose names that no file has imported yet.
+    pub fn proposed_at(&self, file: &File, position: u32) -> Reply<Vec<Symbol>> {
+        #[derive(Deserialize)]
+        struct Proposals {
+            entries: Vec<Proposal>,
+        }
+        #[derive(Deserialize)]
+        struct Proposal {
+            symbol: Option<Symbol>,
+        }
+        let more = json!({ "file": file.key, "position": position, "includeSymbol": true });
+        let found: Option<Proposals> = self.ask("getCompletionsAtPosition", more)?;
+        let entries = found.map_or(Vec::new(), |found| found.entries);
+        Ok(entries
+            .into_iter()
+            .filter_map(|entry| entry.symbol)
+            .collect())
+    }
+
     /// The function that a call calls.
     pub fn called_at(&self, file: &File, node: Node) -> Reply<Option<Signature>> {
         self.at("getResolvedSignature", file, node)
@@ -682,8 +765,17 @@ impl<'c> Checker<'c> {
         self.ask(method, json!({ "location": Handle::new(file, node).0 }))
     }
 
+    /// The property with this name. A module can only hand it on, with `export { total } from "./cart"`. Then this
+    /// is what it leads to, or that line as long as nobody knows more.
     pub fn property(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
-        self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
+        let asked = json!({ "type": of.id, "name": name });
+        let found: Option<Symbol> = self.ask("getPropertyOfType", asked)?;
+        let target = match &found {
+            Some(found) if found.flags.has(symbols::ALIAS) => self.aliased(found)?,
+            _ => None,
+        };
+        let target = target.filter(|target| !target.declarations.is_empty());
+        Ok(target.or(found))
     }
 
     /// All properties of a type. A union has those that all of its parts have.
@@ -739,10 +831,20 @@ impl<'c> Checker<'c> {
 
     /// Everything that the compiler's own search finds for the name at a node.
     pub fn references(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Handle>> {
-        let more = json!({ "node": Handle::new(file, node).0, "position": position });
-        let found = self.ask::<Option<Vec<Referenced>>>("getReferencedSymbolsForNode", more)?;
-        let found = found.unwrap_or_default().into_iter();
+        let found = self.searched(file, node, position)?.into_iter();
         Ok(found.flat_map(|meaning| meaning.references).collect())
+    }
+
+    /// One declaration of each thing that the name at a node means, by that search.
+    pub fn meant(&self, file: &File, node: Node) -> Reply<Vec<Handle>> {
+        let found = self.searched(file, node, node.end() - 1)?.into_iter();
+        Ok(found.map(|meaning| meaning.definition).collect())
+    }
+
+    fn searched(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Referenced>> {
+        let more = json!({ "node": Handle::new(file, node).0, "position": position });
+        let found = self.ask::<Option<_>>("getReferencedSymbolsForNode", more)?;
+        Ok(found.unwrap_or_default())
     }
 
     /// An absolute path as it is in a [`Handle`].
@@ -773,6 +875,17 @@ impl<'c> Checker<'c> {
             (None, Some(path)) => path.clone(),
             (None, None) => file.key.clone(),
         }
+    }
+
+    /// The same with the spelling of the disk, also for a file that only the compiler has found.
+    pub fn spelled(&self, file: &File) -> Reply<String> {
+        let full = self.full(file);
+        if self.compiler.exact || file.path.is_some() || full != file.key {
+            return Ok(full);
+        }
+        let mut names = self.names()?.into_iter();
+        let name = names.find(|name| self.key(name) == full);
+        Ok(name.unwrap_or(full))
     }
 
     /// Is the file with this key made by a program? Git ignores it then.
@@ -833,6 +946,7 @@ impl<'c> Checker<'c> {
             tree: compiler.get(tree)?,
             key: key.to_owned(),
             path: compiler.paths.get(key).cloned(),
+            guards: OnceCell::new(),
         });
         let mut files = compiler.files.borrow_mut();
         files.insert(key.to_owned(), file.clone());

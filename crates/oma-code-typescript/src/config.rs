@@ -4,7 +4,7 @@
 //! all folders of it, and a question can touch every project of a repository. So the patterns are matched
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
@@ -109,6 +109,15 @@ impl Config {
     pub fn is_vague(&self) -> bool {
         self.is_vague
     }
+
+    /// Does its library have the part of the browser? So it is when it says nothing about that.
+    pub fn has_browser(&self) -> bool {
+        let library = self.options.get("lib").and_then(Value::as_array);
+        library.is_none_or(|library| {
+            let mut names = library.iter().filter_map(Value::as_str);
+            names.any(|name| name.eq_ignore_ascii_case("dom"))
+        })
+    }
 }
 
 /// What is written in a config, and in those that it extends. Its paths are absolute already, except for
@@ -134,10 +143,9 @@ struct Written {
 pub struct Configs<'d> {
     disk: &'d Disk<'d>,
     own: &'d Own<'d>,
-    /// All configs of the repository.
-    all: Vec<ProjectPath>,
-    /// The folders of the project with a config that an editor opens for the files in them, and which.
-    opened: HashMap<String, String>,
+    /// The folders of the project with a config that an editor opens for the files in them, and which. This is
+    /// for questions that need a list of all files anyway.
+    opened: OnceCell<HashMap<String, String>>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
@@ -148,30 +156,11 @@ pub struct Configs<'d> {
 }
 
 impl<'d> Configs<'d> {
-    /// `files` are all files of the repository.
-    pub fn new(disk: &'d Disk<'d>, own: &'d Own<'d>, exact: bool, files: &[ProjectPath]) -> Self {
-        let is_config = |path: &&ProjectPath| {
-            let name = path.name();
-            let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
-            begins && path.extension() == Some("json")
-        };
-        let mut opened = HashMap::new();
-        for name in OPENED.iter().rev() {
-            let is_it = |path: &&ProjectPath| match exact {
-                true => path.name() == *name,
-                false => path.name().eq_ignore_ascii_case(name),
-            };
-            let folders = files.iter().filter(is_it).map(ProjectPath::folder);
-            let folders = folders.map(|folder| disk.full(&folder));
-            opened.extend(folders.map(|folder| (folder.clone(), join(&folder, name))));
-        }
-        let all = files.iter().filter(is_config);
+    pub fn new(disk: &'d Disk<'d>, own: &'d Own<'d>, exact: bool) -> Self {
         Self {
             disk,
             own,
-            // Those that Git ignores are for the files around them, and no projects that somebody opens.
-            all: all.filter(|path| !disk.is_ignored(path)).cloned().collect(),
-            opened,
+            opened: OnceCell::new(),
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
@@ -182,12 +171,17 @@ impl<'d> Configs<'d> {
 
     /// Every config of the repository, whether a file belongs to it or not, and those above it.
     pub fn all(&self) -> impl Iterator<Item = String> {
+        let is_config = |path: &&ProjectPath| {
+            let name = path.name();
+            let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
+            begins && path.extension() == Some("json")
+        };
+        let all = self.disk.files().iter().filter(is_config);
+        // Those that Git ignores are for the files around them, and no projects that somebody opens.
+        let all = all.filter(|path| !self.disk.is_ignored(path));
         let above = upward(self.disk.root()).skip(1);
         let above = above.filter_map(|folder| self.config_in(folder));
-        self.all
-            .iter()
-            .map(|path| self.disk.full(path))
-            .chain(above)
+        all.map(|path| self.disk.full(path)).chain(above)
     }
 
     /// The configs of all projects that an editor opens: the one in a folder, and those that it refers to.
@@ -209,11 +203,26 @@ impl<'d> Configs<'d> {
 
     /// The config that an editor opens for the files in a folder, when it lies there.
     fn config_in(&self, folder: &str) -> Option<String> {
-        if self.disk.is_listed(folder) {
-            return self.opened.get(folder).cloned();
+        if let Some(files) = self.disk.listing(folder) {
+            let opened = self.opened.get_or_init(|| self.opened_among(files));
+            return opened.get(folder).cloned();
         }
         let configs = OPENED.map(|name| join(folder, name));
         configs.into_iter().find(|config| self.disk.is_file(config))
+    }
+
+    fn opened_among(&self, files: &[ProjectPath]) -> HashMap<String, String> {
+        let mut opened = HashMap::new();
+        for name in OPENED.iter().rev() {
+            let is_it = |path: &&ProjectPath| match self.exact {
+                true => path.name() == *name,
+                false => path.name().eq_ignore_ascii_case(name),
+            };
+            let folders = files.iter().filter(is_it).map(ProjectPath::folder);
+            let folders = folders.map(|folder| self.disk.full(&folder));
+            opened.extend(folders.map(|folder| (folder.clone(), join(&folder, name))));
+        }
+        opened
     }
 
     /// The config of the project that a file belongs to: the nearest one that contains it, also by way of
@@ -298,6 +307,12 @@ impl<'d> Configs<'d> {
             queue.extend(self.read(&path).references.iter().cloned());
         }
         None
+    }
+
+    /// Does the project with this config have the file? Files without a config are one project, too.
+    pub fn has(&self, config: Option<&str>, file: &ProjectPath) -> bool {
+        let listed = |config| self.contains(config, &self.disk.full(file));
+        self.of(file).as_deref() == config || config.is_some_and(listed)
     }
 
     /// Does a file, given by its absolute path, belong to a config?
@@ -796,7 +811,6 @@ mod tests {
 
     use super::*;
     use crate::api::{Api, Request};
-    use crate::parts;
 
     /// Files with every ending, in every place that patterns treat in a special way.
     const FILES: [&str; 27] = [
@@ -933,8 +947,8 @@ mod tests {
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();
         let exact = about["useCaseSensitiveFileNames"].as_bool().unwrap();
-        let own = Own::new(&disk, &[]);
-        let read = Configs::new(&disk, &own, exact, &[]);
+        let own = Own::new(&disk);
+        let read = Configs::new(&disk, &own, exact);
         for (config, text) in configs {
             let config = join(disk.root(), config);
             let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
@@ -986,38 +1000,66 @@ mod tests {
             ("gen/tsconfig.json", "{}"),
             ("node_modules/tool/tsconfig.json", "{}"),
         ]);
-        let context = project.context();
-        let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
-        for (file, config) in [
-            ("apps/web/src/a.ts", "apps/web/tsconfig.app.json"),
-            ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
-            // By way of the references of the config at the top.
-            ("apps/shared/a.ts", "apps/web/tsconfig.app.json"),
-            // No config contains it: the nearest one counts.
-            ("apps/web/test/a.ts", "apps/web/tsconfig.json"),
-            ("lib/src/a.ts", "lib/tsconfig.json"),
-            ("lib/test/a.ts", "lib/tsconfig.json"),
-            ("scripts/a.js", "scripts/jsconfig.json"),
-            ("a.ts", "tsconfig.json"),
-            ("gen/deep/a.d.ts", "gen/tsconfig.json"),
-            ("node_modules/lib/a.ts", "tsconfig.json"),
-            ("node_modules/tool/a.ts", "node_modules/tool/tsconfig.json"),
-        ] {
-            assert_eq!(owner(&configs, file), config, "{file}");
+        for is_listed in [false, true] {
+            let context = project.context();
+            let disk = Disk::new(&context);
+            if is_listed {
+                assert!(!disk.files().is_empty());
+            }
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            for (file, config) in [
+                ("apps/web/src/a.ts", "apps/web/tsconfig.app.json"),
+                ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
+                // By way of the references of the config at the top.
+                ("apps/shared/a.ts", "apps/web/tsconfig.app.json"),
+                // No config contains it: the nearest one counts.
+                ("apps/web/test/a.ts", "apps/web/tsconfig.json"),
+                ("lib/src/a.ts", "lib/tsconfig.json"),
+                ("lib/test/a.ts", "lib/tsconfig.json"),
+                ("scripts/a.js", "scripts/jsconfig.json"),
+                ("a.ts", "tsconfig.json"),
+                ("gen/deep/a.d.ts", "gen/tsconfig.json"),
+                ("node_modules/lib/a.ts", "tsconfig.json"),
+                ("node_modules/tool/a.ts", "node_modules/tool/tsconfig.json"),
+            ] {
+                assert_eq!(owner(&configs, file), config, "{file}");
+            }
+            // A project that a tool has made is for its own files. Nobody opens it.
+            let generated = join(disk.root(), "gen/tsconfig.json");
+            assert!(configs.all().all(|config| config != generated));
         }
-        // A project that a tool has made is for its own files. Nobody opens it.
-        let generated = join(disk.root(), "gen/tsconfig.json");
-        assert!(configs.all().all(|config| config != generated));
         let project = Project::new(&[("a.ts", "")]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         assert_eq!(owner(&configs, "a.ts"), "none");
+        assert!(configs.has(None, &ProjectPath::new("a.ts").unwrap()));
+    }
+
+    #[test]
+    fn projects_that_have_a_file() {
+        let project = Project::new(&[
+            ("tsconfig.json", r#"{"include": ["src"]}"#),
+            ("tsconfig.test.json", r#"{"include": ["src", "test"]}"#),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        for (file, wanted) in [
+            ("src/a.ts", [true, true, false]),
+            // The nearest one has it, although it does not say so.
+            ("test/a.ts", [true, true, false]),
+            ("a.ts", [true, false, false]),
+        ] {
+            let file = ProjectPath::new(file).unwrap();
+            let all = ["tsconfig.json", "tsconfig.test.json"].map(|name| join(disk.root(), name));
+            let [first, second] = all.each_ref().map(|config| Some(config.as_str()));
+            let has = [first, second, None].map(|config| configs.has(config, &file));
+            assert_eq!(has, wanted, "{file}");
+        }
     }
 
     #[test]
@@ -1039,9 +1081,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         let paths = |config: &str| {
             let config = configs.read(&join(disk.root(), config));
             let paths = config.paths().iter().map(|(spec, targets)| {
@@ -1079,15 +1120,38 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         let [a, b, c, d] = ["a", "b", "c", "d"]
             .map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
         assert_eq!(a.meaning(), b.meaning());
         assert_ne!(a.meaning(), c.meaning());
         assert_ne!(a.meaning(), d.meaning());
         assert_eq!(d.options["strict"], true);
+    }
+
+    #[test]
+    fn a_library_with_the_part_of_the_browser() {
+        let project = Project::new(&[
+            ("a.json", "{}"),
+            ("b.json", r#"{"compilerOptions": {"lib": ["ES2022"]}}"#),
+            (
+                "c.json",
+                r#"{"compilerOptions": {"lib": ["ES2022", "DOM"]}}"#,
+            ),
+            (
+                "d.json",
+                r#"{"extends": "./b", "compilerOptions": {"strict": true}}"#,
+            ),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        for (name, wanted) in [("a", true), ("b", false), ("c", true), ("d", false)] {
+            let config = configs.read(&join(disk.root(), &format!("{name}.json")));
+            assert_eq!(config.has_browser(), wanted, "{name}");
+        }
     }
 
     #[test]
@@ -1132,9 +1196,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         let open = |file: &str| {
             let open = configs.open(&ProjectPath::new(file).unwrap()).into_iter();
             let open = open.map(|open| {
@@ -1191,9 +1254,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         for path in ["web/tsconfig.json", "web/tsconfig.test.json"] {
             let config = configs.read(&join(disk.root(), path));
             let types = config.options()["typeRoots"][0].as_str().unwrap();

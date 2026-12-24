@@ -1,0 +1,111 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "tags", "private": true, "dependencies": { "react": "19" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "DOM"], "types": [], "jsx": "react-jsx" }, "include": ["src"] }
+=== old/tsconfig.json
+{ "extends": "../tsconfig.json", "compilerOptions": { "jsx": "react" }, "include": ["."] }
+=== other/tsconfig.json
+{ "extends": "../tsconfig.json", "compilerOptions": { "jsxImportSource": "tiny" }, "include": ["."] }
+=== node_modules/react/package.json
+{ "name": "react", "main": "index.js" }
+=== node_modules/react/index.js
+module.exports = {};
+=== node_modules/react/jsx-runtime.js
+module.exports = {};
+=== node_modules/@types/react/package.json
+{ "name": "@types/react", "types": "index.d.ts" }
+=== node_modules/@types/react/index.d.ts
+export = React;
+export as namespace React;
+declare namespace React {
+  type Key = string | number;
+  type ElementType<P = any> = { [K in keyof JSX.IntrinsicElements]: P extends JSX.IntrinsicElements[K] ? K : never }[keyof JSX.IntrinsicElements] | FunctionComponent<P>;
+  interface ReactElement<P = unknown> { type: string | FunctionComponent<any>; props: P; key: string | null; }
+  type ReactNode = ReactElement | string | number | boolean | Iterable<ReactNode> | null | undefined;
+  interface RefObject<T> { current: T; }
+  type Ref<T> = ((instance: T | null) => void) | RefObject<T | null> | null;
+  interface RefAttributes<T> { ref?: Ref<T> | undefined; key?: Key; }
+  interface FunctionComponent<P = {}> { (props: P): ReactNode; displayName?: string; }
+  interface ExoticComponent<P = {}> { (props: P): ReactNode; readonly $$typeof: symbol; }
+  interface NamedExoticComponent<P = {}> extends ExoticComponent<P> { displayName?: string; }
+  interface ForwardRefExoticComponent<P> extends NamedExoticComponent<P> { propTypes?: any; }
+  type ComponentProps<T extends FunctionComponent<any>> = T extends FunctionComponent<infer Props> ? Props : {};
+  type WithoutRef<Props> = Props extends any ? ("ref" extends keyof Props ? Omit<Props, "ref"> : Props) : Props;
+  type MemoExoticComponent<T extends FunctionComponent<any>> = NamedExoticComponent<ComponentProps<T>> & { readonly type: T };
+  function memo<P extends object>(component: FunctionComponent<P>, isSame?: (before: Readonly<P>, after: Readonly<P>) => boolean): NamedExoticComponent<P>;
+  function memo<T extends FunctionComponent<any>>(component: T, isSame?: (before: ComponentProps<T>, after: ComponentProps<T>) => boolean): MemoExoticComponent<T>;
+  function forwardRef<T, P = {}>(render: (props: P, ref: Ref<T>) => ReactNode): ForwardRefExoticComponent<WithoutRef<P> & RefAttributes<T>>;
+  interface SyntheticEvent<T = Element, E = Event> { nativeEvent: E; currentTarget: EventTarget & T; target: EventTarget; }
+  interface MouseEvent<T = Element, E = globalThis.MouseEvent> extends SyntheticEvent<T, E> { shiftKey: boolean; }
+  interface ChangeEvent<T = Element> extends SyntheticEvent<T> { target: EventTarget & T; }
+  type EventHandler<E extends SyntheticEvent<any>> = { bivarianceHack(event: E): void }["bivarianceHack"];
+  type MouseEventHandler<T = Element> = EventHandler<MouseEvent<T>>;
+  interface AriaAttributes { "aria-label"?: string; role?: string; }
+  interface DOMAttributes<T> { children?: ReactNode; onClick?: MouseEventHandler<T>; }
+  interface HTMLAttributes<T> extends AriaAttributes, DOMAttributes<T> { title?: string; className?: string; }
+  interface InputHTMLAttributes<T> extends HTMLAttributes<T> { value?: string; onChange?: EventHandler<ChangeEvent<T>>; }
+  type DetailedHTMLProps<E extends HTMLAttributes<T>, T> = RefAttributes<T> & E;
+  namespace JSX {
+    interface Element extends ReactElement<any> {}
+    interface ElementChildrenAttribute { children: {}; }
+    interface IntrinsicAttributes { key?: Key; }
+    interface IntrinsicElements {
+      input: DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>;
+      section: DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>;
+    }
+  }
+}
+=== node_modules/@types/react/jsx-runtime.d.ts
+import * as React from "./";
+export namespace JSX {
+  interface Element extends React.JSX.Element {}
+  interface ElementChildrenAttribute extends React.JSX.ElementChildrenAttribute {}
+  interface IntrinsicAttributes extends React.JSX.IntrinsicAttributes {}
+  interface IntrinsicElements extends React.JSX.IntrinsicElements {}
+}
+=== node_modules/tiny/package.json
+{ "name": "tiny", "exports": { "./jsx-runtime": { "types": "./types/runtime.d.ts" } } }
+=== node_modules/tiny/types/runtime.d.ts
+export namespace JSX {
+  type Element = { tag: string } | string;
+  interface IntrinsicElements { box: { size?: number; onOpen?: (lid: { angle: number }) => void } }
+}
+=== src/cart.tsx
+import { forwardRef, memo, type ReactNode } from "react";
+export interface Picked { id: string; }
+export interface CartProps { total: number; note?: string; onPick?: (cart: Picked) => void; children?: ReactNode; }
+export const Cart = memo(function Cart({ total, note, onPick }: CartProps) {
+  return <section title={note} onClick={(event) => event.shiftKey && onPick?.({ id: note ?? "" })}>{total}</section>;
+});
+export const Field = forwardRef<HTMLInputElement, { label: string }>(({ label }, ref) => (
+  <input ref={ref} aria-label={label} onChange={(event) => event.target.value} />
+));
+export const Same = memo((props: CartProps) => <section className={props.note} />, (before, after) => before.total === after.total);
+export const Plain = (props: CartProps) => <Cart {...props} />;
+=== src/shop.tsx
+import type { ComponentProps } from "react";
+import { Cart, Field, Plain, Same } from "./cart";
+export const shop = (
+  <Cart total={1} note="a" onPick={(cart) => cart.id}>
+    <Field label="name" key="a" ref={(field) => field?.value} />
+    <Same total={3} onPick={(cart) => cart.id} />
+    <Plain total={2} onPick={({ id }) => id} />
+  </Cart>
+);
+export const props: ComponentProps<typeof Plain> = { total: 1, onPick: (cart) => cart.id };
+=== src/more.d.ts
+import "react";
+declare module "react" {
+  interface HTMLAttributes<T> { total?: number; onShow?: (cart: { count: number; of: T }) => void; }
+}
+=== src/added.tsx
+export const added = <section total={1} onShow={(cart) => cart.count} data-total="1" />;
+=== old/cart.tsx
+import React, { memo } from "react";
+export const Cart = memo((props: { total: number }) => <section title="a" onClick={(event) => event.shiftKey}>{props.total}</section>);
+export const cart = <Cart total={1} />;
+=== other/cart.tsx
+export const Cart = (props: { total: number }) => <box size={props.total} onOpen={(lid) => lid.angle} />;
+export const cart = <Cart total={1} />;

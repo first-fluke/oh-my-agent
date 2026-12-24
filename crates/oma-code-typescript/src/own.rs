@@ -14,7 +14,7 @@ use oma_code_core::ProjectPath;
 use serde_json::Value;
 
 use crate::config::Paths;
-use crate::disk::{Disk, bare, join, upward};
+use crate::disk::{Disk, bare, folder, join, upward};
 
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
@@ -42,10 +42,6 @@ pub struct Source {
 
 pub struct Own<'d> {
     disk: &'d Disk<'d>,
-    /// All files of the repository, in the order of their paths.
-    files: &'d [ProjectPath],
-    /// Every `package.json` of the repository.
-    packages: Vec<ProjectPath>,
     names: OnceCell<HashMap<String, Vec<String>>>,
     /// The folders of those that have `imports`, for paths like `#inner`.
     importing: OnceCell<Vec<Rc<str>>>,
@@ -78,13 +74,9 @@ fn is_declaration(path: &str) -> bool {
 }
 
 impl<'d> Own<'d> {
-    /// `files` are all files of the repository, in the order of their paths.
-    pub fn new(disk: &'d Disk<'d>, files: &'d [ProjectPath]) -> Self {
-        let packages = files.iter().filter(|path| path.name() == "package.json");
+    pub fn new(disk: &'d Disk<'d>) -> Self {
         Self {
             disk,
-            files,
-            packages: packages.cloned().collect(),
             names: OnceCell::new(),
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
@@ -144,11 +136,18 @@ impl<'d> Own<'d> {
         (!packed).then(|| self.disk.full(&to))
     }
 
+    /// Every folder of the repository with a `package.json`.
+    fn packages(&self) -> impl Iterator<Item = ProjectPath> {
+        let files = self.disk.files().iter();
+        let packages = files.filter(|path| path.name() == "package.json");
+        packages.map(ProjectPath::folder)
+    }
+
     /// The folders of all packages by name, those nearer to the root first.
     fn names(&self) -> &HashMap<String, Vec<String>> {
         self.names.get_or_init(|| {
             let mut names: HashMap<String, Vec<String>> = HashMap::new();
-            let mut packages: Vec<_> = self.packages.iter().map(ProjectPath::folder).collect();
+            let mut packages: Vec<_> = self.packages().collect();
             packages.sort_by_cached_key(|at| (at.as_str().matches('/').count(), at.clone()));
             for at in packages {
                 let at = self.disk.full(&at);
@@ -189,8 +188,7 @@ impl<'d> Own<'d> {
 
     /// The folders of the packages whose `package.json` is like this.
     fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Rc<str>> {
-        let homes = self.packages.iter().map(ProjectPath::folder);
-        let homes = homes.map(|home| self.disk.full(&home));
+        let homes = self.packages().map(|home| self.disk.full(&home));
         homes
             .filter(|home| is(&self.about(home)))
             .map(Rc::from)
@@ -222,22 +220,28 @@ impl<'d> Own<'d> {
             // `node:fs`, `https://esm.sh/react`
             return true;
         }
-        let name = package(spec);
-        if spec.starts_with(['.', '/', '#']) || self.folder(name).is_some() {
+        if spec.starts_with(['.', '/', '#']) {
             return false;
+        }
+        let name = package(spec);
+        let folder = self.disk.full(&file.folder());
+        if let Some(at) = self.installed(name, &folder) {
+            let home = self.linked(&at);
+            let is_own = home.is_some();
+            if let Some(home) = home {
+                // Now nobody has to go through all packages to find it.
+                let mut folders = self.folders.borrow_mut();
+                folders.entry(name.to_owned()).or_insert(Some(home.into()));
+            }
+            return !is_own;
         }
         if BUILT_IN.contains(&format!(" {name} ")) {
             return true;
         }
-        let folder = self.disk.full(&file.folder());
-        match self.installed(name, &folder) {
-            Some(at) => self.linked(&at).is_none(),
-            None => {
-                let mut above = self.above(&folder);
-                let asked = above.any(|at| self.about(at).dependencies.contains(name));
-                asked && self.nameless(name).is_empty()
-            }
-        }
+        let asks = |at: &str| self.about(at).dependencies.contains(name);
+        self.folder(name).is_none()
+            && self.above(&folder).any(asks)
+            && self.nameless(name).is_empty()
     }
 
     /// This folder and those above it, up to the root of the project.
@@ -270,14 +274,30 @@ impl<'d> Own<'d> {
         let itself = (path != ProjectPath::root()).then(|| format!("{path}."));
         let mut names = itself.into_iter().chain([join(path.as_str(), "index.")]);
         names.find_map(|name| {
-            // The files with this name lie side by side.
-            let first = self.files.partition_point(|file| file.as_str() < &*name);
-            let near = self.files[first..].iter();
-            let near = near.map_while(|file| file.as_str().strip_prefix(&*name));
-            let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
-            let ending = SOURCES.iter().find(is_there)?;
+            let ending = self.listed_ending(&name);
+            let ending = ending.or_else(|| self.ending_on_disk(&name))?;
             Some(join(self.disk.root(), &(name + ending)))
         })
+    }
+
+    /// The ending of a file with source that has this name, when all files are listed already.
+    fn listed_ending(&self, name: &str) -> Option<&'static str> {
+        let files = self.disk.listing(self.disk.root())?;
+        // The files with this name lie side by side.
+        let first = files.partition_point(|file| file.as_str() < name);
+        let near = files[first..].iter();
+        let near = near.map_while(|file| file.as_str().strip_prefix(name));
+        let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
+        SOURCES.iter().find(is_there).copied()
+    }
+
+    /// The same without a list. That has no files with source that Git ignores, but the compiler reads them.
+    fn ending_on_disk(&self, name: &str) -> Option<&'static str> {
+        let full = join(self.disk.root(), name);
+        // Nearly every file that is not there lies in a folder that is not there either.
+        folder(&full).filter(|folder| self.disk.is_folder(folder))?;
+        let mut endings = SOURCES.into_iter();
+        endings.find(|ending| self.disk.is_file(&format!("{full}{ending}")))
     }
 
     /// What an import path stands for in the package that lies in this folder: paths from there, and
@@ -353,18 +373,30 @@ impl<'d> Own<'d> {
             true => self.importing().to_vec(),
             false => Vec::from_iter(self.folder(package(spec))),
         };
-        let leads = |home: &Rc<str>| {
-            let ways = self.ways(home, spec);
-            let source = match is_inner {
-                true => self.source_of(home, &ways),
-                false => self.source(spec),
-            };
-            let source = source.map(|source| source.file);
-            let named = ways.iter().map(|(way, _)| join(home, way));
-            let all = named.chain(source).map(|path| bare(&path).to_owned());
-            all.collect::<Vec<_>>()
+        homes
+            .iter()
+            .flat_map(|home| self.leads_in(home, spec))
+            .collect()
+    }
+
+    fn leads_in(&self, home: &str, spec: &str) -> Vec<String> {
+        let ways = self.ways(home, spec);
+        let source = match spec.starts_with('#') {
+            true => self.source_of(home, &ways),
+            false => self.source(spec),
         };
-        homes.iter().flat_map(leads).collect()
+        let source = source.map(|source| source.file);
+        let named = ways.iter().map(|(way, _)| join(home, way));
+        let all = named.chain(source).map(|path| bare(&path).to_owned());
+        all.collect()
+    }
+
+    /// The same for a path like `#inner` in this file. The next `package.json` above it says what that means.
+    pub fn inner(&self, spec: &str, file: &ProjectPath) -> Vec<String> {
+        let folder = self.disk.full(&file.folder());
+        let mut above = upward(&folder);
+        let home = above.find(|at| self.disk.is_file(&join(at, "package.json")));
+        home.map_or(Vec::new(), |home| self.leads_in(home, spec))
     }
 
     /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find
@@ -462,7 +494,6 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::parts;
 
     const UI: &str = r##"{"name": "@acme/ui", "types": "dist/index.d.ts",
         "exports": {
@@ -485,6 +516,8 @@ mod tests {
             ("packages/ui/old/list.ts", ""),
             ("packages/ui/old/list/index.ts", ""),
             ("packages/ui/tools/index.ts", ""),
+            (".gitignore", "made.ts"),
+            ("packages/ui/old/made.ts", ""),
             ("packages/plain/package.json", r#"{"name": "plain"}"#),
             ("packages/plain/index.ts", ""),
             ("examples/deep/ui/package.json", r#"{"name": "@acme/ui"}"#),
@@ -492,12 +525,16 @@ mod tests {
         ]
     }
 
-    /// Runs with the packages of this project.
-    fn with_own(project: &Project, check: impl FnOnce(&Disk, &Own)) {
-        let context = project.context();
-        let disk = Disk::new(&context);
-        let (files, _) = parts(context.files().unwrap());
-        check(&disk, &Own::new(&disk, &files));
+    /// Runs with the packages of this project, once before its files are listed and once after that.
+    fn with_own(project: &Project, mut check: impl FnMut(&Disk, &Own)) {
+        for is_listed in [false, true] {
+            let context = project.context();
+            let disk = Disk::new(&context);
+            if is_listed {
+                assert!(!disk.files().is_empty());
+            }
+            check(&disk, &Own::new(&disk));
+        }
     }
 
     fn specs(all: &[(&str, &str)]) -> BTreeMap<String, BTreeSet<ProjectPath>> {
@@ -573,6 +610,8 @@ mod tests {
                 ("@acme/ui/shown", "packages/ui/src/shown.ts", false),
                 ("@acme/ui/old/list", "packages/ui/old/list.ts", true),
                 ("@acme/ui/tools", "packages/ui/tools/index.ts", true),
+                // The compiler reads also what Git ignores.
+                ("@acme/ui/old/made", "packages/ui/old/made.ts", true),
                 ("plain", "packages/plain/index.ts", true),
             ] {
                 let file = join(disk.root(), file);
@@ -602,6 +641,15 @@ mod tests {
             let inner = ("#inner".to_owned(), "./src/inner.ts".to_owned());
             assert!(about.targets.contains(&inner));
             assert!(own.about(&join(disk.root(), "apps/web")).name.is_none());
+            // Only for the files of its own package such a path means something.
+            for (file, count) in [
+                ("packages/ui/src/index.ts", 1),
+                ("packages/plain/index.ts", 0),
+            ] {
+                let found = own.inner("#inner", &ProjectPath::new(file).unwrap());
+                let inner = join(disk.root(), "packages/ui/src/inner");
+                assert_eq!(found, vec![inner; count], "{file}");
+            }
         });
     }
 

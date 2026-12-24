@@ -24,12 +24,17 @@ impl Kind {
     pub const AMPERSAND_AMPERSAND_EQUALS_TOKEN: Kind = Kind(76);
     pub const BAR_BAR_EQUALS_TOKEN: Kind = Kind(75);
     pub const QUESTION_QUESTION_EQUALS_TOKEN: Kind = Kind(77);
+    pub const EQUALS_EQUALS_TOKEN: Kind = Kind(34);
+    pub const EQUALS_EQUALS_EQUALS_TOKEN: Kind = Kind(36);
+    pub const EXCLAMATION_EQUALS_TOKEN: Kind = Kind(35);
+    pub const EXCLAMATION_EQUALS_EQUALS_TOKEN: Kind = Kind(37);
     pub const DEFAULT_KEYWORD: Kind = Kind(89);
     pub const EXPORT_KEYWORD: Kind = Kind(94);
     pub const PRIVATE_KEYWORD: Kind = Kind(122);
     pub const STATIC_KEYWORD: Kind = Kind(125);
     pub const SUPER_KEYWORD: Kind = Kind(107);
     pub const IMPORT_KEYWORD: Kind = Kind(101);
+    pub const IN_KEYWORD: Kind = Kind(102);
     pub const INSTANCE_OF_KEYWORD: Kind = Kind(103);
     pub const NULL_KEYWORD: Kind = Kind(105);
     pub const THIS_KEYWORD: Kind = Kind(109);
@@ -53,10 +58,13 @@ impl Kind {
     pub const TYPE_REFERENCE: Kind = Kind(184);
     pub const FUNCTION_TYPE: Kind = Kind(185);
     pub const CONSTRUCTOR_TYPE: Kind = Kind(186);
+    pub const TYPE_LITERAL: Kind = Kind(188);
     pub const CONDITIONAL_TYPE: Kind = Kind(195);
+    pub const THIS_TYPE: Kind = Kind(198);
     pub const UNION_TYPE: Kind = Kind(193);
     pub const PARENTHESIZED_TYPE: Kind = Kind(197);
     pub const LITERAL_TYPE: Kind = Kind(202);
+    pub const NAMED_TUPLE_MEMBER: Kind = Kind(203);
     pub const IMPORT_TYPE: Kind = Kind(206);
     pub const OBJECT_BINDING_PATTERN: Kind = Kind(207);
     pub const BINDING_ELEMENT: Kind = Kind(209);
@@ -93,7 +101,11 @@ impl Kind {
     pub const FOR_STATEMENT: Kind = Kind(249);
     pub const FOR_IN_STATEMENT: Kind = Kind(250);
     pub const FOR_OF_STATEMENT: Kind = Kind(251);
+    pub const CONTINUE_STATEMENT: Kind = Kind(252);
+    pub const BREAK_STATEMENT: Kind = Kind(253);
     pub const RETURN_STATEMENT: Kind = Kind(254);
+    pub const LABELED_STATEMENT: Kind = Kind(257);
+    pub const CASE_BLOCK: Kind = Kind(270);
     pub const VARIABLE_DECLARATION: Kind = Kind(261);
     pub const VARIABLE_DECLARATION_LIST: Kind = Kind(262);
     pub const FUNCTION_DECLARATION: Kind = Kind(263);
@@ -105,6 +117,7 @@ impl Kind {
     pub const MODULE_DECLARATION: Kind = Kind(268);
     pub const MODULE_BLOCK: Kind = Kind(269);
     pub const IMPORT_EQUALS_DECLARATION: Kind = Kind(272);
+    pub const EXTERNAL_MODULE_REFERENCE: Kind = Kind(284);
     pub const IMPORT_DECLARATION: Kind = Kind(273);
     pub const JS_IMPORT_DECLARATION: Kind = Kind(346);
     pub const IMPORT_SPECIFIER: Kind = Kind(277);
@@ -141,6 +154,8 @@ pub mod types {
     pub const UNKNOWN: Flags = Flags(1 << 1);
     pub const UNDEFINED: Flags = Flags(1 << 2);
     pub const NULL: Flags = Flags(1 << 3);
+    pub const NUMBER: Flags = Flags(1 << 6);
+    pub const ES_SYMBOL: Flags = Flags(1 << 9);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);
     pub const UNION: Flags = Flags(1 << 27);
 }
@@ -179,6 +194,8 @@ pub enum Part {
     TypeArguments,
     Condition,
     DotDotDotToken,
+    Label,
+    AsteriskToken,
 }
 
 /// Which of the children that a node of this kind can have is this one? They stand in the tree in this
@@ -258,6 +275,9 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::Condition, 249) => 1,
         (Part::DotDotDotToken, 209 | 203 | 295) => 0,
         (Part::DotDotDotToken, 170) => 1,
+        (Part::Label, 253 | 252 | 257) => 0,
+        (Part::AsteriskToken, 230) => 0,
+        (Part::AsteriskToken, 263 | 175 | 219) => 1,
         _ => return None,
     })
 }

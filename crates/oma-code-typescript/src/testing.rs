@@ -1,10 +1,20 @@
 //! For the tests of this crate, which run with the pinned compiler.
 
 use oma_code_core::testing::Project;
+use oma_code_core::{Context, Language, ProjectPath};
 use serde_json::{Value, json};
 
 use crate::api::{Api, Request};
+use crate::parts;
 use crate::tree::Tree;
+
+/// The files of the language that somebody wrote.
+pub fn sources(context: &Context) -> Vec<ProjectPath> {
+    let (files, _) = parts(context.files().unwrap());
+    let files = files.into_iter();
+    let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
+    files.filter(|path| !context.is_ignored(path)).collect()
+}
 
 /// The syntax tree of a file with this name and text.
 pub fn tree(name: &str, text: &str) -> Tree {

@@ -7,16 +7,17 @@ mod forms;
 pub use forms::called;
 use forms::{findings, returned};
 
-use super::guards::reference;
+use super::guards::{reference, way};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
 use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
-use crate::role::{Role, import_path, is_pattern, key};
+use crate::property::Proposed;
+use crate::role::{Role, import_path, is_import_path, is_pattern, key};
 use crate::statements::{ALL, DEFAULT};
 use crate::tree::Node;
-use crate::ways::Import;
+use crate::ways::{FILE, Import, Way};
 
 /// A name with more declarations than this is one that everybody adds to.
 const MOST_DECLARATIONS: usize = 60;
@@ -38,7 +39,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             let value = checker.shorthand_value(&file, node)?;
             look.leads(value, node.child(Part::Name), false)?;
         }
-        Step::Module(_) => look.module(node)?,
+        Step::Module(_) => look.module(node, ALL)?,
         Step::Declared(_) => look.declared(node),
         Step::Parameters(_) => look.parameters(node)?,
         Step::Call(_) => look.call(node)?,
@@ -49,7 +50,12 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
-            look.property(type_, name)?;
+            let is_expected = type_.is_some();
+            let found = look.property(type_, name)?;
+            if is_expected {
+                look.proposed(node, name, &found)?;
+            }
+            look.added(node, &found)?;
         }
         Step::Around(_) => {
             if !look.around(node)? {
@@ -61,6 +67,16 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Inside(_) => look.names(node),
         Step::Test(_) => look.test(node)?,
+        Step::Element(_) => {
+            let type_ = checker.type_at(&file, node)?;
+            match type_.filter(|type_| !type_.flags.has(types::ANY)) {
+                Some(type_) => {
+                    let named = checker.symbol_of(&type_)?;
+                    named.map_or(Ok(()), |named| look.declarations(&named, false))?;
+                }
+                None => look.untold(Lack::Plain("JSX".to_owned()))?,
+            }
+        }
     }
     Ok(look.seen)
 }
@@ -127,8 +143,11 @@ const HANDING_ON: [Kind; 8] = [
     Kind::QUESTION_QUESTION_EQUALS_TOKEN,
 ];
 
+/// The types that say what a tag gives, and which tags there are.
+const TAGS: [&str; 2] = ["Element", "IntrinsicElements"];
+
 /// Names that nobody declares.
-const WITHOUT_DECLARATION: [&str; 4] = ["undefined", "globalThis", "arguments", "const"];
+pub const WITHOUT_DECLARATION: [&str; 4] = ["undefined", "globalThis", "arguments", "const"];
 
 /// Looks at one step in its file.
 struct Look<'l, 'q> {
@@ -158,16 +177,26 @@ impl<'l> Look<'l, '_> {
                 self.names(left);
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
                 self.narrowed(left, &name.text(), symbol.as_slice())?;
+                if !is_single(symbol.as_slice()) {
+                    self.picked(left)?;
+                }
                 let symbol = self.target(symbol, name)?;
                 self.meant(symbol.as_ref())?;
             }
             Role::Indexed(type_) => self.names(type_),
-            Role::Attribute(attributes) => self.tag(attributes.parent())?,
+            Role::Attribute(attributes) => {
+                self.tag(attributes.parent())?;
+                let found = self.keyed(attributes, &name.text())?;
+                self.added(attributes, &found)?;
+            }
             Role::Taken(pattern) => {
                 self.go(Step::Declared, pattern.parent());
                 let type_ = self.checker.type_at(self.file, pattern)?;
-                let found = self.properties(type_, &name.text())?;
+                let found = self.checker.declared_in(type_, &name.text())?;
                 self.narrowed(taken_apart(pattern), &name.text(), &found)?;
+                if !is_single(&found) {
+                    self.picked(taken_apart(pattern))?;
+                }
                 self.meant_all(&found)?;
             }
             Role::Key(object) => {
@@ -176,22 +205,88 @@ impl<'l> Look<'l, '_> {
                     self.go(Step::Shorthand, name.parent());
                 }
                 if !is_pattern(object) {
-                    let type_ = self.checker.expected_at(self.file, object)?;
-                    let found = self.properties(type_, &name.text())?;
+                    let found = self.keyed(object, &name.text())?;
                     self.meant_all(&found)?;
                 }
             }
+            Role::Name if name.kind() == Kind::THIS_KEYWORD => self.this(name),
             Role::Name => {
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
                 if self.target(symbol, name)?.is_some()
                     && name.parent().child(Part::TagName) == name
                     && is_element(name)
+                    && !self.checker.has_everything()
                 {
                     // More of its declarations can stand elsewhere.
                     self.seen.lacks.push(Lack::Tag(name.text().into_owned()));
                 }
             }
+            Role::Value if is_import_path(name) => self.module(name, FILE)?,
             Role::Value => {}
+        }
+        Ok(())
+    }
+
+    /// The properties that a key of this object can mean. When they are those of several parts of a union, all
+    /// that stands in the object says which part it is.
+    fn keyed(&mut self, object: Node<'l>, name: &str) -> Reply<Vec<Symbol>> {
+        let type_ = self.checker.expected_at(self.file, object)?;
+        let found = self.checker.declared_in(type_, name)?;
+        if !found.is_empty() && !is_single(&found) {
+            self.names(object);
+            for entry in object.children() {
+                let expected = Step::Expected(self.at(object), key(entry).text().into_owned());
+                self.seen.next.push(expected);
+            }
+        }
+        Ok(found)
+    }
+
+    /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
+    /// itself. What it should be is what the compiler proposes there.
+    fn proposed(&mut self, object: Node<'l>, name: &str, found: &[Symbol]) -> Reply<()> {
+        let mut entries = object.children();
+        let Some(entry) = entries.find(|entry| key(*entry).text() == name) else {
+            return Ok(());
+        };
+        let itself = self.at(entry);
+        let mut found = found.iter().flat_map(|one| &one.declarations);
+        if !found.all(|one| *one == itself) {
+            return Ok(());
+        }
+        match self.checker.proposed(self.file, key(entry))? {
+            Proposed::By(mut proposed) => {
+                proposed.declarations.retain(|one| *one != itself);
+                self.declarations(&proposed, false)?;
+            }
+            Proposed::Unknown => self.seen.lacks.push(Lack::Unknown),
+            Proposed::No => {}
+        }
+        Ok(())
+    }
+
+    /// Goes on at everything in this file that says which part of a union a value is: the tests about it, and
+    /// what is assigned to it.
+    fn picked(&mut self, value: Node<'l>) -> Reply<()> {
+        let Some(way) = way(value) else {
+            return Ok(());
+        };
+        let type_ = self.checker.type_at(self.file, value)?;
+        if !type_.is_some_and(|type_| type_.flags.has(types::UNION)) {
+            return Ok(());
+        }
+        for test in self.file.guards().picking(&way, value.end() - 1) {
+            self.names(self.file.tree.node(test));
+        }
+        self.assigned(&way);
+        if value.kind() == Kind::IDENTIFIER {
+            // `const cart: Full | Empty = load();`
+            let symbol = self.checker.symbol_at(self.file, value.end() - 1)?;
+            for one in symbol.iter().flat_map(|symbol| &symbol.declarations) {
+                if one.file() == self.file.key {
+                    self.names(self.file.tree.node(one.index()).child(Part::Initializer));
+                }
+            }
         }
         Ok(())
     }
@@ -222,28 +317,10 @@ impl<'l> Look<'l, '_> {
             .try_for_each(|symbol| self.meant(Some(symbol)))
     }
 
-    /// The properties with this name in a type, or in the parts of a union.
-    fn properties(&self, type_: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
-        let mut found = Vec::new();
-        let mut parts: Vec<_> = type_.into_iter().collect();
-        while let Some(part) = parts.pop() {
-            if part.flags.has(types::ANY) || part.flags.has(types::UNKNOWN) {
-                continue;
-            }
-            match self.checker.property(&part, name)? {
-                Some(property) => found.push(property),
-                None if part.flags.has(types::UNION) => parts.extend(self.checker.parts(&part)?),
-                None => {}
-            }
-        }
-        found.retain(|property| !property.declarations.is_empty());
-        Ok(found)
-    }
-
     /// Goes on at the property with this name.
     fn property(&mut self, type_: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
         self.seen.is_typed = true;
-        let found = self.properties(type_, name)?;
+        let found = self.checker.declared_in(type_, name)?;
         if found.is_empty() {
             self.seen.lacks.push(Lack::Property(name.to_owned()));
         }
@@ -361,16 +438,44 @@ impl<'l> Look<'l, '_> {
         let outer = above.find(|node| node.kind() != Kind::QUALIFIED_NAME);
         let outer = outer.filter(|_| role == Role::Name);
         let outer = outer.unwrap_or(name.missing());
-        self.seen.lacks.push(match outer.kind() {
+        if outer.kind() == Kind::IMPORT_TYPE {
             // `import("./cart").Cart`
-            Kind::IMPORT_TYPE => return self.missing(&self.import(outer, &text)),
+            return self.missing(&self.import(outer, &text));
+        }
+        if let Some(import) = self.added_to(name).filter(|_| role == Role::Name) {
+            let way = self.walk.ways.follow(&import);
+            if !(way.foreign.is_empty() && self.has_all(&way)?) {
+                return self.missing(&import);
+            }
+        }
+        self.seen.lacks.push(match outer.kind() {
+            // Nobody else declares labels, the names in `[start: number, end: number]` and `import.meta`.
+            Kind::BREAK_STATEMENT
+            | Kind::CONTINUE_STATEMENT
+            | Kind::LABELED_STATEMENT
+            | Kind::META_PROPERTY
+            | Kind::NAMED_TUPLE_MEMBER => return Ok(()),
             _ if role != Role::Name => Lack::Property(text),
             _ if WITHOUT_DECLARATION.contains(&text.as_str()) => return Ok(()),
-            _ if outer.child(Part::TagName) == name && is_element(name) => Lack::Tag(text),
+            _ if outer.child(Part::TagName) == name && is_element(name) => {
+                return self.untold(Lack::Tag(text));
+            }
             Kind::TYPE_REFERENCE if pinned::is_plain(&text) => Lack::Plain(text),
             _ => Lack::Global(text),
         });
         Ok(())
+    }
+
+    /// A name in `declare module "./cart" { ... }` can be one of that module, although nothing imports it.
+    fn added_to(&self, name: Node<'l>) -> Option<Import> {
+        let is_added = |outer: &Node| {
+            let name = outer.child(Part::Name);
+            outer.kind() == Kind::MODULE_DECLARATION && name.is_quoted()
+        };
+        let mut above = name.above().filter(|_| self.file.tree.is_module());
+        let path = above.find(is_added)?.child(Part::Name).text();
+        let file = self.checker.full(self.file);
+        Some(Import::new(&file, &path, &name.text()))
     }
 
     /// The import of a name by `import("./cart")`.
@@ -378,6 +483,38 @@ impl<'l> Look<'l, '_> {
         let path = node.below().find(|node| node.is_quoted());
         let path = path.map_or("".into(), Node::text);
         Import::new(&self.checker.full(self.file), &path, name)
+    }
+
+    /// Nobody says this about tags as long as the types for them are missing.
+    fn untold(&mut self, lack: Lack) -> Reply<()> {
+        self.seen.lacks.push(lack);
+        let config = self.checker.project().config.as_deref();
+        let import = self.walk.ways.tags(config, &self.checker.full(self.file));
+        let way = import.as_ref().map(|import| self.walk.ways.follow(import));
+        for path in way.iter().flat_map(|way| &way.files) {
+            if self.checker.has(path)? {
+                // `interface IntrinsicElements extends React.JSX.IntrinsicElements {}`
+                let file = self.checker.file_by(&self.checker.key(path))?;
+                let types = file.tree.root().below().filter(|node| {
+                    let is_type = TYPES.contains(&node.kind());
+                    is_type && TAGS.contains(&&*node.child(Part::Name).text())
+                });
+                let types = types.map(|node| Step::Declared(Handle::new(&file, node)));
+                self.seen.next.extend(types);
+            }
+        }
+        self.seen.tags = import;
+        Ok(())
+    }
+
+    /// When a tag like `<div>` does not know one of its attributes, another file can still add it.
+    fn added(&mut self, attributes: Node<'l>, found: &[Symbol]) -> Reply<()> {
+        let tag = attributes.parent().child(Part::TagName);
+        let is_told = !found.is_empty() || self.checker.has_everything();
+        match is_told || tag.is_missing() || !is_element(tag) {
+            true => Ok(()),
+            false => self.untold(Lack::Tag(tag.text().into_owned())),
+        }
     }
 
     /// The import of a module that has this name as a whole.
@@ -470,10 +607,7 @@ impl<'l> Look<'l, '_> {
     fn missing(&mut self, import: &Import) -> Reply<()> {
         let ways = self.walk.ways;
         let way = ways.follow(import);
-        let mut is_loaded = true;
-        for file in way.files.iter().filter(|file| ways.is_own(file)) {
-            is_loaded &= self.checker.has(file)?;
-        }
+        let is_loaded = self.has_all(&way)?;
         self.seen.lacks.push(match way.foreign.first() {
             _ if ways.is_elsewhere(import) => Lack::Package(import.clone()),
             // The files are there, and only pass on what a package has.
@@ -483,13 +617,22 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    fn module(&mut self, path: Node<'l>) -> Reply<()> {
+    /// Are all files of the repository on this way loaded?
+    fn has_all(&self, way: &Way) -> Reply<bool> {
+        let mut is_loaded = true;
+        for file in &way.files {
+            is_loaded &= !self.walk.ways.is_own(file) || self.checker.has(file)?;
+        }
+        Ok(is_loaded)
+    }
+
+    fn module(&mut self, path: Node<'l>, name: &str) -> Reply<()> {
         let module = self.checker.symbol_at(self.file, path.end() - 1)?;
         match module.is_none_or(|module| module.declarations.is_empty()) {
             true => self.missing(&Import::new(
                 &self.checker.full(self.file),
                 &path.text(),
-                ALL,
+                name,
             )),
             false => Ok(()),
         }
@@ -506,6 +649,10 @@ impl<'l> Look<'l, '_> {
         if FUNCTIONS.contains(&parent.kind()) && parent.child(Part::Body) == node {
             if !parent.child(Part::Type).is_missing() {
                 return false;
+            }
+            if !parent.child(Part::AsteriskToken).is_missing() && !self.checker.has_library() {
+                // `function* load()` gives a type of the library, and the small one does not have it.
+                self.seen.lacks.push(Lack::Global("Generator".to_owned()));
             }
             for test in findings(parent) {
                 self.go(Step::Test, test);
@@ -549,6 +696,13 @@ impl<'l> Look<'l, '_> {
                 self.go(Step::Declared, node);
                 return false;
             }
+            Kind::YIELD_EXPRESSION => {
+                // Whoever takes what is given away says what comes back.
+                let function = node.above().find(|outer| FUNCTIONS.contains(&outer.kind()));
+                self.names(function.unwrap_or(node.missing()).child(Part::Type));
+                // `yield* load()`
+                return !node.child(Part::AsteriskToken).is_missing();
+            }
             Kind::COMPUTED_PROPERTY_NAME => {
                 self.computed(node);
                 return false;
@@ -559,8 +713,7 @@ impl<'l> Look<'l, '_> {
                 return false;
             }
             Kind::JSX_ELEMENT | Kind::JSX_SELF_CLOSING_ELEMENT | Kind::JSX_FRAGMENT => {
-                // Every tag gives the same type.
-                self.seen.lacks.push(Lack::Plain("JSX".to_owned()));
+                self.go(Step::Element, node);
                 return false;
             }
             Kind::PREFIX_UNARY_EXPRESSION | Kind::TEMPLATE_EXPRESSION | Kind::JS_DOC => {
@@ -575,6 +728,7 @@ impl<'l> Look<'l, '_> {
         let parent = word.parent();
         let is_shorthand = parent.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT;
         if is_shorthand && parent.child(Part::Name) == word {
+            self.tested(word);
             return self.go(Step::Shorthand, parent);
         }
         let is_name = parent.child(Part::Name) == word
@@ -607,8 +761,7 @@ impl<'l> Look<'l, '_> {
         if matches!(Role::of(root), Role::Property(_)) {
             return;
         }
-        let guards = self.walk.guards(self.file);
-        for test in guards.about(&reference(root), root.end() - 1) {
+        for test in self.file.guards().about(&reference(root), root.end() - 1) {
             self.go(Step::Test, self.file.tree.node(test));
         }
     }
@@ -652,6 +805,7 @@ impl<'l> Look<'l, '_> {
     fn declared(&mut self, node: Node<'l>) {
         let kind = node.kind();
         self.seen.is_own_type = TYPES.contains(&kind) && self.file.path.is_some();
+        self.seen.can_grow = is_class(node) || kind == Kind::INTERFACE_DECLARATION;
         let (type_, value) = (node.child(Part::Type), node.child(Part::Initializer));
         match kind {
             _ if VALUES.contains(&kind) => match type_.is_missing() {
@@ -771,11 +925,16 @@ impl<'l> Look<'l, '_> {
 
     /// Everything that the file assigns to a variable or a field.
     fn assigned(&mut self, way: &str) {
-        let guards = self.walk.guards(self.file);
-        for value in guards.assigned(way) {
+        for value in self.file.guards().assigned(way) {
             self.names(self.file.tree.node(*value));
         }
     }
+}
+
+/// Is there one declaration of all these? A union has one in each of its parts.
+fn is_single(found: &[Symbol]) -> bool {
+    let mut declared = found.iter().flat_map(|one| &one.declarations);
+    declared.next().is_some() && declared.next().is_none()
 }
 
 /// Without the brackets and the `!` around it.

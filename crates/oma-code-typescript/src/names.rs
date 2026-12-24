@@ -448,9 +448,8 @@ mod tests {
         let project = Project::new(files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (all, _) = parts(context.files().unwrap());
-        let own = Own::new(&disk, &all);
-        let configs = Configs::new(&disk, &own, true, &all);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         let scanned = scan(&context, Some(name)).unwrap();
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         let texts = Texts::new(&context);

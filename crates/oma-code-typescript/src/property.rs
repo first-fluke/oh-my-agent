@@ -1,0 +1,128 @@
+//! Properties for which one question to the compiler is not enough.
+
+use crate::doubt::{is_function, is_inline};
+use crate::pinned::{Kind, Part, types};
+use crate::program::{Checker, File, NoAnswer, Reply, Symbol, Type};
+use crate::tree::Node;
+
+/// What a function says about an object that it is given, see [`Checker::bound`].
+pub enum Bound {
+    /// The object has to fit this type.
+    By(Type),
+    /// It says nothing more than the type that is expected there.
+    No,
+    /// Nobody knows the function.
+    Unknown,
+}
+
+/// What a key should be when the type that is expected there is made from the object itself.
+pub enum Proposed {
+    By(Symbol),
+    /// Nothing but the object has it.
+    No,
+    Unknown,
+}
+
+impl Checker<'_> {
+    /// The properties with this name in a type or in the parts of a union, as far as anything declares them.
+    pub fn declared_in(&self, of: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
+        let mut found = Vec::new();
+        let mut parts: Vec<_> = of.into_iter().collect();
+        while let Some(part) = parts.pop() {
+            if part.flags.has(types::ANY) || part.flags.has(types::UNKNOWN) {
+                continue;
+            }
+            match self.property(&part, name)? {
+                Some(property) => found.push(property),
+                None if part.flags.has(types::UNION) => parts.extend(self.parts(&part)?),
+                None => {}
+            }
+        }
+        found.retain(|property| !property.declarations.is_empty());
+        Ok(found)
+    }
+
+    /// `register({ total: 1 })` with `register<T extends Cart>(cart: T)`: the compiler makes `T` from the object,
+    /// so what a key means stands in the constraint of `T`.
+    pub fn bound(&self, file: &File, object: Node) -> Reply<Bound> {
+        let call = object.parent();
+        let mut arguments = call.child(Part::Arguments).children();
+        let Some(position) = arguments.position(|one| one == object) else {
+            return Ok(Bound::No);
+        };
+        let Some(signature) = self.called_at(file, call)? else {
+            return Ok(Bound::Unknown);
+        };
+        let parameters = self.parameters(&signature)?;
+        let Some(parameter) = parameters.get(position).or(parameters.last()) else {
+            return Ok(Bound::No);
+        };
+        let type_ = self.type_of(parameter)?;
+        let Some(type_) = type_.filter(|one| one.flags.has(types::TYPE_PARAMETER)) else {
+            return Ok(Bound::No);
+        };
+        Ok(self.constraint(&type_)?.map_or(Bound::No, Bound::By))
+    }
+
+    /// `const carts: Cart[] = totals.map((total) => ({ total }))`: the type that the compiler expects of the object
+    /// is the one of the object. What it proposes for the key leaves that out.
+    pub fn proposed(&self, file: &File, name: Node) -> Reply<Proposed> {
+        // In front of the name it takes the end of a comment for what stands there.
+        let found = match self.proposed_at(file, name.word().end) {
+            // In a `switch` it wants to propose the cases that are missing, too, and fails. Everywhere else it fails
+            // only when it knows no key.
+            Err(NoAnswer::Failed(_)) => {
+                let mut above = name.above();
+                let is_in_switch = above.any(|outer| outer.kind() == Kind::CASE_BLOCK);
+                return Ok(if is_in_switch {
+                    Proposed::Unknown
+                } else {
+                    Proposed::No
+                });
+            }
+            found => found?,
+        };
+        let mut found = found.into_iter();
+        let found = found.find(|symbol| symbol.name == name.text());
+        Ok(found.map_or(Proposed::No, Proposed::By))
+    }
+
+    /// What a name means that is found by itself. `this` in `listen(function () { this.total; })` can be a
+    /// parameter that whoever takes the function has named. The compiler knows it only after a look at the function.
+    pub fn named_at(&self, file: &File, name: Node) -> Reply<Option<Symbol>> {
+        if name.kind() == Kind::THIS_KEYWORD {
+            let mut functions = name.above().filter(|outer| is_function(*outer));
+            let function = functions.find(|one| one.kind() != Kind::ARROW_FUNCTION);
+            if let Some(function) = function.filter(|function| is_inline(*function)) {
+                self.type_at(file, function)?;
+            }
+        }
+        self.symbol_at(file, name.end() - 1)
+    }
+
+    /// What a key of `module.exports = { close, shut: close }` stands for.
+    pub fn exported_by(&self, file: &File, entry: Node) -> Reply<Option<Symbol>> {
+        let object = entry.parent();
+        let holder = object.parent();
+        let is_object = object.kind() == Kind::OBJECT_LITERAL_EXPRESSION;
+        if !is_object
+            || holder.kind() != Kind::BINARY_EXPRESSION
+            || !is_exports(holder.child(Part::Left))
+        {
+            return Ok(None);
+        }
+        let value = entry.child(Part::Initializer);
+        match entry.kind() {
+            Kind::SHORTHAND_PROPERTY_ASSIGNMENT => self.shorthand_value(file, entry),
+            _ if value.kind() == Kind::IDENTIFIER => self.symbol_at(file, value.end() - 1),
+            _ => Ok(None),
+        }
+    }
+}
+
+/// `module.exports` or `exports`
+pub fn is_exports(left: Node) -> bool {
+    let name = left.child(Part::Name);
+    let name = if name.is_missing() { left } else { name };
+    name.text() == "exports"
+}

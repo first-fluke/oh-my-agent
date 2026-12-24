@@ -53,6 +53,8 @@ impl<'t> Role<'t> {
             }
             Kind::LITERAL_TYPE => indexed(entry).map_or(Self::Value, Self::Indexed),
             Kind::JSX_ATTRIBUTE if is(Part::Name) => Self::Attribute(entry.parent()),
+            // `{ ...rest }` is no property of the object.
+            Kind::BINDING_ELEMENT if !entry.child(Part::DotDotDotToken).is_missing() => Self::Name,
             Kind::BINDING_ELEMENT if key(entry) == own => Self::Taken(entry.parent()),
             kind if ENTRIES.contains(&kind) && is(Part::Name) && is_object(entry.parent()) => {
                 Self::Key(entry.parent())
@@ -124,6 +126,23 @@ pub fn is_pattern(object: Node) -> bool {
         inner = outer;
     }
     false
+}
+
+/// Is this text an import path, as in `from "./cart"`, `import("./cart")` and `require("./cart")`?
+pub fn is_import_path(text: Node) -> bool {
+    let outer = text.parent();
+    match outer.kind() {
+        Kind::LITERAL_TYPE => outer.parent().kind() == Kind::IMPORT_TYPE,
+        Kind::CALL_EXPRESSION => {
+            let called = outer.child(Part::Expression);
+            called.kind() == Kind::IMPORT_KEYWORD || called.text() == "require"
+        }
+        Kind::IMPORT_DECLARATION
+        | Kind::JS_IMPORT_DECLARATION
+        | Kind::EXPORT_DECLARATION
+        | Kind::EXTERNAL_MODULE_REFERENCE => true,
+        _ => false,
+    }
 }
 
 /// The import path of the statement in which a name stands: of an import, of an export, or of
@@ -245,7 +264,7 @@ mod tests {
             ),
             ("let { a: { total| } } = cart;", "taken { total }"),
             ("let [total|] = cart;", "name"),
-            ("let { ...total| } = cart;", "taken { ...total }"),
+            ("let { ...total| } = cart;", "name"),
             ("class A { total| = 1 }", "name"),
             ("class A { \"total|\" = 1 }", "name"),
             ("import { \"a b|\" as c } from \"./d\";", "name"),
@@ -275,6 +294,25 @@ mod tests {
                 panic!("{text}");
             };
             assert_eq!(is_pattern(object), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_is_an_import_path() {
+        for (text, wanted) in [
+            ("import { total } from \"./cart|\";", true),
+            ("import \"./cart|\";", true),
+            ("export * from \"./cart|\";", true),
+            ("import cart = require(\"./cart|\");", true),
+            ("const cart = require(\"./cart|\");", true),
+            ("import(\"./cart|\");", true),
+            ("let cart: typeof import(\"./cart|\");", true),
+            ("load(\"./cart|\");", false),
+            ("let cart: \"./cart|\";", false),
+            ("import { \"cart|\" as total } from \"./cart\";", false),
+        ] {
+            let (tree, end) = marked(text);
+            assert_eq!(is_import_path(tree.name_at(end)), wanted, "{text}");
         }
     }
 

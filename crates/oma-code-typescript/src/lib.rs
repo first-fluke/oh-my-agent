@@ -7,8 +7,11 @@ mod class;
 #[cfg(test)]
 mod complete;
 mod config;
+mod definition;
 mod disk;
 mod doubt;
+#[cfg(test)]
+mod editor;
 mod graph;
 mod judge;
 mod mixed;
@@ -18,6 +21,7 @@ mod packages;
 // Public as long as there is no shortcut, which needs the names of the library.
 pub mod pinned;
 mod program;
+mod property;
 #[cfg(test)]
 mod random;
 mod references;
@@ -29,9 +33,9 @@ mod testing;
 #[cfg(test)]
 mod traps;
 mod tree;
-// Public until the answers go by them.
+// Public until references go by it, too.
 pub mod walk;
-pub mod ways;
+mod ways;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
@@ -62,8 +66,8 @@ impl Engine for TypeScript {
         references::references(context, symbol)
     }
 
-    fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-        Err(not_built())
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        definition::definition(context, places)
     }
 
     fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {

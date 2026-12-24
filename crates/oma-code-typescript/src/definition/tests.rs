@@ -1,0 +1,301 @@
+//! There are two judges: TypeScript's own language server, which is asked about every word of the trap
+//! repositories, and the marks in them, see `traps.rs`. What only the engine does is in the small cases.
+
+mod case;
+mod small;
+
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+use oma_code_core::testing::Project as Folder;
+use oma_code_core::{Engine, Location};
+
+use super::*;
+use crate::random::Sample;
+use crate::testing::sources;
+use crate::traps::{Line, Marks, write};
+use crate::{TypeScript, parts};
+use case::{Case, NO_LIMITS, answers, cases, is_word_of_language};
+
+/// All words of a file, also those in texts and in comments.
+fn words(context: &Context, path: &ProjectPath) -> Vec<Place> {
+    let text = context.read(path).unwrap();
+    let mut places = Vec::new();
+    let mut end = 0;
+    for (at, _) in text.as_str().char_indices() {
+        let place = Place {
+            path: path.clone(),
+            at: text.position(at),
+        };
+        if at >= end
+            && let Some(name) = name_at(&text, place.at).filter(|name| name.start == at)
+        {
+            end = name.end;
+            places.push(place);
+        }
+    }
+    places
+}
+
+/// What is wrong in these cases for the language server.
+fn wrong(context: &Context, cases: &[Case]) -> String {
+    let wrong = cases.iter().filter(|case| !case.is_right(context));
+    wrong.map(Case::to_string).collect()
+}
+
+/// What is wrong in these cases for the marks: a name in a line that uses a declaration has to lead there, and
+/// one in a line about something else may not, unless the language server says so, too. It knows that the key in
+/// `wrap(() => ({ title: "" }))` is the one of a `Badge`, and a search for uses does not.
+fn unlike(cases: &[Case], marks: &BTreeMap<String, Marks>) -> String {
+    let mut lines: BTreeMap<Line, Vec<&Case>> = BTreeMap::new();
+    for case in cases {
+        let line = (case.place.path.clone(), case.place.at.line());
+        lines.entry(line).or_default().push(case);
+    }
+    let mut out = String::new();
+    for (key, marks) in marks {
+        let name = key.rsplit('/').next().unwrap();
+        let Some(place) = marks.is.clone() else {
+            continue;
+        };
+        let declared = Declaration {
+            path: Location::Project(place.path),
+            at: place.at,
+        };
+        let there = |line: &Line| {
+            let cases = lines.get(line).into_iter().flatten();
+            cases.filter(|case| case.word == name).collect::<Vec<_>>()
+        };
+        for word in ["use", "more"] {
+            for cases in marks.lines(word).map(there) {
+                let leads = |case: &&&Case| case.mine.contains(&declared) || case.open.is_some();
+                if !cases.is_empty() && !cases.iter().any(leads) {
+                    write!(out, "{word}:{key} {}", cases[0]).unwrap();
+                }
+            }
+        }
+        for case in marks.lines("other").flat_map(there) {
+            if case.mine.contains(&declared) && !case.theirs.contains(&declared) {
+                write!(out, "other:{key} {case}").unwrap();
+            }
+        }
+    }
+    out
+}
+
+fn check(text: &str) {
+    let (folder, marks) = write(text);
+    let context = folder.context();
+    let files = sources(&context);
+    let places = files.iter().flat_map(|file| words(&context, file));
+    let cases = cases(&folder, folder.root(), places.collect());
+    let wrong = wrong(&context, &cases) + &unlike(&cases, &marks);
+    assert!(wrong.is_empty(), "{wrong}");
+    context.finish();
+}
+
+#[test]
+fn everywhere() {
+    check(include_str!("../../traps/references.txt"));
+}
+
+#[test]
+fn everywhere_in_a_repository() {
+    check(include_str!("../../traps/repository.txt"));
+}
+
+#[test]
+fn everywhere_inside_of_a_file() {
+    check(include_str!("../../traps/inside.txt"));
+    check(include_str!("../../traps/kinds.txt"));
+}
+
+#[test]
+fn everywhere_with_choices() {
+    check(include_str!("../../traps/chosen.txt"));
+    check(include_str!("../../traps/walk.txt"));
+}
+
+#[test]
+fn everywhere_with_additions() {
+    check(include_str!("../../traps/added.txt"));
+}
+
+#[test]
+fn everywhere_in_tags() {
+    check(include_str!("../../traps/tags.txt"));
+}
+
+/// What a place means does not depend on what else is asked, or in which order.
+#[test]
+fn alone_and_together() {
+    let (folder, _) = write(include_str!("../../traps/references.txt"));
+    let ask = |places: &[Place]| {
+        let context = folder.context();
+        context.set_limits(NO_LIMITS);
+        let answers = answers(&context, places);
+        context.finish();
+        answers
+    };
+    let context = folder.context();
+    let files = sources(&context);
+    let places = files.iter().flat_map(|file| words(&context, file));
+    let mut places: Vec<_> = places.step_by(5).collect();
+    let together = ask(&places);
+    for number in (0..places.len()).step_by(places.len() / 10) {
+        let place = &places[number..=number];
+        assert_eq!(ask(place), together[number..=number], "{}", place[0]);
+    }
+    places.reverse();
+    let mut backwards = ask(&places);
+    backwards.reverse();
+    places.reverse();
+    for (place, (one, other)) in places.iter().zip(together.iter().zip(&backwards)) {
+        assert_eq!(one, other, "{place}");
+    }
+}
+
+fn place(path: &str, line: u32, column: u32) -> Place {
+    Place {
+        path: ProjectPath::new(path).unwrap(),
+        at: Position::new(line, column).unwrap(),
+    }
+}
+
+/// What nobody can decide does not spoil the rest of the question. And a config that nobody can read is named,
+/// because it says where the imports of its files lead.
+#[test]
+fn places_without_an_answer() {
+    let folder = Folder::new(&[
+        ("a.ts", "export const total = 1;\n"),
+        ("web/tsconfig.json", r#"{"extends": "@base/strict"}"#),
+        (
+            "web/b.ts",
+            "import { total } from \"../a\";\ntotal; gone; lost;\n",
+        ),
+    ]);
+    let context = folder.context();
+    let found = TypeScript.definition(
+        &context,
+        &[
+            place("web/b.ts", 2, 1),
+            place("web/b.ts", 2, 8),
+            place("web/b.ts", 2, 14),
+            place("c.ts", 1, 1),
+            place("a.ts", 1, 40),
+            place("a.ts", 1, 14),
+        ],
+    );
+    let (all, open) = parts(found.unwrap());
+    context.finish();
+    let total = Declaration {
+        path: Location::Project(ProjectPath::new("a.ts").unwrap()),
+        at: Position::new(1, 14).unwrap(),
+    };
+    let mut wanted = vec![Vec::new(); 6];
+    wanted[0].push(total.clone());
+    wanted[5].push(total);
+    assert_eq!(all, wanted);
+    let open = open.iter().map(|one| {
+        let at = one.at.unwrap();
+        format!("{}:{}:{} {:?}", one.path, at.line(), at.column(), one.why)
+    });
+    let wanted = [
+        "web/tsconfig.json:1:13 Missing",
+        "web/b.ts:2:8 Missing",
+        "web/b.ts:2:14 Missing",
+        "c.ts:1:1 Unread",
+        "a.ts:1:40 NoName",
+    ];
+    assert_eq!(open.collect::<Vec<_>>(), wanted);
+}
+
+/// Not every disk tells `Cart.ts` from `cart.ts`. There an import can write both.
+#[test]
+fn the_spelling_of_the_disk() {
+    let folder = Folder::new(&[
+        ("src/cart.ts", "export const total = 1;\n"),
+        ("a.ts", "import { total } from \"./Src/Cart\";\ntotal;\n"),
+    ]);
+    if !folder.root().path().join("Src/Cart.ts").is_file() {
+        return;
+    }
+    let context = folder.context();
+    let (all, open) = answers(&context, &[place("a.ts", 2, 1), place("a.ts", 1, 27)])
+        .into_iter()
+        .unzip::<_, _, Vec<_>, Vec<_>>();
+    context.finish();
+    let there = all.iter().flatten().map(|one| match &one.path {
+        Location::Project(path) => path.as_str(),
+        Location::Outside(_) => "elsewhere",
+    });
+    assert_eq!(there.collect::<Vec<_>>(), ["src/cart.ts"; 2]);
+    assert!(open.iter().all(Option::is_none));
+}
+
+/// Random words of a real repository, see `random.rs`.
+#[test]
+#[ignore = "needs a repository in OMA_COMPARE"]
+fn random_places() {
+    let mut sample = Sample::read();
+    let (root, count) = (sample.root.clone(), sample.count);
+    let folder = Folder::new(&[]);
+    let context = folder.context_in(root.clone());
+    let mut files = sources(&context);
+    {
+        // The language server has one project for all files without a config that are open. So a file can see
+        // there what only another one imports.
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        files.retain(|file| {
+            let config = configs.of(file);
+            config.is_some_and(|config| configs.contains(&config, &disk.full(file)))
+        });
+    }
+    let mut places = Vec::new();
+    while places.len() < count {
+        let file = &files[sample.below(files.len())];
+        let mut words = words(&context, file);
+        words.retain(|place| is_code(&context, place));
+        for _ in 0..words.len().min(4) {
+            places.push(words.swap_remove(sample.below(words.len())));
+        }
+    }
+    let cases = cases(&folder, &root, places);
+    let count = |is: &dyn Fn(&Case) -> bool| cases.iter().filter(|case| is(case)).count();
+    let same = count(&|case| case.mine == case.theirs && case.open.is_none());
+    let whys = cases
+        .iter()
+        .filter_map(|case| Some(case.open.as_ref()?.why));
+    let (nameless, open): (Vec<_>, Vec<_>) =
+        whys.partition(|why| [Why::NoName, Why::Text].contains(why));
+    println!(
+        "{} places, {same} the same, {} without a name, {} open",
+        cases.len(),
+        nameless.len(),
+        open.len()
+    );
+    // An answer may say that it is not complete, but not where a name stands.
+    let is_open = |case: &&Case| {
+        case.open
+            .as_ref()
+            .is_some_and(|open| open.why != Why::NoName)
+    };
+    let (open, wrong): (Vec<_>, Vec<_>) = cases
+        .iter()
+        .filter(|case| !case.is_right(&context))
+        .partition(is_open);
+    let show = |cases: Vec<&Case>| cases.into_iter().map(Case::to_string).collect::<String>();
+    println!("The language server knows more:\n{}", show(open));
+    assert!(wrong.is_empty(), "{}", show(wrong));
+    context.finish();
+}
+
+/// Is a word more than one of the language or of a comment that has a line of its own?
+fn is_code(context: &Context, place: &Place) -> bool {
+    let text = context.read(&place.path).unwrap();
+    let word = &text.as_str()[name_at(&text, place.at).unwrap()];
+    let line = text.line(place.at.line()).unwrap().trim_start();
+    !is_word_of_language(word) && !line.starts_with(['/', '*'])
+}

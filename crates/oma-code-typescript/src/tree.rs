@@ -188,14 +188,20 @@ impl<'t> Node<'t> {
         self.number(END)
     }
 
-    /// Where a word like `this` stands. Before it there is no space, unlike before the node.
+    /// Where a name or a word like `this` stands, without the space in front of it, and a text without its
+    /// quotes.
     pub fn word(self) -> Range<u32> {
+        let end = self.end() - u32::from(self.is_quoted());
         let length = match self.kind() {
-            Kind::THIS_KEYWORD => 4,
+            Kind::THIS_KEYWORD | Kind::THIS_TYPE => 4,
             Kind::SUPER_KEYWORD => 5,
-            _ => self.end() - self.begin(),
+            _ if self.is_word() || self.is_quoted() => {
+                let length = self.text().encode_utf16().count();
+                u32::try_from(length).unwrap_or(u32::MAX)
+            }
+            _ => end - self.begin(),
         };
-        self.end() - length..self.end()
+        end.saturating_sub(length)..end
     }
 
     /// The node that this one is part of. A list is none.
@@ -350,6 +356,28 @@ mod tests {
         assert!(tree.name_at(end("🚀 a")).is_missing(), "in a comment");
         assert!(tree.name_at(units(text)).is_missing(), "in a comment");
         assert!(tree.name_at(end("let")).is_missing(), "a keyword");
+    }
+
+    #[test]
+    fn where_a_word_stands() {
+        let text = "class A { /* é🚀 */ total = 1; \"b c\" = `d`; e(): this { return this; } }";
+        let tree = tree("a.ts", text);
+        let units: Vec<_> = text.encode_utf16().collect();
+        let words = tree.root().below().map(|node| (node.kind(), node.word()));
+        let words = words.map(|(kind, word)| {
+            let word = &units[word.start as usize..word.end as usize];
+            (kind, String::from_utf16(word).unwrap())
+        });
+        let kinds = [
+            Kind::IDENTIFIER,
+            Kind::STRING_LITERAL,
+            Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL,
+            Kind::THIS_TYPE,
+            Kind::THIS_KEYWORD,
+        ];
+        let words = words.filter(|(kind, _)| kinds.contains(kind));
+        let words: Vec<_> = words.map(|(_, word)| word).collect();
+        assert_eq!(words, ["A", "total", "b c", "d", "e", "this", "this"]);
     }
 
     #[test]

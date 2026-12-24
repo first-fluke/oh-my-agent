@@ -1,0 +1,56 @@
+=== shop/b.ts
+// Another file adds to all of these.
+export interface Rates { [name: string]: number }
+export interface Sale { price: number }
+export interface Register {}
+export class Cart { lines = 1; }
+export type Table = { [name: string]: Cart };
+export declare function make<T extends Sale>(sale: T): T;
+export declare function wrap<T>(make: () => T): T;
+export declare function nest<T extends { sale: Sale }>(sale: T): T;
+export declare const set: (part: Partial<Register>) => void;
+export declare const both: (part: Register & Sale) => void;
+export declare const rates: Rates;
+export declare const cart: Cart;
+export declare const table: Table;
+=== shop/more.ts
+import "./b";
+declare module "./b" { interface Rates { total: number; } }
+declare module "./b" { interface Sale { count?: number; } }
+declare module "./b" { interface Register { badge: number; } }
+declare module "./b" { interface Cart { weight: number; } }
+declare global { interface Window { shop: { open: boolean }; } }
+declare global { interface Array<T> { sum: T; } }
+=== shop/member.ts
+import { cart, make, rates, table } from "./b";
+rates.total;
+rates.other;
+cart.weight;
+cart.lines;
+table.total.weight;
+make({ price: 1 }).count;
+window.shop.open;
+[1].sum;
+=== shop/taken.ts
+import { cart, make, rates, table } from "./b";
+export const { total, other } = rates;
+export const { weight, lines } = cart;
+export const { count, price } = make({ price: 1 });
+export const { total: { weight: inner } } = table;
+export const { shop: { open }, name } = window;
+export const { sum, length } = [1];
+export const read = ({ total, other }: typeof rates) => total + other;
+=== shop/key.ts
+import { both, make, nest, set, wrap, type Cart, type Rates, type Register, type Sale, type Table } from "./b";
+export const rates: Rates = { total: 1, other: 2 };
+export const cart: Cart = { lines: 1, weight: 2 };
+export const table: Table = { total: cart, other: { lines: 1, weight: 2 } };
+export const some: Partial<Window> = { shop: { open: true } };
+export const register: Register = { badge: 1 };
+export const sales: Sale[] = [{ price: 1, count: 2 }];
+make({ price: 1, count: 2, other: 3 });
+nest({ sale: { price: 1, count: 2, other: 3 }, total: 4 });
+wrap(() => ({ total: 1 }));
+wrap<Sale>(() => ({ price: 1, count: 2 }));
+set({ badge: 1 });
+both({ badge: 1, price: 2, count: 3 });

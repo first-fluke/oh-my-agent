@@ -3,7 +3,8 @@
 //!
 //! Behind `if (shape instanceof Derived)` the type of `shape` is another one than that of its declaration.
 //! When the class is not loaded, the compiler leaves the type as it was and does not say so. Which test holds
-//! at which place is for the compiler to say. Here each one counts in the whole function around it.
+//! at which place is for the compiler to say. Here each one counts for all that follows it in the function around
+//! it, and for all of a loop.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -29,12 +30,16 @@ struct Test {
     place: Range<u32>,
     /// The function around it. No other one knows what it says.
     inside: Range<u32>,
+    /// The loop or the `switch` around it. Only there it also says something about what stands in front of it.
+    around: Range<u32>,
+    /// It only says which part of a union the value is, like `cart.kind === "full"`.
+    only_picks: bool,
 }
 
 impl Guards {
     pub fn read(tree: &Tree) -> Self {
         let mut out = Self::default();
-        // What is tested, and by which test.
+        // What is tested, by which test, and whether that only picks.
         let mut tests = Vec::new();
         let mut statements = Vec::new();
         let mut conditions = HashSet::new();
@@ -44,17 +49,35 @@ impl Guards {
                     conditions.insert(node.text());
                 }
                 Kind::BINARY_EXPRESSION => {
-                    let sides = [Part::Left, Part::Right].map(|side| node.child(side));
+                    let sides = [Part::Left, Part::Right].map(|side| plain(node.child(side)));
                     match node.child(Part::OperatorToken).kind() {
-                        Kind::INSTANCE_OF_KEYWORD => tests.push((sides[0], node)),
+                        Kind::INSTANCE_OF_KEYWORD => tests.push((sides[0], node, false)),
+                        // `"price" in cart`
+                        Kind::IN_KEYWORD => tests.push((sides[1], node, true)),
                         kind if ASSIGNING.contains(&kind) => out.assign(sides[0], sides[1]),
-                        _ => {
-                            // `shape.constructor === Derived`
-                            let sides = sides.map(plain).into_iter();
-                            let sides = sides.filter(|side| is_constructor(*side));
-                            tests.extend(sides.map(|side| (side.child(Part::Expression), node)));
+                        kind if COMPARING.contains(&kind) => {
+                            for side in sides {
+                                let of = side.child(Part::Expression);
+                                // `shape.constructor === Derived`
+                                tests.push((of, node, !is_constructor(side)));
+                                // `cart === empty`, `typeof cart.kind === "string"`
+                                tests.push((side, node, true));
+                                tests.push((of.child(Part::Expression), node, true));
+                            }
                         }
+                        _ => {}
                     }
+                }
+                Kind::CASE_CLAUSE => {
+                    // `switch (cart.kind) { case Kind.Full: … }`
+                    let by = node.child(Part::Expression);
+                    let of = plain(node.parent().parent().child(Part::Expression));
+                    tests.push((of, by, true));
+                    tests.push((of.child(Part::Expression), by, true));
+                }
+                Kind::PROPERTY_ACCESS_EXPRESSION if is_condition(node) => {
+                    // `if (cart.error)`
+                    tests.push((node.child(Part::Expression), node, true));
                 }
                 Kind::CALL_EXPRESSION => {
                     let function = called(node);
@@ -62,11 +85,11 @@ impl Guards {
                     let (is_condition, is_statement) = (is_condition(node), is_statement(node));
                     let given = || node.child(Part::Arguments).children();
                     if is_condition || is_statement {
-                        tests.extend(given().map(|value| (value, node)));
+                        tests.extend(given().map(|value| (value, node, false)));
                     }
                     if is_condition {
                         // `node.isText()`
-                        tests.push((of, node));
+                        tests.push((of, node, false));
                     }
                     if is_statement {
                         statements.push(node);
@@ -85,30 +108,45 @@ impl Guards {
         }
         // `if (!(shape instanceof Derived)) { process.exit(); }`: when this call never comes back, the test holds
         // from there on.
+        let mut later = Vec::new();
         for call in statements {
             let above = call
                 .above()
                 .take_while(|node| !FUNCTIONS.contains(&node.kind()));
             let conditions = above.filter(|node| node.kind() == Kind::IF_STATEMENT);
             for condition in conditions.map(|node| node.child(Part::Expression)) {
-                let behind = tests.iter().filter(|(_, test)| condition.covers(*test));
-                let behind: Vec<_> = behind.map(|(tested, _)| (*tested, call)).collect();
-                tests.extend(behind);
+                // The tests are in the order of the text.
+                let first = tests.partition_point(|(_, test, _)| test.begin() < condition.begin());
+                let tests = tests[first..].iter();
+                let inside = tests.take_while(|(_, test, _)| condition.covers(*test));
+                later.extend(inside.map(|(tested, _, only_picks)| (*tested, call, *only_picks)));
             }
         }
-        let tests = tests.into_iter().filter_map(|(tested, test)| {
+        tests.extend(later);
+        let tests = tests.into_iter().filter_map(|(tested, test, only_picks)| {
             // `const is = isText(node)`: it says something where `is` is a condition.
             let holder = holder(test);
             if !holder.is_missing() && !conditions.contains(&holder.child(Part::Name).text()) {
                 return None;
             }
-            let mut above = test.above();
-            let function = above.find(|node| FUNCTIONS.contains(&node.kind()));
+            let (mut inside, mut around) = (0..u32::MAX, 0..0);
+            for node in test.above() {
+                let place = node.begin()..node.end();
+                if FUNCTIONS.contains(&node.kind()) {
+                    inside = place;
+                    break;
+                }
+                if COMING_BACK.contains(&node.kind()) {
+                    around = place;
+                }
+            }
             Some(Test {
                 way: way(tested)?,
                 node: test.index(),
                 place: test.begin()..test.end(),
-                inside: function.map_or(0..u32::MAX, |function| function.begin()..function.end()),
+                inside,
+                around,
+                only_picks,
             })
         });
         out.tests = tests.collect();
@@ -137,10 +175,23 @@ impl Guards {
 
     /// The tests that can say something about a value with a sign at this place: the numbers of their nodes.
     pub fn about(&self, value: &str, at: u32) -> impl Iterator<Item = u32> {
+        self.all_about(value, at, false)
+    }
+
+    /// Those that only say which part of a union it is.
+    pub fn picking(&self, value: &str, at: u32) -> impl Iterator<Item = u32> {
+        self.all_about(value, at, true)
+    }
+
+    fn all_about(&self, value: &str, at: u32, only_picks: bool) -> impl Iterator<Item = u32> {
         let tests = self.tests.iter().filter(move |test| {
-            let rest = value.strip_prefix(&test.way);
-            let is_part = rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
-            is_part && test.inside.contains(&at) && !test.place.contains(&at)
+            let is_before = test.place.end <= at || test.around.contains(&at);
+            let is_here = test.inside.contains(&at) && !test.place.contains(&at) && is_before;
+            // Files can have thousands of tests, and only a few are about this place.
+            is_here && test.only_picks == only_picks && {
+                let rest = value.strip_prefix(&test.way);
+                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            }
         });
         tests.map(|test| test.node)
     }
@@ -157,6 +208,23 @@ const ASSIGNING: [Kind; 4] = [
     Kind::AMPERSAND_AMPERSAND_EQUALS_TOKEN,
     Kind::BAR_BAR_EQUALS_TOKEN,
     Kind::QUESTION_QUESTION_EQUALS_TOKEN,
+];
+
+const COMPARING: [Kind; 4] = [
+    Kind::EQUALS_EQUALS_TOKEN,
+    Kind::EQUALS_EQUALS_EQUALS_TOKEN,
+    Kind::EXCLAMATION_EQUALS_TOKEN,
+    Kind::EXCLAMATION_EQUALS_EQUALS_TOKEN,
+];
+
+/// What stands in front of a test in one of these can run after it. In a `switch` that is so for `default`.
+const COMING_BACK: [Kind; 6] = [
+    Kind::CASE_BLOCK,
+    Kind::DO_STATEMENT,
+    Kind::FOR_IN_STATEMENT,
+    Kind::FOR_OF_STATEMENT,
+    Kind::FOR_STATEMENT,
+    Kind::WHILE_STATEMENT,
 ];
 
 /// What hands on the meaning of a condition.
@@ -183,7 +251,7 @@ fn holder(test: Node) -> Node {
     }
 }
 
-/// Does something depend on what a value says, as in `if (…)`, `… && …` and `const isText = …`?
+/// Does something depend on what a call or a value says, as in `if (…)`, `… && …` and `const isText = …`?
 fn is_condition(value: Node) -> bool {
     let mut inner = value;
     while WHOLE.contains(&inner.parent().kind()) {
@@ -283,15 +351,16 @@ mod tests {
     use super::*;
     use crate::testing::tree;
 
-    /// The text of every test that counts at the `|`.
-    fn tested(text: &str) -> Vec<String> {
+    /// The text of every test that counts at the `|`: those that say what the value is, or those that only pick a
+    /// part of a union.
+    fn tested(text: &str, only_picks: bool) -> Vec<String> {
         let (before, behind) = text.split_once('|').unwrap();
         let tree = tree("a.ts", &format!("{before}{behind}"));
         let variable = tree.name_at(u32::try_from(before.len()).unwrap());
         assert!(!variable.is_missing(), "{text}");
         let source = tree.root().text();
         let (guards, value) = (Guards::read(&tree), reference(variable));
-        let tests = guards.about(&value, variable.end() - 1);
+        let tests = guards.all_about(&value, variable.end() - 1, only_picks);
         let tests = tests.map(|test| tree.node(test));
         let tests = tests.map(|test| source[test.begin() as usize..test.end() as usize].trim());
         tests.map(str::to_owned).collect()
@@ -353,8 +422,41 @@ mod tests {
             ("if (isB(a)) { run(() => a|.total); }", &["isB(a)"]),
             ("if (isB(a|)) { a.total; }", &[]),
             ("if (B === a|.constructor) { a.total; }", &[]),
+            // What comes later says nothing yet, except in a loop.
+            ("a|.total; if (isB(a)) {}", &[]),
+            ("a|.total; while (c) { ok(a); }", &[]),
+            ("while (c) { a|.total; ok(a); }", &["ok(a)"]),
+            ("do { a|.total; } while (isB(a));", &["isB(a)"]),
+            (
+                "for (const c of d) { for (;;) { a|.total; } if (isB(a)) {} }",
+                &["isB(a)"],
+            ),
+            ("while (c) { (() => { a|.total; ok(a); })(); }", &[]),
+            ("while (c) { run(() => a|.total); ok(a); }", &["ok(a)"]),
         ] {
-            assert_eq!(tested(text), wanted, "{text}");
+            assert_eq!(tested(text, false), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn tests_that_pick_a_part_of_a_union() {
+        for (text, wanted) in [
+            ("if (a.kind === \"b\") a|.total;", "a.kind === \"b\""),
+            ("if (\"b\" !== a.kind) a|.total;", "\"b\" !== a.kind"),
+            ("if (typeof a.b == \"c\") a|.total;", "typeof a.b == \"c\""),
+            ("if (a === b) a|.total;", "a === b"),
+            ("if (\"b\" in a) a|.total;", "\"b\" in a"),
+            ("if (a.b) a|.total;", "a.b"),
+            ("a.b && a|.total;", "a.b"),
+            ("switch (a.kind) { case B.C: a|.total; }", "B.C"),
+            ("switch (a.b) { default: a|.total; case 1: }", "1"),
+            ("if (c.a === 1) a|.total;", ""),
+            ("if (isB(a)) a|.total;", ""),
+            ("a.b; a|.total;", ""),
+        ] {
+            // Parts of the test can come behind it.
+            let found = tested(text, true).into_iter().next();
+            assert_eq!(found.unwrap_or_default(), wanted, "{text}");
         }
     }
 

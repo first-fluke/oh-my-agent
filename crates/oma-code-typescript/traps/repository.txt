@@ -79,6 +79,14 @@ import parts, { all } from "./b";
 all.cog; // use:cog
 parts.cog; // other:cog
 export const { gear } = all; // use:gear
+=== apps/shop/src/passed/d.ts
+export { cog as tooth, gear } from "./a"; // use:cog use:gear
+=== apps/shop/src/passed/e.ts
+import * as passed from "./d";
+export const { gear: wheel } = passed; // use:gear
+export const { tooth } = passed; // use:cog
+export const take = ({ gear }: typeof passed) => gear; // use:gear
+passed.gear + passed.tooth; // use:gear use:cog
 === apps/shop/src/Cart.vue
 <script setup lang="ts">
 import { cog } from "./passed/a"; // open:cog

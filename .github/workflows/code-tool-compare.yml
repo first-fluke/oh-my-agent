@@ -1,11 +1,12 @@
 name: Code tool, random declarations
 
 # Asks the engine for TypeScript who uses random declarations of a real
-# repository, and what random names mean when only the files are loaded that the
-# walk asks for. It compares each answer with the complete compiler, which loads
-# all projects at once for it. Start it by hand after a change to the engine,
-# with a new seed each time. It fails when there is a difference, and a person
-# has to look at each.
+# repository, what random names mean when only the files are loaded that the walk
+# asks for, and where random names are declared. It compares the first two with
+# the complete compiler, which loads all projects at once for it, and the last
+# one with TypeScript's own language server. Start it by hand after a change to
+# the engine, with a new seed each time. It fails when there is a difference, and
+# a person has to look at each.
 on:
   workflow_dispatch:
     inputs:
