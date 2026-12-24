@@ -303,6 +303,8 @@ def main() -> int:
            (endpoint.url, pins["model"], pins["effort"], pins["documented_version"], True))
     expect("the recorded answers, also those to the subagent", (len((raw / "answers.jsonl").read_text().splitlines()), len(list(
         raw.rglob("base_state.json")))), (asked, 2))
+    expect("the tokens of all its requests, also those of the subagent", (metrics["prompt_tokens"], metrics["completion_tokens"]),
+           (100 * asked, 10 * asked))
     expect("API, effort level and tools of its requests", endpoint.asked(), {(RESPONSES, "medium", True)})
     expect("the fields of its requests", endpoint.fields(RESPONSES), [
         "include", "input", "instructions", "max_output_tokens", "model", "parallel_tool_calls", "prompt_cache_key", "reasoning", "store",
