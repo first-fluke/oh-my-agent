@@ -33,6 +33,7 @@ vi.mock("node:child_process", async () => {
       callback: (error: unknown, stdout: string, stderr: string) => void,
     ) => ({
       stdin: {
+        on() {},
         end(data?: string) {
           try {
             const stdout = execFileSync(command, args, {

@@ -164,6 +164,8 @@ function runEvalDispatchOnce(
         }
       },
     );
+    // A CLI that ends early closes this pipe; its exit code tells the reason.
+    child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   });
 }

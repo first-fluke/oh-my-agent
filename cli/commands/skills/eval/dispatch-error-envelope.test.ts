@@ -45,6 +45,23 @@ describe("warnOnErrorEnvelope", () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
+  it("reports a CLI that ends before it has read its prompt", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(
+      runEvalDispatch(
+        {
+          command: process.execPath,
+          args: ["-e", "process.exit(3)"],
+          env: process.env,
+          input: "x".repeat(1_000_000),
+        },
+        tmpdir(),
+        "prompt",
+        null,
+      ),
+    ).rejects.toThrow("exit 3");
+  });
+
   it("returns the answer text from a successful vendor envelope", async () => {
     const detailed = await runEvalDispatch(
       {

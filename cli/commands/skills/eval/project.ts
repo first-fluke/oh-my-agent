@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import {
   appendFileSync,
   cpSync,
@@ -10,7 +10,8 @@ import {
 } from "node:fs";
 import { devNull } from "node:os";
 import { join } from "node:path";
-import { AGENTS_DIR } from "../../../constants/paths.js";
+import { promisify } from "node:util";
+import { AGENTS_DIR, AGENTS_RESULTS_DIR } from "../../../constants/paths.js";
 import { CLI_SKILLS_DIR } from "../../../constants/vendors.js";
 import { sha256Hex } from "../../../utils/hash.js";
 
@@ -46,48 +47,73 @@ function commandEnv(): NodeJS.ProcessEnv {
   return { PATH, HOME, TMPDIR, LANG, ...NEUTRAL_GIT };
 }
 
-function git(
+/**
+ * Never blocks: many runs start together, and a CLI that has already started
+ * waits only a few seconds for its prompt.
+ */
+async function execute(
   runDir: string,
+  command: string,
   args: string[],
   env: NodeJS.ProcessEnv = {},
-): string {
-  return execFileSync("git", args, {
+): Promise<string> {
+  const { stdout } = await promisify(execFile)(command, args, {
     cwd: runDir,
     encoding: "utf-8",
     env: { ...commandEnv(), ...env },
     maxBuffer: 64 * 1024 * 1024,
-  }).trim();
+  });
+  return stdout.trim();
 }
 
-/** Give a run its own copy of the project, with one commit. Returns that commit. */
-export function prepareProject(project: string, runDir: string): string {
+/** All files of the copy as a Git tree, also the reports that Git ignores. */
+async function snapshot(runDir: string): Promise<string> {
+  // An index of its own: the check may look at what the agent has staged.
+  const env = { GIT_INDEX_FILE: join(runDir, ".git", "snapshot-index") };
+  await execute(runDir, "git", ["add", "-A"], env);
+  if (existsSync(join(runDir, AGENTS_RESULTS_DIR)))
+    await execute(runDir, "git", ["add", "-f", AGENTS_RESULTS_DIR], env);
+  return execute(runDir, "git", ["write-tree"], env);
+}
+
+/**
+ * Give a run its own copy of the project, with one commit and what `setup.sh`
+ * adds. Returns the state that the agent finds.
+ */
+export async function prepareProject(
+  project: string,
+  runDir: string,
+): Promise<string> {
   cpSync(join(project, PROJECT_REPO), runDir, { recursive: true });
-  git(runDir, ["init", "-q", "-b", "main"]);
-  git(runDir, ["config", "user.name", "Dev"]);
-  git(runDir, ["config", "user.email", "dev@example.invalid"]);
-  git(runDir, ["add", "-A"]);
-  git(runDir, ["commit", "-q", "-m", "chore: start"]);
-  const base = git(runDir, ["rev-parse", "HEAD"]);
+  for (const args of [
+    ["init", "-q", "-b", "main"],
+    ["config", "user.name", "Dev"],
+    ["config", "user.email", "dev@example.invalid"],
+    ["add", "-A"],
+    ["commit", "-q", "-m", "chore: start"],
+  ])
+    await execute(runDir, "git", args);
   appendFileSync(
     join(runDir, ".git", "info", "exclude"),
     SKILL_FOLDERS.map((folder) => `/${folder}/\n`).join(""),
   );
   const setup = join(project, PROJECT_SETUP);
-  if (existsSync(setup))
-    execFileSync("sh", [setup], { cwd: runDir, env: commandEnv() });
-  return base;
+  if (existsSync(setup)) await execute(runDir, "sh", [setup]);
+  return snapshot(runDir);
 }
 
-/** Everything that differs from the first commit, committed or not. */
-export function projectDiff(runDir: string, base: string): string {
-  // An index of its own: the check may look at what the agent has staged.
-  const env = { GIT_INDEX_FILE: join(runDir, ".git", "diff-index") };
-  git(runDir, ["add", "-A"], env);
-  const diff = git(
-    runDir,
-    ["diff", "--cached", "--no-color", "--no-ext-diff", base],
-    env,
-  );
+/** What the agent changed in the files since `start`, committed or not. */
+export async function projectDiff(
+  runDir: string,
+  start: string,
+): Promise<string> {
+  const diff = await execute(runDir, "git", [
+    "diff",
+    "--no-color",
+    "--no-ext-diff",
+    start,
+    await snapshot(runDir),
+  ]);
   return diff.length > DIFF_LIMIT
     ? `${diff.slice(0, DIFF_LIMIT)}\n… (cut)`
     : diff;
