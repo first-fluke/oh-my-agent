@@ -11,7 +11,7 @@
 | `harness/run_task.py` | One task end to end: begin, agent, claim-time snapshot, induction, finish, D1/D2 decisions of all four methods, oracle labels. |
 | `harness/run_study.py` | The study: repetitions, replacements, resume, limits, records, plan mode (Amendment 12). See below. |
 | `harness/resolution.py` | The resolution runs after S6, S10 and S11 (DESIGN.md §6.2). |
-| `tasks/contracts_on_fixes.py` | Whether the 16 contracts pass on the upstream fixes (Amendment 19). It runs once, from `main`, in the manual job `contracts` with the input `fixes`. With the input `rehearsal` it takes the same steps without any fix. |
+| `tasks/contracts_on_fixes.py` | Whether the 16 contracts pass on the upstream fixes (Amendment 19). It ran once, from `main`, in the manual job `contracts` with the input `fixes`; Amendment 20 has the result. With the input `rehearsal` it takes the same steps without any fix. |
 | `tasks/installed_versions.py` | Whether an installed copy of a task's own package is newer than the task's base (Amendment 12). `tasks/verify_tasks.py` runs it in CI, the harness in every study run. |
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4), and taking M back for one more label (§7.7). |
