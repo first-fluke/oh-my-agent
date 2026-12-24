@@ -287,7 +287,7 @@ oma install --preset frontend --yes
 
 | コマンドまたはスキル | 内容 | 書き出すもの |
 |---|---|---|
-| `/review` | 依存関係の監査のあと、OWASP Top 10、パフォーマンス、WCAG 2.2 AA、コード品質をレビューします。すべての指摘に file:line と修正コードが付きます | チャット上のレポートとメモリ記録。レポートファイルはなし |
+| `/review` | 依存関係の監査のあと、OWASP Top 10、パフォーマンス、WCAG 2.2 AA、コード品質をレビューします。すべての指摘に file:line と修正コードが付きます | チャット上のレポートと `.agents/results/result-review-<session>.md` |
 | `/security` | ソース、エージェントスキル、MCP サーバーをスキャンし（Cisco Skill and MCP Scanner。Deepsec と Cloudflare `security-audit` は依頼された場合）、指摘を検証します。ペネトレーションテストは、明示的に依頼された場合に限り、ユーザーが用意してレビュー済みの実行プラットフォームに対してのみ実行します。ワークフローは、実行に失敗したエンジンを問題なしではなく失敗として報告するよう求めます | `.agents/results/security/<run-id>/` |
 | `/debug` | 失敗を再現し、最小限の変更で根本原因を修正し、リグレッションテストを追加し、同じパターンがほかにないかスキャンします | 修正とテスト、`.agents/results/bugs/` のバグレポート |
 | oma-refactor | 挙動を変えずに構造を変えます。先に特性化テストを書き、それからリファクタリングだけを小さなステップで進めます | `.agents/results/refactor/` |

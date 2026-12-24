@@ -286,7 +286,7 @@ oma install --preset frontend --yes
 
 | 命令或技能 | 作用 | 写入 |
 |---|---|---|
-| `/review` | 先做依赖审计，然后检查 OWASP Top 10、性能、WCAG 2.2 AA 和代码质量。每条发现都带 file:line 和修复代码 | 报告输出在聊天中，外加一条记忆记录；没有报告文件 |
+| `/review` | 先做依赖审计，然后检查 OWASP Top 10、性能、WCAG 2.2 AA 和代码质量。每条发现都带 file:line 和修复代码 | 报告输出在聊天中，并保存到 `.agents/results/result-review-<session>.md` |
 | `/security` | 扫描你的源码、agent 技能和 MCP 服务器（Cisco Skill and MCP Scanner；按要求使用 Deepsec 或 Cloudflare `security-audit`），并验证发现。渗透测试仅在明确请求时运行，且只针对由你提供并已审查的运行时平台。工作流要求把未能运行的引擎报告为失败，而不是“干净” | `.agents/results/security/<run-id>/` |
 | `/debug` | 复现故障，用最小改动修复根因，添加回归测试，并在其他地方扫描同样的模式 | 修复和测试，以及 `.agents/results/bugs/` 中的一份 bug 报告 |
 | oma-refactor | 改变结构而不改变行为：先写特征测试（characterization test），再分小步只做重构 | `.agents/results/refactor/` |

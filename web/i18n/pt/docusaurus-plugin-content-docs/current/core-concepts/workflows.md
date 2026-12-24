@@ -257,13 +257,13 @@ flowchart TD
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/review`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Identificar escopo da revisão -> Verificações automatizadas de segurança (`npm audit`, `bandit` ou o equivalente da stack) -> Revisão manual de segurança (OWASP Top 10) -> Análise de performance -> Revisão de acessibilidade (WCAG 2.2 AA) -> Revisão de qualidade de código -> Gerar relatório QA.
+**Etapas:** Identificar escopo da revisão -> Verificações automatizadas de segurança (`npm audit`, `bandit` ou o equivalente da stack) -> Revisão manual de segurança (OWASP Top 10) -> Análise de performance -> Revisão de acessibilidade (WCAG 2.2 AA) -> Revisão de qualidade de código -> Salvar o relatório QA em `.agents/results/result-review-{sessionId}.md`.
 
 **Escopo:** O escopo vem da solicitação: arquivos específicos, um feature branch, um PR ou o projeto inteiro. Um PR ou branch é comparado por diff com seu branch base. Sem escopo informado, o workflow revisa as mudanças atuais não commitadas e do branch e declara essa suposição; ele só pergunta quando não há nada a partir de que definir o escopo.
 
 **Loop opcional de fix-verify** (com `--fix`): Após relatório QA, spawnar agentes de domínio para corrigir problemas CRITICAL/HIGH, re-executar QA, com no máximo 2 rodadas de revisão.
 
-**Delegação:** Para escopos grandes, delega Steps 2-7 a um subagente QA.
+**Delegação:** Para escopos grandes, delega a revisão a um subagente QA.
 
 ---
 

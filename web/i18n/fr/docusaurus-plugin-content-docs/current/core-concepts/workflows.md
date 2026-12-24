@@ -257,13 +257,13 @@ flowchart TD
 
 **Mots-clés de déclenchement :** aucun. Lancez-le avec `/review`. Le hook de mots-clés n’ouvre pas ce workflow à partir d’une phrase.
 
-**Étapes :** définir le périmètre -> contrôles de sécurité automatisés (`npm audit`, `bandit` ou l’équivalent de la stack) -> revue de sécurité manuelle (OWASP Top 10) -> analyse de performance -> revue d’accessibilité (WCAG 2.2 AA) -> revue de qualité du code -> produire le rapport QA.
+**Étapes :** définir le périmètre -> contrôles de sécurité automatisés (`npm audit`, `bandit` ou l’équivalent de la stack) -> revue de sécurité manuelle (OWASP Top 10) -> analyse de performance -> revue d’accessibilité (WCAG 2.2 AA) -> revue de qualité du code -> écrire le rapport QA dans `.agents/results/result-review-{sessionId}.md`.
 
 **Périmètre :** le périmètre vient de la demande : des fichiers précis, une branche de fonctionnalité, une PR ou le projet entier. Une PR ou une branche est comparée à sa branche de base. Sans périmètre indiqué, le workflow passe en revue les changements non commités et ceux de la branche en cours, et énonce cette hypothèse ; il ne pose la question que lorsqu’il n’a rien à partir de quoi délimiter le périmètre.
 
 **Boucle facultative correction-vérification** (avec `--fix`) : après le rapport QA, lancer des agents de domaine pour corriger les problèmes CRITICAL/HIGH, relancer la QA, avec 2 tours de revue au maximum.
 
-**Délégation :** pour les grands périmètres, déléguer les étapes 2 à 7 à un sous-agent QA.
+**Délégation :** pour les grands périmètres, déléguer la revue à un sous-agent QA.
 
 ---
 

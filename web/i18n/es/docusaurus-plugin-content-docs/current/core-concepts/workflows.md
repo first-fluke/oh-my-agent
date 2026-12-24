@@ -257,13 +257,13 @@ flowchart TD
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/review`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Identificar el alcance -> Comprobaciones de seguridad automatizadas (`npm audit`, `bandit` o el equivalente del stack) -> Revisión de seguridad manual (OWASP Top 10) -> Análisis de rendimiento -> Revisión de accesibilidad (WCAG 2.2 AA) -> Revisión de calidad de código -> Generar el informe QA.
+**Pasos:** Identificar el alcance -> Comprobaciones de seguridad automatizadas (`npm audit`, `bandit` o el equivalente del stack) -> Revisión de seguridad manual (OWASP Top 10) -> Análisis de rendimiento -> Revisión de accesibilidad (WCAG 2.2 AA) -> Revisión de calidad de código -> Escribir el informe QA en `.agents/results/result-review-{sessionId}.md`.
 
 **Alcance:** El alcance procede de la solicitud: archivos concretos, una rama de funcionalidad, una PR o todo el proyecto. Una PR o rama se compara mediante diff con su rama base. Si no se indica alcance, el flujo revisa los cambios actuales sin confirmar y los de la rama e indica esa suposición; solo pregunta cuando no hay nada a lo que acotar.
 
 **Bucle opcional de corrección y verificación** (con `--fix`): después del informe QA, genera agentes de dominio para corregir problemas CRITICAL/HIGH, vuelve a ejecutar QA, con 2 rondas de revisión como máximo.
 
-**Delegación:** Para alcances grandes, delega los pasos 2-7 en un subagente QA generado.
+**Delegación:** Para alcances grandes, delega la revisión en un subagente QA generado.
 
 ---
 

@@ -292,7 +292,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 
 | Command or skill | What it does | Writes |
 |---|---|---|
-| `/review` | A dependency audit, then OWASP Top 10, performance, WCAG 2.2 AA and code quality. Every finding gets file:line and fix code | The report in chat plus a memory record; no report file |
+| `/review` | A dependency audit, then OWASP Top 10, performance, WCAG 2.2 AA and code quality. Every finding gets file:line and fix code | The report in chat and in `.agents/results/result-review-<session>.md` |
 | `/security` | Scans your source, agent skills and MCP servers (Cisco Skill and MCP Scanner; Deepsec or Cloudflare `security-audit` on request) and validates the findings. Penetration tests run only on explicit request, against a runtime platform you supply and have reviewed. The workflow requires an engine that failed to run to be reported as failed, not as clean | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduces the failure, fixes the root cause with a minimal change, adds a regression test, and scans for the same pattern elsewhere | The fix and test, and a bug report in `.agents/results/bugs/` |
 | oma-refactor | Changes structure without changing behavior: characterization tests first, then small refactor-only steps | `.agents/results/refactor/` |

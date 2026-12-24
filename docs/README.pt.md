@@ -284,7 +284,7 @@ O `/stack-set` lê seus manifests e grava referências específicas da stack par
 
 | Comando ou skill | O que faz | Grava |
 |---|---|---|
-| `/review` | Uma auditoria de dependências, depois OWASP Top 10, performance, WCAG 2.2 AA e qualidade de código. Cada achado vem com file:line e código de correção | O relatório no chat mais um registro em memória; nenhum arquivo de relatório |
+| `/review` | Uma auditoria de dependências, depois OWASP Top 10, performance, WCAG 2.2 AA e qualidade de código. Cada achado vem com file:line e código de correção | O relatório no chat e em `.agents/results/result-review-<session>.md` |
 | `/security` | Varre seu código-fonte, skills de agentes e servidores MCP (Cisco Skill and MCP Scanner; Deepsec ou Cloudflare `security-audit` sob pedido) e valida os achados. Pen tests rodam só a pedido explícito, contra uma plataforma de execução que você fornece e já revisou. O workflow exige que um motor que não conseguiu rodar seja reportado como falho, não como limpo | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduz a falha, corrige a causa raiz com uma mudança mínima, adiciona um teste de regressão e procura o mesmo padrão em outros lugares | A correção e o teste, e um relatório de bug em `.agents/results/bugs/` |
 | oma-refactor | Muda a estrutura sem mudar o comportamento: primeiro testes de caracterização, depois passos pequenos apenas de refactor | `.agents/results/refactor/` |

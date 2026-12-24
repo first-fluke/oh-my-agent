@@ -258,13 +258,13 @@ flowchart TD
 
 **Trigger keywords:** None. Start it with `/review`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Identify review scope -> Automated security checks (`npm audit`, `bandit`, or the stack's equivalent) -> Manual security review (OWASP Top 10) -> Performance analysis -> Accessibility review (WCAG 2.2 AA) -> Code quality review -> Generate QA report.
+**Steps:** Identify review scope -> Automated security checks (`npm audit`, `bandit`, or the stack's equivalent) -> Manual security review (OWASP Top 10) -> Performance analysis -> Accessibility review (WCAG 2.2 AA) -> Code quality review -> Write the QA report to `.agents/results/result-review-{sessionId}.md`.
 
 **Scope:** The scope comes from the request: specific files, a feature branch, a PR, or the entire project. A PR or branch is diffed against its base branch. With no scope given, the workflow reviews the current uncommitted and branch changes and states that assumption; it asks only when there is nothing to scope from.
 
 **Optional fix-verify loop** (with `--fix`): After QA report, spawn domain agents to fix CRITICAL/HIGH issues, re-run QA, for at most 2 review rounds.
 
-**Delegation:** For large scopes, delegates Steps 2-7 to a spawned QA agent subagent.
+**Delegation:** For large scopes, delegates the review to a spawned QA agent subagent.
 
 ---
 

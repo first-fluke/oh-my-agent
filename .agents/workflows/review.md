@@ -1,117 +1,29 @@
 ---
 name: review
-description: Full QA review pipeline covering security audit (OWASP Top 10), performance analysis, accessibility check (WCAG 2.2 AA), and code quality review
+description: QA review of a change, a branch, a pull request or a whole project for security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA) and code quality
 disable-model-invocation: true
 ---
 
-- Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
-- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover configured
-  tools; if they are unavailable or time out, use the fallback described there. Do not install
-  or track repositories automatically.
-- Persist review state through `.agents/skills/_shared/runtime/memory-protocol.md`.
+# /review
 
----
+Find what is wrong, prove it and report it. Repair it only with `--fix` or when the user asks for that in words.
 
-## L1 Decision Events
+Read `.agents/skills/oma-qa/SKILL.md` first and review as it says. This page adds only what is reviewed, who does it and what to record. `.agents/skills/_shared/core/execution-policy.md` says what needs an authorization. `{sessionId}` is the ID that the caller passed; otherwise make one in the form `YYYYMMDD-HHmmss`.
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
+1. **Scope**: take it from the request: files, a branch, a pull request or the whole project. Compare a branch or a pull request with its base. When the request names nothing, review what is not committed and what the branch has changed, and say so. Ask only when there is nothing to review.
+2. **Review**: go through `.agents/skills/oma-qa/resources/checklist.md` and leave out the parts that the scope cannot touch. Run the audit tools for the stack (`npm audit`, `bandit` or their counterpart). Run tests, linters and coverage only when the user asks for them.
+3. **Report**: write `.agents/results/result-review-{sessionId}.md`, the most severe finding first. Each one has `file:line`, what is wrong, how you reproduced it, and the repair as code. What you could not reproduce or check stands apart as a gap, with the parts that you left out and the tools that were missing.
+4. **Record** the severity of every finding, once per review round and also when there is none, then show the report in the chat. More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
 
----
+   ```bash
+   oma state emit "decision.made" '{"subject":"review.severity-classification","instanceId":"<review round>@<reviewed revision>","decision":"<F1 CRITICAL; F2 and F3 HIGH; F4 LOW|no findings in the identified scope>","rationale":"<observed impact, prerequisites, and evidence that decided the severities>","evidence":["<review report and relevant check/log paths>"]}' --session-id {sessionId}
+   oma state verify --workflow review --checkpoint severity-classification --instance "<review round>@<reviewed revision>" --session-id {sessionId}
+   ```
 
-## Step 1: Identify Review Scope
+## A large scope
 
-Take the scope from the request: specific files, a feature branch, a PR, or the entire project. If a PR or branch is provided, diff against the base branch to scope the review.
-With no scope given, review the current uncommitted and branch changes and state that assumption; ask only when there is nothing to scope from.
+When the scope is too large for this session, one `qa-reviewer` does step 2. Start it as `.agents/skills/_shared/core/dispatch.md` says, in the session `{sessionId}-reviews` with the task id `review`. Give it the request, the files and the commit to compare with. Go on with step 3 when its result is there.
 
----
+## Repair
 
-## Step 2: Run Automated Security Checks
-
-Run available security tools: `npm audit` (Node.js), `bandit` (Python), or equivalent.
-Check for known vulnerabilities in dependencies. Flag any CRITICAL or HIGH findings.
-
----
-
-## Step 3: Manual Security Review (OWASP Top 10)
-
-Use configured code intelligence or the documented native fallback to review code for:
-- Injection (SQL, XSS, command)
-- Broken auth, sensitive data exposure
-- Broken access control, security misconfig
-- Insecure deserialization
-- Known vulnerable components
-- Insufficient logging
-
----
-
-## Step 4: Performance Analysis
-
-Use configured code intelligence or the documented native fallback to check for:
-- N+1 queries, missing indexes
-- Unbounded pagination, memory leaks
-- Unnecessary re-renders (React)
-- Missing lazy loading
-- Large bundle sizes, unoptimized images
-
----
-
-## Step 5: Accessibility Review (WCAG 2.2 AA)
-
-Check for:
-- Semantic HTML, ARIA labels
-- Keyboard navigation, color contrast
-- Focus management, screen reader compatibility
-- Image alt text
-
-When product or landing-page copy is in scope, apply `.agents/skills/_shared/core/copy-review.md` inline or pass it to the QA reviewer. Report findings at the inspected page or state.
-
----
-
-## Step 6: Code Quality Review
-
-Use configured code intelligence or the documented native fallback to check for:
-- Consistent naming, proper error handling
-- Test coverage, TypeScript strict mode compliance
-- Unused imports/variables
-- Proper async/await usage
-- Public API documentation
-
----
-
-## Step 7: Generate QA Report
-
-Compile all findings into a prioritized report:
-- **CRITICAL**: Security breaches, data loss risks
-- **HIGH**: Blocks launch
-- **MEDIUM**: Fix this sprint
-- **LOW**: Backlog
-
-Each finding must include: `file:line`, description, and remediation code.
-Use memory write tool to record the final report.
-
-Before report handoff, record the classification once for the review round, with the severity of every finding. When there are no findings, record the reviewed scope and checks with that outcome:
-
-```bash
-oma state emit "decision.made" '{"subject":"review.severity-classification","instanceId":"<review round>@<reviewed revision>","decision":"<F1 CRITICAL; F2 and F3 HIGH; F4 LOW|no findings in the identified scope>","rationale":"<observed impact, prerequisites, and evidence that decided the severities>","evidence":["<review report and relevant check/log paths>"]}' --session-id {sessionId}
-oma state verify --workflow review --checkpoint severity-classification --instance "<review round>@<reviewed revision>" --session-id {sessionId}
-```
-
----
-
-## Agent Delegation: Spawn QA Agent
-
-For large review scopes, delegate Steps 2-7 to a QA agent instead of running inline.
-
-Start it as `.agents/skills/_shared/core/dispatch.md` says: one `qa-reviewer` with the prompt "Review the following files for security, performance, accessibility, and code quality issues: [file list]. Follow .agents/skills/oma-qa/SKILL.md for review standards. Report findings as: CRITICAL / HIGH / MEDIUM / LOW with file:line, description, and remediation code."
-**Wait for the QA agent to complete and collect its findings before compiling the Step 7 report.** Read its claim and its result report.
-
----
-
-## Fix-Verify Loop (with --fix option)
-
-When user wants fixes too, execute review then fix then re-review loop:
-
-1. Spawn QA agent (per the delegation method above) to get issue list.
-2. If CRITICAL/HIGH issues exist, start the role that owns the code of each issue (`backend-engineer`, `frontend-engineer`, …) in the same way, with "Fix these issues: [issues + fix instructions]".
-3. Re-spawn QA agent (per the delegation method above) to re-review fixed code.
-4. Repeat while CRITICAL/HIGH issues remain and the review rounds in `.agents/skills/_shared/core/dispatch.md` (Limits) allow it.
+Here a `qa-reviewer` does every review, never this session or an agent that repaired something. While a CRITICAL or HIGH finding is open, give it to the role that owns the code (`backend-engineer`, `frontend-engineer`, …), with the way to repair it. Then a new reviewer looks at the change again. How many review rounds there are stands under Limits in `dispatch.md`. When they are used up, stop and report what is still open.

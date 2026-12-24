@@ -284,7 +284,7 @@ Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 
 
 | Commando of skill | Wat het doet | Schrijft |
 |---|---|---|
-| `/review` | Een dependency-audit, daarna OWASP Top 10, performance, WCAG 2.2 AA en codekwaliteit. Elke bevinding krijgt file:line en fixcode | Het rapport in de chat plus een geheugenrecord; geen rapportbestand |
+| `/review` | Een dependency-audit, daarna OWASP Top 10, performance, WCAG 2.2 AA en codekwaliteit. Elke bevinding krijgt file:line en fixcode | Het rapport in de chat en in `.agents/results/result-review-<session>.md` |
 | `/security` | Scant je broncode, agentskills en MCP-servers (Cisco Skill and MCP Scanner; Deepsec of Cloudflare `security-audit` op verzoek) en valideert de bevindingen. Pentests draaien alleen op uitdrukkelijk verzoek, tegen een runtimeplatform dat je zelf aanlevert en hebt beoordeeld. De workflow vereist dat een engine die niet kon draaien als gefaald wordt gemeld, niet als schoon | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduceert de fout, fixt de root cause met een minimale wijziging, voegt een regressietest toe en zoekt elders naar hetzelfde patroon | De fix en de test, en een bugrapport in `.agents/results/bugs/` |
 | oma-refactor | Verandert de structuur zonder het gedrag te veranderen: eerst karakterisatietests, daarna kleine refactor-only stappen | `.agents/results/refactor/` |
