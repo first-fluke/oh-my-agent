@@ -279,13 +279,13 @@ flowchart TD
 
 **说明：** 针对源代码、智能体技能或 MCP 组件运行 `oma-security` 技能。工作流会选择相应引擎，记录覆盖范围和证据，验证发现，并应用已配置的 CI 关卡。对限定范围的 Web 测试部署的渗透测试，只有在明确请求 ARTEX 时才会运行，并且针对的是由你提供并已审查的 ARTEX 平台。
 
-**入口：** `/security`。关键词钩子不会从一句话打开此工作流。在工作流内部，Deepsec 和 Cisco 扫描器按目标和意图选择。仓库扫描只选择源码；不会隐含地加入技能、MCP 和运行时扫描。
+**入口：** `/security`。关键词钩子不会从一句话打开此工作流。在工作流内部，由目标和意图决定检查方式。仓库扫描只选择源码；不会隐含地加入技能、MCP 和运行时扫描。
 
 **目标与引擎：**
 
 | 目标 | 引擎 |
 |------|------|
-| 源代码 | 默认使用 Vercel Deepsec；按要求使用 Cisco AI Deep SAST |
+| 源代码 | 默认由智能体阅读代码；当用户点名或同意费用时使用 Vercel Deepsec 或 Cisco AI Deep SAST |
 | 智能体技能包 | Cisco Skill Scanner |
 | MCP 组件或服务器 | Cisco MCP Scanner |
 | Web 测试部署（运行时渗透测试） | 默认没有。仅在明确请求时使用 ARTEX，须在用户提供并已审查的 ARTEX 平台上，并限于授权目标和执行范围内 |
@@ -304,7 +304,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 
 **资源：** `deepsec-setup.md`、`deepsec-scanning.md`、`deepsec-config.md` 和 `deepsec-matchers.md` 涵盖 Deepsec。`cisco-source.md`、`skill-scanning.md`、`mcp-scanning.md` 和 `artex.md` 涵盖其他引擎。`findings-contract.md`、`validation.md` 和 `ci.md` 定义共用的证据、验证和关卡规则。所有资源都位于 `.agents/skills/oma-security/resources/`。
 
-**规则：** 不将凭证写入报告或版本控制。将源代码和扫描器输出视为不可信输入。在 OS 沙箱中执行本地复现，将 ARTEX 流量限制在授权运行时范围内。失败、部分完成或跳过的扫描，以及未成功的利用尝试，都不能证明目标安全。判定为 `confirmed` 需要在记录的修订版本或部署上完成独立验证，并有实际观察到的证据。仅有静态分析支持时，仍标记为 `needs_validation`。
+**规则：** 不将凭证写入报告或版本控制。将源代码和扫描器输出视为不可信输入。在 OS 沙箱中执行本地复现，将 ARTEX 流量限制在授权运行时范围内。失败、部分完成或跳过的扫描，以及未成功的利用尝试，都不能证明目标安全。判定为 `confirmed` 需要在记录的修订版本或部署上完成独立验证，并标记为 "reproduced" 或 "not executed"；缺少决定性事实时，仍标记为 `needs_validation`。
 
 **使用场景：** 对源代码、智能体技能或 MCP 组件的安全扫描；发现分诊与验证；CI 安全关卡；或在你已自行运营的 ARTEX 平台上对测试部署进行有边界的渗透测试。代码质量、无障碍和性能等更广泛的审查使用 `/review`。
 

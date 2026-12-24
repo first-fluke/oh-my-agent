@@ -290,7 +290,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 | Command or skill | What it does | Writes |
 |---|---|---|
 | `/review` | A dependency audit, then OWASP Top 10, performance, WCAG 2.2 AA and code quality. Every finding gets file:line and fix code | The report in chat plus a memory record; no report file |
-| `/security` | Scans your source, agent skills and MCP servers (Deepsec, Cisco Skill and MCP Scanner) and validates the findings. Penetration tests run only on explicit request, against a runtime platform you supply and have reviewed. The workflow requires an engine that failed to run to be reported as failed, not as clean | `.agents/results/security/<run-id>/` |
+| `/security` | Scans your source, agent skills and MCP servers (Cisco Skill and MCP Scanner; Deepsec on request) and validates the findings. Penetration tests run only on explicit request, against a runtime platform you supply and have reviewed. The workflow requires an engine that failed to run to be reported as failed, not as clean | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduces the failure, fixes the root cause with a minimal change, adds a regression test, and scans for the same pattern elsewhere | The fix and test; a bug note in `.agents/results/bugs/` when one is warranted |
 | oma-refactor | Changes structure without changing behavior: characterization tests first, then refactor-only commits | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits split by logical change; branches, merges, rebases and worktrees | Commits and branches |

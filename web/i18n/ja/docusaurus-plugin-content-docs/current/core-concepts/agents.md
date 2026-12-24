@@ -43,7 +43,7 @@ OMA は、[スキル](../getting-started/glossary.md#skill)、ディスパッチ
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -134,7 +134,7 @@ flowchart TD
 | **ドキュメント** | oma-docs | ドキュメントの保守：壊れた参照、差分の影響を受けるドキュメント、翻訳のドリフト、翻訳ドキュメントの lint |
 | **解説** | oma-explanation | コード変更（差分、PR、ブランチ、コミット範囲）や、トピック、システム、質問についてのオフライン HTML 解説 |
 | **アカデミックライティング** | oma-academic-writing, oma-scholar | 出版品質の学術文の作成・監査、Knows サイドカーによる学術研究・検索・査読 |
-| **セキュリティ** | oma-security | アプリケーションのソース、エージェントのスキルパッケージ、MCP コンポーネントのスキャン（Deepsec、Cisco のスキャナー）と、独立した指摘の検証、CI ゲート。スコープを定めたウェブテスト環境のペネトレーションテストは、ユーザーが用意したレビュー済みの ARTEX プラットフォームでのみ実行 |
+| **セキュリティ** | oma-security | アプリケーションのソース、エージェントのスキルパッケージ、MCP コンポーネントのスキャン（コードを読むレビュー、Cisco のスキャナー。Deepsec は依頼された場合）と、独立した指摘の検証、CI ゲート。スコープを定めたウェブテスト環境のペネトレーションテストは、ユーザーが用意したレビュー済みの ARTEX プラットフォームでのみ実行 |
 | **リファクタリング** | oma-refactor | ホットスポット、特性テストの安全網、リファクタリング専用コミットを使う、動作を保つ段階的な構造変更 |
 | **市場調査** | oma-market | コミュニティシグナルからの課題・トレンド・競合・発見の調査と、意図に応じた SWOT/Porter の 5F/PESTEL の枠組み |
 | **スキル作成** | oma-skill-creation | SSL-lite 形式での OMA スキルの作成と検証 |
@@ -673,7 +673,7 @@ flowchart TD
 
 | 対象 | デフォルトエンジン |
 |--------|----------------|
-| アプリケーションのソースまたはソースの差分 | Deepsec（明示的に選択した場合は Cisco AI Deep SAST） |
+| アプリケーションのソースまたはソースの差分 | エージェントがコードを読む（Deepsec や Cisco AI Deep SAST は、ユーザーが名指しするか費用に同意した場合） |
 | エージェントのスキルディレクトリまたはパッケージ | Cisco Skill Scanner |
 | MCP のソース、設定、サーバー | Cisco MCP Scanner |
 | ウェブのテスト環境（`web_runtime`、`pentest`） | デフォルトではなし。ARTEX は、明示的に依頼され、ユーザーが用意したレビュー済みのプラットフォームがある場合のみ |
@@ -685,7 +685,7 @@ flowchart TD
 - 失敗や空の結果を理由に、別のエンジン、モデル、有料のアナライザーを自動で選ばない
 - 既存の `.deepsec/` の状態を保持して再開する。失敗した実行やノイズの多い実行を消すために再初期化しない
 - キーやツールがインストールされていても、有料の呼び出しやスコープの拡大を承認したことにはならない。共有の実行ポリシーに従い、既存の承認を再利用する
-- 一意の候補はそれぞれ、それを発見していない新しい検証者に渡す。`confirmed` には独立して観測された証拠が必要
+- 一意の候補はそれぞれ、それを発見していない新しい検証者に渡す。`confirmed` は検証者がコードを読んで同意したことを意味し、実行で再現するまでは「not executed」と表示する
 - どの結果も対象が安全であることを証明しない。必須のチェックが未完了の間はゲートを通過できない
 
 **出力：** 呼び出しごとに 1 つの `.agents/results/security/<run-id>/`。`run.json`、`findings.json`、`report.md` を含みます（ウェブランタイムでは `runtime.json`、CI では `gate.json` も含みます）。

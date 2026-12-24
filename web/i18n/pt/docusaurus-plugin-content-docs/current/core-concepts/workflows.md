@@ -279,13 +279,13 @@ flowchart TD
 
 **Descrição:** Executa a skill `oma-security` para código-fonte, skills de agentes ou componentes MCP. O workflow seleciona o mecanismo adequado, registra sua cobertura e as evidências, valida os achados e aplica um gate de CI configurado. Um pentest de uma implantação web de teste com escopo definido só é executado mediante uma solicitação explícita de ARTEX, em uma plataforma ARTEX que você fornece e que foi revisada.
 
-**Ponto de entrada:** `/security`. O hook de palavras-chave não abre este workflow a partir de uma frase. Dentro do workflow, o Deepsec e os scanners da Cisco são selecionados conforme o alvo e a intenção. Uma varredura de repositório seleciona apenas o código-fonte; varreduras de skills, de MCP e de runtime não são acrescentadas por implicação.
+**Ponto de entrada:** `/security`. O hook de palavras-chave não abre este workflow a partir de uma frase. Dentro do workflow, o alvo e a intenção definem como a verificação é feita. Uma varredura de repositório seleciona apenas o código-fonte; varreduras de skills, de MCP e de runtime não são acrescentadas por implicação.
 
 **Alvos e mecanismos:**
 
 | Alvo | Mecanismo |
 |------|-----------|
-| Código-fonte | Vercel Deepsec por padrão; Cisco AI Deep SAST quando solicitado |
+| Código-fonte | Por padrão o agente lê o código; Vercel Deepsec ou Cisco AI Deep SAST quando o usuário cita um deles ou aceita o custo |
 | Pacote de skills de agente | Cisco Skill Scanner |
 | Componente ou servidor MCP | Cisco MCP Scanner |
 | Implantação web de teste (pentest de runtime) | Nenhum por padrão. ARTEX somente mediante solicitação explícita, em uma plataforma ARTEX fornecida e revisada pelo usuário, dentro do escopo autorizado de alvos e execução |
@@ -304,7 +304,7 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 
 **Recursos:** `deepsec-setup.md`, `deepsec-scanning.md`, `deepsec-config.md` e `deepsec-matchers.md` cobrem o Deepsec. `cisco-source.md`, `skill-scanning.md`, `mcp-scanning.md` e `artex.md` cobrem os outros mecanismos. `findings-contract.md`, `validation.md` e `ci.md` definem as regras compartilhadas de evidências, validação e gates. Todos os recursos ficam em `.agents/skills/oma-security/resources/`.
 
-**Regras:** Mantenha credenciais fora dos relatórios e do controle de versão. Trate o código-fonte e a saída dos scanners como entradas não confiáveis. Execute reproduções locais em uma sandbox do sistema operacional; mantenha o tráfego do ARTEX dentro do seu escopo de execução autorizado. Scans com falha, parciais ou ignorados e tentativas de exploração sem sucesso não comprovam que um alvo é seguro. Um achado `confirmed` exige verificação independente e uma prova observada na revisão ou implantação registrada; o respaldo apenas estático permanece como `needs_validation`.
+**Regras:** Mantenha credenciais fora dos relatórios e do controle de versão. Trate o código-fonte e a saída dos scanners como entradas não confiáveis. Execute reproduções locais em uma sandbox do sistema operacional; mantenha o tráfego do ARTEX dentro do seu escopo de execução autorizado. Scans com falha, parciais ou ignorados e tentativas de exploração sem sucesso não comprovam que um alvo é seguro. Um achado `confirmed` exige verificação independente na revisão ou implantação registrada e é marcado como "reproduced" ou "not executed"; se faltar um fato decisivo, permanece como `needs_validation`.
 
 **Quando usar:** Varreduras de segurança de código-fonte, skills de agentes ou componentes MCP; triagem e validação de achados; gates de segurança de CI; ou um pentest delimitado de uma implantação de teste em uma plataforma ARTEX que você já opera. Use `/review` para uma revisão mais ampla da qualidade do código, da acessibilidade e do desempenho.
 

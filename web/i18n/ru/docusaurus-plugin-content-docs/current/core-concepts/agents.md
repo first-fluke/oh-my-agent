@@ -43,7 +43,7 @@ OMA разделяет [навыки](../getting-started/glossary.md#skill), р�
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -134,7 +134,7 @@ flowchart TD
 | **Документация** | oma-docs | Сопровождение документации: сломанные ссылки, документы, затронутые diff, дрейф переводов и lint переведённых документов |
 | **Объяснение** | oma-explanation | Автономные HTML-объяснения изменения кода (diff, PR, ветка, диапазон коммитов) либо темы, системы или вопроса |
 | **Академическое письмо** | oma-academic-writing, oma-scholar | Подготовка и аудит академической прозы уровня публикации, научные исследования, поиск и peer review через Knows sidecar |
-| **Безопасность** | oma-security | Сканирование исходного кода приложений, пакетов навыков агентов и компонентов MCP (Deepsec, сканеры Cisco) с независимой проверкой находок и шлюзами CI; тесты на проникновение для ограниченного по scope тестового веб-развёртывания выполняются только на предоставленной и проверенной пользователем платформе ARTEX |
+| **Безопасность** | oma-security | Сканирование исходного кода приложений, пакетов навыков агентов и компонентов MCP (проверка чтением кода, сканеры Cisco; Deepsec по запросу) с независимой проверкой находок и шлюзами CI; тесты на проникновение для ограниченного по scope тестового веб-развёртывания выполняются только на предоставленной и проверенной пользователем платформе ARTEX |
 | **Рефакторинг** | oma-refactor | Поэтапная реструктуризация с сохранением поведения, поиск hotspots, characterization safety net и коммиты только рефакторинга |
 | **Исследование рынка** | oma-market | Исследование болевых точек, трендов, конкурентов и discovery по сигналам сообществ с framework SWOT/Porter's 5F/PESTEL по намерению |
 | **Авторинг навыков** | oma-skill-creation | Создание и проверка навыков OMA в формате SSL-lite |
@@ -673,7 +673,7 @@ flowchart TD
 
 | Цель | Движок по умолчанию |
 |--------|----------------|
-| Исходный код приложения или diff исходного кода | Deepsec (Cisco AI Deep SAST при явном выборе) |
+| Исходный код приложения или diff исходного кода | Агент читает код (Deepsec или Cisco AI Deep SAST — когда пользователь называет один из них или соглашается на расходы) |
 | Каталог или пакет навыка агента | Cisco Skill Scanner |
 | Исходный код, конфигурация или сервер MCP | Cisco MCP Scanner |
 | Тестовое веб-развёртывание (`web_runtime`, `pentest`) | По умолчанию нет. ARTEX только по явному запросу, на платформе, предоставленной и проверенной пользователем |
@@ -685,7 +685,7 @@ flowchart TD
 - Сбой или пустой результат никогда автоматически не выбирает другой движок, модель или платный анализатор
 - Сохраняйте и возобновляйте существующее состояние `.deepsec/`; никогда не переинициализируйте его, чтобы стереть неудачный или шумный запуск
 - Установленный ключ или инструмент не разрешает платные вызовы или расширение области; повторно используйте уже имеющееся разрешение согласно общей политике выполнения
-- Каждый уникальный кандидат передаётся новому верификатору, который его не обнаруживал; статус `confirmed` требует независимого наблюдаемого доказательства
+- Каждый уникальный кандидат передаётся новому верификатору, который его не обнаруживал; статус `confirmed` означает, что тот прочитал код и согласен, с пометкой «not executed», пока запуск это не воспроизведёт
 - Ни один результат не доказывает, что цель безопасна; шлюз не может пройти, пока обязательные проверки не завершены
 
 **Результат:** по одному каталогу `.agents/results/security/<run-id>/` на вызов с `run.json`, `findings.json` и `report.md` (а также `runtime.json` для веб-runtime и `gate.json` для CI).

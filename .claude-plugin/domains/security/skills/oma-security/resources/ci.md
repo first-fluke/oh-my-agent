@@ -5,6 +5,7 @@ Use the findings contract for `run.json`, `findings.json`, `runtime.json`, and `
 
 ## Native contracts
 
+A source gate needs an engine, named with its cost when the gate is set up: the review by reading is not a CI step.
 Verify the installed/pinned version before applying this table. Preserve actual exit codes and native output; an exit alone cannot establish that every required analyzer completed.
 
 | Engine/mode | Native behavior | OMA interpretation |
@@ -90,11 +91,12 @@ For Skill Scanner, preserve the configured policy and threshold. A locally insta
 
 ```bash
 skill-scanner scan "$security_skill_path" \
-  --fail-on-severity high --format json \
+  --use-llm --policy balanced --fail-on-severity high --format json \
   --output "$security_run_dir/raw/skill-scanner/scan.json"
 ```
 
-This example selects core analysis only; add `--use-llm` or other network analyzers only when the selected plan authorizes them. Core-only output does not imply that an LLM judge ran.
+The judge needs a model and its credential in the job, and the scan exits 2 when it cannot start. Where the job may not use one, drop `--use-llm` and say in the gate receipt that only rules ran: they catch far less.
+Add other network analyzers only when the selected plan authorizes them.
 Inspect `findings` and `suppressed_findings`; for `scan-all`, inspect each item under `results`. Preserve suppression reasons and native artifacts.
 Treat requested-analyzer setup errors and per-skill model failures/truncated context as incomplete/error even when severity is below the selected threshold.
 
@@ -104,14 +106,9 @@ No arbitrary MCP tool execution or additional endpoint access follows from a CI 
 
 ## ARTEX runtime gates
 
-ARTEX has no native CI contract (table above); [artex.md](artex.md) owns the platform prerequisite, task bounds, evidence, and replay rules.
-Before automation, verify the chosen snapshot's adapter/API, task lifecycle, scope enforcement, artifact export, and failure/budget-stop reporting.
-Otherwise use `integration: manual_external` and import the actual task/evidence receipt; label the integration external/manual, not native CI support.
-When runtime is required, a pending external task cannot produce a pass.
-
-Check the imported `runtime.json` against those bounds and the findings contract's semantic checks, including observed completion/coverage and retained traffic/tool evidence.
-If proof is required and a target identity cannot be established, keep the gate incomplete rather than mapping the checked-out commit onto the deployment.
-Scope violations and budget stops remain visible in receipts and coverage.
+ARTEX has no CI contract, and [artex.md](artex.md) owns its prerequisites. Unless an adapter for that copy was verified, import the finished task by hand as `integration: manual_external`.
+A required runtime task that is pending, went outside its limits, or lacks its logs leaves the gate incomplete; scope violations and budget stops stay visible.
+Do not map the checked-out commit onto a deployment whose revision is unknown.
 
 ## CI trust and artifacts
 
