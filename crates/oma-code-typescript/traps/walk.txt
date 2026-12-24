@@ -29,7 +29,7 @@ export interface Label { text: string; }
 export interface Sticker extends Label { size: number; }
 === src/shelves.ts
 import type { Label, Sticker } from "./labels";
-import { Left, Right } from "./shapes";
+import { type Derived, Left, Right } from "./shapes";
 export interface Shelf { first: Label; }
 export interface Full extends Shelf { first: Sticker; }
 export function isFull(shelf: Shelf): shelf is Full { return "size" in shelf.first; }
@@ -38,18 +38,21 @@ export function sort(shelf: Shelf): Right;
 export function sort(shelf: Shelf): Left | Right { return isFull(shelf) ? new Left() : new Right(); }
 export class Crate { first!: Label; }
 export class FullCrate extends Crate { first!: Sticker; }
+export class Checks { ok(_value: unknown): asserts _value is Derived {} }
 === src/tests.ts
 import { isPart, stop } from "kit";
 import { Base, Derived } from "./shapes";
-import { type Crate, FullCrate, isFull, type Shelf } from "./shelves";
+import { Checks, type Crate, FullCrate, isFull, type Shelf } from "./shelves";
 export function byEveryone(shape: Base) { assertThat(shape instanceof Derived); return shape.total; }
+export const byComma = (shape: Base) => (assertThat(shape instanceof Derived), shape.total);
+export class MoreChecks extends Checks { show(shape: Base) { super.ok(shape); return shape.total; } }
 export function byPackage(shape: Base) { if (isPart(shape)) { return shape.total; } return 0; }
 export function byEnd(shape: Base) { if (!(shape instanceof Derived)) { stop(); } return shape.total; }
 export function byEndOfAll(shape: Base) { if (!(shape instanceof Derived)) { machine.stop(1); } return shape.total; }
 export function byGuardAndEnd(shape: Base) { if (!isPart(shape)) { stop(); } return shape.total; }
 export function byMembers(shelf: Shelf) { return isFull(shelf) ? shelf.first : undefined; }
 export function byMembersOfClass(crate: Crate) { return crate instanceof FullCrate ? crate.first : undefined; }
-export function byMembersOfClassTo(crate: Crate) { return FullCrate === crate.constructor ? crate.first : undefined; }
+export function byMembersOfClassTo(crate: Crate) { return FullCrate === crate.constructor ? crate.first : undefined; } // open:Shelf/first open:Full/first open:Crate/first open:FullCrate/first
 export function takenApart(shelf: Shelf) { if (isFull(shelf)) { const { first } = shelf; return first; } }
 export const oneOfMany = (shapes: Base[]) => shapes.filter((one) => one instanceof Derived)[0].total;
 export class Holder {

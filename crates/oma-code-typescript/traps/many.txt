@@ -1,0 +1,32 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "many", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Bolt { bolt: string; }
+export interface Nut { nut: string; }
+=== src/many.ts
+import type { Bolt, Nut } from "kit";
+/* types */
+type Last = Nut;
+type First = Second;
+type Second = Third;
+type Third = Fourth;
+type Fourth = Bolt;
+export class Left { width = 1; } // is:Left/width
+export class Right { width = 1; } // is:Right/width
+export interface Narrow { /* narrow */ }
+export interface Wide { /* wide */ }
+export function choose(value: Narrow): Left;
+export function choose(value: Wide): Right;
+export function choose(value: unknown): Left | Right { return value ? new Left() : new Right(); }
+=== src/uses.ts
+import { choose, type Narrow, type Wide } from "./many";
+declare const narrow: Narrow;
+declare const wide: Wide;
+choose(narrow).width; // use:Left/width other:Right/width
+choose(wide).width; // use:Right/width other:Left/width

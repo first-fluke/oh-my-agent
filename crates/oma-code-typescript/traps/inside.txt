@@ -36,6 +36,7 @@ export const other = new Cart();
 export function isCart(value: unknown): value is Cart { return value instanceof Cart; }
 export function register(item: Priced) { return item.total; } // other:Cart/total
 other["total"]; // more:Cart/total
+export const { "total": taken } = other; // more:Cart/total
 const total: Cart["total"] = 1; // more:Cart/total
 const picked: Cart["price" | "total"] = 1; // more:Cart/total
 (other as any).total; // open:Cart/total

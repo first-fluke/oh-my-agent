@@ -201,37 +201,80 @@ impl<'l> Look<'l, '_> {
 
     /// A test that something depends on. As long as something in it is missing, nobody knows what it says.
     pub fn test(&mut self, test: Node<'l>) -> Reply<()> {
-        self.choose(Choice::Here);
-        if test.kind() == Kind::BINARY_EXPRESSION {
-            self.names(class_of(test));
-        } else {
-            self.asked(test)?;
-        }
+        let is_call = test.kind() != Kind::BINARY_EXPRESSION;
         // `ok(shape instanceof Derived)` says it only when `ok` does.
-        match asserting(test) {
-            Some(call) => self.asked(call),
-            None => Ok(()),
+        let calls = [is_call.then_some(test), asserting(test)];
+        let mut asked = Vec::new();
+        for call in calls.into_iter().flatten() {
+            match self.testing(call)? {
+                Some(forms) => asked.push((call, forms)),
+                None => return Ok(()),
+            }
         }
+        self.choose(Choice::Here);
+        if !is_call {
+            self.names(class_of(test));
+        }
+        for (call, forms) in asked {
+            if forms.is_empty() {
+                self.seen.lacks.push(Lack::Unknown);
+            }
+            self.function(called(call));
+            self.names(call.child(Part::TypeArguments));
+            self.takes(&forms);
+            self.given(call, call.missing());
+        }
+        Ok(())
     }
 
-    /// What does a function say about what it is given?
-    fn asked(&mut self, call: Node<'l>) -> Reply<()> {
+    /// The functions that a call can mean, when it can say something about what it is given. They are empty
+    /// when nobody knows them.
+    fn testing(&mut self, call: Node<'l>) -> Reply<Option<Forms>> {
         let function = called(call);
+        if call.parent().kind() == Kind::EXPRESSION_STATEMENT && !self.is_written(function)? {
+            return Ok(None);
+        }
         let forms = self.forms(call)?;
-        if !forms.is_empty() && !forms.can_test() {
-            return Ok(());
+        let can_test = match forms.is_empty() {
+            true => !self.is_of_library(function)?,
+            false => forms.can_test(),
+        };
+        Ok(can_test.then_some(forms))
+    }
+
+    /// Has somebody written the type of each name in `check.ok`, and not `any`? Otherwise `check.ok(shape);` says
+    /// nothing about the shape: the compiler does not look for the type of a function while it finds out what
+    /// follows.
+    fn is_written(&self, function: Node<'l>) -> Reply<bool> {
+        let mut names = Vec::new();
+        let mut rest = function;
+        while rest.kind() == Kind::PROPERTY_ACCESS_EXPRESSION {
+            names.push(rest.child(Part::Name));
+            rest = plain(rest.child(Part::Expression));
         }
-        if forms.is_empty() {
-            if self.is_of_library(function)? {
-                return Ok(());
+        names.extend(Some(rest).filter(|rest| rest.kind() == Kind::IDENTIFIER));
+        let names = names.iter();
+        let symbols = names.map(|name| self.checker.symbol_at(self.file, name.end() - 1));
+        // All of them are asked at once.
+        let symbols: Vec<_> = symbols.collect();
+        for symbol in symbols {
+            for one in symbol?.iter().flat_map(|symbol| &symbol.declarations) {
+                let is_value = VALUES.contains(&one.kind()) || one.kind() == Kind::BINDING_ELEMENT;
+                if !is_value || self.checker.is_library(one.file()) {
+                    continue;
+                }
+                let file = self.checker.file_by(one.file())?;
+                let value = file.tree.node(one.index());
+                let type_ = value.child(Part::Type);
+                // `for (const check of checks)`, or a comment in JavaScript.
+                let is_told = value.parent().parent().kind() == Kind::FOR_OF_STATEMENT
+                    || is_script(one.file());
+                if type_.kind() == Kind::ANY_KEYWORD || type_.is_missing() && !is_told {
+                    return Ok(false);
+                }
             }
-            self.seen.lacks.push(Lack::Unknown);
         }
-        self.function(function);
-        self.names(call.child(Part::TypeArguments));
-        self.takes(&forms);
-        self.given(call, call.missing());
-        Ok(())
+        Ok(true)
     }
 
     /// Does this begin with a name that only the library can declare, like `console.log`? None of its functions

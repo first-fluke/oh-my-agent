@@ -113,12 +113,13 @@ fn marked(key: &str, marks: &Marks) -> Symbol {
     }
 }
 
-/// Every declaration in the files of a repository.
+/// Every declaration in the files of a repository. Nobody can ask for `[names.total]`.
 fn declared(context: &Context) -> Vec<Symbol> {
     let (files, _) = parts(context.files().unwrap());
     let files = files.iter().filter(|path| !context.is_ignored(path));
     let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
     let symbols = files.flat_map(|path| parts(oma_code_syntax::outline(context, path).unwrap()).0);
+    let symbols = symbols.filter(|symbol| !symbol.own_name.starts_with('['));
     symbols.collect()
 }
 
@@ -257,4 +258,26 @@ fn references_inside_of_a_file() {
 #[test]
 fn references_to_everything() {
     check(include_str!("../traps/kinds.txt"), true);
+}
+
+/// Where the compiler takes one of several ways, and does not say that it lacks what decides which one.
+#[test]
+fn references_behind_a_choice() {
+    check(include_str!("../traps/chosen.txt"), false);
+}
+
+/// Here so much decides that nobody looks at all of it before everything is loaded.
+#[test]
+fn references_behind_many_types() {
+    let lines = |line: &dyn Fn(u32) -> String| (0..9000).map(line).collect::<String>();
+    let text = include_str!("../traps/many.txt");
+    let text = text.replace("/* types */", &lines(&|n| format!("type T{n} = Last; ")));
+    let text = text.replace("/* narrow */", &lines(&|n| format!("t{n}: First; ")));
+    let text = text.replace("/* wide */", &lines(&|n| format!("t{n}: T{n}; ")));
+    check(&text, false);
+}
+
+#[test]
+fn references_behind_a_long_way() {
+    check(include_str!("../traps/walk.txt"), true);
 }

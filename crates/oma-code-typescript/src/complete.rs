@@ -130,10 +130,15 @@ impl<'q> Complete<'q> {
         let meant = |checker: Checker, Place { path, at }: &Place| {
             let text = self.context.read(path).unwrap();
             let begin = text.to_utf16(text.offset(*at).unwrap());
-            let symbol = checker.symbol_at(&*checker.file(path)?, begin)?;
-            let symbol = match symbol {
+            let file = checker.file(path)?;
+            let symbol = match checker.symbol_at(&file, begin)? {
                 Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
-                symbol => symbol,
+                Some(symbol) => Some(symbol),
+                // `const { "total": sum } = cart`: the compiler has no symbol for this key.
+                None => {
+                    let found = expected(checker, &file, file.tree.around(begin))?;
+                    return Ok(found.unwrap_or_default());
+                }
             };
             Ok(declarations(symbol))
         };
@@ -237,14 +242,15 @@ fn declarations(symbol: Option<Symbol>) -> Vec<Handle> {
     symbol.map_or(Vec::new(), |symbol| symbol.declarations)
 }
 
-/// What a key stands for by the type that is expected around it.
+/// What a key stands for by the type that is expected around it, or that its pattern takes apart.
 fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handle>>> {
-    let object = match Role::of(name) {
-        Role::Key(object) if !is_pattern(object) => object,
-        Role::Attribute(attributes) => attributes,
-        _ => return Ok(None),
+    let type_ = match Role::of(name) {
+        Role::Key(object) if !is_pattern(object) => checker.expected_at(file, object)?,
+        Role::Attribute(attributes) => checker.expected_at(file, attributes)?,
+        Role::Taken(pattern) => checker.type_at(file, pattern)?,
+        _ => None,
     };
-    let Some(type_) = checker.expected_at(file, object)? else {
+    let Some(type_) = type_ else {
         return Ok(None);
     };
     let mut found = Vec::new();

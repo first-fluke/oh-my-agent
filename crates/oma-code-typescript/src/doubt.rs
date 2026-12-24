@@ -4,13 +4,15 @@
 //! takes every name. So before a place counts as something else, these functions make sure that the types
 //! around it are known.
 
-use oma_code_core::Why;
+use oma_code_core::{Refusal, Why};
 
-use crate::judge::Judge;
+use crate::judge::{Judge, Places, Verdict};
 use crate::pinned::{Kind, Part, types};
-use crate::program::{File, Reply, Type};
-use crate::role::key;
+use crate::program::{File, Handle, Reply, Type};
+use crate::role::{Role, key};
 use crate::tree::Node;
+use crate::walk::{Lack, Walk};
+use crate::ways::Ways;
 
 /// Functions that are written where somebody takes them.
 const INLINE: [Kind; 3] = [
@@ -69,6 +71,50 @@ pub fn unknown(type_: &Type) -> Option<Why> {
 }
 
 impl Judge<'_> {
+    /// Where the compiler takes one of several ways, like one form of a function, and lacks something that
+    /// decides which one, it takes a wrong one without a word. So what it says about a member counts only
+    /// when nothing of that is missing.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn doubt(
+        &self,
+        ways: &Ways,
+        places: &Places,
+        verdicts: &mut [Verdict],
+    ) -> Result<(), Refusal> {
+        if !self.subject.is_member && !self.names.as_property {
+            return Ok(());
+        }
+        let files: Vec<_> = places.keys().collect();
+        let files = self
+            .checker
+            .decide(&files, |file| self.checker.file(file))?;
+        let places = places.values().zip(&files);
+        let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
+        let mut asked = Vec::new();
+        for ((file, place), verdict) in places.zip(verdicts) {
+            let (Ok(file), Verdict::Use | Verdict::Other) = (file, &*verdict) else {
+                continue;
+            };
+            let name = file.tree.name_at(place.end);
+            if !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value) {
+                asked.push((Handle::new(file, name), verdict));
+            }
+        }
+        let handles: Vec<_> = asked.iter().map(|(handle, _)| handle.clone()).collect();
+        let mut walk = Walk::new(ways);
+        walk.go(self.checker, &handles)?;
+        for (handle, verdict) in asked {
+            let behind = walk.behind(&handle);
+            if behind.is_chosen || behind.lacks.contains(&Lack::Unknown) {
+                let message = "what decides the type here is not loaded";
+                *verdict = Verdict::Open(Why::Missing, message);
+            }
+        }
+        Ok(())
+    }
+
     fn unknown_at(&self, file: &File, node: Node) -> Reply<Option<Why>> {
         let type_ = self.checker.type_at(file, node)?;
         Ok(type_.as_ref().and_then(unknown))

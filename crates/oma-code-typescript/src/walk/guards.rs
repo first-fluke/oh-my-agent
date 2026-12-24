@@ -5,7 +5,7 @@
 //! When the class is not loaded, the compiler leaves the type as it was and does not say so. Which test holds
 //! at which place is for the compiler to say. Here each one counts in the whole function around it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::look::{FUNCTIONS, called, plain};
@@ -37,8 +37,12 @@ impl Guards {
         // What is tested, and by which test.
         let mut tests = Vec::new();
         let mut statements = Vec::new();
+        let mut conditions = HashSet::new();
         for node in tree.root().below() {
             match node.kind() {
+                Kind::IDENTIFIER if is_condition(node) => {
+                    conditions.insert(node.text());
+                }
                 Kind::BINARY_EXPRESSION => {
                     let sides = [Part::Left, Part::Right].map(|side| node.child(side));
                     match node.child(Part::OperatorToken).kind() {
@@ -93,6 +97,11 @@ impl Guards {
             }
         }
         let tests = tests.into_iter().filter_map(|(tested, test)| {
+            // `const is = isText(node)`: it says something where `is` is a condition.
+            let holder = holder(test);
+            if !holder.is_missing() && !conditions.contains(&holder.child(Part::Name).text()) {
+                return None;
+            }
             let mut above = test.above();
             let function = above.find(|node| FUNCTIONS.contains(&node.kind()));
             Some(Test {
@@ -162,9 +171,21 @@ pub fn is_constructor(value: Node) -> bool {
     value.child(Part::Name).text() == "constructor"
 }
 
-/// Does something depend on what a call says, as in `if (…)`, `… && …` and `const isText = …`?
-fn is_condition(call: Node) -> bool {
-    let mut inner = call;
+/// The variable that has what a test says: `const isText = …`.
+fn holder(test: Node) -> Node {
+    let mut outer = test.parent();
+    while WHOLE.contains(&outer.kind()) {
+        outer = outer.parent();
+    }
+    match outer.kind() {
+        Kind::VARIABLE_DECLARATION => outer,
+        _ => outer.missing(),
+    }
+}
+
+/// Does something depend on what a value says, as in `if (…)`, `… && …` and `const isText = …`?
+fn is_condition(value: Node) -> bool {
+    let mut inner = value;
     while WHOLE.contains(&inner.parent().kind()) {
         let outer = inner.parent();
         let decides = [Kind::AMPERSAND_AMPERSAND_TOKEN, Kind::BAR_BAR_TOKEN];
@@ -180,7 +201,7 @@ fn is_condition(call: Node) -> bool {
             outer.child(Part::Expression) == inner
         }
         Kind::FOR_STATEMENT | Kind::CONDITIONAL_EXPRESSION => outer.child(Part::Condition) == inner,
-        Kind::VARIABLE_DECLARATION => true,
+        Kind::VARIABLE_DECLARATION => outer.child(Part::Initializer) == inner,
         Kind::CALL_EXPRESSION => is_statement(outer),
         _ => false,
     }
@@ -188,7 +209,22 @@ fn is_condition(call: Node) -> bool {
 
 /// `ok(shape);`, `process.exit();`: only a call that stands alone can say something about what follows.
 fn is_statement(call: Node) -> bool {
-    call.parent().kind() == Kind::EXPRESSION_STATEMENT && way(called(call)).is_some()
+    let outer = call.parent();
+    let is_alone = match outer.kind() {
+        Kind::EXPRESSION_STATEMENT => true,
+        // `ok(shape), shape.total`
+        _ => outer.child(Part::OperatorToken).kind() == Kind::COMMA_TOKEN,
+    };
+    let around = [
+        Kind::PROPERTY_ACCESS_EXPRESSION,
+        Kind::PARENTHESIZED_EXPRESSION,
+    ];
+    let mut function = call.child(Part::Expression);
+    while around.contains(&function.kind()) {
+        function = function.child(Part::Expression);
+    }
+    let words = [Kind::IDENTIFIER, Kind::THIS_KEYWORD, Kind::SUPER_KEYWORD];
+    is_alone && words.contains(&function.kind())
 }
 
 /// `ok(shape instanceof Derived);`: the call that a test is given to.
@@ -289,12 +325,25 @@ mod tests {
             ("isB(a) && a|.total;", &["isB(a)"]),
             ("switch (true) { case isB(a): a|.total }", &["isB(a)"]),
             ("const is = isB(a); if (is) a|.total;", &["isB(a)"]),
+            ("const is = isB(a); if (c && !is) a|.total;", &["isB(a)"]),
+            ("const is = isB(a), it = is; if (it) a|.total;", &["isB(a)"]),
+            (
+                "const is = a instanceof B; ok(is); a|.total;",
+                &["a instanceof B"],
+            ),
+            ("const is = isB(a); load(is.b); a|.total;", &[]),
+            ("const is = c && a instanceof B; a|.total;", &[]),
             ("const b = c ? isB(a) : 1; a|.total;", &[]),
             ("load(load(a)); a|.total;", &["load(a)"]),
             ("a.load(); a|.total;", &[]),
             ("ok(a); a|.total;", &["ok(a)"]),
             ("ok(a instanceof B); a|.total;", &["a instanceof B"]),
+            ("(this.ok)(a); a|.total;", &["(this.ok)(a)"]),
+            ("super.ok(a), a|.total;", &["super.ok(a)"]),
             ("load().ok(a); a|.total;", &[]),
+            ("ok[0](a); a|.total;", &[]),
+            ("ok!.ok(a); a|.total;", &[]),
+            ("await ok(a); a|.total;", &[]),
             (
                 "if (!isB(a)) { log(); process.exit(1); } a|.total;",
                 &["isB(a)", "log()", "process.exit(1)"],

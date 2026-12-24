@@ -33,6 +33,7 @@ impl Kind {
     pub const INSTANCE_OF_KEYWORD: Kind = Kind(103);
     pub const NULL_KEYWORD: Kind = Kind(105);
     pub const THIS_KEYWORD: Kind = Kind(109);
+    pub const ANY_KEYWORD: Kind = Kind(132);
     pub const QUALIFIED_NAME: Kind = Kind(167);
     pub const COMPUTED_PROPERTY_NAME: Kind = Kind(168);
     pub const TYPE_PARAMETER: Kind = Kind(169);
