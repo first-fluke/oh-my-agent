@@ -1,0 +1,225 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "compared", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "jsx": "react-jsx", "jsxImportSource": "tiny" }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Screw { screw: string; }
+export interface Ring { ring: string; }
+=== node_modules/tiny/package.json
+{ "name": "tiny", "exports": { "./jsx-runtime": { "types": "./runtime.d.ts" } } }
+=== node_modules/tiny/runtime.d.ts
+export namespace JSX { type Element = null; interface ElementChildrenAttribute { children: {}; } interface IntrinsicElements {} }
+=== src/bolt.ts
+export interface Bolt { bolt: string; }
+=== src/nut.ts
+export interface Nut { nut: string; }
+export declare const nut: Nut;
+=== src/left.ts
+import type { Bolt } from "./bolt";
+export interface Left { part: Bolt; total: number; } // is:Left/total
+export declare const left: Left;
+=== src/right.ts
+import type { Nut } from "./nut";
+export interface Right { part: Nut; total: number; } // is:Right/total
+export declare const right: Right;
+=== src/which.ts
+import type { Left } from "./left";
+export interface First { size: number; } // is:First/size
+export interface Second { size: number; } // is:Second/size
+export type Which<T> = T extends Left ? First : Second;
+export type Held<T> = { [P in keyof T]: T[P] extends Left ? First : Second };
+export type Taken<T> = T extends { one: Left } ? First : Second;
+export type Listed<T> = T extends Array<Left> ? First : Second;
+export type Fits<T, U> = T extends U ? First : Second;
+export type Head<T extends unknown[]> = T[0] extends Left ? First : Second;
+export type Waited<T> = T extends Promise<infer U> ? (U extends Left ? First : Second) : never;
+export declare function which<T>(one: T): T extends Left ? First : Second;
+=== src/which-uses.ts
+import type { Left } from "./left";
+import { nut } from "./nut";
+import { right, type Right } from "./right";
+import { type Fits, type Head, type Held, type Listed, type Taken, type Waited, type Which, which } from "./which";
+export const first = (one: Which<Right>) => one.size; // use:Second/size other:First/size
+export const second = (one: Which<Left>) => one.size; // use:First/size other:Second/size
+export const third = (one: Exclude<Left | Right, Right>) => one.total; // use:Left/total other:Right/total
+export const fourth = (one: Extract<Left | Right, Right>) => one.total; // use:Right/total other:Left/total
+export const fifth = which(right).size; // use:Second/size other:First/size
+export const sixth = which({ part: nut, total: 1 }).size; // use:Second/size other:First/size
+export const seventh = (one: Held<{ one: Right }>) => one.one.size; // use:Second/size other:First/size
+export const eighth = (one: Taken<{ one: Right }>) => one.size; // use:Second/size other:First/size
+export const ninth = (one: Listed<Right[]>) => one.size; // use:Second/size other:First/size
+export const tenth = (one: Fits<Right, Left>) => one.size; // use:Second/size other:First/size
+export const eleventh = (one: Which<{ part: { nut: string }; total: number }>) => one.size; // use:Second/size other:First/size
+export const twelfth = (one: Head<[Right]>) => one.size; // use:Second/size other:First/size
+export const thirteenth = (one: Waited<Promise<Right>>) => one.size; // use:Second/size other:First/size
+export const last = <T extends Right>(one: Which<T>) => one.size; // use:Second/size other:First/size
+=== src/whole.ts
+export type Whole = string | number;
+=== src/some.ts
+export type Some = string;
+=== src/wide.ts
+import type { Whole } from "./whole";
+export interface Wide { part: Whole; width: number; } // is:Wide/width
+export declare const wide: Wide;
+=== src/thin.ts
+import type { Some } from "./some";
+export interface Thin { part: Some; width: number; } // is:Thin/width
+export declare const thin: Thin;
+=== src/pairs.ts
+import { thin } from "./thin";
+import { wide } from "./wide";
+declare function pair<T>(one: T, two: T): T;
+declare function either<T>(...all: T[]): T;
+declare function later<T>(one: T, two: () => T): T;
+declare function from<T>(all: { one: T; two: T }): T;
+export const first = pair(wide, thin).width; // use:Wide/width other:Thin/width
+export const second = pair(thin, wide).width; // use:Wide/width other:Thin/width
+export const third = either(thin, wide).width; // use:Wide/width other:Thin/width
+export const fourth = later(thin, () => wide).width; // use:Wide/width other:Thin/width
+export const fifth = from({ one: thin, two: wide }).width; // use:Wide/width other:Thin/width
+export const sixth = [wide].concat(thin)[0].width; // use:Wide/width other:Thin/width
+=== src/finders.ts
+import type { Left } from "./left";
+import type { Right } from "./right";
+export interface InLeft { find(): Left; }
+export interface InRight { find(): Right; }
+export declare const both: InLeft | InRight;
+export declare const find: (() => Left) | (() => Right);
+=== src/found.ts
+import { both, find } from "./finders";
+export const first = both.find().total; // use:Left/total use:Right/total
+export const second = find().total; // use:Left/total use:Right/total
+=== src/title.ts
+export type Title = string;
+=== src/card.ts
+import type { Title } from "./title";
+export interface Named { name: string; height: number; } // is:Named/height
+export interface Card { name: Title; height: number; } // is:Card/height
+export declare const card: Card;
+export declare function show(one: Named): Named;
+export declare function show<T>(one: T): T;
+=== src/cards.ts
+import { card, show } from "./card";
+export const first = show(card).height; // use:Named/height other:Card/height
+=== src/by-name.ts
+import { left, type Left } from "./left";
+import { right } from "./right";
+declare const ok: boolean;
+declare const lefts: { [name: string]: Left };
+export const first = (ok ? lefts : { one: right }).one.total; // use:Left/total use:Right/total
+export const second = [lefts, { one: right }][0].one.total; // use:Left/total use:Right/total
+=== src/packed.ts
+import type { Ring, Screw } from "kit";
+export interface Outer { part: Screw; depth: number; } // is:Outer/depth
+export interface Inner { part: Ring; depth: number; } // is:Inner/depth
+export type Packed<T> = T extends Outer ? { one: Outer } : { one: Inner };
+=== src/packed-uses.ts
+import type { Inner, Outer, Packed } from "./packed";
+export const first = (one: Packed<Inner>) => one.one.depth; // use:Inner/depth other:Outer/depth
+export const second = (one: Exclude<Outer | Inner, Inner>) => one.depth; // use:Outer/depth other:Inner/depth
+=== src/one-or-two.ts
+export interface One { one: string; }
+export interface Two { two: string; }
+=== src/layers.ts
+import type { Left } from "./left";
+import type { One, Two } from "./one-or-two";
+import type { Right } from "./right";
+export interface Small { width: number; } // is:Small/width
+export interface Large { width: number; } // is:Large/width
+export type Later<T> = T extends Left ? One : Two;
+export interface Near { part: Later<Right>; }
+export interface Far { part: { inner: Later<Right> }; }
+export type Last<T> = T extends { part: One } ? Small : Large;
+export type Deep<T> = T extends { part: { inner: One } } ? Small : Large;
+export declare function pick(one: { part: One }): Small;
+export declare function pick(one: { part: Two }): Large;
+export declare const near: Near;
+=== src/layers-uses.ts
+import { type Deep, type Far, type Last, type Near, near, pick } from "./layers";
+export const first = (one: Last<Near>) => one.width; // use:Large/width other:Small/width
+export const second = (one: Deep<Far>) => one.width; // use:Large/width other:Small/width
+export const third = pick(near).width; // use:Large/width other:Small/width
+=== src/packed-layers.ts
+import type { One, Two } from "./one-or-two";
+import type { Inner, Outer } from "./packed";
+export interface Flat { height: number; } // is:Flat/height
+export interface Steep { height: number; } // is:Steep/height
+export type Later<T> = T extends Outer ? One : Two;
+export interface Near { part: Later<Inner>; }
+export type Last<T> = T extends { part: One } ? Flat : Steep;
+export const first = (one: Last<Near>) => one.height; // use:Steep/height other:Flat/height
+=== src/holder.ts
+export interface Holder<T> { inner: T; }
+=== src/more-types.ts
+import type { Holder } from "./holder";
+import type { Left } from "./left";
+export interface Third { size: number; } // is:Third/size
+export interface Fourth { size: number; } // is:Fourth/size
+export interface Box<T> { held: Holder<T>; }
+export type Called<T> = T extends (one: Left) => void ? Third : Fourth;
+export type Named<T> = T extends Record<string, Left> ? Third : Fourth;
+export type Bound<T> = T extends { one: infer U extends Left } ? Third : Fourth;
+export type Boxed<T> = T extends Box<Left> ? Third : Fourth;
+export type Kept<T> = { [P in keyof T as T[P] extends Left ? P : never]: Third } & { [P in keyof T as T[P] extends Left ? never : P]: Fourth };
+export type Inner<T> = T extends { one: infer U } ? U extends Left ? Third : Fourth : never;
+=== src/more-uses.ts
+import type { Bound, Box, Boxed, Called, Inner, Kept, Named } from "./more-types";
+import type { Right } from "./right";
+export const first = (one: Called<(one: Right) => void>) => one.size; // use:Fourth/size other:Third/size
+export const second = (one: Named<{ one: Right }>) => one.size; // use:Fourth/size other:Third/size
+export const third = (one: Bound<{ one: Right }>) => one.size; // use:Fourth/size other:Third/size
+export const fourth = (one: Boxed<Box<Right>>) => one.size; // use:Fourth/size other:Third/size
+export const fifth = (one: Kept<{ one: Right }>) => one.one.size; // use:Fourth/size other:Third/size
+export const sixth = (one: Inner<{ one: Right }>) => one.size; // use:Fourth/size other:Third/size
+=== src/other.ts
+export interface Other { rest: string; total: number; } // is:Other/total
+=== src/guards.ts
+import type { Left } from "./left";
+export declare function isLeft(one: unknown): one is Left;
+=== src/tested.ts
+import { isLeft } from "./guards";
+import type { Left } from "./left";
+import type { Other } from "./other";
+import type { Right } from "./right";
+type All = Left | Right | Other;
+export const first = (one: All) => isLeft(one) ? 0 : one.total; // use:Right/total use:Other/total other:Left/total
+export const second = (one: All) => isLeft(one) ? one.total : 0; // use:Left/total other:Right/total other:Other/total
+export const third = (all: { one: All }) => { if (isLeft(all.one)) { return 0; } return all.one.total; }; // use:Right/total use:Other/total other:Left/total
+export const fourth = (one: All) => { if (!isLeft(one)) { const { total } = one; return total; } return 0; }; // use:Right/total use:Other/total other:Left/total
+=== src/spread.ts
+import { thin } from "./thin";
+import { wide } from "./wide";
+declare const some: { one?: typeof thin };
+declare const many: { one?: typeof wide };
+export const first = { ...{ one: wide }, ...some }.one.width; // use:Wide/width other:Thin/width
+export const second = { ...{ one: thin }, ...many }.one.width; // use:Wide/width other:Thin/width
+export const third = { one: thin, ...many }.one.width; // use:Wide/width other:Thin/width
+=== src/lists.ts
+import { left, type Left } from "./left";
+import type { Right } from "./right";
+import { thin } from "./thin";
+import { wide } from "./wide";
+declare const rights: Right[];
+declare const both: [typeof thin, typeof wide];
+declare function pair<T>(one: T, two: T): T;
+declare function tag<T>(texts: TemplateStringsArray, ...all: T[]): T;
+class Pair<T> { one: T; constructor(one: T, two: T) { this.one = one ?? two; } }
+export const first = rights.reduce((all, one) => all, left).total; // use:Left/total other:Right/total
+export const second = pair(...both).width; // use:Wide/width other:Thin/width
+export const third = tag`${thin} ${wide}`.width; // use:Wide/width other:Thin/width
+export const fourth = new Pair(thin, wide).one.width; // use:Wide/width other:Thin/width
+export const fifth = (all: Array<Left | Right>) => all.map((one) => one.total); // use:Left/total use:Right/total
+=== src/component.tsx
+import { thin } from "./thin";
+import { wide } from "./wide";
+declare function Load<T>(all: { one: T; two: T; show: (one: T) => void }): null;
+export const first = <Load one={thin} two={wide} show={(one) => one.width} />; // use:Wide/width other:Thin/width
+declare function Hold<T>(all: { one: T; children: T; show: (one: T) => void }): null;
+declare function List<T>(all: { children: T[]; show: (one: T) => void }): null;
+export const second = <Hold one={thin} show={(one) => one.width}>{wide}</Hold>; // use:Wide/width other:Thin/width
+export const third = <List show={(one) => one.width}>{wide}{thin}</List>; // use:Wide/width use:Thin/width
+export const fourth = <Load {...{ one: thin, two: wide }} show={(one) => one.width} />; // use:Wide/width other:Thin/width

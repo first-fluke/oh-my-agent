@@ -215,13 +215,16 @@ enum Outcome {
     Wrong,
     /// It is certain, but other files add something to it.
     Part,
+    /// It is certain, but it names a part of a union too many. A test like `cart.kind === Kinds.full` or an
+    /// assignment picks one, and what decides that is not always on the way.
+    Wide,
     /// Nothing is found, although nothing seems to be missing.
     Nothing,
     /// Nothing is found, and a file or a package is missing.
     Missing,
     /// Nothing is found, and a name is missing that something declares for everyone.
     Global,
-    /// The parts of a union differ, or only the small library has it.
+    /// Only the small library has it.
     Later,
     /// It is not certain.
     Doubted,
@@ -238,12 +241,17 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     }
     match behind.is_certain() {
         false => Outcome::Doubted,
-        true if found.is_small || found.is_mixed => Outcome::Later,
+        true if found.is_small => Outcome::Later,
         true if is_found => {
             let is_same = |truth: &Meaning| truth.declarations == found.declarations;
+            let is_wide = |truth: &Meaning| {
+                !truth.declarations.is_empty()
+                    && found.declarations.is_superset(&truth.declarations)
+            };
             match truth.iter().any(is_same) {
                 true => Outcome::Right,
                 false if truth.iter().any(|one| !one.is_mixed && has_all(one)) => Outcome::Part,
+                false if found.is_mixed && truth.iter().any(is_wide) => Outcome::Wide,
                 false => Outcome::Wrong,
             }
         }
@@ -324,7 +332,7 @@ fn check(text: &str, library: Level) {
     let asked = truth(folder.context(), &files, |names| names);
     let all = outcomes(|| folder.context(), &asked, library);
     let (counts, bad) = say(&all, |level, outcome, name| match (level, outcome) {
-        (_, Outcome::Wrong) => true,
+        (_, Outcome::Wrong | Outcome::Wide) => true,
         // With only the small library much is missing.
         (Level::Files, _) => false,
         (_, Outcome::Nothing | Outcome::Missing) => {
@@ -412,6 +420,8 @@ fn calls_that_stand_alone() {
         ("made(all[0](cart));", false),
         // The function says nothing about the cart, so it does not matter what `kit` says about its result.
         ("kit(count(cart));", false),
+        // This is another cart.
+        ("{ const cart = shop; kit(cart); }", false),
     ];
     let bodies = calls.map(|(call, _)| {
         format!("export function _(cart: Cart) {{ {call} return cart.total; }}\n")
@@ -474,6 +484,13 @@ fn choices() {
 #[test]
 fn tags() {
     check(include_str!("../../traps/tags.txt"), Level::Browser);
+}
+
+/// The traps for types that the compiler compares.
+#[test]
+fn compared_types() {
+    check(include_str!("../../traps/compared.txt"), Level::Library);
+    check(include_str!("../../traps/joined.txt"), Level::Library);
 }
 
 /// The traps for references.

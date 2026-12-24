@@ -176,13 +176,23 @@ pub struct Symbol {
     pub declarations: Vec<Handle>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+impl Symbol {
+    /// Is it the same one? Then its type is the same, too.
+    pub fn is(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Type {
     id: u32,
     pub flags: Flags,
     #[serde(default)]
     pub intrinsic_name: String,
+    /// The number of `Promise<T>`, for `Promise<Cart>`.
+    #[serde(default)]
+    target: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -801,6 +811,39 @@ impl<'c> Checker<'c> {
         Ok(found?.unwrap_or_default())
     }
 
+    /// What `look` finds in a type. Where it finds nothing in a union it looks at the parts. There can be
+    /// hundreds, so all of them are asked at once.
+    pub fn each<T>(&self, of: &Type, look: impl Fn(&Type) -> Reply<Option<T>>) -> Reply<Vec<T>> {
+        let (mut found, mut layer) = (Vec::new(), vec![of.clone()]);
+        while !layer.is_empty() {
+            let looked: Vec<_> = layer.iter().map(&look).collect();
+            let mut next = Vec::new();
+            for (part, looked) in layer.iter().zip(looked) {
+                match looked? {
+                    Some(one) => found.push(one),
+                    None if part.flags.has(types::UNION) => next.extend(self.parts(part)?),
+                    None => {}
+                }
+            }
+            layer = next;
+        }
+        Ok(found)
+    }
+
+    /// The cart in `Promise<Cart>`.
+    pub fn arguments(&self, of: &Type) -> Reply<Vec<Type>> {
+        if of.target.is_none() {
+            return Ok(Vec::new());
+        }
+        let found = self.ask::<Option<_>>("getTypeArguments", json!({ "type": of.id }));
+        Ok(found?.unwrap_or_default())
+    }
+
+    /// What comes back from a function.
+    pub fn result(&self, of: &Signature) -> Reply<Option<Type>> {
+        self.ask("getReturnTypeOfSignature", json!({ "signature": of.id }))
+    }
+
     pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
         self.ask("getTypeOfSymbol", json!({ "symbol": symbol.id }))
     }
@@ -815,8 +858,15 @@ impl<'c> Checker<'c> {
         self.ask("getConstraintOfTypeParameter", json!({ "type": of.id }))
     }
 
-    /// The parameters as the function was written, before a call put types into it.
+    /// What a function takes.
     pub fn parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
+        let more = json!({ "objectId": of.id });
+        let found = self.ask::<Option<_>>("getParametersOfSignature", more);
+        Ok(found?.unwrap_or_default())
+    }
+
+    /// The parameters as the function was written, before a call put types into it.
+    pub fn written_parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
         let mut written = of.id;
         if of.target.is_some() {
             // The compiler knows it by its number only after it has been asked for it.

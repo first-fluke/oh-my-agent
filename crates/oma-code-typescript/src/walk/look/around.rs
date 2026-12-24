@@ -196,7 +196,13 @@ impl<'l> Look<'l, '_> {
         let forms = self.forms(tag)?;
         if forms.is_open(written, Form::is_generic) {
             self.choose(Choice::Here);
+            self.fits(tag, &forms)?;
             self.go(Step::Inside, tag.child(Part::Attributes));
+            self.given(tag, tag.missing());
+            if tag.kind() == Kind::JSX_OPENING_ELEMENT {
+                // Only the types for tags say that the tag takes what stands in it, and how.
+                self.go(Step::Element, tag.parent());
+            }
         }
         self.takes(&forms);
         Ok(())

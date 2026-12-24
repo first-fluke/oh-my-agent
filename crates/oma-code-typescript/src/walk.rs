@@ -21,11 +21,17 @@
 //! let is_certain = walk.behind(&places[0]).is_certain();
 //! ```
 //!
-//! Three things are beyond it. What other files add to a module or to everything shows only in a whole project.
-//! Of types that the compiler compares, it looks at the members of the two types, but not deeper. And of
-//! two types in a union, as in `[a, b]`, the compiler drops one that says nothing new. It can do so because the
-//! type of a member is missing in both.
+//! Often the compiler chooses by comparing types: it takes the first form of a function that goes with what is
+//! given, and of the types in `[cart, order]` it drops one that says nothing new. A member whose type is missing
+//! goes with everything. So the walk goes on at each such member that both types have (`compare.rs`). What a
+//! conditional type compares can be each type on the way, and these are known only at the end (`branch.rs`).
+//!
+//! Two things are beyond it. What other files add to a module or to everything shows only in a whole project. And
+//! a test like `isFull(cart.content)` can also say which part of a union the cart is, but the walk takes it only
+//! for one about the content.
 
+mod branch;
+mod compare;
 pub mod guards;
 mod look;
 
@@ -35,8 +41,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use oma_code_core::Refusal;
 
-use crate::program::{Checker, Handle, Project};
+use crate::program::{Checker, Handle, Project, Type};
 use crate::ways::{Import, Ways};
+use compare::{Compared, Shape};
 
 /// So many steps are cheaper than a whole project.
 const MOST_STEPS: usize = 9000;
@@ -148,6 +155,11 @@ enum Step {
     Test(Handle),
     /// `<Cart />` as a value: every tag gives the same type.
     Element(Handle),
+    /// `[cart, order]`: the compiler makes one type from several, and drops one that says nothing new.
+    Joined(Handle),
+    /// `T extends Cart ? A : B`: the compiler takes one of two ways. What it compares can be each type that the
+    /// walk goes through, so it looks at this at the end.
+    Branch(Handle),
 }
 
 impl Step {
@@ -166,7 +178,9 @@ impl Step {
             | Self::Around(at)
             | Self::Inside(at)
             | Self::Test(at)
-            | Self::Element(at) => at,
+            | Self::Element(at)
+            | Self::Joined(at)
+            | Self::Branch(at) => at,
         }
     }
 }
@@ -197,11 +211,16 @@ struct Seen {
     is_typed: bool,
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
+    compared: Compared,
 }
 
 pub struct Walk<'q> {
     ways: &'q Ways<'q>,
     seen: HashMap<Step, Seen>,
+    /// The conditional types on the way.
+    branches: BTreeSet<Handle>,
+    /// What the types have that the compiler compares. Their numbers hold only for one program.
+    shapes: HashMap<Type, Shape>,
     /// The steps with a gap behind them.
     unsure: HashSet<Step>,
     is_whole: bool,
@@ -214,6 +233,8 @@ impl<'q> Walk<'q> {
         Self {
             ways,
             seen: HashMap::new(),
+            branches: BTreeSet::new(),
+            shapes: HashMap::new(),
             unsure: HashSet::new(),
             is_whole: true,
         }
@@ -231,36 +252,74 @@ impl<'q> Walk<'q> {
         let typed = next.filter(|step| self.seen.get(step).is_some_and(|seen| seen.is_typed));
         let typed: Vec<_> = typed.cloned().collect();
         open.extend(typed);
-        self.seen.retain(|step, _| !open.contains(step));
-        let mut layer = Vec::new();
-        self.add(&mut layer, places.iter().cloned().map(Step::Place));
-        while !layer.is_empty() && self.seen.len() < MOST_STEPS {
-            let found = checker.decide(&layer, |step| look::look(self, checker, step))?;
-            let mut next = Vec::new();
-            for (step, found) in layer.into_iter().zip(found) {
-                let mut seen = found.unwrap_or_else(|_| Seen {
-                    lacks: vec![Lack::Unknown],
-                    ..Seen::default()
-                });
-                if checker.has_everything() {
-                    seen.lacks.retain(Lack::is_lost);
-                }
-                next.extend(seen.next.iter().cloned());
-                self.seen.insert(step, seen);
+        self.seen
+            .retain(|step, _| !open.contains(step) && !matches!(step, Step::Branch(_)));
+        self.shapes.clear();
+        self.follow(checker, places.iter().cloned().map(Step::Place))?;
+        // The conditional types come last, and once more when the way got longer.
+        let mut known = 0;
+        while self.is_whole && !self.branches.is_empty() {
+            let steps = self.seen.keys();
+            let steps = steps.filter(|step| !matches!(step, Step::Branch(_)));
+            let count = steps.count();
+            if count == known {
+                break;
             }
-            layer = Vec::new();
-            self.add(&mut layer, next.into_iter());
+            known = count;
+            let next = self.branch(checker)?;
+            self.follow(checker, next.into_iter())?;
         }
-        self.is_whole = layer.is_empty();
         self.unsure = self.before(Lack::is_gap);
         Ok(())
     }
 
-    /// Adds the steps that nobody has looked at, each once.
-    fn add(&self, layer: &mut Vec<Step>, steps: impl Iterator<Item = Step>) {
+    /// Looks at these steps, and at what they lead to.
+    fn follow(
+        &mut self,
+        checker: Checker,
+        steps: impl Iterator<Item = Step>,
+    ) -> Result<(), Refusal> {
+        let mut layer = self.unseen(steps);
+        while !layer.is_empty() && self.seen.len() < MOST_STEPS {
+            let found = checker.decide(&layer, |step| look::look(self, checker, step))?;
+            let found = found.into_iter().map(|found| {
+                found.unwrap_or_else(|_| Seen {
+                    lacks: vec![Lack::Unknown],
+                    ..Seen::default()
+                })
+            });
+            let mut found: Vec<_> = found.collect();
+            self.compare(checker, &mut found)?;
+            let next = found.iter().flat_map(|seen| seen.next.iter().cloned());
+            let next: Vec<_> = next.collect();
+            for (step, seen) in layer.into_iter().zip(found) {
+                self.keep(checker, step, seen);
+            }
+            layer = self.unseen(next.into_iter());
+        }
+        self.is_whole = layer.is_empty();
+        Ok(())
+    }
+
+    fn keep(&mut self, checker: Checker, step: Step, mut seen: Seen) {
+        if checker.has_everything() {
+            seen.lacks.retain(Lack::is_lost);
+        }
+        self.seen.insert(step, seen);
+    }
+
+    /// The steps that nobody has looked at, each once. Branches are put aside.
+    fn unseen(&mut self, steps: impl Iterator<Item = Step>) -> Vec<Step> {
         let mut added = HashSet::new();
-        let steps = steps.filter(|step| !self.seen.contains_key(step));
-        layer.extend(steps.filter(|step| added.insert(step.clone())));
+        let mut layer = Vec::new();
+        for step in steps {
+            if let Step::Branch(at) = step {
+                self.branches.insert(at);
+            } else if !self.seen.contains_key(&step) && added.insert(step.clone()) {
+                layer.push(step);
+            }
+        }
+        layer
     }
 
     /// All steps that lead to something that lacks such a thing.

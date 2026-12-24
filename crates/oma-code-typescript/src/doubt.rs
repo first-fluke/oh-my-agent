@@ -59,6 +59,16 @@ const ALONE: [Kind; 6] = [
     Kind::CLASS_EXPRESSION,
 ];
 
+/// Has a type something with a name?
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Has {
+    Yes,
+    No,
+    /// It is `null` or `undefined`, and nobody asks those.
+    Nothing,
+    Unknown(Why),
+}
+
 /// Why the compiler knows nothing about a type; nothing when it knows it.
 pub fn unknown(type_: &Type) -> Option<Why> {
     if !type_.flags.has(types::ANY) {
@@ -136,39 +146,47 @@ impl Doubts<'_> {
     /// that is not there, so something is missing. The compiler says it nowhere: when `Model` is not known,
     /// `interface Cart extends Model<Priced>` just has nothing of `Priced`.
     fn vague(&self, type_: &Type, name: &str, is_key: bool) -> Reply<Option<Why>> {
-        let (mut has, mut lacks) = (false, false);
-        let mut parts = vec![type_.clone()];
-        while let Some(part) = parts.pop() {
-            if let Some(why) = unknown(&part) {
-                return Ok(Some(why));
-            }
-            let is_nothing = part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL);
-            if is_nothing {
-                continue;
-            }
-            if part.flags.has(types::UNKNOWN) || self.checker.property(&part, name)?.is_some() {
-                has = true;
-                continue;
-            }
-            if part.flags.has(types::UNION) {
-                parts.extend(self.checker.parts(&part)?);
-                continue;
-            }
-            let indexes = self.checker.indexes(&part)?;
-            if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
-                return Ok(Some(why));
-            }
-            let mut indexes = indexes.iter();
-            // The small library has only a few of the names that a list has.
-            let takes_it = indexes.any(|index| !self.for_everyone || index.fits(name));
-            match takes_it || is_key && self.takes_every_key(&part)? {
-                true => has = true,
-                false => lacks = true,
-            }
+        let parts = self
+            .checker
+            .each(type_, |part| self.vague_part(part, name, is_key))?;
+        if let Some(why) = parts.iter().find_map(|part| match part {
+            Has::Unknown(why) => Some(*why),
+            _ => None,
+        }) {
+            return Ok(Some(why));
         }
         // `pet.name` needs it in both parts of `Cat | Dog`, `{ name: "" }` only in one.
-        let is_missing = lacks && !(is_key && has);
+        let is_missing = parts.contains(&Has::No) && !(is_key && parts.contains(&Has::Yes));
         Ok(is_missing.then_some(Why::Missing))
+    }
+
+    /// Has a type something with this name? Nothing for a union that does not have it as a whole.
+    fn vague_part(&self, part: &Type, name: &str, is_key: bool) -> Reply<Option<Has>> {
+        if let Some(why) = unknown(part) {
+            return Ok(Some(Has::Unknown(why)));
+        }
+        if part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL) {
+            return Ok(Some(Has::Nothing));
+        }
+        if part.flags.has(types::UNKNOWN) || self.checker.property(part, name)?.is_some() {
+            return Ok(Some(Has::Yes));
+        }
+        if part.flags.has(types::UNION) {
+            return Ok(None);
+        }
+        let indexes = self.checker.indexes(part)?;
+        if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
+            return Ok(Some(Has::Unknown(why)));
+        }
+        let mut indexes = indexes.iter();
+        // The small library has only a few of the names that a list has.
+        let takes_it = indexes.any(|index| !self.for_everyone || index.fits(name));
+        Ok(Some(
+            match takes_it || is_key && self.takes_every_key(part)? {
+                true => Has::Yes,
+                false => Has::No,
+            },
+        ))
     }
 
     /// `{}` and `object` take every key. An interface without properties can have lost them.

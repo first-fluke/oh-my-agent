@@ -1,0 +1,130 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "joined", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Screw { screw: string; }
+export interface Ring { ring: string; }
+=== src/bolt.ts
+export interface Bolt { bolt: string; }
+=== src/nut.ts
+export interface Nut { nut: string; }
+=== src/left.ts
+import type { Bolt } from "./bolt";
+export interface Left { total: Bolt; } // is:Left/total
+export declare const left: Left;
+=== src/right.ts
+import type { Nut } from "./nut";
+export interface Right { total: Nut; } // is:Right/total
+export declare const right: Right;
+=== src/in-left.ts
+import type { Left } from "./left";
+export interface InLeft { held: Left; find(): Left; all: Left[]; later: Promise<Left>; deep: { held: Left }; }
+export declare const inLeft: InLeft;
+=== src/in-right.ts
+import type { Right } from "./right";
+export interface InRight { held: Right; find(): Right; all: Right[]; later: Promise<Right>; deep: { held: Right }; }
+export declare const inRight: InRight;
+=== src/direct.ts
+import { left } from "./left";
+import { right } from "./right";
+declare const ok: boolean;
+declare const maybe: typeof left | undefined;
+export const first = (ok ? left : right).total; // use:Left/total use:Right/total
+export const second = [left, right][0].total; // use:Left/total use:Right/total
+export const third = (maybe ?? right).total; // use:Left/total use:Right/total
+export const fourth = (maybe || right).total; // use:Left/total use:Right/total
+function pick() { if (ok) { return left; } return right; }
+export const fifth = pick().total; // use:Left/total use:Right/total
+export function sixth() { let one; if (ok) { one = left; } else { one = right; } return one.total; } // use:Left/total use:Right/total
+export function seventh() { const all = []; all.push(left); all.push(right); return all[0].total; } // use:Left/total use:Right/total
+function* give() { yield left; yield right; }
+export function eighth() { for (const one of give()) { return one.total; } return null; } // use:Left/total use:Right/total
+class Box { one; constructor() { if (ok) { this.one = left; } else { this.one = right; } } }
+export const ninth = new Box().one.total; // use:Left/total use:Right/total
+export const tenth = [...[left], ...[right]][0].total; // use:Left/total use:Right/total
+=== src/held.ts
+import { inLeft } from "./in-left";
+import { inRight } from "./in-right";
+declare const ok: boolean;
+const both = ok ? inLeft : inRight;
+export const first = both.held.total; // use:Left/total use:Right/total
+export const second = both.find().total; // use:Left/total use:Right/total
+export const third = both.all[0].total; // use:Left/total use:Right/total
+export const fourth = async () => (await both.later).total; // use:Left/total use:Right/total
+export const fifth = both.deep.held.total; // use:Left/total use:Right/total
+export const sixth = [inLeft, inRight].map((one) => one.held.total); // use:Left/total use:Right/total
+export const seventh = async () => (await (ok ? inLeft.later : inRight.later)).total; // use:Left/total use:Right/total
+export const eighth = (ok ? inLeft.all : inRight.all).map((one) => one.total); // use:Left/total use:Right/total
+export const ninth = (ok ? inLeft.find : inRight.find)().total; // use:Left/total use:Right/total
+=== src/outer.ts
+import type { Ring, Screw } from "kit";
+export interface Outer { width: Screw; } // is:Outer/width
+export interface Inner { width: Ring; } // is:Inner/width
+export interface InOuter { held: Outer; }
+export interface InInner { held: Inner; }
+=== src/outer-uses.ts
+import type { InInner, Inner, InOuter, Outer } from "./outer";
+declare const ok: boolean;
+declare const outer: Outer;
+declare const inner: Inner;
+declare const inOuter: InOuter;
+declare const inInner: InInner;
+export const first = (ok ? outer : inner).width; // use:Outer/width use:Inner/width
+export const second = (ok ? inOuter : inInner).held.width; // use:Outer/width use:Inner/width
+=== src/keyed.ts
+import type { Ring, Screw } from "kit";
+export interface High { height: number; } // is:High/height
+export interface Low { height: number; } // is:Low/height
+interface Keyed<K, V> { key: K; value: V; }
+declare function high(): Keyed<Screw, High>;
+declare function low(): Keyed<Ring, Low>;
+declare function highs(): Map<Screw, High>;
+declare function lows(): Map<Ring, Low>;
+export const first = [high(), low()][0].value.height; // use:High/height use:Low/height
+export function second() { for (const [, one] of [highs(), lows()][0]) { return one.height; } return 0; } // use:High/height use:Low/height
+=== src/makers.ts
+import type { Left } from "./left";
+import type { Right } from "./right";
+interface MakesLeft { new (): Left; }
+interface MakesRight { new (): Right; }
+declare const ok: boolean;
+declare const makesLeft: MakesLeft;
+declare const makesRight: MakesRight;
+export const first = new (ok ? makesLeft : makesRight)().total; // use:Left/total use:Right/total
+=== src/left-class.ts
+import type { Bolt } from "./bolt";
+export class LeftClass { total?: Bolt; } // is:LeftClass/total
+=== src/right-class.ts
+import type { Nut } from "./nut";
+export class RightClass { total?: Nut; } // is:RightClass/total
+=== src/more.ts
+import { left } from "./left";
+import { LeftClass } from "./left-class";
+import { right } from "./right";
+import { RightClass } from "./right-class";
+declare const ok: boolean;
+declare const maybe: { one?: typeof left };
+declare const some: { one?: typeof right };
+const { one = right } = maybe;
+export const first = one.total; // use:Left/total use:Right/total
+const byName = { [String(1)]: left, [String(2)]: right };
+export const second = byName.any.total; // use:Left/total use:Right/total
+async function load() { if (ok) { return left; } return right; }
+export const third = async () => (await load()).total; // use:Left/total use:Right/total
+export const fourth = [{ one: left }, { one: right }][0].one.total; // use:Left/total use:Right/total
+export const fifth = [[left], [right]][0][0].total; // use:Left/total use:Right/total
+export const sixth = new (ok ? LeftClass : RightClass)().total; // use:LeftClass/total use:RightClass/total
+export const seventh = (() => { if (ok) { return () => left; } return () => right; })()().total; // use:Left/total use:Right/total
+export const eighth = [left, right].map((one) => one.total); // use:Left/total use:Right/total
+export function ninth() { let one = maybe.one; one ??= undefined; return (one ||= left).total; } // use:Left/total
+const boxes = { get one() { if (ok) { return left; } return right; } };
+export const tenth = boxes.one.total; // use:Left/total use:Right/total
+// Of two types that seem to be the same the compiler drops the one that it meets last.
+const { two = right } = { one: right, two: maybe.one };
+export const eleventh = two.total; // use:Left/total use:Right/total
+export const twelfth = { two: right, one: left, ...some }.one.total; // use:Left/total use:Right/total

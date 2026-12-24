@@ -26,18 +26,15 @@ pub enum Proposed {
 impl Checker<'_> {
     /// The properties with this name in a type or in the parts of a union, as far as anything declares them.
     pub fn declared_in(&self, of: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
-        let mut found = Vec::new();
-        let mut parts: Vec<_> = of.into_iter().collect();
-        while let Some(part) = parts.pop() {
-            if part.flags.has(types::ANY) || part.flags.has(types::UNKNOWN) {
-                continue;
-            }
-            match self.property(&part, name)? {
-                Some(property) => found.push(property),
-                None if part.flags.has(types::UNION) => parts.extend(self.parts(&part)?),
-                None => {}
-            }
-        }
+        let Some(of) = of else {
+            return Ok(Vec::new());
+        };
+        let is_open = |part: &Type| part.flags.has(types::ANY) || part.flags.has(types::UNKNOWN);
+        let property = |part: &Type| match is_open(part) {
+            true => Ok(None),
+            false => self.property(part, name),
+        };
+        let mut found = self.each(&of, property)?;
         found.retain(|property| !property.declarations.is_empty());
         Ok(found)
     }
@@ -53,7 +50,7 @@ impl Checker<'_> {
         let Some(signature) = self.called_at(file, call)? else {
             return Ok(Bound::Unknown);
         };
-        let parameters = self.parameters(&signature)?;
+        let parameters = self.written_parameters(&signature)?;
         let Some(parameter) = parameters.get(position).or(parameters.last()) else {
             return Ok(Bound::No);
         };

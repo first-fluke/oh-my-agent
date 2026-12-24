@@ -3,10 +3,13 @@
 mod around;
 mod calls;
 mod forms;
+mod joined;
 
 pub use forms::called;
 use forms::{findings, returned};
 
+use super::branch::BRANCHES;
+use super::compare::Sides;
 use super::guards::{reference, way};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
@@ -36,8 +39,10 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Name(_) => look.name(node, false)?,
         Step::Called(_) => look.name(node, true)?,
         Step::Shorthand(_) => {
+            let name = node.child(Part::Name);
             let value = checker.shorthand_value(&file, node)?;
-            look.leads(value, node.child(Part::Name), false)?;
+            look.tested(name, value.as_ref())?;
+            look.leads(value, name, false)?;
         }
         Step::Module(_) => look.module(node, ALL)?,
         Step::Declared(_) => look.declared(node),
@@ -77,6 +82,9 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
                 None => look.untold(Lack::Plain("JSX".to_owned()))?,
             }
         }
+        Step::Joined(_) => look.joined(node)?,
+        // These are for `Walk::branch`.
+        Step::Branch(_) => {}
     }
     Ok(look.seen)
 }
@@ -102,7 +110,7 @@ const SIGNATURES: [Kind; 5] = [
 ];
 
 /// Declarations with a type and a value.
-const VALUES: [Kind; 5] = [
+pub const VALUES: [Kind; 5] = [
     Kind::VARIABLE_DECLARATION,
     Kind::PROPERTY_DECLARATION,
     Kind::PROPERTY_SIGNATURE,
@@ -110,7 +118,7 @@ const VALUES: [Kind; 5] = [
     Kind::PARAMETER,
 ];
 
-const TYPES: [Kind; 6] = [
+pub const TYPES: [Kind; 6] = [
     Kind::CLASS_DECLARATION,
     Kind::CLASS_EXPRESSION,
     Kind::INTERFACE_DECLARATION,
@@ -143,6 +151,14 @@ const HANDING_ON: [Kind; 8] = [
     Kind::QUESTION_QUESTION_EQUALS_TOKEN,
 ];
 
+/// Those whose result is one or the other.
+const JOINING: [Kind; 4] = [
+    Kind::BAR_BAR_TOKEN,
+    Kind::QUESTION_QUESTION_TOKEN,
+    Kind::BAR_BAR_EQUALS_TOKEN,
+    Kind::QUESTION_QUESTION_EQUALS_TOKEN,
+];
+
 /// The types that say what a tag gives, and which tags there are.
 const TAGS: [&str; 2] = ["Element", "IntrinsicElements"];
 
@@ -168,6 +184,14 @@ impl<'l> Look<'l, '_> {
 
     fn choose(&mut self, choice: Choice) {
         self.seen.choice = self.seen.choice.max(choice);
+    }
+
+    /// The compiler compares these types here. They come from these values.
+    fn compare(&mut self, pairs: Vec<Sides>, values: &[Node]) {
+        self.seen.is_typed = true;
+        self.seen.compared.pairs.extend(pairs);
+        let values = values.iter().map(|value| Handle::new(self.file, *value));
+        self.seen.compared.values.extend(values);
     }
 
     /// What decides which thing a name means. Its own type has nothing to do with that.
@@ -276,7 +300,7 @@ impl<'l> Look<'l, '_> {
             return Ok(());
         }
         for test in self.file.guards().picking(&way, value.end() - 1) {
-            self.names(self.file.tree.node(test));
+            self.names(self.file.tree.node(test.node));
         }
         self.assigned(&way);
         if value.kind() == Kind::IDENTIFIER {
@@ -336,6 +360,8 @@ impl<'l> Look<'l, '_> {
         if let Role::Property(left) = Role::of(name) {
             self.seen.is_typed = true;
             self.narrowed(left, &name.text(), symbol.as_slice())?;
+        } else {
+            self.tested(name, symbol.as_ref())?;
         }
         self.leads(symbol, name, is_called)
     }
@@ -658,6 +684,7 @@ impl<'l> Look<'l, '_> {
                 self.go(Step::Test, test);
             }
             if node.kind() == Kind::BLOCK {
+                self.join(node);
                 let values = returned(node);
                 values.into_iter().for_each(|value| self.names(value));
                 return false;
@@ -674,6 +701,7 @@ impl<'l> Look<'l, '_> {
             // Those of the small library say `any` for what is missing, and that shows.
             Kind::CONDITIONAL_TYPE if !self.checker.is_small_library(&self.file.key) => {
                 self.choose(Choice::Anywhere);
+                self.go(Step::Branch, node);
             }
             Kind::AS_EXPRESSION | Kind::TYPE_ASSERTION_EXPRESSION => {
                 let type_ = node.child(Part::Type);
@@ -683,13 +711,16 @@ impl<'l> Look<'l, '_> {
                 self.names(type_);
                 return false;
             }
+            Kind::ARRAY_LITERAL_EXPRESSION | Kind::OBJECT_LITERAL_EXPRESSION => self.join(node),
             Kind::BINARY_EXPRESSION => {
+                self.join(node);
                 return HANDING_ON.contains(&node.child(Part::OperatorToken).kind());
             }
             Kind::CONDITIONAL_EXPRESSION => {
-                let condition = node.child(Part::Condition);
-                let values = node.children().filter(|part| *part != condition);
-                values.for_each(|value| self.names(value));
+                self.join(node);
+                self.values(node)
+                    .into_iter()
+                    .for_each(|value| self.names(value));
                 return false;
             }
             Kind::CLASS_EXPRESSION => {
@@ -728,7 +759,6 @@ impl<'l> Look<'l, '_> {
         let parent = word.parent();
         let is_shorthand = parent.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT;
         if is_shorthand && parent.child(Part::Name) == word {
-            self.tested(word);
             return self.go(Step::Shorthand, parent);
         }
         let is_name = parent.child(Part::Name) == word
@@ -738,7 +768,10 @@ impl<'l> Look<'l, '_> {
                 .any(|part| parent.child(*part) == word);
         if !is_name {
             self.go(Step::Name, word);
-            self.tested(word);
+            let is_branch = BRANCHES.contains(&word.text().as_ref());
+            if is_branch && !parent.child(Part::TypeArguments).is_missing() {
+                self.go(Step::Branch, parent);
+            }
         }
     }
 
@@ -756,18 +789,54 @@ impl<'l> Look<'l, '_> {
         }
     }
 
-    /// Adds the tests about a value that begins with this word.
-    fn tested(&mut self, root: Node<'l>) {
-        if matches!(Role::of(root), Role::Property(_)) {
-            return;
+    /// Adds the tests about a value that begins with this variable.
+    fn tested(&mut self, name: Node<'l>, variable: Option<&Symbol>) -> Reply<()> {
+        for test in self.tests(&reference(name), name, variable, false)? {
+            self.go(Step::Test, test);
         }
-        for test in self.file.guards().about(&reference(root), root.end() - 1) {
-            self.go(Step::Test, self.file.tree.node(test));
+        Ok(())
+    }
+
+    /// The tests about a value that begins with this variable, or about a part of the way to it. Another function
+    /// can have a variable with the same name, and only the compiler tells them apart.
+    fn tests(
+        &self,
+        value: &str,
+        at: Node<'l>,
+        variable: Option<&Symbol>,
+        is_whole: bool,
+    ) -> Reply<Vec<Node<'l>>> {
+        let tests = self.file.guards().about(value, at.end() - 1);
+        let tests: Vec<_> = tests
+            .filter(|test| !is_whole || test.way == value)
+            .collect();
+        let node = |number| self.file.tree.node(number);
+        // All of them are asked at once.
+        let others = tests.iter().map(|test| self.variable(node(test.root)));
+        let others: Vec<_> = others.collect();
+        let mut found = Vec::new();
+        for (test, other) in tests.into_iter().zip(others) {
+            let (one, other) = (variable, other?);
+            let both = one.zip(other.as_ref());
+            if both.is_none_or(|(one, other)| one.declarations == other.declarations) {
+                found.push(node(test.node));
+            }
+        }
+        Ok(found)
+    }
+
+    /// What declares this variable. Nothing for `this`.
+    fn variable(&self, name: Node) -> Reply<Option<Symbol>> {
+        match name.kind() {
+            Kind::IDENTIFIER => self.checker.symbol_at(self.file, name.end() - 1),
+            _ => Ok(None),
         }
     }
 
     fn this(&mut self, word: Node<'l>) {
-        self.tested(word);
+        for test in self.file.guards().about(&reference(word), word.end() - 1) {
+            self.go(Step::Test, self.file.tree.node(test.node));
+        }
         let mut is_own = false;
         for outer in word.above() {
             let kind = outer.kind();
@@ -814,6 +883,7 @@ impl<'l> Look<'l, '_> {
             },
             Kind::BINDING_ELEMENT => {
                 self.names(value);
+                self.join(node);
                 let pattern = node.parent();
                 if pattern.kind() == Kind::OBJECT_BINDING_PATTERN {
                     let taken = Step::Taken(self.at(pattern), key(node).text().into_owned());
@@ -914,9 +984,11 @@ impl<'l> Look<'l, '_> {
             }
             // `let cart; cart = load();`, `const carts = []; carts.push(load());`
             Kind::VARIABLE_DECLARATION if says_nothing(value) => {
+                self.join(node);
                 self.assigned(&node.child(Part::Name).text());
             }
             Kind::PROPERTY_DECLARATION if value.is_missing() => {
+                self.join(node);
                 self.assigned(&format!("this.{}", node.child(Part::Name).text()));
             }
             _ => {}

@@ -272,6 +272,13 @@ fn references_behind_a_choice() {
     check(include_str!("../traps/chosen.txt"), false);
 }
 
+/// Where the compiler compares types to choose, or to drop one of a union.
+#[test]
+fn references_behind_a_comparison() {
+    check(include_str!("../traps/compared.txt"), false);
+    check(include_str!("../traps/joined.txt"), false);
+}
+
 /// Here so much decides that nobody looks at all of it before everything is loaded.
 #[test]
 fn references_behind_many_types() {

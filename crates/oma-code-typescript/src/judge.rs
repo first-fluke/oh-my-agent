@@ -312,18 +312,14 @@ impl<'q> Judge<'q> {
             return Ok(Verdict::Other);
         };
         let (mut ours, mut others, mut built) = (false, false, false);
-        let mut parts = vec![of.clone()];
-        while let Some(part) = parts.pop() {
-            match self.checker.property(&part, &name.text())? {
-                Some(found) if self.is_it(&found) => {
-                    ours = true;
-                    others |= of.flags.has(types::UNION) && self.is_shared(&found);
-                }
-                None if part.flags.has(types::UNION) => parts.extend(self.checker.parts(&part)?),
-                found => {
-                    others |= found.is_some();
-                    built |= found.is_some_and(|found| self.is_built(&found));
-                }
+        let property = |part: &Type| self.checker.property(part, &name.text());
+        for found in self.checker.each(of, property)? {
+            if self.is_it(&found) {
+                ours = true;
+                others |= of.flags.has(types::UNION) && self.is_shared(&found);
+            } else {
+                others = true;
+                built |= self.is_built(&found);
             }
         }
         Ok(match (ours, others && self.subject.is_member) {
