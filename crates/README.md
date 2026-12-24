@@ -104,6 +104,36 @@ disk and the home folder are refused as a project. `--timeout <seconds>` replace
 `oma-code --version` starts nothing. `tsc` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
 the program.
 
+## For coding agents
+
+`oma-code mcp` is a server for the Model Context Protocol, with standard input and output. Its tools are
+`code_search`, `code_files`, `code_symbols`, `code_body`, `code_definition`, `code_references`,
+`code_diagnostics` and `code_status`; [`offers.rs`](oma-code/src/offers.rs) has their fields and what a
+model reads about them.
+
+The server only hands questions on. Each gets a process of its own, as many at a time as the computer has
+processors and at most 8. The others wait, and that is part of their time. A process ends when the host
+cancels its question, when the host closes the input of the server, and when the server is killed. When an
+update has taken the program away or put another version in its place, the reply says to restart the session.
+
+A reply is text. Its first line says whether it is complete, and what could not be decided comes before the
+rest:
+
+```
+INCOMPLETE: 1 use in 1 file. 1 place could not be decided and can belong to the answer. Look at it:
+
+shop/report.py
+9:18:     return order.total() (the type of `order` is not known)
+
+Found:
+
+shop/report.py
+5:18:     return order.total()
+```
+
+It has at most 32,000 bytes, because hosts cut off what is longer and do not say so. What does not fit is
+counted, and the reply is called incomplete.
+
 ## Questions and answers in JSON
 
 Each file in [`oma-code-core/tests/json`](oma-code-core/tests/json) has a question and the reply to it;
