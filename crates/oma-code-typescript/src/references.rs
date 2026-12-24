@@ -124,7 +124,7 @@ impl Others {
 /// What is known about the repository around the file of a declaration. Nothing of it is read before it is
 /// needed.
 #[derive(Default)]
-struct Repository<'q> {
+pub(crate) struct Repository<'q> {
     own: OnceCell<Own<'q>>,
     configs: OnceCell<Configs<'q>>,
     graph: OnceCell<Graph<'q>>,
@@ -134,16 +134,16 @@ struct Repository<'q> {
 
 /// The same, once it is read.
 #[derive(Clone, Copy)]
-struct Around<'q> {
-    own: &'q Own<'q>,
-    configs: &'q Configs<'q>,
+pub(crate) struct Around<'q> {
+    pub(crate) own: &'q Own<'q>,
+    pub(crate) configs: &'q Configs<'q>,
     /// Who imports whom.
-    graph: &'q Graph<'q>,
-    ways: &'q Ways<'q>,
+    pub(crate) graph: &'q Graph<'q>,
+    pub(crate) ways: &'q Ways<'q>,
 }
 
 /// A place that nobody can decide.
-struct Doubt {
+pub(crate) struct Doubt {
     file: ProjectPath,
     place: Range<u32>,
     why: Why,
@@ -152,20 +152,45 @@ struct Doubt {
 
 /// What is known about the uses of a symbol.
 #[derive(Default)]
-struct Known {
+pub(crate) struct Known {
     uses: Places,
-    doubts: Vec<Doubt>,
+    pub(crate) doubts: Vec<Doubt>,
     /// What else is open: files that nobody could read, and places that are not for this compiler.
     open: Vec<Open>,
 }
 
 impl Known {
-    fn join(&mut self, other: Self) {
+    pub(crate) fn join(&mut self, other: Self) {
         for (file, places) in other.uses {
             self.uses.entry(file).or_default().extend(places);
         }
         self.doubts.extend(other.doubts);
         self.open.extend(other.open);
+    }
+
+    /// Adds what the compiler says about these places.
+    pub(crate) fn collect(&mut self, places: Places, verdicts: Vec<Verdict>) {
+        let places = places.into_iter().flat_map(|(file, places)| {
+            let places = places.into_iter();
+            places.map(move |place| (file.clone(), place))
+        });
+        for ((file, place), verdict) in places.zip(verdicts) {
+            let (why, message) = match verdict {
+                Verdict::Use => {
+                    self.uses.entry(file).or_default().push(place);
+                    continue;
+                }
+                Verdict::Other | Verdict::Undeclared(_) => continue,
+                Verdict::Open(why, message) => (why, message.into()),
+                Verdict::Failed(message) => (Why::Undecided, message.into()),
+            };
+            self.doubts.push(Doubt {
+                file,
+                place,
+                why,
+                message,
+            });
+        }
     }
 
     /// Adds words like `this` and `super`.
@@ -178,9 +203,9 @@ impl Known {
 }
 
 /// What all steps of a question share.
-struct Search<'q> {
+pub(crate) struct Search<'q> {
     context: &'q Context,
-    disk: &'q Disk<'q>,
+    pub(crate) disk: &'q Disk<'q>,
     texts: &'q Texts<'q>,
     others: Cell<Others>,
     known: &'q Repository<'q>,
@@ -211,7 +236,7 @@ impl<'q> Search<'q> {
         let (own, configs) = self.configs(compiler);
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
-        let new = || Ways::new(self.disk, own, configs, self.texts);
+        let new = || Ways::new(self.disk, own, configs, self.texts).with_paths(graph.own_paths());
         let ways = known.ways.get_or_init(new);
         Ok(Around {
             own,
@@ -321,11 +346,18 @@ impl<'q> Search<'q> {
             wanted.extend(places_of(&known.doubts));
         }
         // What a member means depends on types, and they come from what the files import.
-        let first = if subject.adds || subject.is_member || stays {
+        let mut first = if subject.adds || subject.is_member || stays {
             Level::Imports
         } else {
             Level::Files
         };
+        if subject.is_member && !subject.adds {
+            let found = self.narrowly(compiler, around, subject, &names, &wanted)?;
+            known.doubts.clear();
+            known.join(found.known);
+            wanted = found.open;
+            first = Level::Everything;
+        }
         for (level, with_packages) in STEPS {
             if level < first || wanted.is_empty() {
                 continue;
@@ -381,7 +413,7 @@ impl<'q> Search<'q> {
     }
 
     /// The projects of the files with these places, with as much of each as this step needs.
-    fn projects(
+    pub(crate) fn projects(
         &self,
         around: Around<'q>,
         level: Level,
@@ -431,6 +463,10 @@ impl<'q> Search<'q> {
             });
         }
         Ok(projects)
+    }
+
+    pub(crate) fn full(&self, file: &ProjectPath) -> String {
+        self.disk.full(file)
     }
 
     /// The options that count more than those that the compiler reads in the config.
@@ -570,27 +606,7 @@ fn judge<'q>(
                 vec![Verdict::Open(Why::Undecided, message); count]
             }
         };
-        let places = places.into_iter().flat_map(|(file, places)| {
-            let places = places.into_iter();
-            places.map(move |place| (file.clone(), place))
-        });
-        for ((file, place), verdict) in places.zip(verdicts) {
-            let (why, message) = match verdict {
-                Verdict::Use => {
-                    known.uses.entry(file).or_default().push(place);
-                    continue;
-                }
-                Verdict::Other | Verdict::Undeclared(_) => continue,
-                Verdict::Open(why, message) => (why, message.into()),
-                Verdict::Failed(message) => (Why::Undecided, message.into()),
-            };
-            known.doubts.push(Doubt {
-                file,
-                place,
-                why,
-                message,
-            });
-        }
+        known.collect(places, verdicts);
     }
     Ok(known)
 }
@@ -678,11 +694,93 @@ mod tests {
             (1, false, Level::Files),
             (2, false, Level::Files),
             (1, false, Level::Files),
-            (2, true, Level::Imports),
-            (1, true, Level::Imports),
+            (2, true, Level::Files),
+            (1, true, Level::Files),
             (1, true, Level::Files),
         ];
         assert_eq!(found, wanted);
+    }
+
+    /// Most members need only a few files: those with the name, and what the types there go through. Then come the
+    /// real library and the packages on the way, then what other packages declare for everyone, then the browser,
+    /// and at last the whole project.
+    #[test]
+    fn as_little_as_a_member_needs() {
+        let config = r#"{"compilerOptions": {"types": ["shared", "deep"], "module": "esnext", "moduleResolution": "bundler"}}"#;
+        let cart =
+            "export interface Cart { total: number } export interface Order { total: string }";
+        let boxes = "import type { Cart, Order } from \"./cart\";
+            export interface Box { cart: Cart; order: Order }
+            declare global { interface Window { cart: Cart } }";
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let kit = "export declare function pick<T>(one: T, other: { total: string }): T;
+            export declare function hold<T>(one: T): Held<T>;";
+        // One of them needs the other one.
+        let shared = "declare function clone<T>(one: T): T; interface Held<T> { held: Deep<T> }";
+        for (code, wanted) in [
+            ("(box: Box) => box.cart.total;", Level::Files),
+            (
+                "(all: Box[]) => all.map((one) => one.cart.total);",
+                Level::Files,
+            ),
+            ("() => window.cart.total;", Level::Files),
+            (
+                "(all: Box[]) => Object.values(all)[0].cart.total;",
+                Level::Library,
+            ),
+            // The key of this object is decided long before the last name.
+            (
+                "(box: Box) => { const one = { total: 1 }; return box.cart.total + clone(one).total; };",
+                Level::Library,
+            ),
+            // The small library does not say whether `push` tells something about the box.
+            (
+                "(box: Box, all: Box[]) => { all.push(box); return box.cart.total; };",
+                Level::Library,
+            ),
+            (
+                "(box: Box) => pick(box.cart, box.order).total;",
+                Level::Library,
+            ),
+            ("(box: Box) => clone(box.cart).total;", Level::Library),
+            // The reason stands in front of the property, behind the pattern, and around the object.
+            ("(box: Box) => hold(box.cart).held.total;", Level::Library),
+            (
+                "(box: Box) => { const { held: { total: sum } } = hold(box.cart); return sum; };",
+                Level::Library,
+            ),
+            (
+                "(): Held<Box[\"cart\"]> => ({ held: { total: 1 } });",
+                Level::Library,
+            ),
+            ("() => document.defaultView!.cart.total;", Level::Browser),
+            (
+                "(shelf: Shelf) => get(shelf, \"box\").cart.total;",
+                Level::Everything,
+            ),
+        ] {
+            let uses = format!(
+                "import {{ hold, pick }} from \"kit\";
+                import type {{ Box }} from \"./boxes\"; import {{ get, type Shelf }} from \"./shelf\";
+                export const sum = {code}"
+            );
+            let files = [
+                ("cart.ts", cart),
+                ("tsconfig.json", config),
+                ("boxes.ts", boxes),
+                ("shelf.ts", shelf),
+                (
+                    "inner.ts",
+                    "import type { Cart } from \"./cart\"; export interface Inner { cart: Cart }",
+                ),
+                ("node_modules/kit/index.d.ts", kit),
+                ("node_modules/shared/index.d.ts", shared),
+                ("node_modules/deep/index.d.ts", "type Deep<T> = T;"),
+                ("uses.ts", &uses),
+            ];
+            assert_eq!(follow(&files, &["total"]), [(1, true, wanted)], "{code}");
+        }
     }
 
     /// For a name of another package of the repository the files with the name are enough, whether that is

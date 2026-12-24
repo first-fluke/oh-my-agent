@@ -16,6 +16,7 @@ use super::compare::{Sides, is_known};
 use super::guards::{Test, reference};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
+use crate::doubt::is_missing;
 use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
@@ -54,12 +55,18 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Call(_) => look.call(node)?,
         Step::Taken(_, name) => {
             let type_ = checker.type_at(&file, node)?;
+            if look.check(type_.as_ref()) {
+                look.go(Step::Declared, node.parent());
+            }
             let lack = look.without(type_.as_ref(), name)?;
             let found = look.property(type_, name, lack)?;
             look.narrowed(taken_apart(node), name, &found)?;
         }
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
+            if look.check(type_.as_ref()) {
+                look.go(Step::Around, node);
+            }
             let is_expected = type_.is_some();
             // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
             let found = look.property(type_, name, Some(Lack::Property(name.clone())))?;
@@ -98,6 +105,11 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             }
         }
         Step::Joined(_) => look.joined(node)?,
+        Step::Spread(_) => {
+            let copied = node.children().next().unwrap_or(node.missing());
+            look.check(checker.type_at(&file, copied)?.as_ref());
+            look.names(copied);
+        }
         Step::Calculated(_) => look.calculated(node)?,
         Step::Constant(_) => look.constant(node)?,
         // These are for `Walk::branch`.
@@ -202,6 +214,14 @@ impl<'l> Look<'l, '_> {
         self.seen.choice = self.seen.choice.max(choice);
     }
 
+    /// Remembers when this type should be another one: the compiler has not found what stands there. Then the walk has
+    /// to go on at what can say why.
+    fn check(&mut self, type_: Option<&Type>) -> bool {
+        let is_blind = type_.is_some_and(is_missing);
+        self.seen.is_blind |= is_blind;
+        is_blind
+    }
+
     /// The compiler compares these types here. They come from these values.
     fn compare(&mut self, pairs: Vec<Sides>, values: &[Node]) {
         self.seen.is_typed = true;
@@ -232,6 +252,7 @@ impl<'l> Look<'l, '_> {
             Role::Taken(pattern) => {
                 self.go(Step::Declared, pattern.parent());
                 let type_ = self.checker.type_at(self.file, pattern)?;
+                self.check(type_.as_ref());
                 let found = self.checker.declared_in(type_, &name.text())?;
                 self.narrowed(taken_apart(pattern), &name.text(), &found)?;
                 self.meant_all(&found)?;
@@ -268,6 +289,7 @@ impl<'l> Look<'l, '_> {
     /// that stands in the object says which part it is.
     fn keyed(&mut self, object: Node<'l>, name: &str) -> Reply<Vec<Symbol>> {
         let type_ = self.checker.expected_at(self.file, object)?;
+        self.check(type_.as_ref());
         let found = self.checker.declared_in(type_, name)?;
         if !found.is_empty() && !is_single(&found) {
             self.names(object);
@@ -481,7 +503,7 @@ impl<'l> Look<'l, '_> {
                 return self.missing(&import);
             }
         }
-        self.seen.lacks.push(match outer.kind() {
+        let lack = match outer.kind() {
             // Nobody else declares labels, the names in `[start: number, end: number]` and `import.meta`.
             Kind::BREAK_STATEMENT
             | Kind::CONTINUE_STATEMENT
@@ -489,13 +511,17 @@ impl<'l> Look<'l, '_> {
             | Kind::META_PROPERTY
             | Kind::NAMED_TUPLE_MEMBER => return Ok(()),
             _ if role != Role::Name => {
-                let of = match role {
+                let type_ = match role {
                     Role::Property(of) | Role::Indexed(of) => {
-                        self.checker.type_at(self.file, of)?
+                        let type_ = self.checker.type_at(self.file, of)?;
+                        if self.check(type_.as_ref()) {
+                            self.names(of);
+                        }
+                        type_
                     }
                     _ => None,
                 };
-                match self.without(of.as_ref(), &text)? {
+                match self.without(type_.as_ref(), &text)? {
                     Some(lack) => lack,
                     None => return Ok(()),
                 }
@@ -506,7 +532,8 @@ impl<'l> Look<'l, '_> {
             }
             Kind::TYPE_REFERENCE if pinned::is_plain(&text) => Lack::Plain(text),
             _ => Lack::Global(text),
-        });
+        };
+        self.seen.lacks.push(lack);
         Ok(())
     }
 
@@ -743,6 +770,10 @@ impl<'l> Look<'l, '_> {
                 self.values(node)
                     .into_iter()
                     .for_each(|value| self.names(value));
+                return false;
+            }
+            Kind::SPREAD_ASSIGNMENT => {
+                self.go(Step::Spread, node);
                 return false;
             }
             Kind::CLASS_EXPRESSION => {

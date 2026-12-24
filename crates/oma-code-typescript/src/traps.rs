@@ -205,14 +205,21 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
 /// Asks for every declaration of a repository, or for those that have a mark.
 fn check(text: &str, every: bool) {
     let (project, marks) = write(text);
-    let context = project.context();
-    let wanted: Vec<_> = match every {
-        true => declared(&context),
-        false => marks
-            .iter()
-            .map(|(key, marks)| marked(key, marks))
-            .collect(),
+    let wanted = match every {
+        true => declared(&project.context()),
+        false => all_marked(&marks),
     };
+    let wrong = wrong(&project, &marks, &wanted);
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+fn all_marked(marks: &BTreeMap<String, Marks>) -> Vec<Symbol> {
+    marks.iter().map(|(key, one)| marked(key, one)).collect()
+}
+
+/// What is wrong in the answers about these declarations.
+fn wrong(project: &Project, marks: &BTreeMap<String, Marks>, wanted: &[Symbol]) -> String {
+    let context = project.context();
     let places: Vec<_> = wanted.iter().map(|symbol| &symbol.place).collect();
     let disk = Disk::new(&context);
     let truth = Complete::load(&context, &disk).uses(&places);
@@ -220,20 +227,53 @@ fn check(text: &str, every: bool) {
     let asked: Vec<_> = wanted.iter().zip(&truth).collect();
     let count = asked.len().div_ceil(4);
     let none = Marks::default();
-    let wrong: String = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let parts = asked.chunks(count).map(|part| {
             scope.spawn(|| {
                 let one = part.iter().map(|(symbol, truth)| {
                     let marks = marks.get(&symbol.name).unwrap_or(&none);
-                    compare(&project, symbol, marks, truth)
+                    compare(project, symbol, marks, truth)
                 });
                 one.collect::<String>()
             })
         });
         let parts: Vec<_> = parts.collect();
         parts.into_iter().map(|part| part.join().unwrap()).collect()
-    });
-    assert!(wrong.is_empty(), "{wrong}");
+    })
+}
+
+/// Asks for each line with a use as if the others were not there. What the engine loads for one of them can hide
+/// that another one lacks it.
+fn each_alone(text: &str) {
+    let text = format!("\n{text}");
+    let files = text.split("\n=== ").skip(1);
+    let files: Vec<Vec<_>> = files.map(|file| file.lines().collect()).collect();
+    let is_marked = |line: &str| {
+        let words = line.split_whitespace();
+        let mut marks = words.filter_map(|word| word.split_once(':'));
+        marks.any(|(mark, _)| ["use", "other", "open", "more"].contains(&mark))
+    };
+    let lines = files.iter().flatten();
+    let marked: Vec<&&str> = lines.filter(|line| is_marked(line)).collect();
+    let mut out = String::new();
+    for wanted in marked {
+        let mut alone = String::new();
+        for file in &files {
+            let lines = file.iter();
+            let lines = lines.filter(|line| std::ptr::eq(*line, wanted) || !is_marked(line));
+            let lines: Vec<_> = lines.copied().collect();
+            let mut rest = lines[1..].iter();
+            // Without its other lines a file has only imports left.
+            let has_nothing = rest.all(|line| line.starts_with("import") && !is_marked(line));
+            if lines.len() == file.len() || !has_nothing {
+                writeln!(alone, "=== {}", lines.join("\n")).unwrap();
+            }
+        }
+        let (project, mut marks) = write(&alone);
+        marks.retain(|_, marks| !marks.lines.is_empty());
+        out += &wrong(&project, &marks, &all_marked(&marks));
+    }
+    assert!(out.is_empty(), "{out}");
 }
 
 /// The traps of the prototype.
@@ -296,6 +336,44 @@ fn references_behind_an_expected_type() {
 #[test]
 fn references_behind_an_absent_name() {
     check(include_str!("../traps/absent.txt"), false);
+}
+
+/// The compiler makes a type out of others, on a way that the walk does not follow, or does not find out what stands
+/// for a type parameter, and then takes something else for it.
+#[test]
+fn references_behind_a_guess() {
+    check(include_str!("../traps/guessed.txt"), false);
+    check(include_str!("../traps/indexed.txt"), false);
+}
+
+/// Functions of packages and of the library hand on what they are given, and what holds for everyone comes back out
+/// of them.
+#[test]
+fn references_behind_a_package() {
+    check(include_str!("../traps/handed.txt"), false);
+}
+
+#[test]
+fn each_reference_behind_a_guess() {
+    each_alone(include_str!("../traps/guessed.txt"));
+    each_alone(include_str!("../traps/indexed.txt"));
+}
+
+#[test]
+fn each_reference_behind_a_package() {
+    each_alone(include_str!("../traps/handed.txt"));
+    each_alone(include_str!("../traps/absent.txt"));
+}
+
+#[test]
+fn each_reference_behind_a_choice() {
+    each_alone(include_str!("../traps/chosen.txt"));
+    each_alone(include_str!("../traps/joined.txt"));
+}
+
+#[test]
+fn each_reference_behind_a_comparison() {
+    each_alone(include_str!("../traps/compared.txt"));
 }
 
 /// Here so much decides that nobody looks at all of it before everything is loaded.

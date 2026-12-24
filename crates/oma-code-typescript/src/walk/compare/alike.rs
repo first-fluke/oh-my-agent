@@ -58,7 +58,7 @@ impl Checker<'_> {
             }
             let mut types = Vec::new();
             for [one, other] in inner {
-                let both = [Vec::from_iter(one?), Vec::from_iter(other?)];
+                let both = [one?, other?].map(|one| Vec::from_iter(one.known()));
                 types.push(both.map(|one| self.with_members(&one)));
             }
             layer = Vec::new();

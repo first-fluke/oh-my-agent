@@ -8,6 +8,7 @@ use crate::class::is_class;
 use crate::pinned::{Kind, Part};
 use crate::program::{File, Handle};
 use crate::tree::Node;
+use crate::walk::Choice;
 use crate::walk::guards::{WHOLE, is_constructor};
 
 /// A function, or a class: `new Cart(…)` is a cart, whichever constructor makes it.
@@ -58,6 +59,38 @@ impl Form {
             let words = std::iter::once(type_).chain(type_.below());
             let mut own = words.filter(|word| self.is_own(*word));
             own.any(|word| takes_many || !names.insert(word.text()))
+        })
+    }
+
+    /// How deep does the compiler look into a value to find out what stands for a type parameter? Not at all for `T`,
+    /// once for `T[]` and `{ cart: T }`, twice for `{ carts: T[] }`.
+    fn depth(&self, is_built_in: bool) -> usize {
+        let parameters = self.takers().into_iter().flat_map(parameters);
+        let depths = parameters.filter_map(|one| self.depth_in(one.child(Part::Type), is_built_in));
+        depths.max().unwrap_or(0)
+    }
+
+    /// The same for one type. Nothing when it names no type parameter.
+    fn depth_in(&self, type_: Node, is_built_in: bool) -> Option<usize> {
+        let mut parts = type_.children();
+        if type_.kind() == Kind::TYPE_REFERENCE
+            && parts.next().is_some_and(|name| self.is_own(name))
+        {
+            return Some(0);
+        }
+        let parts = parts.filter_map(|part| self.depth_in(part, is_built_in));
+        let inner = parts.max()?;
+        Some(match type_.kind() {
+            Kind::UNION_TYPE
+            | Kind::PARENTHESIZED_TYPE
+            | Kind::PARAMETER
+            | Kind::PROPERTY_SIGNATURE
+            | Kind::INDEX_SIGNATURE => inner,
+            // `readonly T[]`, `keyof T`
+            Kind::TYPE_OPERATOR => inner.max(1),
+            // Nobody has looked where it stands in `Shelf<T>`.
+            Kind::TYPE_REFERENCE if !is_built_in => inner + 2,
+            _ => inner + 1,
         })
     }
 
@@ -121,6 +154,14 @@ impl Forms {
         self.has_more || self.all.len() > 1 || is_generic()
     }
 
+    /// What the compiler does with them when they are open. A class can have several constructors.
+    pub fn choice(&self) -> Choice {
+        match &self.all[..] {
+            [one] if !self.has_more && !is_class(one.node()) => Choice::One,
+            _ => Choice::Here,
+        }
+    }
+
     /// Those that take something. The one with the body behind the others is not for calls.
     pub fn takers(&self) -> Vec<Handle> {
         let all = self.all.iter();
@@ -140,6 +181,15 @@ impl Forms {
     pub fn is_compared(&self) -> bool {
         let is_mixed = self.all.iter().any(Form::is_mixed);
         self.has_more || is_mixed || self.takers().len() > 1
+    }
+
+    /// How deep does it look into the values for that? `is_built_in` says it of the files.
+    pub fn depth(&self, is_built_in: impl Fn(&str) -> bool) -> usize {
+        let depths = self
+            .all
+            .iter()
+            .map(|form| form.depth(is_built_in(&form.file.key)));
+        depths.max().unwrap_or(0)
     }
 
     pub fn can_test(&self) -> bool {
@@ -337,4 +387,58 @@ pub fn findings(function: Node) -> Vec<Node> {
         });
     }
     tests
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::tree;
+
+    /// The deeper a type parameter stands in what a function takes, the more of a value decides what stands for it.
+    #[test]
+    fn how_deep_a_type_parameter_stands() {
+        for (takes, wanted) in [
+            ("", 0),
+            ("one: number", 0),
+            ("one: T", 0),
+            ("one?: T | null, other: (T)", 0),
+            ("...one: T[]", 1),
+            ("one: readonly T[]", 1),
+            ("one: keyof T", 1),
+            ("one: { cart: T }", 1),
+            ("one: { cart?: T; tax: number }", 1),
+            ("one: { [name: string]: T }", 1),
+            ("one: () => T", 1),
+            ("one: (cart: T) => void", 1),
+            ("one: [T, number]", 1),
+            ("one: T, other: { carts: T[] }", 2),
+            ("one: { held: { cart: T } }", 2),
+            ("one: { held: { cart: number } }", 0),
+            ("one: Shelf<T>", 2),
+            ("one: Shelf<number>", 0),
+            ("one: Shelf<T[]>", 3),
+            ("one: T.Cart", 0),
+        ] {
+            let text = format!("declare function pick<T>({takes}): T;");
+            let file = File::of("a.ts", tree("a.ts", &text));
+            let function = file.tree.root().children().next().unwrap();
+            let forms = Forms {
+                all: vec![Form::new(&file, function)],
+                has_more: false,
+            };
+            assert_eq!(forms.depth(|_| false), wanted, "{takes}");
+        }
+        // Everything of a class counts that makes one.
+        let text = "class Box<T> { constructor(one: T); constructor(one: Promise<T>); }";
+        let file = File::of("a.ts", tree("a.ts", text));
+        let class = file.tree.root().children().next().unwrap();
+        let forms = Forms {
+            all: vec![Form::new(&file, class)],
+            has_more: false,
+        };
+        assert_eq!(
+            [true, false].map(|is_built_in| forms.depth(|_| is_built_in)),
+            [1, 2]
+        );
+    }
 }

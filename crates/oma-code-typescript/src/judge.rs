@@ -55,6 +55,19 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    /// Can more say something else?
+    pub fn is_open(&self) -> bool {
+        matches!(self, Self::Open(..) | Self::Failed(_))
+    }
+
+    /// The keys of objects that say what the place means, as long as nobody declares it.
+    pub fn keys(&self) -> &[Handle] {
+        match self {
+            Self::Undeclared(keys) => keys,
+            _ => &[],
+        }
+    }
+
     fn undeclared(names: Vec<Handle>) -> Self {
         match names.is_empty() {
             true => Self::Other,
@@ -76,6 +89,24 @@ pub struct Judge<'q> {
     built: Vec<String>,
     declarations: HashSet<Handle>,
     found: OnceCell<HashSet<Handle>>,
+}
+
+/// The names of members at these places; nothing for a name that means the same whatever types there are.
+///
+/// # Errors
+/// The question is over.
+pub fn members(checker: Checker, places: &Places) -> Result<Vec<Option<Handle>>, Refusal> {
+    let files: Vec<_> = places.keys().collect();
+    let files = checker.decide(&files, |file| checker.file(file))?;
+    let places = places.values().zip(&files);
+    let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
+    let members = places.map(|(file, place)| {
+        let file = file.as_ref().ok()?;
+        let name = file.tree.name_at(place.end);
+        let is_member = !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value);
+        is_member.then(|| Handle::new(file, name))
+    });
+    Ok(members.collect())
 }
 
 impl<'q> Judge<'q> {

@@ -133,6 +133,12 @@ impl Config {
         self.is_vague
     }
 
+    /// The packages of which it says that their types hold for everyone in the project.
+    pub fn types(&self) -> impl Iterator<Item = &str> {
+        let types = self.options.get("types").and_then(Value::as_array);
+        types.into_iter().flatten().filter_map(Value::as_str)
+    }
+
     /// Does its library have the part of the browser? So it is when it says nothing about that.
     pub fn has_browser(&self) -> bool {
         let library = self.options.get("lib").and_then(Value::as_array);
@@ -1249,6 +1255,31 @@ mod tests {
         for (name, wanted) in [("a", true), ("b", false), ("c", true), ("d", false)] {
             let config = configs.read(&join(disk.root(), &format!("{name}.json")));
             assert_eq!(config.has_browser(), wanted, "{name}");
+        }
+    }
+
+    #[test]
+    fn packages_that_a_config_names() {
+        let project = Project::new(&[
+            (
+                "a.json",
+                r#"{"compilerOptions": {"types": ["node", "expect/all"]}}"#,
+            ),
+            ("b.json", r#"{"extends": "./a"}"#),
+            (
+                "c.json",
+                r#"{"extends": "./a", "compilerOptions": {"types": []}}"#,
+            ),
+            ("d.json", "{}"),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let both = &["node", "expect/all"][..];
+        for (name, wanted) in [("a", both), ("b", both), ("c", &[]), ("d", &[])] {
+            let config = configs.read(&join(disk.root(), &format!("{name}.json")));
+            assert_eq!(config.types().collect::<Vec<_>>(), wanted, "{name}");
         }
     }
 

@@ -76,6 +76,8 @@ pub struct Names {
     /// A declaration that holds without an import has to do with it. So it can come in by way of a package
     /// or a global name, and it matters which project a file belongs to.
     pub for_everyone: bool,
+    /// The files that see the symbol of a member and declare something for everyone.
+    pub speaking: BTreeSet<ProjectPath>,
     /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
     /// can stand.
     pub open: Vec<Open>,
@@ -91,6 +93,7 @@ impl Names {
             files: BTreeSet::from([file.clone()]),
             as_property: false,
             for_everyone: false,
+            speaking: BTreeSet::new(),
             open: Vec::new(),
         }
     }
@@ -176,6 +179,8 @@ impl Finder<'_> {
     fn hold(&self, names: &mut Names) -> Result<(), Refusal> {
         let mut sight = Sight::new(self, names.files.clone())?;
         names.for_everyone = sight.is_wide();
+        let speaks = |file: &&ProjectPath| self.graph.speaks_for_everyone(file);
+        names.speaking = sight.reach.iter().filter(speaks).cloned().collect();
         names.files.extend(sight.with_name(names)?);
         Ok(())
     }

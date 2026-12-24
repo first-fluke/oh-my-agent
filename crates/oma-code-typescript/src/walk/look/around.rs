@@ -7,6 +7,7 @@ use crate::program::Reply;
 use crate::property::is_exports;
 use crate::role::key;
 use crate::tree::Node;
+use crate::walk::compare::is_known;
 use crate::walk::{Choice, Lack, Step};
 
 /// What is expected of one of these is expected of a part of it.
@@ -169,7 +170,7 @@ impl<'l> Look<'l, '_> {
             return Ok(());
         }
         if forms.is_open(written, Form::is_generic) {
-            self.choose(Choice::Here);
+            self.choose(forms.choice());
             self.given(call, value);
             self.fits(call, &forms)?;
             self.go(Step::Around, call);
@@ -197,12 +198,19 @@ impl<'l> Look<'l, '_> {
         self.names(name);
         let forms = self.forms(tag)?;
         if forms.is_open(written, Form::is_generic) {
-            self.choose(Choice::Here);
+            // Only the types for tags say that the tag takes what stands in it, and how.
+            let has_more = tag.kind() == Kind::JSX_OPENING_ELEMENT;
+            let is_told =
+                !has_more || is_known(self.checker.type_at(self.file, tag.parent())?.as_ref());
+            self.choose(if is_told {
+                forms.choice()
+            } else {
+                Choice::Here
+            });
             self.fits(tag, &forms)?;
             self.go(Step::Inside, tag.child(Part::Attributes));
             self.given(tag, tag.missing());
             if tag.kind() == Kind::JSX_OPENING_ELEMENT {
-                // Only the types for tags say that the tag takes what stands in it, and how.
                 self.go(Step::Element, tag.parent());
             }
         }

@@ -18,6 +18,7 @@ use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
 use crate::names::Texts;
 use crate::own::{Own, package};
+use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
 /// Endings of files with source, in the order in which the compiler tries them.
@@ -101,6 +102,37 @@ impl<'q> Ways<'q> {
             own_paths: RefCell::default(),
             ways: RefCell::default(),
         }
+    }
+
+    /// Import paths that begin with a package of the repository, without their endings, and the files with them.
+    pub fn with_paths(self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) -> Self {
+        Self {
+            own_paths: RefCell::new(paths),
+            ..self
+        }
+    }
+
+    /// Adds the files on these ways to a project. Is there anything new?
+    pub fn extend<'i>(
+        &self,
+        project: &mut Project,
+        imports: impl Iterator<Item = &'i Import>,
+    ) -> bool {
+        let old = (project.others.len(), project.outside.len());
+        for import in imports {
+            for file in &self.follow(import).files {
+                match self.inside(file) {
+                    Some(file) if project.files.contains(&file) => {}
+                    Some(file) => drop(project.others.insert(file)),
+                    None => drop(project.outside.insert(file.clone())),
+                }
+            }
+        }
+        // They can lie in a package of the repository that the compiler does not find by itself.
+        let options = self.options(project.config.as_deref());
+        let is_new = options != project.options;
+        project.options = options;
+        is_new || old != (project.others.len(), project.outside.len())
     }
 
     /// Follows an import to the declaration of its name.
@@ -201,7 +233,7 @@ impl<'q> Ways<'q> {
     }
 
     /// The file that an import path means.
-    fn module(&self, file: &str, path: &str) -> Option<String> {
+    pub fn module(&self, file: &str, path: &str) -> Option<String> {
         let home = folder(file)?;
         let key = (home.to_owned(), path.to_owned());
         if let Some(known) = self.modules.borrow().get(&key) {

@@ -29,28 +29,37 @@
 //! In the same way it picks a part of a union behind `cart.kind === FULL` and behind `cart = load()`, and when it
 //! does not know the other side, it names all parts and does not say so (`look/picked.rs`).
 //!
+//! There are ways that it does not follow, like the one from `events["cart"]` to the type behind `Events[K]`. But where
+//! the compiler does not know a type, something has to be missing. When nothing is missing behind such a step, the
+//! walk says [`Lack::Unknown`] itself (`behind.rs`). So a way that it does not know costs time, and no answer is wrong.
+//!
 //! One thing is beyond the walk: what other files add to a module or to everything shows only in a whole project.
 
+mod behind;
 mod branch;
 mod compare;
 pub mod guards;
 mod look;
 
+pub use behind::Behind;
 pub use look::{WITHOUT_DECLARATION, is_const};
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 use oma_code_core::Refusal;
 
 use crate::program::{Checker, Handle, Project, Type};
 use crate::ways::{Import, Ways};
+use behind::{Numbered, Sums};
+use branch::Branches;
 use compare::{Compared, Shape};
 
 /// So many steps are cheaper than a whole project.
 const MOST_STEPS: usize = 9000;
 
 /// Something that is not loaded, or not known.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Lack {
     /// An import that needs a file of the repository.
     File(Import),
@@ -89,55 +98,14 @@ impl Lack {
             _ => false,
         }
     }
-}
 
-/// What stands behind a place.
-#[derive(Debug, Clone, Default)]
-pub struct Behind {
-    pub lacks: BTreeSet<Lack>,
-    /// The compiler takes one of several ways here, and something that decides which one is missing. So what
-    /// it says can be wrong.
-    pub is_chosen: bool,
-    /// The compiler takes one of several ways by a type like `Register extends { cart: infer C } ? C : any`. When
-    /// nothing of it is missing, other files can still add to it.
-    pub is_conditional: bool,
-    /// The type comes in through a function that is called with it, or through a tag.
-    pub is_given: bool,
-    /// The place is a key, and nobody says what the object around it should be. So the key declares itself.
-    pub is_free: bool,
-    /// A class, an interface or another named type of the repository is on the way.
-    pub has_own_types: bool,
-    /// A class or an interface is on the way. Other files can add to these.
-    pub can_grow: bool,
-    /// The files on the way, as in a [`Handle`].
-    pub files: BTreeSet<String>,
-    /// Members from two files that the compiler can take for each other. Which one it finds depends on the order in
-    /// which it reads all files of a project.
-    pub alike: Vec<[Handle; 2]>,
-}
-
-impl Behind {
-    /// Is it certain what the compiler finds here? Nothing of the repository is missing, and it had no choice
-    /// that something missing could change. What it does not find can still be there. When it finds only the
-    /// key itself, that is an answer if the key is free, and otherwise the same as nothing.
-    pub fn is_certain(&self) -> bool {
-        let is_open = |lack: &Lack| matches!(lack, Lack::File(_) | Lack::Tag(_) | Lack::Unknown);
-        !self.is_chosen && !self.lacks.iter().any(is_open)
-    }
-
-    /// The compiler finds nothing that declares the name. Is there nothing? When `Flow` is not loaded, it does not
-    /// say so in `function* (): Flow<Cart> { yield { total: 1 } }`, nor for `open.total` with
-    /// `interface Open extends Flow<Cart> { [name: string]: unknown }`.
-    pub fn is_undeclared(&self) -> bool {
-        let follows = |lack: &Lack| matches!(lack, Lack::Property(_));
-        self.is_free || self.lacks.iter().all(follows)
-    }
-
-    /// Can a type be hidden behind something that is missing? Then the compiler makes one up from the way it
-    /// is used, as for `({ total }) => total` in a call of an unknown function.
-    pub fn is_hidden(&self) -> bool {
-        let hides = |lack: &Lack| lack.is_gap() && !matches!(lack, Lack::Plain(_));
-        self.lacks.contains(&Lack::Unknown) || self.is_given && self.lacks.iter().any(hides)
+    /// The import that would help.
+    fn import(&self, with_packages: bool) -> Option<&Import> {
+        match self {
+            Self::File(import) => Some(import),
+            Self::Package(import) if with_packages => Some(import),
+            _ => None,
+        }
     }
 }
 
@@ -180,6 +148,8 @@ enum Step {
     Element(Handle),
     /// `[cart, order]`: the compiler makes one type from several, and drops one that says nothing new.
     Joined(Handle),
+    /// `...cart`: with a type that is missing the whole object is `any`, and nothing else shows it.
+    Spread(Handle),
     /// `price + tax`, `-price`: what comes out when nobody knows the price?
     Calculated(Handle),
     /// `${SPACE}/add`: the compiler knows which text it is when it finds a constant for each name in it.
@@ -210,10 +180,16 @@ impl Step {
             | Self::Based(at)
             | Self::Element(at)
             | Self::Joined(at)
+            | Self::Spread(at)
             | Self::Calculated(at)
             | Self::Constant(at)
             | Self::Branch(at) => at,
         }
+    }
+
+    /// Is it in a file of a package?
+    fn is_outside(&self) -> bool {
+        self.at().file().contains("/node_modules/")
     }
 }
 
@@ -222,6 +198,9 @@ impl Step {
 enum Choice {
     #[default]
     No,
+    /// There is only one, and the compiler finds out what stands for its type parameters. Everything that
+    /// decides it stands behind this step, and a plain type of the library decides nothing.
+    One,
     /// Everything that decides it stands behind this step.
     Here,
     /// It can stand anywhere on the way, like the `T` of `T extends Cart ? A : B`.
@@ -241,6 +220,9 @@ struct Seen {
     /// The compiler had to find out a type for it. So it depends on everything that stands behind the step
     /// from which the walk came here.
     is_typed: bool,
+    /// The compiler does not know a type here that matters. When nothing is missing behind this step, the walk has
+    /// overlooked it, or somebody has written `any`.
+    is_blind: bool,
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
@@ -248,15 +230,42 @@ struct Seen {
     alike: Vec<[Handle; 2]>,
 }
 
+impl Seen {
+    /// The compiler chooses by something of which it does not know the type.
+    fn guess(&mut self) {
+        self.choice = self.choice.max(Choice::Here);
+        self.is_blind = true;
+    }
+}
+
+/// A step at which the walk has looked.
+#[derive(Debug)]
+struct Kept {
+    /// The numbers of the steps to which it leads.
+    next: Vec<usize>,
+    /// All the rest.
+    seen: Seen,
+}
+
 pub struct Walk<'q> {
     ways: &'q Ways<'q>,
-    seen: HashMap<Step, Seen>,
+    steps: Numbered<Step>,
+    /// What was seen at each step. Nothing where nobody has looked, or where there can be more by now.
+    kept: Vec<Option<Kept>>,
+    sums: Sums,
     /// The conditional types on the way.
     branches: BTreeSet<Handle>,
+    types: Branches,
     /// What the types have that the compiler compares. Their numbers hold only for one program.
     shapes: HashMap<Type, Shape>,
-    /// The steps with a gap behind them.
-    unsure: HashSet<Step>,
+    /// The types with members that a type is made of, for the same program.
+    parts: HashMap<Type, Rc<[Type]>>,
+    /// So many steps are cheaper than what else can be done.
+    most: usize,
+    /// The same for steps inside of packages.
+    most_outside: usize,
+    /// So many steps inside of packages it has gone.
+    outside: usize,
     is_whole: bool,
 }
 
@@ -266,11 +275,27 @@ impl<'q> Walk<'q> {
     pub fn new(ways: &'q Ways<'q>) -> Self {
         Self {
             ways,
-            seen: HashMap::new(),
+            steps: Numbered::default(),
+            kept: Vec::new(),
+            sums: Sums::default(),
             branches: BTreeSet::new(),
+            types: Branches::default(),
             shapes: HashMap::new(),
-            unsure: HashSet::new(),
+            parts: HashMap::new(),
+            most: MOST_STEPS,
+            most_outside: MOST_STEPS,
+            outside: 0,
             is_whole: true,
+        }
+    }
+
+    /// The same, but it stops sooner. Behind so many steps inside of packages it goes on elsewhere, and says
+    /// [`Lack::Unknown`] for what else is there.
+    pub fn at_most(self, steps: usize, outside: usize) -> Self {
+        Self {
+            most: steps,
+            most_outside: outside,
+            ..self
         }
     }
 
@@ -279,43 +304,66 @@ impl<'q> Walk<'q> {
     /// # Errors
     /// The question is over.
     pub fn go(&mut self, checker: Checker, places: &[Handle]) -> Result<(), Refusal> {
-        // Only behind these can there be more than before.
-        let mut open = self.before(|_| true);
-        let next = open.iter().filter_map(|step| self.seen.get(step));
-        let next = next.flat_map(|seen| &seen.next);
-        let typed = next.filter(|step| self.seen.get(step).is_some_and(|seen| seen.is_typed));
-        let typed: Vec<_> = typed.cloned().collect();
-        open.extend(typed);
-        self.seen
-            .retain(|step, _| !open.contains(step) && !matches!(step, Step::Branch(_)));
-        self.shapes.clear();
-        self.follow(checker, places.iter().cloned().map(Step::Place))?;
+        self.forget();
+        let places = places.iter().cloned().map(Step::Place);
+        let places = places.map(|place| self.steps.number(&place)).collect();
+        self.follow(checker, places)?;
         // The conditional types come last, and once more when the way got longer.
         let mut known = 0;
         while self.is_whole && !self.branches.is_empty() {
-            let steps = self.seen.keys();
-            let steps = steps.filter(|step| !matches!(step, Step::Branch(_)));
-            let count = steps.count();
+            let steps = self.looked().map(|(step, _)| step);
+            let count = steps
+                .filter(|step| !matches!(step, Step::Branch(_)))
+                .count();
             if count == known {
                 break;
             }
             known = count;
             let next = self.branch(checker)?;
-            self.follow(checker, next.into_iter())?;
+            self.follow(checker, next)?;
         }
-        self.unsure = self.before(Lack::is_gap);
+        self.sums.add_up(self.steps.all(), &self.kept);
         Ok(())
     }
 
+    /// Only behind something that was missing there can be more than before.
+    fn forget(&mut self) {
+        let is_typed = |step: &usize| {
+            let kept = self.kept[*step].as_ref();
+            kept.is_some_and(|kept| kept.seen.is_typed)
+        };
+        let mut gone = Vec::new();
+        for (step, kept) in self.kept.iter().enumerate() {
+            if self.sums.is_open(step) {
+                gone.push(step);
+                let next = kept.iter().flat_map(|kept| &kept.next);
+                gone.extend(next.copied().filter(is_typed));
+            } else if matches!(&*self.steps.all()[step], Step::Branch(_)) {
+                gone.push(step);
+            }
+        }
+        for step in gone {
+            self.kept[step] = None;
+        }
+        let outside = self.looked().filter(|(step, _)| step.is_outside());
+        self.outside = outside.count();
+        self.types = Branches::default();
+        self.shapes.clear();
+        self.parts.clear();
+    }
+
+    /// The steps at which it has looked.
+    fn looked(&self) -> impl Iterator<Item = (&Step, &Seen)> {
+        let all = self.steps.all().iter().zip(&self.kept);
+        all.filter_map(|(step, kept)| Some((&**step, &kept.as_ref()?.seen)))
+    }
+
     /// Looks at these steps, and at what they lead to.
-    fn follow(
-        &mut self,
-        checker: Checker,
-        steps: impl Iterator<Item = Step>,
-    ) -> Result<(), Refusal> {
+    fn follow(&mut self, checker: Checker, steps: Vec<usize>) -> Result<(), Refusal> {
         let mut layer = self.unseen(steps);
-        while !layer.is_empty() && self.seen.len() < MOST_STEPS {
-            let found = checker.decide(&layer, |step| look::look(self, checker, step))?;
+        while !layer.is_empty() && self.kept.iter().flatten().count() < self.most {
+            let steps = self.steps.all();
+            let found = checker.decide(&layer, |step| look::look(self, checker, &steps[*step]))?;
             let found = found.into_iter().map(|found| {
                 found.unwrap_or_else(|_| Seen {
                     lacks: vec![Lack::Unknown],
@@ -324,56 +372,50 @@ impl<'q> Walk<'q> {
             });
             let mut found: Vec<_> = found.collect();
             self.compare(checker, &mut found)?;
-            let next = found.iter().flat_map(|seen| seen.next.iter().cloned());
-            let next: Vec<_> = next.collect();
+            let mut next = Vec::new();
             for (step, seen) in layer.into_iter().zip(found) {
-                self.keep(checker, step, seen);
+                next.extend(self.keep(checker, step, seen));
             }
-            layer = self.unseen(next.into_iter());
+            layer = self.unseen(next);
         }
         self.is_whole = layer.is_empty();
         Ok(())
     }
 
-    fn keep(&mut self, checker: Checker, step: Step, mut seen: Seen) {
+    /// Remembers what was seen at a step, and says to which others it leads.
+    fn keep(&mut self, checker: Checker, step: usize, mut seen: Seen) -> Vec<usize> {
         if checker.has_everything() {
             seen.lacks.retain(Lack::is_lost);
+            seen.is_blind = false;
         }
-        self.seen.insert(step, seen);
+        let next = std::mem::take(&mut seen.next);
+        let next = next.iter().map(|step| self.steps.number(step));
+        let next: Vec<_> = next.collect();
+        self.kept.resize_with(self.steps.all().len(), || None);
+        self.kept[step] = Some(Kept {
+            next: next.clone(),
+            seen,
+        });
+        next
     }
 
-    /// The steps that nobody has looked at, each once. Branches are put aside.
-    fn unseen(&mut self, steps: impl Iterator<Item = Step>) -> Vec<Step> {
+    /// Those of these steps at which nobody has looked, each once. Branches are put aside.
+    fn unseen(&mut self, steps: Vec<usize>) -> Vec<usize> {
         let mut added = HashSet::new();
         let mut layer = Vec::new();
         for step in steps {
-            if let Step::Branch(at) = step {
-                self.branches.insert(at);
-            } else if !self.seen.contains_key(&step) && added.insert(step.clone()) {
-                layer.push(step);
+            let one = &*self.steps.all()[step];
+            if let Step::Branch(at) = one {
+                self.branches.insert(at.clone());
+            } else if self.kept.get(step).is_none_or(Option::is_none) && added.insert(step) {
+                let is_outside = one.is_outside();
+                if !is_outside || self.outside < self.most_outside {
+                    self.outside += usize::from(is_outside);
+                    layer.push(step);
+                }
             }
         }
         layer
-    }
-
-    /// All steps that lead to something that lacks such a thing.
-    fn before(&self, is_wanted: impl Fn(&Lack) -> bool) -> HashSet<Step> {
-        let mut origins: HashMap<&Step, Vec<&Step>> = HashMap::new();
-        let mut queue = Vec::new();
-        for (step, seen) in &self.seen {
-            for next in &seen.next {
-                origins.entry(next).or_default().push(step);
-            }
-            if seen.lacks.iter().any(&is_wanted) {
-                queue.push(step);
-            }
-        }
-        let mut found: HashSet<&Step> = queue.iter().copied().collect();
-        while let Some(step) = queue.pop() {
-            let new = origins.get(step).into_iter().flatten();
-            queue.extend(new.filter(|step| found.insert(step)));
-        }
-        found.into_iter().cloned().collect()
     }
 
     /// Has it come to its end? Otherwise so much decides that only the whole project can help.
@@ -383,55 +425,39 @@ impl<'q> Walk<'q> {
 
     /// Adds what would help to the project that the walk went through. Is there anything new?
     pub fn extend(&self, project: &mut Project, with_packages: bool) -> bool {
-        let old = (project.others.len(), project.outside.len());
-        for file in self.wanted(with_packages) {
-            match self.ways.inside(&file) {
-                Some(file) if project.files.contains(&file) => {}
-                Some(file) => drop(project.others.insert(file)),
-                None => drop(project.outside.insert(file)),
-            }
-        }
-        // They can lie in a package of the repository that the compiler does not find by itself.
-        let options = self.ways.options(project.config.as_deref());
-        let is_new = options != project.options;
-        project.options = options;
-        is_new || old != (project.others.len(), project.outside.len())
-    }
-
-    /// The files that would help, by their absolute paths, also those that are loaded already.
-    fn wanted(&self, with_packages: bool) -> BTreeSet<String> {
-        let imports = self.seen.values().flat_map(|seen| {
-            let lacks = seen.lacks.iter().filter_map(|lack| match lack {
-                Lack::File(import) => Some(import),
-                Lack::Package(import) if with_packages => Some(import),
-                _ => None,
-            });
-            lacks.chain(seen.tags.as_ref().filter(|_| with_packages))
+        let imports = self.looked().flat_map(|(_, seen)| {
+            let imports = seen.lacks.iter();
+            let imports = imports.filter_map(|lack| lack.import(with_packages));
+            imports.chain(seen.tags.iter().filter(|_| with_packages))
         });
-        let ways = imports.map(|import| self.ways.follow(import));
-        ways.flat_map(|way| way.files.clone()).collect()
+        self.ways.extend(project, imports)
     }
 
-    /// All steps behind this one, and those that are near to it come first.
-    fn steps<'w>(&'w self, start: &'w Step) -> Vec<&'w Step> {
-        let mut steps = vec![start];
-        let mut found = HashSet::from([start]);
-        let mut done = 0;
-        while let Some(step) = steps.get(done) {
-            let next = self.seen.get(*step).into_iter();
-            let next = next.flat_map(|seen| &seen.next);
-            steps.extend(next.filter(|step| found.insert(step)));
-            done += 1;
-        }
-        steps
+    /// Global names that packages on the way use, and that nobody here declares.
+    pub fn asked_by_packages(&self) -> impl Iterator<Item = &str> {
+        let steps = self.looked();
+        let steps = steps.filter(|(step, _)| step.is_outside());
+        let lacks = steps.flat_map(|(_, seen)| &seen.lacks);
+        lacks.filter_map(|lack| match lack {
+            Lack::Global(name) => Some(name.as_str()),
+            _ => None,
+        })
     }
 
     /// The names through which the walk went from this place, and those that are near to it come first.
     pub fn names(&self, place: &Handle) -> Vec<&Handle> {
-        let Some((start, _)) = self.seen.get_key_value(&Step::Place(place.clone())) else {
-            return Vec::new();
-        };
-        let names = self.steps(start).into_iter().filter_map(|step| match step {
+        let start = self.steps.get(&Step::Place(place.clone()));
+        let mut steps = Vec::from_iter(start);
+        let mut found = HashSet::<_>::from_iter(start);
+        let mut done = 0;
+        while let Some(step) = steps.get(done).copied() {
+            let kept = self.kept.get(step).into_iter().flatten();
+            let next = kept.flat_map(|kept| kept.next.iter().copied());
+            steps.extend(next.filter(|step| found.insert(*step)));
+            done += 1;
+        }
+        let steps = steps.into_iter().map(|step| &*self.steps.all()[step]);
+        let names = steps.filter_map(|step| match step {
             Step::Name(name) => Some(name),
             _ => None,
         });
@@ -439,33 +465,25 @@ impl<'q> Walk<'q> {
     }
 
     /// What stands behind a place from which the walk went.
-    pub fn behind(&self, place: &Handle) -> Behind {
-        let mut out = Behind::default();
-        let mut chooses_anywhere = false;
-        let start = Step::Place(place.clone());
-        let around = self.seen.get(&start).into_iter();
-        let mut around = around.flat_map(|seen| &seen.next);
-        out.is_free = around.any(|step| {
-            matches!(step, Step::Around(_)) && self.seen.get(step).is_some_and(|seen| seen.is_free)
+    pub fn behind(&self, place: &Handle) -> Behind<'_> {
+        self.behind_all([place])
+    }
+
+    /// The same for several places together.
+    pub fn behind_all<'p>(&self, places: impl IntoIterator<Item = &'p Handle>) -> Behind<'_> {
+        let places = places.into_iter().cloned().map(Step::Place);
+        let places: Vec<_> = places.map(|place| self.steps.get(&place)).collect();
+        let mut behind = self.sums.behind(places.iter().copied());
+        behind.is_free = places.into_iter().flatten().any(|place| {
+            let around = self.kept.get(place).into_iter().flatten();
+            let around = around.flat_map(|kept| &kept.next);
+            let mut around = around.map(|step| (&*self.steps.all()[*step], &self.kept[*step]));
+            around.any(|(step, kept)| {
+                let is_free = kept.as_ref().is_some_and(|kept| kept.seen.is_free);
+                is_free && matches!(step, Step::Around(_))
+            })
         });
-        for step in self.steps(&start) {
-            out.files.insert(step.at().file().to_owned());
-            let Some(seen) = self.seen.get(step) else {
-                // The walk stopped before it.
-                out.lacks.insert(Lack::Unknown);
-                continue;
-            };
-            out.lacks.extend(seen.lacks.iter().cloned());
-            out.alike.extend(seen.alike.iter().cloned());
-            out.is_given |= seen.is_given;
-            out.has_own_types |= seen.is_own_type;
-            out.can_grow |= seen.can_grow;
-            out.is_chosen |= seen.choice == Choice::Here && self.unsure.contains(step);
-            chooses_anywhere |= seen.choice == Choice::Anywhere;
-        }
-        out.is_chosen |= chooses_anywhere && out.lacks.iter().any(Lack::is_gap);
-        out.is_conditional = chooses_anywhere;
-        out
+        behind
     }
 }
 

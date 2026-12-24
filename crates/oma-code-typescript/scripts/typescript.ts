@@ -104,6 +104,7 @@ const KINDS = [
   "IntersectionType",
   "ArrayType",
   "TupleType",
+  "InferType",
   "ThisType",
   "UnionType",
   "ParenthesizedType",
