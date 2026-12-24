@@ -837,7 +837,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 **Quy tắc cốt lõi:**
 - Skill soạn HTML; CLI xử lý mọi phần còn lại (scaffold, validate, bundle, export)
 - Chỉ dùng asset cục bộ: không dùng URL từ xa trong `<img src>`/`<video src>`, chỉ `./assets/<file>`
-- CJK → bắt buộc font Pretendard trên mọi slide tiếng Hàn/Nhật/Trung
+- CJK → bắt buộc dùng font của ngôn ngữ trên slide: Pretendard cho tiếng Hàn, Pretendard JP hoặc Noto Sans JP cho tiếng Nhật, Noto Sans SC hoặc TC cho tiếng Trung
 - Wrapper `prefers-reduced-motion`, focus state hiển thị và cấu trúc slide chuẩn trên mỗi slide: `oma slide validate` đo từng `.slide` bên trong `.deck-stage` như khung 1920×1080, không có opt-out theo từng slide hay từng phần tử
 - Tối đa 3 vòng auto-fix khi validate, sau đó đưa diff cho người dùng
 - Giao việc tạo ảnh cho oma-image; Canva MCP là tùy chọn và chỉ tự cấp khi người dùng đồng ý rõ ràng

@@ -1615,7 +1615,7 @@ oma slide bundle --workspace .agents/results/slides/demo
 La porte de qualité signale les débordements, chevauchements et problèmes de taille de police. Utilisez `--slide <file>` pour une vérification sur une seule diapositive et `--report-file <path>` avec la sortie JSON. N’exportez qu’après validation :
 
 ```text
-oma slide export pdf --workspace <dir> --output-file <file> --mode capture
+oma slide export pdf --workspace <dir> --output-file <file>
 oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```

@@ -837,7 +837,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 **Reglas principales:**
 - La habilidad escribe el HTML; la CLI hace todo lo demás (scaffold, validar, empaquetar y exportar)
 - Solo recursos locales: no uses URLs remotas en `<img src>`/`<video src>`, solo `./assets/<file>`
-- CJK requiere la fuente Pretendard en cualquier diapositiva coreana, japonesa o china
+- CJK requiere una fuente del idioma de la diapositiva: Pretendard para coreano, Pretendard JP o Noto Sans JP para japonés, Noto Sans SC o TC para chino
 - Cada diapositiva requiere un wrapper `prefers-reduced-motion`, estados de foco visibles y la estructura canónica de diapositiva: `oma slide validate` mide cada `.slide` dentro de `.deck-stage` como el marco de 1920×1080, sin exclusiones por diapositiva ni por elemento
 - Máximo 3 iteraciones de auto-fix en la validación; después muestra el diff al usuario
 - Delega la generación de imágenes en oma-image; Canva MCP es opcional y solo se aprovisiona automáticamente con consentimiento explícito del usuario

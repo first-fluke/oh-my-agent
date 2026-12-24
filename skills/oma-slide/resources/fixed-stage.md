@@ -1,7 +1,7 @@
 # Fixed-Stage Rules — oma-slide
 
 > The canonical reference for the 1920×1080 stage model, embedding instructions, px-authoring
-> conventions, and the CJK → Pretendard rule.
+> conventions, and the fonts for Korean, Japanese, and Chinese text.
 
 ## 1. The 1920×1080 Invariant
 
@@ -160,43 +160,35 @@ off per slide or per element: text that extends past the frame is reported even 
 decorative or clipped by an ancestor's `overflow: hidden`. Keep such text inside the frame, or
 use an image instead of live text.
 
-`deck-stage.js` adds two labels to each `.slide` at runtime, and the scaffold writes the second
-one into the starter slide:
-
-```html
-data-screen-label="Slide N / M"
-data-om-validate="no_overflowing_text,no_overlapping_text,slide_sized_text"
-```
-
-They name the slide and the gate's critical checks. The validator does not read them, so leave
-them as written; adding, editing, or removing one changes nothing about what is checked.
+`deck-stage.js` labels each `.slide` at runtime with `data-screen-label="Slide N / M"`.
 
 `remote_asset_ref` fires on every `http(s)` reference, which includes the font CDN `<link>`s
-this skill requires (§7 and the presets' Google Fonts links). Those warnings are expected and
+of §7 and of the presets. Those warnings are expected and
 never fail the gate; any other remote reference should move into `./assets/`.
 
-## 7. CJK Content → Pretendard Required
+## 7. Fonts for Korean, Japanese, and Chinese Text
 
-Any deck whose content contains Korean (한국어), Japanese (日本語), or Chinese (中文) characters
-**must** include Pretendard Variable as the primary font.
+Any deck with Korean (한국어), Japanese (日本語), or Chinese (中文) text **must** use the font of
+that language as its primary font. Pretendard Variable is for Korean only: it lacks almost all
+Chinese characters, so the browser would mix fonts inside a line.
+
+| Language | Font family | Stylesheet |
+|---|---|---|
+| Korean | `Pretendard Variable` | `https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css` |
+| Japanese | `Pretendard JP Variable` | `https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-jp-dynamic-subset.min.css` |
+| Japanese (alternative) | `Noto Sans JP` | `https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap` |
+| Chinese, simplified | `Noto Sans SC` | `https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap` |
+| Chinese, traditional | `Noto Sans TC` | `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap` |
 
 ```html
-<!-- In <head> — Pretendard via CDN (fallback to system CJK stack) -->
-<link rel="preconnect" href="https://cdn.jsdelivr.net" />
-<link
-  rel="stylesheet"
-  href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-/>
-```
-
-CSS font-family for CJK decks:
-
-```css
-:root {
-  --font-body: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
-    "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", sans-serif;
-  --font-display: "Pretendard Variable", Pretendard, sans-serif;
-}
+<!-- In <head>; `lang` on <html> lets the fallback pick the right system font -->
+<link rel="stylesheet" href="<stylesheet>" />
+<style>
+  :root {
+    --font-body: "<font family>", system-ui, sans-serif;
+    --font-display: "<font family>", sans-serif;
+  }
+</style>
 ```
 
 For latin-only decks, distinctive display fonts are encouraged (anti-"AI slop"):
@@ -205,7 +197,7 @@ the chosen heading/display typeface.
 
 ## 8. Print / Save-as-PDF
 
-Trigger with `Ctrl+P` / `Cmd+P` in the browser, or use `oma slide export pdf --mode print`.
+Trigger with `Ctrl+P` / `Cmd+P` in the browser, or use `oma slide export pdf`.
 
 `deck-stage.js` removes the CSS transform before the print layout renders, so the browser
 sees the true 1920×1080 px layout. `viewport-base.css` `@media print` rules:

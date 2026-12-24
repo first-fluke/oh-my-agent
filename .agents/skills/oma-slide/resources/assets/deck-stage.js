@@ -11,7 +11,7 @@
  *   5. Posts { type: "slideIndexChanged", index, total, note } to window.parent (embed integration).
  *   6. Dispatches a native "slidechange" CustomEvent on <deck-stage>.
  *   7. Manages .active / .visible CSS classes (never display:none).
- *   8. Tags each slide with data-screen-label and data-om-validate on first connect.
+ *   8. Labels each slide with data-screen-label="Slide N / M" on first connect.
  *   9. Provides clean @media print behaviour (removes transform so PDF prints at design size).
  *
  * Usage:
@@ -31,13 +31,6 @@
  *   </script>
  *
  * No build step required. ES2022 class syntax; no external dependencies.
- *
- * Slide labels:
- *   Each slide receives:
- *     data-screen-label="Slide N / M"
- *     data-om-validate="no_overflowing_text,no_overlapping_text,slide_sized_text"
- *   They name the slide and the checks `oma slide validate` applies. The
- *   validator does not read them: it checks every `.slide` inside `.deck-stage`.
  */
 
 "use strict";
@@ -45,7 +38,6 @@
 /* ─── Constants ──────────────────────────────────────────────────────── */
 const STAGE_W = 1920;
 const STAGE_H = 1080;
-const VALIDATOR_CHECKS = "no_overflowing_text,no_overlapping_text,slide_sized_text";
 
 /* ─── Utility: clamp ─────────────────────────────────────────────────── */
 function clamp(value, min, max) {
@@ -176,20 +168,12 @@ class DeckStage extends HTMLElement {
 
   /* ── Private: slide annotation ── */
 
-  /**
-   * Tags each slide with data-screen-label and data-om-validate.
-   * Called once on connect. Labels only; the validator does not read them.
-   */
+  /** Labels each slide with data-screen-label. Called once on connect. */
   #annotateSlides() {
     const total = this.#slides.length;
     this.#slides.forEach((slide, i) => {
-      // data-screen-label: human-readable slide label
       if (!slide.dataset.screenLabel) {
         slide.dataset.screenLabel = `Slide ${i + 1} / ${total}`;
-      }
-      // data-om-validate: names of the checks the validator applies to every slide
-      if (!slide.dataset.omValidate) {
-        slide.dataset.omValidate = VALIDATOR_CHECKS;
       }
     });
   }
@@ -367,9 +351,13 @@ class DeckStage extends HTMLElement {
   }
 
   #onKeyDown = (e) => {
+    /* Leave the shortcuts of the browser and the system alone */
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     /* Skip if focus is in an input/textarea/select to not block typing */
     const tag = document.activeElement?.tagName?.toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
+    /* Space presses the focused button */
+    if (tag === "button" && e.key === " ") return;
 
     switch (e.key) {
       case "ArrowRight":

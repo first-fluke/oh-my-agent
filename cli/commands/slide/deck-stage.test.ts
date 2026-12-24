@@ -89,7 +89,7 @@ function fixture(autoWrap = true, slideCount = 3) {
   const document = {
     readyState: "interactive",
     documentElement: body,
-    activeElement: null,
+    activeElement: null as { tagName: string } | null,
     getElementById: () => null,
     querySelector: (selector: string) => body.querySelector(selector),
     createElement: (tag: string) => {
@@ -164,6 +164,20 @@ function fixture(autoWrap = true, slideCount = 3) {
     slides,
     body,
     sentinel,
+    /** Press a key while this element has the focus; tells if the deck took it. */
+    press: (event: Record<string, unknown>, focused?: string) => {
+      let taken = false;
+      document.activeElement = focused ? { tagName: focused } : null;
+      for (const listener of documentListeners.get("keydown") ?? []) {
+        listener({
+          ...event,
+          preventDefault: () => {
+            taken = true;
+          },
+        });
+      }
+      return taken;
+    },
     message: (index: unknown) => {
       for (const listener of windowListeners.get("message") ?? []) {
         listener({ data: { type: "navigateTo", index } });
@@ -205,6 +219,24 @@ describe("vendored deck-stage", () => {
     expect(deck.currentIndex).toBe(2);
     deck.goTo(99);
     expect(deck.currentIndex).toBe(2);
+  });
+
+  test("keys move through the deck, and shortcuts stay with the browser", () => {
+    const { deck, press } = fixture();
+    expect(press({ key: "ArrowRight" })).toBe(true);
+    expect(deck.currentIndex).toBe(1);
+    for (const modifier of ["metaKey", "ctrlKey", "altKey"]) {
+      expect(press({ key: "ArrowLeft", [modifier]: true })).toBe(false);
+    }
+    expect(deck.currentIndex).toBe(1);
+  });
+
+  test("Space presses the focused button instead of moving on", () => {
+    const { deck, press } = fixture();
+    expect(press({ key: " " }, "BUTTON")).toBe(false);
+    expect(deck.currentIndex).toBe(0);
+    expect(press({ key: " " })).toBe(true);
+    expect(deck.currentIndex).toBe(1);
   });
 
   test("navigation before slides exist is harmless", () => {

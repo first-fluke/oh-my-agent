@@ -88,11 +88,7 @@ const DEFAULT_SLIDE_HTML = `<!DOCTYPE html>
   <deck-stage>
     <div class="deck-viewport">
       <div class="deck-stage">
-        <section
-          class="slide"
-          id="slide-01"
-          data-om-validate="no_overflowing_text,no_overlapping_text,slide_sized_text"
-        >
+        <section class="slide" id="slide-01">
           <h1>Slide Title</h1>
           <p>Add your content here</p>
         </section>
@@ -111,7 +107,7 @@ const DEFAULT_SLIDE_HTML = `<!DOCTYPE html>
 const PLACEHOLDER_VIEWPORT_BASE_CSS = `/* viewport-base.css — minimal fallback
  * The canonical asset from .agents/skills/oma-slide/resources/assets/
  * could not be found. Reinstall or repair the oma-slide skill assets,
- * then re-run \`oma slide create --force\` to replace this fallback.
+ * then run \`oma slide create --output-dir <deck> --force\` to replace this fallback.
  */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -129,7 +125,7 @@ html, body {
 const PLACEHOLDER_DECK_STAGE_JS = `/* deck-stage.js — minimal fallback
  * The canonical asset from .agents/skills/oma-slide/resources/assets/
  * could not be found. Reinstall or repair the oma-slide skill assets,
- * then re-run \`oma slide create --force\` to replace this fallback.
+ * then run \`oma slide create --output-dir <deck> --force\` to replace this fallback.
  */
 (function () {
   var stage = document.querySelector('.deck-stage');
@@ -239,7 +235,8 @@ function copyOrPlaceholder(
 }
 
 /**
- * Scaffold a new slide working directory.
+ * Scaffold a new slide working directory, or renew the stage files of an
+ * existing deck (`--force`), whose slides and meta.json stay as they are.
  */
 export async function runSlideNew(opts: {
   dir?: string;
@@ -255,7 +252,9 @@ export async function runSlideNew(opts: {
         color.red(`Directory "${workDir}" already exists and is not empty.`),
       );
       console.error(
-        color.dim(`  Use --force to overwrite (existing files will be kept).`),
+        color.dim(
+          "  Use --force to renew the stage files (slides and meta.json are kept).",
+        ),
       );
       return 4; // invalid-input
     }
@@ -305,13 +304,23 @@ export async function runSlideNew(opts: {
     );
     console.log(
       color.yellow(
-        "           then re-run `oma slide create --force` to replace the fallbacks.",
+        `           then run \`oma slide create --output-dir "${slug}" --force\` to replace the fallbacks.`,
       ),
     );
   }
 
+  const metaPath = join(workDir, "meta.json");
+  if (existsSync(metaPath)) {
+    console.log(color.green(`Renewed the stage files of ${workDir}`));
+    console.log(color.dim("  viewport-base.css + deck-stage.js"));
+    return 0;
+  }
+
   // Write starter slide
-  writeFileSync(join(workDir, "slide-01.html"), DEFAULT_SLIDE_HTML, "utf8");
+  const starterPath = join(workDir, "slide-01.html");
+  if (!existsSync(starterPath)) {
+    writeFileSync(starterPath, DEFAULT_SLIDE_HTML, "utf8");
+  }
 
   // Write meta.json
   const meta: SlideMeta = {
@@ -321,11 +330,7 @@ export async function runSlideNew(opts: {
     density: "balanced",
     speakerNotes: {},
   };
-  writeFileSync(
-    join(workDir, "meta.json"),
-    JSON.stringify(meta, null, 2),
-    "utf8",
-  );
+  writeFileSync(metaPath, JSON.stringify(meta, null, 2), "utf8");
 
   console.log(color.green(`Created slide workspace: ${workDir}`));
   console.log(color.dim("  slide-01.html   — starter slide (1920×1080 stage)"));
@@ -334,7 +339,7 @@ export async function runSlideNew(opts: {
   console.log(color.dim("  viewport-base.css + deck-stage.js — stage runtime"));
   console.log();
   console.log(
-    `Next: author your slide HTML, then run ${color.cyan(`oma slide validate --dir ${slug}`)}`,
+    `Next: author your slide HTML, then run ${color.cyan(`oma slide validate --workspace "${slug}"`)}`,
   );
 
   return 0;

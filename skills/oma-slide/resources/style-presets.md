@@ -152,7 +152,7 @@
 |---|---|---|
 | background | Warm Parchment | `#faf6ef` |
 | text-primary | Ink Brown | `#2d2015` |
-| text-muted | Dusty Umber | `#8a7560` |
+| text-muted | Dusty Umber | `#806c59` |
 | accent | Sage Green | `#5a7a5c` |
 
 **Font pairing:**
@@ -167,7 +167,7 @@
 :root {
   --color-bg: #faf6ef;
   --color-text: #2d2015;
-  --color-muted: #8a7560;
+  --color-muted: #806c59;
   --color-accent: #5a7a5c;
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'Jost', system-ui, sans-serif;
@@ -267,8 +267,8 @@
 | background | Off-White | `#f0ede8` |
 | text-primary | Ink Black | `#111111` |
 | text-muted | Mid Gray | `#555555` |
-| accent | Pastel Neon Yellow | `#e8f542` |
-| accent-alt | Hot Pink | `#ff3c78` |
+| accent | Pastel Neon Yellow (only as a fill behind Ink Black text) | `#e8f542` |
+| accent-alt | Hot Pink | `#f93a75` |
 
 **Font pairing:**
 - Display: `Syne` (Google Fonts — weight 700, 800)
@@ -284,7 +284,7 @@
   --color-text: #111111;
   --color-muted: #555555;
   --color-accent: #e8f542;
-  --color-accent-alt: #ff3c78;
+  --color-accent-alt: #f93a75;
   --font-display: 'Syne', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
 }
@@ -306,7 +306,7 @@
 |---|---|---|
 | background | Ivory Ledger | `#f7f4ee` |
 | text-primary | Near Black | `#191918` |
-| text-muted | Gray Stone | `#757570` |
+| text-muted | Gray Stone | `#6f6f6a` |
 | accent | Near Black (no color) | `#191918` |
 
 **Font pairing:**
@@ -321,7 +321,7 @@
 :root {
   --color-bg: #f7f4ee;
   --color-text: #191918;
-  --color-muted: #757570;
+  --color-muted: #6f6f6a;
   --color-accent: #191918;
   --font-display: 'Playfair Display', Georgia, serif;
   --font-body: 'Jost', system-ui, sans-serif;
@@ -382,9 +382,9 @@
 |---|---|---|
 | background | Sun Peach | `#fdebd8` |
 | text-primary | Deep Brown | `#2b1d0e` |
-| text-muted | Warm Taupe | `#8a7060` |
-| accent | Coral Pink | `#f4745b` |
-| accent-alt | Mint Green | `#72c5a0` |
+| text-muted | Warm Taupe | `#7d6557` |
+| accent | Coral Pink | `#d56550` |
+| accent-alt | Mint Green | `#549276` |
 
 **Font pairing:**
 - Display: `Syne` (Google Fonts — weight 700)
@@ -398,9 +398,9 @@
 :root {
   --color-bg: #fdebd8;
   --color-text: #2b1d0e;
-  --color-muted: #8a7060;
-  --color-accent: #f4745b;
-  --color-accent-alt: #72c5a0;
+  --color-muted: #7d6557;
+  --color-accent: #d56550;
+  --color-accent-alt: #549276;
   --font-display: 'Syne', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
 }

@@ -147,7 +147,7 @@ function readStageAsset(dir: string, name: string): string {
   const path = join(dir, name);
   if (!existsSync(path)) {
     throw new InvalidInputError(
-      `${name} not found in "${dir}". Run "oma slide create --output-dir ${dir}" first.`,
+      `${name} not found in "${dir}". Add it with: oma slide create --output-dir "${dir}" --force`,
     );
   }
   return readFileSync(path, "utf8");

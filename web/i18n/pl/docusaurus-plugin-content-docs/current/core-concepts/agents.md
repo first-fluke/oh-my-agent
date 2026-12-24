@@ -837,7 +837,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 **Podstawowe reguły:**
 - Umiejętność tworzy HTML, a CLI wykonuje resztę (scaffold, validate, bundle, export)
 - Tylko lokalne zasoby: żadnych zdalnych URL-i w `<img src>`/`<video src>`, wyłącznie `./assets/<file>`
-- CJK → na każdym slajdzie koreańskim/japońskim/chińskim wymagany jest font Pretendard
+- CJK → na slajdzie wymagany jest font jego języka: Pretendard dla koreańskiego, Pretendard JP lub Noto Sans JP dla japońskiego, Noto Sans SC lub TC dla chińskiego
 - Opakowanie `prefers-reduced-motion`, widoczne stany focus i kanoniczna struktura slajdu na każdym slajdzie: `oma slide validate` mierzy każdy `.slide` wewnątrz `.deck-stage` jako ramkę 1920×1080, bez możliwości wyłączenia dla pojedynczego slajdu lub elementu
 - Maksymalnie 3 iteracje automatycznej poprawki podczas walidacji, potem pokaż użytkownikowi diff
 - Generowanie obrazów przekazuj do oma-image; Canva MCP jest opcjonalny i dostarczany automatycznie wyłącznie po jawnym potwierdzeniu użytkownika

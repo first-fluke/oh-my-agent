@@ -61,18 +61,17 @@ Choose from distinctive, well-crafted typefaces. Examples (all free via Google F
 This is not an exhaustive list — use judgment. A face should be chosen because it serves the
 deck's mood, not because it is available.
 
-### 2c. CJK Decks — Pretendard Required
+### 2c. CJK Decks — the Font Follows the Language
 
-Any deck whose content includes **Korean (한국어), Japanese (日本語), or Chinese (中文)** characters
-**must** include Pretendard Variable as the primary font. This is non-negotiable. The CDN
-`<link>` markup and the `--font-body` / `--font-display` stacks are in `fixed-stage.md` §7.
+Korean, Japanese, and Chinese text each need their own font. `fixed-stage.md` §7 names the font,
+its CDN `<link>`, and the `--font-body` / `--font-display` stacks for each language.
 
 Rationale: the system CJK font stack varies wildly across OS versions and produces
-inconsistent rendering at large display sizes. Pretendard is modern, variable, and has
-a dynamic subset CDN making it practical for web delivery.
+inconsistent rendering at large display sizes. These fonts have a dynamic subset CDN,
+making them practical for web delivery.
 
-For bilingual EN/CJK decks: pair Pretendard with a compatible latin display face (e.g.,
-Bricolage Grotesque or a Grotesk that harmonizes with Pretendard's proportions).
+For bilingual EN/CJK decks: pair the CJK font with a compatible latin display face (e.g.,
+Bricolage Grotesque or a Grotesk that harmonizes with its proportions).
 
 ### 2d. Font Loading
 

@@ -837,7 +837,7 @@ flowchart TD
 **核心规则：**
 - 技能负责编写 HTML；CLI 负责其他所有工作（脚手架、验证、打包、导出）
 - 仅使用本地素材：`<img src>`/`<video src>` 中不得使用远程 URL，只能使用 `./assets/<file>`
-- CJK → 任意韩语、日语或中文幻灯片都必须使用 Pretendard 字体
+- CJK → 幻灯片必须使用对应语言的字体：韩语用 Pretendard，日语用 Pretendard JP 或 Noto Sans JP，中文用 Noto Sans SC 或 TC
 - 每张幻灯片都必须有 `prefers-reduced-motion` 包装器、可见焦点状态和规范的幻灯片结构：`oma slide validate` 把 `.deck-stage` 内的每个 `.slide` 当作 1920×1080 画幅来测量，不提供按幻灯片或按元素的豁免
 - 验证最多自动修复 3 次，之后将 diff 提交给用户
 - 图像生成交给 oma-image；Canva MCP 是可选的，只有在用户明确同意后才会自动配置

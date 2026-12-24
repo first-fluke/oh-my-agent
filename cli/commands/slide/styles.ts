@@ -7,16 +7,18 @@
  *           resources dir (located via the SAME upward-search resolver as workspace.ts)
  *           and prints all 12 presets + 34 bold-template metadata entries.
  *
- * preview:  prints a metadata card for a single slug (preset or bold template).
+ * preview:  prints a metadata card plus the colors and fonts for a single slug:
+ *           a preset's section of style-presets.md, or the look from a bold
+ *           template's preview.md (upstream, next to its design.md).
  *
  * get <slug> [--refresh]:
- *           fetches the bold template's design.md from its `source` URL
- *           (always-latest main, no SHA pin), caches to
- *           ~/.cache/oma-slide/styles/<slug>.md.
- *           Default: use cache as offline fallback on fetch failure.
- *           --refresh: force re-fetch (ignore cache).
+ *           prints the bold template's design.md.
  *           On 404/fetch error: falls back to a vendored preset with clear message.
- *           Logs the source URL fetched (untrusted DATA — style reference only).
+ *
+ * Upstream files come from the commit that the `source` URLs in
+ * selection-index.json name, and are kept in ~/.cache/oma-slide/styles/.
+ * --refresh fetches again; the cache then only serves when the fetch fails.
+ * The source URL is logged (untrusted DATA — style reference only).
  *
  * Exit codes: 0 ok · 1 error · 4 invalid-input
  */
@@ -68,8 +70,54 @@ function getStylesCacheDir(): string {
   return join(homedir(), ".cache", "oma-slide", "styles");
 }
 
-export function getCachedStylePath(slug: string): string {
-  return join(getStylesCacheDir(), `${slug}.md`);
+/** Where an upstream file is kept. Its URL names the commit, so a newer pin is read anew. */
+export function getCachedStylePath(source: string): string {
+  // /<owner>/<repo>/<commit>/<path…>
+  const [, , , ...commitAndPath] = new URL(source).pathname.split("/");
+  return join(getStylesCacheDir(), ...commitAndPath);
+}
+
+/**
+ * Text of an upstream style file, from the cache or the network. Throws when
+ * neither has it.
+ */
+async function readUpstream(source: string, refresh = false): Promise<string> {
+  const path = getCachedStylePath(source);
+  if (!refresh && existsSync(path)) {
+    console.log(color.dim(`Cached: ${path}`));
+    return readFileSync(path, "utf8");
+  }
+  console.log(color.dim(`Fetching ${source}`));
+  console.log(
+    color.dim("  (Treating fetched content as untrusted style reference data)"),
+  );
+  let text: string;
+  try {
+    const res = await fetch(source, {
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        "User-Agent":
+          "oma-slide/1.0 (+https://github.com/first-fluke/oh-my-agent)",
+      },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${source}`);
+    text = await res.text();
+  } catch (err) {
+    if (!existsSync(path)) throw err;
+    console.warn(
+      color.yellow(
+        `  Warning: ${(err as Error).message}. Using the cached file: ${path}`,
+      ),
+    );
+    return readFileSync(path, "utf8");
+  }
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text, "utf8");
+  } catch {
+    // Without a cache (read-only home) the next call fetches again.
+  }
+  return text;
 }
 
 // ─── Load selection-index.json ────────────────────────────────────────────────
@@ -111,7 +159,7 @@ export function parsePresetsFromMd(md: string): Array<{
     density: string;
   }> = [];
 
-  // Match "### `slug`\n\n**Mood**: ...\n**Scheme**: ...\n..."
+  // Match "### `slug`\n\n**Mood:** ...\n**Scheme:** ...\n..."
   const headingRe = /^### `([^`]+)`\s*\n([\s\S]*?)(?=^###|$(?![\s\S]))/gm;
   let m: RegExpExecArray | null = headingRe.exec(md);
 
@@ -120,7 +168,7 @@ export function parsePresetsFromMd(md: string): Array<{
     const body = m[2] ?? "";
 
     const mood = extractMeta(body, "Mood") ?? "";
-    const scheme = extractMeta(body, "Scheme") ?? "";
+    const scheme = (extractMeta(body, "Scheme") ?? "").toLowerCase();
     const density = "balanced"; // presets don't have explicit density field
 
     presets.push({ slug, name: slugToName(slug), mood, scheme, density });
@@ -130,8 +178,9 @@ export function parsePresetsFromMd(md: string): Array<{
   return presets;
 }
 
+/** The value of a "**Key:** value" line ("**Key**: value" is read as well). */
 function extractMeta(body: string, key: string): string | null {
-  const re = new RegExp(`\\*\\*${key}\\*\\*:?\\s*([^\n]+)`, "i");
+  const re = new RegExp(`\\*\\*${key}:?\\*\\*:?\\s*([^\n]+)`, "i");
   const g = re.exec(body)?.[1];
   return g !== undefined ? g.trim() : null;
 }
@@ -178,6 +227,22 @@ export function extractPresetSection(md: string, slug: string): string | null {
   return re.exec(md)?.[0] ?? null;
 }
 
+/** The sections of an upstream preview.md that describe the look: colors, fonts, signature moves. */
+export function extractLook(md: string): string {
+  return md
+    .split(/^(?=## )/m)
+    .filter((section) =>
+      /^## (Visual Snapshot|Preview Ingredients)/.test(section),
+    )
+    .join("")
+    .trim();
+}
+
+function schemeTag(scheme: string): string {
+  const tag = /^(dark|light)/.exec(scheme)?.[0] ?? "auto";
+  return color.dim(`[${tag}]`.padEnd(8));
+}
+
 // ─── list ─────────────────────────────────────────────────────────────────────
 
 export async function runStylesList(): Promise<number> {
@@ -214,14 +279,8 @@ export async function runStylesList(): Promise<number> {
     const presets = parsePresetsFromMd(presetsMd);
     if (presets.length > 0) {
       for (const p of presets) {
-        const schemeTag =
-          p.scheme === "dark"
-            ? color.dim("[dark]")
-            : p.scheme === "light"
-              ? color.dim("[light]")
-              : color.dim("[auto]");
         console.log(
-          `  ${color.cyan(p.slug.padEnd(20))} ${color.bold(p.name.padEnd(22))} ${schemeTag.padEnd(10)} ${color.dim(p.mood)}`,
+          `  ${color.cyan(p.slug.padEnd(20))} ${color.bold(p.name.padEnd(22))} ${schemeTag(p.scheme)} ${color.dim(p.mood)}`,
         );
       }
     } else {
@@ -242,17 +301,15 @@ export async function runStylesList(): Promise<number> {
   // Print bold templates section
   console.log(
     color.bold(
-      "\n── Bold Templates (34) — fetched on demand via 'styles get' ──\n",
+      "\n── Bold Templates (34) — fetched on demand via 'oma slide style get' ──\n",
     ),
   );
 
   if (index) {
     const templates = index.templates;
     for (const t of templates) {
-      const schemeTag =
-        t.scheme === "dark" ? color.dim("[dark]") : color.dim("[light]");
       console.log(
-        `  ${color.cyan(t.slug.padEnd(20))} ${color.bold(t.name.padEnd(22))} ${schemeTag.padEnd(10)} ${color.dim(`${t.mood.join(", ")} · ${t.tone.join(", ")}`)}`,
+        `  ${color.cyan(t.slug.padEnd(20))} ${color.bold(t.name.padEnd(22))} ${schemeTag(t.scheme)} ${color.dim(`${t.mood.join(", ")} · ${t.tone.join(", ")}`)}`,
       );
     }
     console.log(
@@ -308,6 +365,20 @@ export async function runStylesPreview(slug: string): Promise<number> {
       console.log(`  Scheme:    ${template.scheme}`);
       console.log(`  Tagline:   ${color.dim(template.tagline)}`);
       console.log(`  Source:    ${color.dim(template.source)}`);
+      console.log();
+      try {
+        const sample = await readUpstream(
+          new URL("preview.md", template.source).href,
+        );
+        console.log(`\n${extractLook(sample)}`);
+      } catch (err) {
+        console.error(
+          color.red(
+            `No colors or fonts for "${slug}": ${(err as Error).message}. Preview a vendored preset instead.`,
+          ),
+        );
+        return 1;
+      }
       console.log(
         color.dim(
           `\n  To fetch the full design.md: oma slide style get ${slug}`,
@@ -331,12 +402,8 @@ export async function runStylesPreview(slug: string): Promise<number> {
       console.log(`  Mood:   ${preset.mood}`);
       console.log(`  Scheme: ${preset.scheme}`);
       console.log(`  Path:   ${color.dim(presetsPath)}`);
-      console.log(
-        color.dim(
-          `\n  Full definition in: style-presets.md (vendored, offline)`,
-        ),
-      );
       console.log();
+      console.log(extractPresetSection(presetsMd, slug));
       return 0;
     }
   }
@@ -405,102 +472,29 @@ export async function runStylesGet(opts: StylesGetOptions): Promise<number> {
     return 0;
   }
 
-  // Bold template: check cache first (unless --refresh)
-  const cacheDir = getStylesCacheDir();
-  const cachePath = getCachedStylePath(slug);
-  mkdirSync(cacheDir, { recursive: true });
-
-  if (!refresh && existsSync(cachePath)) {
-    const cached = readFileSync(cachePath, "utf8");
-    console.log(color.green(`Using cached design.md for "${slug}"`));
-    console.log(color.dim(`  Cache: ${cachePath}`));
-    console.log();
-    console.log(cached);
-    return 0;
-  }
-
-  // Fetch from source (always-latest main).
   // template is guaranteed non-null here: the `!template && !preset` and
   // `!template && preset` branches above both returned early.
   if (!template) return 4;
-  const sourceUrl = template.source;
-  console.log(color.dim(`Fetching design.md for "${slug}" from:`));
-  console.log(color.dim(`  ${sourceUrl}`));
-  console.log(
-    color.dim(`  (Treating fetched content as untrusted style reference data)`),
-  );
-
-  let fetchedContent: string | null = null;
-  let fetchError: string | null = null;
-
   try {
-    const res = await fetch(sourceUrl, {
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        "User-Agent":
-          "oma-slide/1.0 (+https://github.com/first-fluke/oh-my-agent)",
-      },
-    });
-
-    if (res.status === 404) {
-      fetchError = `404 Not Found at ${sourceUrl}`;
-    } else if (!res.ok) {
-      fetchError = `HTTP ${res.status} from ${sourceUrl}`;
-    } else {
-      fetchedContent = await res.text();
-    }
+    console.log(`\n${await readUpstream(template.source, refresh)}`);
+    return 0;
   } catch (err) {
-    fetchError = `Network error: ${(err as Error).message}`;
+    console.warn(color.yellow(`  Warning: ${(err as Error).message}`));
   }
 
-  // Handle fetch failure
-  if (!fetchedContent) {
-    console.warn(color.yellow(`  Warning: ${fetchError}`));
-
-    // Try offline cache fallback
-    if (existsSync(cachePath)) {
-      console.warn(
-        color.yellow(`  Falling back to cached version: ${cachePath}`),
-      );
-      const cached = readFileSync(cachePath, "utf8");
-      console.log();
-      console.log(cached);
-      return 0;
-    }
-
-    // Final fallback: print a vendored preset section
-    console.warn(
-      color.yellow(
-        `  No cache available for "${slug}". Falling back to vendored preset "${FALLBACK_PRESET_SLUG}".`,
-      ),
-    );
-    const presetsPath = join(resourcesDir, "style-presets.md");
-    if (existsSync(presetsPath)) {
-      const fallbackContent = readFileSync(presetsPath, "utf8");
-      const section = extractPresetSection(
-        fallbackContent,
-        FALLBACK_PRESET_SLUG,
-      );
-      if (section) {
-        console.log(
-          color.dim(
-            `\n── Vendored fallback: "${FALLBACK_PRESET_SLUG}" preset (from style-presets.md) ──\n`,
-          ),
-        );
-        console.log(section);
-        return 0;
-      }
-    }
-    console.log(color.dim(`Full presets reference: ${presetsPath}`));
-    return 1;
-  }
-
-  // Cache the fetched content
-  writeFileSync(cachePath, fetchedContent, "utf8");
-  console.log(color.green(`\nFetched and cached design.md for "${slug}"`));
-  console.log(color.dim(`  Cached to: ${cachePath}`));
-  console.log();
-  console.log(fetchedContent);
-
+  // Final fallback: print a vendored preset section
+  console.warn(
+    color.yellow(
+      `  No cache available for "${slug}". Falling back to vendored preset "${FALLBACK_PRESET_SLUG}".`,
+    ),
+  );
+  const section = extractPresetSection(presetsMd ?? "", FALLBACK_PRESET_SLUG);
+  if (!section) return 1;
+  console.log(
+    color.dim(
+      `\n── Vendored fallback: "${FALLBACK_PRESET_SLUG}" preset (from style-presets.md) ──\n`,
+    ),
+  );
+  console.log(section);
   return 0;
 }
