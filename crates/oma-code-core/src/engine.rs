@@ -5,7 +5,8 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::{
-    Answer, Context, Declaration, Diagnostic, Limits, Operation, Place, ProjectPath, Symbol, Use,
+    Answer, Context, Declaration, Diagnostic, EngineStatus, Limits, Operation, Place, ProjectPath,
+    Symbol, Use,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -64,12 +65,16 @@ impl fmt::Display for Language {
 ///
 /// - Each place where the text has the name is in the answer, or proven to mean something else, or named
 ///   as [`Open`](crate::Open). Nothing is left out in silence, and an empty answer is proven the same way.
-/// - Files are read through [`Context::read`] only, so all steps of a question see the same text.
+/// - Files are read through [`Context::read`] only, so all steps of a question see the same text. After a
+///   program that reads the disk itself, [`Context::changed`] tells which files are open for this reason.
 /// - Programs are started through [`Context::start`] only, so they end with the question.
 /// - Long work of its own calls [`Context::check`] now and then.
 /// - Nothing is kept between questions, and nothing is written into the project.
 pub trait Engine: Sync {
     fn language(&self) -> Language;
+
+    /// What `status` tells about the program behind this engine. Nothing is started for it.
+    fn status(&self, context: &Context) -> EngineStatus;
 
     /// How much an operation may use before it is refused.
     fn limits(&self, operation: Operation) -> Limits {

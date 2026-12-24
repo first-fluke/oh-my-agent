@@ -10,7 +10,7 @@ It is being built and nothing in OMA uses it yet.
 | Crate | Content |
 |---|---|
 | `oma-code` | The program: one question on the command line, or many over MCP |
-| `oma-code-core` | Questions and answers, files, text search, import graph, limits, started programs |
+| `oma-code-core` | Questions and answers, files, text search, limits, started programs |
 | `oma-code-syntax` | Outline, find and body of declarations, from a parser |
 | `oma-code-typescript` | References, definitions and diagnostics with the compiler of TypeScript 7 |
 | `oma-code-python` | The same with `ty` |
@@ -45,6 +45,7 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 | `read(path)` | A text, once for a question: every step sees the same one |
 | `read_outside(path)` | The same for a file of a package or an SDK |
 | `start(command, usual_mb)` | A program that ends with the question |
+| `changed(files)` | Files written since the question began, for programs that read the disk themselves |
 | `check()` | Still in time? For long work of its own |
 
 It returns an `Answer`:
@@ -63,6 +64,20 @@ answer. A place that a language cannot decide goes into `open` with its reason.
 For `diagnostics` a language says about each file what the compiler found, or that the settings of the
 project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
 `Language::checking`.
+
+## Ask it
+
+```sh
+echo '{"operation": "search", "pattern": "total"}' | oma-code ask --project ../shop
+```
+
+`ask` reads one question from the standard input and writes one reply. The exit code is 0 when there is a
+reply, whatever it says. Without `--project` it is about the repository around the current folder. The whole
+disk and the home folder are refused as a project. `--timeout <seconds>` replaces the usual limit, which is
+60 seconds for most questions.
+
+`oma-code --version` starts nothing. `tsc` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
+the program.
 
 ## Questions and answers in JSON
 

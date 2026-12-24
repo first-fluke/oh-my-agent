@@ -12,8 +12,8 @@ mod testing;
 pub mod tree;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, Language, Place, Reason, Refusal, Symbol,
-    TextToCheck, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Reason, Refusal,
+    Symbol, TextToCheck, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -23,6 +23,16 @@ pub struct TypeScript;
 impl Engine for TypeScript {
     fn language(&self) -> Language {
         Language::TypeScript
+    }
+
+    fn status(&self, _: &Context) -> EngineStatus {
+        EngineStatus {
+            language: Language::TypeScript,
+            engine: "tsc".to_owned(),
+            version: None,
+            ready: false,
+            message: Some(not_built().message),
+        }
     }
 
     fn references(&self, _: &Context, _: &Symbol) -> Answer<Vec<Use>> {

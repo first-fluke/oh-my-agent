@@ -16,6 +16,7 @@ mod process;
 pub mod question;
 mod reply;
 mod root;
+pub mod search;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod text;
@@ -36,4 +37,4 @@ pub use reply::Reply;
 pub use root::Root;
 pub use text::SourceText;
 pub use threads::parallel;
-pub use word::Word;
+pub use word::{Word, name_at};

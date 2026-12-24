@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::files::{self, Listed};
 use crate::{
@@ -104,6 +104,8 @@ pub struct Context {
     tools: Tools,
     limits: Limits,
     begin: Instant,
+    /// The same moment, as the disk writes it down.
+    began: SystemTime,
     cancel: Cancel,
     listed: OnceLock<Result<Listed, Refusal>>,
     texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
@@ -159,6 +161,7 @@ impl Context {
             tools,
             limits,
             begin: Instant::now(),
+            began: SystemTime::now(),
             cancel,
             listed: OnceLock::new(),
             texts: Store::new(),
@@ -172,6 +175,11 @@ impl Context {
 
     pub fn limits(&self) -> Limits {
         self.limits
+    }
+
+    /// Other limits, for what comes from here on. The time still counts from the question.
+    pub fn set_limits(&mut self, limits: Limits) {
+        self.limits = limits;
     }
 
     /// Where a program lies that OMA brings along.
@@ -209,12 +217,18 @@ impl Context {
     /// The file does not exist or cannot be read. This, too, stays as it was found first.
     pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.texts.get(path, || {
-            let text = from_disk(&self.root.absolute(path), path.as_str());
-            text.map_err(|refusal| Unread {
-                path: path.clone(),
-                reason: refusal.reason,
-                message: refusal.message,
-            })
+            let bytes = self.bytes(path)?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
+        })
+    }
+
+    /// Reads a file and does not keep it.
+    pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
+        let bytes = from_disk(&self.root.absolute(path), path.as_str());
+        bytes.map_err(|refusal| Unread {
+            path: path.clone(),
+            reason: refusal.reason,
+            message: refusal.message,
         })
     }
 
@@ -228,8 +242,30 @@ impl Context {
             return self.read(&inside).map_err(Refusal::from);
         }
         self.outside.get(&path.to_path_buf(), || {
-            from_disk(path, &path.to_string_lossy())
+            let bytes = from_disk(path, &path.to_string_lossy())?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
+    }
+
+    /// Which of these files were written or removed since the question began. This is for programs that read
+    /// the disk themselves: what they say can mix two states of a project, so these files are open.
+    pub fn changed(&self, files: &[ProjectPath]) -> Vec<Open> {
+        let now = SystemTime::now();
+        let since = |path: &ProjectPath| {
+            let file = self.root.absolute(path).metadata();
+            match file.and_then(|file| file.modified()) {
+                // Some files say that they come from the future. That is no change.
+                Ok(written) => self.began <= written && written <= now,
+                Err(_) => true,
+            }
+        };
+        let changed = parallel(files, |_, path| since(path));
+        let changed = files.iter().zip(changed).filter(|(_, changed)| *changed);
+        let open = changed.map(|(path, _)| {
+            let message = format!("{path} changed while the question was answered");
+            Open::file(path.clone(), Why::Changed, message)
+        });
+        open.collect()
     }
 
     /// All files of the project in the order of their paths, not only those with code: what Git tracks, also
@@ -254,7 +290,7 @@ impl Context {
             .is_ok_and(|listed| listed.ignored.binary_search(path).is_ok())
     }
 
-    fn listed(&self) -> Result<&Listed, Refusal> {
+    pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
         let listed = self.listed.get_or_init(|| files::list(self, &[], false));
         listed.as_ref().map_err(Clone::clone)
     }
@@ -345,7 +381,7 @@ impl Context {
     }
 }
 
-fn from_disk(file: &Path, name: &str) -> Result<Arc<SourceText>, Refusal> {
+fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
     let failed = |error: std::io::Error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => {
             Refusal::new(Reason::NoSuchFile, format!("there is no {name}"))
@@ -358,8 +394,7 @@ fn from_disk(file: &Path, name: &str) -> Result<Arc<SourceText>, Refusal> {
         let message = format!("{name} has {megabytes} MB and is not read");
         return Err(Refusal::new(Reason::Unreadable, message));
     }
-    let bytes = std::fs::read(file).map_err(failed)?;
-    Ok(Arc::new(SourceText::from_bytes(bytes)))
+    std::fs::read(file).map_err(failed)
 }
 
 #[cfg(test)]
@@ -389,6 +424,27 @@ mod tests {
         let line = next.line(&path("a.ts"), Position::START);
         assert_eq!(line.as_deref(), Some("two"));
         assert_eq!(next.read(&path("b.ts")).unwrap().as_str(), "new");
+    }
+
+    #[test]
+    fn a_file_that_changes_during_the_question() {
+        let project = Project::new(&[("a.ts", ""), ("b.ts", ""), ("c.ts", ""), ("d.ts", "")]);
+        let stamp = |name: &str, time: SystemTime| {
+            let file = project.root().path().join(name);
+            let file = std::fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let hour = Duration::from_secs(3600);
+        stamp("a.ts", SystemTime::now() - hour);
+        stamp("d.ts", SystemTime::now() + hour);
+        let context = project.context();
+        stamp("b.ts", context.began);
+        std::fs::remove_file(project.root().path().join("c.ts")).unwrap();
+        let files = ["a.ts", "b.ts", "c.ts", "d.ts"].map(path);
+        let changed = context.changed(&files);
+        let names: Vec<_> = changed.iter().map(|open| open.path.as_str()).collect();
+        assert_eq!(names, ["b.ts", "c.ts"]);
+        assert_eq!(changed[0].why, Why::Changed);
     }
 
     #[test]

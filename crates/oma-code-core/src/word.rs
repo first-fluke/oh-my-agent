@@ -1,8 +1,10 @@
 //! Names in a text, without a parser.
 
+use std::ops::Range;
+
 use memchr::memmem::Finder;
 
-use crate::Language;
+use crate::{Language, Position, SourceText};
 
 /// A name to look for. It counts where it stands between characters that cannot belong to a name.
 ///
@@ -47,6 +49,18 @@ impl<'a> Word<'a> {
     }
 }
 
+/// The name that stands at a place, whole, also when the place is inside of it, as offsets. Nothing when
+/// something else stands there.
+pub fn name_at(text: &SourceText, at: Position) -> Option<Range<usize>> {
+    let offset = text.offset(at)?;
+    // Which of the signs belong to a name is a matter of the language. Here they are not worth a refusal.
+    let other = |c: char| !(c.is_alphanumeric() || matches!(c, '_' | '$' | '#'));
+    let (before, behind) = text.as_str().split_at(offset);
+    let length = behind.find(other).unwrap_or(behind.len());
+    let begin = before.trim_end_matches(|c| !other(c)).len();
+    (length > 0).then_some(begin..offset + length)
+}
+
 /// `$` belongs to names in TypeScript only. In Dart it stands in front of one inside of a text.
 fn belongs(character: char, language: Language) -> bool {
     character.is_alphanumeric()
@@ -88,6 +102,23 @@ mod tests {
             places("«total»\u{a0}total…", "total", Language::Dart),
             [2, 11]
         );
+    }
+
+    #[test]
+    fn the_name_at_a_place() {
+        let text = SourceText::new("größe.total()\nthis.#a $b\n");
+        let at = |line, column| {
+            let name = name_at(&text, Position::new(line, column).unwrap());
+            name.map(|name| &text.as_str()[name])
+        };
+        assert_eq!([at(1, 1), at(1, 5)], [Some("größe"); 2]);
+        assert_eq!([at(1, 7), at(1, 11)], [Some("total"); 2]);
+        assert_eq!([at(1, 6), at(1, 12), at(1, 14), at(9, 1)], [None; 4]);
+        assert_eq!(
+            [at(2, 6), at(2, 7), at(2, 9)],
+            [Some("#a"), Some("#a"), Some("$b")]
+        );
+        assert_eq!([at(2, 11), at(3, 1)], [None; 2]);
     }
 
     #[test]

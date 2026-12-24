@@ -14,6 +14,11 @@ oma-code-dart.workspace = true
 oma-code-python.workspace = true
 oma-code-syntax.workspace = true
 oma-code-typescript.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

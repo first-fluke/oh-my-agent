@@ -82,10 +82,11 @@ jobs:
       - name: Build
         run: cargo build --release --locked --package oma-code
 
-      - name: Show the program
+      - name: Ask the program
         run: |
           ls -l target/release/oma-code*
-          target/release/oma-code
+          target/release/oma-code --version
+          echo '{"operation": "search", "pattern": "^fn main"}' | target/release/oma-code ask
 
       - uses: actions/upload-artifact@v7.0.2
         with:
