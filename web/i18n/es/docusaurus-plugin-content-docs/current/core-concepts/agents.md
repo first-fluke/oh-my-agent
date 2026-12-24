@@ -802,7 +802,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 - Las reglas de generación local y el lint siguen la compatibilidad con producción, no el esquema canónico v0.9 completo; `resources/canonical-delta.md` cubre la diferencia al importar o validar con lint un registro de terceros
 - Las afirmaciones con evidencia usan `supported_by`; las definiciones y las preguntas abiertas pueden quedar ancladas a la fuente. `oma scholar lint` advierte por debajo de 1.5 relaciones por enunciado, pero la proporción es un diagnóstico, no una cuota
 - Valida antes de compartir (`oma scholar lint`); usa `--lenient` para sidecars de terceros
-- knows.academy → fallback a OpenAlex para artículos anteriores o no pertenecientes a 2026; la API proxy pública no requiere autenticación
+- knows.academy y OpenAlex se consultan a la vez, así que también aparecen artículos anteriores o no pertenecientes a 2026; la API proxy pública no requiere autenticación
 
 **Flujo:** PREPARE (modo + fuente) → ACQUIRE (metadatos, secciones o texto local) → REASON (extraer afirmaciones/evidencia/relaciones) → ACT (generar/lint/revisar/analizar/comparar/recuperar) → VERIFY (esquema, enums, IDs y relaciones) → FINALIZE (sidecar/informe/resumen con salvedades).
 

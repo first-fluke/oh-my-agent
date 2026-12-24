@@ -1644,7 +1644,7 @@ oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar lint paper.knows.yaml
 ```
 
-`search` pode limitar os resultados do OpenAlex com `--year-min` e forçar os vendors de fallback com `--always-fallback`. `get --section` aceita `statements`, `evidence`, `relations`, `artifacts` ou `citation`. `lint --lenient` rebaixa referências cruzadas pendentes a avisos; `--fail-on-warning` faz os avisos falharem na CI. A CLI consulta primeiro o Knows e depois os fallbacks OpenAlex e Semantic Scholar; ela não envia sidecars para o upstream.
+`search` pode limitar os resultados do OpenAlex com `--year-min` e acrescentar o Semantic Scholar com `--always-fallback`. `get --section` aceita `statements`, `evidence`, `relations`, `artifacts` ou `citation`. `lint --lenient` rebaixa referências cruzadas pendentes a avisos; `--fail-on-warning` faz os avisos falharem na CI. A CLI consulta o Knows e o OpenAlex juntos, recorre ao Semantic Scholar quando o OpenAlex não tem resultado e lista uma só vez um artigo com o mesmo título; ela não envia sidecars para o upstream.
 
 ### explain
 

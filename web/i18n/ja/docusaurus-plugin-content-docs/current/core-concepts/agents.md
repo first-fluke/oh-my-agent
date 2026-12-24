@@ -802,7 +802,7 @@ flowchart TD
 - ローカルの生成ルールと lint は本番環境との互換性を追うもので、正規の v0.9 スキーマ全体ではない。第三者のレコードを取り込む、または lint する場合の差分は `resources/canonical-delta.md` が扱う
 - 証拠のある主張には `supported_by` を使う。定義や未解決の問いはソースに紐づけたままでよい。`oma scholar lint` はステートメントあたりの関係が 1.5 未満だと警告するが、この比率は診断の目安であってノルマではない
 - 共有前に `oma scholar lint` で検証し、第三者サイドカーには `--lenient` を使う
-- 古い/2026 年以前の論文は knows.academy から OpenAlex にフォールバックし、公開プロキシ API は認証不要
+- knows.academy と OpenAlex を同時に検索するため、古い論文や 2026 年以外の論文も見つかる。公開プロキシ API は認証不要
 
 **ワークフロー：** PREPARE（モードとソース）→ ACQUIRE（メタデータ、節、またはローカルテキスト）→ REASON（主張、証拠、関係を抽出）→ ACT（生成/lint/レビュー/分析/比較/取得）→ VERIFY（スキーマ、enum、ID、関係）→ FINALIZE（留保付きのサイドカー/レポート/要約）。
 

@@ -156,42 +156,40 @@ Structural diff between two sidecars.
 3. Output a markdown table; cite specific IDs from each paper
 4. Optional: surface opposing claims (search for `predicate: challenged_by` relations or `citation_intent: contradicts` on `cites`)
 
-## Mode 6: Remote (with OpenAlex / Semantic Scholar fallback)
+## Mode 6: Remote (knows.academy, OpenAlex, Semantic Scholar)
 
-Search and fetch from knows.academy first, then fall back to OpenAlex when the
-paper isn't in the (2026-only) knows.academy index, then to Semantic Scholar
-(AI TL;DR + citation counts) when OpenAlex also has nothing.
+Search knows.academy (2026 papers only) and OpenAlex together, then Semantic
+Scholar (AI TL;DR + citation counts) when OpenAlex has nothing.
 
-### Recommended path: `oma scholar` (handles cascade automatically)
+### Recommended path: `oma scholar` (asks the providers for you)
 
 Use `oma scholar search`, `resolve`, and `get [--section <one>]`; the commands
 and accepted id forms are in SKILL.md Quick Reference. See
-`fallback-providers.md` for the cascade design.
+`fallback-providers.md` for how the providers combine.
 
-### Manual cascade (raw curl, when the CLI is unavailable)
+### Manual path (raw curl, when the CLI is unavailable)
 
 `{base}` is `https://knows.academy` unless `scholar.base_url` is set (SKILL.md Configuration).
 
-1. **knows.academy search**: `curl -s "{base}/api/proxy/search?q={query}"`
-2. If hits → fetch sidecar:
+1. **Search both**: knows.academy holds only 2026 papers, so its hits never replace OpenAlex.
+   - `curl -s "{base}/api/proxy/search?q={query}"`
+   - `curl -s "https://api.openalex.org/works?search={query}"` (anonymous OK; by DOI: `https://api.openalex.org/works/doi:{doi}`)
+   - Reconstruct an OpenAlex abstract from `abstract_inverted_index`
+2. For a knows.academy hit → fetch the sidecar:
    - Full: `/api/proxy/sidecars/{record_id}`
    - Partial: `/api/proxy/partial?record_id={id}&section=statements|evidence|relations|artifacts|citation`
-3. If no hits OR clearly wrong paper (cross-source title similarity < 0.7) →
-   **OpenAlex fallback**:
-   - `curl -s "https://api.openalex.org/works?search={query}"` (anonymous OK)
-   - Or by DOI: `https://api.openalex.org/works/doi:{doi}`
-   - Reconstruct abstract from `abstract_inverted_index`
-4. If user wants a sidecar from the OpenAlex result → transition to **Mode 1 Generate**
+3. If user wants a sidecar from the OpenAlex result → transition to **Mode 1 Generate**
    using the abstract as the source text. The local sidecar will not be on
    knows.academy but is structurally identical.
-5. **Stats** (health check): `curl -s "{base}/api/proxy/jobs/stats"`
-6. If user asks for analysis after fetch, transition to **Mode 4** (Analyze)
+4. **Stats** (health check): `curl -s "{base}/api/proxy/jobs/stats"`
+5. If user asks for analysis after fetch, transition to **Mode 4** (Analyze)
 
 ## Error Recovery
 
 | Error | Recovery |
 |-------|----------|
-| `oma scholar` not found | Run `oma install` to install / update the CLI |
+| `oma` not found | Ask the user to run `bun install --global oh-my-agent` |
+| `oma` runs but does not know `scholar` | The CLI is old: ask the user to run `oma update` |
 | Lint script reports many errors | Fix top error first; re-run; cascading errors often resolve together |
 | Remote API timeout | Retry once; if still failing, check `/api/proxy/jobs/stats` |
 | Empty search results | Broaden query; remove quotes; try keyword-only |

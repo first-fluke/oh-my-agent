@@ -802,7 +802,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 - Quy tắc tạo cục bộ và lint bám theo tính tương thích với production, không phải toàn bộ schema v0.9 chuẩn; `resources/canonical-delta.md` trình bày phần khác biệt khi import hoặc lint một bản ghi của bên thứ ba
 - Claim có bằng chứng dùng `supported_by`; định nghĩa và câu hỏi mở có thể giữ neo vào nguồn. `oma scholar lint` cảnh báo khi dưới 1.5 relation trên mỗi statement, nhưng tỷ lệ này là chỉ số chẩn đoán, không phải hạn mức
 - Xác thực trước khi chia sẻ (`oma scholar lint`); dùng `--lenient` cho sidecar bên thứ ba
-- knows.academy → fallback OpenAlex cho paper cũ/không phải 2026; proxy API công khai không cần auth
+- knows.academy và OpenAlex được tìm cùng lúc nên paper cũ/không phải 2026 cũng được tìm thấy; proxy API công khai không cần auth
 
 **Quy trình:** PREPARE (mode + source) → ACQUIRE (metadata, section hoặc text cục bộ) → REASON (trích claim/evidence/relation) → ACT (generate/lint/review/analyze/compare/fetch) → VERIFY (schema, enum, ID, relation) → FINALIZE (sidecar/report/summary cùng caveat).
 

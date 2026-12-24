@@ -10,17 +10,19 @@ export function registerScholarCommand(program: Command): void {
   const scholar = program
     .command("scholar")
     .description(
-      "Knows.academy paper sidecars (OpenAlex + Semantic Scholar fallbacks)",
+      "Knows.academy paper sidecars, with OpenAlex and Semantic Scholar",
     );
 
   scholar
     .command("search <query...>")
-    .description("Search papers (knows.academy → OpenAlex → Semantic Scholar)")
+    .description(
+      "Search papers (knows.academy + OpenAlex; Semantic Scholar when OpenAlex has none)",
+    )
     .option("--max <n>", "max results per source", "10")
     .option("--year-min <year>", "OpenAlex: only papers from this year onward")
     .option(
       "--always-fallback",
-      "always include fallback sources even if knows has hits",
+      "also search Semantic Scholar when OpenAlex has results",
     )
     .action(
       runAction(async (queryParts: string[], opts: Record<string, unknown>) => {

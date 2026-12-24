@@ -803,7 +803,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 - Local generation rules and lint track production compatibility, not the complete canonical v0.9 schema; `resources/canonical-delta.md` covers the difference when importing or linting a third-party record
 - Claims with evidence use `supported_by`; definitions and open questions can stay source-anchored. `oma scholar lint` warns below 1.5 relations per statement, but the ratio is a diagnostic, not a quota
 - Validate before sharing (`oma scholar lint`); use `--lenient` for third-party sidecars
-- knows.academy → OpenAlex fallback for older/non-2026 papers; the public proxy API needs no auth
+- knows.academy and OpenAlex are searched together, so older and non-2026 papers are found; the public proxy API needs no auth
 
 **Workflow:** PREPARE (mode + source) → ACQUIRE (metadata, sections, or local text) → REASON (extract claims/evidence/relations) → ACT (generate/lint/review/analyze/compare/fetch) → VERIFY (schema, enums, IDs, relations) → FINALIZE (sidecar/report/summary with caveats).
 

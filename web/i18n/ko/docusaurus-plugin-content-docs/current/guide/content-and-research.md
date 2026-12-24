@@ -13,7 +13,7 @@ description: PDF와 HWP 추출, 음성, 학술 및 웹 리서치, 슬라이드, 
 | PDF 추출 | `oma-pdf` 스킬 또는 아래의 `uvx opendataloader-pdf` 명령 | `uv`(`uvx`용) | Markdown, 텍스트, JSON 또는 짧은 추출 보고서 | [아래](#extract-pdf-content) |
 | HWP/HWPX/HWPML 추출 | `oma-hwp` 스킬과 `bunx kordoc@latest` | Bun | Markdown 또는 구조화된 JSON/청크 | [아래](#extract-hwp-family-documents) |
 | 음성 생성 또는 전사 | `/oma-voice` | `127.0.0.1:17493`에서 실행 중인 Voicebox 앱 또는 `127.0.0.1:3900`의 VoiceStudio | 오디오와 매니페스트 또는 `transcript.md`와 매니페스트 | [아래](#generate-speech-or-transcribe-audio) |
-| 논문 검색 및 검증 | `oma scholar` | 없음. 선택적으로 `S2_API_KEY`, `OPENALEX_EMAIL` | 검색 결과, 가져온 사이드카 또는 린트 보고서 | [아래](#search-and-validate-scholarly-material) |
+| 논문 검색 및 검증 | `oma scholar` | 없음. 선택적으로 `S2_API_KEY`, `OPENALEX_API_KEY` | 검색 결과, 가져온 사이드카 또는 린트 보고서 | [아래](#search-and-validate-scholarly-material) |
 | 웹 검색 또는 페이지 가져오기 | `oma-search` 스킬, `oma search` | 선택적으로 Chrome, Python `curl_cffi`, `yt-dlp`, `gh`(`oma search doctor`로 확인) | stdout의 JSON | [CLI 명령: search](../cli-interfaces/commands.md#search) |
 | 프레젠테이션 제작 | `oma-slide` 스킬과 `oma slide` | Chrome 또는 `OMA_CHROME_PATH` | 검증된 HTML 슬라이드와 선택적 내보내기 파일 | [아래](#slides-and-presentations) |
 | 이미지 생성 | `oma-image` 스킬, `oma image generate` | `POLLINATIONS_API_KEY`, `codex login`, 로그인된 `agy` 중 하나 | `.agents/results/images/` 아래의 이미지와 `manifest.json` | [이미지 생성](./image-generation.md) |
@@ -122,9 +122,9 @@ oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-Knows를 먼저 시도하고 OpenAlex와 Semantic Scholar로 폴백합니다. `--section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 요청할 수 있습니다. 로컬 조립 중 연결되지 않은 레코드 간 참조가 예상되면 `--lenient`를 사용하고, 엄격한 CI 게이트에는 `--fail-on-warning`을 사용합니다. 검색 결과나 가져온 사이드카는 발견을 위한 증거이지 논문이 모든 결론을 지지한다는 주장이 아닙니다. 에이전트에서 사이드카를 만들거나 수정한 뒤 공유하기 전에 `oma scholar lint`를 실행합니다.
+`search`는 Knows와 OpenAlex를 함께 조회하고, OpenAlex에 결과가 없으면 Semantic Scholar도 조회합니다. `--section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 요청할 수 있습니다. 로컬 조립 중 연결되지 않은 레코드 간 참조가 예상되면 `--lenient`를 사용하고, 엄격한 CI 게이트에는 `--fail-on-warning`을 사용합니다. 검색 결과나 가져온 사이드카는 발견을 위한 증거이지 논문이 모든 결론을 지지한다는 주장이 아닙니다. 에이전트에서 사이드카를 만들거나 수정한 뒤 공유하기 전에 `oma scholar lint`를 실행합니다.
 
-원격 서비스가 시간 초과되면 더 넓은 질의로 재시도하거나 CLI의 폴백을 허용합니다. `--always-fallback`을 사용하면 Knows에 결과가 있어도 OpenAlex와 Semantic Scholar를 함께 조회합니다. Semantic Scholar의 429는 익명 풀 제한일 수 있으므로 나중에 재시도하거나 `S2_API_KEY`를 설정합니다. OpenAlex 요청에 신원을 밝히려면 `OPENALEX_EMAIL`(선택적으로 `OPENALEX_API_KEY`)을 설정합니다. 사이드카에 provenance enum 오류가 있으면 `tool`, `person`, `org` 중 하나를 사용합니다. relation-density 경고가 남으면 원본이 뒷받침하는 경우에만 지원되는 증거 관계를 추가합니다.
+원격 서비스가 시간 초과되면 더 넓은 질의로 재시도하거나 CLI의 폴백을 허용합니다. `--always-fallback`을 사용하면 OpenAlex에 결과가 있어도 Semantic Scholar를 함께 조회합니다. Semantic Scholar의 429는 익명 풀 제한일 수 있으므로 나중에 재시도하거나 `S2_API_KEY`를 설정합니다. 키가 없으면 OpenAlex 검색은 하루 약 100번이며 같은 IP 주소를 쓰는 사람들이 나눠 씁니다. 무료 `OPENALEX_API_KEY`가 있으면 혼자 1,000번을 씁니다. 사이드카에 provenance enum 오류가 있으면 `tool`, `person`, `org` 중 하나를 사용합니다. relation-density 경고가 남으면 원본이 뒷받침하는 경우에만 지원되는 증거 관계를 추가합니다.
 
 ## 슬라이드 및 프레젠테이션 {#slides-and-presentations}
 

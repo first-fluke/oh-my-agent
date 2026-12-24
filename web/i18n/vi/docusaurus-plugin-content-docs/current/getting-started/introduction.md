@@ -108,7 +108,7 @@ Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime,
 | Agent | Vai trò | Khả năng chính |
 |-------|------|-----------------|
 | **oma-academic-writing** | Văn phong tiếng Anh cấp xuất bản | Soạn, sửa và audit essay, report, abstract, executive summary, conclusion và literature review. Áp dụng hướng dẫn cấu trúc câu (nhịp điệu, câu mở đầu, liên kết đoạn), hướng dẫn động từ (`academic-verb-guide.md`: nghĩa chính xác và độ mạnh bằng chứng), hedging khớp với bằng chứng và kiểm tra prose anti-AI. Trích dẫn ràng buộc rubric được cung cấp trước khi đánh giá, và dùng Claim-Evidence Map cùng reverse outlining. Chế độ: `draft` / `revise` / `review`. |
-| **oma-scholar** | Trợ lý sidecar cho bài nghiên cứu | Tìm kiếm, tạo, xác thực, review và so sánh bài nghiên cứu qua đặc tả sidecar Knows `.knows.yaml` (v0.9.0 / `paper@1`). Truy cập claim/evidence/relation tiết kiệm token (~700 token chỉ claim so với ~10K PDF đầy đủ). `oma scholar search/resolve/get/lint` trên knows.academy với fallback OpenAlex và Semantic Scholar cho các bài mà knows.academy không có. Chống bịa: bỏ qua field chưa biết thay vì đoán. |
+| **oma-scholar** | Trợ lý sidecar cho bài nghiên cứu | Tìm kiếm, tạo, xác thực, review và so sánh bài nghiên cứu qua đặc tả sidecar Knows `.knows.yaml` (v0.9.0 / `paper@1`). Truy cập claim/evidence/relation tiết kiệm token (~700 token chỉ claim so với ~10K PDF đầy đủ). `oma scholar search/resolve/get/lint` trên knows.academy và OpenAlex, dùng Semantic Scholar khi OpenAlex không có gì. Chống bịa: bỏ qua field chưa biết thay vì đoán. |
 
 ### Bảo mật
 

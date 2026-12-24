@@ -13,7 +13,7 @@ Hướng dẫn này định tuyến công việc về tài liệu, âm thanh, ng
 | Trích xuất PDF | Skill `oma-pdf` hoặc command `uvx opendataloader-pdf` bên dưới | `uv` (cho `uvx`) | Markdown, text, JSON hoặc extraction report ngắn | [bên dưới](#extract-pdf-content) |
 | Trích xuất HWP/HWPX/HWPML | Skill `oma-hwp` và `bunx kordoc@latest` | Bun | Markdown hoặc JSON/chunk có cấu trúc | [bên dưới](#extract-hwp-family-documents) |
 | Phát hoặc transcript audio | `/oma-voice` | Ứng dụng Voicebox tại `127.0.0.1:17493`, hoặc VoiceStudio tại `127.0.0.1:3900` | Audio kèm manifest, hoặc `transcript.md` kèm manifest | [bên dưới](#generate-speech-or-transcribe-audio) |
-| Tìm và xác minh paper | `oma scholar` | không có; tùy chọn `S2_API_KEY`, `OPENALEX_EMAIL` | Search result, sidecar đã fetch hoặc lint report | [bên dưới](#search-and-validate-scholarly-material) |
+| Tìm và xác minh paper | `oma scholar` | không có; tùy chọn `S2_API_KEY`, `OPENALEX_API_KEY` | Search result, sidecar đã fetch hoặc lint report | [bên dưới](#search-and-validate-scholarly-material) |
 | Tìm kiếm web hoặc fetch một trang | Skill `oma-search`, `oma search` | tùy chọn Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (kiểm tra bằng `oma search doctor`) | JSON trên stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
 | Tạo presentation | Skill `oma-slide` và `oma slide` | Chrome, hoặc `OMA_CHROME_PATH` | HTML slide đã validate và export tùy chọn | [bên dưới](#slides-and-presentations) |
 | Tạo hình ảnh | Skill `oma-image`, `oma image generate` | một trong `POLLINATIONS_API_KEY`, `codex login` hoặc `agy` đã đăng nhập | Hình ảnh kèm `manifest.json` dưới `.agents/results/images/` | [Tạo hình ảnh](./image-generation.md) |
@@ -122,9 +122,9 @@ oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-Knows được thử trước, với OpenAlex và Semantic Scholar làm fallback. `--section` có thể yêu cầu `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. Dùng `--lenient` khi dangling cross-record reference được mong đợi trong local assembly; dùng `--fail-on-warning` cho strict CI gate. Search result hoặc sidecar đã fetch là evidence cho discovery, không phải claim rằng paper hỗ trợ mọi kết luận. Tạo hoặc sửa sidecar trong agent, sau đó chạy `oma scholar lint` trước khi chia sẻ.
+`search` hỏi Knows và OpenAlex cùng lúc, và hỏi Semantic Scholar khi OpenAlex không có kết quả. `--section` có thể yêu cầu `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. Dùng `--lenient` khi dangling cross-record reference được mong đợi trong local assembly; dùng `--fail-on-warning` cho strict CI gate. Search result hoặc sidecar đã fetch là evidence cho discovery, không phải claim rằng paper hỗ trợ mọi kết luận. Tạo hoặc sửa sidecar trong agent, sau đó chạy `oma scholar lint` trước khi chia sẻ.
 
-Nếu remote service timeout, thử lại query rộng hơn hoặc cho phép fallback của CLI; `--always-fallback` truy vấn OpenAlex và Semantic Scholar ngay cả khi Knows có kết quả. HTTP 429 từ Semantic Scholar có thể là anonymous-pool limit; thử lại sau, hoặc đặt `S2_API_KEY`. Đặt `OPENALEX_EMAIL` (và tùy chọn `OPENALEX_API_KEY`) để định danh request tới OpenAlex. Nếu sidecar có lỗi provenance enum, dùng `tool`, `person` hoặc `org`; nếu relation-density warning còn, chỉ thêm evidence relation được source hỗ trợ.
+Nếu remote service timeout, thử lại query rộng hơn hoặc cho phép fallback của CLI; `--always-fallback` truy vấn thêm Semantic Scholar ngay cả khi OpenAlex có kết quả. HTTP 429 từ Semantic Scholar có thể là anonymous-pool limit; thử lại sau, hoặc đặt `S2_API_KEY`. Không có key, OpenAlex cho khoảng 100 lượt tìm mỗi ngày, dùng chung cho mọi người cùng địa chỉ IP; `OPENALEX_API_KEY` miễn phí cho bạn 1.000 lượt riêng. Nếu sidecar có lỗi provenance enum, dùng `tool`, `person` hoặc `org`; nếu relation-density warning còn, chỉ thêm evidence relation được source hỗ trợ.
 
 ## Slide và presentation {#slides-and-presentations}
 

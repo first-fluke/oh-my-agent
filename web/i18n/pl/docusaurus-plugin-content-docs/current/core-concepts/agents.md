@@ -802,7 +802,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 - Lokalne reguły generowania i lint śledzą zgodność produkcyjną, a nie pełny kanoniczny schemat v0.9; różnicę przy imporcie lub lintowaniu rekordu zewnętrznego opisuje `resources/canonical-delta.md`
 - Twierdzenia z dowodami używają `supported_by`; definicje i otwarte pytania mogą pozostać zakotwiczone w źródle. `oma scholar lint` ostrzega poniżej 1.5 relacji na stwierdzenie, ale ten stosunek jest diagnostyką, a nie limitem do wypełnienia
 - Waliduj przed udostępnieniem (`oma scholar lint`); dla sidecarów zewnętrznych użyj `--lenient`
-- knows.academy → OpenAlex jako fallback dla starszych/nie-2026 artykułów; publiczne API proxy nie wymaga uwierzytelniania
+- knows.academy i OpenAlex są przeszukiwane razem, więc znajdowane są też starsze/nie-2026 artykuły; publiczne API proxy nie wymaga uwierzytelniania
 
 **Workflow:** PREPARE (tryb + źródło) → ACQUIRE (metadane, sekcje lub lokalny tekst) → REASON (wydobądź twierdzenia/dowody/relacje) → ACT (generuj/lintuj/recenzuj/analizuj/porównuj/pobierz) → VERIFY (schemat, enumy, ID, relacje) → FINALIZE (sidecar/raport/podsumowanie z zastrzeżeniami).
 

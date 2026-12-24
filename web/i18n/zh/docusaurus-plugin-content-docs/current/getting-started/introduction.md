@@ -108,7 +108,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 | 智能体 | 角色 | 主要能力 |
 |-------|------|---------|
 | **oma-academic-writing** | 出版级英文写作 | 起草、修改和审查论文、报告、摘要、执行摘要、结论与文献综述。应用句式指引（节奏、开头、段落衔接）、动词指引（`academic-verb-guide.md`：确切含义和证据强度）、与证据相匹配的限定语，以及反 AI 文风审查。判断之前先引用所提供的评审标准约束，并使用主张与证据图和逆向提纲。模式：`draft` / `revise` / `review`。 |
-| **oma-scholar** | 论文附属信息助手 | 通过 Knows `.knows.yaml` 附属规范（v0.9.0 / `paper@1`）搜索、生成、验证、审查和比较学术论文。以较少令牌访问主张、证据和关系（仅主张约 700 个令牌，完整 PDF 约 10K）。通过 knows.academy 使用 `oma scholar search/resolve/get/lint`，knows.academy 没有收录的论文回退到 OpenAlex 和 Semantic Scholar。反编造：未知字段留空，不猜测。 |
+| **oma-scholar** | 论文附属信息助手 | 通过 Knows `.knows.yaml` 附属规范（v0.9.0 / `paper@1`）搜索、生成、验证、审查和比较学术论文。以较少令牌访问主张、证据和关系（仅主张约 700 个令牌，完整 PDF 约 10K）。通过 knows.academy 使用 `oma scholar search/resolve/get/lint`，同时检索 knows.academy 和 OpenAlex，OpenAlex 没有结果时使用 Semantic Scholar。反编造：未知字段留空，不猜测。 |
 
 ### 安全 {#security}
 

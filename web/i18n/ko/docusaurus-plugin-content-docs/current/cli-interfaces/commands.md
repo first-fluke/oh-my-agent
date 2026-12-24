@@ -1630,7 +1630,7 @@ oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar lint paper.knows.yaml
 ```
 
-`search`는 `--year-min`으로 OpenAlex 결과를 제한하고 `--always-fallback`으로 폴백 프로바이더를 강제할 수 있습니다. `get --section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 받습니다. `lint --lenient`는 연결되지 않은 레코드 간 참조를 경고로 낮추고, `--fail-on-warning`은 CI에서 경고도 실패로 처리합니다. CLI는 Knows를 먼저 검색하고 OpenAlex와 Semantic Scholar로 폴백합니다. 사이드카를 upstream에 제출하지는 않습니다.
+`search`는 `--year-min`으로 OpenAlex 결과를 제한하고 `--always-fallback`으로 Semantic Scholar를 더할 수 있습니다. `get --section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 받습니다. `lint --lenient`는 연결되지 않은 레코드 간 참조를 경고로 낮추고, `--fail-on-warning`은 CI에서 경고도 실패로 처리합니다. CLI는 Knows와 OpenAlex를 함께 검색하고, OpenAlex에 결과가 없으면 Semantic Scholar를 쓰며, 제목이 같은 논문은 한 번만 보여 줍니다. 사이드카를 upstream에 제출하지는 않습니다.
 
 ### explain
 

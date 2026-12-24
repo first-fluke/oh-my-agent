@@ -1632,7 +1632,7 @@ oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar lint paper.knows.yaml
 ```
 
-`search` 可以用 `--year-min` 限制 OpenAlex 结果，用 `--always-fallback` 强制使用回退提供商。`get --section` 接受 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。`lint --lenient` 会把悬空的跨记录引用降级为警告；`--fail-on-warning` 让警告在 CI 中也算失败。CLI 先搜索 Knows，再回退到 OpenAlex 和 Semantic Scholar；它不会向上游提交 sidecar。
+`search` 可以用 `--year-min` 限制 OpenAlex 结果，用 `--always-fallback` 加上 Semantic Scholar。`get --section` 接受 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。`lint --lenient` 会把悬空的跨记录引用降级为警告；`--fail-on-warning` 让警告在 CI 中也算失败。CLI 同时搜索 Knows 和 OpenAlex，OpenAlex 没有结果时改用 Semantic Scholar，标题相同的论文只列一次；它不会向上游提交 sidecar。
 
 ### explain（解释） {#explain}
 
