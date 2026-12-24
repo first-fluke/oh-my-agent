@@ -195,6 +195,18 @@ describe("Claude permission for the code server", () => {
   });
 });
 
+describe("commands that run without asking", () => {
+  // README.md names them ("without asking"): change both together.
+  it.each([
+    ["claude", ["Bash(git add:*)", "Bash(ls *)", "Bash(oma *)"]],
+    ["qwen", ["Bash(ls *)", "Bash(oma *)"]],
+  ] as const)("keeps the list of %s short", (vendor, commands) => {
+    const allow: string[] = HOOK_VARIANTS[vendor].extra?.permissions.allow;
+
+    expect(allow.filter((rule) => rule.startsWith("Bash("))).toEqual(commands);
+  });
+});
+
 describe("mergeMatchers", () => {
   it("returns undefined when no handler declares a matcher", () => {
     expect(mergeMatchers([undefined, undefined])).toBeUndefined();

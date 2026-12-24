@@ -110,6 +110,7 @@ oma install --preset frontend --yes
 - 在供应商设置中写入**遥测退出选项**（Claude 使用 `DISABLE_TELEMETRY=1`，这也会关闭 Claude Code Remote Control；Gemini、Qwen、Codex 和 Grok 关闭使用统计）。设置 `telemetry: true` 可保留供应商默认值。
 - 在设置缺失时写入 `memory.enableManagedAutoMemory: false`，从而关闭 **Qwen Code 的自动记忆保存**。已经显式设为 `true` 或 `false` 的偏好，以及其他记忆设置，都会保留。
 - 向 `.claude/settings.json` 添加尚未设置的 Claude Code 设置，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
+- 允许 Claude Code **不经询问**运行 `git add`、`ls`、`oma` 和 Serena 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 则是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
 - 添加**共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。
 - 在 `.githooks/` 中安装 **commit-msg 守卫**，拒绝不在列表中的 `Co-authored-by` 地址。只有项目的首次安装才会设置 `git config --local core.hooksPath .githooks`，并且仅在没有其他方式管理钩子时设置。设置 `scm.co_author.enforce_hook: false` 可退出。
 - `oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并运行 `uv tool upgrade serena-agent`（`serena.auto_update: false`）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并停止，请再运行一次；若无法更新，则不做任何更改并退出（`--allow-downgrade` 可覆盖）。
