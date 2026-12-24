@@ -452,7 +452,7 @@ describe("redactUrl", () => {
   });
 
   it("leaves URLs without api_key untouched", () => {
-    const url = "https://api.openalex.org/works?mailto=a@b.c";
+    const url = "https://api.openalex.org/works?search=a&per_page=5";
     expect(redactUrl(url)).toBe(url);
   });
 });

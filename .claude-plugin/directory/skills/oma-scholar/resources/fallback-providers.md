@@ -1,8 +1,8 @@
-# Fallback Provider Cascade
+# Providers
 
-`oma-scholar` queries `knows.academy` first, then falls back to OpenAlex, then
-Semantic Scholar for records the platform doesn't have. The fallback is what
-makes the skill useful beyond the (currently 2026-only) knows.academy index.
+`oma scholar search` asks knows.academy and OpenAlex at the same time, and
+Semantic Scholar when OpenAlex has nothing. OpenAlex and Semantic Scholar make
+the skill useful beyond the (currently 2026-only) knows.academy index.
 
 ## Coverage Matrix
 
@@ -17,43 +17,38 @@ paper is **only in OpenAlex** (most pre-2026 work), use OpenAlex metadata as
 the source for **Mode 1 Generate**, where the host LLM produces a local sidecar from
 the abstract.
 
-## Cascade Logic
+## Search Logic
 
 ```
 search "query"
    │
-   ├─ knows.academy ── any hits? ──► return immediately (sidecars available)
+   ├─ knows.academy ─┐            sidecars (2026)
+   ├─ openalex ──────┴──► one list: metadata + abstract, a repeated title once
    │     │
-   │     no hits
+   │     no OpenAlex hits, or --always-fallback
    │     ▼
-   ├─ openalex ──── any hits? ────► return metadata + abstract (no sidecar)
-   │     │
-   │     no hits
-   │     ▼
-   └─ semanticscholar ───────────► return metadata + TL;DR + citations
+   └─ semanticscholar ──► added to the list: metadata + TL;DR + citations
                                   ↓
                              user wants deeper? → Mode 1 Generate locally
 ```
 
-`--always-fallback` includes every tier regardless of earlier hits.
-
 Commands, accepted id forms, the `search` output fields, and the `get`
 fallback marker are in SKILL.md Quick Reference.
 
-## When Fallback is Needed
+## Which Entry to Use
 
-Fallback to OpenAlex is the right move when:
+Use the OpenAlex entry for:
 
 - **Pre-2026 papers**: knows.academy doesn't index them
 - **Cross-archive coverage**: non-arXiv venues, journals, books
 - **Citation counts**: knows.academy doesn't track citations; OpenAlex does
 - **Reference resolution**: when a sidecar's `cites` predicate points to a paper not in knows.academy
 
-Fallback is NOT needed for:
+Other sources add nothing for:
 - Recent (2026) arXiv papers, since knows.academy has them with rich sidecars
 - Full-text reading, since neither source provides full text; fetch the OA PDF and use `oma-pdf`
 
-## Local Generate from Fallback Result
+## Local Generate from an OpenAlex Result
 
 When OpenAlex returns metadata + abstract, but you want a structured sidecar:
 
@@ -70,12 +65,12 @@ for this skill).
 
 ## Authentication
 
-OpenAlex anonymous use is free up to ~$1/day. For higher limits or polite
-pool access, see `setup-openalex.md`. The skill works without any key.
+Without a key OpenAlex allows $0.10 a day (about 100 searches), shared by
+everyone behind the same IP address; a free key has its own $1 a day. See
+`setup-openalex.md`. The skill works without any key.
 
 `oma scholar` reads:
 - `OPENALEX_API_KEY`: passed as `?api_key=` (recommended)
-- `OPENALEX_EMAIL`: passed as `?mailto=` (polite pool, no signup)
 - `S2_API_KEY`: Semantic Scholar key, passed as the `x-api-key` header
 
 None are required. Without `S2_API_KEY`, Semantic Scholar uses the shared
@@ -95,5 +90,5 @@ dedicated 1 req/sec).
 
 - arXiv-only papers without DOI may show `doi: None` in OpenAlex
 - Some 2026 papers exist in both sources with slightly different titles; `resolve` does case-insensitive contain matching as a heuristic
-- knows.academy proxy can timeout under load; fallback to OpenAlex is automatic
+- knows.academy proxy can timeout under load; the other sources still answer
 - OpenAlex rate-limits: respect ~10 req/sec courtesy limit

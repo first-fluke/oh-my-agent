@@ -107,7 +107,7 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 | エージェント | 役割 | 主な機能 |
 |-------|------|-----------------|
 | **oma-academic-writing** | 出版品質の英語文章 | エッセイ、レポート、アブストラクト、エグゼクティブサマリー、結論、文献レビューを執筆、改稿、監査します。文構造の指針（リズム、書き出し、段落の一貫性）、動詞の指針（`academic-verb-guide.md`: 正確な意味と根拠の強さ）、証拠の強さに合わせたヘッジ表現、アンチ AI 文体監査を適用します。判断前に与えられたルーブリックの制約を引用し、Claim-Evidence Map と逆向きアウトラインを使います。モードは `draft` / `revise` / `review` です。 |
-| **oma-scholar** | 研究論文のサイドカー | Knows の `.knows.yaml` サイドカー仕様（v0.9.0 / `paper@1`）で学術論文を検索、生成、検証、レビュー、比較します。主張だけなら約700トークン、PDF 全体なら約10Kトークンで取得でき、`oma scholar search/resolve/get/lint` は knows.academy 上で動作し、knows.academy にない論文には OpenAlex と Semantic Scholar のフォールバックを使います。捏造防止のため、未知のフィールドは推測せず省略します。 |
+| **oma-scholar** | 研究論文のサイドカー | Knows の `.knows.yaml` サイドカー仕様（v0.9.0 / `paper@1`）で学術論文を検索、生成、検証、レビュー、比較します。主張だけなら約700トークン、PDF 全体なら約10Kトークンで取得でき、`oma scholar search/resolve/get/lint` は knows.academy と OpenAlex を検索し、OpenAlex に結果がなければ Semantic Scholar を使います。捏造防止のため、未知のフィールドは推測せず省略します。 |
 
 ### セキュリティ
 

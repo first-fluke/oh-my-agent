@@ -802,7 +802,7 @@ flowchart TD
 - Локальные правила генерации и lint отслеживают совместимость с production, а не полную каноническую схему v0.9; `resources/canonical-delta.md` описывает разницу при импорте или lint сторонней записи
 - Claims с доказательствами используют `supported_by`; определения и открытые вопросы могут оставаться привязанными к источнику. `oma scholar lint` предупреждает, если связей меньше 1.5 на statement, но это соотношение — диагностика, а не квота
 - Проверяйте перед публикацией (`oma scholar lint`); для сторонних sidecar используйте `--lenient`
-- knows.academy → запасной OpenAlex для старых или не-2026 статей; публичный proxy API не требует auth
+- knows.academy и OpenAlex опрашиваются вместе, поэтому находятся и старые, и не-2026 статьи; публичный proxy API не требует auth
 
 **Рабочий процесс:** PREPARE (режим и источник) → ACQUIRE (метаданные, разделы или локальный текст) → REASON (извлечь claims, evidence и relations) → ACT (generate/lint/review/analyze/compare/fetch) → VERIFY (схема, enum, ID, relations) → FINALIZE (sidecar, отчёт или сводка с оговорками).
 

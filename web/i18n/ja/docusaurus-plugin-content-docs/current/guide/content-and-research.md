@@ -13,7 +13,7 @@ description: PDF と HWP の抽出、音声、学術リサーチと Web リサ�
 | PDF を抽出する | `oma-pdf` スキル、または下記の `uvx opendataloader-pdf` コマンド | `uv`（`uvx` 用） | Markdown、テキスト、JSON、または短い抽出レポート | [下記](#extract-pdf-content) |
 | HWP/HWPX/HWPML を抽出する | `oma-hwp` スキルと `bunx kordoc@latest` | Bun | Markdown または構造化 JSON／チャンク | [下記](#extract-hwp-family-documents) |
 | 音声を合成または文字起こしする | `/oma-voice` | `127.0.0.1:17493` で動作する Voicebox アプリ、または `127.0.0.1:3900` の VoiceStudio | マニフェスト付きの音声、またはマニフェスト付きの `transcript.md` | [下記](#generate-speech-or-transcribe-audio) |
-| 論文を探して検証する | `oma scholar` | なし。任意で `S2_API_KEY`、`OPENALEX_EMAIL` | 検索結果、取得したサイドカー、または lint レポート | [下記](#search-and-validate-scholarly-material) |
+| 論文を探して検証する | `oma scholar` | なし。任意で `S2_API_KEY`、`OPENALEX_API_KEY` | 検索結果、取得したサイドカー、または lint レポート | [下記](#search-and-validate-scholarly-material) |
 | Web を検索する、またはページを取得する | `oma-search` スキル、`oma search` | 任意で Chrome、Python の `curl_cffi`、`yt-dlp`、`gh`（`oma search doctor` で確認） | 標準出力の JSON | [CLI コマンド：search](../cli-interfaces/commands.md#search) |
 | プレゼンテーションを作る | `oma-slide` スキルと `oma slide` | Chrome、または `OMA_CHROME_PATH` | 検証済み HTML スライドと任意のエクスポート | [下記](#slides-and-presentations) |
 | 画像を生成する | `oma-image` スキル、`oma image generate` | `POLLINATIONS_API_KEY`、`codex login`、サインイン済みの `agy` のいずれか | `.agents/results/images/` 配下の画像と `manifest.json` | [画像生成](./image-generation.md) |
@@ -122,9 +122,9 @@ oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-Knows を最初に試し、OpenAlex と Semantic Scholar にフォールバックします。`--section` では `statements`、`evidence`、`relations`、`artifacts`、`citation` を要求できます。ローカル構築中にレコード間の参照が切れていることが予想される場合は `--lenient` を使い、厳格な CI ゲートには `--fail-on-warning` を使います。検索結果または取得したサイドカーは発見の証拠であり、論文がすべての結論を支持するという主張ではありません。エージェントでサイドカーを生成または修正し、共有前に `oma scholar lint` を実行します。
+`search` は Knows と OpenAlex を同時に検索し、OpenAlex に結果がないときは Semantic Scholar にも問い合わせます。`--section` では `statements`、`evidence`、`relations`、`artifacts`、`citation` を要求できます。ローカル構築中にレコード間の参照が切れていることが予想される場合は `--lenient` を使い、厳格な CI ゲートには `--fail-on-warning` を使います。検索結果または取得したサイドカーは発見の証拠であり、論文がすべての結論を支持するという主張ではありません。エージェントでサイドカーを生成または修正し、共有前に `oma scholar lint` を実行します。
 
-リモートサービスがタイムアウトした場合は、より広いクエリで再試行するか、CLI のフォールバックを許可します。`--always-fallback` を付けると、Knows に結果がある場合でも OpenAlex と Semantic Scholar に問い合わせます。Semantic Scholar の 429 は匿名プールの上限である可能性があるため、後で再試行するか `S2_API_KEY` を設定します。OpenAlex へのリクエストを識別させるには `OPENALEX_EMAIL`（任意で `OPENALEX_API_KEY` も）を設定します。サイドカーで `provenance` の enum エラーが出た場合は `tool`、`person`、`org` のいずれかを使います。`relation-density` の警告が残る場合は、ソースが支持する場所にだけ対応する証拠関係を追加します。
+リモートサービスがタイムアウトした場合は、より広いクエリで再試行するか、CLI のフォールバックを許可します。`--always-fallback` を付けると、OpenAlex に結果がある場合でも Semantic Scholar に問い合わせます。Semantic Scholar の 429 は匿名プールの上限である可能性があるため、後で再試行するか `S2_API_KEY` を設定します。キーがない場合、OpenAlex の検索は 1 日約 100 回で、同じ IP アドレスの利用者全員で共有します。無料の `OPENALEX_API_KEY` があれば自分専用の 1,000 回になります。サイドカーで `provenance` の enum エラーが出た場合は `tool`、`person`、`org` のいずれかを使います。`relation-density` の警告が残る場合は、ソースが支持する場所にだけ対応する証拠関係を追加します。
 
 ## スライドとプレゼンテーション {#slides-and-presentations}
 

@@ -1680,7 +1680,7 @@ oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar lint paper.knows.yaml
 ```
 
-`search` kan OpenAlex-resultaten beperken met `--year-min` en fallbackproviders afdwingen met `--always-fallback`. `get --section` accepteert `statements`, `evidence`, `relations`, `artifacts` of `citation`. `lint --lenient` verlaagt loshangende kruisrecordverwijzingen naar waarschuwingen; `--fail-on-warning` laat waarschuwingen in CI als fout gelden. De CLI zoekt eerst in Knows en daarna via OpenAlex en Semantic Scholar; sidecars worden niet upstream ingediend.
+`search` kan OpenAlex-resultaten beperken met `--year-min` en Semantic Scholar toevoegen met `--always-fallback`. `get --section` accepteert `statements`, `evidence`, `relations`, `artifacts` of `citation`. `lint --lenient` verlaagt loshangende kruisrecordverwijzingen naar waarschuwingen; `--fail-on-warning` laat waarschuwingen in CI als fout gelden. De CLI zoekt tegelijk in Knows en OpenAlex, gebruikt Semantic Scholar wanneer OpenAlex niets vindt en toont een paper met dezelfde titel maar één keer; sidecars worden niet upstream ingediend.
 
 ### explain
 

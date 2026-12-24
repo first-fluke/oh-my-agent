@@ -13,7 +13,7 @@ Choose by the artifact you need, then use the smallest command or skill entry po
 | Extract a PDF | `oma-pdf` skill, or the `uvx opendataloader-pdf` commands below | `uv` (for `uvx`) | Markdown, text, JSON, or a short extraction report | [below](#extract-pdf-content) |
 | Extract HWP/HWPX/HWPML | `oma-hwp` skill and `bunx kordoc@latest` | Bun | Markdown or structured JSON/chunks | [below](#extract-hwp-family-documents) |
 | Speak or transcribe audio | `/oma-voice` | Voicebox app on `127.0.0.1:17493`, or VoiceStudio on `127.0.0.1:3900` | Audio plus a manifest, or `transcript.md` plus a manifest | [below](#generate-speech-or-transcribe-audio) |
-| Find and validate papers | `oma scholar` | none; optional `S2_API_KEY`, `OPENALEX_EMAIL` | Search results, a fetched sidecar, or a lint report | [below](#search-and-validate-scholarly-material) |
+| Find and validate papers | `oma scholar` | none; optional `S2_API_KEY`, `OPENALEX_API_KEY` | Search results, a fetched sidecar, or a lint report | [below](#search-and-validate-scholarly-material) |
 | Search the web or fetch a page | `oma-search` skill, `oma search` | optional Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (check with `oma search doctor`) | JSON on stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
 | Build a presentation | `oma-slide` skill and `oma slide` | Chrome, or `OMA_CHROME_PATH` | Validated HTML slides and optional exports | [below](#slides-and-presentations) |
 | Generate images | `oma-image` skill, `oma image generate` | one of `POLLINATIONS_API_KEY`, `codex login`, or a signed-in `agy` | Images plus `manifest.json` under `.agents/results/images/` | [Image Generation](./image-generation.md) |
@@ -124,9 +124,9 @@ oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-Knows is tried first, with OpenAlex and Semantic Scholar fallbacks. `--section` can request `statements`, `evidence`, `relations`, `artifacts`, or `citation`. Use `--lenient` when dangling cross-record references are expected during local assembly; use `--fail-on-warning` for a strict CI gate. A search result or fetched sidecar is evidence for discovery, not a claim that the paper supports every conclusion. Generate or revise a sidecar in the agent, then run `oma scholar lint` before sharing it.
+`search` asks Knows and OpenAlex together, and Semantic Scholar when OpenAlex has no result. `--section` can request `statements`, `evidence`, `relations`, `artifacts`, or `citation`. Use `--lenient` when dangling cross-record references are expected during local assembly; use `--fail-on-warning` for a strict CI gate. A search result or fetched sidecar is evidence for discovery, not a claim that the paper supports every conclusion. Generate or revise a sidecar in the agent, then run `oma scholar lint` before sharing it.
 
-If a remote service times out, retry a broader query or allow the CLI's fallback; `--always-fallback` queries OpenAlex and Semantic Scholar even when Knows has hits. A 429 from Semantic Scholar can be an anonymous-pool limit; retry later, or set `S2_API_KEY`. Set `OPENALEX_EMAIL` (and optionally `OPENALEX_API_KEY`) to identify your OpenAlex requests. If a sidecar has a provenance enum error, use `tool`, `person`, or `org`; if relation-density warnings remain, add supported evidence relations only where the source supports them.
+If a remote service times out, retry a broader query or allow the CLI's fallback; `--always-fallback` also queries Semantic Scholar when OpenAlex has results. A 429 from Semantic Scholar can be an anonymous-pool limit; retry later, or set `S2_API_KEY`. Without a key, OpenAlex allows about 100 searches a day, shared by everyone on your IP address; a free `OPENALEX_API_KEY` gives you your own 1,000. If a sidecar has a provenance enum error, use `tool`, `person`, or `org`; if relation-density warnings remain, add supported evidence relations only where the source supports them.
 
 ## Slides and presentations
 

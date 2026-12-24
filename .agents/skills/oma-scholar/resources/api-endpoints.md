@@ -137,7 +137,7 @@ The canonical generation guide (natural language, slightly different from the JS
 
 Schema id used by sidecars: `https://knows.dev/schema/record-0.9.json`
 
-Fetch the schema at this ID when canonical validation is required. If that fetch fails during the run, record the error and use `canonical-delta.md` and `sidecar-spec.md` for local compatibility checks. A successful `oma scholar lint` result does not validate the complete canonical JSON Schema. For failed sidecar/API requests, follow the Error Handling table below and the existing cascade in `fallback-providers.md`.
+Fetch the schema at this ID when canonical validation is required. If that fetch fails during the run, record the error and use `canonical-delta.md` and `sidecar-spec.md` for local compatibility checks. A successful `oma scholar lint` result does not validate the complete canonical JSON Schema. For failed sidecar/API requests, follow the Error Handling table below and the providers in `fallback-providers.md`.
 
 ## Rate Limiting
 

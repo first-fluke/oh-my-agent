@@ -13,7 +13,7 @@ description: 为 PDF 和 HWP 提取、语音、学术与 Web 研究、幻灯片�
 | 提取 PDF | `oma-pdf` 技能，或下方的 `uvx opendataloader-pdf` 命令 | `uv`（用于 `uvx`） | Markdown、文本、JSON 或简短提取报告 | [见下文](#extract-pdf-content) |
 | 提取 HWP/HWPX/HWPML | `oma-hwp` 技能和 `bunx kordoc@latest` | Bun | Markdown 或结构化 JSON/分块 | [见下文](#extract-hwp-family-documents) |
 | 播放语音或转录音频 | `/oma-voice` | 运行在 `127.0.0.1:17493` 上的 Voicebox 应用，或 `127.0.0.1:3900` 上的 VoiceStudio | 音频和清单，或 `transcript.md` 与清单 | [见下文](#generate-speech-or-transcribe-audio) |
-| 查找并验证论文 | `oma scholar` | 无；可选 `S2_API_KEY`、`OPENALEX_EMAIL` | 搜索结果、获取的 sidecar 或 lint 报告 | [见下文](#search-and-validate-scholarly-material) |
+| 查找并验证论文 | `oma scholar` | 无；可选 `S2_API_KEY`、`OPENALEX_API_KEY` | 搜索结果、获取的 sidecar 或 lint 报告 | [见下文](#search-and-validate-scholarly-material) |
 | 搜索 Web 或获取页面 | `oma-search` 技能、`oma search` | 可选 Chrome、Python `curl_cffi`、`yt-dlp`、`gh`（用 `oma search doctor` 检查） | stdout 上的 JSON | [CLI 命令：search](../cli-interfaces/commands.md#search) |
 | 制作演示文稿 | `oma-slide` 技能和 `oma slide` | Chrome，或 `OMA_CHROME_PATH` | 已验证的 HTML 幻灯片和可选导出文件 | [见下文](#slides-and-presentations) |
 | 生成图像 | `oma-image` 技能、`oma image generate` | `POLLINATIONS_API_KEY`、`codex login` 或已登录的 `agy` 之一 | `.agents/results/images/` 下的图像和 `manifest.json` | [图像生成](./image-generation.md) |
@@ -122,9 +122,9 @@ oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-Knows 会优先尝试，失败后使用 OpenAlex 和 Semantic Scholar。`--section` 可请求 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。本地组装期间预期存在悬空跨记录引用时使用 `--lenient`；严格 CI 门槛使用 `--fail-on-warning`。搜索结果或获取的 sidecar 只能作为发现证据，不能证明论文支持每个结论。在智能体中生成或修订 sidecar 后，再运行 `oma scholar lint`，然后分享。
+`search` 会同时查询 Knows 和 OpenAlex，OpenAlex 没有结果时再查询 Semantic Scholar。`--section` 可请求 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。本地组装期间预期存在悬空跨记录引用时使用 `--lenient`；严格 CI 门槛使用 `--fail-on-warning`。搜索结果或获取的 sidecar 只能作为发现证据，不能证明论文支持每个结论。在智能体中生成或修订 sidecar 后，再运行 `oma scholar lint`，然后分享。
 
-如果远程服务超时，重试更宽泛的查询，或让 CLI 使用回退服务；`--always-fallback` 即使在 Knows 有命中时也会查询 OpenAlex 和 Semantic Scholar。Semantic Scholar 返回 429 可能是匿名池达到限制；稍后重试，或设置 `S2_API_KEY`。设置 `OPENALEX_EMAIL`（以及可选的 `OPENALEX_API_KEY`）以标识你的 OpenAlex 请求。如果 sidecar 出现 provenance 枚举错误，请使用 `tool`、`person` 或 `org`；如果仍有关系密度警告，只在来源确实支持时添加证据关系。
+如果远程服务超时，重试更宽泛的查询，或让 CLI 使用回退服务；`--always-fallback` 即使在 OpenAlex 有结果时也会查询 Semantic Scholar。Semantic Scholar 返回 429 可能是匿名池达到限制；稍后重试，或设置 `S2_API_KEY`。没有密钥时，OpenAlex 每天约可搜索 100 次，并由同一 IP 地址的所有人共享；免费的 `OPENALEX_API_KEY` 让你独享 1,000 次。如果 sidecar 出现 provenance 枚举错误，请使用 `tool`、`person` 或 `org`；如果仍有关系密度警告，只在来源确实支持时添加证据关系。
 
 ## 幻灯片与演示文稿 {#slides-and-presentations}
 

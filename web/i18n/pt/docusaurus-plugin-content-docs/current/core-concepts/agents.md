@@ -802,7 +802,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 - As regras locais de geração e o lint acompanham a compatibilidade de produção, não o schema canônico completo da v0.9; `resources/canonical-delta.md` cobre a diferença ao importar ou fazer lint de um registro de terceiros
 - Claims com evidência usam `supported_by`; definições e questões em aberto podem ficar ancoradas na fonte. `oma scholar lint` avisa abaixo de 1.5 relações por statement, mas a proporção é um diagnóstico, não uma cota
 - Valide antes de compartilhar (`oma scholar lint`); use `--lenient` para sidecars de terceiros
-- knows.academy → fallback para OpenAlex em artigos antigos ou anteriores a 2026; a API proxy pública não exige autenticação
+- knows.academy e OpenAlex são consultados juntos, então artigos antigos ou que não são de 2026 também são encontrados; a API proxy pública não exige autenticação
 
 **Workflow:** PREPARE (modo + fonte) → ACQUIRE (metadados, seções ou texto local) → REASON (extraia claims, evidências e relações) → ACT (gere/linte/revise/analise/compare/busque) → VERIFY (schema, enums, IDs e relações) → FINALIZE (sidecar/relatório/resumo com ressalvas).
 

@@ -44,7 +44,7 @@ Search, fetch, generate, validate, analyze, review, and compare scholarly paper 
 
 ### Dependencies
 - `oma scholar` CLI subcommands
-- knows.academy public API; OpenAlex and Semantic Scholar fallbacks
+- knows.academy, OpenAlex, and Semantic Scholar public APIs
 - `resources/sidecar-spec.md`, API endpoints, OpenAlex setup, canonical delta, checklist, and execution protocol
 
 ## Structural Flow
@@ -68,7 +68,7 @@ Search, fetch, generate, validate, analyze, review, and compare scholarly paper 
 
 ### Canonical command path
 1. Identify the mode (see Modes) and the source artifact, identifier, or query. Load `resources/execution-protocol.md` for the selected mode, and `resources/sidecar-spec.md` when generating, reviewing, or fixing lint findings.
-2. Resolve the paper identity through Knows or OpenAlex when needed: `oma scholar search "<query>"` to discover papers, `oma scholar resolve "<title-or-doi>"` to find one specific paper (see Provider Fallback).
+2. Resolve the paper identity through Knows or OpenAlex when needed: `oma scholar search "<query>"` to discover papers, `oma scholar resolve "<title-or-doi>"` to find one specific paper (see Providers).
 3. Acquire the source: `oma scholar get "<record-id-or-doi>"` for paper metadata or sidecar sections, or read the local paper, draft, notes, or sidecar.
 4. Perform the mode's operation: extract claims, evidence, relations, and provenance to generate or review a sidecar, or analyze or compare existing sidecars.
 5. Run `oma scholar lint "<paper.knows.yaml>"` on a generated, reviewed, or supplied sidecar. Check the supported local contract, IDs, relations, and provenance; report lint limitations. Full canonical conformance requires the exact schema validator.
@@ -87,7 +87,7 @@ May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}
 6. **Validate before sharing**: run `oma scholar lint` after Generate and Review; cross-record refs (`record_id#local_id`) in review sidecars are recognized and not flagged as dangling
 7. **Remote API has no auth**: `https://knows.academy/api/proxy/*` is public; do not invent auth headers
 8. **Partial fetch param is `section` (singular)**: fixed enum `statements|evidence|relations|artifacts|citation`
-9. **Fallback API keys are optional**: `OPENALEX_API_KEY` (metadata enrichment) and `S2_API_KEY` (Semantic Scholar dedicated rate limit) both improve throughput but the cascade degrades gracefully without them
+9. **API keys are optional**: `OPENALEX_API_KEY` (its own daily search budget) and `S2_API_KEY` (a dedicated Semantic Scholar rate limit). Without them requests share the anonymous limits
 10. **Sidecar content stays English**: schema fields, IDs, statement text follow upstream convention; user-facing responses follow `oma-config.yaml` `language`
 11. **Contract scope**: local generation rules and lint track production compatibility, not the complete canonical v0.9 schema. Preserve canonical imported shapes and report local-lint incompatibilities. Do not claim full schema compliance or add `$schema` without validation against that exact schema; see `resources/canonical-delta.md`.
 
@@ -102,29 +102,30 @@ May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}
 | **Compare** | "compare paper A and paper B structurally" | Diff table (claims/methods/evidence) |
 | **Remote** | "find papers on X", "fetch sidecar :id", "get claims only for :id" | Search results / sidecar payload |
 
-### Provider Fallback (knows.academy → OpenAlex → Semantic Scholar)
+### Providers (knows.academy and OpenAlex, then Semantic Scholar)
 
-`knows.academy` currently indexes **only 2026 papers** (mostly arXiv). For
-older or non-2026 papers (Transformer 2017, BERT 2018, classics, journals),
-the skill automatically falls back to **OpenAlex** for metadata and abstract,
-then to **Semantic Scholar** (AI TL;DR, citation + influential-citation
-counts) when OpenAlex also has nothing. See `resources/fallback-providers.md`.
+`knows.academy` currently indexes **only 2026 papers** (mostly arXiv), so
+`search` asks it and **OpenAlex** at the same time; older work (Transformer 2017,
+classics, journals) comes from OpenAlex. **Semantic Scholar** (AI TL;DR, citation
+and influential-citation counts) is asked when OpenAlex has nothing. See
+`resources/fallback-providers.md`.
 
-When OpenAlex returns the answer (knows.academy lacks the paper), use the
-returned abstract as input to **Mode 1 Generate** to produce a local sidecar.
-Commands are in Quick Reference below.
+When only OpenAlex has the paper, use the returned abstract as input to
+**Mode 1 Generate** to produce a local sidecar. Commands are in Quick Reference
+below.
 
 ### Quick Reference
 
-#### Search (knows + auto OpenAlex fallback)
+#### Search (knows.academy + OpenAlex)
 ```bash
 oma scholar search "diffusion super resolution"
 oma scholar search --year-min 2024 "vision language action"
 ```
 
 `search` returns JSON with `primary` (always `knows.academy`), `fallback`
-(`openalex`, `semanticscholar`, or `null`), and `results`, each tagged with its
-`source`. `--always-fallback` queries every tier regardless of earlier hits.
+(`openalex`, `semanticscholar`, or `null`: which of the two added results), and
+`results`, each tagged with its `source`. A paper two sources return is listed
+once. `--always-fallback` also asks Semantic Scholar when OpenAlex has hits.
 
 #### Find one specific paper
 ```bash
@@ -194,9 +195,9 @@ The `oma scholar` CLI always uses `https://knows.academy` and reads no config fi
 | `[WARN] relations: avg relations/statement is N.NN (target ≥ 1.5)` | Review coverage; add only supported, type-appropriate links, never pad the graph |
 | `[WARN] statements: only N statements; most papers warrant ≥ 8` | Expected when generating from abstract only; full-paper Generate should hit 15+ |
 | `[WARN] *.predicate: past-tense '...' is suspicious` | Switch to present tense (`evaluated_on` -> `evaluates_on`) |
-| Remote API returns empty results | Try broader query; check `/api/proxy/jobs/stats`; CLI auto-falls-back to OpenAlex |
-| `knows.academy search failed: fetch failed` (stderr) | Platform timeout; fallback to OpenAlex is automatic; retry later for sidecars |
-| OpenAlex 403/429 | Set `OPENALEX_API_KEY` (see `resources/setup-openalex.md`) |
+| Remote API returns empty results | Try broader query; check `/api/proxy/jobs/stats` |
+| `knows.academy search failed: fetch failed` (stderr) | Platform timeout; the other sources still answer; retry later for sidecars |
+| `openalex error: HTTP 403` or `429` (stderr) | Older papers are missing from the result: say so, and set `OPENALEX_API_KEY` (see `resources/setup-openalex.md`) |
 | `semanticscholar error: HTTP 429` (stderr) | Anonymous pool throttled; CLI retries once then skips the source. Set `S2_API_KEY` (free form at semanticscholar.org/product/api) for a dedicated limit |
 | YAML won't parse | Check indentation; numbers/booleans must be unquoted; strings with `:` need quotes |
 
@@ -206,7 +207,7 @@ The `oma scholar` CLI always uses `https://knows.academy` and reads no config fi
 - Sidecar spec rules (Generate, Review, or fixing lint findings): `resources/sidecar-spec.md`
 - Canonical vs local delta (importing or linting a third-party record, a shape local lint rejects, or any canonical-conformance statement): `resources/canonical-delta.md`
 - API endpoints (raw HTTP without the CLI): `resources/api-endpoints.md`
-- Provider cascade and trust notes (a paper missing from knows.academy): `resources/fallback-providers.md`
+- Providers and trust notes (a paper missing from knows.academy): `resources/fallback-providers.md`
 - OpenAlex setup (OpenAlex 403/429 or the user asks for a key): `resources/setup-openalex.md`
 - Post-generation checklist (after Generate or Review): `resources/checklist.md`
 - CLI subcommands: `oma scholar search|resolve|get|lint` (implementation under `cli/commands/scholar/`)

@@ -108,7 +108,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 | 에이전트 | 역할 | 핵심 기능 |
 |-------|------|-----------------|
 | **oma-academic-writing** | 출판 수준 영어 산문 | 에세이, 보고서, 초록, 요약문, 결론, 문헌 검토를 작성하고 수정하고 감사합니다. 문장 구조 지침(리듬, 도입부, 문단 응집성), 동사 지침(`academic-verb-guide.md`: 정확한 의미와 근거의 강도), 근거에 맞춘 헤징, 안티 AI 산문 감사를 적용합니다. 판단에 앞서 제공된 루브릭 제약을 인용하며, 주장-근거 맵과 역방향 아웃라이닝을 사용합니다. 모드: `draft` / `revise` / `review`. |
-| **oma-scholar** | 연구 논문 사이드카 도우미 | Knows `.knows.yaml` 사이드카 스펙(v0.9.0 / `paper@1`)으로 학술 논문을 검색하고, 생성하고, 검증하고, 리뷰하고, 비교합니다. 주장·근거·관계에 토큰 효율적으로 접근합니다(주장만 볼 때 약 700토큰, 전체 PDF는 약 10K). knows.academy를 대상으로 `oma scholar search/resolve/get/lint`를 제공하며, knows.academy에 없는 논문은 OpenAlex와 Semantic Scholar로 폴백합니다. 날조 방지 원칙에 따라 모르는 필드는 추측하지 않고 생략합니다. |
+| **oma-scholar** | 연구 논문 사이드카 도우미 | Knows `.knows.yaml` 사이드카 스펙(v0.9.0 / `paper@1`)으로 학술 논문을 검색하고, 생성하고, 검증하고, 리뷰하고, 비교합니다. 주장·근거·관계에 토큰 효율적으로 접근합니다(주장만 볼 때 약 700토큰, 전체 PDF는 약 10K). knows.academy를 대상으로 `oma scholar search/resolve/get/lint`를 제공하며, knows.academy와 OpenAlex를 함께 검색하고 OpenAlex에 없으면 Semantic Scholar를 씁니다. 날조 방지 원칙에 따라 모르는 필드는 추측하지 않고 생략합니다. |
 
 ### 보안
 

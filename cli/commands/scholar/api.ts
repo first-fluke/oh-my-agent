@@ -106,7 +106,6 @@ function openalexAuthQuery(): URLSearchParams {
   const p = new URLSearchParams();
   if (process.env.OPENALEX_API_KEY)
     p.set("api_key", process.env.OPENALEX_API_KEY);
-  if (process.env.OPENALEX_EMAIL) p.set("mailto", process.env.OPENALEX_EMAIL);
   return p;
 }
 

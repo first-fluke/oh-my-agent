@@ -802,7 +802,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 - les règles de génération locales et le lint suivent la compatibilité de production, pas le schéma canonique v0.9 complet ; `resources/canonical-delta.md` couvre la différence lors de l’import ou du lint d’un enregistrement tiers ;
 - les claims étayés par des preuves utilisent `supported_by` ; les définitions et les questions ouvertes peuvent rester ancrées dans la source. `oma scholar lint` avertit en dessous de 1.5 relation par statement, mais ce ratio est un diagnostic, pas un quota ;
 - valider avant partage (`oma scholar lint`) ; utiliser `--lenient` pour les sidecars tiers ;
-- knows.academy → fallback OpenAlex pour les articles anciens/non-2026 ; l’API proxy publique ne nécessite aucune authentification.
+- knows.academy et OpenAlex sont interrogés ensemble, les articles anciens/non-2026 sont donc trouvés ; l’API proxy publique ne nécessite aucune authentification.
 
 **Workflow :** PREPARE (mode + source) → ACQUIRE (métadonnées, sections ou texte local) → REASON (extraire claims/evidence/relations) → ACT (generate/lint/review/analyze/compare/fetch) → VERIFY (schéma, enums, IDs, relations) → FINALIZE (sidecar/rapport/résumé avec réserves).
 

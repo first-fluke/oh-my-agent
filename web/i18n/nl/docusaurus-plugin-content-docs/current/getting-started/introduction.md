@@ -108,7 +108,7 @@ De ingecheckte definitiebestanden dekken de runtime-rollen, één bestand per ro
 | Agent | Rol | Belangrijkste mogelijkheden |
 |-------|------|-----------------|
 | **oma-academic-writing** | Publicatieklare Engelse proza | Schrijft, herziet en controleert essays, rapporten, abstracts, executive summaries, conclusies en literatuurreviews. Past richtlijnen toe voor zinsstructuur (ritme, openers, alineacohesie), werkwoordkeuze (`academic-verb-guide.md`: exacte betekenis en bewijskracht), hedging afgestemd op het bewijs en de anti-AI-proza-audit. Citeert aangeleverde rubric-eisen vóór een oordeel en gebruikt een Claim-Evidence Map en reverse outlining. Modi: `draft` / `revise` / `review`. |
-| **oma-scholar** | Sidecar voor onderzoekspapers | Zoekt, genereert, valideert, reviewt en vergelijkt academische papers via de Knows `.knows.yaml`-sidecarspecificatie (v0.9.0 / `paper@1`). Tokenzuinige toegang tot claims/evidence/relations (~700 tokens alleen voor claims tegenover ~10K voor de volledige PDF). `oma scholar search/resolve/get/lint` via knows.academy, met een fallback naar OpenAlex en Semantic Scholar voor papers die knows.academy niet heeft. Anti-fabrication: onbekende velden worden weggelaten in plaats van ingevuld. |
+| **oma-scholar** | Sidecar voor onderzoekspapers | Zoekt, genereert, valideert, reviewt en vergelijkt academische papers via de Knows `.knows.yaml`-sidecarspecificatie (v0.9.0 / `paper@1`). Tokenzuinige toegang tot claims/evidence/relations (~700 tokens alleen voor claims tegenover ~10K voor de volledige PDF). `oma scholar search/resolve/get/lint` via knows.academy en OpenAlex, met Semantic Scholar wanneer OpenAlex niets heeft. Anti-fabrication: onbekende velden worden weggelaten in plaats van ingevuld. |
 
 ### Beveiliging
 

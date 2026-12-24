@@ -1674,7 +1674,7 @@ oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar lint paper.knows.yaml
 ```
 
-`search` は `--year-min` で OpenAlex の結果を絞り、`--always-fallback` でフォールバックプロバイダーを強制できます。`get --section` は `statements`、`evidence`、`relations`、`artifacts`、`citation` を受け付けます。`lint --lenient` はレコード間参照切れを警告に下げ、`--fail-on-warning` は CI で警告を失敗にします。CLI はまず Knows を検索し、OpenAlex と Semantic Scholar へフォールバックします。sidecar は上流へ送信しません。
+`search` は `--year-min` で OpenAlex の結果を絞り、`--always-fallback` で Semantic Scholar を加えられます。`get --section` は `statements`、`evidence`、`relations`、`artifacts`、`citation` を受け付けます。`lint --lenient` はレコード間参照切れを警告に下げ、`--fail-on-warning` は CI で警告を失敗にします。CLI は Knows と OpenAlex を同時に検索し、OpenAlex に結果がなければ Semantic Scholar を使い、同じタイトルの論文は一度だけ表示します。sidecar は上流へ送信しません。
 
 ### explain {#explain}
 

@@ -802,7 +802,7 @@ flowchart TD
 - 로컬 생성 규칙과 lint는 프로덕션 호환성을 기준으로 하며, 정규 v0.9 스키마 전체를 따르는 것은 아님. 서드파티 레코드를 가져오거나 lint할 때 생기는 차이는 `resources/canonical-delta.md`가 다룸
 - 근거가 있는 주장은 `supported_by`를 쓰고, 정의와 열린 질문은 원문에 고정된 채로 둘 수 있음. `oma scholar lint`는 진술당 관계가 1.5 미만이면 경고하지만, 이 비율은 진단 지표이지 할당량이 아님
 - 공유 전에 검증(`oma scholar lint`). 서드파티 사이드카에는 `--lenient` 사용
-- 오래되었거나 2026년 이전 논문은 knows.academy에서 OpenAlex로 폴백하며, 공개 프록시 API는 인증이 필요 없음
+- knows.academy와 OpenAlex를 함께 검색하므로 오래되었거나 2026년이 아닌 논문도 찾으며, 공개 프록시 API는 인증이 필요 없음
 
 **워크플로우:** PREPARE(모드와 원본) → ACQUIRE(메타데이터, 절, 또는 로컬 텍스트) → REASON(주장·근거·관계 추출) → ACT(생성·검증·리뷰·분석·비교·가져오기) → VERIFY(스키마, 열거형, ID, 관계) → FINALIZE(사이드카·보고서·요약과 유의 사항).
 

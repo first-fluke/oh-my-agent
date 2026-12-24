@@ -802,7 +802,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 - Lokale Generierungsregeln und Lint bilden die Produktionskompatibilität ab, nicht das vollständige kanonische v0.9-Schema; `resources/canonical-delta.md` beschreibt die Unterschiede beim Importieren oder Linting eines Datensatzes von Dritten
 - Claims mit Evidenz verwenden `supported_by`; Definitionen und offene Fragen können an der Quelle verankert bleiben. `oma scholar lint` warnt unterhalb von 1,5 Relationen pro Aussage, doch das Verhältnis ist eine Diagnose, keine Quote
 - Vor dem Teilen validieren (`oma scholar lint`); für Sidecars Dritter `--lenient` verwenden
-- knows.academy → OpenAlex-Fallback für ältere oder nicht aus 2026 stammende Papers; die öffentliche Proxy-API benötigt keine Authentifizierung
+- knows.academy und OpenAlex werden gemeinsam durchsucht, so werden auch ältere oder nicht aus 2026 stammende Papers gefunden; die öffentliche Proxy-API benötigt keine Authentifizierung
 
 **Workflow:** PREPARE (Modus + Quelle) → ACQUIRE (Metadaten, Abschnitte oder lokalen Text) → REASON (Claims, Evidenz und Relationen extrahieren) → ACT (erzeugen/linten/reviewen/analysieren/vergleichen/abrufen) → VERIFY (Schema, Enums, IDs, Relationen) → FINALIZE (Sidecar/Bericht/Zusammenfassung mit Einschränkungen).
 

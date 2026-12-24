@@ -802,7 +802,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 - Lokale generatieregels en lint volgen productiecompatibiliteit, niet het volledige canonieke v0.9-schema; `resources/canonical-delta.md` behandelt het verschil bij het importeren of linten van een record van derden
 - Claims met bewijs gebruiken `supported_by`; definities en open vragen mogen aan de bron verankerd blijven. `oma scholar lint` waarschuwt onder 1.5 relaties per statement, maar die verhouding is een diagnose, geen quotum
 - Valideer vóór delen (`oma scholar lint`); gebruik `--lenient` voor sidecars van derden
-- knows.academy → OpenAlex-fallback voor oudere of niet-2026 papers; de publieke proxy-API heeft geen auth nodig
+- knows.academy en OpenAlex worden samen doorzocht, zodat ook oudere of niet-2026 papers gevonden worden; de publieke proxy-API heeft geen auth nodig
 
 **Workflow:** PREPARE (modus + bron) → ACQUIRE (metadata, secties of lokale tekst) → REASON (claims/evidence/relations extraheren) → ACT (generate/lint/review/analyze/compare/fetch) → VERIFY (schema, enums, ID's en relaties) → FINALIZE (sidecar/rapport/samenvatting met kanttekeningen).
 
