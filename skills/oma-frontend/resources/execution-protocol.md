@@ -5,7 +5,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 
 ## Step 1: Analyze
 - Read the task requirements carefully
-- Read `DESIGN.md` if present at the project root; treat Section 9 (Agent Prompt Guide) as authoritative component spec
+- Read `DESIGN.md` if present at the project root; treat its front-matter tokens and Agent Prompt Guide as the authoritative component spec
 - Identify which components, pages, and hooks are needed
 - Inspect existing structure and relevant symbols as `../references/_shared/core/code-intelligence.md` says
 - Review existing patterns: reference search for `Button` to understand usage conventions
