@@ -75,12 +75,15 @@ pub trait Engine: Sync {
     /// There is no answer at all, not even an incomplete one.
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>>;
 
-    /// Where the name at a place is declared: never an import on the way, unless it leads nowhere.
-    /// A declaration can have several places, like overloads.
+    /// Where the name at each place is declared, in the order of the places: never an import on the way,
+    /// unless it leads nowhere. A declaration can have several places, like overloads.
+    ///
+    /// A name stands at each of these places. One that cannot be decided has no declaration here and is
+    /// named as [`Open`](crate::Open).
     ///
     /// # Errors
-    /// No name stands there, or there is no answer at all.
-    fn definition(&self, context: &Context, place: &Place) -> Answer<Vec<Declaration>>;
+    /// There is no answer for any of them.
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>>;
 
     /// What the compiler says about each text, in the same order. All of them are asked in one go.
     ///

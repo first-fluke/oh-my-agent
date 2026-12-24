@@ -8,6 +8,8 @@
 mod answer;
 mod context;
 mod engine;
+mod files;
+mod git;
 mod item;
 mod place;
 mod process;
@@ -17,6 +19,8 @@ mod root;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod text;
+mod threads;
+mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
 pub use context::{Cancel, Context, Limits, Tool, Tools, Unread};
@@ -31,3 +35,5 @@ pub use question::{Operation, Question};
 pub use reply::Reply;
 pub use root::Root;
 pub use text::SourceText;
+pub use threads::parallel;
+pub use word::Word;

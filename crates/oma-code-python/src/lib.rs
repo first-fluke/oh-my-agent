@@ -18,7 +18,7 @@ impl Engine for Python {
         Err(not_built())
     }
 
-    fn definition(&self, _: &Context, _: &Place) -> Answer<Vec<Declaration>> {
+    fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         Err(not_built())
     }
 

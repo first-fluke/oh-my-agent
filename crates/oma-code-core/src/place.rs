@@ -25,6 +25,11 @@ impl ProjectPath {
         Self(Arc::from(""))
     }
 
+    /// From a path as a walk over the disk puts it together: relative, with `/`, nothing to resolve.
+    pub(crate) fn of_disk(path: &str) -> Self {
+        Self(Arc::from(path))
+    }
+
     /// Reads a relative path. `a/./b/../c` becomes `a/c`; what leads out of the project is refused.
     /// On Windows a backslash separates folders, too.
     ///

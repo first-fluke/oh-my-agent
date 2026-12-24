@@ -98,6 +98,12 @@ fn symbol(name: &str, kind: SymbolKind, place: Place, lines: (u32, u32), flags: 
     }
 }
 
+/// A place that belongs to the answer or not: nobody can tell.
+fn untyped() -> Open {
+    let message = "the type of `order` is not known";
+    Open::at(path("shop/report.py"), at(9, 18), Why::Untyped, message)
+}
+
 fn total() -> Symbol {
     let place = place("src/cart.ts", 6, 3);
     symbol("Cart/total", SymbolKind::Method, place, (6, 8), &[])
@@ -175,6 +181,19 @@ fn where_a_name_leads() {
 }
 
 #[test]
+fn where_several_names_lead() {
+    let method = Declaration {
+        path: Location::Project(path("src/cart.ts")),
+        at: at(6, 3),
+    };
+    // A list for each place, in the order of the question. The second place could not be decided.
+    let lists = vec![vec![shown(method, "  total(): number {")], vec![]];
+    let found = Found::new(lists, vec![untyped()]);
+    let reply = Reply::new(&project().context(), Ok(found));
+    check("definitions", &reply);
+}
+
+#[test]
 fn uses_of_a_symbol() {
     let found = |file: &str, line, column, kind| Use {
         place: place(file, line, column),
@@ -192,18 +211,12 @@ fn uses_of_a_symbol() {
 
     let line = "    return order.total()";
     let sure = found("shop/report.py", 5, 18, UseKind::Use);
-    let untyped = Open::at(
-        path("shop/report.py"),
-        at(9, 18),
-        Why::Untyped,
-        "the type of `order` is not known",
-    );
     let unread = Open::file(
         path("shop/broken.py"),
         Why::Unread,
         "cannot read shop/broken.py: Permission denied",
     );
-    let some = Found::new(vec![shown(sure, line)], vec![untyped, unread]);
+    let some = Found::new(vec![shown(sure, line)], vec![untyped(), unread]);
     check(
         "references-incomplete",
         &Reply::new(&project().context(), Ok(some)),

@@ -16,6 +16,7 @@ pub enum Question {
     Symbols(Symbols),
     Body(Body),
     Definition(Definition),
+    Definitions(Definitions),
     References(References),
     Diagnostics(Diagnostics),
     Status(Status),
@@ -28,6 +29,7 @@ pub enum Operation {
     Symbols,
     Body,
     Definition,
+    Definitions,
     References,
     Diagnostics,
     Status,
@@ -41,6 +43,7 @@ impl Question {
             Self::Symbols(_) => Operation::Symbols,
             Self::Body(_) => Operation::Body,
             Self::Definition(_) => Operation::Definition,
+            Self::Definitions(_) => Operation::Definitions,
             Self::References(_) => Operation::References,
             Self::Diagnostics(_) => Operation::Diagnostics,
             Self::Status(_) => Operation::Status,
@@ -116,6 +119,27 @@ pub struct Definition {
     pub name: Option<String>,
 }
 
+/// Where the names at several places are declared, in one go. The answer has a list for each place, in the
+/// same order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definitions {
+    /// At most [`MOST_PLACES`].
+    pub places: Vec<PlaceOfName>,
+}
+
+/// More places than this are no question any more.
+pub const MOST_PLACES: usize = 1000;
+
+/// Where a name stands: its beginning, or any place inside of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaceOfName {
+    pub path: String,
+    pub line: u32,
+    pub column: u32,
+}
+
 /// Every place that means a symbol. The symbol is given by the file that declares it and its name, or
 /// by a place where its name stands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,6 +209,27 @@ impl Definition {
     }
 }
 
+impl Definitions {
+    /// # Errors
+    /// There are too many places, or one of them is none.
+    pub fn places(&self) -> Result<Vec<(&str, Position)>, Refusal> {
+        let invalid = |message: String| Refusal::new(Reason::InvalidQuestion, message);
+        if self.places.len() > MOST_PLACES {
+            return Err(invalid(format!(
+                "at most {MOST_PLACES} places in one question"
+            )));
+        }
+        let place = |asked: &'_ PlaceOfName| Position::new(asked.line, asked.column);
+        let places = self.places.iter().map(|asked| {
+            let at = place(asked).ok_or_else(|| invalid(COUNTING.to_owned()))?;
+            Ok((asked.path.as_str(), at))
+        });
+        places.collect()
+    }
+}
+
+const COUNTING: &str = "lines and columns count from 1";
+
 fn target(
     name: Option<&str>,
     line: Option<u32>,
@@ -192,12 +237,12 @@ fn target(
 ) -> Result<Target<'_>, Refusal> {
     let invalid = |message| Err(Refusal::new(Reason::InvalidQuestion, message));
     if line == Some(0) || column == Some(0) {
-        return invalid("lines and columns count from 1");
+        return invalid(COUNTING);
     }
     match (name, line, column) {
         (_, Some(line), Some(column)) => match Position::new(line, column) {
             Some(at) => Ok(Target::Place(at)),
-            None => invalid("lines and columns count from 1"),
+            None => invalid(COUNTING),
         },
         (_, None, Some(_)) => invalid("`column` needs `line`"),
         (Some(""), _, None) | (None, _, None) => {
@@ -230,6 +275,26 @@ mod tests {
             read(r#"{"operation":"status"}"#),
             Ok(Question::Status(Status {}))
         );
+    }
+
+    #[test]
+    fn several_places_in_one_question() {
+        let places = |count: usize, column| Definitions {
+            places: vec![
+                PlaceOfName {
+                    path: "a.ts".to_owned(),
+                    line: 2,
+                    column,
+                };
+                count
+            ],
+        };
+        let at = Position::new(2, 3).unwrap();
+        assert_eq!(places(2, 3).places(), Ok(vec![("a.ts", at), ("a.ts", at)]));
+        for wrong in [places(1, 0), places(MOST_PLACES + 1, 3)] {
+            let refusal = wrong.places().unwrap_err();
+            assert_eq!(refusal.reason, Reason::InvalidQuestion);
+        }
     }
 
     #[test]
