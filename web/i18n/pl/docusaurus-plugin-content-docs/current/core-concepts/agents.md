@@ -855,7 +855,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 **Podstawowe reguły:**
 - Pracę nad istniejącymi klipami kieruj do referencji przetwarzania multimediów przed wyborem trybu tworzenia lub dostawcy; te operacje korzystają z zainstalowanych narzędzi, a nie z nowego trybu generowania w CLI
 - Konfiguracja dostawcy jest opcjonalna pod względem klucza dla obsługiwanych fallbacków zasobów. Dostawca stock (Pexels) jest używany tylko z `--visual stock` i jego kluczem środowiskowym; w przeciwnym razie wizualia to niewymagające klucza nieruchome obrazy `oma-image`. Błąd kompozytora nigdy nie jest zastępowany zapasowym wideo
-- Klatka `oma-slide` jest używana tylko dla sceny, której `visual.ref` jest istniejącym katalogiem talii; dostawca nie generuje talii, a scena slajdu bez takiego katalogu renderuje placeholder
+- Klatka `oma-slide` jest używana tylko dla sceny, której `visual.ref` jest istniejącym katalogiem talii; dostawca nie generuje talii, a scena bez takiego katalogu dostaje nieruchomy obraz `oma-image`
 - Tworzenie korzysta z bramki kosztów od ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` dla już autoryzowanej płatnej pracy) oraz limitów 180 s czasu trwania / 40 scen; te ustawienia znajdują się w sekcji `video:` pliku `.agents/oma-config.yaml`
 - Wejścia renderowania zapisują się w `render-spec.json`, zasobach, seedzie i osadzonym Pretendard; `OMA_VIDEO_MOCK=1` to harness testowy dla złotych fixture'ów, nie artefakt dla użytkownika
 - Przechwycenie demo wykonuje człowiek; `--source web --url` dostarcza kontekst i nie rozpoczyna nagrywania ani nie automatyzuje logowania. Maskuj tokeny URL w logach/manifeście

@@ -24,7 +24,7 @@ plan when the brief is a one-liner.
 ## Step 0.5: Mode Routing
 
 - **shorts** (9:16): synthetic from the topic. Default visual = static oma-image stills.
-- **explainer** (16:9 / 9:16): from README / code / data. With `--visual auto` the chain starts at oma-slide, which uses a frame only for a scene whose `visual.ref` is an existing deck directory and writes a placeholder for every other scene. Pass `--visual generate` when the scenes should be oma-image stills or diagrams (visual chain in `vendor-matrix.md`).
+- **explainer** (16:9 / 9:16): from README / code / data. With `--visual auto`, a scene whose `visual.ref` names an existing deck directory shows that slide, every other scene an oma-image still or diagram (visual chain in `vendor-matrix.md`).
 - **demo** (16:9): from a screen capture. If no `--capture` and Cap is unavailable -> emit the **guided capture protocol** (Step 4b) and stop. With `--polish` the capture becomes the background of the HyperFrames `Demo` composition; without it the raw, unmasked capture is copied to the output MP4 and no composition runs.
 
 ## Step 1: Provider Availability + Selection
@@ -55,9 +55,9 @@ all assets ─► render-spec.json ─► [Compositor: HyperFrames] ─► <mode
 ```
 
 1. **Script**: AgentScriptProvider writes `script.json` (start of the determinism boundary).
-2. **Voice**: oma-voice synthesizes narration on the `voice.backend` speech backend (Voicebox, or VoiceStudio; `auto` tries Voicebox first) -> a **single** `audio/narration-01.wav` (all scene lines joined into one track; per-line offsets live in `timing.json`). Fallback: estimated timing (no wav).
+2. **Voice**: with `--voice` or `video.default_voice`, oma-voice speaks the narration on the `voice.backend` speech backend (Voicebox, or VoiceStudio; `auto` tries Voicebox first) -> a **single** `audio/narration-01.wav` (all scene lines joined into one track; per-line offsets live in `timing.json`). Fallback: estimated timing (no wav).
 3. **Visuals**: walk the visual chain per scene (`vendor-matrix.md`): oma-image stills (key-free default), an oma-slide frame for a scene whose `visual.ref` names a deck directory, Pexels with `--visual stock`. Aspect -> 16-multiple size; HyperFrames crops to the exact frame.
-4. **Captions**: oma-captions builds `captions.srt` + `captions.vtt` from `timing.json`. For a non-source locale, translate via oma-translation (key-free); absent -> warn + keep source.
+4. **Captions**: oma-captions builds `captions.srt` + `captions.vtt` from the text of `script.json` and the times of `timing.json`. The CLI translates nothing (Localization in `prompt-tips.md`).
 5. **render-spec**: compose `render-spec.json` (the deterministic compute boundary) from the assets + seed.
 6. **Render**: the compositor consumes `render-spec.json`.
 
@@ -74,7 +74,7 @@ State plainly to the user: **"Demo capture is performed by a human."** Then:
 - **HyperFrames (default, live)**: `generate` emits the asset bus and a pending HTML project at `<runDir>/hyperframes/`. Read its `AUTHORING.md`, the listed upstream API skills, and `resources/hyperframes-authoring/<mode>.md`. Author `index.html` with local assets and seekable animation. Run `oma video render <runDir> --output json`: lint → strict render → ffprobe stream/dimensions/duration checks → manifest update. Fix reported failures and re-render.
 <!-- oma-docs:ignore-end -->
 - **Failure**: a missing toolchain, render failure, missing video stream, or non-positive duration is a failure with diagnostics. Keep the run directory and recovery artifacts; do not write a placeholder MP4. `OMA_VIDEO_MOCK=1` permits deterministic placeholders for tests only.
-- **MPT (`--compositor mpt`)**: inject the agent-written script (custom-script mode); keys env-only + log masking. It requires the installed checkout, venv, and ffmpeg; setup or render failures fail with diagnostics.
+- **MoneyPrinterTurbo (`--compositor mpt`)**: `generate` renders the MP4 itself from the pictures, the narration and the music of the run (`vendor-matrix.md`). It requires `oma video doctor --install-mpt` and ffmpeg; setup or render failures fail with diagnostics.
 
 ## Step 6: Write Artifacts
 
@@ -107,7 +107,7 @@ State plainly to the user: **"Demo capture is performed by a human."** Then:
 |-----------|--------|
 | No provider for a required capability | Exit 5, print `Run: oma video doctor` |
 | HyperFrames or MPT toolchain not bootstrapped | Exit 1 + `oma video doctor` remediation; retain render-spec and authored composition for recovery |
-| No speech backend reachable (Voicebox / VoiceStudio) | Fall back to estimated timing; still emit captions (no whisper.cpp hop is wired) |
+| No speech backend reachable, or it cannot speak the text | Fall back to estimated timing; still emit captions; `warnings` names the reason |
 | `--visual stock` with the key absent | Skip provider; fall through to oma-image stills; annotate coverage in `warnings` |
 | `demo` with no capture + no Cap | Guided protocol (Step 4b); stop without rendering |
 | `--capture` outside `$PWD` or wrong format | Exit 4 with the path/format problem |

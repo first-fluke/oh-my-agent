@@ -855,7 +855,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 **Quy tắc cốt lõi:**
 - Chuyển công việc trên clip có sẵn sang tham chiếu media-processing trước khi chọn creation mode/provider; các thao tác này dùng công cụ đã cài, không phải một generation mode mới của CLI
 - Cấu hình provider có thể không cần key cho fallback asset được hỗ trợ. Provider stock (Pexels) chỉ được dùng với `--visual stock` cùng env key của nó; nếu không, visual là ảnh tĩnh `oma-image` không cần key. Compositor failure không bao giờ được thay bằng fallback video
-- Frame `oma-slide` chỉ được dùng cho scene có `visual.ref` là một thư mục deck có sẵn; provider không tạo deck, và scene slide thiếu thư mục đó sẽ render placeholder
+- Frame `oma-slide` chỉ được dùng cho scene có `visual.ref` là một thư mục deck có sẵn; provider không tạo deck, và scene thiếu thư mục đó sẽ nhận ảnh tĩnh `oma-image`
 - Việc tạo video dùng chốt chi phí ở mức ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` cho công việc có phí đã được ủy quyền) và giới hạn duration 180s / 40 scene; các thiết lập này nằm dưới `video:` trong `.agents/oma-config.yaml`
 - Input render được ghi trong `render-spec.json`, asset, seed và Pretendard nhúng; `OMA_VIDEO_MOCK=1` là test harness cho golden fixture, không phải output bàn giao cho người dùng
 - Capture demo do con người thực hiện; `--source web --url` cung cấp ngữ cảnh, không bắt đầu ghi hình và không tự động hóa đăng nhập. Che token trong URL ở log/manifest

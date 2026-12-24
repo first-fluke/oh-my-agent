@@ -1,7 +1,7 @@
 ---
 title: "ガイド：動画生成"
 sidebar_label: 動画生成
-description: oh-my-agent の動画生成を詳しく説明します。キーがなくても使える 3 層ルーターで、shorts、explainer、demo の各モードにおいて、スクリプト、ナレーション、映像、字幕、管理対象の HyperFrames コンポジターを再現可能な実行ディレクトリへまとめます。
+description: oh-my-agent の動画生成を詳しく説明します。キーがなくても使えるルーターで、shorts、explainer、demo の各モードにおいて、スクリプト、ナレーション、映像、字幕、管理対象の HyperFrames コンポジターを再現可能な実行ディレクトリへまとめます。
 ---
 
 # 動画生成
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`。映像プロバイダーの順序を選択します。[映像チェーン](#visual-chain)を参照してください。 |
 | `--voice <profile>` | ナレーション音声。`none`（デフォルト）を指定するか、フラグを省略すると、推定した字幕タイミングで音声なしの動画をレンダーします。 |
 | `--music <mode>` | `upbeat`、`calm`、`cinematic`、`lofi`、`piano`、または `none`。 |
-| `--compositor <c>` | `hyperframes`（デフォルト） \| `mpt`。 |
+| `--compositor <c>` | `hyperframes`（デフォルト） \| `mpt`（[MoneyPrinterTurbo](#moneyprinterturbo)）。 |
 | `--capture <path>` | demo モードで使う自分の録画。`.mp4`、`.mov`、`.webm`、`.mkv` のいずれかで、プロジェクト内に置きます。 |
 | `--source <k>` | demo のキャプチャー元。`file` または `web`（デフォルトは `file`）。 |
 | `--url <url>` | `--source web` の文脈 URL。マスクして `manifest.json` に保存します。`--source web` では必須ですが、キャプチャーを開始することはなく、`--capture` の代わりにもなりません。 |
@@ -163,7 +163,7 @@ oma video provider list         # provider availability + key/fallback status
 | script | `--script <path>` で渡したエージェント作成の `script.json`（`/video` ワークフローが書き込む） | brief のテキストから作る決定的な 3 シーンの骨格 |
 | voice | `--voice <profile>` を指定した `oma-voice`（Voicebox または VoiceStudio、ローカル。`voice.backend` で選択） | 推定タイミングの無音動画（デフォルトの `--voice none`） |
 | visual | デフォルトでは `oma-image` の静止画。`visual.ref` が既存のデッキディレクトリであるシーンでは `oma-slide` のフレーム。`PEXELS_API_KEY` を設定して `--visual stock` を指定した場合は Pexels のストッククリップ | プレースホルダーアセット |
-| caption | `timing.json` に合わせた `.srt` と `.vtt`（スクリプトの言語） | 同じ。`--locale` への翻訳はまだ接続されていない |
+| caption | `timing.json` に合わせた `.srt` と `.vtt`（`script.json` の言語のまま。翻訳はしない） | 同じ |
 | music | `oma video doctor --install-strudel` 実行後の Strudel の BGM | 音楽トラックなし |
 | capture | `--capture <file>` で渡した録画 | なし。`--capture` がない場合、demo モードは録画の手順を表示して終了コード 3 で終了する |
 | compositor | HyperFrames（管理対象）または MoneyPrinterTurbo | コンポジターのフォールバックなし。実行は診断付きで失敗します |
@@ -180,9 +180,15 @@ oma video provider list         # provider availability + key/fallback status
 | `slide` | すべて | `oma-slide`、`oma-image` |
 | `stock` | すべて | `pexels`、`oma-image` |
 
-- チェーンが次に進むのは、プロバイダーが利用できないか例外を送出した場合だけです。`oma-image` と `oma-slide` は常に利用でき、例外を送出せずにプレースホルダーを書き込むため、それより後ろに並んだプロバイダーには到達しません。したがって、デフォルトの順序では `oma-image` がすべてのシーンを担当します。Pexels には `--visual stock` と `PEXELS_API_KEY` が必要です。
-- `oma-slide` がフレームをエクスポートするのは、`script.json` 内の `visual.ref` が既存のデッキディレクトリのパスを指しているシーンだけです（デッキ自体の生成は行いません）。最初にエクスポートされたフレームがそのシーンの映像になるため、スライドを使う各シーンには専用の単一スライドデッキを用意してください。それ以外のシーン（`--visual auto` の下でデッキを持たない explainer の各シーンも含む）にはプレースホルダーが使われます。あらかじめ `oma-slide` でデッキを作成しておくか、`oma-image` の静止画を使う場合は `--visual generate` を渡してください。
+- チェーンが次に進むのは、プロバイダーが利用できないか例外を送出した場合だけです。`oma-image` は常に利用でき、例外を送出せずにプレースホルダーを書き込むため、それより後ろに並んだプロバイダーには到達しません。したがって、デフォルトの順序では `oma-image` がすべてのシーンを担当します。Pexels には `--visual stock` と `PEXELS_API_KEY` が必要です。
+- `oma-slide` がフレームをエクスポートするのは、`script.json` 内の `visual.ref` が既存のデッキディレクトリのパスを指しているシーンだけです。デッキ自体は生成しないため、あらかじめ `oma-slide` でデッキを作成してください。最初にエクスポートされたフレームがそのシーンの映像になるため、スライドを使う各シーンには専用の単一スライドデッキを用意してください。それ以外のシーンには `oma-image` の静止画が使われるため、1 本の動画にスライドと静止画を混在させることができます。
 - プレースホルダーは、そのシーンのフォールバックパスとして `warnings` に記録されます。
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` は、実行を [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) に渡します。この場合は `oma video generate` が MP4 までレンダーするため、コンポジションを書く必要はありません。動画には、各シーンのナレーションが流れている間、そのシーンの画像またはクリップが字幕と BGM 付きで表示されます。画像のないシーンは無地のカードになり、ナレーションのないシーンは省かれ、画面上のテキストは描画されません。
+
+録音したナレーションがない場合（`--voice none`）は、Microsoft Edge の無料音声がスクリプトの言語で読み上げるため、ナレーションのテキストが Microsoft に送信されます。画像のあるシーンが 1 つもなく、`PEXELS_API_KEY` が設定されている場合、MoneyPrinterTurbo は Pexels のクリップを探します。
 
 ### デモのキャプチャーとマスキング
 
@@ -207,7 +213,7 @@ oma video doctor
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | 症状 | 原因／修正 |
 |---------|-------------|
 | MP4 が生成されない | コンポジター、コンポジション、ツールチェーンのチェックが失敗しました。`oma video doctor`、次に `oma video compose <runDir>` を実行し、報告されたコンポジションを直してから `oma video render <runDir>` を再実行します。 |
-| ナレーションが無音（`source: estimated`） | `--voice` のデフォルトが `none` であるか、どの音声バックエンドにも接続できません。選択したバックエンドのプロファイル（Voicebox アプリのプロファイル、または `voice.backend: voicestudio` か `auto` での VoiceStudio プロファイル ID）を `--voice <profile>` で渡してそのアプリを起動するか、推定タイミングを受け入れます。 |
+| ナレーションが無音（`source: estimated`） | `--voice` のデフォルトが `none` であるか、どの音声バックエンドにも接続できないか、バックエンドがテキストを読み上げられませんでした。理由は `manifest.json` の `warnings` に記録されます。選択したバックエンドのプロファイル（Voicebox アプリのプロファイル、または `voice.backend: voicestudio` か `auto` での VoiceStudio プロファイル ID）を `--voice <profile>` で渡してそのアプリを起動するか、推定タイミングを受け入れます。 |
 | demo の実行が録画の手順を表示して終了コード 3 で終了する | `--capture` ファイルが指定されていません（`--source web` の場合も同様）。oma は画面を録画しません。Cap、QuickTime、OBS で操作を録画してプロジェクト内に保存し、`--capture ./walkthrough.mp4` を付けて再実行します。 |
 | `--capture` が拒否される（終了コード 4） | ファイルが存在しない、プロジェクトディレクトリの外にある、または `.mp4` / `.mov` / `.webm` / `.mkv` ではありません。録画をプロジェクト内（例: `./captures/demo.mp4`）にコピーします。 |
 | コストの上限で実行が停止する（終了コード 1） | 実行中の推定額が `--max-usd` に達しました。`-y` を付けるか、より大きい `--max-usd` で再実行します。 |

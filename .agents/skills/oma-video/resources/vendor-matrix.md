@@ -9,14 +9,14 @@ chain falls through to a key-free default.
 
 ## Capabilities -> providers
 
-| Capability | order (config) | real (key/resource) | key-free fallback | not wired |
-|------------|----------------|---------------------|-------------------|--------|
-| script | `[agent-script]` | agent-authored script (agent-as-key) | — | — |
-| voice | `[oma-voice]` | Voicebox MCP or VoiceStudio REST TTS + STT timing (`voice.backend`) | estimated timing (no wav) | — |
-| visual | by `--visual` and mode (see Visual chain) | oma-slide frame · Pexels stock | static oma-image stills, else a placeholder | — |
-| caption | `[oma-captions]` | oma-translation for non-source locale | source-locale text from timing | oma-translation call |
-| capture | Cap / guided capture | Human-recorded video ingestion | guided protocol + `--capture <path>` | — |
-| compositor | `[hyperframes, mpt]` | HyperFrames live render (wired, default) · MPT custom-script | none: missing toolchain, failed render, or invalid output fails with diagnostics | — |
+| Capability | order (config) | real (key/resource) | key-free fallback |
+|------------|----------------|---------------------|-------------------|
+| script | `[agent-script]` | agent-authored script (agent-as-key) | — |
+| voice | `[oma-voice]` | Voicebox or VoiceStudio (`voice.backend`): speech and the times of its words | estimated timing (no wav) |
+| visual | by `--visual` and mode (see Visual chain) | oma-slide frame · Pexels stock | static oma-image stills, else a placeholder |
+| caption | `[oma-captions]` | the text of `script.json` at the times of `timing.json` | — |
+| capture | Cap / guided capture | Human-recorded video ingestion | guided protocol + `--capture <path>` |
+| compositor | `[hyperframes, mpt]` | HyperFrames live render (default) · MoneyPrinterTurbo | none: missing toolchain, failed render, or invalid output fails with diagnostics |
 
 ## Visual chain
 
@@ -31,69 +31,53 @@ chain falls through to a key-free default.
 | `stock` | any | `[pexels, oma-image]` |
 
 - The chain advances only past a provider that is unavailable or throws.
-  oma-image and oma-slide are always available and write a placeholder instead
-  of throwing, so nothing listed after them is reached.
+  oma-image is always available and writes a placeholder instead of throwing,
+  so nothing listed after it is reached.
 - With the default `providers.visual.order`, oma-image therefore takes every
   scene: Pexels needs `--visual stock` plus `PEXELS_API_KEY`.
-- oma-slide exports a frame only for a scene whose `visual.ref` is an existing
-  deck directory (`script-schema.md`); it does not generate a deck. Every other
-  scene it handles gets a placeholder, which includes each explainer scene
-  without a deck under `--visual auto`. Build the decks with `oma-slide` first,
-  or pass `--visual generate` for oma-image stills.
+- Each scene picks its own provider, so one video can mix slides and stills:
+  with oma-slide in the order, a scene whose `visual.ref` names an existing
+  deck directory (`script-schema.md`) gets its frame from oma-slide, every
+  other scene comes from oma-image. Build the decks with `oma-slide` first.
 - A placeholder is recorded in `warnings` as a fallback path for that scene.
-
-## Tier model
-
-| Tier | Surface | Providers | Notes |
-|:---:|---------|-----------|-------|
-| 1 | CLI-first (subprocess) | HyperFrames, MPT, oma-image, oma-slide, oma-voice (REST) | deterministic; preferred whenever a CLI can drive the work |
-| 2 | MCP | Voicebox MCP | localhost MCP |
-| 3 | Guided (human) | Cap / human-recorded video | `demo` capture is performed by a human |
 
 ## oma-voice (VoiceProvider + timing)
 
-| Field | Value |
-|-------|-------|
-| Surface | Voicebox MCP (Streamable HTTP) at `127.0.0.1:17493/mcp`; REST on the same port |
-| Synthesize | MCP `voicebox_speak{text, profile, language}` -> `generation_id` (REST `POST /speak` fallback) |
-| Retrieve wav | REST `GET /audio/{generation_id}` (MCP has no save-to-disk) |
-| Timing (real) | MCP `voicebox_transcribe{audio_path}` on the wav -> `source: voicebox-stt` (REST `POST /transcribe` fallback) |
-| Timing (fallback) | `estimated` (no wav written, `audio` field empty); a whisper.cpp hop is reserved but not wired |
-| Side effect | Narration plays on the speakers during synthesis |
-
-### VoiceStudio backend
-
-`voice.backend` in oma-config selects the speech
-backend behind the same `oma-voice` provider: `auto` (default) uses Voicebox
+The voice is `--voice`, else `video.default_voice` (`none`: a silent video).
+`voice.backend` in oma-config picks the app: `auto` (default) uses Voicebox
 when healthy, otherwise VoiceStudio; `voicebox` and `voicestudio` never fall
-through. Any live failure degrades to estimated timing with a warning.
+through.
 
-| Field | Value |
-|-------|-------|
-| Surface | VoiceStudio REST at `OMA_VOICESTUDIO_URL` / `VOICESTUDIO_URL` (default `127.0.0.1:3900`) |
-| Synthesize | `POST /v1/audio/speech{model: tts-1, voice: <profile id>, input, response_format: wav}`; a non-WAV body is rejected |
-| Timing (real) | `POST /v1/audio/transcriptions` (`verbose_json`, word + segment timestamps) -> `source: voicestudio-stt`; a failed transcription keeps the wav with estimated segments |
-| Auth | none on loopback; `OMNIVOICE_API_KEY` bearer only to a loopback or HTTPS backend |
-| Side effect | none on the speakers; first use of an engine may download its model inside the backend |
-| Doctor | `oma video doctor` reports `voicestudio` as an optional check |
+| Field | Voicebox | VoiceStudio |
+|-------|----------|-------------|
+| Address | `OMA_VOICEBOX_URL` (default `127.0.0.1:17493`) | `OMA_VOICESTUDIO_URL` / `VOICESTUDIO_URL` (default `127.0.0.1:3900`) |
+| Voice | name or id of a saved profile | id of a saved profile |
+| Speech | `POST /generate/stream` | `POST /v1/audio/speech` |
+| Timing | `POST /v1/audio/transcriptions` -> `source: voicebox-stt` | the same route -> `source: voicestudio-stt` |
+| Missing model | refused until the user downloads it in the app | the first use of an engine may download it |
+| Auth | none | none on loopback; `OMNIVOICE_API_KEY` bearer only to a loopback or HTTPS backend |
+
+Nothing plays on the speakers. When speech fails, `timing.json` has `source:
+estimated` and an empty `audio`; when only its transcript fails, the wav stays
+and the caption times are estimated. `warnings` names the reason.
 
 ## oma-image (VisualProvider: generate) — default key-free visual
 
 | Field | Value |
 |-------|-------|
-| Transport | `oma image generate "<prompt>" --vendor auto --size <16-multiple> --output json --output-dir <runDir>/visuals` |
+| Transport | `oma image generate "<prompt>" --size <16-multiple> --output json --output-dir <runDir>/visuals`; the vendor is `image.default_vendor` |
 | Aspect -> size | snapped to nearest 16-multiple: 9:16 -> 1088×1920, 16:9 -> 1920×1088, 1:1 -> 1088×1088 |
 | Crop | HyperFrames crops the still to the exact frame; the still stays static |
-| Cost | free defaults (pollinations / antigravity); codex per-image per oma-image config |
+| Cost | that of the vendor (`oma-image`); the estimate of a video counts it as `$0` |
 
 ## oma-slide (VisualProvider: slide, explainer) — key-free
 
 | Field | Value |
 |-------|-------|
 | Input | `scenes[].visual.ref` = path of an existing deck directory, authored beforehand with `oma-slide`; the provider never generates a deck |
-| Transport | `oma slide export png --workspace <visual.ref> --output-dir <runDir>/visuals/slides`; the first exported frame becomes the scene visual, so give each slide scene its own single-slide deck |
+| Transport | `oma slide export png --workspace <visual.ref> --output-dir <runDir>/visuals/slides/<scene>`; the first exported frame becomes the scene visual, so give each slide scene its own single-slide deck |
 | Requires | a Chrome/Chromium executable for the headless export |
-| Fallback | no `visual.ref`, a missing directory, no browser, or a failed export -> placeholder (the chain does not continue to oma-image) |
+| Fallback | no `visual.ref`, a missing directory, no browser, or a failed export -> oma-image |
 | Use | explainer structure and code frames |
 
 ## Pexels (VisualProvider: stock) — paid, opt-in
@@ -102,9 +86,10 @@ through. Any live failure degrades to estimated timing with a warning.
 |-------|-------|
 | Auth | `PEXELS_API_KEY` env var |
 | Enabled | the key is present and Pexels leads the chain (`--visual stock`) |
+| Choice | the first search result for `visual.prompt`, in the size that fills the frame. Nobody has seen it: look at a frame of each clip before you finish (`checklist.md`) |
 | Fallback | absent key -> skip; chain falls to static oma-image stills. A query or download miss writes a placeholder |
 
-## Cap (CaptureProvider, demo) — Tier 3 guided
+## Cap (CaptureProvider, demo) — guided
 
 | Field | Value |
 |-------|-------|
@@ -112,7 +97,7 @@ through. Any live failure degrades to estimated timing with a warning.
 | Fallback | guided protocol: instruct the human to record, then pass `--capture <path>` |
 | Path safety | `--capture` is absolutized, `$PWD`-guarded, existence + format validated |
 
-## Compositor: HyperFrames (default) / MPT (alt)
+## Compositor: HyperFrames (default)
 
 | Field | Value |
 |-------|-------|
@@ -120,7 +105,16 @@ through. Any live failure degrades to estimated timing with a warning.
 | Requires | Node + Chrome Headless Shell + FFmpeg (bootstrapped once via `oma video doctor --install`) |
 | Failure | Missing toolchain, render error, missing video stream, or non-positive duration fails with diagnostics. `OMA_VIDEO_MOCK=1` may write a deterministic placeholder only for tests. |
 | Determinism | Saved render spec, local assets, authored HTML, seed, recorded CLI version, and embedded font. Byte identity across different browser/OS versions is not guaranteed. |
-| MPT alt | inject the agent-written script (custom-script mode); keys env-only + log masking; `--compositor mpt` |
+
+## Compositor: MoneyPrinterTurbo (`--compositor mpt`)
+
+| Field | Value |
+|-------|-------|
+| Real | `generate` renders the MP4 itself; there is no composition to author |
+| Requires | `oma video doctor --install-mpt` (the version that oma uses, with its venv) + FFmpeg |
+| Picture | the picture or clip of each scene while its narration is heard, a plain card for a scene without one; captions, but no `onScreenText`. A scene without narration is left out |
+| Sound | the recorded narration and the music of the run. Without a recorded narration, a free Microsoft Edge voice speaks in the script's `locale`, and the text goes to Microsoft |
+| Pexels | only when no scene has a picture and `PEXELS_API_KEY` is set: clips found by `visual.prompt` |
 
 ## Error Classification
 

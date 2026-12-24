@@ -105,12 +105,12 @@ async function checkHealth(
   }
 }
 
-/** The REST endpoint that backs the oma-voice MCP server. */
+/** The `voice.backend` that `auto` tries first. */
 export const checkVoicebox = (): Promise<ReadinessCheck> =>
   checkHealth(
     "voicebox",
     VOICEBOX_BASE_URL,
-    "Start the Voicebox MCP server (oma-voice) on 127.0.0.1:17493; narration falls back to estimated timing.",
+    "Open the Voicebox app (https://github.com/jamiepine/voicebox/releases), or set OMA_VOICEBOX_URL to its backend. Without Voicebox or VoiceStudio, videos have no narration.",
   );
 
 /** The other `voice.backend`; `auto` uses it only when Voicebox is down. */
@@ -223,12 +223,12 @@ export function checkMptProject(): ReadinessCheck {
     ? "not found"
     : installed
       ? `ready (${dir})`
-      : `cloned, venv missing (${dir})`;
+      : `no venv, or another version than oma uses (${dir})`;
   return check(
     "mpt-project",
     Boolean(dir) && installed,
     detail,
-    "Run `oma video doctor --install-mpt` (clone + venv + deps, one-time), or set OMA_VIDEO_MPT_DIR.",
+    "Run `oma video doctor --install-mpt` (fetches the version oma uses, with its venv), or set OMA_VIDEO_MPT_DIR.",
   );
 }
 

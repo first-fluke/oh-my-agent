@@ -84,7 +84,7 @@ export async function runVideoDoctor({
 
   // Opt-in, one-time install of the vendored Strudel BGM renderer's deps.
   // Explicit by design: `@strudel/*` is AGPL-3.0-or-later, so it is never
-  // installed implicitly and never bundled with the MIT-licensed CLI.
+  // installed implicitly and never bundled with the CLI (MITNC-1.0).
   if (opts.installStrudel === true) {
     const result = await installStrudelProject();
     if (formatMode !== "json") {

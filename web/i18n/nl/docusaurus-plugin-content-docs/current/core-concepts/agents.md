@@ -855,7 +855,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 **Kernregels:**
 - Routeer werk aan bestaande clips naar de referentie voor mediaverwerking vóór de keuze van creatiemodus of provider; deze operaties gebruiken geïnstalleerde tools, geen nieuwe generatiemodus van de CLI
 - Providerconfiguratie is optioneel voor ondersteunde asset-fallbacks. De stockprovider (Pexels) wordt alleen bereikt met `--visual stock` en de bijbehorende env-key; anders zijn visuals sleutelvrije `oma-image`-stills. Een compositorfout wordt nooit vervangen door een fallbackvideo
-- Een `oma-slide`-frame wordt alleen gebruikt voor een scène waarvan `visual.ref` een bestaande deckmap is; de provider genereert geen deck, en een slidescène zonder deck rendert een placeholder
+- Een `oma-slide`-frame wordt alleen gebruikt voor een scène waarvan `visual.ref` een bestaande deckmap is; de provider genereert geen deck, en een scène zonder deck krijgt een `oma-image`-still
 - Creatie gebruikt de kostengate bij ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` voor al geautoriseerd betaald werk) en limieten van 180s duur / 40 scènes; deze instellingen staan onder `video:` in `.agents/oma-config.yaml`
 - Renderinputs staan in `render-spec.json`, assets, seed en ingesloten Pretendard; `OMA_VIDEO_MOCK=1` is een testharnas voor golden fixtures, geen gebruikersdeliverable
 - Een demo-opname wordt door een mens gemaakt; `--source web --url` levert context en start geen opname en automatiseert geen login. Maskeer URL-tokens in logs/manifest

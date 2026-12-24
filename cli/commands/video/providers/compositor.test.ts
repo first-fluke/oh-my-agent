@@ -46,6 +46,11 @@ const SPEC: RenderSpec = {
   seed: 1,
 };
 
+function fixture(name: string) {
+  const file = new URL(`../__fixtures__/${name}`, import.meta.url);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
 describe("VideoCompositor", () => {
   let tmp: string;
   let previousCwd: string;
@@ -174,23 +179,15 @@ describe("VideoCompositor", () => {
     const ffmpeg = (await binaryAvailable("ffmpeg", ["-version"])).ok;
     const project = getMptProjectStatus();
     const mptSpec: RenderSpec = { ...SPEC, compositor: "mpt" };
-    // The MPT driver reads narration from the run dir's script.json; provide a
-    // minimal one so the real branch has a non-empty script.
-    writeFileSync(
-      path.join(tmp, "script.json"),
-      JSON.stringify({
-        scenes: [
-          { narration: "Ocean waves at dusk." },
-          { narration: "A calm horizon meets the sea." },
-        ],
-      }),
-      "utf8",
-    );
-    writeFileSync(
-      path.join(tmp, "render-spec.json"),
-      JSON.stringify(mptSpec),
-      "utf8",
-    );
+    // The run has no recorded narration, so MPT speaks the script itself.
+    const run = {
+      "script.json": fixture("script.valid.json"),
+      "timing.json": { ...fixture("timing.valid.json"), audio: "" },
+      "render-spec.json": mptSpec,
+    };
+    for (const [name, content] of Object.entries(run)) {
+      writeFileSync(path.join(tmp, name), JSON.stringify(content), "utf8");
+    }
     const artifact = await new VideoCompositor("mpt").render(mptSpec);
 
     if (!(ffmpeg && project.installed)) return;

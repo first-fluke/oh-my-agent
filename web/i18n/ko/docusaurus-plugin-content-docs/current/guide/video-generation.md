@@ -1,7 +1,7 @@
 ---
 title: "가이드: 영상 생성"
 sidebar_label: 영상 생성
-description: oh-my-agent 영상 생성 완전 가이드입니다. 키가 선택 사항인 3단계 라우터가 스크립트, 내레이션, 비주얼, 자막, 관리되는 HyperFrames 컴포지터를 조합해 숏폼·설명·데모 모드에서 재현 가능한 실행 디렉토리를 만듭니다.
+description: oh-my-agent 영상 생성 완전 가이드입니다. 키가 선택 사항인 라우터가 스크립트, 내레이션, 비주얼, 자막, 관리되는 HyperFrames 컴포지터를 조합해 숏폼·설명·데모 모드에서 재현 가능한 실행 디렉토리를 만듭니다.
 ---
 
 # 영상 생성
@@ -135,7 +135,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. 비주얼 프로바이더 순서를 선택합니다. [비주얼 체인](#visual-chain)을 참고하세요. |
 | `--voice <profile>` | 내레이션 음성, 또는 `none`(기본값입니다. 생략하면 자막 타이밍을 추정해 무음으로 렌더링합니다). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano`, 또는 `none`. |
-| `--compositor <c>` | `hyperframes`(기본값) \| `mpt`. |
+| `--compositor <c>` | `hyperframes`(기본값) \| `mpt`([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | 데모 모드용 사용자 녹화: `.mp4`, `.mov`, `.webm`, `.mkv`이며 프로젝트 안에 저장되어 있어야 합니다. |
 | `--source <k>` | 데모 캡처 소스: `file` 또는 `web`(기본값: `file`). |
 | `--url <url>` | `--source web`의 컨텍스트 URL로, `manifest.json`에 마스킹되어 저장됩니다. `--source web`에서는 필수이며, 캡처를 시작하지 않고 `--capture`를 대체하지도 않습니다. |
@@ -164,7 +164,7 @@ oma video provider list         # provider availability + key/fallback status
 | 스크립트 | `--script <path>`로 전달한 에이전트 작성 `script.json`(`/video` 워크플로우가 작성) | 브리프 텍스트로 만드는 결정론적 3장면 스켈레톤 |
 | 음성 | `--voice <profile>`과 함께 `oma-voice`(Voicebox 또는 VoiceStudio, 로컬; `voice.backend`로 선택) | 추정 타이밍의 무음 영상(`--voice none`, 기본값) |
 | 비주얼 | 기본은 `oma-image` 스틸. `visual.ref`가 기존 덱 디렉토리인 장면에는 `oma-slide` 프레임. `PEXELS_API_KEY`가 설정된 상태에서 `--visual stock`을 쓰면 Pexels 스톡 클립 | 플레이스홀더 에셋 |
-| 자막 | 스크립트 언어로 `timing.json`에 맞춰 정렬한 `.srt`와 `.vtt` | 동일. `--locale`로의 번역은 아직 연결되지 않음 |
+| 자막 | `script.json`의 언어로 `timing.json`에 맞춰 정렬한 `.srt`와 `.vtt`. 번역은 하지 않음 | 동일 |
 | 음악 | `oma video doctor --install-strudel` 이후 Strudel 배경 음악 | 음악 트랙 없음 |
 | 캡처 | `--capture <file>`로 전달한 사용자 녹화 | 없음. `--capture`가 없으면 데모 모드는 녹화 안내를 출력하고 종료 코드 3으로 끝남 |
 | 컴포지터 | HyperFrames(관리형) 또는 MoneyPrinterTurbo | 컴포지터 폴백 없음. 진단과 함께 실행이 실패합니다 |
@@ -181,9 +181,15 @@ oma video provider list         # provider availability + key/fallback status
 | `slide` | 모든 모드 | `oma-slide`, `oma-image` |
 | `stock` | 모든 모드 | `pexels`, `oma-image` |
 
-- 체인은 사용할 수 없거나 예외를 던지는 프로바이더만 건너뛰고 다음으로 넘어갑니다. `oma-image`와 `oma-slide`는 항상 사용할 수 있고 예외를 던지는 대신 플레이스홀더를 쓰므로, 그 뒤에 나열된 프로바이더에는 도달하지 않습니다. 따라서 기본 순서에서는 `oma-image`가 모든 장면을 맡습니다. Pexels에는 `--visual stock`과 `PEXELS_API_KEY`가 필요합니다.
-- `oma-slide`는 `script.json`의 `visual.ref`가 기존 덱 디렉토리의 경로인 장면에 대해서만 프레임을 내보내며, 덱을 생성하지는 않습니다. 내보낸 첫 프레임이 장면 비주얼이 되므로 슬라이드 장면마다 슬라이드가 하나뿐인 전용 덱을 지정하세요. `oma-slide`가 처리하는 나머지 장면은 모두 플레이스홀더를 받으며, `--visual auto`에서 덱이 없는 explainer 장면도 여기에 해당합니다. 먼저 `oma-slide`로 덱을 만들거나, `oma-image` 스틸을 쓰려면 `--visual generate`를 전달하세요.
+- 체인은 사용할 수 없거나 예외를 던지는 프로바이더만 건너뛰고 다음으로 넘어갑니다. `oma-image`는 항상 사용할 수 있고 예외를 던지는 대신 플레이스홀더를 쓰므로, 그 뒤에 나열된 프로바이더에는 도달하지 않습니다. 따라서 기본 순서에서는 `oma-image`가 모든 장면을 맡습니다. Pexels에는 `--visual stock`과 `PEXELS_API_KEY`가 필요합니다.
+- `oma-slide`는 `script.json`의 `visual.ref`가 기존 덱 디렉토리의 경로인 장면에 대해서만 프레임을 내보냅니다. 덱을 생성하지는 않으므로 먼저 `oma-slide`로 덱을 만드세요. 내보낸 첫 프레임이 장면 비주얼이 되므로 슬라이드 장면마다 슬라이드가 하나뿐인 전용 덱을 지정하세요. 나머지 장면에는 `oma-image` 스틸이 들어가므로, 한 영상에 슬라이드와 스틸을 섞을 수 있습니다.
 - 플레이스홀더는 해당 장면의 폴백 경로로 `warnings`에 기록됩니다.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt`는 실행을 [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)에 맡깁니다. 이때는 `oma video generate`가 MP4까지 렌더링하므로 작성할 컴포지션이 없습니다. 영상은 각 장면의 내레이션이 들리는 동안 그 장면의 그림이나 클립을 자막, 배경 음악과 함께 보여 줍니다. 그림이 없는 장면은 단색 카드가 되고, 내레이션이 없는 장면은 빠지며, 화면 텍스트는 그리지 않습니다.
+
+녹음한 내레이션이 없으면(`--voice none`) Microsoft Edge의 무료 음성이 스크립트의 언어로 읽습니다. 이때 내레이션 텍스트가 Microsoft로 전송됩니다. 그림이 있는 장면이 하나도 없고 `PEXELS_API_KEY`가 설정되어 있으면 MoneyPrinterTurbo가 Pexels에서 클립을 찾습니다.
 
 ### 데모 캡처와 마스킹
 
@@ -208,7 +214,7 @@ oma video doctor
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -243,7 +249,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | 증상 | 원인과 해결 |
 |---------|-------------|
 | MP4가 생성되지 않음 | 컴포지터, 컴포지션, 또는 툴체인 확인이 실패했습니다. `oma video doctor`를 실행한 뒤 `oma video compose <runDir>`를 실행하고, 보고된 컴포지션 문제를 수정한 다음 `oma video render <runDir>`를 다시 실행합니다. |
-| 내레이션이 무음(`source: estimated`) | `--voice`의 기본값이 `none`이거나 접근 가능한 음성 백엔드가 없습니다. 선택한 백엔드의 프로필(Voicebox 앱의 프로필, 또는 `voice.backend`가 `voicestudio`나 `auto`일 때 VoiceStudio 프로필 ID)로 `--voice <profile>`을 전달하고 해당 앱을 켜거나, 추정 타이밍을 그대로 받아들이세요. |
+| 내레이션이 무음(`source: estimated`) | `--voice`의 기본값이 `none`이거나, 접근 가능한 음성 백엔드가 없거나, 백엔드가 텍스트를 읽지 못했습니다. 이유는 `manifest.json`의 `warnings`에 남습니다. 선택한 백엔드의 프로필(Voicebox 앱의 프로필, 또는 `voice.backend`가 `voicestudio`나 `auto`일 때 VoiceStudio 프로필 ID)로 `--voice <profile>`을 전달하고 해당 앱을 켜거나, 추정 타이밍을 그대로 받아들이세요. |
 | 데모 실행이 녹화 안내와 함께 종료 코드 3으로 끝남 | `--capture` 파일을 전달하지 않았습니다(`--source web`에서도 마찬가지). oma는 화면을 녹화하지 않습니다. Cap, QuickTime, OBS로 흐름을 녹화해 프로젝트 안에 저장한 뒤 `--capture ./walkthrough.mp4`로 다시 실행하세요. |
 | `--capture`가 거부됨(종료 코드 4) | 파일이 없거나, 프로젝트 디렉토리 밖에 있거나, `.mp4` / `.mov` / `.webm` / `.mkv`가 아닙니다. 녹화를 프로젝트 안(예: `./captures/demo.mp4`)으로 복사하세요. |
 | 비용 상한에서 실행이 멈춤(종료 코드 1) | 누적 추정치가 `--max-usd`에 도달했습니다. `-y` 또는 더 높은 `--max-usd`로 다시 실행하세요. |

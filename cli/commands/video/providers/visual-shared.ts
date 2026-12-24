@@ -3,7 +3,11 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { VisualOpts } from "../providers.js";
-import type { Scene, VisualAsset } from "../types.js";
+import {
+  type Scene,
+  snapAspectToImageSize,
+  type VisualAsset,
+} from "../types.js";
 
 const VISUALS_DIR = "visuals";
 
@@ -19,12 +23,12 @@ export function sanitizeSceneId(id: string): string {
 
 /**
  * Write a deterministic placeholder asset for a scene. Pure function of the
- * scene id + provider id + seed (no clock, no randomness), so the bytes are
- * identical on replay. Returned path is run-dir-relative.
+ * scene, provider id, seed and aspect (no clock, no randomness), so the bytes
+ * are identical on replay. Returned path is run-dir-relative.
  */
 export async function writePlaceholder(
   scene: Scene,
-  opts: Pick<VisualOpts, "runDir" | "seed">,
+  opts: Pick<VisualOpts, "runDir" | "seed" | "aspect">,
   providerId: string,
 ): Promise<VisualAsset> {
   await mkdir(path.join(opts.runDir, VISUALS_DIR), { recursive: true });
@@ -32,7 +36,7 @@ export async function writePlaceholder(
   const rel = path.join(VISUALS_DIR, `${safeId}-placeholder.svg`);
   await writeFile(
     path.join(opts.runDir, rel),
-    placeholderSvg(scene, opts.seed),
+    placeholderSvg(scene, opts),
     "utf8",
   );
   return {
@@ -70,15 +74,19 @@ export async function ingestVisual(
   };
 }
 
-function placeholderSvg(scene: Scene, seed: number): string {
-  // A fixed, deterministic SVG card. Hyperframes can render SVG/raster alike; the
-  // exact bytes here are what the determinism harness pins.
+function placeholderSvg(
+  scene: Scene,
+  { seed, aspect }: Pick<VisualOpts, "seed" | "aspect">,
+): string {
+  // A deterministic SVG card in the shape of the video. Hyperframes can render
+  // SVG/raster alike; the exact bytes here are what the determinism harness pins.
+  const { width, height } = snapAspectToImageSize(aspect);
   const label = scene.onScreenText[0] ?? scene.id;
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1088" height="1920" viewBox="0 0 1088 1920">',
-    '<rect width="1088" height="1920" fill="#0f1117"/>',
-    `<text x="544" y="960" fill="#e6e8ee" font-family="sans-serif" font-size="64" text-anchor="middle">${escapeXml(label)}</text>`,
-    `<text x="544" y="1040" fill="#5b6170" font-family="sans-serif" font-size="28" text-anchor="middle">seed ${seed}</text>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect width="${width}" height="${height}" fill="#0f1117"/>`,
+    `<text x="${width / 2}" y="${height / 2}" fill="#e6e8ee" font-family="sans-serif" font-size="64" text-anchor="middle">${escapeXml(label)}</text>`,
+    `<text x="${width / 2}" y="${height / 2 + 80}" fill="#5b6170" font-family="sans-serif" font-size="28" text-anchor="middle">seed ${seed}</text>`,
     "</svg>",
     "",
   ].join("\n");

@@ -1,10 +1,19 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { silentWav } from "./__fixtures__/silent-wav.js";
 import { loadVideoConfig } from "./config.js";
 import { VideoOrchestrator } from "./orchestrator.js";
+import { buildSkeletonScript } from "./providers/script.js";
+import { VoiceboxVoiceProvider } from "./providers/voice.js";
 import { defaultVideoRegistry } from "./registry.js";
 import {
   ManifestSchema,
@@ -155,6 +164,89 @@ describe("VideoOrchestrator", () => {
     ) as { source: string; audio: string };
     expect(timing.source).toBe("estimated");
     expect(timing.audio).toBe("");
+  });
+
+  /** A dry run of a Korean script with 30 s of scenes, spoken by `voice`. */
+  async function runKoreanScript(
+    voice: VoiceboxVoiceProvider,
+    opts: Record<string, unknown> = {},
+  ) {
+    const config = await loadVideoConfig(tmp);
+    const script = buildSkeletonScript(
+      {
+        text: "제주 커피",
+        mode: "shorts",
+        aspect: "9:16",
+        locale: "ko",
+        seed: 1,
+      },
+      { maxScenes: 3 },
+    );
+    const registry = defaultVideoRegistry(config, {
+      cwd: tmp,
+      scriptInjector: () => script,
+    }).register("voice", voice);
+    return new VideoOrchestrator(config, registry).generate({
+      brief: "jeju coffee",
+      opts: { dryRun: true, ...opts },
+      cwd: tmp,
+    });
+  }
+
+  it("speaks the language of the script and says why there is no audio", async () => {
+    const voice = new VoiceboxVoiceProvider();
+    const synthesize = vi.spyOn(voice, "synthesize");
+
+    const result = await runKoreanScript(voice, { locale: "en" });
+
+    expect(result.exitCode).toBe(0);
+    expect(synthesize.mock.calls.map(([, opts]) => opts.locale)).toEqual([
+      "ko",
+    ]);
+    expect(result.warnings).toContain(
+      "voice provider oma-voice used fallback path: estimated timing, no audio (source: estimated): no voice is set (--voice, or video.default_voice)",
+    );
+    // Nothing translates the text, so --locale alone changes no word of it.
+    expect(result.warnings.join("\n")).toContain(
+      "narration and captions are in ko, the language of script.json, not in en",
+    );
+  });
+
+  it("makes the scenes in the aspect of the script, like the video", async () => {
+    const voice = new VoiceboxVoiceProvider();
+
+    const result = await runKoreanScript(voice, { aspect: "16:9" });
+
+    const card = path.join("visuals", "scene-01-placeholder.svg");
+    expect(
+      readFileSync(path.join(result.runDir ?? "", card), "utf8"),
+    ).toContain('width="1088" height="1920"');
+  });
+
+  it("warns when the narration is longer than the scenes", async () => {
+    const voice = new VoiceboxVoiceProvider();
+    vi.spyOn(voice, "synthesize").mockImplementation(async (_, { runDir }) => {
+      const audio = path.join("audio", "narration-01.wav");
+      mkdirSync(path.join(runDir, "audio"));
+      writeFileSync(path.join(runDir, audio), silentWav(1));
+      return {
+        audio: { path: audio },
+        timing: {
+          schemaVersion: "1.0",
+          audio,
+          totalSec: 45,
+          segments: [],
+          source: "voicebox-stt",
+        },
+      };
+    });
+
+    const result = await runKoreanScript(voice);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.warnings.join("\n")).toContain(
+      "the narration lasts 45.0 s but the scenes only 30 s",
+    );
   });
 
   it("writes captions.srt and captions.vtt key-free", async () => {

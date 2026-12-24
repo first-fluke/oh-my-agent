@@ -1,7 +1,7 @@
 ---
 title: "指南：视频生成"
 sidebar_label: 视频生成
-description: oh-my-agent 视频生成完整指南，介绍一个无需密钥即可使用的三层路由器。它会在可复现的运行目录中组合脚本、旁白、视觉素材、字幕和受管的 HyperFrames 合成器，支持 shorts、explainer 和 demo 模式。
+description: oh-my-agent 视频生成完整指南，介绍一个无需密钥即可使用的路由器。它会在可复现的运行目录中组合脚本、旁白、视觉素材、字幕和受管的 HyperFrames 合成器，支持 shorts、explainer 和 demo 模式。
 ---
 
 # 视频生成
@@ -133,7 +133,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`。选择视觉供应商顺序，见[视觉链](#visual-chain)。 |
 | `--voice <profile>` | 旁白声音，或 `none`（默认值；省略后视频将静音，并使用估算的字幕时间）。 |
 | `--music <mode>` | `upbeat`、`calm`、`cinematic`、`lofi`、`piano` 或 `none`。 |
-| `--compositor <c>` | `hyperframes`（默认）\| `mpt`。 |
+| `--compositor <c>` | `hyperframes`（默认）\| `mpt`（[MoneyPrinterTurbo](#moneyprinterturbo)）。 |
 | `--capture <path>` | demo 模式使用的录制文件：`.mp4`、`.mov`、`.webm` 或 `.mkv`，需存放在项目内。 |
 | `--source <k>` | demo 采集源：`file` 或 `web`（默认：`file`）。 |
 | `--url <url>` | `--source web` 的上下文 URL，屏蔽后保存到 `manifest.json`。使用 `--source web` 时必填；它从不启动采集，也不能替代 `--capture`。 |
@@ -162,7 +162,7 @@ oma video provider list         # provider availability + key/fallback status
 | script | 通过 `--script <path>` 传入的智能体编写 `script.json`（由 `/video` 工作流写入） | 根据简述文本生成的确定性三场景骨架 |
 | voice | 配合 `--voice <profile>` 使用的 `oma-voice`（本地 Voicebox 或 VoiceStudio，由 `voice.backend` 选择） | 使用估算时间的静音视频（`--voice none`，默认值） |
 | visual | 默认生成 `oma-image` 静态图；当场景的 `visual.ref` 指向现有演示文稿目录时生成 `oma-slide` 帧；传入 `--visual stock` 且设置 `PEXELS_API_KEY` 时使用 Pexels 素材片段 | 占位素材 |
-| caption | 与 `timing.json` 对齐的 `.srt` 和 `.vtt`，使用脚本的语言 | 相同；尚未接入翻译到 `--locale` |
+| caption | 与 `timing.json` 对齐的 `.srt` 和 `.vtt`，使用 `script.json` 的语言；不做翻译 | 相同 |
 | music | 运行 `oma video doctor --install-strudel` 后的 Strudel 背景音乐 | 无音乐轨道 |
 | capture | 你通过 `--capture <file>` 提供的录制文件 | 无：没有 `--capture` 时，demo 模式会打印录制说明并以退出码 3 退出 |
 | compositor | HyperFrames（受管）或 MoneyPrinterTurbo | 没有合成器回退，运行会失败并给出诊断 |
@@ -179,9 +179,15 @@ oma video provider list         # provider availability + key/fallback status
 | `slide` | 任意 | `oma-slide`、`oma-image` |
 | `stock` | 任意 | `pexels`、`oma-image` |
 
-- 只有当某个供应商不可用或抛出异常时，链条才会继续向后推进。`oma-image` 和 `oma-slide` 始终可用，并且会写入占位内容而不是抛出异常，因此排在它们之后的供应商不会被触发。在默认顺序下，`oma-image` 会接管所有场景：使用 Pexels 需要传入 `--visual stock` 并配置 `PEXELS_API_KEY`。
-- 只有当 `script.json` 中场景的 `visual.ref` 是现有演示文稿目录的路径时，`oma-slide` 才会导出对应帧；它不会自动生成演示文稿。导出的第一帧将成为该场景视觉画面，因此请为每个幻灯片场景准备独立的单页演示文稿目录。它处理的其他场景都会得到占位内容，这包括在 `--visual auto` 下没有对应演示文稿的 explainer 场景。请先用 `oma-slide` 构建演示文稿，或传入 `--visual generate` 生成 `oma-image` 静态图。
+- 只有当某个供应商不可用或抛出异常时，链条才会继续向后推进。`oma-image` 始终可用，并且会写入占位内容而不是抛出异常，因此排在它之后的供应商不会被触发。在默认顺序下，`oma-image` 会接管所有场景：使用 Pexels 需要传入 `--visual stock` 并配置 `PEXELS_API_KEY`。
+- 只有当 `script.json` 中场景的 `visual.ref` 是现有演示文稿目录的路径时，`oma-slide` 才会导出对应帧；它不会自动生成演示文稿，因此请先用 `oma-slide` 构建演示文稿。导出的第一帧将成为该场景视觉画面，因此请为每个幻灯片场景准备独立的单页演示文稿目录。其他场景都会使用 `oma-image` 静态图：同一个视频可以混合幻灯片和静态图。
 - 占位内容会作为该场景的回退路径记录在 `warnings` 中。
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` 会把运行交给 [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)。此时 `oma video generate` 会直接渲染出 MP4，无需编写组合。视频会在播放每个场景的旁白时显示该场景的图片或片段，并带有字幕和背景音乐。没有图片的场景显示为纯色卡片，没有旁白的场景会被略过，屏幕文字不会绘制。
+
+没有录制旁白时（`--voice none`），会由 Microsoft Edge 的免费语音以脚本的语言朗读，因此旁白文本会发送给 Microsoft。如果所有场景都没有图片，并且设置了 `PEXELS_API_KEY`，MoneyPrinterTurbo 会去 Pexels 查找片段。
 
 ### Demo 采集与脱敏 {#demo-capture-and-masking}
 
@@ -206,7 +212,7 @@ oma video doctor
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -241,7 +247,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | 症状 | 原因或修复 |
 |---------|-------------|
 | 没有生成 MP4 | 合成器、组合或工具链检查失败。运行 `oma video doctor`，然后运行 `oma video compose <runDir>`，修复报告的组合问题，再重新运行 `oma video render <runDir>`。 |
-| 旁白无声（`source: estimated`） | `--voice` 默认为 `none`，或无法连接任何语音后端。传入所选后端的配置档 `--voice <profile>`（Voicebox 应用中的配置档，或 `voice.backend` 为 `voicestudio` 或 `auto` 时的 VoiceStudio 配置档 ID）并启动该应用，或接受估算时间。 |
+| 旁白无声（`source: estimated`） | `--voice` 默认为 `none`、无法连接任何语音后端，或后端无法朗读文本；原因记录在 `manifest.json` 的 `warnings` 中。传入所选后端的配置档 `--voice <profile>`（Voicebox 应用中的配置档，或 `voice.backend` 为 `voicestudio` 或 `auto` 时的 VoiceStudio 配置档 ID）并启动该应用，或接受估算时间。 |
 | demo 运行以退出码 3 退出并打印录制说明 | 没有提供 `--capture` 文件（使用 `--source web` 时也是如此）；oma 不录制屏幕。用 Cap、QuickTime 或 OBS 录制流程，保存到项目内，然后使用 `--capture ./walkthrough.mp4` 重新运行。 |
 | `--capture` 被拒绝（退出码 4） | 文件不存在、位于项目目录之外，或不是 `.mp4` / `.mov` / `.webm` / `.mkv`。将录制文件复制到项目内，例如 `./captures/demo.mp4`。 |
 | 运行在成本上限处停止（退出码 1） | 累计预估达到了 `--max-usd`。使用 `-y` 或更高的 `--max-usd` 重新运行。 |
