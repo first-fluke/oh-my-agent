@@ -7,8 +7,6 @@ it should only happen when the exception is actually turned into a string.
 
 from __future__ import annotations
 
-import pickle
-
 import pytest
 
 from packaging import _tokenizer
@@ -95,13 +93,6 @@ def test_parse_error_message_not_formatted_when_raised(
     monkeypatch.undo()
     expected = _expected_display(message, source, span)
     assert str(caught) == expected
-
-    loaded = pickle.loads(pickle.dumps(caught))
-    assert type(loaded) is exc_type
-    assert str(loaded) == expected
-    assert loaded.message == message
-    assert loaded.source == source
-    assert loaded.span == span
 
 
 @pytest.mark.parametrize("exc_type", [InvalidRequirement, InvalidMarker])

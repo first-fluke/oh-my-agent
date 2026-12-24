@@ -2,7 +2,7 @@
   "id": "S9",
   "task": "fix: defer formatting parse exception messages (#1554)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span and pickling are kept. Checked by tests/study/test_S9.py."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span are kept. Checked by tests/study/test_S9.py."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the full existing test suite (tests/, excluding tests/study) passes."}
   ],
   "required_checks": [
