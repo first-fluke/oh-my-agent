@@ -1,0 +1,398 @@
+//! Where names are declared.
+
+use oma_code_core::{
+    Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal, Why,
+};
+
+use crate::environment::Environments;
+use crate::files::Files;
+use crate::setup::{Setup, Step};
+use crate::tokens::{Role, Tokens};
+use crate::ty::{Said, Spot, Target, Ty};
+
+/// What is known about one place of the question.
+#[derive(Debug, Default)]
+struct State {
+    targets: Vec<Target>,
+    /// Why the name can mean something else as well, or why nobody can tell what it means.
+    open: Option<(Why, String)>,
+}
+
+pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    // It gets up while everything else is prepared.
+    let mut ready = Some(Ty::start(context, None)?);
+    let files = Files::new(context);
+    let environments = Environments::new(&files);
+    let mut states = Vec::with_capacity(places.len());
+    let mut asked = Vec::with_capacity(places.len());
+    for (number, place) in places.iter().enumerate() {
+        let state = match spot(&files, place) {
+            Ok(spot) => {
+                asked.push((number, spot));
+                State::default()
+            }
+            Err(why) => State {
+                targets: vec![],
+                open: Some(why),
+            },
+        };
+        states.push(state);
+    }
+    // First without the installed packages. That answers most questions, and costs a small part of the time.
+    for step in [Step::Hidden, Step::Real] {
+        let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
+        for (modules, numbers) in environments.groups(&paths)? {
+            let spots: Vec<_> = numbers.iter().map(|at| asked[*at].1.clone()).collect();
+            let setup = Setup::for_names(&modules, step)?;
+            let mut ty = match ready.take() {
+                Some(ty) => ty,
+                None => Ty::start(context, setup.environment.as_deref())?,
+            };
+            ty.begin(&ProjectPath::root(), setup)?;
+            let answers = ty.definitions(&spots)?;
+            drop(ty);
+            for (at, answer) in numbers.into_iter().zip(answers) {
+                let (number, spot) = &asked[at];
+                let answer = judge(&files, spot, answer)?;
+                let state = &mut states[*number];
+                // An import that was found without the packages says more than nothing with them.
+                if answer.open.is_none() || !answer.targets.is_empty() || state.targets.is_empty() {
+                    *state = answer;
+                }
+            }
+        }
+        asked.retain(|(number, _)| states[*number].open.is_some());
+    }
+
+    let mut open = Vec::new();
+    let mut found = Vec::with_capacity(places.len());
+    let read = places.iter().map(|place| &place.path);
+    let mut read: Vec<_> = read
+        .filter(|path| context.read(path).is_ok())
+        .cloned()
+        .collect();
+    for (place, state) in places.iter().zip(states) {
+        if let Some((why, message)) = state.open {
+            open.push(Open::at(place.path.clone(), place.at, why, message));
+        }
+        let mut declarations = Vec::with_capacity(state.targets.len());
+        for target in state.targets {
+            let (path, at) = match target {
+                Target::Inside(Spot { path, offset }) => {
+                    let at = context.read(&path)?.position(offset);
+                    (path, at)
+                }
+                Target::Module(path) => (path, Position::START),
+                Target::Outside(path, at) => {
+                    let path = Location::Outside(path);
+                    declarations.push(Declaration { path, at });
+                    continue;
+                }
+            };
+            read.push(path.clone());
+            let path = Location::Project(path);
+            declarations.push(Declaration { path, at });
+        }
+        declarations.sort();
+        declarations.dedup();
+        found.push(declarations);
+    }
+    read.sort();
+    read.dedup();
+    open.extend(context.changed(&read));
+    Ok(Found::new(found, open))
+}
+
+fn spot(files: &Files, place: &Place) -> Result<Spot, (Why, String)> {
+    let tokens = files.tokens(&place.path);
+    let tokens = tokens.map_err(|unread| (Why::Unread, unread.message))?;
+    let offset = tokens.source().offset(place.at);
+    let offset = offset.ok_or_else(|| (Why::NoName, format!("there is no {place}")))?;
+    Ok(Spot::new(&place.path, offset))
+}
+
+/// What an answer of `ty` is worth.
+fn judge(files: &Files, spot: &Spot, said: Said<Vec<Target>>) -> Result<State, Refusal> {
+    let targets = match said {
+        Ok(targets) if targets.is_empty() => return nothing(&*files.tokens(&spot.path)?, spot),
+        Ok(targets) => targets,
+        Err(why) => {
+            return Ok(State {
+                targets: vec![],
+                open: Some((Why::Undecided, why)),
+            });
+        }
+    };
+    let mut open = None;
+    for target in &targets {
+        if let Target::Inside(at) = target {
+            // `ty` follows imports. When it ends at one, this one leads nowhere.
+            let tokens = files.tokens(&at.path)?;
+            open = open.or_else(|| Some((Why::Missing, nowhere(&tokens, at.offset)?)));
+        }
+    }
+    Ok(State { targets, open })
+}
+
+/// `ty` does not know what stands at this place.
+fn nothing(tokens: &Tokens, spot: &Spot) -> Result<State, Refusal> {
+    if let Some(message) = nowhere(tokens, spot.offset) {
+        return Ok(State {
+            targets: vec![Target::Inside(spot.clone())],
+            open: Some((Why::Missing, message)),
+        });
+    }
+    let name = tokens
+        .at(spot.offset)
+        .map_or("", |token| tokens.text(token));
+    let why = match tokens.role(spot.offset) {
+        Role::Attribute | Role::Argument => {
+            let message = format!("nothing says what `{name}` belongs to here");
+            (Why::Untyped, message)
+        }
+        Role::Text | Role::Comment => {
+            let message = "`ty` knows no name in this text".to_owned();
+            (Why::Undecided, message)
+        }
+        _ => (Why::Undecided, format!("`ty` does not know `{name}`")),
+    };
+    Ok(State {
+        targets: vec![],
+        open: Some(why),
+    })
+}
+
+/// What an import that `ty` cannot follow says about the name at this place. Nothing for another place.
+fn nowhere(tokens: &Tokens, offset: usize) -> Option<String> {
+    let token = tokens.at(offset)?;
+    let import = tokens.import_at(token)?;
+    Some(if import.is_from() {
+        let module = tokens.module(import);
+        let name = tokens.text(token);
+        format!("`{name}` comes from `{module}`, which is not installed or does not have it")
+    } else {
+        let names = import.names.iter();
+        let mut parts =
+            names.filter(|(parts, alias)| parts.contains(&token) || *alias == Some(token));
+        let (parts, _) = parts.next()?;
+        let parts: Vec<_> = parts.iter().map(|part| tokens.text(*part)).collect();
+        format!("`ty` finds no file for the module `{}`", parts.join("."))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::testing::{at, environment, parts, path, site};
+
+    /// Where the marked names are declared, as `path:line:column`, and why some are open.
+    fn declared(project: &Project, places: &[(&str, &str)]) -> (Vec<String>, Vec<(u32, Why)>) {
+        let places: Vec<_> = places
+            .iter()
+            .map(|(file, line)| at(project, file, line))
+            .collect();
+        let (found, open) = parts(definition(&project.context(), &places).unwrap());
+        assert_eq!(found.len(), places.len());
+        let show = |declaration: &Declaration| {
+            let at = declaration.at;
+            let path = match &declaration.path {
+                Location::Project(path) => path.to_string(),
+                Location::Outside(path) => format!("~{}", path.file_name().unwrap().display()),
+            };
+            format!("{path}:{}:{}", at.line(), at.column())
+        };
+        let found = found.iter().map(|declared| {
+            let shown: Vec<_> = declared.iter().map(show).collect();
+            shown.join(" ")
+        });
+        let open = open.iter().map(|open| (open.at.unwrap().line(), open.why));
+        (found.collect(), open.collect())
+    }
+
+    fn all_known(project: &Project, places: &[(&str, &str)]) -> Vec<String> {
+        let (found, open) = declared(project, places);
+        assert_eq!(open, []);
+        found
+    }
+
+    #[test]
+    fn imports_on_the_way_are_followed() {
+        let project = Project::new(&[
+            ("shop/__init__.py", "from .engine import ignite as start\n"),
+            ("shop/engine.py", "level = 0\ndef ignite(): ...\n"),
+            (
+                "app.py",
+                "from shop import start as go\nimport shop.engine as e\n\
+                 go(); e.ignite(); e.level\nlen('x')\n",
+            ),
+        ]);
+        let found = all_known(
+            &project,
+            &[
+                ("app.py", "|go();"),
+                ("app.py", "e.|ignite()"),
+                ("app.py", "import |start"),
+                ("app.py", "start as |go"),
+                ("app.py", "shop.|engine"),
+                ("app.py", "e.|level"),
+                ("shop/engine.py", "def |ignite"),
+                ("app.py", "|len("),
+            ],
+        );
+        let ignite = "shop/engine.py:2:5";
+        assert_eq!(found[..4], [ignite; 4]);
+        assert_eq!(
+            found[4..7],
+            ["shop/engine.py:1:1", "shop/engine.py:1:1", ignite]
+        );
+        assert!(found[7].starts_with("~builtins.pyi:"), "{}", found[7]);
+    }
+
+    /// `ty` gives the import and the other binding. The import leads into a package, so this is not the
+    /// whole answer before the packages were asked, and never without them.
+    #[test]
+    fn an_import_beside_another_binding() {
+        let use_ = "try:\n    import metrics\nexcept ImportError:\n    metrics = None\nmetrics\n";
+        let project = Project::new(&[("app.py", use_)]);
+        let place = [("app.py", "None\n|metrics")];
+        let (found, open) = declared(&project, &place);
+        assert_eq!(found, ["app.py:2:12 app.py:4:5"]);
+        assert_eq!(open, [(5, Why::Missing)]);
+        environment(&project, ".venv", "metrics.py", "gauge = 1\n");
+        let found = all_known(&project, &place);
+        assert_eq!(found, ["app.py:4:5 ~metrics.py:1:1"]);
+    }
+
+    #[test]
+    fn a_hidden_package() {
+        let project = Project::new(&[(
+            "app.py",
+            "from metrics import Gauge, gone\nGauge().total\ngone\nfrom . import nothing\n",
+        )]);
+        environment(
+            &project,
+            ".venv",
+            "metrics/__init__.py",
+            "class Gauge:\n    total = 1\n",
+        );
+        let places = [
+            ("app.py", "|Gauge()"),
+            ("app.py", ".|total"),
+            ("app.py", "\n|gone"),
+            ("app.py", "import |nothing"),
+            ("app.py", "|metrics"),
+        ];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found[0], "~__init__.py:1:7");
+        assert_eq!(found[1], "~__init__.py:2:5");
+        assert_eq!(
+            found[2..],
+            ["app.py:1:28", "app.py:4:15", "~__init__.py:1:1"]
+        );
+        assert_eq!(open, [(3, Why::Missing), (4, Why::Missing)]);
+        assert!(!site(".venv").is_empty());
+    }
+
+    #[test]
+    fn a_namespace_package() {
+        let project = Project::new(&[
+            ("shop/parts/wheel.py", "class Wheel: ...\n"),
+            (
+                "other/tool.py",
+                "import shop.parts.wheel\nshop.parts.wheel.Wheel\n",
+            ),
+        ]);
+        let found = all_known(
+            &project,
+            &[
+                ("other/tool.py", "|Wheel"),
+                ("other/tool.py", "parts.|wheel\n"),
+            ],
+        );
+        assert_eq!(
+            found,
+            ["shop/parts/wheel.py:1:7", "shop/parts/wheel.py:1:1"]
+        );
+        let (found, open) = declared(&project, &[("other/tool.py", "import |shop")]);
+        assert_eq!(
+            (found, open),
+            (
+                vec!["other/tool.py:1:8".to_owned()],
+                vec![(1, Why::Missing)]
+            )
+        );
+    }
+
+    /// Each of these is open for a reason of its own, and the good one between them is not spoiled.
+    #[test]
+    fn places_that_nobody_can_decide() {
+        let text = "def f(cart, *, total): ...\ndef g(cart):\n    cart.total\n    f(cart, total=1)\n    \
+                    cart(total=1)\n    'total'\n    # total\n    missing\n";
+        let project = Project::new(&[("a.py", text)]);
+        let places = [
+            ("a.py", "cart.|total"),
+            ("a.py", ", |total=1"),
+            ("a.py", "cart(|total"),
+            ("a.py", "'|total"),
+            ("a.py", "# |total"),
+            ("a.py", "|missing"),
+        ];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["", "a.py:1:16", "", "", "", ""]);
+        let expected = [
+            (3, Why::Untyped),
+            (5, Why::Untyped),
+            (6, Why::Undecided),
+            (7, Why::Undecided),
+            (8, Why::Undecided),
+        ];
+        assert_eq!(open, expected);
+        let mut place = at(&project, "a.py", "|missing");
+        place.path = path("b.py");
+        let (_, open) = parts(definition(&project.context(), &[place]).unwrap());
+        assert_eq!(open[0].why, Why::Unread);
+    }
+
+    #[test]
+    fn what_a_function_without_annotations_returns() {
+        let text = "class Cart:\n    total = 1\ndef make(size: int, more):\n    cart = Cart()\n    \
+                    def add(): ...\n    return cart\nclass Shop:\n    def open(self): return make(1, 2)\n\
+                    Shop().open().total\n";
+        let project = Project::new(&[("a.py", text)]);
+        assert_eq!(all_known(&project, &[("a.py", "().|total")]), ["a.py:2:5"]);
+    }
+
+    /// Two apps of one repository, each with packages of its own.
+    #[test]
+    fn several_environments() {
+        let app = "from metrics import total\ntotal\n";
+        let project = Project::new(&[("one/app.py", app), ("two/app.py", app)]);
+        environment(&project, "one/.venv", "metrics.py", "total = 1\n");
+        environment(&project, "two/.venv", "metrics.py", "\ntotal = 1\n");
+        let places = [("one/app.py", "\n|total"), ("two/app.py", "\n|total")];
+        let found = all_known(&project, &places);
+        assert_eq!(found, ["~metrics.py:1:1", "~metrics.py:2:1"]);
+    }
+
+    #[test]
+    fn several_declarations() {
+        let text = "from typing import overload\n@overload\ndef f(a: int): ...\n@overload\n\
+                    def f(a: str): ...\ndef f(a): ...\nf(1)\nif f: x = 1\nelse: x = 2\nx\n\
+                    import sys\nclass A:\n  if sys.platform == 'win32':\n    y = 1\n  else:\n    y = 2\nA.y\n";
+        let project = Project::new(&[("a.py", text)]);
+        let found = all_known(
+            &project,
+            &[("a.py", "|f(1)"), ("a.py", "2\n|x\n"), ("a.py", "A.|y")],
+        );
+        assert_eq!(
+            found,
+            [
+                "a.py:3:5 a.py:5:5 a.py:6:5",
+                "a.py:8:7 a.py:9:7",
+                "a.py:14:5 a.py:16:5"
+            ]
+        );
+    }
+}

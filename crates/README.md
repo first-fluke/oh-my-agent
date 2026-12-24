@@ -164,10 +164,11 @@ cargo test --workspace
 A commit that changes Rust files formats and lints them when cargo is installed. The workflow
 `code-tool.yml` checks all of it on Linux, macOS and Windows.
 
-Tests of a language that need its compiler find it in the folder that `OMA_CODE_TOOLS` names:
+Tests of a language that need its compiler find it in the folder that `OMA_CODE_TOOLS` names. This fetches
+`tsc` and `ty` in the versions that belong to the program:
 
 ```sh
-bun oma-code-typescript/scripts/typescript.ts --compiler target/tools/tsc/lib
+python3 check/check.py tools target/tools
 OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
 ```
 
