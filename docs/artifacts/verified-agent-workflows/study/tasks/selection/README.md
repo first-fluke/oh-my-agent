@@ -3,7 +3,7 @@
 Every dispatch of the selection job is kept here, including the ones that do not count, so the difference between them can be audited. Each run directory holds only what may be published:
 
 - `manifest.public.json`: repository, slot, kind, base SHA and task statement;
-- `manifest.sealed.sha256`: the SHA-256 of the sealed manifest. The sealed file itself (fix SHAs and held-out test files) stays a workflow artifact and is never committed;
+- `manifest.sealed.sha256`: the SHA-256 of the sealed manifest. The sealed file itself (fix SHAs and held-out test files) was only a workflow artifact until all contracts were final. It was published after them, as `tasks/manifest.sealed.json` (Amendment 25);
 - `log-excerpt.txt`: the job's output lines. Candidates are listed by base SHA with pass/fail, plus per-repository counts and the seal hash. A run that failed has only its error lines.
 
 | Run | Script | Status |

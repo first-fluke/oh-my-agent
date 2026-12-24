@@ -177,7 +177,7 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 
 **Contracts are written before anyone sees the reference patch.** Two contracts are an exception: those of S2 and S6 are repaired after a look into upstream's held-out tests (Amendments 23 and 24). The tests of S9 were opened as well, but its contract is still the one that was written before. Enforcement:
 
-1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the names of the held-out test files; the held-out files follow from the fix SHA by the rule of section 4 (b) (Amendment 11). Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
+1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the names of the held-out test files; the held-out files follow from the fix SHA by the rule of section 4 (b) (Amendment 11). Until all contracts were final, only the SHA-256 of the sealed file was committed, and the file itself stayed in a CI artifact. Amendment 25 publishes it.
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
 3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11). A repaired definition needs a new `C_contracts` (Amendment 23). Since the repair of S2 and S6 it is the commit that Amendment 24 names.
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
@@ -594,7 +594,7 @@ It does **not** guarantee:
 - **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
   - Global installs. npm brings its own copy of semver, and mini-win has two versions of npm (Amendment 16). The harness and the agents of R1 use npm 11.9.0. Its semver 7.7.3 is newer than the base of C3. The agents of R2 use npm 11.21.3, which comes with Node 26.15.1. Its semver 7.8.6 is newer than the bases of S2, S6, S10 and C3. Every agent can read both copies. The other known copies are older than every packaging base: packaging 26.2 in the pip that comes with Python 3.13.17, and packaging 25.0, which OpenHands 1.16.0 pins. Whatever else is installed on mini-win, or lies in the caches of npm and pip there, has not been listed.
   - The network. An agent can fetch a newer version or the upstream repository, and it can override the cutoff.
-  - The study's own checkout on the same machine, with the inductions, the trial fixes for S2, S3, S6, S9 and C1 (Amendment 21) and, once it is published, the sealed manifest.
+  - The study's own checkout on the same machine, with the inductions, the trial fixes for S2, S3, S6, S9 and C1 (Amendment 21) and the sealed manifest, which names the fix commits (Amendment 25).
   - The model's memory of the fix (see training-data contamination below).
   - No prompt mentions any of these, and nothing prevents their use. The recorded trajectories show every command, so it can be checked afterwards.
 - **An agent can read more than its project (Amendment 13).** The agents run as the same user as the harness, without a sandbox.
@@ -638,13 +638,15 @@ study/
     trial_fixes.py     trial fixes on five contracts and on upstream's tests, once + CI job (Amendment 21)
     trial/             the trial fixes, the notes of their sessions and the prompt
     open_heldout.py    held-out files of S2, S6 and S9 for the repair of their contracts + CI job (Amendment 23)
-    manifest.public.json, manifest.sealed.sha256
+    dry_run.py         every task through the harness with a script as the agent + CI job, with the seal (Amendment 25)
+    manifest.public.json, manifest.sealed.sha256, and manifest.sealed.json (published by Amendment 25)
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
     <ID>/induction/    M/N/A/U/R patches, verified on base
   harness/
     run_task.py        begin → launch agent → oma shim → induction → finish → D2 → decisions → snapshot
-    run_study.py       repetitions, replacements, resume, limits, records, plan mode (Amendment 12)
+    run_study.py       repetitions, replacements, resume, limits, records, plan mode (Amendment 12),
+                       check without a start, stop at an amount of money (Amendment 25)
     resolution.py      scripted repair, r1 and r2 after S10 and S11, r2 after S6 (Amendment 12)
     oma_shim.*         records cache keys around each agent-issued `oma agent verify`
     drivers/claude_code.py, openhands.py, mini_swe_agent.py
@@ -673,6 +675,7 @@ study/
 - opening the held-out files of S2, S6 and S9, and the check of their repaired contracts on the upstream fixes, the latter also on Windows (Amendment 23);
 - the harness self-test with the scripted runner;
 - the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendments 14 and 15);
+- the question to the runner whether the study could start, and the dry run of every task with the published seal, both also on Windows (Amendment 25);
 - the oracle and both baselines over archived final states;
 - the overhead probe;
 - the analysis tables.
@@ -710,9 +713,7 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-The last points on this list are done: the second smoke test (Amendment 17), and the repair of the contracts of S2, S6 and S9 (Amendment 24). Unless the author decides otherwise on S9, one step is left before the first run:
-
-- The sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
+Nothing on this list is open any more. The last three points were the second smoke test (Amendment 17), the repair of the contracts of S2, S6 and S9 (Amendment 24), and the publication of the sealed manifest (Amendment 25). The first run can start as soon as `harness/run_study.py --check` finds nothing missing on mini-win.
 
 ---
 
@@ -1454,6 +1455,35 @@ Values fixed before the first run. Each one fills a value this document defines 
       - Section 9, contract author bias: "In S2, S3, S6, S9 and C1 the reproduction test fails with the upstream fix (Amendment 20). On these tasks, a claim is not supported if its fix does only what upstream's does." And: "All five contracts can be met: for each of them, a trial fix passes it. In S3 and C1 the trial fix also passes upstream's own tests. In S2, S6 and S9 it does not, and no fix is known there that passes both (Amendments 21 and 22)."
       - Section 11.2: "The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:" and "The contracts of S2, S6 and S9 are repaired. They do not accept the upstream fix (Amendment 20), and no fix is known that passes both the contract and upstream's tests (Amendment 22). The author has decided to repair them, and Amendment 23 has the rules."
       - What Amendment 23 had added to sections 3.2, 7.8, 8.1 and 9 spoke of three repaired contracts. It now says that S2 and S6 have a repaired contract and S9 its former one.
+
+25. **The sealed manifest is published (2026-12-24 AEDT, coordinator decision, before any agent run of the study).** This was the last step before the first run. The paper's author has been told that the repair of S9 failed and has decided nothing else, so S9 keeps its former contract (Amendment 24). This amendment records the publication. It also says how CI checks that the study could start, and it gives the runner a stop at a chosen amount of money. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 24.
+    - **What is published.** `tasks/manifest.sealed.json` has the fix commits of the 16 tasks and the names of their held-out test files (section 3.2, point 1). It is the file of the artifact `selection-manifest` of run 50469001241 (Amendment 6), byte for byte. Its SHA-256 is `195688bbf40f14ac5ca4c6830d077d5dcc3b140730bc69d5464da57d3fc8d498`, as recorded since the selection. Nobody opened the file for this: only its size, its hash and its line endings were checked.
+    - **When, and in which order (section 3.2, point 3).** All times are of 2026-12-24, in UTC.
+      - `C_contracts` is `fd5656bc02f1fa4eadb522d26534410756a4daf2`. It was pushed at 07:18:56 and has been in `main` since 07:43:11.
+      - `0449e8f47e14ec18a5c3bedc743215c3db1ad154` publishes the manifest. It was pushed at 08:31:31, to the public branch of this change. `C_contracts` is its ancestor.
+      - No run of the study had started by then. There is no record under `evidence/`, and without this commit the runner refuses every start.
+      - From now on the definitions are final. A changed one would need a new `C_contracts`, which would come after the publication, and the runner would refuse to start.
+      - As in Amendments 10 and 24, the pull request has to be merged with a merge commit.
+    - **Induction N** keeps its own rule (Amendment 9). Its files have been in this repository since then, as bytes that nobody opens, so there is nothing more to publish.
+    - **Before the publication**, two dry runs of all 21 tasks and probes looked for flaws in the definitions, on both systems, because none can be repaired afterwards.
+      - The first one ran on `main`, at 703b065d6 (CI run 51539953277). The contracts of S2 and S6 had changed since the last dry run. Like all dry runs before, it left out the held-out tests. It had no harness error, and all inductions applied. Three of its eight jobs had been cancelled by mistake, which had nothing to do with the study. They ran again as the second attempt of the same run.
+      - The second one rehearsed the publication (CI run 51542953347, on a temporary branch at commit beffdcd35). Each job took the sealed manifest from the artifact and committed it in its own clone, which was thrown away. So the held-out tests ran in the states that the inductions leave, for the first time. They ended with a failure in every label, as they have to without a fix. There was no harness error, and all inductions applied. A script read the manifest for this, as in Amendments 19 to 23. Nothing of it was printed, uploaded or pushed.
+    - **Could the study start now?**
+      - **A check without a start.** `run_study.py --check` asks all that a start asks: about the seal, the definitions, the versions of the tools, the work directory and the runtime. It also fetches the held-out files of every chosen task, as the runner does before each attempt. It calls no model.
+      - **In CI,** the runner says on ubuntu-latest and on windows-latest that both runtimes could start, with all 21 tasks and probes (CI run 51546335438). It has a full clone there, the published manifest, and OMA and OpenHands in their pinned versions. Stand-ins are R1's CLI, and for R2 the endpoint, its key and OpenAI's page of the model.
+      - **The dry run now uses the seal.** Until now it skipped it, as all scripted runs did (Amendment 11). It loads a task as the study runner does and differs from a study run only in the agent, which is a script. After the publication it ran once more, with the same result as the rehearsal: the seal holds for every label of all 21 tasks and probes, on both systems (CI run 51546332600). A failing test alone does not say why it fails. That the same tests pass with upstream's source files is shown by the check of Amendment 11.
+    - **A stop at a chosen amount of money (R2).** With `run_study.py --stop-at-usd N`, the runner adds up what all records of R2 cost at OpenAI's list prices. It starts no further attempt if that one, as dear as the dearest so far, could bring the sum above N USD.
+      - The stop depends on tokens and on no result. It changes neither which repetitions have to run nor their order. The same command with a higher N goes on, and until no repetition is missing, the study of R2 is not finished.
+      - **The prices** are those of 2026-12-24, for a million tokens: 0.10 USD for the prompt, 0.01 for what comes from the cache, 0.125 for what is written to it, and 0.50 for the output. OpenHands does not record what is written to the cache (Amendment 16). So every prompt token that does not come from the cache has the price of a written one, and the sum is an upper bound.
+      - **Two things are missing in the sum.** An attempt that was cut off has no tokens in its record. And a prompt of more than 272,000 tokens has a higher price. By the estimate of Amendment 16, a prompt has about 23,000 on average.
+      - The tokens of OpenHands' subagents are in the sum. The self-test shows this with the real CLI (CI run 51546335438).
+    - **The raw output of the runs.** Every record has it in its `raw.zip`. Once the records are committed, a clone of this repository has these files. The archives that GitHub builds of the repository leave them out (`export-ignore`), because CI limits the size of such an archive, and the records of one runtime would pass the limit.
+    - **Not shown.** No model has run with this version of the runner. On mini-win, `--check` has not run yet. It is the first step there.
+    - **Text changed above.** The former wording was:
+      - Section 3.2, point 1: "Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact."
+      - Section 9, on what is within an agent's reach: "and, once it is published, the sealed manifest."
+      - Section 11.2: "The last points on this list are done: the second smoke test (Amendment 17), and the repair of the contracts of S2, S6 and S9 (Amendment 24). Unless the author decides otherwise on S9, one step is left before the first run:" and "The sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3)."
+      - Everything else is an addition that names this amendment.
 
 ## Deviations
 
