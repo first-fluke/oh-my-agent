@@ -608,7 +608,7 @@ describe("migration: legacy bun-script entries replaced, user hooks preserved", 
           statusLine: { hook: "hud.ts" },
           extra: {
             permissions: {
-              allow: ["Bash(bun run:*)"],
+              allow: ["Bash(oma *)"],
             },
           },
         });
