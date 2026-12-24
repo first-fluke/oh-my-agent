@@ -11,7 +11,7 @@ export interface DartPackage {
   folder: string;
   /** The executable of the SDK. */
   dart: string;
-  /** For the whole check. */
+  /** For a question. */
   seconds: number;
   /** The findings have to be about what the Git index holds. */
   staged?: boolean;
@@ -20,9 +20,10 @@ export interface DartPackage {
 /** Only a complete answer can say that a package is clean. */
 function complete<T>(reply: CodeReply<T>): T {
   if (reply.status === "complete") return reply.result;
+  if (reply.status === "refused") throw new Error(reply.message);
   throw new Error(
-    reply.status === "refused"
-      ? reply.message
+    reply.open.some(({ why }) => why === "changed")
+      ? "Project changed during analysis; retry on a stable working tree"
       : reply.open.map(({ message }) => message).join("; "),
   );
 }
@@ -67,7 +68,12 @@ export async function checkDartPackage({
     throw new Error("Expected a pub package inside the active project");
   const index = staged && readIndex(root, folder);
   const version = dartVersion(dart, root);
-  const options = { dart, signal: AbortSignal.timeout(seconds * 1000) };
+  const options = {
+    dart,
+    seconds,
+    // For a program that does not keep to its limit.
+    signal: AbortSignal.timeout((seconds + 5) * 1000),
+  };
 
   // Dart's analyzer reads what Git ignores as well, like generated code, but
   // nothing whose name begins with a dot, like `.dart_tool`.

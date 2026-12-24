@@ -26,8 +26,8 @@ export type CodeReply<T> =
   | {
       status: "incomplete";
       partial: T;
-      /** Files and places that could not be decided. */
-      open: { message: string }[];
+      /** Files and places that could not be decided, each with its reason. */
+      open: { why: string; message: string }[];
       /** How many were left out because of `limit`. */
       omitted: number;
     }
@@ -56,22 +56,32 @@ type ResultOf<Q> = Q extends DiagnosticsQuestion ? CodeDiagnostic[] : string[];
 /** More than any reply. Node would stop at 1 MB. */
 const LARGEST_REPLY = 256 * 1024 * 1024;
 
+interface Options {
+  /** After this time the reply is a refusal. The program has its own default. */
+  seconds?: number;
+  /** Ends the program at once, without a reply. */
+  signal?: AbortSignal;
+  /** The Dart SDK to take, and no other one. */
+  dart?: string;
+}
+
 /**
  * Ask about the project at `root`. A refusal is a reply, too; this rejects only
- * when there is none, such as when `signal` ends the program.
+ * when there is none.
  */
 export async function askOmaCode<Q extends FilesQuestion | DiagnosticsQuestion>(
   root: string,
   question: Q,
-  { signal, dart }: { signal?: AbortSignal; dart?: string } = {},
+  { seconds, signal, dart }: Options = {},
 ): Promise<CodeReply<ResultOf<Q>>> {
   const program = findOmaCode();
   if (!program) throw new Error("oma-code is not installed");
-  const running = promisify(execFile)(program, ["ask", "--project", root], {
+  const args = ["ask", "--project", root];
+  if (seconds) args.push("--timeout", String(seconds));
+  const running = promisify(execFile)(program, args, {
     signal,
     maxBuffer: LARGEST_REPLY,
     windowsHide: true,
-    // The program takes this SDK and no other one.
     env: dart ? { ...process.env, OMA_CODE_DART: dart } : process.env,
   });
   const { stdin } = running.child;

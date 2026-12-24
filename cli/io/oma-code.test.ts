@@ -49,13 +49,18 @@ describe.skipIf(process.platform === "win32")("askOmaCode", () => {
     },
   );
 
-  it("names the Dart SDK that the program has to take", async () => {
+  it("passes the time limit and the Dart SDK on", async () => {
     const { reply } = example("diagnostics");
     const asked = answeringOmaCode(folder, { diagnostics: reply });
 
-    await diagnose({ dart: "/sdk/bin/dart" });
+    await diagnose({ seconds: 90, dart: "/sdk/bin/dart" });
 
-    expect(asked()).toMatchObject([{ dart: "/sdk/bin/dart" }]);
+    expect(asked()).toMatchObject([
+      {
+        args: ["ask", "--project", folder, "--timeout", "90"],
+        dart: "/sdk/bin/dart",
+      },
+    ]);
   });
 
   it("passes a refusal on as a reply", async () => {
@@ -71,12 +76,12 @@ describe.skipIf(process.platform === "win32")("askOmaCode", () => {
     await expect(diagnose()).rejects.toThrow("no reply for diagnostics");
   });
 
-  it("ends the program at the time limit and says so", async () => {
+  it("ends the program when it is told to, and says why", async () => {
     const asked = answeringOmaCode(folder, { diagnostics: "never" });
-    const limit = new AbortController();
-    const answer = diagnose({ signal: limit.signal });
+    const controller = new AbortController();
+    const answer = diagnose({ signal: controller.signal });
     await vi.waitFor(() => expect(asked()).toHaveLength(1), 30_000);
-    limit.abort(new Error("no more time"));
+    controller.abort(new Error("no more time"));
 
     await expect(answer).rejects.toThrow("no more time");
     const pid = asked()[0]?.pid ?? 0;

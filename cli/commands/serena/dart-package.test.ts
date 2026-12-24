@@ -96,7 +96,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
     ]);
     expect(asked()).toMatchObject([
       {
-        args: ["ask", "--project", root],
+        args: ["ask", "--project", root, "--timeout", "60"],
         dart,
         question: {
           operation: "files",
@@ -106,6 +106,7 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
         },
       },
       {
+        args: ["ask", "--project", root, "--timeout", "60"],
         dart,
         question: {
           operation: "diagnostics",
@@ -129,20 +130,20 @@ describe.skipIf(process.platform === "win32")("checkDartPackage", () => {
     ]);
   });
 
+  const incomplete = (why: string) => ({
+    status: "incomplete",
+    partial: [],
+    open: [{ why, message: `${why}: apps/mobile/lib/cart.dart` }],
+    omitted: 0,
+  });
   it.each([
-    {
-      status: "incomplete",
-      partial: [],
-      open: [{ message: "cannot read apps/mobile/lib/cart.dart" }],
-      omitted: 0,
-    },
-    { status: "refused", message: "cannot read apps/mobile/lib/cart.dart" },
-  ])("never takes a $status answer for a clean package", async (reply) => {
+    [incomplete("unread"), "unread: apps/mobile/lib/cart.dart"],
+    [incomplete("changed"), "Project changed during analysis; retry"],
+    [{ status: "refused", message: "run pub get" }, "run pub get"],
+  ])("never takes %j for a clean package", async (reply, message) => {
     answer(reply);
 
-    await expect(check()).rejects.toThrow(
-      "cannot read apps/mobile/lib/cart.dart",
-    );
+    await expect(check()).rejects.toThrow(message);
     expect(printed).toEqual([]);
   });
 
