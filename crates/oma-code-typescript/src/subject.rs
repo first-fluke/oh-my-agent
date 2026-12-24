@@ -235,7 +235,8 @@ impl<'s> Source<'s> {
     }
 }
 
-fn is_member(declared: Node) -> bool {
+/// Is it something that others get to by a value of a type?
+pub fn is_member(declared: Node) -> bool {
     // `constructor(private total: number)`
     let is_property = declared.kind() == Kind::PARAMETER
         && declared.parent().kind() == Kind::CONSTRUCTOR

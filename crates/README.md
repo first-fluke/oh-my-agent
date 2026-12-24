@@ -187,6 +187,9 @@ OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
 `check/expected.json` says what is not right yet.
 
+The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
+with the complete compiler. It is started by hand after a change to that engine, with a new seed each time.
+
 The workflow `code-tool-clients.yml` lets the newest official client libraries for MCP, in JavaScript, Python
 and Rust, talk to `oma-code mcp`. It is started by hand: after a change to the server, or when a library has a
 new version.

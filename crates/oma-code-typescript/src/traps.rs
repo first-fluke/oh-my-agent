@@ -1,0 +1,254 @@
+//! Repositories made to mislead the engine, in `traps/`.
+//!
+//! A line `=== path` begins a file, and `=== path -> other` is a link. The comment behind a line says what
+//! the line has to do with a declaration: `is:Cart/total` is the declaration itself, `use:Cart/total` a use
+//! of it, and `other:Cart/total` something else with that name. `more:Cart/total` is a use that only the
+//! engine finds: it knows the source of a package that is not built, follows the `exports` of old modules like
+//! an `export`, and knows that `cart["total"]` gets at a private member from everywhere. `open:Cart/total`
+//! stands behind a line that nobody can decide: an answer has to name it.
+//!
+//! The judge is the complete compiler, see [`Complete`]. It must agree with the marks, and the engine must
+//! agree with it: nothing else, and nothing less without saying so.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+use std::path::Path;
+
+use oma_code_core::testing::Project;
+use oma_code_core::{
+    Context, Engine, Language, Open, Place, Position, ProjectPath, Refusal, Symbol, SymbolKind,
+    Word,
+};
+
+use crate::complete::{Complete, Uses};
+use crate::disk::Disk;
+use crate::{TypeScript, parts};
+
+/// A line of a file.
+pub type Line = (ProjectPath, u32);
+
+/// What the comments say about a declaration.
+#[derive(Default)]
+struct Marks {
+    is: Option<Place>,
+    /// The lines by the word in front of the colon.
+    lines: BTreeMap<String, BTreeSet<Line>>,
+}
+
+impl Marks {
+    fn has(&self, word: &str, line: &Line) -> bool {
+        self.lines(word).any(|marked| marked == line)
+    }
+
+    fn lines(&self, word: &str) -> impl Iterator<Item = &Line> {
+        self.lines.get(word).into_iter().flatten()
+    }
+}
+
+/// Writes a repository to the disk, and reads the marks in it.
+fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
+    let mut files = Vec::new();
+    let mut links = Vec::new();
+    let text = format!("\n{text}");
+    for part in text.split("\n=== ").skip(1) {
+        let (head, text) = part.split_once('\n').unwrap_or((part, ""));
+        match head.split_once(" -> ") {
+            Some(link) => links.push(link),
+            None => files.push((head, text)),
+        }
+    }
+    let project = Project::new(&files);
+    for (path, to) in links {
+        let path = project.root().path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        link(to, &path);
+    }
+    let mut marks: BTreeMap<String, Marks> = BTreeMap::new();
+    for (path, text) in files {
+        let path = ProjectPath::new(path).unwrap();
+        for (number, line) in (1..).zip(text.lines()) {
+            let words = line.split_whitespace();
+            for (word, key) in words.filter_map(|word| word.split_once(':')) {
+                match word {
+                    "is" => {
+                        let name = key.rsplit('/').next().unwrap();
+                        let name = Word::new(name, Language::TypeScript);
+                        let at = name.places(line).next().expect(line);
+                        let column = u32::try_from(line[..at].chars().count()).unwrap() + 1;
+                        let at = Position::new(number, column).unwrap();
+                        let path = path.clone();
+                        marks.entry(key.to_owned()).or_default().is = Some(Place { path, at });
+                    }
+                    "use" | "other" | "open" | "more" => {
+                        let marks = marks.entry(key.to_owned()).or_default();
+                        let lines = marks.lines.entry(word.to_owned()).or_default();
+                        lines.insert((path.clone(), number));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    (project, marks)
+}
+
+fn link(to: &str, path: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, path).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(to.replace('/', "\\"), path).unwrap();
+}
+
+/// The declaration with this mark.
+fn marked(key: &str, marks: &Marks) -> Symbol {
+    let place = marks.is.clone().expect(key);
+    Symbol {
+        name: key.to_owned(),
+        own_name: key.rsplit('/').next().unwrap().to_owned(),
+        kind: SymbolKind::Variable,
+        start_line: place.at.line(),
+        end_line: place.at.line(),
+        place,
+        flags: BTreeSet::new(),
+    }
+}
+
+/// Every declaration in the files of a repository.
+fn declared(context: &Context) -> Vec<Symbol> {
+    let (files, _) = parts(context.files().unwrap());
+    let files = files.iter().filter(|path| !context.is_ignored(path));
+    let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
+    let symbols = files.flat_map(|path| parts(oma_code_syntax::outline(context, path).unwrap()).0);
+    symbols.collect()
+}
+
+/// The places of an answer, and what is open.
+pub fn ask(context: &Context, symbol: &Symbol) -> Result<(BTreeSet<Place>, Vec<Open>), Refusal> {
+    let (uses, open) = parts(TypeScript.references(context, symbol)?);
+    // The judge has no `default` as in `{ default as total }`.
+    let is_name = |place: &Place| {
+        let text = context.read(&place.path).unwrap();
+        !text.as_str()[text.offset(place.at).unwrap()..].starts_with("default ")
+    };
+    let uses = uses.into_iter().map(|one| one.place).filter(is_name);
+    Ok((uses.collect(), open))
+}
+
+/// Does an answer name this line as open?
+pub fn is_named(open: &[Open], line: &Line) -> bool {
+    let mut open = open.iter();
+    open.any(|one| one.path == line.0 && one.at.is_none_or(|at| at.line() == line.1))
+}
+
+/// Compares an answer of the engine with the judge, and both with the marks.
+fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> String {
+    let key = &symbol.name;
+    let Uses { uses, related } = truth;
+    let context = project.context();
+    let (have, open) = match ask(&context, symbol) {
+        Ok(answer) => answer,
+        Err(refusal) => return format!("{key}: {refusal:?}\n"),
+    };
+
+    let mut out = String::new();
+    let mut say = |what: &str, (path, line): &Line| {
+        let text = context.read(path).unwrap();
+        let text = text.as_str().lines().nth(*line as usize - 1).unwrap_or("");
+        writeln!(out, "{key}: {what} {path}:{line} {}", text.trim()).unwrap();
+        let there = |place: &&Place| place.path == *path && place.at.line() == *line;
+        let columns = |places: &BTreeSet<Place>| {
+            let places = places.iter().filter(there);
+            places.map(|place| place.at.column()).collect::<Vec<_>>()
+        };
+        writeln!(out, "    {:?} and not {:?}", columns(&have), columns(uses)).unwrap();
+    };
+    let line = |place: &Place| (place.path.clone(), place.at.line());
+    let lines: BTreeSet<_> = uses.iter().map(line).collect();
+    for marked in marks.lines("use").filter(|marked| !lines.contains(marked)) {
+        say("the compiler knows no use at", marked);
+    }
+    for marked in marks.lines("other").filter(|marked| lines.contains(marked)) {
+        say("the compiler has a use at", marked);
+    }
+    let lost: BTreeSet<_> = uses.difference(&have).map(line).collect();
+    for lost in lost.iter().filter(|line| !is_named(&open, line)) {
+        say("not a word about", lost);
+    }
+    let more = have.difference(uses);
+    let more: BTreeSet<_> = more
+        .filter(|place| !related.contains(place))
+        .map(line)
+        .collect();
+    for more in more.iter().filter(|line| !marks.has("more", line)) {
+        say("no use at", more);
+    }
+    for marked in marks.lines("more").filter(|marked| !more.contains(marked)) {
+        say("not found:", marked);
+    }
+    for marked in marks
+        .lines("open")
+        .filter(|marked| !is_named(&open, marked))
+    {
+        say("not open:", marked);
+    }
+    for one in &open {
+        let line = (one.path.clone(), one.at.map_or(1, |at| at.line()));
+        if !marks.has("open", &line) {
+            say(&format!("open ({}):", one.message), &line);
+        }
+    }
+    context.finish();
+    out
+}
+
+/// Asks for every declaration of a repository, or for those that have a mark.
+fn check(text: &str, every: bool) {
+    let (project, marks) = write(text);
+    let context = project.context();
+    let wanted: Vec<_> = match every {
+        true => declared(&context),
+        false => marks
+            .iter()
+            .map(|(key, marks)| marked(key, marks))
+            .collect(),
+    };
+    let places: Vec<_> = wanted.iter().map(|symbol| &symbol.place).collect();
+    let disk = Disk::new(&context);
+    let truth = Complete::load(&context, &disk).uses(&places);
+    context.finish();
+    let asked: Vec<_> = wanted.iter().zip(&truth).collect();
+    let count = asked.len().div_ceil(4);
+    let none = Marks::default();
+    let wrong: String = std::thread::scope(|scope| {
+        let parts = asked.chunks(count).map(|part| {
+            scope.spawn(|| {
+                let one = part.iter().map(|(symbol, truth)| {
+                    let marks = marks.get(&symbol.name).unwrap_or(&none);
+                    compare(&project, symbol, marks, truth)
+                });
+                one.collect::<String>()
+            })
+        });
+        let parts: Vec<_> = parts.collect();
+        parts.into_iter().map(|part| part.join().unwrap()).collect()
+    });
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// The traps of the prototype.
+#[test]
+fn references() {
+    check(include_str!("../traps/references.txt"), false);
+}
+
+/// Packages, configs and old kinds of modules.
+#[test]
+fn references_in_a_repository() {
+    check(include_str!("../traps/repository.txt"), false);
+}
+
+/// Every kind of declaration that there is.
+#[test]
+fn references_to_everything() {
+    check(include_str!("../traps/kinds.txt"), true);
+}

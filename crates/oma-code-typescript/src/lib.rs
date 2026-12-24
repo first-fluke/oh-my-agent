@@ -1,27 +1,37 @@
 //! References, definitions and diagnostics for TypeScript and JavaScript, with the compiler of TypeScript 7
 //! started for one question.
 
-// These are only public until the engine uses them. Then the compiler tells what nobody needs.
-pub mod api;
-pub mod class;
-pub mod config;
-pub mod disk;
-pub mod graph;
-pub mod mixed;
-pub mod names;
-pub mod own;
+mod api;
+mod class;
+#[cfg(test)]
+mod complete;
+mod config;
+mod disk;
+mod doubt;
+mod graph;
+mod judge;
+mod mixed;
+mod names;
+mod own;
+mod packages;
+// Public as long as there is no shortcut, which needs the names of the library.
 pub mod pinned;
-pub mod program;
-pub mod role;
-pub mod statements;
-pub mod subject;
+mod program;
+#[cfg(test)]
+mod random;
+mod references;
+mod role;
+mod statements;
+mod subject;
 #[cfg(test)]
 mod testing;
-pub mod tree;
+#[cfg(test)]
+mod traps;
+mod tree;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
-    Reason, Refusal, Symbol, TextToCheck, Use,
+    Reason, Refusal, Symbol, TextToCheck, Tool, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -33,18 +43,19 @@ impl Engine for TypeScript {
         Language::TypeScript
     }
 
-    fn status(&self, _: &Context) -> EngineStatus {
+    fn status(&self, context: &Context) -> EngineStatus {
+        let missing = context.tool(Tool::Tsc).err();
         EngineStatus {
             language: Language::TypeScript,
             engine: "tsc".to_owned(),
-            version: None,
-            ready: false,
-            message: Some(not_built().message),
+            version: Some(pinned::VERSION.to_owned()),
+            ready: missing.is_none(),
+            message: missing.map(|refusal| refusal.message),
         }
     }
 
-    fn references(&self, _: &Context, _: &Symbol) -> Answer<Vec<Use>> {
-        Err(not_built())
+    fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+        references::references(context, symbol)
     }
 
     fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {

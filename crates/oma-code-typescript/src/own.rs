@@ -160,6 +160,33 @@ impl<'d> Own<'d> {
         })
     }
 
+    /// The folders of all packages that have a name.
+    pub fn homes(&self) -> impl Iterator<Item = ProjectPath> {
+        let homes = self.names().values().flatten();
+        homes.filter_map(|home| self.disk.inside(home))
+    }
+
+    /// The folders in which the package around a file has what others get from it, by its `package.json`.
+    pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
+        let folder = self.disk.full(&file.folder());
+        let mut above = upward(&folder).take_while(|at| at.len() >= self.disk.root().len());
+        let Some(home) = above.find(|at| self.about(at).name.is_some()) else {
+            return Vec::new();
+        };
+        let about = self.about(home);
+        let targets = about.targets.iter();
+        let targets = targets.filter(|(key, target)| !key.starts_with('#') && target.contains('.'));
+        let folders = targets.map(|(_, target)| {
+            // `./dist/parts/*.js`
+            let begin = target.split('*').next().unwrap_or_default();
+            join(
+                home,
+                begin.rsplit_once('/').map_or("", |(folder, _)| folder),
+            )
+        });
+        folders.collect()
+    }
+
     /// The folders of the packages whose `package.json` is like this.
     fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Rc<str>> {
         let homes = self.packages.iter().map(ProjectPath::folder);

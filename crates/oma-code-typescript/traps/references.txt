@@ -1,0 +1,594 @@
+=== package.json
+{"name": "traps", "private": true, "workspaces": ["packages/*", "apps/*"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/kit/index.d.ts
+export interface Box<T> { value: T; map<U>(f: (value: T) => U): Box<U>; }
+export function box<T>(value: T): Box<T>;
+export function useStore<S, R = S>(store: Store<S>, pick?: (state: S) => R): R;
+export interface Store<S> { get(): S; set(next: Partial<S> | ((old: S) => Partial<S>)): void; }
+export function create<S>(make: (set: Store<S>["set"]) => S): Store<S>;
+export function memo<P>(component: (props: P) => unknown): (props: P) => unknown;
+export function route<H>(path: string, handlers: { [K in keyof H]: H[K] }): void;
+export interface Registry {}
+export type Registered = Registry extends { session: infer S } ? S : unknown;
+export function current(): Registered;
+export const registry: Registry;
+export function lazy<M>(load: () => Promise<M>): { load(): Promise<M> };
+export function query<D, R = D>(options: { load: () => Promise<D>; select?: (data: D) => R; then?: { done(data: D): void } }): R;
+export function List<T>(props: { items: T[]; render?: (item: T) => unknown; children?: (item: T) => unknown }): unknown;
+export const styled: { div<P>(texts: TemplateStringsArray, ...parts: ((props: P) => unknown)[]): unknown };
+export function define<D>(options: { data: () => D; run(): void } & ThisType<D>): void;
+declare global { namespace JSX { interface Element {} interface ElementChildrenAttribute { children: {} } interface IntrinsicElements { div: { title?: string } } } }
+export function Load<T>(props: { from: () => Promise<T>; children: (item: T) => unknown }): unknown;
+export function reducer<S, A extends { [name: string]: (state: S, value: any) => void }>(options: { initial: S; actions: A }): A;
+export function each<T>(items: T[], visit: (item: T) => void): void;
+export class Emitter<E> { on<K extends keyof E>(name: K, listener: (event: E[K]) => void): this; emit<K extends keyof E>(name: K, event: E[K]): boolean; }
+=== node_modules/@types/ambient/index.d.ts
+declare function globalBox<T>(value: T): { inner: T };
+=== node_modules/@types/ambient/package.json
+{"name": "@types/ambient", "version": "1.0.0", "types": "index.d.ts"}
+=== packages/core/package.json
+{"name": "@traps/core", "version": "0.0.0", "exports": {".": "./src/main.ts", "./deep/*": "./src/parts/*.ts", "./odd": "./src/parts/engine-room.ts", "./augment": "./src/augment.ts"}}
+=== packages/core/tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": []}, "include": ["src"]}
+=== packages/core/src/main.ts
+export * from "./session";
+export { default as startEngine } from "./parts/engine-room";
+export { close as shut } from "./parts/door";
+export * as shapes from "./parts/shapes";
+=== packages/core/src/session.ts
+export interface Session { token: string; expires: number; } // is:Session/token
+export class Vault {
+  private items: Session[] = [];
+  open(): Session { return this.items[0]; }
+  protected seal(): void {}
+}
+export function openVault(): Vault { return new Vault(); }
+export type Tokens = Pick<Session, "token">;
+=== packages/core/src/parts/engine-room.ts
+export default function ignite(power: number): number { return power; } // is:ignite
+=== packages/core/src/parts/door.ts
+export function close(): void {} // is:close
+close(); // use:close
+=== packages/core/src/parts/shapes.ts
+export const area = (r: number): number => r * r; // is:area
+=== tsconfig.base.json
+{
+  // shared
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "jsx": "preserve", "allowJs": true, "esModuleInterop": true, },
+}
+=== apps/shop/package.json
+{"name": "shop", "dependencies": {"@traps/core": "workspace:*", "kit": "*"}}
+=== apps/shop/tsconfig.json
+{
+  "extends": "../../tsconfig.base.json", /* the base */
+  "compilerOptions": { "lib": ["es2022", "dom"], "types": ["ambient"], "paths": { "@/*": ["./src/*"], "~engine": ["../../packages/core/src/parts/engine-room.ts"], }, },
+  "include": ["src"],
+  "references": [{ "path": "../../packages/core" }],
+}
+=== apps/shop/src/cart.ts
+export interface Cart { total: number; lines: Line[]; } // is:Cart/total
+export interface Line { price: number; }
+export function sum(cart: Cart): number { return cart.total; } // use:Cart/total
+export const emptyCart: Cart = { total: 0, lines: [] }; // use:Cart/total
+=== apps/shop/src/through-package.ts
+import { box, useStore, create, each, type Store } from "kit";
+import type { Cart } from "@/cart";
+declare const store: Store<Cart>;
+export const boxed = box({} as Cart).value.total; // use:Cart/total
+export const mapped = box({} as Cart).map((c) => c.total).value; // use:Cart/total
+export const picked = useStore(store, (s) => s.total); // use:Cart/total
+export const { total } = useStore(store); // use:Cart/total
+store.set({ total: 1 }); // use:Cart/total
+store.set((old) => ({ total: old.lines.length })); // use:Cart/total
+each([] as Cart[], ({ total: t }) => t); // use:Cart/total
+each([] as Cart[], ({ total }) => total); // use:Cart/total
+export const made = create<Cart>((set) => ({ total: 0, lines: [] })); // use:Cart/total
+export const other = { total: 1 }; // other:Cart/total
+export const viaAmbient = globalBox({} as Cart).inner.total; // use:Cart/total
+=== apps/shop/src/view.tsx
+import { memo } from "kit";
+import type { Cart } from "./cart";
+declare global { namespace JSX { interface IntrinsicElements { div: { total?: string } } interface Element {} } }
+function Row(props: Cart) { return <div total="x">{props.total}</div>; } // use:Cart/total
+const Fast = memo(Row);
+export const view = <Fast total={1} lines={[]} />; // use:Cart/total
+export const plain = <Row total={1} lines={[]} />; // use:Cart/total
+=== apps/shop/src/renamed.ts
+import { startEngine } from "@traps/core";
+import go from "@traps/core/deep/engine-room";
+import fire from "~engine";
+import odd from "@traps/core/odd";
+import { shut } from "@traps/core";
+export const a = startEngine(1); // use:ignite
+export const b = go(2); // use:ignite
+export const c = fire(3); // use:ignite
+export const d = odd(4); // use:ignite
+shut(); // use:close
+=== apps/shop/src/renamed-again.ts
+import { startEngine as begin } from "@traps/core";
+export { begin as launch };
+export default begin; // use:ignite
+=== apps/shop/src/renamed-third.ts
+import any, { launch } from "./renamed-again";
+launch(5); // use:ignite
+any(6); // use:ignite
+=== apps/shop/src/as-object.ts
+import * as core from "@traps/core";
+import { lazy } from "kit";
+import { shapes } from "@traps/core";
+core.shut(); // use:close
+export const one = shapes.area(1); // use:area
+export const two = core.shapes.area(2); // use:area
+export async function later() {
+  const door = await import("../../../packages/core/src/parts/door");
+  door.close(); // use:close
+  const { close } = await import("../../../packages/core/src/parts/door"); // use:close
+  close();
+  const got = await lazy(() => import("../../../packages/core/src/parts/door")).load();
+  got.close(); // use:close
+}
+export type Door = typeof import("../../../packages/core/src/parts/door");
+export function pass(door: Door) { door.close(); } // use:close
+=== packages/core/src/augment.ts
+import "./session";
+declare module "./session" { interface Session { region: string; } interface Vault { extra(): void; } } // is:Session/region
+declare global { interface Window { vaultKey: string; } var vaultCount: number; } // is:Window/vaultKey is:vaultCount
+declare module "kit" { interface Registry { session: import("./session").Session; } }
+export {};
+=== apps/shop/src/merged.ts
+import { openVault, type Session } from "@traps/core";
+import { current } from "kit";
+import "@traps/core/augment";
+export const region = openVault().open().region; // use:Session/region
+export const token = openVault().open().token; // use:Session/token
+export const registered = current().token; // use:Session/token
+window.vaultKey = "x"; // use:Window/vaultKey
+vaultCount = 1; // use:vaultCount
+export const literal: Session = { token: "", expires: 1, region: "" }; // use:Session/token use:Session/region
+=== packages/core/src/parts/ticket.ts
+export interface Ticket { seat: string; } // is:Ticket/seat
+=== packages/core/src/parts/ticket-everywhere.ts
+import type { Ticket } from "./ticket";
+declare global { interface Window { ticket: Ticket; } var boxOffice: { last: Ticket }; namespace Hidden { interface Process { ticket: Ticket } } }
+declare module "kit" { interface Registry { ticket: Ticket; } }
+export {};
+=== apps/shop/src/chains.ts
+import { registry } from "kit";
+import "@traps/core/deep/ticket-everywhere";
+export const fromPackage = registry.ticket.seat; // use:Ticket/seat
+export const fromWindow = window.ticket.seat; // use:Ticket/seat
+export const fromGlobal = boxOffice.last.seat; // use:Ticket/seat
+=== packages/core/src/parts/lamp.ts
+export interface Lamp { watt: number; } // is:Lamp/watt
+export const lamp: Lamp = { watt: 5 }; // use:Lamp/watt
+=== apps/shop/src/no-chain.ts
+import { lamp } from "@traps/core/deep/lamp";
+import { registry, box } from "kit";
+export const own = lamp.watt; // use:Lamp/watt
+export const theirs = (registry as { a: { watt: number } }).a.watt; // other:Lamp/watt
+export const unknown = somewhere.deep.watt; // other:Lamp/watt
+export const through = box(lamp).value.watt; // use:Lamp/watt
+=== apps/plain/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== apps/plain/src/blind.ts
+import type { Session } from "@traps/core";
+declare const session: Session;
+window.vaultKey = "x"; // other:Window/vaultKey
+vaultCount = 1; // other:vaultCount
+export const region = session.region; // other:Session/region
+export const token = session.token; // use:Session/token
+=== packages/core/src/parts/animals.ts
+export abstract class Animal { abstract speak(): string; name = ""; } // is:Animal/speak
+export class Dog extends Animal { speak(): string { return this.name; } }
+export interface Speaker { speak(): string; }
+=== apps/shop/src/zoo.ts
+import { Dog, type Animal } from "@traps/core/deep/animals";
+import { Emitter } from "kit";
+export const loud = new Dog().speak();
+export const each = (all: Animal[]) => all.map((x) => x.speak()); // use:Animal/speak
+export const robot = { speak: () => "beep" }; // other:Animal/speak
+robot.speak(); // other:Animal/speak
+interface Events { barked: { animal: Animal } }
+new Emitter<Events>().on("barked", (e) => e.animal.speak()); // use:Animal/speak
+=== apps/shop/src/legacy.ts
+function oldHelper(): void {} // is:oldHelper
+oldHelper(); // use:oldHelper
+=== apps/shop/src/uses-legacy.ts
+export {};
+oldHelper(); // use:oldHelper
+=== packages/core/src/parts/crate.ts
+export interface Crate { label: string; size: number; } // is:Crate/label
+export interface Labeled { label: string; }
+export class CrateBox { label = "b"; open(): void {} } // is:CrateBox/label is:CrateBox/open
+export class CrateRow { label = ""; } // is:CrateRow/label
+=== packages/core/src/parts/layers.ts
+import { Lower } from "./layers-below";
+export class Upper extends Lower {}
+=== packages/core/src/parts/layers-below.ts
+import { CrateBox } from "./crate";
+export class Lower extends CrateBox {}
+=== packages/core/src/parts/crate-tests.ts
+import type { Crate, Labeled } from "./crate";
+export function isCrate(x: Labeled): x is Crate { return "size" in x; }
+export const tests = { isCrate(x: Labeled): x is Crate { return "size" in x; } };
+export function mustBeCrate(x: Labeled): asserts x is Crate { if (!("size" in x)) throw new Error(); }
+=== packages/core/src/parts/kind.ts
+export type Kind<T> = new () => T;
+=== packages/core/src/parts/stamp.ts
+export interface Stamp { at: number; by: string; }
+=== packages/core/src/parts/holder.ts
+import type { Crate } from "./crate";
+import type { Stamp } from "./stamp";
+export class Holder { crate!: Crate; made!: Stamp; }
+=== packages/core/src/parts/rows.ts
+import type { Labeled } from "./crate";
+import type { Kind } from "./kind";
+import type { Stamp } from "./stamp";
+export declare function fetchOne<T extends Labeled>(kind: Kind<T>): T; // `label` falls back to Labeled when Kind is unknown
+export type Where<T> = { [K in keyof T]?: T[K] extends Stamp ? string : T[K] extends object ? Where<T[K]> : T[K] };
+export declare function findBy<T>(kind: Kind<T>, where: Where<T>): T;
+=== packages/core/src/parts/make-crate.ts
+import type { Crate } from "./crate";
+export declare function makeCrate(): Crate;
+=== apps/shop/src/partial.ts
+import type { Crate, Labeled } from "@traps/core/deep/crate";
+import { CrateRow } from "@traps/core/deep/crate";
+import { isCrate, mustBeCrate, tests } from "@traps/core/deep/crate-tests";
+import { Holder } from "@traps/core/deep/holder";
+import { Upper } from "@traps/core/deep/layers";
+import { fetchOne, findBy } from "@traps/core/deep/rows";
+import { isThere } from "./missing.gen";
+export const far = new Upper().label; // use:CrateBox/label
+export class Special extends Upper { run(): void { super.open(); } } // use:CrateBox/open
+export function guarded(x: Labeled): string {
+  if (isCrate(x)) return x.label; // use:Crate/label
+  return x.label; // other:Crate/label
+}
+export function byMethod(x: Labeled): string {
+  if (tests.isCrate(x)) return x.label; // use:Crate/label
+  return "";
+}
+export function asserted(x: Labeled): string {
+  mustBeCrate(x);
+  return x.label; // use:Crate/label
+}
+export function gone(x: Crate): string {
+  if (isThere(x)) return x.label; // use:Crate/label
+  return "";
+}
+export const row = fetchOne(CrateRow).label; // use:CrateRow/label
+export const held = findBy(Holder, { crate: { label: "a" } }); // use:Crate/label
+export const later = async () => (await import("@traps/core/deep/make-crate")).makeCrate().label; // use:Crate/label
+=== apps/shop/src/strings.ts
+import type { Cart } from "./cart";
+declare const cart: Cart;
+export const s = cart["total"]; // use:Cart/total
+export const text = "total"; // other:Cart/total
+type T = Cart["total"]; // use:Cart/total
+export const p = (c: Pick<Cart, "total">) => c.total; // use:Cart/total
+declare function pluck<T, K extends keyof T>(of: T, key: K): T[K];
+pluck(cart, "total"); // other:Cart/total
+const names: (keyof Cart)[] = ["total"]; // other:Cart/total
+=== packages/core/src/parts/neighbour.ts
+export interface Profile { nick: string; } // is:Profile/nick
+export async function loadProfile(): Promise<Profile> { return { nick: "a" }; } // use:Profile/nick
+export const emptyProfile = { nick: "" } as Profile; // use:Profile/nick
+=== apps/shop/src/neighbour.ts
+import { define, Emitter, query, reducer, styled } from "kit";
+import type { Changes } from "./changes";
+const bus = new Emitter<Changes>();
+import { emptyProfile, loadProfile, type Profile } from "../../../packages/core/src/parts/neighbour";
+export const nick = query({ load: () => loadProfile(), select: (data) => data.nick }); // use:Profile/nick
+query({ load: loadProfile, then: { done(data) { console.log(data.nick); } } }); // use:Profile/nick
+reducer({ initial: emptyProfile, actions: { rename(state, value: string) { state.nick = value; } } }); // use:Profile/nick
+const options = { load: loadProfile };
+query({ ...options, select: ({ nick }) => nick }); // use:Profile/nick
+query({ load: async () => ({ nick: 1 }), select: (data) => data.nick }); // other:Profile/nick
+styled.div<Profile>`a ${(p) => p.nick} b`; // use:Profile/nick
+styled.div<Profile>`a ${({ nick }) => nick} b`; // use:Profile/nick
+((p) => p.nick)(emptyProfile); // use:Profile/nick
+(({ nick }) => nick)(emptyProfile); // use:Profile/nick
+define({ data: () => ({ profile: emptyProfile }), run() { this.profile.nick; } }); // use:Profile/nick
+loadProfile().then((p) => p.nick).then((n) => n.length); // use:Profile/nick
+[emptyProfile].reduce((all, p) => all + p.nick, ""); // use:Profile/nick
+export function alone({ nick }: { nick: number }) { return nick; } // other:Profile/nick
+export const withDefault = ({ profile = emptyProfile }) => profile.nick; // use:Profile/nick
+bus.on("change", (p) => p.nick); // use:Profile/nick
+bus.on("change", ({ nick }) => nick); // use:Profile/nick
+bus.on("count", (n) => n.toFixed());
+=== apps/shop/src/hidden.ts
+import { emptyProfile } from "../../../packages/core/src/parts/neighbour";
+export const hidden = { inner: emptyProfile };
+export interface Runner { (take: (one: typeof emptyProfile) => void): void; }
+=== apps/shop/src/later.ts
+import { hidden, type Runner } from "./hidden";
+let current; current = hidden; current.inner.nick; // use:Profile/nick
+const all = []; all.push(hidden); all[0].inner.nick; // use:Profile/nick
+class Holder { kept; constructor() { this.kept = hidden; } show() { return this.kept.inner.nick; } } // use:Profile/nick
+function* stream() { yield hidden; }
+for (const p of stream()) p.inner.nick; // use:Profile/nick
+function Tag() {}
+Tag.preset = hidden;
+Tag.preset.inner.nick; // use:Profile/nick
+const run: Runner = (take) => take(hidden.inner);
+run((p) => p.nick); // use:Profile/nick
+run(({ nick }) => nick); // use:Profile/nick
+const free = ({ nick }) => nick; // other:Profile/nick
+let nothing = null;
+nothing = hidden;
+nothing.inner.nick; // use:Profile/nick
+=== apps/shop/src/changes.ts
+import type { Profile } from "../../../packages/core/src/parts/neighbour";
+export interface Changes { change: Profile; count: number; }
+=== apps/shop/src/documented.js
+/** @param {import("../../../packages/core/src/parts/neighbour").Profile} p */
+export function shout(p) { return p.nick; } // use:Profile/nick
+/** @param {import("../../../packages/core/src/parts/neighbour").Profile} p */
+export function whisper({ nick }) { return nick; } // use:Profile/nick
+/** @type {import("../../../packages/core/src/parts/neighbour").Profile} */
+const quiet = JSON.parse("{}");
+quiet.nick; // use:Profile/nick
+export function plain(p) { return p.nick; } // open:Profile/nick
+=== packages/core/src/parts/card-props.ts
+import type { Profile } from "./neighbour";
+export interface CardProps { profile: Profile; onPick(profile: Profile): void; }
+=== packages/core/src/parts/card.tsx
+import { List } from "kit";
+import type { CardProps } from "./card-props";
+export function Card({ profile, onPick }: CardProps) { return List({ items: [profile], render: (one) => onPick(one) }); }
+=== apps/shop/src/neighbour-view.tsx
+import { List, Load } from "kit";
+import { emptyProfile, loadProfile } from "../../../packages/core/src/parts/neighbour";
+import { Card } from "../../../packages/core/src/parts/card";
+const all = [emptyProfile];
+export const one = <List items={all} render={(p) => p.nick} />; // use:Profile/nick
+export const two = <List items={all}>{(p) => p.nick}</List>; // use:Profile/nick
+export const three = <Load from={loadProfile}>{({ nick }) => nick}</Load>; // use:Profile/nick
+export const four = <Card profile={emptyProfile} onPick={(p) => p.nick} />; // use:Profile/nick
+export const five = <List items={[{ nick: 1 }]} render={(p) => p.nick} />; // other:Profile/nick
+=== packages/core/src/parts/choice.ts
+import { Stamp } from "./choice-stamp";
+import type { Wire } from "kit-that-is-missing";
+export interface Parcel { weight: number; } // is:Parcel/weight
+export interface Order { parcel: Parcel; made: Date; bytes: Uint8Array; run: () => void; }
+type Pick1<P, F> = F extends Promise<infer I> ? never : F extends Function ? never : F extends RegExp ? { weight: "regexp" } : F extends Uint8Array ? boolean : F extends Date ? boolean : F extends Map<any, any> ? never
+  : F extends object ? Filter<F> | true : boolean;
+export type Filter<T> = { [K in keyof T]?: Pick1<T[K], NonNullable<T[K]>> };
+export interface Other { weight: string; } // other:Parcel/weight
+export function pick(when: Date): Other;
+export function pick(name: string): Parcel;
+export function pick(value: any): any { return value; }
+export function find<T>(kind: new () => T, options: { select: Filter<T> }): T { return null as any; }
+export class Search<T> { constructor(public options: { where: Filter<T>; order?: Array<keyof T> }) {} }
+export class Deep<T> extends Search<T> {}
+export function register<A extends { on: Filter<Order>; run?(): void }>(action: A): A { return action; }
+export { Stamp };
+=== packages/core/src/parts/choice-stamp.ts
+export class Stamp { at = new Date(); label = "x"; }
+export const names = { first: "a" };
+export const clock = { now: new Date() };
+=== apps/shop/src/choice.ts
+import { Deep, find, pick, register, Search, type Order, type Parcel } from "../../../packages/core/src/parts/choice";
+import { clock, names } from "../../../packages/core/src/parts/choice-stamp";
+class Entity implements Order { parcel!: Parcel; made!: Date; bytes!: Uint8Array; run() {} }
+find(Entity, { select: { parcel: { weight: true } } }); // use:Parcel/weight
+new Search<Order>({ where: { parcel: { weight: true } } }); // use:Parcel/weight
+new Deep<Order>({ where: { parcel: { weight: true } } }); // use:Parcel/weight
+register({ on: { parcel: { weight: true } } });
+const { first } = names, { now } = clock;
+pick(first).weight; // use:Parcel/weight
+pick(now).weight; // other:Parcel/weight
+pick(clock.now).weight; // other:Parcel/weight
+pick(names.first).weight; // use:Parcel/weight
+const box = { order: new Entity() }, { order } = box;
+order.parcel.weight; // use:Parcel/weight
+const { parcel } = order;
+parcel.weight; // use:Parcel/weight
+const orders = new Map<string, Order>();
+orders.get("a")!.parcel.weight; // use:Parcel/weight
+type Weight = Order["parcel"]["weight"]; // use:Parcel/weight
+type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"]; // use:Parcel/weight
+=== packages/core/src/parts/badge.ts
+export interface Badge { title: string; } // is:Badge/title
+export interface Plate { title: string; }
+export const emptyPlate = { title: "" } as Plate;
+export const emptyBadge = { title: "" } as Badge; // use:Badge/title
+=== packages/core/src/parts/badge-holders.ts
+import type { Badge } from "./badge";
+export interface Holding { badge: Badge; }
+export interface Row { cell: Badge; }
+export interface ViewProps { render?: (one: Badge) => unknown; first?: Badge; }
+export type Step = Generator<Badge>;
+export type Later = AsyncGenerator<Badge, void>;
+export type Badges = Badge[];
+export type BadgeMap = Map<string, Badge>;
+export declare function visit(each: (one: Badge) => unknown): void;
+export declare function listen(name: string, run: (this: Badge, code: number) => void): void;
+export declare function take<T extends { run?: (one: Badge) => unknown; first?: Badge }>(what: T): T;
+export declare function wrap<T>(make: () => T): T;
+export declare function same<T>(value: T): T;
+export interface Shown { (this: Badge): void }
+export declare const numbers: number[];
+export declare const holding: Holding;
+export declare class Book<T> { constructor(entries?: T[]); entries: T[]; add(one: T): this; }
+=== apps/shop/src/contexts.ts
+import { emptyPlate, type Badge } from "../../../packages/core/src/parts/badge";
+import { holding, listen, numbers, same, take, visit, wrap, Book, type BadgeMap, type Badges, type Holding, type Later, type Row, type Shown, type Step, type ViewProps } from "../../../packages/core/src/parts/badge-holders";
+export function* steps(): Step { yield { title: "a" }; } // use:Badge/title
+export async function* later(): Later { yield { title: "a" }; } // use:Badge/title
+export function* direct(): Generator<Badge> { yield { title: "a" }; } // use:Badge/title
+export function* loose() { yield { title: "a" }; } // other:Badge/title
+class Frame { #h!: Holding; get holding(): Holding { return this.#h; } set holding(value) { value.badge.title; } } // use:Badge/title
+visit((one = emptyPlate) => one.title); // use:Badge/title
+visit(({ title } = emptyPlate) => title); // use:Badge/title
+export function View({ render = (one) => one.title, first }: ViewProps) { return render; } // use:Badge/title
+export function Second({ first = { title: "x" } }: ViewProps) { return first; } // use:Badge/title
+const { render = (one) => one.title }: ViewProps = {}; // use:Badge/title
+const { render: again = ({ title }) => title }: ViewProps = {}; // use:Badge/title
+visit((one = { title: "a" }) => one); // use:Badge/title
+take({ first: { title: "a" } } as const); // other:Badge/title
+take({ run: (one) => one.title } as const); // use:Badge/title
+export function show(this: Holding) { return this.badge.title; } // use:Badge/title
+listen("a", function () { this.title; }); // use:Badge/title
+const shown: Shown = function () { this.title; }; // use:Badge/title
+let title = "";
+({ title } = holding.badge); // use:Badge/title
+({ badge: { title } } = holding); // use:Badge/title
+({ title = "x" } = holding.badge); // use:Badge/title
+for ({ title } of [] as Row["cell"][]) title.length; // use:Badge/title
+=== apps/shop/src/contexts-results.ts
+import type { Badge } from "../../../packages/core/src/parts/badge";
+import { holding, numbers, same, wrap, Book, type BadgeMap, type Badges, type Holding } from "../../../packages/core/src/parts/badge-holders";
+export const one: Badges = numbers.map(() => ({ title: "b" })); // other:Badge/title
+export const two: Badges = numbers.map((n) => { return { title: "b" }; }); // other:Badge/title
+export const three: Badges = numbers.map((n): any => ({ title: "b" })); // open:Badge/title
+export const four: Holding = { badge: wrap(() => ({ title: "b" })) }; // other:Badge/title
+export const five: Holding = wrap(() => ({ badge: { title: "b" } })); // other:Badge/title
+export const six: Holding = same(same({ badge: { title: "b" } })); // other:Badge/title
+export function seven(): Holding { return wrap(() => ({ badge: { title: "b" } })); } // other:Badge/title
+export const eight = (): Badges => numbers.map((n) => ({ title: String(n) })); // other:Badge/title
+export const nine: Book<Badge> = new Book([{ title: "b" }]); // other:Badge/title
+export const ten: { book: Book<Holding> } = { book: new Book([{ badge: { title: "b" } }]) }; // other:Badge/title
+export const loose = numbers.map(() => ({ title: "b" })); // other:Badge/title
+export const run: (one: Badge) => string = same((one) => one.title); // use:Badge/title
+export const taker: { pick(one: Holding): string } = { pick: same(({ badge: { title } }) => title) }; // use:Badge/title
+export const methods: { pick(one: Holding): string; readonly own: Holding } = { pick(one) { return one.badge.title; }, get own() { return { badge: { title: "x" } }; } }; // use:Badge/title
+=== apps/shop/src/contexts-library.ts
+import type { Badge } from "../../../packages/core/src/parts/badge";
+import { holding, numbers, type BadgeMap, type Badges, type Holding } from "../../../packages/core/src/parts/badge-holders";
+new Map<string, Badge>([["a", { title: "b" }]]); // use:Badge/title
+new Map<string, Holding>([["a", { badge: { title: "b" } }]]); // use:Badge/title
+new Map([["a", { title: "b" }]]); // other:Badge/title
+new Set<Badge>([{ title: "b" }]); // use:Badge/title
+new Promise<Badge>((done) => done({ title: "b" })); // use:Badge/title
+new Promise<Holding>((done) => { done({ badge: { title: "b" } }); }); // use:Badge/title
+Promise.resolve<Badge>({ title: "b" }); // use:Badge/title
+Array.from<Badge>([{ title: "b" }]); // use:Badge/title
+Object.freeze<Badge>({ title: "b" }); // use:Badge/title
+Object.assign({} as Badge, { title: "b" }); // other:Badge/title
+export const a: BadgeMap = new Map([["a", { title: "b" }]]); // other:Badge/title
+export const b: Map<string, Holding> = new Map([["a", { badge: { title: "b" } }]]); // other:Badge/title
+export const c: Promise<Badge> = Promise.resolve({ title: "b" }); // other:Badge/title
+export const d: Promise<Holding> = Promise.resolve({ badge: { title: "b" } }); // other:Badge/title
+export const e: Badges = Array.from({ length: 3 }, () => ({ title: "b" })); // other:Badge/title
+export const f: Badges = [...numbers].map(() => ({ title: "b" })); // other:Badge/title
+export const g: Promise<Badges> = Promise.all(numbers.map(async () => ({ title: "b" }))); // other:Badge/title
+export async function h(): Promise<Badges> { return numbers.map(() => ({ title: "b" })); } // other:Badge/title
+export async function i(): Promise<Holding> { return Promise.resolve({ badge: { title: "b" } }); } // other:Badge/title
+export const j: Badges = Object.keys(holding).map((key) => ({ title: key })); // other:Badge/title
+export const k: Record<string, Badge> = Object.fromEntries(numbers.map((n) => [n, { title: "b" }])); // other:Badge/title
+export const l: Badges = Object.entries(holding).flatMap(([key]) => [{ title: key }]); // other:Badge/title
+export const m: Badges = numbers.reduce((all, n) => [...all, { title: "b" }], [] as Badges); // use:Badge/title
+export const n: Badges = numbers.reduce<Badges>((all, n) => { all.push({ title: "b" }); return all; }, []); // use:Badge/title
+=== apps/shop/src/contexts-view.tsx
+import { Card } from "../../../packages/core/src/parts/card";
+import { emptyProfile } from "../../../packages/core/src/parts/neighbour";
+export const six = <Card {...{ profile: { nick: "x" }, onPick: (p) => p.nick }} />; // use:Profile/nick
+export const seven = <Card profile={emptyProfile} {...{ onPick: ({ nick }) => nick }} />; // use:Profile/nick
+=== apps/shop/src/guards.ts
+import type { Labeled } from "@traps/core/deep/crate";
+import { CrateRow } from "@traps/core/deep/crate";
+import { isCrate } from "@traps/core/deep/crate-tests";
+import { isFull, type Shelf } from "@traps/core/deep/shelf";
+class Desk {
+  item!: Labeled;
+  show(): string { if (isCrate(this.item)) return this.item.label; return ""; } // use:Crate/label
+  row(): string { if (this.item instanceof CrateRow) return this.item.label; return ""; } // use:CrateRow/label
+}
+export const filtered = (all: Labeled[]) => all.filter(isCrate).map((c) => c.label); // use:Crate/label
+export const first = (all: Labeled[]) => all.find(isCrate)?.label; // use:Crate/label
+export const every = (all: Labeled[]) => all.every(isCrate) && all[0].label; // use:Crate/label
+export const inner = (all: Labeled[]) => all.filter((x) => isCrate(x)).map((c) => c.label); // use:Crate/label
+export const aliased = (x: Labeled) => { const yes = isCrate(x); if (yes) return x.label; return ""; }; // use:Crate/label
+export const switched = (x: Labeled) => { switch (true) { case isCrate(x): return x.label; default: return ""; } }; // use:Crate/label
+export const negated = (x: Labeled) => { if (!isCrate(x)) return ""; return x.label; }; // use:Crate/label
+export const deep = (x: { one: Labeled }) => isCrate(x.one) ? x.one.label : ""; // use:Crate/label
+export const index = (x: Labeled[]) => isCrate(x[0]) ? x[0].label : ""; // use:Crate/label
+export const spelled = (x: { one?: Labeled }) => isCrate(x.one!) ? x?.one?.label : ""; // use:Crate/label
+export const spaced = (x: { one: Labeled }) => isCrate( x . one ) ? x.one.label : ""; // use:Crate/label
+export const byName = (x: { one: Labeled }) => isCrate(x["one"]) ? x["one"].label : ""; // use:Crate/label
+export const another = (x: { one: Labeled; two: Labeled }) => isCrate(x.two) ? x.one.label : ""; // other:Crate/label
+export const whole = (x: Shelf) => isFull(x) ? x.first.label : ""; // use:Crate/label
+export const maybe = (x?: { one?: Labeled }) => x?.one && isCrate(x.one) ? x.one.label : ""; // use:Crate/label
+export const readonlyFiltered = (all: readonly Labeled[]) => all.filter(isCrate).forEach((c) => { c.label; }); // use:Crate/label
+export const chosen = (all: Labeled[]) => { const [one] = all.filter(isCrate); return one.label; }; // use:Crate/label
+=== packages/core/src/parts/shelf.ts
+import type { Crate, Labeled } from "./crate";
+export interface Shelf { first: Labeled; }
+export interface FullShelf extends Shelf { first: Crate; }
+export function isFull(x: Shelf): x is FullShelf { return "size" in x.first; }
+=== packages/core/src/parts/tones.ts
+export interface Red { tone: string; warm: true; } // is:Red/tone
+export interface Blue { tone: string; cold: true; }
+=== packages/core/src/parts/make-tone.ts
+import type { Blue, Red } from "./tones";
+export type Color = Red | Blue;
+export declare function makeBlue(): Blue;
+export declare function makeAny(): Color;
+=== apps/shop/src/tones.ts
+import type { Blue, Red } from "../../../packages/core/src/parts/tones";
+import { makeAny, makeBlue, type Color } from "../../../packages/core/src/parts/make-tone";
+const narrowed: Red | Blue = makeBlue();
+narrowed.tone; // other:Red/tone
+const both: Red | Blue = makeAny();
+both.tone; // use:Red/tone
+let later: Color;
+later = makeBlue();
+later.tone; // other:Red/tone
+later = makeAny();
+later.tone; // use:Red/tone
+export function given(one: Color = makeBlue()) { return one.tone; } // use:Red/tone
+=== packages/core/src/parts/stores.ts
+import type { Kind } from "./store-kinds";
+export interface FileStore { type: "file"; folder: string; } // is:FileStore/folder
+export interface NetStore { type: "net"; folder: string; host: string; }
+export interface DiskStore { kind: Kind.Disk; path: string; } // is:DiskStore/path
+export interface TapeStore { kind: Kind.Tape; path: string; }
+export type Store = FileStore | NetStore;
+=== packages/core/src/parts/store-kinds.ts
+export enum Kind { Disk, Tape }
+export const usual = Kind.Tape;
+=== packages/core/src/parts/store-tools.ts
+import type { DiskStore, Store, TapeStore } from "./stores";
+export declare function open(store: Store): void;
+export declare function openAll(options: { stores: Store[]; first?: DiskStore | TapeStore }): void;
+export declare function Shelf(props: Store): unknown;
+export type Any = DiskStore | TapeStore;
+=== apps/shop/src/stores-quoted.ts
+import { open } from "../../../packages/core/src/parts/store-tools";
+open({ "type": "file", "folder": "a" }); // use:FileStore/folder
+open({ "type": "net", "folder": "a", "host": "b" }); // other:FileStore/folder
+=== apps/shop/src/stores.tsx
+import type { DiskStore, Store, TapeStore } from "../../../packages/core/src/parts/stores";
+import { open, openAll, Shelf, type Any } from "../../../packages/core/src/parts/store-tools";
+import { Kind, usual } from "../../../packages/core/src/parts/store-kinds";
+open({ type: "file", folder: "a" }); // use:FileStore/folder
+open({ type: "net", folder: "a", host: "b" }); // other:FileStore/folder
+openAll({ stores: [{ type: "file", folder: "a" }] }); // use:FileStore/folder
+openAll({ stores: [{ type: "net", folder: "a", host: "b" }] }); // other:FileStore/folder
+const net: Store = { type: "net", folder: "a", host: "b" }; // other:FileStore/folder
+net.folder; // other:FileStore/folder
+export function show(s: Store) {
+  if (s.type === "file") return s.folder; // use:FileStore/folder
+  return s.folder; // other:FileStore/folder
+}
+export function either(s: Store) { return s.folder; } // use:FileStore/folder
+export const shelf = <Shelf type="file" folder="x" />; // use:FileStore/folder
+export const other = <Shelf type="net" folder="x" host="y" />; // other:FileStore/folder
+const disk: DiskStore | TapeStore = { kind: Kind.Disk, path: "a" }; // use:DiskStore/path
+const tape: Any = { kind: usual, path: "a" }; // other:DiskStore/path
+export function where(s: Any) {
+  switch (s.kind) {
+    case Kind.Disk: return s.path; // use:DiskStore/path
+    default: return s.path; // other:DiskStore/path
+  }
+}
+export function told(s: Any) { return s.kind === usual ? "" : s.path; } // use:DiskStore/path
+openAll({ stores: [], first: { kind: Kind.Tape, path: "a" } }); // other:DiskStore/path
+export type OfAll = Store["folder"]; // use:FileStore/folder
+export type OfOne = Extract<Store, { type: "file" }>["folder"]; // use:FileStore/folder
+=== node_modules/@traps/core -> ../../packages/core
+=== .gitignore
+node_modules

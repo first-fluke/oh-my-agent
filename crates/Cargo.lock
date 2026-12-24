@@ -210,6 +210,7 @@ name = "oma-code-typescript"
 version = "0.1.0"
 dependencies = [
  "oma-code-core",
+ "oma-code-syntax",
  "serde",
  "serde_json",
 ]

@@ -1,0 +1,239 @@
+//! The complete compiler as a judge for the tests: all projects of a repository are loaded as they are.
+
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use std::time::Duration;
+
+use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
+
+use crate::class::is_made;
+use crate::disk::Disk;
+use crate::parts;
+use crate::pinned::{Kind, Part, symbols};
+use crate::program::{Checker, Compiler, File, Handle, Reply, Symbol};
+use crate::role::{Role, is_pattern};
+use crate::subject::is_member;
+use crate::tree::Node;
+
+/// What has keys instead of members.
+const OBJECTS: [Kind; 2] = [Kind::OBJECT_LITERAL_EXPRESSION, Kind::JSX_ATTRIBUTES];
+
+/// What the compiler's own search finds from a declaration, without the declaration itself.
+#[derive(Debug, Clone, Default)]
+pub struct Uses {
+    pub uses: BTreeSet<Place>,
+    /// Places of something else that the search has as well, or that has the same name: a member that
+    /// overrides this one or is overridden by it, the property that the pattern `{ total }` reads, the value
+    /// beside a type, the class of a constructor.
+    pub related: BTreeSet<Place>,
+}
+
+pub struct Complete<'q> {
+    context: &'q Context,
+    compiler: Compiler<'q>,
+    /// The files of each project.
+    inside: Vec<BTreeSet<ProjectPath>>,
+}
+
+impl<'q> Complete<'q> {
+    pub fn load(context: &'q Context, disk: &'q Disk<'q>) -> Self {
+        // It may take what it needs.
+        context.set_limits(Limits {
+            memory_mb: 8000,
+            time: Duration::from_secs(3600),
+        });
+        let mut compiler = Compiler::start(context, disk).unwrap();
+        let (files, _) = parts(context.files().unwrap());
+        compiler.know(&files);
+        let configs = ["tsconfig.json", "jsconfig.json"];
+        let configs = files.iter().filter(|path| configs.contains(&path.name()));
+        let configs: Vec<_> = configs.map(|path| disk.full(path)).collect();
+        compiler.open(&configs).unwrap();
+        let inside = compiler.programs().iter().map(|program| {
+            let checker = Checker::new(&compiler, program);
+            let names = compiler.decide(&[()], |()| checker.names()).unwrap();
+            let names = names.into_iter().flat_map(Result::unwrap);
+            names.filter_map(|name| disk.inside(&name)).collect()
+        });
+        Self {
+            context,
+            inside: inside.collect(),
+            compiler,
+        }
+    }
+
+    /// Is this file part of a project?
+    pub fn has(&self, file: &ProjectPath) -> bool {
+        self.inside.iter().any(|files| files.contains(file))
+    }
+
+    /// Searches from each of these declarations in every project that has it.
+    pub fn uses(&self, wanted: &[&Place]) -> Vec<Uses> {
+        let mut all = vec![Uses::default(); wanted.len()];
+        for (program, files) in self.compiler.programs().iter().zip(&self.inside) {
+            let checker = Checker::new(&self.compiler, program);
+            let numbers = 0..wanted.len();
+            let numbers = numbers.filter(|number| files.contains(&wanted[*number].path));
+            let numbers: Vec<_> = numbers.collect();
+            let found = self.compiler.decide(&numbers, |number| {
+                let Place { path, at } = wanted[*number];
+                let text = self.context.read(path).unwrap();
+                let begin = text.to_utf16(text.offset(*at).unwrap());
+                self.search(checker, path, begin)
+            });
+            for (number, found) in numbers.into_iter().zip(found.unwrap()) {
+                let found = found.unwrap();
+                all[number].uses.extend(found.uses);
+                all[number].related.extend(found.related);
+            }
+        }
+        for (found, itself) in all.iter_mut().zip(wanted) {
+            // In one project a place can be a use, and in another one not.
+            found.related = &found.related - &found.uses;
+            found.uses.remove(itself);
+        }
+        all
+    }
+
+    /// Does the name at a place mean what is declared at the other one? The search does not follow a module
+    /// that is passed on as an object, but the compiler knows what `<Menu.Items.Help />` is.
+    pub fn leads(&self, place: &Place, declared: &Place) -> bool {
+        let meant = |checker: Checker, Place { path, at }: &Place| {
+            let text = self.context.read(path).unwrap();
+            let begin = text.to_utf16(text.offset(*at).unwrap());
+            let symbol = checker.symbol_at(&*checker.file(path)?, begin)?;
+            let symbol = match symbol {
+                Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
+                symbol => symbol,
+            };
+            Ok(declarations(symbol))
+        };
+        let mut projects = self.compiler.programs().iter().zip(&self.inside);
+        projects.any(|(program, files)| {
+            let checker = Checker::new(&self.compiler, program);
+            let both = [place, declared];
+            if !both.iter().all(|place| files.contains(&place.path)) {
+                return false;
+            }
+            let found = self.compiler.decide(&both, |place| meant(checker, place));
+            let found = found.unwrap().into_iter().map(Result::unwrap);
+            let found: Vec<_> = found.collect();
+            found[0].iter().any(|one| found[1].contains(one))
+        })
+    }
+
+    fn search(&self, checker: Checker, path: &ProjectPath, begin: u32) -> Reply<Uses> {
+        let file = checker.file(path)?;
+        let name = file.tree.around(begin);
+        let own = declarations(checker.symbol_at(&file, begin)?);
+        let mut found = Uses::default();
+        for node in checker.references(&file, name, begin)? {
+            let Some((place, file, node)) = self.place(checker, &node)? else {
+                continue;
+            };
+            let node = file.tree.node(node);
+            let is_related = match name.kind() {
+                Kind::CONSTRUCTOR => node.is_word() && !is_made(node),
+                _ => {
+                    let there = declarations(checker.symbol_at(&file, node.end() - 1)?);
+                    let there = expected(checker, &file, node)?.unwrap_or(there);
+                    is_related(checker, &own, &there)?
+                }
+            };
+            if is_related {
+                found.related.insert(place);
+            } else {
+                found.uses.insert(place);
+            }
+        }
+        for other in &own {
+            let file = checker.file_by(other.file())?;
+            let other = file.tree.node(other.index()).child(Part::Name);
+            if file.path.is_none() || !other.is_word() {
+                continue;
+            }
+            let begin = other.end() - 1;
+            for node in checker.references(&file, other, begin)? {
+                let place = self.place(checker, &node)?;
+                found.related.extend(place.map(|(place, ..)| place));
+            }
+        }
+        // The place of a name in quotes is that of the first quote.
+        if let Some(own) = self.word(&file, name) {
+            found.uses.remove(&own);
+        }
+        Ok(found)
+    }
+
+    /// Where a node of the search stands. Nothing for a file that no answer has.
+    fn place(&self, checker: Checker, node: &Handle) -> Reply<Option<(Place, Rc<File>, u32)>> {
+        let file = checker.file_by(node.file())?;
+        let place = self.word(&file, file.tree.node(node.index()));
+        Ok(place.map(|place| (place, file, node.index())))
+    }
+
+    /// Where the word of a node begins. Nothing for a whole declaration, and for `{ default as total }`, where
+    /// an answer has the other name of the same statement.
+    fn word(&self, file: &File, node: Node) -> Option<Place> {
+        let path = file.path.as_ref()?;
+        if self.context.is_ignored(path) {
+            return None;
+        }
+        let text = self.context.read(path).unwrap();
+        let begin = begin_of_word(node, &text)?;
+        Some(Place {
+            path: path.clone(),
+            at: text.position(begin),
+        })
+    }
+}
+
+fn declarations(symbol: Option<Symbol>) -> Vec<Handle> {
+    symbol.map_or(Vec::new(), |symbol| symbol.declarations)
+}
+
+/// What a key stands for by the type that is expected around it.
+fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handle>>> {
+    let object = match Role::of(name) {
+        Role::Key(object) if !is_pattern(object) => object,
+        Role::Attribute(attributes) => attributes,
+        _ => return Ok(None),
+    };
+    let Some(type_) = checker.expected_at(file, object)? else {
+        return Ok(None);
+    };
+    let found = declarations(checker.property(&type_, &name.text())?);
+    Ok((!found.is_empty()).then_some(found))
+}
+
+/// Does a name mean something that only has to do with a declaration, by what each of them declares?
+fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool> {
+    // `const { total } = cart` declares a variable and reads a property, like other patterns do.
+    let is_taken = own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT);
+    for other in there {
+        let file = checker.file_by(other.file())?;
+        let node = file.tree.node(other.index());
+        let is_key = OBJECTS.contains(&node.parent().kind());
+        let is_member = is_member(node) && !is_key;
+        let is_read = is_taken && (is_key || other.kind() == Kind::BINDING_ELEMENT);
+        if own.contains(other) || !is_member && !is_read {
+            return Ok(false);
+        }
+    }
+    Ok(!there.is_empty())
+}
+
+fn begin_of_word(node: Node, text: &SourceText) -> Option<usize> {
+    if node.is_word() || node.is_quoted() {
+        let name = node.text();
+        let length = u32::try_from(name.encode_utf16().count()).unwrap();
+        let begin = node.end() - u32::from(node.is_quoted()) - length;
+        return (name != "default").then(|| text.from_utf16(begin));
+    }
+    let from = text.from_utf16(node.begin());
+    match node.kind() {
+        Kind::THIS_KEYWORD | Kind::SUPER_KEYWORD => Some(text.from_utf16(node.word().start)),
+        Kind::CONSTRUCTOR => Some(from + text.as_str()[from..].find("constructor")?),
+        _ => None,
+    }
+}

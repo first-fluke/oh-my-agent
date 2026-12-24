@@ -29,6 +29,7 @@ const MIXED: [&str; 4] = ["astro", "mdx", "svelte", "vue"];
 
 /// What a pass over the files found.
 pub struct Scanned {
+    name: Option<String>,
     files: Vec<(ProjectPath, Seen)>,
     open: Vec<Open>,
 }
@@ -37,7 +38,7 @@ struct Seen {
     paths: Vec<Written>,
     /// What it describes with `declare module "name"`. Who imports that has this file, too.
     describes: Vec<Written>,
-    /// It has the name that the question is about.
+    /// It has the name that the scan looked for.
     named: bool,
     /// It declares something for files that do not import it.
     for_everyone: bool,
@@ -67,7 +68,7 @@ impl Seen {
             let specs = specs.into_iter();
             specs.map(|spec| Written::new(spec, path)).collect()
         };
-        let for_everyone = !is_mixed(path) && speaks_for_everyone(path, text);
+        let for_everyone = !is_mixed(path) && speaks_for_everyone(path.as_str(), text);
         Self {
             paths: written(import_paths(text).map(|(path, _)| path).collect()),
             describes: written(described(text)),
@@ -78,10 +79,13 @@ impl Seen {
     }
 }
 
-/// Reads all files of the language once, and those that mix it with something else. `word` is the name that
-/// the question is about.
-pub fn scan(context: &Context, word: Option<&str>) -> Result<Scanned, Refusal> {
-    let word = word.map(|name| Word::new(name, Language::TypeScript));
+/// Reads all files of the language once, and those that mix it with something else. `name` is the one that
+/// the question is about, as far as it is known already.
+///
+/// # Errors
+/// The question is over.
+pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
+    let word = name.map(|name| Word::new(name, Language::TypeScript));
     let look =
         |path: &ProjectPath, text: &SourceText| Seen::new(path, text.as_str(), word.as_ref());
     let found = context.scan(Language::TypeScript, |path, text| Some(look(path, text)))?;
@@ -99,7 +103,11 @@ pub fn scan(context: &Context, word: Option<&str>) -> Result<Scanned, Refusal> {
             Err(unread) => open.push(unread.into()),
         }
     }
-    Ok(Scanned { files, open })
+    Ok(Scanned {
+        name: name.map(str::to_owned),
+        files,
+        open,
+    })
 }
 
 /// Is this a file of a framework, with code in it that only the compiler of the framework understands?
@@ -131,6 +139,8 @@ pub struct Graph<'q> {
     /// All paths, without their endings, by which files can be imported, and whether one of these files was
     /// written by a person. Those that Git ignores were made from something else.
     known: HashMap<String, bool>,
+    /// The folders of the packages of this repository, in lower case.
+    homes: HashSet<String>,
     /// What `declare module "*.svg"` fits: the text in front of the star, and behind it.
     patterns: BTreeSet<(String, String)>,
     /// The keys that a file has by what it describes.
@@ -140,8 +150,11 @@ pub struct Graph<'q> {
     /// Import paths without a dot in front, without their endings, and the files with them.
     others: BTreeMap<String, BTreeSet<ProjectPath>>,
     leads: RefCell<HashMap<String, Rc<[String]>>>,
-    /// Files with an import path that only their config explains, while nobody can read all of the config.
-    unsure: BTreeSet<ProjectPath>,
+    /// Files with an import path that only their config explains, while nobody can read all of the config, and
+    /// the keys of all that such a path can mean.
+    unsure: BTreeMap<ProjectPath, Vec<String>>,
+    /// The name that was looked for, and the files that have it.
+    name: Option<String>,
     named: BTreeSet<ProjectPath>,
     for_everyone: BTreeSet<ProjectPath>,
     ambient: BTreeSet<ProjectPath>,
@@ -154,26 +167,36 @@ impl<'q> Graph<'q> {
         disk: &'q Disk<'q>,
         own: &'q Own<'q>,
         configs: &Configs,
-        Scanned { files, open }: Scanned,
+        Scanned { name, files, open }: Scanned,
     ) -> Self {
         // This reads all configs.
         let aliases = aliases(disk, configs);
-        let has_gap = |path: &&ProjectPath| configs.has_gaps() && !configs.open(path).is_empty();
-        let gaps = files.iter().map(|(path, _)| path).filter(has_gap);
-        let gaps: BTreeSet<_> = gaps.cloned().collect();
+        let blind = |path: &ProjectPath| {
+            let gaps = configs.with_gaps(path);
+            let folders = gaps.iter().filter_map(|config| config.blind());
+            let folders = folders.map(|folder| disk.inside(folder).unwrap_or(ProjectPath::root()));
+            folders.map(|folder| within(folder.as_str())).collect()
+        };
+        let mut unsure: BTreeMap<_, Vec<_>> = files
+            .iter()
+            .map(|(path, _)| (path.clone(), blind(path)))
+            .collect();
+        unsure.retain(|_, keys| !keys.is_empty());
         let mut graph = Self {
             context,
             disk,
             own,
             aliases,
-            unsure: BTreeSet::new(),
+            unsure: BTreeMap::new(),
             files: Vec::with_capacity(files.len()),
             known: HashMap::new(),
+            homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
             described: HashMap::new(),
             importers: HashMap::new(),
             others: BTreeMap::new(),
             leads: RefCell::default(),
+            name,
             named: BTreeSet::new(),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
@@ -228,16 +251,20 @@ impl<'q> Graph<'q> {
             }
             graph.others.insert(spec, files);
         }
-        let is_unsure = |file: &&ProjectPath| {
+        unsure.retain(|file, _| {
             let text = context.read(file);
             text.is_ok_and(|text| {
                 let mut paths = import_paths(text.as_str());
                 paths.any(|(path, imported)| imported && graph.is_free(path, file))
             })
-        };
-        graph.unsure = gaps.iter().filter(is_unsure).cloned().collect();
-        let anywhere = graph.importers.entry(within("")).or_default();
-        anywhere.extend(graph.unsure.iter().cloned());
+        });
+        for (file, keys) in &unsure {
+            for key in keys {
+                let importers = graph.importers.entry(key.clone()).or_default();
+                importers.insert(file.clone());
+            }
+        }
+        graph.unsure = unsure;
         graph
     }
 
@@ -245,10 +272,11 @@ impl<'q> Graph<'q> {
     /// fits, and what [`vague`] and [`within`] make.
     fn keys(&self, written: &Written) -> Vec<String> {
         let (mut keys, text) = match written {
-            // One that leads to no known file can still mean each file with that name.
+            // Where one leads to no known file, a build makes a file. Nobody knows from what, but that has
+            // the same name and is in the package.
             Written::Relative(path) => match self.known.contains_key(path) {
                 true => (vec![path.clone()], path),
-                false => (vec![vague(path)], path),
+                false => (vec![vague(self.home(path), path)], path),
             },
             Written::Other(spec) => (self.leads(spec).to_vec(), spec),
         };
@@ -262,11 +290,10 @@ impl<'q> Graph<'q> {
         keys
     }
 
-    /// Everything that an import path which means this file can stand for.
-    fn keys_of(&self, file: &ProjectPath) -> Vec<String> {
-        let mut keys = keys_of(file.as_str());
-        keys.extend(self.described.get(file).into_iter().flatten().cloned());
-        keys
+    /// The folder of the package around a path, or the root.
+    fn home<'p>(&self, path: &'p str) -> &'p str {
+        let mut above = std::iter::successors(folder(path), |path| folder(path));
+        above.find(|at| self.homes.contains(*at)).unwrap_or("")
     }
 
     /// The keys that an import path without a dot in front stands for.
@@ -299,7 +326,7 @@ impl<'q> Graph<'q> {
                 let homes = self.own.nameless(package(spec)).iter();
                 let homes = homes.filter_map(|home| self.disk.inside(home));
                 keys.extend(homes.map(|home| within(home.as_str())));
-                keys.push(vague(&key(spec)));
+                keys.push(vague("", spec));
             }
         }
         for other in self.own.renamed(spec) {
@@ -317,35 +344,58 @@ impl<'q> Graph<'q> {
         !is_own && !self.own.is_elsewhere(spec, file)
     }
 
-    /// Does the file have an import path that can mean anything, because nobody can read its config?
+    /// Does the file have an import path of which nobody knows what it means, because its config cannot be
+    /// read?
     pub fn is_unsure(&self, file: &ProjectPath) -> bool {
-        self.unsure.contains(file)
+        self.unsure.contains_key(file)
     }
 
     /// The files that import this one directly.
     pub fn importers(&self, file: &ProjectPath) -> BTreeSet<ProjectPath> {
-        let keys = self.keys_of(file);
+        self.with_keys(file, &keys_of(file.as_str()))
+    }
+
+    /// The files that import a module which this one describes with `declare module "./cart"`. It says
+    /// something about that module only in projects that have this file.
+    pub fn users(&self, file: &ProjectPath) -> BTreeSet<ProjectPath> {
+        let keys = self.described.get(file);
+        self.with_keys(file, keys.map_or(&[], Vec::as_slice))
+    }
+
+    fn with_keys(&self, file: &ProjectPath, keys: &[String]) -> BTreeSet<ProjectPath> {
         let files = keys.iter().filter_map(|key| self.importers.get(key));
         let mut files: BTreeSet<_> = files.flatten().cloned().collect();
         files.remove(file);
         files
     }
 
-    /// Adds a file to these modules.
+    /// Adds a file to these modules, with what it describes.
     pub fn add(&self, file: &ProjectPath, modules: &mut Modules) {
         if modules.files.insert(file.clone()) {
-            modules.keys.extend(self.keys_of(file));
+            modules.keys.extend(keys_of(file.as_str()));
+            let described = self.described.get(file).into_iter().flatten();
+            modules.keys.extend(described.cloned());
         }
     }
 
     /// Can this import path, written in `importer`, mean one of these modules?
     pub fn means(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
         let written = Written::new(spec, importer);
-        let is_free = self.unsure.contains(importer)
-            && matches!(&written, Written::Other(spec) if self.is_free(spec, importer));
         let mut keys = self.keys(&written);
-        keys.extend(is_free.then(|| within("")));
+        if let (Written::Other(spec), Some(blind)) = (&written, self.unsure.get(importer))
+            && self.is_free(spec, importer)
+        {
+            keys.extend(blind.iter().cloned());
+        }
         keys.iter().any(|key| modules.keys.contains(key))
+    }
+
+    /// Does one of these modules say with `declare module` what this import path means, or add to it?
+    pub fn is_described(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
+        let keys = self.keys(&Written::new(spec, importer));
+        let described = modules.files.iter();
+        let described = described.filter_map(|file| self.described.get(file));
+        described.flatten().any(|key| keys.contains(key))
     }
 
     /// These files, and all that have one of them somewhere in their chain of imports.
@@ -382,9 +432,9 @@ impl<'q> Graph<'q> {
         &self.files
     }
 
-    /// Those that have the name of the question.
-    pub fn named(&self) -> &BTreeSet<ProjectPath> {
-        &self.named
+    /// Those that have this name, when the scan looked for it.
+    pub fn named(&self, name: &str) -> Option<&BTreeSet<ProjectPath>> {
+        (self.name.as_deref() == Some(name)).then_some(&self.named)
     }
 
     /// Does this file declare something for files that do not import it?
@@ -441,9 +491,9 @@ fn key(path: &str) -> String {
     bare(path).to_lowercase()
 }
 
-/// Stands for every file with the last part of this path as its name.
-fn vague(path: &str) -> String {
-    format!("*/{}", name(path))
+/// Stands for every file in this folder with the last part of the path as its name.
+fn vague(folder: &str, path: &str) -> String {
+    format!("{folder}/*/{}", name(path)).to_lowercase()
 }
 
 /// Stands for every file in this folder.
@@ -475,10 +525,12 @@ fn import_names(file: &str) -> Vec<String> {
 /// What the path of a file has in common with import paths that mean it.
 fn keys_of(file: &str) -> Vec<String> {
     let names = import_names(file);
-    let mut keys: Vec<_> = names.iter().map(|name| vague(name)).collect();
+    let mut keys = Vec::new();
     let folders = std::iter::successors(folder(file), |path| folder(path));
-    keys.extend(folders.map(within));
-    keys.push(within(""));
+    for folder in folders.chain([""]) {
+        keys.push(within(folder));
+        keys.extend(names.iter().map(|name| vague(folder, name)));
+    }
     keys.extend(names);
     keys
 }
@@ -561,7 +613,7 @@ fn described(text: &str) -> Vec<&str> {
 }
 
 /// With `declare global`, `declare module "name"`, a name for the whole module, or because it is no module.
-fn speaks_for_everyone(path: &ProjectPath, text: &str) -> bool {
+pub fn speaks_for_everyone(path: &str, text: &str) -> bool {
     let global = |(next, _): &(Token, Token)| *next == Token::Sign('{');
     // `export as namespace Total`
     let named = |next: &(Token, Token)| *next == (Token::Word("as"), Token::Word("namespace"));
@@ -583,7 +635,7 @@ fn refers(text: &str) -> bool {
 }
 
 /// Is there an `import` or `export` outside of everything? What a file without one declares, everyone sees.
-fn is_module(path: &ProjectPath, text: &str) -> bool {
+fn is_module(path: &str, text: &str) -> bool {
     let mut read = Reader { text, at: 0 };
     let mut depth = 0_u32;
     loop {
@@ -602,7 +654,10 @@ fn is_module(path: &ProjectPath, text: &str) -> bool {
     }
     // The compiler takes a JavaScript file with one of these for a module of its own kind.
     let common = ["exports", "require"].map(|word| Word::new(word, Language::TypeScript));
-    let is_script = path.extension().is_some_and(|end| end.contains("js"));
+    let is_script = path
+        .rsplit('.')
+        .next()
+        .is_some_and(|end| end.contains("js"));
     is_script && common.iter().any(|word| word.is_in(text))
 }
 
@@ -684,7 +739,7 @@ mod tests {
             ("a.ts", "const a = require('x')", true),
             ("a.js", "var a = 1", true),
         ] {
-            assert_eq!(speaks_for_everyone(&path(file), text), expected, "{text}");
+            assert_eq!(speaks_for_everyone(file, text), expected, "{text}");
         }
         assert!(refers("/// <reference types='x' />\nexport {}"));
         assert!(!refers("// <reference types='x' />\nexport {}"));
@@ -731,15 +786,21 @@ mod tests {
     #[test]
     fn a_path_that_leads_nowhere_can_mean_every_file_of_that_name() {
         let files = [
-            ("generated/src/types.ts", ""),
-            ("src/a.ts", "import './types'"),
-            ("src/b.ts", "import '~/generated/types'"),
-            ("src/c.ts", "import './types/deep'"),
+            ("ui/src/types.ts", ""),
+            ("a.ts", "import './types'"),
+            ("b.ts", "import '~/generated/types'"),
+            ("c.ts", "import './types/deep'"),
+            ("App/package.json", r#"{"name": "app"}"#),
+            ("App/src/types.ts", ""),
+            ("App/d.ts", "import './generated/types'"),
+            ("App/e.ts", "import '../ui/types'"),
+            ("App/f.ts", "import '~/types'"),
         ];
-        assert_eq!(
-            importers(&files, "generated/src/types.ts"),
-            ["src/a.ts", "src/b.ts"]
-        );
+        let expected = ["App/e.ts", "App/f.ts", "a.ts", "b.ts"];
+        assert_eq!(importers(&files, "ui/src/types.ts"), expected);
+        // What a relative path means is in the package into which it leads.
+        let expected = ["App/d.ts", "App/e.ts", "App/f.ts", "a.ts", "b.ts"];
+        assert_eq!(importers(&files, "App/src/types.ts"), expected);
     }
 
     #[test]
@@ -814,8 +875,11 @@ mod tests {
             ("src/f.ts", "import b from './b'"),
             ("src/g.ts", "import y from 'y'; import './logo.png'"),
         ];
-        let expected = ["src/c.ts", "src/d.ts", "src/e.ts", "src/f.ts"];
-        assert_eq!(importers(&files, "src/all.d.ts"), expected);
+        with_graph(&Project::new(&files), "", |graph| {
+            let users = ["src/c.ts", "src/d.ts", "src/e.ts", "src/f.ts"].map(path);
+            assert_eq!(graph.users(&path("src/all.d.ts")), BTreeSet::from(users));
+            assert!(graph.importers(&path("src/all.d.ts")).is_empty());
+        });
     }
 
     #[test]
@@ -837,7 +901,7 @@ mod tests {
         assert_eq!(importers(&files, "b.vue"), ["f.ts"]);
         with_graph(&Project::new(&files), "total", |graph| {
             let named = ["b.vue", "d.mdx", "e.astro"].map(path);
-            assert_eq!(*graph.named(), BTreeSet::from(named));
+            assert_eq!(graph.named("total"), Some(&BTreeSet::from(named)));
             assert!(!graph.speaks_for_everyone(&path("b.vue")));
         });
     }
@@ -858,7 +922,8 @@ mod tests {
             let files = ["a.ts", "b.ts", "c.ts", "d.ts", "f.d.ts"].map(path);
             assert_eq!(reach, BTreeSet::from(files));
             let named = ["a.ts", "c.ts", "e.ts", "f.d.ts"].map(path);
-            assert_eq!(*graph.named(), BTreeSet::from(named));
+            assert_eq!(graph.named("total"), Some(&BTreeSet::from(named)));
+            assert_eq!(graph.named("other"), None);
             assert!(graph.speaks_for_everyone(&path("e.ts")));
             let (mut a, mut b) = (Modules::default(), Modules::default());
             graph.add(&path("a.ts"), &mut a);
