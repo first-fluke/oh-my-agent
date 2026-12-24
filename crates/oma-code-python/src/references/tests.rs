@@ -1,0 +1,1078 @@
+//! Each project says itself what the answers have to be: `# is:Cart/total` marks a declaration, `# use:Cart/total` a
+//! use of it, and `# open:Cart/total` a place that nobody can decide. Every other line must neither be found nor
+//! named. Behind an `@` stands which one is meant when a name is declared several times.
+
+mod traps;
+
+use std::collections::BTreeSet;
+use std::fmt::Write;
+
+use oma_code_core::testing::Project;
+use oma_code_core::{Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word};
+use oma_code_syntax::Outline;
+
+use super::references;
+use crate::testing::{environment, parts, path};
+
+fn check(files: &[(&str, &str)]) {
+    check_in(&Project::new(files), files);
+}
+
+/// Asks for everything that these files mark as declared.
+fn check_in(project: &Project, files: &[(&str, &str)]) {
+    let mut marks = BTreeSet::new();
+    for (file, text) in files {
+        for (line, number) in text.lines().zip(1..) {
+            let (_, all) = line.split_once("  # ").unwrap_or_default();
+            let all = all.split(' ').filter_map(|mark| mark.split_once(':'));
+            marks.extend(all.map(|(kind, name)| (name, kind, *file, number)));
+        }
+    }
+    let mut wrong = String::new();
+    for (name, _, file, line) in marks.iter().filter(|(_, kind, ..)| *kind == "is") {
+        let (uses, open) = ask(project, file, name.split('@').next().unwrap(), Some(*line));
+        let uses = uses
+            .iter()
+            .map(|one| (&one.place.path, "use", one.place.at.line()));
+        let open = open
+            .iter()
+            .map(|one| (&one.path, "open", one.at.map_or(0, |at| at.line())));
+        let found = uses.chain(open);
+        let found: BTreeSet<_> = found
+            .map(|(path, kind, line)| (kind, path.as_str(), line))
+            .collect();
+        let marked = marks
+            .iter()
+            .filter(|(other, kind, ..)| other == name && *kind != "is");
+        let marked: BTreeSet<_> = marked
+            .map(|(_, kind, file, line)| (*kind, *file, *line))
+            .collect();
+        for (what, some) in [("lacks", &marked - &found), ("has", &found - &marked)] {
+            for (kind, file, line) in some {
+                let text = files.iter().find(|(path, _)| *path == file);
+                let text = text.and_then(|(_, text)| text.lines().nth(line as usize - 1));
+                let text = text.unwrap_or_default();
+                writeln!(wrong, "{name} {what} {kind} {file}:{line} {text}").unwrap();
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "\n{wrong}");
+}
+
+/// The uses of a name that this file declares, and what is open. What stands in no outline, like a parameter, is
+/// asked by its place.
+fn ask(project: &Project, file: &str, name: &str, line: Option<u32>) -> (Vec<Use>, Vec<Open>) {
+    let context = project.context();
+    let path = path(file);
+    let outline = Outline::of(&context, &path).unwrap();
+    let is_there = |symbol: &&Symbol| line.is_none_or(|line| symbol.place.at.line() == line);
+    let symbol = outline.one(name, line).ok().filter(is_there).cloned();
+    let symbol = symbol.unwrap_or_else(|| {
+        let text = context.read(&path).unwrap();
+        let line = line.unwrap();
+        let range = text.line_range(line).unwrap();
+        let word = Word::new(name, Language::Python);
+        let first = word.places(&text.as_str()[range.clone()]).next();
+        let at = text.position(range.start + first.unwrap());
+        Symbol {
+            name: name.to_owned(),
+            own_name: name.to_owned(),
+            kind: SymbolKind::Variable,
+            start_line: line,
+            end_line: line,
+            place: Place { path, at },
+            flags: [Flag::Local].into(),
+        }
+    });
+    parts(references(&context, &symbol).unwrap())
+}
+
+/// What `ty` lists for a name does not hold the names that imports give it.
+#[test]
+fn a_renamed_import() {
+    check(&[
+        ("shop/engine.py", "def ignite(): ...  # is:ignite\n"),
+        (
+            "shop/__init__.py",
+            "from .engine import ignite as start  # use:ignite\n",
+        ),
+        (
+            "app.py",
+            "from shop import start as go  # use:ignite\n\ngo()  # use:ignite\n",
+        ),
+        ("late.py", "import shop\n\nshop.start()  # use:ignite\n"),
+        ("other.py", "from far import start as go\n\ngo()\n"),
+    ]);
+}
+
+#[test]
+fn a_namespace_package() {
+    check(&[
+        ("shop/parts/wheel.py", "class Wheel: ...  # is:Wheel\n"),
+        (
+            "other/tool.py",
+            r"
+import shop.parts.wheel
+from shop.parts import wheel as w
+from shop.parts.wheel import Wheel  # use:Wheel
+
+shop.parts.wheel.Wheel()  # use:Wheel
+w.Wheel()  # use:Wheel
+",
+        ),
+    ]);
+}
+
+/// What needs an installed package is open at first, and asked again with it.
+#[test]
+fn a_hidden_package() {
+    let metrics = r"
+from typing import Callable, TypeVar
+
+T = TypeVar('T')
+
+class Session:
+    total = 1
+    def get(self, kind: type[T]) -> T: ...
+
+def traced(function: T) -> T: ...
+";
+    let files = [
+        (
+            "shop.py",
+            r"
+from metrics import traced
+
+class Cart:
+    def __init__(self):
+        self.total = 1  # is:Cart/total
+
+    @property
+    def size(self) -> int: ...  # is:Cart/size
+
+@traced
+def make() -> Cart: ...
+",
+        ),
+        (
+            "app.py",
+            r"
+from metrics import Session
+from shop import make
+
+cart = Session().get(object)
+make().total  # use:Cart/total
+make().size  # use:Cart/size
+Session().total
+",
+        ),
+    ];
+    let project = Project::new(&files);
+    environment(&project, ".venv", "metrics/__init__.py", metrics);
+    check_in(&project, &files);
+
+    // Without the package nobody knows.
+    let without = files.map(|(file, text)| {
+        let text = text.replace("  # use:", "  # open:");
+        let text = text.replace("Session().total", "Session().total  # open:Cart/total");
+        (file, text)
+    });
+    let without: Vec<_> = without
+        .iter()
+        .map(|(file, text)| (*file, &**text))
+        .collect();
+    check(&without);
+}
+
+/// Two apps of one repository, each with packages of its own.
+#[test]
+fn several_environments() {
+    let app = "from metrics import made\n\nmade().total  # use:Cart/total\n";
+    let files = [
+        ("shop.py", "class Cart:\n    total = 1  # is:Cart/total\n"),
+        ("one/app.py", app),
+        ("two/app.py", "from metrics import made\n\nmade().total\n"),
+    ];
+    let project = Project::new(&files);
+    environment(
+        &project,
+        "one/.venv",
+        "metrics.py",
+        "from shop import Cart\ndef made() -> Cart: ...\n",
+    );
+    environment(
+        &project,
+        "two/.venv",
+        "metrics.py",
+        "class Far:\n    total = 1\ndef made() -> Far: ...\n",
+    );
+    check_in(&project, &files);
+}
+
+/// Each package of a repository has a folder with tests, and these have the same names.
+#[test]
+fn equal_modules() {
+    let root = r"
+def make(): ...  # is:make@root
+";
+    let own = r"
+def make(): ...  # is:make@own
+";
+    let other = r"
+def make(): ...  # is:make@other
+";
+    let from_root = r"
+from tests.utils import make  # use:make@root
+from .utils import make as made  # use:make@root
+
+make()  # use:make@root
+made()  # use:make@root
+";
+    let from_own = r"
+from tests.utils import make  # use:make@own
+from .utils import make as made  # use:make@own
+
+make()  # use:make@own
+made()  # use:make@own
+";
+    let from_other = r"
+from .utils import make  # use:make@other
+
+make()  # use:make@other
+";
+    // The packages lie in a folder `src`, or beside their tests.
+    for (lib, more) in [("src/my_lib", "src/other"), ("my_lib", "other")] {
+        let lib = format!("packages/my-lib/{lib}/__init__.py");
+        let more = format!("packages/other/{more}/__init__.py");
+        check(&[
+            ("pyproject.toml", "[project]\nname = 'one'\n"),
+            ("tests/__init__.py", ""),
+            ("tests/utils.py", root),
+            ("tests/test_a.py", from_root),
+            (
+                "packages/my-lib/pyproject.toml",
+                "[project]\nname = 'my-lib'\n",
+            ),
+            (&lib, ""),
+            ("packages/my-lib/tests/__init__.py", ""),
+            ("packages/my-lib/tests/utils.py", own),
+            ("packages/my-lib/tests/test_a.py", from_own),
+            (
+                "packages/other/pyproject.toml",
+                "[project]\nname = 'other'\n",
+            ),
+            (&more, ""),
+            ("packages/other/tests/__init__.py", ""),
+            ("packages/other/tests/utils.py", other),
+            ("packages/other/tests/test_a.py", from_other),
+        ]);
+    }
+}
+
+/// The same in folders without an `__init__.py`, and below a folder whose name can be in no import.
+#[test]
+fn equal_modules_without_packages() {
+    check(&[
+        ("tests/helpers.py", "def make(): ...  # is:make@root\n"),
+        (
+            "tests/test_a.py",
+            "from helpers import make  # use:make@root\nfrom tests.helpers import make as other  # use:make@root\n",
+        ),
+        ("apps/my-app/pyproject.toml", "[project]\nname = 'my-app'\n"),
+        (
+            "apps/my-app/tests/helpers.py",
+            "def make(): ...  # is:make@app\n",
+        ),
+        (
+            "apps/my-app/tests/test_a.py",
+            "from helpers import make  # use:make@app\n",
+        ),
+        (
+            "apps/my-app/tests/test_b.py",
+            "from .helpers import make  # use:make@app\n",
+        ),
+        (
+            "apps/my-app/tests/test_c.py",
+            "from tests import helpers\n\nhelpers.make()  # use:make@app\n",
+        ),
+    ]);
+}
+
+/// The tests of a package have its name, and import it.
+#[test]
+fn tests_with_the_name_of_their_package() {
+    check(&[
+        ("pyproject.toml", "[project]\nname = 'shop'\n"),
+        (
+            "src/shop/__init__.py",
+            "from .cart import Cart  # use:Cart\n",
+        ),
+        (
+            "src/shop/cart.py",
+            "class Cart:  # is:Cart\n    total = 1  # is:Cart/total\n",
+        ),
+        ("tests/shop/__init__.py", ""),
+        (
+            "tests/shop/test_cart.py",
+            r"
+import shop
+from shop.cart import Cart as C  # use:Cart
+
+C().total  # use:Cart use:Cart/total
+shop.Cart().total  # use:Cart use:Cart/total
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_module_with_a_stub() {
+    check(&[
+        (
+            "cart.py",
+            "class Cart:  # is:Cart@code\n    total = 0  # is:Cart/total@code\n    def close(self): ...  # is:Cart/close@code\n",
+        ),
+        (
+            "cart.pyi",
+            "class Cart:\n    total: int\n    def close(self) -> Cart: ...  # use:Cart@code\n",
+        ),
+        (
+            "app.py",
+            "from cart import Cart  # use:Cart@code\n\nCart(total=1).close()  # use:Cart@code use:Cart/total@code use:Cart/close@code\n",
+        ),
+    ]);
+}
+
+/// `ty` takes the first parameter of every method for the object.
+#[test]
+fn a_static_method_declares_nothing() {
+    check(&[(
+        "a.py",
+        r"
+class Config:
+    total = 0  # is:Config/total
+
+class Base:
+    def __init__(self):
+        self.total = 1  # is:Base/total
+
+class App(Base):
+    @staticmethod
+    def patch(config: Config):
+        config.total = 2  # use:Config/total
+
+def f(app: App):
+    app.total  # use:Base/total
+",
+    )]);
+}
+
+#[test]
+fn an_attribute_that_a_subclass_sets() {
+    check(&[
+        (
+            "a.py",
+            r"
+class Base:
+    def __init__(self):
+        self.total = 1  # is:Base/total
+
+class Sub(Base):
+    def reset(self):
+        self.total = 0  # use:Base/total
+
+class Own(Base):
+    total = 5
+    def reset(self):
+        self.total = 0
+
+class Under(Own):
+    def reset(self):
+        self.total = 0
+
+class Far:
+    def reset(self):
+        self.total = 0
+",
+        ),
+        (
+            "b.py",
+            r"
+from a import Base, Far, Own, Sub
+
+class Third(Sub):
+    def show(self):
+        for self.total in range(3): ...  # use:Base/total
+
+def f(sub: Sub, third: Third, own: Own, far: Far, both: Base | Far):
+    sub.total  # use:Base/total
+    third.total  # use:Base/total
+    own.total
+    far.total
+    both.total  # use:Base/total
+",
+        ),
+    ]);
+}
+
+/// The type of the value tells whose member a text means.
+#[test]
+fn members_in_texts() {
+    check(&[(
+        "shop.py",
+        r"
+from dataclasses import dataclass, replace
+from enum import Enum
+from functools import partial
+from operator import attrgetter
+from typing import TypedDict
+from unittest.mock import patch
+
+@dataclass
+class Cart:
+    total: int = 0  # is:Cart/total
+
+    @checks('total')  # open:Cart/total
+    def set(self):
+        super().__setattr__('total', 1)  # open:Cart/total
+        self.__dict__['total']  # open:Cart/total
+        self.__dict__.pop('total')  # open:Cart/total
+        assert False
+        object.__setattr__(self, 'total', 1)  # use:Cart/total
+
+class Big(Cart):
+    @checks('total')  # open:Cart/total
+    @classmethod
+    def set(cls):
+        getattr(cls, 'total')  # use:Cart/total
+
+class Own(Cart):
+    total: int = 1
+
+    @checks('total')
+    @patch.object(Cart, 'total')  # use:Cart/total
+    def set(self):
+        getattr(self, 'total')
+        assert False
+        getattr(self, 'total')
+
+@checks('total')
+def set(): ...
+
+class Far:
+    total = 1
+
+class Mixin:
+    def set(self):
+        getattr(self, 'total')  # open:Cart/total
+
+class Row(TypedDict):
+    total: int  # is:Row/total
+
+class Colour(Enum):
+    RED = 1  # is:Colour/RED
+
+def f(cart: Cart, big: Big, own: Own, far: Far, row: Row, loose):
+    replace(cart, total=1)  # use:Cart/total
+    replace(far, total=1)
+    replace(loose, total=1)  # open:Cart/total open:Row/total
+    partial(Cart, total=1)  # use:Cart/total
+    getattr(cart, 'total')  # use:Cart/total
+    getattr(big, 'total')  # use:Cart/total
+    getattr(own, 'total')
+    getattr(far, 'total')
+    getattr(loose, 'total', None)  # open:Cart/total
+    attrgetter('total')  # open:Cart/total
+    attrgetter('cart.total')  # open:Cart/total
+    patch.object(cart, 'total')  # use:Cart/total
+    patch('shop.Cart.total')  # open:Cart/total
+    patch('shop.Far.total')
+    row['total']  # use:Row/total
+    row.get('total')  # use:Row/total
+    loose['total']  # open:Row/total
+    loose()['total']  # open:Row/total
+    {'total': 1}  # open:Row/total
+    Colour['RED']  # use:Colour/RED
+    'total', cart['total']
+",
+    )]);
+}
+
+/// What does an argument mean whose name no parameter has? For a class it is the member with this name, unless
+/// somebody has written what the class does with it. For everything else nobody knows.
+#[test]
+fn arguments_that_no_parameter_has() {
+    let orm = r"
+class Model:
+    def __init__(self, **values): ...
+
+class Query:
+    def filter(self, **values): ...
+    def limit(self, total): ...
+
+def get(kind, **values): ...
+";
+    let files = [
+        (
+            "shop.py",
+            r"
+from orm import Model
+
+class Cart(Model):
+    total: int = 0  # is:Cart/total
+
+    @classmethod
+    def new(cls):
+        return cls(total=1)  # use:Cart/total
+
+class Big(Cart): ...
+
+class Own(Cart):
+    total: int = 1
+
+class Both(Big, Own): ...
+
+class Written(Cart):
+    def __init__(self, **values): ...
+
+class Far(Model):
+    total: int = 0
+
+class Loose(Model): ...
+
+def make(**values): ...
+
+def given(total): ...
+",
+        ),
+        (
+            "app.py",
+            r"
+import shop
+from orm import Model, Query, get
+from shop import Big, Both, Cart, Far, Loose, Own, Written, given, make
+
+Cart(total=1)  # use:Cart/total
+Big(total=1)  # use:Cart/total
+shop.Big(total=1)  # use:Cart/total
+Own(total=1)
+Both(total=1)
+Far(total=1)
+Written(total=1)  # open:Cart/total
+Loose(total=1)  # open:Cart/total
+Model(total=1)  # open:Cart/total
+get(Cart, total=1)  # open:Cart/total
+make(total=1)  # open:Cart/total
+given(total=1)
+
+def f(query: Query, loose):
+    query.filter(total=1)  # open:Cart/total
+    query.limit(total=1)
+    loose.filter(total=1)  # open:Cart/total
+    match loose:
+        case Cart(total=1): ...  # use:Cart/total
+        case [Big(total=1), *_]: ...  # use:Cart/total
+        case Written(total=1): ...  # use:Cart/total
+        case Far(total=1) | Model(total=1): ...
+        case _ if make(total=1): ...  # open:Cart/total
+",
+        ),
+    ];
+    let project = Project::new(&files);
+    environment(&project, ".venv", "orm.py", orm);
+    check_in(&project, &files);
+}
+
+/// A parameter, and other things that have its name.
+#[test]
+fn a_parameter() {
+    check(&[
+        (
+            "a.py",
+            r"
+import asyncio
+from functools import partial
+from typing import overload
+
+total = 0  # is:total@module
+
+def make(total):  # is:total@make
+    print(total)  # use:total@make
+
+def other(total): ...
+
+class Cart:
+    total = 1
+
+@get('/carts/{size}')  # open:size
+def read(size): ...  # is:size
+
+make(total=1)  # use:total@make
+make(total)  # use:total@module
+other(total=1)
+partial(make, total=1)  # open:total@make open:total@add open:total@half
+asyncio.to_thread(make, total=1)  # open:total@make open:total@add open:total@half
+
+def f(cart):
+    cart.total  # open:total@module
+    match cart:
+        case Cart(total=1): ...
+
+@overload
+def add(total: int) -> int: ...
+@overload
+def add(total: str, more: int) -> str: ...
+def add(total, more=1):  # is:total@add
+    return total  # use:total@add
+",
+        ),
+        (
+            "b.py",
+            "from a import add, total  # use:total@module\n\nadd(total=total)  # use:total@add use:total@module\n",
+        ),
+        ("c.py", "def half(total): ...  # is:total@half\n"),
+        ("c.pyi", "def half(total: int) -> int: ...\n"),
+        (
+            "d.py",
+            "from c import half\n\nhalf(total=1)  # use:total@half\n",
+        ),
+    ]);
+}
+
+/// In brackets a name can be another one than around them, and in a loop it is the same.
+#[test]
+fn the_variable_of_a_loop() {
+    check(&[
+        (
+            "a.py",
+            r"
+total = 0  # is:total@module use:total@loop
+for total in range(3):  # is:total@loop use:total@module
+    print(total)  # use:total@module use:total@loop
+
+made = [
+    total  # use:total@made
+    for total in range(3)  # is:total@made
+]
+",
+        ),
+        (
+            "b.py",
+            "from a import total  # use:total@module use:total@loop\n",
+        ),
+    ]);
+}
+
+#[test]
+fn modules_in_texts() {
+    check(&[
+        (
+            "shop/engine.py",
+            "def ignite(): ...  # is:ignite\nclass Motor:\n    ignite = 1\n",
+        ),
+        (
+            "shop/__init__.py",
+            "from .engine import *\n\n__all__ = ['ignite']  # use:ignite\n",
+        ),
+        (
+            "far.py",
+            "from far_away import ignite\n\n__all__ = ['ignite']\n",
+        ),
+        (
+            "lost.py",
+            "from .gone import *\n\n__all__ = ['ignite']  # open:ignite\n",
+        ),
+        (
+            "late.py",
+            "__all__ = ['ignite']  # open:ignite\n\ndef __getattr__(name): ...\n",
+        ),
+        ("own.py", "__all__ = ['ignite']\n\ndef ignite(): ...\n"),
+        (
+            "test_a.py",
+            r"
+from shop import engine
+
+def test(monkeypatch, motor: engine.Motor):
+    monkeypatch.setattr('shop.engine.ignite', None)  # open:ignite
+    monkeypatch.setattr('shop.ignite', None)  # open:ignite
+    monkeypatch.setattr('other.ignite', None)
+    monkeypatch.setattr(engine, 'ignite', None)  # open:ignite
+    monkeypatch.setattr(motor, 'ignite', None)
+    'ignite'
+",
+        ),
+        (
+            "lazy.py",
+            r"
+class Lazy:
+    def __init__(self, module: str): ...
+    def __getattr__(self, name: str) -> int: ...
+
+Lazy('shop.engine').ignite  # open:ignite
+",
+        ),
+    ]);
+}
+
+/// Once they are installed, the modules have more in front than here, and `ty` cannot follow that.
+#[test]
+fn modules_with_another_path_than_their_import() {
+    let cart =
+        "def make(): ...  # is:make\n\nclass Cart:  # is:Cart\n    total = 1  # is:Cart/total\n";
+    let app = r"
+from all.our.plugins.cart import Cart, make as made  # open:Cart open:make
+from all.our.plugins import cart
+from all.other import Cart as Other
+
+made()  # open:make
+cart.make()  # open:make
+Cart().total  # open:Cart open:Cart/total
+cart.Cart.total  # open:Cart open:Cart/total
+Other.total
+";
+    check(&[("plugins/cart.py", cart), ("plugins/app.py", app)]);
+}
+
+/// Here nothing else than a text says that these files have something to do with the question.
+#[test]
+fn files_with_the_name_in_a_text_only() {
+    check(&[
+        (
+            "shop/order.py",
+            r"
+from enum import Enum
+
+class Order:  # is:Order
+    class Status(Enum):  # is:Order/Status
+        OPEN = 1  # is:Order/Status/OPEN
+
+    status: 'Status'  # use:Order/Status
+    def close(self): ...  # is:Order/close
+",
+        ),
+        ("shop/__init__.py", ""),
+        (
+            "a.py",
+            "import shop.order as o\n\none: 'o.Order'  # use:Order\n",
+        ),
+        (
+            "b.py",
+            "import shop.order as o\n\none: 'o.Order.Status'  # use:Order use:Order/Status\n",
+        ),
+        (
+            "c.py",
+            r"
+from typing import Literal
+import shop.order as o
+
+one: 'Literal[o.Order.Status.OPEN]'  # use:Order use:Order/Status use:Order/Status/OPEN
+",
+        ),
+        (
+            "d.py",
+            r"
+from gone import Mapped
+import shop.order as o
+
+one: Mapped['o.Order']  # open:Order
+two: Mapped['list[o.Order.Status]']  # open:Order open:Order/Status
+",
+        ),
+        (
+            "e.py",
+            r"
+from unittest.mock import patch
+
+@patch('shop.order.Order')  # open:Order
+def test_a(): ...
+
+@patch('shop.order.Order.close')  # open:Order open:Order/close
+def test_b(): ...
+",
+        ),
+        ("f.py", "print('o.Order', 'Order', 'an Order')\n"),
+    ]);
+}
+
+/// With its packages hidden or missing `ty` does not know that these texts are types.
+#[test]
+fn types_in_texts() {
+    check(&[
+        ("cart.py", "class Cart: ...  # is:Cart\n"),
+        (
+            "a.py",
+            r"
+from __future__ import annotations
+from typing import TYPE_CHECKING, Optional
+from gone import Mapped
+
+if TYPE_CHECKING:
+    from cart import Cart  # use:Cart
+
+one: Optional['Cart']  # use:Cart
+two: 'dict[str, Cart]'  # use:Cart
+three = Mapped['Cart']  # open:Cart
+carts = {}
+carts['Cart'], carts['/Cart'], carts['a Cart here']
+",
+        ),
+    ]);
+}
+
+/// An object can be of another class than the one that it is declared with: of any below that.
+#[test]
+fn values_of_a_class_above() {
+    check(&[(
+        "a.py",
+        r"
+from collections.abc import Mapping
+from typing import Any, Protocol, TypedDict
+
+class Base:
+    size = 1
+
+class Cart(Base):
+    total = 1  # is:Cart/total
+
+class Other(Base):
+    total = 1
+
+class Sized(Protocol):
+    size: int
+
+class Proxy:
+    def __getattr__(self, name: str) -> int: ...
+
+class Row(TypedDict):
+    price: int  # is:Row/price
+
+def f(base: Base, kind: type[Base], sized: Sized, error: Exception, other: Other, proxy: Proxy):
+    base.total  # open:Cart/total
+    getattr(base, 'total')  # open:Cart/total
+    getattr(kind, 'total')  # open:Cart/total
+    getattr(sized, 'total')  # open:Cart/total
+    getattr(error, 'total')  # open:Cart/total
+    getattr(other, 'total')
+    proxy.total  # open:Cart/total
+    getattr(proxy, 'total')  # open:Cart/total
+
+def g(row: dict[str, Any], view: Mapping[str, Any], proxy: Proxy):
+    row['price'], row.get('price'), proxy['price']
+    view['price']  # open:Row/price
+    view.get('price')  # open:Row/price
+",
+    )]);
+}
+
+#[test]
+fn values_without_a_type() {
+    check(&[(
+        "a.py",
+        r"
+from typing import Any, Generic, TypeVar, final
+
+T = TypeVar('T')
+
+class Cart:
+    total = 1  # is:Cart/total
+
+@final
+class Box(Generic[T]):
+    size: int  # is:Box/size
+
+class Shop:
+    def __init__(self, cart):
+        self.cart: Cart = cart
+
+    def show(self, box: Box[int], any: Any, loose):
+        self.cart.total  # use:Cart/total
+        box.size  # use:Box/size
+        any.total  # open:Cart/total
+        loose.total  # open:Cart/total
+
+def late(cart: Cart):
+    assert cart is None
+    cart.total  # use:Cart/total
+
+class Far(Unknown): ...  # noqa
+
+def far(far: Far):
+    far.total  # open:Cart/total
+    f(total=1)  # open:Cart/total
+",
+    )]);
+}
+
+/// pytest is not installed here.
+#[test]
+fn fixtures() {
+    check(&[
+        (
+            "tests/conftest.py",
+            r"
+import pytest
+import pytest_asyncio
+
+@pytest.fixture
+def cart(): ...  # is:cart@all
+
+@pytest.fixture(name='shop')
+def _shop(cart): ...  # is:_shop use:cart@all
+
+@pytest_asyncio.fixture()
+async def late(cart, shop):  # is:late use:cart@all use:_shop
+    return cart  # use:cart@all
+",
+        ),
+        (
+            "tests/test_a.py",
+            r"
+import pytest
+
+def test_a(cart: object, shop, late):  # use:cart@all use:_shop use:late
+    print(cart)  # use:cart@all
+
+def helper(cart, shop): ...
+
+@pytest.mark.usefixtures('cart')  # use:cart@all
+def test_b(request):
+    request.getfixturevalue('shop')  # use:_shop
+
+@pytest.mark.parametrize('cart', [1])
+def test_c(
+    cart,
+    shop,  # use:_shop
+):
+    print(cart)
+
+@pytest.mark.parametrize('size, cart', [(1, 2)], indirect=['cart'])  # open:cart@all
+def test_d(size, cart): ...  # use:cart@all
+
+@pytest.mark.parametrize('size', ['cart'])  # open:cart@all
+def test_e(size, cart): ...  # use:cart@all
+
+@pytest.fixture(params=['shop', pytest.param('cart', id='late')])  # open:_shop open:cart@all
+def any(request): ...
+
+@pytest.fixture(params=[lf('shop')], scope='cart')  # use:_shop
+def lazy(request): ...
+",
+        ),
+        (
+            "tests/own/test_b.py",
+            r"
+import pytest
+
+@pytest.fixture
+def cart(cart): ...  # is:cart@own use:cart@all
+
+def test_a(cart): ...  # use:cart@own
+
+class TestAll:
+    @pytest.fixture
+    def near(self): ...  # is:TestAll/near
+
+    def test_c(self, near):  # use:TestAll/near
+        self.near  # use:TestAll/near
+
+    @pytest.mark.usefixtures('near', 'cart')  # use:TestAll/near use:cart@own
+    def test_d(self): ...
+
+@pytest.mark.usefixtures('near')  # open:TestAll/near
+def test_e(near): ...
+
+@pytest.mark.parametrize('size', ['cart'])  # open:cart@own
+def test_f(size): ...
+",
+        ),
+        (
+            // Nothing says that this file has tests, but it can.
+            "tests/checks.py",
+            r"
+import pytest
+
+def test_a(cart):  # open:cart@all
+    print(cart)  # open:cart@all
+
+@pytest.mark.parametrize('cart', [1])
+def test_b(cart): ...
+
+@pytest.mark.parametrize('size', ['cart'])  # open:cart@all
+def test_c(size, cart): ...  # open:cart@all
+
+def helper(cart): ...
+",
+        ),
+        (
+            "elsewhere/checks.py",
+            "def test_a(cart): ...\n@parametrize('size', ['cart'])\ndef test_b(size): ...\n",
+        ),
+    ]);
+}
+
+#[test]
+fn a_fixture_whose_name_nobody_can_read() {
+    let project = Project::new(&[(
+        "conftest.py",
+        "import pytest\nNAME = 'cart'\n@pytest.fixture(name=NAME)\ndef make(): ...\n",
+    )]);
+    let (uses, open) = ask(&project, "conftest.py", "make", None);
+    assert_eq!(uses, []);
+    let [open] = &open[..] else {
+        panic!("{open:?}");
+    };
+    assert_eq!((open.why, open.at.unwrap().line()), (Why::Text, 3));
+}
+
+#[test]
+fn a_file_with_an_open_bracket() {
+    let project = Project::new(&[
+        ("a.py", "def total(): ...\n"),
+        ("b.py", "from a import total\nprint(total()\nx = 1\n"),
+    ]);
+    let (uses, open) = ask(&project, "a.py", "total", None);
+    assert_eq!(uses.len(), 2);
+    assert_eq!(open.len(), 1);
+    assert_eq!(
+        (open[0].path.as_str(), open[0].at, open[0].why),
+        ("b.py", None, Why::Syntax)
+    );
+}
+
+#[test]
+fn places_and_kinds() {
+    let project = Project::new(&[
+        (
+            "a.py",
+            "def größe(total, *, größe=1): ...\n__all__ = ['größe']\n",
+        ),
+        (
+            "b.py",
+            "from a import größe as g, größe\n'🚀é'; größe(total=1, größe=g)\n",
+        ),
+    ]);
+    let show = |name, line| {
+        let (uses, open) = ask(&project, "a.py", name, line);
+        assert_eq!(open, []);
+        let uses = uses.iter().map(|one| {
+            let kind = match one.kind {
+                UseKind::Use => "",
+                UseKind::Import => " import",
+                UseKind::Label => " label",
+            };
+            format!("{}{kind}", one.place)
+        });
+        uses.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        show("größe", None),
+        [
+            "a.py:2:13 import",
+            "b.py:1:15 import",
+            "b.py:1:24 import",
+            "b.py:1:27 import",
+            "b.py:2:7",
+            "b.py:2:28",
+        ]
+    );
+}

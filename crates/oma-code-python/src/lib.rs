@@ -5,12 +5,19 @@
 //! that this one file means and `ty` would take from elsewhere. `setup` and `settings` turn it into what `ty` is
 //! told, and `ty` talks to the program. `tokens` reads a file without types: what a name does at a place, and what is
 //! imported.
+//!
+//! For the uses of a name `mentions` finds all places where it stands, and `references` finds out what it means
+//! there. So a place that `ty` says nothing about is known, and can be named. `fixtures` knows what pytest does with
+//! names.
 
 mod around;
 mod definition;
 mod diagnostics;
 mod environment;
 mod files;
+mod fixtures;
+mod mentions;
+mod references;
 mod settings;
 mod setup;
 #[cfg(test)]
@@ -19,8 +26,8 @@ mod tokens;
 mod ty;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Reason, Refusal,
-    Symbol, TextToCheck, Use,
+    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Symbol,
+    TextToCheck, Tool, Use,
 };
 
 /// The engine for Python.
@@ -32,18 +39,19 @@ impl Engine for Python {
         Language::Python
     }
 
-    fn status(&self, _: &Context) -> EngineStatus {
+    fn status(&self, context: &Context) -> EngineStatus {
+        let missing = context.tool(Tool::Ty).err();
         EngineStatus {
             language: Language::Python,
             engine: "ty".to_owned(),
             version: None,
-            ready: false,
-            message: Some(not_built().message),
+            ready: missing.is_none(),
+            message: missing.map(|missing| missing.message),
         }
     }
 
-    fn references(&self, _: &Context, _: &Symbol) -> Answer<Vec<Use>> {
-        Err(not_built())
+    fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+        references::references(context, symbol)
     }
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
@@ -53,9 +61,4 @@ impl Engine for Python {
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
         diagnostics::diagnostics(context, texts)
     }
-}
-
-fn not_built() -> Refusal {
-    let message = "references for Python are not built yet";
-    Refusal::new(Reason::Unsupported, message)
 }
