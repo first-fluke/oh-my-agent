@@ -238,7 +238,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-Agent được sửa file và chạy lệnh trong bản sao của mình. Claude chạy lệnh trong [sandbox](https://code.claude.com/docs/en/sandboxing) của nó (macOS, Linux và WSL2), Codex chạy ở `workspace-write`. Các CLI khác không chạy được những task này. Sau đó, bước kiểm tra chạy trên máy của bạn mà không có sandbox, nên nó thực thi code do agent viết.
+Agent được sửa file và chạy lệnh trong bản sao của mình. Claude chạy lệnh trong [sandbox](https://code.claude.com/docs/en/sandboxing) của nó (macOS, Linux và WSL2), Codex chạy ở `workspace-write`. Các CLI khác không chạy được những task này. Sau đó, bước kiểm tra chạy trên máy của bạn mà không có sandbox, nên nó thực thi code do agent viết. Câu trả lời của agent nằm trong `hidden/answer.md`.
 
 Checker `judge` cũng dùng được với project. Khi đó judge thấy cả các thay đổi.
 

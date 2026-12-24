@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-Der Agent darf in seiner Kopie Dateien bearbeiten und Befehle ausführen. Claude führt die Befehle in seiner [Sandbox](https://code.claude.com/docs/en/sandboxing) aus (macOS, Linux und WSL2), Codex in `workspace-write`. Andere CLIs können diese Aufgaben nicht ausführen. Die Prüfung läuft danach ohne Sandbox auf Ihrem Rechner und führt also Code aus, den der Agent geschrieben hat.
+Der Agent darf in seiner Kopie Dateien bearbeiten und Befehle ausführen. Claude führt die Befehle in seiner [Sandbox](https://code.claude.com/docs/en/sandboxing) aus (macOS, Linux und WSL2), Codex in `workspace-write`. Andere CLIs können diese Aufgaben nicht ausführen. Die Prüfung läuft danach ohne Sandbox auf Ihrem Rechner und führt also Code aus, den der Agent geschrieben hat. Die Antwort des Agenten findet sie in `hidden/answer.md`.
 
 Auch ein `judge`-Prüfer funktioniert mit einem Projekt. Der Judge sieht dann zusätzlich die Änderungen.
 

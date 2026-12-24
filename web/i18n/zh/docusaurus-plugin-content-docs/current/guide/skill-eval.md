@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-智能体可以在自己的副本中编辑文件和运行命令。Claude 在自带的[沙箱](https://code.claude.com/docs/en/sandboxing)中运行命令（macOS、Linux 和 WSL2），Codex 以 `workspace-write` 运行。其他 CLI 无法运行这类任务。随后的检查在你的电脑上运行，没有沙箱，因此会执行智能体编写的代码。
+智能体可以在自己的副本中编辑文件和运行命令。Claude 在自带的[沙箱](https://code.claude.com/docs/en/sandboxing)中运行命令（macOS、Linux 和 WSL2），Codex 以 `workspace-write` 运行。其他 CLI 无法运行这类任务。随后的检查在你的电脑上运行，没有沙箱，因此会执行智能体编写的代码。检查可以在 `hidden/answer.md` 中读取智能体的回答。
 
 `judge` 检查器也可以用于项目。这时 judge 还会看到所做的更改。
 

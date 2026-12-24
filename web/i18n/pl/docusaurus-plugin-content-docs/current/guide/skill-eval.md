@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-Agent może w swojej kopii edytować pliki i uruchamiać polecenia. Claude uruchamia polecenia w swojej [piaskownicy](https://code.claude.com/docs/en/sandboxing) (macOS, Linux i WSL2), a Codex w `workspace-write`. Inne CLI nie mogą uruchamiać tych zadań. Sprawdzenie działa potem na Twoim komputerze bez piaskownicy, więc wykonuje kod napisany przez agenta.
+Agent może w swojej kopii edytować pliki i uruchamiać polecenia. Claude uruchamia polecenia w swojej [piaskownicy](https://code.claude.com/docs/en/sandboxing) (macOS, Linux i WSL2), a Codex w `workspace-write`. Inne CLI nie mogą uruchamiać tych zadań. Sprawdzenie działa potem na Twoim komputerze bez piaskownicy, więc wykonuje kod napisany przez agenta. Odpowiedź agenta znajduje w `hidden/answer.md`.
 
 Checker `judge` też działa z projektem. Sędzia widzi wtedy również zmiany.
 
