@@ -13,6 +13,8 @@ publish.workspace = true
 testing = []
 
 [dependencies]
+ignore.workspace = true
+memchr.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

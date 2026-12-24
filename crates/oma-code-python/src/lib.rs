@@ -1,7 +1,7 @@
 //! References, definitions and diagnostics for Python, with `ty` started for one question.
 
 use oma_code_core::{
-    Answer, Context, Declaration, Diagnostic, Engine, Language, Place, Reason, Refusal, Symbol,
+    Answer, Checked, Context, Declaration, Engine, Language, Place, Reason, Refusal, Symbol,
     TextToCheck, Use,
 };
 
@@ -18,11 +18,11 @@ impl Engine for Python {
         Err(not_built())
     }
 
-    fn definition(&self, _: &Context, _: &Place) -> Answer<Vec<Declaration>> {
+    fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         Err(not_built())
     }
 
-    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Vec<Diagnostic>>> {
+    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {
         Err(not_built())
     }
 }

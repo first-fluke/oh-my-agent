@@ -59,7 +59,9 @@ pub enum SymbolKind {
     Function,
     Method,
     Constructor,
+    /// Written as `get name()`, or as a property in Python.
     Getter,
+    /// Written as `set name(value)`.
     Setter,
     /// A property of a class or an interface in TypeScript, a field in Dart, an attribute in Python.
     Field,
@@ -83,10 +85,6 @@ pub enum Flag {
     Static,
     Readonly,
     Abstract,
-    /// Written as `get name()`, or as a property in Python.
-    Getter,
-    /// Written as `set name(value)`.
-    Setter,
     Override,
     /// It has a decorator or an annotation.
     Decorated,

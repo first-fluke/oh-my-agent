@@ -26,11 +26,28 @@ It is being built and nothing in OMA uses it yet.
    Paths are relative to the root of the project, with `/` on every system.
 4. Nothing is written into the project, and no question needs the network.
 
+## Which files count
+
+Those that Git tracks, also when a rule ignores them, and those that Git would add: the list of
+`git ls-files --cached --others --exclude-standard`. Without a repository the `.gitignore` files count all
+the same. Links are not followed. Packages in `node_modules` and other worktrees inside of the project are
+left out.
+
 ## A language
 
-A language fills the trait `Engine` with `references`, `definition` and `diagnostics`. It gets a `Context`,
-which reads files (`read`: once for a question, so every step sees the same text), starts programs
-(`start`: they end with the question) and knows the limits (`check`). It returns an `Answer`:
+A language fills the trait `Engine` with `references`, `definition` and `diagnostics`. It gets a `Context`:
+
+| | |
+|---|---|
+| `files()` | All files of the project. Also `*.d.ts` and `.dart_tool/package_config.json` that Git ignores; `is_ignored(path)` tells |
+| `scan(language, look)` | One pass over the texts of a language, several at once |
+| `files_with(language, names)` | The files in which one of the names stands, and which |
+| `read(path)` | A text, once for a question: every step sees the same one |
+| `read_outside(path)` | The same for a file of a package or an SDK |
+| `start(command, usual_mb)` | A program that ends with the question |
+| `check()` | Still in time? For long work of its own |
+
+It returns an `Answer`:
 
 ```rust
 match engine.references(&context, &symbol) {
@@ -43,6 +60,10 @@ match engine.references(&context, &symbol) {
 There is no way to the items that passes by this decision, and only `Found::new(items, open)` makes an
 answer. A place that a language cannot decide goes into `open` with its reason.
 
+For `diagnostics` a language says about each file what the compiler found, or that the settings of the
+project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
+`Language::checking`.
+
 ## Questions and answers in JSON
 
 Each file in [`oma-code-core/tests/json`](oma-code-core/tests/json) has a question and the reply to it;
@@ -53,6 +74,9 @@ the tests hold the program to them. Every reply has a `status`:
 | `complete` | `result` |
 | `incomplete` | `partial`: what was found. `open`: places that could not be decided, each with `why`. `omitted`: how many were left out because of `limit` |
 | `refused` | `reason`, `message`, and `places` when the question has to choose between several |
+
+An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
+leave out, so nobody looked at them.
 
 An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
 question is an error.

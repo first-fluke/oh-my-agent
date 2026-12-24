@@ -29,6 +29,15 @@ impl Language {
             .find(|language| language.extensions().contains(&extension))
     }
 
+    /// The language whose compiler checks a file. These are its sources, and for Dart the two files beside
+    /// them that set up a package. For all other questions those two are no Dart.
+    pub fn checking(path: &ProjectPath) -> Option<Self> {
+        match path.name() {
+            "pubspec.yaml" | "analysis_options.yaml" => Some(Self::Dart),
+            _ => Self::of(path),
+        }
+    }
+
     /// The endings of its files, without the dot.
     pub fn extensions(self) -> &'static [&'static str] {
         match self {
@@ -75,19 +84,24 @@ pub trait Engine: Sync {
     /// There is no answer at all, not even an incomplete one.
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>>;
 
-    /// Where the name at a place is declared: never an import on the way, unless it leads nowhere.
-    /// A declaration can have several places, like overloads.
+    /// Where the name at each place is declared, in the order of the places: never an import on the way,
+    /// unless it leads nowhere. A declaration can have several places, like overloads.
+    ///
+    /// A name stands at each of these places. One that cannot be decided has no declaration here and is
+    /// named as [`Open`](crate::Open).
     ///
     /// # Errors
-    /// No name stands there, or there is no answer at all.
-    fn definition(&self, context: &Context, place: &Place) -> Answer<Vec<Declaration>>;
+    /// There is no answer for any of them.
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>>;
 
     /// What the compiler says about each text, in the same order. All of them are asked in one go.
     ///
+    /// These are files of [`Language::checking`]. One that the compiler said nothing about, and that is not
+    /// proven to be without a problem, is named as [`Open`](crate::Open).
+    ///
     /// # Errors
     /// There is no answer at all.
-    fn diagnostics(&self, context: &Context, texts: &[TextToCheck])
-    -> Answer<Vec<Vec<Diagnostic>>>;
+    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>>;
 }
 
 /// A file that a compiler is asked about.
@@ -100,9 +114,30 @@ pub struct TextToCheck {
     pub text: Option<String>,
 }
 
+/// What a compiler says about one text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Checked {
+    /// Everything that it found. With an empty list the text was looked at and has no problem.
+    Analysed(Vec<Diagnostic>),
+    /// The settings of the project leave this file out, so nobody looked at it.
+    Excluded,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_compiler_that_checks_a_file() {
+        let checking = |path| Language::checking(&ProjectPath::new(path).unwrap());
+        assert_eq!(checking("packages/a/pubspec.yaml"), Some(Language::Dart));
+        assert_eq!(checking("analysis_options.yaml"), Some(Language::Dart));
+        assert_eq!(checking("lib/a.dart"), Some(Language::Dart));
+        assert_eq!(checking("a.ts"), Some(Language::TypeScript));
+        assert_eq!(checking("pnpm-lock.yaml"), None);
+        let settings = ProjectPath::new("pubspec.yaml").unwrap();
+        assert_eq!(Language::of(&settings), None);
+    }
 
     #[test]
     fn the_language_of_a_file() {

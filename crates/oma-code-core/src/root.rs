@@ -73,7 +73,7 @@ fn unreadable(path: &Path, error: &std::io::Error) -> Refusal {
 
 /// The absolute path without links. Windows gives it the form `\\?\C:\…`, which most programs do not
 /// understand; without this beginning it means the same as long as it is short.
-fn real(path: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn real(path: &Path) -> std::io::Result<PathBuf> {
     let real = path.canonicalize()?;
     if cfg!(windows)
         && let Some(plain) = real.to_str().and_then(|text| text.strip_prefix(r"\\?\"))

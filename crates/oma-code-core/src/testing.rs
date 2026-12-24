@@ -56,6 +56,11 @@ impl Project {
     pub fn context_with(&self, limits: Limits, cancel: Cancel) -> Context {
         Context::new(self.root.clone(), tools(), limits, cancel)
     }
+
+    /// A question to a project that is only a folder of this one.
+    pub fn context_in(&self, root: Root) -> Context {
+        Context::new(root, tools(), Limits::default(), Cancel::default())
+    }
 }
 
 /// The pinned programs, for tests that need them: `OMA_CODE_TOOLS` names their folder.
