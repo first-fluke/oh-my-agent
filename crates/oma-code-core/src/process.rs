@@ -192,6 +192,9 @@ impl Programs {
             Refusal::new(Reason::EngineFailed, message)
         };
         command
+            // Apps made with Electron set this to 0 for all that they start, and so for every agent in Orca or
+            // VS Code. Then the allocator of macOS is slower, and `ty` needs up to a fifth more instructions.
+            .env_remove("MallocNanoZone")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
