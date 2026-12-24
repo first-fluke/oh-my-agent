@@ -8,9 +8,9 @@ use std::time::Duration;
 use oma_code_core::question::{self, Target};
 use oma_code_core::{
     Answer, Body, Checked, Context, Declaration, Diagnostic, Engine, Flag, Found, Language, Limits,
-    Location, Match, MemoryStatus, Open, Operation, Place, Position, ProjectPath, Question, Reason,
-    Refusal, Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, TextToCheck, Use, Why,
-    Word, name_at, search,
+    Location, Match, Open, Operation, Place, Position, ProjectPath, Question, Reason, Refusal,
+    Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, TextToCheck, Use, Why, Word,
+    name_at, search,
 };
 use serde::Serialize;
 
@@ -53,7 +53,7 @@ pub trait Experts {
 /// given here counts in place of the usual one.
 pub fn answer(
     question: &Question,
-    context: Context,
+    context: &mut Context,
     experts: &dyn Experts,
     time: Option<Duration>,
 ) -> Reply<Results> {
@@ -67,7 +67,9 @@ pub fn answer(
         };
         desk.set_limits(Limits::default());
         let answer = desk.answer(question);
-        Reply::new(&desk.context, answer).excluding(desk.excluded)
+        // An engine need not notice that its program was ended at a limit. Its answer can lack something.
+        let answer = desk.context.over().map_or(answer, Err);
+        Reply::new(desk.context, answer).excluding(desk.excluded)
     });
     panic::catch_unwind(work).unwrap_or_else(|panic| {
         let what = match panic.downcast_ref::<&str>() {
@@ -79,7 +81,7 @@ pub fn answer(
 }
 
 struct Desk<'a> {
-    context: Context,
+    context: &'a mut Context,
     experts: &'a dyn Experts,
     time: Option<Duration>,
     /// Files of the question that the settings of the project leave out.
@@ -89,8 +91,8 @@ struct Desk<'a> {
 impl<'a> Desk<'a> {
     fn answer(&mut self, question: &Question) -> Answer<Results> {
         Ok(match question {
-            Question::Search(asked) => search::search(&self.context, asked)?.map(Results::Matches),
-            Question::Files(asked) => search::files(&self.context, asked)?.map(Results::Files),
+            Question::Search(asked) => search::search(self.context, asked)?.map(Results::Matches),
+            Question::Files(asked) => search::files(self.context, asked)?.map(Results::Files),
             Question::Symbols(asked) => self.symbols(asked)?.map(Results::Symbols),
             Question::Body(asked) => self.body(asked)?.map(Results::Bodies),
             Question::Definition(asked) => self.definition(asked)?.map(Results::Declarations),
@@ -143,8 +145,8 @@ impl<'a> Desk<'a> {
             (Some(""), _) | (None, None) => Err(invalid(
                 "say which: with `name`, or all of a file with `path`",
             )),
-            (Some(name), within) => self.experts.find(&self.context, name, within.as_ref()),
-            (None, Some(path)) => self.experts.outline(&self.context, path),
+            (Some(name), within) => self.experts.find(self.context, name, within.as_ref()),
+            (None, Some(path)) => self.experts.outline(self.context, path),
         }?;
         Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
     }
@@ -153,7 +155,7 @@ impl<'a> Desk<'a> {
         let (path, _) = self.source(&asked.path)?;
         let found = self
             .experts
-            .body(&self.context, &path, &asked.name, asked.line)?;
+            .body(self.context, &path, &asked.name, asked.line)?;
         match found {
             Found::Complete(all) if all.items().is_empty() => Err(not_declared(&path, &asked.name)),
             found => Ok(found),
@@ -237,7 +239,7 @@ impl<'a> Desk<'a> {
             Target::Place(at) => self.by_place(language, Place { path, at }),
         }?;
         let engine = self.engine(language);
-        let uses = symbol.and_then(|symbol| engine.references(&self.context, &symbol))?;
+        let uses = symbol.and_then(|symbol| engine.references(self.context, &symbol))?;
         let uses = uses.map(unique).cut(asked.limit.unwrap_or(usize::MAX));
         Ok(uses.map(|uses| {
             let show = |found: Use| Shown {
@@ -257,7 +259,7 @@ impl<'a> Desk<'a> {
         name: &str,
         line: Option<u32>,
     ) -> Answer<Symbol> {
-        let found = self.experts.find(&self.context, name, Some(path))?;
+        let found = self.experts.find(self.context, name, Some(path))?;
         if let Some(line) = line
             && !items(&found)
                 .iter()
@@ -274,7 +276,7 @@ impl<'a> Desk<'a> {
         let text = self.context.read(&place.path)?;
         let begin = name_at(&text, place.at).map(|name| text.position(name.start));
         // The declaration itself needs no engine.
-        let declared = self.experts.outline(&self.context, &place.path)?;
+        let declared = self.experts.outline(self.context, &place.path)?;
         let mut declared = items(&declared).iter();
         match declared.find(|symbol| Some(symbol.place.at) == begin) {
             Some(symbol) => Ok(Found::new(symbol.clone(), vec![])),
@@ -338,7 +340,7 @@ impl<'a> Desk<'a> {
     /// What is declared at a place. The outline of a file does not have the names inside of functions;
     /// about these the place says all there is to know.
     fn symbol_at(&self, place: Place) -> Result<Symbol, Refusal> {
-        let outline = self.experts.outline(&self.context, &place.path)?;
+        let outline = self.experts.outline(self.context, &place.path)?;
         if let Some(symbol) = items(&outline).iter().find(|symbol| symbol.place == place) {
             return Ok(symbol.clone());
         }
@@ -389,7 +391,7 @@ impl<'a> Desk<'a> {
 
     fn declarations(&self, language: Language, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         let engine = self.engine(language);
-        let found = engine.definition(&self.context, places)?;
+        let found = engine.definition(self.context, places)?;
         one_each(found, places.len())
     }
 
@@ -458,7 +460,7 @@ impl<'a> Desk<'a> {
             text: text.map(str::to_owned),
         });
         let texts: Vec<_> = texts.collect();
-        let checked = self.engine(language).diagnostics(&self.context, &texts)?;
+        let checked = self.engine(language).diagnostics(self.context, &texts)?;
         let checked = one_each(checked, texts.len())?;
         Ok(checked.map(|mut now| {
             let before = now.split_off(files.len());
@@ -496,7 +498,7 @@ impl<'a> Desk<'a> {
                 return Err(unsupported(&path));
             }
         }
-        search::select(&self.context, written, &[], false)?.and_then(|files| {
+        search::select(self.context, written, &[], false)?.and_then(|files| {
             let mut of_language = BTreeMap::<_, Vec<_>>::new();
             for file in files {
                 if let Some(language) = Language::checking(&file) {
@@ -561,13 +563,9 @@ impl<'a> Desk<'a> {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             project: self.context.root().path().to_path_buf(),
             engines: engines
-                .map(|language| self.engine(language).status(&self.context))
+                .map(|language| self.engine(language).status(self.context))
                 .collect(),
-            // Nothing shares memory before there are slots for it.
-            memory: MemoryStatus {
-                total_mb: 0,
-                used_mb: 0,
-            },
+            memory: self.context.memory(),
         }
     }
 }

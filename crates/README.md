@@ -44,9 +44,10 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 | `files_with(language, names)` | The files in which one of the names stands, and which |
 | `read(path)` | A text, once for a question: every step sees the same one |
 | `read_outside(path)` | The same for a file of a package or an SDK |
-| `start(command, usual_mb)` | A program that ends with the question |
+| `start(command, usual_mb)` | A program for this question, see below |
 | `changed(files)` | Files written since the question began, for programs that read the disk themselves |
-| `check()` | Still in time? For long work of its own |
+| `check()` | May the question go on? For long work of its own |
+| `afterwards(work)` | Something that can wait until the answer is out |
 
 It returns an `Answer`:
 
@@ -64,6 +65,18 @@ answer. A place that a language cannot decide goes into `open` with its reason.
 For `diagnostics` a language says about each file what the compiler found, or that the settings of the
 project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
 `Language::checking`.
+
+## Programs that a question starts
+
+A program ends when its `Process` is dropped, together with everything that it started. It ends as well when
+`oma-code` is killed: on macOS and Linux a small shell waits at a pipe and then ends the process group, on
+Windows the system ends the job. A thread looks at each program every 50 ms and ends it when it has too much
+memory or takes too long, or when the question was cancelled. When a pipe to a program closes, ask
+`process.failure()`: it knows the limit, or what the program said before it ended.
+
+All questions of a user share a sixteenth of the computer's memory, and `usual_mb` says how much a program
+normally needs of it. When too little is left, `start` waits. There is no process that manages this: each
+program has a locked file in the temporary folder, and the system opens the lock when `oma-code` ends.
 
 ## Ask it
 

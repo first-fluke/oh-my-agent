@@ -245,7 +245,7 @@ fn ask(project: &Project, question: Value) -> Value {
 
 fn ask_in_time(project: &Project, question: Value, time: Option<Duration>) -> Value {
     let question = serde_json::from_value(question).unwrap();
-    serde_json::to_value(answer(&question, project.context(), &Toy, time)).unwrap()
+    serde_json::to_value(answer(&question, &mut project.context(), &Toy, time)).unwrap()
 }
 
 /// Every place in a list as text, for a complete answer.
