@@ -9,7 +9,7 @@
 //! other files as well, and [`walk`](crate::walk) finds out for which imports that matters.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -18,7 +18,7 @@ use std::{iter, slice};
 use oma_code_core::{Language, ProjectPath, Why};
 
 use crate::environment::{End, Installed, layout};
-use crate::files::{Files, Module, PACKAGE, PROJECT, Where, joined};
+use crate::files::{Files, Module, PACKAGE, PROJECT, Where, inside, joined};
 use crate::settings::Folders;
 use crate::setup::Step;
 use crate::tokens::{Import, Tokens};
@@ -44,7 +44,7 @@ pub struct Around<'f> {
     named: OnceCell<HashMap<String, Vec<usize>>>,
     /// What a search through all these folders finds, and everything that it could find there.
     known: RefCell<HashMap<String, Option<(Module, Where)>>>,
-    everywhere: RefCell<HashMap<String, Rc<Parts>>>,
+    everywhere: RefCell<HashMap<String, Rc<Vec<Part>>>>,
     /// Modules that are installed, or are not.
     packages: RefCell<HashMap<String, Option<End>>>,
     sources: OnceCell<Sources>,
@@ -142,13 +142,19 @@ impl Way {
     }
 }
 
-/// What several folders have for one module.
-#[derive(Default)]
-struct Parts {
-    /// The files and packages.
-    modules: Vec<String>,
-    /// Plain folders, in which some of it can lie.
-    plain: Vec<String>,
+/// What one of the folders that count for all files has for a module.
+struct Part {
+    /// The place of this folder among them.
+    place: usize,
+    kind: Module,
+    path: String,
+}
+
+impl Part {
+    /// Is it a file or a package? Otherwise some of the module can lie in this plain folder.
+    fn is_module(&self) -> bool {
+        self.kind != Module::Folder
+    }
 }
 
 /// What `ty` finds for a module.
@@ -350,7 +356,7 @@ impl<'f> Around<'f> {
 
     /// Says about a module that it is missing.
     fn gone(&self, dots: usize, module: &[&str]) -> String {
-        let is_own = |name: &&str| !self.everywhere(&[name]).modules.is_empty();
+        let is_own = |name: &&str| self.everywhere(&[name]).iter().any(Part::is_module);
         let is_foreign = dots == 0 && !module.first().is_some_and(is_own);
         let gone = if is_foreign { "installed" } else { "there" };
         format!("`{}{}` is not {gone}", ".".repeat(dots), module.join("."))
@@ -449,10 +455,10 @@ impl<'f> Around<'f> {
         there: &str,
     ) -> bool {
         let all = self.everywhere(module);
-        let mut all = all.modules.iter().chain(&all.plain);
         let installed = self.installed.as_ref();
         let is_installed = || installed.is_some_and(|installed| installed.has(module[0]));
-        if all.any(|part| part != there) || self.step == Step::Real && is_installed() {
+        let is_real = self.step == Step::Real;
+        if all.iter().any(|part| part.path != there) || is_real && is_installed() {
             return true;
         }
         let around = self.surroundings(path);
@@ -645,8 +651,9 @@ impl<'f> Around<'f> {
             let other = candidates.next().map(|(_, other)| other).or_else(|| {
                 let is_unknown = near.cause == Cause::Unknown;
                 let far = is_unknown.then(|| self.everywhere(module))?;
-                let mut far = far.modules.iter();
-                far.find(|other| **other != there && has(other)).cloned()
+                let mut far = far.iter().filter(|part| part.is_module());
+                let other = far.find(|other| other.path != there && has(&other.path));
+                other.map(|other| other.path.clone())
             });
             let other = other.or_else(|| {
                 let hiding =
@@ -692,8 +699,13 @@ impl<'f> Around<'f> {
         let everywhere = self.everywhere(module);
         let inner = around.inner.iter();
         let inner = inner.filter_map(|near| self.inside(&near.folder, module));
-        let far = everywhere.modules.iter().chain(&everywhere.plain);
-        let mut others = far.cloned().chain(inner);
+        let (modules, plain): (Vec<_>, Vec<_>) =
+            everywhere.iter().partition(|part| part.is_module());
+        let far = modules
+            .into_iter()
+            .chain(plain)
+            .map(|part| part.path.clone());
+        let mut others = far.chain(inner);
         let other = others.find(|other| *other != there && has(other));
         Some((Some(there), other.map_or(Way::Open, Way::or)))
     }
@@ -812,8 +824,14 @@ impl<'f> Around<'f> {
         };
         let known = around.near.iter();
         let known = known.filter(|near| near.cause != Cause::Unknown);
-        let all = self.named(module[0]).iter();
-        let all = all.map(|place| &self.seen.0[*place]);
+        // Of the others only those can do it that have a file or a package for a part of the module.
+        let mut hiding = BTreeSet::new();
+        for count in 1..=module.len() {
+            let all = self.everywhere(&module[..count]);
+            let all = all.iter().filter(|part| part.is_module());
+            hiding.extend(all.map(|part| part.place));
+        }
+        let all = hiding.iter().map(|place| &self.seen.0[*place]);
         let mut folders = known.map(|near| &near.folder).chain(all);
         let other = folders.find_map(|folder| {
             let whole = hides(folder, module);
@@ -1041,24 +1059,31 @@ impl<'f> Around<'f> {
         roots.find(|root| !first.contains(root) && !extra.contains(root))
     }
 
-    /// Everything that the folders that count for all files have for a module.
-    fn everywhere(&self, module: &[&str]) -> Rc<Parts> {
-        let name = module.join(".");
-        if let Some(known) = self.everywhere.borrow().get(&name) {
+    /// Everything that the folders that count for all files have for a module, in their order.
+    fn everywhere(&self, module: &[&str]) -> Rc<Vec<Part>> {
+        let whole = module.join(".");
+        if let Some(known) = self.everywhere.borrow().get(&whole) {
             return Rc::clone(known);
         }
-        let mut all = Parts::default();
-        for place in self.named(module[0]) {
-            let folder = Where::of(&self.seen.0[*place]);
-            match self.files.folders.find([folder], module) {
-                Some((Module::Folder, Where::Project(path))) => all.plain.push(path),
-                Some((_, Where::Project(path))) => all.modules.push(path),
-                _ => {}
-            }
-        }
+        let (name, package) = module.split_last().expect("a module has a name");
+        let enter = |place, folder: &str| {
+            let kind = self.files.folders.at(folder, name)?;
+            let path = inside(folder, name);
+            Some(Part { place, kind, path })
+        };
+        let all: Vec<_> = if package.is_empty() {
+            let places = self.named(name).iter();
+            let all = places.filter_map(|place| enter(*place, self.seen.0[*place].as_str()));
+            all.collect()
+        } else {
+            let packages = self.everywhere(package);
+            let packages = packages.iter().filter(|part| part.kind != Module::File);
+            let all = packages.filter_map(|part| enter(part.place, &part.path));
+            all.collect()
+        };
         let all = Rc::new(all);
         let mut known = self.everywhere.borrow_mut();
-        known.insert(name, Rc::clone(&all));
+        known.insert(whole, Rc::clone(&all));
         all
     }
 
@@ -1417,7 +1442,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::environment::{Environments, Group};
+    use crate::environment::{Environments, Group, Order};
     use crate::testing::{self, path};
     use crate::ty::Seen;
     use crate::walk::About;
@@ -1438,7 +1463,11 @@ mod tests {
         let root = ProjectPath::root();
         // No question knows the files already when it follows their imports.
         let views = [Files::new(&context), Files::new(&context)];
-        let groups = |view| environments.groups(view, &paths, &root, step).unwrap();
+        let groups = |view| {
+            environments
+                .groups(view, &paths, &root, (step, Order::Own))
+                .unwrap()
+        };
         let check = |group: &Group| {
             let asked = group.numbers.iter().map(|number| paths[*number].clone());
             let seen = Seen {
@@ -2723,7 +2752,12 @@ mod tests {
             let environments =
                 Environments::with(&files, |_| None).about(about, paths.clone().into());
             let groups = environments
-                .groups(&files, &paths, &ProjectPath::root(), Step::Hidden)
+                .groups(
+                    &files,
+                    &paths,
+                    &ProjectPath::root(),
+                    (Step::Hidden, Order::Own),
+                )
                 .unwrap();
             let first = groups[0].modules.first.iter();
             let first: Vec<_> = first

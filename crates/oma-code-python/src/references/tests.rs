@@ -556,6 +556,7 @@ fn a_chain_of_equal_modules() {
         ("src/prices.py", other),
         ("src/shop.py", other),
         ("src/basket.py", other),
+        ("src/orders.py", other),
         ("tests/conftest.py", ""),
         (
             "tests/prices.py",
@@ -570,12 +571,17 @@ fn a_chain_of_equal_modules() {
             "tests/unit/deep/basket.py",
             "from shop import build\n\ndef make(): return build()\n",
         ),
+        ("tests/unit/deep/conftest.py", ""),
         (
-            "tests/unit/deep/helpers.py",
-            "from basket import make\n\ncart = make()\n",
+            "tests/unit/deep/more/orders.py",
+            "from basket import make\n\ndef order(): return make()\n",
         ),
         (
-            "tests/unit/deep/test_a.py",
+            "tests/unit/deep/more/helpers.py",
+            "from orders import order\n\ncart = order()\n",
+        ),
+        (
+            "tests/unit/deep/more/test_a.py",
             "from helpers import cart\n\ncart.total  # open:Cart/total\n",
         ),
     ]);

@@ -9,7 +9,7 @@ use oma_code_core::{
     Unread, Why,
 };
 
-use crate::environment::{Environments, Group, Modules};
+use crate::environment::{Environments, Group, Modules, Order};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::setup::{Setup, Step};
@@ -51,15 +51,18 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         });
         let views: Vec<_> = views.collect();
         let mut left = rounds.clone();
-        // At last once more what turned out to need another order of the folders.
-        for is_last in [false, true] {
+        // Then once more what turned out to need another order of the folders, and at last what only then did.
+        let orders = [Order::Shared, Order::Own, Order::Own];
+        for (pass, order) in orders.into_iter().enumerate() {
+            let is_last = pass + 1 == orders.len();
             // What sees the same modules is checked by one `ty`, also when it is of another round.
             let mut runs = Vec::<(Modules, Vec<(usize, Vec<usize>, Group)>)>::new();
             for (round, numbers) in left.iter_mut().enumerate() {
                 let numbers = mem::take(numbers);
                 let paths = numbers.iter().map(|number| texts[*number].path.clone());
                 let paths: Vec<_> = paths.collect();
-                for group in environments.groups(&views[round], &paths, &folder, Step::Real)? {
+                let way = (Step::Real, order);
+                for group in environments.groups(&views[round], &paths, &folder, way)? {
                     let numbers = group.numbers.iter().map(|at| numbers[*at]).collect();
                     let known = runs.iter();
                     let mut known = known.map(|(modules, _)| *modules == group.modules);

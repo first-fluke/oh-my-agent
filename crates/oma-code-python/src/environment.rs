@@ -308,14 +308,43 @@ pub struct Modules {
     pub first: Vec<PathBuf>,
 }
 
+/// In which order `ty` searches the folders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// In the same one for all files, as it is right for most of them. So one `ty` is enough.
+    Shared,
+    /// For each file first in those that it needs.
+    Own,
+}
+
+/// The rounds of a question about names. What one cannot answer is asked again in a later one.
+///
+/// First without the installed packages: that answers most questions, and costs a small part of the time. At last once more
+/// what only then turned out to need another order of the folders.
+pub const ROUNDS: [(Step, Order); 4] = [
+    (Step::Hidden, Order::Shared),
+    (Step::Hidden, Order::Own),
+    (Step::Real, Order::Own),
+    (Step::Real, Order::Own),
+];
+
+/// The round in which a place is asked again. Nothing when none can help.
+pub fn next_round(round: usize, needs_order: bool, is_open: bool) -> Option<usize> {
+    let real = ROUNDS.iter().position(|(step, _)| *step == Step::Real);
+    let next = if needs_order {
+        round + 1
+    } else {
+        real.filter(|real| is_open && round < *real)?
+    };
+    (next < ROUNDS.len()).then_some(next)
+}
+
 /// Files that can share a `ty`.
 pub struct Group<'f> {
     pub modules: Modules,
     /// The numbers of the files, each as often as somebody asks about it, and the files themselves.
     pub numbers: Vec<usize>,
     files: BTreeSet<ProjectPath>,
-    /// What can lead elsewhere all the same in some of them, as far as their own imports tell it.
-    pub unsure: HashMap<ProjectPath, Unsure>,
     around: Rc<Around<'f>>,
     /// The folders that come before all others.
     first: Vec<ProjectPath>,
@@ -410,7 +439,7 @@ impl<'f> Environments<'f> {
         view: &'v Files<'v>,
         files: &[ProjectPath],
         folder: &ProjectPath,
-        step: Step,
+        (step, order): (Step, Order),
     ) -> Result<Vec<Group<'v>>, Refusal> {
         if files.is_empty() {
             return Ok(vec![]);
@@ -462,12 +491,16 @@ impl<'f> Environments<'f> {
             let around = Rc::new(around);
             let paths: BTreeSet<_> = numbers.iter().map(|number| &files[*number]).collect();
             let used = self.used.borrow();
-            let walk = Walk::new(&around, self.starts(&paths), &self.about, &used);
+            // One order for all goes by their own imports. Whether it is right shows afterwards.
+            let used = (order == Order::Own).then_some(&*used);
+            let walk = Walk::new(&around, self.starts(&paths), &self.about, used);
             let mut firsts = walk.first();
+            let shared = (order == Order::Shared).then(|| walk.shared(&firsts));
             let mut here = Vec::<Group>::new();
             let mut known = HashMap::new();
             for path in paths {
                 let first = firsts.remove(path).unwrap_or_default();
+                let first = shared.clone().unwrap_or(first);
                 let same = here.iter().position(|group| group.first == first);
                 let group = same.unwrap_or_else(|| {
                     let absolute = first.iter().map(|folder| root.absolute(folder));
@@ -479,7 +512,6 @@ impl<'f> Environments<'f> {
                         },
                         numbers: vec![],
                         files: BTreeSet::new(),
-                        unsure: HashMap::new(),
                         around: Rc::clone(&around),
                         first,
                     });
@@ -490,11 +522,6 @@ impl<'f> Environments<'f> {
             }
             for number in numbers {
                 here[known[&files[number]]].numbers.push(number);
-            }
-            for group in &mut here {
-                let starts = self.starts(&group.files);
-                let walk = Walk::new(&around, starts, &self.about, &HashSet::new());
-                group.unsure = walk.unsure(&group.first);
             }
             groups.extend(here);
         }
@@ -510,6 +537,13 @@ impl<'f> Environments<'f> {
         files.map(|path| (path.clone(), !self.plain.contains(path)))
     }
 
+    /// What can lead elsewhere in the files of a group, as far as their own imports tell it before `ty` is asked.
+    pub fn unsure(&self, group: &Group) -> HashMap<ProjectPath, Unsure> {
+        let starts = self.starts(&group.files);
+        let walk = Walk::new(&group.around, starts, &self.about, Some(&HashSet::new()));
+        walk.unsure(&group.first)
+    }
+
     /// Looks at what the `ty` for a group has `seen`: which of its imports lead elsewhere than they mean?
     pub fn check(&self, group: &Group, seen: Seen) -> Checked {
         let about = About {
@@ -518,19 +552,19 @@ impl<'f> Environments<'f> {
         };
         let files = (&group.files | &seen.asked).into_iter();
         let starts = files.map(|path| (path, false));
-        let walk = Walk::new(&group.around, starts, &about, &seen.used);
+        let walk = Walk::new(&group.around, starts, &about, Some(&seen.used));
         let unsure = walk.unsure(&group.first);
         let mut used = self.used.borrow_mut();
         used.extend(seen.used);
         let mut again = HashSet::new();
         if !unsure.is_empty() {
-            let walk = Walk::new(&group.around, self.starts(unsure.keys()), &about, &used);
-            let firsts = walk.first();
-            let is_other = |path: &&ProjectPath| {
-                let first = firsts.get(*path).map(Vec::as_slice);
-                first.unwrap_or_default() != group.first
-            };
-            again = unsure.keys().filter(is_other).cloned().collect();
+            let walk = Walk::new(
+                &group.around,
+                self.starts(unsure.keys()),
+                &about,
+                Some(&used),
+            );
+            again = walk.changed(&group.first);
         }
         Checked { unsure, again }
     }
@@ -713,7 +747,12 @@ mod tests {
     fn modules(view: &Files, environments: &Environments, files: &[&str]) -> Modules {
         let files: Vec<_> = files.iter().map(|file| path(file)).collect();
         let mut groups = environments
-            .groups(view, &files, &ProjectPath::root(), Step::Hidden)
+            .groups(
+                view,
+                &files,
+                &ProjectPath::root(),
+                (Step::Hidden, Order::Own),
+            )
             .unwrap();
         assert_eq!(groups.len(), 1);
         groups.remove(0).modules

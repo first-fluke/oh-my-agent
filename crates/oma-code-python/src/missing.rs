@@ -100,7 +100,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::environment::Environments;
+    use crate::environment::{Environments, Order};
     use crate::files::Files;
     use crate::setup::Step;
     use crate::testing::{at, environment, path};
@@ -112,7 +112,8 @@ mod tests {
         let files = Files::new(&context);
         let environments = Environments::new(&files).about(About::default(), HashSet::new());
         let asked = [path("app.py")];
-        let groups = environments.groups(&files, &asked, &ProjectPath::root(), Step::Real);
+        let way = (Step::Real, Order::Shared);
+        let groups = environments.groups(&files, &asked, &ProjectPath::root(), way);
         let groups = groups.unwrap();
         let missing = groups[0].missing();
         for (place, gone) in places {

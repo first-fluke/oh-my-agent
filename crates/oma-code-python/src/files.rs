@@ -361,7 +361,8 @@ impl<'c> Folders<'c> {
         })
     }
 
-    fn at(&self, folder: &str, name: &str) -> Option<Module> {
+    /// What has this name in a folder of the project.
+    pub fn at(&self, folder: &str, name: &str) -> Option<Module> {
         let around = self.listed(folder);
         let is_folder = around.folders.contains(name);
         if is_folder && self.listed(&inside(folder, name)).is_package() {
@@ -413,7 +414,7 @@ impl<'c> Folders<'c> {
 }
 
 /// The path of what has this name in a folder.
-fn inside(folder: &str, name: &str) -> String {
+pub fn inside(folder: &str, name: &str) -> String {
     let mut path = String::with_capacity(folder.len() + 1 + name.len());
     path.push_str(folder);
     push(&mut path, name);

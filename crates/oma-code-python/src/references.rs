@@ -18,7 +18,7 @@ use oma_code_core::{
 
 use self::classes::Classes;
 use crate::definition::nowhere;
-use crate::environment::{Environments, Group};
+use crate::environment::{Environments, Group, Order, ROUNDS, next_round};
 use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
@@ -50,11 +50,10 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let root = ProjectPath::root();
     let mut first = Some((mentions.files.clone(), mentions.all));
     let mut rest = Rest::default();
-    // First without the installed packages. What is left is asked again with them, and at last once more where only then
-    // turned out that other folders have to come first.
-    for step in [Step::Hidden, Step::Real, Step::Real] {
-        let (paths, all) = first.take().unwrap_or_else(|| rest.again());
-        for group in environments.groups(&files, &paths, &root, step)? {
+    for (round, way) in ROUNDS.into_iter().enumerate() {
+        let (step, order) = way;
+        let (paths, all) = first.take().unwrap_or_else(|| rest.again(round));
+        for group in environments.groups(&files, &paths, &root, way)? {
             let inside: BTreeSet<_> = group.numbers.iter().map(|at| &paths[*at]).collect();
             let here = all.iter();
             let here = here.filter(|mention| inside.contains(&mention.spot.path));
@@ -63,30 +62,29 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             if asked.fixture.is_some() {
                 setup.know_fixtures()?;
             }
-            let mut ty;
-            if step == Step::Hidden {
-                let declaring = asked.declared.iter().map(|spot| &spot.path);
-                setup.search_in(inside.iter().copied().chain(declaring));
-                ty = match ready.take() {
-                    Some(ty) => ty,
-                    None => Ty::start(context, None)?,
-                };
-                ty.begin(&root, setup)?;
-                search.list(&mut ty, &mentions.renamed, &inside)?;
-                search.drop_texts(&mut ty, &mut here)?;
-                here = search.doubt(&group.unsure, here, &mut rest.left)?;
-            } else {
-                here = search.doubt(&group.unsure, here, &mut rest.open)?;
+            let declaring = asked.declared.iter().map(|spot| &spot.path);
+            setup.search_in(inside.iter().copied().chain(declaring));
+            if order == Order::Own {
+                let mut unsure = Vec::new();
+                here = search.doubt(&environments.unsure(&group), here, &mut unsure)?;
+                rest.put(next_round(round, false, true), unsure);
                 if here.is_empty() {
                     continue;
                 }
-                ty = Ty::start(context, setup.environment.as_deref())?;
-                ty.begin(&root, setup)?;
             }
-            search.ask(ty, &environments, &group, step, here, &mut rest)?;
+            let mut ty = match ready.take() {
+                Some(ty) => ty,
+                None => Ty::start(context, setup.environment.as_deref())?,
+            };
+            ty.begin(&root, setup)?;
+            // Later everything that is left is asked about by its place.
+            if order == Order::Shared {
+                search.list(&mut ty, &mentions.renamed, &inside)?;
+                search.drop_texts(&mut ty, &mut here)?;
+            }
+            search.ask(ty, &environments, &group, (round, step), here, &mut rest)?;
         }
     }
-    rest.open.append(&mut rest.left);
     search.finish(rest.open, &mentions.files)
 }
 
@@ -110,16 +108,21 @@ struct Left {
 /// The places that are still open.
 #[derive(Default)]
 struct Rest {
-    /// Another `ty` can know more about them.
-    left: Vec<Left>,
+    /// In these rounds a `ty` can know more about them.
+    rounds: [Vec<Left>; ROUNDS.len()],
     /// Nobody does.
     open: Vec<Left>,
 }
 
 impl Rest {
-    /// The places to ask about once more, and their files.
-    fn again(&mut self) -> (Vec<ProjectPath>, Vec<Mention>) {
-        let left = mem::take(&mut self.left).into_iter();
+    fn put(&mut self, round: Option<usize>, left: impl IntoIterator<Item = Left>) {
+        let all = round.map_or(&mut self.open, |round| &mut self.rounds[round]);
+        all.extend(left);
+    }
+
+    /// The places to ask about in this round, and their files.
+    fn again(&mut self, round: usize) -> (Vec<ProjectPath>, Vec<Mention>) {
+        let left = mem::take(&mut self.rounds[round]).into_iter();
         let all: Vec<_> = left.map(|left| left.mention).collect();
         let paths = all.iter().map(|mention| mention.spot.path.clone());
         (paths.collect(), all)
@@ -138,6 +141,17 @@ impl Left {
     fn text(mention: Mention) -> Self {
         Self::new(mention, Why::Text, "the name is given as text".to_owned())
     }
+}
+
+/// These parameters, and all that is done with them.
+fn used(ty: &mut Ty, parameters: &[Spot]) -> Result<BTreeSet<Spot>, Refusal> {
+    let found = ty.references(parameters)?.into_iter();
+    let found = found.flat_map(Result::unwrap_or_default);
+    let found = found.filter_map(|target| match target {
+        Target::Inside(spot) => Some(spot),
+        Target::Module(_) | Target::Outside(..) => None,
+    });
+    Ok(found.chain(parameters.iter().cloned()).collect())
 }
 
 impl Search<'_> {
@@ -215,7 +229,7 @@ impl Search<'_> {
         mut ty: Ty,
         environments: &Environments,
         group: &Group,
-        step: Step,
+        (round, step): (usize, Step),
         mentions: Vec<Mention>,
         rest: &mut Rest,
     ) -> Result<(), Refusal> {
@@ -230,11 +244,10 @@ impl Search<'_> {
             let spots: HashSet<_> = unsure.iter().map(|left| &left.mention.spot).collect();
             left.retain(|left| !spots.contains(&left.mention.spot));
             texts.retain(|left| !spots.contains(&left.mention.spot));
-            let (again, open): (Vec<_>, Vec<_>) = unsure.into_iter().partition(|left| {
-                step == Step::Hidden || checked.again.contains(&left.mention.spot.path)
-            });
-            rest.left.extend(again);
-            rest.open.extend(open);
+            for left in unsure {
+                let needs_order = checked.again.contains(&left.mention.spot.path);
+                rest.put(next_round(round, needs_order, true), [left]);
+            }
         }
         rest.open.extend(texts);
         if is_last {
@@ -248,7 +261,7 @@ impl Search<'_> {
             }
             rest.open.extend(left);
         } else {
-            rest.left.extend(left);
+            rest.put(next_round(round, false, true), left);
         }
         Ok(())
     }
@@ -332,12 +345,16 @@ impl Search<'_> {
         let spots: Vec<_> = named.iter().map(|mention| mention.spot.clone()).collect();
         let led = ty.definitions(&spots)?;
         self.find_inherited(ty, led.iter().flatten().flatten())?;
-        let (mut unknown, mut requests) = (Vec::new(), Vec::new());
+        let (mut unknown, mut requests, mut parameters) = (Vec::new(), Vec::new(), Vec::new());
         for (mention, led) in named.into_iter().zip(led) {
             match led {
                 Err(message) => left.push(Left::new(mention, Why::Undecided, message)),
                 Ok(led) if led.is_empty() => unknown.push(mention),
                 Ok(led) if led.iter().any(|target| self.is_ours(target)) => {
+                    let tokens = self.files.tokens(&mention.spot.path)?;
+                    if tokens.role_of(mention.token) == Role::Parameter {
+                        parameters.push(mention.spot.clone());
+                    }
                     self.uses.insert(mention.spot);
                 }
                 Ok(led) => {
@@ -349,6 +366,11 @@ impl Search<'_> {
                 }
             }
         }
+        // Nothing but `ty` finds what a test does with its fixture. In another file it can be another fixture.
+        let paths: HashSet<_> = parameters.iter().map(|spot| &spot.path).collect();
+        let used = used(ty, &parameters)?.into_iter();
+        self.uses
+            .extend(used.filter(|spot| paths.contains(&spot.path)));
         left.extend(self.requests(ty, &requests)?);
         let mut doubts = self.look_around(ty, unknown)?;
         doubts.extend(self.in_texts(ty, texts)?);
@@ -413,15 +435,8 @@ impl Search<'_> {
 
     /// If these parameters ask for the fixture, everything is a use that is done with them.
     fn requests(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Vec<Left>, Refusal> {
-        let found = ty.references(spots)?.into_iter();
-        let found = found.flat_map(Result::unwrap_or_default);
-        let mut all: BTreeSet<_> = spots.iter().cloned().collect();
-        all.extend(found.filter_map(|target| match target {
-            Target::Inside(spot) => Some(spot),
-            Target::Module(_) | Target::Outside(..) => None,
-        }));
         let mut left = Vec::new();
-        for spot in all {
+        for spot in used(ty, spots)? {
             let tokens = self.files.tokens(&spot.path)?;
             let Some(token) = tokens.at(spot.offset) else {
                 continue;

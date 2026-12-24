@@ -9,6 +9,8 @@
 //! only looks through some others, and does not name them: for what a star import gives, and for the way of the name
 //! that it is asked about, or of a fixture. These are found here.
 
+use std::cell::OnceCell;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
@@ -23,6 +25,10 @@ pub type Unsure = Vec<(Option<usize>, Reason)>;
 
 /// Why an answer is open, and the text for it.
 pub type Reason = (Why, String);
+
+/// So many orders of the folders are looked at, because each means a look at all imports. Others count as if they were the
+/// right ones for their files and for nobody else.
+const ORDERS: usize = 8;
 
 /// In a file with this line `ty` follows imports without a word.
 const SCRIPT: &str = "# /// script";
@@ -89,12 +95,12 @@ pub struct About {
 
 impl<'w> Walk<'w> {
     /// Begins at some files. Of each of them it is said whether all imports count, or only those with a name of the
-    /// question. `ty` has named the files that it has `used`.
+    /// question. `ty` has named the files that it has `used`. Without them it does not go on behind the imports.
     pub fn new(
         around: &'w Around<'w>,
         starts: impl IntoIterator<Item = (ProjectPath, bool)>,
         about: &About,
-        used: &HashSet<ProjectPath>,
+        used: Option<&HashSet<ProjectPath>>,
     ) -> Self {
         let mut walk = Self {
             around,
@@ -129,11 +135,12 @@ impl<'w> Walk<'w> {
             };
             // It names no file outside of the folder where it begins.
             let is_whole = file.is_whole.unwrap_or_else(|| {
-                used.contains(&path)
+                used.is_some_and(|used| used.contains(&path))
                     || !path.is_within(&around.folder)
                     || tokens.source().as_str().contains(SCRIPT)
             });
             walk.files[number].is_whole = Some(is_whole);
+            let mut behind = Vec::new();
             for import in tokens.imports() {
                 let is_sought = |name: &str| about.names.contains(name) || sought.has(name);
                 let is_sought = import.star || has(&tokens, import, is_sought);
@@ -141,12 +148,15 @@ impl<'w> Walk<'w> {
                     let begin = tokens.range(import.all.start).start;
                     let leads = around.leads(&path, &tokens, import);
                     let all = import.star;
-                    next.extend(walk.follow((number, Some(begin)), leads, is_sought, all));
+                    behind.extend(walk.follow((number, Some(begin)), leads, is_sought, all));
                 }
             }
             if about.fixtures {
                 let leads = around.plugins(&path, &tokens);
-                next.extend(walk.follow((number, None), leads, true, true));
+                behind.extend(walk.follow((number, None), leads, true, true));
+            }
+            if used.is_some() {
+                next.append(&mut behind);
             }
         }
         walk
@@ -226,6 +236,54 @@ impl<'w> Walk<'w> {
         all
     }
 
+    /// One order for all files from which it begins: those `firsts` that make fewer imports unsure, the most frequent before
+    /// the others.
+    pub fn shared(&self, firsts: &HashMap<&ProjectPath, Vec<ProjectPath>>) -> Vec<ProjectPath> {
+        let mut orders = BTreeMap::<_, usize>::new();
+        for first in firsts.values() {
+            *orders.entry(first).or_default() += 1;
+        }
+        let mut orders: Vec<_> = orders.into_iter().collect();
+        orders.sort_by_key(|(_, files)| Reverse(*files));
+        let count = |first: &[ProjectPath]| self.unsure(first).values().map(Vec::len).sum();
+        let mut shared = Vec::new();
+        let mut least: Option<usize> = None;
+        for (first, _) in orders.into_iter().take(ORDERS) {
+            let others = first.iter().filter(|folder| !shared.contains(*folder));
+            let next = [&shared[..], &others.cloned().collect::<Vec<_>>()].concat();
+            let unsure = count(&next);
+            if unsure < *least.get_or_insert_with(|| count(&shared)) {
+                (shared, least) = (next, Some(unsure));
+            }
+        }
+        shared
+    }
+
+    /// The files from which it begins for which something else is unsure when their own folders come first and not these.
+    pub fn changed(&self, first: &[ProjectPath]) -> HashSet<ProjectPath> {
+        let mut firsts = self.first();
+        let mut orders = BTreeMap::<_, Vec<_>>::new();
+        for (own, _) in &self.starts {
+            let path = &self.files[*own].path;
+            let own = firsts.remove(path).unwrap_or_default();
+            orders.entry(own).or_default().push(path);
+        }
+        orders.remove(first);
+        let now = OnceCell::new();
+        let changed = orders
+            .into_iter()
+            .enumerate()
+            .flat_map(|(number, (own, mut paths))| {
+                if number < ORDERS {
+                    let now = now.get_or_init(|| self.unsure(first));
+                    let then = self.unsure(&own);
+                    paths.retain(|path| now.get(*path) != then.get(*path));
+                }
+                paths
+            });
+        changed.cloned().collect()
+    }
+
     /// The imports of the files from which it begins that can lead elsewhere when these folders come first, and those
     /// from which one gets to such an import.
     pub fn unsure(&self, first: &[ProjectPath]) -> HashMap<ProjectPath, Unsure> {
@@ -302,7 +360,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::environment::{Environments, Group};
+    use crate::environment::{Environments, Group, Order};
     use crate::files::Files;
     use crate::setup::Step;
     use crate::testing::path;
@@ -330,7 +388,8 @@ mod tests {
         let files = Files::new(&context);
         let environments = Environments::with(&files, |_| None).about(about, HashSet::new());
         let folder = ProjectPath::new(folder).unwrap();
-        let groups = environments.groups(&files, &[path(file)], &folder, Step::Hidden);
+        let way = (Step::Hidden, Order::Own);
+        let groups = environments.groups(&files, &[path(file)], &folder, way);
         let group: &Group = &groups.unwrap()[0];
         let seen = Seen {
             used: used.iter().map(|file| path(file)).collect(),
@@ -339,6 +398,28 @@ mod tests {
         let mut unsure = environments.check(group, seen).unsure;
         let unsure = unsure.remove(&path(file)).unwrap_or_default().into_iter();
         unsure.map(|(_, (_, why))| why).collect()
+    }
+
+    /// The folders that come first for all these files, and the files that are asked about again with others.
+    fn shared(project: &Project, asked: &[&str]) -> [Vec<String>; 2] {
+        let context = project.context();
+        let files = Files::new(&context);
+        let environments = Environments::with(&files, |_| None);
+        let paths: Vec<_> = asked.iter().map(|file| path(file)).collect();
+        let way = (Step::Hidden, Order::Shared);
+        let groups = environments.groups(&files, &paths, &ProjectPath::root(), way);
+        let [group] = &groups.unwrap()[..] else {
+            panic!("one `ty` is enough");
+        };
+        let first = group.modules.first.iter();
+        let first = first.map(|folder| context.root().relative(folder).unwrap().to_string());
+        let seen = Seen {
+            used: files.all().unwrap().into_iter().collect(),
+            ..Seen::default()
+        };
+        let again = environments.check(group, seen).again;
+        let again: BTreeSet<_> = again.iter().map(ToString::to_string).collect();
+        [first.collect(), again.into_iter().collect()]
     }
 
     fn names(names: &[&str]) -> About {
@@ -404,6 +485,36 @@ mod tests {
             let found = doubts(&project, ("", "main.py"), names(&["Cart"]), &[]);
             let why = is_unsure.then(|| format!("{WHY}two.py"));
             assert_eq!(found, Vec::from_iter(why), "{two}");
+        }
+    }
+
+    #[test]
+    fn one_order_for_all_files() {
+        let import = "from config import make\n";
+        let helpers = "def help(): ...\n";
+        let project = services(&[
+            ("main.py", import),
+            ("services/a/src/one.py", import),
+            ("services/b/src/one.py", import),
+            ("services/b/src/two.py", import),
+            ("src/helpers.py", helpers),
+            ("tests/helpers.py", helpers),
+            ("tests/test_one.py", "from helpers import help\n"),
+        ]);
+        let [a, b] = ["services/a/src/one.py", "services/b/src/one.py"];
+        let (two, test) = ("services/b/src/two.py", "tests/test_one.py");
+        for (files, first, again) in [
+            (&[a][..], &[][..], &[][..]),
+            (&[b], &["services/b/src"], &[]),
+            // One is as good as the other for them.
+            (&[a, b], &[], &[b]),
+            (&[a, b, two], &["services/b/src"], &[a]),
+            (&[b, test], &["services/b/src", "tests"], &[]),
+            // Nobody can tell what is meant there, in whatever order.
+            (&["main.py"], &[], &[]),
+            (&["main.py", b], &["services/b/src"], &[]),
+        ] {
+            assert_eq!(shared(&project, files), [first, again], "{files:?}");
         }
     }
 
