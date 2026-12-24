@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::{Answer, Context, Found, Open, Place, Reason, Refusal, Shown};
+use crate::{Answer, Context, Found, Open, Place, ProjectPath, Reason, Refusal, Shown};
 
 /// An answer as other programs get it.
 ///
@@ -13,6 +13,9 @@ use crate::{Answer, Context, Found, Open, Place, Reason, Refusal, Shown};
 pub enum Reply<T> {
     Complete {
         result: T,
+        /// See [`Reply::excluding`].
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        excluded: Vec<ProjectPath>,
     },
     Incomplete {
         partial: T,
@@ -20,6 +23,9 @@ pub enum Reply<T> {
         open: Vec<Shown<Open>>,
         /// Items that were found and left out because of `limit`.
         omitted: usize,
+        /// See [`Reply::excluding`].
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        excluded: Vec<ProjectPath>,
     },
     Refused {
         reason: Reason,
@@ -35,6 +41,7 @@ impl<T> Reply<T> {
         match answer {
             Ok(Found::Complete(all)) => Self::Complete {
                 result: all.into_items(),
+                excluded: Vec::new(),
             },
             Ok(Found::Incomplete(some)) => {
                 let show = |open: &Open| Shown {
@@ -45,10 +52,23 @@ impl<T> Reply<T> {
                     open: some.open().iter().map(show).collect(),
                     omitted: some.omitted(),
                     partial: some.into_items(),
+                    excluded: Vec::new(),
                 }
             }
             Err(refusal) => refusal.into(),
         }
+    }
+
+    /// Names the files that the question asked for and the settings of the project leave out. The answer is
+    /// as complete as before, and nobody takes "no finding" in one of them for "looked at and fine".
+    pub fn excluding(mut self, files: Vec<ProjectPath>) -> Self {
+        match &mut self {
+            Self::Complete { excluded, .. } | Self::Incomplete { excluded, .. } => {
+                *excluded = files
+            }
+            Self::Refused { .. } => {}
+        }
+        self
     }
 }
 

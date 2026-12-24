@@ -2,7 +2,7 @@
 //! started for one question.
 
 use oma_code_core::{
-    Answer, Context, Declaration, Diagnostic, Engine, Language, Place, Reason, Refusal, Symbol,
+    Answer, Checked, Context, Declaration, Engine, Language, Place, Reason, Refusal, Symbol,
     TextToCheck, Use,
 };
 
@@ -23,7 +23,7 @@ impl Engine for TypeScript {
         Err(not_built())
     }
 
-    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Vec<Diagnostic>>> {
+    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {
         Err(not_built())
     }
 }

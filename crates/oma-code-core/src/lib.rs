@@ -24,7 +24,7 @@ mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
 pub use context::{Cancel, Context, Limits, Tool, Tools, Unread};
-pub use engine::{Engine, Language, TextToCheck};
+pub use engine::{Checked, Engine, Language, TextToCheck};
 pub use item::{
     Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
     Shown, Status, Symbol, SymbolKind, Use, UseKind,

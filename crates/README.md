@@ -60,6 +60,10 @@ match engine.references(&context, &symbol) {
 There is no way to the items that passes by this decision, and only `Found::new(items, open)` makes an
 answer. A place that a language cannot decide goes into `open` with its reason.
 
+For `diagnostics` a language says about each file what the compiler found, or that the settings of the
+project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
+`Language::checking`.
+
 ## Questions and answers in JSON
 
 Each file in [`oma-code-core/tests/json`](oma-code-core/tests/json) has a question and the reply to it;
@@ -70,6 +74,9 @@ the tests hold the program to them. Every reply has a `status`:
 | `complete` | `result` |
 | `incomplete` | `partial`: what was found. `open`: places that could not be decided, each with `why`. `omitted`: how many were left out because of `limit` |
 | `refused` | `reason`, `message`, and `places` when the question has to choose between several |
+
+An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
+leave out, so nobody looked at them.
 
 An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
 question is an error.

@@ -250,6 +250,23 @@ fn what_a_compiler_says() {
     );
 }
 
+/// A package in Dart: its settings are checked like its sources, and a file that they leave out is named.
+#[test]
+fn what_a_compiler_does_not_look_at() {
+    let missing = Diagnostic {
+        path: path("analysis_options.yaml"),
+        span: Span {
+            from: at(1, 10),
+            to: at(1, 40),
+        },
+        severity: Severity::Warning,
+        code: Some("include_file_not_found".to_owned()),
+        message: "The include file 'package:lints/recommended.yaml' can't be found.".to_owned(),
+    };
+    let reply = complete(vec![missing]).excluding(vec![path("lib/api.g.dart")]);
+    check("diagnostics-excluded", &reply);
+}
+
 #[test]
 fn what_is_installed() {
     check(
