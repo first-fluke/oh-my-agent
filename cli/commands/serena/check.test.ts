@@ -11,6 +11,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { projectDart } from "../../io/dart-sdk.js";
 import {
   _setOmaStateDirForTests,
   attachClient,
@@ -23,7 +24,11 @@ import {
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
 import { checkDart, installDartCheckLauncher } from "./check.js";
+import { checkDartPackage } from "./dart-package.js";
 
+const { config } = vi.hoisted(() => ({
+  config: { providers: {} as { code_intelligence?: string } },
+}));
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   spawn: vi.fn(),
@@ -32,8 +37,11 @@ vi.mock("../../io/serena-config.js", () => ({
   validateSerenaConfigs: vi.fn(),
 }));
 vi.mock("../../utils/config.js", () => ({
+  loadOmaConfig: () => config,
   serenaTransportMode: () => "bridge",
 }));
+vi.mock("../../io/dart-sdk.js", () => ({ projectDart: vi.fn() }));
+vi.mock("./dart-package.js", () => ({ checkDartPackage: vi.fn() }));
 vi.mock("../../io/serena-managed-runtime.js", () => ({
   prepareSerenaRuntime: vi.fn(),
 }));
@@ -57,6 +65,7 @@ const spawnDaemon = vi.fn();
 const stopDaemon = vi.fn();
 
 beforeEach(async () => {
+  config.providers = {};
   root = realpathSync(mkdtempSync(join(tmpdir(), "oma-dart-check-")));
   sdk = join(root, "dart");
   writeFileSync(sdk, "SDK fixture");
@@ -196,6 +205,40 @@ it("schedules idle cleanup when a standalone Dart check starts the daemon", asyn
   const record = readRegistry()[daemonKey(root, "oma", "repl")];
   expect(record?.clients).toEqual([]);
   expect(record?.idleSince).toBeDefined();
+});
+
+it("leaves the check to oma-code when that is chosen", async () => {
+  config.providers = { code_intelligence: "oma-code" };
+  vi.mocked(checkDartPackage).mockResolvedValue(1);
+  vi.mocked(projectDart).mockReturnValue("/sdk/dart");
+  const asked = { root, folder: ".", seconds: 5, staged: true };
+
+  expect(await checkDart({ project: ".", timeout: "5", staged: true })).toBe(1);
+  expect(checkDartPackage).toHaveBeenLastCalledWith({
+    ...asked,
+    dart: "/sdk/dart",
+  });
+  await checkDart({ project: ".", dartSdk: sdk, timeout: "5", staged: true });
+  expect(checkDartPackage).toHaveBeenLastCalledWith({ ...asked, dart: sdk });
+
+  expect(prepareSerenaRuntime).not.toHaveBeenCalled();
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("says why a check with oma-code is incomplete", async () => {
+  config.providers = { code_intelligence: "oma-code" };
+  vi.mocked(projectDart).mockReturnValue(undefined);
+  expect(await checkDart({ project: ".", timeout: "5" })).toBe(2);
+  expect(console.error).toHaveBeenLastCalledWith(
+    expect.stringContaining("A project Dart SDK is required"),
+  );
+
+  vi.mocked(projectDart).mockReturnValue(sdk);
+  vi.mocked(checkDartPackage).mockRejectedValue(new Error("run pub get"));
+  expect(await checkDart({ project: ".", timeout: "5" })).toBe(2);
+  expect(console.error).toHaveBeenLastCalledWith(
+    "Serena Dart check incomplete: run pub get",
+  );
 });
 
 it("installs a launcher for the shell, and on Windows also for cmd.exe", () => {

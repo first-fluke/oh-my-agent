@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { vi } from "vitest";
 import { OMA_CODE_VERSION } from "../../.agents/hooks/core/oma-code.js";
 
 /** Put an empty program where oma keeps oma-code. Returns its path. */
@@ -12,4 +13,51 @@ export function placeOmaCode(
   mkdirSync(dirname(program), { recursive: true });
   writeFileSync(program, "");
   return program;
+}
+
+/**
+ * Put a program into `folder` that speaks like oma-code, and let `OMA_CODE_BIN`
+ * name it. It gives the reply for the operation of the question, never answers
+ * for `"never"`, and fails when there is none. Returns what it was asked so far.
+ *
+ * Not on Windows, which starts no script by its first line.
+ */
+export function answeringOmaCode(
+  folder: string,
+  replies: { [operation: string]: unknown },
+) {
+  const program = join(folder, "oma-code");
+  const log = join(folder, "asked.jsonl");
+  writeFileSync(
+    program,
+    `#!${process.execPath}
+const { appendFileSync, readFileSync } = require("node:fs");
+const question = JSON.parse(readFileSync(0, "utf8"));
+const asked = {
+  args: process.argv.slice(2),
+  question,
+  dart: process.env.OMA_CODE_DART,
+  pid: process.pid,
+};
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(asked) + "\\n");
+const reply = ${JSON.stringify(replies)}[question.operation];
+if (reply === "never") setInterval(() => {}, 1000);
+else if (reply) process.stdout.write(JSON.stringify(reply));
+else throw new Error("no reply for " + question.operation);
+`,
+    { mode: 0o755 },
+  );
+  vi.stubEnv("OMA_CODE_BIN", program);
+  return (): {
+    args: string[];
+    question: { operation: string; [field: string]: unknown };
+    dart?: string;
+    pid: number;
+  }[] =>
+    existsSync(log)
+      ? readFileSync(log, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line))
+      : [];
 }
