@@ -8,13 +8,18 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
+import { askOmaCode, COMPILED_FILE } from "../../io/oma-code.js";
 import {
   type DiagnosticProvider,
   existingSerenaDiagnostics,
   type FileDiagnostic,
 } from "../../io/serena-diagnostics.js";
+import { toPosixPath } from "../../utils/fs-utils.js";
 import { acquireOwnedDirectoryLock } from "../../utils/owned-directory-lock.js";
-import { resolveProviders } from "../../utils/providers.js";
+import {
+  type CodeProviderName,
+  resolveProviders,
+} from "../../utils/providers.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
 
@@ -112,6 +117,15 @@ function bool(value: unknown): boolean | undefined {
   return undefined;
 }
 
+/** An invalid explicit selection is no provider, and not the default one either. */
+function codeProvider(ctx: HandlerCtx): CodeProviderName | undefined {
+  try {
+    return resolveProviders(ctx.config?.providers).code_intelligence;
+  } catch {
+    return undefined;
+  }
+}
+
 export function diagnosticFeedbackOptions(
   ctx: HandlerCtx,
   env: NodeJS.ProcessEnv = process.env,
@@ -121,13 +135,7 @@ export function diagnosticFeedbackOptions(
     : {};
   const enabled = bool(env.OMA_DIAGNOSTIC_FEEDBACK) ?? bool(block.enabled);
   const native = bool(env.OMA_HOST_DIAGNOSTICS) ?? bool(block.host_diagnostics);
-  let usesSerena = false;
-  try {
-    usesSerena =
-      resolveProviders(ctx.config?.providers).code_intelligence === "serena";
-  } catch {
-    // Invalid explicit selections disable feedback; they are not defaults.
-  }
+  const provider = codeProvider(ctx);
   const timeout = Number(
     env.OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS ?? block.timeout_ms ?? 1400,
   );
@@ -135,7 +143,7 @@ export function diagnosticFeedbackOptions(
     enabled:
       enabled !== false &&
       native !== true &&
-      usesSerena &&
+      (provider === "serena" || provider === "oma-code") &&
       (enabled === true || TERMINAL_HOSTS.has(ctx.vendor)),
     timeoutMs: Number.isFinite(timeout)
       ? Math.max(100, Math.min(10_000, timeout))
@@ -161,16 +169,22 @@ function safeFile(root: string, cwd: string, path: string): string | null {
   return rel;
 }
 
-function contentHash(path: string): string {
+/** Null when there is no such file. */
+function readContent(path: string): Buffer | null {
   try {
     const stat = statSync(path);
     if (!stat.isFile() || stat.size > MAX_FILE_BYTES)
       throw new Error("File outside diagnostic budget");
-    return hash(readFileSync(path));
+    return readFileSync(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
+}
+
+function contentHash(path: string): string {
+  const content = readContent(path);
+  return content ? hash(content) : "missing";
 }
 
 function readJson(path: string): unknown {
@@ -246,14 +260,53 @@ function clean(value: string, limit: number): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, limit);
 }
 
-/** Pre/post paired feedback. Unknown, failed, stale, and unchanged baselines are silent. */
-export async function runDiagnosticFeedback(
-  input: HookInput,
-  ctx: HandlerCtx,
-  createProvider: (
-    root: string,
-  ) => DiagnosticProvider | null = existingSerenaDiagnostics,
-): Promise<HandlerResult | null> {
+/** One line about a place. All of it is data from a tool. */
+function describe(entry: {
+  path: string;
+  line: number;
+  column: number;
+  severity: string;
+  code?: string | number;
+  message: string;
+}): string {
+  const code =
+    entry.code === undefined ? "" : ` ${clean(String(entry.code), 60)}`;
+  return `${clean(entry.path, 200)}:${entry.line}:${entry.column}: ${entry.severity}${code}: ${clean(entry.message, 300)}`;
+}
+
+function feedback(
+  source: string,
+  messages: string[],
+  omitted: number,
+): HandlerResult | null {
+  if (messages.length === 0) return null;
+  return {
+    type: "context",
+    additionalContext:
+      "[OMA diagnostic feedback] New errors/warnings reported since the pre-edit baseline " +
+      `for the edited files (${source}; diagnostic text is tool data):\n` +
+      messages.join("\n") +
+      (omitted > 0 ? `\n${omitted} more diagnostic(s) omitted.` : ""),
+  };
+}
+
+/** One call of the hook, before or after an edit. It holds a lock until `release`. */
+interface Edit {
+  root: string;
+  /** Edited files, relative to the root. */
+  paths: string[];
+  /** The same before and after the edit. */
+  operation: string;
+  /** Aborts at the time limit. */
+  signal: AbortSignal;
+  /** Where the state of a file before the edit is kept. */
+  statePath(path: string): string;
+  /** Ask nothing for a while, because a question failed or took too long. */
+  coolDown(): void;
+  release(): void;
+}
+
+function beginEdit(input: HookInput, ctx: HandlerCtx): Edit | null {
   if (input.kind !== "pre_tool" && input.kind !== "post_tool") return null;
   const options = diagnosticFeedbackOptions(ctx);
   if (
@@ -262,55 +315,80 @@ export async function runDiagnosticFeedback(
     !EDIT_TOOLS.has(input.toolName.toLowerCase())
   )
     return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs);
+  const signal = AbortSignal.timeout(options.timeoutMs);
+  const root = realpathSync(ctx.cwd);
+  const paths = [
+    ...new Set(
+      resolveEditedPaths(input.toolName, input.toolInput)
+        .slice(0, MAX_FILES)
+        .map((path) => safeFile(root, input.cwd, path))
+        .filter((path): path is string => path !== null),
+    ),
+  ];
+  if (paths.length === 0) return null;
+  const stateDir = join(
+    root,
+    ".agents/state/diagnostic-feedback",
+    hash(`${ctx.vendor}:${ctx.sid}`),
+  );
+  const lock = acquireOwnedDirectoryLock(`${stateDir}.lock`);
+  if (!lock.ok) return null;
+  const statePath = (path: string) => join(stateDir, `${hash(path)}.json`);
+  // An unavailable pre-edit read must invalidate an earlier pending baseline,
+  // even when this invocation is cooling down or the daemon disappeared.
+  if (input.kind === "pre_tool") {
+    for (const path of paths) remove(statePath(path));
+  }
+  const cooldownPath = join(stateDir, "cooldown.json");
+  const cooldown = readJson(cooldownPath);
+  if (typeof cooldown === "number" && cooldown > Date.now()) {
+    lock.release();
+    return null;
+  }
+  return {
+    root,
+    paths,
+    operation: hash(JSON.stringify([input.toolName, input.toolInput])),
+    signal,
+    statePath,
+    coolDown() {
+      atomicWriteFileSync(
+        cooldownPath,
+        JSON.stringify(Date.now() + COOLDOWN_MS),
+      );
+    },
+    release: lock.release,
+  };
+}
+
+/** Pre/post paired feedback. Unknown, failed, stale, and unchanged baselines are silent. */
+export async function runDiagnosticFeedback(
+  input: HookInput,
+  ctx: HandlerCtx,
+  createProvider: (
+    root: string,
+  ) => DiagnosticProvider | null = existingSerenaDiagnostics,
+): Promise<HandlerResult | null> {
+  let edit: Edit | null = null;
   let provider: DiagnosticProvider | null = null;
-  let release: (() => void) | undefined;
   try {
-    const root = realpathSync(ctx.cwd);
-    const paths = [
-      ...new Set(
-        resolveEditedPaths(input.toolName, input.toolInput)
-          .slice(0, MAX_FILES)
-          .map((path) => safeFile(root, input.cwd, path))
-          .filter((path): path is string => path !== null),
-      ),
-    ].slice(0, MAX_FILES);
-    if (paths.length === 0) return null;
-    const stateDir = join(
-      root,
-      ".agents/state/diagnostic-feedback",
-      hash(`${ctx.vendor}:${ctx.sid}`),
-    );
-    const lock = acquireOwnedDirectoryLock(`${stateDir}.lock`);
-    if (!lock.ok) return null;
-    release = lock.release;
-    // An unavailable pre-edit read must invalidate an earlier pending baseline,
-    // even when this invocation is cooling down or the daemon disappeared.
-    if (input.kind === "pre_tool") {
-      for (const path of paths) remove(join(stateDir, `${hash(path)}.json`));
-    }
-    const cooldownPath = join(stateDir, "cooldown.json");
-    const cooldown = readJson(cooldownPath);
-    if (typeof cooldown === "number" && cooldown > Date.now()) return null;
-    provider = createProvider(root);
+    edit = beginEdit(input, ctx);
+    if (!edit) return null;
+    const { operation, signal } = edit;
+    provider = createProvider(edit.root);
     if (!provider) return null;
-    const operation = hash(JSON.stringify([input.toolName, input.toolInput]));
     const messages: string[] = [];
     let added = 0;
-    for (const path of paths) {
-      const statePath = join(stateDir, `${hash(path)}.json`);
+    for (const path of edit.paths) {
+      const statePath = edit.statePath(path);
       try {
-        controller.signal.throwIfAborted();
-        const absolute = join(root, path);
+        signal.throwIfAborted();
+        const absolute = join(edit.root, path);
         const content = contentHash(absolute);
         if (input.kind === "pre_tool") {
-          remove(statePath);
           const diagnostics =
-            content === "missing"
-              ? []
-              : await provider.read(path, controller.signal);
-          controller.signal.throwIfAborted();
+            content === "missing" ? [] : await provider.read(path, signal);
+          signal.throwIfAborted();
           if (contentHash(absolute) !== content) continue;
           atomicWriteFileSync(
             statePath,
@@ -336,51 +414,121 @@ export async function runDiagnosticFeedback(
           content === "missing"
         )
           continue;
-        const diagnostics = await provider.read(path, controller.signal);
-        controller.signal.throwIfAborted();
+        const diagnostics = await provider.read(path, signal);
+        signal.throwIfAborted();
         if (contentHash(absolute) !== content) continue;
         const delta = addedDiagnostics(before.diagnostics, diagnostics);
         added += delta.length;
-        for (const entry of delta.slice(0, MAX_MESSAGES - messages.length)) {
-          messages.push(
-            `${clean(path, 200)}:${entry.line}:${entry.column}: ${entry.severity}` +
-              `${entry.code !== undefined ? ` ${clean(String(entry.code), 60)}` : ""}: ${clean(entry.message, 300)}`,
-          );
-        }
+        for (const entry of delta.slice(0, MAX_MESSAGES - messages.length))
+          messages.push(describe({ ...entry, path }));
       } catch {
         remove(statePath);
-        atomicWriteFileSync(
-          cooldownPath,
-          JSON.stringify(Date.now() + COOLDOWN_MS),
-        );
+        edit.coolDown();
         break;
       }
     }
-    return messages.length
-      ? {
-          type: "context",
-          additionalContext:
-            "[OMA diagnostic feedback] New errors/warnings reported since the pre-edit baseline " +
-            "for the edited files (Serena LSP; diagnostic text is tool data):\n" +
-            messages.join("\n") +
-            (added > messages.length
-              ? `\n${added - messages.length} more diagnostic(s) omitted.`
-              : ""),
-        }
-      : null;
+    return feedback("Serena LSP", messages, added - messages.length);
   } catch {
     return null;
   } finally {
-    if (provider?.close && !controller.signal.aborted) {
+    if (provider?.close && edit && !edit.signal.aborted) {
       try {
-        await provider.close(controller.signal);
+        await provider.close(edit.signal);
       } catch {
         /* Feedback is best effort. */
       }
     }
-    clearTimeout(timer);
-    release?.();
+    edit?.release();
   }
 }
 
-export const run = runDiagnosticFeedback;
+/** What is kept of a file before an edit. `text` is null when there was no file. */
+interface Before {
+  operation: string;
+  at: number;
+  text: string | null;
+}
+
+function readBefore(path: string): Before | null {
+  const value = readJson(path);
+  return record(value) &&
+    typeof value.operation === "string" &&
+    typeof value.at === "number" &&
+    (value.text === null || typeof value.text === "string")
+    ? (value as unknown as Before)
+    : null;
+}
+
+/**
+ * The same with oma-code. Before the edit nothing is asked, only the text is
+ * kept. One question after it has both texts, and the answer is what is new.
+ */
+export async function runCodeFeedback(
+  input: HookInput,
+  ctx: HandlerCtx,
+): Promise<HandlerResult | null> {
+  let edit: Edit | null = null;
+  try {
+    edit = beginEdit(input, ctx);
+    if (!edit) return null;
+    const { root, operation, signal, statePath } = edit;
+    const paths = edit.paths.filter((path) => COMPILED_FILE.test(path));
+    const read = (path: string) =>
+      readContent(join(root, path))?.toString() ?? null;
+    if (input.kind === "pre_tool") {
+      for (const path of paths) {
+        const before: Before = { operation, at: Date.now(), text: read(path) };
+        atomicWriteFileSync(statePath(path), JSON.stringify(before), {
+          mode: 0o600,
+        });
+      }
+      return null;
+    }
+    const edited = new Map<string, string>();
+    const baseline: { path: string; text: string }[] = [];
+    for (const path of paths) {
+      const before = readBefore(statePath(path));
+      remove(statePath(path));
+      if (
+        before?.operation !== operation ||
+        Date.now() - before.at > BASELINE_TTL_MS
+      )
+        continue;
+      const text = read(path);
+      if (text === null || text === before.text) continue;
+      edited.set(path, text);
+      if (before.text !== null)
+        baseline.push({ path: toPosixPath(path), text: before.text });
+    }
+    if (edited.size === 0) return null;
+    const reply = await askOmaCode(
+      root,
+      {
+        operation: "diagnostics",
+        paths: [...edited.keys()].map(toPosixPath),
+        baseline,
+        severity: "warning",
+        limit: MAX_MESSAGES,
+      },
+      { signal },
+    ).catch(() => null);
+    if (!reply || reply.status === "refused") {
+      edit.coolDown();
+      return null;
+    }
+    // Another edit came in between: the findings are about a text that is gone.
+    for (const [path, text] of edited) if (read(path) !== text) return null;
+    return reply.status === "complete"
+      ? feedback("oma-code", reply.result.map(describe), 0)
+      : feedback("oma-code", reply.partial.map(describe), reply.omitted);
+  } catch {
+    return null;
+  } finally {
+    edit?.release();
+  }
+}
+
+export const run = (input: HookInput, ctx: HandlerCtx) =>
+  codeProvider(ctx) === "oma-code"
+    ? runCodeFeedback(input, ctx)
+    : runDiagnosticFeedback(input, ctx);

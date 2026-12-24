@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { projectDart } from "../../io/dart-sdk.js";
 import { SERENA_ASSETS } from "../../io/serena-adapter.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
 import {
@@ -13,7 +14,10 @@ import {
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
 import { serenaTransportMode } from "../../utils/config.js";
+import { toPosixPath } from "../../utils/fs-utils.js";
+import { loadProviders } from "../../utils/providers.js";
 import { stabilizeLaunch } from "../../utils/stable-node.js";
+import { checkDartPackage } from "./dart-package.js";
 
 export interface DartCheckOptions {
   project: string;
@@ -27,7 +31,8 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
   const key = daemonKey(root, "oma", "repl");
   let attached = false;
   try {
-    if (serenaTransportMode(root) !== "bridge")
+    const omaCode = loadProviders(root).code_intelligence === "oma-code";
+    if (!omaCode && serenaTransportMode(root) !== "bridge")
       throw new Error(
         "oma serena check requires serena.mode: bridge to reuse the shared server",
       );
@@ -42,6 +47,22 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
       project.startsWith("..\\")
     )
       throw new Error("--project must be inside the repository");
+    if (omaCode) {
+      const dart = options.dartSdk
+        ? realpathSync(options.dartSdk)
+        : projectDart(root);
+      if (!dart)
+        throw new Error(
+          "A project Dart SDK is required for package checks; configure mise or dart_executable",
+        );
+      return await checkDartPackage({
+        root,
+        folder: toPosixPath(project),
+        dart,
+        seconds,
+        staged: options.staged,
+      });
+    }
     validateSerenaConfigs(root);
     const runtime = prepareSerenaRuntime(root, true);
     // The patch is in place, but upstream renamed something it needs: fail

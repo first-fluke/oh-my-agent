@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import { isMap, parseDocument } from "yaml";
 import { loadSerenaConfig } from "../utils/config.js";
+import { configuredDart, dartVersion, projectDart } from "./dart-sdk.js";
 import {
   serenaReplUpgradeMessage,
   supportsSerenaRepl,
@@ -35,71 +35,12 @@ export function serenaContextHasRepl(): boolean {
   return Array.isArray(tools) && tools.includes("serena_repl");
 }
 
-function capture(command: string, args: string[], cwd: string): string {
-  return execFileSync(command, args, {
-    cwd,
-    encoding: "utf8",
-    timeout: 5000,
-    maxBuffer: 8192,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
-
 export function projectUsesDart(root: string): boolean {
   if (!existsSync(projectConfig(root))) return false;
   const doc = parseDocument(readFileSync(projectConfig(root), "utf8"));
   if (doc.errors.length) throw new Error("Invalid .serena/project.yml");
   const languages = doc.toJS()?.language_servers ?? doc.toJS()?.languages;
   return Array.isArray(languages) && languages.includes("dart");
-}
-
-/**
- * Resolve the installed SDK without running Flutter or downloading tools.
- *
- * Flutter's own `bin/dart` is a script. Windows cannot start it, and the SDK
- * binary there is `dart.exe`. `mise_dart` in oma_dart.py must agree with this.
- */
-export function resolveDartExecutable(
-  root: string,
-  configured?: string,
-  platform: NodeJS.Platform = process.platform,
-): string {
-  if (configured && configured !== "mise") {
-    if (!isAbsolute(configured))
-      throw new Error("dart_executable must be an absolute path or 'mise'");
-    return realpathSync(configured);
-  }
-  const binary = platform === "win32" ? "dart.exe" : "dart";
-  try {
-    const flutter = capture("mise", ["which", "flutter"], root);
-    return realpathSync(join(dirname(flutter), "cache/dart-sdk/bin", binary));
-  } catch {}
-  const dart = realpathSync(capture("mise", ["which", "dart"], root));
-  if (platform === "win32" && !dart.toLowerCase().endsWith(".exe"))
-    throw new Error(
-      `${dart} is a script, not the Dart SDK's dart.exe; run flutter once to download the SDK`,
-    );
-  return dart;
-}
-
-function configuredDart(root: string): string | undefined {
-  const doc = parseDocument(readFileSync(projectConfig(root), "utf8"));
-  const value = doc.getIn(["ls_specific_settings", "dart", "dart_executable"]);
-  if (value !== undefined && typeof value !== "string")
-    throw new Error("Invalid dart_executable");
-  return value as string | undefined;
-}
-
-function availableProjectDart(root: string): string | undefined {
-  const configured = configuredDart(root);
-  try {
-    return resolveDartExecutable(root, configured);
-  } catch (error) {
-    if (configured) throw error;
-    // Code discovery can use Serena's bundled Dart. A package check requires
-    // a project SDK, but unrelated MCP sessions must still be able to start.
-    return undefined;
-  }
 }
 
 /** Hash what a running Python process has loaded, including the installed SDK. */
@@ -118,11 +59,9 @@ export function serenaRuntimeRevision(
     hash.update(existsSync(path) ? readFileSync(path) : "missing");
   }
   if (projectUsesDart(root)) {
-    const sdk = availableProjectDart(root);
+    const sdk = projectDart(root);
     hash.update(
-      sdk
-        ? `${sdk}\n${capture(sdk, ["--version"], root)}`
-        : "serena-bundled-dart",
+      sdk ? `${sdk}\n${dartVersion(sdk, root)}` : "serena-bundled-dart",
     );
   }
   return hash.digest("hex");
@@ -167,7 +106,7 @@ export function prepareSerenaRuntime(root: string, requireDart = false) {
   let sdk: string | undefined;
   if (dart) {
     const configured = configuredDart(root);
-    sdk = availableProjectDart(root);
+    sdk = projectDart(root);
     if (requireDart && !sdk)
       throw new Error(
         "A project Dart SDK is required for package checks; configure mise or dart_executable",

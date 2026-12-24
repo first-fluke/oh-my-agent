@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -8,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { answeringOmaCode } from "../../__tests__/fake-oma-code.js";
 import type {
   DiagnosticProvider,
   FileDiagnostic,
@@ -15,6 +17,7 @@ import type {
 import {
   addedDiagnostics,
   diagnosticFeedbackOptions,
+  run,
   runDiagnosticFeedback,
 } from "./diagnostic-feedback.js";
 import { resolveHookConfig } from "./hook-config.js";
@@ -350,3 +353,141 @@ describe("after-edit diagnostic feedback", () => {
     expect(result.additionalContext).toContain("28 more diagnostic(s) omitted");
   });
 });
+
+// Windows starts no script by its first line.
+describe.skipIf(process.platform === "win32")(
+  "after-edit feedback from oma-code",
+  () => {
+    const finding = {
+      path: "sample.ts",
+      line: 4,
+      column: 3,
+      severity: "error",
+      code: "2322",
+      message: "Type 'string' is not assignable to type 'number'.",
+    };
+    const complete = { status: "complete", result: [finding] };
+    let folder: string;
+    let root: string;
+    let ctx: HandlerCtx;
+
+    const write = (path: string, text: string) =>
+      writeFileSync(join(root, path), text);
+    const call = (kind: "pre_tool" | "post_tool", path: string) =>
+      run(
+        { kind, toolName: "Write", toolInput: { file_path: path }, cwd: root },
+        ctx,
+      );
+    /** Change a file with the hook around it. Returns what the agent gets to read. */
+    async function edit(path: string, text = "after\n") {
+      await call("pre_tool", path);
+      write(path, text);
+      const result = await call("post_tool", path);
+      return result?.type === "context" ? result.additionalContext : null;
+    }
+
+    beforeEach(() => {
+      folder = realpathSync(mkdtempSync(join(tmpdir(), "oma-code-feedback-")));
+      root = join(folder, "shop");
+      mkdirSync(join(root, ".agents"), { recursive: true });
+      write("sample.ts", "before\n");
+      ctx = {
+        vendor: "claude",
+        cwd: root,
+        sid: "session",
+        config: {
+          providers: { code_intelligence: "oma-code" },
+          diagnostic_feedback: { timeout_ms: 10_000 },
+        },
+      };
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(folder, { recursive: true, force: true });
+    });
+
+    it("asks once, after the edit, and gives the text before it along", async () => {
+      const asked = answeringOmaCode(folder, { diagnostics: complete });
+
+      expect(await edit("sample.ts")).toMatch(
+        /oma-code.*\nsample\.ts:4:3: error 2322: Type 'string' is not assignable to type 'number'\.$/,
+      );
+      expect(await call("post_tool", "sample.ts")).toBeNull();
+      expect(asked()).toMatchObject([
+        {
+          args: ["ask", "--project", root],
+          question: {
+            operation: "diagnostics",
+            paths: ["sample.ts"],
+            baseline: [{ path: "sample.ts", text: "before\n" }],
+            severity: "warning",
+            limit: 8,
+          },
+        },
+      ]);
+    });
+
+    it("has no earlier text of a new file", async () => {
+      const asked = answeringOmaCode(folder, { diagnostics: complete });
+
+      expect(await edit("new.ts")).toContain("error 2322");
+      expect(asked()[0]?.question.baseline).toEqual([]);
+    });
+
+    it("says how many findings are left out", async () => {
+      answeringOmaCode(folder, {
+        diagnostics: {
+          status: "incomplete",
+          partial: [finding],
+          open: [],
+          omitted: 3,
+        },
+      });
+
+      expect(await edit("sample.ts")).toMatch(
+        /error 2322: .*\n3 more diagnostic\(s\) omitted\.$/,
+      );
+    });
+
+    it("asks nothing about unchanged files and those without a compiler", async () => {
+      const asked = answeringOmaCode(folder, { diagnostics: complete });
+
+      expect(await edit("sample.ts", "before\n")).toBeNull();
+      expect(await edit("main.rs")).toBeNull();
+      expect(asked()).toEqual([]);
+    });
+
+    it("is silent when nothing is new", async () => {
+      answeringOmaCode(folder, {
+        diagnostics: { status: "complete", result: [] },
+      });
+
+      expect(await edit("sample.ts")).toBeNull();
+    });
+
+    it.each([
+      { status: "refused", reason: "busy", message: "no memory left" },
+      undefined,
+    ])("asks nothing for a while after the reply %j", async (reply) => {
+      const asked = answeringOmaCode(folder, { diagnostics: reply });
+
+      expect(await edit("sample.ts")).toBeNull();
+      expect(await edit("sample.ts", "third\n")).toBeNull();
+      expect(asked()).toHaveLength(1);
+    });
+
+    it("drops findings about a text that is gone", async () => {
+      const asked = answeringOmaCode(folder, { diagnostics: complete });
+      const meanwhile = join(folder, "meanwhile");
+      writeFileSync(
+        meanwhile,
+        `#!/bin/sh\necho other > '${join(root, "sample.ts")}'\nexec '${process.env.OMA_CODE_BIN}' "$@"\n`,
+        { mode: 0o755 },
+      );
+      vi.stubEnv("OMA_CODE_BIN", meanwhile);
+
+      expect(await edit("sample.ts")).toBeNull();
+      expect(asked()).toHaveLength(1);
+    });
+  },
+);

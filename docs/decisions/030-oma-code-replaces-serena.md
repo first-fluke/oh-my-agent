@@ -87,7 +87,7 @@ The test-smell audit is not lost, but it runs inside Serena today, so step 3 of 
 
 | Place | Then |
 |---|---|
-| `oma serena check`, `oma-dart-check`, `cli/assets/serena/dart_check.py` | Replaced by `diagnostics` for the package folder. Options, output and exit codes stay, because Git hooks of projects call both names. |
+| `oma serena check`, `oma-dart-check`, `cli/assets/serena/dart_check.py` | Replaced by `files` for the Dart files of the package and `diagnostics` for these. Options, output and exit codes stay, because Git hooks of projects call both names. |
 
 ### Skills, workflows and shared text
 
