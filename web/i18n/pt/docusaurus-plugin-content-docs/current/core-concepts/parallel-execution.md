@@ -195,7 +195,7 @@ IDs de sessão agrupam agentes que trabalham na mesma funcionalidade. Práticas 
 
 - **Uma sessão por funcionalidade:** Todos os agentes que trabalham em "autenticação de usuário" compartilham `session-auth-01`
 - **Formato:** Use IDs descritivos: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Gerado automaticamente:** O orquestrador gera IDs no formato `YYYYMMDD-HHmmss`
+- **Gerado automaticamente:** `/work` usa o `sid` do hook ou, sem hook, um ID no formato `YYYYMMDD-HHmmss`
 - **Reutilizável para iteração:** Use o mesmo ID de sessão ao criar novamente agentes com refinamentos
 
 Os IDs de sessão determinam:

@@ -153,6 +153,32 @@ describe("garbageCollectLocalState — Serena", () => {
     ]);
   });
 
+  it("prunes the aged notes of a run that took the sid of the hook", () => {
+    const sid = "2026-05-04_24b1HUqEpKUFGmA-";
+    mkSerena(`session-work-${sid}.md`, 40);
+    mkSerena(`session-ultrawork-${sid}-2.md`, 40);
+    mkSerena(`session-oma-mode-${sid}.md`, 40);
+    mkSerena(`task-board-${sid}-2.md`, 40);
+    mkSerena(`session-summary-skill-routing-${sid}.md`, 40); // of the hook
+    mkSerena("session-work-2026-05-04_notes.md", 999); // written by a person
+    mkSerena("session-summary-of-may.md", 999); // no run id: the same
+
+    const r = garbageCollectLocalState({
+      baseDir: base,
+      scope: "serena",
+      maxAgeDays: 30,
+      nowMs: NOW,
+    });
+
+    expect(r.prunedSerena.map((p) => basename(p)).sort()).toEqual([
+      `session-oma-mode-${sid}.md`,
+      `session-summary-skill-routing-${sid}.md`,
+      `session-ultrawork-${sid}-2.md`,
+      `session-work-${sid}.md`,
+      `task-board-${sid}-2.md`,
+    ]);
+  });
+
   it("max-age-days 0 disables aged pruning but still sweeps session-cost", () => {
     mkSerena("session-cost-x.md", 0);
     mkSerena("progress-ancient.md", 999);

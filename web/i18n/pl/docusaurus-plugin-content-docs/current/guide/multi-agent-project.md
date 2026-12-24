@@ -60,7 +60,7 @@ Wynik `.agents/results/plan-{sessionId}.json` jest wejściem dla `/work`.
 ```
 
 1. Wczytuje `.agents/results/plan-{sessionId}.json` albo inny plan, który został wskazany lub ma cel tego zlecenia, i podaje, który to plan. Gdy nie ma nadającego się do użycia planu, tworzy go przez `/plan` z tym samym identyfikatorem sesji; zobaczysz ten plan, zanim wystartuje jakikolwiek agent.
-2. Generuje identyfikator sesji (`YYYYMMDD-HHmmss`) albo używa ponownie tego, który przekazał wywołujący, na przykład `/oma-mode`.
+2. Ustala [identyfikator sesji](#session-id-strategy) przebiegu.
 3. Wybiera referencje umiejętności potrzebne każdemu zadaniu i zapisuje zadania: w `task-board-{sessionId}.md` w katalogu pamięci albo, w sesji Orca, jako zadania Orca z zależnościami. Wybrane referencje to notatki koordynatora; launcher ich nie wymusza.
 4. Dispatchuje agentów według poziomu priorytetu (najpierw poziom 1, potem poziom 2 i tak dalej), a zadania z tego samego poziomu działają równolegle. Każdy agent dostaje opis zadania, kontrakty API, kontekst i wybrane referencje. W Orca każdy agent jest workerem Orca; poza nią jest natywnym subagentem, gdy dostawca się zgadza, a w przeciwnym razie używany jest `oma agent spawn`.
 5. Czeka na wiadomość, że agent skończył. W Orca koordynator kończy turę, a Orca budzi go, gdy worker złoży raport albo zada pytanie. Tylko gdy host nie wysyła wiadomości, odpytuje `oma agent status` w coraz dłuższych odstępach.
@@ -124,13 +124,14 @@ Dla dużych zakresów workflow deleguje zadanie do subagenta QA. Z opcją `--fix
 
 ## Strategia identyfikatora sesji {#session-id-strategy}
 
-Każda sesja orkiestracji otrzymuje unikatowy identyfikator w formacie:
+Jeden identyfikator sesji nazywa cały przebieg: jego decyzje, notatki, plan, uruchomienia agentów i raporty. `/work`, `/ultrawork` i `/oma-mode` biorą pierwszy, który pasuje:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. Identyfikator przekazany przez wywołującego.
+2. Identyfikator przerwanego przebiegu, który kontynuują po kompakcji lub w nowej sesji.
+3. `sid`, który hook OMA zgłasza dla workflowu tego czatu, na przykład `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Bez hooka nowy identyfikator w formacie `YYYYMMDD-HHmmss`, na przykład `20260324-143052`.
 
-Przykład: `20260324-143052`
+Gdy inny cel ma już plan lub notatki pod `sid` albo nowym identyfikatorem, na przykład po drugim `/work` w tym samym czacie, przebieg dodaje `-2`, potem `-3`.
 
 Identyfikator sesji służy do:
 
@@ -139,7 +140,7 @@ Identyfikator sesji służy do:
 - korelowania plików logów w tym samym katalogu: `subagent-{session-id}-{agent-id}.log`
 - grupowania wyników w `.agents/results/parallel-{timestamp}/`
 
-Identyfikator sesji jest generowany w Kroku 1 `/work` i przekazywany wszystkim uruchomionym agentom. Dzięki temu wszystkie agenty, logi i pliki PID z jednego uruchomienia można prześledzić w ramach jednej sesji.
+Identyfikator sesji jest ustalany w Kroku 1 `/work` i przekazywany wszystkim uruchomionym agentom. Dzięki temu wszystkie agenty, logi i pliki PID z jednego uruchomienia można prześledzić w ramach jednej sesji.
 
 ---
 

@@ -36,12 +36,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 //   - COST:   cost records for removed sessions — age-independent.
 //   - AGED:   workflow run artifacts — pruned only when older than maxAgeDays.
 const SESSION_COST_RECORD = /^session-cost-(.+)\.md$/;
+// The number of a run: the `sid` of the hook, or the date and time that the
+// agent took without one, each with `-2` for a later run under the same number.
+const RUN_ID = String.raw`(?:\d{8}-\d{6}|\d{4}-\d{2}-\d{2}_[\w-]{16})(?:-\d+)?`;
 const RUN_ARTIFACT_AGED = [
   /^progress-.*\.md$/,
   /^result-.*\.md$/,
   /^orchestrator-session.*\.md$/,
   // The run id is required: a person may have written session-work-notes.md.
-  /^(?:session-(?:work|ultrawork|oma-mode)|task-board)-\d{8}-\d{6}\.md$/,
+  new RegExp(
+    `^(?:session-(?:work|ultrawork|oma-mode|summary-[\\w.-]+)|task-board)-${RUN_ID}\\.md$`,
+  ),
 ];
 
 function parseNonNegativeInteger(

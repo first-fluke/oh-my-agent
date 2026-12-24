@@ -60,7 +60,7 @@ Die Ausgabe `.agents/results/plan-{sessionId}.json` ist die Eingabe für `/work`
 ```
 
 1. Lädt `.agents/results/plan-{sessionId}.json` oder einen anderen Plan, den Sie genannt haben oder der das Ziel dieser Anfrage hat, und sagt, welcher es ist. Wenn kein verwendbarer Plan vorhanden ist, erstellt es über `/plan` einen mit derselben Sitzungs-ID; Sie sehen diesen Plan, bevor ein Agent startet.
-2. Erzeugt die Sitzungs-ID (`YYYYMMDD-HHmmss`) oder verwendet die ID wieder, die ein Aufrufer wie `/oma-mode` übergeben hat.
+2. Legt die [Sitzungs-ID](#session-id-strategy) des Laufs fest.
 3. Wählt die Skill-Referenzen aus, die jede Aufgabe braucht, und hält die Aufgaben fest: in `task-board-{sessionId}.md` im Memory-Verzeichnis oder, in einer Orca-Sitzung, als Orca-Tasks mit Abhängigkeiten. Die ausgewählten Referenzen sind Koordinator-Notizen; der Launcher erzwingt sie nicht.
 4. Dispatcht Agenten nach Prioritätsstufe (zuerst Stufe 1, dann Stufe 2 usw.), wobei Aufgaben derselben Stufe parallel laufen. Jeder Agent erhält seine Aufgabenbeschreibung, die API-Verträge, den Kontext und die ausgewählten Referenzen. In Orca ist jeder Agent ein Orca-Worker; sonst ist er ein nativer Subagent, wenn der Vendor übereinstimmt, und andernfalls `oma agent spawn`.
 5. Wartet auf die Meldung, dass ein Agent fertig ist. In Orca beendet der Koordinator seinen Zug, und Orca weckt ihn, wenn ein Worker berichtet oder eine Frage stellt. Nur wo der Host keine Meldungen sendet, fragt er `oma agent status` in wachsenden Abständen ab.
@@ -124,13 +124,14 @@ Für große Scopes wird an den QA-Agent-Subagenten delegiert. Mit der `--fix`-Op
 
 ## Sitzungs-ID-Strategie
 
-Jede Orchestrierungssitzung erhält eine eindeutige Kennung im Format:
+Eine Sitzungs-ID benennt einen ganzen Lauf: seine Entscheidungen, Notizen, den Plan, die Agentenläufe und die Berichte. `/work`, `/ultrawork` und `/oma-mode` nehmen die erste, die zutrifft:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. Die ID, die ein Aufrufer übergeben hat.
+2. Die ID des unterbrochenen Laufs, den sie fortsetzen, nach einer Komprimierung oder in einer neuen Sitzung.
+3. Die `sid`, die der OMA-Hook für den Workflow dieses Chats meldet, zum Beispiel `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Ohne Hook eine neue ID im Format `YYYYMMDD-HHmmss`, zum Beispiel `20260324-143052`.
 
-Beispiel: `20260324-143052`
+Hat ein anderes Ziel unter der `sid` oder der neuen ID schon einen Plan oder Notizen, etwa nach einem zweiten `/work` im selben Chat, hängt der Lauf `-2` an, dann `-3`.
 
 Die Sitzungs-ID wird verwendet, um:
 
@@ -139,7 +140,7 @@ Die Sitzungs-ID wird verwendet, um:
 - Logdateien im selben Verzeichnis zuzuordnen: `subagent-{session-id}-{agent-id}.log`
 - Ergebnisse in `.agents/results/parallel-{timestamp}/` zu gruppieren
 
-Die Sitzungs-ID wird in Schritt 1 von `/work` generiert und an alle gestarteten Agenten übergeben. Dies stellt sicher, dass alle Agenten, Logs und PID-Dateien eines einzelnen Laufs auf eine Sitzung zurückverfolgt werden können.
+Die Sitzungs-ID wird in Schritt 1 von `/work` festgelegt und an alle gestarteten Agenten übergeben. Dies stellt sicher, dass alle Agenten, Logs und PID-Dateien eines einzelnen Laufs auf eine Sitzung zurückverfolgt werden können.
 
 ---
 

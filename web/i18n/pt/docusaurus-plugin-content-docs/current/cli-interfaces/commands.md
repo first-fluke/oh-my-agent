@@ -562,7 +562,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | Sim | Tipo de agente. Um de: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Sim | Descrição da tarefa. Pode ser um texto inline ou um caminho de arquivo. |
-| `session-id` | Sim | Identificador de sessão (formato `YYYYMMDD-HHmmss`) |
+| `session-id` | Sim | Identificador de sessão, por exemplo `20260324-143000` ou o `sid` da execução de um workflow |
 
 **Opções:**
 

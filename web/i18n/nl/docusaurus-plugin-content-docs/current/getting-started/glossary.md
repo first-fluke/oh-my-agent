@@ -45,7 +45,7 @@ Een stop gate is een optionele voltooiingscontrole die je met `oma goal set --ga
 
 ### OMA-sessie {#oma-session}
 
-Een OMA-sessie is werk dat OMA onder een eigen sessie-ID bijhoudt, los van elk vendorgesprek. Orchestratie gebruikt die ID om het plan, het taakbord, de voortgangs- en resultaatbestanden en de agentrunrecords te benoemen; de orchestrator genereert hem als `YYYYMMDD-HHmmss`. Workflowstatus gebruikt een OMA-sessie-ID (`sid`) als sleutel voor het [eventlog](#event-log), dat je met `oma state list` en `oma state get <sid>` inspecteert. Zie [Sessie-ID-strategie](../guide/multi-agent-project.md#session-id-strategy).
+Een OMA-sessie is werk dat OMA onder een eigen sessie-ID bijhoudt, los van elk vendorgesprek. Orchestratie gebruikt die ID om het plan, het taakbord, de voortgangs- en resultaatbestanden en de agentrunrecords te benoemen; bij een workflowrun is het de `sid` die de OMA-hook meldt, of zonder hook een ID in de vorm `YYYYMMDD-HHmmss`. Workflowstatus gebruikt een OMA-sessie-ID (`sid`) als sleutel voor het [eventlog](#event-log), dat je met `oma state list` en `oma state get <sid>` inspecteert. Zie [Sessie-ID-strategie](../guide/multi-agent-project.md#session-id-strategy).
 
 ### Vendorsessie-ID {#vendor-session-id}
 

@@ -101,7 +101,7 @@ Bare "work" is not a trigger — it is ordinary vocabulary ("Does this work on W
 
 **Steps:**
 1. **Step 0, Does this need a team?** When one agent can finish the change and you did not ask for a team, the owning skill or role does it. No session, plan, or notes are created.
-2. **Step 1, Plan:** Reuse the caller's session ID or generate one (`YYYYMMDD-HHmmss`). Take `.agents/results/plan-{sessionId}.json`, and another plan only when you named it or its goal is the goal of this request. Otherwise create one through `/plan`. Every task needs an agent, a priority tier, its dependencies, and acceptance criteria. The plan is shown; only missing decisions or rights are asked for.
+2. **Step 1, Plan:** Settle the one [session ID](../guide/multi-agent-project.md#session-id-strategy) of the run: the caller's, that of an interrupted run, the hook's `sid`, or a new one. Take `.agents/results/plan-{sessionId}.json`, and another plan only when you named it or its goal is the goal of this request. Otherwise create one through `/plan`. Every task needs an agent, a priority tier, its dependencies, and acceptance criteria. The plan is shown; only missing decisions or rights are asked for.
 3. **Step 2, Start:** Choose the skill references of each task, record the tasks in `task-board-{sessionId}.md` or as Orca Tasks, and start every task whose dependencies are done: as an Orca worker inside Orca, as a native subagent when this session can start one for the role's CLI, otherwise with `oma agent spawn`.
 4. **Step 3, Wait:** Wait for the message that an agent is finished. Only where the host sends none, ask `oma agent status` at growing intervals.
 5. **Step 4, Check:** For each finished task: its receipt with the required checks of the plan, `oma verify agent` for scope, secrets, and role checks, and the API contracts it shares.
@@ -544,7 +544,7 @@ Persistent workflows (oma-mode, ultrawork, work) create state files in `.agents/
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` is the host session ID, so concurrent sessions do not share a file. A file records the workflow name, session ID, activation time, last activity, and reinforcement count, plus the goal contract after `oma goal set`. Phase progress is kept in memory files such as `session-ultrawork-{sessionId}.md`, not here.
+`{sessionId}` is the host session ID, so concurrent sessions do not share a file. A file records the workflow name, session ID, activation time, last activity, and reinforcement count, plus the goal contract after `oma goal set`. Phase progress is kept in memory files such as `session-ultrawork-*.md`, not here.
 
 ### Reinforcement
 

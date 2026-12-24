@@ -573,7 +573,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | Ja | Agenttype. Een van: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Ja | Taakomschrijving. Kan inline tekst of een bestandspad zijn. |
-| `session-id` | Ja | Sessie-ID (formaat: `YYYYMMDD-HHmmss`) |
+| `session-id` | Ja | Sessie-ID, bijvoorbeeld `20260324-143000` of de `sid` van een workflowrun |
 
 **Opties:**
 

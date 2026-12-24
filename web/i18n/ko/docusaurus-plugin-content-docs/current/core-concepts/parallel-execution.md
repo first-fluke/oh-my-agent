@@ -195,7 +195,7 @@ oma agent status <session-id> <agent-id>
 
 - **기능당 하나의 세션:** "사용자 인증"을 작업하는 에이전트가 모두 `session-auth-01`을 공유
 - **형식:** 설명적 ID 사용: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **자동 생성:** 오케스트레이터가 `YYYYMMDD-HHmmss` 형식으로 ID 생성
+- **자동 생성:** `/work`는 훅의 `sid`를 쓰고, 훅이 없으면 `YYYYMMDD-HHmmss` 형식의 ID를 씁니다
 - **반복에 재사용:** 수정과 함께 에이전트를 재스폰할 때 같은 세션 ID 사용
 
 세션 ID가 결정하는 것:

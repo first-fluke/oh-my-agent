@@ -21,7 +21,7 @@ The text after `/oma-mode` is the goal; when it is empty, ask for it and stop. S
 2. **Finish condition**, as criteria `C1`, `C2`, ...: a description and a check a judge can run (test command, non-emitting check, file existence, expected command output). Take the check the user named, otherwise derive one from the behavior described. A build, compile or package command is a criterion only when the user asked for a build. **Answer** has none.
 3. **Explicit choices**: a named workflow or skill, a plan pointed at, a limit set (time, cost, files not to touch).
 
-Before the first route, make one session ID `YYYYMMDD-HHmmss` and record the goal, the criteria and each one's state (`status: PENDING`, `fail_count: 0`, `previous_status: null`, `regressed_at_iteration: null`) in `session-oma-mode-{sessionId}.md` in the memory base path. Never weaken, drop or reinterpret a criterion to report completion.
+Before the first route, settle the one `{sessionId}` of this goal as `.agents/skills/_shared/runtime/memory-protocol.md` says under "The id of a run". Record the goal, the criteria and each one's state (`status: PENDING`, `fail_count: 0`, `previous_status: null`, `regressed_at_iteration: null`) in `session-oma-mode-{sessionId}.md` in the memory base path, and the hook's `sid` when the id is another. Never weaken, drop or reinterpret a criterion to report completion.
 
 ## Step 2: Select the route
 
@@ -45,7 +45,7 @@ Use the first row that matches.
 
 ## Step 3: State and record the route
 
-Before any other work, say in the user's language `Route: <route> (<matched row, in a few words>)` and go on without a reply. An action the execution policy reserves (publishing, sending, destroying data, spending over a budget, a build) still needs authorization, and only that action waits. Record the choice as `.agents/skills/_shared/runtime/route-selection.md` says: subject `oma-mode.route-selection`, the matched row as rationale, the other viable rows as alternatives.
+Before any other work, say in the user's language `Route: <route> (<matched row, in a few words>)` and go on without a reply. An action the execution policy reserves (publishing, sending, destroying data, spending over a budget, a build) still needs authorization, and only that action waits. Record the choice as `.agents/skills/_shared/runtime/route-selection.md` says: subject `oma-mode.route-selection`, the matched row as rationale, the other viable rows as alternatives, and `--session-id {sessionId}`.
 
 ## Step 4: Run the route
 
@@ -56,7 +56,7 @@ Before any other work, say in the user's language `Route: <route> (<matched row,
   - Work here, reading each owning skill's `SKILL.md`, only when dispatch is unavailable or the request states the whole edit (a typo, one value, one rename).
   - Never split it between two owners; a change that needs two in parallel belongs to `work`: re-route.
   - An owner's success report is a claim: compare the diff and recorded checks with the finish condition and write your own summary. Send a correction to a fresh dispatch of the same role with the brief, the finding and the prior result; after three attempts in total, stop and report partial.
-- **Workflow**: follow `.agents/workflows/<name>.md` from its first step with the goal as input; its preparation, gates, budgets and report apply unchanged. Presenting a plan is not a pause.
+- **Workflow**: follow `.agents/workflows/<name>.md` from its first step with the goal and this `{sessionId}` as input; its preparation, gates, budgets and report apply unchanged. Presenting a plan is not a pause.
 
 **Before the route runs, list its steps in the host's task list** (else a checklist in the session file): a workflow's step or phase headings in order and under their names, then the Step 5 judgment; for a dispatched owner the brief, dispatch and review; here, the skill's steps. Mark a step done only when it is. A skipped one stays with its skip condition; never drop, merge or rename one. A re-route appends. After the Stop hook returns, resume at the first open item.
 

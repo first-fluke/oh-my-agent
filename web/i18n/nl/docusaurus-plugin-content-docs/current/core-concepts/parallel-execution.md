@@ -195,7 +195,7 @@ Sessie-ID's groeperen agenten die aan dezelfde feature werken. Best practices:
 
 - **Eén sessie per feature:** alle agenten voor "user authentication" delen `session-auth-01`
 - **Formaat:** gebruik beschrijvende ID's: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Automatisch gegenereerd:** de orchestrator maakt ID's in formaat `YYYYMMDD-HHmmss`
+- **Automatisch gegenereerd:** `/work` gebruikt de `sid` van de hook, of zonder hook een ID in formaat `YYYYMMDD-HHmmss`
 - **Herbruikbaar voor iteratie:** gebruik dezelfde sessie-ID wanneer je agenten opnieuw spawnt voor verfijningen
 
 Sessie-ID's bepalen:

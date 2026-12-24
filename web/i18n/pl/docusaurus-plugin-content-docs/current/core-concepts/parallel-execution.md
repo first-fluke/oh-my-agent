@@ -195,7 +195,7 @@ Identyfikatory sesji grupują agentów pracujących nad tą samą funkcją. Dobr
 
 - **Jedna sesja na funkcję:** wszyscy agenci pracujący nad „user authentication” współdzielą `session-auth-01`
 - **Format:** używaj opisowych ID: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Generowanie automatyczne:** orkiestrator generuje ID w formacie `YYYYMMDD-HHmmss`
+- **Generowanie automatyczne:** `/work` używa `sid` hooka, a bez hooka identyfikatora w formacie `YYYYMMDD-HHmmss`
 - **Możliwość ponownego użycia w iteracji:** użyj tego samego ID sesji przy ponownym uruchamianiu agentów z poprawkami
 
 Identyfikatory sesji określają:

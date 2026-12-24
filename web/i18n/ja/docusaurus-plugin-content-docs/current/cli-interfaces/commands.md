@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:-----|:-----|:-----------|
 | `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 必須 | タスク説明。インラインテキストまたはファイルパスです。 |
-| `session-id` | 必須 | セッション識別子（形式: `YYYYMMDD-HHmmss`） |
+| `session-id` | 必須 | セッション識別子（例: `20260324-143000`、またはワークフロー実行の `sid`） |
 
 **オプション:**
 

@@ -45,7 +45,7 @@ Bramka zatrzymania to opcjonalna kontrola ukończenia, którą dołączasz do ak
 
 ### Sesja OMA {#oma-session}
 
-Sesja OMA to praca, którą OMA śledzi pod własnym ID sesji, niezależnie od jakiejkolwiek rozmowy u dostawcy. Orkiestracja używa tego ID w nazwach planu, tablicy zadań, plików postępu i wyników oraz rekordów uruchomień agentów; orchestrator generuje je w formacie `YYYYMMDD-HHmmss`. Stan workflowu używa ID sesji OMA (`sid`) jako klucza [dziennika zdarzeń](#event-log), który sprawdzają `oma state list` i `oma state get <sid>`. Zobacz [Strategia identyfikatora sesji](../guide/multi-agent-project.md#session-id-strategy).
+Sesja OMA to praca, którą OMA śledzi pod własnym ID sesji, niezależnie od jakiejkolwiek rozmowy u dostawcy. Orkiestracja używa tego ID w nazwach planu, tablicy zadań, plików postępu i wyników oraz rekordów uruchomień agentów; w przebiegu workflowu jest to `sid` zgłaszany przez hook OMA, a bez hooka identyfikator w formacie `YYYYMMDD-HHmmss`. Stan workflowu używa ID sesji OMA (`sid`) jako klucza [dziennika zdarzeń](#event-log), który sprawdzają `oma state list` i `oma state get <sid>`. Zobacz [Strategia identyfikatora sesji](../guide/multi-agent-project.md#session-id-strategy).
 
 ### ID sesji dostawcy {#vendor-session-id}
 

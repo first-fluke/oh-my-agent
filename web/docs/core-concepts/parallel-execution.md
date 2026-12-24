@@ -254,7 +254,7 @@ Session IDs group agents working on the same feature. Best practices:
 
 - **One session per feature:** All agents working on "user authentication" share `session-auth-01`
 - **Format:** Use descriptive IDs: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Auto-generated:** The orchestrator generates IDs in `YYYYMMDD-HHmmss` format
+- **Auto-generated:** `/work` uses the `sid` of the hook, or without a hook an ID in `YYYYMMDD-HHmmss` format
 - **Reusable for iteration:** Use the same session ID when re-spawning agents with refinements
 
 Session IDs determine:

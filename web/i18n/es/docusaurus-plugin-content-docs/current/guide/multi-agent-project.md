@@ -60,7 +60,7 @@ El archivo `.agents/results/plan-{sessionId}.json` es la entrada de `/work`.
 ```
 
 1. Carga `.agents/results/plan-{sessionId}.json`, u otro plan que hayas nombrado o que tenga el objetivo de esta solicitud, e indica cuál. Cuando no existe un plan utilizable, crea uno mediante `/plan` con el mismo ID de sesión; ves ese plan antes de que arranque ningún agente.
-2. Genera el ID de sesión (`YYYYMMDD-HHmmss`) o reutiliza el que pasó un llamador como `/oma-mode`.
+2. Fija el [ID de sesión](#session-id-strategy) de la ejecución.
 3. Selecciona las referencias de habilidades que necesita cada tarea y registra las tareas: en `task-board-{sessionId}.md` en el directorio de memoria, o como tareas de Orca con dependencias dentro de una sesión de Orca. Las referencias seleccionadas son notas del coordinador; el lanzador no las impone.
 4. Despacha agentes por nivel de prioridad (primero el nivel 1, luego el 2, y así sucesivamente), con las tareas del mismo nivel en paralelo. Cada agente recibe la descripción de su tarea, los contratos de API, el contexto y las referencias seleccionadas. Dentro de Orca cada agente es un worker de Orca; en otros casos es un subagente nativo cuando el proveedor coincide, y `oma agent spawn` si no.
 5. Espera el mensaje de que un agente ha terminado. Dentro de Orca el coordinador termina su turno y Orca lo despierta cuando un worker informa o hace una pregunta. Solo cuando el host no envía mensajes, consulta `oma agent status` a intervalos crecientes.
@@ -124,13 +124,14 @@ En alcances grandes, el flujo delega en el subagente de QA. Con la opción `--fi
 
 ## Estrategia del ID de sesión {#session-id-strategy}
 
-Cada sesión de orquestación recibe un identificador único con este formato:
+Un solo ID de sesión nombra una ejecución completa: sus decisiones, notas, plan, ejecuciones de agentes e informes. `/work`, `/ultrawork` y `/oma-mode` toman el primero que corresponda:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. El ID que pasó un llamador.
+2. El ID de la ejecución interrumpida que continúan, tras una compactación o en una sesión nueva.
+3. El `sid` que el hook de OMA informa para el flujo de este chat, por ejemplo `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Sin hook, un ID nuevo con el formato `YYYYMMDD-HHmmss`, por ejemplo `20260324-143052`.
 
-Ejemplo: `20260324-143052`
+Cuando otro objetivo ya tiene un plan o notas con el `sid` o el ID nuevo, como después de un segundo `/work` en el mismo chat, la ejecución añade `-2`, luego `-3`.
 
 El ID de sesión se usa para:
 
@@ -139,7 +140,7 @@ El ID de sesión se usa para:
 - Correlacionar archivos de log en el mismo directorio: `subagent-{session-id}-{agent-id}.log`.
 - Agrupar resultados en `.agents/results/parallel-{timestamp}/`.
 
-El ID de sesión se genera en el Paso 1 de `/work` y se entrega a todos los agentes generados. Así, todos los agentes, los logs y los archivos PID de una misma ejecución se pueden rastrear hasta una sola sesión.
+El ID de sesión se fija en el Paso 1 de `/work` y se entrega a todos los agentes generados. Así, todos los agentes, los logs y los archivos PID de una misma ejecución se pueden rastrear hasta una sola sesión.
 
 ---
 

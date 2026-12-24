@@ -60,7 +60,7 @@ The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 ```
 
 1. Loads `.agents/results/plan-{sessionId}.json`, or another plan that you named or that has the goal of this request, and says which one. When no usable plan exists, it creates one through `/plan` with the same session ID; you see that plan before any agent starts.
-2. Generates the session ID (`YYYYMMDD-HHmmss`), or reuses the one a caller such as `/oma-mode` passed.
+2. Settles the [session ID](#session-id-strategy) of the run.
 3. Selects the skill references each task needs and records the tasks: `task-board-{sessionId}.md` in the memory directory, or Orca Tasks with dependencies inside an Orca session. The selected references are coordinator notes; the launcher does not enforce them.
 4. Dispatches agents by priority tier (tier 1 first, then tier 2, and so on), with same-tier tasks in parallel. Each agent gets its task description, API contracts, context, and selected references. Inside Orca every agent is an Orca worker; elsewhere it is a native subagent when the vendor matches, and `oma agent spawn` otherwise.
 5. Waits for the message that an agent is finished. Inside Orca the coordinator ends its turn and Orca wakes it when a worker reports or asks a question. Only where the host sends no messages, it asks `oma agent status` at growing intervals.
@@ -124,13 +124,14 @@ For large scopes, the workflow delegates to the QA agent subagent. With the `--f
 
 ## Session ID strategy
 
-Every orchestration session gets a unique identifier in the format:
+One session ID names a whole run: its decisions, notes, plan, agent runs, and reports. `/work`, `/ultrawork`, and `/oma-mode` take the first that applies:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. The ID that a caller passed.
+2. The ID of the interrupted run that they go on with, after a compaction or in a new session.
+3. The `sid` that the OMA hook reports for the workflow of this chat, such as `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Without a hook, a new ID in the format `YYYYMMDD-HHmmss`, such as `20260324-143052`.
 
-Example: `20260324-143052`
+When another goal already has a plan or notes under the `sid` or the new ID, as after a second `/work` in one chat, the run adds `-2`, then `-3`.
 
 The session ID is used to:
 
@@ -139,7 +140,7 @@ The session ID is used to:
 - Correlate log files in the same directory: `subagent-{session-id}-{agent-id}.log`
 - Group results in `.agents/results/parallel-{timestamp}/`
 
-The session ID is generated at Step 1 of `/work` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
+The session ID is settled at Step 1 of `/work` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
 
 ---
 
