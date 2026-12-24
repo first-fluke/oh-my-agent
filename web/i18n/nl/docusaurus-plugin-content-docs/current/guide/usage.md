@@ -247,7 +247,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | `/ultrawork` | Persistent | Kwaliteitsworkflow met 5 fasen, 17 stappen en 12 geïsoleerde reviewcheckpoints | Maximale kwaliteit, productie-kritieke code |
 | `/plan` | Niet-persistent | PM-gestuurde taakdecompositie, API-contracten en bijgehouden planartefacten in `docs/plans/work/` (sequentiële `NNN-name.md`, veld Status voor levenscyclus) | Vóór complex multi-agentwerk; complexe features met bijgehouden voortgang en beslislogs |
 | `/brainstorm` | Niet-persistent | Verkenning van aanpakken met 2-3 voorstellen en een concept in `docs/decisions/` | Vóór je een implementatieaanpak vastlegt |
-| `/deepinit` | Niet-persistent | Volledige projectinitialisatie (AGENTS.md, ARCHITECTURE.md, docs/) | oh-my-agent in een bestaande codebase instellen |
+| `/deepinit` | Niet-persistent | Schrijft in AGENTS.md wat de code niet zegt; andere documenten op verzoek | oh-my-agent in een bestaande codebase instellen |
 | `/review` | Niet-persistent | QA-pipeline: OWASP-security, prestaties, toegankelijkheid en codekwaliteit. De scope komt uit het verzoek en valt standaard terug op de huidige wijzigingen | Vóór code mergen, review vóór deployment |
 | `/security` | Niet-persistent | Applicatiebroncode, agent-skills of MCP-componenten scannen, bevindingen valideren en security gates configureren via `oma-security`. Penetratietests van een afgebakend web-testdeployment draaien alleen tegen een door de gebruiker aangeleverd en beoordeeld runtimeplatform | Vóór een release, of wanneer een wijziging een securityscan of gate nodig heeft |
 | `/debug` | Niet-persistent | Gestructureerd debuggen: reproduceren, diagnosticeren, fixen, regressietest en scan | Bugs en fouten onderzoeken |
@@ -386,7 +386,7 @@ De vlag `-w` bij `agent spawn` isoleert een agent in een specifieke directory. D
 
 7. **Gebruik `/brainstorm` vóór `/plan` bij ambigue ideeën.** Brainstorm verheldert intent en aanpak voordat de PM-agent taken opdeelt.
 
-8. **Draai `/deepinit` op nieuwe codebases.** Die opdracht maakt AGENTS.md en ARCHITECTURE.md zodat alle agenten de projectstructuur begrijpen.
+8. **Draai `/deepinit` op nieuwe codebases.** Die opdracht schrijft in AGENTS.md wat agenten niet uit de code kunnen lezen: commando's, beslissingen en verboden.
 
 9. **Configureer `model_preset`.** Begin met `auto`, kies een vaste preset zoals `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` of `mixed`, of gebruik `free` met de lokale gateway. Voeg `agents:`-overrides toe voor fijnmazige controle. Zie [Modellen per agent](./per-agent-models.md).
 

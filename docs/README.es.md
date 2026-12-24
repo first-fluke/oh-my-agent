@@ -224,7 +224,7 @@ Un slash command inicia un workflow. Una petición en lenguaje natural no lo hac
 | `/brainstorm` | Explora ideas y restricciones y produce un diseño aprobado antes de planificar |
 | `/convert` | Convierte PDF/HWP a Markdown, o transcodifica imágenes, video y audio con ffmpeg |
 | `/debug` | Reproduce un bug, corrige la causa raíz, escribe un test de regresión y busca patrones similares |
-| `/deepinit` | Mapea una base de código existente en AGENTS.md, ARCHITECTURE.md y una base de conocimiento en docs/ |
+| `/deepinit` | Escribe el AGENTS.md que necesita una base de código existente; otros documentos a pedido |
 | `/design` | Delimita una tarea de diseño y entrega hallazgos, DESIGN.md o tokens mediante oma-design |
 | `/docs` | Encuentra referencias rotas en la documentación y propone parches para los docs que tocó un diff |
 | `/explain` | Convierte un diff, PR, rama o tema en un explicador HTML interactivo y autónomo |
@@ -294,7 +294,7 @@ Una prueba evalúa la precisión de activación con un corpus etiquetado de 212 
 
 | Comando o skill | Qué hace | Escribe |
 |---|---|---|
-| `/deepinit` | Convierte un repo existente en una base de conocimiento lista para agentes | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Anota lo que el código no dice, para que los agentes trabajen bien en un repo existente | `AGENTS.md` |
 | `/docs` | Encuentra referencias rotas, aplica parches a los docs que tocó un diff (solo los parches que apruebes) y detecta traducciones desactualizadas | `docs/generated/doc-refs.json`, docs parcheados |
 | `/explain` | Convierte un PR, una rama o un cambio en staging en un recorrido HTML con un cuestionario de 5 preguntas, o un tema en un explicador visual de una página | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Resume tus conversaciones con IA en todas tus herramientas para un día o un periodo | `.agents/results/recap/<date>.md` |

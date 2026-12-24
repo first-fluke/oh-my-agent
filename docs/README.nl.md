@@ -224,7 +224,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 | `/brainstorm` | Verkent ideeën en randvoorwaarden en levert een goedgekeurd ontwerp op vóór de planning |
 | `/convert` | Converteert PDF/HWP naar Markdown, of transcodeert afbeeldingen, video en audio met ffmpeg |
 | `/debug` | Reproduceert een bug, fixt de root cause, schrijft een regressietest en zoekt naar vergelijkbare patronen |
-| `/deepinit` | Brengt een bestaande codebase in kaart in AGENTS.md, ARCHITECTURE.md en een kennisbank in docs/ |
+| `/deepinit` | Schrijft de AGENTS.md die een bestaande codebase nodig heeft; andere documenten op verzoek |
 | `/design` | Bakent een designtaak af en levert via oma-design bevindingen, DESIGN.md of tokens op |
 | `/docs` | Vindt kapotte verwijzingen in docs en stelt patches voor voor docs die een diff heeft geraakt |
 | `/explain` | Zet een diff, PR, branch of onderwerp om in een zelfstandige, interactieve HTML-uitleg |
@@ -294,7 +294,7 @@ Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 
 
 | Commando of skill | Wat het doet | Schrijft |
 |---|---|---|
-| `/deepinit` | Maakt van een bestaande repo een kennisbank waar agents direct mee aan de slag kunnen | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Legt vast wat de code niet zegt, zodat agents goed werken in een bestaande repo | `AGENTS.md` |
 | `/docs` | Vindt kapotte verwijzingen, patcht de docs die een diff heeft geraakt (alleen de patches die je goedkeurt) en spoort verouderde vertalingen op | `docs/generated/doc-refs.json`, gepatchte docs |
 | `/explain` | Zet een PR, branch of gestagede wijziging om in een HTML-walkthrough met een quiz van 5 vragen, of een onderwerp in een visuele uitleg van één pagina | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Vat je AI-gesprekken over verschillende tools heen samen voor een dag of periode | `.agents/results/recap/<date>.md` |

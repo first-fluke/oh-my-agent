@@ -231,7 +231,7 @@ oma install --preset marketing --yes
 | `/brainstorm` | 아이디어와 제약을 탐색해 계획 전에 승인된 설계를 도출 |
 | `/convert` | PDF/HWP를 Markdown으로 변환하거나 ffmpeg로 이미지, 영상, 오디오를 트랜스코딩 |
 | `/debug` | 버그를 재현하고 근본 원인을 고친 뒤 회귀 테스트를 작성하고 비슷한 패턴을 찾아봄 |
-| `/deepinit` | 기존 코드베이스를 AGENTS.md, ARCHITECTURE.md, docs/ 지식 베이스로 정리 |
+| `/deepinit` | 기존 코드베이스에 필요한 AGENTS.md를 작성 (다른 문서는 요청할 때) |
 | `/design` | 디자인 태스크의 범위를 정하고 oma-design으로 발견 사항, DESIGN.md, 토큰을 전달 |
 | `/docs` | 깨진 문서 참조를 찾고 diff가 건드린 문서에 대한 패치를 제안 |
 | `/explain` | diff, PR, 브랜치, 주제를 self-contained 인터랙티브 HTML 설명서로 변환 |
@@ -302,7 +302,7 @@ oma install --preset marketing --yes
 
 | 커맨드 또는 스킬 | 하는 일 | 쓰는 파일 |
 |---|---|---|
-| `/deepinit` | 기존 리포지토리를 에이전트가 바로 쓸 수 있는 지식 베이스로 만듭니다 | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | 코드만 봐서는 알 수 없는 것을 적어, 에이전트가 기존 리포지토리에서 제대로 일하게 합니다 | `AGENTS.md` |
 | `/docs` | 깨진 참조를 찾고, diff가 건드린 문서를 패치하고(승인한 패치만), 오래된 번역을 찾습니다 | `docs/generated/doc-refs.json`, 패치된 문서 |
 | `/explain` | PR, 브랜치, 스테이징된 변경을 5문항 퀴즈가 있는 HTML 해설로, 주제를 한 페이지짜리 시각 설명서로 만듭니다 | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | 여러 도구에 걸친 AI 대화를 하루 또는 기간 단위로 요약합니다 | `.agents/results/recap/<date>.md` |

@@ -19,7 +19,7 @@ Alguns workflows são [persistentes](../getting-started/glossary.md#persistent-w
 | [`/plan`](#plan) | Breakdown de tarefas pelo PM com dependências e contratos de API | Não |
 | [`/brainstorm`](#brainstorm) | Ideação orientada por design antes do planejamento | Não |
 | [`/architecture`](#architecture) | Decisões de arquitetura, revisões e ADRs | Não |
-| [`/deepinit`](#deepinit) | Gerar AGENTS.md, ARCHITECTURE.md e `docs/` para um codebase existente | Não |
+| [`/deepinit`](#deepinit) | Escrever o AGENTS.md de um codebase existente; outros documentos do harness sob pedido | Não |
 | [`/review`](#review) | Revisão QA: segurança, performance, acessibilidade, qualidade de código | Não |
 | [`/security`](#security) | Varreduras de segurança de código-fonte, skills de agentes e componentes MCP; validação de achados; gates de CI | Não |
 | [`/debug`](#debug) | Diagnóstico e correção de bugs com teste de regressão | Não |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**Descrição:** Inicialização completa do projeto. Analisa um codebase existente, gera AGENTS.md, ARCHITECTURE.md e uma base de conhecimento estruturada em `docs/`.
+**Descrição:** Escreve o AGENTS.md de que um codebase existente precisa: comandos, decisões com os seus motivos e o que é proibido. Outros documentos, como ARCHITECTURE.md ou uma base de conhecimento em `docs/`, são escritos quando você pede.
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/deepinit`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Preparação -> Analisar codebase (tipo de projeto, arquitetura, regras implícitas, domínios, fronteiras) -> Gerar ARCHITECTURE.md (mapa de domínio, menos de 200 linhas) -> Gerar base de conhecimento `docs/` (decisions/, plans/, generated/, product-specs/, references/, docs de domínio) -> Gerar AGENTS.md raiz (~100 linhas, índice) -> Gerar arquivos AGENTS.md de fronteira (pacotes monorepo, menos de 50 linhas cada) -> Atualizar harness existente (se re-executando) -> Validar (sem links mortos, limites de linhas).
+**Etapas:** Preparação -> Descobrir o que o código não diz (comandos, decisões e seus motivos, padrões proibidos, diferenças em relação ao usual do framework) -> Escrever AGENTS.md (menos de 100 linhas) -> Escrever os outros documentos pedidos (ARCHITECTURE.md, AGENTS.md de fronteira, `docs/`) -> Verificar e relatar (sem links mortos, limites de linhas).
 
-**Saída:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ e docs específicos de domínio conforme descobertos. docs/PLANS.md só quando já existe um processo de planejamento, docs/QUALITY-SCORE.md só a pedido, docs/CODE-REVIEW.md só quando há regras de revisão.
+**Saída:** AGENTS.md. Sob pedido: ARCHITECTURE.md, arquivos AGENTS.md dos pacotes do monorepo e documentos em `docs/`, como decisões, planos e CODE-REVIEW.md.
 
 ---
 
@@ -578,7 +578,7 @@ O workflow também pode terminar naturalmente quando todas as etapas são conclu
 | Entrega de qualidade máxima | `/ultrawork` → PLAN (plano + 3 revisões) → IMPL → VERIFY (3 revisões) → REFINE (2 revisões + 3 ações de refatoração) → SHIP (4 revisões) |
 | Investigação de bug | `/debug` → reproduzir → causa raiz → correção mínima → teste de regressão → varredura de padrões similares |
 | Pipeline design-para-implementação | `/brainstorm` → documento de design → `/plan` → breakdown de tarefas → `/work` → implementação paralela → `/review` → `/scm` |
-| Setup de novo codebase | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| Setup de novo codebase | `/deepinit` → AGENTS.md |
 
 ---
 

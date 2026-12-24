@@ -224,7 +224,7 @@ Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środo
 | `/brainstorm` | Bada pomysły i ograniczenia, a przed planowaniem przygotowuje zatwierdzony projekt |
 | `/convert` | Konwertuje PDF/HWP do Markdown albo transkoduje obrazy, wideo i audio przez ffmpeg |
 | `/debug` | Odtwarza błąd, naprawia jego przyczynę, pisze test regresji i szuka podobnych wzorców |
-| `/deepinit` | Mapuje istniejącą bazę kodu do AGENTS.md, ARCHITECTURE.md i bazy wiedzy w docs/ |
+| `/deepinit` | Pisze AGENTS.md, którego potrzebuje istniejąca baza kodu; inne dokumenty na życzenie |
 | `/design` | Określa zakres zadania projektowego i dostarcza ustalenia, DESIGN.md lub tokeny za pomocą oma-design |
 | `/docs` | Znajduje zepsute odwołania w dokumentacji i proponuje poprawki dla dokumentów, których dotknął diff |
 | `/explain` | Zamienia diff, PR, gałąź lub temat w samodzielny, interaktywny objaśniacz HTML |
@@ -294,7 +294,7 @@ Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promp
 
 | Komenda lub umiejętność | Co robi | Zapisuje |
 |---|---|---|
-| `/deepinit` | Zamienia istniejące repo w bazę wiedzy gotową do pracy z agentami | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Zapisuje to, czego kod nie mówi, aby agenci dobrze pracowali w istniejącym repo | `AGENTS.md` |
 | `/docs` | Znajduje zepsute odwołania, poprawia dokumenty, których dotknął diff (stosując tylko zatwierdzone przez Ciebie poprawki), i wykrywa nieaktualne tłumaczenia | `docs/generated/doc-refs.json`, poprawione dokumenty |
 | `/explain` | Zamienia PR, gałąź lub zmianę w stage'u w przewodnik HTML z quizem z 5 pytań, a temat w jednostronicowy wizualny objaśniacz | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Podsumowuje Twoje rozmowy z AI w różnych narzędziach z danego dnia lub okresu | `.agents/results/recap/<date>.md` |

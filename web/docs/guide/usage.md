@@ -245,7 +245,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 | `/ultrawork` | Persistent | 5-phase, 15-step quality workflow with 10 isolated review checkpoints | Maximum quality delivery, production-critical code |
 | `/plan` | Non-persistent | PM-driven task breakdown, API contracts, and tracked plan artifacts in `docs/plans/work/` (sequential `NNN-name.md`, Status field for lifecycle) | Before any complex multi-agent work; complex features needing tracked progress and decision logs |
 | `/brainstorm` | Non-persistent | Approach exploration with 2-3 proposals and a draft in `docs/decisions/` | Before committing to an implementation approach |
-| `/deepinit` | Non-persistent | Full project initialization (AGENTS.md, ARCHITECTURE.md, docs/) | Setting up oh-my-agent in an existing codebase |
+| `/deepinit` | Non-persistent | Writes AGENTS.md with what the code does not say; other documents on request | Setting up oh-my-agent in an existing codebase |
 | `/review` | Non-persistent | QA pipeline: OWASP security, performance, accessibility, code quality. Scope comes from the request and defaults to the current changes | Before merging code, pre-deployment review |
 | `/security` | Non-persistent | Scan application source, agent skills, or MCP components, validate findings, and configure security gates through `oma-security`. Penetration tests of a scoped web test deployment run only against a user-supplied, reviewed runtime platform | Before a release, or when a change needs a security scan or gate |
 | `/debug` | Non-persistent | Structured debugging: reproduce, diagnose, fix, regression test, scan | Investigating bugs and errors |
@@ -385,7 +385,7 @@ The `-w` flag on `agent spawn` isolates an agent to a specific directory. This i
 
 7. **Use `/brainstorm` before `/plan` for ambiguous ideas.** Brainstorm clarifies intent and approach before the PM agent decomposes into tasks.
 
-8. **Run `/deepinit` on new codebases.** It creates AGENTS.md and ARCHITECTURE.md that help all agents understand the project structure.
+8. **Run `/deepinit` on new codebases.** It writes an AGENTS.md with what agents cannot read from the code: commands, decisions and what is forbidden.
 
 9. **Configure `model_preset`.** Start with `auto`, choose a fixed preset such as `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro`, or `mixed`, or use `free` with its local gateway. Add `agents:` overrides for fine-grained control. See [Per-Agent Models](./per-agent-models.md).
 

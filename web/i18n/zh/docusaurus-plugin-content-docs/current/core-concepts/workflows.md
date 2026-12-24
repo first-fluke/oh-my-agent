@@ -19,7 +19,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 | [`/plan`](#plan) | PM 任务分解，包含依赖关系和 API 契约 | 否 |
 | [`/brainstorm`](#brainstorm) | 规划前以设计为先的创意探索 | 否 |
 | [`/architecture`](#architecture) | 架构决策、评审和 ADR | 否 |
-| [`/deepinit`](#deepinit) | 为现有代码库生成 AGENTS.md、ARCHITECTURE.md 和 `docs/` | 否 |
+| [`/deepinit`](#deepinit) | 为现有代码库编写 AGENTS.md（其他 harness 文档按需生成） | 否 |
 | [`/review`](#review) | QA 审查：安全、性能、无障碍、代码质量 | 否 |
 | [`/security`](#security) | 对源代码、智能体技能和 MCP 组件的安全扫描；发现验证；CI 关卡 | 否 |
 | [`/debug`](#debug) | 诊断并修复 bug，附带回归测试 | 否 |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**说明：** 完整项目初始化。分析现有代码库，生成 AGENTS.md、ARCHITECTURE.md 和结构化的 `docs/` 知识库。
+**说明：** 为现有代码库编写所需的 AGENTS.md：命令、带理由的决策和禁止事项。ARCHITECTURE.md、`docs/` 知识库等其他文档在你要求时生成。
 
 **触发关键词：** 无。请用 `/deepinit` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤：** 准备 -> 分析代码库（项目类型、架构、隐含规则、领域、边界）-> 生成 ARCHITECTURE.md（领域地图，不超过 200 行）-> 生成 `docs/` 知识库（decisions/、plans/、generated/、product-specs/、references/、领域文档）-> 生成根 AGENTS.md（约 100 行，目录）-> 生成边界 AGENTS.md 文件（monorepo 包，每个不超过 50 行）-> 更新现有 harness（如果重新运行）-> 验证（无死链接，行数限制）。
+**步骤：** 准备 -> 找出代码里读不出的内容（命令、决策及其理由、禁止的模式、与框架默认做法的差异）-> 编写 AGENTS.md（不超过 100 行）-> 编写你要求的其他文档（ARCHITECTURE.md、边界 AGENTS.md、`docs/`）-> 检查并报告（无死链接，行数限制）。
 
-**输出：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/ 以及发现的领域特定文档。docs/PLANS.md 仅在已有计划流程时生成，docs/QUALITY-SCORE.md 仅在用户要求时生成，docs/CODE-REVIEW.md 仅在已有评审规则时生成。
+**输出：** AGENTS.md。按需生成：ARCHITECTURE.md、monorepo 各包的 AGENTS.md，以及 `docs/` 下的决策、计划、CODE-REVIEW.md 等文档。
 
 ---
 
@@ -578,7 +578,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 | 最高质量交付 | `/ultrawork` → PLAN（计划 + 3 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（2 次审查 + 3 个重构操作）→ SHIP（4 次审查） |
 | Bug 调查 | `/debug` → 复现 → 根本原因 → 最小修复 → 回归测试 → 类似模式扫描 |
 | 设计到实现的流水线 | `/brainstorm` → 设计文档 → `/plan` → 任务分解 → `/work` → 并行实现 → `/review` → `/scm` |
-| 新代码库设置 | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| 新代码库设置 | `/deepinit` → AGENTS.md |
 
 ---
 

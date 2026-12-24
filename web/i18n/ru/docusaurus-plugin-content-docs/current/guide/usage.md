@@ -247,7 +247,7 @@ oma stats get
 | `/ultrawork` | Persistent | 5-фазный workflow качества, 17 шагов и 12 изолированных review checkpoints | Доставка максимального качества и production-critical code |
 | `/plan` | Non-persistent | PM task breakdown, API contracts и tracked plan artifacts в `docs/plans/work/` (последовательные `NNN-name.md`, поле Status для lifecycle) | Перед сложной multi-agent работой и feature с журналом решений |
 | `/brainstorm` | Non-persistent | Design-first ideation с 2–3 предложениями подходов | Перед выбором подхода реализации |
-| `/deepinit` | Non-persistent | Инициализация проекта (AGENTS.md, ARCHITECTURE.md, docs/) | Настройка oh-my-agent в существующей кодовой базе |
+| `/deepinit` | Non-persistent | Записывает в AGENTS.md то, чего не видно из кода; другие документы — по запросу | Настройка oh-my-agent в существующей кодовой базе |
 | `/review` | Non-persistent | QA pipeline: OWASP security, performance, accessibility, code quality. Scope берётся из запроса и по умолчанию равен текущим изменениям | Перед merge кода и pre-deployment review |
 | `/security` | Non-persistent | Сканирует исходный код приложений, навыки агентов или MCP-компоненты, проверяет findings и настраивает security gates через `oma-security`. Тесты на проникновение для ограниченного по scope тестового веб-развёртывания запускаются только против проверенной runtime-платформы, предоставленной пользователем | Перед релизом или когда изменению нужен security scan или gate |
 | `/debug` | Non-persistent | Structured debugging: reproduce, diagnose, fix, regression test, scan | Исследование bugs и errors |
@@ -384,7 +384,7 @@ oh-my-agent обнаруживает workflow keywords на нескольких
 
 7. **Для неоднозначных идей используйте `/brainstorm` перед `/plan`.** Brainstorm уточняет intent и подход до декомпозиции PM agent.
 
-8. **Запускайте `/deepinit` в новых codebases.** Он создаёт AGENTS.md и ARCHITECTURE.md, которые помогают агентам понять структуру проекта.
+8. **Запускайте `/deepinit` в новых codebases.** Он записывает в AGENTS.md то, чего агенты не прочтут в коде: команды, решения и запреты.
 
 9. **Настройте `model_preset`.** Начните с `auto`, выберите фиксированный preset вроде `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` или `mixed`, либо используйте `free` с локальным gateway. Добавьте переопределения `agents:` для точечного управления. См. [Модели по агентам](./per-agent-models.md).
 

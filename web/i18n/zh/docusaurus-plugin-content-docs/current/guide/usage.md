@@ -247,7 +247,7 @@ oma stats get
 | `/ultrawork` | 持久化 | 包含 5 个阶段、17 个步骤和 12 个隔离审查检查点的质量工作流 | 最高质量交付，生产关键代码 |
 | `/plan` | 非持久化 | PM 驱动的任务分解、API 契约，以及在 `docs/plans/work/` 中跟踪计划产物（顺序命名 `NNN-name.md`，使用 Status 字段管理生命周期） | 复杂多智能体工作之前，或需要跟踪进度和决策日志的复杂功能 |
 | `/brainstorm` | 非持久化 | 结合 2 到 3 个方案进行方法探索，并在 `docs/decisions/` 中生成草案 | 确定实现方案之前 |
-| `/deepinit` | 非持久化 | 完整项目初始化（AGENTS.md、ARCHITECTURE.md、docs/） | 在现有代码库中设置 oh-my-agent |
+| `/deepinit` | 非持久化 | 把代码里读不出的内容写入 AGENTS.md；其他文档按需生成 | 在现有代码库中设置 oh-my-agent |
 | `/review` | 非持久化 | QA 流水线：OWASP 安全、性能、无障碍、代码质量。审查范围由请求指定，默认针对当前变更 | 合并代码前或部署前审查 |
 | `/security` | 非持久化 | 通过 `oma-security` 扫描应用源码、智能体技能或 MCP 组件，验证发现并配置安全关卡。针对限定范围 Web 测试部署的渗透测试，仅在用户提供且经过审查的运行时平台上运行 | 发布之前，或某项变更需要安全扫描或关卡时 |
 | `/debug` | 非持久化 | 结构化调试：复现、诊断、修复、回归测试、扫描 | 调查 bug 和错误 |
@@ -386,7 +386,7 @@ oma stats get
 
 7. **模糊想法先用 `/brainstorm` 再用 `/plan`。** 在 PM 智能体分解任务前，brainstorm 会先澄清意图和方案。
 
-8. **在新代码库上运行 `/deepinit`。** 它会创建 AGENTS.md 和 ARCHITECTURE.md，帮助所有智能体理解项目结构。
+8. **在新代码库上运行 `/deepinit`。** 它会把智能体从代码里读不出的内容（命令、决策、禁止事项）写进 AGENTS.md。
 
 9. **配置 `model_preset`。** 从 `auto` 开始，选择固定预设 `claude`、`antigravity`、`codex`、`qwen`、`cursor`、`kiro` 或 `mixed`，也可以使用带本地网关的 `free`。添加 `agents:` 覆盖项进行细粒度控制。参见[按智能体选择模型](./per-agent-models.md)。
 

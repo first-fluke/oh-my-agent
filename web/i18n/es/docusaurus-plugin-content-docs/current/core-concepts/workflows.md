@@ -19,7 +19,7 @@ Algunos flujos de trabajo son [persistentes](../getting-started/glossary.md#pers
 | [`/plan`](#plan) | Desglose de tareas del PM con dependencias y contratos de API | No |
 | [`/brainstorm`](#brainstorm) | Ideación centrada en el diseño antes de planificar | No |
 | [`/architecture`](#architecture) | Decisiones de arquitectura, revisiones y ADRs | No |
-| [`/deepinit`](#deepinit) | Generar AGENTS.md, ARCHITECTURE.md y `docs/` para un código base existente | No |
+| [`/deepinit`](#deepinit) | Escribir AGENTS.md para un código base existente; otros documentos del harness a pedido | No |
 | [`/review`](#review) | Revisión QA: seguridad, rendimiento, accesibilidad y calidad de código | No |
 | [`/security`](#security) | Escaneos de seguridad de código fuente, habilidades de agentes y componentes MCP; validación de hallazgos; puertas de CI | No |
 | [`/debug`](#debug) | Diagnóstico y corrección de bugs con una prueba de regresión | No |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**Descripción:** Inicialización completa del proyecto. Analiza un código existente y genera AGENTS.md, ARCHITECTURE.md y una base de conocimiento estructurada en `docs/`.
+**Descripción:** Escribe el AGENTS.md que necesita un código existente: comandos, decisiones con sus motivos y lo que está prohibido. Otros documentos, como ARCHITECTURE.md o una base de conocimiento en `docs/`, se escriben cuando los pides.
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/deepinit`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Preparación -> Analizar el código (tipo de proyecto, arquitectura, reglas implícitas, dominios y fronteras) -> Generar ARCHITECTURE.md (mapa de dominios, menos de 200 líneas) -> Generar la base de conocimiento `docs/` (decisions/, plans/, generated/, product-specs/, references/ y documentos de dominio) -> Generar AGENTS.md raíz (~100 líneas, tabla de contenidos) -> Generar archivos AGENTS.md de frontera (paquetes del monorepo, menos de 50 líneas cada uno) -> Actualizar el harness existente (si se vuelve a ejecutar) -> Validar (sin enlaces muertos ni límites de líneas).
+**Pasos:** Preparación -> Buscar lo que el código no dice (comandos, decisiones y sus motivos, patrones prohibidos, diferencias con lo habitual del framework) -> Escribir AGENTS.md (menos de 100 líneas) -> Escribir los otros documentos que pidas (ARCHITECTURE.md, AGENTS.md de frontera, `docs/`) -> Comprobar e informar (sin enlaces muertos, límites de líneas).
 
-**Salida:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ y documentos de dominio según se descubran. docs/PLANS.md solo si ya hay un proceso de planificación, docs/QUALITY-SCORE.md solo si se pide, docs/CODE-REVIEW.md solo si hay reglas de revisión.
+**Salida:** AGENTS.md. A pedido: ARCHITECTURE.md, archivos AGENTS.md para los paquetes del monorepo y documentos en `docs/` como decisiones, planes y CODE-REVIEW.md.
 
 ---
 
@@ -578,7 +578,7 @@ El flujo también puede terminar de forma natural cuando se completan todos los 
 | Entrega de máxima calidad | `/ultrawork` → PLAN (plan + 3 revisiones) → IMPL → VERIFY (3 revisiones) → REFINE (2 revisiones + 3 acciones de refactorización) → SHIP (4 revisiones) |
 | Investigación de bugs | `/debug` → reproducir → causa raíz → corrección mínima → prueba de regresión → búsqueda de patrones similares |
 | Pipeline de diseño a implementación | `/brainstorm` → documento de diseño → `/plan` → desglose de tareas → `/work` → implementación en paralelo → `/review` → `/scm` |
-| Configuración de un código base nuevo | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| Configuración de un código base nuevo | `/deepinit` → AGENTS.md |
 
 ---
 

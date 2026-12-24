@@ -19,7 +19,7 @@ Sommige workflows zijn [persistent](../getting-started/glossary.md#persistent-wo
 | [`/plan`](#plan) | PM-taakopdeling met afhankelijkheden en API-contracten | Nee |
 | [`/brainstorm`](#brainstorm) | Design-first ideevorming vóór de planning | Nee |
 | [`/architecture`](#architecture) | Architectuurbeslissingen, reviews en ADR's | Nee |
-| [`/deepinit`](#deepinit) | AGENTS.md, ARCHITECTURE.md en `docs/` genereren voor een bestaande codebase | Nee |
+| [`/deepinit`](#deepinit) | AGENTS.md schrijven voor een bestaande codebase; andere harnessdocumenten op verzoek | Nee |
 | [`/review`](#review) | QA-review: security, prestaties, toegankelijkheid, codekwaliteit | Nee |
 | [`/security`](#security) | Securityscans van broncode, agentskills en MCP-componenten; validatie van bevindingen; CI-gates | Nee |
 | [`/debug`](#debug) | Bugdiagnose en -fix met een regressietest | Nee |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**Beschrijving:** Volledige projectinitialisatie. Analyseert een bestaande codebase en genereert AGENTS.md, ARCHITECTURE.md en een gestructureerde `docs/`-kennisbasis.
+**Beschrijving:** Schrijft de AGENTS.md die een bestaande codebase nodig heeft: commando's, beslissingen met hun redenen en wat verboden is. Andere documenten, zoals ARCHITECTURE.md of een `docs/`-kennisbasis, komen er als je erom vraagt.
 
 **Trigger-keywords:** Geen. Start de workflow met `/deepinit`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Preparation -> codebase analyseren (projecttype, architectuur, impliciete regels, domeinen en grenzen) -> ARCHITECTURE.md maken (domeinmap, onder 200 regels) -> `docs/`-kennisbasis genereren (decisions/, plans/, generated/, product-specs/, references/ en domeindocs) -> root AGENTS.md maken (~100 regels, inhoudsopgave) -> boundary-AGENTS.md's maken (monorepo-pakketten, elk onder 50 regels) -> bestaande harness bijwerken (bij opnieuw uitvoeren) -> valideren (geen dode links, regellimieten).
+**Stappen:** Preparation -> uitzoeken wat de code niet zegt (commando's, beslissingen en hun redenen, verboden patronen, verschillen met de gewoontes van het framework) -> AGENTS.md schrijven (onder 100 regels) -> gevraagde andere documenten schrijven (ARCHITECTURE.md, boundary-AGENTS.md, `docs/`) -> controleren en rapporteren (geen dode links, regellimieten).
 
-**Uitvoer:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ en waar nodig ontdekte domeindocumentatie. docs/PLANS.md alleen bij een bestaand planningsproces, docs/QUALITY-SCORE.md alleen op verzoek, docs/CODE-REVIEW.md alleen als er reviewregels zijn.
+**Uitvoer:** AGENTS.md. Op verzoek: ARCHITECTURE.md, AGENTS.md-bestanden voor monorepo-pakketten en documenten onder `docs/`, zoals beslissingen, plannen en CODE-REVIEW.md.
 
 ---
 
@@ -576,7 +576,7 @@ De workflow kan ook natuurlijk eindigen wanneer alle stappen klaar zijn en de la
 | Oplevering met maximale kwaliteit | `/ultrawork` → PLAN (plan + 3 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactoracties) → SHIP (4 reviews) |
 | Bugonderzoek | `/debug` → reproduceren → grondoorzaak → minimale fix → regressietest → scan op vergelijkbare patronen |
 | Van design naar implementatie | `/brainstorm` → ontwerpdocument → `/plan` → taakopdeling → `/work` → parallelle implementatie → `/review` → `/scm` |
-| Nieuwe codebase instellen | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| Nieuwe codebase instellen | `/deepinit` → AGENTS.md |
 
 ---
 

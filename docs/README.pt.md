@@ -224,7 +224,7 @@ Um slash command inicia um workflow. Um pedido em linguagem natural não inicia,
 | `/brainstorm` | Explora ideias e restrições e produz um design aprovado antes do planejamento |
 | `/convert` | Converte PDF/HWP para Markdown, ou transcodifica imagens, vídeo e áudio com ffmpeg |
 | `/debug` | Reproduz um bug, corrige a causa raiz, escreve um teste de regressão e procura padrões semelhantes |
-| `/deepinit` | Mapeia uma base de código existente em AGENTS.md, ARCHITECTURE.md e uma base de conhecimento em docs/ |
+| `/deepinit` | Escreve o AGENTS.md de que uma base de código existente precisa; outros documentos sob pedido |
 | `/design` | Define o escopo de uma tarefa de design e entrega achados, DESIGN.md ou tokens por meio da oma-design |
 | `/docs` | Encontra referências quebradas na documentação e propõe patches para os docs que um diff afetou |
 | `/explain` | Transforma um diff, PR, branch ou tema em um explicador HTML interativo e autônomo |
@@ -294,7 +294,7 @@ O `/stack-set` lê seus manifests e grava referências específicas da stack par
 
 | Comando ou skill | O que faz | Grava |
 |---|---|---|
-| `/deepinit` | Transforma um repositório existente em uma base de conhecimento pronta para agentes | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Registra o que o código não diz, para os agentes trabalharem direito em um repo existente | `AGENTS.md` |
 | `/docs` | Encontra referências quebradas, aplica patches nos docs que um diff afetou (só os patches que você aprovar) e encontra traduções desatualizadas | `docs/generated/doc-refs.json`, docs corrigidos |
 | `/explain` | Transforma um PR, branch ou mudança em staging em um walkthrough HTML com um quiz de 5 perguntas, ou um tema em um explicador visual de uma página | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Resume suas conversas com IA em todas as ferramentas, de um dia ou de um período | `.agents/results/recap/<date>.md` |

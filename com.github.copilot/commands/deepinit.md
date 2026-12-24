@@ -1,6 +1,6 @@
 ---
-description: Initialize project harness with AGENTS.md as table of contents,
-  ARCHITECTURE.md as domain map, and a structured docs/ knowledge base
+description: Write the AGENTS.md a project needs (commands, decisions with their
+  reasons, what is forbidden), and other harness documents when asked
 ---
 
 <!-- oma:generated -->
