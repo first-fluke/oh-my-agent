@@ -132,6 +132,26 @@ export const shown: Show = ({ cell }) => cell;
 export const called = (call: Show) => call({ cell: "" });
 export const made = (maker: Maker) => new maker({ cell: "" }).cell;
 export function all() { for (const row of new Rows()) { row.cell; } return [...new Rows()][0].cell; }
+=== src/cases.ts
+import type { FullCase } from "./full-cases";
+import type { Label } from "./labels";
+export class Case {
+  label!: Label;
+  isFull(): this is FullCase { return true; }
+  check(): asserts this is FullCase {}
+  isNamed(one: Case) { return one.isFull(); }
+  own() { this.check(); return this.label; }
+  other(one: Case) { return this.isNamed(one) ? this.label : one.label; }
+}
+=== src/full-cases.ts
+import { Case } from "./cases";
+import type { Sticker } from "./labels";
+export class FullCase extends Case { label!: Sticker; }
+=== src/asked.ts
+import type { Case } from "./cases";
+export const byItself = (one: Case) => one.isFull() ? one.label : undefined;
+export function byItselfAlone(one: Case) { one.check(); return one.label; }
+export function added(all: Case[], one: Case) { all.push(one); return all[0].label; }
 === src/keys.ts
 export const names = { total: "total" } as const;
 === src/computed.ts

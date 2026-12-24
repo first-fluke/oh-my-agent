@@ -42,7 +42,8 @@ impl<'l> Look<'l, '_> {
         let tests = self.same(tests.iter().collect(), self.variable(root(value))?.as_ref())?;
         let union = Union { way, whole, parts };
         // All of them are asked at once.
-        let looks = tests.into_iter().map(|by| self.picked_by(by, &union));
+        let tests = tests.into_iter().map(|test| self.file.tree.node(test.node));
+        let looks = tests.map(|by| self.picked_by(by, &union));
         let looks: Vec<_> = looks.collect();
         looks.into_iter().collect()
     }

@@ -35,6 +35,8 @@ pub struct Guards {
 enum Says {
     /// Of which type it is: `shape instanceof Derived`.
     Type,
+    /// The same by a function that the value has itself: `node.isText()`.
+    Own,
     /// Which part of a union it is: `cart === empty`.
     Part,
     /// Which part something is that has this as a member: `cart.kind === "full"`, and `kind === "full"` behind
@@ -48,6 +50,8 @@ pub struct Test {
     pub way: String,
     /// The number of the variable at its beginning. Another function can have one with the same name.
     pub root: u32,
+    /// Is it a call of a function that the value has itself, as in `node.isText()`?
+    pub is_own: bool,
     /// The number of the node of the test, or of a call that depends on it. For `for (cart of carts)` it is that
     /// of the carts.
     pub node: u32,
@@ -76,6 +80,7 @@ impl Test {
         Some(Self {
             way: way(tested)?,
             root: root(tested).index(),
+            is_own: false,
             node: by.index(),
             place: place.begin()..place.end(),
             inside,
@@ -151,14 +156,12 @@ impl Guards {
                     let given = || node.child(Part::Arguments).children().map(plain);
                     if is_condition || is_statement {
                         tests.extend(given().map(|value| (value, node, Says::Type)));
+                        // `node.isText()`, `node.check();`
+                        tests.push((of, node, Says::Own));
                         // `check(cart.kind);`. As a condition it says nothing about the whole cart, except in
                         // `isFull(cart?.kind)`.
                         let whole = given().filter(|value| is_statement || is_chained(*value));
                         tests.extend(whole.map(|value| (value, node, Says::Whole)));
-                    }
-                    if is_condition {
-                        // `node.isText()`
-                        tests.push((of, node, Says::Type));
                     }
                     if is_statement {
                         statements.push(node);
@@ -228,7 +231,11 @@ impl Guards {
             }
             let whole = tested.child(Part::Expression);
             match says {
-                Says::Type => out.tests.extend(Test::new(tested, test, test)),
+                Says::Type | Says::Own => {
+                    let is_own = matches!(says, Says::Own);
+                    let test = Test::new(tested, test, test);
+                    out.tests.extend(test.map(|test| Test { is_own, ..test }));
+                }
                 Says::Part => keep(&mut out.picking, Test::new(tested, test, test)),
                 Says::Whole if tested.is_word() => {
                     keep(&mut out.members, Test::new(tested, test, test));
@@ -597,7 +604,10 @@ mod tests {
             ("const is = c && a instanceof B; a|.total;", &[]),
             ("const b = c ? isB(a) : 1; a|.total;", &[]),
             ("load(load(a)); a|.total;", &["load(a)"]),
-            ("a.load(); a|.total;", &[]),
+            ("a.load(); a|.total;", &["a.load()"]),
+            ("a.b.load(); a|.total;", &[]),
+            ("a.b.load(); a|.b.total;", &["a.b.load()"]),
+            ("await a.load(); a|.total;", &[]),
             ("ok(a); a|.total;", &["ok(a)"]),
             ("ok(a instanceof B); a|.total;", &["a instanceof B"]),
             ("(this.ok)(a); a|.total;", &["(this.ok)(a)"]),

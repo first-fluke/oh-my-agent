@@ -88,7 +88,8 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             look.go(Step::Around, node);
         }
         Step::Inside(_) => look.names(node),
-        Step::Test(_) => look.test(node)?,
+        Step::Test(_) => look.test(node, false)?,
+        Step::Asked(_) => look.test(node, true)?,
         Step::Picked(_) => look.picked(node)?,
         Step::Based(_) => {
             look.choose(Choice::Here);
@@ -847,9 +848,18 @@ impl<'l> Look<'l, '_> {
     /// Adds the tests about a value that begins with this variable.
     fn tested(&mut self, name: Node<'l>, variable: Option<&Symbol>) -> Reply<()> {
         for test in self.tests(&reference(name), name, variable, false)? {
-            self.go(Step::Test, test);
+            self.by(test);
         }
         Ok(())
+    }
+
+    /// Goes on at a test.
+    fn by(&mut self, test: &Test) {
+        let step = match test.is_own {
+            true => Step::Asked,
+            false => Step::Test,
+        };
+        self.go(step, self.file.tree.node(test.node));
     }
 
     /// The tests about a value that begins with this variable, or about a part of the way to it. Another function
@@ -860,24 +870,24 @@ impl<'l> Look<'l, '_> {
         at: Node<'l>,
         variable: Option<&Symbol>,
         is_whole: bool,
-    ) -> Reply<Vec<Node<'l>>> {
+    ) -> Reply<Vec<&'l Test>> {
         let tests = self.file.guards().about(value, at.end() - 1);
         let tests = tests.filter(|test| !is_whole || test.way == value);
         self.same(tests.collect(), variable)
     }
 
     /// Those of these tests that are about this variable.
-    fn same(&self, tests: Vec<&Test>, variable: Option<&Symbol>) -> Reply<Vec<Node<'l>>> {
-        let node = |number| self.file.tree.node(number);
+    fn same<'t>(&self, tests: Vec<&'t Test>, variable: Option<&Symbol>) -> Reply<Vec<&'t Test>> {
         // All of them are asked at once.
-        let others = tests.iter().map(|test| self.variable(node(test.root)));
+        let root = |test: &&Test| self.variable(self.file.tree.node(test.root));
+        let others = tests.iter().map(root);
         let others: Vec<_> = others.collect();
         let mut found = Vec::new();
         for (test, other) in tests.into_iter().zip(others) {
             let (one, other) = (variable, other?);
             let both = one.zip(other.as_ref());
             if both.is_none_or(|(one, other)| one.declarations == other.declarations) {
-                found.push(node(test.node));
+                found.push(test);
             }
         }
         Ok(found)
@@ -898,7 +908,7 @@ impl<'l> Look<'l, '_> {
 
     fn this(&mut self, word: Node<'l>) {
         for test in self.file.guards().about(&reference(word), word.end() - 1) {
-            self.go(Step::Test, self.file.tree.node(test.node));
+            self.by(test);
         }
         let mut is_own = false;
         for outer in word.above() {

@@ -733,6 +733,11 @@ mod tests {
                 "(all: Box[]) => Object.values(all)[0].cart.total;",
                 Level::Library,
             ),
+            // What lists have says nothing about them, also when the small library does not know it.
+            (
+                "(box: Box, all: Box[]) => { all.push(box); return all.includes(box) ? all[0].cart.total : 0; };",
+                Level::Files,
+            ),
             // The key of this object is decided long before the last name.
             (
                 "(box: Box) => { const one = { total: 1 }; return box.cart.total + clone(one).total; };",

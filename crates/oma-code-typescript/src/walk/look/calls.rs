@@ -7,7 +7,7 @@ use crate::pinned::{self, Kind, Part, types};
 use crate::program::{Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{asserting, is_constructor, root, way};
+use crate::walk::guards::{Test, asserting, is_constructor, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 /// What a declaration is for somebody who calls it.
@@ -17,6 +17,9 @@ enum Callable {
     Value,
     No,
 }
+
+/// The functions of the library that say something about what has them: `this is S[]`.
+const SPEAKING: [&str; 2] = ["every", "matches"];
 
 /// What one parameter takes.
 struct Takes {
@@ -199,14 +202,16 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    /// A test that something depends on. As long as something in it is missing, nobody knows what it says.
-    pub fn test(&mut self, test: Node<'l>) -> Reply<()> {
+    /// A test that something depends on. As long as something in it is missing, nobody knows what it says. `is_own`:
+    /// it is about what has the function, and not about what that is given.
+    pub fn test(&mut self, test: Node<'l>, is_own: bool) -> Reply<()> {
         let is_call = test.kind() != Kind::BINARY_EXPRESSION;
         // `ok(shape instanceof Derived)` says it only when `ok` does.
-        let calls = [is_call.then_some(test), asserting(test)];
+        let outer = asserting(test).map(|call| (call, false));
+        let calls = is_call.then_some((test, is_own)).into_iter().chain(outer);
         let mut asked = Vec::new();
-        for call in calls.into_iter().flatten() {
-            match self.testing(call)? {
+        for (call, is_own) in calls {
+            match self.testing(call, is_own)? {
                 Some(forms) => asked.push((call, forms)),
                 None => {
                     self.seen.is_blind = false;
@@ -230,17 +235,18 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    /// The functions that a call can mean, when it can say something about what it is given. They are empty
-    /// when nobody knows them.
-    fn testing(&mut self, call: Node<'l>) -> Reply<Option<Forms>> {
+    /// The functions that a call can mean, when it can say something about what it is given, or with `is_own` about
+    /// what has the function. They are empty when nobody knows them.
+    fn testing(&mut self, call: Node<'l>, is_own: bool) -> Reply<Option<Forms>> {
         let function = called(call);
         if call.parent().kind() == Kind::EXPRESSION_STATEMENT && !self.is_written(function)? {
             return Ok(None);
         }
         let forms = self.forms(call)?;
         let can_test = match forms.is_empty() {
+            true if is_own && self.is_mute(call)? => false,
             true => !self.is_of_library(function)?,
-            false => forms.can_test(),
+            false => forms.can_test(is_own),
         };
         Ok(can_test.then_some(forms))
     }
@@ -280,6 +286,22 @@ impl<'l> Look<'l, '_> {
         Ok(true)
     }
 
+    /// `carts.push(cart);`: nobody knows this function when only the small library is there. But what the real one has
+    /// says nothing about the carts, except for [`SPEAKING`] in a condition.
+    fn is_mute(&self, call: Node<'l>) -> Reply<bool> {
+        let function = called(call);
+        let speaks = SPEAKING.contains(&function.child(Part::Name).text().as_ref());
+        if speaks && call.parent().kind() != Kind::EXPRESSION_STATEMENT {
+            return Ok(false);
+        }
+        let of = function.child(Part::Expression);
+        let of = self.checker.type_at(self.file, of)?;
+        let of = of.map_or(Ok(None), |of| self.checker.symbol_of(&of))?;
+        let declarations = of.map_or(Vec::new(), |of| of.declarations);
+        let mut files = declarations.iter().map(Handle::file);
+        Ok(!declarations.is_empty() && files.all(|file| self.checker.is_built_in(file)))
+    }
+
     /// Does this begin with a name that only the library can declare, like `console.log`? None of its functions
     /// leads to a type of the repository.
     fn is_of_library(&self, function: Node<'l>) -> Reply<bool> {
@@ -302,6 +324,7 @@ impl<'l> Look<'l, '_> {
         };
         let variable = self.variable(root(value))?;
         let tests = self.tests(&way, value, variable.as_ref(), true)?;
+        let tests = self.saying(tests)?;
         if tests.is_empty() {
             return Ok(());
         }
@@ -326,6 +349,21 @@ impl<'l> Look<'l, '_> {
             }
         }
         Ok(())
+    }
+
+    /// Without calls like `cart.show();`, which only look like a test of what has the function.
+    fn saying(&mut self, tests: Vec<&Test>) -> Reply<Vec<Node<'l>>> {
+        let is_blind = self.seen.is_blind;
+        // All of them are asked at once.
+        let tests = tests.into_iter().map(|test| {
+            let node = self.file.tree.node(test.node);
+            let says = !test.is_own || self.testing(node, true)?.is_some();
+            Ok(says.then_some(node))
+        });
+        let tests: Vec<_> = tests.collect();
+        self.seen.is_blind = is_blind;
+        let tests: Reply<Vec<_>> = tests.into_iter().collect();
+        Ok(tests?.into_iter().flatten().collect())
     }
 
     /// The compiler compares what a call gives with what the functions take. That is how it chooses one of them,
@@ -486,4 +524,33 @@ fn class_of(test: Node) -> Node {
         true => left,
         false => right,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use oma_code_core::Tool;
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    #[test]
+    fn functions_of_the_library_that_speak() {
+        let project = Project::new(&[]);
+        let tsc = project.context().tool(Tool::Tsc).unwrap();
+        let mut found = BTreeSet::new();
+        for file in std::fs::read_dir(tsc.parent().unwrap()).unwrap() {
+            let path = file.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if name.starts_with("lib.") && name.ends_with(".d.ts") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                assert!(!text.contains("asserts this"), "{name}");
+                let lines = text.lines().filter(|line| line.contains(": this is "));
+                let names = lines.map(|line| line.trim().split(['<', '(']).next().unwrap());
+                found.extend(names.map(str::to_owned));
+            }
+        }
+        assert_eq!(found.into_iter().collect::<Vec<_>>(), SPEAKING);
+    }
 }

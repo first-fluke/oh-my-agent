@@ -140,6 +140,8 @@ enum Step {
     Inside(Handle),
     /// `shape instanceof Derived`, `isText(node)`: a test that can say more about a value.
     Test(Handle),
+    /// `node.isText()`: the same for what has the function. Somebody has to write `this is Text` for that.
+    Asked(Handle),
     /// `cart` behind `cart.kind === "full"` or `cart = load()`: which part of a union is it there?
     Picked(Handle),
     /// What a type extends. Without that it lacks members.
@@ -176,6 +178,7 @@ impl Step {
             | Self::Told(at)
             | Self::Inside(at)
             | Self::Test(at)
+            | Self::Asked(at)
             | Self::Picked(at)
             | Self::Based(at)
             | Self::Element(at)

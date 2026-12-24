@@ -125,11 +125,14 @@ impl Form {
         is_clear && self.file.key == other.file.key && says_same(type_, there)
     }
 
-    /// It can say something about what it is given, like `node is Text`.
-    fn can_test(&self) -> bool {
-        match self.result().is_missing() {
-            true => !findings(self.node()).is_empty(),
-            false => self.result().kind() == Kind::TYPE_PREDICATE,
+    /// It can say something about what it is given, like `node is Text`, or with `is_own` about what has it, like
+    /// `this is Text`. When nobody has written that, the compiler finds out only the first.
+    fn can_test(&self, is_own: bool) -> bool {
+        let result = self.result();
+        let is_about_itself = result.child(Part::ParameterName).kind() == Kind::THIS_TYPE;
+        match result.is_missing() {
+            true => !is_own && !findings(self.node()).is_empty(),
+            false => result.kind() == Kind::TYPE_PREDICATE && is_about_itself == is_own,
         }
     }
 }
@@ -192,8 +195,8 @@ impl Forms {
         depths.max().unwrap_or(0)
     }
 
-    pub fn can_test(&self) -> bool {
-        self.has_more || self.all.iter().any(Form::can_test)
+    pub fn can_test(&self, is_own: bool) -> bool {
+        self.has_more || self.all.iter().any(|form| form.can_test(is_own))
     }
 
     /// Does the same come back from all of them, whatever they are given?
