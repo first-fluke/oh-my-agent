@@ -47,7 +47,9 @@ pub fn respond(
         let _ = guard.print(&refusal.into());
         process::exit(0);
     });
-    first.print(&answer(question, &mut context, experts, options.time))?;
+    let reply = answer(question, &mut context, experts, options.time);
+    context.set_answered();
+    first.print(&reply)?;
     context.finish();
     Ok(())
 }

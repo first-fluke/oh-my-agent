@@ -8,6 +8,11 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::ptr;
 
+use windows_sys::Wdk::Storage::FileSystem::{
+    FILE_PIPE_CLOSING_STATE, FILE_PIPE_DISCONNECTED_STATE, FILE_PIPE_LOCAL_INFORMATION,
+    FilePipeLocalInformation, NtQueryInformationFile,
+};
+use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_JOB_MEMORY,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -116,6 +121,25 @@ pub(crate) fn own_memory() -> u64 {
     } else {
         found.PrivateUsage as u64
     }
+}
+
+/// Is our output a pipe that nobody reads any more?
+pub(crate) fn nobody_reads() -> bool {
+    let mut found = FILE_PIPE_LOCAL_INFORMATION::default();
+    let mut done = IO_STATUS_BLOCK::default();
+    // SAFETY: the pointer leads to the structure that belongs to this kind of information. For what is no
+    // pipe the system has none and says so.
+    let status = unsafe {
+        NtQueryInformationFile(
+            io::stdout().as_raw_handle(),
+            &raw mut done,
+            (&raw mut found).cast(),
+            size_of_val(&found) as u32,
+            FilePipeLocalInformation,
+        )
+    };
+    let gone = [FILE_PIPE_CLOSING_STATE, FILE_PIPE_DISCONNECTED_STATE];
+    status >= 0 && gone.contains(&found.NamedPipeState)
 }
 
 /// The memory of the computer in bytes.
