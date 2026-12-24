@@ -393,21 +393,20 @@ describe("link kernel", () => {
       expect(skills.createVendorSymlinks).not.toHaveBeenCalled();
     });
 
-    it("calls createVendorSymlinks by default when symlink dirs and skills exist", () => {
-      (
-        skills.detectExistingCliSymlinkDirs as unknown as ReturnType<
-          typeof vi.fn
-        >
-      ).mockReturnValueOnce(["claude"]);
-      (
-        skills.getInstalledSkillNames as unknown as ReturnType<typeof vi.fn>
-      ).mockReturnValueOnce(["oma-frontend"]);
-      const projectDir = makeProject(["claude"]);
+    it("links the skills of every vendor of the run by default", () => {
+      vi.mocked(skills.getInstalledSkillNames).mockReturnValueOnce([
+        "oma-frontend",
+      ]);
+      const projectDir = makeProject(["claude", "codex"]);
       process.chdir(projectDir);
 
       link({ quiet: true });
 
-      expect(skills.createVendorSymlinks).toHaveBeenCalled();
+      expect(skills.createVendorSymlinks).toHaveBeenCalledWith(
+        expect.any(String),
+        ["claude", "codex"],
+        ["oma-frontend"],
+      );
     });
   });
 

@@ -289,7 +289,7 @@ Không có `--global`, link nhắm tới `<cwd>/.agents/`; khi có, link nhắm 
 1. Dựng lại các file agent vendor-native từ `.agents/agents/`
 2. Làm mới hook và setting cục bộ cho các vendor đã chọn
 3. Tạo lại block tích hợp `AGENTS.md` cho mọi vendor đã cấu hình, bao gồm cả Claude Code. `CLAUDE.md` và `GEMINI.md` không bao giờ được tạo hoặc nhận block OMA. Claude Code ≥ 2.1.277 hỗ trợ đọc `AGENTS.md` trực tiếp nhưng bỏ qua nó bất cứ khi nào tồn tại `CLAUDE.md`, vì vậy khi có `CLAUDE.md` do user sở hữu, link sẽ thêm một dòng import `@AGENTS.md` duy nhất; `oma update` cũng gỡ block OMA legacy khỏi `CLAUDE.md` khi phát hiện version đó
-4. Làm mới liên kết MCP của Cursor và symlink skill của CLI khi cần
+4. Liên kết skill và workflow vào thư mục skill của từng vendor và tạo thư mục nếu chưa có; thư mục trong HOME của bạn (Antigravity, Hermes, Kimi) chỉ được tạo cho vendor có trong `vendors`. Làm mới liên kết MCP của Cursor khi cần
 5. Xóa các wrapper mất đích của oma khỏi mọi thư mục vendor, không chỉ những vendor đang được link: liên kết tới `.agents/` và file wrapper được tạo mà workflow hoặc skill không còn tồn tại. File do bạn viết hoặc đã sửa được giữ nguyên. `--dry-run` liệt kê những gì sẽ bị xóa
 
 Dùng lệnh này sau khi sửa `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` hoặc định nghĩa hook.

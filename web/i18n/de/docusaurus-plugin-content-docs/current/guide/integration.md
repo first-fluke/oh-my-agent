@@ -160,7 +160,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link` erzeugt `.claude/`, `.codex/`, `.qwen/` und weitere Vendor-native Dateien aus `.agents/agents/` neu. Zur Laufzeit verwendet OMA den nativen Dispatch nur, wenn der Vendor der aktuellen Laufzeit mit dem Ziel-Vendor des Agenten übereinstimmt. Setups mit mehreren Vendors funktionieren weiterhin, aber nicht passende Agenten fallen auf den externen Aufruf `oma agent spawn` zurück.
+`oma link` erzeugt `.claude/`, `.codex/`, `.qwen/` und weitere Vendor-native Dateien aus `.agents/` neu: Agenten, Hooks, Skills und Workflow-Befehle. Ohne eine `vendors`-Liste in `.agents/oma-config.yaml` geschieht das für jedes unterstützte Tool; nennen Sie die Tools, die Sie verwenden, um es einzugrenzen, zum Beispiel `oma link claude codex`. Zur Laufzeit verwendet OMA den nativen Dispatch nur, wenn der Vendor der aktuellen Laufzeit mit dem Ziel-Vendor des Agenten übereinstimmt. Setups mit mehreren Vendors funktionieren weiterhin, aber nicht passende Agenten fallen auf den externen Aufruf `oma agent spawn` zurück.
 
 Für Qwen Code liegen die erzeugten Markdown-Definitionen in `.qwen/agents/`. Wählen Sie eine OMA-Rolle über den `subagent_type` des Agent-Tools aus, zum Beispiel `backend-engineer`. Prüfen Sie die verfügbaren Definitionen mit `/agents manage` in Qwen Code. Native Agenten verwenden denselben [Ergebnis-Lebenszyklus](./agent-results-and-resume.md) wie CLI-Spawns: `oma agent begin`, `oma agent verify` und `oma agent finish`. Verwenden Sie bei `model_preset: free` `oma agent spawn`, damit der untergeordnete Prozess die Gateway-Konfiguration erhält.
 

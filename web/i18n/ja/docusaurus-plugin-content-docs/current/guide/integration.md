@@ -161,7 +161,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link` は `.agents/agents/` から `.claude/`、`.codex/`、`.qwen/` と関連するベンダー固有ファイルを再生成します。実行時に OMA がネイティブディスパッチを使うのは、現在のランタイムのベンダーがエージェントの対象ベンダーと一致するときだけです。ベンダーが混在する構成も動作しますが、一致しないエージェントは外部の `oma agent spawn` にフォールバックします。
+`oma link` は `.agents/` から `.claude/`、`.codex/`、`.qwen/` と関連するベンダー固有ファイル（エージェント、フック、スキル、ワークフローコマンド）を再生成します。`.agents/oma-config.yaml` に `vendors` のリストがなければ、対応するすべてのツールが対象になります。使うツールだけに絞るには、`oma link claude codex` のように名前を指定します。実行時に OMA がネイティブディスパッチを使うのは、現在のランタイムのベンダーがエージェントの対象ベンダーと一致するときだけです。ベンダーが混在する構成も動作しますが、一致しないエージェントは外部の `oma agent spawn` にフォールバックします。
 
 Qwen Code では、生成された Markdown 定義が `.qwen/agents/` に置かれます。OMA のロールは Agent ツールの `subagent_type` で選びます（例: `backend-engineer`）。利用できる定義は、Qwen Code の `/agents manage` で確認できます。ネイティブエージェントは、CLI スポーンと同じ[結果ライフサイクル](./agent-results-and-resume.md)（`oma agent begin`、`oma agent verify`、`oma agent finish`）を使います。`model_preset: free` の場合は、子エージェントがゲートウェイ設定を受け取れるよう `oma agent spawn` を使ってください。
 

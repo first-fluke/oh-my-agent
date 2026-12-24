@@ -161,7 +161,7 @@ cd /path/to/your/project
 oma link
 ```
 
-`oma link` tạo lại `.claude/`, `.codex/`, `.qwen/` và file native vendor liên quan từ `.agents/agents/`. Khi runtime, OMA chỉ dùng native dispatch khi vendor runtime hiện tại khớp vendor đích của agent. Setup nhiều vendor vẫn hoạt động, nhưng agent không khớp sẽ fallback về external `oma agent spawn`.
+`oma link` tạo lại `.claude/`, `.codex/`, `.qwen/` và file native vendor liên quan từ `.agents/`: agent, hook, skill và lệnh workflow. Nếu `.agents/oma-config.yaml` không có danh sách `vendors`, lệnh làm việc này cho mọi công cụ được hỗ trợ; hãy ghi tên những công cụ bạn dùng để giới hạn, ví dụ `oma link claude codex`. Khi runtime, OMA chỉ dùng native dispatch khi vendor runtime hiện tại khớp vendor đích của agent. Setup nhiều vendor vẫn hoạt động, nhưng agent không khớp sẽ fallback về external `oma agent spawn`.
 
 Với Qwen Code, các định nghĩa Markdown được sinh ra nằm trong `.qwen/agents/`. Chọn một vai trò OMA thông qua `subagent_type` của Agent tool, ví dụ `backend-engineer`. Kiểm tra các định nghĩa khả dụng bằng `/agents manage` trong Qwen Code. Agent native dùng cùng [lifecycle của result](./agent-results-and-resume.md) như CLI spawn: `oma agent begin`, `oma agent verify` và `oma agent finish`. Với `model_preset: free`, hãy dùng `oma agent spawn` để child nhận được cấu hình gateway.
 
