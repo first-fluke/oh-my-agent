@@ -28,11 +28,11 @@ Compare le sentiment de la communauté entre Cursor et Windsurf sur les 90 derni
 | `--intent pain`, `trend`, `competitor` ou `discovery` | Remplace la classification automatique de l’intention |
 | `--frameworks none`, ou une liste comme `swot,5f,pestel` | Désactive les sections de cadres, ou les sélectionne |
 
-Le résultat est un seul brief dans `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Sa première ligne est le badge du moteur (`🌐 last30days v<version> · synced <date>`), suivi des groupes de preuves classés avec leurs liens, des sections de cadres et du pied de page du moteur qui liste les sources ignorées.
+Le résultat est un seul brief dans `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Sa première ligne est le badge du moteur (`🌐 last30days · <topic> · <window> · v<version>`), suivi du résumé rédigé par le moteur avec ses liens dans le texte, des sections de cadres et du pied de page du moteur qui liste les sources ignorées.
 
 | Fonctionne sans clés | Nécessite l’assistant de configuration amont (clés ou cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, transcriptions YouTube, TikTok, Instagram et autres sources à clé ; les sources ignorées sont listées dans le pied de page |
+| Reddit, Hacker News, GitHub, Polymarket, web ; arXiv, Techmeme et Digg une fois leurs CLI auxiliaires installées (l’assistant de configuration s’en charge) | X, transcriptions YouTube, TikTok, Instagram et autres sources à clé ; les sources ignorées sont listées dans le pied de page |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — moteur + Python ; s’arrête avec `ok: false`.
 3. L’agent lit de haut en bas le `SKILL.md` du moteur résolu et le suit : assistant de configuration de première exécution, résolution préalable des handles / subreddits / hashtags de recherche (lorsque WebSearch est disponible), planification des requêtes et porte de précondition.
 4. `oma market run "<topic>" <flags> --emit=compact` — arguments identiques à l’appel amont `python3 scripts/last30days.py` ; `--save-dir` est ajouté depuis `market.save_dir`.
-5. La synthèse suit le OUTPUT CONTRACT amont (badge en première ligne, groupes de preuves classés, LAWs 1–8), puis oma ajoute des sections de cadres, placées entre le corps du moteur et le pied de page du moteur, qui ne citent que les groupes du moteur :
+5. La synthèse suit le OUTPUT CONTRACT amont (badge en première ligne, gabarit en prose du moteur, ses LAWs numérotées), puis oma ajoute des sections de cadres, placées entre le corps du moteur et le pied de page du moteur, qui ne citent que les groupes du moteur :
 
 | Intention | Mise en forme moteur | Cadres |
 |---|---|---|
 | douleur | sujet formulé comme plainte, `--days 30`, `--deep` lorsque les résultats sont maigres | SWOT |
-| tendance | `--days 7/30/90/180`, `--discover "<domain>"` pour « qu’est-ce qui est tendance ? » | SWOT |
+| tendance | `--days 7/30/90/180` ; « qu’est-ce qui est tendance ? » passe par la découverte | SWOT |
 | concurrent | `"A vs B"` → flux de comparaison amont | SWOT + 5F de Porter |
 | découverte | `--discover`, puis suivis `--drill` | SWOT + PESTEL |
 

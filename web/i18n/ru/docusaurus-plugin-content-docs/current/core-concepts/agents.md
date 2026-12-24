@@ -757,7 +757,7 @@ flowchart TD
 - Дословно следуйте `SKILL.md` разрешённого движка; единственная замена — `oma market run <args>` вместо необработанного вызова `python3 scripts/last30days.py`
 - Никогда не ограничивайтесь WebSearch: отсутствие движка, Python 3.12+ или ненулевой код выхода означает остановку и отчёт
 - Источники с ключами включаются только через upstream setup wizard с согласием пользователя; пропущенные источники остаются видимыми в footer
-- Frameworks ссылаются только на кластеры движка. Badge движка идёт первой строкой; сначала записывается черновой brief, затем upstream LAWs 1–8 и self-check по `resources/output-laws.md` должны пройти на записанном файле, прежде чем он будет выдан
+- Frameworks ссылаются только на кластеры движка. Badge движка идёт первой строкой; сначала записывается черновой brief, затем upstream LAWs и self-check по `resources/output-laws.md` должны пройти на записанном файле, прежде чем он будет выдан
 - Один brief на запуск в `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; framework автоматически выбирается по намерению (pain/trend → SWOT, competitor → SWOT + Porter's 5F, discovery → SWOT + PESTEL)
 
 **Рабочий процесс:** detect-trap → `oma market resolve` → прочитать upstream SKILL.md → upstream pre-research (setup wizard, разрешение handle/subreddit, план запросов) → `oma market run … --emit=compact` → синтез по upstream OUTPUT CONTRACT → добавить разделы framework между телом движка и footer движка → записать → выполнить self-check записанного файла, исправить и проверить повторно.

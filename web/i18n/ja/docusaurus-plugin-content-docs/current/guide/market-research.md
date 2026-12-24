@@ -28,11 +28,11 @@ Cursor と Windsurf のコミュニティの反応を直近 90 日間で比較�
 | `--intent pain`、`trend`、`competitor`、`discovery` | 意図の自動分類を上書きします |
 | `--frameworks none`、または `swot,5f,pestel` のようなリスト | フレームワークのセクションを無効にするか、選択します |
 
-結果は `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` に 1 つのブリーフとして保存されます。1 行目はエンジンのバッジ（`🌐 last30days v<version> · synced <date>`）で、続いてリンク付きの順位付き証拠クラスタ、フレームワークのセクション、スキップしたソースを列挙するエンジンのフッターが並びます。
+結果は `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` に 1 つのブリーフとして保存されます。1 行目はエンジンのバッジ（`🌐 last30days · <topic> · <window> · v<version>`）で、続いて文中にリンクを付けたエンジンの要約文、フレームワークのセクション、スキップしたソースを列挙するエンジンのフッターが並びます。
 
 | キーなしで動作 | 上流のセットアップウィザードが必要（キーまたは Cookie） |
 |---|---|
-| Reddit、Hacker News、GitHub、Polymarket、arXiv、Techmeme、Digg、Web | X、YouTube の文字起こし、TikTok、Instagram などキーが必要なソース。スキップしたソースはフッターに列挙されます |
+| Reddit、Hacker News、GitHub、Polymarket、Web。arXiv、Techmeme、Digg は補助 CLI を入れると検索します（セットアップウィザードが入れます） | X、YouTube の文字起こし、TikTok、Instagram などキーが必要なソース。スキップしたソースはフッターに列挙されます |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` でエンジンと Python を確認します。`ok: false` なら停止します。
 3. エージェントは解決されたエンジンの `SKILL.md` を上から最後まで読み、それに従います。対象は初回セットアップウィザード、WebSearch が使える場合の調査前のハンドル／サブレディット／ハッシュタグ解決、クエリ計画、前提条件ゲートです。
 4. `oma market run "<topic>" <flags> --emit=compact` は上流の `python3 scripts/last30days.py` 呼び出しと同じ引数を使います。`market.save_dir` の値から `--save-dir` が追加されます。
-5. 合成は上流の OUTPUT CONTRACT（1 行目のバッジ、順位付きの証拠クラスタ、LAWs 1〜8）に従います。その後、エンジンの本文とエンジンのフッターの間に、エンジンのクラスタだけを引用するフレームワークのセクションを oma が追加します。
+5. 合成は上流の OUTPUT CONTRACT（1 行目のバッジ、エンジンの文章テンプレート、番号付きの LAWs）に従います。その後、エンジンの本文とエンジンのフッターの間に、エンジンのクラスタだけを引用するフレームワークのセクションを oma が追加します。
 
 | 意図 | エンジンへの指示 | フレームワーク |
 |---|---|---|
 | pain | 苦情として整えたトピック、`--days 30`、薄い場合は `--deep` | SWOT |
-| trend | `--days 7/30/90/180`、「何が注目されているか」には `--discover "<domain>"` | SWOT |
+| trend | `--days 7/30/90/180`。「何が注目されているか」は discovery で実行 | SWOT |
 | competitor | `"A vs B"` → 上流の比較フロー | SWOT + Porter の 5F |
 | discovery | `--discover`、続けて `--drill` のフォローアップ | SWOT + PESTEL |
 

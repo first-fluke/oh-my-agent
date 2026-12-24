@@ -757,7 +757,7 @@ flowchart TD
 - 해석된 엔진의 `SKILL.md`를 그대로 따름. 유일한 대체는 원시 `python3 scripts/last30days.py` 호출 대신 `oma market run <args>`를 쓰는 것
 - WebSearch만으로 대신하지 않음: 엔진이 없거나, Python 3.12+가 없거나, 0이 아닌 종료 코드가 나오면 중단하고 보고
 - 키가 필요한 소스는 사용자 동의를 받아 업스트림 설정 마법사로만 활성화하며, 건너뛴 소스는 푸터에 계속 표시
-- 프레임워크는 엔진 클러스터만 인용. 엔진의 배지를 첫 줄에 두고, 후보 브리프를 먼저 작성한 뒤, 전달하기 전에 작성된 파일이 업스트림 LAW 1~8과 `resources/output-laws.md` 자체 점검을 통과해야 함
+- 프레임워크는 엔진 클러스터만 인용. 엔진의 배지를 첫 줄에 두고, 후보 브리프를 먼저 작성한 뒤, 전달하기 전에 작성된 파일이 업스트림 LAW와 `resources/output-laws.md` 자체 점검을 통과해야 함
 - 실행 한 번에 브리프 하나를 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`에 작성. 프레임워크는 의도에 따라 자동 선택(pain·trend는 SWOT, competitor는 SWOT + Porter's 5F, discovery는 SWOT + PESTEL)
 
 **워크플로우:** detect-trap → `oma market resolve` → 업스트림 SKILL.md 읽기 → 업스트림 사전 조사 단계(설정 마법사, 핸들·서브레딧 해석, 쿼리 계획) → `oma market run … --emit=compact` → 업스트림 OUTPUT CONTRACT에 따라 종합 → 엔진 본문과 엔진 푸터 사이에 프레임워크 섹션 추가 → 작성 → 작성된 파일을 자체 점검하고, 수정한 뒤 다시 점검.

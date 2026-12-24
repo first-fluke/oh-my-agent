@@ -28,11 +28,11 @@ description: skills CLI를 통해 스킬로 설치되는 upstream mvanhorn/last3
 | `--intent pain`, `trend`, `competitor`, `discovery` | 자동 의도 분류를 덮어씁니다 |
 | `--frameworks none` 또는 `swot,5f,pestel` 같은 목록 | 프레임워크 섹션을 끄거나 골라서 사용합니다 |
 
-결과는 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`에 브리프 하나로 저장됩니다. 첫 줄은 엔진 배지(`🌐 last30days v<version> · synced <date>`)이고, 이어서 링크가 달린 순위별 증거 클러스터, 프레임워크 섹션, 건너뛴 소스를 나열하는 엔진 푸터가 옵니다.
+결과는 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`에 브리프 하나로 저장됩니다. 첫 줄은 엔진 배지(`🌐 last30days · <topic> · <window> · v<version>`)이고, 이어서 본문에 링크를 단 엔진의 요약 글, 프레임워크 섹션, 건너뛴 소스를 나열하는 엔진 푸터가 옵니다.
 
 | 키 없이 실행 | upstream 설정 마법사 필요(키 또는 쿠키) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, 웹 | X, YouTube 자막, TikTok, Instagram 및 기타 키가 필요한 소스. 건너뛴 소스는 푸터에 기록됩니다 |
+| Reddit, Hacker News, GitHub, Polymarket, 웹. arXiv, Techmeme, Digg는 보조 CLI가 설치되어 있어야 검색합니다(설정 마법사가 설치합니다) | X, YouTube 자막, TikTok, Instagram 및 기타 키가 필요한 소스. 건너뛴 소스는 푸터에 기록됩니다 |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json`: 엔진과 Python을 확인하고 `ok: false`이면 중지합니다.
 3. 에이전트가 해석된 엔진의 `SKILL.md`를 처음부터 끝까지 읽고 따릅니다. 첫 실행 설정 마법사, WebSearch를 사용할 수 있을 때 핸들/서브레딧/해시태그의 사전 조사 해석, 질의 계획, 사전 조건 게이트가 여기에 포함됩니다.
 4. `oma market run "<topic>" <flags> --emit=compact`: upstream `python3 scripts/last30days.py` 호출과 같은 인자를 사용하며 `--save-dir`는 `market.save_dir`에서 추가됩니다.
-5. upstream OUTPUT CONTRACT를 따라 조사 결과를 종합합니다(첫 줄의 배지, 순위별 증거 클러스터, LAWs 1–8). 그 다음 oma가 엔진 클러스터만 인용하는 프레임워크 섹션을 엔진 본문과 엔진 푸터 사이에 추가합니다.
+5. upstream OUTPUT CONTRACT를 따라 조사 결과를 종합합니다(첫 줄의 배지, 엔진의 산문 템플릿, 번호가 붙은 LAWs). 그 다음 oma가 엔진 클러스터만 인용하는 프레임워크 섹션을 엔진 본문과 엔진 푸터 사이에 추가합니다.
 
 | 의도 | 엔진 구성 | 프레임워크 |
 |---|---|---|
 | pain | 불만 형태의 주제, `--days 30`, 자료가 부족할 때 `--deep` | SWOT |
-| trend | `--days 7/30/90/180`, "무엇이 뜨는가"에는 `--discover "<domain>"` | SWOT |
+| trend | `--days 7/30/90/180`. "무엇이 뜨는가"는 discovery로 실행 | SWOT |
 | competitor | `"A vs B"` → upstream 비교 흐름 | SWOT + Porter's 5F |
 | discovery | `--discover`, 이어서 `--drill` 후속 질의 | SWOT + PESTEL |
 

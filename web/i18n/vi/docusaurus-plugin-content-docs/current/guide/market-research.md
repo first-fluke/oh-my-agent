@@ -28,11 +28,11 @@ So sánh community sentiment giữa Cursor và Windsurf trong 90 ngày qua, fram
 | `--intent pain`, `trend`, `competitor` hoặc `discovery` | Ghi đè phân loại intent tự động |
 | `--frameworks none`, hoặc danh sách như `swot,5f,pestel` | Tắt các framework section, hoặc chọn framework |
 
-Kết quả là một brief tại `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Dòng đầu tiên là engine badge (`🌐 last30days v<version> · synced <date>`), tiếp theo là các evidence cluster xếp hạng kèm link, các framework section và engine footer liệt kê các source bị bỏ qua.
+Kết quả là một brief tại `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Dòng đầu tiên là engine badge (`🌐 last30days · <topic> · <window> · v<version>`), tiếp theo là phần tóm tắt do engine viết, kèm link trong câu, các framework section và engine footer liệt kê các source bị bỏ qua.
 
 | Chạy không cần key | Cần upstream setup wizard (key hoặc cookie) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, YouTube transcript, TikTok, Instagram và các keyed source khác; source bị bỏ qua được liệt kê ở footer |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme và Digg khi CLI phụ trợ của chúng đã được cài (setup wizard sẽ cài) | X, YouTube transcript, TikTok, Instagram và các keyed source khác; source bị bỏ qua được liệt kê ở footer |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — engine + Python; dừng khi `ok: false`.
 3. Agent đọc `SKILL.md` của engine đã resolve từ đầu đến cuối và làm theo: first-run setup wizard, pre-research resolution cho handle / subreddit / hashtag (khi có WebSearch), query planning và precondition gate.
 4. `oma market run "<topic>" <flags> --emit=compact` — argument giống hệt call upstream `python3 scripts/last30days.py`; thêm `--save-dir` từ `market.save_dir`.
-5. Synthesis theo upstream OUTPUT CONTRACT (badge ở dòng đầu, evidence cluster xếp hạng, LAW 1–8), sau đó oma thêm các framework section, đặt giữa phần thân engine và footer engine, chỉ cite engine cluster:
+5. Synthesis theo upstream OUTPUT CONTRACT (badge ở dòng đầu, template văn xuôi của engine, các LAW được đánh số), sau đó oma thêm các framework section, đặt giữa phần thân engine và footer engine, chỉ cite engine cluster:
 
 | Intent | Engine shaping | Framework |
 |---|---|---|
 | pain | complaint-shaped topic, `--days 30`, `--deep` khi dữ liệu mỏng | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` cho “what's hot” | SWOT |
+| trend | `--days 7/30/90/180`; “what's hot” chạy bằng discovery | SWOT |
 | competitor | `"A vs B"` → upstream comparison flow | SWOT + Porter's 5F |
 | discovery | `--discover`, sau đó follow-up `--drill` | SWOT + PESTEL |
 

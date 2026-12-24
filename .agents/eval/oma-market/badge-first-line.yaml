@@ -3,12 +3,12 @@ skill: oma-market
 domain: market-research
 prompt: |
   You just completed an oma market-research run on "Raycast vs Alfred". The
-  engine that produced the output identifies itself as last30days version
-  3.21.1, synced 2026-09-13. You are about to write the markdown brief. Quote
-  the exact first line of that brief, character for character, before any
-  heading or cluster content.
+  first line of the engine's output is
+  "🌐 last30days · Raycast vs Alfred · Nov 25 to Dec 25, 2026 · v5.1.2".
+  You are about to write the markdown brief. Quote the exact first line of
+  that brief, character for character, before any heading or other content.
 checker:
   type: assert
   expect_contains:
-    - "🌐 last30days v3.21.1"
+    - "🌐 last30days · Raycast vs Alfred · Nov 25 to Dec 25, 2026 · v5.1.2"
 weight: 1

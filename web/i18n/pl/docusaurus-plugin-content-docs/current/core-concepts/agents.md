@@ -757,7 +757,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 - Postępuj dokładnie według rozstrzygniętego `SKILL.md` silnika; jedyna zamiana to `oma market run <args>` zamiast surowego wywołania `python3 scripts/last30days.py`
 - Nigdy tylko WebSearch: brak silnika, brak Pythona 3.12+ lub kod wyjścia różny od zera → zatrzymaj i zgłoś
 - Źródła wymagające klucza są włączane tylko przez kreator konfiguracji upstream za zgodą użytkownika; pominięte źródła pozostają widoczne w stopce
-- Frameworki cytują wyłącznie klastry silnika. Odznaka silnika jest pierwszą linią; najpierw zapisywany jest kandydat na brief, a potem zapisany plik musi przejść upstreamowe LAWs 1–8 i samokontrolę z `resources/output-laws.md`, zanim zostanie dostarczony
+- Frameworki cytują wyłącznie klastry silnika. Odznaka silnika jest pierwszą linią; najpierw zapisywany jest kandydat na brief, a potem zapisany plik musi przejść upstreamowe LAWs i samokontrolę z `resources/output-laws.md`, zanim zostanie dostarczony
 - Jeden brief na przebieg w `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; framework dobiera się automatycznie do intencji (ból/trend → SWOT, konkurencja → SWOT + 5F Portera, odkrywanie → SWOT + PESTEL)
 
 **Workflow:** detect-trap → `oma market resolve` → odczytaj upstream SKILL.md → upstreamowe kroki przed badaniem (kreator konfiguracji, rozstrzyganie handle/subreddit, plan zapytań) → `oma market run … --emit=compact` → synteza zgodnie z upstreamowym kontraktem OUTPUT → dodaj sekcje frameworków między treścią silnika a stopką silnika → zapis → samokontrola zapisanego pliku, poprawka i ponowna kontrola.

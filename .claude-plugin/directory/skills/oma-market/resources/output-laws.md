@@ -1,8 +1,8 @@
 # Output LAWs — oma-market
 
 The upstream `last30days` engine owns the output contract: it emits the badge
-as the first line of `--emit=compact` output and its SKILL.md defines LAWs
-1–8 (no `Sources:` block, no invented title, no em/en-dash, no `##` headers in
+as the first line of `--emit=compact` output and its SKILL.md defines numbered
+LAWs (no `Sources:` block, no invented title, no em/en-dash, no `##` headers in
 a GENERAL-query body, inline `[name](url)` citations, engine footer, …). Read
 them there — they are the authority and change with each release.
 
@@ -10,8 +10,10 @@ This file lists only the oma-side obligations that sit on top.
 
 ## O1 — Pass the engine's structure through
 
-Badge first line, cluster structure, and footer come from the engine. Do not
-re-title, re-section, or reorder them. Framework sections go **after** the
+Badge first line, the prose template, and footer come from the engine. Do not
+re-title, re-section, or reorder them. `Ranked Evidence Clusters` is the
+engine's working material: cite from it, never copy it into the brief.
+Framework sections go **after** the
 engine body and **before** the engine footer, so the footer stays the last
 block as the upstream ending rule requires. Use the exact headers `## SWOT`,
 `## Porter's Five Forces`, `## PESTEL` (these `##` headers are the one
@@ -42,7 +44,7 @@ running the engine. Founders, creators, and public handles are allowed
 ```bash
 # Write the candidate brief first; these checks read its actual bytes.
 f=".agents/results/market/<slug>-<date>.md"
-head -1 "$f" | grep -q '^🌐 last30days v'          || echo "FAIL: badge not first line"
+head -1 "$f" | grep -q '^🌐 last30days '           || echo "FAIL: badge not first line"
 grep -nE '—|–' "$f"                               && echo "FAIL: em/en-dash"
 grep -niE '^(Sources|References|Citations):' "$f" && echo "FAIL: sources block"
 grep -nE '\[[^]]+\]\(\)' "$f"                     && echo "FAIL: empty citation"

@@ -41,13 +41,13 @@ its table. Combine with the upstream-resolved flags (`--plan`, `--subreddits`,
 
 `oma market run "<topic>" <upstream flags> <intent flags> --emit=compact --save-suffix=v3`
 
-Foreground, 5-minute timeout, read the whole output. Non-zero exit → report
+Foreground, 5-minute timeout (10 minutes for the second discovery command), read the whole output. Non-zero exit → report
 stderr verbatim; do not synthesize from nothing.
 
 ## Step 5 — Synthesize (LLM)
 
-Follow the upstream OUTPUT CONTRACT (badge first line, Ranked Evidence
-Clusters, LAWs, engine footer). Then place the framework sections for the
+Follow the upstream OUTPUT CONTRACT (badge first line, prose in its template,
+LAWs, engine footer; the ranked clusters stay out of the body). Then place the framework sections for the
 intent (`frameworks/*.md`) between the engine body and the engine footer,
 citing only clusters that appear in the engine output. Comparison intent uses
 the upstream COMPARISON template.
