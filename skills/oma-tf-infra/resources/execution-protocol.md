@@ -81,8 +81,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
    - Required variables only, sensible defaults for optional
    - Essential outputs only
    - Documented inputs/outputs
-7. Format and validate the changed configuration (`terraform fmt`, `terraform validate`) when Terraform is available
-8. Run `terraform plan` before any apply, or when the user or active workflow asks for plan verification and backend credentials are available; otherwise report that the plan was not run
+7. Run `terraform fmt`, `validate`, `plan` and the scanners only before an apply that was asked for, or when the user or the active workflow asks for checks (`plan` also needs backend credentials); otherwise report them as not run
 
 ## Infrastructure Testing Levels
 

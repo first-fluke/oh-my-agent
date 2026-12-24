@@ -1,12 +1,12 @@
 # TF Infra Agent: Self-Verification Checklist
 
-Check the items that apply to the change. The guardrails in `SKILL.md` state the rules; report an item you could not verify as unverified, not as passed.
+Check the items that apply to the change. The guardrails in `SKILL.md` state the rules; report an item you could not verify as unverified, not as passed. Do not run a command only to tick an item: `SKILL.md` says when checks run.
 
 ## Configuration
 - [ ] `terraform validate` passes without errors
 - [ ] `terraform fmt` applied (consistent formatting)
 - [ ] Provider and module versions pinned in `versions.tf`
-- [ ] Remote backend configured with state locking and encryption
+- [ ] Remote backend configured with state locking and encryption (S3: `use_lockfile`, not a DynamoDB table)
 
 ## Security
 - [ ] No secrets, passwords, or API keys in .tf files

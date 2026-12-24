@@ -45,12 +45,22 @@ resource "aws_iam_role" "github_actions" {
       Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
       Action = "sts:AssumeRoleWithWebIdentity"
       Condition = {
-        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
-        StringLike = { "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:*" }
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = var.github_subject # a list allows more than one
+        }
       }
     }]
   })
 }
+
+# The subject names one branch or one environment, never a wildcard:
+#   repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main
+#   repo:OWNER@OWNER_ID/REPO@REPO_ID:environment:production
+# Repositories made, renamed or transferred after 2026-07-15 send these IDs
+# (`gh api repos/OWNER/REPO --jq '.owner.id, .id'`). Older ones send
+# repo:OWNER/REPO:... unless the immutable format was switched on.
+variable "github_subject" { type = string }
 ```
 
 ### Secrets Manager
@@ -88,9 +98,12 @@ resource "google_cloud_run_v2_service" "api" {
       ports { container_port = 8000 }
     }
 
-    vpc_access {
-      connector = google_vpc_access_connector.main.id
-      egress    = "ALL_TRAFFIC"
+    vpc_access { # Direct VPC egress: no connector
+      network_interfaces {
+        network    = google_compute_network.main.id
+        subnetwork = google_compute_subnetwork.main.id
+      }
+      egress = "ALL_TRAFFIC"
     }
   }
 }
@@ -112,9 +125,9 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.repository" = "assertion.repository"
   }
 
-  # GitHub has a shared issuer: restrict tokens to your organization/repository.
-  # Prefer immutable numeric owner/repository IDs when configured by the project.
-  attribute_condition = "assertion.repository_owner == '${var.github_org}' && assertion.repository == '${var.github_repo}'"
+  # GitHub has a shared issuer: restrict tokens to your organization and to one
+  # branch or environment of one repository (`github_subject`, see the AWS example).
+  attribute_condition = "assertion.repository_owner == '${var.github_org}' && assertion.sub == '${var.github_subject}'"
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
   }
@@ -175,7 +188,7 @@ resource "azuread_application_federated_identity_credential" "github" {
   description    = "GitHub Actions OIDC"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${var.github_repo}:ref:refs/heads/main"
+  subject        = var.github_subject # exact match, see the AWS example for the formats
 }
 ```
 

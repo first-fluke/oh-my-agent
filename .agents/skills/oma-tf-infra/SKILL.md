@@ -46,7 +46,7 @@ Design, implement, review, and document Terraform-based infrastructure across cl
 - Terraform CLI, provider CLIs/config, remote state backend, and policy/security scanners
 - OpenTofu as a drop-in for the Terraform CLI
 - Checkov, Trivy (`trivy config`, successor to tfsec), OPA/Sentinel, native `terraform test`, and Terratest when applicable
-- Infracost for plan-time cost estimation when available
+- Infracost for cost estimation before apply when available
 - `resources/multi-cloud-examples.md`, cost guide, policy/testing examples, ISO infra guide, and checklist
 
 ## Structural Flow
@@ -63,7 +63,7 @@ Design, implement, review, and document Terraform-based infrastructure across cl
 - If policy/security scan fails, fix or report concrete remediation.
 
 ### Exit
-- Success: Terraform change or review is validated and risk-scoped.
+- Success: Terraform change or review is risk-scoped; checks that ran are reported, the others as not run.
 - Partial success: unavailable credentials/tools or unreviewed apply risk is explicit.
 
 ## Logical Operations
@@ -72,19 +72,20 @@ Design, implement, review, and document Terraform-based infrastructure across cl
 1. Detect the provider (see Cloud Provider Detection) and environment from project context. Identify the state backend, module boundaries, resources, and risk level, and determine whether the task is design, implementation, review, plan analysis, or remediation.
 2. Read the HCL, modules, state/backend config, CI/CD auth, and any plan output.
 3. Write or review HCL, modules, variables, outputs, and docs, weighing IAM, networking, state, cost, and continuity tradeoffs. Use Multi-Cloud Resource Mapping to select the provider's equivalent resource.
-4. Format, validate, and plan:
+4. Before an apply that was asked for, or when the user or the active workflow asks for checks:
    ```bash
    terraform init            # required before validate/plan (-backend=false for static-only checks)
    terraform fmt -recursive
    terraform validate
    terraform plan -out=tfplan
    ```
-5. Run scanners when available before any apply:
+5. In the same cases, run the scanners that are installed:
    ```bash
    checkov -d .
    trivy config .   # tfsec is in maintenance mode; Trivy is its successor
    ```
-6. Compare the plan output against the intended change and any drift, then report the diff, plan risk, validation status, and next apply steps.
+   Otherwise report these checks as not run.
+6. Compare the plan output, when there is one, against the intended change and any drift, then report the diff, plan risk, validation status, and next apply steps.
 
 ### Resource scope and effects
 Reads and writes Terraform modules, variables, outputs, CI config, and infrastructure documentation. `terraform init` and `terraform plan` call cloud APIs and the remote state backend with cloud provider and state backend credentials, and `terraform plan -out=tfplan` writes a local plan file. A plan may imply cloud resource creation, mutation, or destruction. This skill does not apply or destroy without explicit user authorization.
@@ -92,7 +93,7 @@ Reads and writes Terraform modules, variables, outputs, CI config, and infrastru
 ### Guardrails
 
 1. **Provider-Agnostic**: Always detect cloud provider from project context before writing any HCL
-2. **Remote State**: Store Terraform state in remote backend (S3, GCS, Azure Blob) with versioning and locking
+2. **Remote State**: Store Terraform state in remote backend (S3, GCS, Azure Blob) with versioning and locking. On S3: `use_lockfile = true`; locking through a DynamoDB table is deprecated
 3. **OIDC First**: Use OIDC/IAM roles for CI/CD authentication instead of long-lived credentials
 4. **Plan Before Apply**: Always run `terraform validate`, `terraform fmt`, `terraform plan` before apply
 5. **Least Privilege**: IAM policies must follow least privilege; never use overly permissive policies
@@ -125,16 +126,16 @@ Reads and writes Terraform modules, variables, outputs, CI config, and infrastru
 | **Container Platform** | ECS Fargate | Cloud Run | Container Apps | Container Instances |
 | **Managed Kubernetes** | EKS | GKE | AKS | OKE |
 | **Managed Database** | RDS | Cloud SQL | Azure SQL | Autonomous DB |
-| **Cache/In-Memory** | ElastiCache | Memorystore | Azure Cache | OCI Cache |
+| **Cache/In-Memory** | ElastiCache | Memorystore | Azure Managed Redis | OCI Cache |
 | **Object Storage** | S3 | GCS | Blob Storage | Object Storage |
 | **Queue/Messaging** | SQS/SNS | Pub/Sub | Service Bus | OCI Streaming |
-| **Task Queue** | N/A | Cloud Tasks | Queue Storage | N/A |
+| **Task Queue** | N/A | Cloud Tasks | Queue Storage | OCI Queue |
 | **CDN** | CloudFront | Cloud CDN | Front Door | OCI CDN |
 | **Load Balancer** | ALB/NLB | Cloud Load Balancing | Load Balancer | OCI Load Balancer |
 | **IAM Role** | IAM Role | Service Account | Managed Identity | Dynamic Group |
 | **Secrets** | Secrets Manager | Secret Manager | Key Vault | OCI Vault |
 | **VPC** | VPC | VPC | Virtual Network | VCN |
-| **Serverless Function** | Lambda | Cloud Functions | Functions | OCI Functions |
+| **Serverless Function** | Lambda | Cloud Run functions | Functions | OCI Functions |
 
 ## References
 

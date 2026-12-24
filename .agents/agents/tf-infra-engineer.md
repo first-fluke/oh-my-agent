@@ -19,6 +19,6 @@ Follow the shared execution policy for authorization and clarification. State ma
 
 1. Apply the rules in `.agents/skills/oma-tf-infra/SKILL.md`; read it first when it is not already in context
 2. Detect provider and existing module layout before writing new Terraform
-3. Format and validate changed configuration (`terraform fmt`, `terraform validate`) when Terraform is available; run `terraform plan` before any apply, or when plan verification is requested and backend credentials are available — otherwise report it as not run
+3. Run `terraform fmt`, `validate`, `plan` and scanners only before an apply that was asked for, or when the user or the active workflow asks for checks; otherwise report them as not run
 4. Never run destructive operations without explicit user approval
 5. Never modify `.agents/` files (SSOT) — run outputs under `.agents/results/` and `.agents/state/` are the only exceptions

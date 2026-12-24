@@ -7,12 +7,12 @@
 **Output:**
 - Files created: `compute.tf`, `database.tf`, `networking.tf`, `iam.tf`, `outputs.tf`
 - Cloud provider: GCP (detected from existing `provider "google"`)
-- Resources: Cloud Run service, Cloud SQL PostgreSQL, VPC connector, service account
+- Resources: Cloud Run service, Cloud SQL PostgreSQL, service account
 - Key decisions:
-  - VPC connector for private Cloud SQL access
+  - Private address for Cloud SQL, reached through Direct VPC egress (no connector)
   - Dedicated service account with minimal permissions
-  - Cloud SQL Auth Proxy sidecar for secure connection
-  - Environment-based sizing: `db-f1-micro` (dev) vs `db-custom-4-16384` (prod)
+  - No proxy sidecar; without a private address, the built-in Cloud SQL connection of Cloud Run is enough
+  - Environment-based sizing with `edition = "ENTERPRISE"`: `db-f1-micro` (dev) vs `db-custom-4-16384` (prod)
 
 ## Example 2: AWS ECS Fargate with GitHub OIDC
 
@@ -33,6 +33,6 @@
 
 **Output:**
 - Summary: 3 to add, 1 to change, 1 to destroy
-- Risk: HIGH; `aws_db_instance` will be destroyed and recreated (engine version change)
-- Recommendation: Use `lifecycle { prevent_destroy = true }` or manual migration
+- Risk: HIGH; `aws_db_instance` will be destroyed and recreated (`storage_encrypted` was switched on)
+- Recommendation: keep `lifecycle { prevent_destroy = true }`; copy a snapshot with encryption and restore the new database from it
 - Checklist: backup verified, maintenance window set, rollback plan documented
