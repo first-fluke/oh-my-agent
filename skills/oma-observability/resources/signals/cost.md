@@ -2,7 +2,7 @@
 
 ## 1. Scope & Boundary
 
-Cost is the 6th signal in the `oma-observability` skill. It sits alongside metrics, logs, traces, profiles, audit, and privacy in the 4 × 4 × 7 coverage matrix.
+Cost is a signal of its own, next to metrics, logs, traces, profiles, audit, and privacy.
 
 **In scope:**
 - Cost as a telemetry signal: metric surface (OpenCost Prometheus exposition), attribution rules, and unit economics
@@ -211,9 +211,8 @@ Selection guidance (OpenCost, Kubecost, CloudZero, Vantage, and others) is in `.
 | Topic | File |
 |-------|------|
 | Tenant cost chargeback and routing | `../boundaries/multi-tenant.md §Cost Attribution` |
-| Canary cost delta and A/B comparison | `../boundaries/release.md` |
+| Canary cost delta: cost per request of both `service.version`s during the rollout | `../boundaries/release.md` |
 | Cardinality guardrails and top-N cap | `../meta-observability.md` (Section C) |
 | Retention matrix (all signals) | `../meta-observability.md` (Section D) |
 | Cost dashboard RBAC | `privacy.md §11 Backend Access Control (RBAC on Observability Data)` |
 | Vendor selection (FinOps category) | `../vendor-categories.md` category (f) |
-| Coverage matrix with cost column | `../matrix.md` |

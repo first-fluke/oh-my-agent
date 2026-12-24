@@ -306,7 +306,6 @@ Tune via the Telemetry API `randomSamplingPercentage` field or by configuring a 
 
 Internal cross-references:
 - `resources/standards.md`: normative semconv stability tiers and W3C Trace Context requirements
-- `resources/matrix.md`: coverage map (mesh rows)
 - `resources/transport/sampling-recipes.md`: tail-based sampling at Collector tier
 - `resources/transport/collector-topology.md`: DaemonSet vs sidecar Collector topology
 - `resources/meta-observability.md`: cardinality guardrails and pipeline self-health

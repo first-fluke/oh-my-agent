@@ -435,7 +435,7 @@ The stack reference holds `stack.yaml` (the structured declaration and the `veri
 - Apply PII redaction and sampling-aware baggage controls at collection; check retention, erasure, and audit requirements for the target system
 - Deliver working configuration or explicitly labeled proposals; scaffolds and unverified checks do not count as completed setup
 
-The coverage matrix has four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, cross-application, SLO, release), and seven signals (metrics, logs, traces, profiles, cost, audit, privacy).
+The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, cross-application, SLO, release), and seven signals (metrics, logs, traces, profiles, cost, audit, privacy).
 
 ---
 

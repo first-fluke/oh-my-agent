@@ -90,6 +90,9 @@ application layer; see the connection pool exhaustion pattern in `../signals/tra
 **SYN cookie activation.** Non-zero `ListenOverflows` / `ListenDrops` in normal traffic means the accept
 backlog (`somaxconn`, `tcp_max_syn_backlog`) is too low. Rising `SyncookiesSent` confirms the SYN queue overflowed.
 
+**Joining a flow to a trace.** TCP carries no trace context. Log the socket 5-tuple next to the `trace_id`, at L7 or in
+the mesh, and join on it.
+
 **TIME_WAIT accumulation.** Short-lived HTTP/1.1 connections exhaust ephemeral ports. Remediation:
 `SO_REUSEADDR`, wider `ip_local_port_range`, or HTTP/2 multiplexing.
 
@@ -266,7 +269,6 @@ Before enabling QUIC in production, assert in staging that client spans carry
 - OTel `host_metrics` receiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/hostmetricsreceiver>
 - Prometheus node_exporter: <https://github.com/prometheus/node_exporter>
 - Semconv stability tiers and OSI boundary decisions: `../standards.md`
-- Coverage matrix (L4 rows): `../matrix.md`
 - IP-address handling rules: `../signals/privacy.md`
 - Profiling: `../signals/profiles.md`
 - OS-level logs: `../signals/logs.md`

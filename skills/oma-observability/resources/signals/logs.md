@@ -158,4 +158,4 @@ Cross-ref `../meta-observability.md` (Section D: Retention Matrix) for unified p
 2. `journald` receiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/journaldreceiver>
 3. CNCF Fluentd migration guide: <https://www.cncf.io/blog/2025/10/01/fluentd-to-fluent-bit-a-migration-guide/>
 4. Fluent Bit docs: <https://docs.fluentbit.io>
-5. `../standards.md` · `../matrix.md` · `../incident-forensics.md` · `../meta-observability.md` · `../transport/sampling-recipes.md` · `../vendor-categories.md`
+5. `../standards.md` · `../incident-forensics.md` · `../meta-observability.md` · `../transport/sampling-recipes.md` · `../vendor-categories.md`

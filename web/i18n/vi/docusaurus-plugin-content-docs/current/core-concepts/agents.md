@@ -434,7 +434,7 @@ Tham chiếu stack chứa `stack.yaml` (khai báo có cấu trúc và contract `
 - Áp dụng che PII và kiểm soát baggage nhận biết sampling tại điểm thu thập; kiểm tra các yêu cầu về lưu giữ, xóa và audit cho hệ thống đích
 - Bàn giao cấu hình hoạt động được hoặc các đề xuất được gắn nhãn rõ ràng; scaffold và các kiểm tra chưa xác minh không được tính là thiết lập hoàn tất
 
-Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (multi-tenant, cross-application, SLO, release) và bảy tín hiệu (metrics, logs, traces, profiles, cost, audit, privacy).
+Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới (multi-tenant, cross-application, SLO, release) và bảy tín hiệu (metrics, logs, traces, profiles, cost, audit, privacy).
 
 ---
 

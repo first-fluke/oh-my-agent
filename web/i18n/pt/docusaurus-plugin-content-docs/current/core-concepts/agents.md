@@ -434,7 +434,7 @@ A referência de stack contém `stack.yaml` (a declaração estruturada e o cont
 - Aplicar a redação de PII e os controles de baggage cientes de sampling na coleta; verificar os requisitos de retenção, apagamento e auditoria do sistema de destino
 - Entregar configuração funcional ou propostas rotuladas explicitamente; scaffolds e verificações não confirmadas não contam como configuração concluída
 
-A matriz de cobertura tem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tenant, cross-application, SLO, release) e sete sinais (metrics, logs, traces, profiles, cost, audit, privacy).
+Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tenant, cross-application, SLO, release) e sete sinais (metrics, logs, traces, profiles, cost, audit, privacy).
 
 ---
 

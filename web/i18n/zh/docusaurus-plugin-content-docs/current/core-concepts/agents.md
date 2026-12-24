@@ -434,7 +434,7 @@ flowchart TD
 - 在采集时应用 PII 脱敏和采样感知的 baggage 控制；检查目标系统的保留、删除和审计要求
 - 交付可用的配置或明确标注的提案；脚手架和未经验证的检查不算完成搭建
 
-覆盖矩阵包含四个层（L3、L4、mesh、L7）、四个边界（multi-tenant、cross-application、SLO、release）和七种信号（metrics、logs、traces、profiles、cost、audit、privacy）。
+这些指南涵盖四个层（L3、L4、mesh、L7）、四个边界（multi-tenant、cross-application、SLO、release）和七种信号（metrics、logs、traces、profiles、cost、audit、privacy）。
 
 ---
 
