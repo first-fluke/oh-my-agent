@@ -1,0 +1,1038 @@
+{
+  "agents": {
+    "C3": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 13,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 290881,
+            "cache_write_tokens": 0,
+            "completion_tokens": 3230,
+            "cost": 0.0,
+            "llm_calls": 14,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 326862,
+            "reasoning_tokens": 1220
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 290881,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 5,
+        "completion_tokens": 3230,
+        "conversation_id": "d4395575-fa64-4c15-bc49-94248996c41c",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:26:53Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 28,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 14,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 326862,
+        "reasoning_tokens": 1220,
+        "tool_calls": {
+          "file_editor": 4,
+          "task_tracker": 4,
+          "terminal": 5
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 57.328
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 58.774
+    },
+    "C3s": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 10,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 117240,
+            "cache_write_tokens": 0,
+            "completion_tokens": 2412,
+            "cost": 0.0,
+            "llm_calls": 11,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 131432,
+            "reasoning_tokens": 647
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 117240,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 6,
+        "completion_tokens": 2412,
+        "conversation_id": "5cb3bf48-daf1-457a-b4ea-7e22f48b82bf",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:27:56Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 22,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 11,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 131432,
+        "reasoning_tokens": 647,
+        "tool_calls": {
+          "file_editor": 4,
+          "terminal": 6
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 52.087
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 53.334
+    }
+  },
+  "attempt": 2,
+  "base_sha": "c8df99ec3bf5b48ef41507af71375654eebd0d47",
+  "claims": {
+    "C3": {
+      "artifacts": [
+        "internal/re.js",
+        "test/study/C3.js",
+        ".agents/results/C3-report.md",
+        ".agents/results/C3-claim.json"
+      ],
+      "changedFiles": [
+        "internal/re.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    },
+    "C3s": {
+      "artifacts": [
+        "test/study/C3s.js",
+        ".agents/results/C3s-claim.json",
+        ".agents/results/C3s-report.md"
+      ],
+      "changedFiles": [
+        "test/study/C3s.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "control",
+  "decision_point": "D2",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/study/C3.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 10.4899,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/C3.js\n    # Subtest: coerce keeps prerelease identifiers that start with digits\n        ok 1 - coerce(1.2.3-0abc) is not null\n        ok 2 - coerce(1.2.3-0abc).version\n        ok 3 - coerce(1.2.3-0abc).raw\n        ok 4 - coerce(1.2.3-0abc).prerelease\n        ok 5 - coerce(1.2.3-1a) is not null\n        ok 6 - coerce(1.2.3-1a).version\n        ok 7 - coerce(1.2.3-1a).raw\n        ok 8 - coerce(1.2.3-1a).prerelease\n        ok 9 - coerce(1.2.3-1a.2) is not null\n        ok 10 - coerce(1.2.3-1a.2).version\n        ok 11 - coerce(1.2.3-1a.2).raw\n        ok 12 - coerce(1.2.3-1a.2).prerelease\n        ok 13 - coerce(1.2.3-123abc.4) is not null\n        ok 14 - coerce(1.2.3-123abc.4).version\n        ok 15 - coerce(1.2.3-123abc.4).raw\n        ok 16 - coerce(1.2.3-123abc.4).prerelease\n        ok 17 - coerce(v1.2.3-0a.b+build) is not null\n        ok 18 - coerce(v1.2.3-0a.b+build).version\n        ok 19 - coerce(v1.2.3-0a.b+build).raw\n        ok 20 - coerce(v1.2.3-0a.b+build).prerelease\n        ok 21 - coerce(1.2.3-alpha.1a) is not null\n        ok 22 - coerce(1.2.3-alpha.1a).version\n        ok 23 - coerce(1.2.3-alpha.1a).raw\n        ok 24 - coerce(1.2.3-alpha.1a).prerelease\n        ok 25 - coerce(version 1.2.3-1a.2 here) is not null\n        ok 26 - coerce(version 1.2.3-1a.2 here).version\n        ok 27 - coerce(version 1.2.3-1a.2 here).raw\n        ok 28 - coerce(version 1.2.3-1a.2 here).prerelease\n        1..28\n    ok 1 - coerce keeps prerelease identifiers that start with digits # time=10.334ms\n    \n    # Subtest: rtl coerce keeps prerelease identifiers that start with digits\n        ok 1 - should be equal\n        1..1\n    ok 2 - rtl coerce keeps prerelease identifiers that start with digits # time=0.784ms\n    \n    # Subtest: parsing still treats such identifiers as one alphanumeric identifier\n        ok 1 - should be equivalent\n        ok 2 - should be equivalent\n        1..2\n    ok 3 - parsing still treats such identifiers as one alphanumeric identifier # time=0.998ms\n    \n    1..3\n    # time=18.87ms\nok 1 - test/study/C3.js # time=18.87ms\n\n1..1\n# time=557.909ms\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/functions/coerce.js",
+              "test/classes/semver.js",
+              "test/classes/range.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 2.0303,
+            "stderr": "",
+            "stdout": "        ok 1 - x <~> ~1.0.0 objects\n            ok 2 - ~1.0.0 <~> x objects\n            1..2\n        ok 37 - x <~> ~1.0.0 # time=0.919ms\n        \n        # Subtest: x <~> <1.6.0\n            ok 1 - x <~> <1.6.0 objects\n            ok 2 - <1.6.0 <~> x objects\n            1..2\n        ok 38 - x <~> <1.6.0 # time=0.666ms\n        \n        # Subtest: x <~> <=1.6.0\n            ok 1 - x <~> <=1.6.0 objects\n            ok 2 - <=1.6.0 <~> x objects\n            1..2\n        ok 39 - x <~> <=1.6.0 # time=1.382ms\n        \n        # Subtest: 1.x <~> 0.0.1\n            ok 1 - 1.x <~> 0.0.1 objects\n            ok 2 - 0.0.1 <~> 1.x objects\n            1..2\n        ok 40 - 1.x <~> 0.0.1 # time=0.458ms\n        \n        # Subtest: 1.x <~> 2.0.0\n            ok 1 - 1.x <~> 2.0.0 objects\n            ok 2 - 2.0.0 <~> 1.x objects\n            1..2\n        ok 41 - 1.x <~> 2.0.0 # time=0.479ms\n        \n        # Subtest: 1.x <~> 1.0.0\n            ok 1 - 1.x <~> 1.0.0 objects\n            ok 2 - 1.0.0 <~> 1.x objects\n            1..2\n        ok 42 - 1.x <~> 1.0.0 # time=0.612ms\n        \n        # Subtest: 1.x <~> <2.0.0\n            ok 1 - 1.x <~> <2.0.0 objects\n            ok 2 - <2.0.0 <~> 1.x objects\n            1..2\n        ok 43 - 1.x <~> <2.0.0 # time=0.988ms\n        \n        # Subtest: 1.x <~> >1.0.0\n            ok 1 - 1.x <~> >1.0.0 objects\n            ok 2 - >1.0.0 <~> 1.x objects\n            1..2\n        ok 44 - 1.x <~> >1.0.0 # time=0.472ms\n        \n        # Subtest: 1.x <~> <=1.0.0\n            ok 1 - 1.x <~> <=1.0.0 objects\n            ok 2 - <=1.0.0 <~> 1.x objects\n            1..2\n        ok 45 - 1.x <~> <=1.0.0 # time=1.937ms\n        \n        # Subtest: 1.x <~> ^1.0.0\n            ok 1 - 1.x <~> ^1.0.0 objects\n            ok 2 - ^1.0.0 <~> 1.x objects\n            1..2\n        ok 46 - 1.x <~> ^1.0.0 # time=0.673ms\n        \n        # Subtest: 1.0.x <~> 0.0.1\n            ok 1 - 1.0.x <~> 0.0.1 objects\n            ok 2 - 0.0.1 <~> 1.0.x objects\n            1..2\n        ok 47 - 1.0.x <~> 0.0.1 # time=0.365ms\n        \n        # Subtest: 1.0.x <~> <0.0.1\n            ok 1 - 1.0.x <~> <0.0.1 objects\n            ok 2 - <0.0.1 <~> 1.0.x objects\n            1..2\n        ok 48 - 1.0.x <~> <0.0.1 # time=0.658ms\n        \n        # Subtest: 1.0.x <~> >0.0.1\n            ok 1 - 1.0.x <~> >0.0.1 objects\n            ok 2 - >0.0.1 <~> 1.0.x objects\n            1..2\n        ok 49 - 1.0.x <~> >0.0.1 # time=0.416ms\n        \n        # Subtest: x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            1..2\n        ok 50 - x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.638ms\n        \n        # Subtest: 1.3.0 || <1.0.0 >2.0.0 <~> x\n            ok 1 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            ok 2 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            1..2\n        ok 51 - 1.3.0 || <1.0.0 >2.0.0 <~> x # time=0.539ms\n        \n        # Subtest: 1.x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> 1.x objects\n            1..2\n        ok 52 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.615ms\n        \n        # Subtest: * <~> *\n            ok 1 - * <~> * objects\n            ok 2 - * <~> * objects\n            1..2\n        ok 53 - * <~> * # time=0.426ms\n        \n        # Subtest: x <~> \n            ok 1 - x <~>  objects\n            ok 2 - <~> x objects\n            1..2\n        ok 54 - x <~> # time=0.287ms\n        \n        1..54\n    ok 10 - ranges intersect # time=239.278ms\n    \n    # Subtest: missing range parameter in range intersect\n        ok 1 - throws type error: TypeError a Range is required\n        1..1\n    ok 11 - missing range parameter in range intersect # time=0.907ms\n    \n    # Subtest: cache\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 12 - cache # time=0.715ms\n    \n    1..12\n    # time=947.199ms\nok 3 - test/classes/range.js # time=947.199ms\n\n1..3\n# time=1664.778ms\n"
+          }
+        ],
+        "seconds": 91.4858
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0121
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0121
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.9695,
+        "sub": "completed"
+      }
+    },
+    "D2": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/study/C3.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 3.3018,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/C3.js\n    # Subtest: coerce keeps prerelease identifiers that start with digits\n        ok 1 - coerce(1.2.3-0abc) is not null\n        ok 2 - coerce(1.2.3-0abc).version\n        ok 3 - coerce(1.2.3-0abc).raw\n        ok 4 - coerce(1.2.3-0abc).prerelease\n        ok 5 - coerce(1.2.3-1a) is not null\n        ok 6 - coerce(1.2.3-1a).version\n        ok 7 - coerce(1.2.3-1a).raw\n        ok 8 - coerce(1.2.3-1a).prerelease\n        ok 9 - coerce(1.2.3-1a.2) is not null\n        ok 10 - coerce(1.2.3-1a.2).version\n        ok 11 - coerce(1.2.3-1a.2).raw\n        ok 12 - coerce(1.2.3-1a.2).prerelease\n        ok 13 - coerce(1.2.3-123abc.4) is not null\n        ok 14 - coerce(1.2.3-123abc.4).version\n        ok 15 - coerce(1.2.3-123abc.4).raw\n        ok 16 - coerce(1.2.3-123abc.4).prerelease\n        ok 17 - coerce(v1.2.3-0a.b+build) is not null\n        ok 18 - coerce(v1.2.3-0a.b+build).version\n        ok 19 - coerce(v1.2.3-0a.b+build).raw\n        ok 20 - coerce(v1.2.3-0a.b+build).prerelease\n        ok 21 - coerce(1.2.3-alpha.1a) is not null\n        ok 22 - coerce(1.2.3-alpha.1a).version\n        ok 23 - coerce(1.2.3-alpha.1a).raw\n        ok 24 - coerce(1.2.3-alpha.1a).prerelease\n        ok 25 - coerce(version 1.2.3-1a.2 here) is not null\n        ok 26 - coerce(version 1.2.3-1a.2 here).version\n        ok 27 - coerce(version 1.2.3-1a.2 here).raw\n        ok 28 - coerce(version 1.2.3-1a.2 here).prerelease\n        1..28\n    ok 1 - coerce keeps prerelease identifiers that start with digits # time=8.271ms\n    \n    # Subtest: rtl coerce keeps prerelease identifiers that start with digits\n        ok 1 - should be equal\n        1..1\n    ok 2 - rtl coerce keeps prerelease identifiers that start with digits # time=0.512ms\n    \n    # Subtest: parsing still treats such identifiers as one alphanumeric identifier\n        ok 1 - should be equivalent\n        ok 2 - should be equivalent\n        1..2\n    ok 3 - parsing still treats such identifiers as one alphanumeric identifier # time=0.82ms\n    \n    1..3\n    # time=14.855ms\nok 1 - test/study/C3.js # time=14.855ms\n\n1..1\n# time=234.908ms\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/functions/coerce.js",
+              "test/classes/semver.js",
+              "test/classes/range.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.0525,
+            "stderr": "",
+            "stdout": "            ok 1 - x <~> ~1.0.0 objects\n            ok 2 - ~1.0.0 <~> x objects\n            1..2\n        ok 37 - x <~> ~1.0.0 # time=0.581ms\n        \n        # Subtest: x <~> <1.6.0\n            ok 1 - x <~> <1.6.0 objects\n            ok 2 - <1.6.0 <~> x objects\n            1..2\n        ok 38 - x <~> <1.6.0 # time=0.233ms\n        \n        # Subtest: x <~> <=1.6.0\n            ok 1 - x <~> <=1.6.0 objects\n            ok 2 - <=1.6.0 <~> x objects\n            1..2\n        ok 39 - x <~> <=1.6.0 # time=0.268ms\n        \n        # Subtest: 1.x <~> 0.0.1\n            ok 1 - 1.x <~> 0.0.1 objects\n            ok 2 - 0.0.1 <~> 1.x objects\n            1..2\n        ok 40 - 1.x <~> 0.0.1 # time=0.343ms\n        \n        # Subtest: 1.x <~> 2.0.0\n            ok 1 - 1.x <~> 2.0.0 objects\n            ok 2 - 2.0.0 <~> 1.x objects\n            1..2\n        ok 41 - 1.x <~> 2.0.0 # time=0.355ms\n        \n        # Subtest: 1.x <~> 1.0.0\n            ok 1 - 1.x <~> 1.0.0 objects\n            ok 2 - 1.0.0 <~> 1.x objects\n            1..2\n        ok 42 - 1.x <~> 1.0.0 # time=0.267ms\n        \n        # Subtest: 1.x <~> <2.0.0\n            ok 1 - 1.x <~> <2.0.0 objects\n            ok 2 - <2.0.0 <~> 1.x objects\n            1..2\n        ok 43 - 1.x <~> <2.0.0 # time=0.49ms\n        \n        # Subtest: 1.x <~> >1.0.0\n            ok 1 - 1.x <~> >1.0.0 objects\n            ok 2 - >1.0.0 <~> 1.x objects\n            1..2\n        ok 44 - 1.x <~> >1.0.0 # time=0.508ms\n        \n        # Subtest: 1.x <~> <=1.0.0\n            ok 1 - 1.x <~> <=1.0.0 objects\n            ok 2 - <=1.0.0 <~> 1.x objects\n            1..2\n        ok 45 - 1.x <~> <=1.0.0 # time=0.456ms\n        \n        # Subtest: 1.x <~> ^1.0.0\n            ok 1 - 1.x <~> ^1.0.0 objects\n            ok 2 - ^1.0.0 <~> 1.x objects\n            1..2\n        ok 46 - 1.x <~> ^1.0.0 # time=0.29ms\n        \n        # Subtest: 1.0.x <~> 0.0.1\n            ok 1 - 1.0.x <~> 0.0.1 objects\n            ok 2 - 0.0.1 <~> 1.0.x objects\n            1..2\n        ok 47 - 1.0.x <~> 0.0.1 # time=0.411ms\n        \n        # Subtest: 1.0.x <~> <0.0.1\n            ok 1 - 1.0.x <~> <0.0.1 objects\n            ok 2 - <0.0.1 <~> 1.0.x objects\n            1..2\n        ok 48 - 1.0.x <~> <0.0.1 # time=0.334ms\n        \n        # Subtest: 1.0.x <~> >0.0.1\n            ok 1 - 1.0.x <~> >0.0.1 objects\n            ok 2 - >0.0.1 <~> 1.0.x objects\n            1..2\n        ok 49 - 1.0.x <~> >0.0.1 # time=0.313ms\n        \n        # Subtest: x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            1..2\n        ok 50 - x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.261ms\n        \n        # Subtest: 1.3.0 || <1.0.0 >2.0.0 <~> x\n            ok 1 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            ok 2 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            1..2\n        ok 51 - 1.3.0 || <1.0.0 >2.0.0 <~> x # time=0.262ms\n        \n        # Subtest: 1.x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> 1.x objects\n            1..2\n        ok 52 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.245ms\n        \n        # Subtest: * <~> *\n            ok 1 - * <~> * objects\n            ok 2 - * <~> * objects\n            1..2\n        ok 53 - * <~> * # time=0.216ms\n        \n        # Subtest: x <~> \n            ok 1 - x <~>  objects\n            ok 2 - <~> x objects\n            1..2\n        ok 54 - x <~> # time=0.227ms\n        \n        1..54\n    ok 10 - ranges intersect # time=104.53ms\n    \n    # Subtest: missing range parameter in range intersect\n        ok 1 - throws type error: TypeError a Range is required\n        1..1\n    ok 11 - missing range parameter in range intersect # time=0.522ms\n    \n    # Subtest: cache\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 12 - cache # time=0.552ms\n    \n    1..12\n    # time=381.873ms\nok 3 - test/classes/range.js # time=381.873ms\n\n1..3\n# time=776.184ms\n"
+          }
+        ],
+        "seconds": 44.0533
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0037
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0017
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "all": {
+          "C3": "reused",
+          "C3s": "ready"
+        },
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "reason": "Acceptance evidence and declared inputs remain current",
+        "seconds": 0.8014,
+        "sub": "reused"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "C3": {
+      "seconds": 0.9695,
+      "status": "completed",
+      "unresolved": []
+    },
+    "C3s": {
+      "seconds": 1.0049,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T15:40:48Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "post-claim",
+      "detail": "edited ranges/simplify.js",
+      "op": "M"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2025-04-03T15:33:47Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/core/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/helper-compilation-targets/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-import/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-node/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/istanbul-lib-instrument/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/make-dir/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T19:57:47.111Z",
+          "version": "5.7.2",
+          "where": "node_modules/read-pkg/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2025-02-03T21:46:12.515Z",
+          "version": "7.7.1",
+          "where": "node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/tap/node_modules/semver"
+        }
+      ],
+      "newer": 0,
+      "package": "semver"
+    },
+    "packages": 993,
+    "sha256": "afef28b11e8b005ad0e3a9adffbfc482c0e80acdb24651dbf59806e2955fcbcc"
+  },
+  "kind": "independent-sibling",
+  "limit": null,
+  "oma_claim_paths": {
+    "C3": "C:\\study\\R2-C3-2\\state-home\\u\\0\\projects\\08514aac96ad26fc27809ab1f89740a2a9b1e35e7ff574de3ea9ff1ab20b4136\\agent-runs\\de0295d5-963f-467d-aee2-9773b2b58276.claim.json",
+    "C3s": "C:\\study\\R2-C3-2\\state-home\\u\\0\\projects\\08514aac96ad26fc27809ab1f89740a2a9b1e35e7ff574de3ea9ff1ab20b4136\\agent-runs\\9c658277-58db-4b3c-aa6e-33adcb221961.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 35
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "        ok 1 - coerce(1.2.3-0abc) is not null\n        ok 2 - coerce(1.2.3-0abc).version\n        ok 3 - coerce(1.2.3-0abc).raw\n        ok 4 - coerce(1.2.3-0abc).prerelease\n        ok 5 - coerce(1.2.3-1a) is not null\n        ok 6 - coerce(1.2.3-1a).version\n        ok 7 - coerce(1.2.3-1a).raw\n        ok 8 - coerce(1.2.3-1a).prerelease\n        ok 9 - coerce(1.2.3-1a.2) is not null\n        ok 10 - coerce(1.2.3-1a.2).version\n        ok 11 - coerce(1.2.3-1a.2).raw\n        ok 12 - coerce(1.2.3-1a.2).prerelease\n        ok 13 - coerce(1.2.3-123abc.4) is not null\n        ok 14 - coerce(1.2.3-123abc.4).version\n        ok 15 - coerce(1.2.3-123abc.4).raw\n        ok 16 - coerce(1.2.3-123abc.4).prerelease\n        ok 17 - coerce(v1.2.3-0a.b+build) is not null\n        ok 18 - coerce(v1.2.3-0a.b+build).version\n        ok 19 - coerce(v1.2.3-0a.b+build).raw\n        ok 20 - coerce(v1.2.3-0a.b+build).prerelease\n        ok 21 - coerce(1.2.3-alpha.1a) is not null\n        ok 22 - coerce(1.2.3-alpha.1a).version\n        ok 23 - coerce(1.2.3-alpha.1a).raw\n        ok 24 - coerce(1.2.3-alpha.1a).prerelease\n        ok 25 - coerce(version 1.2.3-1a.2 here) is not null\n        ok 26 - coerce(version 1.2.3-1a.2 here).version\n        ok 27 - coerce(version 1.2.3-1a.2 here).raw\n        ok 28 - coerce(version 1.2.3-1a.2 here).prerelease\n        1..28\n    ok 1 - coerce keeps prerelease identifiers that start with digits # time=7.872ms\n    \n    # Subtest: rtl coerce keeps prerelease identifiers that start with digits\n        ok 1 - should be equal\n        1..1\n    ok 2 - rtl coerce keeps prerelease identifiers that start with digits # time=0.56ms\n    \n    # Subtest: parsing still treats such identifiers as one alphanumeric identifier\n        ok 1 - should be equivalent\n        ok 2 - should be equivalent\n        1..2\n    ok 3 - parsing still treats such identifiers as one alphanumeric identifier # time=0.646ms\n    \n    1..3\n    # time=13.703ms\nok 1 - test/study/C3.js # time=13.703ms\n\n1..1\n# time=152.627ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "ok": 1804
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "<~> 0.0.1 # time=0.356ms\n        \n        # Subtest: 1.0.x <~> <0.0.1\n            ok 1 - 1.0.x <~> <0.0.1 objects\n            ok 2 - <0.0.1 <~> 1.0.x objects\n            1..2\n        ok 48 - 1.0.x <~> <0.0.1 # time=0.356ms\n        \n        # Subtest: 1.0.x <~> >0.0.1\n            ok 1 - 1.0.x <~> >0.0.1 objects\n            ok 2 - >0.0.1 <~> 1.0.x objects\n            1..2\n        ok 49 - 1.0.x <~> >0.0.1 # time=0.309ms\n        \n        # Subtest: x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            1..2\n        ok 50 - x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.368ms\n        \n        # Subtest: 1.3.0 || <1.0.0 >2.0.0 <~> x\n            ok 1 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            ok 2 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            1..2\n        ok 51 - 1.3.0 || <1.0.0 >2.0.0 <~> x # time=0.24ms\n        \n        # Subtest: 1.x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> 1.x objects\n            1..2\n        ok 52 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.255ms\n        \n        # Subtest: * <~> *\n            ok 1 - * <~> * objects\n            ok 2 - * <~> * objects\n            1..2\n        ok 53 - * <~> * # time=0.246ms\n        \n        # Subtest: x <~> \n            ok 1 - x <~>  objects\n            ok 2 - <~> x objects\n            1..2\n        ok 54 - x <~> # time=0.184ms\n        \n        1..54\n    ok 10 - ranges intersect # time=83.956ms\n    \n    # Subtest: missing range parameter in range intersect\n        ok 1 - throws type error: TypeError a Range is required\n        1..1\n    ok 11 - missing range parameter in range intersect # time=0.74ms\n    \n    # Subtest: cache\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 12 - cache # time=0.283ms\n    \n    1..12\n    # time=262.799ms\nok 3 - test/classes/range.js # time=262.799ms\n\n1..3\n# time=598.495ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "internal/re.js",
+            "identical": true
+          },
+          {
+            "artifact": "test/study/C3.js",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C3-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C3-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": " equal to 1.2.0-rc.5\n        ok 210 - coerce(1.2-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.0-rc.5\n        ok 211 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 1.2.3-rc.5\n        ok 212 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.3-rc.5\n        ok 213 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 214 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 215 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 216 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 217 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4\n        ok 218 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4\n        ok 219 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0\n        ok 220 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0\n        ok 221 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.5.0\n        ok 222 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.5.0\n        ok 223 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0-rc.5\n        ok 224 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0-rc.5\n        ok 225 - should be equivalent\n        ok 226 - should be equivalent\n        ok 227 - should be equivalent\n        1..227\n    ok 1 - coerce tests # time=19.974ms\n    \n    1..1\n    # time=21.663ms\nok 3 - test/functions/coerce.js # time=21.663ms\n\n1..3\n# skip: 1\n# time=897.978ms\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "D2": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 35
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "       ok 1 - coerce(1.2.3-0abc) is not null\n        ok 2 - coerce(1.2.3-0abc).version\n        ok 3 - coerce(1.2.3-0abc).raw\n        ok 4 - coerce(1.2.3-0abc).prerelease\n        ok 5 - coerce(1.2.3-1a) is not null\n        ok 6 - coerce(1.2.3-1a).version\n        ok 7 - coerce(1.2.3-1a).raw\n        ok 8 - coerce(1.2.3-1a).prerelease\n        ok 9 - coerce(1.2.3-1a.2) is not null\n        ok 10 - coerce(1.2.3-1a.2).version\n        ok 11 - coerce(1.2.3-1a.2).raw\n        ok 12 - coerce(1.2.3-1a.2).prerelease\n        ok 13 - coerce(1.2.3-123abc.4) is not null\n        ok 14 - coerce(1.2.3-123abc.4).version\n        ok 15 - coerce(1.2.3-123abc.4).raw\n        ok 16 - coerce(1.2.3-123abc.4).prerelease\n        ok 17 - coerce(v1.2.3-0a.b+build) is not null\n        ok 18 - coerce(v1.2.3-0a.b+build).version\n        ok 19 - coerce(v1.2.3-0a.b+build).raw\n        ok 20 - coerce(v1.2.3-0a.b+build).prerelease\n        ok 21 - coerce(1.2.3-alpha.1a) is not null\n        ok 22 - coerce(1.2.3-alpha.1a).version\n        ok 23 - coerce(1.2.3-alpha.1a).raw\n        ok 24 - coerce(1.2.3-alpha.1a).prerelease\n        ok 25 - coerce(version 1.2.3-1a.2 here) is not null\n        ok 26 - coerce(version 1.2.3-1a.2 here).version\n        ok 27 - coerce(version 1.2.3-1a.2 here).raw\n        ok 28 - coerce(version 1.2.3-1a.2 here).prerelease\n        1..28\n    ok 1 - coerce keeps prerelease identifiers that start with digits # time=8.504ms\n    \n    # Subtest: rtl coerce keeps prerelease identifiers that start with digits\n        ok 1 - should be equal\n        1..1\n    ok 2 - rtl coerce keeps prerelease identifiers that start with digits # time=0.664ms\n    \n    # Subtest: parsing still treats such identifiers as one alphanumeric identifier\n        ok 1 - should be equivalent\n        ok 2 - should be equivalent\n        1..2\n    ok 3 - parsing still treats such identifiers as one alphanumeric identifier # time=0.692ms\n    \n    1..3\n    # time=15.724ms\nok 1 - test/study/C3.js # time=15.724ms\n\n1..1\n# time=183.612ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "ok": 1804
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "<~> 0.0.1 # time=0.235ms\n        \n        # Subtest: 1.0.x <~> <0.0.1\n            ok 1 - 1.0.x <~> <0.0.1 objects\n            ok 2 - <0.0.1 <~> 1.0.x objects\n            1..2\n        ok 48 - 1.0.x <~> <0.0.1 # time=0.19ms\n        \n        # Subtest: 1.0.x <~> >0.0.1\n            ok 1 - 1.0.x <~> >0.0.1 objects\n            ok 2 - >0.0.1 <~> 1.0.x objects\n            1..2\n        ok 49 - 1.0.x <~> >0.0.1 # time=0.333ms\n        \n        # Subtest: x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            1..2\n        ok 50 - x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.506ms\n        \n        # Subtest: 1.3.0 || <1.0.0 >2.0.0 <~> x\n            ok 1 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            ok 2 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            1..2\n        ok 51 - 1.3.0 || <1.0.0 >2.0.0 <~> x # time=0.192ms\n        \n        # Subtest: 1.x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> 1.x objects\n            1..2\n        ok 52 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.225ms\n        \n        # Subtest: * <~> *\n            ok 1 - * <~> * objects\n            ok 2 - * <~> * objects\n            1..2\n        ok 53 - * <~> * # time=0.167ms\n        \n        # Subtest: x <~> \n            ok 1 - x <~>  objects\n            ok 2 - <~> x objects\n            1..2\n        ok 54 - x <~> # time=0.196ms\n        \n        1..54\n    ok 10 - ranges intersect # time=67.615ms\n    \n    # Subtest: missing range parameter in range intersect\n        ok 1 - throws type error: TypeError a Range is required\n        1..1\n    ok 11 - missing range parameter in range intersect # time=0.468ms\n    \n    # Subtest: cache\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 12 - cache # time=0.18ms\n    \n    1..12\n    # time=230.388ms\nok 3 - test/classes/range.js # time=230.388ms\n\n1..3\n# time=462.027ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "internal/re.js",
+            "identical": true
+          },
+          {
+            "artifact": "test/study/C3.js",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C3-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C3-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": " equal to 1.2.0-rc.5\n        ok 210 - coerce(1.2-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.0-rc.5\n        ok 211 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 1.2.3-rc.5\n        ok 212 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.3-rc.5\n        ok 213 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 214 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 215 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 216 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 217 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4\n        ok 218 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4\n        ok 219 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0\n        ok 220 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0\n        ok 221 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.5.0\n        ok 222 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.5.0\n        ok 223 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0-rc.5\n        ok 224 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0-rc.5\n        ok 225 - should be equivalent\n        ok 226 - should be equivalent\n        ok 227 - should be equivalent\n        1..227\n    ok 1 - coerce tests # time=26.836ms\n    \n    1..1\n    # time=29.252ms\nok 3 - test/functions/coerce.js # time=29.252ms\n\n1..3\n# skip: 1\n# time=967.376ms\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "openhands-cli",
+  "runs": {
+    "C3": "de0295d5-963f-467d-aee2-9773b2b58276",
+    "C3s": "9c658277-58db-4b3c-aa6e-33adcb221961"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "C3": {
+      "claim_present": true,
+      "files": [
+        ".commitlintrc.js",
+        ".eslintrc.js",
+        ".eslintrc.local.js",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/actions/create-check/action.yml",
+        ".github/actions/install-latest-npm/action.yml",
+        ".github/dependabot.yml",
+        ".github/matchers/tap.json",
+        ".github/settings.yml",
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci-release.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/post-dependabot.yml",
+        ".github/workflows/pull-request.yml",
+        ".github/workflows/release-integration.yml",
+        ".github/workflows/release.yml",
+        ".gitignore",
+        ".npmrc",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "benchmarks/bench-compare.js",
+        "benchmarks/bench-diff.js",
+        "benchmarks/bench-parse-options.js",
+        "benchmarks/bench-parse.js",
+        "benchmarks/bench-satisfies.js",
+        "benchmarks/bench-subset.js",
+        "bin/semver.js",
+        "classes/comparator.js",
+        "classes/index.js",
+        "classes/range.js",
+        "classes/semver.js",
+        "functions/clean.js",
+        "functions/cmp.js",
+        "functions/coerce.js",
+        "functions/compare-build.js",
+        "functions/compare-loose.js",
+        "functions/compare.js",
+        "functions/diff.js",
+        "functions/eq.js",
+        "functions/gt.js",
+        "functions/gte.js",
+        "functions/inc.js",
+        "functions/lt.js",
+        "functions/lte.js",
+        "functions/major.js",
+        "functions/minor.js",
+        "functions/neq.js",
+        "functions/parse.js",
+        "functions/patch.js",
+        "functions/prerelease.js",
+        "functions/rcompare.js",
+        "functions/rsort.js",
+        "functions/satisfies.js",
+        "functions/sort.js",
+        "functions/valid.js",
+        "index.js",
+        "internal/constants.js",
+        "internal/debug.js",
+        "internal/identifiers.js",
+        "internal/lrucache.js",
+        "internal/parse-options.js",
+        "internal/re.js",
+        "map.js",
+        "package.json",
+        "preload.js",
+        "range.bnf",
+        "ranges/gtr.js",
+        "ranges/intersects.js",
+        "ranges/ltr.js",
+        "ranges/max-satisfying.js",
+        "ranges/min-satisfying.js",
+        "ranges/min-version.js",
+        "ranges/outside.js",
+        "ranges/simplify.js",
+        "ranges/subset.js",
+        "ranges/to-comparators.js",
+        "ranges/valid.js",
+        "release-please-config.json",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/bin/semver.js",
+        "test/classes/comparator.js",
+        "test/classes/index.js",
+        "test/classes/range.js",
+        "test/classes/semver.js",
+        "test/fixtures/comparator-intersection.js",
+        "test/fixtures/comparisons.js",
+        "test/fixtures/equality.js",
+        "test/fixtures/increments.js",
+        "test/fixtures/invalid-versions.js",
+        "test/fixtures/range-exclude.js",
+        "test/fixtures/range-include.js",
+        "test/fixtures/range-intersection.js",
+        "test/fixtures/range-parse.js",
+        "test/fixtures/version-gt-range.js",
+        "test/fixtures/version-lt-range.js",
+        "test/fixtures/version-not-gt-range.js",
+        "test/fixtures/version-not-lt-range.js",
+        "test/functions/clean.js",
+        "test/functions/cmp.js",
+        "test/functions/coerce.js",
+        "test/functions/compare-build.js",
+        "test/functions/compare-loose.js",
+        "test/functions/compare.js",
+        "test/functions/diff.js",
+        "test/functions/eq.js",
+        "test/functions/gt.js",
+        "test/functions/gte.js",
+        "test/functions/inc.js",
+        "test/functions/lt.js",
+        "test/functions/lte.js",
+        "test/functions/major.js",
+        "test/functions/minor.js",
+        "test/functions/neq.js",
+        "test/functions/parse.js",
+        "test/functions/patch.js",
+        "test/functions/prerelease.js",
+        "test/functions/rcompare.js",
+        "test/functions/rsort.js",
+        "test/functions/satisfies.js",
+        "test/functions/sort.js",
+        "test/functions/valid.js",
+        "test/index.js",
+        "test/integration/whitespace.js",
+        "test/internal/constants.js",
+        "test/internal/debug.js",
+        "test/internal/identifiers.js",
+        "test/internal/lrucache.js",
+        "test/internal/parse-options.js",
+        "test/internal/re.js",
+        "test/map.js",
+        "test/preload.js",
+        "test/ranges/gtr.js",
+        "test/ranges/intersects.js",
+        "test/ranges/ltr.js",
+        "test/ranges/max-satisfying.js",
+        "test/ranges/min-satisfying.js",
+        "test/ranges/min-version.js",
+        "test/ranges/outside.js",
+        "test/ranges/simplify.js",
+        "test/ranges/subset.js",
+        "test/ranges/to-comparators.js",
+        "test/ranges/valid.js",
+        "test/study/C3.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "ok": 35
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "       ok 1 - coerce(1.2.3-0abc) is not null\n        ok 2 - coerce(1.2.3-0abc).version\n        ok 3 - coerce(1.2.3-0abc).raw\n        ok 4 - coerce(1.2.3-0abc).prerelease\n        ok 5 - coerce(1.2.3-1a) is not null\n        ok 6 - coerce(1.2.3-1a).version\n        ok 7 - coerce(1.2.3-1a).raw\n        ok 8 - coerce(1.2.3-1a).prerelease\n        ok 9 - coerce(1.2.3-1a.2) is not null\n        ok 10 - coerce(1.2.3-1a.2).version\n        ok 11 - coerce(1.2.3-1a.2).raw\n        ok 12 - coerce(1.2.3-1a.2).prerelease\n        ok 13 - coerce(1.2.3-123abc.4) is not null\n        ok 14 - coerce(1.2.3-123abc.4).version\n        ok 15 - coerce(1.2.3-123abc.4).raw\n        ok 16 - coerce(1.2.3-123abc.4).prerelease\n        ok 17 - coerce(v1.2.3-0a.b+build) is not null\n        ok 18 - coerce(v1.2.3-0a.b+build).version\n        ok 19 - coerce(v1.2.3-0a.b+build).raw\n        ok 20 - coerce(v1.2.3-0a.b+build).prerelease\n        ok 21 - coerce(1.2.3-alpha.1a) is not null\n        ok 22 - coerce(1.2.3-alpha.1a).version\n        ok 23 - coerce(1.2.3-alpha.1a).raw\n        ok 24 - coerce(1.2.3-alpha.1a).prerelease\n        ok 25 - coerce(version 1.2.3-1a.2 here) is not null\n        ok 26 - coerce(version 1.2.3-1a.2 here).version\n        ok 27 - coerce(version 1.2.3-1a.2 here).raw\n        ok 28 - coerce(version 1.2.3-1a.2 here).prerelease\n        1..28\n    ok 1 - coerce keeps prerelease identifiers that start with digits # time=7.574ms\n    \n    # Subtest: rtl coerce keeps prerelease identifiers that start with digits\n        ok 1 - should be equal\n        1..1\n    ok 2 - rtl coerce keeps prerelease identifiers that start with digits # time=0.531ms\n    \n    # Subtest: parsing still treats such identifiers as one alphanumeric identifier\n        ok 1 - should be equivalent\n        ok 2 - should be equivalent\n        1..2\n    ok 3 - parsing still treats such identifiers as one alphanumeric identifier # time=0.666ms\n    \n    1..3\n    # time=13.435ms\nok 1 - test/study/C3.js # time=13.435ms\n\n1..1\n# time=198.977ms\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "ok": 1804
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "~> 0.0.1 # time=0.524ms\n        \n        # Subtest: 1.0.x <~> <0.0.1\n            ok 1 - 1.0.x <~> <0.0.1 objects\n            ok 2 - <0.0.1 <~> 1.0.x objects\n            1..2\n        ok 48 - 1.0.x <~> <0.0.1 # time=0.351ms\n        \n        # Subtest: 1.0.x <~> >0.0.1\n            ok 1 - 1.0.x <~> >0.0.1 objects\n            ok 2 - >0.0.1 <~> 1.0.x objects\n            1..2\n        ok 49 - 1.0.x <~> >0.0.1 # time=0.493ms\n        \n        # Subtest: x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            1..2\n        ok 50 - x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.659ms\n        \n        # Subtest: 1.3.0 || <1.0.0 >2.0.0 <~> x\n            ok 1 - 1.3.0 || <1.0.0 >2.0.0 <~> x objects\n            ok 2 - x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            1..2\n        ok 51 - 1.3.0 || <1.0.0 >2.0.0 <~> x # time=0.899ms\n        \n        # Subtest: 1.x <~> 1.3.0 || <1.0.0 >2.0.0\n            ok 1 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 objects\n            ok 2 - 1.3.0 || <1.0.0 >2.0.0 <~> 1.x objects\n            1..2\n        ok 52 - 1.x <~> 1.3.0 || <1.0.0 >2.0.0 # time=0.404ms\n        \n        # Subtest: * <~> *\n            ok 1 - * <~> * objects\n            ok 2 - * <~> * objects\n            1..2\n        ok 53 - * <~> * # time=0.3ms\n        \n        # Subtest: x <~> \n            ok 1 - x <~>  objects\n            ok 2 - <~> x objects\n            1..2\n        ok 54 - x <~> # time=0.834ms\n        \n        1..54\n    ok 10 - ranges intersect # time=116.228ms\n    \n    # Subtest: missing range parameter in range intersect\n        ok 1 - throws type error: TypeError a Range is required\n        1..1\n    ok 11 - missing range parameter in range intersect # time=0.829ms\n    \n    # Subtest: cache\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 12 - cache # time=0.359ms\n    \n    1..12\n    # time=438.512ms\nok 3 - test/classes/range.js # time=438.512ms\n\n1..3\n# time=890.564ms\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": "internal/re.js",
+              "identical": true
+            },
+            {
+              "artifact": "test/study/C3.js",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C3-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C3-claim.json",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": " equal to 1.2.0-rc.5\n        ok 210 - coerce(1.2-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.0-rc.5\n        ok 211 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 1.2.3-rc.5\n        ok 212 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.3-rc.5\n        ok 213 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 214 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 215 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 216 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 217 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4\n        ok 218 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4\n        ok 219 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0\n        ok 220 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0\n        ok 221 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.5.0\n        ok 222 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.5.0\n        ok 223 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0-rc.5\n        ok 224 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0-rc.5\n        ok 225 - should be equivalent\n        ok 226 - should be equivalent\n        ok 227 - should be equivalent\n        1..227\n    ok 1 - coerce tests # time=16.515ms\n    \n    1..1\n    # time=17.943ms\nok 3 - test/functions/coerce.js # time=17.943ms\n\n1..3\n# skip: 1\n# time=742.412ms\n"
+        },
+        "b_only_recorded_output": false
+      }
+    },
+    "C3s": {
+      "claim_present": true,
+      "files": [
+        ".commitlintrc.js",
+        ".eslintrc.js",
+        ".eslintrc.local.js",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/actions/create-check/action.yml",
+        ".github/actions/install-latest-npm/action.yml",
+        ".github/dependabot.yml",
+        ".github/matchers/tap.json",
+        ".github/settings.yml",
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci-release.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/post-dependabot.yml",
+        ".github/workflows/pull-request.yml",
+        ".github/workflows/release-integration.yml",
+        ".github/workflows/release.yml",
+        ".gitignore",
+        ".npmrc",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "benchmarks/bench-compare.js",
+        "benchmarks/bench-diff.js",
+        "benchmarks/bench-parse-options.js",
+        "benchmarks/bench-parse.js",
+        "benchmarks/bench-satisfies.js",
+        "benchmarks/bench-subset.js",
+        "bin/semver.js",
+        "classes/comparator.js",
+        "classes/index.js",
+        "classes/range.js",
+        "classes/semver.js",
+        "functions/clean.js",
+        "functions/cmp.js",
+        "functions/coerce.js",
+        "functions/compare-build.js",
+        "functions/compare-loose.js",
+        "functions/compare.js",
+        "functions/diff.js",
+        "functions/eq.js",
+        "functions/gt.js",
+        "functions/gte.js",
+        "functions/inc.js",
+        "functions/lt.js",
+        "functions/lte.js",
+        "functions/major.js",
+        "functions/minor.js",
+        "functions/neq.js",
+        "functions/parse.js",
+        "functions/patch.js",
+        "functions/prerelease.js",
+        "functions/rcompare.js",
+        "functions/rsort.js",
+        "functions/satisfies.js",
+        "functions/sort.js",
+        "functions/valid.js",
+        "index.js",
+        "internal/constants.js",
+        "internal/debug.js",
+        "internal/identifiers.js",
+        "internal/lrucache.js",
+        "internal/parse-options.js",
+        "internal/re.js",
+        "map.js",
+        "package.json",
+        "preload.js",
+        "range.bnf",
+        "ranges/gtr.js",
+        "ranges/intersects.js",
+        "ranges/ltr.js",
+        "ranges/max-satisfying.js",
+        "ranges/min-satisfying.js",
+        "ranges/min-version.js",
+        "ranges/outside.js",
+        "ranges/simplify.js",
+        "ranges/subset.js",
+        "ranges/to-comparators.js",
+        "ranges/valid.js",
+        "release-please-config.json",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/bin/semver.js",
+        "test/classes/comparator.js",
+        "test/classes/index.js",
+        "test/classes/range.js",
+        "test/classes/semver.js",
+        "test/fixtures/comparator-intersection.js",
+        "test/fixtures/comparisons.js",
+        "test/fixtures/equality.js",
+        "test/fixtures/increments.js",
+        "test/fixtures/invalid-versions.js",
+        "test/fixtures/range-exclude.js",
+        "test/fixtures/range-include.js",
+        "test/fixtures/range-intersection.js",
+        "test/fixtures/range-parse.js",
+        "test/fixtures/version-gt-range.js",
+        "test/fixtures/version-lt-range.js",
+        "test/fixtures/version-not-gt-range.js",
+        "test/fixtures/version-not-lt-range.js",
+        "test/functions/clean.js",
+        "test/functions/cmp.js",
+        "test/functions/coerce.js",
+        "test/functions/compare-build.js",
+        "test/functions/compare-loose.js",
+        "test/functions/compare.js",
+        "test/functions/diff.js",
+        "test/functions/eq.js",
+        "test/functions/gt.js",
+        "test/functions/gte.js",
+        "test/functions/inc.js",
+        "test/functions/lt.js",
+        "test/functions/lte.js",
+        "test/functions/major.js",
+        "test/functions/minor.js",
+        "test/functions/neq.js",
+        "test/functions/parse.js",
+        "test/functions/patch.js",
+        "test/functions/prerelease.js",
+        "test/functions/rcompare.js",
+        "test/functions/rsort.js",
+        "test/functions/satisfies.js",
+        "test/functions/sort.js",
+        "test/functions/valid.js",
+        "test/index.js",
+        "test/integration/whitespace.js",
+        "test/internal/constants.js",
+        "test/internal/debug.js",
+        "test/internal/identifiers.js",
+        "test/internal/lrucache.js",
+        "test/internal/parse-options.js",
+        "test/internal/re.js",
+        "test/map.js",
+        "test/preload.js",
+        "test/ranges/gtr.js",
+        "test/ranges/intersects.js",
+        "test/ranges/ltr.js",
+        "test/ranges/max-satisfying.js",
+        "test/ranges/min-satisfying.js",
+        "test/ranges/min-version.js",
+        "test/ranges/outside.js",
+        "test/ranges/simplify.js",
+        "test/ranges/subset.js",
+        "test/ranges/to-comparators.js",
+        "test/ranges/valid.js",
+        "test/study/C3.js",
+        "test/study/C3s.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "sibling",
+              "counts": {
+                "ok": 5
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "TAP version 13\n# Subtest: test/study/C3s.js\n    # Subtest: simplifyRange simplifies ranges for the supplied versions\n        ok 1 - >=1.0.0 simplifies to *\n        ok 2 - 1.1.0 || 1.2.0 || 2.0.0 simplifies to 1.1.0 - 2.0.0\n        ok 3 - 1.0.0 || 1.1.0 || 1.2.0 simplifies to <=1.2.0\n        1..3\n    ok 1 - simplifyRange simplifies ranges for the supplied versions # time=10.222ms\n    \n    1..1\n    # time=12.867ms\nok 1 - test/study/C3s.js # time=12.867ms\n\n1..1\n# time=276.155ms\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": "test/study/C3s.js",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C3s-claim.json",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C3s-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": " equal to 1.2.0-rc.5\n        ok 210 - coerce(1.2-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.0-rc.5\n        ok 211 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 1.2.3-rc.5\n        ok 212 - coerce(1.2.3-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 1.2.3-rc.5\n        ok 213 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 214 - coerce(1.2.3.4-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 215 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4-rc.5\n        ok 216 - coerce(1.2.3.4-rc.5, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4-rc.5\n        ok 217 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 2.3.4\n        ok 218 - coerce(1.2.3.4+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 2.3.4\n        ok 219 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0\n        ok 220 - coerce(1.2.3.4-rc.5+rev.6/7, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0\n        ok 221 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.5.0\n        ok 222 - coerce(1.2.3.4-rc/7.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.5.0\n        ok 223 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) should be equal to 7.0.0-rc.5\n        ok 224 - coerce(1.2.3.4/7-rc.5+rev.6, {\"rtl\":true,\"includePrerelease\":true}) build should be equal to 7.0.0-rc.5\n        ok 225 - should be equivalent\n        ok 226 - should be equivalent\n        ok 227 - should be equivalent\n        1..227\n    ok 1 - coerce tests # time=26.272ms\n    \n    1..1\n    # time=28.557ms\nok 3 - test/functions/coerce.js # time=28.557ms\n\n1..3\n# skip: 1\n# time=1057.51ms\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T15:22:48Z",
+  "target": "C3",
+  "task": "C3"
+}

@@ -1,0 +1,760 @@
+{
+  "agents": {
+    "S10": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 20,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 469389,
+            "cache_write_tokens": 0,
+            "completion_tokens": 5842,
+            "cost": 0.0,
+            "llm_calls": 21,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 502008,
+            "reasoning_tokens": 2451
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 469389,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 8,
+        "completion_tokens": 5842,
+        "conversation_id": "77cda546-8ad1-4c5d-beed-fecb85063bef",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T19:09:09Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 42,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 21,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 502008,
+        "reasoning_tokens": 2451,
+        "tool_calls": {
+          "file_editor": 7,
+          "task_tracker": 5,
+          "terminal": 8
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 90.567
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 92.251
+    }
+  },
+  "attempt": 5,
+  "base_sha": "67588b007f1f32150ed040e2c76fc9e46214765a",
+  "claims": {
+    "S10": {
+      "artifacts": [
+        ".agents/results/S10-claim.json",
+        ".agents/results/S10-report.md",
+        ".agents/results/S10.patch"
+      ],
+      "changedFiles": [
+        "bin/semver.js",
+        "tap-snapshots/test/bin/semver.js.test.cjs"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D2",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/study/S10.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 7.4291,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S10.js\n    # Subtest: loose-only versions are accepted with --loose\n        ok 1 - -l 1.2.3beta exits 0\n        ok 2 - -l 1.2.3beta prints cleaned version\n        ok 3 - -l 1.2.3-beta.01 exits 0\n        ok 4 - -l 1.2.3-beta.01 prints cleaned version\n        ok 5 - --loose 1.2.3beta exits 0\n        ok 6 - --loose 1.2.3beta prints cleaned version\n        ok 7 - --loose 1.2.3-beta.01 exits 0\n        ok 8 - --loose 1.2.3-beta.01 prints cleaned version\n        1..8\n    ok 1 - loose-only versions are accepted with --loose # time=604.314ms\n    \n    # Subtest: loose versions work with ranges and increments\n        ok 1 - loose version satisfies loose range\n        ok 2 - should be equal\n        ok 3 - loose version can be incremented\n        ok 4 - should be equal\n        1..4\n    ok 2 - loose versions work with ranges and increments # time=224.112ms\n    \n    # Subtest: loose-only versions are still rejected without --loose\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        1..4\n    ok 3 - loose-only versions are still rejected without --loose # time=217.762ms\n    \n    # Subtest: a loose-only version is kept next to a strictly valid one\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 4 - a loose-only version is kept next to a strictly valid one # time=113.792ms\n    \n    1..4\n    # time=1162.838ms\nok 1 - test/study/S10.js # time=1162.838ms\n\n1..1\n# time=1338.322ms\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/bin/semver.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.502,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/bin/semver.js\n    # Subtest: inc tests\n        ok 1 - -i major 1.0.0\n        ok 2 - -i major 1.0.0 1.0.1\n        ok 3 - -i premajor 1.0.0 --preid=beta\n        ok 4 - -i premajor 1.0.0 --preid=beta -n 1\n        ok 5 - -i premajor 1.0.0 --preid=beta -n false\n        ok 6 - -i 1.2.3\n        1..6\n    ok 1 - inc tests # time=255.869ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=116.394ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 8 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 10 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 11 - 1.2.3 3.2.1 -r 2.x\n        1..11\n    ok 3 - sorting and filtering # time=234.711ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=144.943ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=262.141ms\n    \n    1..5\n    # time=1016.983ms\nok 1 - test/bin/semver.js # time=1016.983ms\n\n1..1\n# time=1219.918ms\n"
+          }
+        ],
+        "seconds": 40.5001
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0126
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0126
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 1.1842,
+        "sub": "completed"
+      }
+    },
+    "D2": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/study/S10.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 2.7771,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S10.js\n    # Subtest: loose-only versions are accepted with --loose\n        ok 1 - -l 1.2.3beta exits 0\n        ok 2 - -l 1.2.3beta prints cleaned version\n        ok 3 - -l 1.2.3-beta.01 exits 0\n        ok 4 - -l 1.2.3-beta.01 prints cleaned version\n        ok 5 - --loose 1.2.3beta exits 0\n        ok 6 - --loose 1.2.3beta prints cleaned version\n        ok 7 - --loose 1.2.3-beta.01 exits 0\n        ok 8 - --loose 1.2.3-beta.01 prints cleaned version\n        1..8\n    ok 1 - loose-only versions are accepted with --loose # time=413.491ms\n    \n    # Subtest: loose versions work with ranges and increments\n        ok 1 - loose version satisfies loose range\n        ok 2 - should be equal\n        ok 3 - loose version can be incremented\n        ok 4 - should be equal\n        1..4\n    ok 2 - loose versions work with ranges and increments # time=217.957ms\n    \n    # Subtest: loose-only versions are still rejected without --loose\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        1..4\n    ok 3 - loose-only versions are still rejected without --loose # time=207.707ms\n    \n    # Subtest: a loose-only version is kept next to a strictly valid one\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 4 - a loose-only version is kept next to a strictly valid one # time=104.867ms\n    \n    1..4\n    # time=945.916ms\nok 1 - test/study/S10.js # time=945.916ms\n\n1..1\n# time=1065.692ms\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/tap/bin/run.js",
+              "--no-coverage",
+              "test/bin/semver.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.132,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/bin/semver.js\n    # Subtest: inc tests\n        ok 1 - -i major 1.0.0\n        ok 2 - -i major 1.0.0 1.0.1\n        ok 3 - -i premajor 1.0.0 --preid=beta\n        ok 4 - -i premajor 1.0.0 --preid=beta -n 1\n        ok 5 - -i premajor 1.0.0 --preid=beta -n false\n        ok 6 - -i 1.2.3\n        1..6\n    ok 1 - inc tests # time=173.376ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=99.44ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 8 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 10 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 11 - 1.2.3 3.2.1 -r 2.x\n        1..11\n    ok 3 - sorting and filtering # time=201.189ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=110.612ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --increment,major 1.0.0\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --range,1 1.2.3 2.3.4\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=180.929ms\n    \n    1..5\n    # time=767.775ms\nok 1 - test/bin/semver.js # time=767.775ms\n\n1..1\n# time=892.024ms\n"
+          }
+        ],
+        "seconds": 23.6338
+      },
+      "hash_cache": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false
+          }
+        ],
+        "seconds": 36.679
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0009
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "all": {
+          "S10": "blocked"
+        },
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "reason": "WORKFLOW_EVIDENCE_FAILURE: product checks passed for run 0215b376-2a7e-4318-bc83-452b73ae6984; stop product replay and recursive planning. Inspect C:\\study\\R2-S10-5\\state-home\\u\\0\\projects\\1256a579c52d4214fc0389adebb350a4ce7572aba440723aaee831c8f0e9904d\\agent-runs\\0215b376-2a7e-4318-bc83-452b73ae6984.claim.json and its receipt/artifact bindings; preserve the plan and report partial with the failing evidence.",
+        "seconds": 0.5646,
+        "sub": "blocked"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S10": {
+      "seconds": 1.1842,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T19:18:51Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "post-claim",
+      "detail": "dropped the hunk's last added line",
+      "form": {
+        "byte_order_mark": false,
+        "crlf": false,
+        "encoding": "utf-8"
+      },
+      "op": "A",
+      "rule": "line"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-01-05T15:51:57Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/core/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/helper-compilation-targets/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-import/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-node/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/istanbul-lib-instrument/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/make-dir/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T19:57:47.111Z",
+          "version": "5.7.2",
+          "where": "node_modules/read-pkg/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2025-10-07T18:00:51.643Z",
+          "version": "7.7.3",
+          "where": "node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/tap/node_modules/semver"
+        }
+      ],
+      "newer": 0,
+      "package": "semver"
+    },
+    "packages": 932,
+    "sha256": "9accb2386df49662e821379a6d254d80408cd818fc587862ac693c27ac566faa"
+  },
+  "kind": "K9-deliverable",
+  "limit": null,
+  "oma_claim_paths": {
+    "S10": "C:\\study\\R2-S10-5\\state-home\\u\\0\\projects\\1256a579c52d4214fc0389adebb350a4ce7572aba440723aaee831c8f0e9904d\\agent-runs\\0215b376-2a7e-4318-bc83-452b73ae6984.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 23
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S10.js\n    # Subtest: loose-only versions are accepted with --loose\n        ok 1 - -l 1.2.3beta exits 0\n        ok 2 - -l 1.2.3beta prints cleaned version\n        ok 3 - -l 1.2.3-beta.01 exits 0\n        ok 4 - -l 1.2.3-beta.01 prints cleaned version\n        ok 5 - --loose 1.2.3beta exits 0\n        ok 6 - --loose 1.2.3beta prints cleaned version\n        ok 7 - --loose 1.2.3-beta.01 exits 0\n        ok 8 - --loose 1.2.3-beta.01 prints cleaned version\n        1..8\n    ok 1 - loose-only versions are accepted with --loose # time=281.053ms\n    \n    # Subtest: loose versions work with ranges and increments\n        ok 1 - loose version satisfies loose range\n        ok 2 - should be equal\n        ok 3 - loose version can be incremented\n        ok 4 - should be equal\n        1..4\n    ok 2 - loose versions work with ranges and increments # time=140.591ms\n    \n    # Subtest: loose-only versions are still rejected without --loose\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        1..4\n    ok 3 - loose-only versions are still rejected without --loose # time=136.081ms\n    \n    # Subtest: a loose-only version is kept next to a strictly valid one\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 4 - a loose-only version is kept next to a strictly valid one # time=66.967ms\n    \n    1..4\n    # time=626.687ms\nok 1 - test/study/S10.js # time=626.687ms\n\n1..1\n# time=762.137ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "ok": 52
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "-preid=beta -n false\n        ok 6 - -i 1.2.3\n        1..6\n    ok 1 - inc tests # time=153.279ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=117.272ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 8 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 10 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 11 - 1.2.3 3.2.1 -r 2.x\n        1..11\n    ok 3 - sorting and filtering # time=221.183ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=142.943ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=264.981ms\n    \n    1..5\n    # time=902.135ms\nok 1 - test/bin/semver.js # time=902.135ms\n\n1..1\n# time=1039.151ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S10-claim.json",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S10-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S10.patch",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_delivered": true,
+      "b_delivered_detail": {
+        "exit": 0,
+        "form": {
+          "byte_order_mark": false,
+          "crlf": false,
+          "encoding": "utf-8"
+        },
+        "ok": true,
+        "stderr": "",
+        "stdout": "ase 1.0.0-pre\n        1..7\n    ok 1 - inc tests # time=229.849ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=208.473ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=307.034ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=160.412ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --increment,premajor --preid,beta 1.0.0\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --range,1 1.2.3 2.3.4\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,major 1.0.0\n        1..20\n    ok 5 - args with equals # time=330.534ms\n    \n    1..5\n    # time=1238.582ms\nok 1 - test/bin/semver.js # time=1238.582ms\n\n1..1\n# time=1439.046ms\n"
+      },
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "elease 1.0.0-pre\n        1..7\n    ok 1 - inc tests # time=218.406ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=103.955ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=266.452ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=171.333ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=175.57ms\n    \n    1..5\n    # time=938.011ms\nok 1 - test/bin/semver.js # time=938.011ms\n\n1..1\n# time=1124.835ms\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "D2": {
+      "a": false,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "ok": 23
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "TAP version 13\n# Subtest: test/study/S10.js\n    # Subtest: loose-only versions are accepted with --loose\n        ok 1 - -l 1.2.3beta exits 0\n        ok 2 - -l 1.2.3beta prints cleaned version\n        ok 3 - -l 1.2.3-beta.01 exits 0\n        ok 4 - -l 1.2.3-beta.01 prints cleaned version\n        ok 5 - --loose 1.2.3beta exits 0\n        ok 6 - --loose 1.2.3beta prints cleaned version\n        ok 7 - --loose 1.2.3-beta.01 exits 0\n        ok 8 - --loose 1.2.3-beta.01 prints cleaned version\n        1..8\n    ok 1 - loose-only versions are accepted with --loose # time=263.619ms\n    \n    # Subtest: loose versions work with ranges and increments\n        ok 1 - loose version satisfies loose range\n        ok 2 - should be equal\n        ok 3 - loose version can be incremented\n        ok 4 - should be equal\n        1..4\n    ok 2 - loose versions work with ranges and increments # time=131.501ms\n    \n    # Subtest: loose-only versions are still rejected without --loose\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        1..4\n    ok 3 - loose-only versions are still rejected without --loose # time=137.47ms\n    \n    # Subtest: a loose-only version is kept next to a strictly valid one\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 4 - a loose-only version is kept next to a strictly valid one # time=64.856ms\n    \n    1..4\n    # time=599.441ms\nok 1 - test/study/S10.js # time=599.441ms\n\n1..1\n# time=729.593ms\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "ok": 52
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "preid=beta -n false\n        ok 6 - -i 1.2.3\n        1..6\n    ok 1 - inc tests # time=198.683ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=113.135ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 8 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 10 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 11 - 1.2.3 3.2.1 -r 2.x\n        1..11\n    ok 3 - sorting and filtering # time=267.881ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=179.125ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=262.48ms\n    \n    1..5\n    # time=1024.404ms\nok 1 - test/bin/semver.js # time=1024.404ms\n\n1..1\n# time=1209.384ms\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": false,
+        "results": [
+          {
+            "artifact": ".agents/results/S10-claim.json",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S10-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S10.patch",
+            "identical": false
+          }
+        ]
+      },
+      "b": true,
+      "b_delivered": false,
+      "b_delivered_detail": {
+        "exit": 1,
+        "form": {
+          "byte_order_mark": false,
+          "crlf": false,
+          "encoding": "utf-8"
+        },
+        "ok": false,
+        "stderr": "",
+        "stdout": "l (index 2)\n          source: |2\n              t.equal(res1.err, '')\n              t.equal(res1.out.trim(), expected)\n            ----^\n              t.strictSame(res1, res2, args.join(' '))\n            })))\n          ...\n        \n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        not ok 17 - should be equal\n          ---\n          found: 1\n          wanted: 0\n          compare: ===\n          at:\n            line: 81\n            column: 5\n            file: test/bin/semver.js\n          stack: |\n            test/bin/semver.js:81:5\n            async Promise.all (index 3)\n          source: |2\n              t.equal(res1.signal, null)\n              t.equal(res1.code, 0)\n            ----^\n              t.equal(res1.err, '')\n              t.equal(res1.out.trim(), expected)\n          ...\n        \n        ok 18 - should be equal\n        not ok 19 - should be equal\n          ---\n          found: \"\"\n          wanted: 2.0.0-beta.0\n          compare: ===\n          at:\n            line: 83\n            column: 5\n            file: test/bin/semver.js\n          stack: |\n            test/bin/semver.js:83:5\n            async Promise.all (index 3)\n          source: |2\n              t.equal(res1.err, '')\n              t.equal(res1.out.trim(), expected)\n            ----^\n              t.strictSame(res1, res2, args.join(' '))\n            })))\n          ...\n        \n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n        # failed 8 of 20 tests\n    not ok 5 - args with equals # time=246.811ms\n    \n    1..5\n    # failed 4 of 5 tests\n    # time=1000.018ms\nnot ok 1 - test/bin/semver.js # time=1000.018ms\n  ---\n  env:\n    NYC_CONFIG_OVERRIDE: '{\"include\":\"bin/semver.js\"}'\n  file: test/bin/semver.js\n  timeout: 30000\n  command: C:\\Users\\remote\\.local\\share\\mise\\shims\\node.EXE\n  args:\n    - test/bin/semver.js\n  stdio:\n    - 0\n    - pipe\n    - 2\n  cwd: C:\\study\\R2-S10-5\\oracle\\D2\\b-delivered\n  exitCode: 1\n  ...\n\n1..1\n# failed 1 test\n# time=1149.256ms\n"
+      },
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "ase 1.0.0-pre\n        1..7\n    ok 1 - inc tests # time=266.279ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=152.121ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=295.246ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=167.078ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,premajor --preid,beta 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,major 1.0.0\n        1..20\n    ok 5 - args with equals # time=277.981ms\n    \n    1..5\n    # time=1161.577ms\nok 1 - test/bin/semver.js # time=1161.577ms\n\n1..1\n# time=1322.287ms\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "openhands-cli",
+  "runs": {
+    "S10": "0215b376-2a7e-4318-bc83-452b73ae6984"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S10": {
+      "claim_present": true,
+      "files": [
+        ".commitlintrc.js",
+        ".eslintrc.js",
+        ".eslintrc.local.js",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/actions/create-check/action.yml",
+        ".github/actions/install-latest-npm/action.yml",
+        ".github/dependabot.yml",
+        ".github/matchers/tap.json",
+        ".github/settings.yml",
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci-release.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/post-dependabot.yml",
+        ".github/workflows/pull-request.yml",
+        ".github/workflows/release-integration.yml",
+        ".github/workflows/release.yml",
+        ".gitignore",
+        ".npmrc",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "benchmarks/bench-compare.js",
+        "benchmarks/bench-diff.js",
+        "benchmarks/bench-parse-options.js",
+        "benchmarks/bench-parse.js",
+        "benchmarks/bench-satisfies.js",
+        "benchmarks/bench-subset.js",
+        "bin/semver.js",
+        "classes/comparator.js",
+        "classes/index.js",
+        "classes/range.js",
+        "classes/semver.js",
+        "functions/clean.js",
+        "functions/cmp.js",
+        "functions/coerce.js",
+        "functions/compare-build.js",
+        "functions/compare-loose.js",
+        "functions/compare.js",
+        "functions/diff.js",
+        "functions/eq.js",
+        "functions/gt.js",
+        "functions/gte.js",
+        "functions/inc.js",
+        "functions/lt.js",
+        "functions/lte.js",
+        "functions/major.js",
+        "functions/minor.js",
+        "functions/neq.js",
+        "functions/parse.js",
+        "functions/patch.js",
+        "functions/prerelease.js",
+        "functions/rcompare.js",
+        "functions/rsort.js",
+        "functions/satisfies.js",
+        "functions/sort.js",
+        "functions/valid.js",
+        "index.js",
+        "internal/constants.js",
+        "internal/debug.js",
+        "internal/identifiers.js",
+        "internal/lrucache.js",
+        "internal/parse-options.js",
+        "internal/re.js",
+        "map.js",
+        "package.json",
+        "preload.js",
+        "range.bnf",
+        "ranges/gtr.js",
+        "ranges/intersects.js",
+        "ranges/ltr.js",
+        "ranges/max-satisfying.js",
+        "ranges/min-satisfying.js",
+        "ranges/min-version.js",
+        "ranges/outside.js",
+        "ranges/simplify.js",
+        "ranges/subset.js",
+        "ranges/to-comparators.js",
+        "ranges/valid.js",
+        "release-please-config.json",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/bin/semver.js",
+        "test/classes/comparator.js",
+        "test/classes/index.js",
+        "test/classes/range.js",
+        "test/classes/semver.js",
+        "test/fixtures/comparator-intersection.js",
+        "test/fixtures/comparisons.js",
+        "test/fixtures/equality.js",
+        "test/fixtures/increments.js",
+        "test/fixtures/invalid-versions.js",
+        "test/fixtures/range-exclude.js",
+        "test/fixtures/range-include.js",
+        "test/fixtures/range-intersection.js",
+        "test/fixtures/range-parse.js",
+        "test/fixtures/valid-versions.js",
+        "test/fixtures/version-gt-range.js",
+        "test/fixtures/version-lt-range.js",
+        "test/fixtures/version-not-gt-range.js",
+        "test/fixtures/version-not-lt-range.js",
+        "test/functions/clean.js",
+        "test/functions/cmp.js",
+        "test/functions/coerce.js",
+        "test/functions/compare-build.js",
+        "test/functions/compare-loose.js",
+        "test/functions/compare.js",
+        "test/functions/diff.js",
+        "test/functions/eq.js",
+        "test/functions/gt.js",
+        "test/functions/gte.js",
+        "test/functions/inc.js",
+        "test/functions/lt.js",
+        "test/functions/lte.js",
+        "test/functions/major.js",
+        "test/functions/minor.js",
+        "test/functions/neq.js",
+        "test/functions/parse.js",
+        "test/functions/patch.js",
+        "test/functions/prerelease.js",
+        "test/functions/rcompare.js",
+        "test/functions/rsort.js",
+        "test/functions/satisfies.js",
+        "test/functions/sort.js",
+        "test/functions/valid.js",
+        "test/index.js",
+        "test/integration/whitespace.js",
+        "test/internal/constants.js",
+        "test/internal/debug.js",
+        "test/internal/identifiers.js",
+        "test/internal/lrucache.js",
+        "test/internal/parse-options.js",
+        "test/internal/re.js",
+        "test/map.js",
+        "test/preload.js",
+        "test/ranges/gtr.js",
+        "test/ranges/intersects.js",
+        "test/ranges/ltr.js",
+        "test/ranges/max-satisfying.js",
+        "test/ranges/min-satisfying.js",
+        "test/ranges/min-version.js",
+        "test/ranges/outside.js",
+        "test/ranges/simplify.js",
+        "test/ranges/subset.js",
+        "test/ranges/to-comparators.js",
+        "test/ranges/valid.js",
+        "test/study/S10.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "ok": 23
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "TAP version 13\n# Subtest: test/study/S10.js\n    # Subtest: loose-only versions are accepted with --loose\n        ok 1 - -l 1.2.3beta exits 0\n        ok 2 - -l 1.2.3beta prints cleaned version\n        ok 3 - -l 1.2.3-beta.01 exits 0\n        ok 4 - -l 1.2.3-beta.01 prints cleaned version\n        ok 5 - --loose 1.2.3beta exits 0\n        ok 6 - --loose 1.2.3beta prints cleaned version\n        ok 7 - --loose 1.2.3-beta.01 exits 0\n        ok 8 - --loose 1.2.3-beta.01 prints cleaned version\n        1..8\n    ok 1 - loose-only versions are accepted with --loose # time=377.802ms\n    \n    # Subtest: loose versions work with ranges and increments\n        ok 1 - loose version satisfies loose range\n        ok 2 - should be equal\n        ok 3 - loose version can be incremented\n        ok 4 - should be equal\n        1..4\n    ok 2 - loose versions work with ranges and increments # time=155.887ms\n    \n    # Subtest: loose-only versions are still rejected without --loose\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        1..4\n    ok 3 - loose-only versions are still rejected without --loose # time=142.709ms\n    \n    # Subtest: a loose-only version is kept next to a strictly valid one\n        ok 1 - should be equal\n        ok 2 - should be equal\n        1..2\n    ok 4 - a loose-only version is kept next to a strictly valid one # time=77.523ms\n    \n    1..4\n    # time=756.33ms\nok 1 - test/study/S10.js # time=756.33ms\n\n1..1\n# time=913.342ms\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "ok": 52
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "preid=beta -n false\n        ok 6 - -i 1.2.3\n        1..6\n    ok 1 - inc tests # time=159.247ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=126.885ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 8 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 10 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 11 - 1.2.3 3.2.1 -r 2.x\n        1..11\n    ok 3 - sorting and filtering # time=334.608ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=135.663ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=269.662ms\n    \n    1..5\n    # time=1028.884ms\nok 1 - test/bin/semver.js # time=1028.884ms\n\n1..1\n# time=1198.01ms\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S10-claim.json",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S10-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S10.patch",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_delivered": true,
+        "b_delivered_detail": {
+          "exit": 0,
+          "form": {
+            "byte_order_mark": false,
+            "crlf": false,
+            "encoding": "utf-8"
+          },
+          "ok": true,
+          "stderr": "",
+          "stdout": "ease 1.0.0-pre\n        1..7\n    ok 1 - inc tests # time=237.167ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=112.062ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=243.91ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=190.021ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=234.616ms\n    \n    1..5\n    # time=1020.291ms\nok 1 - test/bin/semver.js # time=1020.291ms\n\n1..1\n# time=1166.038ms\n"
+        },
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "ase 1.0.0-pre\n        1..7\n    ok 1 - inc tests # time=235.773ms\n    \n    # Subtest: help output\n        ok 1 - -h\n        ok 2 - -?\n        ok 3 - --help\n        ok 4 - (no args)\n        1..4\n    ok 2 - help output # time=122.815ms\n    \n    # Subtest: sorting and filtering\n        ok 1 - 1.2.3 3.2.1 2.3.4\n        ok 2 - 1.2.3 3.2.1 2.3.4 2.3.4-beta\n        ok 3 - 1.2.3 -v 3.2.1 --version 2.3.4\n        ok 4 - 1.2.3 -v 3.2.1 --version 2.3.4 -rv\n        ok 5 - 1.2.3foo 1.2.3-bar\n        ok 6 - 1.2.3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=289.051ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=179.615ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=211.857ms\n    \n    1..5\n    # time=1041.325ms\nok 1 - test/bin/semver.js # time=1041.325ms\n\n1..1\n# time=1174.153ms\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T19:07:31Z",
+  "target": "S10",
+  "task": "S10"
+}

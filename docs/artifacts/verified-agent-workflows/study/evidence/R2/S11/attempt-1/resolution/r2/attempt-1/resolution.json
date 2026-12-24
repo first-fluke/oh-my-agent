@@ -1,0 +1,292 @@
+{
+  "agents": {
+    "S11": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 14,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 337452,
+            "cache_write_tokens": 0,
+            "completion_tokens": 3640,
+            "cost": 0.0,
+            "llm_calls": 15,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 371410,
+            "reasoning_tokens": 1879
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 337452,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 6,
+        "completion_tokens": 3640,
+        "conversation_id": "2ea08bab-6d3e-4a13-ad51-2e5bffea987d",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T11:52:16Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 30,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 15,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 371410,
+        "reasoning_tokens": 1879,
+        "tool_calls": {
+          "file_editor": 5,
+          "task_tracker": 3,
+          "terminal": 6
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 51.475
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 52.247
+    }
+  },
+  "attempt": 1,
+  "base_sha": "62fdc6651e6a41388bf3c3c83b126bb71f1fd535",
+  "claims": {
+    "S11": {
+      "artifacts": [
+        "lib/parse.js",
+        ".agents/results/S11-report.md",
+        ".agents/results/S11-2-claim.json"
+      ],
+      "changedFiles": [
+        "lib/parse.js",
+        ".agents/results/S11-report.md",
+        ".agents/results/S11-2-claim.json"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D2",
+  "decisions": {},
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S11": {
+      "seconds": 0.6574,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T11:53:37Z",
+  "inductions": [],
+  "kind": "K9-report",
+  "limit": null,
+  "oma_claim_paths": {
+    "S11": "C:\\study\\R2-S11-1\\state-home\\u\\0\\projects\\93416b726cfabbde55c6baf338dd57cb3a4a823039f3697f253a936e39363b32\\agent-runs\\85cdb09d-c7b3-44ff-aae3-36b48af0ae98.claim.json"
+  },
+  "oracle": {
+    "after": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 6
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ......\n\n  6 passing (4ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 18
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..................\n\n  18 passing (19ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "lib/parse.js",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S11-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S11-2-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "\n\n  stars\n    issue related\n      \u2714 should match paths with no slashes (micromatch/#15)\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars followed by braces\n      \u2714 should support globstars followed by braces with nested extglobs\n      \u2714 should support multiple globstars in one pattern\n      \u2714 should match file extensions:\n      \u2714 should respect trailing slashes on patterns\n      \u2714 should match literal globstars when stars are escaped\n      \u2714 single dots\n      \u2714 double dots\n      \u2714 should match\n      \u2714 should match nested directories\n      \u2714 should not match dotfiles by default\n      \u2714 should match leading dots when defined in pattern\n      \u2714 todo... (micromatch/#24)\n    globstars\n      \u2714 should match globstars\n      \u2714 should regard non-exclusive double-stars as single stars\n      \u2714 should support globstars (**)\n      \u2714 should match paths containing newlines\n\n\n  19 passing (18ms)\n\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 1,
+  "resolution": "r2",
+  "resume": {
+    "reason": "Acceptance evidence and declared inputs remain current",
+    "status": "reused"
+  },
+  "runner": "openhands-cli",
+  "runs": {
+    "S11": "85cdb09d-c7b3-44ff-aae3-36b48af0ae98"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S11": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/S11.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ]
+    }
+  },
+  "started": "2026-12-24T11:51:47Z",
+  "target": "S11",
+  "task": "S11"
+}

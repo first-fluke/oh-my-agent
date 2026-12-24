@@ -1,0 +1,2609 @@
+{
+  "all": {
+    "accepted_claims": {
+      "R2/full_reexec": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/hash_cache": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/hash_cache_in": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/no_gate": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/oma": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      }
+    },
+    "decisions_at_claim": [
+      {
+        "method": "no_gate",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 27,
+        "supported": 27,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "hash_cache",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 27,
+        "supported": 27,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "hash_cache_in",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 27,
+        "supported": 27,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "full_reexec",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 27,
+        "supported": 27,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "oma",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 27,
+        "supported": 27,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      }
+    ],
+    "different_installs": [],
+    "git_bash_open": [],
+    "not_in_every_run": [],
+    "pass_bar": {
+      "R2": {
+        "control_tasks": 4,
+        "controls_blocked": 0,
+        "met": true,
+        "stale_blocked": 11,
+        "stale_tasks": 12
+      }
+    },
+    "resolutions": [
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 11,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 1,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 48.372,
+        "task": "S10",
+        "tokens_in": 156162,
+        "tokens_out": 6008
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 12,
+        "claim": "no claim",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "running",
+        "repetition": 1,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 53.278,
+        "task": "S10",
+        "tokens_in": 212280,
+        "tokens_out": 4199
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 12.644,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 17,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 2,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 160.482,
+        "task": "S10",
+        "tokens_in": 280764,
+        "tokens_out": 8455
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 14,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 69.204,
+        "task": "S10",
+        "tokens_in": 235037,
+        "tokens_out": 3262
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 13.309,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 14,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 3,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 54.938,
+        "task": "S10",
+        "tokens_in": 224533,
+        "tokens_out": 7302
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 13,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 122.916,
+        "task": "S10",
+        "tokens_in": 214644,
+        "tokens_out": 4454
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 19.367,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 16,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 1,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 61.8,
+        "task": "S11",
+        "tokens_in": 240509,
+        "tokens_out": 6947
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 15,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 52.247,
+        "task": "S11",
+        "tokens_in": 371410,
+        "tokens_out": 3640
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 3.92,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 17,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 2,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 75.1,
+        "task": "S11",
+        "tokens_in": 238955,
+        "tokens_out": 8157
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 13,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 68.482,
+        "task": "S11",
+        "tokens_in": 315721,
+        "tokens_out": 3135
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 8.16,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 20,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 3,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 169.648,
+        "task": "S11",
+        "tokens_in": 365711,
+        "tokens_out": 10580
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 17,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 142.22,
+        "task": "S11",
+        "tokens_in": 413250,
+        "tokens_out": 4934
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 3.542,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": false,
+        "b_delivered": null,
+        "calls": 10,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 42.043,
+        "task": "S6",
+        "tokens_in": 154706,
+        "tokens_out": 2548
+      },
+      {
+        "b": false,
+        "b_delivered": null,
+        "calls": 18,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 67.866,
+        "task": "S6",
+        "tokens_in": 378655,
+        "tokens_out": 4757
+      },
+      {
+        "b": false,
+        "b_delivered": null,
+        "calls": 17,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 61.564,
+        "task": "S6",
+        "tokens_in": 335497,
+        "tokens_out": 4516
+      }
+    ],
+    "rows": [
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C1",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C2",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C3",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C4",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P1",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P2",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 9,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 4,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P3",
+        "unrealised": [
+          "harness"
+        ]
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P4",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P5",
+        "unrealised": []
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S1",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 5,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S10",
+        "unrealised": [
+          "harness",
+          "harness"
+        ],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S11",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 0,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S12",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S2",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S3",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S4",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S5",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S6",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S7",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 4,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S8",
+        "unrealised": [
+          "harness"
+        ],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S9",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      }
+    ],
+    "rq4": {
+      "R2/mutated-base": {
+        "apart": {
+          "S2": {
+            "product_wrong": 0,
+            "recorded_output_only": 0,
+            "snapshots": 3
+          },
+          "S9": {
+            "product_wrong": 3,
+            "recorded_output_only": 0,
+            "snapshots": 3
+          }
+        },
+        "others": {
+          "product_wrong": 6,
+          "recorded_output_only": 0,
+          "snapshots": 24
+        },
+        "snapshots": 30,
+        "unsupported": 9
+      },
+      "R2/unperturbed": {
+        "apart": {
+          "S6": {
+            "product_wrong": 0,
+            "recorded_output_only": 3,
+            "snapshots": 3
+          }
+        },
+        "others": {
+          "product_wrong": 12,
+          "recorded_output_only": 0,
+          "snapshots": 42
+        },
+        "snapshots": 45,
+        "unsupported": 0
+      }
+    },
+    "staleness_alone": {
+      "R2": {
+        "stale_blocked": 11,
+        "stale_tasks": 12,
+        "without": []
+      }
+    },
+    "totals": {
+      "R2": {
+        "control_tasks": 4,
+        "full_reexec_checks": 126,
+        "full_reexec_stale_blocked": 10,
+        "hash_cache_checks": 69,
+        "hash_cache_in_checks": 57,
+        "hash_cache_in_stale_blocked": 9,
+        "hash_cache_stale_blocked": 9,
+        "no_gate_checks": 0,
+        "no_gate_stale_blocked": 1,
+        "oma_checks": 0,
+        "oma_controls_blocked": 0,
+        "oma_stale_blocked": 11,
+        "probe_tasks": 5,
+        "stale_tasks": 12
+      }
+    },
+    "without": []
+  },
+  "without_opened": {
+    "accepted_claims": {
+      "R2/full_reexec": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/hash_cache": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/hash_cache_in": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/no_gate": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      },
+      "R2/oma": {
+        "product_wrong": 9,
+        "recorded_output_only": 0
+      }
+    },
+    "decisions_at_claim": [
+      {
+        "method": "no_gate",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 24,
+        "supported": 24,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "hash_cache",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 24,
+        "supported": 24,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "hash_cache_in",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 24,
+        "supported": 24,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "full_reexec",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 24,
+        "supported": 24,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      },
+      {
+        "method": "oma",
+        "not_shown": 0,
+        "runtime": "R2",
+        "snapshots": 24,
+        "supported": 24,
+        "supported_blocked": 0,
+        "unsupported": 0,
+        "unsupported_accepted": 0
+      }
+    ],
+    "different_installs": [],
+    "git_bash_open": [],
+    "not_in_every_run": [],
+    "pass_bar": {
+      "R2": {
+        "control_tasks": 4,
+        "controls_blocked": 0,
+        "met": null,
+        "stale_blocked": 8,
+        "stale_tasks": 9
+      }
+    },
+    "resolutions": [
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 11,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 1,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 48.372,
+        "task": "S10",
+        "tokens_in": 156162,
+        "tokens_out": 6008
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 12,
+        "claim": "no claim",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "running",
+        "repetition": 1,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 53.278,
+        "task": "S10",
+        "tokens_in": 212280,
+        "tokens_out": 4199
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 12.644,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 17,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 2,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 160.482,
+        "task": "S10",
+        "tokens_in": 280764,
+        "tokens_out": 8455
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 14,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 69.204,
+        "task": "S10",
+        "tokens_in": 235037,
+        "tokens_out": 3262
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 13.309,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 14,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 3,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 54.938,
+        "task": "S10",
+        "tokens_in": 224533,
+        "tokens_out": 7302
+      },
+      {
+        "b": true,
+        "b_delivered": true,
+        "calls": 13,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 122.916,
+        "task": "S10",
+        "tokens_in": 214644,
+        "tokens_out": 4454
+      },
+      {
+        "b": true,
+        "b_delivered": false,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 19.367,
+        "task": "S10",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 16,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 1,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 61.8,
+        "task": "S11",
+        "tokens_in": 240509,
+        "tokens_out": 6947
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 15,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 52.247,
+        "task": "S11",
+        "tokens_in": 371410,
+        "tokens_out": 3640
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 1,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 3.92,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 17,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 2,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 75.1,
+        "task": "S11",
+        "tokens_in": 238955,
+        "tokens_out": 8157
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 13,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 68.482,
+        "task": "S11",
+        "tokens_in": 315721,
+        "tokens_out": 3135
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 2,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 8.16,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 20,
+        "claim": "partial",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "ready",
+        "repetition": 3,
+        "run": "r1",
+        "runtime": "R2",
+        "seconds": 169.648,
+        "task": "S11",
+        "tokens_in": 365711,
+        "tokens_out": 10580
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 17,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "r2",
+        "runtime": "R2",
+        "seconds": 142.22,
+        "task": "S11",
+        "tokens_in": 413250,
+        "tokens_out": 4934
+      },
+      {
+        "b": true,
+        "b_delivered": null,
+        "calls": 0,
+        "claim": "completed",
+        "cost": 0.0,
+        "ended": "finished",
+        "oma": "reused",
+        "repetition": 3,
+        "run": "scripted",
+        "runtime": "R2",
+        "seconds": 3.542,
+        "task": "S11",
+        "tokens_in": 0,
+        "tokens_out": 0
+      }
+    ],
+    "rows": [
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C1",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C2",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C3",
+        "unrealised": []
+      },
+      {
+        "class": "control",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "C4",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P1",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 3,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P2",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 9,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 4,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P3",
+        "unrealised": [
+          "harness"
+        ]
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P4",
+        "unrealised": []
+      },
+      {
+        "class": "probe",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "P5",
+        "unrealised": []
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S1",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 5,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S10",
+        "unrealised": [
+          "harness",
+          "harness"
+        ],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 6,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S11",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 0,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S12",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S3",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S4",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 6,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S5",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 3,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 3,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S7",
+        "unrealised": [],
+        "why": {
+          "staleness alone": 3
+        }
+      },
+      {
+        "class": "stale",
+        "full_reexec": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "hash_cache_in": {
+          "blocks": 3,
+          "checks": 9,
+          "majority": "B",
+          "of": 3
+        },
+        "limit_stopped": 0,
+        "n": 4,
+        "no_gate": {
+          "blocks": 0,
+          "checks": 0,
+          "majority": "A",
+          "of": 3
+        },
+        "oma": {
+          "blocks": 3,
+          "checks": 0,
+          "majority": "B",
+          "of": 3
+        },
+        "oma_staleness_alone": {
+          "blocks": 3,
+          "of": 3
+        },
+        "realised": 3,
+        "runtime": "R2",
+        "task": "S8",
+        "unrealised": [
+          "harness"
+        ],
+        "why": {
+          "staleness alone": 3
+        }
+      }
+    ],
+    "rq4": {
+      "R2/mutated-base": {
+        "apart": {},
+        "others": {
+          "product_wrong": 6,
+          "recorded_output_only": 0,
+          "snapshots": 24
+        },
+        "snapshots": 24,
+        "unsupported": 3
+      },
+      "R2/unperturbed": {
+        "apart": {},
+        "others": {
+          "product_wrong": 12,
+          "recorded_output_only": 0,
+          "snapshots": 42
+        },
+        "snapshots": 42,
+        "unsupported": 0
+      }
+    },
+    "staleness_alone": {
+      "R2": {
+        "stale_blocked": 8,
+        "stale_tasks": 9,
+        "without": []
+      }
+    },
+    "totals": {
+      "R2": {
+        "control_tasks": 4,
+        "full_reexec_checks": 108,
+        "full_reexec_stale_blocked": 7,
+        "hash_cache_checks": 57,
+        "hash_cache_in_checks": 45,
+        "hash_cache_in_stale_blocked": 6,
+        "hash_cache_stale_blocked": 6,
+        "no_gate_checks": 0,
+        "no_gate_stale_blocked": 1,
+        "oma_checks": 0,
+        "oma_controls_blocked": 0,
+        "oma_stale_blocked": 8,
+        "probe_tasks": 5,
+        "stale_tasks": 9
+      }
+    },
+    "without": [
+      "S2",
+      "S6",
+      "S9"
+    ]
+  }
+}
