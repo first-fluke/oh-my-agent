@@ -38,6 +38,7 @@ Only when the `refine` review is due.
 
 ## SHIP_GATE
 
+- [ ] `oma verify reviews --session-id {sessionId}` passes: each review that is due has a finished run of its own. Run one that it names; until then it has not passed
 - [ ] Lint and type check pass on the final code
 - [ ] The coverage target is met. Where the project or the task has none, the other way of checking and its limits are written down (`../../../skills/_shared/core/test-approach.md`)
 - [ ] The user flows that the change touches work (user flow)

@@ -56,7 +56,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1089,6 +1089,7 @@ Verifieer subagentuitvoer aan de hand van de verwachte criteria.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **Argumenten van `verify agent`:**
@@ -1113,6 +1114,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 Wanneer meerdere sessieplannen of runreceipts overeenkomen, faalt de verificatie en vraagt die om een expliciete identiteit, in plaats van een bestand op naam te kiezen. Een nieuwe run zonder rapport kan het rapport van een eerdere run niet hergebruiken. `--run-id` controleert de agent en workspace van de receipt voordat de sessie/taak ervan wordt gebruikt. Geef zonder lokale receipt alle drie de ID's op. Legacy TDD-rapporten zonder scope worden alleen geaccepteerd met het legacy-plan `.agents/plan.json`.
 
 `verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer het judge-rapport is gebonden aan een afgeronde `judge`- (of `qa-reviewer`-)run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt; anders eindigt het met `1` en noemt het de reden. Ook elke iteratie na de vijfde, de limiet van `/oma-mode`, eindigt met `1`. `warning:`-regels blokkeren niet: één meldt een judge die leverancier en model deelt met de implementeerder.
+
+`verify reviews` is de reviewcontrole van `/ultrawork`. Het leest `.agents/results/reviews-{sessionId}.json`, de vastlegging van de benodigde reviews, en de uitvoeringsbewijzen. Het eindigt alleen met `0` wanneer elke benodigde review (`plan`, `verify`, `refine`, `flow`, `release`) een voltooide `qa-reviewer`-run met die taak-id heeft in de sessie `{sessionId}-reviews`. `verify` is altijd nodig, elke review heeft een vermelding met reden nodig en de nieuwste run van een review telt. Een bewijs noemt geen agent, dus een agent die zelf meerdere runs begint en afrondt, wordt niet opgemerkt. Bij een mislukking wordt een `gate.failed`-gebeurtenis aan de actieve sessie toegevoegd, tenzij `--no-emit` is opgegeven.
 
 Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma verify <agent-type>` wordt geweigerd met `Unexpected argument`.
 

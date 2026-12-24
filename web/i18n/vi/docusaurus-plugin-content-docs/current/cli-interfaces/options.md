@@ -450,6 +450,7 @@ oma memory init [--json] [--output <format>] [--force]
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 | Flag | Viết tắt | Mô tả | Mặc định |
@@ -462,6 +463,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 **Loại agent:** `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`).
 
 `verify judge` kiểm tra rằng báo cáo judge của `/oma-mode` cho `--session-id` được gắn với một biên nhận run `judge` (hoặc `qa-reviewer`) độc lập hoặc với một inline fallback đã được ghi lại. Vòng sau vòng thứ năm sẽ thất bại. `--iteration <n>` chọn một vòng judge thay vì vòng mới nhất, và `--no-emit` bỏ qua sự kiện `gate.failed` khi thất bại.
+
+`verify reviews` kiểm tra rằng mỗi review mà `.agents/results/reviews-{sessionId}.json` ghi là cần làm đều có một lượt chạy reviewer riêng đã xong. `--no-emit` tắt sự kiện `gate.failed` khi thất bại.
 
 Cách viết cũ `oma verify <agent-type>` sẽ thất bại; hãy dùng `verify agent <agent-type>`.
 
@@ -488,6 +491,7 @@ Cách viết cũ `oma verify <agent-type>` sẽ thất bại; hãy dùng `verify
 | `doctor --json` | `0` không có vấn đề, `1` có một hoặc nhiều vấn đề |
 | `verify agent` | `0` mọi kiểm tra đều đạt, `1` một kiểm tra thất bại hoặc loại agent không hợp lệ, `2` không tìm thấy workspace |
 | `verify judge` | `0` báo cáo judge được gắn với một run độc lập hoặc inline fallback đã ghi lại, `1` chưa được xác minh |
+| `verify reviews` | `0` mỗi review cần làm có lượt chạy riêng đã xong, `1` chưa xác minh |
 | `docs verify` | `1` tìm thấy tham chiếu hỏng |
 | `vault get` | `1` tên key không hợp lệ, `2` không có mục đó |
 
@@ -735,6 +739,7 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
+| `verify reviews` | — | `--session-id <id>`, `--no-emit`, `--json`, `--output <format>` | Check that each due /ultrawork review has a reviewer run of its own |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

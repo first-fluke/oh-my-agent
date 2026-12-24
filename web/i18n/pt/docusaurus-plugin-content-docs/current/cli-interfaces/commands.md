@@ -56,7 +56,7 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1060,6 +1060,7 @@ Verifica a saída de um subagente conforme os critérios esperados.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **Argumentos de `verify agent`:**
@@ -1084,6 +1085,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 Quando vários planos de sessão ou recibos de execução correspondem, a verificação falha e pede uma identidade explícita em vez de escolher um arquivo pelo nome. Uma nova execução sem relatório não pode reutilizar o relatório de uma execução anterior. `--run-id` verifica o agente e o workspace do recibo antes de usar a sessão/tarefa dele. Sem um recibo local, informe os três IDs. Os relatórios TDD legados sem escopo só são aceitos com o plano legado `.agents/plan.json`.
 
 `verify judge` é o gate do juiz do `/oma-mode`. Lê apenas artefatos e termina com `0` quando o relatório do juiz está vinculado a um recibo de execução `judge` (ou `qa-reviewer`) concluído na sessão `{sessionId}-judge` cuja impressão digital do workspace ainda coincide, ou quando o arquivo de sessão registra `judge-inline-fallback at iteration {N}`; caso contrário termina com `1` e informa o motivo. As linhas Qualquer iteração depois da quinta, o limite do `/oma-mode`, também termina com `1`. `warning:` não bloqueiam: uma delas avisa sobre um juiz que compartilha fornecedor e modelo com o implementador.
+
+`verify reviews` é a barreira de revisões do `/ultrawork`. Ele lê `.agents/results/reviews-{sessionId}.json`, o registro das revisões necessárias, e os recibos de execução. Só termina com `0` quando cada revisão necessária (`plan`, `verify`, `refine`, `flow`, `release`) tem uma execução `qa-reviewer` concluída com esse id de tarefa na sessão `{sessionId}-reviews`. `verify` é sempre necessária, cada revisão precisa de sua entrada com um motivo, e vale a execução mais recente de cada revisão. Um recibo não nomeia o agente, portanto um agente que inicia e conclui várias execuções por conta própria não é detectado. Em caso de falha, um evento `gate.failed` é adicionado à sessão ativa, a menos que `--no-emit` seja usado.
 
 O caminho registrado é `verify agent`; a antiga forma no nível raiz, `oma verify <agent-type>`, é rejeitada com `Unexpected argument`.
 

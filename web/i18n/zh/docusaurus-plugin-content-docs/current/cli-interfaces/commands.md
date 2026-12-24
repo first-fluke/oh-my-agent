@@ -57,7 +57,7 @@ sidebar_label: CLI 命令
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1049,6 +1049,7 @@ oma stack detect --json
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **`verify agent` 参数**：
@@ -1073,6 +1074,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 如果匹配到多个会话计划或运行回执，验证会失败，并要求提供明确的标识，而不会按名称挑选文件。没有报告的新运行不能复用之前运行的报告。`--run-id` 会先检查回执中的智能体和工作区，再使用其中的会话和任务。没有本地回执时，请提供全部三个 ID。旧版的、不限定范围的 TDD 报告只在配合旧版 `.agents/plan.json` 计划时才被接受。
 
 `verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 judge 报告绑定到会话 `{sessionId}-judge` 中一条已完成的 `judge`（或 `qa-reviewer`）运行回执，且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出；否则以 `1` 退出并给出原因。超过第五轮（`/oma-mode` 的上限）的迭代同样以 `1` 退出。`warning:` 行不会阻断：其中一行会提示 judge 与实现方使用了相同的供应商和模型。
+
+`verify reviews` 是 `/ultrawork` 的审查关卡。它读取记录应做审查的 `.agents/results/reviews-{sessionId}.json` 和运行回执。只有当每个应做的审查（`plan`、`verify`、`refine`、`flow`、`release`）在会话 `{sessionId}-reviews` 中都有一个以其为任务 ID、已完成的 `qa-reviewer` 运行时，才以 `0` 退出。`verify` 总是应做，每个审查都需要带理由的条目，同一审查以最新一次运行为准。回执不记录是哪个智能体，因此无法发现一个智能体自行开始并结束多个运行的情况。失败时会向活动会话追加 `gate.failed` 事件，除非使用 `--no-emit`。
 
 注册路径是 `verify agent`；旧的顶层写法 `oma verify <agent-type>` 会以 `Unexpected argument` 被拒绝。
 

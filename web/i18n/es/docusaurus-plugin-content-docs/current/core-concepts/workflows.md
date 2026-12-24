@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Flujos de usuario | El cambio afecta a pantallas, rutas o textos que ve el usuario |
 | **SHIP** | Publicación | El cambio afecta a migraciones, secretos o al despliegue |
 
-Un subagente revisor propio, con contexto nuevo, hace las revisiones de una fila ([revisión entre contextos](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` indica para cada fila si corresponde y por qué. El agente PM no revisa su propio plan inline. Los revisores no ejecutan comprobaciones. Antes de cada fase, la sesión ejecuta una vez lo que necesitan (pruebas y auditoría; después, lint, tipos y cobertura) y les entrega la salida.
+Un subagente revisor propio, con contexto nuevo, hace las revisiones de una fila ([revisión entre contextos](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` indica para cada fila si corresponde y por qué. El agente PM no revisa su propio plan inline. Los revisores no ejecutan comprobaciones. Antes de cada fase, la sesión ejecuta una vez lo que necesitan (pruebas y auditoría; después, lint, tipos y cobertura) y les entrega la salida. Antes de SHIP_GATE, `oma verify reviews` comprueba que cada revisión necesaria tenga una ejecución propia terminada.
 
 **Definiciones de las puertas:**
 - **PLAN_GATE:** Plan documentado, suposiciones enumeradas, alternativas consideradas, sobreingeniería descartada y alcance autorizado.

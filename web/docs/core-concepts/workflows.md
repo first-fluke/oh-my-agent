@@ -158,7 +158,7 @@ flowchart TD
 | **SHIP** | User flow | The change touches screens, routes, or texts that a user sees |
 | **SHIP** | Release | The change touches migrations, secrets, or the deployment |
 
-One reviewer subagent of its own, with fresh context, does the reviews of one row ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` says for each row whether it is due, and why. The PM Agent does not review its own plan inline. The reviewers run no checks themselves. Before each phase, the session runs once what they need (tests and audit, later lint, type check, and coverage) and hands them the output.
+One reviewer subagent of its own, with fresh context, does the reviews of one row ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` says for each row whether it is due, and why. The PM Agent does not review its own plan inline. The reviewers run no checks themselves. Before each phase, the session runs once what they need (tests and audit, later lint, type check, and coverage) and hands them the output. Before SHIP_GATE, `oma verify reviews` checks that each due review has a finished run of its own.
 
 **Gate definitions:**
 - **PLAN_GATE:** Plan documented, assumptions listed, alternatives considered, over-engineering ruled out, scope authorized.

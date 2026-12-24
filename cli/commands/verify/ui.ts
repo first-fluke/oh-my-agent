@@ -1,6 +1,7 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import type { JudgeVerificationResult } from "../../state/judge-verifier.js";
+import type { ReviewsVerificationResult } from "../../state/reviews-verifier.js";
 import type { VerifyResult } from "../../types/index.js";
 
 export function printVerifyError(message: string): void {
@@ -46,4 +47,36 @@ export function renderJudgeVerification(result: JudgeVerificationResult): void {
       console.error(`  remediation: ${result.remediation}`);
   }
   for (const warning of result.warnings) console.log(`warning: ${warning}`);
+}
+
+export function renderReviewsVerification(
+  result: ReviewsVerificationResult,
+): void {
+  for (const row of result.reviews) {
+    const label = COLORS[row.status](row.status.toUpperCase());
+    const detail =
+      row.status === "pass"
+        ? `run ${row.runId}`
+        : row.status === "skip"
+          ? `not due: ${row.why}`
+          : row.problem;
+    console.log(`${label}  ${row.id.padEnd(8)}${detail}`);
+  }
+  const count = `${result.done} of ${result.due} due reviews have a finished run of their own`;
+  if (result.ok) {
+    console.log(
+      `Reviews gate passed for session ${result.sessionId}: ${count}.`,
+    );
+    return;
+  }
+  console.error(
+    `Reviews gate FAILED for session ${result.sessionId}${result.reviews.length > 0 ? `: ${count}` : ""}.`,
+  );
+  // A failed row already stands above; print what no row shows.
+  const inRows = new Set(
+    result.reviews.map((row) => `${row.id}: ${row.problem}`),
+  );
+  for (const problem of result.problems)
+    if (!inRows.has(problem)) console.error(`  - ${problem}`);
+  if (result.remediation) console.error(`  remediation: ${result.remediation}`);
 }

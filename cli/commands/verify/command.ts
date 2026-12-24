@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import type { Command } from "commander";
 import { verifyJudgeArtifacts } from "../../state/judge-verifier.js";
+import { verifyReviewRuns } from "../../state/reviews-verifier.js";
 import {
   addOutputOptions,
   resolveJsonMode,
@@ -12,6 +13,7 @@ import type { VerifySelection } from "./run-selection.js";
 import {
   printVerifyError,
   renderJudgeVerification,
+  renderReviewsVerification,
   renderVerifyReport,
 } from "./ui.js";
 
@@ -74,10 +76,36 @@ export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
   if (!result.ok) process.exitCode = 1;
 }
 
+export interface VerifyReviewsOptions {
+  json?: boolean;
+  output?: string;
+  sessionId: string;
+  emit?: boolean;
+}
+
 /**
- * `verify` is a parent command with two faces:
+ * `/ultrawork` review gate: exit 0 only when each review that the run recorded
+ * as due has a finished reviewer run of its own. Reads artifacts only.
+ */
+export async function verifyReviews(
+  options: VerifyReviewsOptions,
+): Promise<void> {
+  const result = await verifyReviewRuns({
+    projectDir: resolveProjectRoot(),
+    sessionId: options.sessionId,
+    emitOnFail: options.emit !== false,
+  });
+  if (resolveJsonMode(options)) console.log(JSON.stringify(result, null, 2));
+  else renderReviewsVerification(result);
+  if (!result.ok) process.exitCode = 1;
+}
+
+/**
+ * `verify` is a parent command with three faces:
  *   - `oma verify agent <agent-type>` verifies a subagent's output against
  *     acceptance checks.
+ *   - `oma verify reviews` checks that each due `/ultrawork` review has a
+ *     reviewer run of its own.
  *   - `oma verify judge` checks that the `/oma-mode` judge report is bound to
  *     an independent judge run.
  * The old short form `oma verify <agent-type>` was removed when command paths
@@ -88,7 +116,9 @@ export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
 export function registerVerify(program: Command): void {
   const verifyCmd = program
     .command("verify")
-    .description("Verify an agent's output or the /oma-mode judge run");
+    .description(
+      "Verify an agent's output, the /oma-mode judge run or the /ultrawork reviews",
+    );
 
   addOutputOptions(
     verifyCmd
@@ -144,6 +174,29 @@ export function registerVerify(program: Command): void {
     runAction(
       async (options) => {
         await verifyJudge(options);
+      },
+      { supportsJsonOutput: true },
+    ),
+  );
+
+  addOutputOptions(
+    verifyCmd
+      .command("reviews")
+      .description(
+        "Check that each due /ultrawork review has a reviewer run of its own",
+      )
+      .requiredOption(
+        "--session-id <id>",
+        "ultrawork session ID in the name of the reviews record",
+      )
+      .option(
+        "--no-emit",
+        "Do not append a gate.failed event when the check fails",
+      ),
+  ).action(
+    runAction(
+      async (options) => {
+        await verifyReviews(options);
       },
       { supportsJsonOutput: true },
     ),

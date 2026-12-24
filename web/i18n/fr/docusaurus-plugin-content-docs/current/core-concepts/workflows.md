@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Parcours utilisateur | Le changement touche des écrans, des routes ou des textes que voit l’utilisateur |
 | **SHIP** | Mise en production | Le changement touche des migrations, des secrets ou le déploiement |
 
-Un sous-agent reviewer distinct, au contexte neuf, fait les revues d’une ligne ([revue en contexte croisé](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` indique pour chaque ligne si elle est prévue, et pourquoi. L’agent PM ne relit pas son propre plan inline. Les reviewers ne lancent aucun contrôle eux-mêmes. Avant chaque phase, la session exécute une fois ce dont ils ont besoin (tests et audit, puis lint, types et coverage) et leur remet la sortie.
+Un sous-agent reviewer distinct, au contexte neuf, fait les revues d’une ligne ([revue en contexte croisé](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` indique pour chaque ligne si elle est prévue, et pourquoi. L’agent PM ne relit pas son propre plan inline. Les reviewers ne lancent aucun contrôle eux-mêmes. Avant chaque phase, la session exécute une fois ce dont ils ont besoin (tests et audit, puis lint, types et coverage) et leur remet la sortie. Avant SHIP_GATE, `oma verify reviews` vérifie que chaque revue due a sa propre exécution terminée.
 
 **Définition des portes :**
 - **PLAN_GATE :** plan documenté, hypothèses listées, alternatives examinées, sur-ingénierie écartée, périmètre autorisé.

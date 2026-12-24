@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Luồng người dùng | Thay đổi chạm đến màn hình, route hoặc văn bản mà người dùng thấy |
 | **SHIP** | Phát hành | Thay đổi chạm đến migration, secret hoặc việc triển khai |
 
-Một subagent reviewer riêng với context mới làm các review của một hàng ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` ghi cho từng hàng là có cần hay không và vì sao. PM Agent không tự review plan của mình inline. Reviewer không tự chạy kiểm tra. Trước mỗi phase, session chạy một lần những gì reviewer cần (test và audit, sau đó là lint, type check và coverage) rồi đưa output cho họ.
+Một subagent reviewer riêng với context mới làm các review của một hàng ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` ghi cho từng hàng là có cần hay không và vì sao. PM Agent không tự review plan của mình inline. Reviewer không tự chạy kiểm tra. Trước mỗi phase, session chạy một lần những gì reviewer cần (test và audit, sau đó là lint, type check và coverage) rồi đưa output cho họ. Trước SHIP_GATE, `oma verify reviews` kiểm tra rằng mỗi review cần làm có một lượt chạy riêng đã xong.
 
 **Định nghĩa gate:**
 - **PLAN_GATE:** Plan được ghi lại, giả định được liệt kê, phương án thay thế được cân nhắc, đã loại trừ over-engineering và phạm vi được cấp quyền.

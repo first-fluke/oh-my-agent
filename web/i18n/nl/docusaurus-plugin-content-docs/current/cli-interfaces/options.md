@@ -450,6 +450,7 @@ oma memory init [--json] [--output <format>] [--force]
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 | Vlag | Kort | Beschrijving | Standaard |
@@ -462,6 +463,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 **Agenttypen:** `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`).
 
 `verify judge` controleert of het `/oma-mode`-judge-rapport voor `--session-id` is gebonden aan een onafhankelijke `judge`- (of `qa-reviewer`-)run-receipt of aan een vastgelegde inline fallback. Een iteratie na de vijfde faalt. `--iteration <n>` kiest één judge-iteratie in plaats van de nieuwste, en `--no-emit` onderdrukt het `gate.failed`-event bij een mislukking.
+
+`verify reviews` controleert of elke review die `.agents/results/reviews-{sessionId}.json` als nodig vastlegt, een eigen voltooide reviewer-run heeft. `--no-emit` onderdrukt de gebeurtenis `gate.failed` bij een mislukking.
 
 De oude schrijfwijze `oma verify <agent-type>` faalt; gebruik `verify agent <agent-type>`.
 
@@ -488,6 +491,7 @@ De oude schrijfwijze `oma verify <agent-type>` faalt; gebruik `verify agent <age
 | `doctor --json` | `0` geen problemen, `1` een of meer problemen |
 | `verify agent` | `0` alle controles geslaagd, `1` een controle mislukt of het agenttype is ongeldig, `2` workspace niet gevonden |
 | `verify judge` | `0` judge-rapport gebonden aan een onafhankelijke run of een vastgelegde inline fallback, `1` niet geverifieerd |
+| `verify reviews` | `0` elke benodigde review heeft een eigen voltooide run, `1` niet geverifieerd |
 | `docs verify` | `1` gebroken verwijzingen gevonden |
 | `vault get` | `1` ongeldige sleutelnaam, `2` geen vermelding gevonden |
 
@@ -735,6 +739,7 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
+| `verify reviews` | — | `--session-id <id>`, `--no-emit`, `--json`, `--output <format>` | Check that each due /ultrawork review has a reviewer run of its own |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

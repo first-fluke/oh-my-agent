@@ -56,7 +56,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1130,6 +1130,7 @@ Verify subagent output against expected criteria.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **`verify agent` arguments:**
@@ -1154,6 +1155,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 When several session plans or run receipts match, verification fails and asks for an explicit identity instead of selecting a file by name. A new run without a report cannot reuse an earlier run's report. `--run-id` checks the receipt's agent and workspace before using its session/task. Without a local receipt, supply all three IDs. Legacy unscoped TDD reports are accepted only with the legacy `.agents/plan.json` plan.
 
 `verify judge` is the `/oma-mode` judge gate. It reads artifacts only and exits `0` when `.agents/results/result-judge-{sessionId}-iter{N}.md` is bound, by content hash, to a finished `judge` (or `qa-reviewer`) run receipt in the session `{sessionId}-judge` whose workspace fingerprint still matches, or when the session file records `judge-inline-fallback at iteration {N}`. It checks the latest iteration unless `--iteration` names one, and exits `1` with the reason and a remediation otherwise, also for any iteration past the fifth, the limit of `/oma-mode`, appending a `gate.failed` event to the active session unless `--no-emit` is set. Each `warning:` line is non-blocking: one reports an inline judge, another a judge that shares its vendor and model with the implementer.
+
+`verify reviews` is the `/ultrawork` review gate. It reads `.agents/results/reviews-{sessionId}.json`, the record of the due reviews, and the run receipts. It exits `0` only when each due review (`plan`, `verify`, `refine`, `flow`, `release`) has a finished `qa-reviewer` run with that task id in the session `{sessionId}-reviews`. `verify` is always due, every review needs its entry and a reason, and the newest run of a review counts. A receipt names no agent, so an agent that begins and finishes several runs itself is not detected. A failure appends a `gate.failed` event to the active session unless `--no-emit` is set.
 
 The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
 
@@ -1205,6 +1208,9 @@ oma verify agent backend --run-id run-123 --json
 
 # Check that the /oma-mode judge ran as an independent run
 oma verify judge --session-id 20260101-120000
+
+# Check that each due /ultrawork review ran as a run of its own
+oma verify reviews --session-id 20260101-120000
 ```
 
 ### hook run {#hook}

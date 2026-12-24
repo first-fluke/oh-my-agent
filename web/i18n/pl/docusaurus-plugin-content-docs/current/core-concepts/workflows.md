@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Ścieżki użytkownika | Zmiana dotyczy ekranów, tras lub tekstów, które widzi użytkownik |
 | **SHIP** | Wydanie | Zmiana dotyczy migracji, sekretów lub wdrożenia |
 
-Przeglądy z jednego wiersza wykonuje jeden osobny subagent recenzujący ze świeżym kontekstem ([przegląd międzykontekstowy, Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` podaje dla każdego wiersza, czy jest potrzebny i dlaczego. Agent PM nie przegląda inline własnego planu. Recenzenci sami nie uruchamiają kontroli. Przed każdą fazą sesja uruchamia raz to, czego potrzebują (testy i audyt, później lint, typy i pokrycie), i przekazuje im wyjście.
+Przeglądy z jednego wiersza wykonuje jeden osobny subagent recenzujący ze świeżym kontekstem ([przegląd międzykontekstowy, Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` podaje dla każdego wiersza, czy jest potrzebny i dlaczego. Agent PM nie przegląda inline własnego planu. Recenzenci sami nie uruchamiają kontroli. Przed każdą fazą sesja uruchamia raz to, czego potrzebują (testy i audyt, później lint, typy i pokrycie), i przekazuje im wyjście. Przed SHIP_GATE `oma verify reviews` sprawdza, czy każdy wymagany przegląd ma własne ukończone uruchomienie.
 
 **Definicje bramek:**
 - **PLAN_GATE:** Plan udokumentowany, założenia wymienione, alternatywy rozważone, nadmierne projektowanie wykluczone, zakres autoryzowany.

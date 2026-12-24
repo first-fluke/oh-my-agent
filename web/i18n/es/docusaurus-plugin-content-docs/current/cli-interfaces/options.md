@@ -450,6 +450,7 @@ oma memory init [--json] [--output <format>] [--force]
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 | Flag | Corto | Descripción | Predeterminado |
@@ -462,6 +463,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 **Tipos de agente:** `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, o el nombre completo del agente (`db-engineer`).
 
 `verify judge` comprueba que el informe del juez de `/oma-mode` para `--session-id` esté vinculado a un recibo de ejecución `judge` (o `qa-reviewer`) independiente o a un fallback inline registrado. Falla toda iteración posterior a la quinta. `--iteration <n>` selecciona una iteración del juez en lugar de la más reciente, y `--no-emit` suprime el evento `gate.failed` cuando falla.
+
+`verify reviews` comprueba que cada revisión que `.agents/results/reviews-{sessionId}.json` registra como necesaria tenga una ejecución propia de revisor terminada. `--no-emit` suprime el evento `gate.failed` cuando falla.
 
 La grafía antigua `oma verify <agent-type>` falla; usa `verify agent <agent-type>`.
 
@@ -488,6 +491,7 @@ La grafía antigua `oma verify <agent-type>` falla; usa `verify agent <agent-typ
 | `doctor --json` | `0` sin problemas, `1` uno o más problemas |
 | `verify agent` | `0` todas las comprobaciones pasan, `1` una comprobación falló o el tipo de agente no es válido, `2` no se encontró el workspace |
 | `verify judge` | `0` informe del juez vinculado a una ejecución independiente o a un fallback inline registrado, `1` no verificado |
+| `verify reviews` | `0` cada revisión necesaria tiene una ejecución propia terminada, `1` sin verificar |
 | `docs verify` | `1` se encontraron referencias rotas |
 | `vault get` | `1` nombre de clave no válido, `2` no existe la entrada |
 
@@ -735,6 +739,7 @@ Esta tabla se genera a partir de `oma describe`. No la edites a mano: ejecuta `n
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
+| `verify reviews` | — | `--session-id <id>`, `--no-emit`, `--json`, `--output <format>` | Check that each due /ultrawork review has a reviewer run of its own |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

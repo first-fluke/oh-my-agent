@@ -56,7 +56,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1049,6 +1049,7 @@ oma stack detect --json
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **`verify agent` 인자:**
@@ -1073,6 +1074,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 여러 세션 계획이나 실행 기록이 일치하면 파일 이름으로 하나를 고르지 않고 실패하여 명시적인 ID를 요구합니다. 새 실행에 보고서가 없더라도 이전 실행의 보고서를 재사용하지 않습니다. `--run-id`는 실행 기록의 에이전트와 워크스페이스가 일치하는지 확인한 뒤 세션·태스크 ID를 사용합니다. 로컬 실행 기록이 없으면 세 ID를 모두 지정해야 합니다. 태스크·실행 구분이 없는 기존 TDD 보고서는 기존 `.agents/plan.json` 계획에서만 허용합니다.
 
 `verify judge`는 `/oma-mode`의 judge 게이트입니다. 아티팩트만 읽으며, judge 보고서가 세션 `{sessionId}-judge`의 완료된 `judge`(또는 `qa-reviewer`) 실행 영수증에 묶여 있고 그 워크스페이스 지문이 여전히 일치하거나, 세션 파일에 `judge-inline-fallback at iteration {N}`이 기록되어 있으면 `0`으로 종료합니다. 그렇지 않으면 사유와 함께 `1`로 종료합니다. `/oma-mode`의 한도인 5회를 넘는 반복도 `1`로 종료합니다. `warning:` 줄은 실행을 막지 않으며, judge가 구현자와 같은 벤더·모델로 실행된 경우를 알리는 줄이 여기에 포함됩니다.
+
+`verify reviews`는 `/ultrawork`의 리뷰 게이트입니다. 해야 할 리뷰를 적은 `.agents/results/reviews-{sessionId}.json`과 실행 영수증을 읽습니다. 해야 할 리뷰(`plan`, `verify`, `refine`, `flow`, `release`)마다 세션 `{sessionId}-reviews`에 그 태스크 ID로 끝난 `qa-reviewer` 실행이 있어야만 `0`으로 종료합니다. `verify`는 항상 해야 하고, 리뷰마다 이유가 적힌 항목이 있어야 하며, 같은 리뷰는 가장 새 실행으로 봅니다. 영수증에는 에이전트가 적히지 않으므로, 한 에이전트가 여러 실행을 직접 시작하고 끝낸 것은 알아내지 못합니다. 실패하면 `--no-emit`을 주지 않는 한 활성 세션에 `gate.failed` 이벤트를 남깁니다.
 
 등록된 경로는 `verify agent`이며, 예전 최상위 표기인 `oma verify <agent-type>`은 `Unexpected argument`로 거부됩니다.
 

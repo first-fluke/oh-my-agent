@@ -56,7 +56,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1092,6 +1092,7 @@ oma stack detect --json
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **Аргументы `verify agent`:**
@@ -1116,6 +1117,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 Если подходят несколько планов сессий или квитанций запусков, проверка завершается ошибкой и просит явно указать идентификатор, а не выбирает файл по имени. Новый запуск без отчёта не может повторно использовать отчёт предыдущего запуска. `--run-id` сверяет агента и рабочее пространство из квитанции, прежде чем использовать её сессию и задачу. Если локальной квитанции нет, укажите все три ID. Устаревшие отчёты TDD без scope принимаются только с устаревшим планом `.agents/plan.json`.
 
 `verify judge` — это гейт judge для `/oma-mode`. Он только читает артефакты и завершается с кодом `0`, когда отчёт judge привязан к завершённой квитанции запуска `judge` (или `qa-reviewer`) в сессии `{sessionId}-judge`, отпечаток рабочего дерева которой по-прежнему совпадает, либо когда в файле сессии записано `judge-inline-fallback at iteration {N}`; иначе он завершается с кодом `1` и называет причину. Строки Любая итерация после пятой (лимит `/oma-mode`) тоже завершается с кодом `1`. `warning:` ничего не блокируют: одна из них сообщает, что judge работал на том же вендоре и модели, что и исполнитель.
+
+`verify reviews` — это проверка ревью в `/ultrawork`. Команда читает `.agents/results/reviews-{sessionId}.json`, где записано, какие ревью нужны, и квитанции запусков. Она завершается с `0`, только если у каждого нужного ревью (`plan`, `verify`, `refine`, `flow`, `release`) есть завершённый запуск `qa-reviewer` с этим id задачи в сессии `{sessionId}-reviews`. `verify` нужно всегда, у каждого ревью должна быть запись с причиной, а учитывается самый новый запуск ревью. Квитанция не называет агента, поэтому агент, который сам начинает и завершает несколько запусков, не обнаруживается. При неудаче в активную сессию добавляется событие `gate.failed`, если не указан `--no-emit`.
 
 Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
 

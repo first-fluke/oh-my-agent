@@ -452,6 +452,7 @@ oma memory init [--json] [--output <format>] [--force]
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 | 플래그 | 축약 | 설명 | 기본값 |
@@ -464,6 +465,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 **에이전트 타입:** `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 또는 에이전트 전체 이름(`db-engineer`).
 
 `verify judge`는 `--session-id`의 `/oma-mode` judge 보고서가 독립된 `judge`(또는 `qa-reviewer`) 실행 영수증이나 기록된 인라인 폴백에 묶여 있는지 확인합니다. 5회를 넘는 반복은 실패합니다. `--iteration <n>`은 최신 대신 지정한 judge 반복을 선택하고, `--no-emit`은 실패 시 `gate.failed` 이벤트를 남기지 않습니다.
+
+`verify reviews`는 `.agents/results/reviews-{sessionId}.json`에 해야 한다고 적힌 리뷰마다 끝난 전용 리뷰어 실행이 있는지 확인합니다. `--no-emit`은 실패했을 때의 `gate.failed` 이벤트를 남기지 않습니다.
 
 예전 `oma verify <agent-type>` 표기는 실패하므로 `verify agent <agent-type>`을 사용하세요.
 
@@ -490,6 +493,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `doctor --json` | `0` 문제 없음, `1` 문제가 하나 이상 있음 |
 | `verify agent` | `0` 모든 검사 통과, `1` 검사 실패 또는 잘못된 에이전트 타입, `2` 워크스페이스를 찾을 수 없음 |
 | `verify judge` | `0` judge 보고서가 독립 실행 또는 기록된 인라인 폴백에 묶임, `1` 검증되지 않음 |
+| `verify reviews` | `0` 해야 할 리뷰마다 끝난 전용 실행이 있음, `1` 확인되지 않음 |
 | `docs verify` | `1` 깨진 참조 발견 |
 | `vault get` | `1` 잘못된 키 이름, `2` 해당 항목 없음 |
 
@@ -737,6 +741,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
+| `verify reviews` | — | `--session-id <id>`, `--no-emit`, `--json`, `--output <format>` | Check that each due /ultrawork review has a reviewer run of its own |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |
