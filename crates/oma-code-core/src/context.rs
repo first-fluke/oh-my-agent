@@ -92,14 +92,21 @@ impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
         Self(Mutex::default())
     }
 
+    fn lock(&self) -> MutexGuard<'_, HashMap<K, V>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn known(&self, key: &K) -> Option<V> {
+        self.lock().get(key).cloned()
+    }
+
     fn get(&self, key: &K, make: impl FnOnce() -> V) -> V {
-        let known = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(value) = known().get(key) {
-            return value.clone();
+        if let Some(value) = self.known(key) {
+            return value;
         }
         // Not under the lock, so that threads can read at the same time. The first one counts.
         let value = make();
-        known().entry(key.clone()).or_insert(value).clone()
+        self.lock().entry(key.clone()).or_insert(value).clone()
     }
 }
 
@@ -275,7 +282,8 @@ impl Context {
     /// anything; it runs for several files at once. The results have the order of the paths. A file that
     /// cannot be read is open.
     ///
-    /// Texts that were read here are not read again by [`read`](Self::read).
+    /// Where `look` finds something the text is kept, and [`read`](Self::read) gives the same one later. The
+    /// others are not: all texts of a large project would take more memory than everything else here.
     ///
     /// # Errors
     /// The question is over.
@@ -287,8 +295,7 @@ impl Context {
         self.files()?.and_then(|mut files| {
             files.retain(|path| Language::of(path) == Some(language));
             let seen = parallel(&files, |_, path| {
-                let text = self.check().map(|()| self.read(path));
-                text.map(|text| text.map(|text| look(path, &text)))
+                self.check().map(|()| self.look_into(path, &look))
             });
             let (mut found, mut open) = (Vec::new(), Vec::new());
             for (path, seen) in files.into_iter().zip(seen) {
@@ -302,6 +309,27 @@ impl Context {
             }
             Ok(Found::new(found, open))
         })
+    }
+
+    /// What `look` finds in a text, which is kept only then.
+    fn look_into<T>(
+        &self,
+        path: &ProjectPath,
+        look: impl Fn(&ProjectPath, &SourceText) -> Option<T>,
+    ) -> Result<Option<T>, Unread> {
+        if let Some(text) = self.texts.known(path) {
+            return text.map(|text| look(path, &text));
+        }
+        let text = Arc::new(SourceText::from_bytes(self.bytes(path)?));
+        let found = look(path, &text);
+        if found.is_none() {
+            return Ok(None);
+        }
+        match self.texts.get(path, || Ok(text.clone())) {
+            Ok(first) if Arc::ptr_eq(&first, &text) => Ok(found),
+            // Somebody else has read it in the meantime, and maybe another state of it.
+            first => first.map(|first| look(path, &first)),
+        }
     }
 
     /// The files of a language that have any of these names, each with the names it has. See [`Word`] for
@@ -527,6 +555,45 @@ mod tests {
             (path("b.py"), vec!["total"]),
         ];
         assert_eq!(found.items(), &expected);
+    }
+
+    #[test]
+    fn a_pass_keeps_only_texts_with_something_in_them() {
+        let project = Project::new(&[("a.ts", "total"), ("b.ts", "one"), ("c.ts", "")]);
+        let context = project.context();
+        assert_eq!(context.read(&path("b.ts")).unwrap().as_str(), "one");
+        project.write("b.ts", "total");
+        let find = || {
+            let found = context.files_with(Language::TypeScript, &["total"]);
+            let Ok(Found::Complete(found)) = found else {
+                panic!("every file can be read");
+            };
+            found.items().to_vec()
+        };
+        assert_eq!(find(), [(path("a.ts"), vec!["total"])]);
+        assert!(context.texts.known(&path("c.ts")).is_none());
+        // Places in it are known by now, so it stays as it was.
+        project.write("a.ts", "sub total");
+        assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "total");
+        assert_eq!(find(), [(path("a.ts"), vec!["total"])]);
+    }
+
+    #[test]
+    fn a_file_that_changes_during_a_pass() {
+        let project = Project::new(&[("a.ts", "old")]);
+        let context = project.context();
+        let looked = context.scan(Language::TypeScript, |path, text| {
+            if text.as_str() == "old" {
+                project.write("a.ts", "new");
+                context.read(path).unwrap();
+            }
+            Some(text.as_str().to_owned())
+        });
+        let Ok(Found::Complete(looked)) = looked else {
+            panic!("the file can be read");
+        };
+        // What was found and what is read later belong together.
+        assert_eq!(looked.items(), &[(path("a.ts"), "new".to_owned())]);
     }
 
     #[test]
