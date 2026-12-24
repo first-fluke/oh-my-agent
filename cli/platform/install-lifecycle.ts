@@ -1,3 +1,4 @@
+import { findOmaCode } from "../../.agents/hooks/core/oma-code.js";
 import { ensureAgentMemory } from "../io/agentmemory/ensure.js";
 import {
   hasBlockingGlobalHomeMigration,
@@ -57,8 +58,26 @@ export async function prepareSharedMemory(
   return "Shared memory ready.";
 }
 
-/** Register the project in Gortex. `ready` is false when the user must act. */
-export function setUpGortex(root: string): { ready: boolean; notes: string[] } {
+/** What a code provider needs. `ready` is false when the user must act. */
+interface CodeProviderSetup {
+  ready: boolean;
+  notes: string[];
+}
+
+/** Check that oma-code is installed; it needs nothing in the project. */
+export function setUpOmaCode(): CodeProviderSetup {
+  return findOmaCode()
+    ? { ready: true, notes: [] }
+    : {
+        ready: false,
+        notes: [
+          "oma-code is selected but not installed, so agents use their own search. This release does not bring the program yet; set OMA_CODE_BIN to one you built.",
+        ],
+      };
+}
+
+/** Register the project in Gortex. */
+export function setUpGortex(root: string): CodeProviderSetup {
   const { excludes, binaryAvailable, tracked } = ensureGortexProject(root);
   const notes =
     excludes.added.length > 0

@@ -1,0 +1,26 @@
+{
+  "question": {
+    "operation": "references",
+    "path": "src/cart.ts",
+    "name": "Cart"
+  },
+  "reply": {
+    "status": "complete",
+    "result": [
+      {
+        "path": "src/checkout.ts",
+        "line": 1,
+        "column": 10,
+        "kind": "import",
+        "text": "import { Cart } from \"./cart\";"
+      },
+      {
+        "path": "src/checkout.ts",
+        "line": 3,
+        "column": 27,
+        "kind": "use",
+        "text": "export function pay(cart: Cart): number {"
+      }
+    ]
+  }
+}

@@ -124,6 +124,7 @@ beforeEach(() => {
 
 afterEach(() => {
   _resetInstallContext();
+  vi.unstubAllEnvs();
   for (const d of tmpDirs) {
     fs.rmSync(d, { recursive: true, force: true });
   }
@@ -538,6 +539,25 @@ describe("uninstall extended — definitions, hooks and services", () => {
       const calls = mode === "global" ? 1 : 0;
       expect(services.uninstallAgentMemoryService).toHaveBeenCalledTimes(calls);
       expect(services.removeSerenaDaemonGcService).toHaveBeenCalledTimes(calls);
+    },
+  );
+
+  it.each(["project", "global"] as const)(
+    "removes the tools of all projects only with a global uninstall (%s)",
+    async (mode) => {
+      const root = makeTmpDir();
+      mock.home = makeTmpDir();
+      setInstallContext({ installRoot: root, mode });
+      seedOmaLayout(root);
+      // The setup files load omaHome() before `node:os` is mocked here.
+      const omaHome = makeTmpDir();
+      vi.stubEnv("OMA_HOME", omaHome);
+      const tools = path.join(omaHome, "tools");
+      fs.mkdirSync(path.join(tools, "oma-code"), { recursive: true });
+
+      await uninstall({ yes: true });
+
+      expect(fs.existsSync(tools)).toBe(mode === "project");
     },
   );
 });

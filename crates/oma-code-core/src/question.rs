@@ -1,0 +1,333 @@
+//! What can be asked. The same fields are the options of the command line and the input of the MCP tools.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Position, Reason, Refusal, Severity};
+
+/// One question, as somebody wrote it: paths are not looked at yet.
+///
+/// In JSON: `{"operation": "references", "path": "src/cart.ts", "name": "Cart/total"}`. A field that the
+/// operation does not know is an error, because the answer would not be to what was asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "camelCase")]
+pub enum Question {
+    Search(Search),
+    Files(Files),
+    Symbols(Symbols),
+    Body(Body),
+    Definition(Definition),
+    Definitions(Definitions),
+    References(References),
+    Diagnostics(Diagnostics),
+    Status(Status),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Operation {
+    Search,
+    Files,
+    Symbols,
+    Body,
+    Definition,
+    Definitions,
+    References,
+    Diagnostics,
+    Status,
+}
+
+impl Question {
+    pub fn operation(&self) -> Operation {
+        match self {
+            Self::Search(_) => Operation::Search,
+            Self::Files(_) => Operation::Files,
+            Self::Symbols(_) => Operation::Symbols,
+            Self::Body(_) => Operation::Body,
+            Self::Definition(_) => Operation::Definition,
+            Self::Definitions(_) => Operation::Definitions,
+            Self::References(_) => Operation::References,
+            Self::Diagnostics(_) => Operation::Diagnostics,
+            Self::Status(_) => Operation::Status,
+        }
+    }
+}
+
+/// Lines that contain a pattern, in every text file.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Search {
+    /// A regular expression.
+    pub pattern: String,
+    /// The pattern is plain text.
+    pub literal: bool,
+    pub ignore_case: bool,
+    /// The pattern can go over several lines.
+    pub multiline: bool,
+    /// Only in these files and folders.
+    pub paths: Vec<String>,
+    /// Only in files that fit one of these, like `*.ts` or `src/**/*.css`; with `!` in front, not in those
+    /// that fit.
+    pub globs: Vec<String>,
+    /// Also in files that Git ignores.
+    pub ignored: bool,
+    /// So many lines around each match.
+    pub context: u32,
+    /// At most so many items.
+    pub limit: Option<usize>,
+}
+
+/// Names of files.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Files {
+    pub globs: Vec<String>,
+    pub paths: Vec<String>,
+    pub ignored: bool,
+    pub limit: Option<usize>,
+}
+
+/// Declarations: all of a file, or those with a name in the whole project or in one file.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Symbols {
+    /// `total`, or with what encloses it `Cart/total`.
+    pub name: Option<String>,
+    pub path: Option<String>,
+    pub limit: Option<usize>,
+}
+
+/// The text of a declaration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Body {
+    pub path: String,
+    pub name: String,
+    /// The line of the declaration, when several in the file have this name.
+    #[serde(default)]
+    pub line: Option<u32>,
+}
+
+/// Where the name at a place is declared.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Definition {
+    pub path: String,
+    pub line: u32,
+    /// Where the name begins, or any place inside of it. Not needed with `name`.
+    #[serde(default)]
+    pub column: Option<u32>,
+    /// The name as it stands in that line.
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Where the names at several places are declared, in one go. The answer has a list for each place, in the
+/// same order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definitions {
+    /// At most [`MOST_PLACES`].
+    pub places: Vec<PlaceOfName>,
+}
+
+/// More places than this are no question any more.
+pub const MOST_PLACES: usize = 1000;
+
+/// Where a name stands: its beginning, or any place inside of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaceOfName {
+    pub path: String,
+    pub line: u32,
+    pub column: u32,
+}
+
+/// Every place that means a symbol. The symbol is given by the file that declares it and its name, or
+/// by a place where its name stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct References {
+    pub path: String,
+    /// `total`, or with what encloses it `Cart/total`.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The line of the declaration, when several in the file have this name; or the line of the place.
+    #[serde(default)]
+    pub line: Option<u32>,
+    #[serde(default)]
+    pub column: Option<u32>,
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+/// What the compiler of the language says about files.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Diagnostics {
+    /// Files, or folders for every file in them that has a compiler.
+    pub paths: Vec<String>,
+    /// Earlier texts of these files. The answer then has only what is new since.
+    pub baseline: Vec<Baseline>,
+    /// Nothing that is less severe. Without it only errors.
+    pub severity: Option<Severity>,
+    pub limit: Option<usize>,
+}
+
+/// The text that a file had before.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Baseline {
+    pub path: String,
+    pub text: String,
+}
+
+/// What is installed and how busy it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Status {}
+
+/// How a question names what it is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target<'a> {
+    /// By its name; the line decides between several.
+    Name { name: &'a str, line: Option<u32> },
+    /// By a place where the name stands.
+    Place(Position),
+}
+
+impl References {
+    /// # Errors
+    /// The fields name no symbol.
+    pub fn target(&self) -> Result<Target<'_>, Refusal> {
+        target(self.name.as_deref(), self.line, self.column)
+    }
+}
+
+impl Definition {
+    /// # Errors
+    /// The fields name no place.
+    pub fn target(&self) -> Result<Target<'_>, Refusal> {
+        target(self.name.as_deref(), Some(self.line), self.column)
+    }
+}
+
+impl Definitions {
+    /// # Errors
+    /// There are too many places, or one of them is none.
+    pub fn places(&self) -> Result<Vec<(&str, Position)>, Refusal> {
+        let invalid = |message: String| Refusal::new(Reason::InvalidQuestion, message);
+        if self.places.len() > MOST_PLACES {
+            return Err(invalid(format!(
+                "at most {MOST_PLACES} places in one question"
+            )));
+        }
+        let place = |asked: &'_ PlaceOfName| Position::new(asked.line, asked.column);
+        let places = self.places.iter().map(|asked| {
+            let at = place(asked).ok_or_else(|| invalid(COUNTING.to_owned()))?;
+            Ok((asked.path.as_str(), at))
+        });
+        places.collect()
+    }
+}
+
+const COUNTING: &str = "lines and columns count from 1";
+
+fn target(
+    name: Option<&str>,
+    line: Option<u32>,
+    column: Option<u32>,
+) -> Result<Target<'_>, Refusal> {
+    let invalid = |message| Err(Refusal::new(Reason::InvalidQuestion, message));
+    if line == Some(0) || column == Some(0) {
+        return invalid(COUNTING);
+    }
+    match (name, line, column) {
+        (_, Some(line), Some(column)) => match Position::new(line, column) {
+            Some(at) => Ok(Target::Place(at)),
+            None => invalid(COUNTING),
+        },
+        (_, None, Some(_)) => invalid("`column` needs `line`"),
+        (Some(""), _, None) | (None, _, None) => {
+            invalid("say which symbol: with `name`, or with `line` and `column`")
+        }
+        (Some(name), line, None) => Ok(Target::Name { name, line }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(json: &str) -> Result<Question, String> {
+        serde_json::from_str(json).map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn a_question_in_json() {
+        let question = read(r#"{"operation":"references","path":"a.ts","name":"Cart/total"}"#);
+        let Ok(Question::References(asked)) = question else {
+            panic!("{question:?}");
+        };
+        let name = "Cart/total";
+        assert_eq!(asked.target(), Ok(Target::Name { name, line: None }));
+        let search = read(r#"{"operation":"search","pattern":"a+","ignoreCase":true}"#).unwrap();
+        assert_eq!(search.operation(), Operation::Search);
+        assert!(matches!(search, Question::Search(asked) if asked.ignore_case && !asked.literal));
+        assert_eq!(
+            read(r#"{"operation":"status"}"#),
+            Ok(Question::Status(Status {}))
+        );
+    }
+
+    #[test]
+    fn several_places_in_one_question() {
+        let places = |count: usize, column| Definitions {
+            places: vec![
+                PlaceOfName {
+                    path: "a.ts".to_owned(),
+                    line: 2,
+                    column,
+                };
+                count
+            ],
+        };
+        let at = Position::new(2, 3).unwrap();
+        assert_eq!(places(2, 3).places(), Ok(vec![("a.ts", at), ("a.ts", at)]));
+        for wrong in [places(1, 0), places(MOST_PLACES + 1, 3)] {
+            let refusal = wrong.places().unwrap_err();
+            assert_eq!(refusal.reason, Reason::InvalidQuestion);
+        }
+    }
+
+    #[test]
+    fn an_unknown_field_is_an_error() {
+        for wrong in [
+            r#"{"operation":"search","pattern":"a","ignorecase":true}"#,
+            r#"{"operation":"status","path":"a"}"#,
+            r#"{"operation":"body","path":"a.ts"}"#,
+            r#"{"operation":"rename","path":"a.ts"}"#,
+        ] {
+            assert!(read(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn what_a_question_is_about() {
+        let place = Position::new(3, 4).unwrap();
+        assert_eq!(target(None, Some(3), Some(4)), Ok(Target::Place(place)));
+        assert_eq!(
+            target(Some("a"), Some(3), Some(4)),
+            Ok(Target::Place(place))
+        );
+        for (name, line, column) in [
+            (None, None, None),
+            (None, Some(3), None),
+            (Some(""), None, None),
+            (Some("a"), None, Some(4)),
+            (Some("a"), Some(0), None),
+            (None, Some(3), Some(0)),
+        ] {
+            let refusal = target(name, line, column).unwrap_err();
+            assert_eq!(refusal.reason, Reason::InvalidQuestion);
+        }
+    }
+}

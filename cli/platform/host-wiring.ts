@@ -125,11 +125,10 @@ const runsHud = (value: unknown): boolean =>
   typeof value.command === "string" &&
   OMA_HUD.test(value.command);
 
-/** An MCP entry that starts oma itself; other servers work without oma. */
+/** An MCP entry that starts a program of oma; other servers work without it. */
 const runsOma = (value: unknown): boolean =>
   isRecord(value) &&
-  (value.command === "oma" ||
-    (Array.isArray(value.command) && value.command[0] === "oma"));
+  ["oma", "oma-code"].includes([value.command].flat()[0] as string);
 
 type ConfigDocument = ReturnType<typeof browserMcpDocument>;
 

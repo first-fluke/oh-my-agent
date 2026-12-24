@@ -29,6 +29,7 @@ import { findVendorWrappers } from "../../platform/skills-installer/dangling-wra
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
 import { displayPath } from "../../utils/display-path.js";
+import { omaHome } from "../../utils/oma-home.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
 import { minimaxHome } from "../../vendors/minimax/auth.js";
@@ -165,13 +166,13 @@ export function buildRemovalPlan(installRoot: string): {
   omaOwned.push(...wiring.found);
   for (const kept of wiring.kept)
     add(userOwned, kept, "holds changed or unrecorded files");
-  if (global) omaOwned.push(...sharedServices());
+  if (global) omaOwned.push(...sharedByProjects());
 
   return { omaOwned, userOwned };
 }
 
-/** Installed background services. Every project on the machine uses them. */
-function sharedServices(): RemovalEntry[] {
+/** Background services and programs that every project on the machine uses. */
+function sharedByProjects(): RemovalEntry[] {
   const home = homedir();
   const services = [
     {
@@ -190,11 +191,17 @@ function sharedServices(): RemovalEntry[] {
       unload: () => uninstallSerenaReaperService(),
     },
   ];
-  return services.flatMap(({ path: file, ...service }) =>
-    file && detectKind(file) === "file"
-      ? [{ ...service, path: file, kind: "file" as const }]
-      : [],
-  );
+  const tools = path.join(omaHome(), "tools");
+  return [
+    ...services.flatMap(({ path: file, ...service }) =>
+      file && detectKind(file) === "file"
+        ? [{ ...service, path: file, kind: "file" as const }]
+        : [],
+    ),
+    ...(detectKind(tools) === "dir"
+      ? [{ path: tools, kind: "dir" as const, reason: "oma-code" }]
+      : []),
+  ];
 }
 
 function renderPreview(
@@ -335,10 +342,10 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   }
   revertHostSettings(installRoot);
 
-  const shared = global ? [] : sharedServices();
+  const shared = global ? [] : sharedByProjects();
   if (shared.length > 0) {
     p.log.info(
-      `Kept for your other projects: ${shared.map((service) => service.reason).join(", ")}. Remove them with \`oma uninstall --global\`.`,
+      `Kept for your other projects: ${shared.map((entry) => entry.reason).join(", ")}. Remove them with \`oma uninstall --global\`.`,
     );
   }
   p.outro(pc.green("Uninstall complete. User-owned files were preserved."));

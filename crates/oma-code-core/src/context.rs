@@ -1,0 +1,554 @@
+//! What an engine works with while it answers one question.
+
+use std::collections::HashMap;
+use std::hash::Hash;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
+
+use crate::files::{self, Listed};
+use crate::{
+    Answer, Found, Language, Open, Position, ProjectPath, Reason, Refusal, Root, SourceText,
+    Started, Why, Word, parallel, process,
+};
+
+/// Larger files are not read. No source file is near it, and offsets in a text have 32 bits.
+const LARGEST_FILE: u64 = 512 * 1024 * 1024;
+
+/// How much a question may use. Whoever reaches a limit gets a refusal with this reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// For each program that the question starts, with everything that this one starts.
+    pub memory_mb: u32,
+    /// From the question to the answer, waiting for memory included.
+    pub time: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            memory_mb: 1000,
+            time: Duration::from_secs(60),
+        }
+    }
+}
+
+/// Ends a question from outside. All copies mean the same question.
+#[derive(Debug, Clone, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// A program that OMA brings along, in one pinned version. The Dart SDK is none: it is the one of the
+/// project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Tool {
+    /// The compiler of TypeScript 7.
+    Tsc,
+    /// The type checker for Python.
+    Ty,
+}
+
+/// Where the programs lie that OMA brings along.
+#[derive(Debug, Clone)]
+pub struct Tools {
+    folder: PathBuf,
+}
+
+impl Tools {
+    pub fn in_folder(folder: impl Into<PathBuf>) -> Self {
+        Self {
+            folder: folder.into(),
+        }
+    }
+
+    /// # Errors
+    /// The program is not there.
+    pub fn find(&self, tool: Tool) -> Result<PathBuf, Refusal> {
+        let (name, file) = match tool {
+            Tool::Tsc => ("tsc", "tsc/lib/tsc"),
+            Tool::Ty => ("ty", "ty/ty"),
+        };
+        let path = self
+            .folder
+            .join(file)
+            .with_extension(std::env::consts::EXE_EXTENSION);
+        if path.is_file() {
+            Ok(path)
+        } else {
+            Err(Refusal::new(
+                Reason::NotInstalled,
+                format!("`{name}` is not installed at {}", path.display()),
+            ))
+        }
+    }
+}
+
+/// One question on its way: the project, the texts that were read for it, and its limits.
+///
+/// It is made for the question and dropped after the answer.
+#[derive(Debug)]
+pub struct Context {
+    root: Root,
+    tools: Tools,
+    limits: Limits,
+    begin: Instant,
+    /// The same moment, as the disk writes it down.
+    began: SystemTime,
+    cancel: Cancel,
+    listed: OnceLock<Result<Listed, Refusal>>,
+    texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
+    outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
+}
+
+/// What was found out once and stays so for the question.
+#[derive(Debug)]
+struct Store<K, V>(Mutex<HashMap<K, V>>);
+
+impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
+    fn new() -> Self {
+        Self(Mutex::default())
+    }
+
+    fn get(&self, key: &K, make: impl FnOnce() -> V) -> V {
+        let known = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(value) = known().get(key) {
+            return value.clone();
+        }
+        // Not under the lock, so that threads can read at the same time. The first one counts.
+        let value = make();
+        known().entry(key.clone()).or_insert(value).clone()
+    }
+}
+
+/// A file that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unread {
+    pub path: ProjectPath,
+    pub reason: Reason,
+    pub message: String,
+}
+
+impl From<Unread> for Open {
+    /// For a file among many: the answer goes on without it and names it.
+    fn from(unread: Unread) -> Self {
+        Self::file(unread.path, Why::Unread, unread.message)
+    }
+}
+
+impl From<Unread> for Refusal {
+    /// For the file that the question is about: without it there is no answer.
+    fn from(unread: Unread) -> Self {
+        Self::new(unread.reason, unread.message)
+    }
+}
+
+impl Context {
+    pub fn new(root: Root, tools: Tools, limits: Limits, cancel: Cancel) -> Self {
+        Self {
+            root,
+            tools,
+            limits,
+            begin: Instant::now(),
+            began: SystemTime::now(),
+            cancel,
+            listed: OnceLock::new(),
+            texts: Store::new(),
+            outside: Store::new(),
+        }
+    }
+
+    pub fn root(&self) -> &Root {
+        &self.root
+    }
+
+    pub fn limits(&self) -> Limits {
+        self.limits
+    }
+
+    /// Other limits, for what comes from here on. The time still counts from the question.
+    pub fn set_limits(&mut self, limits: Limits) {
+        self.limits = limits;
+    }
+
+    /// Where a program lies that OMA brings along.
+    ///
+    /// # Errors
+    /// It is not installed.
+    pub fn tool(&self, tool: Tool) -> Result<PathBuf, Refusal> {
+        self.tools.find(tool)
+    }
+
+    /// Still in time and still wanted? Work that takes long inside of oma-code asks this now and then.
+    ///
+    /// # Errors
+    /// The question was cancelled, or its time is over.
+    pub fn check(&self) -> Result<(), Refusal> {
+        if self.cancel.is_cancelled() {
+            return Err(Refusal::new(
+                Reason::Cancelled,
+                "the question was cancelled",
+            ));
+        }
+        if self.begin.elapsed() > self.limits.time {
+            let seconds = self.limits.time.as_secs();
+            return Err(Refusal::new(
+                Reason::TimeLimit,
+                format!("it takes longer than {seconds} s"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The text of a file. It is read from the disk once for a question, and everybody gets the same.
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read. This, too, stays as it was found first.
+    pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+        self.texts.get(path, || {
+            let bytes = self.bytes(path)?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
+        })
+    }
+
+    /// Reads a file and does not keep it.
+    pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
+        let bytes = from_disk(&self.root.absolute(path), path.as_str());
+        bytes.map_err(|refusal| Unread {
+            path: path.clone(),
+            reason: refusal.reason,
+            message: refusal.message,
+        })
+    }
+
+    /// The text of a file outside of the project, like one of a package or an SDK, given by its absolute
+    /// path. Only for paths that an engine has found itself: one from the question never comes here.
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read.
+    pub fn read_outside(&self, path: &Path) -> Result<Arc<SourceText>, Refusal> {
+        if let Some(inside) = self.root.relative(path) {
+            return self.read(&inside).map_err(Refusal::from);
+        }
+        self.outside.get(&path.to_path_buf(), || {
+            let bytes = from_disk(path, &path.to_string_lossy())?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
+        })
+    }
+
+    /// Which of these files were written or removed since the question began. This is for programs that read
+    /// the disk themselves: what they say can mix two states of a project, so these files are open.
+    pub fn changed(&self, files: &[ProjectPath]) -> Vec<Open> {
+        let now = SystemTime::now();
+        let since = |path: &ProjectPath| {
+            let file = self.root.absolute(path).metadata();
+            match file.and_then(|file| file.modified()) {
+                // Some files say that they come from the future. That is no change.
+                Ok(written) => self.began <= written && written <= now,
+                Err(_) => true,
+            }
+        };
+        let changed = parallel(files, |_, path| since(path));
+        let changed = files.iter().zip(changed).filter(|(_, changed)| *changed);
+        let open = changed.map(|(path, _)| {
+            let message = format!("{path} changed while the question was answered");
+            Open::file(path.clone(), Why::Changed, message)
+        });
+        open.collect()
+    }
+
+    /// All files of the project in the order of their paths, not only those with code: what Git tracks, also
+    /// when a rule ignores it, and what Git would add. Folders that cannot be listed are open.
+    ///
+    /// Beyond these it has files that Git ignores and a compiler reads all the same, `*.d.ts` and
+    /// `.dart_tool/package_config.json`; [`is_ignored`](Self::is_ignored) tells them from the others.
+    /// Packages in `node_modules` are not listed. Like every file of the project they can be read.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn files(&self) -> Answer<Vec<ProjectPath>> {
+        let listed = self.listed()?;
+        let mut files = [listed.files.as_slice(), &listed.ignored].concat();
+        files.sort();
+        Ok(Found::new(files, listed.open.clone()))
+    }
+
+    /// Is this one of the files in [`files`](Self::files) that Git ignores?
+    pub fn is_ignored(&self, path: &ProjectPath) -> bool {
+        self.listed()
+            .is_ok_and(|listed| listed.ignored.binary_search(path).is_ok())
+    }
+
+    pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
+        let listed = self.listed.get_or_init(|| files::list(self, &[], false));
+        listed.as_ref().map_err(Clone::clone)
+    }
+
+    /// One pass over all files of a language. `look` gets each text and says what it found there, if
+    /// anything; it runs for several files at once. The results have the order of the paths. A file that
+    /// cannot be read is open.
+    ///
+    /// Texts that were read here are not read again by [`read`](Self::read).
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn scan<T: Send>(
+        &self,
+        language: Language,
+        look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+    ) -> Answer<Vec<(ProjectPath, T)>> {
+        self.files()?.and_then(|mut files| {
+            files.retain(|path| Language::of(path) == Some(language));
+            let seen = parallel(&files, |_, path| {
+                let text = self.check().map(|()| self.read(path));
+                text.map(|text| text.map(|text| look(path, &text)))
+            });
+            let (mut found, mut open) = (Vec::new(), Vec::new());
+            for (path, seen) in files.into_iter().zip(seen) {
+                match seen? {
+                    Ok(Some(what)) => found.push((path, what)),
+                    Ok(None) => {}
+                    // It was listed a moment ago and is gone now.
+                    Err(unread) if unread.reason == Reason::NoSuchFile => {}
+                    Err(unread) => open.push(unread.into()),
+                }
+            }
+            Ok(Found::new(found, open))
+        })
+    }
+
+    /// The files of a language that have any of these names, each with the names it has. See [`Word`] for
+    /// what counts: there can be files too many, but none too few.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn files_with<'n>(
+        &self,
+        language: Language,
+        names: &[&'n str],
+    ) -> Answer<Vec<(ProjectPath, Vec<&'n str>)>> {
+        let words: Vec<_> = names.iter().map(|name| Word::new(name, language)).collect();
+        // In a file that is not readable as text everywhere, only names in ASCII can be found for sure.
+        let sure = names.iter().all(|name| name.is_ascii());
+        let looked = self.scan(language, |_, text| {
+            let has = |(name, word): (&&'n str, &Word)| word.is_in(text.as_str()).then_some(*name);
+            let has: Vec<_> = names.iter().zip(&words).filter_map(has).collect();
+            let strange = !sure && !text.is_exact();
+            (strange || !has.is_empty()).then_some((has, strange))
+        })?;
+        looked.and_then(|looked| {
+            let strange = looked.iter().filter(|(_, (_, strange))| *strange);
+            let open = strange.map(|(path, _)| {
+                let message = format!("{path} is not in UTF-8, so names in it can be missing");
+                Open::file(path.clone(), Why::Unread, message)
+            });
+            let open = open.collect();
+            let named = looked.into_iter().map(|(path, (has, _))| (path, has));
+            Ok(Found::new(
+                named.filter(|(_, has)| !has.is_empty()).collect(),
+                open,
+            ))
+        })
+    }
+
+    /// The line at a place, to show it. Nothing when it cannot be read.
+    pub fn line(&self, path: &ProjectPath, at: Position) -> Option<String> {
+        self.read(path).ok()?.line(at.line()).map(str::to_owned)
+    }
+
+    /// Starts a program for this question. It ends when [`Started::process`] is dropped, at the latest
+    /// with the question, and nothing of it stays.
+    ///
+    /// The command says what to run, with which arguments, folder and environment; the three standard
+    /// streams are set here. `usual_mb` is the memory that the program normally needs.
+    ///
+    /// # Errors
+    /// The question is over, or the program cannot be started.
+    pub fn start(&self, command: Command, usual_mb: u32) -> Result<Started, Refusal> {
+        self.check()?;
+        process::start(command, usual_mb)
+    }
+}
+
+fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
+    let failed = |error: std::io::Error| match error.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => {
+            Refusal::new(Reason::NoSuchFile, format!("there is no {name}"))
+        }
+        _ => Refusal::new(Reason::Unreadable, format!("cannot read {name}: {error}")),
+    };
+    let size = file.metadata().map_err(failed)?.len();
+    if size > LARGEST_FILE {
+        let megabytes = size / 1024 / 1024;
+        let message = format!("{name} has {megabytes} MB and is not read");
+        return Err(Refusal::new(Reason::Unreadable, message));
+    }
+    std::fs::read(file).map_err(failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Project;
+
+    fn path(text: &str) -> ProjectPath {
+        ProjectPath::new(text).unwrap()
+    }
+
+    #[test]
+    fn a_question_sees_one_state_of_a_file() {
+        let project = Project::new(&[("a.ts", "one")]);
+        let context = project.context();
+        assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "one");
+        assert_eq!(
+            context.read(&path("b.ts")).unwrap_err().reason,
+            Reason::NoSuchFile
+        );
+        project.write("a.ts", "two");
+        project.write("b.ts", "new");
+        assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "one");
+        assert!(context.read(&path("b.ts")).is_err());
+        let next = project.context();
+        assert_eq!(next.read(&path("a.ts")).unwrap().as_str(), "two");
+        let line = next.line(&path("a.ts"), Position::START);
+        assert_eq!(line.as_deref(), Some("two"));
+        assert_eq!(next.read(&path("b.ts")).unwrap().as_str(), "new");
+    }
+
+    #[test]
+    fn a_file_that_changes_during_the_question() {
+        let project = Project::new(&[("a.ts", ""), ("b.ts", ""), ("c.ts", ""), ("d.ts", "")]);
+        let stamp = |name: &str, time: SystemTime| {
+            let file = project.root().path().join(name);
+            let file = std::fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let hour = Duration::from_secs(3600);
+        stamp("a.ts", SystemTime::now() - hour);
+        stamp("d.ts", SystemTime::now() + hour);
+        let context = project.context();
+        stamp("b.ts", context.began);
+        std::fs::remove_file(project.root().path().join("c.ts")).unwrap();
+        let files = ["a.ts", "b.ts", "c.ts", "d.ts"].map(path);
+        let changed = context.changed(&files);
+        let names: Vec<_> = changed.iter().map(|open| open.path.as_str()).collect();
+        assert_eq!(names, ["b.ts", "c.ts"]);
+        assert_eq!(changed[0].why, Why::Changed);
+    }
+
+    #[test]
+    fn a_folder_is_no_text() {
+        let project = Project::new(&[("src/a.ts", "")]);
+        let unread = project.context().read(&path("src")).unwrap_err();
+        assert_eq!(unread.reason, Reason::Unreadable);
+        assert_eq!(Open::from(unread).why, Why::Unread);
+    }
+
+    #[test]
+    fn a_file_outside_of_the_project() {
+        let project = Project::new(&[("app/a.ts", "in"), ("sdk/b.ts", "out")]);
+        let folder = project.root().path().to_path_buf();
+        let context = project.context_in(Root::open(&folder.join("app")).unwrap());
+        let outside = folder.join("sdk/b.ts");
+        assert_eq!(context.read_outside(&outside).unwrap().as_str(), "out");
+        project.write("sdk/b.ts", "new");
+        assert_eq!(context.read_outside(&outside).unwrap().as_str(), "out");
+        let inside = context.read_outside(&folder.join("app/a.ts")).unwrap();
+        assert!(Arc::ptr_eq(&inside, &context.read(&path("a.ts")).unwrap()));
+        let refusal = context.read_outside(&folder.join("sdk/c.ts")).unwrap_err();
+        assert_eq!(refusal.reason, Reason::NoSuchFile);
+    }
+
+    #[test]
+    fn one_pass_over_a_language() {
+        let project = Project::new(&[
+            ("b.py", "total = 1"),
+            ("a/c.pyi", "total: int"),
+            ("a/d.py", "subtotal = 1"),
+            ("e.ts", "total"),
+        ]);
+        let context = project.context();
+        let lengths = context.scan(Language::Python, |path, text| {
+            (path.name() != "b.py").then(|| text.as_str().len())
+        });
+        let Ok(Found::Complete(lengths)) = lengths else {
+            panic!("every file can be read");
+        };
+        assert_eq!(
+            lengths.items(),
+            &[(path("a/c.pyi"), 10), (path("a/d.py"), 12)]
+        );
+
+        let found = context.files_with(Language::Python, &["subtotal", "total", "int"]);
+        let Ok(Found::Complete(found)) = found else {
+            panic!("every file can be read");
+        };
+        let expected = [
+            (path("a/c.pyi"), vec!["total", "int"]),
+            (path("a/d.py"), vec!["subtotal"]),
+            (path("b.py"), vec!["total"]),
+        ];
+        assert_eq!(found.items(), &expected);
+    }
+
+    #[test]
+    fn names_in_a_file_of_another_encoding() {
+        let project = Project::new(&[("a.py", "")]);
+        let file = project.root().path().join("a.py");
+        std::fs::write(file, b"gr\xF6\xDFe = total").unwrap();
+        let ask = |name: &'static str| {
+            project
+                .context()
+                .files_with(Language::Python, &[name])
+                .unwrap()
+        };
+        assert!(matches!(ask("total"), Found::Complete(all) if all.items().len() == 1));
+        assert!(
+            matches!(ask("gr\u{f6}\u{df}e"), Found::Incomplete(some) if some.items().is_empty())
+        );
+    }
+
+    #[test]
+    fn a_question_can_be_over() {
+        let project = Project::new(&[]);
+        let cancel = Cancel::default();
+        let limits = Limits::default();
+        let context = project.context_with(limits, cancel.clone());
+        assert_eq!(context.check(), Ok(()));
+        cancel.cancel();
+        assert_eq!(context.check().unwrap_err().reason, Reason::Cancelled);
+        let limits = Limits {
+            time: Duration::ZERO,
+            ..limits
+        };
+        let late = project.context_with(limits, Cancel::default());
+        assert_eq!(late.check().unwrap_err().reason, Reason::TimeLimit);
+        let refusal = late.start(Command::new("nothing"), 1).err().unwrap();
+        assert_eq!(refusal.reason, Reason::TimeLimit);
+    }
+
+    #[test]
+    fn a_tool_that_is_not_there() {
+        let project = Project::new(&[]);
+        let refusal = project.context().tool(Tool::Ty).unwrap_err();
+        assert_eq!(refusal.reason, Reason::NotInstalled);
+        let file = format!("tools/ty/ty{}", std::env::consts::EXE_SUFFIX);
+        project.write(&file, "");
+        let tools = Tools::in_folder(project.root().path().join("tools"));
+        assert_eq!(
+            tools.find(Tool::Ty),
+            Ok(project.root().absolute(&path(&file)))
+        );
+    }
+}

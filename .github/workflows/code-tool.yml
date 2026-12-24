@@ -1,0 +1,106 @@
+name: Code tool
+
+# The Rust workspace in crates/. Changes without Rust do not start this, and
+# test.yml does not start for a change of only crates/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/**
+      - .github/workflows/code-tool.yml
+  pull_request:
+    paths:
+      - crates/**
+      - .github/workflows/code-tool.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer commit of a pull request makes the older run useless. On main every
+  # commit is checked, so each run there has a group of its own: in a shared one
+  # a third run cancels the waiting one even without cancel-in-progress.
+  group: code-tool-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: crates
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+      # Nothing here is compiled twice in one run.
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      # test.yml does not start for a change of only crates/, but these files
+      # count toward the archive of the whole repository.
+      - name: Repository archive size
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ${{ github.workspace }}
+        run: node cli/scripts/check-repo-archive.mjs
+
+      # Version and components are in crates/rust-toolchain.toml.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          # Other branches read the cache of main and do not fill the space that
+          # all workflows share.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # Tests of a language run with its compiler, in the version it is made for.
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun
+
+      - name: Fetch the compiler of TypeScript
+        run: |
+          bun oma-code-typescript/scripts/typescript.ts --compiler "$RUNNER_TEMP/tools/tsc/lib"
+          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+
+      - name: Compare the tables with that version
+        if: matrix.os == 'ubuntu-latest'
+        run: bun oma-code-typescript/scripts/typescript.ts --check
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build
+        run: cargo build --release --locked --package oma-code
+
+      - name: Ask the program
+        run: |
+          ls -l target/release/oma-code*
+          target/release/oma-code --version
+          echo '{"operation": "search", "pattern": "^fn main"}' | target/release/oma-code ask
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: oma-code-${{ matrix.os }}
+          path: |
+            crates/target/release/oma-code
+            crates/target/release/oma-code.exe
+          if-no-files-found: error
+          retention-days: 7

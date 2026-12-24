@@ -10,6 +10,7 @@ build/
 *.js.map
 bin/*.js
 /cli/bin/
+/crates/target/
 !scripts/dashboard-web/**/*.js
 
 # Environment

@@ -1,0 +1,41 @@
+{
+  "question": {
+    "operation": "symbols",
+    "path": "src/cart.ts"
+  },
+  "reply": {
+    "status": "complete",
+    "result": [
+      {
+        "name": "Cart",
+        "kind": "class",
+        "path": "src/cart.ts",
+        "line": 3,
+        "column": 14,
+        "startLine": 3,
+        "endLine": 9,
+        "flags": [
+          "exported"
+        ]
+      },
+      {
+        "name": "Cart/items",
+        "kind": "field",
+        "path": "src/cart.ts",
+        "line": 4,
+        "column": 3,
+        "startLine": 4,
+        "endLine": 4
+      },
+      {
+        "name": "Cart/total",
+        "kind": "method",
+        "path": "src/cart.ts",
+        "line": 6,
+        "column": 3,
+        "startLine": 6,
+        "endLine": 8
+      }
+    ]
+  }
+}

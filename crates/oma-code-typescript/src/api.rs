@@ -1,0 +1,386 @@
+//! A conversation with `tsc --api`, the compiler as a program that answers questions about a project.
+//!
+//! A message is a MessagePack tuple: its kind, the name of a method, and a JSON text. The compiler answers
+//! in the order of the questions. While it works on one that loads files it asks back for their texts and
+//! waits for nothing but them. So such a question goes out alone, and only questions that load nothing are
+//! sent many at a time.
+
+use std::io::{self, BufReader, ErrorKind, Read, Write};
+use std::process::{ChildStdin, ChildStdout, Command};
+
+use oma_code_core::{Context, Process, Reason, Refusal, Tool};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+/// Kinds of messages.
+const QUESTION: u8 = 1;
+const TEXT: u8 = 2;
+const ANSWER: u8 = 4;
+const ERROR: u8 = 5;
+const WANTS_TEXT: u8 = 6;
+
+/// So much fits into an empty pipe on every system.
+const FITS: usize = 4096;
+
+/// The memory that the compiler needs for a question as a rule.
+const USUAL_MB: u32 = 25;
+
+/// Why a step has no result.
+#[derive(Debug)]
+pub enum Failure {
+    /// The question is over: a limit is reached, or there is no compiler.
+    Refused(Refusal),
+    /// This should not happen. Another way to the answer can still work.
+    Unexpected(String),
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Refused(refusal) => refusal,
+            Failure::Unexpected(message) => Self::new(Reason::EngineFailed, message),
+        }
+    }
+}
+
+/// A question to the compiler, ready to send, and how its answer is read.
+pub struct Request<T> {
+    message: Vec<u8>,
+    read: fn(Vec<u8>) -> Result<T, String>,
+}
+
+impl<T: DeserializeOwned> Request<T> {
+    pub fn new(method: &str, parameters: &impl Serialize) -> Self {
+        Self::with(method, parameters, |answer| {
+            // Without a text the compiler says that there is nothing.
+            let json = if answer.is_empty() { b"null" } else { &*answer };
+            serde_json::from_slice(json).map_err(|error| error.to_string())
+        })
+    }
+}
+
+impl<T> Request<T> {
+    /// For an answer that is not JSON.
+    pub fn with(
+        method: &str,
+        parameters: &impl Serialize,
+        read: fn(Vec<u8>) -> Result<T, String>,
+    ) -> Self {
+        let parameters = serde_json::to_vec(parameters).expect("parameters are plain data");
+        Self {
+            message: message(QUESTION, method.as_bytes(), &parameters),
+            read,
+        }
+    }
+
+    /// Two requests with the same bytes have the same answer as long as nothing is loaded.
+    pub fn bytes(&self) -> &[u8] {
+        &self.message
+    }
+
+    fn read(&self, answer: Message) -> Result<T, Failure> {
+        let method = String::from_utf8_lossy(&answer.method).into_owned();
+        let failed = |why: &str| Failure::Unexpected(format!("tsc, {method}: {why}"));
+        match answer.kind {
+            ANSWER => (self.read)(answer.payload).map_err(|why| failed(&why)),
+            ERROR => {
+                // A panic comes with everything that led to it; its first line says what it was.
+                let message = String::from_utf8_lossy(&answer.payload);
+                Err(failed(message.lines().next().unwrap_or_default()))
+            }
+            other => Err(failed(&format!("an answer of the kind {other}"))),
+        }
+    }
+}
+
+/// The running compiler. It ends when this is dropped.
+pub struct Api<'c> {
+    context: &'c Context,
+    /// Nothing after a mistake in the conversation: nobody knows then what the next message means.
+    process: Option<Process>,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+
+impl<'c> Api<'c> {
+    /// Starts the compiler in the root of the project. It loads nothing yet, and nobody waits for it.
+    pub fn start(context: &'c Context) -> Result<Self, Refusal> {
+        let mut command = Command::new(context.tool(Tool::Tsc)?);
+        command
+            .args(["--api", "--callbacks", "readFile", "--cwd"])
+            .arg(context.root().path())
+            .current_dir(context.root().path())
+            // It lives for one question, so it collects no garbage before it gets large.
+            .envs([
+                ("GOMAXPROCS", "8"),
+                ("GOGC", "off"),
+                ("GOMEMLIMIT", "600MiB"),
+            ]);
+        let started = context.start(command, USUAL_MB)?;
+        Ok(Self {
+            context,
+            process: Some(started.process),
+            input: started.input,
+            output: BufReader::with_capacity(1 << 16, started.output),
+        })
+    }
+
+    /// Asks one question. `text` gives the texts of files that are not as on the disk for this compiler.
+    pub fn ask<T, S: AsRef<str>>(
+        &mut self,
+        request: &Request<T>,
+        mut text: impl FnMut(&str) -> Option<S>,
+    ) -> Result<T, Failure> {
+        let mut talk = || {
+            self.input.write_all(&request.message)?;
+            loop {
+                let next = receive(&mut self.output)?;
+                if next.kind != WANTS_TEXT {
+                    return Ok(next);
+                }
+                let path: String = serde_json::from_slice(&next.payload)?;
+                let content = match text(&path) {
+                    Some(text) => serde_json::to_vec(&Content {
+                        content: text.as_ref(),
+                    })?,
+                    None => b"null".to_vec(),
+                };
+                self.input
+                    .write_all(&message(TEXT, &next.method, &content))?;
+            }
+        };
+        let answer = talk();
+        request.read(answer.map_err(|error| self.broken(&error))?)
+    }
+
+    /// Asks many questions that make the compiler read no file.
+    pub fn ask_all<T>(&mut self, requests: &[Request<T>]) -> Result<Vec<T>, Failure> {
+        let messages: Vec<_> = requests.iter().map(|request| &*request.message).collect();
+        let messages = messages.concat();
+        let Self {
+            process,
+            input,
+            output,
+            ..
+        } = self;
+        let mut receive_all = || -> io::Result<Vec<_>> {
+            let answers = requests.iter().map(|_| receive(output));
+            answers
+                .collect::<Result<_, _>>()
+                .inspect_err(|_| *process = None)
+        };
+        let answers = if messages.len() <= FITS {
+            input.write_all(&messages).and_then(|()| receive_all())
+        } else {
+            // The compiler answers the first ones while the last are still on their way to it. If nobody
+            // read these answers, both sides would wait for each other.
+            std::thread::scope(|scope| {
+                // It fails only when the compiler is gone, and then there are answers missing, too.
+                scope.spawn(|| input.write_all(&messages));
+                receive_all()
+            })
+        };
+        let answers = answers.map_err(|error| self.broken(&error))?;
+        let pairs = requests.iter().zip(answers);
+        pairs
+            .map(|(request, answer)| request.read(answer))
+            .collect()
+    }
+
+    /// The conversation cannot go on. When a limit of the question ended the compiler, that is the reason.
+    fn broken(&mut self, error: &io::Error) -> Failure {
+        self.process = None;
+        match self.context.check() {
+            Err(refusal) => refusal.into(),
+            Ok(()) => Failure::Unexpected(format!("tsc does not answer: {error}")),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Content<'a> {
+    content: &'a str,
+}
+
+struct Message {
+    kind: u8,
+    method: Vec<u8>,
+    payload: Vec<u8>,
+}
+
+/// A list of three in MessagePack: a small number and two byte strings.
+const TUPLE: u8 = 0x93;
+const BYTES_8: u8 = 0xC4;
+const BYTES_16: u8 = 0xC5;
+const BYTES_32: u8 = 0xC6;
+
+fn message(kind: u8, method: &[u8], payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(method.len() + payload.len() + 12);
+    out.extend([TUPLE, kind]);
+    for bytes in [method, payload] {
+        let length = u32::try_from(bytes.len()).expect("no message has 4 GiB");
+        match length.to_be_bytes() {
+            [0, 0, 0, a] => out.extend([BYTES_8, a]),
+            [0, 0, a, b] => out.extend([BYTES_16, a, b]),
+            [a, b, c, d] => out.extend([BYTES_32, a, b, c, d]),
+        }
+        out.extend(bytes);
+    }
+    out
+}
+
+fn receive(from: &mut impl Read) -> io::Result<Message> {
+    let [tuple, kind] = array(from)?;
+    if tuple != TUPLE {
+        return Err(io::Error::new(ErrorKind::InvalidData, "this is no message"));
+    }
+    Ok(Message {
+        kind,
+        method: bytes(from)?,
+        payload: bytes(from)?,
+    })
+}
+
+fn bytes(from: &mut impl Read) -> io::Result<Vec<u8>> {
+    let length = match array(from)? {
+        [BYTES_8] => u32::from(u8::from_be_bytes(array(from)?)),
+        [BYTES_16] => u32::from(u16::from_be_bytes(array(from)?)),
+        [BYTES_32] => u32::from_be_bytes(array(from)?),
+        _ => return Err(io::Error::new(ErrorKind::InvalidData, "these are no bytes")),
+    };
+    let mut out = Vec::new();
+    from.take(length.into()).read_to_end(&mut out)?;
+    if out.len() < length as usize {
+        return Err(ErrorKind::UnexpectedEof.into());
+    }
+    Ok(out)
+}
+
+fn array<const N: usize>(from: &mut impl Read) -> io::Result<[u8; N]> {
+    let mut out = [0; N];
+    from.read_exact(&mut out)?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    const NOTHING: fn(&str) -> Option<&'static str> = |_| None;
+
+    /// Opens a config and gives the parameters that every question about its files has.
+    fn open(api: &mut Api, context: &Context, text: impl FnMut(&str) -> Option<String>) -> Value {
+        let config = format!("{}/tsconfig.json", context.root().path().display());
+        let request = Request::<Value>::new("updateSnapshot", &json!({ "openProjects": [config] }));
+        let answer = api.ask(&request, text).unwrap();
+        json!({ "snapshot": answer["snapshot"], "project": answer["projects"][0]["id"] })
+    }
+
+    fn symbol_at(program: &Value, file: &str, position: usize) -> Request<Value> {
+        let mut parameters = program.clone();
+        parameters["file"] = file.into();
+        parameters["position"] = position.into();
+        Request::new("getSymbolAtPosition", &parameters)
+    }
+
+    #[test]
+    fn a_question_and_its_answer() {
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "export const total = 1;")]);
+        let context = project.context();
+        let mut api = Api::start(&context).unwrap();
+        let file = format!("{}/a.ts", context.root().path().display());
+        let program = open(&mut api, &context, |path| {
+            // The compiler gets a text that is not the one on the disk.
+            path.ends_with("a.ts")
+                .then(|| "/* é🚀 */ let other = 2;".to_owned())
+        });
+        let symbol = api.ask(&symbol_at(&program, &file, 14), NOTHING).unwrap();
+        assert_eq!(symbol["name"], "other");
+        let nothing = api.ask(&symbol_at(&program, &file, 2), NOTHING).unwrap();
+        assert_eq!(nothing, Value::Null);
+    }
+
+    /// More than fits into the pipes in both directions.
+    #[test]
+    fn many_questions_at_a_time() {
+        let names: Vec<_> = (0..3000).map(|n| format!("name{n:04}")).collect();
+        let text: String = names.iter().map(|name| format!("let {name};\n")).collect();
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", &text)]);
+        let context = project.context();
+        let mut api = Api::start(&context).unwrap();
+        let file = format!("{}/a.ts", context.root().path().display());
+        let program = open(&mut api, &context, |_| None);
+        let requests: Vec<_> = (0..names.len())
+            .map(|n| symbol_at(&program, &file, 14 * n + 4))
+            .collect();
+        let found = api.ask_all(&requests).unwrap();
+        assert!(found.iter().map(|symbol| &symbol["name"]).eq(&names));
+        assert_eq!(api.ask_all(&requests[..3]).unwrap(), found[..3]);
+        assert_eq!(api.ask_all::<Value>(&[]).unwrap(), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn a_question_that_fails() {
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "let a;")]);
+        let context = project.context();
+        let mut api = Api::start(&context).unwrap();
+        let program = open(&mut api, &context, |_| None);
+        let wrong = Request::<Value>::new("noSuchMethod", &program);
+        let Failure::Unexpected(message) = api.ask(&wrong, NOTHING).unwrap_err() else {
+            panic!("no limit is reached");
+        };
+        assert!(message.contains("noSuchMethod"), "{message}");
+        // The conversation goes on, also when one of many failed.
+        let file = format!("{}/a.ts", context.root().path().display());
+        let right = symbol_at(&program, &file, 4);
+        assert!(
+            api.ask_all(&[wrong, symbol_at(&program, &file, 4)])
+                .is_err()
+        );
+        assert_eq!(api.ask(&right, NOTHING).unwrap()["name"], "a");
+    }
+
+    #[test]
+    fn a_compiler_that_is_gone() {
+        let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "let a;")]);
+        let context = project.context();
+        let mut api = Api::start(&context).unwrap();
+        let program = open(&mut api, &context, |_| None);
+        api.process = None;
+        let requests = vec![0; 5000];
+        let requests: Vec<_> = requests
+            .iter()
+            .map(|_| symbol_at(&program, "/a.ts", 4))
+            .collect();
+        for few in [1, 5000] {
+            let failure = api.ask_all(&requests[..few]).unwrap_err();
+            assert!(matches!(failure, Failure::Unexpected(_)), "{failure:?}");
+        }
+    }
+
+    #[test]
+    fn a_message_of_every_length() {
+        for length in [0, 1, 255, 256, 65_535, 65_536] {
+            let payload = vec![b'x'; length];
+            let sent = message(QUESTION, b"method", &payload);
+            let got = receive(&mut &*sent).unwrap();
+            assert_eq!((got.kind, &*got.method), (QUESTION, &b"method"[..]));
+            assert_eq!(got.payload, payload);
+            let cut = &sent[..sent.len() - 1];
+            assert_eq!(
+                receive(&mut &*cut).err().map(|error| error.kind()),
+                Some(ErrorKind::UnexpectedEof)
+            );
+        }
+        assert!(receive(&mut &b"Content-Length: 3"[..]).is_err());
+    }
+}

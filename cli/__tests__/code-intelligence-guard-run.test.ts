@@ -20,6 +20,7 @@ import {
   UNAVAILABLE_TTL_MS,
 } from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
+import { placeOmaCode } from "./fake-oma-code.js";
 
 let projectDir: string;
 let externalDir: string;
@@ -204,6 +205,31 @@ describe("code-intelligence-guard run() — serena configured", () => {
         },
       ),
     ).toBeNull();
+  });
+});
+
+describe("code-intelligence-guard run() — oma-code configured", () => {
+  beforeEach(() => {
+    writeConfig("providers:\n  code_intelligence: oma-code\n");
+  });
+
+  it.each([
+    ["Grep", () => runTool("Grep", { pattern: "foo" }), "`code_search`"],
+    ["Glob", () => runTool("Glob", { pattern: "**/*.ts" }), "`code_files`"],
+    ["a shell search", () => runShell("rg foo cli"), "`code_search`"],
+  ])("names the tool that replaces %s", async (_kind, search, tool) => {
+    placeOmaCode(join(externalDir, "oma-home"));
+    const result = await search();
+    expect(result?.type).toBe("block");
+    const { reason } = result as { reason: string };
+    expect(reason).toContain(tool);
+    expect(reason).toContain("oma-code");
+    expect(reason).not.toContain("Serena");
+  });
+
+  it("lets native search pass while the program is not installed", async () => {
+    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+    expect(await runShell("rg foo cli")).toBeNull();
   });
 });
 

@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = [
+  "oma-code",
+  "oma-code-core",
+  "oma-code-dart",
+  "oma-code-python",
+  "oma-code-syntax",
+  "oma-code-typescript",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "LicenseRef-MITNC-1.0"
+repository = "https://github.com/first-fluke/oh-my-agent"
+publish = false
+
+[workspace.dependencies]
+oma-code-core = { path = "oma-code-core" }
+oma-code-dart = { path = "oma-code-dart" }
+oma-code-python = { path = "oma-code-python" }
+oma-code-syntax = { path = "oma-code-syntax" }
+oma-code-typescript = { path = "oma-code-typescript" }
+
+ignore = "0.4.35"
+memchr = "2.8.4"
+regex = "1.13.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+# No lint is switched off, and every `unsafe` block says next to it why it is sound.
+allow_attributes = "deny"
+undocumented_unsafe_blocks = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+strip = "symbols"

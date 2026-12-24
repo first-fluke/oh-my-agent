@@ -14,6 +14,7 @@
       "integrations/dsh/**",
       "bin/**",
       "scripts/**",
+      "crates/*/scripts/**",
       "web/src/**",
       "web/content/**",
       "web/*.ts",

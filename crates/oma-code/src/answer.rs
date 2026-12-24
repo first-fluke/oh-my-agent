@@ -1,0 +1,665 @@
+//! Finds out what a question is about, and gives it to whoever can answer it.
+
+use std::collections::BTreeMap;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
+use std::time::Duration;
+
+use oma_code_core::question::{self, Target};
+use oma_code_core::{
+    Answer, Body, Checked, Context, Declaration, Diagnostic, Engine, Flag, Found, Language, Limits,
+    Location, Match, MemoryStatus, Open, Operation, Place, Position, ProjectPath, Question, Reason,
+    Refusal, Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, TextToCheck, Use, Why,
+    Word, name_at, search,
+};
+use serde::Serialize;
+
+/// What a reply can have in it: one kind for each operation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum Results {
+    Matches(Vec<Match>),
+    Files(Vec<ProjectPath>),
+    Symbols(Vec<Symbol>),
+    Bodies(Vec<Body>),
+    Declarations(Vec<Shown<Declaration>>),
+    /// A list for each place of the question.
+    Lists(Vec<Vec<Shown<Declaration>>>),
+    Uses(Vec<Shown<Use>>),
+    Diagnostics(Vec<Diagnostic>),
+    Status(Status),
+}
+
+/// Who knows what: the engines about types, and the parser about what a file declares.
+pub trait Experts {
+    fn engine(&self, language: Language) -> &dyn Engine;
+    fn outline(&self, context: &Context, path: &ProjectPath) -> Answer<Vec<Symbol>>;
+    fn find(
+        &self,
+        context: &Context,
+        name: &str,
+        within: Option<&ProjectPath>,
+    ) -> Answer<Vec<Symbol>>;
+    fn body(
+        &self,
+        context: &Context,
+        path: &ProjectPath,
+        name: &str,
+        line: Option<u32>,
+    ) -> Answer<Vec<Body>>;
+}
+
+/// Answers a question. Whatever goes wrong is a reply with its reason, also a mistake in here. A time limit
+/// given here counts in place of the usual one.
+pub fn answer(
+    question: &Question,
+    context: Context,
+    experts: &dyn Experts,
+    time: Option<Duration>,
+) -> Reply<Results> {
+    // Nothing of this is used any more after a panic.
+    let work = AssertUnwindSafe(|| {
+        let mut desk = Desk {
+            context,
+            experts,
+            time,
+            excluded: Vec::new(),
+        };
+        desk.set_limits(Limits::default());
+        let answer = desk.answer(question);
+        Reply::new(&desk.context, answer).excluding(desk.excluded)
+    });
+    panic::catch_unwind(work).unwrap_or_else(|panic| {
+        let what = match panic.downcast_ref::<&str>() {
+            Some(what) => *what,
+            None => panic.downcast_ref::<String>().map_or("", String::as_str),
+        };
+        Refusal::new(Reason::Internal, format!("a mistake in oma-code: {what}")).into()
+    })
+}
+
+struct Desk<'a> {
+    context: Context,
+    experts: &'a dyn Experts,
+    time: Option<Duration>,
+    /// Files of the question that the settings of the project leave out.
+    excluded: Vec<ProjectPath>,
+}
+
+impl<'a> Desk<'a> {
+    fn answer(&mut self, question: &Question) -> Answer<Results> {
+        Ok(match question {
+            Question::Search(asked) => search::search(&self.context, asked)?.map(Results::Matches),
+            Question::Files(asked) => search::files(&self.context, asked)?.map(Results::Files),
+            Question::Symbols(asked) => self.symbols(asked)?.map(Results::Symbols),
+            Question::Body(asked) => self.body(asked)?.map(Results::Bodies),
+            Question::Definition(asked) => self.definition(asked)?.map(Results::Declarations),
+            Question::Definitions(asked) => self.definitions(asked)?.map(Results::Lists),
+            Question::References(asked) => self.references(asked)?.map(Results::Uses),
+            Question::Diagnostics(asked) => self.diagnostics(asked)?.map(Results::Diagnostics),
+            Question::Status(_) => Found::new(Results::Status(self.status()), vec![]),
+        })
+    }
+
+    fn engine(&self, language: Language) -> &'a dyn Engine {
+        self.experts.engine(language)
+    }
+
+    /// From here on the question may use what the most demanding of these engines needs.
+    fn allow(&mut self, operation: Operation, languages: impl IntoIterator<Item = Language>) {
+        let limits = languages
+            .into_iter()
+            .map(|language| self.engine(language).limits(operation));
+        let most = limits.reduce(|one, other| Limits {
+            memory_mb: one.memory_mb.max(other.memory_mb),
+            time: one.time.max(other.time),
+        });
+        if let Some(most) = most {
+            self.set_limits(most);
+        }
+    }
+
+    fn set_limits(&mut self, usual: Limits) {
+        let time = self.time.unwrap_or(usual.time);
+        self.context.set_limits(Limits { time, ..usual });
+    }
+
+    /// A file whose types somebody here knows.
+    fn source(&self, written: &str) -> Result<(ProjectPath, Language), Refusal> {
+        let path = self.context.root().locate(written)?;
+        match Language::of(&path) {
+            Some(language) => Ok((path, language)),
+            None if self.context.root().absolute(&path).is_dir() => Err(invalid(format!(
+                "{written} is a folder, and this question needs a file"
+            ))),
+            None => Err(unsupported(&path)),
+        }
+    }
+
+    fn symbols(&self, asked: &question::Symbols) -> Answer<Vec<Symbol>> {
+        let within = asked.path.as_deref().map(|written| self.source(written));
+        let within = within.transpose()?.map(|(path, _)| path);
+        let found = match (asked.name.as_deref(), &within) {
+            (Some(""), _) | (None, None) => Err(invalid(
+                "say which: with `name`, or all of a file with `path`",
+            )),
+            (Some(name), within) => self.experts.find(&self.context, name, within.as_ref()),
+            (None, Some(path)) => self.experts.outline(&self.context, path),
+        }?;
+        Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
+    }
+
+    fn body(&self, asked: &question::Body) -> Answer<Vec<Body>> {
+        let (path, _) = self.source(&asked.path)?;
+        let found = self
+            .experts
+            .body(&self.context, &path, &asked.name, asked.line)?;
+        match found {
+            Found::Complete(all) if all.items().is_empty() => Err(not_declared(&path, &asked.name)),
+            found => Ok(found),
+        }
+    }
+
+    fn definition(&mut self, asked: &question::Definition) -> Answer<Vec<Shown<Declaration>>> {
+        let target = asked.target()?;
+        let (path, language) = self.source(&asked.path)?;
+        let places = match target {
+            Target::Place(at) => vec![Place { path, at }],
+            Target::Name { name, .. } => self.in_line(&path, language, name, asked.line)?,
+        };
+        self.name(&places[0])?;
+        self.allow(Operation::Definition, [language]);
+        let lists = self.declarations(language, &places)?;
+        Ok(lists.map(|lists| self.show_all(lists.concat())))
+    }
+
+    fn definitions(
+        &mut self,
+        asked: &question::Definitions,
+    ) -> Answer<Vec<Vec<Shown<Declaration>>>> {
+        let asked = asked.places()?;
+        let mut open = Vec::new();
+        let mut of_language = BTreeMap::<_, (Vec<usize>, Vec<Place>)>::new();
+        for (number, (written, at)) in asked.iter().enumerate() {
+            let place = self.source(written).and_then(|(path, language)| {
+                let place = Place { path, at: *at };
+                self.name(&place)?;
+                Ok((place, language))
+            });
+            match place {
+                Ok((place, language)) => {
+                    let (numbers, places) = of_language.entry(language).or_default();
+                    numbers.push(number);
+                    places.push(place);
+                }
+                Err(refusal) => open.push(self.leave_open(written, *at, refusal)?),
+            }
+        }
+        self.allow(Operation::Definitions, of_language.keys().copied());
+        let mut all = Found::new(vec![Vec::new(); asked.len()], open);
+        for (language, (numbers, places)) in of_language {
+            let lists = self.declarations(language, &places)?;
+            all = all.and_then(|mut all| {
+                Ok(lists.map(|lists| {
+                    for (number, list) in numbers.into_iter().zip(lists) {
+                        all[number] = self.show_all(list);
+                    }
+                    all
+                }))
+            })?;
+        }
+        Ok(all)
+    }
+
+    /// One place among many that nobody can answer does not spoil the others.
+    fn leave_open(&self, written: &str, at: Position, refusal: Refusal) -> Result<Open, Refusal> {
+        let why = match refusal.reason {
+            Reason::NoSymbol => Why::NoName,
+            Reason::NoSuchFile | Reason::Unreadable => Why::Unread,
+            Reason::Unsupported => Why::Undecided,
+            _ => return Err(refusal),
+        };
+        let path = ProjectPath::new(written).ok();
+        let path = path.or_else(|| self.context.root().relative(Path::new(written)));
+        match path {
+            Some(path) => Ok(Open::at(path, at, why, refusal.message)),
+            // Outside of the project, where a place has no name for the reply.
+            None => Err(refusal),
+        }
+    }
+
+    fn references(&mut self, asked: &question::References) -> Answer<Vec<Shown<Use>>> {
+        let target = asked.target()?;
+        let (path, language) = self.source(&asked.path)?;
+        self.allow(Operation::References, [language]);
+        let symbol = match target {
+            Target::Name { name, line } => self.by_name(&path, language, name, line),
+            Target::Place(at) => self.by_place(language, Place { path, at }),
+        }?;
+        let engine = self.engine(language);
+        let uses = symbol.and_then(|symbol| engine.references(&self.context, &symbol))?;
+        let uses = uses.map(unique).cut(asked.limit.unwrap_or(usize::MAX));
+        Ok(uses.map(|uses| {
+            let show = |found: Use| Shown {
+                text: self.context.line(&found.place.path, found.place.at),
+                item: found,
+            };
+            uses.into_iter().map(show).collect()
+        }))
+    }
+
+    /// The symbol that a file declares. A name that is not declared in the line that the question gives, but
+    /// stands there, means what it means at that place.
+    fn by_name(
+        &self,
+        path: &ProjectPath,
+        language: Language,
+        name: &str,
+        line: Option<u32>,
+    ) -> Answer<Symbol> {
+        let found = self.experts.find(&self.context, name, Some(path))?;
+        if let Some(line) = line
+            && !items(&found)
+                .iter()
+                .any(|symbol| symbol.place.at.line() == line)
+            && let Ok(places) = self.in_line(path, language, name, line)
+        {
+            return self.meant_by(language, name, &places);
+        }
+        found.and_then(|found| Ok(Found::new(choose(found, path, name, line)?, vec![])))
+    }
+
+    fn by_place(&self, language: Language, place: Place) -> Answer<Symbol> {
+        let name = self.name(&place)?;
+        let text = self.context.read(&place.path)?;
+        let begin = name_at(&text, place.at).map(|name| text.position(name.start));
+        // The declaration itself needs no engine.
+        let declared = self.experts.outline(&self.context, &place.path)?;
+        let mut declared = items(&declared).iter();
+        match declared.find(|symbol| Some(symbol.place.at) == begin) {
+            Some(symbol) => Ok(Found::new(symbol.clone(), vec![])),
+            None => self.meant_by(language, &name, &[place]),
+        }
+    }
+
+    /// The one symbol that a name means at all of these places.
+    fn meant_by(&self, language: Language, name: &str, places: &[Place]) -> Answer<Symbol> {
+        let lists = self.declarations(language, places)?;
+        let undecided = match &lists {
+            Found::Complete(_) => None,
+            Found::Incomplete(some) => some.open().first().map(|open| open.message.clone()),
+        };
+        lists.and_then(|lists| {
+            let mut symbols = Vec::<Symbol>::new();
+            let mut elsewhere = None;
+            for declaration in unique(lists.concat()) {
+                match declaration.path {
+                    Location::Project(path) => {
+                        let at = declaration.at;
+                        let symbol = self.symbol_at(Place { path, at })?;
+                        let same = |known: &Symbol| {
+                            known.name == symbol.name && known.place.path == symbol.place.path
+                        };
+                        if !symbols.iter().any(same) {
+                            symbols.push(symbol);
+                        }
+                    }
+                    Location::Outside(path) => elsewhere = Some(path),
+                }
+            }
+            let refuse = |reason, message| Err(Refusal::new(reason, message));
+            match (symbols.pop(), elsewhere, undecided) {
+                (Some(symbol), _, _) if symbols.is_empty() => Ok(Found::new(symbol, vec![])),
+                (Some(last), _, _) => {
+                    symbols.push(last);
+                    let message = format!("`{name}` can mean several symbols: {}", names(&symbols));
+                    let places = symbols.into_iter().map(|symbol| symbol.place).collect();
+                    Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
+                }
+                (None, Some(path), _) => {
+                    let path = path.display();
+                    let message = format!(
+                        "`{name}` is declared outside of the project, in {path}, and nobody here lists \
+                         the uses of such a symbol. `search` finds the lines with its name"
+                    );
+                    refuse(Reason::Unsupported, message)
+                }
+                (None, None, Some(why)) => refuse(
+                    Reason::NoSymbol,
+                    format!("nobody can tell which `{name}` this is: {why}"),
+                ),
+                (None, None, None) => {
+                    refuse(Reason::NoSymbol, format!("`{name}` is declared nowhere"))
+                }
+            }
+        })
+    }
+
+    /// What is declared at a place. The outline of a file does not have the names inside of functions;
+    /// about these the place says all there is to know.
+    fn symbol_at(&self, place: Place) -> Result<Symbol, Refusal> {
+        let outline = self.experts.outline(&self.context, &place.path)?;
+        if let Some(symbol) = items(&outline).iter().find(|symbol| symbol.place == place) {
+            return Ok(symbol.clone());
+        }
+        let name = self.name(&place)?;
+        Ok(Symbol {
+            name: name.clone(),
+            own_name: name,
+            kind: SymbolKind::Variable,
+            start_line: place.at.line(),
+            end_line: place.at.line(),
+            place,
+            flags: [Flag::Local].into(),
+        })
+    }
+
+    /// The name that stands at a place.
+    fn name(&self, place: &Place) -> Result<String, Refusal> {
+        let text = self.context.read(&place.path)?;
+        let name = name_at(&text, place.at).map(|name| text.as_str()[name].to_owned());
+        name.ok_or_else(|| {
+            let message = format!("no name stands at {place}");
+            nothing_there(&text, &place.path, place.at.line(), &message)
+        })
+    }
+
+    /// Where a name stands in a line, at least once.
+    fn in_line(
+        &self,
+        path: &ProjectPath,
+        language: Language,
+        name: &str,
+        line: u32,
+    ) -> Result<Vec<Place>, Refusal> {
+        let text = self.context.read(path)?;
+        let range = text.line_range(line).unwrap_or_default();
+        let word = Word::new(name, language);
+        let places = word.places(&text.as_str()[range.clone()]).map(|at| Place {
+            path: path.clone(),
+            at: text.position(range.start + at),
+        });
+        let places: Vec<_> = places.collect();
+        if places.is_empty() {
+            let message = format!("line {line} of {path} has no `{name}`");
+            return Err(nothing_there(&text, path, line, &message));
+        }
+        Ok(places)
+    }
+
+    fn declarations(&self, language: Language, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        let engine = self.engine(language);
+        let found = engine.definition(&self.context, places)?;
+        one_each(found, places.len())
+    }
+
+    fn show_all(&self, declarations: Vec<Declaration>) -> Vec<Shown<Declaration>> {
+        let show = |declaration: Declaration| Shown {
+            text: match &declaration.path {
+                Location::Project(path) => self.context.line(path, declaration.at),
+                Location::Outside(path) => self.context.read_outside(path).ok().and_then(|text| {
+                    let line = text.line(declaration.at.line());
+                    line.map(str::to_owned)
+                }),
+            },
+            item: declaration,
+        };
+        unique(declarations).into_iter().map(show).collect()
+    }
+
+    fn diagnostics(&mut self, asked: &question::Diagnostics) -> Answer<Vec<Diagnostic>> {
+        let mut earlier = BTreeMap::new();
+        for old in &asked.baseline {
+            earlier.insert(self.context.root().locate(&old.path)?, old.text.as_str());
+        }
+        let severity = asked.severity.unwrap_or(Severity::Error);
+        let found = self.to_check(&asked.paths)?.and_then(|files| {
+            let mut paths = earlier.keys();
+            if let Some(path) = paths.find(|path| !files.values().any(|files| files.contains(path)))
+            {
+                return Err(invalid(format!(
+                    "`baseline` has {path}, and `paths` does not"
+                )));
+            }
+            self.allow(Operation::Diagnostics, files.keys().copied());
+            let mut all = Found::new(vec![], vec![]);
+            for (language, files) in files {
+                all = all.join(self.check(language, &files, &earlier, severity)?);
+            }
+            Ok(all)
+        })?;
+        let found = found.map(|mut all| {
+            all.sort_by(|a, b| {
+                (&a.path, a.span.from, a.severity).cmp(&(&b.path, b.span.from, b.severity))
+            });
+            all
+        });
+        Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
+    }
+
+    /// What the compiler of a language says about its files; where there is an earlier text, only what it
+    /// did not say about that one.
+    fn check(
+        &mut self,
+        language: Language,
+        files: &[ProjectPath],
+        earlier: &BTreeMap<ProjectPath, &str>,
+        severity: Severity,
+    ) -> Answer<Vec<Diagnostic>> {
+        // All texts in one go: those of today first, the earlier ones behind them.
+        let old = files
+            .iter()
+            .filter_map(|path| Some((path, *earlier.get(path)?)));
+        let old: Vec<_> = old.collect();
+        let now = files.iter().map(|path| (path, None));
+        let texts = now.chain(old.iter().map(|(path, text)| (*path, Some(*text))));
+        let texts = texts.map(|(path, text)| TextToCheck {
+            path: path.clone(),
+            text: text.map(str::to_owned),
+        });
+        let texts: Vec<_> = texts.collect();
+        let checked = self.engine(language).diagnostics(&self.context, &texts)?;
+        let checked = one_each(checked, texts.len())?;
+        Ok(checked.map(|mut now| {
+            let before = now.split_off(files.len());
+            let before = old.into_iter().zip(before);
+            let mut before: BTreeMap<_, _> = before
+                .map(|((path, text), checked)| (path, (text, checked)))
+                .collect();
+            let mut all = Vec::new();
+            for (path, now) in files.iter().zip(now) {
+                let Checked::Analysed(mut now) = now else {
+                    self.excluded.push(path.clone());
+                    continue;
+                };
+                now.retain(|found| found.severity <= severity);
+                all.extend(match before.remove(path) {
+                    Some((text, Checked::Analysed(before))) => {
+                        self.new_since(path, now, text, &before)
+                    }
+                    Some((_, Checked::Excluded)) | None => now,
+                });
+            }
+            all
+        }))
+    }
+
+    /// The files of the question that a compiler looks at, by language.
+    fn to_check(&self, written: &[String]) -> Answer<BTreeMap<Language, Vec<ProjectPath>>> {
+        if written.is_empty() {
+            return Err(invalid("say which files or folders: with `paths`"));
+        }
+        for written in written {
+            let path = self.context.root().locate(written)?;
+            let is_file = self.context.root().absolute(&path).is_file();
+            if is_file && Language::checking(&path).is_none() {
+                return Err(unsupported(&path));
+            }
+        }
+        search::select(&self.context, written, &[], false)?.and_then(|files| {
+            let mut of_language = BTreeMap::<_, Vec<_>>::new();
+            for file in files {
+                if let Some(language) = Language::checking(&file) {
+                    of_language.entry(language).or_default().push(file);
+                }
+            }
+            if of_language.is_empty() {
+                let message = format!("no compiler here looks at a file in {}", written.join(", "));
+                return Err(Refusal::new(Reason::Unsupported, message));
+            }
+            Ok(Found::new(of_language, vec![]))
+        })
+    }
+
+    /// What a compiler says now and did not say before. An edit moves lines, so the places say nothing:
+    /// the same message counts as often as it came before. Of several equal ones the new are those in a
+    /// line that is new.
+    fn new_since(
+        &self,
+        path: &ProjectPath,
+        now: Vec<Diagnostic>,
+        old_text: &str,
+        old: &[Diagnostic],
+    ) -> Vec<Diagnostic> {
+        type Kind<'a> = (Severity, Option<&'a str>, &'a str);
+        fn kind(found: &Diagnostic) -> Kind<'_> {
+            (found.severity, found.code.as_deref(), &found.message)
+        }
+        let old_text = SourceText::new(old_text);
+        let mut known = BTreeMap::<Kind<'_>, Vec<&str>>::new();
+        for found in old {
+            let line = old_text.line(found.span.from.line()).unwrap_or_default();
+            known.entry(kind(found)).or_default().push(line.trim());
+        }
+        // First those with the same line take their counterpart away, then the others take what is left.
+        let mut rest = Vec::new();
+        for (number, found) in now.iter().enumerate() {
+            let line = self.context.line(path, found.span.from).unwrap_or_default();
+            let lines = known.get_mut(&kind(found));
+            let same = lines.and_then(|lines| {
+                let at = lines.iter().position(|known| *known == line.trim())?;
+                Some(lines.swap_remove(at))
+            });
+            if same.is_none() {
+                rest.push(number);
+            }
+        }
+        rest.retain(|number| {
+            let lines = known.get_mut(&kind(&now[*number]));
+            lines.and_then(Vec::pop).is_none()
+        });
+        let is_new = |number: usize| rest.binary_search(&number).is_ok();
+        let now = now.iter().enumerate();
+        now.filter(|(number, _)| is_new(*number))
+            .map(|(_, found)| found.clone())
+            .collect()
+    }
+
+    fn status(&self) -> Status {
+        let engines = Language::ALL.into_iter();
+        Status {
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            project: self.context.root().path().to_path_buf(),
+            engines: engines
+                .map(|language| self.engine(language).status(&self.context))
+                .collect(),
+            // Nothing shares memory before there are slots for it.
+            memory: MemoryStatus {
+                total_mb: 0,
+                used_mb: 0,
+            },
+        }
+    }
+}
+
+/// What was found, for a step in which the rest does not matter.
+fn items<T>(found: &Found<T>) -> &T {
+    match found {
+        Found::Complete(all) => all.items(),
+        Found::Incomplete(some) => some.items(),
+    }
+}
+
+/// An engine gives one result for each place or text. Any other number would mix them up in silence.
+fn one_each<T>(found: Found<Vec<T>>, asked: usize) -> Answer<Vec<T>> {
+    found.and_then(|items| {
+        if items.len() == asked {
+            return Ok(Found::new(items, vec![]));
+        }
+        let message = format!("a mistake in oma-code: {} results for {asked}", items.len());
+        Err(Refusal::new(Reason::Internal, message))
+    })
+}
+
+fn unique<T: Ord>(mut items: Vec<T>) -> Vec<T> {
+    items.sort();
+    items.dedup();
+    items
+}
+
+/// The one symbol that a question names. Several declarations with the same full name are one symbol,
+/// like overloads, and the first stands for all of them.
+fn choose(
+    mut found: Vec<Symbol>,
+    path: &ProjectPath,
+    name: &str,
+    line: Option<u32>,
+) -> Result<Symbol, Refusal> {
+    if let Some(line) = line {
+        let begins = |symbol: &Symbol| symbol.place.at.line() == line;
+        let any = found.iter().any(begins);
+        // The line of a decorator belongs to the declaration, too.
+        found.retain(|symbol| {
+            begins(symbol) || !any && (symbol.start_line..=symbol.end_line).contains(&line)
+        });
+    }
+    // `total` is the function with this name, and a method of a class only when there is no such function.
+    if found.iter().any(|symbol| symbol.name == name) {
+        found.retain(|symbol| symbol.name == name);
+    }
+    let Some(first) = found.first() else {
+        return Err(not_declared(path, name));
+    };
+    if found.iter().all(|symbol| symbol.name == first.name) {
+        return Ok(found.swap_remove(0));
+    }
+    let message = format!("{path} declares several `{name}`: {}", names(&found));
+    let places = found.into_iter().map(|symbol| symbol.place).collect();
+    Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
+}
+
+fn names(symbols: &[Symbol]) -> String {
+    let names: Vec<_> = symbols.iter().map(|symbol| symbol.name.as_str()).collect();
+    names.join(", ")
+}
+
+fn invalid(message: impl Into<String>) -> Refusal {
+    Refusal::new(Reason::InvalidQuestion, message)
+}
+
+fn not_declared(path: &ProjectPath, name: &str) -> Refusal {
+    Refusal::new(
+        Reason::NoSymbol,
+        format!("{path} does not declare `{name}`"),
+    )
+}
+
+fn unsupported(path: &ProjectPath) -> Refusal {
+    let message = format!(
+        "nobody here knows the types in {path}, only those of TypeScript, JavaScript, Python and Dart. \
+         `search` looks into every text file"
+    );
+    Refusal::new(Reason::Unsupported, message)
+}
+
+/// With what stands there instead, because that often shows what is wrong.
+fn nothing_there(text: &SourceText, path: &ProjectPath, line: u32, message: &str) -> Refusal {
+    let shown = match text.line(line) {
+        Some(shown) => format!("{message}. That line is: {}", shown.trim()),
+        None => format!("{message}: {path} has {} lines", text.line_count()),
+    };
+    Refusal::new(Reason::NoSymbol, shown)
+}
+
+#[cfg(test)]
+mod tests;

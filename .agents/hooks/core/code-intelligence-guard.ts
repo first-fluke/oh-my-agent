@@ -1,5 +1,5 @@
 // PreToolUse hook — Deny native code search when a code-intelligence provider
-// (Serena / Gortex) is configured, so the CLAUDE.md "Code Search" rule is
+// (Serena / Gortex / oma-code) is configured, so the CLAUDE.md "Code Search" rule is
 // enforced mechanically instead of relying on model compliance.
 // Works with: Claude Code, Codex CLI, Cursor, Grok, Kimi, Kiro, Qwen Code.
 //
@@ -16,7 +16,8 @@
 //  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
 //    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
 //    `off`. Fails open when `$OMA_HOME/state/code-intelligence-unavailable.json`
-//    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable.
+//    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable,
+//    and when `oma-code` is selected but not installed.
 //  - Searches pass when every path lies outside the project, is a plain entry of
 //    Serena's `ignored_paths`, or holds nothing but files git ignores. A path the
 //    guard cannot resolve counts as project source.
@@ -238,9 +239,11 @@ function shellSearchRoots(
 
 // --- Deny reasons ---
 
-function providerLabel(provider: CodeIntelligenceProvider): string {
-  return provider === "gortex" ? "Gortex" : "Serena";
-}
+const PROVIDER_LABELS: Record<CodeIntelligenceProvider, string> = {
+  serena: "Serena",
+  gortex: "Gortex",
+  "oma-code": "oma-code",
+};
 
 function replacementFor(
   provider: CodeIntelligenceProvider,
@@ -248,6 +251,13 @@ function replacementFor(
 ): string {
   if (provider === "gortex") {
     return "the Gortex MCP search/navigation tools";
+  }
+  if (provider === "oma-code") {
+    return {
+      grep: "`code_search` for text or `code_symbols` for declarations",
+      glob: "`code_files`",
+      shell: "`code_search` for content and `code_files` for paths",
+    }[kind];
   }
   switch (kind) {
     case "grep":
@@ -264,7 +274,7 @@ function denyReason(
   kind: "grep" | "glob" | "shell",
   detail: string,
 ): string {
-  const label = providerLabel(provider);
+  const label = PROVIDER_LABELS[provider];
   return (
     `[oma code-intelligence-guard] Blocked ${detail}: ${label} is the configured code-intelligence provider ` +
     `(providers.code_intelligence in .agents/oma-config.yaml). Use ${replacementFor(provider, kind)} instead; ` +

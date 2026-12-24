@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CodeProviderName } from "../../utils/providers.js";
 
 const memoryState = vi.hoisted(() => ({
   ensureAgentMemory: vi.fn(
@@ -90,7 +91,7 @@ const providerState = vi.hoisted(() => ({
   loadProviders: vi.fn(() => ({
     docs: "context7",
     web: "native",
-    code_intelligence: "serena" as "serena" | "gortex",
+    code_intelligence: "serena" as CodeProviderName,
     semantic_memory: "agentmemory",
   })),
 }));
@@ -534,6 +535,30 @@ describe("update cursor vendor adaptations", () => {
     expect(gortexState.ensureGortexProject).toHaveBeenCalledWith(
       expect.stringContaining("oma-update-gortex-project-"),
     );
+  });
+
+  it("maintains neither Serena nor Gortex when oma-code is selected", async () => {
+    const projectDir = makeTempRoot("oma-update-code-project-");
+    const repoDir = makeTempRoot("oma-update-code-repo-");
+    extractedRepoDir = repoDir;
+    mockInstallRoot = projectDir;
+    writeRepoConfig(repoDir, ["codex"]);
+    createExistingVendorRoots(projectDir, ["codex"]);
+    providerState.loadProviders.mockReturnValue({
+      docs: "context7",
+      web: "native",
+      code_intelligence: "oma-code",
+      semantic_memory: "agentmemory",
+    });
+
+    process.chdir(projectDir);
+    await update({ ci: true });
+
+    expect(serenaState.ensureSerenaProject).not.toHaveBeenCalled();
+    expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
+    expect(
+      readFileSync(join(projectDir, ".codex", "config.toml"), "utf8"),
+    ).toContain("[mcp_servers.oma-code]");
   });
 
   it("retries Gortex setup on a current project without downloading assets", async () => {

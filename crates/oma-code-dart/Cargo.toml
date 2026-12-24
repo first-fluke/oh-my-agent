@@ -1,0 +1,22 @@
+[package]
+name = "oma-code-dart"
+description = "Dart for oma-code: an own resolver, and diagnostics with the SDK of the project"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+oma-code-core.workspace = true
+
+bumpalo = "3.19"
+memchr.workspace = true
+rustc-hash = "2.1"
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

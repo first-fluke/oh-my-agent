@@ -10,7 +10,7 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
-import { loadProviders } from "../utils/providers.js";
+import { type CodeProviderName, loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import {
   VENDOR_DESCRIPTORS,
@@ -172,6 +172,16 @@ function vendorSpawnInstruction(vendor: string): string {
   return vendorDescriptor(vendor).subagents ?? "`oma agent spawn`";
 }
 
+/** How to search code, for each provider. */
+const CODE_SEARCH: Record<CodeProviderName, string> = {
+  serena:
+    'Use Serena v2 REPL for code search and discovery. Get a session ID from `initial_instructions`, then call `serena_repl`. Discover APIs with `s.info("fs", "lsp")` and batch related operations. Use native search for plain non-code content, confirmed provider exclusions, and paths outside this project.',
+  gortex:
+    "Gortex is the selected code-intelligence provider (experimental). Use its MCP tools for code search, navigation, impact, contracts and edits. This selection overrides Serena-specific routing in installed skills. Load deferred tools before use. Native search is only for paths outside this project or ignored paths. The PreToolUse guard already allows searches confined to confirmed provider exclusions or paths outside this project. Do not silently enable Serena. `oma install`/`oma update` register this project with Gortex and maintain its exclude list; if graph tools answer `repo_not_tracked`, tell the user to run `oma update`. Never run gortex install/init or track additional repositories from an agent session. Context7 remains the documentation provider. OMA workflow state and verification stay in .agents/state/.",
+  "oma-code":
+    "Use the oma-code MCP tools for code search and discovery; load deferred tools before use. `code_search` and `code_files` work in every file. `code_symbols`, `code_body`, `code_definition`, `code_references` and `code_diagnostics` answer for TypeScript, JavaScript, Python and Dart. An answer that is not complete names every open place with the reason: look at those places before you conclude that something is not used or does not exist. This selection overrides Serena-specific routing in installed skills. Use native search for plain non-code content, ignored paths, and paths outside this project.",
+};
+
 /**
  * Build a combined OMA block (usage guide + rules index) for the vendors that
  * share one doc. `AGENTS.md` is read by codex, cursor, qwen and pi alike, and
@@ -182,7 +192,7 @@ function vendorSpawnInstruction(vendor: string): string {
 function buildVendorBlock(
   vendors: string[],
   rules: ParsedRule[],
-  codeProvider: "serena" | "gortex" = "serena",
+  codeProvider: CodeProviderName = "serena",
   webProvider = "native",
 ): string {
   const primary = vendors[0] ?? "";
@@ -234,9 +244,7 @@ function buildVendorBlock(
     "",
     "## Code Search",
     "",
-    codeProvider === "gortex"
-      ? "Gortex is the selected code-intelligence provider (experimental). Use its MCP tools for code search, navigation, impact, contracts and edits. This selection overrides Serena-specific routing in installed skills. Load deferred tools before use. Native search is only for paths outside this project or ignored paths. The PreToolUse guard already allows searches confined to confirmed provider exclusions or paths outside this project. Do not silently enable Serena. `oma install`/`oma update` register this project with Gortex and maintain its exclude list; if graph tools answer `repo_not_tracked`, tell the user to run `oma update`. Never run gortex install/init or track additional repositories from an agent session. Context7 remains the documentation provider. OMA workflow state and verification stay in .agents/state/."
-      : 'Use Serena v2 REPL for code search and discovery. Get a session ID from `initial_instructions`, then call `serena_repl`. Discover APIs with `s.info("fs", "lsp")` and batch related operations. Use native search for plain non-code content, confirmed provider exclusions, and paths outside this project.',
+    CODE_SEARCH[codeProvider],
     "",
     ...(webProvider !== "native"
       ? [

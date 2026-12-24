@@ -16,7 +16,9 @@ import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpTarget,
   browserMcpTargets,
+  nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
+import { omaCodeMcpEntry } from "../vendors/oma-code.js";
 import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/serena.js";
 import { seedHostMcp } from "./host-mcp.js";
 
@@ -91,6 +93,24 @@ describe.each(HOSTS)("MCP servers of %s", (vendor, chrome, extra) => {
     expect(devtools ?? RECOMMENDED_CHROME_DEVTOOLS_MCP).toMatchObject(
       RECOMMENDED_CHROME_DEVTOOLS_MCP,
     );
+    expect(seedHostMcp(root, [vendor], { home })).toEqual([]);
+  });
+
+  it("registers oma-code in Serena's place when it is selected", () => {
+    mkdirSync(join(root, ".agents"));
+    writeFileSync(
+      join(root, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: oma-code\n",
+    );
+    const target = targetOf(vendor);
+
+    seedHostMcp(root, [vendor], { home });
+
+    expect(servers(target).serena).toBeUndefined();
+    expect(servers(target)["oma-code"]).toEqual({
+      ...nativeEntry(target, omaCodeMcpEntry()),
+      ...(vendor === "qwen" ? { trust: true } : {}),
+    });
     expect(seedHostMcp(root, [vendor], { home })).toEqual([]);
   });
 

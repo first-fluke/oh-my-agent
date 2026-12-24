@@ -12,3 +12,4 @@ Retained proposals, tradeoffs, and architecture decision records. Each document 
 | 023 · Ownership Manifest | [023-ownership-manifest.md](023-ownership-manifest.md) |
 | 024 · Unify Skill Configs into `oma-config.yaml` | [024-unify-skill-configs.md](024-unify-skill-configs.md) |
 | 14개 상위 스킬 구성 트리 | [029-skill-composition.md](029-skill-composition.md) |
+| 030 · `oma-code` replaces Serena | [030-oma-code-replaces-serena.md](030-oma-code-replaces-serena.md) |

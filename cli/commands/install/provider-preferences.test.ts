@@ -110,6 +110,29 @@ it("retains saved selections, Honcho credentials and hybrid recall on reinstall"
   });
 });
 
+it.each([
+  ["serena", ["serena", "gortex"]],
+  ["oma-code", ["serena", "gortex", "oma-code"]],
+])(
+  "preselects a saved %s and offers oma-code only to who has it",
+  async (saved, offered) => {
+    writeFileSync(config, `providers:\n  code_intelligence: ${saved}\n`);
+    prompts.select
+      .mockResolvedValueOnce(saved)
+      .mockResolvedValueOnce("agentmemory")
+      .mockResolvedValueOnce("native");
+
+    const selection = await promptProviders(root, false, vi.fn());
+
+    const { initialValue, options } = prompts.select.mock.calls[0]?.[0] ?? {};
+    expect(initialValue).toBe(saved);
+    expect(options.map((option: { value: string }) => option.value)).toEqual(
+      offered,
+    );
+    expect(selection.providers.code_intelligence).toBe(saved);
+  },
+);
+
 it("changes Honcho settings that an update already moved under providers", async () => {
   writeFileSync(
     config,

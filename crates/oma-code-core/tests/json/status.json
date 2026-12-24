@@ -1,0 +1,30 @@
+{
+  "question": {
+    "operation": "status"
+  },
+  "reply": {
+    "status": "complete",
+    "result": {
+      "version": "0.0.0",
+      "project": "/work/shop",
+      "engines": [
+        {
+          "language": "typescript",
+          "engine": "tsc",
+          "version": "7.0.2",
+          "ready": true
+        },
+        {
+          "language": "python",
+          "engine": "ty",
+          "ready": false,
+          "message": "`ty` is not installed at /opt/oma/ty/ty"
+        }
+      ],
+      "memory": {
+        "totalMb": 1500,
+        "usedMb": 300
+      }
+    }
+  }
+}

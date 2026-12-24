@@ -1,0 +1,117 @@
+# oma-code
+
+One small program that answers questions about code: where a symbol is used, where it is declared, what
+the compiler says about a file, which lines contain a text. It answers for TypeScript, JavaScript, Python
+and Dart, and searches text in every file. A question starts what it needs and ends it again: there is no
+daemon, no index, no cache on disk and no file watcher.
+
+It is being built and nothing in OMA uses it yet.
+
+| Crate | Content |
+|---|---|
+| `oma-code` | The program: one question on the command line, or many over MCP |
+| `oma-code-core` | Questions and answers, files, text search, limits, started programs |
+| `oma-code-syntax` | Outline, find and body of declarations, from a parser |
+| `oma-code-typescript` | References, definitions and diagnostics with the compiler of TypeScript 7 |
+| `oma-code-python` | The same with `ty` |
+| `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
+
+## Rules
+
+1. An answer is complete, or it says that it is not and names file, line and reason. An empty answer needs
+   the same proof. Nothing is left out in silence.
+2. Every started program ends with its question, also when the caller is killed. Memory and time are
+   limited; reaching a limit is a refusal with that reason.
+3. Files are read as they are on disk now. Lines and columns count from 1, a column is one character.
+   Paths are relative to the root of the project, with `/` on every system.
+4. Nothing is written into the project, and no question needs the network.
+
+## Which files count
+
+Those that Git tracks, also when a rule ignores them, and those that Git would add: the list of
+`git ls-files --cached --others --exclude-standard`. Without a repository the `.gitignore` files count all
+the same. Links are not followed. Packages in `node_modules` and other worktrees inside of the project are
+left out.
+
+## A language
+
+A language fills the trait `Engine` with `references`, `definition` and `diagnostics`. It gets a `Context`:
+
+| | |
+|---|---|
+| `files()` | All files of the project. Also `*.d.ts` and `.dart_tool/package_config.json` that Git ignores; `is_ignored(path)` tells |
+| `scan(language, look)` | One pass over the texts of a language, several at once |
+| `files_with(language, names)` | The files in which one of the names stands, and which |
+| `read(path)` | A text, once for a question: every step sees the same one |
+| `read_outside(path)` | The same for a file of a package or an SDK |
+| `start(command, usual_mb)` | A program that ends with the question |
+| `changed(files)` | Files written since the question began, for programs that read the disk themselves |
+| `check()` | Still in time? For long work of its own |
+
+It returns an `Answer`:
+
+```rust
+match engine.references(&context, &symbol) {
+    Ok(Found::Complete(all)) => …    // `all.items()` is everything there is
+    Ok(Found::Incomplete(some)) => … // `some.open()` names the places that could not be decided
+    Err(refusal) => …                // there is no answer, `refusal.reason` says why
+}
+```
+
+There is no way to the items that passes by this decision, and only `Found::new(items, open)` makes an
+answer. A place that a language cannot decide goes into `open` with its reason.
+
+For `diagnostics` a language says about each file what the compiler found, or that the settings of the
+project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
+`Language::checking`.
+
+## Ask it
+
+```sh
+echo '{"operation": "search", "pattern": "total"}' | oma-code ask --project ../shop
+```
+
+`ask` reads one question from the standard input and writes one reply. The exit code is 0 when there is a
+reply, whatever it says. Without `--project` it is about the repository around the current folder. The whole
+disk and the home folder are refused as a project. `--timeout <seconds>` replaces the usual limit, which is
+60 seconds for most questions.
+
+`oma-code --version` starts nothing. `tsc` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
+the program.
+
+## Questions and answers in JSON
+
+Each file in [`oma-code-core/tests/json`](oma-code-core/tests/json) has a question and the reply to it;
+the tests hold the program to them. Every reply has a `status`:
+
+| `status` | Fields |
+|---|---|
+| `complete` | `result` |
+| `incomplete` | `partial`: what was found. `open`: places that could not be decided, each with `why`. `omitted`: how many were left out because of `limit` |
+| `refused` | `reason`, `message`, and `places` when the question has to choose between several |
+
+An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
+leave out, so nobody looked at them.
+
+An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
+question is an error.
+
+## Work on it
+
+Rust comes from [rustup](https://rustup.rs); `rust-toolchain.toml` names the version. In this folder:
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+A commit that changes Rust files formats and lints them when cargo is installed. The workflow
+`code-tool.yml` checks all of it on Linux, macOS and Windows.
+
+Tests of a language that need its compiler find it in the folder that `OMA_CODE_TOOLS` names:
+
+```sh
+bun oma-code-typescript/scripts/typescript.ts --compiler target/tools/tsc/lib
+OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
+```
