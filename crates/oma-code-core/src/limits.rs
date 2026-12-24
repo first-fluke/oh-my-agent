@@ -34,6 +34,8 @@ struct Shared {
     begin: Mutex<Instant>,
     over: OnceLock<Refusal>,
     answered: AtomicBool,
+    /// See [`Context::set_lasting`](crate::Context::set_lasting).
+    lasting: OnceLock<&'static str>,
 }
 
 impl Bounds {
@@ -43,6 +45,7 @@ impl Bounds {
             begin: Mutex::new(Instant::now()),
             over: OnceLock::new(),
             answered: AtomicBool::new(false),
+            lasting: OnceLock::new(),
         }))
     }
 
@@ -60,13 +63,18 @@ impl Bounds {
         *begin = begin.checked_sub(before).unwrap_or(*begin);
     }
 
+    /// How long ago the question began.
+    pub fn elapsed(&self) -> Duration {
+        let begin = self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
+        begin.elapsed()
+    }
+
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
         }
         let time = self.limits().time;
-        let begin = *self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
-        if begin.elapsed() > time {
+        if self.elapsed() > time {
             let seconds = time.as_secs();
             return Err(Refusal::new(
                 Reason::TimeLimit,
@@ -83,6 +91,14 @@ impl Bounds {
 
     pub fn is_answered(&self) -> bool {
         self.0.answered.load(Ordering::Relaxed)
+    }
+
+    pub fn set_lasting(&self, what: &'static str) {
+        let _ = self.0.lasting.set(what);
+    }
+
+    pub fn lasting(&self) -> Option<&'static str> {
+        self.0.lasting.get().copied()
     }
 
     /// The question ends here. The first reason counts, because the others follow from it.

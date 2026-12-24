@@ -15,8 +15,8 @@ use std::thread;
 use std::time::Duration;
 
 use oma_code_core::{
-    Answer, Body, Context, Engine, Language, Limits, ProjectPath, Question, Reason, Refusal, Reply,
-    Symbol, with_room,
+    Answer, Body, Context, Engine, Language, ProjectPath, Question, Reason, Refusal, Reply, Symbol,
+    with_room,
 };
 
 use crate::answer::{Experts, Results};
@@ -147,7 +147,7 @@ fn serve(options: Options) -> Result<(), String> {
     let processors = thread::available_parallelism().map_or(1, usize::from);
     let processes = mcp::Processes {
         most: processors.clamp(2, 8),
-        patience: options.time.unwrap_or(Limits::default().time),
+        patience: options.time.unwrap_or(mcp::PATIENCE),
         start: move |waited: Duration| {
             let mut command = std::process::Command::new(&program);
             command.args(["call", VERSION, "--waited"]);

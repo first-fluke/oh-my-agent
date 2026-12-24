@@ -225,7 +225,7 @@ pub struct EngineStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub ready: bool,
-    /// Why it is not ready.
+    /// Why it is not ready, or what else is good to know about it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }

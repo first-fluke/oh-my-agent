@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use std::{env, fs, thread};
 
 use oma_code_core::{Context, Protocol, Reason, Refusal, Server, Severity};
@@ -58,7 +58,6 @@ struct Failure {
 }
 
 pub struct Analyzer {
-    begun: Instant,
     server: Server,
     failures: Vec<String>,
 }
@@ -77,7 +76,6 @@ impl Analyzer {
         command.current_dir(context.root().path());
         let server = Server::start(context, command, USUAL_MB, Protocol::Dart)?;
         Ok(Analyzer {
-            begun: Instant::now(),
             server,
             failures: Vec::new(),
         })
@@ -203,30 +201,32 @@ impl Analyzer {
     }
 
     /// The server still writes into its cache what it has learned about packages. Ended now, it would have to learn it
-    /// again for the next question.
-    ///
-    /// For Flutter these are 5,000 small files: a moment, but a minute on Windows. Whoever waits for the end of our
-    /// process should not wait longer for them than for the answer. What is missing then comes with the next question.
-    pub fn finish(self, context: &Context) {
-        let longest = self.begun.elapsed();
-        context.afterwards(move |context| {
+    /// again for the next question. For Flutter these are thousands of small files: a moment, but half a minute on
+    /// Windows.
+    pub fn finish(mut self, context: &Context) {
+        context.afterwards(move |_| {
             if let Some(cache) = cache() {
                 let end = format!("-temp-{}", self.server.process().id());
-                let begin = Instant::now();
-                let goes_on = || begin.elapsed() < longest && context.check().is_ok();
-                wait_for_files(&cache, &end, goes_on);
+                wait_for_files(&cache, &end, || self.is_free().is_ok());
             }
         });
+    }
+
+    /// Waits until the server has nothing else to do.
+    fn is_free(&mut self) -> Result<(), Refusal> {
+        let asked = self.server.ask("server.getVersion", Value::Null)?;
+        self.server.answer::<IgnoredAny>(asked).map(drop)
     }
 }
 
 /// Waits until the server has written its files. It has up to 20 at a time, and their names end like this until they
-/// are complete. On Windows it cannot replace a file that another server reads, and then leaves its own there for ever,
-/// so files at which nothing happens any more do not count.
-fn wait_for_files(cache: &Path, end: &str, mut goes_on: impl FnMut() -> bool) {
+/// are complete. While it does something else it begins none, so each look comes when it `is_free`. On Windows it
+/// cannot replace a file that another server reads, and then leaves its own there for ever, so files at which nothing
+/// happens any more do not count.
+fn wait_for_files(cache: &Path, end: &str, mut is_free: impl FnMut() -> bool) {
     let mut files = BTreeSet::new();
     let mut looks = 0;
-    while looks < if files.is_empty() { 3 } else { 25 } && goes_on() {
+    while looks < if files.is_empty() { 3 } else { 100 } && is_free() {
         thread::sleep(Duration::from_millis(20));
         let now = files_with(cache, end);
         looks = if now == files { looks + 1 } else { 0 };
@@ -279,7 +279,7 @@ mod tests {
                 fs::remove_file(project.root().path().join(files[0].0)).unwrap();
             }
             looks += 1;
-            looks < 100
+            looks < 500
         });
         looks
     }
@@ -290,6 +290,6 @@ mod tests {
         assert_eq!(looks(&[("a", ""), ("a-temp-75", ""), ("a-temp-8", "")]), 3);
         assert_eq!(looks(&[("a-temp-7", "")]), 14);
         // One that stays.
-        assert_eq!(looks(&[("a-temp-7", ""), ("b-temp-7", "")]), 36);
+        assert_eq!(looks(&[("a-temp-7", ""), ("b-temp-7", "")]), 111);
     }
 }

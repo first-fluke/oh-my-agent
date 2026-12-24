@@ -148,6 +148,15 @@ pub(crate) struct Programs {
 }
 
 impl Programs {
+    /// They share their memory with nobody but those who use the same folder.
+    #[cfg(test)]
+    pub fn of(budget: Budget) -> Self {
+        Self {
+            budget: Some(Arc::new(budget)).into(),
+            ..Self::default()
+        }
+    }
+
     fn budget(&self) -> Option<Arc<Budget>> {
         let budget = || Budget::of_this_computer().ok().map(Arc::new);
         self.budget.get_or_init(budget).clone()
@@ -236,10 +245,15 @@ impl Programs {
         })
     }
 
+    /// May they go on when nobody waits for the answer any more? See [`Budget::may_stay`].
+    pub fn may_stay(&self) -> bool {
+        self.budget().is_none_or(|budget| budget.may_stay())
+    }
+
     /// Waits until the system has cleared away every program that was dropped.
-    pub fn wait(self) {
-        let watches = self.watches.into_inner();
-        for watch in watches.unwrap_or_else(PoisonError::into_inner) {
+    pub fn wait(&self) {
+        let mut watches = self.watches.lock().unwrap_or_else(PoisonError::into_inner);
+        for watch in watches.drain(..) {
             // One that panicked is over as well.
             let _ = watch.join();
         }
@@ -288,7 +302,10 @@ impl Watch {
             let message = format!("`{}` needs more than {limit} MB", self.name);
             return Err(Refusal::new(Reason::MemoryLimit, message));
         }
-        if mb > self.memory.share().mb() {
+        if self.bounds.is_answered() {
+            // Others wait for an answer, and nobody waits for this program any more.
+            *self.memory.share() = Share::default();
+        } else if mb > self.memory.share().mb() {
             // With some room, because every step costs an open file.
             self.memory.enlarge(mb + mb / 4 + 25);
         }

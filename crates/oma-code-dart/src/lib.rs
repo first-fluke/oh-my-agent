@@ -33,6 +33,10 @@ use oma_code_core::{
 /// How much stack a question may use. Texts can nest deeply, and the main thread of Windows has 1 MB.
 const STACK: usize = 256 * 1024 * 1024;
 
+/// What `status` says when everything is there, so that nobody takes the first answer for one that never comes.
+const FIRST: &str = "with a new SDK or new packages the first answer about errors can take a minute, because the \
+    analyzer reads them once";
+
 /// The engine for Dart.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Dart;
@@ -51,7 +55,7 @@ impl Engine for Dart {
             engine: "dart".to_owned(),
             version: sdk.ok().map(|sdk| sdk.version),
             ready: ready.is_ok(),
-            message: ready.err().map(|why| why.message),
+            message: Some(ready.map_or_else(|why| why.message, |_| FIRST.to_owned())),
         }
     }
 

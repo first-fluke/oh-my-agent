@@ -10,6 +10,7 @@
 use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
@@ -30,6 +31,8 @@ const PAUSE: Duration = Duration::from_millis(10);
 pub(crate) struct Budget {
     folder: PathBuf,
     total_mb: u32,
+    /// See [`may_stay`](Self::may_stay).
+    stays: OnceLock<Result<Locked, TryLockError>>,
 }
 
 /// What one program holds. It is given back when this is dropped.
@@ -67,10 +70,25 @@ impl Budget {
     /// The one of this user on this computer.
     pub fn of_this_computer() -> io::Result<Self> {
         let part = system::total_memory() / PART / 1024 / 1024;
-        Ok(Self {
-            folder: system::own_folder()?,
-            total_mb: u32::try_from(part).unwrap_or(u32::MAX).max(LEAST_MB),
-        })
+        let part = u32::try_from(part).unwrap_or(u32::MAX);
+        Ok(Self::new(system::own_folder()?, part.max(LEAST_MB)))
+    }
+
+    /// The one of all who use this folder.
+    pub fn new(folder: PathBuf, total_mb: u32) -> Self {
+        Self {
+            folder,
+            total_mb,
+            stays: OnceLock::new(),
+        }
+    }
+
+    /// May this process go on when nobody waits for it any more? Its programs hold no share then, so that
+    /// others get their answers. That is why only one process at a time may, and this one until its end.
+    pub fn may_stay(&self) -> bool {
+        let file = || self.open("stays").map_err(TryLockError::Error);
+        let stays = self.stays.get_or_init(|| file().and_then(Locked::now));
+        !matches!(stays, Err(TryLockError::WouldBlock))
     }
 
     /// Waits for its turn, and then until there is enough. Whoever calls this holds nothing yet: two that
@@ -204,11 +222,15 @@ impl Budget {
     }
 
     fn open_gate(&self) -> io::Result<File> {
+        self.open("gate")
+    }
+
+    fn open(&self, name: &str) -> io::Result<File> {
         File::options()
             .write(true)
             .create(true)
             .truncate(false)
-            .open(self.folder.join("gate"))
+            .open(self.folder.join(name))
     }
 }
 
@@ -221,10 +243,7 @@ mod tests {
     use crate::testing::Project;
 
     fn budget(project: &Project, total_mb: u32) -> Budget {
-        Budget {
-            folder: project.root().path().to_path_buf(),
-            total_mb,
-        }
+        Budget::new(project.root().path().to_path_buf(), total_mb)
     }
 
     fn over() -> Result<(), Refusal> {
@@ -309,6 +328,19 @@ mod tests {
         assert!(!project.root().path().join("1-0-90").exists());
         assert!(project.root().path().join("other").exists());
         assert_eq!((share.mb(), used(&budget)), (80, 80));
+    }
+
+    #[test]
+    fn one_process_can_stay() {
+        let project = Project::new(&[]);
+        let (first, second) = (budget(&project, 100), budget(&project, 100));
+        assert!(first.may_stay() && first.may_stay());
+        assert!(!second.may_stay());
+        drop(first);
+        // It has asked once, and that was too early.
+        assert!(!second.may_stay());
+        assert!(budget(&project, 100).may_stay());
+        assert_eq!(used(&second), 0);
     }
 
     #[test]

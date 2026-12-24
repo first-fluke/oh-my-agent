@@ -19,6 +19,8 @@ pub struct Options {
     pub time: Option<Duration>,
     /// So much of it was over before this process began.
     pub waited: Duration,
+    /// So long the caller waits for a reply, if that is known.
+    pub patience: Option<Duration>,
 }
 
 /// Writes one reply and leaves nothing running. `form` says how the reply looks, and with which exit code the
@@ -48,6 +50,11 @@ pub fn respond(
         let code = guard.print(&refusal.into()).unwrap_or_default();
         process::exit(code.into());
     });
+    if let Some(patience) = options.patience {
+        let early = first.clone();
+        // When nobody reads it, nobody needs it.
+        context.answer_within(patience, move |refusal| drop(early.print(&refusal.into())));
+    }
     let reply = answer(question, &mut context, experts, options.time);
     context.set_answered();
     let code = first.print(&reply)?;
@@ -55,7 +62,7 @@ pub fn respond(
     Ok(code)
 }
 
-/// Only the first reply is written: that of the work, or of the guard that ends the work.
+/// Only the first reply is written: that of the work, or a refusal because it takes too long.
 struct First<F> {
     form: F,
     /// The exit code of the reply that was written.
