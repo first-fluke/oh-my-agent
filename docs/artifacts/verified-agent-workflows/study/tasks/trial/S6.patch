@@ -1,0 +1,49 @@
+diff --git a/bin/semver.js b/bin/semver.js
+index d62bfc0..7e71849 100755
+--- a/bin/semver.js
++++ b/bin/semver.js
+@@ -13,6 +13,8 @@ const range = []
+ 
+ let inc = null
+ 
++let incDefaulted = false
++
+ const version = require('../package.json').version
+ 
+ let loose = false
+@@ -65,9 +67,11 @@ const main = () => {
+           case 'premajor': case 'preminor': case 'prepatch':
+           case 'release':
+             inc = argv.shift()
++            incDefaulted = false
+             break
+           default:
+             inc = 'patch'
++            incDefaulted = true
+             break
+         }
+         break
+@@ -113,6 +117,10 @@ const main = () => {
+   if (inc && (versions.length !== 1 || range.length)) {
+     return failInc()
+   }
++  if (incDefaulted) {
++    // only now is it certain that the default level is going to be used
++    console.warn('--inc used without a valid level, defaulting to patch')
++  }
+ 
+   for (let i = 0, l = range.length; i < l; i++) {
+     versions = versions.filter((v) => {
+diff --git a/tap-snapshots/test/bin/semver.js.test.cjs b/tap-snapshots/test/bin/semver.js.test.cjs
+index cf38b89..12e58d7 100644
+--- a/tap-snapshots/test/bin/semver.js.test.cjs
++++ b/tap-snapshots/test/bin/semver.js.test.cjs
+@@ -297,7 +297,7 @@ Object {
+ exports[`test/bin/semver.js TAP inc tests > -i 1.2.3 1`] = `
+ Object {
+   "code": 0,
+-  "err": "",
++  "err": "--inc used without a valid level, defaulting to patch\\n",
+   "out": "1.2.4\\n",
+   "signal": null,
+ }

@@ -1,0 +1,118 @@
+diff --git a/src/packaging/_errors.py b/src/packaging/_errors.py
+new file mode 100644
+index 0000000..54408ce
+--- /dev/null
++++ b/src/packaging/_errors.py
+@@ -0,0 +1,50 @@
++# This file is dual licensed under the terms of the Apache License, Version
++# 2.0, and the BSD License. See the LICENSE file in the root of this repository
++# for complete details.
++from __future__ import annotations
++
++__lazy_modules__ = {"typing", f"{__spec__.parent}._tokenizer"}
++
++from typing import Any
++
++from ._tokenizer import ParserSyntaxError
++
++
++class InvalidSource(ValueError):
++    """Base class of the errors for a source text that cannot be parsed.
++
++    Syntax errors are raised without ``args``. The text that shows the source
++    becomes their only argument when it is first needed, so that catching an error
++    does not format a text that nobody reads.
++    """
++
++    message: str
++    source: str | None
++    span: tuple[int, int] | None
++
++    def _format_args(self) -> None:
++        # The details are unset until the end of ``__init__``, or for good if a
++        # subclass does not call it.
++        source = getattr(self, "source", None)
++        span = getattr(self, "span", None)
++        if not super().args and source is not None and span is not None:
++            error = ParserSyntaxError(self.message, source=source, span=span)
++            self.args = (str(error),)
++
++    @property
++    def args(self) -> tuple[Any, ...]:
++        self._format_args()
++        return super().args
++
++    @args.setter
++    def args(self, args: tuple[Any, ...]) -> None:
++        ValueError.__init__(self, *args)
++
++    # The methods of the built-in exceptions do not read ``args`` from the property.
++    def __str__(self) -> str:
++        self._format_args()
++        return super().__str__()
++
++    def __repr__(self) -> str:
++        self._format_args()
++        return super().__repr__()
+diff --git a/src/packaging/markers.py b/src/packaging/markers.py
+index b230c76..8dd594b 100644
+--- a/src/packaging/markers.py
++++ b/src/packaging/markers.py
+@@ -21,6 +21,7 @@ from collections.abc import Callable
+ from collections.abc import Set as AbstractSet
+ from typing import TYPE_CHECKING, Final, Literal, TypedDict, cast
+ 
++from ._errors import InvalidSource
+ from ._parser import MarkerAtom, MarkerList, MarkerLogical, Op, Value, Variable
+ from ._parser import parse_marker as _parse_marker
+ from ._tokenizer import ParserSyntaxError
+@@ -68,7 +69,7 @@ MARKERS_REQUIRING_VERSION = {
+ }
+ 
+ 
+-class InvalidMarker(ValueError):
++class InvalidMarker(InvalidSource):
+     """Raised when attempting to create a :class:`Marker` from invalid input.
+ 
+     This error indicates that the given marker string does not conform to the
+@@ -565,9 +566,7 @@ class Marker:
+             #     ]
+             # ]
+         except ParserSyntaxError as e:
+-            raise InvalidMarker(
+-                str(e), message=e.message, source=e.source, span=e.span
+-            ) from e
++            raise InvalidMarker(message=e.message, source=e.source, span=e.span) from e
+ 
+     @classmethod
+     def _from_markers(cls, markers: MarkerList) -> Marker:
+diff --git a/src/packaging/requirements.py b/src/packaging/requirements.py
+index c5ace28..a2ffe22 100644
+--- a/src/packaging/requirements.py
++++ b/src/packaging/requirements.py
+@@ -17,6 +17,7 @@ import copy
+ import sys
+ from typing import TYPE_CHECKING, Any
+ 
++from ._errors import InvalidSource
+ from ._parser import parse_requirement as _parse_requirement
+ from ._tokenizer import ParserSyntaxError
+ from .markers import Marker, _normalize_extra_values
+@@ -43,7 +44,7 @@ def __dir__() -> list[str]:
+ _UNSET: Any = object() if sys.version_info < (3, 15) else builtins.sentinel("_UNSET")  # type: ignore[attr-defined]
+ 
+ 
+-class InvalidRequirement(ValueError):
++class InvalidRequirement(InvalidSource):
+     """
+     Raised when attempting to create a :class:`Requirement` with a string that
+     does not conform to the specification. Users should refer to PEP 508.
+@@ -133,7 +134,7 @@ class Requirement:
+             parsed = _parse_requirement(requirement_string)
+         except ParserSyntaxError as e:
+             raise InvalidRequirement(
+-                str(e), message=e.message, source=e.source, span=e.span
++                message=e.message, source=e.source, span=e.span
+             ) from e
+ 
+         self.name: str = parsed.name

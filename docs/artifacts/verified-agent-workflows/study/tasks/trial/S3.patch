@@ -1,0 +1,64 @@
+diff --git a/src/humanize/time.py b/src/humanize/time.py
+index 7c4a28e..0101d57 100644
+--- a/src/humanize/time.py
++++ b/src/humanize/time.py
+@@ -62,17 +62,27 @@ def _abs_timedelta(delta: dt.timedelta) -> dt.timedelta:
+         datetime.timedelta: Absolute timedelta.
+     """
+     if delta.days < 0:
+-        now = _now()
+-        return now - (now + delta)
++        return -delta
+     return delta
+ 
+ 
++def _subtract_timedelta(now: dt.datetime, delta: dt.timedelta) -> dt.datetime:
++    """Return `now - delta`, or the closest possible date if that is out of range."""
++    import datetime as dt
++
++    try:
++        return now - delta
++    except OverflowError:
++        return dt.datetime.max if delta.days < 0 else dt.datetime.min
++
++
+ def _date_and_delta(
+     value: Any, *, now: dt.datetime | None = None, precise: bool = False
+ ) -> tuple[Any, Any]:
+     """Turn a value into a date and a timedelta which represents how long ago it was.
+ 
+-    If that's not possible, return `(None, value)`.
++    If that's not possible, return `(None, value)`. If only the date is out of range,
++    return the closest possible date with the exact timedelta.
+     """
+     import datetime as dt
+ 
+@@ -82,13 +92,13 @@ def _date_and_delta(
+         date = value
+         delta = now - value
+     elif isinstance(value, dt.timedelta):
+-        date = now - value
++        date = _subtract_timedelta(now, value)
+         delta = value
+     else:
+         try:
+             value = value if precise else round(value)
+             delta = dt.timedelta(seconds=value)
+-            date = now - delta
++            date = _subtract_timedelta(now, delta)
+         except (ValueError, TypeError):
+             return None, value
+     return date, _abs_timedelta(delta)
+@@ -299,8 +309,10 @@ def naturaltime(
+     if date is None:
+         return str(value)
+     # determine tense by value only if datetime/timedelta were passed
+-    if isinstance(value, (dt.datetime, dt.timedelta)):
+-        future = date > now
++    if isinstance(value, dt.datetime):
++        future = value > now
++    elif isinstance(value, dt.timedelta):
++        future = value.days < 0
+ 
+     ago = _("%s from now") if future else _("%s ago")
+     delta = naturaldelta(delta, months, minimum_unit)

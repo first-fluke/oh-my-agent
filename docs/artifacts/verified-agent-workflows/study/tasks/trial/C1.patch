@@ -1,0 +1,28 @@
+diff --git a/src/humanize/number.py b/src/humanize/number.py
+index 727435f..6214eb9 100644
+--- a/src/humanize/number.py
++++ b/src/humanize/number.py
+@@ -160,7 +160,8 @@ def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:
+                 value = float(value)
+             else:
+                 value = int(value)
+-        else:
++        elif not isinstance(value, int):
++            # Integers are always finite, but can be too large to convert to a float
+             if not math.isfinite(float(value)):
+                 return _format_not_finite(float(value))
+             float(value)
+@@ -168,7 +169,12 @@ def intcomma(value: NumberOrString, ndigits: int | None = None) -> str:
+         return str(value)
+ 
+     if ndigits is not None:
+-        result = f"{value:,.{ndigits}f}"
++        try:
++            result = f"{value:,.{ndigits}f}"
++        except OverflowError:
++            # The "f" format converts integers to a float, and this one is too large.
++            # Format it exactly instead, followed by the decimals of zero.
++            result = f"{value:,}" + f"{0:.{ndigits}f}".removeprefix("0")
+     else:
+         result = f"{value:,}"
+     if thousands_sep != "," or decimal_sep != ".":

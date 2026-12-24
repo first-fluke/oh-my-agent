@@ -130,24 +130,41 @@ def as_rehearsed(results: dict) -> bool:
                for result, checks in results.items() for check, words in checks.items())
 
 
-def check_contracts(tasks: list[tuple[dict, dict]], sealed: dict | None, work: Path) -> int:
-    """Check (spec, pool entry) of each task and print the results. Without `sealed` it is a rehearsal."""
-    names, found = WITH_FIX if sealed is not None else REHEARSAL, {}
+def print_results(tasks: list[tuple[dict, dict]], names: tuple, rows, results_of, work: Path) -> dict:
+    """{task: {result: {row: fixed words}}}, printed with one line per task and row. No message of an error comes through.
+
+    `rows(spec)` names the checks, `results_of(spec, pool, work)` runs them.
+    """
+    found = {}
     for spec, pool in tasks:
-        task, checks, stopped = spec["id"], [check["id"] for check in contract_checks(spec)], None
+        task, stopped = spec["id"], None
         try:
-            results = check_contract(spec, pool, sealed[task] if sealed is not None else None, work / task)
+            results = results_of(spec, pool, work / task)
         except Stopped as error:
             stopped = f"while {error}"
         except Exception:  # noqa: BLE001 - its message could quote the fix
             stopped = "by an unexpected error"
         if stopped:
             print(f"{task} stopped {stopped}")
-            results = {result: dict.fromkeys(checks, SET_UP_ERROR) for result in names}
-        for check in checks:
-            print(" | ".join([f"{task} {check}", *(f"{result}: {results[result][check]}" for result in names)]), flush=True)
+            results = {result: dict.fromkeys(rows(spec), SET_UP_ERROR) for result in names}
+        for row in rows(spec):
+            print(" | ".join([f"{task} {row}", *(f"{result}: {results[result][row]}" for result in names)]), flush=True)
         found[task] = results
         discard(work / task)
+    return found
+
+
+def check_contracts(tasks: list[tuple[dict, dict]], sealed: dict | None, work: Path) -> int:
+    """Check (spec, pool entry) of each task and print the results. Without `sealed` it is a rehearsal."""
+    names = WITH_FIX if sealed is not None else REHEARSAL
+
+    def rows(spec: dict) -> list[str]:
+        return [check["id"] for check in contract_checks(spec)]
+
+    def results_of(spec: dict, pool: dict, dest: Path) -> dict:
+        return check_contract(spec, pool, sealed[spec["id"]] if sealed is not None else None, dest)
+
+    found = print_results(tasks, names, rows, results_of, work)
     for result in names:
         passed = sum(set(results[result].values()) == {PASS} for results in found.values())
         print(f"{passed} of {len(found)} contracts pass | {result}")
@@ -156,8 +173,12 @@ def check_contracts(tasks: list[tuple[dict, dict]], sealed: dict | None, work: P
     return 1 if any(SET_UP_ERROR in checks.values() for results in found.values() for checks in results.values()) else 0
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def command_line(description: str, among=None) -> tuple[list, dict | None, Path]:
+    """The chosen tasks as (spec, pool entry), the sealed tasks (None for a rehearsal) and the work directory.
+
+    `among` limits the choice to some of the 16 tasks.
+    """
+    parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ids", nargs="*", help="only these tasks, to repeat one after a set-up error (default: all)")
     parser.add_argument("--slot", help="only tasks of this repository slot (RA, RB, RC, RD)")
     parser.add_argument("--work", type=Path, required=True)
@@ -165,7 +186,7 @@ def main() -> int:
     source.add_argument("--manifest", type=Path, help="the sealed manifest, from the CI artifact `selection-manifest`")
     source.add_argument("--rehearse", action="store_true", help="read no manifest and no fix")
     args = parser.parse_args()
-    tasks = read_json(TASKS / "manifest.public.json")["tasks"]
+    tasks = [task for task in read_json(TASKS / "manifest.public.json")["tasks"] if among is None or task["kind"] in among]
     unknown = set(args.ids) - {task["kind"] for task in tasks}
     if unknown:
         parser.error(f"no such task: {', '.join(sorted(unknown))}")
@@ -174,7 +195,11 @@ def main() -> int:
         os.environ.pop(name, None)
     chosen = [(load_task(TASKS / task["kind"]), pool_entry(task["repo"])) for task in tasks
               if args.slot in (None, task["slot"]) and (not args.ids or task["kind"] in args.ids)]
-    return check_contracts(chosen, None if args.rehearse else sealed_tasks(args.manifest.read_bytes()), args.work.resolve())
+    return chosen, None if args.rehearse else sealed_tasks(args.manifest.read_bytes()), args.work.resolve()
+
+
+def main() -> int:
+    return check_contracts(*command_line(__doc__))
 
 
 if __name__ == "__main__":

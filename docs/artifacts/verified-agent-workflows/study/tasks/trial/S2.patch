@@ -1,0 +1,37 @@
+diff --git a/ranges/subset.js b/ranges/subset.js
+index 99f4321..0179853 100644
+--- a/ranges/subset.js
++++ b/ranges/subset.js
+@@ -30,6 +30,9 @@ const compare = require('../functions/compare.js')
+ //   - If LT, and EQ does not satisfy LT, return true (null set)
+ //   - If EQ satisfies every C, return true
+ //   - Else return false
++// - If LT is <, LT.semver has no prerelease, and not in prerelease mode
++//   - Unless GT.semver has a prerelease and the LT.semver tuple, ignore any
++//     < or <= comp in C with a prerelease and the LT.semver tuple
+ // - If GT
+ //   - If GT.semver is lower than any > or >= comp in C, return false
+ //   - If GT is >=, and GT.semver does not satisfy every C, return false
+@@ -157,9 +160,22 @@ const simpleSubset = (sub, dom, options) => {
+     needDomLTPre = false
+   }
+ 
++  // if the subset is <1.2.3, then <1.2.3-pre in the superset only rules out
++  // prereleases of 1.2.3, so ignore it if the subset doesn't allow any of them.
++  // eg >=1.0.0 <1.2.3 is a subset of <1.2.3-pre, but >=1.2.3-alpha <1.2.3 is
++  // not, because it includes 1.2.3-pre
++  const ignoreDomLTPre = lt &&
++    !options.includePrerelease &&
++    !(needDomGTPre && needDomGTPre.compareMain(lt.semver) === 0) &&
++    lt.operator === '<' && !lt.semver.prerelease.length
++
+   for (const c of dom) {
+     hasDomGT = hasDomGT || c.operator === '>' || c.operator === '>='
+     hasDomLT = hasDomLT || c.operator === '<' || c.operator === '<='
++    if (ignoreDomLTPre && (c.operator === '<' || c.operator === '<=') &&
++        c.semver.prerelease.length && c.semver.compareMain(lt.semver) === 0) {
++      continue
++    }
+     if (gt) {
+       if (needDomGTPre) {
+         if (c.semver.prerelease && c.semver.prerelease.length &&
