@@ -94,13 +94,18 @@ receivers:
       http:
         endpoint: "0.0.0.0:4318"
         max_request_body_size: 16777216    # 16 MiB; matches gRPC max_recv_msg_size_mib
-        include_metadata: true             # forward request headers as resource attributes
+        include_metadata: true             # keeps the headers readable for later steps; adds nothing by itself
         cors:
           allowed_origins: ["https://app.example.com"]
           allowed_headers: ["*"]
+processors:
+  attributes/tenant:                       # goes into the pipeline, before any batching
+    actions:
+      # x-tenant must come from your gateway, never from the client
+      - { key: tenant.id, from_context: metadata.x-tenant, action: insert }
 ```
 
-### 4.3 Memory Limiter (Required)
+### 4.3 Memory Limiter (Required) and Batching
 
 Place `memory_limiter` first in every pipeline; it back-pressures receivers before OOM.
 
@@ -111,17 +116,21 @@ processors:
     limit_mib: 512
     spike_limit_mib: 128       # refuse new data when usage > limit_mib - spike_limit_mib
 
-  batch:
-    send_batch_size: 8192
-    send_batch_max_size: 16384
-    timeout: 5s
+exporters:
+  otlp_grpc/tier2:
+    endpoint: "collector-tier2:4317"
+    sending_queue:
+      batch:                   # replaces the deprecated `batch` processor
+        flush_timeout: 5s
+        min_size: 8192
+        max_size: 16384
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlp/tier2]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/tier2]
 ```
 
 ---
@@ -135,7 +144,7 @@ Do not disable it unless your TLS offload device double-compresses.
 
 ```yaml
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: "collector:4317"
     compression: gzip          # gzip | zstd | none
     tls:
@@ -147,13 +156,14 @@ exporters:
 
 ```yaml
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: "collector:4317"
     compression: gzip
     sending_queue:
       enabled: true
       num_consumers: 10
-      queue_size: 5000
+      sizer: items                       # with batching here, one request can be a single span
+      queue_size: 3000000                # items per second × seconds of outage to survive
       storage: file_storage/otlp_queue   # persist queue to disk across restarts
     retry_on_failure:
       enabled: true
@@ -171,11 +181,17 @@ permanent failure, do not retry.
 ```yaml
 extensions:
   file_storage/otlp_queue:
-    directory: /var/otel/queue
+    directory: /var/otel/queue     # on a volume that survives the restart
+    create_directory: true         # without it a missing directory stops the Collector
     timeout: 10s
     compaction:
+      directory: /var/otel/queue
       on_start: true
+      on_rebound: true             # frees the space again after an outage
       rebound_needed_threshold_mib: 100
+
+service:
+  extensions: [file_storage/otlp_queue]
 ```
 
 ---
@@ -190,10 +206,10 @@ gRPC uses long-lived HTTP/2 connections, defeating L4 round-robin. Use client-si
 [SDK exporters]
       |  gRPC 4317
       v
-[Tier-1: loadbalancingexporter]   ← routes by traceID for consistent routing
+[Tier-1: load_balancing exporter] ← routes by traceID for consistent routing
       |  gRPC 4317
       v
-[Tier-2: tailsamplingprocessor]   ← sees full trace before sampling decision
+[Tier-2: tail_sampling processor] ← sees full trace before sampling decision
       |  OTLP
       v
 [Backend / storage]
@@ -201,7 +217,7 @@ gRPC uses long-lived HTTP/2 connections, defeating L4 round-robin. Use client-si
 
 ```yaml
 exporters:
-  loadbalancing:
+  load_balancing:
     protocol:
       otlp:
         tls:
@@ -210,12 +226,12 @@ exporters:
     resolver:
       dns:
         hostname: otel-collector-tier2-headless.monitoring.svc.cluster.local
-        port: 4317
+        port: "4317"       # a string; a number stops the Collector
         interval: 5s
         timeout: 1s
 ```
 
-For Kubernetes: use a headless Service (`clusterIP: None`) for Tier-2. The `loadbalancingexporter`
+For Kubernetes: use a headless Service (`clusterIP: None`) for Tier-2. The `load_balancing` exporter
 resolves DNS and maintains one gRPC connection per pod.
 
 ---

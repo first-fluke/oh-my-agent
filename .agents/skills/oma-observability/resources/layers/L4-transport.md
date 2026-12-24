@@ -59,7 +59,7 @@ from each source and are not interchangeable.
 | Prometheus node_exporter (`netstat`) | `node_netstat_Tcp_CurrEstab` | Established connections; growth = pool leak |
 | Prometheus node_exporter (`netstat`) | `node_netstat_TcpExt_ListenOverflows`, `node_netstat_TcpExt_ListenDrops`, `node_netstat_TcpExt_SyncookiesSent` | Accept/SYN queue overflow; SYN flood or backlog too small |
 | Prometheus node_exporter (`sockstat`) | `node_sockstat_TCP_tw`, `node_sockstat_TCP_inuse` | TIME_WAIT and in-use sockets; high under short-lived connection churn |
-| OTel hostmetrics `network` scraper | `system.network.connections` (attributes `protocol`, `state`) | Connection count per TCP state, including `CLOSE_WAIT` and `TIME_WAIT` |
+| OTel `host_metrics` `network` scraper | `system.network.connections` (attributes `protocol`, `state`) | Connection count per TCP state, including `CLOSE_WAIT` and `TIME_WAIT` |
 | OpenTelemetry eBPF Instrumentation (OBI) | `obi.stat.tcp.rtt` (histogram, seconds), `obi.stat.tcp.retransmits`, `obi.stat.tcp.failed.connections`, `obi.stat.tcp.resets` | Per-connection RTT, retransmits, and failures with source/destination workload attributes (Development stability) |
 
 ```promql
@@ -78,7 +78,7 @@ node_sockstat_TCP_tw > 10000
 | Method | Mechanism | Privilege |
 |--------|-----------|-----------|
 | node_exporter `netstat` / `sockstat` collectors | `/proc/net/netstat`, `/proc/net/snmp`, `/proc/net/sockstat` | Unprivileged read of `/proc` |
-| OTel hostmetrics receiver (`network` scraper) | Per-interface I/O, errors, drops, and connection counts by state | Host `/proc` access |
+| OTel `host_metrics` receiver (`network` scraper) | Per-interface I/O, errors, drops, and connection counts by state | Host `/proc` access |
 | eBPF (OBI, Pixie) | Kernel probes on TCP send/retransmit paths | CAP_BPF + CAP_PERFMON (kernel ≥ 5.8) or root |
 
 ### 3.3 Common Pitfalls
@@ -105,7 +105,7 @@ backlog (`somaxconn`, `tcp_max_syn_backlog`) is too low. Rising `SyncookiesSent`
 | `node_netstat_Udp_NoPorts` | `NoPorts` | Drop because no listener on destination port |
 | `node_netstat_Udp_InErrors` | `InErrors` | Receive errors, including checksum failures |
 
-The OTel hostmetrics `network` scraper reports per-interface packets, errors, and drops, not these
+The OTel `host_metrics` `network` scraper reports per-interface packets, errors, and drops, not these
 per-protocol UDP counters; scrape node_exporter (or read `/proc/net/snmp`) for them.
 Cross-ref: `../transport/udp-statsd-mtu.md` for StatsD payload sizing constraints that drive
 `RcvbufErrors` in high-throughput StatsD pipelines.
@@ -178,6 +178,11 @@ production SLOs on it. Use eBPF uprobes on OpenSSL/BoringSSL or vendor tooling f
 (defaults: AWS ALB 60 s; AWS NLB 350 s for TCP flows; GCP external Application LB 610 s client HTTP
 keepalive and a fixed 600 s backend keepalive). Mismatches cause silent connection resets.
 
+**HTTP keep-alive behind a load balancer.** The server must keep idle connections longer than the load
+balancer does. Otherwise it closes one just as the load balancer reuses it, and users see random 502 errors.
+Node.js up to version 26 closes them after 5 s, an AWS ALB after 60 s: set `server.keepAliveTimeout = 65_000`.
+Behind a GCP external Application LB: more than 600 s.
+
 **WebSocket and gRPC streams**; full lifecycle coverage is deferred to L7 (`../standards.md`).
 Long-lived streams mitigate TIME_WAIT accumulation but introduce reconnection-storm risk on restart:
 a server restart without graceful drain makes every client reconnect at once, and the SYN burst looks
@@ -244,7 +249,7 @@ Before enabling QUIC in production, assert in staging that client spans carry
 |--------|--------|-----------|
 | systemd-journal / syslog | TCP resets, netfilter drops, NIC errors | `../signals/logs.md` |
 | cgroup v2 net accounting | Per-container byte/packet counters | `../transport/collector-topology.md` |
-| nf_conntrack | NAT and stateful firewall connection table size (`system.network.conntrack.count` / `.max`, optional hostmetrics metrics) | Requires `nf_conntrack` kernel module |
+| nf_conntrack | NAT and stateful firewall connection table size (`system.network.conntrack.count` / `.max`, optional `host_metrics` metrics) | Requires `nf_conntrack` kernel module |
 
 ---
 
@@ -258,7 +263,7 @@ Before enabling QUIC in production, assert in staging that client spans carry
 - QUIC RFC 9000: <https://www.rfc-editor.org/rfc/rfc9000>
 - HTTP/3 RFC 9114: <https://www.rfc-editor.org/rfc/rfc9114>
 - Cloudflare QUIC telemetry: <https://blog.cloudflare.com/tag/quic/>
-- OTel hostmetrics receiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/hostmetricsreceiver>
+- OTel `host_metrics` receiver: <https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/hostmetricsreceiver>
 - Prometheus node_exporter: <https://github.com/prometheus/node_exporter>
 - Semconv stability tiers and OSI boundary decisions: `../standards.md`
 - Coverage matrix (L4 rows): `../matrix.md`
