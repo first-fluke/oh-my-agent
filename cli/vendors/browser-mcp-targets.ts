@@ -19,10 +19,12 @@ export type BrowserMcpTarget = {
   entry?: "opencode" | "copilot" | "stdio" | "qwen" | "antigravity";
   removeOnly?: boolean;
   cleanupOnly?: boolean;
-  /** Set for the hosts oma registers Serena with, not only keeps in sync. */
+  /** Set for the hosts oma registers its code server with, not only keeps in sync. */
   seed?: {
-    /** Fields the entry gets where it lacks them. */
+    /** Fields the Serena entry gets where it lacks them. */
     serena: Record<string, unknown>;
+    /** The same for oma-code. */
+    code?: Record<string, unknown>;
     /** The same for chrome-devtools; absent when the host does not get it. */
     chrome?: Record<string, unknown>;
     /** Also copy the servers of `.agents/mcp.json`: new ones, or all. */
@@ -157,7 +159,11 @@ export function browserMcpTargets(
         (target) => ({
           ...target,
           entry: "qwen",
-          seed: { serena: { trust: true }, chrome: { trust: true } },
+          seed: {
+            serena: { trust: true },
+            code: { trust: true },
+            chrome: { trust: true },
+          },
         }),
       ),
     grok: () =>

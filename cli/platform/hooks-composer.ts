@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
+import { OMA_CODE_SERVER } from "../vendors/oma-code.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
@@ -56,6 +58,32 @@ export function chainTimeoutSeconds(
 }
 
 /**
+ * Claude Code asks before every tool of a server that no rule allows. The
+ * variant allows Serena's; this adds oma-code's where it is the provider.
+ */
+function withCodeServerPermission(
+  variant: HookVariant,
+  configRoot: string,
+): HookVariant {
+  if (
+    variant.vendor !== "claude" ||
+    loadProviders(configRoot).code_intelligence !== "oma-code"
+  )
+    return variant;
+  const permissions = variant.extra?.permissions;
+  return {
+    ...variant,
+    extra: {
+      ...variant.extra,
+      permissions: {
+        ...permissions,
+        allow: [...(permissions?.allow ?? []), `mcp__${OMA_CODE_SERVER}__*`],
+      },
+    },
+  };
+}
+
+/**
  * Install hooks for any vendor using its variant config from .agents/hooks/variants/.
  * Writes the wrapper and the settings entries; no hook script is copied.
  *
@@ -94,6 +122,7 @@ export function installHooksFromVariant(
     withDiagnosticFeedbackHookEvents(withQwenHookEvents(variant)),
   );
   const globalHome = safeGetInstallMode() === "global" ? sourceDir : undefined;
+  variant = withCodeServerPermission(variant, globalHome ?? targetDir);
   const commandVariant = globalHome
     ? {
         ...variant,

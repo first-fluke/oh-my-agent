@@ -134,6 +134,7 @@ describe("findHostWiring", () => {
     write(".mcp.json", {
       mcpServers: {
         serena: { command: "oma", args: ["bridge"] },
+        "oma-code": { command: "oma-code", args: ["mcp"] },
         mine: { command: "mine" },
       },
     });

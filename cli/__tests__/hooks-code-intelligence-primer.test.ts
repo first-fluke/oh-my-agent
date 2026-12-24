@@ -22,6 +22,7 @@ import {
 } from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
+import { placeOmaCode } from "./fake-oma-code.js";
 
 describe("code-intelligence-primer", () => {
   let projectDir: string;
@@ -111,6 +112,28 @@ describe("code-intelligence-primer", () => {
     expect(result.additionalContext).toContain("initial_instructions");
     expect(result.additionalContext).toContain("ignored paths");
     expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
+  });
+
+  it("injects OMA CODE PRIMER once oma-code is installed", async () => {
+    writeFileSync(
+      join(projectDir, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: oma-code\n",
+    );
+    const prompt = () =>
+      runCodeIntelligencePrimer(
+        { kind: "prompt", prompt: "implement feature", cwd: projectDir },
+        ctx("sess-oma-code"),
+      );
+
+    expect(await prompt()).toBeNull();
+    placeOmaCode(join(projectDir, "oma-home"));
+    const result = await prompt();
+
+    assert(result?.type === "context");
+    expect(result.additionalContext).toContain("[OMA CODE PRIMER]");
+    expect(result.additionalContext).toContain("`code_search`");
+    expect(result.additionalContext).toContain("git ls-files");
+    expect(result.additionalContext).not.toContain("Serena");
   });
 
   it("deduplicates within the same session", async () => {

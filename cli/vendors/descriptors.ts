@@ -1,5 +1,6 @@
 import type { AgentVariant } from "../platform/agent-composer.js";
 import type { CliVendor } from "../types/vendors.js";
+import { OMA_CODE_SERVER, OMA_CODE_TOOLS } from "./oma-code.js";
 import { OMA_SERENA_TOOLS } from "./serena.js";
 
 /** Tools and frontmatter that give a role the code-intelligence server. */
@@ -28,6 +29,12 @@ export interface VendorDescriptor {
    */
   subagents?: string;
 }
+
+/** Tools by server, for a host that knows no wildcard for all of them. */
+const SERVER_TOOLS: Record<string, readonly string[]> = {
+  serena: OMA_SERENA_TOOLS,
+  [OMA_CODE_SERVER]: OMA_CODE_TOOLS,
+};
 
 const OPENCODE_FRONTMATTER = [
   "name",
@@ -126,10 +133,9 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
     },
     commandcode: {
       codeIntelligenceGrant: (server) => ({
-        tools:
-          server === "serena"
-            ? OMA_SERENA_TOOLS.map((tool) => `mcp__serena__${tool}`)
-            : [],
+        tools: (SERVER_TOOLS[server] ?? []).map(
+          (tool) => `mcp__${server}__${tool}`,
+        ),
       }),
     },
     copilot: {

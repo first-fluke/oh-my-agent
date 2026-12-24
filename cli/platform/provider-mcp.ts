@@ -19,7 +19,25 @@ import {
   piAgentDir,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
-import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
+import {
+  isOmaCodeEntry,
+  OMA_CODE_SERVER,
+  omaCodeMcpEntry,
+} from "../vendors/oma-code.js";
+import {
+  isOmaSerenaEntry,
+  refreshSerenaEntry,
+  serenaMcpEntry,
+} from "../vendors/serena.js";
+
+/** Whether the user switched a server on or off, in the words of its host. */
+function switchOf(entry: Record<string, unknown>): Record<string, unknown> {
+  const { enabled, disabled } = entry;
+  return {
+    ...(enabled === undefined ? {} : { enabled }),
+    ...(disabled === undefined ? {} : { disabled }),
+  };
+}
 
 /** Only native projections are changed. The shipped .agents/mcp.json stays the default template. */
 export function syncProviderMcp(
@@ -47,10 +65,14 @@ export function syncProviderMcp(
     const refreshExisting = selected === "serena" && saved === undefined;
     if (refreshExisting && (target.cleanupOnly || !existsSync(target.path)))
       continue;
+    // A user-level file serves other projects too: undo only what Gortex did.
+    if (selected === "oma-code" && target.cleanupOnly && saved === undefined)
+      continue;
     if (saved !== undefined && !isRecord(saved))
       throw new Error(`Invalid provider MCP backup for ${target.path}`);
     const serenaKey = [...target.keys, "serena"];
     const gortexKey = [...target.keys, "gortex"];
+    const codeKey = [...target.keys, OMA_CODE_SERVER];
     const serena = nativeEntry(target, serenaMcpEntry("ide", mode));
     let doc: ReturnType<typeof browserMcpDocument>;
     let current: unknown;
@@ -61,12 +83,34 @@ export function syncProviderMcp(
       if (refreshExisting) continue;
       throw error;
     }
+    const code = doc.get(codeKey);
+    const leavesOmaCode =
+      selected !== "oma-code" &&
+      !target.cleanupOnly &&
+      isRecord(code) &&
+      isOmaCodeEntry(code);
+    if (leavesOmaCode) doc.set(codeKey, undefined);
     if (refreshExisting) {
-      if (!isRecord(current)) continue;
-      const updated = refreshSerenaEntry(current, serena);
-      if (updated === current) continue;
+      // OMA's Serena comes back where oma-code was.
+      const before = current ?? (leavesOmaCode ? serena : undefined);
+      const updated = isRecord(before)
+        ? refreshSerenaEntry(before, serena)
+        : {};
       for (const key of Object.keys(updated))
         doc.set([...serenaKey, key], updated[key]);
+    } else if (selected === "oma-code") {
+      const before = (isRecord(saved) ? saved.serena : undefined) ?? current;
+      // A Serena the user configured stays beside oma-code.
+      const replaced =
+        !target.cleanupOnly && isRecord(before) && isOmaSerenaEntry(before);
+      doc.set(serenaKey, replaced ? undefined : before);
+      if (isRecord(saved)) doc.set(gortexKey, saved.gortex);
+      if (!target.cleanupOnly && code === undefined)
+        doc.set(codeKey, {
+          ...nativeEntry(target, omaCodeMcpEntry()),
+          ...(replaced ? switchOf(before) : {}),
+        });
+      delete state[target.path];
     } else if (selected === "gortex") {
       if (target.cleanupOnly && saved === undefined && current === undefined)
         continue;
@@ -94,7 +138,7 @@ export function syncProviderMcp(
     const change = doc.result();
     if (change) changes.push(change);
   }
-  if (selected === "gortex" && vendors.includes("pi")) {
+  if (selected !== "serena" && vendors.includes("pi")) {
     const path = options.global
       ? join(piAgentDir(options.home ?? homedir()), "settings.json")
       : join(root, ".pi", "settings.json");

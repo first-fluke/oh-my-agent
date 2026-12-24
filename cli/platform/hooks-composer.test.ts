@@ -170,6 +170,31 @@ describe("Claude hook variant contract — PreToolUse matcher union", () => {
   });
 });
 
+describe("Claude permission for the code server", () => {
+  it("allows the tools of oma-code once it is the provider", () => {
+    const targetDir = mkdtempSync(join(tmpdir(), "oma-claude-permission-"));
+    const allowed = (provider: string): string[] => {
+      writeFileSync(
+        join(targetDir, ".agents", "oma-config.yaml"),
+        `providers:\n  code_intelligence: ${provider}\n`,
+      );
+      installHooksFromVariant(repoRoot, targetDir, HOOK_VARIANTS.claude);
+      const settings = readFileSync(
+        join(targetDir, ".claude", "settings.json"),
+        "utf-8",
+      );
+      return JSON.parse(settings).permissions.allow;
+    };
+    try {
+      mkdirSync(join(targetDir, ".agents"));
+      expect(allowed("serena")).not.toContain("mcp__oma-code__*");
+      expect(allowed("oma-code")).toContain("mcp__oma-code__*");
+    } finally {
+      rmSync(targetDir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("mergeMatchers", () => {
   it("returns undefined when no handler declares a matcher", () => {
     expect(mergeMatchers([undefined, undefined])).toBeUndefined();

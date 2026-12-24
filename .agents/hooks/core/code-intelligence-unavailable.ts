@@ -1,20 +1,23 @@
 /**
- * oh-my-agent — code-intelligence unavailability marker.
+ * oh-my-agent — whether the code-intelligence provider can answer.
  *
  * The Serena bridge (`oma bridge`) records here when the shared daemon cannot
  * be used. The prompt primer and the PreToolUse guard read it to fail open
  * instead of blocking native search while the provider is not there. One file
  * under `$OMA_HOME/state/`, keyed by provider and project root.
+ *
+ * `oma-code` has no server that can be down: it only has to be installed.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { findOmaCode } from "./oma-code.ts";
 import { omaHome } from "./oma-home.ts";
 
 /** A marker older than this no longer fails the guard open. */
 export const UNAVAILABLE_TTL_MS = 15 * 60 * 1000;
 
-export type CodeIntelligenceProvider = "serena" | "gortex";
+export type CodeIntelligenceProvider = "serena" | "gortex" | "oma-code";
 
 type Markers = Record<string, { at: number; reason: string }>;
 
@@ -89,16 +92,16 @@ export function clearCodeIntelligenceUnavailable(
 }
 
 /**
- * True when the provider is marked unavailable within the TTL or
- * `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` is set.
+ * True when the provider is marked unavailable within the TTL, when `oma-code`
+ * is not installed, or when `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` is set.
  */
 export function isCodeIntelligenceUnavailable(
   projectDir: string,
   provider: CodeIntelligenceProvider,
   now: number = Date.now(),
 ): boolean {
-  return (
-    process.env.OMA_CODE_INTELLIGENCE_UNAVAILABLE === "1" ||
-    markerKey(projectDir, provider) in readMarkers(now)
-  );
+  if (process.env.OMA_CODE_INTELLIGENCE_UNAVAILABLE === "1") return true;
+  return provider === "oma-code"
+    ? findOmaCode() === undefined
+    : markerKey(projectDir, provider) in readMarkers(now);
 }

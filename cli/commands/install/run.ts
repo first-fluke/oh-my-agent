@@ -24,6 +24,7 @@ import {
   migrateInstallHome,
   prepareSharedMemory,
   setUpGortex,
+  setUpOmaCode,
 } from "../../platform/install-lifecycle.js";
 import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 import {
@@ -621,6 +622,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             if (gortex.ready) p.log.info(note);
             else p.log.warn(note);
         }
+      } else {
+        for (const note of setUpOmaCode().notes) p.log.warn(note);
       }
 
       // Recommended global git settings (opt-in; skipped in CI / --yes).

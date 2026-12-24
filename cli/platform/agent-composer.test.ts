@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseFrontmatter } from "../utils/frontmatter.js";
+import { OMA_CODE_TOOLS } from "../vendors/oma-code.js";
 import {
   commandCodeReasoningEffort,
   installVendorAgents,
@@ -404,17 +405,20 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
     expect(qa.disallowedTools).toBeUndefined();
   });
 
-  it("follows the configured provider", () => {
-    const targetDir = makeTargetDir(
-      "language: en\nproviders:\n  code_intelligence: gortex\n",
-    );
-    installVendorAgents(sourceDir, targetDir, "claude");
+  it.each(["gortex", "oma-code"])(
+    "follows the configured provider (%s)",
+    (provider) => {
+      const targetDir = makeTargetDir(
+        `language: en\nproviders:\n  code_intelligence: ${provider}\n`,
+      );
+      installVendorAgents(sourceDir, targetDir, "claude");
 
-    const qa = agentFrontmatter(targetDir, ".claude", "qa-reviewer");
-    const tools = String(qa.tools);
-    expect(tools).toContain("mcp__gortex__*");
-    expect(tools).not.toContain("mcp__serena__*");
-  });
+      const qa = agentFrontmatter(targetDir, ".claude", "qa-reviewer");
+      const tools = String(qa.tools);
+      expect(tools).toContain(`mcp__${provider}__*`);
+      expect(tools).not.toContain("mcp__serena__*");
+    },
+  );
 
   // Grok keeps its MCP meta-tools (`search_tool`, `use_tool`) under a `tools`
   // allowlist, so its roles need no provider entry.
@@ -487,6 +491,7 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
   const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
   const otherProvider =
     "language: en\nproviders:\n  code_intelligence: gortex\n";
+  const omaCode = otherProvider.replace("gortex", "oma-code");
 
   it("selects the provider server in every Kiro role and loads mcp.json", () => {
     const targetDir = makeTargetDir();
@@ -512,12 +517,15 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     expect(qa.permissions).toBeUndefined();
   });
 
-  it("follows the configured provider on Kiro", () => {
-    const targetDir = makeTargetDir(otherProvider);
+  it.each([
+    ["@gortex", otherProvider],
+    ["@oma-code", omaCode],
+  ])("follows the configured provider on Kiro (%s)", (server, config) => {
+    const targetDir = makeTargetDir(config);
     installVendorAgents(sourceDir, targetDir, "kiro");
 
     const qa = agentFrontmatter(targetDir, ".kiro", "qa-reviewer");
-    expect(qa.tools).toContain("@gortex");
+    expect(qa.tools).toContain(server);
     expect(qa.tools).not.toContain("@serena");
     expect(qa.permissions).toBeUndefined();
   });
@@ -563,6 +571,17 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
       "mcp__serena__serena_repl",
     ]);
     expect(qa.disallowedTools).toBeUndefined();
+  });
+
+  it("lists every tool of oma-code on Command Code", () => {
+    const targetDir = makeTargetDir(omaCode);
+    installVendorAgents(sourceDir, targetDir, "commandcode");
+
+    const qa = agentFrontmatter(targetDir, ".commandcode", "qa-reviewer");
+    const tools = qa.tools as string[];
+    expect(tools.filter((tool) => tool.startsWith("mcp__"))).toEqual(
+      OMA_CODE_TOOLS.map((tool) => `mcp__oma-code__${tool}`),
+    );
   });
 
   // Command Code caps an agent at `maxTurns` (setting range 1-1000) and reads
