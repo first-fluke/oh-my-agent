@@ -13,7 +13,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 - **If Kotlin Android**: identify which `ui/<feature>` slices are affected; read the `openApiGenerate {}` block in `app/build.gradle.kts` for the spec path and generated packages; find the Hilt module that constructs the generated `*Api` (Ktor engine lives there, not in repositories)
 - **If Flutter**: identify screens, widgets, and Riverpod/Bloc providers
 - **If React Native**: identify screens, query/mutation hooks (`src/features/*/queries.ts`), Zustand stores, and navigation types
-- Explore existing code through the configured `code_intelligence` capability. If it is unavailable or times out, do not native-search feature roots. Native search is only for paths outside this project or ignored paths; record that limit.
+- Explore existing code as `../../_shared/core/code-intelligence.md` says
 - Determine platform-specific requirements (iOS HIG vs Material Design 3)
 - List assumptions; ask if unclear
 

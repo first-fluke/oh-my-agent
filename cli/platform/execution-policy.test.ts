@@ -113,9 +113,18 @@ describe("shared execution policy", () => {
     expect(omaMode).toContain("anti-ai-prose.md");
     expect(openEnded).toContain("Riskiest unknowns first");
     expect(openEnded).toContain("Build the verification harness first");
-    expect(intelligence).toContain(
-      "native search only for paths outside this project or ignored paths",
-    );
     expect(intelligence).toContain("Do not install, initialize, track");
+  });
+  it("lets agents search the project while the provider does not answer", () => {
+    const contract = readFileSync(
+      join(root, ".agents/skills/_shared/core/code-intelligence.md"),
+      "utf8",
+    ).replace(/\s+/g, " ");
+    expect(contract).toContain(
+      "While the provider answers, use native search only for paths outside this project or ignored paths.",
+    );
+    expect(contract).toContain(
+      "search project source with native tools (`rg`, `grep -rn`) as soon as the PreToolUse guard lets them through",
+    );
   });
 });

@@ -476,10 +476,10 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 **Quy tắc cốt lõi:**
 - Xác định nguyên nhân gốc, không chỉ triệu chứng
 - Sửa tối thiểu: chỉ thay đổi những gì cần thiết
-- Mỗi bản sửa đều có test hồi quy; chạy lại nó cùng kiểm tra thất bại ban đầu (đỏ trước khi sửa, xanh sau khi sửa)
+- Mỗi bản sửa đều có test hồi quy. Khi người dùng hoặc workflow đang hoạt động yêu cầu kiểm tra, chạy nó cùng kiểm tra thất bại ban đầu (đỏ trước khi sửa, xanh sau khi sửa); nếu không, đưa ra các lệnh và báo cáo là chưa chạy
 - Chỉ chạy các bộ test rộng hơn khi người dùng hoặc workflow đang hoạt động yêu cầu; nếu không, báo cáo là chưa chạy
 - Tìm mẫu tương tự ở nơi khác
-- Ghi lại lỗi trong `.agents/results/bugs/`: báo cáo rút gọn trong `resources/debugging-checklist.md`, hoặc `resources/bug-report-template.md` đầy đủ cho lỗi Complex hoặc CRITICAL/HIGH
+- Viết báo cáo lỗi trong `.agents/results/bugs/` khi người dùng hoặc workflow đang hoạt động yêu cầu, hoặc khi lỗi ở mức CRITICAL/HIGH (mẫu: `resources/bug-report-template.md`)
 
 **Công cụ code intelligence (Gortex hoặc Serena) sử dụng:**
 - `s.lsp.find_symbol` hoặc điều hướng symbol bằng Gortex: định vị hàm

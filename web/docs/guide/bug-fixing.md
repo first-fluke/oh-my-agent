@@ -108,7 +108,7 @@ Severity determines how the bug is handled and how quickly it should be fixed.
 
 ## The seven-step debug loop in detail {#the-seven-stage-debug-loop-in-detail}
 
-The `/debug` workflow executes these steps in order. It uses the configured code-intelligence provider. Native search is only for paths outside the project or ignored paths when that provider is unavailable or times out.
+The `/debug` workflow executes these steps in order. It uses the configured code-intelligence provider, and normal search (`rg`, `grep`) while that provider does not answer.
 
 ```mermaid
 flowchart LR

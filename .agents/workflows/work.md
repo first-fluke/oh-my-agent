@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
-- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider's tools; use native search only for paths outside this project or ignored paths when unavailable or timed out. Do not install a provider or track a repository automatically.
+- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider's tools; when they are unavailable or time out, use the fallback described there. Do not install a provider or track a repository automatically.
 - Persist coordination artifacts through native file tools and `.agents/skills/_shared/runtime/memory-protocol.md`; that path is independent of code-intelligence MCP tools.
 - Follow `.agents/skills/_shared/core/context-loading.md` and load only task-relevant resources.
 

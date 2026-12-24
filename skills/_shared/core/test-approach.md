@@ -49,6 +49,7 @@ the task description.
 
 ## Debug parity
 
-Debug regression tests follow the same discipline where feasible: run the
-regression test before applying the fix, record the failing output (RED) and
-the post-fix pass (GREEN) in the bug report / result file.
+When the user or the active workflow asks for checks, debug regression tests
+follow the same discipline where feasible: run the regression test before
+applying the fix, record the failing output (RED) and the post-fix pass (GREEN)
+in the answer, result file, or bug report.

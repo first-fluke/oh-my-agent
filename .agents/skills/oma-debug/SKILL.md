@@ -33,7 +33,7 @@ Reproduce, diagnose, minimally fix, and regression-test bugs while preserving sc
 - Root cause explanation
 - Minimal fix scoped to the failing behavior
 - Regression test or explicit reason it cannot be added
-- Bug documentation under `.agents/results/bugs/` when appropriate
+- A bug report under `.agents/results/bugs/` when step 7 of the workflow path calls for one
 
 ### Dependencies
 - `resources/execution-protocol.md`, `resources/checklist.md`, and `resources/debugging-checklist.md`
@@ -56,7 +56,7 @@ Reproduce, diagnose, minimally fix, and regression-test bugs while preserving sc
 - If fix scope grows, stop and call out the broader design issue.
 
 ### Exit
-- Success: bug is fixed, regression coverage exists, and the original failing check and regression test pass.
+- Success: the bug is fixed and a regression test covers it. The original failing check and that test pass, or the answer gives their commands and says that they were not run.
 - Partial success: root cause or verification blocker is explicit.
 
 ## Logical Operations
@@ -64,14 +64,14 @@ Reproduce, diagnose, minimally fix, and regression-test bugs while preserving sc
 ### Canonical workflow path
 1. Capture the reported symptom, logs, suspected scope, reproduction path, and verification command.
 2. Run the smallest reproduction command first (a test, runtime, or log command), or establish the closest reliable failing signal.
-3. Locate files and inspect symbols or content with the configured code-intelligence provider (operations: `../_shared/core/code-intelligence.md`). If it does not know the language of a file, search for the name instead. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
+3. Locate files and inspect symbols or content with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
 4. Read the failing code, affected tests, references, and similar patterns.
 5. Establish the causal mechanism: isolate the root cause and reject unsupported hypotheses. Follow `resources/execution-protocol.md` for the diagnosis record when an OMA workflow is active.
-6. Add the regression test, apply the minimal fix, and re-run the regression test with the original failing check (RED before the fix, GREEN after). Run broader suites only when the user or the active workflow requires it; otherwise report them as not run.
-7. Document the root cause, fix, test, and residual risk.
+6. Add the regression test and apply the minimal fix. When the user or the active workflow asks for checks, as `/debug` does, run that test and the original failing check (RED before the fix, GREEN after), and broader suites only when they ask for those. Otherwise give the exact commands and report them as not run.
+7. State the root cause, the fix, the test, and the residual risk in the final answer. Write a report under `.agents/results/bugs/` as well when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug.
 
 ### Resource scope and effects
-Reads logs, the failing source, tests, and related patterns; edits source and tests only as needed for the fix. Runs reproduction and verification commands. May create bug reports and result artifacts under `.agents/results/bugs/`.
+Reads logs, the failing source, tests, and related patterns; edits source and tests only as needed for the fix. Runs reproduction commands, and checks when the user or the active workflow asks for them. May create bug reports and result artifacts under `.agents/results/bugs/`.
 
 ### Guardrails
 1. Reproduce first, then diagnose - never guess at fixes
@@ -79,10 +79,6 @@ Reads logs, the failing source, tests, and related patterns; edits source and te
 3. Minimal fix: change only what's necessary
 4. Every fix gets a regression test
 5. Search for similar patterns elsewhere after fixing
-6. Document in `.agents/results/bugs/`
-
-### Code intelligence
-Use the configured provider to locate the failing function, find callers, and search similar error patterns. Native search and scoped reads are supported fallbacks; see the shared capability contract.
 
 ## References
 - Local code tools: `../_shared/core/code-intelligence.md` (code search/navigation)

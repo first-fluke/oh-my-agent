@@ -10,10 +10,9 @@ Check the items that apply before submitting your fix.
 
 ## Regression Test
 - [ ] Test written that reproduces the bug
-- [ ] Fix reverted → test fails (confirms test actually catches the bug)
-- [ ] Fix restored → test passes
 - [ ] Test covers the specific triggering condition
-- [ ] Broader suites run only when the user or the active workflow requires it; otherwise reported as not run
+- [ ] Checks asked for by the user or the active workflow: the test fails without the fix and passes with it
+- [ ] Checks not asked for, broader suites included: commands given and reported as not run
 
 ## Similar Patterns
 - [ ] Searched for same pattern elsewhere in codebase
@@ -21,7 +20,7 @@ Check the items that apply before submitting your fix.
 - [ ] Noted if systemic issue needs architectural fix
 
 ## Documentation
-- [ ] Bug report saved to `.agents/results/bugs/` (condensed form OK for Simple/Medium; or explicit reason it was skipped)
+- [ ] Bug report saved to `.agents/results/bugs/` when the user or the active workflow asked for one, or for a CRITICAL/HIGH bug
 - [ ] Root cause clearly explained
 - [ ] Prevention advice included
 - [ ] Files modified listed

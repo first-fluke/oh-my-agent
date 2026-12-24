@@ -4,9 +4,9 @@ Supporting material for a debug task: the condensed bug report, the tools refere
 
 ## Documentation Template
 
-After fixing, document in `.agents/results/bugs/`. For Complex or CRITICAL/HIGH
-severity bugs, use the full `bug-report-template.md`; for Simple/Medium bugs,
-this condensed form is sufficient:
+Write a report under `.agents/results/bugs/` when the user or the active workflow
+asks for one, or for a CRITICAL/HIGH bug. Complex and CRITICAL/HIGH bugs use the
+full `bug-report-template.md`; for others this condensed form is sufficient:
 
 ```markdown
 # Bug: [Title]
@@ -27,9 +27,9 @@ this condensed form is sufficient:
 - path/to/file
 
 ## Testing
-- [x] Regression test added
-- [x] Manual verification
-- [x] Related areas checked
+- [ ] Regression test: [file; RED and GREEN output, or the command and "not run"]
+- [ ] Manual verification: [steps and outcome, or "not done"]
+- [ ] Related areas: [what was checked]
 
 ## Prevention
 [How to avoid in future]
@@ -37,7 +37,7 @@ this condensed form is sufficient:
 
 ## Tools Reference
 
-- **Code intelligence**: configured symbol, pattern, and reference tools; native search of paths outside this project or ignored paths as fallback
+- **Code intelligence**: symbol, pattern, and reference tools as `../../_shared/core/code-intelligence.md` says
 - **Browser automation**: Browser verification uses the browsers selected in `mcp.devtools_browsers`: Aside (`aside`, default), Chrome DevTools MCP (`chrome`), Firefox DevTools MCP (`firefox`), and ego lite (`ego`). Multiple selections are supported; use `oma update mcp` to change them. For an MCP selection, discover the selected server’s actual tools before use; tool names and capabilities differ between servers. ego lite has no MCP server: run `ego-browser skill` and follow the guide it prints for the installed version; if `ego-browser` is missing, report it instead of installing ego lite. An empty selection disables browser verification; report any unverified UI checks.
 - **Git bisect**: Find when the bug was introduced
 

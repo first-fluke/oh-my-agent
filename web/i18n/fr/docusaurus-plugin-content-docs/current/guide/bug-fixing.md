@@ -108,7 +108,7 @@ La sévérité détermine la manière dont le bug est traité et la rapidité de
 
 ## La boucle de débogage en sept étapes en détail {#the-seven-stage-debug-loop-in-detail}
 
-Le workflow `/debug` exécute ces étapes dans l'ordre. Il utilise le fournisseur d'intelligence du code configuré. La recherche native est réservée aux chemins situés hors du projet ou aux chemins ignorés lorsque ce fournisseur est indisponible ou expire.
+Le workflow `/debug` exécute ces étapes dans l'ordre. Il utilise le fournisseur d'intelligence du code configuré et, tant que celui-ci ne répond pas, la recherche normale (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

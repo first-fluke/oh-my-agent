@@ -476,10 +476,10 @@ flowchart TD
 **コアルール：**
 - 症状ではなく根本原因を特定する
 - 最小限の修正：必要な箇所だけを変更する
-- すべての修正に回帰テストを付ける。元の失敗したチェックとあわせて再実行する（修正前は red、修正後は green）
+- すべての修正に回帰テストを付ける。ユーザーまたはアクティブなワークフローがチェックを求める場合は、元の失敗したチェックとあわせて実行する（修正前は red、修正後は green）。それ以外はコマンドを示し、未実行として報告する
 - より広いスイートは、ユーザーまたはアクティブなワークフローが求める場合だけ実行する。それ以外は未実行として報告する
 - 他の場所で類似パターンを検索する
-- バグは `.agents/results/bugs/` に記録する：`resources/debugging-checklist.md` の簡潔なレポート、または Complex や CRITICAL/HIGH のバグでは完全な `resources/bug-report-template.md`
+- バグレポートは、ユーザーまたはアクティブなワークフローが求めた場合と、CRITICAL/HIGH のバグの場合に `.agents/results/bugs/` に書く（書式：`resources/bug-report-template.md`）
 
 **使用するコードインテリジェンスツール（Gortex または Serena）：**
 - `s.lsp.find_symbol` または Gortex のシンボルナビゲーション：関数を特定する

@@ -108,7 +108,7 @@ Mức độ quyết định cách xử lý và tốc độ sửa.
 
 ## Chi tiết vòng lặp debug bảy bước {#the-seven-stage-debug-loop-in-detail}
 
-Workflow `/debug` chạy các bước này theo thứ tự. Nó dùng provider code-intelligence đã cấu hình. Native search chỉ dành cho path nằm ngoài project hoặc path bị ignore khi provider không khả dụng hoặc timeout.
+Workflow `/debug` chạy các bước này theo thứ tự. Nó dùng provider code-intelligence đã cấu hình và, khi provider không trả lời, dùng tìm kiếm thông thường (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

@@ -108,7 +108,7 @@ De ernst bepaalt hoe de bug wordt behandeld en hoe snel deze moet worden opgelos
 
 ## De debuglus in zeven stappen in detail {#the-seven-stage-debug-loop-in-detail}
 
-De workflow `/debug` voert deze stappen in volgorde uit. Hij gebruikt de geconfigureerde code-intelligenceprovider. Native search is alleen bedoeld voor paden buiten het project of genegeerde paden wanneer die provider niet beschikbaar is of een timeout geeft.
+De workflow `/debug` voert deze stappen in volgorde uit. Hij gebruikt de geconfigureerde code-intelligenceprovider en, zolang die niet antwoordt, de gewone zoekopdrachten (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

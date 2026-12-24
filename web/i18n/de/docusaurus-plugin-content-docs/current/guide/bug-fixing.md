@@ -108,7 +108,7 @@ Der Schweregrad bestimmt, wie der Bug behandelt wird und wie schnell er behoben 
 
 ## Die Debug-Schleife mit sieben Schritten im Detail {#the-seven-stage-debug-loop-in-detail}
 
-Der `/debug`-Workflow führt diese Schritte in der angegebenen Reihenfolge aus. Er verwendet den konfigurierten Code-Intelligence-Anbieter. Native Suche ist nur für Pfade außerhalb des Projekts oder für ignorierte Pfade vorgesehen, wenn dieser Anbieter nicht verfügbar ist oder eine Zeitüberschreitung auftritt.
+Der `/debug`-Workflow führt diese Schritte in der angegebenen Reihenfolge aus. Er verwendet den konfigurierten Code-Intelligence-Anbieter und, solange dieser nicht antwortet, die normale Suche (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

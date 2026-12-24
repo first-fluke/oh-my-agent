@@ -62,7 +62,7 @@ Use the relevant recovery steps. If required information or authority is missing
 **Symptoms**: "It's slow" but no clear metric
 
 1. Establish baseline: measure current response time / render time
-2. Backend: enable SQL query logging, count queries, check `EXPLAIN ANALYZE`
+2. Backend: enable SQL query logging, count queries, check `EXPLAIN ANALYZE` (it runs the statement: plain `EXPLAIN` for one that writes)
 3. Frontend: run Lighthouse, check React DevTools Profiler
 4. Mobile: use Flutter DevTools performance tab
 5. Profile before fixing; never optimize without data

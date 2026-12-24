@@ -476,10 +476,10 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 **Règles fondamentales :**
 - identifier la cause profonde, pas seulement les symptômes ;
 - correction minimale : ne modifier que ce qui est nécessaire ;
-- accompagner chaque correction d’un test de régression ; le relancer avec le contrôle qui échouait à l’origine (rouge avant la correction, vert après) ;
+- accompagner chaque correction d’un test de régression ; si l’utilisateur ou le workflow actif demande des contrôles, le lancer avec le contrôle qui échouait à l’origine (rouge avant la correction, vert après), sinon donner les commandes et les signaler comme non exécutées ;
 - n’exécuter des suites plus larges que lorsque l’utilisateur ou le workflow actif l’exige ; sinon, les signaler comme non exécutées ;
 - rechercher ailleurs des motifs similaires ;
-- documenter le bug sous `.agents/results/bugs/` : le rapport condensé de `resources/debugging-checklist.md`, ou le `resources/bug-report-template.md` complet pour les bugs Complex ou CRITICAL/HIGH.
+- rédiger un rapport de bug sous `.agents/results/bugs/` lorsque l’utilisateur ou le workflow actif le demande, ou pour un bug CRITICAL/HIGH (modèle : `resources/bug-report-template.md`).
 
 **Outils d’intelligence du code (Gortex ou Serena) :**
 - `s.lsp.find_symbol` ou navigation de symboles Gortex : localiser la fonction ;

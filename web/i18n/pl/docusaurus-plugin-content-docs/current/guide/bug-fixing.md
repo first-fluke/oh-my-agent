@@ -108,7 +108,7 @@ Ważność określa sposób obsługi błędu i szybkość naprawy.
 
 ## Szczegółowa siedmiokrokowa pętla debugowania {#the-seven-stage-debug-loop-in-detail}
 
-Workflow `/debug` wykonuje poniższe kroki w kolejności. Korzysta ze skonfigurowanego dostawcy code intelligence. Natywne wyszukiwanie służy wyłącznie do ścieżek spoza projektu lub ścieżek ignorowanych, gdy ten dostawca jest niedostępny lub przekracza limit czasu.
+Workflow `/debug` wykonuje poniższe kroki w kolejności. Korzysta ze skonfigurowanego dostawcy code intelligence, a gdy ten nie odpowiada, ze zwykłego wyszukiwania (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

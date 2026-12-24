@@ -476,10 +476,10 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 **Reglas principales:**
 - Identificar causa raíz, no solo síntomas
 - Corrección mínima: cambiar solo lo necesario
-- Cada corrección obtiene una prueba de regresión; volver a ejecutarla con la comprobación original que fallaba (rojo antes de la corrección, verde después)
+- Cada corrección obtiene una prueba de regresión. Cuando el usuario o el flujo activo piden comprobaciones, ejecutarla con la comprobación original que fallaba (rojo antes de la corrección, verde después); en caso contrario, dar los comandos e informar de que no se ejecutaron
 - Ejecutar suites más amplias solo cuando el usuario o el flujo activo lo requieran; en caso contrario, informar de que no se ejecutaron
 - Buscar patrones similares en otros lugares
-- Documentar el bug en `.agents/results/bugs/`: el informe condensado de `resources/debugging-checklist.md`, o el `resources/bug-report-template.md` completo para bugs Complex o CRITICAL/HIGH
+- Escribir un informe del bug en `.agents/results/bugs/` cuando lo pida el usuario o el flujo activo, o si el bug es CRITICAL/HIGH (plantilla: `resources/bug-report-template.md`)
 
 **Herramientas de inteligencia de código usadas (Gortex o Serena):**
 - `s.lsp.find_symbol` o navegación de símbolos de Gortex: localizar la función

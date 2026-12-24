@@ -476,10 +476,10 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 **Podstawowe reguły:**
 - Ustal przyczynę źródłową, nie tylko objawy
 - Minimalna poprawka: zmieniaj tylko to, co konieczne
-- Każda poprawka otrzymuje test regresji; uruchom go ponownie razem z pierwotnie niezaliczoną kontrolą (czerwony przed poprawką, zielony po niej)
+- Każda poprawka otrzymuje test regresji. Gdy użytkownik lub aktywny workflow prosi o sprawdzenie, uruchom go razem z pierwotnie niezaliczoną kontrolą (czerwony przed poprawką, zielony po niej); w przeciwnym razie podaj polecenia i zgłoś je jako nieuruchomione
 - Szersze zestawy testów uruchamiaj tylko wtedy, gdy wymaga tego użytkownik lub aktywny workflow; w przeciwnym razie zgłoś je jako nieuruchomione
 - Wyszukaj podobne wzorce w innych miejscach
-- Udokumentuj błąd w `.agents/results/bugs/`: skrócony raport z `resources/debugging-checklist.md` albo pełny `resources/bug-report-template.md` dla błędów Complex lub CRITICAL/HIGH
+- Napisz raport o błędzie w `.agents/results/bugs/`, gdy prosi o to użytkownik lub aktywny workflow albo gdy błąd jest CRITICAL/HIGH (szablon: `resources/bug-report-template.md`)
 
 **Narzędzia code intelligence (Gortex lub Serena):**
 - `s.lsp.find_symbol` lub nawigacja po symbolach Gortex: znajdź funkcję
