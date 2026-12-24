@@ -425,6 +425,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - 提交类型细分（feat、fix、chore 等）
 - 热点（变更最频繁的文件）
 
+在部分克隆（`git clone --filter=blob:none`）中不显示行数（JSON 中为 `null`），因为统计行数需要 Git 下载旧的文件内容。
+
 **示例**：
 ```bash
 # Last 7 days (default)

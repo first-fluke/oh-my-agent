@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Rozbicie typów commitów (feat, fix, chore itd.)
 - Hotspoty (najczęściej zmieniane pliki)
 
+W klonie częściowym (`git clone --filter=blob:none`) liczby wierszy są pomijane (`null` w JSON), ponieważ Git musiałby w tym celu pobrać stare zawartości plików.
+
 **Przykłady:**
 ```bash
 # Last 7 days (default)

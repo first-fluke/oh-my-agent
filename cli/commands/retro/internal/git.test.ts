@@ -8,9 +8,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getCommits, getDefaultBranch, getShippingStreak } from "./git.js";
+import {
+  getCommits,
+  getDefaultBranch,
+  getShippingStreak,
+  isPartialClone,
+} from "./git.js";
 
 const WINDOW = { since: "7 days ago", label: "7d", days: 7 };
 
@@ -69,6 +75,28 @@ describe("retro/git.ts", () => {
         { file: "src/a.ts", binary: false, insertions: 4, deletions: 0 },
       ],
     });
+  });
+
+  // Git gets missing contents from the clone's origin, commit by commit. This
+  // origin is gone, so a command that needs one fails.
+  it("reads the files of a partial clone without old contents", () => {
+    writeFileSync(join(repo, "old.ts"), "one\ntwo\nthree\nfour\n");
+    commit("feat: add");
+    renameSync(join(repo, "old.ts"), join(repo, "new.ts"));
+    writeFileSync(join(repo, "new.ts"), "one\ntwo\nthree\n");
+    commit("refactor: move");
+    git(["config", "uploadpack.allowFilter", "true"]);
+    const partial = join(repo, "partial");
+    git(["clone", "--filter=blob:none", pathToFileURL(repo).href, partial]);
+    git(["-C", partial, "remote", "set-url", "origin", join(repo, "gone")]);
+
+    expect(isPartialClone(repo)).toBe(false);
+    expect(isPartialClone(partial)).toBe(true);
+    expect(
+      getCommits(partial, WINDOW, "main", false).map(({ files }) =>
+        files.map(({ file }) => file),
+      ),
+    ).toEqual([["new.ts", "old.ts"], ["old.ts"]]);
   });
 
   it("marks a commit with AI co-authors once, however many it has", () => {

@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Desglose de tipos de commit (feat, fix, chore, etc.)
 - Hotspots (archivos con más cambios)
 
+En un clon parcial (`git clone --filter=blob:none`) se omiten los recuentos de líneas (`null` en JSON), porque Git tendría que descargar para ellos el contenido antiguo de los archivos.
+
 **Ejemplos:**
 ```bash
 # Last 7 days (default)

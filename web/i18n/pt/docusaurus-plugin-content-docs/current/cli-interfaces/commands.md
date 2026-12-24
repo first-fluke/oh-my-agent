@@ -435,6 +435,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Distribuição dos tipos de commit (feat, fix, chore, etc.)
 - Áreas sensíveis (arquivos mais modificados)
 
+Em um clone parcial (`git clone --filter=blob:none`), as contagens de linhas são omitidas (`null` no JSON), porque o Git teria de baixar conteúdos antigos de arquivos para calculá-las.
+
 **Exemplos:**
 ```bash
 # Last 7 days (default)

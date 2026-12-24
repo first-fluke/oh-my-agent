@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Uitsplitsing van committypen (feat, fix, chore enzovoort)
 - Hotspots (meest gewijzigde bestanden)
 
+In een gedeeltelijke kloon (`git clone --filter=blob:none`) ontbreken de regelaantallen (`null` in JSON), omdat Git daarvoor oude bestandsinhoud zou moeten downloaden.
+
 **Voorbeelden:**
 ```bash
 # Last 7 days (default)

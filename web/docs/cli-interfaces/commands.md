@@ -445,6 +445,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Commit types breakdown (feat, fix, chore, etc.)
 - Hotspots (most-changed files)
 
+In a partial clone (`git clone --filter=blob:none`) the line counts are left out (`null` in JSON), because Git would have to download old file contents for them.
+
 **Examples:**
 ```bash
 # Last 7 days (default)
