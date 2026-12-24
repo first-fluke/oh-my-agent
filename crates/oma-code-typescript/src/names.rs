@@ -1,0 +1,707 @@
+//! Every file that can use a symbol, and what the symbol is called there.
+//!
+//! A name on the top level of a module is used by files that import one of the modules it can be had from.
+//! Renames, default exports and modules that pass others on are followed until nothing new appears. A member
+//! is used by files that have the file with its declaration somewhere in their chain of imports: without
+//! that, no type there can have the member. And what a file declares for everyone, all files of a project use
+//! that has the file.
+
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
+
+use crate::config::Configs;
+use crate::disk::Disk;
+use crate::graph::{Graph, Modules, is_mixed};
+use crate::statements::{DEFAULT, Passed, Statements};
+
+/// Who can use a declaration?
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// Only its own file, like a local variable, `#total`, or what a module does not export.
+    File,
+    /// Whoever has its name: by an import, or without one when the file declares it for everyone.
+    Importers,
+    /// It is a member: whoever has a value of its type.
+    Holders,
+    /// The same, but `private` leaves other files only `cart["total"]`.
+    Private,
+}
+
+/// The texts of a question and what their statements say.
+pub struct Texts<'q> {
+    context: &'q Context,
+    statements: RefCell<HashMap<ProjectPath, Rc<Statements>>>,
+}
+
+impl<'q> Texts<'q> {
+    pub fn new(context: &'q Context) -> Self {
+        Self {
+            context,
+            statements: RefCell::default(),
+        }
+    }
+
+    /// A file that is gone or cannot be read counts as empty here. Who listed the files has named it.
+    pub fn text(&self, file: &ProjectPath) -> Arc<SourceText> {
+        let text = self.context.read(file);
+        text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
+    }
+
+    pub fn statements(&self, file: &ProjectPath) -> Rc<Statements> {
+        if let Some(known) = self.statements.borrow().get(file) {
+            return known.clone();
+        }
+        let statements = Rc::new(Statements::read(self.text(file).as_str()));
+        let mut known = self.statements.borrow_mut();
+        known.insert(file.clone(), statements.clone());
+        statements
+    }
+}
+
+pub struct Names {
+    /// What it is called by the modules that pass it on.
+    public: BTreeSet<String>,
+    /// What else it is called inside of single files.
+    local: HashMap<ProjectPath, BTreeSet<String>>,
+    /// The modules it can be had from.
+    pub through: Modules,
+    /// The files in which it can stand. Git ignores none of them.
+    pub files: BTreeSet<ProjectPath>,
+    /// A property can be this symbol: it is a member, or somebody uses its module as an object.
+    pub as_property: bool,
+    /// A declaration that holds without an import has to do with it. So it can come in by way of a package
+    /// or a global name, and it matters which project a file belongs to.
+    pub for_everyone: bool,
+    /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
+    /// can stand.
+    pub open: Vec<Open>,
+}
+
+impl Names {
+    /// Everything that this file or the module says it is called.
+    pub fn of(&self, file: &ProjectPath) -> BTreeSet<&str> {
+        let local = self.local.get(file).into_iter().flatten();
+        let all = self.public.iter().chain(local);
+        all.map(String::as_str).collect()
+    }
+
+    /// How much is known. While this grows there can be more.
+    fn size(&self) -> usize {
+        let local = self.local.values().map(BTreeSet::len);
+        local.sum::<usize>() + self.public.len() + self.through.files().len()
+    }
+}
+
+/// What it takes to follow a symbol.
+pub struct Finder<'q> {
+    pub graph: &'q Graph<'q>,
+    pub configs: &'q Configs<'q>,
+    pub disk: &'q Disk<'q>,
+    pub texts: &'q Texts<'q>,
+}
+
+impl Finder<'_> {
+    /// Follows a symbol that is declared in `file`.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn follow(&self, file: &ProjectPath, name: &str, who: Reach) -> Result<Names, Refusal> {
+        let mut names = Names {
+            public: BTreeSet::from([name.to_owned()]),
+            local: HashMap::new(),
+            through: Modules::default(),
+            files: BTreeSet::from([file.clone()]),
+            as_property: matches!(who, Reach::Holders | Reach::Private),
+            for_everyone: false,
+            open: Vec::new(),
+        };
+        self.graph.add(file, &mut names.through);
+        match who {
+            Reach::File => {}
+            Reach::Importers => self.pass_on(&mut names)?,
+            Reach::Holders => self.hold(&mut names)?,
+            Reach::Private => {
+                self.hold(&mut names)?;
+                names.files.retain(|other| {
+                    other == file || gets_past(self.texts.text(other).as_str(), name)
+                });
+            }
+        }
+        let context = self.texts.context;
+        names.files.retain(|file| !context.is_ignored(file));
+        if who != Reach::File {
+            names.open = self.open(&names);
+        }
+        Ok(names)
+    }
+
+    /// What nobody can read. A config counts where it alone says what an import path means. And for a symbol
+    /// that everyone sees it counts that it lists the files of a project.
+    fn open(&self, names: &Names) -> Vec<Open> {
+        let is_vague = |file: &ProjectPath| {
+            let config = self.configs.of(file);
+            config.is_some_and(|config| self.configs.read(&config).is_vague())
+        };
+        let mut open = self.graph.open().to_vec();
+        // In a mixed file every place is open in any case.
+        for file in names.files.iter().filter(|file| !is_mixed(file)) {
+            if self.graph.is_unsure(file) || names.for_everyone && is_vague(file) {
+                for gap in self.configs.open(file) {
+                    if !open.contains(&gap) {
+                        open.push(gap);
+                    }
+                }
+            }
+        }
+        open
+    }
+
+    /// A member goes wherever a value of its type goes.
+    fn hold(&self, names: &mut Names) -> Result<(), Refusal> {
+        let mut sight = Sight::new(self, names.files.clone())?;
+        names.for_everyone = sight.is_wide();
+        names.files.extend(sight.with_name(names)?);
+        Ok(())
+    }
+
+    /// Finds the modules that pass a name on, what they call it, and the files that use them.
+    fn pass_on(&self, names: &mut Names) -> Result<(), Refusal> {
+        // Modules that have it as their default export: who imports that calls it as they like.
+        let mut defaults = Modules::default();
+        let (mut importers, mut everyone) = (BTreeSet::new(), BTreeSet::new());
+        let (mut asked, mut speaking) = (BTreeSet::new(), BTreeSet::new());
+        let mut size = 0;
+        while names.size() + defaults.files().len() > size {
+            size = names.size() + defaults.files().len();
+            for file in names.through.files() {
+                if asked.insert(file.clone()) {
+                    importers.extend(self.graph.importers(file));
+                    if self.graph.speaks_for_everyone(file) {
+                        speaking.insert(file.clone());
+                    }
+                }
+            }
+            everyone = Sight::new(self, speaking.clone())?.with_name(names)?;
+            let mut files: BTreeSet<_> = importers.union(&everyone).cloned().collect();
+            files.extend(names.through.files().iter().cloned());
+            for file in &files {
+                self.graph.check()?;
+                self.examine(file, names, &mut defaults, everyone.contains(file));
+            }
+        }
+
+        let objects = self.objects(names, &importers);
+        let holds = !objects.is_empty();
+        let mut sight = Sight::new(self, objects)?;
+        names.as_property = holds || !speaking.is_empty();
+        names.for_everyone = sight.is_wide() || !speaking.is_empty();
+        let named = self.with_name(names);
+        let named = named.into_iter().filter(|file| importers.contains(file));
+        names.files.extend(named);
+        names.files.extend(sight.with_name(names)?);
+        names.files.extend(everyone);
+        names.files.extend(names.local.keys().cloned());
+        names.files.extend(names.through.files().iter().cloned());
+        Ok(())
+    }
+
+    /// Looks for the symbol in the imports and exports of a file. `everywhere`: it is declared for everyone,
+    /// so any package can lead to it.
+    fn examine(
+        &self,
+        file: &ProjectPath,
+        names: &mut Names,
+        defaults: &mut Modules,
+        everywhere: bool,
+    ) {
+        let statements = self.texts.statements(file);
+        let comes = |passed: &Passed, names: &Names, defaults: &Modules| {
+            let there = passed.there.as_str();
+            match &passed.from {
+                Some(path) if there == DEFAULT => self.graph.means(path, file, defaults),
+                Some(path) => {
+                    names.public.contains(there)
+                        && (everywhere || self.graph.means(path, file, &names.through))
+                }
+                None => names.of(file).contains(there),
+            }
+        };
+        for passed in &statements.imports {
+            if passed.here != passed.there && comes(passed, names, defaults) {
+                let local = names.local.entry(file.clone()).or_default();
+                local.insert(passed.here.clone());
+            }
+        }
+        for passed in &statements.exports {
+            if comes(passed, names, defaults) {
+                self.graph.add(file, &mut names.through);
+                if passed.here == DEFAULT {
+                    self.graph.add(file, defaults);
+                } else {
+                    names.public.insert(passed.here.clone());
+                }
+            }
+        }
+        let mut stars = statements.stars.iter();
+        if stars.any(|path| self.graph.means(path, file, &names.through)) {
+            self.graph.add(file, &mut names.through);
+        }
+    }
+
+    /// The files that use one of the modules as an object. It can go from there to everyone.
+    fn objects(&self, names: &Names, importers: &BTreeSet<ProjectPath>) -> BTreeSet<ProjectPath> {
+        // The default import of a CommonJS module is the object with all its exports.
+        let mut common = Modules::default();
+        for file in names.through.files() {
+            if self.texts.statements(file).is_common {
+                self.graph.add(file, &mut common);
+            }
+        }
+        let takes = |file: &&ProjectPath| {
+            let statements = self.texts.statements(file);
+            let object = |path: &String| self.graph.means(path, file, &names.through);
+            let whole = |passed: &Passed| {
+                let from = passed.from.as_ref();
+                passed.there == DEFAULT
+                    && from.is_some_and(|path| self.graph.means(path, file, &common))
+            };
+            statements.objects.iter().any(object) || statements.imports.iter().any(whole)
+        };
+        importers.iter().filter(takes).cloned().collect()
+    }
+
+    /// The files that have one of the public names.
+    fn with_name(&self, names: &Names) -> Vec<ProjectPath> {
+        if names.public.len() == 1 {
+            return self.graph.named().iter().cloned().collect();
+        }
+        let words = names.public.iter();
+        let words = words.map(|name| Word::new(name, Language::TypeScript));
+        let words: Vec<_> = words.collect();
+        let has = |file: &&ProjectPath| {
+            let text = self.texts.text(file);
+            words.iter().any(|word| word.is_in(text.as_str()))
+        };
+        self.graph.files().iter().filter(has).cloned().collect()
+    }
+}
+
+/// Who can have a value that comes from some files? Everyone who has one of them somewhere in the chain of
+/// imports. And when one of those declares something for everyone, all files of the projects that have it.
+struct Sight<'f> {
+    finder: &'f Finder<'f>,
+    /// Those files, and who imports them.
+    reach: BTreeSet<ProjectPath>,
+    /// Those that declare something for everyone, and who imports them: a project with one of these knows it.
+    around: BTreeSet<ProjectPath>,
+    /// By config: has the project one of those?
+    projects: HashMap<Option<Rc<str>>, bool>,
+    /// Files that are in no such project.
+    apart: BTreeSet<ProjectPath>,
+}
+
+impl<'f> Sight<'f> {
+    fn new(finder: &'f Finder<'f>, files: BTreeSet<ProjectPath>) -> Result<Self, Refusal> {
+        let graph = finder.graph;
+        let reach = graph.reach(files)?;
+        let speaking = reach.iter().filter(|file| graph.speaks_for_everyone(file));
+        let around = graph.reach(speaking.cloned())?;
+        Ok(Self {
+            finder,
+            reach,
+            around,
+            projects: HashMap::new(),
+            apart: BTreeSet::new(),
+        })
+    }
+
+    /// Does one of the files declare something for everyone?
+    fn is_wide(&self) -> bool {
+        !self.around.is_empty()
+    }
+
+    /// The files with one of the public names that see it.
+    fn with_name(&mut self, names: &Names) -> Result<BTreeSet<ProjectPath>, Refusal> {
+        let mut out = BTreeSet::new();
+        if !self.reach.is_empty() {
+            for file in self.finder.with_name(names) {
+                if self.reach.contains(&file) || self.is_told(&file)? {
+                    out.insert(file);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Is this file in a project that has one of those which speak for everyone? It is there as one of the
+    /// project's own files, or because one of them imports it.
+    fn is_told(&mut self, file: &ProjectPath) -> Result<bool, Refusal> {
+        if !self.is_wide() {
+            return Ok(false);
+        }
+        let (mut seen, mut queue) = (BTreeSet::from([file.clone()]), vec![file.clone()]);
+        while let Some(file) = queue.pop() {
+            self.finder.graph.check()?;
+            if self.apart.contains(&file) {
+                continue;
+            }
+            if self.has(&file) {
+                return Ok(true);
+            }
+            for importer in self.finder.graph.importers(&file) {
+                if seen.insert(importer.clone()) {
+                    queue.push(importer);
+                }
+            }
+        }
+        self.apart.extend(seen);
+        Ok(false)
+    }
+
+    /// Has the project of this file one of those which speak for everyone?
+    fn has(&mut self, file: &ProjectPath) -> bool {
+        let Finder { configs, disk, .. } = self.finder;
+        let config = configs.of(file);
+        *self.projects.entry(config.clone()).or_insert_with(|| {
+            let own = |file: &ProjectPath| configs.of(file) == config;
+            let listed = |file: &ProjectPath| {
+                let config = config.as_ref();
+                config.is_some_and(|config| configs.contains(config, &disk.full(file)))
+            };
+            let config = config.as_ref();
+            // Nobody can say it of a config that cannot be read.
+            config.is_some_and(|config| configs.read(config).is_vague())
+                || self.around.iter().any(|file| own(file) || listed(file))
+        })
+    }
+}
+
+/// Is a private member used here in a way that the language allows to every file, `cart["total"]`, or in one
+/// that no compiler sees, `(cart as any).total`?
+fn gets_past(text: &str, name: &str) -> bool {
+    let word = Word::new(name, Language::TypeScript);
+    word.places(text).any(|at| {
+        let quoted = text[..at].ends_with(['"', '\'', '`']);
+        let before = text[..at].trim_end_matches(['.', '?', '!']).trim_end();
+        quoted || before.ends_with("any)")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::graph::scan;
+    use crate::own::Own;
+    use crate::parts;
+
+    /// The files, each with the names that the symbol has there, and what else is known.
+    fn follow(files: &[(&str, &str)], name: &str, who: Reach) -> (Vec<String>, Names) {
+        let project = Project::new(files);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let (all, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &all);
+        let configs = Configs::new(&disk, &own, true, &all);
+        let scanned = scan(&context, Some(name)).unwrap();
+        let graph = Graph::new(&context, &disk, &own, &configs, scanned);
+        let texts = Texts::new(&context);
+        let finder = Finder {
+            graph: &graph,
+            configs: &configs,
+            disk: &disk,
+            texts: &texts,
+        };
+        let file = ProjectPath::new(files[0].0).unwrap();
+        let names = finder.follow(&file, name, who).unwrap();
+        let show = |file: &ProjectPath| {
+            let names = names.of(file).into_iter().collect::<Vec<_>>();
+            format!("{file}: {}", names.join(" "))
+        };
+        (names.files.iter().map(show).collect(), names)
+    }
+
+    #[test]
+    fn a_name_that_is_passed_on() {
+        let (files, names) = follow(
+            &[
+                ("a.ts", "export function open() {}"),
+                ("b.ts", "export { open as shut } from './a'"),
+                (
+                    "c.ts",
+                    "import { shut as mine } from './b'; export default mine;",
+                ),
+                ("d.ts", "import any from './c'; any()"),
+                ("e.ts", "export * from './b'"),
+                ("f.ts", "import { shut } from './e'; shut()"),
+                ("g.ts", "import { open } from './x'; open()"),
+                ("h.ts", "import { other } from './a'"),
+                ("x.ts", "export const open = 1"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(
+            files,
+            [
+                "a.ts: open shut",
+                "b.ts: open shut",
+                "c.ts: mine open shut",
+                "d.ts: any open shut",
+                "e.ts: open shut",
+                "f.ts: open shut",
+            ]
+        );
+        assert!(!names.as_property);
+    }
+
+    #[test]
+    fn a_module_that_goes_on_as_an_object() {
+        let (files, names) = follow(
+            &[
+                ("a.ts", "export function open() {}"),
+                ("b.ts", "import * as door from './a'; export { door };"),
+                ("c.ts", "import { door } from './b'; door.open();"),
+                ("d.ts", "import { door } from './b'; door.shut();"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["a.ts: open", "c.ts: open"]);
+        assert!(names.as_property);
+    }
+
+    #[test]
+    fn a_commonjs_module() {
+        let (files, names) = follow(
+            &[
+                ("a.js", "function open() {}\nexports.shut = open;"),
+                ("b.js", "const { shut: mine } = require('./a'); mine();"),
+                ("c.ts", "import door from './a'; door.shut();"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(
+            files,
+            ["a.js: open shut", "b.js: mine open shut", "c.ts: open shut"]
+        );
+        assert!(names.as_property);
+    }
+
+    /// In a project whose config extends one that is not there an import path can mean anything.
+    #[test]
+    fn a_config_that_nobody_can_read() {
+        let mut files = [
+            ("a.ts", "export default function open() {}"),
+            ("web/tsconfig.json", r#"{"extends": "strictest"}"#),
+            ("web/b.ts", "import any from '~door'; any()"),
+            ("web/c.ts", "import fs from 'node:fs'; fs.open()"),
+            ("web/e.ts", "import open from 'opener'; open()"),
+            ("package.json", r#"{"dependencies": {"opener": "1"}}"#),
+            ("d.ts", "import any from '~door'; any()"),
+        ];
+        let (found, names) = follow(&files, "open", Reach::Importers);
+        assert_eq!(found, ["a.ts: open", "web/b.ts: any open"]);
+        let open = names.open.iter().map(|open| open.path.as_str());
+        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        // It does not matter for a name that nobody writes there.
+        files[0].1 = "export interface Cart { total: 1 }";
+        let (found, names) = follow(&files, "total", Reach::Holders);
+        assert_eq!(
+            (found, names.open),
+            (vec!["a.ts: total".to_owned()], vec![])
+        );
+    }
+
+    /// When a merge left its marks in a `package.json`, nobody knows the name of the package.
+    #[test]
+    fn a_package_that_nobody_can_read() {
+        let (files, _) = follow(
+            &[
+                ("ui/src/a.ts", "export function open() {}"),
+                (
+                    "ui/package.json",
+                    "{\n<<<<<<< HEAD\n  \"name\": \"@acme/ui\"",
+                ),
+                ("b.ts", "import { open } from '@acme/ui'"),
+                ("c.ts", "import { open } from 'pack'"),
+                ("node_modules/pack/package.json", "{}"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["b.ts: open", "ui/src/a.ts: open"]);
+    }
+
+    const EVERYONE: [(&str, &str); 7] = [
+        ("app/globals.d.ts", "declare var total: number;"),
+        ("app/tsconfig.json", "{}"),
+        ("app/a.ts", "export {}; total;"),
+        ("app/b.ts", "import '../lib/c'"),
+        ("lib/tsconfig.json", "{}"),
+        ("lib/c.ts", "export {}; total;"),
+        ("other/d.ts", "export {}; total;"),
+    ];
+
+    #[test]
+    fn a_name_that_everyone_sees() {
+        let (files, names) = follow(&EVERYONE, "total", Reach::Importers);
+        // The project of `app` takes in `lib/c.ts`, too. Nothing connects `other` with it.
+        let expected = [
+            "app/a.ts: total",
+            "app/globals.d.ts: total",
+            "lib/c.ts: total",
+        ];
+        assert_eq!(files, expected);
+        assert!(names.for_everyone);
+    }
+
+    #[test]
+    fn a_name_for_everyone_that_a_module_passes_on() {
+        let (files, _) = follow(
+            &[
+                ("a.d.ts", "declare function open(): void;"),
+                ("b.ts", "export default open;"),
+                ("c.ts", "import any from './b'; any()"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["a.d.ts: open", "b.ts: open", "c.ts: any open"]);
+    }
+
+    #[test]
+    fn a_name_in_the_description_of_a_package() {
+        let (files, names) = follow(
+            &[
+                ("a.d.ts", "declare module 'x' { export interface Cart {} }"),
+                ("b.ts", "import { Cart as Mine } from 'x/y'; let b: Mine"),
+                (
+                    "c.d.ts",
+                    "declare module 'z' { export default function open(): void }",
+                ),
+                ("d.ts", "import any from 'z'; any()"),
+            ],
+            "Cart",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["a.d.ts: Cart", "b.ts: Cart Mine"]);
+        assert!(names.for_everyone);
+        let (files, _) = follow(
+            &[
+                (
+                    "c.d.ts",
+                    "declare module 'z' { export default function open(): void }",
+                ),
+                ("d.ts", "import any from 'z'; any()"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["c.d.ts: open", "d.ts: any open"]);
+    }
+
+    #[test]
+    fn a_module_with_a_name_for_everyone() {
+        let files = [
+            (
+                "a.d.ts",
+                "export function open(): void; export { open as shut };\nexport as namespace Door;",
+            ),
+            ("b.js", "Door.shut()"),
+            ("c.ts", "export {}; Door.open()"),
+            ("d.ts", "export {}; Door.other()"),
+            ("jsconfig.json", "{}"),
+        ];
+        let (files, names) = follow(&files, "open", Reach::Importers);
+        assert_eq!(
+            files,
+            ["a.d.ts: open shut", "b.js: open shut", "c.ts: open shut"]
+        );
+        assert!(names.as_property && names.for_everyone);
+    }
+
+    #[test]
+    fn a_module_that_becomes_a_global_object() {
+        let (files, names) = follow(
+            &[
+                ("a.ts", "export function open() {}"),
+                ("b.d.ts", "declare var door: typeof import('./a');"),
+                ("c.ts", "export {}; door.open()"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["a.ts: open", "c.ts: open"]);
+        assert!(names.as_property && names.for_everyone);
+    }
+
+    #[test]
+    fn a_file_that_git_ignores() {
+        let (files, names) = follow(
+            &[
+                ("a.ts", "export function open() {}"),
+                (".gitignore", "*.d.ts"),
+                ("b.d.ts", "export { open as shut } from './a'; open"),
+                ("c.ts", "import { shut } from './b'"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["a.ts: open shut", "c.ts: open shut"]);
+        assert_eq!(names.through.files().len(), 2);
+    }
+
+    #[test]
+    fn a_member() {
+        let member = |more: (&str, &str)| {
+            let files = [
+                ("a.ts", "export interface Cart { total: number }"),
+                (
+                    "b.ts",
+                    "import type { Cart } from './a'; export const cart: Cart;",
+                ),
+                ("c.ts", "import { cart } from './b'; cart.total;"),
+                ("d.ts", "export {}; window.cart.total;"),
+                ("tsconfig.json", "{}"),
+                more,
+            ];
+            follow(&files, "total", Reach::Holders)
+        };
+        let (files, names) = member(("e.ts", "export {}"));
+        assert_eq!(files, ["a.ts: total", "c.ts: total"]);
+        assert!(names.as_property && !names.for_everyone);
+        // Somebody gives the type to everyone.
+        let (files, names) = member(("e.d.ts", "interface Window { cart: import('./a').Cart }"));
+        assert_eq!(files, ["a.ts: total", "c.ts: total", "d.ts: total"]);
+        assert!(names.for_everyone);
+    }
+
+    #[test]
+    fn a_private_member() {
+        let (files, _) = follow(
+            &[
+                ("a.ts", "export class Cart { private total = 1 }"),
+                ("b.ts", "import './a'; cart.total"),
+                ("c.ts", "import './a'; cart['total']"),
+                ("d.ts", "import './a'; (cart as any).total"),
+            ],
+            "total",
+            Reach::Private,
+        );
+        assert_eq!(files, ["a.ts: total", "c.ts: total", "d.ts: total"]);
+    }
+
+    #[test]
+    fn a_name_of_the_file_itself() {
+        let files = [("a.ts", "const total = 1"), ("b.ts", "import './a'; total")];
+        let (files, _) = follow(&files, "total", Reach::File);
+        assert_eq!(files, ["a.ts: total"]);
+    }
+}

@@ -4,15 +4,16 @@
 //! all folders of it, and a question can touch every project of a repository. So the patterns are matched
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
 
-use oma_code_core::ProjectPath;
+use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
 use serde_json::{Map, Value};
 
 use crate::disk::{self, Disk, folder, join, upward};
+use crate::own::{Own, package};
 
 /// Options with a word as value, for which upper and lower case are the same.
 const WORDS: [&str; 5] = [
@@ -65,6 +66,9 @@ pub struct Config {
     options: Map<String, Value>,
     paths: Paths,
     meaning: String,
+    open: Vec<Open>,
+    is_vague: bool,
+    is_pieced: bool,
 }
 
 impl Config {
@@ -82,6 +86,27 @@ impl Config {
     pub fn option(&self, name: &str) -> Option<&Value> {
         self.options.get(name)
     }
+
+    /// All options, with the paths absolute.
+    pub fn options(&self) -> &Map<String, Value> {
+        &self.options
+    }
+
+    /// Does it extend a config that the compiler does not find? It lies in a package of the repository that
+    /// is not installed. So the compiler has to be told the options.
+    pub fn is_pieced(&self) -> bool {
+        self.is_pieced
+    }
+
+    /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
+    pub fn open(&self) -> &[Open] {
+        &self.open
+    }
+
+    /// Does nobody know which files belong to it?
+    pub fn is_vague(&self) -> bool {
+        self.is_vague
+    }
 }
 
 /// What is written in a config, and in those that it extends. Its paths are absolute already, except for
@@ -96,27 +121,61 @@ struct Written {
     options: Map<String, Value>,
     /// The folder of the config that wrote the option `paths`.
     paths_in: String,
+    /// What could not be read of it, and whether that can have listed files. What a package says about
+    /// files is about its own.
+    open: Vec<Open>,
+    is_vague: bool,
+    is_pieced: bool,
 }
 
 /// The configs that a question came across.
 pub struct Configs<'d> {
     disk: &'d Disk<'d>,
+    own: &'d Own<'d>,
+    /// All configs of the repository.
+    all: Vec<ProjectPath>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
     configs: RefCell<HashMap<String, Rc<Config>>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
+    /// Could one of them not be read completely?
+    has_gaps: Cell<bool>,
 }
 
 impl<'d> Configs<'d> {
-    pub fn new(disk: &'d Disk<'d>, exact: bool) -> Self {
+    /// `files` are all files of the repository.
+    pub fn new(disk: &'d Disk<'d>, own: &'d Own<'d>, exact: bool, files: &[ProjectPath]) -> Self {
+        let is_config = |path: &&ProjectPath| {
+            let name = path.name();
+            let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
+            begins && path.extension() == Some("json")
+        };
         Self {
             disk,
+            own,
+            all: files.iter().filter(is_config).cloned().collect(),
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
             owners: RefCell::default(),
+            has_gaps: Cell::default(),
         }
+    }
+
+    /// Every config of the repository, whether a file belongs to it or not, and those above it.
+    pub fn all(&self) -> impl Iterator<Item = String> {
+        let above = upward(self.disk.root()).skip(1);
+        let above = above.filter_map(|folder| self.config_in(folder));
+        self.all
+            .iter()
+            .map(|path| self.disk.full(path))
+            .chain(above)
+    }
+
+    fn config_in(&self, folder: &str) -> Option<String> {
+        let configs = ["tsconfig.json", "jsconfig.json"].map(|name| join(folder, name));
+        configs.into_iter().find(|config| self.disk.is_file(config))
     }
 
     /// The config of the project that a file belongs to: the nearest one that contains it, also by way of
@@ -125,28 +184,50 @@ impl<'d> Configs<'d> {
         if let Some(known) = self.owners.borrow().get(file) {
             return known.clone();
         }
-        let full = self.disk.full(file);
-        let above = || {
-            upward(&full).skip(1).filter_map(|folder| {
-                let configs = ["tsconfig.json", "jsconfig.json"].map(|name| join(folder, name));
-                configs.into_iter().find(|config| self.disk.is_file(config))
-            })
-        };
-        let owner = above()
-            .find_map(|config| self.holder(config, &full))
-            .or_else(|| above().next())
-            .map(Rc::from);
+        let owner = self.look(file, &mut Vec::new()).map(Rc::from);
         let mut owners = self.owners.borrow_mut();
         owners.entry(file.clone()).or_insert(owner).clone()
     }
 
+    /// Why nobody knows for sure what an import in this file means: a config that decides about it, or about
+    /// the project of the file, could not be read. Empty for nearly every file.
+    pub fn open(&self, file: &ProjectPath) -> Vec<Open> {
+        // This reads all configs that have to do with the file.
+        self.of(file);
+        let mut asked = Vec::new();
+        if self.has_gaps() {
+            self.look(file, &mut asked);
+        }
+        let configs = asked.iter().map(|config| self.read(config));
+        configs.flat_map(|config| config.open.clone()).collect()
+    }
+
+    /// Is there anything in the configs read so far that nobody understands?
+    pub fn has_gaps(&self) -> bool {
+        self.has_gaps.get()
+    }
+
+    /// Finds the config of a file. `asked` gets every config that had a say in it.
+    fn look(&self, file: &ProjectPath, asked: &mut Vec<String>) -> Option<String> {
+        let full = self.disk.full(file);
+        let above = || {
+            let folders = upward(&full).skip(1);
+            folders.filter_map(|folder| self.config_in(folder))
+        };
+        above()
+            .find_map(|config| self.holder(config, &full, asked))
+            .or_else(|| above().next())
+    }
+
     /// The config that contains a file: this one, or one that it refers to.
-    fn holder(&self, config: String, file: &str) -> Option<String> {
-        let (mut seen, mut queue) = (HashSet::new(), VecDeque::from([config]));
+    fn holder(&self, config: String, file: &str, asked: &mut Vec<String>) -> Option<String> {
+        let mut queue = VecDeque::from([config]);
         while let Some(path) = queue.pop_front() {
-            if !seen.insert(path.clone()) {
+            // To the compiler a reference to nothing is a mistake without a meaning.
+            if asked.contains(&path) || !self.disk.is_file(&path) {
                 continue;
             }
+            asked.push(path.clone());
             if self.contains(&path, file) {
                 return Some(path);
             }
@@ -223,6 +304,9 @@ impl<'d> Configs<'d> {
             meaning: meaning(&options),
             paths: paths(&options),
             options,
+            open: written.open,
+            is_vague: written.is_vague,
+            is_pieced: written.is_pieced,
         }
     }
 
@@ -232,10 +316,26 @@ impl<'d> Configs<'d> {
         if let Some(known) = self.written.borrow().get(path) {
             return known.clone();
         }
-        let raw = self.disk.text(path).map(|text| object(text.as_str()));
-        let raw = raw.unwrap_or_default();
         let home = folder(path).unwrap_or_default();
         let mut out = Written::default();
+        let text = self.disk.text(path);
+        let raw = match &text {
+            Ok(text) => object(text.as_str()).unwrap_or_else(|at| {
+                let at = Some(text.position(at));
+                out.open
+                    .push(self.gap(path, at, Why::Syntax, "this is no JSON"));
+                out.is_vague = true;
+                Map::new()
+            }),
+            Err(refusal) => {
+                if refusal.reason != Reason::NoSuchFile {
+                    let gap = self.gap(path, None, Why::Unread, &refusal.message);
+                    out.open.push(gap);
+                    out.is_vague = true;
+                }
+                Map::new()
+            }
+        };
 
         let extends = match raw.get("extends") {
             Some(Value::Array(several)) => several.as_slice(),
@@ -244,10 +344,24 @@ impl<'d> Configs<'d> {
         };
         way.push(path.to_owned());
         for base in extends.iter().filter_map(Value::as_str) {
-            let Some(base) = self.extended(base, home).filter(|base| !way.contains(base)) else {
+            let Some((found, by_compiler)) = self.extended(base, home) else {
+                let at = text.as_ref().ok().and_then(|text| {
+                    let at = text.as_str().find(&format!("\"{base}\""))?;
+                    Some(text.position(at))
+                });
+                let message = format!("the config {base} is not there");
+                out.open.push(self.gap(path, at, Why::Missing, &message));
+                out.is_vague |= is_path(base);
                 continue;
             };
-            let base = self.written(&base, way);
+            if way.contains(&found) {
+                // The compiler goes in no circle either.
+                continue;
+            }
+            let base = self.written(&found, way);
+            out.open.extend(base.open);
+            out.is_vague |= base.is_vague;
+            out.is_pieced |= base.is_pieced || !by_compiler;
             out.files = base.files.or(out.files);
             out.include = base.include.or(out.include);
             out.exclude = base.exclude.or(out.exclude);
@@ -289,19 +403,45 @@ impl<'d> Configs<'d> {
         out
     }
 
-    /// The config that `extends` means: a path, or one in an installed package.
-    fn extended(&self, base: &str, home: &str) -> Option<String> {
-        let first = |tries: &[String]| tries.iter().find(|path| self.disk.is_file(path)).cloned();
-        if disk::is_absolute(base) || base.starts_with("./") || base.starts_with("../") {
-            let path = join(home, base);
-            return first(&[path.clone(), path + ".json"]);
+    /// Says what is not known about a config. One outside of the project has no path in it.
+    fn gap(&self, config: &str, at: Option<Position>, why: Why, what: &str) -> Open {
+        self.has_gaps.set(true);
+        let message = format!("{what}, so imports in this project can lead elsewhere");
+        match (self.disk.inside(config), at) {
+            (Some(path), Some(at)) => Open::at(path, at, why, message),
+            (Some(path), None) => Open::file(path, why, message),
+            (None, _) => Open::file(ProjectPath::root(), why, format!("{config}: {message}")),
         }
-        upward(home).find_map(|folder| {
-            let path = join(folder, &format!("node_modules/{base}"));
-            let inside = format!("{path}/tsconfig.json");
-            first(&[path.clone(), path + ".json", inside])
-        })
     }
+
+    /// The config that `extends` means: a path, or one in a package. And does the compiler find it, too?
+    fn extended(&self, base: &str, home: &str) -> Option<(String, bool)> {
+        let first = |tries: &[String]| tries.iter().find(|path| self.disk.is_file(path)).cloned();
+        if is_path(base) {
+            let path = join(home, base);
+            return Some((first(&[path.clone(), path + ".json"])?, true));
+        }
+        let inside = |folder: &str| {
+            let ways = self.own.ways(folder, base).into_iter();
+            let mut ways = ways.map(|(way, _)| join(folder, &way));
+            ways.find_map(|way| {
+                let mut tries = vec![format!("{way}.json"), format!("{way}/tsconfig.json")];
+                tries.extend(way.ends_with(".json").then_some(way));
+                first(&tries)
+            })
+        };
+        let name = package(base);
+        let mut installed = upward(home).map(|at| join(at, &format!("node_modules/{name}")));
+        if let Some(config) = installed.find_map(|folder| inside(&folder)) {
+            return Some((config, true));
+        }
+        Some((inside(&self.own.folder(name)?)?, false))
+    }
+}
+
+/// Does `extends` name a file, not one of a package?
+fn is_path(base: &str) -> bool {
+    disk::is_absolute(base) || base.starts_with("./") || base.starts_with("../")
 }
 
 fn is_config_dir(text: &str) -> bool {
@@ -327,7 +467,13 @@ fn absolute(text: &str, home: &str) -> String {
 
 /// Changes the options that are paths, except for `paths`, which can depend on `baseUrl`.
 fn each_path(options: &mut Map<String, Value>, change: impl Fn(&str) -> String) {
-    for name in ["baseUrl", "outDir", "declarationDir", "rootDirs"] {
+    for name in [
+        "baseUrl",
+        "outDir",
+        "declarationDir",
+        "rootDirs",
+        "typeRoots",
+    ] {
         match options.get_mut(name) {
             Some(Value::String(text)) => *text = change(text),
             Some(Value::Array(texts)) => {
@@ -483,50 +629,63 @@ fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
     }
 }
 
-/// JSON as configs are written: with comments, and with commas behind the last item. Empty when the text
-/// is something else.
-fn object(text: &str) -> Map<String, Value> {
-    match serde_json::from_str(&plain(text)) {
-        Ok(Value::Object(object)) => object,
-        _ => Map::new(),
+/// JSON as configs are written: with comments, and with commas behind the last item. The compiler takes an
+/// empty text, too.
+///
+/// # Errors
+/// The offset at which it is something else.
+fn object(text: &str) -> Result<Map<String, Value>, usize> {
+    let plain = plain(text);
+    if plain.trim().is_empty() {
+        return Ok(Map::new());
+    }
+    match serde_json::from_str(&plain) {
+        Ok(Value::Object(object)) => Ok(object),
+        Ok(_) => Err(0),
+        Err(error) => {
+            let before = plain
+                .split_inclusive('\n')
+                .take(error.line().saturating_sub(1));
+            Err(before.map(str::len).sum::<usize>() + error.column().saturating_sub(1))
+        }
     }
 }
 
-/// The text without comments, and without commas in front of a closing bracket.
+/// The text with blanks in place of comments and of commas in front of a closing bracket. Everything else
+/// stays where it is.
 fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut comma = None;
-    let mut rest = text;
-    while let Some(sign) = rest.chars().next() {
-        let from = |end: &str| rest.find(end).unwrap_or(rest.len());
-        let length = match sign {
-            '/' if rest.starts_with("//") => {
-                rest = &rest[from("\n")..];
-                continue;
-            }
-            '/' if rest.starts_with("/*") => {
-                rest = rest.get(from("*/") + 2..).unwrap_or_default();
-                continue;
-            }
-            '"' => {
-                let mut escaped = false;
-                let end = rest[1..].find(|sign| {
-                    let ends = sign == '"' && !escaped;
-                    escaped = sign == '\\' && !escaped;
-                    ends
-                });
-                end.map_or(rest.len(), |end| end + 2)
-            }
-            _ => sign.len_utf8(),
+    while let Some(sign) = text[out.len()..].chars().next() {
+        let rest = &text[out.len()..];
+        let comment = |begin: &str, end: &str| {
+            let inside = rest.strip_prefix(begin)?;
+            let length = inside.find(end).map(|at| begin.len() + at + end.len());
+            Some(length.unwrap_or(rest.len()))
         };
-        if !sign.is_whitespace() {
-            if let (Some(at), ']' | '}') = (comma.take(), sign) {
-                out.replace_range(at..=at, " ");
-            }
-            comma = (sign == ',').then_some(out.len());
+        let blank = comment("//", "\n").or_else(|| comment("/*", "*/"));
+        let blank = blank.or(sign.is_whitespace().then_some(sign.len_utf8()));
+        if let Some(length) = blank {
+            let bytes = rest[..length].bytes();
+            out.extend(bytes.map(|byte| if byte == b'\n' { '\n' } else { ' ' }));
+            continue;
         }
+        if let (Some(at), ']' | '}') = (comma.take(), sign) {
+            out.replace_range(at..=at, " ");
+        }
+        comma = (sign == ',').then_some(out.len());
+        let length = if sign == '"' {
+            let mut escaped = false;
+            let end = rest[1..].find(|sign| {
+                let ends = sign == '"' && !escaped;
+                escaped = sign == '\\' && !escaped;
+                ends
+            });
+            end.map_or(rest.len(), |end| end + 2)
+        } else {
+            sign.len_utf8()
+        };
         out.push_str(&rest[..length]);
-        rest = &rest[length..];
     }
     out
 }
@@ -674,7 +833,8 @@ mod tests {
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();
         let exact = about["useCaseSensitiveFileNames"].as_bool().unwrap();
-        let read = Configs::new(&disk, exact);
+        let own = Own::new(&disk, &[]);
+        let read = Configs::new(&disk, &own, exact, &[]);
         for (config, text) in configs {
             let config = join(disk.root(), config);
             let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
@@ -725,7 +885,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let own = Own::new(&disk, &[]);
+        let configs = Configs::new(&disk, &own, true, &[]);
         for (file, config) in [
             ("apps/web/src/a.ts", "apps/web/tsconfig.app.json"),
             ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
@@ -743,7 +904,9 @@ mod tests {
         let project = Project::new(&[("a.ts", "")]);
         let context = project.context();
         let disk = Disk::new(&context);
-        assert_eq!(owner(&Configs::new(&disk, true), "a.ts"), "none");
+        let own = Own::new(&disk, &[]);
+        let configs = Configs::new(&disk, &own, true, &[]);
+        assert_eq!(owner(&configs, "a.ts"), "none");
     }
 
     #[test]
@@ -765,7 +928,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let own = Own::new(&disk, &[]);
+        let configs = Configs::new(&disk, &own, true, &[]);
         let paths = |config: &str| {
             let config = configs.read(&join(disk.root(), config));
             let paths = config.paths().iter().map(|(spec, targets)| {
@@ -803,7 +967,8 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true);
+        let own = Own::new(&disk, &[]);
+        let configs = Configs::new(&disk, &own, true, &[]);
         let [a, b, c, d] = ["a", "b", "c", "d"]
             .map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
         assert_eq!(a.meaning(), b.meaning());
@@ -819,10 +984,102 @@ mod tests {
             ("{\"a\": [1, 2, // three\n ] , }", r#"{"a":[1,2]}"#),
             (r#"{"a\"/*": "\\", "b": "é"}"#, r#"{"a\"/*":"\\","b":"é"}"#),
         ] {
-            assert_eq!(Value::Object(object(text)).to_string(), plain_text);
+            assert_eq!(Value::Object(object(text).unwrap()).to_string(), plain_text);
         }
-        for wrong in ["", "[1]", "{", "{\"a\": \"", "/*", "/", "{\"a\": tru}"] {
-            assert_eq!(object(wrong), Map::new(), "{wrong}");
+        for empty in ["", " // nothing\n", "/* {", "{\u{a0}}"] {
+            assert_eq!(object(empty), Ok(Map::new()), "{empty}");
         }
+        for (wrong, at) in [
+            ("[1]", 0),
+            ("{", 0),
+            ("/", 0),
+            ("{\"a\": \"", 6),
+            ("{\"a\": tru}", 9),
+            ("{ /* é */\n  \"é\": 1\n  <<<<<<< HEAD", 23),
+        ] {
+            assert_eq!(object(wrong), Err(at), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_config_that_nobody_can_read() {
+        let missing = "{\n  \"extends\": \"@tsconfig/node20/tsconfig.json\",\n}";
+        let project = Project::new(&[
+            (
+                "tsconfig.json",
+                r#"{"files": [], "references": [{"path": "web"}, {"path": "gone"}]}"#,
+            ),
+            ("web/tsconfig.json", missing),
+            (
+                "lib/tsconfig.json",
+                "{\n  // here\n  \"include\": [\"src\"\n}",
+            ),
+            ("lib/app/tsconfig.json", r#"{"extends": "../tsconfig"}"#),
+            ("ok/tsconfig.json", ""),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk, &[]);
+        let configs = Configs::new(&disk, &own, true, &[]);
+        let open = |file: &str| {
+            let open = configs.open(&ProjectPath::new(file).unwrap()).into_iter();
+            let open = open.map(|open| {
+                let at = open.at.unwrap();
+                format!("{}:{}:{} {:?}", open.path, at.line(), at.column(), open.why)
+            });
+            open.collect::<Vec<_>>()
+        };
+        assert_eq!(open("ok/a.ts"), [""; 0]);
+        assert_eq!(open("web/a.ts"), ["web/tsconfig.json:2:14 Missing"]);
+        assert_eq!(open("lib/a.ts"), ["lib/tsconfig.json:4:1 Syntax"]);
+        // It extends that one.
+        assert_eq!(open("lib/app/a.ts"), ["lib/tsconfig.json:4:1 Syntax"]);
+        // Nobody knows whether the project of `web` has this file.
+        assert_eq!(open("gone/a.ts"), ["web/tsconfig.json:2:14 Missing"]);
+        assert_eq!(owner(&configs, "gone/a.ts"), "tsconfig.json");
+        // A package says nothing about the files of others.
+        let is_vague = |file| configs.read(&join(disk.root(), file)).is_vague();
+        let vague = [
+            "web/tsconfig.json",
+            "lib/tsconfig.json",
+            "lib/app/tsconfig.json",
+        ];
+        assert_eq!(vague.map(is_vague), [false, true, true]);
+    }
+
+    /// In a new worktree nothing in `node_modules` leads to the packages of the repository.
+    #[test]
+    fn a_base_in_a_package_of_the_repository() {
+        let project = Project::new(&[
+            ("web/tsconfig.json", r#"{"extends": "@acme/config/base"}"#),
+            ("web/tsconfig.test.json", r#"{"extends": "./tsconfig"}"#),
+            ("node/tsconfig.json", r#"{"extends": "@acme/config/base"}"#),
+            (
+                "config/package.json",
+                r#"{"name": "@acme/config", "exports": {"./base": "./shared/base.json"}}"#,
+            ),
+            (
+                "config/shared/base.json",
+                r#"{"compilerOptions": {"strict": true, "typeRoots": ["./types"]}}"#,
+            ),
+            (
+                "node/node_modules/@acme/config/package.json",
+                r#"{"name": "@acme/config", "tsconfig": "all.json", "exports": {"./base": "./b.json"}}"#,
+            ),
+            ("node/node_modules/@acme/config/b.json", "{}"),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let (files, _) = crate::parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
+        for path in ["web/tsconfig.json", "web/tsconfig.test.json"] {
+            let config = configs.read(&join(disk.root(), path));
+            let types = config.options()["typeRoots"][0].as_str().unwrap();
+            assert_eq!(disk.inside(types).unwrap().as_str(), "config/shared/types");
+            assert!(config.is_pieced() && config.open().is_empty(), "{path}");
+        }
+        let config = configs.read(&join(disk.root(), "node/tsconfig.json"));
+        assert!(!config.is_pieced() && config.open().is_empty());
     }
 }
