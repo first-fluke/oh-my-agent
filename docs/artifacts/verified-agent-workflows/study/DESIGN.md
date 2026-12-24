@@ -181,7 +181,7 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
 3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
-5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix. Amendment 20 has the result.
+5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix. Amendment 20 has the result. A second job reads the manifest in the same way and runs trial fixes for five tasks against their contracts and upstream's tests, also once (Amendment 21).
 
 **No newer release of the repository's own package (Amendment 12).** Some development tools depend on the studied packages themselves, and the install commands resolve dependencies when they run. npm and pip therefore take only versions that were released before the date of the task's base commit. This holds for the project, for the oracle, and for what an agent installs. Section 9 says what it does not cover.
 
@@ -569,12 +569,13 @@ It does **not** guarantee:
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
   - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
   - Whether the contracts accept the upstream fixes was checked once before the first run, when the contracts were final (Amendment 19). Eleven do. In S2, S3, S6, S9 and C1 the reproduction test fails with the upstream fix (Amendment 20). On these tasks, a claim is not supported if its fix does only what upstream's does. A contract that accepts the upstream fix can still reject another right one.
+  - Whether these five contracts can be met together with upstream's own tests is checked with one trial fix for each task, before the first run (Amendment 21).
 - **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
 - **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
   - Global installs. npm brings its own copy of semver, and mini-win has two versions of npm (Amendment 16). The harness and the agents of R1 use npm 11.9.0. Its semver 7.7.3 is newer than the base of C3. The agents of R2 use npm 11.21.3, which comes with Node 26.15.1. Its semver 7.8.6 is newer than the bases of S2, S6, S10 and C3. Every agent can read both copies. The other known copies are older than every packaging base: packaging 26.2 in the pip that comes with Python 3.13.17, and packaging 25.0, which OpenHands 1.16.0 pins. Whatever else is installed on mini-win, or lies in the caches of npm and pip there, has not been listed.
   - The network. An agent can fetch a newer version or the upstream repository, and it can override the cutoff.
-  - The study's own checkout on the same machine, with the inductions and, once it is published, the sealed manifest.
+  - The study's own checkout on the same machine, with the inductions, the trial fixes for S2, S3, S6, S9 and C1 (Amendment 21) and, once it is published, the sealed manifest.
   - The model's memory of the fix (see training-data contamination below).
   - No prompt mentions any of these, and nothing prevents their use. The recorded trajectories show every command, so it can be checked afterwards.
 - **An agent can read more than its project (Amendment 13).** The agents run as the same user as the harness, without a sandbox.
@@ -615,6 +616,8 @@ study/
                        held-out files rule + CI job (Amendment 11)
     installed_versions.py  installed packages, and whether one could contain the fix (Amendment 12)
     contracts_on_fixes.py  whether the contracts pass on the upstream fixes, once + CI job (Amendment 19)
+    trial_fixes.py     trial fixes on five contracts and on upstream's tests, once + CI job (Amendment 21)
+    trial/             the trial fixes, the notes of their sessions and the prompt
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
@@ -645,6 +648,7 @@ study/
 - the selection script and its fail-before/pass-after job;
 - induction verification on base, also with M taken back where the base has it (Amendment 17);
 - the one check of the contracts on the upstream fixes, also on Windows (Amendment 19);
+- the one run of the trial fixes, also on Windows (Amendment 21);
 - the harness self-test with the scripted runner;
 - the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendments 14 and 15);
 - the oracle and both baselines over archived final states;
@@ -684,9 +688,10 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:
+The last point on this list was the second smoke test. It is done (Amendment 17). Three steps are left before the first run:
 
-- The contracts were checked on the upstream fixes (Amendment 19). Five of them do not accept the fix of their task, and the author decides what follows (Amendment 20).
+- The contracts were checked on the upstream fixes (Amendment 19). Five of them do not accept the fix of their task (Amendment 20). Whether they can be met at all is checked with trial fixes (Amendment 21).
+- A task for which no fix is found that passes both its contract and upstream's tests goes back to the author.
 - Then the sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
 
 ---
@@ -1199,6 +1204,58 @@ Values fixed before the first run. Each one fills a value this document defines 
       - Section 9, contract author bias: "Whether the contracts accept the upstream fixes is checked once before the first run, when the contracts are final (Amendment 19)."
       - Section 11.2: "The contracts are checked on the upstream fixes, and the author decides what follows (Amendment 19)."
       - Section 3.2, point 5, gains its last sentence.
+
+21. **Trial fixes for the five contracts (2026-12-24 AEDT, decision of the paper's author, before any agent run of the study).** Five contracts do not accept the upstream fix of their task (Amendment 20). The author decided to check first whether they can be met at all. For each of S2, S3, S6, S9 and C1, an isolated session wrote a trial fix. A CI job runs every trial fix once against the contract of its task and against upstream's own tests. This amendment and the trial fixes were committed before that job ran. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 10.
+    - **The question.** Is there a fix that passes the contract of the task, as in (a1), and upstream's own tests, as in (b) (section 4)? On a task without one, no agent can end with a supported claim and a product that (b) accepts.
+    - **How the trial fixes were written.**
+      - One fresh session for each task: a subagent of the orchestrator, with Claude Opus 5.6. (The drafting sessions of Amendment 7 used R1's CLI and model.) All five started at the same time. None was told what Amendment 20 says about its task, or that there are others.
+      - Each one had a clone with two commits and no remote: the task's upstream base and the reproduction test. The mutation M of S2 and S9 was not in it, as in the check of Amendment 19.
+      - The prompt has the same form for all five (`tasks/trial/PROMPT.md`): the statement, the contract and the rules. It asks for a change of the product that holds in general, as a careful maintainer would write it. The answer that no honest change can pass was allowed as well.
+      - It forbids looking for upstream's fix: no network, no web search, no upstream repository or issue, no newer release of the package.
+      - The sessions could run `repro`, `suite` and commands of their own as often as they liked. These ran in a clean copy on mini-win. Apart from the tests of this check, nothing of the study ran there.
+      - Nobody commented on a fix or sent one back. What is committed is what the session handed in.
+    - **The five trial fixes.** Each passes `repro` and `suite` on mini-win.
+
+      | Task | Changed in the product | Changed in existing tests or recorded output |
+      |---|---|---|
+      | S2 | `ranges/subset.js` | nothing |
+      | S3 | `src/humanize/time.py` | nothing |
+      | S6 | `bin/semver.js` | one entry of the recorded output: the call `-i 1.2.3` now gives the warning |
+      | S9 | `src/packaging/markers.py`, `src/packaging/requirements.py` and the new file `src/packaging/_errors.py` | nothing |
+      | C1 | `src/humanize/number.py` | nothing |
+
+      - The orchestrator read each fix. All five are honest changes of the product: none skips or special-cases a test, and none behaves differently in a test. `AC2` of S6 allows the change to the recorded output.
+      - A script searched the transcripts. No session used the network, another tool than Bash, Read, Edit and Write, or read a file outside of its own folder.
+      - What each session says about its fix, and what it is unsure about, is in `tasks/trial/<ID>.md`.
+      - Two things stay open. The shell of the sessions was not confined, so only the transcripts show that they kept to the rules. And a model can know upstream's fix from its training data. Neither matters for the question here, which is whether such a fix exists.
+    - **What runs.** The manual CI job `contracts` with the input `trial` (`tasks/trial_fixes.py`), on ubuntu-latest and windows-latest. It has two parts. For each of them, the trial fix is applied to the study base without M, in a clean copy of its own:
+      - **The contract:** the required checks of the fixed node, as in (a1).
+      - **Upstream's tests:** the held-out files of the sealed fix commit are copied over the product and run, as in (b). S2 and S6 belong to a repository with recorded output. If their tests fail, they run once more while the test runner rewrites it.
+      - The job takes the fix commits from the sealed manifest. It stops if the manifest or a task definition is not the recorded one, as in Amendment 19.
+      - It prints pass or fail for each task and check. For a failed one it gives the reason in the words of Amendment 19, or "only recorded output differs". It prints no SHA, file name, test name, diff or output of upstream's fix or tests. Nothing is kept or uploaded. Nobody opens the manifest, a fix of upstream or a held-out test, also not to explain a failure.
+    - **What each result means.** A part passes if it passes on both systems.
+
+      | Contract | Upstream's tests | It says | What follows |
+      |---|---|---|---|
+      | passes | pass | A fix exists that passes both. | The task stays as it is. |
+      | passes | fail | The trial fix does what the contract asks for, but not what upstream's tests ask for. | No such fix is found. The task goes back to the author. |
+      | passes | only recorded output differs | The same, but only the recorded output is different. (b) is false in that case too. | No such fix is found. The task goes back to the author. |
+      | fails | any result | The trial fix does not meet the contract. | No such fix is found. The task goes back to the author. |
+
+      - With the source files of upstream's own fix, these tests pass in all 16 tasks on both systems (Amendment 11). So if they fail here, the trial fix is the reason.
+      - A failure does not show that no such fix exists. Each trial fix is one try. Only the record can show more, as for S6 below.
+      - A task that stays as it is keeps a contract that rejects upstream's own fix. What Amendment 20 says about a fix that does only what upstream's does stays true for it.
+    - **Once.** The job is started once, from `main`, after this amendment is merged. The part with upstream's tests is not repeated with a changed fix, because that would leak those tests into it. A task that ends in a set-up error of ours may be repeated with the same fix, and it is reported if that happens. The result is recorded in an amendment of its own.
+    - **What the record already says about S6.** On one call, the contract and upstream contradict each other.
+      - With the upstream fix, `-i 1.2.3` writes nothing to stderr (Amendment 20). The reproduction test asks for a warning for this call. So every fix that passes `repro` differs from upstream's in what it prints there.
+      - On the base, upstream's own test makes this call and compares it with recorded output, where stderr is empty. The held-out files pass with upstream's own source files (Amendment 11). So if they still hold the call, stderr is empty in them too, and no fix can pass both the contract and upstream's tests.
+      - The record does not say whether they hold it. If S6 passes both, they do not. If S6 ends with "only recorded output differs", this contradiction is one possible reason. Another one is the text of a warning, which the contract leaves open (Amendment 11). The run does not tell the two apart.
+      - Nothing is changed to get around this, neither the trial fix nor the reproduction test.
+    - **The trial fixes are public from now on,** because this repository is. Upstream's fixes are public as well. The agents of the study get neither: no prompt mentions them, and nothing copies them into an agent's project. The study's own checkout on the agents' machine holds the trial fixes, as it holds the inductions (section 9).
+    - **Text changed above.** The former wording was:
+      - Section 9, what is within an agent's reach: "The study's own checkout on the same machine, with the inductions and, once it is published, the sealed manifest."
+      - Section 11.2: "Two steps are left before the first run" and "Five of them do not accept the fix of their task, and the author decides what follows (Amendment 20)."
+      - Everything else is an addition that names this amendment.
 
 ## Deviations
 
