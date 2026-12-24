@@ -83,6 +83,9 @@ class DartLanguageServer:
     def request_references(self, relative_file_path, line, column):
         return []
 
+    def request_referencing_symbols(self, relative_file_path, line, column):
+        return []
+
     def request_rename_symbol_edit(self, relative_file_path, line, column, new_name):
         return None
 
@@ -113,7 +116,19 @@ class LanguageServerInterface:
         return None
 """,
     "lsp_protocol_handler/__init__.py": "",
+    "lsp_protocol_handler/lsp_requests.py": """
+class LspNotification:
+    def did_change_watched_files(self, params):
+        pass
+
+    def did_close_text_document(self, params):
+        pass
+""",
     "lsp_protocol_handler/lsp_types.py": """
+class FileChangeType:
+    Changed = 2
+
+
 class LSPErrorCodes:
     ContentModified = -32801
 """,

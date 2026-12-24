@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from functools import lru_cache, partial
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
@@ -26,10 +26,12 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 from serena.tools.tools_base import Tool, ToolMarkerSymbolicRead
 from solidlsp.language_servers.dart_language_server import DartLanguageServer
+from solidlsp.ls import SolidLanguageServer
 from solidlsp.ls_config import LanguageServerId
 from solidlsp.ls_exceptions import SolidLSPException
 from solidlsp.ls_process import LanguageServerInterface
-from solidlsp.lsp_protocol_handler.lsp_types import LSPErrorCodes
+from solidlsp.lsp_protocol_handler.lsp_requests import LspNotification
+from solidlsp.lsp_protocol_handler.lsp_types import FileChangeType, LSPErrorCodes
 from solidlsp.lsp_protocol_handler.server import LSPError
 
 # Upstream members the patches replace or call. A rename has to disable the
@@ -50,10 +52,12 @@ REQUIRED_MEMBERS = (
     "request_hover",
     "request_implementation",
     "request_references",
+    "request_referencing_symbols",
     "request_rename_symbol_edit",
     "request_signature_help",
     "stop",
 )
+REQUIRED_NOTIFICATIONS = ("did_change_watched_files", "did_close_text_document")
 REQUIRED_REQUEST_MEMBERS = ("_cancel_pending_requests", "send_request")
 
 log = logging.getLogger(__name__)
@@ -79,6 +83,8 @@ IMPORT = re.compile(r"""^[ \t]*(?:import|export)\s+['"][^;]*;""", re.MULTILINE)
 PACKAGE_URI = re.compile(r"""['"]package:(\w+)/""")
 
 _sdk_root = ContextVar("oma_dart_project_root", default=None)
+# Whether Serena opens files only to read them.
+_only_reads = ContextVar("oma_dart_only_reads", default=False)
 _installed = False
 
 
@@ -587,6 +593,29 @@ def load(ls, packages, timeout=LOAD_TIMEOUT):
         ls._oma_workspace.load(ls, [p.folder for p in packages], timeout)
 
 
+def tell_changes(ls, report, params):
+    """Serena compares all files before each question, but Dart ignores its report.
+
+    Dart watches the files itself and may notice a change too late for the answer.
+    But it reads a file from the disk again when it is closed, even if it was never
+    open. New files Serena opens and closes itself.
+    """
+    report(params)
+    root = Path(ls.repository_root_path)
+    real = root.resolve()  # as in the report
+    for change in params["changes"]:
+        path = uri_to_path(change["uri"])
+        if (
+            change["type"] == FileChangeType.Changed
+            and path.suffix == ".dart"
+            and path.is_relative_to(real)
+        ):
+            uri = (root / path.relative_to(real)).as_uri()
+            if uri not in ls.open_file_buffers:
+                document = {"textDocument": {"uri": uri}}
+                ls.server.notify.did_close_text_document(document)
+
+
 def package_diagnostics(published, package, repository):
     """Diagnostics inside the package, by path relative to the repository.
 
@@ -664,6 +693,7 @@ def install_dart_adapter():
         f"{owner.__name__}.{name}"
         for owner, names in (
             (DartLanguageServer, REQUIRED_MEMBERS),
+            (LspNotification, REQUIRED_NOTIFICATIONS),
             (LanguageServerInterface, REQUIRED_REQUEST_MEMBERS),
         )
         for name in names
@@ -676,6 +706,7 @@ def install_dart_adapter():
     original_observe = DartLanguageServer._observe_server_notification
     original_params = DartLanguageServer._create_initialize_params
     original_definition = DartLanguageServer.request_definition
+    original_open = DartLanguageServer.open_file
 
     def _init(self, *args, **kwargs):
         self._oma_analysis = AnalysisBarrier()
@@ -696,6 +727,9 @@ def install_dart_adapter():
         for method in ("$/analyzerStatus", LABELS):
             self.server.on_notification(method, lambda _: None)
         self.server.send_request = partial(ask, self, self.server.send_request)
+        notify = self.server.notify
+        report = notify.did_change_watched_files
+        notify.did_change_watched_files = partial(tell_changes, self, report)
 
     def _params(self):
         self._oma_analysis = AnalysisBarrier()  # of the process that starts now
@@ -733,9 +767,27 @@ def install_dart_adapter():
             packages = packages_using(self, relative_file_path)
             require_resolved(self, packages)
             load(self, packages)
-            return original(self, relative_file_path, *args, **kwargs)
+            with original_open(self, relative_file_path):  # Dart gets its text
+                return original(self, relative_file_path, *args, **kwargs)
 
         return request
+
+    def _open(self, relative_file_path, open_in_ls=True):
+        tell = open_in_ls and not _only_reads.get()
+        return original_open(self, relative_file_path, tell)
+
+    def _referencing(self, *args, **kwargs):
+        """Serena opens the file of every use to read it. Dart need not know that.
+
+        It would analyze the file, and when it is closed drop what it knows about all
+        files that depend on it. Since 3.12 it also keeps each text it gets for good.
+        What has changed it knows from `tell_changes`.
+        """
+        context = copy_context()
+        context.run(_only_reads.set, True)
+        # Taken from there only now, because oma_outside changes it later.
+        request = SolidLanguageServer.request_referencing_symbols
+        return context.run(request, self, *args, **kwargs)
 
     def _observe(self, method, params):
         original_observe(self, method, params)
@@ -766,6 +818,8 @@ def install_dart_adapter():
     DartLanguageServer._create_initialize_params = _params
     DartLanguageServer.request_text_document_diagnostics = file_diagnostics
     DartLanguageServer.request_definition = _definition
+    DartLanguageServer.open_file = _open
+    DartLanguageServer.request_referencing_symbols = _referencing
     for prepared, names in (
         (
             within_package,

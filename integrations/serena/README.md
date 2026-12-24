@@ -153,6 +153,16 @@ answers with too little. So:
   does not answer about a file of OMA's own is stopped. The tool fails after about
   10 seconds, and the next question starts a new server.
 
+For a question about uses, Serena opens the file of every use to read it. OMA does
+not tell Dart about that. Dart would analyze each of these files again and drop
+what it knows about all files that depend on it, and since 3.12 it keeps every
+text for good.
+
+A file that has changed on disk is another matter. Serena compares all files
+before a question, but Dart ignores what it reports. Dart watches the files
+itself, but may notice a change only after it has answered. So OMA tells Dart
+that the file was closed, and Dart reads it from the disk again.
+
 Loaded packages stay in memory until the idle stop of the server. A package that
 imports another one without naming it in `pubspec.yaml` is not looked at.
 
@@ -273,8 +283,9 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
-changes, lazy start, idle stop, killed sessions, Python uses across packages and
-nested worktrees on Linux, macOS and Windows, places outside the project for
+changes, edits on disk with Dart on Linux and Windows, lazy start, idle stop, killed
+sessions, Python uses across packages and nested worktrees on Linux, macOS and
+Windows, places outside the project for
 TypeScript and Python on the same three and for Dart on Linux, the fallback to
 Pyright on Linux and macOS, Dart answers after a start and across packages on Linux,
 separate folders, active stale-runtime checks, busy-server reuse, and safe
