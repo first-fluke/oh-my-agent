@@ -286,14 +286,14 @@ flowchart TD
 
 | 대상 | 엔진 |
 |------|------|
-| 소스 코드 | 기본은 에이전트가 코드를 직접 읽음. Vercel Deepsec이나 Cisco AI Deep SAST는 사용자가 이름을 말하거나 비용에 동의하면 사용 |
+| 소스 코드 | 기본은 에이전트가 코드를 직접 읽음. Cloudflare `security-audit`, Vercel Deepsec이나 Cisco AI Deep SAST는 사용자가 이름을 말하거나 비용에 동의하면 사용 |
 | 에이전트 스킬 패키지 | Cisco Skill Scanner |
 | MCP 구성 요소 또는 서버 | Cisco MCP Scanner |
 | 웹 테스트 배포 (런타임 침투 테스트) | 기본 엔진 없음. 명시적으로 요청한 경우에만, 사용자가 제공하고 검토한 ARTEX 플랫폼에서 승인된 대상과 실행 범위 내로 ARTEX 사용 |
 
 런타임 테스트에는 번들된 엔진이 없습니다. 스킬은 ARTEX 플랫폼을 설치하거나 빌드하거나 배포하지 않습니다. 명시적인 ARTEX 요청, 구체적인 웹 테스트 배포, 검토한 플랫폼 가운데 하나라도 없으면 워크플로우는 빠진 전제 조건을 밝히고 런타임 단계를 `skipped`로 기록한 뒤, 선택된 나머지 작업을 계속합니다.
 
-Cloudflare 감사 방법론은 독립 검증과 로컬 샌드박스 재현에 적용합니다. 별도 스캐너를 추가하거나 탐지 정확도가 더 높음을 입증하는 방법은 아닙니다.
+Cloudflare의 `security-audit` 스킬은 검토한 커밋 하나로만 쓰는 선택형 엔진입니다. 스캐너가 경고하는 이유는 [oma-security](./agents.md#oma-security)에 있습니다. 로컬 재현은 `oma-security`의 규칙을 따르는 샌드박스에서 실행합니다.
 
 **단계:**
 

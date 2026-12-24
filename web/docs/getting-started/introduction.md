@@ -114,7 +114,7 @@ The checked-in definition files cover the runtime roles, one file per role: `res
 
 | Agent | Role | Key Capabilities |
 |-------|------|-----------------|
-| **oma-security** | Security scanning and validation | Scans application source, agent skills, and MCP components, validates findings, and configures scan gates. By default the agent reads application source or diffs itself (Deepsec or Cisco AI Deep SAST when you name one or agree to the cost), Cisco Skill Scanner checks agent skill packages, and Cisco MCP Scanner checks MCP components. Runtime penetration testing has no default engine: a penetration test of a scoped web test deployment runs only on an explicit ARTEX request, on a user-supplied, reviewed ARTEX platform. Use `oma-qa` for broad quality reviews and domain skills for remediation. |
+| **oma-security** | Security scanning and validation | Scans application source, agent skills, and MCP components, validates findings, and configures scan gates. By default the agent reads application source or diffs itself (Cloudflare `security-audit`, Deepsec or Cisco AI Deep SAST when you name one or agree to the cost), Cisco Skill Scanner checks agent skill packages, and Cisco MCP Scanner checks MCP components. Runtime penetration testing has no default engine: a penetration test of a scoped web test deployment runs only on an explicit ARTEX request, on a user-supplied, reviewed ARTEX platform. Use `oma-qa` for broad quality reviews and domain skills for remediation. |
 
 ### Documentation and meta-tooling
 

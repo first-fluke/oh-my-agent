@@ -285,14 +285,14 @@ flowchart TD
 
 | Doel | Engine |
 |--------|--------|
-| Broncode | Standaard leest de agent de code; Vercel Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt |
+| Broncode | Standaard leest de agent de code; Cloudflare `security-audit`, Vercel Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt |
 | Agentskillpakket | Cisco Skill Scanner |
 | MCP-component of -server | Cisco MCP Scanner |
 | Webtestdeployment (runtime-pentest) | Standaard geen. ARTEX alleen op uitdrukkelijk verzoek, op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform, binnen de toegestane doel- en uitvoeringsscope |
 
 Runtimetests hebben geen meegeleverde engine: de skill installeert, bouwt of deployt geen ARTEX-platform. Zonder een uitdrukkelijk ARTEX-verzoek, een concrete webtestdeployment en een beoordeeld platform vermeldt de workflow de ontbrekende voorwaarde, legt hij de runtimefase vast als `skipped` en gaat hij door met de andere geselecteerde operaties.
 
-De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie en reproductie in een lokale sandbox. Deze voegt geen scanner toe en toont geen hogere detectienauwkeurigheid aan.
+De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeelde commit; [oma-security](./agents.md#oma-security) legt uit waarom scanners hem markeren. Lokale reproductie draait in een sandbox volgens de regels van `oma-security`.
 
 **Stappen:**
 

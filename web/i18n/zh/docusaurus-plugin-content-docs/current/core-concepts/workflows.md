@@ -285,14 +285,14 @@ flowchart TD
 
 | 目标 | 引擎 |
 |------|------|
-| 源代码 | 默认由智能体阅读代码；当用户点名或同意费用时使用 Vercel Deepsec 或 Cisco AI Deep SAST |
+| 源代码 | 默认由智能体阅读代码；当用户点名或同意费用时使用 Cloudflare `security-audit`、Vercel Deepsec 或 Cisco AI Deep SAST |
 | 智能体技能包 | Cisco Skill Scanner |
 | MCP 组件或服务器 | Cisco MCP Scanner |
 | Web 测试部署（运行时渗透测试） | 默认没有。仅在明确请求时使用 ARTEX，须在用户提供并已审查的 ARTEX 平台上，并限于授权目标和执行范围内 |
 
 运行时测试没有随附引擎：该技能不会安装、构建或部署 ARTEX 平台。如果没有明确的 ARTEX 请求、具体的 Web 测试部署和已审查的平台，工作流会说明缺少的前提条件，将运行时阶段记录为 `skipped`，并继续执行其他已选操作。
 
-Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非增加一个扫描器，也不能证明检测准确率更高。
+Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审阅的提交；扫描器为何对它告警，见 [oma-security](./agents.md#oma-security)。本地复现在沙箱中按 `oma-security` 的规则运行。
 
 **步骤：**
 

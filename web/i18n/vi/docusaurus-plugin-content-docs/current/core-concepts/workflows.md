@@ -285,14 +285,14 @@ flowchart TD
 
 | Mục tiêu | Engine |
 |--------|--------|
-| Mã nguồn | Mặc định agent đọc mã; Vercel Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí |
+| Mã nguồn | Mặc định agent đọc mã; Cloudflare `security-audit`, Vercel Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí |
 | Gói skill của agent | Cisco Skill Scanner |
 | Thành phần hoặc máy chủ MCP | Cisco MCP Scanner |
 | Bản triển khai web thử nghiệm (pentest runtime) | Mặc định không có. ARTEX chỉ khi được yêu cầu tường minh, trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát, trong phạm vi mục tiêu và thực thi đã được cho phép |
 
 Kiểm thử runtime không có engine đi kèm: skill không cài đặt, build hay triển khai nền tảng ARTEX. Nếu thiếu yêu cầu ARTEX tường minh, một bản triển khai web thử nghiệm cụ thể và một nền tảng đã được rà soát, workflow nêu rõ điều kiện tiên quyết còn thiếu, ghi giai đoạn runtime là `skipped` và tiếp tục với các thao tác đã chọn khác.
 
-Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh độc lập và tái hiện trong sandbox cục bộ. Phương pháp này không bổ sung scanner và không chứng minh độ chính xác phát hiện cao hơn.
+Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tại một commit đã rà soát; [oma-security](./agents.md#oma-security) giải thích vì sao các trình quét cảnh báo nó. Việc tái hiện cục bộ chạy trong sandbox theo quy tắc của `oma-security`.
 
 **Các bước:**
 

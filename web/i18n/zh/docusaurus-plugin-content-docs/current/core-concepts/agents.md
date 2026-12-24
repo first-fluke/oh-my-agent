@@ -134,7 +134,7 @@ flowchart TD
 | **文档** | oma-docs | 文档维护：损坏引用、受 diff 影响的文档、翻译漂移，以及译文文档 lint |
 | **讲解** | oma-explanation | 为代码变更（diff、PR、分支、提交范围）或主题、系统、问题生成离线 HTML 讲解 |
 | **学术写作** | oma-academic-writing、oma-scholar | 面向发表的学术写作起草与审查，以及 Knows sidecar 学术研究、搜索和同行评审 |
-| **安全** | oma-security | 扫描应用源码、智能体技能包和 MCP 组件（阅读代码审查、Cisco 扫描器；按要求使用 Deepsec），并进行独立的发现验证和 CI 关卡；对限定范围的 Web 测试部署的渗透测试，只在用户提供并已审查的 ARTEX 平台上运行 |
+| **安全** | oma-security | 扫描应用源码、智能体技能包和 MCP 组件（阅读代码审查、Cisco 扫描器；按要求使用 Deepsec 或 Cloudflare `security-audit`），并进行独立的发现验证和 CI 关卡；对限定范围的 Web 测试部署的渗透测试，只在用户提供并已审查的 ARTEX 平台上运行 |
 | **重构** | oma-refactor | 以保持行为为目标的渐进式重组，定位热点并使用特征测试安全网，提交仅含重构 |
 | **市场研究** | oma-market | 基于社区信号的痛点、趋势、竞品和发现研究，并使用意图自动选择的 SWOT、Porter 五力和 PESTEL 框架 |
 | **技能编写** | oma-skill-creation | 以 SSL-lite 格式创建并验证 OMA 技能 |
@@ -672,11 +672,13 @@ flowchart TD
 
 | 目标 | 默认引擎 |
 |------|---------|
-| 应用源码或源码 diff | 智能体阅读代码（当用户点名或同意费用时使用 Deepsec 或 Cisco AI Deep SAST） |
+| 应用源码或源码 diff | 智能体阅读代码（当用户点名或同意费用时使用 Cloudflare `security-audit`、Deepsec 或 Cisco AI Deep SAST） |
 | 智能体技能目录或包 | Cisco Skill Scanner |
 | MCP 源码、配置或服务器 | Cisco MCP Scanner |
 | Web 测试部署（`web_runtime`、`pentest`） | 默认没有。仅在明确请求时使用 ARTEX，且须在用户提供并已审查的平台上 |
-| 有边界的本地复现 | Cloudflare 验证方法（无外部网络） |
+| 有边界的本地复现 | 该技能的沙箱规则（无外部网络） |
+
+**Cloudflare `security-audit`（可选）：** 仅当用户点名或同意费用时使用，用于审查一项变更或做一次完整审计。Snyk 和 Socket 都对该技能发出警告，`skills` 工具拒绝加载它。Snyk 评为高风险，原因是其指令让审查者查找硬编码的密钥（密钥值因此可能进入模型）、阅读贡献者撰写的文本，并在为 OMP 智能体程序做准备时修改设置。Socket 评为 critical，但没有列出任何告警，原因未公开。因此 OMA 只用 `git` 获取一个指令和脚本已事先阅读过的提交；更新的提交要在有人读过改动内容之后才会启用。
 
 **核心规则：**
 - 一般的仓库扫描只选择源码；不会隐含地加入技能、MCP 和运行时扫描

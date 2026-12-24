@@ -290,7 +290,7 @@ oma install --preset marketing --yes
 | 커맨드 또는 스킬 | 하는 일 | 쓰는 파일 |
 |---|---|---|
 | `/review` | 의존성 감사를 한 뒤 OWASP Top 10, 성능, WCAG 2.2 AA, 코드 품질을 리뷰합니다. 모든 발견 사항에 file:line과 수정 코드가 붙습니다 | 채팅의 보고서와 메모리 기록. 보고서 파일은 없음 |
-| `/security` | 소스, 에이전트 스킬, MCP 서버를 스캔하고(Cisco Skill and MCP Scanner, 요청 시 Deepsec) 발견 사항을 검증합니다. 펜테스트는 명시적으로 요청한 경우에만, 사용자가 제공하고 검토한 런타임 플랫폼을 대상으로 실행합니다. 워크플로우는 실행에 실패한 엔진을 깨끗하다고 보고하지 말고 실패로 보고하도록 요구합니다 | `.agents/results/security/<run-id>/` |
+| `/security` | 소스, 에이전트 스킬, MCP 서버를 스캔하고(Cisco Skill and MCP Scanner, 요청 시 Deepsec 또는 Cloudflare `security-audit`) 발견 사항을 검증합니다. 펜테스트는 명시적으로 요청한 경우에만, 사용자가 제공하고 검토한 런타임 플랫폼을 대상으로 실행합니다. 워크플로우는 실행에 실패한 엔진을 깨끗하다고 보고하지 말고 실패로 보고하도록 요구합니다 | `.agents/results/security/<run-id>/` |
 | `/debug` | 실패를 재현하고, 최소한의 변경으로 근본 원인을 고치고, 회귀 테스트를 추가한 뒤, 같은 패턴이 다른 곳에도 있는지 찾아봅니다 | 수정과 테스트. 필요할 때 `.agents/results/bugs/`의 버그 노트 |
 | oma-refactor | 동작은 그대로 두고 구조만 바꿉니다. 특성화 테스트를 먼저 쓰고, 그다음 리팩토링만 작은 단계로 진행합니다 | `.agents/results/refactor/` |
 | `/scm` | 논리적 변경 단위로 나눈 Conventional Commits. 브랜치, 머지, 리베이스, 워크트리 | 커밋과 브랜치 |

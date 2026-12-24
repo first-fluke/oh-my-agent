@@ -114,7 +114,7 @@ De ingecheckte definitiebestanden dekken de runtime-rollen, één bestand per ro
 
 | Agent | Rol | Belangrijkste mogelijkheden |
 |-------|------|-----------------|
-| **oma-security** | Securityscans en validatie | Scant applicatiebroncode, agent-skills en MCP-componenten, valideert bevindingen en configureert scan-gates. Standaard leest de agent applicatiebroncode of diffs zelf (Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt), Cisco Skill Scanner controleert agent-skillpakketten en Cisco MCP Scanner MCP-componenten. Runtime-penetratietests hebben geen standaardengine: een penetratietest van een afgebakende web-testdeployment draait alleen op expliciet ARTEX-verzoek, op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform. Gebruik `oma-qa` voor brede kwaliteitsreviews en domeinskills voor herstel. |
+| **oma-security** | Securityscans en validatie | Scant applicatiebroncode, agent-skills en MCP-componenten, valideert bevindingen en configureert scan-gates. Standaard leest de agent applicatiebroncode of diffs zelf (Cloudflare `security-audit`, Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt), Cisco Skill Scanner controleert agent-skillpakketten en Cisco MCP Scanner MCP-componenten. Runtime-penetratietests hebben geen standaardengine: een penetratietest van een afgebakende web-testdeployment draait alleen op expliciet ARTEX-verzoek, op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform. Gebruik `oma-qa` voor brede kwaliteitsreviews en domeinskills voor herstel. |
 
 ### Documentatie en metatooling
 

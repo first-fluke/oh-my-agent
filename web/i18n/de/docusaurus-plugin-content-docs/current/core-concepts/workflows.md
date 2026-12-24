@@ -285,14 +285,14 @@ flowchart TD
 
 | Ziel | Engine |
 |------|--------|
-| Quellcode | Standardmäßig liest der Agent den Code; Vercel Deepsec oder Cisco AI Deep SAST, wenn der Benutzer eines nennt oder den Kosten zustimmt |
+| Quellcode | Standardmäßig liest der Agent den Code; Cloudflare `security-audit`, Vercel Deepsec oder Cisco AI Deep SAST, wenn der Benutzer eines nennt oder den Kosten zustimmt |
 | Agenten-Skill-Paket | Cisco Skill Scanner |
 | MCP-Komponente oder -Server | Cisco MCP Scanner |
 | Web-Testdeployment (Laufzeit-Penetrationstest) | Standardmäßig keine. ARTEX nur auf ausdrückliche Anforderung, auf einer vom Benutzer bereitgestellten, geprüften ARTEX-Plattform, innerhalb des autorisierten Ziel- und Ausführungsumfangs |
 
 Für Laufzeittests gibt es keine mitgelieferte Engine: Der Skill installiert, baut oder deployt keine ARTEX-Plattform. Ohne ausdrückliche ARTEX-Anforderung, ein konkretes Web-Testdeployment und eine geprüfte Plattform nennt der Workflow die fehlende Voraussetzung, vermerkt die Laufzeitstufe als `skipped` und fährt mit den übrigen gewählten Vorgängen fort.
 
-Cloudflares Audit-Methodik dient als Grundlage für die unabhängige Prüfung und die Reproduktion in einer lokalen Sandbox. Sie fügt keinen weiteren Scanner hinzu und belegt keine höhere Erkennungsgenauigkeit.
+Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüften Commit; unter [oma-security](./agents.md#oma-security) steht, warum Scanner ihn markieren. Die lokale Reproduktion läuft in einer Sandbox nach den Regeln von `oma-security`.
 
 **Schritte:**
 
