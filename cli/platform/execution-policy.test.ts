@@ -155,7 +155,7 @@ describe("shared execution policy", () => {
       "{sessionId}-judge --task-id judge-iter{N} -w {workspace}",
     );
     expect(omaMode).toContain(
-      "oma agent begin qa-reviewer judge-iter{N} {sessionId}-judge",
+      "oma agent begin judge judge-iter{N} {sessionId}-judge",
     );
     expect(
       omaMode.match(/oma verify judge --session-id \{sessionId\}/g),

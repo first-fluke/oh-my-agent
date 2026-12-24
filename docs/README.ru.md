@@ -183,6 +183,7 @@ oma install --preset frontend --yes
 | **Рефакторщик** (`refactor-engineer`) | oma-refactor | фаза REFINE в `/ultrawork` | Изменения небольшими шагами, сохраняющие поведение, и файл `result-<agent>` для каждой задачи |
 | **Куратор документации** (`docs-curator`) | oma-docs | `/docs` или «verify docs» | `docs/generated/doc-refs.json` и одобренные вами патчи документации |
 | **Исследователь** (`research-explorer`) | oma-search, oma-market, oma-scholar | исследовательский запрос | Источники со ссылками и сведениями об их происхождении; рыночные обзоры в `.agents/results/market/` |
+| **Судья** (`judge`) | — | `/oma-mode` | Вердикт по каждому критерию завершения в `.agents/results/` |
 
 Инженеру инфраструктуры (`tf-infra-engineer`) предписано спрашивать разрешения перед любым `apply` или `destroy`, который что-то разрушает или затрагивает production. У остальных навыков (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, контент и медиа) нет отдельной роли. Ваш агент загружает их сам, а для большинства из них skill injector подсказывает нужный по вашему промпту.
 

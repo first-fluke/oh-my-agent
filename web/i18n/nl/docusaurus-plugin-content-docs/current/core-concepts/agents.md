@@ -64,6 +64,7 @@ De runtime dispatcht op canonieke rol. Elke rol heeft één ingecheckte definiti
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
+| `judge` | `judge.md` | | geen: `/oma-mode` geeft hem `judge-protocol.md` |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

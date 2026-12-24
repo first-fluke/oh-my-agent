@@ -202,7 +202,7 @@ Jeder Eintrag ist ein `AgentSpec`-Objekt:
 | `thinking` | boolean | Nein | Erweitertes Thinking aktivieren (modellspezifisch) |
 | `memory` | `user` \| `project` \| `local` | Nein | Memory-Gültigkeitsbereich des Agenten |
 
-Gültige Agent-IDs: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` und `eval`. Eingebaute Presets definieren `eval` nicht, daher folgt es der Laufzeit, sofern Sie es nicht überschreiben.
+Gültige Agent-IDs: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` und `eval`. Eingebaute Presets definieren `eval` nicht, daher folgt es der Laufzeit, sofern Sie es nicht überschreiben.
 
 Das Zusammenführen ist flach: Jedes Feld Ihrer Überschreibung ersetzt den Preset-Wert für dieses Feld. Ausgelassene Felder behalten ihren Preset-Wert.
 

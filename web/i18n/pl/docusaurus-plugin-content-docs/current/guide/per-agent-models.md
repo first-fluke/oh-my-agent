@@ -202,7 +202,7 @@ Każdy wpis jest obiektem `AgentSpec`:
 | `thinking` | boolean | Nie | Włącza rozszerzone myślenie (zależne od modelu) |
 | `memory` | `user` \| `project` \| `local` | Nie | Zakres pamięci agenta |
 
-Prawidłowe identyfikatory agentów: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` i `eval`. Wbudowane presety nie definiują `eval`, więc podąża on za runtime'em, chyba że go nadpiszesz.
+Prawidłowe identyfikatory agentów: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` i `eval`. Wbudowane presety nie definiują `eval`, więc podąża on za runtime'em, chyba że go nadpiszesz.
 
 Scalanie jest płytkie: każde pole nadpisania zastępuje wartość presetu dla tego pola. Pominięte pola zachowują wartość presetu.
 

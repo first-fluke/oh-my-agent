@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parâmetro | Obrigatório | Descrição |
 |-----------|----------|-------------|
-| `agent-id` | Sim | Papel canônico de dispatch: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
+| `agent-id` | Sim | Papel canônico de dispatch: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
 | `prompt` | Sim | Descrição da tarefa (string entre aspas ou caminho para um arquivo de prompt) |
 | `session-id` | Sim | Agrupa agentes que trabalham na mesma funcionalidade. Formato: `YYYYMMDD-HHmmss` ou qualquer string única. |
 | `options` | Não | Consulte a tabela de opções abaixo |

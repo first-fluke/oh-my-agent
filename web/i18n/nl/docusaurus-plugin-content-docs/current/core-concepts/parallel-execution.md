@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parameter | Verplicht | Beschrijving |
 |-----------|----------|-------------|
-| `agent-id` | Ja | Canonieke dispatchrol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` of `explore` |
+| `agent-id` | Ja | Canonieke dispatchrol: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` of `explore` |
 | `prompt` | Ja | Taakomschrijving (tussen quotes of een pad naar een promptbestand) |
 | `session-id` | Ja | Groepeert agenten die aan dezelfde feature werken. Formaat: `YYYYMMDD-HHmmss` of een andere unieke string. |
 | `options` | Nee | Zie de optietabel hieronder |

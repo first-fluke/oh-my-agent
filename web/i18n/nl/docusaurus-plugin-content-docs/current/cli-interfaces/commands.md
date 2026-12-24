@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argument | Verplicht | Beschrijving |
 |:---------|:---------|:-----------|
-| `agent-id` | Ja | Agenttype. Een van: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Ja | Agenttype. Een van: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Ja | Taakomschrijving. Kan inline tekst of een bestandspad zijn. |
 | `session-id` | Ja | Sessie-ID (formaat: `YYYYMMDD-HHmmss`) |
 
@@ -1078,7 +1078,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Verplicht | Beschrijving |
 |:---------|:---------|:-----------|
-| `agent-type` | Ja | Een rol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`) |
+| `agent-type` | Ja | Een rol: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`) |
 
 **Opties:**
 
@@ -1095,7 +1095,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 Wanneer meerdere sessieplannen of runreceipts overeenkomen, faalt de verificatie en vraagt die om een expliciete identiteit, in plaats van een bestand op naam te kiezen. Een nieuwe run zonder rapport kan het rapport van een eerdere run niet hergebruiken. `--run-id` controleert de agent en workspace van de receipt voordat de sessie/taak ervan wordt gebruikt. Geef zonder lokale receipt alle drie de ID's op. Legacy TDD-rapporten zonder scope worden alleen geaccepteerd met het legacy-plan `.agents/plan.json`.
 
-`verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer het judge-rapport is gebonden aan een afgeronde `qa-reviewer`-run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt; anders eindigt het met `1` en noemt het de reden. `warning:`-regels blokkeren niet: één meldt een judge die leverancier en model deelt met de implementeerder.
+`verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer het judge-rapport is gebonden aan een afgeronde `judge`- (of `qa-reviewer`-)run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt; anders eindigt het met `1` en noemt het de reden. Ook elke iteratie na de vijfde, de limiet van `/oma-mode`, eindigt met `1`. `warning:`-regels blokkeren niet: één meldt een judge die leverancier en model deelt met de implementeerder.
 
 Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma verify <agent-type>` wordt geweigerd met `Unexpected argument`.
 

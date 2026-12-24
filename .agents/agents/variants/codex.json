@@ -21,6 +21,9 @@
     "qa-reviewer": {
       "effort": "high"
     },
+    "judge": {
+      "effort": "high"
+    },
     "refactor-engineer": {},
     "docs-curator": {
       "effort": "medium"

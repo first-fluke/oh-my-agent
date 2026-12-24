@@ -25,14 +25,14 @@ The judge runs as a **spawned subagent with fresh context** (see `oma-mode.md` S
 
 ### Run receipt
 
-`oma verify judge` accepts a JUDGE result only when a finished `qa-reviewer` run receipt of the session `{sessionId}-judge` binds it. Finish the run under `../../../skills/_shared/runtime/result-contract.md` with these fields:
+`oma verify judge` accepts a JUDGE result only when a finished `judge` run receipt of the session `{sessionId}-judge` binds it. Finish the run under `../../../skills/_shared/runtime/result-contract.md` with these fields:
 
 - `artifacts` lists `.agents/results/result-judge-{sessionId}-iter{N}.md`. Every listed path must exist: when the run's contract names another report path, write the same JUDGE result there or leave that path out.
 - `status` describes the judge run, not the verdict: `completed` once every criterion has a state, including on a `FAIL` verdict. Keep failing criteria in the report, not in `unresolved`.
 - `changedFiles` is empty. A judge never edits the change it verifies.
 - `verificationSkipped` states that the criterion commands and their output are recorded in the JUDGE result. Do not record them with `oma agent verify`; without a task contract those receipts fail the run.
 
-A natively dispatched judge receives `runId` and `claimPath` in its brief and calls `oma agent finish {runId} {claimPath}` after writing the report. A judge started as an Orca worker runs `oma agent begin qa-reviewer judge-iter{N} {sessionId}-judge` itself before judging and calls `oma agent finish` the same way. A judge started by `oma agent spawn` writes the claim and leaves the finish to its parent. Write the report before the claim, and change neither afterward: the receipt stores the report's hash and the workspace fingerprint.
+A natively dispatched judge receives `runId` and `claimPath` in its brief and calls `oma agent finish {runId} {claimPath}` after writing the report. A judge started as an Orca worker runs `oma agent begin judge judge-iter{N} {sessionId}-judge` itself before judging and calls `oma agent finish` the same way. A judge started by `oma agent spawn` writes the claim and leaves the finish to its parent. Write the report before the claim, and change neither afterward: the receipt stores the report's hash and the workspace fingerprint.
 
 ---
 

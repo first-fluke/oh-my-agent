@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Параметр | Обязательный | Описание |
 |----------|--------|---------------|
-| `agent-id` | Да | Каноническая роль dispatch: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` или `explore` |
+| `agent-id` | Да | Каноническая роль dispatch: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` или `explore` |
 | `prompt` | Да | Описание задачи (строка в кавычках или путь к файлу промпта) |
 | `session-id` | Да | Группирует агентов, работающих над одной фичей. Формат: `YYYYMMDD-HHmmss` или любая уникальная строка |
 | `options` | Нет | См. таблицу опций ниже |

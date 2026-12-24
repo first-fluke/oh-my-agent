@@ -294,7 +294,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | 스폰된 에이전트를 비파괴 도구로 제한하고 자동 승인 플래그를 억제합니다. | `false` |
 
 **유효성 검사:**
-- `agent-id`와 `session-id`는 `..`, `?`, `#`, `%`, 또는 제어 문자를 포함해서는 안 됩니다. `agent spawn`에는 고정된 에이전트 ID 목록이 없습니다. 모델과 벤더 라우팅은 `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`와 함께 `backend-engineer`, `qa-reviewer`, `research-explorer` 같은 별칭을 인식합니다.
+- `agent-id`와 `session-id`는 `..`, `?`, `#`, `%`, 또는 제어 문자를 포함해서는 안 됩니다. `agent spawn`에는 고정된 에이전트 ID 목록이 없습니다. 모델과 벤더 라우팅은 `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`와 함께 `backend-engineer`, `qa-reviewer`, `research-explorer` 같은 별칭을 인식합니다.
 - `--vendor`는 oma 벤더 ID여야 합니다: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen`, `zcode`. 아래 표는 `--help`에 나오는 8개 벤더를 다룹니다.
 
 **벤더별 동작:**
@@ -461,9 +461,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | 태스크 하나의 범위와 보고서를 선택합니다. `--session-id` 또는 `--run-id`가 필요합니다. | |
 | `--run-id <id>` | | 해당 실행의 보고서를 선택합니다. 로컬 실행 기록에서 세션·태스크 ID를 확인하며, 기록이 없으면 두 ID를 직접 지정해야 합니다. | |
 
-**에이전트 타입:** `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 또는 에이전트 전체 이름(`db-engineer`).
+**에이전트 타입:** `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 또는 에이전트 전체 이름(`db-engineer`).
 
-`verify judge`는 `--session-id`의 `/oma-mode` judge 보고서가 독립된 `qa-reviewer` 실행 영수증이나 기록된 인라인 폴백에 묶여 있는지 확인합니다. `--iteration <n>`은 최신 대신 지정한 judge 반복을 선택하고, `--no-emit`은 실패 시 `gate.failed` 이벤트를 남기지 않습니다.
+`verify judge`는 `--session-id`의 `/oma-mode` judge 보고서가 독립된 `judge`(또는 `qa-reviewer`) 실행 영수증이나 기록된 인라인 폴백에 묶여 있는지 확인합니다. 5회를 넘는 반복은 실패합니다. `--iteration <n>`은 최신 대신 지정한 judge 반복을 선택하고, `--no-emit`은 실패 시 `gate.failed` 이벤트를 남기지 않습니다.
 
 예전 `oma verify <agent-type>` 표기는 실패하므로 `verify agent <agent-type>`을 사용하세요.
 
@@ -734,8 +734,8 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
-| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

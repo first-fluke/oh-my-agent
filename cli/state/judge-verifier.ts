@@ -19,11 +19,12 @@ import { emitEventWithMemory, getActiveSid, readIndex } from "./events.js";
 
 /**
  * Deterministic gate for the `/oma-mode` judge (oma-mode.md Step 5). The
- * workflow tells the coordinator to dispatch a fresh-context `qa-reviewer`;
- * prose alone cannot show that it happened. This module checks the durable
- * artifacts instead: the judge report must be bound, by content hash, to a
- * finished qa run receipt of the judge session whose evidence is still
- * current, or the session file must carry the inline-fallback record.
+ * workflow tells the coordinator to dispatch a fresh-context `judge`; prose
+ * alone cannot show that it happened. This module checks the durable artifacts
+ * instead: the judge report must be bound, by content hash, to a finished judge
+ * run receipt of the judge session whose evidence is still current, or the
+ * session file must carry the inline-fallback record. It also holds the limit
+ * on the number of judgments.
  *
  * Pure artifact inspection: no command is executed and no model is called.
  */
@@ -55,8 +56,14 @@ export interface JudgeVerificationResult {
   emitted: boolean;
 }
 
+/** oma-mode.md, Limits: a goal gets this many routes, each with its judgment. */
+const MAX_JUDGE_ITERATIONS = 5;
+
+const LIMIT_REMEDIATION =
+  "Start no further route or judgment (oma-mode.md, Limits). Report the criterion states as partial.";
+
 const REMEDIATION =
-  "Dispatch the qa-reviewer judge again on the current workspace (oma-mode.md Step 5): " +
+  "Dispatch the judge again on the current workspace (oma-mode.md Step 5): " +
   "start its run in the judge session with oma agent begin (run by the judge itself when it is an Orca worker) or oma agent spawn, list the judge report in the claim's artifacts, and finish the run. " +
   "Only when the runtime cannot dispatch a subagent, record `judge-inline-fallback at iteration {N}` in the session file. " +
   "Do not report the goal as judged until this gate passes.";
@@ -150,8 +157,10 @@ function hasInlineFallbackRecord(
   });
 }
 
+/** `qa-reviewer` judged before there was a `judge` role; those receipts count. */
 function isJudgeRole(run: AgentRun): boolean {
-  return normalizeAgentId(run.agentId) === "qa";
+  const role = normalizeAgentId(run.agentId);
+  return role === "judge" || role === "qa";
 }
 
 function bindsReport(run: AgentRun, report: string): boolean {
@@ -235,7 +244,7 @@ function sameModelWarning(
   const shared = matches.every((match) => match.model && judge.model)
     ? `vendor ${judge.vendor} and model ${judge.model}`
     : `vendor ${judge.vendor}, with no different model recorded`;
-  return `judge ${judge.agentId} and implementer ${names} share ${shared}; the verdict is not an independent model's opinion`;
+  return `the judge and implementer ${names} share ${shared}; the verdict is not an independent model's opinion`;
 }
 
 export async function verifyJudgeArtifacts(args: {
@@ -278,6 +287,10 @@ export async function verifyJudgeArtifacts(args: {
     );
   } else {
     result.iteration = iteration;
+    if (iteration > MAX_JUDGE_ITERATIONS)
+      result.problems.push(
+        `iteration ${iteration} is past the limit of ${MAX_JUDGE_ITERATIONS}: stop and report the open criteria as partial`,
+      );
     result.report = findReport(projectDir, sessionId, iteration);
     if (!result.report)
       result.problems.push(
@@ -343,8 +356,8 @@ export async function verifyJudgeArtifacts(args: {
     } else {
       const unbound =
         judgeRuns.length > 0
-          ? "a qa-reviewer run exists but its claim does not list the report in artifacts"
-          : `no qa-reviewer run receipt exists in session ${judgeSessionId(sessionId)}`;
+          ? "a judge run exists but its claim does not list the report in artifacts"
+          : `no judge run receipt exists in session ${judgeSessionId(sessionId)}`;
       result.problems.push(
         `${report} is not bound to an independent judge run (${unbound}), and the session file records no judge-inline-fallback at iteration ${iteration}`,
       );
@@ -380,7 +393,12 @@ export async function verifyJudgeArtifacts(args: {
   result.ok = result.problems.length === 0;
   if (!result.ok) {
     result.mode = null;
-    result.remediation = REMEDIATION;
+    // Past the limit, another dispatch would be the wrong advice.
+    const remediation =
+      (result.iteration ?? 0) > MAX_JUDGE_ITERATIONS
+        ? LIMIT_REMEDIATION
+        : REMEDIATION;
+    result.remediation = remediation;
     if (args.emitOnFail !== false) {
       const activeSid = getActiveSid(readIndex(projectDir), "main");
       if (activeSid) {
@@ -395,7 +413,7 @@ export async function verifyJudgeArtifacts(args: {
               sessionId,
               iteration: result.iteration,
               problems: result.problems,
-              remediation: REMEDIATION,
+              remediation,
             },
           });
           result.emitted = true;

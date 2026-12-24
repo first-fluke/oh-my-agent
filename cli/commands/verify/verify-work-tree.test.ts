@@ -201,6 +201,7 @@ describe("agent types", () => {
     "architecture-reviewer",
     "design-reviewer",
     "qa-reviewer",
+    "judge",
     "pm-planner",
     "backend-engineer",
     "frontend-engineer",

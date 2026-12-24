@@ -28,6 +28,9 @@
     "qa-reviewer": {
       "tools": ["read", "grep", "glob", "shell", "web", "@mcp"]
     },
+    "judge": {
+      "tools": ["read", "grep", "glob", "shell", "web", "@mcp"]
+    },
     "design-reviewer": {
       "tools": ["read", "grep", "glob", "shell", "web", "@mcp"]
     }

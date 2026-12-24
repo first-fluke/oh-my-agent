@@ -546,7 +546,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argument | Obligatoire | Description |
 |:---------|:---------|:-----------|
-| `agent-id` | Oui | Type d’agent. L’un de : `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Oui | Type d’agent. L’un de : `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Oui | Description de la tâche. Peut être un texte inline ou un chemin de fichier. |
 | `session-id` | Oui | Identifiant de session (format `YYYYMMDD-HHmmss`) |
 
@@ -1038,7 +1038,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Obligatoire | Description |
 |:---------|:---------|:-----------|
-| `agent-type` | Oui | Un rôle : `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, ou le nom complet de l’agent (`db-engineer`) |
+| `agent-type` | Oui | Un rôle : `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, ou le nom complet de l’agent (`db-engineer`) |
 
 **Options :**
 
@@ -1055,7 +1055,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 Lorsque plusieurs plans de session ou reçus d’exécution correspondent, la vérification échoue et demande une identité explicite au lieu de choisir un fichier par son nom. Une nouvelle exécution sans rapport ne peut pas réutiliser le rapport d’une exécution antérieure. `--run-id` vérifie l’agent et le workspace du reçu avant d’utiliser sa session et sa tâche. Sans reçu local, fournissez les trois ID. Les anciens rapports TDD sans portée ne sont acceptés qu’avec l’ancien plan `.agents/plan.json`.
 
-`verify judge` est le contrôle du juge de `/oma-mode`. Il lit uniquement des artefacts et se termine avec `0` lorsque le rapport du juge est lié à un reçu d’exécution `qa-reviewer` terminé dans la session `{sessionId}-judge` dont l’empreinte du workspace correspond toujours, ou lorsque le fichier de session consigne `judge-inline-fallback at iteration {N}` ; sinon il se termine avec `1` et indique la raison. Les lignes `warning:` ne bloquent pas : l’une signale un juge qui partage son fournisseur et son modèle avec l’implémenteur.
+`verify judge` est le contrôle du juge de `/oma-mode`. Il lit uniquement des artefacts et se termine avec `0` lorsque le rapport du juge est lié à un reçu d’exécution `judge` (ou `qa-reviewer`) terminé dans la session `{sessionId}-judge` dont l’empreinte du workspace correspond toujours, ou lorsque le fichier de session consigne `judge-inline-fallback at iteration {N}` ; sinon il se termine avec `1` et indique la raison. Les lignes Toute itération au-delà de la cinquième, la limite de `/oma-mode`, se termine aussi avec `1`. `warning:` ne bloquent pas : l’une signale un juge qui partage son fournisseur et son modèle avec l’implémenteur.
 
 Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `oma verify <agent-type>` est refusée avec `Unexpected argument`.
 

@@ -88,6 +88,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
     agent_defaults: everyRole(composer, {
       design: composerFast,
       qa: composerFast,
+      judge: composerFast,
       pm: composerFast,
       docs: composerFast,
       explore: composerFast,
@@ -100,6 +101,7 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
       architecture: opus,
       design: sonnet,
       qa: sonnet,
+      judge: sonnet,
       pm: sonnet,
       docs: sonnet,
       explore: luna,

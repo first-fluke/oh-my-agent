@@ -140,7 +140,7 @@ providers:
 model_preset: auto
 
 # Per-agent override (optional) — shallow-merged on top of the preset entry.
-# Agent ids: architecture, design, qa, pm, backend, frontend, mobile,
+# Agent ids: architecture, design, qa, judge, pm, backend, frontend, mobile,
 #            db, debug, refactor, docs, tf-infra, explore, eval
 # Each AgentSpec accepts:
 #   model:    "<owner>/<slug>"  required.  Slugs follow OpenRouter convention
