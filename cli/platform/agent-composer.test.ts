@@ -344,10 +344,9 @@ describe("installVendorAgents — protocolPath validation", () => {
   });
 });
 
-// Regression: Claude Code's `tools` allowlist excludes MCP tools, and the
-// code-intelligence guard blocks native search in subagents too. A role whose
-// allowlist omitted the provider's server could not search project code at all.
-describe("installVendorAgents — Claude code-intelligence tools", () => {
+// Regression: a fixed list of six tools hid the web, the browser and every MCP
+// server of the user from the Claude roles.
+describe("installVendorAgents — tools of the Claude and Grok roles", () => {
   const tempRoots: string[] = [];
 
   afterEach(() => {
@@ -381,42 +380,67 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
 
   const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
 
-  it("lists the provider server in every role's tool allowlist", () => {
+  it("gives a Claude role every tool of the session", () => {
     const targetDir = makeTargetDir();
     expect(installVendorAgents(sourceDir, targetDir, "claude")).toBeGreaterThan(
       0,
     );
 
     const backend = agentFrontmatter(targetDir, ".claude", "backend-engineer");
-    const tools = String(backend.tools);
-    expect(tools).toContain("Edit");
-    expect(tools).toContain("mcp__serena__*");
+    expect(backend.tools).toBeUndefined();
     expect(backend.disallowedTools).toBeUndefined();
   });
 
-  it("uses the same Serena REPL for the QA role", () => {
+  // `Agent` too: an agent that a reviewer starts could write in its place.
+  it("takes only the writing tools from a Claude reviewer", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "claude");
 
     const qa = agentFrontmatter(targetDir, ".claude", "qa-reviewer");
-    const tools = String(qa.tools);
-    expect(tools).not.toMatch(/\b(Write|Edit)\b/);
-    expect(tools).toContain("mcp__serena__*");
-    expect(qa.disallowedTools).toBeUndefined();
+    expect(qa.tools).toBeUndefined();
+    expect(qa.disallowedTools).toBe("Write, Edit, NotebookEdit, Agent");
   });
 
-  it.each(["gortex", "oma-code"])(
-    "follows the configured provider (%s)",
+  // A `tools` list hides MCP tools, and the code-intelligence guard blocks
+  // native search in subagents too.
+  it.each(["serena", "gortex", "oma-code"])(
+    "adds the provider server (%s) to a Claude role that lists its tools",
     (provider) => {
       const targetDir = makeTargetDir(
         `language: en\nproviders:\n  code_intelligence: ${provider}\n`,
       );
-      installVendorAgents(sourceDir, targetDir, "claude");
+      const ownSource = makeTargetDir();
+      const agents = join(ownSource, ".agents", "agents");
+      mkdirSync(join(agents, "variants"), { recursive: true });
+      writeFileSync(
+        join(agents, "variants", "claude.json"),
+        readFileSync(
+          join(sourceDir, ".agents", "agents", "variants", "claude.json"),
+        ),
+      );
+      writeFileSync(
+        join(agents, "reader.md"),
+        "---\nname: reader\ndescription: Reads\ntools: Read, Grep\n---\nRead.\n",
+      );
+      installVendorAgents(ownSource, targetDir, "claude");
 
-      const qa = agentFrontmatter(targetDir, ".claude", "qa-reviewer");
-      const tools = String(qa.tools);
-      expect(tools).toContain(`mcp__${provider}__*`);
-      expect(tools).not.toContain("mcp__serena__*");
+      expect(agentFrontmatter(targetDir, ".claude", "reader").tools).toBe(
+        `Read, Grep, mcp__${provider}__*`,
+      );
+    },
+  );
+
+  it.each(["claude", "grok", "kiro", "commandcode"])(
+    "gives the design reviewer the tools of the QA reviewer on %s",
+    (vendor) => {
+      const targetDir = makeTargetDir();
+      installVendorAgents(sourceDir, targetDir, vendor);
+
+      const [qa, design] = ["qa-reviewer", "design-reviewer"].map((role) => {
+        const file = agentFrontmatter(targetDir, `.${vendor}`, role);
+        return [file.tools, file.disallowedTools];
+      });
+      expect(design).toEqual(qa);
     },
   );
 
@@ -433,6 +457,8 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
       "search_replace",
       "list_dir",
       "grep",
+      "web_search",
+      "web_fetch",
     ]);
     expect(backend.disallowedTools).toBeUndefined();
   });
@@ -450,6 +476,8 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
       "read_file",
       "list_dir",
       "grep",
+      "web_search",
+      "web_fetch",
     ]);
   });
 });
@@ -504,6 +532,24 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     expect(backend.tools).toContain("@serena");
     expect(backend.includeMcpJson).toBe(true);
     expect(backend.permissions).toBeUndefined();
+  });
+
+  it("gives every Kiro role the web and the user's MCP servers", () => {
+    const targetDir = makeTargetDir();
+    const installed = installVendorAgents(sourceDir, targetDir, "kiro");
+
+    const dir = join(targetDir, ".kiro", "agents");
+    const roles = readdirSync(dir);
+    expect(roles).toHaveLength(installed);
+    for (const file of roles) {
+      const { frontmatter } = parseFrontmatter(
+        readFileSync(join(dir, file), "utf-8"),
+      );
+      expect(frontmatter.tools, file).toEqual(
+        expect.arrayContaining(["web", "@mcp"]),
+      );
+      expect(frontmatter.includeMcpJson, file).toBe(true);
+    }
   });
 
   it("uses the same Serena REPL for the Kiro QA role", () => {
@@ -652,7 +698,7 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
 });
 
 // Regression: the research role searches and fetches the web, so a host whose
-// variant sets a tool allowlist must list that host's web tools for it.
+// variant sets a tool allowlist must have that host's web tools on it.
 describe("installVendorAgents — research role web tools", () => {
   const tempRoots: string[] = [];
 
@@ -682,7 +728,6 @@ describe("installVendorAgents — research role web tools", () => {
   }
 
   it.each<[string, string[]]>([
-    ["claude", ["WebSearch", "WebFetch"]],
     ["commandcode", ["web_search", "web_fetch"]],
     ["grok", ["web_search", "web_fetch"]],
     ["kiro", ["web"]],
