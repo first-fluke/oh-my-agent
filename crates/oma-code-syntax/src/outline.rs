@@ -1,0 +1,528 @@
+//! The declarations of one file, and the questions to them.
+
+use std::borrow::Borrow;
+use std::collections::BTreeSet;
+
+use oma_code_core::{
+    Answer, Body, Context, Flag, Found, Open, Position, ProjectPath, Reason, Refusal, SourceText,
+    Span, Symbol, SymbolKind, Why,
+};
+
+use crate::collect::Collector;
+use crate::parse::{Grammar, parse};
+use crate::{dart, python, typescript};
+
+/// The declarations of one file.
+#[derive(Debug, Clone)]
+pub struct Outline {
+    path: ProjectPath,
+    /// All of them in the order of the text, also those inside of functions.
+    symbols: Vec<Symbol>,
+    /// What was not understood.
+    gaps: Vec<Span>,
+}
+
+impl Outline {
+    /// Reads a file.
+    ///
+    /// # Errors
+    /// The file cannot be read, or no parser is there for files of this kind.
+    pub fn of(context: &Context, path: &ProjectPath) -> Result<Self, Refusal> {
+        Self::read(path, &*context.read(path)?)
+    }
+
+    pub(crate) fn read(path: &ProjectPath, text: &SourceText) -> Result<Self, Refusal> {
+        let grammar = Grammar::of(path).ok_or_else(|| {
+            let message = format!("no parser here knows what {path} declares");
+            Refusal::new(Reason::Unsupported, message)
+        })?;
+        let parsed = parse(grammar, text.as_str());
+        let root = parsed.tree.root_node();
+        let mut out = Collector::new(path, text);
+        match grammar {
+            Grammar::TypeScript | Grammar::Tsx => typescript::program(root, &mut out),
+            Grammar::Python => python::module(root, &mut out),
+            Grammar::Dart => dart::unit(root, &mut out),
+        }
+        let (symbols, skipped) = out.finish();
+        let mut gaps = parsed.gaps;
+        gaps.extend(skipped);
+        gaps.sort_by_key(|gap| gap.start);
+        // One for each line is enough.
+        let mut lines: Vec<Span> = Vec::new();
+        for gap in gaps {
+            let gap = text.span(gap.start, gap.end);
+            match lines.last_mut() {
+                Some(last) if gap.from.line() <= last.to.line() => last.to = last.to.max(gap.to),
+                _ => lines.push(gap),
+            }
+        }
+        Ok(Self {
+            path: path.clone(),
+            symbols,
+            gaps: lines,
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn all(&self) -> &[Symbol] {
+        &self.symbols
+    }
+
+    /// Everything the file declares, without what lies inside of functions.
+    pub fn symbols(&self) -> Found<Vec<Symbol>> {
+        let symbols = self.symbols.iter().filter(|symbol| !is_local(symbol));
+        Found::new(symbols.cloned().collect(), self.open())
+    }
+
+    /// Every declaration with this name, `total` or `Cart/total`, also inside of functions.
+    pub(crate) fn named(&self, name: &str) -> Found<Vec<Symbol>> {
+        Found::new(self.with_name(name).cloned().collect(), self.open())
+    }
+
+    fn with_name(&self, name: &str) -> impl Iterator<Item = &Symbol> {
+        self.symbols.iter().filter(move |symbol| {
+            let before = symbol.name.strip_suffix(name);
+            before.is_some_and(|before| before.is_empty() || before.ends_with('/'))
+        })
+    }
+
+    /// The one declaration that a question means. `line` decides between several: it is any line from
+    /// the first decorator to the name. The forms of an overload are one declaration, and so are a
+    /// getter and its setter and what TypeScript merges; the first of them stands for all.
+    ///
+    /// # Errors
+    /// The file declares no such name, or several that are not the same.
+    pub fn one(&self, name: &str, line: Option<u32>) -> Result<&Symbol, Refusal> {
+        let found = self.choose(name, line)?;
+        let (first, others) = (found[0], &found[1..]);
+        if others.iter().all(|other| is_same(first, other)) {
+            return Ok(first);
+        }
+        let names: BTreeSet<&str> = found.iter().map(|symbol| &*symbol.name).collect();
+        let shown = found.iter().map(|symbol| {
+            if names.len() == found.len() {
+                return symbol.name.clone();
+            }
+            format!("{} in line {}", symbol.name, symbol.place.at.line())
+        });
+        let message = format!(
+            "{} declares `{name}` {} times: {}",
+            self.path,
+            found.len(),
+            shown.collect::<Vec<_>>().join(", ")
+        );
+        let places = found.iter().map(|symbol| symbol.place.clone()).collect();
+        Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
+    }
+
+    /// The declaration whose name stands at a place.
+    pub fn at(&self, place: Position) -> Option<&Symbol> {
+        self.symbols.iter().find(|symbol| {
+            let begin = symbol.place.at;
+            let end = begin.column() as usize + symbol.own_name.chars().count();
+            begin.line() == place.line()
+                && (begin.column() as usize..=end).contains(&(place.column() as usize))
+        })
+    }
+
+    /// The declarations that a question means, with whole lines of the text. See [`one`](Self::one).
+    pub(crate) fn bodies(
+        &self,
+        text: &SourceText,
+        name: &str,
+        line: Option<u32>,
+    ) -> Answer<Vec<Body>> {
+        let found = self.choose(name, line)?;
+        // The end of a declaration can be wrong when something in it was not understood. What stands
+        // elsewhere does not change it.
+        let gaps = self.gaps.iter().filter(|gap| {
+            let overlaps = |symbol: &&Symbol| {
+                gap.from.line() <= symbol.end_line && gap.to.line() >= symbol.start_line
+            };
+            found.iter().any(overlaps)
+        });
+        let open = gaps.map(|gap| self.unread(gap)).collect();
+        let body = |symbol: &Symbol| {
+            let lines = (symbol.start_line..=symbol.end_line).filter_map(|line| text.line(line));
+            Body {
+                symbol: symbol.clone(),
+                text: lines.collect::<Vec<_>>().join("\n"),
+            }
+        };
+        Ok(Found::new(found.into_iter().map(body).collect(), open))
+    }
+
+    /// The declarations that a question means, at least one. When several have the name, the line
+    /// decides; then those outside of functions come first, and then the one whose full name this is.
+    fn choose(&self, name: &str, line: Option<u32>) -> Result<Vec<&Symbol>, Refusal> {
+        let mut found: Vec<&Symbol> = self.with_name(name).collect();
+        if let Some(line) = line {
+            prefer(&mut found, |symbol| {
+                (symbol.start_line..=symbol.place.at.line()).contains(&line)
+            });
+        }
+        prefer_others_to_locals(name, &mut found);
+        prefer(&mut found, |symbol| symbol.name == name);
+        if !found.is_empty() {
+            return Ok(found);
+        }
+        let mut message = format!(
+            "{} declares no `{name}`; parameters, imports and names of loops do not count",
+            self.path
+        );
+        if let Some(gap) = self.gaps.first() {
+            let line = gap.from.line();
+            message += &format!(". Line {line} was not understood, so it can be there or behind");
+        }
+        Err(Refusal::new(Reason::NoSymbol, message))
+    }
+
+    /// The places that were not understood.
+    pub(crate) fn open(&self) -> Vec<Open> {
+        self.gaps.iter().map(|gap| self.unread(gap)).collect()
+    }
+
+    fn unread(&self, gap: &Span) -> Open {
+        let lines = match (gap.from.line(), gap.to.line()) {
+            (from, to) if from == to => format!("line {from}"),
+            (from, to) => format!("lines {from} to {to}"),
+        };
+        let message =
+            format!("not understood: {lines}. Declarations there and behind can be missing");
+        Open::at(self.path.clone(), gap.from, Why::Syntax, message)
+    }
+}
+
+/// Keeps what fits, or everything when nothing does.
+fn prefer<S: Borrow<Symbol>>(found: &mut Vec<S>, fits: impl Fn(&Symbol) -> bool) {
+    if found.iter().any(|symbol| fits(symbol.borrow())) {
+        found.retain(|symbol| fits(symbol.borrow()));
+    }
+}
+
+/// What lies inside of functions counts when it is called with its function, or when nothing else has
+/// the name.
+pub(crate) fn prefer_others_to_locals<S: Borrow<Symbol>>(name: &str, found: &mut Vec<S>) {
+    if !name.contains('/') {
+        prefer(found, |symbol| !is_local(symbol));
+    }
+}
+
+fn is_local(symbol: &Symbol) -> bool {
+    symbol.flags.contains(&Flag::Local)
+}
+
+/// Are two declarations parts of one? Then a question about one of them is a question about both.
+fn is_same(one: &Symbol, other: &Symbol) -> bool {
+    use SymbolKind::{Class, Enum, Function, Getter, Interface, Namespace, Setter};
+    let differ = |flag| one.flags.contains(&flag) != other.flags.contains(&flag);
+    if one.name != other.name || differ(Flag::Static) {
+        return false;
+    }
+    let has = |symbol: &Symbol, flag| symbol.flags.contains(&flag);
+    let has_forms = |symbol| {
+        has(symbol, Flag::Signature) || has(symbol, Flag::Ambient) || has(symbol, Flag::Conditional)
+    };
+    match (one.kind, other.kind) {
+        (Getter | Setter, Getter | Setter) => true,
+        // TypeScript merges these.
+        (Interface | Class, Interface)
+        | (Interface | Namespace, Class)
+        | (Class | Enum | Function | Namespace, Namespace)
+        | (Namespace, Enum | Function)
+        | (Enum, Enum) => true,
+        // The forms of an overload, or the two ways in which `if` or `try` declare a name.
+        (kind, other_kind) if kind == other_kind => has_forms(one) || has_forms(other),
+        _ => has(one, Flag::Conditional) && has(other, Flag::Conditional),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{describe, outline};
+
+    const CART: &str = r#"
+export class Cart {
+  @Input() size = 1;
+  total(): number {
+    const sum = 1;
+    return sum;
+  }
+}
+export class Order {
+  total(tax: number): number;
+  total(tax: unknown) { return tax; }
+  @Log()
+  @Cached()
+  get price() { return 1; }
+  set price(value) {}
+}
+function checkout() {
+  const sum = 2, total = 3;
+  function helper() {}
+}
+"#;
+
+    /// `4 Method Cart/total`
+    fn chosen(outline: &Outline, name: &str, line: Option<u32>) -> Vec<String> {
+        let show = |symbol: &&Symbol| format!("{} {}", symbol.place.at.line(), describe(symbol));
+        let found = outline.choose(name, line);
+        found.map_or(Vec::new(), |found| found.iter().map(show).collect())
+    }
+
+    fn refused(result: Result<&Symbol, Refusal>) -> (Reason, String, usize) {
+        let refusal = result.unwrap_err();
+        (refusal.reason, refusal.message, refusal.places.len())
+    }
+
+    #[test]
+    fn an_outline_leaves_out_what_functions_declare() {
+        let Found::Complete(all) = outline("a.ts", CART).symbols() else {
+            panic!("it is complete");
+        };
+        let names: Vec<&str> = all.items().iter().map(|symbol| &*symbol.name).collect();
+        let expected = [
+            "Cart",
+            "Cart/size",
+            "Cart/total",
+            "Order",
+            "Order/total",
+            "Order/total",
+            "Order/price",
+            "Order/price",
+            "checkout",
+        ];
+        assert_eq!(names, expected);
+    }
+
+    #[test]
+    fn a_place_and_the_lines_of_a_declaration() {
+        let outline = outline("a.ts", CART);
+        let lines = |name: &str| {
+            let show = |symbol: &&Symbol| {
+                let at = symbol.place.at;
+                let (from, to) = (symbol.start_line, symbol.end_line);
+                format!("{}:{} in {from} to {to}", at.line(), at.column())
+            };
+            outline
+                .choose(name, None)
+                .unwrap()
+                .iter()
+                .map(show)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines("Cart"), ["2:14 in 2 to 8"]);
+        assert_eq!(lines("size"), ["3:12 in 3 to 3"]);
+        assert_eq!(
+            lines("Order/total"),
+            ["10:3 in 10 to 10", "11:3 in 11 to 11"]
+        );
+        assert_eq!(lines("price"), ["14:7 in 12 to 14", "15:7 in 15 to 15"]);
+    }
+
+    #[test]
+    fn what_a_name_means() {
+        let outline = outline("a.ts", CART);
+        // The variable in `checkout` does not count, because others have the name.
+        let total = [
+            "4 Method Cart/total",
+            "10 Method Order/total Signature",
+            "11 Method Order/total",
+        ];
+        assert_eq!(chosen(&outline, "total", None), total);
+        assert_eq!(chosen(&outline, "Cart/total", None), total[..1]);
+        assert_eq!(chosen(&outline, "total", Some(11)), total[2..]);
+        // It does when the question says so.
+        let local = ["18 Variable checkout/total Local"];
+        assert_eq!(chosen(&outline, "checkout/total", None), local);
+        assert_eq!(chosen(&outline, "total", Some(18)), local);
+        let sums = [
+            "5 Variable Cart/total/sum Local",
+            "18 Variable checkout/sum Local",
+        ];
+        assert_eq!(chosen(&outline, "sum", None), sums);
+        assert_eq!(chosen(&outline, "otal", None), [""; 0]);
+        assert_eq!(chosen(&outline, "art/total", None), [""; 0]);
+    }
+
+    #[test]
+    fn a_full_name_comes_before_the_end_of_another() {
+        let outline = outline("a.ts", "class A { b() {} }\nfunction b() {}");
+        assert_eq!(chosen(&outline, "b", None), ["2 Function b"]);
+        assert_eq!(chosen(&outline, "b", Some(1)), ["1 Method A/b"]);
+        // A list has both.
+        let Found::Complete(all) = outline.named("b") else {
+            panic!("it is complete");
+        };
+        assert_eq!(all.items().len(), 2);
+    }
+
+    #[test]
+    fn one_declaration() {
+        let outline = outline("a.ts", CART);
+        let line = |name, line| outline.one(name, line).unwrap().place.at.line();
+        assert_eq!(line("Cart/total", None), 4);
+        // The forms of an overload, a getter and its setter.
+        assert_eq!(line("Order/total", None), 10);
+        assert_eq!(line("price", None), 14);
+        // Any line from the first decorator to the name.
+        for (asked, answer) in [(12, 14), (13, 14), (14, 14), (15, 15)] {
+            assert_eq!(line("price", Some(asked)), answer);
+        }
+        assert_eq!(line("total", Some(11)), 11);
+        // A line that fits none of them does not help.
+        assert_eq!(line("Cart/total", Some(99)), 4);
+        let (reason, message, places) = refused(outline.one("total", Some(99)));
+        assert_eq!((reason, places), (Reason::AmbiguousSymbol, 3));
+        assert_eq!(
+            message,
+            "a.ts declares `total` 3 times: Cart/total in line 4, Order/total in line 10, Order/total in line 11"
+        );
+        assert_eq!(
+            refused(outline.one("sum", None)).1,
+            "a.ts declares `sum` 2 times: Cart/total/sum, checkout/sum"
+        );
+        let (reason, message, _) = refused(outline.one("nothing", None));
+        assert_eq!(reason, Reason::NoSymbol);
+        assert!(
+            message.starts_with("a.ts declares no `nothing`;"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn several_declarations_can_be_one() {
+        let same = |path: &str, text: &str| outline(path, text).one("a", None).is_ok();
+        for text in [
+            "interface a {} interface a {}",
+            "class a {} interface a {}",
+            "function a() {} namespace a {}",
+            "enum a {} namespace a {}",
+            "enum a { one } enum a { two = 2 }",
+            "namespace a { let b } namespace a { let c }",
+            "declare function a(b: 1): 1; declare function a(b: 2): 2;",
+            "class b { get a() { return 1 } set a(c) {} }",
+        ] {
+            assert!(same("a.ts", text), "{text}");
+        }
+        for text in [
+            "type a = 1; const a = 1;",
+            "interface a {} const a = 1;",
+            "class b { static a() {} a() {} }",
+            "class b { a() {} } class c { a() {} }",
+        ] {
+            assert!(!same("a.ts", text), "{text}");
+        }
+        assert!(same("a.py", "if b:\n    a = 1\nelse:\n    def a(): pass\n"));
+        assert!(same(
+            "a.py",
+            "try:\n    def a(): pass\nexcept b:\n    def a(): pass\n"
+        ));
+        assert!(!same("a.py", "def a(): pass\ndef a(): pass\n"));
+        assert!(same("a.dart", "int get a => 1; set a(int b) {}"));
+    }
+
+    #[test]
+    fn the_declaration_at_a_place() {
+        let outline = outline("a.ts", "let 한글 = 1, b = 2;");
+        let at = |column| {
+            let place = Position::new(1, column)?;
+            Some(outline.at(place)?.name.as_str())
+        };
+        let names: Vec<_> = (3..=14).map(at).collect();
+        let (first, second) = (Some("한글"), Some("b"));
+        let nothing = None;
+        assert_eq!(names[..6], [nothing, nothing, first, first, first, nothing]);
+        assert_eq!(names[9..], [nothing, second, second]);
+    }
+
+    #[test]
+    fn a_body_has_whole_lines() {
+        let outline = outline("a.ts", CART);
+        let text = |name, line| {
+            let Ok(Found::Complete(bodies)) = outline.bodies(&SourceText::new(CART), name, line)
+            else {
+                panic!("{name} is there and complete");
+            };
+            let texts = bodies.into_items().into_iter().map(|body| body.text);
+            texts.collect::<Vec<_>>()
+        };
+        assert_eq!(text("size", None), ["  @Input() size = 1;"]);
+        assert_eq!(
+            text("total", Some(4)),
+            ["  total(): number {\n    const sum = 1;\n    return sum;\n  }"]
+        );
+        assert_eq!(text("price", None).len(), 2);
+        let refusal = outline
+            .bodies(&SourceText::new(CART), "nothing", None)
+            .unwrap_err();
+        assert_eq!(refusal.reason, Reason::NoSymbol);
+    }
+
+    /// An error can hide what stands behind it, so nothing about the file is complete. A declaration
+    /// without an error in it is.
+    #[test]
+    fn what_is_not_understood_is_named() {
+        let text = "class A {\n  one() { return 1; }\n  two() { if (x { } }\n  three() {}\n}\n";
+        let outline = outline("a.ts", text);
+        let Found::Incomplete(some) = outline.symbols() else {
+            panic!("an error stays unnoticed");
+        };
+        let open = &some.open()[0];
+        assert_eq!((open.why, open.at.unwrap().line()), (Why::Syntax, 3));
+        assert!(matches!(outline.named("nothing"), Found::Incomplete(_)));
+        let body = |name| outline.bodies(&SourceText::new(text), name, None).unwrap();
+        assert!(matches!(body("one"), Found::Complete(_)));
+        assert!(matches!(body("A"), Found::Incomplete(_)));
+        let message = refused(outline.one("nothing", None)).1;
+        assert!(message.contains("Line 3 was not understood"), "{message}");
+    }
+
+    #[test]
+    fn a_line_is_named_once() {
+        let outline = outline("a.ts", "let a = ; let b = ;\nlet c = 1;\nlet d = ;\n");
+        let lines: Vec<u32> = outline
+            .open()
+            .iter()
+            .map(|it| it.at.unwrap().line())
+            .collect();
+        assert_eq!(lines, [1, 3]);
+    }
+
+    /// Nobody writes this, but a file can have it, and the stack of a thread is small.
+    #[test]
+    fn deep_code_is_not_read_to_its_end() {
+        let deep = |open: &str, close: &str| open.repeat(5000) + &close.repeat(5000);
+        for (path, text) in [
+            ("a.ts", deep("function a() {", "}")),
+            ("a.ts", deep("b(() => {", "});")),
+            ("a.ts", deep("namespace a {", "}")),
+            ("a.ts", deep("(class { a = ", "})")),
+            ("a.dart", deep("void a() {", "}")),
+            (
+                "a.dart",
+                format!("var a = {};", deep("() { var b = ", ";}")),
+            ),
+        ] {
+            let Found::Incomplete(some) = outline(path, &text).symbols() else {
+                panic!("{}", &text[..40]);
+            };
+            assert!(some.items().len() < 200);
+        }
+        for (path, text) in [
+            ("a.ts", "if (a) {} else ".repeat(5000) + "{ let b }"),
+            (
+                "a.ts",
+                format!("let {}a{} = b", "[".repeat(5000), "]".repeat(5000)),
+            ),
+            (
+                "a.py",
+                format!("{}a{} = b", "(".repeat(2000), ",)".repeat(2000)),
+            ),
+        ] {
+            assert!(matches!(outline(path, &text).symbols(), Found::Complete(_)));
+        }
+    }
+}
