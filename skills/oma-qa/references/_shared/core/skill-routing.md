@@ -38,6 +38,6 @@ For other domains, select from the installed skills; where the host shows no des
 
 ## Dispatch and completion
 
-Use `vendor-detection.md` when dispatch details are unresolved. Parallelize only independent work within the authorized task and available runtime. Each dispatched task needs ownership, acceptance criteria, relevant context, and the runtime's result contract.
+Read `dispatch.md` before you start an agent: where it runs, what it gets, its receipt, limits and merging. Parallelize only independent work within the authorized task.
 
 A difficulty estimate does not impose fixed per-agent turn limits. Respect explicit user/runtime budgets and preserve partial progress when a real limit is reached. Completion and unresolved decisions follow `execution-policy.md`.

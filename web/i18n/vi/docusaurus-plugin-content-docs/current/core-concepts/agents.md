@@ -512,21 +512,13 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 **Khi nào sử dụng:** Tính năng phức tạp cần nhiều agent song song, thực thi tự động, triển khai fullstack.
 
-**Cấu hình mặc định:**
+**Giới hạn:** 3 agent cùng lúc, 3 lần thử cho mỗi task và 2 vòng review cho mỗi thay đổi. Các giới hạn nằm trong `.agents/skills/_shared/core/dispatch.md`. Model, vendor và ngân sách lấy từ cấu hình dự án.
 
-| Cài đặt | Mặc định | Mô tả |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | Subagent đồng thời tối đa |
-| MAX_RECOVERY_ATTEMPTS | 3 | Tổng số lần thử lại và giả thuyết khám phá cho mỗi task, kể cả lần thử ban đầu |
-| POLL_INTERVAL | backoff có giới hạn | Chỉ là phương án dự phòng khi không có thông báo hoàn thành (subagent native của Claude Code trả về đồng bộ) |
-
-Đây là các mặc định của workflow; các thiết lập về model, vendor, mức song song và ngân sách được phân giải từ cấu hình dự án.
-
-**Giai đoạn quy trình:** Plan → References (chọn tham chiếu theo từng task) → Setup (artifact session và task board) → Execute (điều phối các task sẵn sàng trong giới hạn MAX_PARALLEL) → Monitor → Verify (vòng lặp review) → Collect (claim và báo cáo theo phạm vi run).
+**Quy trình:** các bước của [`/work`](./workflows.md#work): lập plan → bắt đầu → chờ → kiểm tra → merge → review → sửa → báo cáo.
 
 **Tham chiếu của task:** Mỗi task được so khớp với intent signature của các skill đã cài, và coordinator chọn các tham chiếu mà task cần. Một skill khớp với độ tin cậy cao là đủ; tập này chỉ mở rộng khi việc phân loại chưa chắc chắn hoặc một phụ thuộc đòi hỏi lĩnh vực khác. Lựa chọn và lý do của nó được ghi trong task board dưới dạng ghi chú của coordinator; launcher không cưỡng chế chúng.
 
-**Vòng lặp review giữa agent:** xem [Luồng điều phối](#orchestration-flow) để biết sơ đồ và giới hạn vòng lặp.
+**Vòng lặp review giữa agent:** xem [Luồng điều phối](#orchestration-flow) để biết các bước kiểm tra và giới hạn.
 
 **Bằng chứng session:** Ghi lại các sửa chữa đáng kể và các phát hiện review đã được phân xử khi hữu ích, kèm nguyên nhân, tác động và cách xác minh. Không áp dụng điểm phạt hay việc tạm dừng do điểm số kích hoạt.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Khi chạy workflow đa agent (`/work`):
 
 1. **Agent PM** phân tách yêu cầu thành task với các tier ưu tiên dạng số (`1` = không phụ thuộc; tier thấp hơn chạy trước), phụ thuộc và tiêu chí chấp nhận. Plan hợp lệ hiện có sẽ được dùng lại
-2. **Session được khởi tạo**: session ID được tạo, tham chiếu theo từng task được chọn, và `orchestrator-session-{sessionId}.md` cùng `task-board-{sessionId}.md` được tạo trong memory store đã cấu hình
-3. **Task tier 1** bắt đầu song song (tối đa MAX_PARALLEL agent đồng thời)
-4. **Tiến trình được giám sát**: orchestrator ưu tiên thông báo hoàn thành từ host; với các run `oma agent spawn` không có thông báo đó, một coordinator poll các file theo phạm vi run `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` đã thay đổi, với backoff có giới hạn. Subagent native của Claude Code trả về đồng bộ
+2. **Session được khởi tạo**: session ID được tạo, tham chiếu theo từng task được chọn, và `session-work-{sessionId}.md` cùng `task-board-{sessionId}.md` được tạo trong memory store đã cấu hình
+3. **Task tier 1** bắt đầu song song (tối đa 3 agent đồng thời)
+4. **Chờ**: coordinator chờ thông báo agent đã xong. Chỉ khi host không gửi thông báo, nó mới hỏi `oma agent status` với khoảng cách tăng dần
 5. **Các tier sau** bắt đầu khi phụ thuộc của chúng hoàn thành
-6. **Vòng lặp review** chạy cho mỗi agent hoàn thành (xem bên dưới)
+6. **Kiểm tra, merge, review**: từng kết quả được kiểm tra, công việc được merge, và kết quả đã merge được review một lần (xem bên dưới)
 7. **Kết quả được thu thập** từ các file kết quả theo phạm vi run và claim có cấu trúc
 8. **Báo cáo cuối** với tóm tắt session, file thay đổi, vấn đề còn lại
 
 ### Vòng lặp review giữa agent {#agent-to-agent-review-loop}
 
-Nguồn: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Mỗi task đã xong được kiểm tra trước: receipt kèm các kiểm tra bắt buộc của plan, rồi `oma verify agent` cho phạm vi, secret và kiểm tra theo vai trò. Các kiểm tra này mang tính cơ học. Chất lượng thiết kế và tiêu chí chấp nhận được đánh giá trong một lần QA review trên kết quả đã merge, vì agent thường đánh giá quá cao kết quả của chính mình. Phát hiện CRITICAL và HIGH quay về bên phụ trách code; phát hiện MEDIUM được ghi vào báo cáo.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-Tự kiểm tra chỉ mang tính cơ học. Chất lượng thiết kế và tiêu chí chấp nhận được đánh giá trong lượt review chéo của QA, vì agent có xu hướng đánh giá quá cao đầu ra của chính mình.
-
-| Bộ đếm | Tối đa | Khi vượt quá |
-|---------|-----|-------------|
-| Chu kỳ tự kiểm tra và sửa | 3 | Vẫn chuyển sang review chéo |
-| Số lần review chéo từ chối | 2 | Báo cáo cho người dùng kèm lịch sử review |
-| Tổng số vòng lặp | 5 | Dừng phục hồi; giữ lại các kiểm tra thất bại và trả về `partial` hoặc `failed` |
+Các giới hạn nằm trong `.agents/skills/_shared/core/dispatch.md`. Mỗi task có 3 lần thử, tính cả retry và giả thuyết khám phá: `oma agent begin` và `oma agent spawn` từ chối lần tiếp theo. Mỗi thay đổi có 2 vòng review; sau đó lần chạy báo cáo cho bạn. Khi chạm giới hạn, nó giữ lại kết quả và các kiểm tra thất bại rồi báo cáo `partial` hoặc `failed`. [`/work`](./workflows.md#work) trình bày các bước bằng sơ đồ.
 
 ---
 
@@ -1012,10 +984,10 @@ Trong session điều phối, agent phối hợp qua các file bộ nhớ chia s
 
 | File | Chủ sở hữu | Mục đích | Khác |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Session ID, trạng thái, thời gian bắt đầu, theo dõi giai đoạn | Chỉ đọc |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | Session ID, trạng thái, thời gian bắt đầu, theo dõi giai đoạn | Chỉ đọc |
 | `task-board-{sessionId}.md` | Orchestrator | Phân công task, ưu tiên, cập nhật trạng thái | Chỉ đọc |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Run đó | Tiến trình từng lượt: hành động, file đọc/sửa, trạng thái hiện tại | Orchestrator đọc |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Run đó | Kết quả cuối: trạng thái (completed/failed), tóm tắt, file thay đổi, checklist tiêu chí chấp nhận | Orchestrator đọc |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Run đó | Một mục khi có thay đổi: một phần đã xong, một trở ngại, một cách làm khác | Orchestrator đọc |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Run đó | Kết quả cuối: trạng thái (completed/failed), tóm tắt, file thay đổi, checklist tiêu chí chấp nhận | Orchestrator đọc |
 | `session-metrics-{sessionId}.md` | Orchestrator | Bằng chứng session tùy chọn: sửa chữa đáng kể, làm lại, phát hiện review đã được phân xử | QA đọc |
 | `lessons-{sessionId}.md` | Orchestrator | Bài học có bằng chứng cho session | Tất cả đọc |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Bằng chứng cho các thí nghiệm thực sự | Tất cả đọc |

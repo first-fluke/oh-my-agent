@@ -45,7 +45,7 @@ Une porte d’arrêt est un contrôle de fin facultatif que vous attachez à un 
 
 ### Session OMA {#oma-session}
 
-Une session OMA est un travail qu’OMA suit sous son propre identifiant de session, indépendamment de toute conversation du fournisseur. L’orchestration utilise cet identifiant pour nommer le plan, le task board, les fichiers de progression et de résultat ainsi que les enregistrements d’exécution des agents ; l’orchestrateur le génère au format `session-YYYYMMDD-HHMMSS`. L’état des workflows utilise un identifiant de session OMA (`sid`) comme clé du [journal d’événements](#event-log), que `oma state list` et `oma state get <sid>` permettent d’inspecter. Voir [Stratégie des identifiants de session](../guide/multi-agent-project.md#session-id-strategy).
+Une session OMA est un travail qu’OMA suit sous son propre identifiant de session, indépendamment de toute conversation du fournisseur. L’orchestration utilise cet identifiant pour nommer le plan, le task board, les fichiers de progression et de résultat ainsi que les enregistrements d’exécution des agents ; l’orchestrateur le génère au format `YYYYMMDD-HHmmss`. L’état des workflows utilise un identifiant de session OMA (`sid`) comme clé du [journal d’événements](#event-log), que `oma state list` et `oma state get <sid>` permettent d’inspecter. Voir [Stratégie des identifiants de session](../guide/multi-agent-project.md#session-id-strategy).
 
 ### Identifiant de session fournisseur {#vendor-session-id}
 

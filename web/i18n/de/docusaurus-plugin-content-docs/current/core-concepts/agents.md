@@ -512,21 +512,13 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 **Einsatzbereich:** Komplexe Features, die mehrere parallele Agenten erfordern, automatisierte Ausführung, Full-Stack-Implementierung.
 
-**Konfigurationsstandards:**
+**Limits:** 3 Agenten gleichzeitig, 3 Versuche pro Aufgabe und 2 Review-Runden pro Änderung. Sie stehen in `.agents/skills/_shared/core/dispatch.md`. Modell-, Vendor- und Budgeteinstellungen kommen aus der Projektkonfiguration.
 
-| Einstellung | Standard | Beschreibung |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | Maximale gleichzeitige Subagenten |
-| MAX_RECOVERY_ATTEMPTS | 3 | Gesamtzahl der Wiederholungen und Explorationshypothesen pro Aufgabe, einschließlich des ursprünglichen Versuchs |
-| POLL_INTERVAL | begrenztes Backoff | Fallback nur, wenn Abschlussbenachrichtigungen nicht verfügbar sind (native Claude-Code-Subagenten kehren synchron zurück) |
-
-Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinstellungen werden aus der Projektkonfiguration aufgelöst.
-
-**Workflow-Phasen:** Plan → Referenzen (Referenzen pro Aufgabe auswählen) → Setup (Sitzungs- und Task-Board-Artefakte) → Ausführung (bereite Aufgaben innerhalb von MAX_PARALLEL dispatchen) → Überwachung → Verifikation (Review-Schleife) → Sammlung (Ergebnisdeklarationen und run-bezogene Berichte).
+**Ablauf:** die Schritte von [`/work`](./workflows.md#work): planen → starten → warten → prüfen → zusammenführen → Review → beheben → berichten.
 
 **Aufgaben-Referenzen:** Jede Aufgabe wird mit den Intent-Signaturen der installierten Skills abgeglichen, und der Koordinator wählt die benötigten Referenzen aus. Ein eindeutig passender Skill genügt; der Satz wird nur erweitert, wenn die Klassifizierung unsicher ist oder eine Abhängigkeit eine weitere Domäne erfordert. Die Auswahl und ihre Begründung werden als Koordinationsnotizen im Task-Board festgehalten; der Launcher erzwingt sie nicht.
 
-**Agenten-zu-Agenten-Review-Schleife:** siehe [Orchestrierungs-Ablauf](#orchestration-flow) für das Diagramm und die Schleifenlimits.
+**Agenten-zu-Agenten-Review-Schleife:** siehe [Orchestrierungs-Ablauf](#orchestration-flow) für die Prüfungen und die Limits.
 
 **Sitzungsbelege:** Hält bei Bedarf wesentliche Korrekturen und beurteilte Review-Befunde mit Ursache, Auswirkung und Verifikation fest. Es gibt weder eine Strafpunktzahl noch eine durch einen Punktestand ausgelöste Pause.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Beim Ausführen eines Multi-Agenten-Workflows (`/work`):
 
 1. **PM-Agent** zerlegt die Anfrage in Aufgaben mit numerischen Prioritätsstufen (`1` = keine Abhängigkeiten; niedrigere Stufen laufen zuerst), Abhängigkeiten und Akzeptanzkriterien. Ein gültiger bestehender Plan wird wiederverwendet
-2. **Sitzung initialisiert**: Sitzungs-ID generiert, Referenzen pro Aufgabe ausgewählt sowie `orchestrator-session-{sessionId}.md` und `task-board-{sessionId}.md` im konfigurierten Memory-Speicher erstellt
-3. **Aufgaben der Stufe 1** starten parallel (bis zu MAX_PARALLEL gleichzeitige Agenten)
-4. **Fortschritt überwacht**: Der Orchestrator bevorzugt Abschlussbenachrichtigungen des Hosts; bei `oma agent spawn`-Läufen ohne solche fragt ein Koordinator geänderte run-bezogene Dateien `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` mit begrenztem Backoff ab. Native Claude-Code-Subagenten kehren synchron zurück
+2. **Sitzung initialisiert**: Sitzungs-ID generiert, Referenzen pro Aufgabe ausgewählt sowie `session-work-{sessionId}.md` und `task-board-{sessionId}.md` im konfigurierten Memory-Speicher erstellt
+3. **Aufgaben der Stufe 1** starten parallel (bis zu 3 gleichzeitige Agenten)
+4. **Warten**: Der Koordinator wartet auf die Meldung, dass ein Agent fertig ist. Nur wo der Host keine sendet, fragt er `oma agent status` in wachsenden Abständen ab
 5. **Spätere Stufen** starten, sobald ihre Abhängigkeiten abgeschlossen sind
-6. **Review-Schleife** läuft für jeden abgeschlossenen Agenten (siehe unten)
+6. **Prüfen, zusammenführen, Review**: Jedes Ergebnis wird geprüft, die Arbeit zusammengeführt und das zusammengeführte Ergebnis einmal begutachtet (siehe unten)
 7. **Ergebnisse gesammelt** aus run-bezogenen Ergebnisdateien und strukturierten Ergebnisdeklarationen
 8. **Abschlussbericht** mit Sitzungszusammenfassung, geänderten Dateien, verbleibenden Problemen
 
 ### Agenten-zu-Agenten-Review-Schleife {#agent-to-agent-review-loop}
 
-Quelle: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Jede fertige Aufgabe wird zuerst geprüft: ihr Beleg mit den Pflichtprüfungen des Plans, dann `oma verify agent` für Umfang, Geheimnisse und rollenspezifische Prüfungen. Diese Prüfungen sind rein mechanisch. Designqualität und Akzeptanzkriterien werden in einem QA-Review des zusammengeführten Ergebnisses beurteilt, weil Agenten ihre eigene Ausgabe tendenziell überschätzen. CRITICAL- und HIGH-Befunde gehen an den Zuständigen für den Code zurück; MEDIUM-Befunde stehen im Bericht.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-Der Selbstcheck ist rein mechanisch. Designqualität und Akzeptanzkriterien werden im QA-Cross-Review beurteilt, weil Agenten ihre eigene Ausgabe tendenziell überschätzen.
-
-| Zähler | Max | Bei Überschreitung |
-|---------|-----|-------------|
-| Selbstcheck- und Korrekturzyklen | 3 | Unabhängig davon an das Cross-Review eskalieren |
-| Ablehnungen im Cross-Review | 2 | Dem Benutzer mit der Review-Historie melden |
-| Schleifendurchläufe insgesamt | 5 | Wiederherstellung stoppen; fehlgeschlagene Prüfungen erhalten und `partial` oder `failed` zurückgeben |
+Die Limits stehen in `.agents/skills/_shared/core/dispatch.md`. Eine Aufgabe hat 3 Versuche, wobei Wiederholungen und Explorationshypothesen mitzählen: `oma agent begin` und `oma agent spawn` lehnen den nächsten ab. Eine Änderung hat 2 Review-Runden; danach berichtet der Lauf an Sie. An einem Limit behält er die Ergebnisse und die fehlgeschlagenen Prüfungen und meldet `partial` oder `failed`. [`/work`](./workflows.md#work) zeigt die Schritte als Diagramm.
 
 ---
 
@@ -1012,10 +984,10 @@ Während Orchestrierungssitzungen koordinieren sich Agenten über gemeinsame Mem
 
 | Datei | Eigentümer | Zweck | Andere |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Sitzungs-ID, Status, Startzeit, Phasenverfolgung | Nur lesend |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | Sitzungs-ID, Status, Startzeit, Phasenverfolgung | Nur lesend |
 | `task-board-{sessionId}.md` | Orchestrator | Aufgabenzuweisungen, Prioritäten, Statusaktualisierungen | Nur lesend |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Zugweiser Fortschritt: durchgeführte Aktionen, gelesene/modifizierte Dateien, aktueller Status | Orchestrator liest |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Endergebnis: Status (completed/failed), Zusammenfassung, geänderte Dateien, Akzeptanzkriterien-Checkliste | Orchestrator liest |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Ein Eintrag, wenn sich etwas geändert hat: ein fertiger Teil, ein Hindernis, ein anderer Ansatz | Orchestrator liest |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Endergebnis: Status (completed/failed), Zusammenfassung, geänderte Dateien, Akzeptanzkriterien-Checkliste | Orchestrator liest |
 | `session-metrics-{sessionId}.md` | Orchestrator | Optionale Sitzungsbelege: wesentliche Korrekturen, Nacharbeit, beurteilte Review-Befunde | QA liest |
 | `lessons-{sessionId}.md` | Orchestrator | Belegte Lessons für die Sitzung | Alle lesen |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Belege für tatsächliche Experimente | Alle lesen |

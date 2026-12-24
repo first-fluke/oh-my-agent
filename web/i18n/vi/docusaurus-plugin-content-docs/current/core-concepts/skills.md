@@ -168,7 +168,7 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | **`test-approach.md`** | `test_approach` theo từng task từ plan của PM và khối `TDD_EVIDENCE` cho các task `tdd`. | Task có plan đặt `test_approach` |
 | **`difficulty-guide.md`** | Chọn độ sâu lập kế hoạch và sản phẩm bàn giao dựa trên phụ thuộc và nhu cầu xác minh. | Khi việc phân rã cần ước lượng độ khó |
 | **`quality-principles.md`** | Hướng dẫn về phạm vi, khả năng bảo trì, bằng chứng và mức xác minh tương xứng. | Khi workflow tập trung chất lượng (ultrawork) bắt đầu |
-| **`vendor-detection.md`** | Phân giải vendor đích của mỗi agent từ cấu hình và chọn điều phối native hoặc `oma agent spawn`. | Khi chi tiết điều phối chưa được giải quyết |
+| **`dispatch.md`** | Cách khởi động agent, những gì agent nhận được, công việc được lặp lại bao nhiêu lần và được merge ra sao. | Trước khi agent đầu tiên bắt đầu |
 | **`session-metrics.md`** | Bằng chứng session tùy chọn, không có điểm phạt về hội thoại hay evaluator. | Retrospective được yêu cầu hoặc có sửa hướng đáng kể |
 | **`common-checklist.md`** | Các kiểm tra liên lĩnh vực áp dụng được; không có giới hạn số dòng toàn cục hay yêu cầu catch áp dụng cho mọi trường hợp. | Review liên lĩnh vực khi liên quan |
 | **`runtime-errors.md`** | Cách xử lý khi hết hạn mức của provider, khi không đọc hoặc ghi được tệp workflow, và sau nhiều lần thất bại. | Sau một trong các lỗi này |
@@ -183,7 +183,7 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | Tài nguyên | Mục đích |
 |----------|---------|
 | **`result-contract.md`** | Danh tính run, claim path và contract hoàn tất cho kết quả của agent. Được inject vào mọi prompt `oma agent spawn`; agent native tuân theo nó bằng `oma agent begin`, `oma agent verify` và `oma agent finish`. |
-| **`memory-protocol.md`** | Định dạng và thao tác file memory cho CLI subagent. Định nghĩa protocol On Start, During Execution và On Completion dùng các memory tool có thể cấu hình (read/write/edit), gồm extension theo dõi thử nghiệm. |
+| **`memory-protocol.md`** | Ghi chú của một lần chạy: có những file nào, ai ghi và khi nào. Các memory tool (read/write/edit) có thể cấu hình. |
 | **`event-spec.md`** | Cách ghi một quyết định của workflow bằng `oma state emit` và cách nó được kiểm tra. |
 | **`execution-protocols/claude.md`** | Mẫu thực thi dành riêng cho Claude Code, được `oma agent spawn` inject khi vendor là claude. |
 | **`execution-protocols/antigravity.md`** | Mẫu thực thi Antigravity CLI (`agy`). |

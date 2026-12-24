@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Có | Vai trò dispatch chuẩn: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` hoặc `explore` |
 | `prompt` | Có | Mô tả task (chuỗi được quote hoặc đường dẫn tới prompt file) |
-| `session-id` | Có | Nhóm các agent cùng làm một tính năng. Định dạng `session-YYYYMMDD-HHMMSS` hoặc chuỗi duy nhất bất kỳ. |
+| `session-id` | Có | Nhóm các agent cùng làm một tính năng. Định dạng `YYYYMMDD-HHmmss` hoặc chuỗi duy nhất bất kỳ. |
 | `options` | Không | Xem bảng options bên dưới |
 
 ### Tùy chọn
@@ -143,7 +143,7 @@ Bên trong [Orca](https://github.com/stablyai/orca), oma giữ nội dung của 
 
 Có hai thứ vẫn dùng `oma agent spawn` bên trong Orca: worklist của `oma agent batch` và các agent dưới `model_preset: free`, vì routing FreeLLMAPI chỉ tồn tại ở đường spawn.
 
-Agent đọc quy trình worker từ `orca skills get orchestration` lúc chạy, nên nó theo đúng phiên bản Orca đã cài. Bản thân quy tắc nằm trong `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+Agent đọc quy trình worker từ `orca skills get orchestration` lúc chạy, nên nó theo đúng phiên bản Orca đã cài. Bản thân quy tắc nằm trong `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ Cơ chế spawn thay đổi theo IDE/CLI:
 
 | Vendor | Cách spawn agent | Xử lý kết quả |
 |--------|------------------|----------------|
-| **Claude Code** | Task cùng vendor dùng Agent tool với `.claude/agents/{name}.md`; task khác vendor fallback về `oma agent spawn`. | Trả về đồng bộ |
+| **Claude Code** | Task cùng vendor dùng Agent tool với `.claude/agents/{name}.md`; task khác vendor fallback về `oma agent spawn`. | Một thông báo cho mỗi agent |
 | **Codex CLI** | Task cùng vendor dùng custom agent native từ `.codex/agents/{name}.toml`; task khác vendor fallback về `oma agent spawn`. | Output JSON |
 | **Antigravity CLI/IDE** | `oma agent spawn` qua runtime `agy`; không cần subagent native tùy chỉnh | Poll receipt và result file bền vững |
 | **Cursor** | Dùng integration Cursor đã tạo khi có; nếu không thì `oma agent spawn` | Poll result file |
@@ -194,8 +194,8 @@ In ra `{agent-id}:{status}`, ví dụ `backend:running`.
 Session ID nhóm các agent cùng làm một tính năng. Thực hành tốt:
 
 - **Một session cho mỗi tính năng:** Mọi agent làm “user authentication” dùng chung `session-auth-01`
-- **Định dạng:** Dùng ID mô tả: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Tự tạo:** Orchestrator tạo ID theo định dạng `session-YYYYMMDD-HHMMSS`
+- **Định dạng:** Dùng ID mô tả: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Tự tạo:** Orchestrator tạo ID theo định dạng `YYYYMMDD-HHmmss`
 - **Tái sử dụng khi lặp:** Dùng cùng session ID khi spawn lại agent với tinh chỉnh
 
 Session ID quyết định:
@@ -234,9 +234,9 @@ Session ID quyết định:
 
 ### Không nên
 
-1. **Không spawn agent trong cùng workspace.** Hai agent ghi vào cùng thư mục sẽ tạo xung đột merge và ghi đè công việc của nhau.
+1. **Không để hai agent sửa cùng các file.** Chúng ghi đè công việc của nhau. Giao cho mỗi agent file riêng, hoặc worktree riêng bằng `--isolation worktree`.
 
-2. **Không vượt quá MAX_PARALLEL (mặc định 3).** Nhiều agent đồng thời hơn không phải lúc nào cũng nhanh hơn. Mỗi agent cần tài nguyên bộ nhớ và CPU; mặc định 3 phù hợp với hầu hết hệ thống.
+2. **Không chạy quá 3 agent cùng lúc.** Nhiều agent đồng thời hơn không phải lúc nào cũng nhanh hơn. Mỗi agent cần tài nguyên bộ nhớ và CPU; mặc định 3 phù hợp với hầu hết hệ thống.
 
 3. **Không bỏ qua bước plan.** Spawn agent không có kế hoạch dẫn đến triển khai lệch nhau: frontend dựa trên một hình dạng API trong khi backend xây hình dạng khác.
 

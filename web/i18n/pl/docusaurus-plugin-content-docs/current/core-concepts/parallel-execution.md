@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Tak | Kanoniczna rola dispatchu: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` lub `explore` |
 | `prompt` | Tak | Opis zadania (ciąg w cudzysłowie albo ścieżka do pliku promptu) |
-| `session-id` | Tak | Grupuje agentów pracujących nad tą samą funkcją. Format: `session-YYYYMMDD-HHMMSS` albo dowolny unikatowy ciąg. |
+| `session-id` | Tak | Grupuje agentów pracujących nad tą samą funkcją. Format: `YYYYMMDD-HHmmss` albo dowolny unikatowy ciąg. |
 | `options` | Nie | Zobacz tabelę opcji poniżej |
 
 ### Opcje {#options}
@@ -143,7 +143,7 @@ W [Orca](https://github.com/stablyai/orca) oma zachowuje treść przebiegu (role
 
 Dwie rzeczy pozostają w Orca przy `oma agent spawn`: listy robocze `oma agent batch` oraz agenci pod `model_preset: free`, ponieważ routing FreeLLMAPI istnieje tylko w ścieżce spawn.
 
-Agent odczytuje procedurę workerów z `orca skills get orchestration` w czasie działania, więc podąża za zainstalowaną wersją Orca. Sama reguła znajduje się w `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+Agent odczytuje procedurę workerów z `orca skills get orchestration` w czasie działania, więc podąża za zainstalowaną wersją Orca. Sama reguła znajduje się w `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ Mechanizm uruchamiania zależy od IDE/CLI:
 
 | Dostawca | Sposób uruchamiania agentów | Obsługa wyników |
 |--------|----------------------|-----------------|
-| **Claude Code** | Zadania tego samego dostawcy używają narzędzia Agent z `.claude/agents/{name}.md`; zadania między dostawcami przechodzą do `oma agent spawn`. | Zwrot synchroniczny |
+| **Claude Code** | Zadania tego samego dostawcy używają narzędzia Agent z `.claude/agents/{name}.md`; zadania między dostawcami przechodzą do `oma agent spawn`. | Powiadomienie dla każdego agenta |
 | **Codex CLI** | Zadania tego samego dostawcy używają natywnych agentów niestandardowych z `.codex/agents/{name}.toml`; zadania między dostawcami przechodzą do `oma agent spawn`. | Wyjście JSON |
 | **Antigravity CLI/IDE** | `oma agent spawn` przez runtime `agy`; niestandardowi natywni subagenci nie są wymagani | Trwałe potwierdzenie i odpytywanie pliku wyniku |
 | **Cursor** | Używa wygenerowanej integracji Cursor, jeśli jest dostępna; w przeciwnym razie `oma agent spawn` | Odpytywanie pliku wyniku |
@@ -194,8 +194,8 @@ Wypisuje `{agent-id}:{status}`, na przykład `backend:running`.
 Identyfikatory sesji grupują agentów pracujących nad tą samą funkcją. Dobre praktyki:
 
 - **Jedna sesja na funkcję:** wszyscy agenci pracujący nad „user authentication” współdzielą `session-auth-01`
-- **Format:** używaj opisowych ID: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Generowanie automatyczne:** orkiestrator generuje ID w formacie `session-YYYYMMDD-HHMMSS`
+- **Format:** używaj opisowych ID: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Generowanie automatyczne:** orkiestrator generuje ID w formacie `YYYYMMDD-HHmmss`
 - **Możliwość ponownego użycia w iteracji:** użyj tego samego ID sesji przy ponownym uruchamianiu agentów z poprawkami
 
 Identyfikatory sesji określają:
@@ -234,9 +234,9 @@ Identyfikatory sesji określają:
 
 ### Nie rób {#do-not}
 
-1. **Nie uruchamiaj agentów w tym samym workspace.** Dwaj agenci zapisujący do tego samego katalogu utworzą konflikty scalania i nadpiszą sobie pracę.
+1. **Nie pozwalaj dwóm agentom zmieniać tych samych plików.** Nadpisują sobie pracę. Daj każdemu agentowi własne pliki albo własny worktree przez `--isolation worktree`.
 
-2. **Nie przekraczaj MAX_PARALLEL (domyślnie 3).** Większa liczba równoległych agentów nie zawsze oznacza szybszą pracę. Każdy agent potrzebuje pamięci i CPU. Domyślna wartość 3 jest dostrojona do większości systemów.
+2. **Nie uruchamiaj więcej niż 3 agentów naraz.** Większa liczba równoległych agentów nie zawsze oznacza szybszą pracę. Każdy agent potrzebuje pamięci i CPU. Domyślna wartość 3 jest dostrojona do większości systemów.
 
 3. **Nie pomijaj etapu planu.** Uruchamianie agentów bez planu prowadzi do rozbieżnych implementacji: frontend buduje się wtedy przeciwko jednemu kształtowi API, a backend przeciwko innemu.
 

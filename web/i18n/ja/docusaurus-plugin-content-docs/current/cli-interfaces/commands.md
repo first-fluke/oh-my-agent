@@ -523,7 +523,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:-----|:-----|:-----------|
 | `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 必須 | タスク説明。インラインテキストまたはファイルパスです。 |
-| `session-id` | 必須 | セッション識別子（形式: `session-YYYYMMDD-HHMMSS`） |
+| `session-id` | 必須 | セッション識別子（形式: `YYYYMMDD-HHmmss`） |
 
 **オプション:**
 
@@ -555,23 +555,23 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 **例:**
 ```bash
 # Inline prompt, auto-detect workspace
-oma agent spawn backend "Implement /api/users CRUD endpoint" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint" 20260324-143000
 
 # Prompt from file, explicit workspace
-oma agent spawn frontend ./prompts/dashboard.md session-20260324-143000 -w ./apps/web
+oma agent spawn frontend ./prompts/dashboard.md 20260324-143000 -w ./apps/web
 
 # Override vendor to Claude
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude -w ./api
 
 # Allow a prepared task handoff to another configured vendor
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
 
 # Mobile agent with auto-detected workspace
-oma agent spawn mobile "Add biometric login" session-20260324-143000
+oma agent spawn mobile "Add biometric login" 20260324-143000
 
 # Run inside an isolated git worktree (useful for hypothesis spawns or
 # when parallel agents would touch shared files)
-oma agent spawn backend "Try a Drizzle-based rewrite" session-20260324-143000 --isolation worktree
+oma agent spawn backend "Try a Drizzle-based rewrite" 20260324-143000 --isolation worktree
 ```
 
 **ベンダーフォールバック:** フォールバック候補にはインストール済み CLI 設定のベンダーエントリが必要です。
@@ -624,14 +624,14 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 **例:**
 ```bash
 # Check specific agents
-oma agent status session-20260324-143000 backend frontend
+oma agent status 20260324-143000 backend frontend
 
 # Output:
 # backend:running
 # frontend:completed
 
 # Check another project
-oma agent status session-20260324-143000 qa --project-root /path/to/project
+oma agent status 20260324-143000 qa --project-root /path/to/project
 ```
 
 ### agent review {#agent-review}

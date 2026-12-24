@@ -59,13 +59,13 @@ flowchart LR
 /work
 ```
 
-1. 加载 `.agents/results/plan-{sessionId}.json`，或最新的 `plan-*.json`。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；该计划在任何智能体启动前仍要通过 `/plan` 的审查关卡。
+1. 加载 `.agents/results/plan-{sessionId}.json`，或你指定的、目标与本次请求相同的其他计划，并说明是哪一个。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；该计划在任何智能体启动前仍要通过 `/plan` 的审查关卡。
 2. 生成会话 ID（`YYYYMMDD-HHmmss`），或复用 `/oma-mode` 等调用方传入的 ID。
 3. 选择每个任务需要的技能参考并记录任务：写入记忆目录中的 `task-board-{sessionId}.md`，在 Orca 会话中则记录为带依赖关系的 Orca Task。所选参考是协调者笔记，启动器不会强制执行。
 4. 按优先级层级调度智能体（先第 1 层，再第 2 层，依此类推），同层任务并行。每个智能体获得任务描述、API 契约、上下文和所选参考。在 Orca 中每个智能体都是 Orca worker；其他情况下，供应商匹配时是原生子智能体，否则使用 `oma agent spawn`。
-5. 等待结果。在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。其他情况下使用宿主的完成通知，或以有界退避轮询发生变化的 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件。
-6. 验证每个完成的智能体：先做机械自检，然后对 backend、frontend、mobile、qa、debug 和 pm 智能体运行 `verify.sh`（其他类型记录为 `SKIP`），再进行 QA 交叉审查。PASS（退出码 0）继续；FAIL（退出码 1）在共享恢复预算（默认每个任务 3 次尝试，含首次尝试）内携带错误上下文重新启动。重试与探索假设共享同一预算；耗尽后任务会报告为 `partial` 或 `failed`。
-7. 把 CRITICAL 和 HIGH 发现发回给负责的智能体，最多 5 个修复周期。如果被动修复失败且仍有预算，则运行一轮**探索循环**：在独立工作区中尝试 2-3 种替代方案，由 QA 评分并采用最佳结果。
+5. 等待智能体完成的消息。在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`。
+6. 检查每个完成的任务：带有计划必需检查的回执，用于范围、密钥和角色检查的 `oma verify agent`，以及 API 契约。然后合并各个 worktree 中的工作，由一个 QA 智能体审查合并后的结果（OWASP Top 10、性能、无障碍、代码质量）。`WARNING` 表示只有 MEDIUM 发现，视为通过。
+7. 把 CRITICAL 和 HIGH 发现发回给代码的负责方。每个任务总共有 3 次尝试，首次尝试、重试和探索假设都计算在内；每项变更有 2 轮审查。原因不明时，**探索循环**会并行尝试两种方案并保留较好的一种。达到上限时，任务会报告为 `partial` 或 `failed`。
 8. 收集所有 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件并编译最终报告。
 
 `/work` 是持久化工作流：会话试图提前停止时会被送回继续工作，直到运行结束或你说“workflow done”。会话在 Orca 中运行时有哪些变化，参见[在 Orca 中](../core-concepts/parallel-execution.md#inside-orca)。
@@ -75,7 +75,7 @@ flowchart LR
 `agent spawn` 命令是工作流内部调用的底层机制。你也可以直接使用：
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **所有标志**（`oma agent spawn --help`）：
@@ -118,7 +118,7 @@ review 工作流运行完整 QA 流水线：
 6. **代码质量**：命名、错误处理、测试覆盖率、TypeScript strict 模式、未使用的导入、async/await 模式。
 7. **报告**：发现按 CRITICAL / HIGH / MEDIUM / LOW 分类，包含 `file:line`、描述和修复代码。
 
-对于大范围，工作流委派给 QA 智能体子智能体。使用 `--fix` 选项时，进入修复-验证循环：启动领域智能体修复 CRITICAL/HIGH 问题，重新审查，最多重复 3 次。
+对于大范围，工作流委派给 QA 智能体子智能体。使用 `--fix` 选项时，进入修复-验证循环：启动领域智能体修复 CRITICAL/HIGH 问题，重新审查，最多 2 轮。
 
 ---
 
@@ -127,19 +127,19 @@ review 工作流运行完整 QA 流水线：
 每个编排会话获得一个唯一标识符，格式为：
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-示例：`session-20260324-143052`
+示例：`20260324-143052`
 
 会话 ID 用于：
 
-- 命名记忆文件（`orchestrator-session-{sessionId}.md`、`task-board-{sessionId}.md`）
+- 命名记忆文件（`session-work-{sessionId}.md`、`task-board-{sessionId}.md`）
 - 通过操作系统临时目录（macOS 上为 `$TMPDIR`，Linux 上通常为 `/tmp`，Windows 上为 `%TEMP%`）中的 PID 文件跟踪智能体进程：`subagent-{session-id}-{agent-id}.pid`
 - 关联同一目录中的日志文件：`subagent-{session-id}-{agent-id}.log`
 - 在 `.agents/results/parallel-{timestamp}/` 中分组结果
 
-会话 ID 在 `/work` 的步骤 0 生成，并传递给所有启动的智能体。这确保单次运行的所有智能体、日志和 PID 文件都可以追溯到同一个会话。
+会话 ID 在 `/work` 的步骤 1 生成，并传递给所有启动的智能体。这确保单次运行的所有智能体、日志和 PID 文件都可以追溯到同一个会话。
 
 ---
 
@@ -173,7 +173,7 @@ API 契约是智能体之间的同步机制。契约优先规则意味着：
 
 1. **契约在实现开始前定义。** `/plan` 工作流的步骤 3 产出 API 契约，保存到 `.agents/results/api-contracts/`（持久规范则保存到 `docs/plans/contracts/`）。
 
-2. **每个智能体接收其相关契约作为上下文。** 当 `/work` 在步骤 3 启动智能体时，每个智能体获得“任务描述、API 契约、相关上下文”。
+2. **每个智能体接收其相关契约作为上下文。** 当 `/work` 在步骤 2 启动智能体时，每个智能体获得“任务描述、API 契约、相关上下文”。
 
 3. **契约定义接口边界。** 一个契约指定：
    - HTTP 方法和路径
@@ -182,7 +182,7 @@ API 契约是智能体之间的同步机制。契约优先规则意味着：
    - 认证要求
    - 错误响应格式
 
-4. **契约违反在监控中被捕获。** `/work` 的步骤 5 使用配置的代码智能提供商验证智能体之间的 API 契约对齐。
+4. **契约违反在合并前被捕获。** `/work` 的步骤 4 使用配置的代码智能提供商验证智能体之间的 API 契约对齐。
 
 5. **QA 审查检查契约遵守。** QA 智能体的对齐审查（ultrawork 的步骤 6）明确将实现与计划（包括 API 契约）进行对比。
 
@@ -220,13 +220,13 @@ QA 智能体审查中没有剩余的 CRITICAL 或 HIGH 发现。MEDIUM 和 LOW �
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## 应避免的反模式 {#anti-patterns-to-avoid}

@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|-------------|-------------|
 | `agent-id` | Sí | Rol de despacho canónico: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` o `explore` |
 | `prompt` | Sí | Descripción de la tarea (cadena entre comillas o ruta a un archivo de prompt) |
-| `session-id` | Sí | Agrupa los agentes que trabajan en la misma funcionalidad. Formato: `session-YYYYMMDD-HHMMSS` o cualquier cadena única. |
+| `session-id` | Sí | Agrupa los agentes que trabajan en la misma funcionalidad. Formato: `YYYYMMDD-HHmmss` o cualquier cadena única. |
 | `options` | No | Consulta la tabla de opciones siguiente |
 
 ### Opciones
@@ -143,7 +143,7 @@ Dentro de [Orca](https://github.com/stablyai/orca), oma conserva el contenido de
 
 Dos cosas siguen usando `oma agent spawn` dentro de Orca: las listas de trabajo de `oma agent batch` y los agentes bajo `model_preset: free`, porque el enrutamiento de FreeLLMAPI solo existe en la ruta de spawn.
 
-El agente lee el procedimiento de los workers desde `orca skills get orchestration` en tiempo de ejecución, así que sigue la versión de Orca instalada. La regla está en `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+El agente lee el procedimiento de los workers desde `orca skills get orchestration` en tiempo de ejecución, así que sigue la versión de Orca instalada. La regla está en `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ El mecanismo de generación varía según la IDE o CLI:
 
 | Proveedor | Cómo se generan los agentes | Gestión del resultado |
 |-----------|-----------------------------|-----------------------|
-| **Claude Code** | Las tareas del mismo proveedor usan la herramienta Agent con `.claude/agents/{name}.md`; las tareas entre proveedores recurren a `oma agent spawn`. | Retorno síncrono |
+| **Claude Code** | Las tareas del mismo proveedor usan la herramienta Agent con `.claude/agents/{name}.md`; las tareas entre proveedores recurren a `oma agent spawn`. | Una notificación por agente |
 | **Codex CLI** | Las tareas del mismo proveedor usan agentes personalizados nativos de `.codex/agents/{name}.toml`; las tareas entre proveedores recurren a `oma agent spawn`. | Salida JSON |
 | **Antigravity CLI/IDE** | `oma agent spawn` mediante el runtime `agy`; no se requieren subagentes nativos personalizados | Registro de verificación duradero y sondeo del archivo de resultados |
 | **Cursor** | Usa la integración generada de Cursor cuando está disponible; de lo contrario, `oma agent spawn`. | Sondeo del archivo de resultados |
@@ -194,8 +194,8 @@ Imprime `{agent-id}:{status}`, por ejemplo `backend:running`.
 Los IDs de sesión agrupan a los agentes que trabajan en la misma funcionalidad. Buenas prácticas:
 
 - **Una sesión por funcionalidad:** todos los agentes que trabajan en "autenticación de usuarios" comparten `session-auth-01`.
-- **Formato:** usa IDs descriptivos: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`.
-- **Generación automática:** el orquestador genera IDs con formato `session-YYYYMMDD-HHMMSS`.
+- **Formato:** usa IDs descriptivos: `session-auth-01`, `session-payment-v2`, `20260324-143000`.
+- **Generación automática:** el orquestador genera IDs con formato `YYYYMMDD-HHmmss`.
 - **Reutilización para iterar:** usa el mismo ID de sesión al volver a generar agentes con refinamientos.
 
 Los IDs de sesión determinan:
@@ -235,9 +235,9 @@ Los IDs de sesión determinan:
 
 ### No hacer
 
-1. **No generes agentes en el mismo workspace.** Dos agentes que escriben en el mismo directorio crean conflictos y pueden sobrescribir trabajo.
+1. **No dejes que dos agentes cambien los mismos archivos.** Cada uno sobrescribe el trabajo del otro. Da a cada agente sus propios archivos, o su propio worktree con `--isolation worktree`.
 
-2. **No superes MAX_PARALLEL (3 por defecto).** Más agentes simultáneos no siempre significan resultados más rápidos. Cada agente necesita recursos de memoria y CPU. El valor predeterminado de 3 está ajustado para la mayoría de los sistemas.
+2. **No ejecutes más de 3 agentes a la vez.** Más agentes simultáneos no siempre significan resultados más rápidos. Cada agente necesita recursos de memoria y CPU. El valor predeterminado de 3 está ajustado para la mayoría de los sistemas.
 
 3. **No omitas la planificación.** Generar agentes sin un plan provoca desalineación: por ejemplo, frontend puede implementar una forma de API distinta de la de backend.
 

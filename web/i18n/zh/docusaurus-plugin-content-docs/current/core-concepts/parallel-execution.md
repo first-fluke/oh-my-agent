@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | 是 | 规范调度角色：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 或 `explore` |
 | `prompt` | 是 | 任务说明（带引号的字符串或提示文件路径） |
-| `session-id` | 是 | 将处理同一功能的智能体归入同一组。格式为 `session-YYYYMMDD-HHMMSS` 或任意唯一字符串。 |
+| `session-id` | 是 | 将处理同一功能的智能体归入同一组。格式为 `YYYYMMDD-HHmmss` 或任意唯一字符串。 |
 | `options` | 否 | 参见下面的选项表 |
 
 ### 选项 {#options}
@@ -143,7 +143,7 @@ agents:
 
 在 Orca 中仍有两种情况使用 `oma agent spawn`：`oma agent batch` 工作列表，以及 `model_preset: free` 下的智能体，因为 FreeLLMAPI 路由只存在于 spawn 路径中。
 
-智能体在运行时从 `orca skills get orchestration` 读取 worker 流程，因此会跟随已安装的 Orca 版本。规则本身位于 `.agents/skills/_shared/core/vendor-detection.md`（Dispatch Rule）。
+智能体在运行时从 `orca skills get orchestration` 读取 worker 流程，因此会跟随已安装的 Orca 版本。规则本身位于 `.agents/skills/_shared/core/dispatch.md`。
 
 ---
 
@@ -153,7 +153,7 @@ agents:
 
 | 供应商 | 智能体启动方式 | 结果处理 |
 |--------|----------------|---------|
-| **Claude Code** | 同供应商任务使用带有 `.claude/agents/{name}.md` 的 Agent 工具；跨供应商任务回退到 `oma agent spawn`。 | 同步返回 |
+| **Claude Code** | 同供应商任务使用带有 `.claude/agents/{name}.md` 的 Agent 工具；跨供应商任务回退到 `oma agent spawn`。 | 每个智能体一条通知 |
 | **Codex CLI** | 同供应商任务使用 `.codex/agents/{name}.toml` 中的原生自定义智能体；跨供应商任务回退到 `oma agent spawn`。 | JSON 输出 |
 | **Antigravity CLI/IDE** | 通过 `agy` 运行时使用 `oma agent spawn`；不要求自定义原生子智能体。 | 持久化回执和结果文件轮询 |
 | **Cursor** | 在可用时使用生成的 Cursor 集成，否则使用 `oma agent spawn`。 | 轮询结果文件 |
@@ -194,8 +194,8 @@ oma agent status <session-id> <agent-id>
 会话 ID 将处理同一功能的智能体归入一组。建议：
 
 - **每个功能使用一个会话**：处理“用户身份验证”的所有智能体共用 `session-auth-01`
-- **格式**：使用描述性 ID，例如 `session-auth-01`、`session-payment-v2`、`session-20260324-143000`
-- **自动生成**：编排器生成 `session-YYYYMMDD-HHMMSS` 格式的 ID
+- **格式**：使用描述性 ID，例如 `session-auth-01`、`session-payment-v2`、`20260324-143000`
+- **自动生成**：编排器生成 `YYYYMMDD-HHmmss` 格式的 ID
 - **迭代复用**：使用相同会话 ID 重新启动需要改进的智能体
 
 会话 ID 决定：
@@ -235,9 +235,9 @@ oma agent status <session-id> <agent-id>
 
 ### 不应该做 {#do-not}
 
-1. **不要在同一工作区启动智能体**。两个智能体写入同一目录会造成合并冲突并互相覆盖文件。
+1. **不要让两个智能体修改相同的文件。** 它们会互相覆盖。给每个智能体分配各自的文件，或用 `--isolation worktree` 分配独立的 worktree。
 
-2. **不要超过 MAX_PARALLEL（默认 3）。**更多并发不一定更快。每个智能体都需要内存和 CPU，默认值适合大多数系统。
+2. **不要同时运行超过 3 个智能体。**更多并发不一定更快。每个智能体都需要内存和 CPU，默认值适合大多数系统。
 
 3. **不要跳过计划步骤**。没有计划就启动智能体，会导致实现错位，例如前端和后端使用不同的 API 形状。
 

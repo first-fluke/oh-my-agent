@@ -205,7 +205,7 @@ Cada paso le entrega un archivo al siguiente. `/brainstorm` guarda un diseño qu
 |---|---|---|
 | Plantear un objetivo y dejar que oma lo lleve | `/oma-mode` | Elige la ruta, la ejecuta sin preguntarte cuál usar y continúa hasta que un juez de contexto nuevo aprueba todos los criterios de finalización; se detiene con un informe parcial cuando hay criterios bloqueados o tras 5 iteraciones |
 | Solo un plan | `/plan` | Un archivo de plan para trabajo de varias áreas, o una recomendación directa para trabajo pequeño |
-| Una funcionalidad que abarca varias áreas, o ejecutar un archivo de `/plan` existente | `/work` | Carga un `plan-*.json` existente o crea uno mediante el PM, lanza ingenieros en paralelo nivel por nivel, verifica los checks de cada tarea (hasta 3 intentos) y ejecuta los bucles de revisión y corrección de QA (hallazgos CRITICAL y HIGH, hasta 5 ciclos) |
+| Una funcionalidad que abarca varias áreas, o ejecutar un archivo de `/plan` existente | `/work` | Carga un `plan-*.json` existente o crea uno mediante el PM, lanza ingenieros en paralelo nivel por nivel, verifica los checks de cada tarea (hasta 3 intentos) y ejecuta los bucles de revisión y corrección de QA (hallazgos CRITICAL y HIGH, hasta 2 rondas de revisión) |
 | El mismo desarrollo con una revisión en cada etapa | `/ultrawork` | Cinco fases con gates (PLAN, IMPL, VERIFY, REFINE, SHIP) con 12 revisiones; cada revisión se ejecuta en una sesión de revisor nueva |
 | El equipo con temporizador | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Un log en Markdown por ejecución en `~/.oma/schedule/runs/<id>/` |
 

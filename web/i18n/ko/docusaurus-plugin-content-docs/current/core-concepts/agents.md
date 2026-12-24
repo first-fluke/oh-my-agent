@@ -512,21 +512,13 @@ flowchart TD
 
 **사용 시기:** 여러 에이전트가 병렬로 필요한 복잡한 기능, 자동화된 실행, 풀스택 구현.
 
-**설정 기본값:**
+**한도:** 동시에 에이전트 3개, 태스크당 시도 3회, 변경당 리뷰 2라운드입니다. `.agents/skills/_shared/core/dispatch.md`에 적혀 있습니다. 모델, 벤더, 예산은 프로젝트 설정에서 정합니다.
 
-| 설정 | 기본값 | 설명 |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | 최대 동시 서브에이전트 수 |
-| MAX_RECOVERY_ATTEMPTS | 3 | 원래 시도를 포함한, 태스크당 재시도와 탐색 가설의 총 횟수 |
-| POLL_INTERVAL | 상한이 있는 백오프 | 완료 알림을 쓸 수 없을 때만 쓰는 폴백 (Claude Code 네이티브 서브에이전트는 동기적으로 반환) |
-
-이 값들은 워크플로우 기본값이며, 모델, 벤더, 병렬도, 예산 설정은 프로젝트 설정에서 결정됩니다.
-
-**워크플로우 단계:** Plan → References (태스크별 레퍼런스 선택) → Setup (세션과 태스크 보드 산출물) → Execute (MAX_PARALLEL 안에서 준비된 태스크 디스패치) → Monitor → Verify (리뷰 루프) → Collect (클레임과 실행 범위 보고서).
+**흐름:** [`/work`](./workflows.md#work)의 단계를 따릅니다: 계획 → 시작 → 대기 → 검사 → 병합 → 리뷰 → 수정 → 보고.
 
 **태스크 레퍼런스:** 각 태스크를 설치된 스킬의 의도 시그니처와 대조하고, 코디네이터가 태스크에 필요한 레퍼런스를 선택합니다. 확실하게 일치하는 스킬 하나면 충분하며, 분류가 불확실하거나 의존성 때문에 다른 도메인이 필요할 때만 범위를 넓힙니다. 선택 내용과 그 이유는 태스크 보드에 코디네이터 메모로 기록되며, 런처가 이를 강제하지는 않습니다.
 
-**에이전트 간 리뷰 루프:** 다이어그램과 루프 한도는 [오케스트레이션 흐름](#orchestration-flow)을 참고하세요.
+**에이전트 간 리뷰 루프:** 검사 내용과 한도는 [오케스트레이션 흐름](#orchestration-flow)을 참고하세요.
 
 **세션 증거:** 필요할 때 중요한 수정과 판정을 거친 리뷰 발견 사항을 원인, 영향, 검증과 함께 기록합니다. 페널티 점수도, 점수에 따른 일시 중지도 적용되지 않습니다.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 멀티 에이전트 워크플로우(`/work`) 실행 시:
 
 1. **PM 에이전트**가 요청을 숫자 우선순위 티어(`1` = 의존성 없음, 낮은 티어가 먼저 실행), 의존성, 인수 기준이 있는 태스크로 분해. 유효한 기존 계획이 있으면 재사용
-2. **세션 초기화**: 세션 ID를 생성하고, 태스크별 레퍼런스를 선택한 뒤, 설정된 메모리 저장소에 `orchestrator-session-{sessionId}.md`와 `task-board-{sessionId}.md`를 생성
-3. **티어 1 태스크**를 병렬로 시작 (최대 MAX_PARALLEL 동시 에이전트)
-4. **진행 상황 모니터링**: 오케스트레이터는 호스트의 완료 알림을 우선 사용하며, 완료 알림이 없는 `oma agent spawn` 실행이라면 코디네이터 하나가 변경된 실행 범위의 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 상한이 있는 백오프로 폴링. Claude Code 네이티브 서브에이전트는 동기적으로 반환
+2. **세션 초기화**: 세션 ID를 생성하고, 태스크별 레퍼런스를 선택한 뒤, 설정된 메모리 저장소에 `session-work-{sessionId}.md`와 `task-board-{sessionId}.md`를 생성
+3. **티어 1 태스크**를 병렬로 시작 (최대 3개 동시 에이전트)
+4. **대기**: 코디네이터가 에이전트가 끝났다는 알림을 기다림. 호스트가 알림을 보내지 않을 때만 간격을 늘려 가며 `oma agent status`로 확인
 5. **이후 티어**는 의존성이 완료되면 시작
-6. **리뷰 루프**: 완료된 에이전트마다 실행 (아래 참고)
+6. **검사, 병합, 리뷰**: 결과를 하나씩 검사하고, 작업을 병합한 뒤, 합친 결과를 한 번 리뷰 (아래 참고)
 7. **결과 수집**: 실행 범위가 지정된 결과 파일과 구조화된 클레임에서 결과를 모음
 8. **최종 보고서**: 세션 요약, 변경된 파일, 남은 이슈 포함
 
 ### 에이전트 간 리뷰 루프 {#agent-to-agent-review-loop}
 
-출처: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+끝난 태스크는 먼저 검사합니다. 계획의 필수 검사가 담긴 receipt를 보고, `oma verify agent`로 범위, 비밀 값, 역할별 항목을 확인합니다. 이 검사는 기계적입니다. 설계 품질과 인수 기준은 합친 결과에 대한 QA 리뷰 한 번으로 판단합니다. 에이전트는 자기 결과물을 후하게 평가하는 경향이 있기 때문입니다. CRITICAL과 HIGH 지적은 코드를 맡은 에이전트에게 돌아가고, MEDIUM 지적은 보고서에 적습니다.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-자체 점검은 기계적인 검사만 합니다. 에이전트는 자기 결과물을 과대평가하는 경향이 있으므로, 설계 품질과 인수 기준은 QA 크로스 리뷰에서 판단합니다.
-
-| 카운터 | 최대 | 초과 시 |
-|---------|-----|-------------|
-| 자체 점검과 수정 사이클 | 3 | 결과와 상관없이 크로스 리뷰로 넘김 |
-| 크로스 리뷰 거부 | 2 | 리뷰 이력과 함께 사용자에게 보고 |
-| 전체 루프 반복 | 5 | 복구를 중단하고, 실패한 검사를 보존한 채 `partial` 또는 `failed` 반환 |
+한도는 `.agents/skills/_shared/core/dispatch.md`에 적혀 있습니다. 시도는 태스크당 3회이고 재시도와 탐색 가설도 셉니다. 그다음 시도는 `oma agent begin`과 `oma agent spawn`이 거절합니다. 리뷰는 변경당 2라운드이며, 그 뒤에는 사용자에게 보고합니다. 한도에 이르면 결과와 실패한 검사를 남기고 `partial` 또는 `failed`로 보고합니다. 단계 그림은 [`/work`](./workflows.md#work)에 있습니다.
 
 ---
 
@@ -1012,10 +984,10 @@ flowchart TD
 
 | 파일 | 소유자 | 목적 | 다른 에이전트 |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | 오케스트레이터 | 세션 ID, 상태, 시작 시간, 단계 추적 | 읽기 전용 |
+| `session-{workflow}-{sessionId}.md` | 오케스트레이터 | 세션 ID, 상태, 시작 시간, 단계 추적 | 읽기 전용 |
 | `task-board-{sessionId}.md` | 오케스트레이터 | 태스크 할당, 우선순위, 상태 업데이트 | 읽기 전용 |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 해당 실행 | 턴별 진행 상황: 수행한 작업, 읽기/수정한 파일, 현재 상태 | 오케스트레이터가 읽음 |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 해당 실행 | 최종 출력: 상태(완료/실패), 요약, 변경된 파일, 인수 기준 체크리스트 | 오케스트레이터가 읽음 |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 해당 실행 | 무언가 달라졌을 때의 기록: 끝난 부분, 막힌 점, 다른 방법 | 오케스트레이터가 읽음 |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 해당 실행 | 최종 출력: 상태(완료/실패), 요약, 변경된 파일, 인수 기준 체크리스트 | 오케스트레이터가 읽음 |
 | `session-metrics-{sessionId}.md` | 오케스트레이터 | 선택적 세션 증거: 중요한 수정, 재작업, 판정을 거친 리뷰 발견 사항 | QA가 읽음 |
 | `lessons-{sessionId}.md` | 오케스트레이터 | 증거로 뒷받침되는 세션 교훈 | 모두 읽음 |
 | `experiment-ledger-{sessionId}.md` | 오케스트레이터/QA | 실제 실험의 증거 | 모두 읽음 |

@@ -59,13 +59,13 @@ flowchart LR
 /work
 ```
 
-1. `.agents/results/plan-{sessionId}.json`、または最新の`plan-*.json`を読み込みます。使えるプランがない場合は、同じセッションIDで`/plan`を通じて作成します。このプランも、エージェントが開始する前に`/plan`のレビューゲートを通ります。
+1. `.agents/results/plan-{sessionId}.json`、またはユーザーが指定したプランか、この依頼と目的が同じプランを読み込み、どのプランかを伝えます。使えるプランがない場合は、同じセッションIDで`/plan`を通じて作成します。このプランも、エージェントが開始する前に`/plan`のレビューゲートを通ります。
 2. セッションID（`YYYYMMDD-HHmmss`）を生成するか、`/oma-mode`などの呼び出し元から渡されたIDを再利用します。
 3. 各タスクに必要なスキル参照を選び、タスクを記録します。記録先はメモリディレクトリの`task-board-{sessionId}.md`、Orcaセッションの中では依存関係付きのOrca Taskです。選んだ参照はコーディネーターのメモで、ランチャーは強制しません。
 4. 優先度ティアごとにエージェントをディスパッチします（ティア1、次にティア2の順）。同じティアのタスクは並列に実行します。各エージェントはタスクの説明、APIコントラクト、コンテキスト、選ばれた参照を受け取ります。Orcaの中ではすべてのエージェントがOrcaワーカーです。それ以外では、ベンダーが一致すればネイティブサブエージェント、一致しなければ`oma agent spawn`を使います。
-5. 結果を待ちます。Orcaの中ではコーディネーターがターンを終了し、ワーカーが報告するか質問するとOrcaが起こします。それ以外ではホストの完了通知を使うか、変更された`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`ファイルを上限付きバックオフでポーリングします。
-6. 完了した各エージェントを検証します。機械的な自己チェック、backend・frontend・mobile・qa・debug・pmエージェント向けの`verify.sh`（それ以外の種別は`SKIP`を記録）、そしてQAクロスレビューを順に実行します。PASS（終了コード0）なら続行し、FAIL（終了コード1）なら共有のリカバリー予算（デフォルトは初回を含めタスクあたり3回）の範囲内でエラーのコンテキスト付きで再スポーンします。再試行と探索仮説は同じ予算を消費し、予算を使い切るとタスクは`partial`または`failed`として報告されます。
-7. CRITICALとHIGHの指摘を担当エージェントに戻します。修正サイクルは最大5回です。受け身の修正が失敗し、予算が残っている場合は、**探索ループ**を1ラウンド実行します。2〜3個の代替アプローチを別々のワークスペースで試し、QAが採点して最良の結果を採用します。
+5. エージェントが終わったという通知を待ちます。Orcaの中ではコーディネーターがターンを終了し、ワーカーが報告するか質問するとOrcaが起こします。ホストが通知を送らない場合だけ、間隔を広げながら`oma agent status`で確認します。
+6. 終わったタスクごとに、プランの必須チェックを含むレシート、スコープとシークレットとロール固有の項目を見る`oma verify agent`、API契約を確認します。その後、別々のworktreeでの作業をマージし、1つのQAエージェントがマージした結果をレビューします（OWASP Top 10、パフォーマンス、アクセシビリティ、コード品質）。`WARNING`はMEDIUMの指摘だけという意味で、合格として扱います。
+7. CRITICALとHIGHの指摘をコードの担当に戻します。試行は、初回、再試行、探索仮説を合わせてタスクごとに3回、レビューは変更ごとに2ラウンドです。原因がわからない場合は、**探索ループ**で2つの方法を並行して試し、良いほうを採用します。上限に達したタスクは`partial`または`failed`として報告されます。
 8. すべての`result-{agentId}-{taskId}-{runId}-{sessionId}.md`ファイルを集め、最終レポートを作成します。
 
 `/work`は永続ワークフローです。早く止まろうとすると、実行が終わるか「workflow done」と伝えるまで、セッションは作業に戻されます。セッションがOrcaで動くときに変わる点は[Orca の中で](../core-concepts/parallel-execution.md#inside-orca)を参照してください。
@@ -75,7 +75,7 @@ flowchart LR
 `agent spawn`コマンドは、ワークフローが内部で呼び出す低レベルの仕組みです。直接使うこともできます。
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **すべてのフラグ**（`oma agent spawn --help`）：
@@ -118,7 +118,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 6. **コード品質**：命名、エラー処理、テストカバレッジ、TypeScript strictモード、未使用インポート、async/awaitのパターンを確認します。
 7. **レポート**：CRITICAL / HIGH / MEDIUM / LOWに分類し、`file:line`、説明、修正コードを含めて報告します。
 
-大きなスコープでは、ワークフローがQAエージェントのサブエージェントに委任します。`--fix`オプションを使うと修正と検証のループに入り、CRITICAL/HIGHの問題を修正するためにドメインエージェントをスポーンして再レビューし、最大3回繰り返します。
+大きなスコープでは、ワークフローがQAエージェントのサブエージェントに委任します。`--fix`オプションを使うと修正と検証のループに入り、CRITICAL/HIGHの問題を修正するためにドメインエージェントをスポーンして再レビューします。レビューは最大2ラウンドです。
 
 ---
 
@@ -127,19 +127,19 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 すべてのオーケストレーションセッションには、次の形式の一意な識別子が付与されます。
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-例：`session-20260324-143052`
+例：`20260324-143052`
 
 セッションIDは次の用途に使われます。
 
-- メモリファイルの名前（`orchestrator-session-{sessionId}.md`、`task-board-{sessionId}.md`）
+- メモリファイルの名前（`session-work-{sessionId}.md`、`task-board-{sessionId}.md`）
 - OSの一時ディレクトリ（macOSでは`$TMPDIR`、Linuxでは通常`/tmp`、Windowsでは`%TEMP%`）にあるPIDファイルでのエージェントプロセス追跡：`subagent-{session-id}-{agent-id}.pid`
 - 同じディレクトリにあるログファイルの関連付け：`subagent-{session-id}-{agent-id}.log`
 - `.agents/results/parallel-{timestamp}/`への結果のグループ化
 
-セッションIDは`/work`のStep 0で生成され、すべてのスポーンされたエージェントに渡されます。これにより、1回の実行に属するエージェント、ログ、PIDを追跡できます。
+セッションIDは`/work`のStep 1で生成され、すべてのスポーンされたエージェントに渡されます。これにより、1回の実行に属するエージェント、ログ、PIDを追跡できます。
 
 ---
 
@@ -173,7 +173,7 @@ APIコントラクトはエージェント間の同期メカニズムです。�
 
 1. **実装を始める前にコントラクトを定義します。** `/plan`ワークフローのStep 3でAPIコントラクトを作成し、`.agents/results/api-contracts/`（または永続仕様は`docs/plans/contracts/`）に保存します。
 
-2. **各エージェントは関連するコントラクトをコンテキストとして受け取ります。** `/work`のStep 3でスポーンすると、各エージェントに「タスクの説明、APIコントラクト、関連コンテキスト」が渡されます。
+2. **各エージェントは関連するコントラクトをコンテキストとして受け取ります。** `/work`のStep 2でスポーンすると、各エージェントに「タスクの説明、APIコントラクト、関連コンテキスト」が渡されます。
 
 3. **コントラクトがインターフェース境界を定義します。** コントラクトには次を定めます。
    - HTTPメソッドとパス
@@ -182,7 +182,7 @@ APIコントラクトはエージェント間の同期メカニズムです。�
    - 認証要件
    - エラーレスポンスの形式
 
-4. **コントラクト違反を監視中に検出します。** `/work`のStep 5で、設定されたコードインテリジェンスプロバイダーを使い、エージェント間のAPIコントラクトの整合性を確認します。
+4. **コントラクト違反をマージ前に検出します。** `/work`のStep 4で、設定されたコードインテリジェンスプロバイダーを使い、エージェント間のAPIコントラクトの整合性を確認します。
 
 5. **QAレビューでコントラクトへの準拠を確認します。** QAエージェントのAlignment Review（ultraworkのStep 6）が実装をプランと照合します。APIコントラクトも対象です。
 
@@ -220,13 +220,13 @@ ultrawork ワークフローでは、これらは明示的な**フェーズゲ�
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## 避けるべきアンチパターン

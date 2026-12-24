@@ -506,7 +506,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | Oui | Type d’agent. L’un de : `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Oui | Description de la tâche. Peut être un texte inline ou un chemin de fichier. |
-| `session-id` | Oui | Identifiant de session (format `session-YYYYMMDD-HHMMSS`) |
+| `session-id` | Oui | Identifiant de session (format `YYYYMMDD-HHmmss`) |
 
 **Options :**
 
@@ -538,23 +538,23 @@ Voir [Résultats et reprise des agents](../guide/agent-results-and-resume.md) po
 **Exemples :**
 ```bash
 # Inline prompt, auto-detect workspace
-oma agent spawn backend "Implement /api/users CRUD endpoint" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint" 20260324-143000
 
 # Prompt from file, explicit workspace
-oma agent spawn frontend ./prompts/dashboard.md session-20260324-143000 -w ./apps/web
+oma agent spawn frontend ./prompts/dashboard.md 20260324-143000 -w ./apps/web
 
 # Override vendor to Claude
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude -w ./api
 
 # Allow a prepared task handoff to another configured vendor
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
 
 # Mobile agent with auto-detected workspace
-oma agent spawn mobile "Add biometric login" session-20260324-143000
+oma agent spawn mobile "Add biometric login" 20260324-143000
 
 # Run inside an isolated git worktree (useful for hypothesis spawns or
 # when parallel agents would touch shared files)
-oma agent spawn backend "Try a Drizzle-based rewrite" session-20260324-143000 --isolation worktree
+oma agent spawn backend "Try a Drizzle-based rewrite" 20260324-143000 --isolation worktree
 ```
 
 **Bascule entre fournisseurs :** les candidats de repli doivent avoir une entrée dans la configuration CLI installée. Chaque tentative utilise la configuration de modèle de son fournisseur cible et passe par les contrôles de quota de session existants. Le proxy multi-fournisseurs `pi` est exclu de cette première fonction de repli. Aucun nouvel identifiant de fournisseur ni route d’API payante n’est créé.
@@ -596,14 +596,14 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 **Exemples :**
 ```bash
 # Check specific agents
-oma agent status session-20260324-143000 backend frontend
+oma agent status 20260324-143000 backend frontend
 
 # Output:
 # backend:running
 # frontend:completed
 
 # Check another project
-oma agent status session-20260324-143000 qa --project-root /path/to/project
+oma agent status 20260324-143000 qa --project-root /path/to/project
 ```
 
 ### agent review

@@ -103,34 +103,31 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 
 **ステップ：**
 
-1. **Step 0、準備：** コンテキスト読み込みガイド、メモリプロトコル、コラボレーションポリシーを読みます。ベンダーと、セッションが Orca の中で動いているかどうかを検出します。呼び出し元のセッション ID を再利用するか、新しく生成します（`YYYYMMDD-HHmmss`）。
-2. **Step 1、プランのロード/作成：** `.agents/results/plan-{sessionId}.json`、次に最新の `plan-*.json` を確認します。プランがない場合、またはエージェント、優先度ティア、依存関係、受入基準のいずれかが欠けていて実行可能でない場合は、同じセッション ID を保ったまま `/plan` にインラインで作成を委任します。プランを提示し、既存の承認を引き継ぎます。委任前に確認するのは、重要な未決定事項または新しい承認が必要な場合だけです。
-3. **Step 2、セッション初期化：** `oma-config.yaml` を読み込み、各エージェントのベンダーとモデルを解決します。タスクごとに、インストール済みスキルの intent シグネチャと照合して必要なスキル参照を選びます。確実に一致するスキルが 1 つあれば十分です。タスクは `task-board-{sessionId}.md` に記録し、Orca セッションの中では依存関係付きの Orca Task として記録します。
-4. **Step 3、エージェントのスポーン：** 優先度ティアごと（ティア 1 から）に、Dispatch Rule に従ってエージェントをディスパッチします。Orca セッションの中では Orca ワーカー、そうでなければ現在のランタイムと対象ベンダーが一致する場合にネイティブサブエージェント、それ以外は `oma agent spawn` です。各エージェントは自分のタスク、API コントラクト、選ばれた参照とそのロード条件を受け取ります。
-5. **Step 4、監視：** Orca の中では、コーディネーターがターンを終了し、ワーカーが報告するか質問すると Orca が起こします。それ以外ではホストの完了通知を優先し、なければ `oma agent status` と、変更された実行単位の `progress-*` ファイルを上限付きバックオフでポーリングします。
-6. **Step 5、検証：** 完了したエージェントごとに、機械的なセルフチェック（lint、型チェック、テスト、diff の範囲。最大 3 サイクル）を実行し、次に `verify.sh {agent-type} {workspace}` を実行します（対象は backend、frontend、mobile、qa、debug、pm で、それ以外のエージェントタイプは `SKIP` を記録します）。最後に QA クロスレビューを行います。verify に失敗したら、エラーのコンテキストを付けて再スポーンします。失敗が続く場合は別の仮説を検討する理由になり得ますが、元の試行、各再試行、各仮説は、同じ合計の復旧予算（`max_attempts`、元の試行を含めてデフォルト 3）を消費します。予算で比較ラウンドを賄えない場合は、未解決の証拠を保全します。
-7. **Step 6、反復：** CRITICAL と HIGH の指摘ごとに対処方針を記録し、修正を担当者に送ります。修正サイクルは最大 5 回です。`session.quota_cap` がループを早く終わらせるのは `oma agent spawn` の実行だけで、Orca ワーカーは数えません。受け身の修正が失敗し、予算が残っている場合は、Exploration Loop を 1 ラウンド実行します。
-8. **Step 7、最終レポート：** 必要に応じてドキュメントを検証し（`docs.auto_verify`）、完了・部分完了・失敗したタスクを含むセッションサマリーを提示します。
+1. **Step 0、チームが必要か：** 1 つのエージェントで変更を終えられ、チームを頼まれていなければ、担当のスキルまたはロールが行います。セッション、プラン、メモは作りません。
+2. **Step 1、プラン：** 呼び出し元のセッション ID を再利用するか、新しく生成します（`YYYYMMDD-HHmmss`）。`.agents/results/plan-{sessionId}.json` を使います。ほかのプランを使うのは、ユーザーが指定した場合か、目的がこの依頼と同じ場合だけです。なければ `/plan` で作成します。どのタスクにもエージェント、優先度ティア、依存関係、受入基準が必要です。プランを示し、足りない判断や権限だけを確認します。
+3. **Step 2、開始：** タスクごとにスキル参照を選び、`task-board-{sessionId}.md` または Orca Tasks にタスクを記録し、依存関係が完了したタスクをすべて開始します。Orca の中では Orca ワーカー、このセッションがロールの CLI のネイティブサブエージェントを起動できるときはそのサブエージェント、それ以外は `oma agent spawn` を使います。
+4. **Step 3、待機：** エージェントが終わったという通知を待ちます。ホストが通知を送らない場合だけ、間隔を広げながら `oma agent status` で確認します。
+5. **Step 4、確認：** 終わったタスクごとに、プランの必須チェックを含むレシート、スコープとシークレットとロール固有の項目を見る `oma verify agent`、共有する API 契約を確認します。
+6. **Step 5、マージ：** 別々の worktree での作業を依存関係の順にマージし、全体を一度チェックします。次のティアはそのコミットから始めます。
+7. **Step 6、レビュー：** 1 つの QA エージェントが、マージした結果のセキュリティ（OWASP）、パフォーマンス、アクセシビリティ、コード品質を確認します。`WARNING` は MEDIUM の指摘だけという意味で合格として扱い、指摘はレポートに載せます。
+8. **Step 7、修正：** CRITICAL と HIGH の指摘ごとに判断を記録し、コードの担当に修正を渡します。試行はタスクごとに合計 3 回（または `max_attempts`）、レビューは変更ごとに 2 ラウンドです。`session.quota_cap` が数えるのは `oma agent spawn` の実行だけで、Orca ワーカーは数えません。
+9. **Step 8、レポート：** `docs/plans/work/` のトラッカーを更新し、必要に応じてドキュメントを検証し（`docs.auto_verify`）、完了、一部完了、失敗を一覧にします。
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **Orca の中で：** セッションが [Orca](https://github.com/stablyai/orca) で動いている場合（環境に `ORCA_CLI_COMMAND` または `ORCA_TERMINAL_HANDLE` がある場合）、すべてのエージェントは `orca orchestration worker-start --agent <vendor>` で起動する Orca ワーカーになり、Orca にインストール済みのどのベンダーでも動かせます。各ワーカーは自分の `oma agent begin`/`verify`/`finish` レシートを記録し、QA ワーカーは指示によって読み取り専用になります。[並列実行](./parallel-execution.md#inside-orca)を参照してください。
@@ -275,7 +272,7 @@ flowchart TD
 
 **スコープ：** スコープは依頼から決まります。特定のファイル、機能ブランチ、PR、またはプロジェクト全体です。PR やブランチは、そのベースブランチとの差分を取ります。スコープの指定がない場合、ワークフローは現在の未コミットの変更とブランチの変更をレビューし、その前提を明示します。スコープを決める手がかりが何もない場合にだけ質問します。
 
-**任意の修正・検証ループ**（`--fix`）：QA レポート後にドメインエージェントをスポーンして CRITICAL / HIGH を修正し、QA を再実行します。最大 3 回繰り返します。
+**任意の修正・検証ループ**（`--fix`）：QA レポート後にドメインエージェントをスポーンして CRITICAL / HIGH を修正し、QA を再実行します。レビューは最大 2 ラウンドです。
 
 **委任：** 範囲が大きい場合は、Step 2〜7 をスポーンした QA サブエージェントに委任します。
 
@@ -545,7 +542,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` はホストのセッション ID なので、同時に実行しているセッションがファイルを共有することはありません。ファイルにはワークフロー名、セッション ID、アクティベーション時刻、最後のアクティビティの時刻、再強化の回数を記録し、`oma goal set` の後は goal contract も記録します。フェーズの進捗はここではなく、`session-ultrawork.md` などのメモリファイルに保存します。
+`{sessionId}` はホストのセッション ID なので、同時に実行しているセッションがファイルを共有することはありません。ファイルにはワークフロー名、セッション ID、アクティベーション時刻、最後のアクティビティの時刻、再強化の回数を記録し、`oma goal set` の後は goal contract も記録します。フェーズの進捗はここではなく、`session-ultrawork-{sessionId}.md` などのメモリファイルに保存します。
 
 ### 再注入
 

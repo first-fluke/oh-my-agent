@@ -168,7 +168,7 @@ flowchart TD
 | **`test-approach.md`** | PM のプランにあるタスクごとの `test_approach` と、`tdd` タスク向けの `TDD_EVIDENCE` ブロック。 | プランで `test_approach` が設定されたタスク |
 | **`difficulty-guide.md`** | 依存関係と検証の必要性から、計画の深さと成果物を決めます。 | タスク分解で難易度の見積もりが必要なとき |
 | **`quality-principles.md`** | スコープ、保守性、証拠、タスクに見合った検証に関する指針です。 | 品質重視ワークフロー（ultrawork）の開始時 |
-| **`vendor-detection.md`** | 設定から各エージェントの対象ベンダーを解決し、ネイティブディスパッチか `oma agent spawn` かを選びます。 | ディスパッチの詳細が未解決のとき |
+| **`dispatch.md`** | エージェントの起動方法、渡す情報、作業を繰り返す回数、成果のマージ方法。 | 最初のエージェントを起動する前 |
 | **`session-metrics.md`** | 会話や評価者に関するペナルティスコアを伴わない、任意のセッションの証拠。 | 振り返りが依頼されたとき、または重要な訂正があったとき |
 | **`common-checklist.md`** | 該当するドメイン横断のチェック。全体に適用する行数の上限や、catch を一律に求める要件はありません。 | ドメイン横断のレビューが関連する場合 |
 | **`runtime-errors.md`** | プロバイダーの利用上限、ワークフローファイルの読み書きの失敗、繰り返しの失敗への対処。 | これらのエラーが起きたとき |
@@ -183,7 +183,7 @@ flowchart TD
 | リソース | 目的 |
 |----------|---------|
 | **`result-contract.md`** | エージェント結果の実行 ID、申告パス、完了コントラクト。すべての `oma agent spawn` プロンプトに注入されます。ネイティブエージェントは `oma agent begin`、`oma agent verify`、`oma agent finish` でこれに従います。 |
-| **`memory-protocol.md`** | CLI サブエージェント向けのメモリファイル形式と操作。設定可能なメモリツール（read / write / edit）を使う On Start、During Execution、On Completion のプロトコルを定義します。実験追跡の拡張も含みます。 |
+| **`memory-protocol.md`** | 実行の記録。どのファイルがあり、誰が、いつ書くかを定めます。メモリツール（read / write / edit）は設定できます。 |
 | **`event-spec.md`** | ワークフローの決定を `oma state emit` で記録する方法と、その検証方法。 |
 | **`execution-protocols/claude.md`** | Claude Code 固有の実行パターン。ベンダーが claude のとき、`oma agent spawn` が注入します。 |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）の実行パターン。 |

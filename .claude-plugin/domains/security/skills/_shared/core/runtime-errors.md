@@ -8,7 +8,7 @@ Trouble of the run itself, whatever the domain.
 
 1. Identify the source. An expected rate-limit response from the application under review is a test result, not a quota failure of the agent's provider.
 2. When the provider's quota is exhausted, stop the affected provider calls and record the unavailable checks; continue independent authorized work when possible.
-3. Preserve injected session/task/run IDs and the claim path. Save progress and results under the configured memory base with the task/run-scoped names in `../runtime/memory-protocol.md`.
+3. Preserve injected session/task/run IDs and the claim path. Save progress and results in the places and under the task/run-scoped names that `../runtime/memory-protocol.md` gives.
 4. Use a valid claim status (`partial`, `blocked`, or `failed`) with the actual cause and unresolved work per `../runtime/result-contract.md`; do not invent a `quota_exceeded` status.
 
 ## Workflow state unavailable

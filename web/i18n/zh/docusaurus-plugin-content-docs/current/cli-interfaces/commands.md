@@ -506,7 +506,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 是 | 任务说明。可以是内联文本，也可以是文件路径。 |
-| `session-id` | 是 | 会话标识符（格式：`session-YYYYMMDD-HHMMSS`） |
+| `session-id` | 是 | 会话标识符（格式：`YYYYMMDD-HHmmss`） |
 
 **选项**：
 
@@ -538,23 +538,23 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 **示例**：
 ```bash
 # Inline prompt, auto-detect workspace
-oma agent spawn backend "Implement /api/users CRUD endpoint" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint" 20260324-143000
 
 # Prompt from file, explicit workspace
-oma agent spawn frontend ./prompts/dashboard.md session-20260324-143000 -w ./apps/web
+oma agent spawn frontend ./prompts/dashboard.md 20260324-143000 -w ./apps/web
 
 # Override vendor to Claude
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude -w ./api
 
 # Allow a prepared task handoff to another configured vendor
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
 
 # Mobile agent with auto-detected workspace
-oma agent spawn mobile "Add biometric login" session-20260324-143000
+oma agent spawn mobile "Add biometric login" 20260324-143000
 
 # Run inside an isolated git worktree (useful for hypothesis spawns or
 # when parallel agents would touch shared files)
-oma agent spawn backend "Try a Drizzle-based rewrite" session-20260324-143000 --isolation worktree
+oma agent spawn backend "Try a Drizzle-based rewrite" 20260324-143000 --isolation worktree
 ```
 
 **供应商故障转移**：回退候选必须在已安装的 CLI 配置中有对应的供应商条目。每次尝试都使用目标供应商的模型配置，并且同样要经过现有的会话配额检查。`pi` 多提供商代理不在这一初版供应商回退功能的范围内。此功能不会创建额外的提供商凭据或付费 API 路由。
@@ -596,14 +596,14 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 **示例**：
 ```bash
 # Check specific agents
-oma agent status session-20260324-143000 backend frontend
+oma agent status 20260324-143000 backend frontend
 
 # Output:
 # backend:running
 # frontend:completed
 
 # Check another project
-oma agent status session-20260324-143000 qa --project-root /path/to/project
+oma agent status 20260324-143000 qa --project-root /path/to/project
 ```
 
 ### agent review（智能体审查） {#agent-review}

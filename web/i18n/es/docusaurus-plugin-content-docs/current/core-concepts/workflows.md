@@ -99,34 +99,31 @@ El modo persistente solo se inicia con una **invocación explícita**: el comand
 La palabra `"work"` por sí sola no es un activador: es vocabulario normal ("Does this work on Windows?"). `"step by step"` y sus traducciones tampoco inician este flujo.
 
 **Pasos:**
-1. **Paso 0, Preparación:** Lee la guía de carga de contexto, el protocolo de memoria y la política de colaboración. Detecta el proveedor y si la sesión se ejecuta dentro de Orca. Reutiliza el ID de sesión del llamador o genera uno (`YYYYMMDD-HHmmss`).
-2. **Paso 1, Cargar o crear el plan:** Comprueba `.agents/results/plan-{sessionId}.json` y después el `plan-*.json` más reciente. Si no existe ninguno, o el plan no está listo para ejecutarse (a una tarea le falta agente, nivel de prioridad, dependencias o criterios de aceptación), delega en `/plan` dentro del mismo flujo para crear uno conservando el mismo ID de sesión. Presenta el plan y reutiliza la autorización existente; pregunta solo por una decisión relevante o una autorización nueva antes de delegar.
-3. **Paso 2, Inicializar la sesión:** Carga `oma-config.yaml` y resuelve el proveedor y el modelo de cada agente. Para cada tarea, selecciona las referencias de habilidades que necesita comparando la tarea con las firmas de intención de las habilidades instaladas; basta una habilidad que coincida con confianza. Registra las tareas en `task-board-{sessionId}.md`, o como tareas de Orca con dependencias dentro de una sesión de Orca.
-4. **Paso 3, Lanzar agentes:** Para cada nivel de prioridad (primero el nivel 1), despacha agentes según la Dispatch Rule: un worker de Orca dentro de una sesión de Orca; si no, un subagente nativo cuando el runtime actual y el proveedor de destino coinciden; si no, `oma agent spawn`. Cada agente recibe su tarea, los contratos de API y sus referencias seleccionadas con sus condiciones de carga.
-5. **Paso 4, Monitorizar:** Dentro de Orca, el coordinador termina su turno y Orca lo despierta cuando un worker informa o hace una pregunta. En otros casos prefiere las notificaciones de finalización del host y, si no las hay, sondea con backoff acotado `oma agent status` y los archivos `progress-*` de la ejecución que cambian.
-6. **Paso 5, Verificar:** Para cada agente completado, ejecuta una autocomprobación mecánica (lint, typecheck, pruebas y alcance del diff; hasta 3 ciclos), después `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug y pm; los demás tipos de agente registran `SKIP`) y, por último, una revisión cruzada de QA. Si falla la verificación, vuelve a generarlo con el contexto del error. Los fallos repetidos pueden justificar hipótesis alternativas, pero el intento original, cada reintento y cada hipótesis consumen el mismo presupuesto de recuperación agregado (`max_attempts`, 3 por defecto incluido el intento original). Conserva la evidencia sin resolver si el presupuesto no alcanza para una ronda de comparación.
-7. **Paso 6, Iterar:** Para los hallazgos CRITICAL y HIGH, registra una decisión de remediación por hallazgo y envía la corrección a su responsable, durante un máximo de 5 ciclos de corrección. `session.quota_cap` termina el bucle antes de tiempo solo para ejecuciones de `oma agent spawn`; no cuenta los workers de Orca. Si las correcciones reactivas fallan y queda presupuesto, ejecuta una ronda del Bucle de exploración.
-8. **Paso 7, Informe final:** Opcionalmente verifica la documentación (`docs.auto_verify`) y después presenta el resumen de la sesión con las tareas completadas, parciales y fallidas.
+1. **Paso 0, ¿Hace falta un equipo?** Si un solo agente puede terminar el cambio y no pediste un equipo, lo hace la habilidad o el rol responsable. No se crean sesión, plan ni notas.
+2. **Paso 1, Plan:** Reutiliza el ID de sesión de quien llama o genera uno (`YYYYMMDD-HHmmss`). Toma `.agents/results/plan-{sessionId}.json`, y otro plan solo si lo nombraste o si su objetivo es el de esta solicitud. Si no, crea uno mediante `/plan`. Cada tarea necesita un agente, un nivel de prioridad, sus dependencias y criterios de aceptación. El plan se muestra; solo se pregunta por decisiones o permisos que falten.
+3. **Paso 2, Iniciar:** Elige las referencias de habilidades de cada tarea, registra las tareas en `task-board-{sessionId}.md` o como Orca Tasks e inicia toda tarea cuyas dependencias estén terminadas: como worker de Orca dentro de Orca, como subagente nativo cuando esta sesión puede iniciar uno para la CLI del rol y, si no, con `oma agent spawn`.
+4. **Paso 3, Esperar:** Espera el mensaje de que un agente ha terminado. Solo cuando el host no envía ninguno, consulta `oma agent status` a intervalos crecientes.
+5. **Paso 4, Comprobar:** Para cada tarea terminada: su receipt con las comprobaciones obligatorias del plan, `oma verify agent` para el alcance, los secretos y las comprobaciones del rol, y los contratos de API que comparte.
+6. **Paso 5, Fusionar:** El trabajo de worktrees separados se fusiona en el orden de las dependencias y se comprueba una vez en conjunto. El siguiente nivel parte de ese commit.
+7. **Paso 6, Revisar:** Un agente de QA revisa el resultado fusionado: seguridad (OWASP), rendimiento, accesibilidad y calidad del código. `WARNING` significa que solo hay hallazgos MEDIUM y cuenta como aprobado; los hallazgos van al informe.
+8. **Paso 7, Corregir:** Registra una decisión para cada hallazgo CRITICAL y HIGH y envía la corrección al responsable del código. Una tarea tiene 3 intentos en total (o `max_attempts`) y un cambio, 2 rondas de revisión. `session.quota_cap` cuenta solo las ejecuciones de `oma agent spawn`, no los workers de Orca.
+9. **Paso 8, Informe:** Actualiza el seguimiento en `docs/plans/work/`, verifica opcionalmente la documentación (`docs.auto_verify`) y enumera lo completado, lo parcial y lo fallido.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **Dentro de Orca:** cuando la sesión se ejecuta en [Orca](https://github.com/stablyai/orca) (el entorno tiene `ORCA_CLI_COMMAND` u `ORCA_TERMINAL_HANDLE`), cada agente es un worker de Orca iniciado con `orca orchestration worker-start --agent <vendor>`, en cualquier proveedor que Orca tenga instalado. Cada worker registra su propio recibo de `oma agent begin`/`verify`/`finish`, y los workers de QA son de solo lectura por instrucción. Consulta [Ejecución en paralelo](./parallel-execution.md#inside-orca).
@@ -269,7 +266,7 @@ flowchart TD
 
 **Alcance:** El alcance procede de la solicitud: archivos concretos, una rama de funcionalidad, una PR o todo el proyecto. Una PR o rama se compara mediante diff con su rama base. Si no se indica alcance, el flujo revisa los cambios actuales sin confirmar y los de la rama e indica esa suposición; solo pregunta cuando no hay nada a lo que acotar.
 
-**Bucle opcional de corrección y verificación** (con `--fix`): después del informe QA, genera agentes de dominio para corregir problemas CRITICAL/HIGH, vuelve a ejecutar QA y repite hasta 3 veces.
+**Bucle opcional de corrección y verificación** (con `--fix`): después del informe QA, genera agentes de dominio para corregir problemas CRITICAL/HIGH, vuelve a ejecutar QA, con 2 rondas de revisión como máximo.
 
 **Delegación:** Para alcances grandes, delega los pasos 2-7 en un subagente QA generado.
 
@@ -539,7 +536,7 @@ Los flujos persistentes (oma-mode, ultrawork, work) crean archivos de estado en 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` es el ID de sesión del host, de modo que las sesiones concurrentes no comparten archivo. Un archivo registra el nombre del flujo, el ID de sesión, la hora de activación, la última actividad y el recuento de refuerzos, además del contrato de objetivo después de `oma goal set`. El progreso de las fases se guarda en archivos de memoria como `session-ultrawork.md`, no aquí.
+`{sessionId}` es el ID de sesión del host, de modo que las sesiones concurrentes no comparten archivo. Un archivo registra el nombre del flujo, el ID de sesión, la hora de activación, la última actividad y el recuento de refuerzos, además del contrato de objetivo después de `oma goal set`. El progreso de las fases se guarda en archivos de memoria como `session-ultrawork-{sessionId}.md`, no aquí.
 
 ### Refuerzo
 

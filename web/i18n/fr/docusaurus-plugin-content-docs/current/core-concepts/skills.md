@@ -168,7 +168,7 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 | **`test-approach.md`** | `test_approach` par tâche issu du plan PM et bloc `TDD_EVIDENCE` pour les tâches `tdd`. | Tâches dont le plan définit `test_approach` |
 | **`difficulty-guide.md`** | Choisit la profondeur de planification et les livrables selon les dépendances et les besoins de vérification. | Lorsque la décomposition nécessite une estimation de difficulté |
 | **`quality-principles.md`** | Indications sur le périmètre, la maintenabilité, les preuves et une vérification proportionnée. | Au début des workflows axés qualité (ultrawork) |
-| **`vendor-detection.md`** | Résout le fournisseur cible de chaque agent depuis la configuration et choisit entre le dispatch natif et `oma agent spawn`. | Lorsque les détails du dispatch ne sont pas résolus |
+| **`dispatch.md`** | Comment les agents sont lancés, ce qu’ils reçoivent, combien de fois un travail est repris et comment il est fusionné. | Avant le lancement du premier agent |
 | **`session-metrics.md`** | Preuves de session facultatives, sans score de pénalité conversationnel ni d’évaluateur. | Rétrospective demandée ou correction importante |
 | **`common-checklist.md`** | Vérifications transversales applicables ; aucune limite globale du nombre de lignes ni exigence généralisée de catch. | Revue transversale lorsque c’est pertinent |
 | **`runtime-errors.md`** | Que faire quand le quota du fournisseur est épuisé, quand les fichiers du workflow ne peuvent être lus ou écrits, et après des échecs répétés. | Après l'une de ces erreurs |
@@ -183,7 +183,7 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 | Ressource | Rôle |
 |-----------|------|
 | **`result-contract.md`** | Identité du run, chemin des claims et contrat d’achèvement des résultats d’agent. Injecté dans chaque prompt `oma agent spawn` ; les agents natifs le suivent avec `oma agent begin`, `oma agent verify` et `oma agent finish`. |
-| **`memory-protocol.md`** | Format et opérations des fichiers mémoire pour les sous-agents CLI. Définit les protocoles On Start, During Execution et On Completion, avec outils mémoire configurables (lecture/écriture/édition) et extension de suivi d’expériences. |
+| **`memory-protocol.md`** | Les notes d’une exécution : quels fichiers existent, qui les écrit et quand. Les outils mémoire (lecture/écriture/édition) sont configurables. |
 | **`event-spec.md`** | Comment enregistrer une décision de workflow avec `oma state emit`, et comment elle est vérifiée. |
 | **`execution-protocols/claude.md`** | Patterns d’exécution propres à Claude Code, injectés par `oma agent spawn` lorsque le fournisseur est claude. |
 | **`execution-protocols/antigravity.md`** | Patterns d’exécution de l’Antigravity CLI (`agy`). |

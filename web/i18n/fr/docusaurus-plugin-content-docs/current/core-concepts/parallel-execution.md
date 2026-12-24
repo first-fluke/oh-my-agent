@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|--------|-------------|
 | `agent-id` | Oui | Rôle de dispatch canonique : `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
 | `prompt` | Oui | Description de la tâche (chaîne entre guillemets ou chemin vers un fichier de prompt) |
-| `session-id` | Oui | Regroupe les agents qui travaillent sur une même fonctionnalité. Format : `session-YYYYMMDD-HHMMSS` ou toute chaîne unique. |
+| `session-id` | Oui | Regroupe les agents qui travaillent sur une même fonctionnalité. Format : `YYYYMMDD-HHmmss` ou toute chaîne unique. |
 | `options` | Non | Voir la table des options ci-dessous |
 
 ### Options
@@ -143,7 +143,7 @@ Dans [Orca](https://github.com/stablyai/orca), oma conserve le contenu d’une e
 
 Deux choses restent sur `oma agent spawn` dans Orca : les listes de travail `oma agent batch` et les agents sous `model_preset: free`, car le routage FreeLLMAPI n’existe que dans le chemin de spawn.
 
-L’agent lit la procédure des workers depuis `orca skills get orchestration` à l’exécution ; il suit donc la version d’Orca installée. La règle elle-même se trouve dans `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+L’agent lit la procédure des workers depuis `orca skills get orchestration` à l’exécution ; il suit donc la version d’Orca installée. La règle elle-même se trouve dans `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ Le mécanisme de lancement dépend de l’IDE ou du CLI :
 
 | Fournisseur | Lancement des agents | Gestion du résultat |
 |-------------|----------------------|---------------------|
-| **Claude Code** | Les tâches du même fournisseur utilisent l’outil Agent avec `.claude/agents/{name}.md` ; les tâches inter-fournisseurs utilisent `oma agent spawn`. | Retour synchrone |
+| **Claude Code** | Les tâches du même fournisseur utilisent l’outil Agent avec `.claude/agents/{name}.md` ; les tâches inter-fournisseurs utilisent `oma agent spawn`. | Une notification par agent |
 | **Codex CLI** | Les tâches du même fournisseur utilisent les agents personnalisés natifs de `.codex/agents/{name}.toml` ; les tâches inter-fournisseurs utilisent `oma agent spawn`. | Sortie JSON |
 | **Antigravity CLI/IDE** | `oma agent spawn` passe par le runtime `agy` ; les sous-agents natifs personnalisés ne sont pas nécessaires. | Reçu durable et lecture du fichier de résultat |
 | **Cursor** | Utilise l’intégration Cursor générée lorsqu’elle existe ; sinon `oma agent spawn`. | Lecture du fichier de résultat |
@@ -194,8 +194,8 @@ Affiche `{agent-id}:{status}`, par exemple `backend:running`.
 Les identifiants de session regroupent les agents qui travaillent sur une même fonctionnalité. Bonnes pratiques :
 
 - **Une session par fonctionnalité :** tous les agents qui travaillent sur « user authentication » partagent `session-auth-01`.
-- **Format :** utiliser des identifiants descriptifs : `session-auth-01`, `session-payment-v2`, `session-20260324-143000`.
-- **Génération automatique :** l’orchestrateur crée des identifiants au format `session-YYYYMMDD-HHMMSS`.
+- **Format :** utiliser des identifiants descriptifs : `session-auth-01`, `session-payment-v2`, `20260324-143000`.
+- **Génération automatique :** l’orchestrateur crée des identifiants au format `YYYYMMDD-HHmmss`.
 - **Réutilisation pour une itération :** conserver le même identifiant lors du relancement d’agents avec des corrections.
 
 Les identifiants de session déterminent :
@@ -234,9 +234,9 @@ Les identifiants de session déterminent :
 
 ### À éviter
 
-1. **Ne pas lancer des agents dans le même workspace.** Deux agents qui écrivent dans le même répertoire créent des conflits et peuvent écraser le travail de l’autre.
+1. **Ne pas laisser deux agents modifier les mêmes fichiers.** Ils écrasent le travail l’un de l’autre. Donnez à chaque agent ses propres fichiers, ou son propre worktree avec `--isolation worktree`.
 
-2. **Ne pas dépasser MAX_PARALLEL (3 par défaut).** Plus d’agents simultanés n’accélère pas toujours le résultat. Chaque agent consomme des ressources mémoire et CPU ; la valeur 3 convient à la plupart des systèmes.
+2. **Ne pas lancer plus de 3 agents en même temps.** Plus d’agents simultanés n’accélère pas toujours le résultat. Chaque agent consomme des ressources mémoire et CPU ; la valeur 3 convient à la plupart des systèmes.
 
 3. **Ne pas sauter l’étape de planification.** Lancer des agents sans plan produit des implémentations désalignées : le frontend et le backend peuvent viser des formes d’API différentes.
 

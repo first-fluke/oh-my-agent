@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Yes | Canonical dispatch role: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, or `explore` |
 | `prompt` | Yes | Task description (quoted string or path to a prompt file) |
-| `session-id` | Yes | Groups agents working on the same feature. Format: `session-YYYYMMDD-HHMMSS` or any unique string. |
+| `session-id` | Yes | Groups agents working on the same feature. Format: `YYYYMMDD-HHmmss` or any unique string. |
 | `options` | No | See options table below |
 
 ### Options
@@ -202,7 +202,7 @@ Inside [Orca](https://github.com/stablyai/orca), oma keeps the content of a run 
 
 Two things stay on `oma agent spawn` inside Orca: `oma agent batch` worklists, and agents under `model_preset: free`, because FreeLLMAPI routing exists only in the spawn path.
 
-The agent reads the worker procedure from `orca skills get orchestration` at run time, so it follows the installed Orca version. The rule itself is in `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+The agent reads the worker procedure from `orca skills get orchestration` at run time, so it follows the installed Orca version. The rule itself is in `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -212,7 +212,7 @@ The spawn mechanism varies by IDE/CLI:
 
 | Vendor | How Agents Are Spawned | Result Handling |
 |--------|----------------------|-----------------|
-| **Claude Code** | Same-vendor tasks use the Agent tool with `.claude/agents/{name}.md`; cross-vendor tasks fall back to `oma agent spawn`. | Synchronous return |
+| **Claude Code** | Same-vendor tasks use the Agent tool with `.claude/agents/{name}.md`; cross-vendor tasks fall back to `oma agent spawn`. | A notification for each agent |
 | **Codex CLI** | Same-vendor tasks use native custom agents from `.codex/agents/{name}.toml`; cross-vendor tasks fall back to `oma agent spawn`. | JSON output |
 | **Antigravity CLI/IDE** | `oma agent spawn` through the `agy` runtime; custom native subagents are not required | Durable receipt and result-file poll |
 | **Cursor** | Uses generated Cursor integration where available; otherwise `oma agent spawn` | Result file poll |
@@ -253,8 +253,8 @@ Prints `{agent-id}:{status}`, for example `backend:running`.
 Session IDs group agents working on the same feature. Best practices:
 
 - **One session per feature:** All agents working on "user authentication" share `session-auth-01`
-- **Format:** Use descriptive IDs: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Auto-generated:** The orchestrator generates IDs in `session-YYYYMMDD-HHMMSS` format
+- **Format:** Use descriptive IDs: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Auto-generated:** The orchestrator generates IDs in `YYYYMMDD-HHmmss` format
 - **Reusable for iteration:** Use the same session ID when re-spawning agents with refinements
 
 Session IDs determine:
@@ -293,9 +293,9 @@ Session IDs determine:
 
 ### Do not
 
-1. **Do not spawn agents in the same workspace.** Two agents writing to the same directory will create merge conflicts and overwrite each other's work.
+1. **Do not let two agents change the same files.** They overwrite each other's work. Give each agent its own files, or its own worktree with `--isolation worktree`.
 
-2. **Do not exceed MAX_PARALLEL (default 3).** More concurrent agents does not always mean faster results. Each agent needs memory and CPU resources. The default of 3 is tuned for most systems.
+2. **Do not run more than 3 agents at the same time.** More concurrent agents does not always mean faster results. Each agent needs memory and CPU resources. The default of 3 is tuned for most systems.
 
 3. **Do not skip the plan step.** Spawning agents without a plan leads to misaligned implementations, where the frontend builds against one API shape while the backend builds another.
 

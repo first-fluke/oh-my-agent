@@ -45,7 +45,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### OMA 会话 {#oma-session}
 
-OMA 会话是 OMA 以自己的会话 ID 跟踪的工作，与任何供应商对话无关。编排流程用该 ID 命名计划、任务板、进度和结果文件以及智能体运行记录；编排器生成的 ID 格式为 `session-YYYYMMDD-HHMMSS`。工作流状态用 OMA 会话 ID（`sid`）作为[事件日志](#event-log)的键，可用 `oma state list` 和 `oma state get <sid>` 查看。参见[会话 ID 策略](../guide/multi-agent-project.md#session-id-strategy)。
+OMA 会话是 OMA 以自己的会话 ID 跟踪的工作，与任何供应商对话无关。编排流程用该 ID 命名计划、任务板、进度和结果文件以及智能体运行记录；编排器生成的 ID 格式为 `YYYYMMDD-HHmmss`。工作流状态用 OMA 会话 ID（`sid`）作为[事件日志](#event-log)的键，可用 `oma state list` 和 `oma state get <sid>` 查看。参见[会话 ID 策略](../guide/multi-agent-project.md#session-id-strategy)。
 
 ### 供应商会话 ID {#vendor-session-id}
 

@@ -56,10 +56,16 @@ const ORCHESTRATE = ".agents/workflows/orchestrate.md";
 const RALPH = ".agents/workflows/ralph.md";
 const JUDGE = ".agents/workflows/ralph/resources/judge-protocol.md";
 const SCRIPT = ".agents/skills/oma-orchestration/scripts/parallel-run.sh";
+const SPAWN_SCRIPT = ".agents/skills/oma-orchestration/scripts/spawn-agent.sh";
+const VERIFY_SCRIPT = ".agents/skills/oma-orchestration/scripts/verify.sh";
 const TEMPLATE =
   ".agents/skills/oma-orchestration/templates/tasks-example.yaml";
 const SKILL = ".agents/skills/oma-coordination/SKILL.md";
 const DEBUG = ".agents/skills/oma-debug/resources";
+const VENDOR_DETECTION = ".agents/skills/_shared/core/vendor-detection.md";
+const COLLABORATION = ".agents/skills/_shared/core/collaboration-policy.md";
+const MEMORY_SCHEMA =
+  ".agents/skills/oma-orchestration/resources/memory-schema.md";
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
 const HWP = ".agents/skills/oma-hwp/resources";
@@ -107,6 +113,12 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [
       `${DEBUG}/debugging-checklist.md`,
       "# Debugging Checklist\n\nQuick list.\n",
+    ],
+    [VENDOR_DETECTION, "# Vendor Detection Protocol\n\nLegacy copy.\n"],
+    [COLLABORATION, "# Collaboration Policy\n\nLegacy copy.\n"],
+    [
+      MEMORY_SCHEMA,
+      "# MCP Memory Schema for Multi-Agent Orchestration\n\nLegacy copy.\n",
     ],
     [JUDGE, "# JUDGE Protocol: Independent Verifier\n\nLegacy copy.\n"],
     [
@@ -157,6 +169,26 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [
       SCRIPT,
       "#!/bin/bash\n# parallel-run.sh - Run multiple sub-agents in parallel\nset -e\n",
+    ],
+    [
+      SPAWN_SCRIPT,
+      '#!/bin/bash\n# spawn-agent.sh - Wrapper for oma agent spawn\n\nexec oma agent spawn "$@"\n',
+    ],
+    [
+      SPAWN_SCRIPT,
+      '#!/bin/bash\n# spawn-agent.sh - Wrapper for oh-my-ag agent:spawn\n\nexec oh-my-ag agent:spawn "$@"\n',
+    ],
+    [
+      SPAWN_SCRIPT,
+      "#!/bin/bash\n# spawn-agent.sh - Spawn a sub-agent using configured CLI vendor\n\nset -e\n",
+    ],
+    [
+      VERIFY_SCRIPT,
+      '#!/bin/bash\n# verify.sh - Wrapper for oma verify\n\nexec oma verify agent "$1"\n',
+    ],
+    [
+      VERIFY_SCRIPT,
+      '#!/bin/bash\n# verify.sh - Wrapper for oh-my-ag verify\n\nexec oh-my-ag verify "$1"\n',
     ],
     [TEMPLATE, TASKS],
     [COORDINATE_PATH, COORDINATE],
@@ -219,6 +251,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [SKILL, described("fixture", "team-coordination")],
     [`${DEBUG}/checklist.md`, "# Our release checklist\n"],
+    [COLLABORATION, "# How our team works together\n"],
     [JUDGE, "# Custom Project Rubric\n"],
     [`${OBSERVABILITY}/matrix.md`, "# Who watches which service\n"],
     [
@@ -227,6 +260,8 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [RALPH, described("Notes for the ralph service on-call rotation", "ralph")],
     [SCRIPT, "#!/bin/bash\n# Runs our integration suites side by side.\n"],
+    [SPAWN_SCRIPT, "#!/bin/bash\n# Starts our own agent fleet.\n"],
+    [VERIFY_SCRIPT, "#!/bin/bash\n# verify.sh - checks our release bundle\n"],
     [TEMPLATE, "# Our release tasks\ntasks:\n  - agent: qa\n"],
     [TEMPLATE, TASKS.replace("./backend", "./team-api")],
     [COORDINATE_PATH, `${COORDINATE}\nTeam-specific sign-off checklist.\n`],
@@ -269,14 +304,16 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     put(TEMPLATE, TASKS);
     const own = put(join(dirname(TEMPLATE), "my-task.md"), "mine\n");
     put(SCRIPT, "# parallel-run.sh - Wrapper for oma agent parallel\n");
+    put(SPAWN_SCRIPT, "# spawn-agent.sh - Wrapper for oma agent spawn\n");
+    put(VERIFY_SCRIPT, "# verify.sh - Wrapper for oma verify\n");
 
-    expect(migrateRemoveRetiredFiles.up(root)).toHaveLength(3);
+    expect(migrateRemoveRetiredFiles.up(root)).toHaveLength(5);
 
     expect(existsSync(join(root, ".agents/workflows/ralph"))).toBe(false);
+    // Only listed folders are pruned when empty.
     expect(existsSync(join(root, ".agents/workflows"))).toBe(true);
     expect(readFileSync(own, "utf-8")).toBe("mine\n");
-    // Only listed folders are pruned when empty.
-    expect(existsSync(dirname(join(root, SCRIPT)))).toBe(true);
+    expect(existsSync(dirname(join(root, SCRIPT)))).toBe(false);
   });
 });
 
@@ -305,14 +342,14 @@ describe("what replaced the retired files", () => {
         "utf-8",
       );
       expect(body).not.toContain("oma-coordination");
-      expect(body).toContain("_shared/core/collaboration-policy.md");
+      expect(body).toContain("_shared/core/dispatch.md");
     }
     expect(
       readFileSync(
-        join(repoRoot, ".agents/skills/_shared/core/collaboration-policy.md"),
+        join(repoRoot, ".agents/skills/_shared/core/dispatch.md"),
         "utf-8",
       ),
-    ).toContain("## Coordination rules");
+    ).toContain("## Working together");
   });
 
   it("ships the judge protocol under oma-mode only", () => {

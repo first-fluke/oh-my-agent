@@ -512,21 +512,13 @@ flowchart TD
 
 **使用すべき場合：** 並列で複数エージェントを必要とする複雑な機能、自動実行、フルスタック実装。
 
-**設定デフォルト：**
+**上限：** 同時に 3 エージェント、タスクごとに 3 回の試行、変更ごとに 2 ラウンドのレビューです。`.agents/skills/_shared/core/dispatch.md` に書かれています。モデル、ベンダー、予算はプロジェクト設定で決まります。
 
-| 設定 | デフォルト | 説明 |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | 同時サブエージェント最大数 |
-| MAX_RECOVERY_ATTEMPTS | 3 | タスクごとのリトライと探索仮説の合計（最初の試行を含む） |
-| POLL_INTERVAL | 上限付きバックオフ | 完了通知が利用できない場合だけのフォールバック（Claude Code のネイティブサブエージェントは同期的に結果を返す） |
-
-これらはワークフローのデフォルトです。モデル、ベンダー、並列度、予算の設定はプロジェクトの設定から解決されます。
-
-**ワークフローフェーズ：** Plan → References（タスクごとのリファレンスを選択）→ Setup（セッションとタスクボードの成果物）→ Execute（MAX_PARALLEL の範囲で準備できたタスクをディスパッチ）→ Monitor → Verify（レビューループ）→ Collect（申告と実行単位のレポート）。
+**流れ：** [`/work`](./workflows.md#work) のステップです。プラン → 開始 → 待機 → 確認 → マージ → レビュー → 修正 → レポート。
 
 **タスクのリファレンス：** 各タスクをインストール済みスキルのインテントシグネチャと照合し、コーディネーターが必要なリファレンスを選びます。確信を持って一致したスキルが 1 つあれば十分です。分類が不確かな場合、または依存関係が別のドメインを必要とする場合にだけ、セットを広げます。選択とその理由はコーディネーターのメモとしてタスクボードに記録され、ランチャーがそれを強制することはありません。
 
-**エージェント間レビューループ：** 図とループの上限は[オーケストレーションフロー](#orchestration-flow)を参照してください。
+**エージェント間レビューループ：** 確認の内容と上限は[オーケストレーションフロー](#orchestration-flow)を参照してください。
 
 **セッションの証拠：** 有用な場合に、重要な訂正と判定済みのレビュー指摘を、原因、影響、検証結果とあわせて記録します。ペナルティスコアは適用されず、スコアによる一時停止もありません。
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 マルチエージェントワークフロー（`/work`）を実行する場合：
 
 1. **PM エージェント**がリクエストを、数値の優先度ティア（`1` = 依存関係なし。小さいティアから先に実行）、依存関係、受入基準を持つタスクに分解する。有効な既存のプランがあれば再利用する
-2. **セッションを初期化：** セッション ID を生成し、タスクごとのリファレンスを選択して、設定済みメモリストアに `orchestrator-session-{sessionId}.md` と `task-board-{sessionId}.md` を作成する
-3. **ティア 1 のタスク**を並列で開始する（同時実行は MAX_PARALLEL まで）
-4. **進捗を監視：** オーケストレーターはホストの完了通知を優先する。完了通知のない `oma agent spawn` の実行では、1 つのコーディネーターが、変更のあった実行単位の `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` を上限付きバックオフでポーリングする。Claude Code のネイティブサブエージェントは同期的に結果を返す
+2. **セッションを初期化：** セッション ID を生成し、タスクごとのリファレンスを選択して、設定済みメモリストアに `session-work-{sessionId}.md` と `task-board-{sessionId}.md` を作成する
+3. **ティア 1 のタスク**を並列で開始する（同時実行は 3 まで）
+4. **待機**：コーディネーターはエージェントが終わったという通知を待つ。ホストが通知を送らない場合だけ、間隔を広げながら `oma agent status` で確認する
 5. **後続のティア**は、依存するタスクが完了したら開始する
-6. **レビューループ**を完了した各エージェントで実行する（下記参照）
+6. **確認、マージ、レビュー**：各結果を確認し、作業をマージし、マージした結果を一度レビューする（下記参照）
 7. **結果を収集：** 実行単位の結果ファイルと構造化された申告から集める
 8. **最終レポート：** セッションの要約、変更ファイル、残りの課題をまとめる
 
 ### エージェント間レビューループ
 
-出典：`.agents/skills/oma-orchestration/SKILL.md`（PHASE 4.5）。
+終わったタスクはまず確認します。プランの必須チェックを含むレシートを見て、次に `oma verify agent` でスコープ、シークレット、ロール固有の項目を確認します。これらは機械的な確認です。設計の品質と受入基準は、マージした結果に対する 1 回の QA レビューで判断します。エージェントは自分の成果を高く評価しがちだからです。CRITICAL と HIGH の指摘はコードの担当に戻り、MEDIUM の指摘はレポートに載ります。
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-セルフチェックは機械的なチェックだけです。エージェントは自分の出力を過大評価しがちなため、設計の質と受入基準は QA のクロスレビューで判断します。
-
-| カウンター | 上限 | 超過時 |
-|---------|-----|-------------|
-| セルフチェックと修正のサイクル | 3 | 結果にかかわらずクロスレビューへ進む |
-| クロスレビューでの差し戻し | 2 | レビュー履歴とともにユーザーに報告する |
-| ループの合計反復回数 | 5 | 復旧を止め、失敗したチェックを残して `partial` または `failed` を返す |
+上限は `.agents/skills/_shared/core/dispatch.md` に書かれています。試行はタスクごとに 3 回で、再試行と探索仮説も数えます。その次の試行は `oma agent begin` と `oma agent spawn` が拒否します。レビューは変更ごとに 2 ラウンドで、その後はユーザーに報告します。上限に達すると、結果と失敗したチェックを残し、`partial` または `failed` と報告します。手順の図は [`/work`](./workflows.md#work) にあります。
 
 ---
 
@@ -1012,10 +984,10 @@ flowchart TD
 
 | ファイル | オーナー | 目的 | その他 |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | オーケストレーター | セッション ID、状態、開始時刻、フェーズ追跡 | 読み取り専用 |
+| `session-{workflow}-{sessionId}.md` | オーケストレーター | セッション ID、状態、開始時刻、フェーズ追跡 | 読み取り専用 |
 | `task-board-{sessionId}.md` | オーケストレーター | タスク割り当て、優先度、状態更新 | 読み取り専用 |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | その実行 | ターンごとの進捗：実行内容、読み取り/変更ファイル、現在の状態 | オーケストレーターが読む |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | その実行 | 最終出力：状態（completed/failed）、要約、変更ファイル、受入基準チェックリスト | オーケストレーターが読む |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | その実行 | 変化があったときの記録：終わった部分、行き詰まり、別の方法 | オーケストレーターが読む |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | その実行 | 最終出力：状態（completed/failed）、要約、変更ファイル、受入基準チェックリスト | オーケストレーターが読む |
 | `session-metrics-{sessionId}.md` | オーケストレーター | 任意のセッションの証拠：重要な訂正、やり直し、裁定済みのレビュー指摘 | QA が読む |
 | `lessons-{sessionId}.md` | オーケストレーター | セッションで得た、証拠に裏付けられた学び | 全員が読む |
 | `experiment-ledger-{sessionId}.md` | オーケストレーター/QA | 実際の実験の証拠 | 全員が読む |

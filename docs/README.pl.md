@@ -205,7 +205,7 @@ Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który 
 |---|---|---|
 | Podać cel i pozwolić oma poprowadzić pracę | `/oma-mode` | Wybiera trasę, wykonuje ją bez pytania, której użyć, i kontynuuje, aż sędzia ze świeżym kontekstem zaliczy każde kryterium ukończenia; zatrzymuje się z raportem częściowym, gdy kryteria są zablokowane, albo po 5 iteracjach |
 | Tylko planu | `/plan` | Plik planu dla pracy obejmującej wiele obszarów albo bezpośrednia rekomendacja dla małej pracy |
-| Funkcja obejmująca kilka obszarów albo wykonanie istniejącego pliku `/plan` | `/work` | Ładuje istniejący `plan-*.json` albo tworzy go przez PM, uruchamia inżynierów równolegle poziom po poziomie, weryfikuje checki każdego zadania (do 3 prób) i prowadzi pętle przeglądu i poprawek QA (ustalenia CRITICAL i HIGH, do 5 cykli) |
+| Funkcja obejmująca kilka obszarów albo wykonanie istniejącego pliku `/plan` | `/work` | Ładuje istniejący `plan-*.json` albo tworzy go przez PM, uruchamia inżynierów równolegle poziom po poziomie, weryfikuje checki każdego zadania (do 3 prób) i prowadzi pętle przeglądu i poprawek QA (ustalenia CRITICAL i HIGH, do 2 rund przeglądu) |
 | Tej samej budowy z przeglądem na każdym etapie | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i 12 przeglądów; każdy przegląd odbywa się w świeżej sesji recenzenta |
 | Zespołu działającego według harmonogramu | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Jeden log Markdown na przebieg w `~/.oma/schedule/runs/<id>/` |
 

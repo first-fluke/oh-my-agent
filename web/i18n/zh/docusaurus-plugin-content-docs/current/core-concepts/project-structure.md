@@ -29,7 +29,7 @@ your-project/
 │   │   │   │   ├── clarification-protocol.md
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
-│   │   │   │   ├── vendor-detection.md
+│   │   │   │   ├── dispatch.md
 │   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
@@ -167,11 +167,7 @@ your-project/
 │   │   ├── oma-orchestration/
 │   │   │   ├── SKILL.md
 │   │   │   ├── resources/
-│   │   │   │   ├── subagent-prompt-template.md
-│   │   │   │   └── memory-schema.md
-│   │   │   ├── scripts/
-│   │   │   │   ├── spawn-agent.sh
-│   │   │   │   └── verify.sh
+│   │   │   │   └── subagent-prompt-template.md
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
 │   │   │
@@ -199,7 +195,7 @@ your-project/
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
-│   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
+│   │   ├── db-engineer.md / debug-investigator.md / design-reviewer.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
 │   │   ├── qa-reviewer.md / refactor-engineer.md
 │   │   ├── research-explorer.md / tf-infra-engineer.md
@@ -211,15 +207,13 @@ your-project/
 │   │   ├── ultrawork-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
-│   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
-│   │       ├── result-{agentId}-{taskId}-{runId}-{sessionId}.md   ← Run-scoped final outputs
 │   │       ├── session-metrics.md         ← Session evidence and experiment results
 │   │       ├── experiment-ledger-{sessionId}.md ← Experiment tracking (conditional)
 │   │       ├── lessons-{sessionId}.md     ← Lessons from actual experiments (conditional)
-│   │       ├── session-work.md            ← Work workflow session state
-│   │       ├── session-ultrawork.md       ← Ultrawork workflow session state
+│   │       ├── session-work-{sessionId}.md ← Work workflow session state
+│   │       ├── session-ultrawork-{sessionId}.md ← Ultrawork workflow session state
 │   │       ├── session-oma-mode-{sessionId}.md ← oma-mode session state
 │   │       ├── session-cost-{sessionId}.md ← Per-session spawn cost telemetry
 │   │       └── archive/
@@ -430,15 +424,14 @@ echo '{"cwd":"/path/to/project"}' \
 
 | 文件 | 所有者 | 用途 |
 |------|-------|------|
-| `orchestrator-session-{sessionId}.md` | 编排器 | 会话元数据：ID、状态、开始时间和当前阶段 |
 | `task-board-{sessionId}.md` | 编排器 | 任务分配：智能体、任务、优先级、状态和依赖关系 |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 按轮次记录的进度：执行的操作、读取或修改的文件以及当前状态 |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 最终输出：完成状态、摘要、变更文件和验收标准 |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 有变化时写一条：完成的部分、遇到的阻碍、改用的方法 |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 最终输出：完成状态、摘要、变更文件和验收标准 |
 | `session-metrics.md` | 编排器 | 实质性纠正和实验证据 |
 | `experiment-ledger-{sessionId}.md` | 编排器/QA | 实际实验的证据行 |
 | `lessons-{sessionId}.md` | 编排器 | 有实验证据支撑的经验教训（条件性） |
-| `session-work.md` | work 工作流 | work 专用会话状态 |
-| `session-ultrawork.md` | ultrawork 工作流 | ultrawork 专用阶段跟踪 |
+| `session-work-{sessionId}.md` | work 工作流 | work 专用会话状态 |
+| `session-ultrawork-{sessionId}.md` | ultrawork 工作流 | ultrawork 专用阶段跟踪 |
 | `session-oma-mode-{sessionId}.md` | oma-mode 工作流 | 单次运行的标准、迭代记录和 judge 结果 |
 | `session-cost-{sessionId}.md` | 系统 | 每个会话的启动成本遥测 |
 | `archive/metrics-{date}.md` | 系统 | 归档的会话指标（保留 30 天） |

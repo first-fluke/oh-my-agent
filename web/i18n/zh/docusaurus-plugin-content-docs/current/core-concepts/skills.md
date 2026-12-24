@@ -168,7 +168,7 @@ flowchart TD
 | **`test-approach.md`** | PM 计划中每个任务的 `test_approach`，以及 `tdd` 任务的 `TDD_EVIDENCE` 块。 | 计划设置了 `test_approach` 的任务 |
 | **`difficulty-guide.md`** | 根据依赖关系和验证需求，选择规划深度和交付物。 | 任务分解需要难度估计时 |
 | **`quality-principles.md`** | 范围、可维护性、证据，以及与任务相称的验证指导。 | 以质量为重点的工作流（ultrawork）开始时 |
-| **`vendor-detection.md`** | 根据配置解析每个智能体的目标供应商，并选择原生调度或 `oma agent spawn`。 | 调度细节尚未确定时 |
+| **`dispatch.md`** | 如何启动智能体、交给它们什么、工作最多重复几次，以及如何合并。 | 启动第一个智能体之前 |
 | **`session-metrics.md`** | 可选的会话证据，不含对话或评估器罚分。 | 被要求的复盘或实质性纠正 |
 | **`common-checklist.md`** | 适用的跨领域检查；没有全局行数限制，也没有一刀切的异常捕获要求。 | 跨领域审查（相关时） |
 | **`runtime-errors.md`** | 提供商配额用尽、工作流文件无法读写以及反复失败时的处理方法。 | 发生上述错误之后 |
@@ -183,7 +183,7 @@ flowchart TD
 | 资源 | 用途 |
 |------|------|
 | **`result-contract.md`** | 智能体结果的运行标识、声明路径和完成契约。注入每个 `oma agent spawn` 提示；原生智能体通过 `oma agent begin`、`oma agent verify` 和 `oma agent finish` 遵循它。 |
-| **`memory-protocol.md`** | CLI 子智能体的记忆文件格式和操作。定义使用可配置记忆工具（read/write/edit）的 On Start、During Execution 和 On Completion 协议，并包含实验追踪扩展。 |
+| **`memory-protocol.md`** | 一次运行的记录：有哪些文件、由谁写、何时写。记忆工具（read/write/edit）可以配置。 |
 | **`event-spec.md`** | 如何用 `oma state emit` 记录工作流决策，以及如何验证。 |
 | **`execution-protocols/claude.md`** | Claude Code 专用执行模式。供应商为 claude 时由 `oma agent spawn` 注入。 |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）执行模式。 |

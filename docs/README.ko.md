@@ -212,7 +212,7 @@ oma install --preset marketing --yes
 |---|---|---|
 | 목표만 말하고 진행은 oma에 맡기기 | `/oma-mode` | 경로를 고른 뒤 어느 것을 쓸지 묻지 않고 실행하고, 새 컨텍스트의 judge가 모든 완료 기준을 통과로 판정할 때까지 계속 진행. 기준이 막히거나 5회 iteration이 지나면 부분 보고서를 내고 멈춤 |
 | 계획만 | `/plan` | 여러 영역에 걸친 작업이면 계획 파일, 작은 작업이면 바로 권고안 |
-| 여러 영역에 걸친 기능, 또는 이미 있는 `/plan` 파일 실행 | `/work` | 기존 `plan-*.json`을 불러오거나 PM이 새로 쓰고, 엔지니어가 티어별로 병렬 구축한 뒤 태스크마다 체크를 확인(최대 3번 시도)하고 QA 리뷰와 수정 루프를 실행(CRITICAL과 HIGH 발견 사항, 최대 5사이클) |
+| 여러 영역에 걸친 기능, 또는 이미 있는 `/plan` 파일 실행 | `/work` | 기존 `plan-*.json`을 불러오거나 PM이 새로 쓰고, 엔지니어가 티어별로 병렬 구축한 뒤 태스크마다 체크를 확인(최대 3번 시도)하고 QA 리뷰와 수정 루프를 실행(CRITICAL과 HIGH 발견 사항, 리뷰는 최대 2라운드) |
 | 같은 구축에 단계마다 리뷰를 더한 것 | `/ultrawork` | 게이트가 있는 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP)와 리뷰 12회. 모든 리뷰는 새 리뷰어 세션에서 실행 |
 | 정해진 주기로 일하는 팀 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 실행마다 `~/.oma/schedule/runs/<id>/`에 Markdown 로그 하나 |
 

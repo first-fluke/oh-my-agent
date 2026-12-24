@@ -168,7 +168,7 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`test-approach.md`** | `test_approach` dla każdego zadania z planu PM oraz blok `TDD_EVIDENCE` dla zadań `tdd`. | Zadania, których plan ustawia `test_approach` |
 | **`difficulty-guide.md`** | Dobiera głębokość planowania i rezultaty na podstawie zależności i potrzeb weryfikacji. | Gdy dekompozycja wymaga oszacowania trudności |
 | **`quality-principles.md`** | Wskazówki dotyczące zakresu, łatwości utrzymania, dowodów i proporcjonalnej weryfikacji. | Na początku workflowów skupionych na jakości (ultrawork) |
-| **`vendor-detection.md`** | Ustala docelowego dostawcę każdego agenta na podstawie konfiguracji i wybiera natywny dispatch albo `oma agent spawn`. | Gdy szczegóły dispatchu nie są rozstrzygnięte |
+| **`dispatch.md`** | Jak uruchamia się agentów, co dostają, ile razy powtarza się pracę i jak się ją scala. | Zanim wystartuje pierwszy agent |
 | **`session-metrics.md`** | Opcjonalne dowody sesji, bez punktacji karnej rozmowy ani ewaluatora. | Zlecona retrospektywa lub istotna korekta |
 | **`common-checklist.md`** | Stosowne kontrole międzydomenowe; bez globalnych limitów liczby wierszy ani ogólnego wymogu catch. | Przegląd międzydomenowy, gdy jest to istotne |
 | **`runtime-errors.md`** | Co zrobić po wyczerpaniu limitu dostawcy, gdy plików workflow nie da się odczytać lub zapisać, oraz po powtarzających się niepowodzeniach. | Po jednym z tych błędów |
@@ -183,7 +183,7 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | Zasób | Przeznaczenie |
 |----------|---------|
 | **`result-contract.md`** | Tożsamość uruchomienia, ścieżka zgłoszenia i kontrakt ukończenia dla wyników agentów. Wstrzykiwany do każdego promptu `oma agent spawn`; natywni agenci stosują go przez `oma agent begin`, `oma agent verify` i `oma agent finish`. |
-| **`memory-protocol.md`** | Format i operacje plików pamięci dla subagentów CLI. Definiuje protokoły On Start, During Execution i On Completion z konfigurowalnymi narzędziami pamięci (read/write/edit). Obejmuje rozszerzenie śledzenia eksperymentów. |
+| **`memory-protocol.md`** | Notatki z uruchomienia: jakie są pliki, kto je zapisuje i kiedy. Narzędzia pamięci (read/write/edit) są konfigurowalne. |
 | **`event-spec.md`** | Jak zapisać decyzję workflowu przez `oma state emit` i jak jest ona weryfikowana. |
 | **`execution-protocols/claude.md`** | Wzorce wykonywania właściwe dla Claude Code. Wstrzykiwane przez `oma agent spawn`, gdy dostawcą jest claude. |
 | **`execution-protocols/antigravity.md`** | Wzorce wykonywania CLI Antigravity (`agy`). |

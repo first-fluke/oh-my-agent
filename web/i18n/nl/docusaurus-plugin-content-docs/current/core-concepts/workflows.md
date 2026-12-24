@@ -99,34 +99,31 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 Het losse woord "work" is geen trigger — het is gewone woordenschat ("Does this work on Windows?"). Ook "step by step" en de vertalingen daarvan starten deze workflow niet.
 
 **Stappen:**
-1. **Stap 0, Preparation:** Lees de context-loading-gids, het memory protocol en het samenwerkingsbeleid. Detecteer de vendor en of de sessie binnen Orca draait. Hergebruik de sessie-ID van de aanroeper of genereer er een (`YYYYMMDD-HHmmss`).
-2. **Stap 1, Load/Create Plan:** Controleer `.agents/results/plan-{sessionId}.json` en daarna het meest recente `plan-*.json`. Is er geen plan — of is het plan niet uitvoeringsklaar (taak mist agent, prioriteitstier, afhankelijkheden of acceptatiecriteria) — delegeer dan inline naar `/plan` om er één te maken met dezelfde sessie-ID. Presenteer het plan, hergebruik bestaande autorisatie en vraag alleen vóór delegatie naar een materiële ontbrekende beslissing of nieuwe autorisatie.
-3. **Stap 2, Initialize Session:** Laad `oma-config.yaml` en bepaal voor elke agent de vendor en het model. Selecteer per taak de benodigde skillreferenties door de taak te vergelijken met de intent-signaturen van de geïnstalleerde skills; één skill die met vertrouwen matcht is genoeg. Leg de taken vast in `task-board-{sessionId}.md`, of als Orca Tasks met afhankelijkheden binnen een Orca-sessie.
-4. **Stap 3, Spawn Agents:** Dispatch per prioriteitsniveau (niveau 1 eerst) agents volgens de Dispatch Rule: een Orca-worker binnen een Orca-sessie; anders een native subagent wanneer de huidige runtime en de doelvendor overeenkomen; anders `oma agent spawn`. Elke agent krijgt zijn taak, de API-contracten en zijn geselecteerde referenties met hun laadvoorwaarden.
-5. **Stap 4, Monitor:** Binnen Orca beëindigt de coördinator zijn beurt en wekt Orca hem wanneer een worker rapporteert of een vraag stelt. Elders geeft hij de voorkeur aan voltooiingsmeldingen van de host en pollt hij anders `oma agent status` en gewijzigde rungebonden `progress-*`-bestanden met begrensde backoff.
-6. **Stap 5, Verify:** Draai per voltooide agent eerst een mechanische self-check (lint, typecheck, tests, diff-scope; maximaal 3 cycli), daarna `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug en pm; andere agenttypes registreren `SKIP`) en vervolgens een QA-cross-review. Faalt de verificatie, dan spawn je opnieuw met foutcontext. Herhaalde mislukkingen kunnen alternatieve hypotheses rechtvaardigen, maar de oorspronkelijke poging, elke retry en elke hypothese putten uit hetzelfde gezamenlijke herstelbudget (`max_attempts`, standaard 3 inclusief de oorspronkelijke poging). Bewaar onopgeloste evidence als het budget een vergelijkingsronde niet kan dekken.
-7. **Stap 6, Iterate:** Leg voor CRITICAL- en HIGH-bevindingen per bevinding een herstelkeuze vast en stuur de fix naar de eigenaar, voor maximaal 5 fixcycli. `session.quota_cap` beëindigt de lus alleen voor `oma agent spawn`-runs voortijdig; Orca-workers worden niet meegeteld. Als reactieve fixes mislukken en er budget over is, draai dan een ronde van de Exploration Loop.
-8. **Stap 7, Final Report:** Verifieer optioneel de documentatie (`docs.auto_verify`) en presenteer daarna de sessiesamenvatting met voltooide, gedeeltelijke en mislukte taken.
+1. **Stap 0, Is er een team nodig?** Kan één agent de wijziging afmaken en is er niet om een team gevraagd, dan doet de verantwoordelijke skill of rol het. Er komen geen sessie, plan of notities.
+2. **Stap 1, Plan:** Hergebruik de sessie-ID van de aanroeper of genereer er een (`YYYYMMDD-HHmmss`). Neem `.agents/results/plan-{sessionId}.json`, en een ander plan alleen als het is genoemd of als het doel gelijk is aan dat van dit verzoek. Maak er anders een via `/plan`. Elke taak heeft een agent, een prioriteitstier, afhankelijkheden en acceptatiecriteria nodig. Het plan wordt getoond; alleen ontbrekende beslissingen of rechten worden gevraagd.
+3. **Stap 2, Starten:** Kies de skillverwijzingen van elke taak, leg de taken vast in `task-board-{sessionId}.md` of als Orca Tasks, en start elke taak waarvan de afhankelijkheden klaar zijn: als Orca-worker binnen Orca, als native subagent wanneer deze sessie er een voor de CLI van de rol kan starten, en anders met `oma agent spawn`.
+4. **Stap 3, Wachten:** Wacht op de melding dat een agent klaar is. Alleen als de host er geen stuurt, vraag `oma agent status` op met steeds langere tussenpozen.
+5. **Stap 4, Controleren:** Voor elke voltooide taak: de receipt met de verplichte controles van het plan, `oma verify agent` voor scope, geheimen en rolspecifieke controles, en de API-contracten die de taak deelt.
+6. **Stap 5, Samenvoegen:** Werk uit aparte worktrees wordt samengevoegd in de volgorde van de afhankelijkheden en één keer als geheel gecontroleerd. De volgende tier start vanaf die commit.
+7. **Stap 6, Review:** Eén QA-agent beoordeelt het samengevoegde resultaat op beveiliging (OWASP), prestaties, toegankelijkheid en codekwaliteit. `WARNING` betekent alleen MEDIUM-bevindingen en geldt als geslaagd; de bevindingen komen in het rapport.
+8. **Stap 7, Herstellen:** Leg voor elke CRITICAL- en HIGH-bevinding een beslissing vast en stuur de reparatie naar de eigenaar van de code. Een taak krijgt in totaal 3 pogingen (of `max_attempts`) en een wijziging 2 reviewrondes. `session.quota_cap` telt alleen runs van `oma agent spawn`, geen Orca-workers.
+9. **Stap 8, Rapport:** Werk de tracker in `docs/plans/work/` bij, controleer eventueel de documentatie (`docs.auto_verify`) en vermeld wat voltooid, gedeeltelijk en mislukt is.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **Binnen Orca:** wanneer de sessie in [Orca](https://github.com/stablyai/orca) draait (de omgeving bevat `ORCA_CLI_COMMAND` of `ORCA_TERMINAL_HANDLE`), is elke agent een Orca-worker die wordt gestart met `orca orchestration worker-start --agent <vendor>`, op elke vendor die Orca heeft geïnstalleerd. Elke worker legt zijn eigen `oma agent begin`/`verify`/`finish`-bon vast, en QA-workers zijn via instructie alleen-lezen. Zie [Parallelle uitvoering](./parallel-execution.md#inside-orca).
@@ -269,7 +266,7 @@ flowchart TD
 
 **Scope:** De scope komt uit het verzoek: specifieke bestanden, een featurebranch, een PR of het hele project. Een PR of branch wordt gedifft tegen de basisbranch. Zonder opgegeven scope reviewt de workflow de huidige ongecommitte wijzigingen en branchwijzigingen en vermeldt hij die aanname; hij vraagt alleen wanneer er niets is om de scope uit af te leiden.
 
-**Optionele fix-verificatielus** (met `--fix`): na het QA-rapport domeinagenten spawnen om CRITICAL/HIGH-issues te herstellen, QA opnieuw draaien en dit maximaal 3 keer herhalen.
+**Optionele fix-verificatielus** (met `--fix`): na het QA-rapport domeinagenten spawnen om CRITICAL/HIGH-issues te herstellen, QA opnieuw draaien, in maximaal 2 reviewrondes.
 
 **Delegatie:** Bij grote scopes delegeert de workflow stap 2-7 aan een gespawnde QA-subagent.
 
@@ -537,7 +534,7 @@ Persistente workflows (oma-mode, ultrawork, work) maken statusbestanden in `.age
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd, laatste activiteit en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork.md`, niet hier.
+`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd, laatste activiteit en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork-{sessionId}.md`, niet hier.
 
 ### Reinforcement
 

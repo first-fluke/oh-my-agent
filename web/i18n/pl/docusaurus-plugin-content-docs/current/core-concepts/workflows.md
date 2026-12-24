@@ -99,34 +99,31 @@ Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash comman
 Samo słowo „work” nie jest wyzwalaczem — to zwykłe słownictwo („Does this work on Windows?”). „step by step” i jego tłumaczenia również nie uruchamiają tego workflowu.
 
 **Kroki:**
-1. **Krok 0, przygotowanie:** Odczytaj przewodnik ładowania kontekstu, protokół pamięci i politykę współpracy. Wykryj dostawcę oraz to, czy sesja działa w Orca. Użyj ponownie identyfikatora sesji wywołującego albo wygeneruj nowy (`YYYYMMDD-HHmmss`).
-2. **Krok 1, załaduj/utwórz plan:** Sprawdź `.agents/results/plan-{sessionId}.json`, a następnie najnowszy `plan-*.json`. Jeśli nie ma planu — albo plan nie jest gotowy do wykonania (zadaniu brakuje agenta, poziomu priorytetu, zależności lub kryteriów akceptacji) — deleguj inline do `/plan`, aby utworzyć plan z tym samym ID sesji. Przedstaw plan i ponownie użyj istniejącej autoryzacji; przed delegowaniem pytaj tylko o istotną brakującą decyzję albo nową autoryzację.
-3. **Krok 2, inicjalizacja sesji:** Wczytaj `oma-config.yaml` i ustal dostawcę oraz model każdego agenta. Dla każdego zadania wybierz potrzebne referencje umiejętności, dopasowując zadanie do sygnatur intencji zainstalowanych umiejętności; wystarczy jedna pewnie dopasowana umiejętność. Zapisz zadania w `task-board-{sessionId}.md` albo, w sesji Orca, jako zadania Orca z zależnościami.
-4. **Krok 3, uruchomienie agentów:** Dla każdego poziomu priorytetu (najpierw poziom 1) dispatchuj agentów zgodnie z Dispatch Rule: worker Orca w sesji Orca; w przeciwnym razie natywny subagent, gdy bieżący runtime i docelowy dostawca się zgadzają; w pozostałych przypadkach `oma agent spawn`. Każdy agent otrzymuje swoje zadanie, kontrakty API oraz wybrane referencje wraz z warunkami ich ładowania.
-5. **Krok 4, monitorowanie:** W Orca koordynator kończy turę, a Orca budzi go, gdy worker złoży raport albo zada pytanie. Poza nią preferuje powiadomienia hosta o ukończeniu, a gdy ich brak, odpytuje `oma agent status` i zmienione pliki `progress-*` danego przebiegu z ograniczonym backoffem.
-6. **Krok 5, weryfikuj:** Dla każdego ukończonego agenta uruchom mechaniczną samokontrolę (lint, typecheck, testy, zakres diffu; do 3 cykli), następnie `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug i pm; pozostałe typy agentów zapisują `SKIP`), a potem krzyżowy przegląd QA. Po niepowodzeniu weryfikacji uruchom ponownie z kontekstem błędu. Powtarzające się niepowodzenia mogą uzasadniać alternatywne hipotezy, ale pierwotna próba, każde ponowienie i każda hipoteza zużywają ten sam łączny budżet odzyskiwania (`max_attempts`, domyślnie 3 łącznie z pierwotną próbą). Jeśli budżet nie wystarcza na rundę porównawczą, zachowaj nierozwiązane dowody.
-7. **Krok 6, iteracja:** Dla ustaleń CRITICAL i HIGH zapisz decyzję naprawczą dla każdego ustalenia i wyślij poprawkę do jej właściciela, przez maksymalnie 5 cykli poprawek. `session.quota_cap` kończy pętlę wcześniej tylko dla uruchomień `oma agent spawn`; nie liczy workerów Orca. Jeśli reaktywne poprawki zawodzą, a budżet jeszcze jest, uruchom rundę Exploration Loop.
-8. **Krok 7, raport końcowy:** Opcjonalnie zweryfikuj dokumentację (`docs.auto_verify`), a następnie przedstaw podsumowanie sesji z zadaniami ukończonymi, częściowymi i nieudanymi.
+1. **Krok 0, czy potrzebny jest zespół?** Gdy jeden agent może dokończyć zmianę, a nikt nie prosił o zespół, robi to właściwa umiejętność lub rola. Nie powstaje sesja, plan ani notatki.
+2. **Krok 1, plan:** Użyj identyfikatora sesji wywołującego albo wygeneruj nowy (`YYYYMMDD-HHmmss`). Weź `.agents/results/plan-{sessionId}.json`, a inny plan tylko wtedy, gdy został wskazany lub jego cel jest celem tego zlecenia. W przeciwnym razie utwórz plan przez `/plan`. Każde zadanie potrzebuje agenta, poziomu priorytetu, zależności i kryteriów akceptacji. Plan jest pokazywany; pytania dotyczą tylko brakujących decyzji lub uprawnień.
+3. **Krok 2, start:** Wybierz referencje umiejętności dla każdego zadania, zapisz zadania w `task-board-{sessionId}.md` lub jako Orca Tasks i uruchom każde zadanie, którego zależności są ukończone: wewnątrz Orca jako workera Orca, jako natywnego subagenta, gdy ta sesja może go uruchomić dla CLI danej roli, a w pozostałych przypadkach przez `oma agent spawn`.
+4. **Krok 3, oczekiwanie:** Czekaj na wiadomość, że agent skończył. Tylko gdy host jej nie wysyła, odpytuj `oma agent status` w coraz dłuższych odstępach.
+5. **Krok 4, sprawdzenie:** Dla każdego ukończonego zadania: jego potwierdzenie z wymaganymi sprawdzeniami planu, `oma verify agent` dla zakresu, sekretów i sprawdzeń roli oraz wspólne kontrakty API.
+6. **Krok 5, scalanie:** Praca z osobnych worktree jest scalana w kolejności zależności i raz sprawdzana jako całość. Następny poziom startuje z tego commita.
+7. **Krok 6, przegląd:** Jeden agent QA ocenia scalony wynik pod kątem bezpieczeństwa (OWASP), wydajności, dostępności i jakości kodu. `WARNING` oznacza wyłącznie ustalenia MEDIUM i liczy się jako zaliczone; ustalenia trafiają do raportu.
+8. **Krok 7, naprawa:** Zapisz decyzję dla każdego ustalenia CRITICAL i HIGH i przekaż poprawkę właścicielowi kodu. Zadanie ma łącznie 3 próby (albo `max_attempts`), a zmiana 2 rundy przeglądu. `session.quota_cap` liczy tylko uruchomienia `oma agent spawn`, bez workerów Orca.
+9. **Krok 8, raport:** Zaktualizuj tracker w `docs/plans/work/`, opcjonalnie zweryfikuj dokumentację (`docs.auto_verify`) i wypisz, co jest ukończone, częściowe i nieudane.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **W Orca:** gdy sesja działa w [Orca](https://github.com/stablyai/orca) (środowisko zawiera `ORCA_CLI_COMMAND` albo `ORCA_TERMINAL_HANDLE`), każdy agent jest workerem Orca uruchamianym przez `orca orchestration worker-start --agent <vendor>`, na dowolnym dostawcy zainstalowanym w Orca. Każdy worker zapisuje własne potwierdzenie `oma agent begin`/`verify`/`finish`, a workery QA są tylko do odczytu na mocy instrukcji. Zobacz [Wykonanie równoległe](./parallel-execution.md#inside-orca).
@@ -269,7 +266,7 @@ flowchart TD
 
 **Zakres:** Zakres wynika z żądania: konkretne pliki, branch funkcji, PR albo cały projekt. PR lub branch jest porównywany diffem z branchem bazowym. Gdy zakres nie został podany, workflow przegląda bieżące niezacommitowane zmiany i zmiany na branchu oraz podaje to założenie; pyta tylko wtedy, gdy nie ma z czego wyprowadzić zakresu.
 
-**Opcjonalna pętla poprawka–weryfikacja** (z `--fix`): po raporcie QA uruchom agentów domenowych, aby poprawili problemy CRITICAL/HIGH, ponownie uruchom QA i powtórz maksymalnie 3 razy.
+**Opcjonalna pętla poprawka–weryfikacja** (z `--fix`): po raporcie QA uruchom agentów domenowych, aby poprawili problemy CRITICAL/HIGH, ponownie uruchom QA, maksymalnie w 2 rundach przeglądu.
 
 **Delegowanie:** Przy dużym zakresie deleguje kroki 2–7 uruchomionemu subagentowi QA.
 
@@ -537,7 +534,7 @@ Workflowy trwałe (oma-mode, ultrawork, work) tworzą pliki stanu w `.agents/sta
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji, ostatnią aktywność i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork.md`, a nie tutaj.
+`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji, ostatnią aktywność i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork-{sessionId}.md`, a nie tutaj.
 
 ### Wzmocnienie {#reinforcement}
 

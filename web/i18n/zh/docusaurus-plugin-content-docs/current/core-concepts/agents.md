@@ -512,21 +512,13 @@ flowchart TD
 
 **何时使用：** 需要多个智能体并行处理的复杂功能、自动化执行、全栈实现。
 
-**配置默认值：**
+**上限：** 同时 3 个智能体，每个任务 3 次尝试，每项变更 2 轮审查。这些上限写在 `.agents/skills/_shared/core/dispatch.md` 中。模型、供应商和预算来自项目配置。
 
-| 设置 | 默认值 | 说明 |
-|------|-------|------|
-| MAX_PARALLEL | 3 | 最大并发子智能体数 |
-| MAX_RECOVERY_ATTEMPTS | 3 | 每个任务的重试和探索假设总数，包括原始尝试 |
-| POLL_INTERVAL | 有界退避 | 仅在没有完成通知时作为回退（Claude Code 原生子智能体同步返回） |
-
-这些是工作流默认值；模型、供应商、并行度和预算设置从项目配置中解析。
-
-**工作流阶段：** 规划 → 参考资料（为每个任务选择参考资料）→ 设置（会话和任务看板产物）→ 执行（在 MAX_PARALLEL 范围内调度就绪任务）→ 监控 → 验证（审查循环）→ 收集（声明和运行范围的报告）。
+**流程：** 按 [`/work`](./workflows.md#work) 的步骤进行：计划 → 启动 → 等待 → 检查 → 合并 → 审查 → 修复 → 报告。
 
 **任务参考资料：** 每个任务都会与已安装技能的意图签名进行匹配，由协调者选出它需要的参考资料。有一个可信匹配的技能就足够；只有分类不确定或某个依赖需要另一个领域时，这个集合才会扩大。选择结果及其原因作为协调者备注记录在任务看板中；启动器不会强制执行它们。
 
-**智能体间审查循环：** 图示和循环上限参见[编排流程](#orchestration-flow)。
+**智能体间审查循环：** 检查内容和上限参见[编排流程](#orchestration-flow)。
 
 **会话证据：** 有帮助时，记录实质性纠正和已裁定的审查发现，并附上原因、影响和验证情况。没有惩罚评分，也没有由评分触发的暂停。
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 运行多智能体工作流（`/work`）时：
 
 1. **PM 智能体**将请求分解为带数字优先级层级（`1` = 无依赖；层级越低越先运行）、依赖关系和验收标准的任务。有效的现有计划会被复用
-2. **初始化会话**：生成会话 ID，为每个任务选择参考资料，并在配置的记忆存储中创建 `orchestrator-session-{sessionId}.md` 和 `task-board-{sessionId}.md`
-3. **第 1 层任务**并行启动（最多 MAX_PARALLEL 个并发智能体）
-4. **监控进度**：编排器优先使用宿主的完成通知；对于没有完成通知的 `oma agent spawn` 运行，由一个协调者以有界退避轮询发生变化的运行范围 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件。Claude Code 原生子智能体同步返回
+2. **初始化会话**：生成会话 ID，为每个任务选择参考资料，并在配置的记忆存储中创建 `session-work-{sessionId}.md` 和 `task-board-{sessionId}.md`
+3. **第 1 层任务**并行启动（最多 3 个并发智能体）
+4. **等待**：协调者等待智能体完成的消息。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`
 5. **后续层级**在其依赖完成后启动
-6. **审查循环**对每个完成的智能体运行（见下文）
+6. **检查、合并、审查**：逐个检查结果，合并工作，并对合并后的结果审查一次（见下文）
 7. **收集结果**：来自运行范围的结果文件和结构化声明
 8. **最终报告**：会话摘要、变更文件、剩余问题
 
 ### 智能体间审查循环 {#agent-to-agent-review-loop}
 
-来源：`.agents/skills/oma-orchestration/SKILL.md`（PHASE 4.5）。
+每个完成的任务先接受检查：查看带有计划必需检查的回执，再用 `oma verify agent` 检查范围、密钥和角色相关项。这些检查是机械性的。设计质量和验收标准由一次针对合并结果的 QA 审查来判断，因为智能体往往会高估自己的输出。CRITICAL 和 HIGH 发现退回给代码的负责方，MEDIUM 发现写入报告。
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-自检仅限机械检查。设计质量和验收标准在 QA 交叉审查中判断，因为智能体往往高估自己的产出。
-
-| 计数器 | 上限 | 超出时 |
-|--------|-----|-------|
-| 自检与修复循环 | 3 | 无论如何都升级到交叉审查 |
-| 交叉审查拒绝 | 2 | 连同审查历史报告给用户 |
-| 循环总迭代次数 | 5 | 停止恢复；保留失败的检查，并返回 `partial` 或 `failed` |
+上限写在 `.agents/skills/_shared/core/dispatch.md` 中。每个任务有 3 次尝试，重试和探索假设也计算在内，再下一次会被 `oma agent begin` 和 `oma agent spawn` 拒绝。每项变更有 2 轮审查，之后由该运行向你报告。达到上限时，它保留结果和失败的检查，并报告 `partial` 或 `failed`。[`/work`](./workflows.md#work) 以图示展示各步骤。
 
 ---
 
@@ -1012,10 +984,10 @@ flowchart TD
 
 | 文件 | 所有者 | 用途 | 其他 |
 |------|-------|------|------|
-| `orchestrator-session-{sessionId}.md` | 编排器 | 会话 ID、状态、开始时间、阶段追踪 | 只读 |
+| `session-{workflow}-{sessionId}.md` | 编排器 | 会话 ID、状态、开始时间、阶段追踪 | 只读 |
 | `task-board-{sessionId}.md` | 编排器 | 任务分配、优先级、状态更新 | 只读 |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 逐回合进度：执行的操作、读取或修改的文件、当前状态 | 编排器读取 |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 最终输出：状态（completed/failed）、摘要、变更文件、验收标准清单 | 编排器读取 |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 有变化时写一条：完成的部分、遇到的阻碍、改用的方法 | 编排器读取 |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | 该运行 | 最终输出：状态（completed/failed）、摘要、变更文件、验收标准清单 | 编排器读取 |
 | `session-metrics-{sessionId}.md` | 编排器 | 可选的会话证据：实质性纠正、返工、已裁定的审查发现 | QA 读取 |
 | `lessons-{sessionId}.md` | 编排器 | 该会话中有证据支持的经验教训 | 全部读取 |
 | `experiment-ledger-{sessionId}.md` | 编排器/QA | 实际实验的证据 | 全部读取 |

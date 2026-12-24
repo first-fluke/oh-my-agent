@@ -513,21 +513,13 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 **When to use:** Complex features requiring multiple agents in parallel, automated execution, full-stack implementation. For step-by-step control, run the same path one dispatch at a time and approve each one.
 
-**Configuration defaults:**
+**Limits:** 3 agents at the same time, 3 attempts per task, and 2 review rounds per change. They stand in `.agents/skills/_shared/core/dispatch.md`. Model, vendor, and budget settings come from the project configuration.
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | Maximum concurrent subagents |
-| MAX_RECOVERY_ATTEMPTS | 3 | Total retries and exploration hypotheses per task, including the original attempt |
-| POLL_INTERVAL | bounded backoff | Fallback only when completion notifications are unavailable (Claude Code native subagents return synchronously) |
-
-These are workflow defaults; model, vendor, parallelism, and budget settings resolve from project configuration.
-
-**Workflow phases:** Plan → References (select per-task references) → Setup (session and task-board artifacts) → Execute (dispatch ready tasks within MAX_PARALLEL) → Monitor → Verify (review loop) → Collect (claims and run-scoped reports).
+**Workflow:** the steps of [`/work`](./workflows.md#work): plan → start → wait → check → merge → review → repair → report.
 
 **Task references:** Each task is matched against the installed skills' intent signatures, and the coordinator selects the references it needs. One confidently matched skill is sufficient; the set expands only when classification is uncertain or a dependency requires another domain. The selection and its reason are recorded in the task board as coordinator notes; the launcher does not enforce them.
 
-**Agent-to-agent review loop:** see [Orchestration flow](#orchestration-flow) for the diagram and loop limits.
+**Agent-to-agent review loop:** see [Orchestration flow](#orchestration-flow) for the checks and the limits.
 
 **Session evidence:** Records material corrections and adjudicated review findings when useful, with cause, impact, and verification. No penalty score or score-triggered pause applies.
 
@@ -965,39 +957,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 When running a multi-agent workflow (`/work`):
 
 1. **PM agent** decomposes the request into tasks with numeric priority tiers (`1` = no dependencies; lower tiers run first), dependencies, and acceptance criteria. A valid existing plan is reused
-2. **Session initialized**: session ID generated, per-task references selected, and `orchestrator-session-{sessionId}.md` and `task-board-{sessionId}.md` created in the configured memory store
-3. **Tier 1 tasks** start in parallel (up to MAX_PARALLEL concurrent agents)
-4. **Progress monitored**: the orchestrator prefers host completion notifications; for `oma agent spawn` runs without them, one coordinator polls changed run-scoped `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff. Claude Code native subagents return synchronously
+2. **Session initialized**: session ID generated, per-task references selected, and `session-work-{sessionId}.md` and `task-board-{sessionId}.md` created in the configured memory store
+3. **Tier 1 tasks** start in parallel (up to 3 concurrent agents)
+4. **Wait**: the coordinator waits for the message that an agent is finished. Only where the host sends none, it asks `oma agent status` at growing intervals
 5. **Later tiers** start when their dependencies complete
-6. **Review loop** runs for each completed agent (see below)
+6. **Check, merge, review**: each result is checked, the work is merged, and the merged result is reviewed once (see below)
 7. **Results collected** from run-scoped result files and structured claims
 8. **Final report** with session summary, files changed, remaining issues
 
 ### Agent-to-agent review loop
 
-Source: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Each finished task is checked first: its receipt with the required checks of the plan, then `oma verify agent` for scope, secrets, and role checks. These checks are mechanical. Design quality and acceptance criteria are judged in one QA review of the merged result, because agents tend to overrate their own output. CRITICAL and HIGH findings go back to the owner of the code; MEDIUM findings go into the report.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-The self-check is mechanical only. Design quality and acceptance criteria are judged in the QA cross-review, because agents tend to overrate their own output.
-
-| Counter | Max | On exceeded |
-|---------|-----|-------------|
-| Self-check and fix cycles | 3 | Escalate to cross-review regardless |
-| Cross-review rejections | 2 | Report to the user with the review history |
-| Total loop iterations | 5 | Stop recovery; preserve failed checks and return `partial` or `failed` |
+The limits stand in `.agents/skills/_shared/core/dispatch.md`. A task gets 3 attempts, and retries and exploration hypotheses count: `oma agent begin` and `oma agent spawn` refuse the next one. A change gets 2 review rounds; then the run reports to you. At a limit it keeps the results and the failed checks and reports `partial` or `failed`. [`/work`](./workflows.md#work) shows the steps as a diagram.
 
 ---
 
@@ -1013,10 +985,10 @@ During orchestration sessions, agents coordinate through shared memory files in 
 
 | File | Owner | Purpose | Others |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Session ID, status, start time, phase tracking | Read-only |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | Session ID, status, start time, phase tracking | Read-only |
 | `task-board-{sessionId}.md` | Orchestrator | Task assignments, priorities, status updates | Read-only |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | That run | Turn-by-turn progress: actions taken, files read/modified, current status | Orchestrator reads |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | That run | Final output: status (completed/failed), summary, files changed, acceptance criteria checklist | Orchestrator reads |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | That run | An entry when something changed: a finished part, a blocker, another approach | Orchestrator reads |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | That run | Final output: status (completed/failed), summary, files changed, acceptance criteria checklist | Orchestrator reads |
 | `session-metrics-{sessionId}.md` | Orchestrator | Optional session evidence: material corrections, rework, adjudicated review findings | QA reads |
 | `lessons-{sessionId}.md` | Orchestrator | Evidence-backed lessons for the session | All read |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Evidence for actual experiments | All read |

@@ -1,7 +1,7 @@
 /**
  * True inside an Orca session. Orca exports both variables to every agent it
  * launches; installed skills read the same two to route dispatch through Orca
- * workers (`_shared/core/vendor-detection.md`, Dispatch Rule).
+ * workers (`_shared/core/dispatch.md`).
  */
 export function isOrcaSession(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(

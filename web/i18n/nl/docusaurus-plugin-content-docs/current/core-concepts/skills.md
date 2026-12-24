@@ -168,7 +168,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`test-approach.md`** | `test_approach` per taak uit het PM-plan en het `TDD_EVIDENCE`-blok voor `tdd`-taken. | Taken waarvan het plan `test_approach` instelt |
 | **`difficulty-guide.md`** | Kiest planningsdiepte en deliverables op basis van afhankelijkheden en verificatiebehoeften. | Wanneer decompositie een moeilijkheidsinschatting nodig heeft |
 | **`quality-principles.md`** | Richtlijnen voor scope, onderhoudbaarheid, bewijs en evenredige verificatie. | Aan het begin van kwaliteitsworkflows (ultrawork) |
-| **`vendor-detection.md`** | Bepaalt de doelvendor van elke agent uit de configuratie en kiest native dispatch of `oma agent spawn`. | Wanneer dispatchdetails nog niet vaststaan |
+| **`dispatch.md`** | Hoe agenten worden gestart, wat ze meekrijgen, hoe vaak werk wordt herhaald en hoe het wordt samengevoegd. | Voordat de eerste agent start |
 | **`session-metrics.md`** | Optioneel sessiebewijs zonder strafscores voor gesprekken of evaluators. | Gevraagde retrospective of wezenlijke correctie |
 | **`common-checklist.md`** | Toepasselijke domeinoverstijgende controles; geen globale limieten op het aantal regels en geen algemene catch-verplichting. | Domeinoverstijgende review wanneer relevant |
 | **`runtime-errors.md`** | Wat te doen bij een bereikt providerquotum, bij workflowbestanden die niet te lezen of te schrijven zijn en na herhaalde mislukkingen. | Na een van deze fouten |
@@ -183,7 +183,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | Resource | Doel |
 |---------|---------|
 | **`result-contract.md`** | Runidentiteit, claimpad en voltooiingscontract voor agentresultaten. Geïnjecteerd in elke `oma agent spawn`-prompt; native agenten volgen het met `oma agent begin`, `oma agent verify` en `oma agent finish`. |
-| **`memory-protocol.md`** | Formaat en bewerkingen van geheugenbestanden voor CLI-subagenten. Beschrijft On Start, During Execution en On Completion met configureerbare geheugentools (lezen/schrijven/bewerken), plus de extensie voor experimenttracking. |
+| **`memory-protocol.md`** | De notities van een run: welke bestanden er zijn, wie ze schrijft en wanneer. De geheugentools (lezen/schrijven/bewerken) zijn configureerbaar. |
 | **`event-spec.md`** | Hoe je een workflowbeslissing vastlegt met `oma state emit` en hoe die wordt geverifieerd. |
 | **`execution-protocols/claude.md`** | Claude Code-specifieke uitvoeringspatronen. Wordt door `oma agent spawn` geïnjecteerd wanneer de vendor claude is. |
 | **`execution-protocols/antigravity.md`** | Uitvoeringspatronen voor de Antigravity CLI (`agy`). |

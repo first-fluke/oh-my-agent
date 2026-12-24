@@ -45,7 +45,7 @@ OMA에서 "세션"은 두 가지 뜻으로 쓰입니다. OMA가 직접 추적하
 
 ### OMA 세션 {#oma-session}
 
-OMA 세션은 벤더 대화와 무관하게 OMA가 자체 세션 ID로 추적하는 작업입니다. 오케스트레이션은 이 ID로 계획, 태스크 보드, 진행·결과 파일, 에이전트 실행 기록의 이름을 정하며, 오케스트레이터는 ID를 `session-YYYYMMDD-HHMMSS` 형식으로 생성합니다. 워크플로우 상태는 OMA 세션 ID(`sid`)를 키로 [이벤트 로그](#event-log)를 관리하며, `oma state list`와 `oma state get <sid>`로 이를 확인할 수 있습니다. [세션 ID 전략](../guide/multi-agent-project.md#session-id-strategy)을 참고하세요.
+OMA 세션은 벤더 대화와 무관하게 OMA가 자체 세션 ID로 추적하는 작업입니다. 오케스트레이션은 이 ID로 계획, 태스크 보드, 진행·결과 파일, 에이전트 실행 기록의 이름을 정하며, 오케스트레이터는 ID를 `YYYYMMDD-HHmmss` 형식으로 생성합니다. 워크플로우 상태는 OMA 세션 ID(`sid`)를 키로 [이벤트 로그](#event-log)를 관리하며, `oma state list`와 `oma state get <sid>`로 이를 확인할 수 있습니다. [세션 ID 전략](../guide/multi-agent-project.md#session-id-strategy)을 참고하세요.
 
 ### 벤더 세션 ID {#vendor-session-id}
 

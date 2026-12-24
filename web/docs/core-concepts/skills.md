@@ -168,7 +168,7 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | **`test-approach.md`** | Per-task `test_approach` from the PM plan and the `TDD_EVIDENCE` block for `tdd` tasks. | Tasks whose plan sets `test_approach` |
 | **`difficulty-guide.md`** | Chooses planning depth and deliverables from dependencies and verification needs. | When decomposition needs a difficulty estimate |
 | **`quality-principles.md`** | Scope, maintainability, evidence, and proportionate verification guidance. | At workflow start for quality-focused workflows (ultrawork) |
-| **`vendor-detection.md`** | Resolves each agent's target vendor from configuration and chooses native dispatch or `oma agent spawn`. | When dispatch details are unresolved |
+| **`dispatch.md`** | How agents are started, what they are given, how often work is repeated, and how it is merged. | Before the first agent starts |
 | **`session-metrics.md`** | Optional session evidence without conversational or evaluator penalty scores. | Requested retrospective or material correction |
 | **`common-checklist.md`** | Applicable cross-domain checks; no global line-count limits or blanket catch requirement. | Cross-domain review when relevant |
 | **`runtime-errors.md`** | What to do at a provider quota limit, when workflow files cannot be read or written, and after repeated failures. | After one of these errors |
@@ -183,7 +183,7 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | Resource | Purpose |
 |----------|---------|
 | **`result-contract.md`** | Run identity, claim path, and completion contract for agent results. Injected into every `oma agent spawn` prompt; native agents follow it with `oma agent begin`, `oma agent verify`, and `oma agent finish`. |
-| **`memory-protocol.md`** | Memory file format and operations for CLI subagents. Defines On Start, During Execution, and On Completion protocols using configurable memory tools (read/write/edit). Includes experiment tracking extension. |
+| **`memory-protocol.md`** | The notes of a run: which files there are, who writes them, and when. The memory tools (read/write/edit) are configurable. |
 | **`event-spec.md`** | How to record a workflow decision with `oma state emit`, and how it is verified. |
 | **`execution-protocols/claude.md`** | Claude Code-specific execution patterns. Injected by `oma agent spawn` when vendor is claude. |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI (`agy`) execution patterns. |

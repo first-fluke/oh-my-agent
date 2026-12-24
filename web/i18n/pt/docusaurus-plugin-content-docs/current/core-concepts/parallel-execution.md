@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Sim | Papel canônico de dispatch: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
 | `prompt` | Sim | Descrição da tarefa (string entre aspas ou caminho para um arquivo de prompt) |
-| `session-id` | Sim | Agrupa agentes que trabalham na mesma funcionalidade. Formato: `session-YYYYMMDD-HHMMSS` ou qualquer string única. |
+| `session-id` | Sim | Agrupa agentes que trabalham na mesma funcionalidade. Formato: `YYYYMMDD-HHmmss` ou qualquer string única. |
 | `options` | Não | Consulte a tabela de opções abaixo |
 
 ### Opções
@@ -143,7 +143,7 @@ Dentro do [Orca](https://github.com/stablyai/orca), o oma mantém o conteúdo de
 
 Duas coisas continuam em `oma agent spawn` dentro do Orca: as worklists de `oma agent batch` e os agentes sob `model_preset: free`, porque o roteamento do FreeLLMAPI só existe no caminho de spawn.
 
-O agente lê o procedimento dos workers em `orca skills get orchestration` em tempo de execução, então segue a versão do Orca instalada. A regra em si está em `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+O agente lê o procedimento dos workers em `orca skills get orchestration` em tempo de execução, então segue a versão do Orca instalada. A regra em si está em `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ O mecanismo de criação varia conforme a IDE ou CLI:
 
 | Vendor | Como os agentes são criados | Tratamento do resultado |
 |--------|-----------------------------|-------------------------|
-| **Claude Code** | Tarefas do mesmo vendor usam a ferramenta Agent com `.claude/agents/{name}.md`; tarefas entre vendors recorrem a `oma agent spawn`. | Retorno síncrono |
+| **Claude Code** | Tarefas do mesmo vendor usam a ferramenta Agent com `.claude/agents/{name}.md`; tarefas entre vendors recorrem a `oma agent spawn`. | Uma notificação por agente |
 | **Codex CLI** | Tarefas do mesmo vendor usam agentes personalizados nativos de `.codex/agents/{name}.toml`; tarefas entre vendors recorrem a `oma agent spawn`. | Saída JSON |
 | **Antigravity CLI/IDE** | `oma agent spawn` por meio do runtime `agy`; subagentes nativos personalizados não são necessários | Poll de recibos e arquivos de resultado duráveis |
 | **Cursor** | Usa a integração gerada do Cursor quando disponível; caso contrário, `oma agent spawn` | Poll do arquivo de resultado |
@@ -194,8 +194,8 @@ Imprime `{agent-id}:{status}`, por exemplo `backend:running`.
 IDs de sessão agrupam agentes que trabalham na mesma funcionalidade. Práticas recomendadas:
 
 - **Uma sessão por funcionalidade:** Todos os agentes que trabalham em "autenticação de usuário" compartilham `session-auth-01`
-- **Formato:** Use IDs descritivos: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Gerado automaticamente:** O orquestrador gera IDs no formato `session-YYYYMMDD-HHMMSS`
+- **Formato:** Use IDs descritivos: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Gerado automaticamente:** O orquestrador gera IDs no formato `YYYYMMDD-HHmmss`
 - **Reutilizável para iteração:** Use o mesmo ID de sessão ao criar novamente agentes com refinamentos
 
 Os IDs de sessão determinam:
@@ -234,9 +234,9 @@ Os IDs de sessão determinam:
 
 ### Não faça
 
-1. **Não crie agentes no mesmo workspace.** Dois agentes escrevendo no mesmo diretório criarão conflitos e sobrescreverão o trabalho um do outro.
+1. **Não deixe dois agentes alterarem os mesmos arquivos.** Eles sobrescrevem o trabalho um do outro. Dê a cada agente seus próprios arquivos, ou sua própria worktree com `--isolation worktree`.
 
-2. **Não exceda MAX_PARALLEL (padrão 3).** Mais agentes concorrentes nem sempre são mais rápidos. Cada agente precisa de memória e CPU; o padrão 3 é ajustado para a maioria dos sistemas.
+2. **Não execute mais de 3 agentes ao mesmo tempo.** Mais agentes concorrentes nem sempre são mais rápidos. Cada agente precisa de memória e CPU; o padrão 3 é ajustado para a maioria dos sistemas.
 
 3. **Não pule a etapa do plano.** Criar agentes sem um plano leva a implementações desalinhadas, em que o frontend constrói contra uma forma de API e o backend contra outra.
 

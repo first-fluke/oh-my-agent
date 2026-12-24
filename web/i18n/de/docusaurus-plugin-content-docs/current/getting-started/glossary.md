@@ -45,7 +45,7 @@ Ein Stop-Gate ist eine optionale Abschlussprüfung, die Sie mit `oma goal set --
 
 ### OMA-Sitzung {#oma-session}
 
-Eine OMA-Sitzung ist Arbeit, die OMA unter einer eigenen Sitzungs-ID verfolgt, unabhängig von jeder Vendor-Konversation. Die Orchestrierung benennt mit dieser ID den Plan, das Task Board, Fortschritts- und Ergebnisdateien sowie die Laufdatensätze der Agenten; der Orchestrator erzeugt sie im Format `session-YYYYMMDD-HHMMSS`. Der Workflow-Zustand verwendet eine OMA-Sitzungs-ID (`sid`) als Schlüssel für das [Ereignisprotokoll](#event-log), das `oma state list` und `oma state get <sid>` auslesen. Siehe [Sitzungs-ID-Strategie](../guide/multi-agent-project.md#session-id-strategy).
+Eine OMA-Sitzung ist Arbeit, die OMA unter einer eigenen Sitzungs-ID verfolgt, unabhängig von jeder Vendor-Konversation. Die Orchestrierung benennt mit dieser ID den Plan, das Task Board, Fortschritts- und Ergebnisdateien sowie die Laufdatensätze der Agenten; der Orchestrator erzeugt sie im Format `YYYYMMDD-HHmmss`. Der Workflow-Zustand verwendet eine OMA-Sitzungs-ID (`sid`) als Schlüssel für das [Ereignisprotokoll](#event-log), das `oma state list` und `oma state get <sid>` auslesen. Siehe [Sitzungs-ID-Strategie](../guide/multi-agent-project.md#session-id-strategy).
 
 ### Vendor-Sitzungs-ID {#vendor-session-id}
 

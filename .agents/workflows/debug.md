@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 ## Vendor Detection
 
-Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
+How to start an agent stands in `.agents/skills/_shared/core/dispatch.md`.
 
 Steps 1-5 execute inline for all vendors. Step 6 (similar pattern scanning) may delegate to a `debug-investigator` subagent when the scan scope is broad.
 
@@ -29,7 +29,7 @@ Spawn `debug-investigator` when:
 
 ### Spawn (Step 6)
 
-Dispatch `debug-investigator` by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`, with the diagnosis results so far and the scan scope in the prompt.
+Start `debug-investigator` as `.agents/skills/_shared/core/dispatch.md` says, with the diagnosis results so far and the scan scope in the prompt.
 
 CLI fallback:
 

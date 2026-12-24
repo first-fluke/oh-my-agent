@@ -100,34 +100,31 @@ description: OMA 워크플로우 레퍼런스입니다. 슬래시 명령, 지속
 단독으로 쓴 "work"는 일상적인 어휘("Does this work on Windows?")이므로 트리거가 아닙니다. "step by step"과 그 번역어도 이 워크플로우를 시작하지 않습니다.
 
 **단계:**
-1. **Step 0 (준비):** 컨텍스트 로딩 가이드, 메모리 프로토콜, 협업 정책을 읽습니다. 벤더와 Orca 세션 여부를 감지합니다. 호출한 워크플로우의 세션 ID를 재사용하거나 새 ID(`YYYYMMDD-HHmmss`)를 생성합니다.
-2. **Step 1 (계획 로딩/생성):** `.agents/results/plan-{sessionId}.json`을 확인하고, 없으면 가장 최근의 `plan-*.json`을 확인합니다. 계획이 없거나 태스크별 에이전트, 우선순위 티어, 의존성, 인수 기준이 빠져 있으면 같은 세션 ID로 `/plan`을 실행해 계획을 생성합니다. 계획을 제시하고 기존 승인을 재사용하며, 중요한 미결정 사항이나 새로운 승인이 필요한 경우에만 확인합니다.
-3. **Step 2 (세션 초기화):** `oma-config.yaml`을 로딩하고 에이전트별 벤더와 모델을 결정합니다. 태스크마다 설치된 스킬의 인텐트 시그니처와 태스크를 대조해 필요한 스킬 레퍼런스를 선택합니다. 확실하게 일치하는 스킬 하나면 충분합니다. 태스크는 `task-board-{sessionId}.md`에 기록하고, Orca 세션 안에서는 의존성이 지정된 Orca Task로 기록합니다.
-4. **Step 3 (에이전트 스폰):** 우선순위 티어마다(티어 1부터) Dispatch Rule에 따라 에이전트를 디스패치합니다. Orca 세션 안에서는 Orca 워커, 그 밖에서는 현재 런타임과 대상 벤더가 일치하면 네이티브 서브에이전트, 나머지는 `oma agent spawn`입니다. 각 에이전트는 자신의 태스크, API 컨트랙트, 로딩 조건이 붙은 선택된 레퍼런스를 받습니다.
-5. **Step 4 (모니터링):** Orca 안에서는 코디네이터가 턴을 끝내고, 워커가 보고하거나 질문하면 Orca가 코디네이터를 깨웁니다. 그 밖에서는 호스트의 완료 알림을 우선 사용하고, 없으면 `oma agent status`와 변경된 실행 범위 `progress-*` 파일을 상한이 있는 백오프로 폴링합니다.
-6. **Step 5 (검증과 QA 리뷰):** 완료된 에이전트마다 기계적 자체 점검(lint, typecheck, 테스트, diff 범위, 최대 3사이클)을 실행하고, 이어서 `verify.sh {agent-type} {workspace}`(backend, frontend, mobile, qa, debug, pm. 그 밖의 에이전트 유형은 `SKIP`으로 기록)를 실행한 뒤, 보안(OWASP), 성능, 접근성, 코드 품질에 대한 QA 교차 리뷰를 진행합니다. 최초 시도, 재시도, 가설은 모두 같은 통합 복구 예산(`max_attempts`, 최초 시도 포함 기본 3)을 소비합니다.
-7. **Step 6 (반복):** CRITICAL과 HIGH 발견 사항마다 조치 선택을 기록하고 담당 에이전트에게 수정을 보냅니다(수정 사이클 최대 5회). `session.quota_cap`은 `oma agent spawn` 실행에 대해서만 루프를 일찍 끝내며, Orca 워커는 세지 않습니다. 반응적 수정이 실패하고 예산이 남아 있으면 Exploration Loop를 한 라운드 실행합니다.
-8. **Step 7 (최종 보고):** 설정된 경우 문서를 검증(`docs.auto_verify`)한 뒤, completed, partial, failed 태스크를 담은 세션 요약을 제시합니다.
+1. **Step 0 (팀이 필요한가):** 에이전트 하나로 끝낼 수 있고 팀을 요청하지 않았다면 담당 스킬이나 역할이 바로 처리합니다. 세션도, 계획도, 기록도 만들지 않습니다.
+2. **Step 1 (계획):** 호출자의 세션 ID를 재사용하거나 새로 만듭니다(`YYYYMMDD-HHmmss`). `.agents/results/plan-{sessionId}.json`을 씁니다. 다른 계획은 사용자가 지정했거나 목표가 이 요청과 같을 때만 씁니다. 없으면 `/plan`으로 만듭니다. 모든 태스크에는 에이전트, 우선순위 티어, 의존성, 인수 기준이 있어야 합니다. 계획을 보여 주고, 빠진 결정이나 권한만 묻습니다.
+3. **Step 2 (시작):** 태스크마다 스킬 레퍼런스를 고르고, 태스크를 `task-board-{sessionId}.md`나 Orca Tasks에 기록한 뒤, 의존성이 끝난 태스크를 모두 시작합니다. Orca 안에서는 Orca 워커로, 이 세션이 그 역할의 CLI로 네이티브 서브에이전트를 띄울 수 있으면 그것으로, 그 밖에는 `oma agent spawn`으로 띄웁니다.
+4. **Step 3 (대기):** 에이전트가 끝났다는 알림을 기다립니다. 호스트가 알림을 보내지 않을 때만 간격을 늘려 가며 `oma agent status`로 확인합니다.
+5. **Step 4 (검사):** 끝난 태스크마다 계획의 필수 검사가 담긴 receipt, 범위·비밀 값·역할별 항목을 보는 `oma verify agent`, 함께 쓰는 API 계약을 확인합니다.
+6. **Step 5 (병합):** 별도 worktree에서 한 작업을 의존성 순서대로 병합하고, 합친 상태를 한 번 검사합니다. 다음 티어는 그 커밋에서 시작합니다.
+7. **Step 6 (리뷰):** QA 에이전트 하나가 합친 결과의 보안(OWASP), 성능, 접근성, 코드 품질을 리뷰합니다. `WARNING`은 MEDIUM 지적만 있다는 뜻이며 통과로 봅니다. 지적은 보고서에 적습니다.
+8. **Step 7 (수정):** CRITICAL과 HIGH 지적마다 결정을 기록하고, 코드를 맡은 에이전트에게 수정을 보냅니다. 시도는 태스크당 모두 3회(또는 `max_attempts`), 리뷰는 변경당 2라운드입니다. `session.quota_cap`은 `oma agent spawn` 실행만 세고 Orca 워커는 세지 않습니다.
+9. **Step 8 (보고):** `docs/plans/work/`의 진행표를 고치고, 선택적으로 문서를 검증한 뒤(`docs.auto_verify`), 완료·부분 완료·실패한 것을 정리합니다.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: 사용할 수 있는 plan JSON이 있는가?"} -->|아니오| MK["같은 세션 ID로 /plan 실행해 계획 생성"]
-  S1 -->|예| S2
-  MK --> S2["Step 2: 세션 ID, 태스크 레퍼런스, 태스크 보드 또는 Orca Task"]
-  S2 --> S3["Step 3: 우선순위 티어별 디스패치(티어 1부터). Orca 워커, 네이티브 서브에이전트, 또는 oma agent spawn --task-id"]
-  S3 --> S4["Step 4: Orca 호출이나 완료 알림 대기. 폴링은 spawn 폴백에서만"]
-  S4 --> SC["Step 5: 기계적 자체 점검, 최대 3사이클"]
-  SC --> VS{"verify.sh, 지원하지 않는 에이전트 유형은 SKIP"}
-  VS -->|"PASS 또는 SKIP"| QA{"QA 교차 리뷰"}
-  QA -->|"FAIL: 발견 사항을 에이전트에게 반환"| SC
-  QA -->|PASS| S6["claim 수집, QA verdict emit 후 검증"]
-  S6 --> S7(["Step 7: 최종 보고"])
-  VS -->|FAIL| CL{"실패 분류"}
-  CL -->|"워크플로우 증거"| EV(["메타데이터 전용 복구 1회, 그래도 실패하면 partial로 인계"])
-  CL -->|제품| BG{"max_attempts에 시도가 남았는가?"}
-  BG -->|"예: 오류 컨텍스트로 재시도하거나 2-3개 가설 라운드"| S3
-  BG -->|아니오| STOP(["부분 증거 보존. partial 또는 failed 보고"])
-  QA -.->|"리뷰 한도 도달"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **Orca 안에서:** 세션이 [Orca](https://github.com/stablyai/orca) 안에서 실행되면(환경에 `ORCA_CLI_COMMAND` 또는 `ORCA_TERMINAL_HANDLE`이 있음) 모든 에이전트는 `orca orchestration worker-start --agent <vendor>`로 시작하는 Orca 워커이며, Orca에 설치된 어떤 벤더로도 실행할 수 있습니다. 각 워커는 자신의 `oma agent begin`/`verify`/`finish` 실행 기록을 남기고, QA 워커는 지시문으로만 읽기 전용이 됩니다. [병렬 실행](./parallel-execution.md#inside-orca)을 참조하세요.
@@ -270,7 +267,7 @@ flowchart TD
 
 **범위:** 범위는 요청에서 가져옵니다. 특정 파일, 기능 브랜치, PR, 프로젝트 전체가 될 수 있습니다. PR이나 브랜치는 베이스 브랜치와 비교합니다. 범위가 주어지지 않으면 워크플로우는 현재 커밋되지 않은 변경과 브랜치 변경을 리뷰하고, 그렇게 가정했다는 점을 밝힙니다. 범위를 정할 근거가 전혀 없을 때만 질문합니다.
 
-**선택적 수정-검증 루프** (`--fix`): QA 보고서 후 CRITICAL/HIGH 이슈를 수정하기 위해 도메인 에이전트를 스폰, QA 재실행, 최대 3회 반복.
+**선택적 수정-검증 루프** (`--fix`): QA 보고서 후 CRITICAL/HIGH 이슈를 수정하기 위해 도메인 에이전트를 스폰, QA 재실행, 리뷰는 최대 2라운드.
 
 **위임:** 범위가 클 경우 2-7단계를 스폰된 QA 에이전트 서브에이전트에 위임합니다.
 
@@ -548,7 +545,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}`는 호스트 세션 ID이므로 동시에 실행되는 세션이 같은 파일을 공유하지 않습니다. 파일에는 워크플로우 이름, 세션 ID, 활성화 시각, 강화 횟수가 기록되며, `oma goal set` 이후에는 목표 계약도 함께 기록됩니다. 단계 진행 상황은 이 파일이 아니라 `session-ultrawork.md` 같은 메모리 파일에 남습니다.
+`{sessionId}`는 호스트 세션 ID이므로 동시에 실행되는 세션이 같은 파일을 공유하지 않습니다. 파일에는 워크플로우 이름, 세션 ID, 활성화 시각, 강화 횟수가 기록되며, `oma goal set` 이후에는 목표 계약도 함께 기록됩니다. 단계 진행 상황은 이 파일이 아니라 `session-ultrawork-{sessionId}.md` 같은 메모리 파일에 남습니다.
 
 ### 강화
 
