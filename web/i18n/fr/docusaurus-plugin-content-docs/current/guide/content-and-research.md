@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` interroge Knows et OpenAlex ensemble, et Semantic Scholar quand OpenAlex n’a aucun résultat. `--section` peut demander `statements`, `evidence`, `relations`, `artifacts` ou `citation`. Utilisez `--lenient` lorsque des références croisées pendantes sont attendues pendant l’assemblage local ; utilisez `--fail-on-warning` pour une porte CI stricte. Un résultat de recherche ou un sidecar récupéré constitue une preuve de découverte, pas une affirmation que l’article soutient chaque conclusion. Générez ou révisez un sidecar dans l’agent, puis lancez `oma scholar lint` avant de le partager.
+`search` interroge Knows et OpenAlex ensemble, et Semantic Scholar quand OpenAlex n’a aucun résultat. `--section` peut demander `statements`, `evidence`, `relations`, `artifacts` ou `citation`. Utilisez `--lenient` lorsque des références croisées pendantes sont attendues pendant l’assemblage local ; utilisez `--fail-on-warning` pour une porte CI stricte. Un résultat de recherche ou un sidecar récupéré constitue une preuve de découverte, pas une affirmation que l’article soutient chaque conclusion. Générez ou révisez un sidecar dans l’agent, puis lancez `oma scholar lint` avant de le partager. `cite` produit une référence BibTeX, APA ou IEEE (`--style`) pour un DOI ou `arXiv:<id>` à partir de la notice de son agence DOI ; un champ absent de la notice est omis.
 
 Si un service distant expire, réessayez une requête plus large ou autorisez le repli du CLI ; `--always-fallback` interroge Semantic Scholar même lorsque OpenAlex renvoie des résultats. Un 429 de Semantic Scholar peut être une limite du pool anonyme ; réessayez plus tard, ou définissez `S2_API_KEY`. Sans clé, OpenAlex autorise environ 100 recherches par jour, partagées par tous ceux qui utilisent votre adresse IP ; une `OPENALEX_API_KEY` gratuite vous en donne 1 000 à vous seul. Si un sidecar contient une erreur d’énumération de provenance, utilisez `tool`, `person` ou `org` ; si des avertissements de densité des relations persistent, ajoutez uniquement les relations de preuve prises en charge lorsque la source les justifie.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` renvoie la prose, des Writing Notes et une Claim-Evidence Map. `revise` renvoie les blocs original et révisé ainsi que les changements concrets. `review` renvoie les constats PASS/FAIL pour la structure des phrases, les verbes, le hedging, la spécificité, les motifs anti-IA, la clarté des paragraphes, le rythme et l’alignement des claims et des preuves. La compétence lit entièrement un brouillon existant pour revise/review, affaiblit ou retire les claims non étayés et transmet les sorties non anglaises à `oma-translation` après le passage anglais.
+`draft` renvoie la prose, des Writing Notes et une Claim-Evidence Map. `revise` renvoie les blocs original et révisé ainsi que les changements concrets. `review` renvoie les constats PASS/FAIL pour la structure des phrases, les verbes, le hedging, la spécificité, les motifs anti-IA, la clarté des paragraphes, le rythme et l’alignement des claims et des preuves. La compétence lit entièrement un brouillon existant pour revise/review, affaiblit ou retire les claims non étayés et rédige dans la langue dans laquelle le travail est rendu.
 
 Utilisez `oma scholar` pour découvrir les sources et les preuves sidecar avant de rédiger. Si une citation ou une grille manque, marquez le claim comme en attente ou demandez la contrainte manquante ; ne comblez pas le manque avec une source inventée. Renvoyez la prose avec sa carte des preuves ou son rapport d’audit, afin que les lecteurs puissent retracer ses claims.
 

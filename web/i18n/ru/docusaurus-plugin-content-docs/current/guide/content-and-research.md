@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` опрашивает Knows и OpenAlex одновременно, а Semantic Scholar — когда в OpenAlex ничего не найдено. С помощью `--section` можно запросить `statements`, `evidence`, `relations`, `artifacts` или `citation`. Используйте `--lenient`, когда dangling cross-record references ожидаемы при локальной сборке; для строгой проверки CI используйте `--fail-on-warning`. Результат поиска или полученный sidecar — это evidence для поиска, а не утверждение, что статья подтверждает каждый вывод. Создайте или исправьте sidecar в агенте, затем выполните `oma scholar lint` перед публикацией.
+`search` опрашивает Knows и OpenAlex одновременно, а Semantic Scholar — когда в OpenAlex ничего не найдено. С помощью `--section` можно запросить `statements`, `evidence`, `relations`, `artifacts` или `citation`. Используйте `--lenient`, когда dangling cross-record references ожидаемы при локальной сборке; для строгой проверки CI используйте `--fail-on-warning`. Результат поиска или полученный sidecar — это evidence для поиска, а не утверждение, что статья подтверждает каждый вывод. Создайте или исправьте sidecar в агенте, затем выполните `oma scholar lint` перед публикацией. `cite` выводит ссылку BibTeX, APA или IEEE (`--style`) для DOI или `arXiv:<id>` по записи регистратора DOI; поле, которого в записи нет, пропускается.
 
 Если удалённый сервис завершается по timeout, повторите более широкий запрос или разрешите fallback CLI; `--always-fallback` запрашивает Semantic Scholar, даже если у OpenAlex есть результаты. Ответ 429 от Semantic Scholar может означать лимит anonymous pool; повторите позже или задайте `S2_API_KEY`. Без ключа OpenAlex даёт около 100 поисков в день на всех пользователей вашего IP-адреса; бесплатный `OPENALEX_API_KEY` даёт 1000 лично вам. При ошибке provenance enum в sidecar используйте `tool`, `person` или `org`; если остаются предупреждения relation-density, добавляйте supported evidence relations только там, где их подтверждает источник.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` возвращает прозу, Writing Notes и Claim-Evidence Map. `revise` возвращает исходные и исправленные блоки с concrete changes. `review` возвращает PASS/FAIL findings по структуре предложений, глаголам, hedging, конкретности, anti-AI patterns, ясности абзацев, ритму и claim-evidence alignment. Skill полностью читает существующий draft для revise/review, ослабляет или удаляет неподтверждённые claims и передаёт non-English output в `oma-translation` после English pass.
+`draft` возвращает прозу, Writing Notes и Claim-Evidence Map. `revise` возвращает исходные и исправленные блоки с concrete changes. `review` возвращает PASS/FAIL findings по структуре предложений, глаголам, hedging, конкретности, anti-AI patterns, ясности абзацев, ритму и claim-evidence alignment. Skill полностью читает существующий draft для revise/review, ослабляет или удаляет неподтверждённые claims и пишет на том языке, на котором сдаётся работа.
 
 Перед draft используйте `oma scholar` для поиска источников и sidecar evidence. Если citation или rubric отсутствует, отметьте claim как pending или запросите недостающее ограничение; не заполняйте пробел выдуманным source. Верните prose вместе с evidence map или audit report, чтобы читатели могли проследить claims.
 

@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import color from "picocolors";
 import { runAction } from "../../utils/cli-framework.js";
+import { runCite } from "./cite.js";
 import { runGet } from "./get.js";
 import { formatReport, lintFile } from "./lint.js";
 import { runResolve } from "./resolve.js";
@@ -70,6 +71,18 @@ export function registerScholarCommand(program: Command): void {
     );
 
   scholar
+    .command("cite <id>")
+    .description(
+      "Reference entry for a DOI or arXiv:<id>, from the record doi.org holds",
+    )
+    .option("--style <style>", "bibtex, apa or ieee", "bibtex")
+    .action(
+      runAction(async (id: string, opts: Record<string, unknown>) => {
+        console.log(await runCite({ id, style: opts.style as string }));
+      }),
+    );
+
+  scholar
     .command("lint <file>")
     .description("Validate a .knows.yaml or .knows.json sidecar (v0.9.0)")
     .option(
@@ -103,6 +116,7 @@ export function registerScholarCommand(program: Command): void {
       `  ${color.cyan("oma scholar get")} --section statements knows:generated/reconvla/1.0.0\n` +
       `  ${color.cyan("oma scholar get")} 10.48550/arXiv.1706.03762\n` +
       `  ${color.cyan("oma scholar get")} arXiv:1706.03762   ${color.dim("# Semantic Scholar: TL;DR + citation counts")}\n` +
+      `  ${color.cyan("oma scholar cite")} 10.1109/CVPR.2016.90 --style apa\n` +
       `  ${color.cyan("oma scholar lint")} --lenient paper.knows.yaml\n`,
   );
 }

@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` odpytuje jednocześnie Knows i OpenAlex, a Semantic Scholar wtedy, gdy OpenAlex nic nie znajdzie. `--section` może żądać `statements`, `evidence`, `relations`, `artifacts` albo `citation`. Użyj `--lenient`, gdy podczas lokalnego składania oczekiwane są wiszące odwołania między rekordami; użyj `--fail-on-warning` dla ścisłej bramki CI. Wynik wyszukiwania albo pobrany sidecar jest dowodem odkrycia, a nie twierdzeniem, że artykuł wspiera każdy wniosek. Wygeneruj albo popraw sidecar w agencie, a następnie przed udostępnieniem uruchom `oma scholar lint`.
+`search` odpytuje jednocześnie Knows i OpenAlex, a Semantic Scholar wtedy, gdy OpenAlex nic nie znajdzie. `--section` może żądać `statements`, `evidence`, `relations`, `artifacts` albo `citation`. Użyj `--lenient`, gdy podczas lokalnego składania oczekiwane są wiszące odwołania między rekordami; użyj `--fail-on-warning` dla ścisłej bramki CI. Wynik wyszukiwania albo pobrany sidecar jest dowodem odkrycia, a nie twierdzeniem, że artykuł wspiera każdy wniosek. Wygeneruj albo popraw sidecar w agencie, a następnie przed udostępnieniem uruchom `oma scholar lint`. `cite` wypisuje dla DOI lub `arXiv:<id>` wpis bibliograficzny BibTeX, APA albo IEEE (`--style`) z rekordu rejestru DOI; pole, którego tam brakuje, jest pomijane.
 
 Jeśli zdalna usługa przekroczy limit czasu, ponów szersze zapytanie albo pozwól CLI użyć zapasowej ścieżki; `--always-fallback` odpytuje Semantic Scholar także wtedy, gdy OpenAlex zwraca trafienia. Kod 429 z Semantic Scholar może oznaczać limit anonimowej puli; spróbuj później albo ustaw `S2_API_KEY`. Bez klucza OpenAlex pozwala na około 100 wyszukiwań dziennie, wspólnych dla wszystkich pod Twoim adresem IP; darmowy `OPENALEX_API_KEY` daje 1000 tylko dla Ciebie. Jeśli sidecar ma błąd enumu pochodzenia, użyj `tool`, `person` albo `org`; jeśli pozostają ostrzeżenia o gęstości relacji, dodaj wspierane relacje dowodowe tylko tam, gdzie pozwala na to źródło.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` zwraca prozę, Writing Notes i Claim-Evidence Map. `revise` zwraca oryginalne i poprawione fragmenty wraz z konkretnymi zmianami. `review` zwraca ustalenia PASS/FAIL dotyczące struktury zdań, czasowników, hedgingu, szczegółowości, wzorców anti-AI, jasności akapitów, rytmu i zgodności twierdzeń z dowodami. Umiejętność czyta istniejący draft w całości w trybie revise/review, osłabia albo usuwa twierdzenia bez poparcia, a nieangielski wynik przekazuje do `oma-translation` po przejściu angielskiej wersji.
+`draft` zwraca prozę, Writing Notes i Claim-Evidence Map. `revise` zwraca oryginalne i poprawione fragmenty wraz z konkretnymi zmianami. `review` zwraca ustalenia PASS/FAIL dotyczące struktury zdań, czasowników, hedgingu, szczegółowości, wzorców anti-AI, jasności akapitów, rytmu i zgodności twierdzeń z dowodami. Umiejętność czyta istniejący draft w całości w trybie revise/review, osłabia albo usuwa twierdzenia bez poparcia i pisze w języku, w którym praca ma zostać złożona.
 
 Użyj `oma scholar` do odkrywania źródeł i dowodów sidecara przed pisaniem. Jeśli brakuje cytowania albo rubryki, oznacz twierdzenie jako oczekujące albo poproś o brakujące ograniczenie; nie uzupełniaj luki wymyślonym źródłem. Zwróć prozę wraz z jej mapą dowodów albo raportem audytu, aby czytelnicy mogli prześledzić jej twierdzenia.
 

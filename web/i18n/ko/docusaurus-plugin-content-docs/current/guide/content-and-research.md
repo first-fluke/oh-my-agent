@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search`는 Knows와 OpenAlex를 함께 조회하고, OpenAlex에 결과가 없으면 Semantic Scholar도 조회합니다. `--section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 요청할 수 있습니다. 로컬 조립 중 연결되지 않은 레코드 간 참조가 예상되면 `--lenient`를 사용하고, 엄격한 CI 게이트에는 `--fail-on-warning`을 사용합니다. 검색 결과나 가져온 사이드카는 발견을 위한 증거이지 논문이 모든 결론을 지지한다는 주장이 아닙니다. 에이전트에서 사이드카를 만들거나 수정한 뒤 공유하기 전에 `oma scholar lint`를 실행합니다.
+`search`는 Knows와 OpenAlex를 함께 조회하고, OpenAlex에 결과가 없으면 Semantic Scholar도 조회합니다. `--section`은 `statements`, `evidence`, `relations`, `artifacts`, `citation`을 요청할 수 있습니다. 로컬 조립 중 연결되지 않은 레코드 간 참조가 예상되면 `--lenient`를 사용하고, 엄격한 CI 게이트에는 `--fail-on-warning`을 사용합니다. 검색 결과나 가져온 사이드카는 발견을 위한 증거이지 논문이 모든 결론을 지지한다는 주장이 아닙니다. 에이전트에서 사이드카를 만들거나 수정한 뒤 공유하기 전에 `oma scholar lint`를 실행합니다. `cite`는 DOI나 `arXiv:<id>`의 참고문헌을 DOI 등록 기관의 레코드로 BibTeX, APA, IEEE(`--style`) 형식으로 출력합니다. 레코드에 없는 항목은 뺍니다.
 
 원격 서비스가 시간 초과되면 더 넓은 질의로 재시도하거나 CLI의 폴백을 허용합니다. `--always-fallback`을 사용하면 OpenAlex에 결과가 있어도 Semantic Scholar를 함께 조회합니다. Semantic Scholar의 429는 익명 풀 제한일 수 있으므로 나중에 재시도하거나 `S2_API_KEY`를 설정합니다. 키가 없으면 OpenAlex 검색은 하루 약 100번이며 같은 IP 주소를 쓰는 사람들이 나눠 씁니다. 무료 `OPENALEX_API_KEY`가 있으면 혼자 1,000번을 씁니다. 사이드카에 provenance enum 오류가 있으면 `tool`, `person`, `org` 중 하나를 사용합니다. relation-density 경고가 남으면 원본이 뒷받침하는 경우에만 지원되는 증거 관계를 추가합니다.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft`는 산문, Writing Notes, Claim-Evidence Map을 반환합니다. `revise`는 원문·수정 블록과 구체적인 변경을 반환합니다. `review`는 문장 구조, 동사, 헤징, 구체성, anti-AI 패턴, 문단 명료성, 리듬, 주장과 증거의 정렬에 대해 PASS/FAIL을 반환합니다. 스킬은 revise/review에서 기존 초안을 처음부터 끝까지 읽고, 뒷받침되지 않는 주장을 약화하거나 제거하며, 영어 단계 뒤 비영어 출력은 `oma-translation`으로 넘깁니다.
+`draft`는 산문, Writing Notes, Claim-Evidence Map을 반환합니다. `revise`는 원문·수정 블록과 구체적인 변경을 반환합니다. `review`는 문장 구조, 동사, 헤징, 구체성, anti-AI 패턴, 문단 명료성, 리듬, 주장과 증거의 정렬에 대해 PASS/FAIL을 반환합니다. 스킬은 revise/review에서 기존 초안을 처음부터 끝까지 읽고, 뒷받침되지 않는 주장을 약화하거나 제거하며, 제출하는 언어로 씁니다.
 
 초안을 쓰기 전에 소스 발견과 사이드카 증거에는 `oma scholar`를 사용합니다. 인용이나 루브릭이 없으면 주장을 pending으로 표시하거나 필요한 제약을 요청합니다. 빈칸을 가짜 소스로 채우지 않습니다. 독자가 주장을 추적할 수 있도록 증거 맵 또는 감사 보고서와 함께 산문을 반환합니다.
 

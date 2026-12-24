@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` 会同时查询 Knows 和 OpenAlex，OpenAlex 没有结果时再查询 Semantic Scholar。`--section` 可请求 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。本地组装期间预期存在悬空跨记录引用时使用 `--lenient`；严格 CI 门槛使用 `--fail-on-warning`。搜索结果或获取的 sidecar 只能作为发现证据，不能证明论文支持每个结论。在智能体中生成或修订 sidecar 后，再运行 `oma scholar lint`，然后分享。
+`search` 会同时查询 Knows 和 OpenAlex，OpenAlex 没有结果时再查询 Semantic Scholar。`--section` 可请求 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。本地组装期间预期存在悬空跨记录引用时使用 `--lenient`；严格 CI 门槛使用 `--fail-on-warning`。搜索结果或获取的 sidecar 只能作为发现证据，不能证明论文支持每个结论。在智能体中生成或修订 sidecar 后，再运行 `oma scholar lint`，然后分享。`cite` 根据 DOI 注册机构的记录，为 DOI 或 `arXiv:<id>` 输出 BibTeX、APA 或 IEEE 格式（`--style`）的参考文献；记录中没有的字段会省略。
 
 如果远程服务超时，重试更宽泛的查询，或让 CLI 使用回退服务；`--always-fallback` 即使在 OpenAlex 有结果时也会查询 Semantic Scholar。Semantic Scholar 返回 429 可能是匿名池达到限制；稍后重试，或设置 `S2_API_KEY`。没有密钥时，OpenAlex 每天约可搜索 100 次，并由同一 IP 地址的所有人共享；免费的 `OPENALEX_API_KEY` 让你独享 1,000 次。如果 sidecar 出现 provenance 枚举错误，请使用 `tool`、`person` 或 `org`；如果仍有关系密度警告，只在来源确实支持时添加证据关系。
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` 返回正文、Writing Notes 和 Claim-Evidence Map。`revise` 返回原文与修订块及具体改动。`review` 返回关于句子结构、动词、限定语、具体性、反 AI 模式、段落清晰度、节奏和 claim-evidence 对齐的 PASS/FAIL 结果。技能会完整读取现有草稿以执行 revise/review，弱化或删除缺少支持的论断，并在英文处理后将非英语输出交给 `oma-translation`。
+`draft` 返回正文、Writing Notes 和 Claim-Evidence Map。`revise` 返回原文与修订块及具体改动。`review` 返回关于句子结构、动词、限定语、具体性、反 AI 模式、段落清晰度、节奏和 claim-evidence 对齐的 PASS/FAIL 结果。技能会完整读取现有草稿以执行 revise/review，弱化或删除缺少支持的论断，并直接用提交所要求的语言写作。
 
 起草前使用 `oma scholar` 发现来源并获取 sidecar 证据。如果缺少引用或评分标准，将论断标为待定，或询问缺少的约束；不要用臆造来源填补空白。返回正文及其证据图或审计报告，以便读者追溯其中的论断。
 

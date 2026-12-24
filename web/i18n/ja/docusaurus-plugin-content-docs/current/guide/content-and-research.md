@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` は Knows と OpenAlex を同時に検索し、OpenAlex に結果がないときは Semantic Scholar にも問い合わせます。`--section` では `statements`、`evidence`、`relations`、`artifacts`、`citation` を要求できます。ローカル構築中にレコード間の参照が切れていることが予想される場合は `--lenient` を使い、厳格な CI ゲートには `--fail-on-warning` を使います。検索結果または取得したサイドカーは発見の証拠であり、論文がすべての結論を支持するという主張ではありません。エージェントでサイドカーを生成または修正し、共有前に `oma scholar lint` を実行します。
+`search` は Knows と OpenAlex を同時に検索し、OpenAlex に結果がないときは Semantic Scholar にも問い合わせます。`--section` では `statements`、`evidence`、`relations`、`artifacts`、`citation` を要求できます。ローカル構築中にレコード間の参照が切れていることが予想される場合は `--lenient` を使い、厳格な CI ゲートには `--fail-on-warning` を使います。検索結果または取得したサイドカーは発見の証拠であり、論文がすべての結論を支持するという主張ではありません。エージェントでサイドカーを生成または修正し、共有前に `oma scholar lint` を実行します。`cite` は DOI または `arXiv:<id>` の参考文献を、その DOI 登録機関のレコードから BibTeX、APA、IEEE（`--style`）で出力します。レコードにない項目は省きます。
 
 リモートサービスがタイムアウトした場合は、より広いクエリで再試行するか、CLI のフォールバックを許可します。`--always-fallback` を付けると、OpenAlex に結果がある場合でも Semantic Scholar に問い合わせます。Semantic Scholar の 429 は匿名プールの上限である可能性があるため、後で再試行するか `S2_API_KEY` を設定します。キーがない場合、OpenAlex の検索は 1 日約 100 回で、同じ IP アドレスの利用者全員で共有します。無料の `OPENALEX_API_KEY` があれば自分専用の 1,000 回になります。サイドカーで `provenance` の enum エラーが出た場合は `tool`、`person`、`org` のいずれかを使います。`relation-density` の警告が残る場合は、ソースが支持する場所にだけ対応する証拠関係を追加します。
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` は文章、執筆ノート、主張と証拠の対応表を返します。`revise` は原文と改稿ブロックに加えて具体的な変更を返します。`review` は文構造、動詞、ヘッジ、具体性、アンチ AI パターン、段落の明瞭さ、リズム、主張と証拠の整合について PASS／FAIL の所見を返します。スキルは改稿またはレビューで既存の下書きを全文読み、根拠のない主張を弱めるか削除し、英語以外の出力は英語の工程後に `oma-translation` へ渡します。
+`draft` は文章、執筆ノート、主張と証拠の対応表を返します。`revise` は原文と改稿ブロックに加えて具体的な変更を返します。`review` は文構造、動詞、ヘッジ、具体性、アンチ AI パターン、段落の明瞭さ、リズム、主張と証拠の整合について PASS／FAIL の所見を返します。スキルは改稿またはレビューで既存の下書きを全文読み、根拠のない主張を弱めるか削除し、提出に使う言語で書きます。
 
 下書き前のソース発見とサイドカーの証拠には `oma scholar` を使います。引用またはルーブリックがない場合は主張を保留と記録するか、不足する制約を尋ねてください。空白を架空のソースで埋めてはいけません。役に立つ完了成果物は、一般的に「洗練」しただけで追跡できない文章ではなく、証拠マップまたは監査レポートを伴う文章です。
 

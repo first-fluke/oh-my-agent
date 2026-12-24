@@ -112,12 +112,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` asks Knows and OpenAlex together, and Semantic Scholar when OpenAlex has no result. `--section` can request `statements`, `evidence`, `relations`, `artifacts`, or `citation`. Use `--lenient` when dangling cross-record references are expected during local assembly; use `--fail-on-warning` for a strict CI gate. A search result or fetched sidecar is evidence for discovery, not a claim that the paper supports every conclusion. Generate or revise a sidecar in the agent, then run `oma scholar lint` before sharing it.
+`search` asks Knows and OpenAlex together, and Semantic Scholar when OpenAlex has no result. `--section` can request `statements`, `evidence`, `relations`, `artifacts`, or `citation`. Use `--lenient` when dangling cross-record references are expected during local assembly; use `--fail-on-warning` for a strict CI gate. A search result or fetched sidecar is evidence for discovery, not a claim that the paper supports every conclusion. Generate or revise a sidecar in the agent, then run `oma scholar lint` before sharing it. `cite` prints a BibTeX, APA, or IEEE reference (`--style`) for a DOI or `arXiv:<id>` from the record its DOI registry holds; a field that record lacks is left out.
 
 If a remote service times out, retry a broader query or allow the CLI's fallback; `--always-fallback` also queries Semantic Scholar when OpenAlex has results. A 429 from Semantic Scholar can be an anonymous-pool limit; retry later, or set `S2_API_KEY`. Without a key, OpenAlex allows about 100 searches a day, shared by everyone on your IP address; a free `OPENALEX_API_KEY` gives you your own 1,000. If a sidecar has a provenance enum error, use `tool`, `person`, or `org`; if relation-density warnings remain, add supported evidence relations only where the source supports them.
 
@@ -196,7 +197,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` returns prose, Writing Notes, and a Claim-Evidence Map. `revise` returns the original and revised blocks plus concrete changes. `review` returns PASS/FAIL findings for sentence structure, verbs, hedging, specificity, anti-AI patterns, paragraph clarity, rhythm, and claim-evidence alignment. The skill reads an existing draft in full for revise/review, weakens or removes unsupported claims, and hands non-English output to `oma-translation` after the English pass.
+`draft` returns prose, Writing Notes, and a Claim-Evidence Map. `revise` returns the original and revised blocks plus concrete changes. `review` returns PASS/FAIL findings for sentence structure, verbs, hedging, specificity, anti-AI patterns, paragraph clarity, rhythm, and claim-evidence alignment. The skill reads an existing draft in full for revise/review, weakens or removes unsupported claims, and writes in the language the work is submitted in.
 
 Use `oma scholar` for source discovery and sidecar evidence before drafting. If a citation or rubric is missing, mark the claim as pending or ask for the missing constraint; do not fill the gap with an invented source. Return the prose with its evidence map or audit report so readers can trace its claims.
 

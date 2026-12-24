@@ -1686,10 +1686,11 @@ oma scholar search "vision language action" --limit 10
 oma scholar resolve "Attention Is All You Need"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
 oma scholar get "10.48550/arXiv.1706.03762"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 ```
 
-`search` có thể giới hạn kết quả OpenAlex bằng `--year-min` và thêm Semantic Scholar bằng `--always-fallback`. `get --section` nhận `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. `lint --lenient` hạ các tham chiếu chéo bị treo giữa các record xuống mức cảnh báo; `--fail-on-warning` khiến cảnh báo bị tính là thất bại trong CI. CLI tìm trong Knows và OpenAlex cùng lúc, chuyển sang Semantic Scholar khi OpenAlex không có kết quả, và chỉ liệt kê một lần bài có cùng tiêu đề; nó không gửi sidecar lên upstream.
+`search` có thể giới hạn kết quả OpenAlex bằng `--year-min` và thêm Semantic Scholar bằng `--always-fallback`. `get --section` nhận `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. `lint --lenient` hạ các tham chiếu chéo bị treo giữa các record xuống mức cảnh báo; `--fail-on-warning` khiến cảnh báo bị tính là thất bại trong CI. CLI tìm trong Knows và OpenAlex cùng lúc, chuyển sang Semantic Scholar khi OpenAlex không có kết quả, và chỉ liệt kê một lần bài có cùng tiêu đề; nó không gửi sidecar lên upstream. `cite` in tài liệu tham khảo BibTeX, APA hoặc IEEE (`--style`) cho một DOI hoặc `arXiv:<id>` từ bản ghi của cơ quan đăng ký DOI; trường không có trong bản ghi sẽ được bỏ qua.
 
 ### explain
 
