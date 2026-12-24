@@ -231,6 +231,7 @@ pub enum Reason {
     Busy,
     TimeLimit,
     MemoryLimit,
+    /// Nobody waits for the answer any more.
     Cancelled,
     /// A program that was started for the question failed.
     EngineFailed,

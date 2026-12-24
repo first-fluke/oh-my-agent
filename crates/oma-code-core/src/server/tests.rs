@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::*;
+use crate::Limits;
 use crate::testing::{Project, helper, work};
-use crate::{Cancel, Limits};
 
 const BOTH: [Protocol; 2] = [Protocol::LanguageServer, Protocol::Dart];
 
@@ -198,7 +198,7 @@ fn a_server_that_does_not_answer_in_time() {
         time: Duration::from_millis(300),
         ..Limits::default()
     };
-    let context = project.context_with(limits, Cancel::default());
+    let context = project.context_with(limits);
     let mut server = started(&context, Protocol::Dart);
     let asked = server.ask("later", json!({})).unwrap();
     let refusal = server.answer::<Value>(asked).unwrap_err();

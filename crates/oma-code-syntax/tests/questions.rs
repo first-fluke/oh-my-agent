@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use oma_code_core::{Cancel, Context, Found, Limits, ProjectPath, Root, Tools};
+use oma_code_core::{Context, Found, Limits, ProjectPath, Root, Tools};
 use oma_code_syntax::Outline;
 use serde_json::Value;
 
@@ -37,7 +37,7 @@ impl Questions {
             let entry = entry.unwrap();
             let root = Root::open(&entry.path()).unwrap();
             let tools = Tools::in_folder("");
-            let context = Context::new(root, tools, Limits::default(), Cancel::default());
+            let context = Context::new(root, tools, Limits::default());
             repositories.insert(entry.file_name().into_string().unwrap(), context);
         }
         Self { all, repositories }

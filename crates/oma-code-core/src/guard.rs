@@ -40,7 +40,7 @@ mod tests {
 
     use super::*;
     use crate::testing::{helper, wait_until, work};
-    use crate::{Cancel, Context, Limits, Root, Tools, spawn};
+    use crate::{Context, Limits, Root, Tools, spawn};
 
     /// Work that never asks whether it may go on.
     #[test]
@@ -54,7 +54,7 @@ mod tests {
             time: Duration::from_millis(if work == "spin" { 100 } else { 60_000 }),
         };
         let root = Root::open(&folder).unwrap();
-        let context = Context::new(root, Tools::in_folder(folder), limits, Cancel::default());
+        let context = Context::new(root, Tools::in_folder(folder), limits);
         context.guard(|refusal| {
             // Not everybody has somebody who reads this.
             let _ = writeln!(std::io::stdout(), "{refusal}");

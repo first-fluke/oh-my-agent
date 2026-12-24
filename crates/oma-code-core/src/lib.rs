@@ -36,7 +36,7 @@ pub use item::{
     Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
     Shown, Status, Symbol, SymbolKind, Use, UseKind,
 };
-pub use limits::{Cancel, Limits};
+pub use limits::Limits;
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
 pub use process::{Process, Started, spawn};
 pub use question::{Operation, Question};

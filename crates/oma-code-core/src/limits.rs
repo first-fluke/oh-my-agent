@@ -24,20 +24,6 @@ impl Default for Limits {
     }
 }
 
-/// Ends a question from outside. All copies mean the same question.
-#[derive(Debug, Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
-
-impl Cancel {
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
-    }
-}
-
 /// The limits of a question that is on its way. All copies mean the same question.
 #[derive(Debug, Clone)]
 pub(crate) struct Bounds(Arc<Shared>);
@@ -46,17 +32,15 @@ pub(crate) struct Bounds(Arc<Shared>);
 struct Shared {
     limits: Mutex<Limits>,
     begin: Mutex<Instant>,
-    cancel: Cancel,
     over: OnceLock<Refusal>,
     answered: AtomicBool,
 }
 
 impl Bounds {
-    pub fn new(limits: Limits, cancel: Cancel) -> Self {
+    pub fn new(limits: Limits) -> Self {
         Self(Arc::new(Shared {
             limits: Mutex::new(limits),
             begin: Mutex::new(Instant::now()),
-            cancel,
             over: OnceLock::new(),
             answered: AtomicBool::new(false),
         }))
@@ -79,12 +63,6 @@ impl Bounds {
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
-        }
-        if self.0.cancel.is_cancelled() {
-            return Err(Refusal::new(
-                Reason::Cancelled,
-                "the question was cancelled",
-            ));
         }
         let time = self.limits().time;
         let begin = *self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
@@ -124,16 +102,13 @@ mod tests {
 
     #[test]
     fn the_first_reason_counts() {
-        let cancel = Cancel::default();
-        let bounds = Bounds::new(Limits::default(), cancel.clone());
+        let bounds = Bounds::new(Limits::default());
         assert_eq!(bounds.check(), Ok(()));
-        cancel.cancel();
-        let reason = |bounds: &Bounds| bounds.check().unwrap_err().reason;
-        assert_eq!((reason(&bounds), bounds.over()), (Reason::Cancelled, None));
+        let first = Refusal::new(Reason::MemoryLimit, "first");
         let copy = bounds.clone();
-        copy.end(Refusal::new(Reason::MemoryLimit, "first"));
-        copy.end(Refusal::new(Reason::TimeLimit, "second"));
-        assert_eq!(reason(&bounds), Reason::MemoryLimit);
+        copy.end(first.clone());
+        copy.end(Refusal::new(Reason::Cancelled, "second"));
+        assert_eq!(bounds.check(), Err(first));
     }
 
     #[test]
@@ -142,13 +117,13 @@ mod tests {
             time: Duration::ZERO,
             ..Limits::default()
         };
-        let refusal = Bounds::new(limits, Cancel::default()).check().unwrap_err();
+        let refusal = Bounds::new(limits).check().unwrap_err();
         assert_eq!(
             refusal,
             Refusal::new(Reason::TimeLimit, "it takes longer than 0 s")
         );
         // Time counts that a question has waited before.
-        let bounds = Bounds::new(Limits::default(), Cancel::default());
+        let bounds = Bounds::new(Limits::default());
         bounds.add_time(Duration::from_secs(61));
         assert_eq!(bounds.check().unwrap_err().reason, Reason::TimeLimit);
     }
