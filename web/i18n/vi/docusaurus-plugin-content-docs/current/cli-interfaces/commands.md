@@ -705,7 +705,8 @@ Truyền ít nhất một trong các tùy chọn `--gate`, `--budget-minutes` ho
 
 **Ghi chú hành vi:**
 - Gate pass → workflow bị vô hiệu hóa, `gate.passed` được phát ra và việc dừng được cho phép.
-- Mỗi lần chạy gate có ngân sách 25 giây (`OMA_GATE_TIMEOUT_MS` chỉ có thể giảm mức này). Gate thất bại và timeout đều được tính vào giới hạn reinforcement (5), nên một gate luôn đỏ không thể chặn việc dừng mãi mãi; cơ chế hết hạn do quá cũ sau 2 giờ vẫn là chốt chặn cuối cùng. Chỉ nên dùng `--gate test` khi script `test` hoàn tất trong phạm vi ngân sách đó một cách thoải mái.
+- Mỗi lần chạy gate có ngân sách 25 giây (`OMA_GATE_TIMEOUT_MS` chỉ có thể giảm mức này). Gate thất bại và timeout đều được tính vào giới hạn reinforcement (5), nên một gate luôn đỏ không thể chặn việc dừng mãi mãi. Chỉ nên dùng `--gate test` khi script `test` hoàn tất trong phạm vi ngân sách đó một cách thoải mái.
+- Trong khi session chờ subagent hoặc lệnh chạy nền của nó, và luôn luôn khi ở [bên trong Orca](../core-concepts/parallel-execution.md#inside-orca), việc dừng được cho phép và gate không chạy. `--budget-minutes` vẫn được tính.
 - Không có goal contract, chế độ liên tục hoạt động y như trước (chỉ có reinforcement prompt) — contract hoàn toàn là opt-in.
 
 **Ví dụ:**

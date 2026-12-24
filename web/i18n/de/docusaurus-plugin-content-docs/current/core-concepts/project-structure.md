@@ -372,7 +372,7 @@ Die Handlerquellen sind unter `.agents/hooks/core/` die SSOT und laufen prozessi
 2. Durchsucht die bereinigte Eingabe nach Trigger-`keywords`
 3. Prüft in einem Fenster von 60 Zeichen um jeden Treffer auf Informationsmuster
 4. Wendet eine Verstärkungssperre an (unterdrückt die Auslösung, wenn derselbe Workflow innerhalb von 60 Sekunden mindestens zweimal ausgelöst wurde)
-5. Gibt ein `context`-Ergebnis zurück, das `[OMA WORKFLOW: ...]` oder `[OMA PERSISTENT MODE: ...]` injiziert
+5. Gibt ein `context`-Ergebnis zurück, das `[OMA WORKFLOW: ...]` injiziert
 
 **`persistent-mode.ts`** ist ein reiner Handler (`run()`), der aktive Zustandsdateien unter `.agents/state/` prüft und die Ausführung persistenter Workflows verstärkt. Er wird bei `Stop`-Ereignissen prozessintern über `oma hook run` aufgerufen.
 

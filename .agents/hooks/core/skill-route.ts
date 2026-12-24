@@ -61,7 +61,7 @@ export interface SkillRoute {
 export const ROUTING_WORKFLOW = "skill-routing";
 export const ROUTING_CATEGORY = "routing";
 
-/** Mirrors keyword-detector's L1 liveness window (persistent-mode STALE_HOURS). */
+/** Mirrors keyword-detector's L1 liveness window. */
 export const ROUTE_LIVE_TTL_MS = 2 * 60 * 60 * 1000;
 
 /** Per-vendor-session route memory survives a long working session. */

@@ -373,7 +373,7 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 2. 정제된 입력을 트리거 `keywords`와 대조해 스캔합니다
 3. 각 매치 주변 60자 윈도우에서 정보성 패턴을 확인합니다
 4. 강화 가드를 적용합니다 (동일 워크플로우가 60초 안에 2회 이상 트리거되면 억제)
-5. `[OMA WORKFLOW: ...]` 또는 `[OMA PERSISTENT MODE: ...]`를 주입하는 `context` 결과를 반환합니다
+5. `[OMA WORKFLOW: ...]`를 주입하는 `context` 결과를 반환합니다
 
 **`persistent-mode.ts`**: `.agents/state/`의 활성 상태 파일을 확인하고 지속 워크플로우 실행을 강제하는 순수 핸들러(`run()`)입니다. `Stop` 이벤트에서 `oma hook run`을 통해 인프로세스로 호출됩니다.
 

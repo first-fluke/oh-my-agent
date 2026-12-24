@@ -242,7 +242,14 @@ export function normalizeInput(
       ]
         .filter((v): v is string => typeof v === "string")
         .join(" ");
-      return { kind, cwd, responseText: responseText || undefined };
+      // Claude Code lists the subagents and background commands that still run.
+      const tasks = payload.background_tasks;
+      return {
+        kind,
+        cwd,
+        responseText: responseText || undefined,
+        ...(Array.isArray(tasks) ? { backgroundWork: tasks.length > 0 } : {}),
+      };
     }
   }
 }

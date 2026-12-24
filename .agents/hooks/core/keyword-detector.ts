@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -527,10 +528,30 @@ function activateMode(
 }
 
 /**
+ * A message from the user is a sign of life for the session's persistent
+ * workflows, and the Stop hook counts its blocks anew.
+ */
+function noteUserMessage(projectDir: string, sessionId: string): void {
+  const stateDir = join(projectDir, ".agents", "state");
+  if (!existsSync(stateDir)) return;
+  try {
+    for (const file of readdirSync(stateDir)) {
+      if (!file.endsWith(`-state-${sessionId}.json`)) continue;
+      const path = join(stateDir, file);
+      const state = JSON.parse(readFileSync(path, "utf-8")) as ModeState;
+      state.lastActiveAt = new Date().toISOString();
+      state.reinforcementCount = 0;
+      writeFileSync(path, JSON.stringify(state, null, 2));
+    }
+  } catch {
+    // best-effort: the Stop hook then goes on with the old count
+  }
+}
+
+/**
  * A session's index pointer is LIVE while its event log exists, has no
- * session.ended, and its newest event is fresher than this TTL. The 2-hour
- * window mirrors persistent-mode.ts STALE_HOURS: a crashed session that never
- * emitted session.ended must not hold active.main forever.
+ * session.ended, and its newest event is fresher than this TTL: a crashed
+ * session that never emitted session.ended must not hold active.main forever.
  */
 const LIVE_SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -679,6 +700,15 @@ export async function run(
   const vendor = ctx.host ?? ctx.vendor;
 
   if (!prompt.trim()) return null;
+  // Relayed inter-agent messages carry another agent's text, not a user
+  // request — their content must not drive workflow keyword detection.
+  if (isRelayedAgentMessage(prompt)) return null;
+  // Hosts without a blocking Stop hook post the persistent-mode reinforcement
+  // back as a prompt. It names the phrase that ends the workflow.
+  if (prompt.trimStart().startsWith("[OMA PERSISTENT MODE:")) return null;
+
+  noteUserMessage(projectDir, sessionId);
+
   if (startsWithSlashCommand(prompt)) {
     // The command itself loads the workflow; the hook only makes a
     // persistent one enforceable by writing its state file.
@@ -695,12 +725,6 @@ export async function run(
     }
     return null;
   }
-  // Relayed inter-agent messages carry another agent's text, not a user
-  // request — their content must not drive workflow keyword detection.
-  if (isRelayedAgentMessage(prompt)) return null;
-  // Hosts without a blocking Stop hook post the persistent-mode reinforcement
-  // back as a prompt. It names the phrase that ends the workflow.
-  if (prompt.trimStart().startsWith("[OMA PERSISTENT MODE:")) return null;
 
   // Check for deactivation request before workflow detection
   if (isDeactivationRequest(prompt)) {

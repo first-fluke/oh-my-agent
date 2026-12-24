@@ -58,7 +58,7 @@ Việc đánh giá kế hoạch kế thừa quyền đã được cấp cho task
 
 ## Các workflow liên tục {#persistent-workflows}
 
-Workflow liên tục tiếp tục chạy cho đến khi tất cả task hoàn thành. Chúng duy trì trạng thái trong `.agents/state/` và đưa lại ngữ cảnh `[OMA PERSISTENT MODE: ...]` vào mỗi tin nhắn người dùng cho đến khi được vô hiệu hóa tường minh.
+Workflow liên tục tiếp tục chạy cho đến khi tất cả task hoàn thành. Chúng duy trì trạng thái trong `.agents/state/`, và Stop hook đưa agent quay lại làm việc khi nó cố dừng sớm.
 
 Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc chính tên của workflow dưới dạng văn bản thường (danh sách `explicit` trong `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). Hook từ khóa không mở workflow từ bất kỳ câu nào khác.
 
@@ -478,7 +478,7 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): Logic TypeScript quét đầu vào người dùng so với các tên tường minh đó và đưa ngữ cảnh kích hoạt workflow vào.
 
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Áp dụng thực thi workflow liên tục bằng cách kiểm tra file trạng thái đang hoạt động và đưa lại ngữ cảnh workflow.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Chạy ở `Stop` và áp dụng thực thi workflow liên tục: khi còn file trạng thái đang hoạt động, nó đưa agent quay lại làm việc.
 
 ### Luồng phát hiện {#detection-flow}
 
@@ -539,11 +539,13 @@ Workflow liên tục (oma-mode, ultrawork, work) tạo file trạng thái trong 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork.md`, không phải ở đây.
+`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt, hoạt động gần nhất và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork.md`, không phải ở đây.
 
 ### Tăng cường {#reinforcement}
 
-Trong khi workflow liên tục đang hoạt động, hook `persistent-mode.ts` đưa `[OMA PERSISTENT MODE: {workflow-name}]` vào mỗi tin nhắn người dùng. Điều này đảm bảo workflow tiếp tục thực thi xuyên suốt các lượt hội thoại.
+Trong khi workflow liên tục đang hoạt động, hook `persistent-mode.ts` chặn việc dừng và trả lời bằng `[OMA PERSISTENT MODE: {workflow-name}]`: đọc lại workflow và tiếp tục ở bước đầu tiên chưa có kết quả. Sau 5 lần chặn mà không có tin nhắn nào của bạn, nó cho session dừng và ghi nhận workflow là thất bại.
+
+Nó không chặn và không đếm trong khi session đang chờ: subagent hoặc lệnh chạy nền của session còn đang chạy, hoặc session chạy [bên trong Orca](./parallel-execution.md#inside-orca), nơi mỗi worker là một session riêng.
 
 ### Goal contract (stop gate tùy chọn + ngân sách) {#goal-contract-optional-stop-gate--budget}
 
@@ -558,7 +560,7 @@ Không có contract, chế độ liên tục hoạt động như mô tả ở tr
 
 Để vô hiệu hóa workflow liên tục, người dùng nói "workflow done" (hoặc câu tương đương trong ngôn ngữ đã cấu hình). Thao tác này:
 1. Xóa file trạng thái khỏi `.agents/state/`
-2. Dừng đưa ngữ cảnh chế độ liên tục vào
+2. Cho phép session dừng trở lại
 3. Trở về hoạt động bình thường
 
 Workflow cũng có thể kết thúc tự nhiên khi mọi bước hoàn tất và gate cuối cùng pass. Khi đã cấu hình gate bằng `goal set`, việc gate đó pass sẽ tự động vô hiệu hóa workflow.

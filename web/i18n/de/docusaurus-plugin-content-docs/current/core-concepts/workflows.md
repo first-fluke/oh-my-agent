@@ -58,7 +58,7 @@ Die Planprüfung nutzt die bereits erteilte Autorisierung für die Aufgabe. Agen
 
 ## Persistente Workflows {#persistent-workflows}
 
-Persistente Workflows laufen weiter, bis alle Aufgaben erledigt sind. Sie halten den Zustand in `.agents/state/` und injizieren bei jeder Benutzernachricht den Kontext `[OMA PERSISTENT MODE: ...]` erneut, bis sie explizit deaktiviert werden.
+Persistente Workflows laufen weiter, bis alle Aufgaben erledigt sind. Sie halten den Zustand in `.agents/state/`, und der Stop-Hook schickt den Agenten zurück an die Arbeit, wenn er zu früh aufhören will.
 
 Der persistente Modus startet nur bei einem **expliziten Aufruf**: dem Slash Command des Workflows (`/ultrawork` oder eine Form mit Namespace wie `/oma:ultrawork`) oder dem eigenen Namen des Workflows im Klartext (die Liste `explicit` in `triggers.json`: `"oma-mode"`, `"ultrawork"`/`"ulw"`, `"work mode"`/`"work workflow"`). Der Keyword-Hook öffnet keinen Workflow aus einem anderen Satz heraus.
 
@@ -478,7 +478,7 @@ oh-my-agent verwendet einen `UserPromptSubmit`-Hook, der vor der Verarbeitung je
 
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScript-Logik, die die Benutzereingabe auf diese expliziten Namen scannt und den Workflow-Aktivierungskontext injiziert.
 
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Erzwingt persistente Workflows, indem aktive Zustandsdateien geprüft und der Workflow-Kontext erneut injiziert wird.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): Läuft bei `Stop` und erzwingt persistente Workflows: Solange eine Zustandsdatei aktiv ist, schickt er den Agenten zurück an die Arbeit.
 
 ### Erkennungsablauf
 
@@ -539,11 +539,13 @@ Persistente Workflows (oma-mode, ultrawork, work) erstellen bei explizitem Aufru
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork.md` geführt, nicht hier.
+`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt, die letzte Aktivität und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork.md` geführt, nicht hier.
 
 ### Verstärkung
 
-Während ein persistenter Workflow aktiv ist, injiziert der `persistent-mode.ts`-Hook `[OMA PERSISTENT MODE: {workflow-name}]` in jede Benutzernachricht. Dies stellt sicher, dass der Workflow auch über Konversationszüge hinweg weiter ausgeführt wird.
+Während ein persistenter Workflow aktiv ist, blockiert der `persistent-mode.ts`-Hook einen Stopp und antwortet mit `[OMA PERSISTENT MODE: {workflow-name}]`: den Workflow noch einmal lesen und beim ersten Schritt ohne Ergebnis weitermachen. Nach 5 Blocks ohne eine Nachricht von Ihnen lässt er die Sitzung anhalten und vermerkt den Workflow als fehlgeschlagen.
+
+Er blockiert und zählt nicht, solange die Sitzung wartet, weil noch Subagenten oder Hintergrundbefehle von ihr laufen oder weil sie [in Orca](./parallel-execution.md#inside-orca) läuft, wo Worker eigene Sitzungen sind.
 
 ### Goal Contract (optionales Stop-Gate und Budget)
 
@@ -558,7 +560,7 @@ Ohne Vertrag verhält sich der persistente Modus wie oben beschrieben; der Vertr
 
 Um einen persistenten Workflow zu deaktivieren, sagt der Benutzer "workflow done" (oder das Äquivalent in seiner konfigurierten Sprache). Dies bewirkt:
 1. Die Zustandsdatei wird aus `.agents/state/` gelöscht
-2. Die Injektion des persistenten Modus-Kontexts wird gestoppt
+2. Die Sitzung darf wieder anhalten
 3. Rückkehr zum Normalbetrieb
 
 Der Workflow kann auch natürlich enden, wenn alle Schritte abgeschlossen und das abschließende Gate bestanden ist. Ist ein `goal set`-Gate konfiguriert, deaktiviert ein bestandenes Gate den Workflow automatisch.

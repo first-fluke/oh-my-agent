@@ -267,7 +267,7 @@ HUD는 `.agents/hooks/core/hud.ts`에서 Claude Code의 `statusLine` 훅 기능�
 - **그 밖의 모든 워크플로우** → 해당 `/command`로만 시작
 - **정보 요청 입력** (예: "ultrawork가 뭐야?") → 필터링, 워크플로우를 트리거하지 않음
 - **명시적 `/command`** → 중복 방지를 위해 훅이 감지 건너뜀
-- **활성 지속 워크플로우**는 "workflow done"이라고 말할 때까지 매 메시지마다 컨텍스트 재주입
+- **활성 지속 워크플로우**는 "workflow done"이라고 말할 때까지, 에이전트가 일찍 멈추려 하면 다시 작업으로 돌려보냄
 
 모든 훅 이벤트는 `oma hook run` 표준 ABI로 전달됩니다. 벤더가 `oma-hook.sh --vendor <v> --event <nativeEvent>`를 호출하면 인프로세스 핸들러 체인으로 라우팅되고, 벤더별 형식의 출력을 stdout으로 내보냅니다(항상 exit 0, fail-open).
 

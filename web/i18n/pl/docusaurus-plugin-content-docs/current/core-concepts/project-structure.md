@@ -373,7 +373,7 @@ Katalog `hooks/` dostawcy zawiera **wyłącznie pliki, które coś z tego katalo
 2. Skanuje oczyszczone wejście pod kątem wyzwalających `keywords`
 3. Sprawdza wzorce informacyjne w 60-znakowym oknie wokół każdego dopasowania
 4. Stosuje strażnika wzmocnienia (wycisza, jeśli ten sam workflow uruchomił się co najmniej 2 razy w 60 s)
-5. Zwraca wynik `context` wstrzykujący `[OMA WORKFLOW: ...]` lub `[OMA PERSISTENT MODE: ...]`
+5. Zwraca wynik `context` wstrzykujący `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**: czysty handler (`run()`), który sprawdza aktywne pliki stanu w `.agents/state/` i wzmacnia wykonywanie trwałego workflowu. Jest wywoływany w procesie przez `oma hook run` dla zdarzeń `Stop`.
 

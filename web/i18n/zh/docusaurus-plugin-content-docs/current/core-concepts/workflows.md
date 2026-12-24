@@ -58,7 +58,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 
 ## 持久化工作流 {#persistent-workflows}
 
-持久化工作流持续运行直到所有任务完成。它们在 `.agents/state/` 中维护状态，并在每条用户消息中重新注入 `[OMA PERSISTENT MODE: ...]` 上下文，直到显式停用。
+持久化工作流持续运行直到所有任务完成。它们在 `.agents/state/` 中维护状态；智能体想提前停下时，Stop 钩子会让它继续工作。
 
 只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或以纯文本写出的工作流自己的名称（`triggers.json` 中的 `explicit` 列表：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”）。关键词钩子不会从任何其他句子打开工作流。
 
@@ -476,7 +476,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 1. **`triggers.json`**（`.agents/hooks/core/triggers.json`，内联在 `oma` 二进制中）：`workflows` 表只对 `oma-mode`、`ultrawork` 和 `work` 做关键词路由，而且只按各模式的显式名称。技能关键词提示位于同一文件中，保持不变。
 2. **`keyword-detector.ts`**（`.agents/hooks/core/keyword-detector.ts`）：对照这些显式名称扫描用户输入，并注入工作流激活上下文的 TypeScript 逻辑。
-3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：检查活跃状态文件并重新注入工作流上下文，以强制执行持久化工作流。
+3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：在 `Stop` 时运行，强制执行持久化工作流：只要有活跃的状态文件，就让智能体继续工作。
 
 ### 检测流程 {#detection-flow}
 
@@ -538,11 +538,13 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork.md` 等记忆文件中，不在这里。
+`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间、最近活动时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork.md` 等记忆文件中，不在这里。
 
 ### 强化 {#reinforcement}
 
-持久化工作流活跃时，`persistent-mode.ts` 钩子会在每条用户消息中注入 `[OMA PERSISTENT MODE: {workflow-name}]`。即使跨越多次对话轮次，工作流也会继续执行。
+持久化工作流活跃时，`persistent-mode.ts` 钩子会阻止停止，并以 `[OMA PERSISTENT MODE: {workflow-name}]` 回应：重新阅读工作流，从第一个没有结果的步骤继续。在没有你的消息的情况下阻止 5 次后，它会允许会话停止，并把该工作流记录为失败。
+
+会话处于等待状态时，它既不阻止也不计数：会话的子智能体或后台命令仍在运行，或者会话[在 Orca 中](./parallel-execution.md#inside-orca)运行，那里的每个 worker 都是独立的会话。
 
 ### 目标契约（可选的停止关卡和预算） {#goal-contract-optional-stop-gate--budget}
 
@@ -558,7 +560,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 要停用持久化工作流，用户说“workflow done”（或配置语言中的等价表达）。这会：
 
 1. 从 `.agents/state/` 删除状态文件。
-2. 停止注入持久化模式上下文。
+2. 重新允许会话停止。
 3. 返回普通操作。
 
 当所有步骤完成且最终关卡通过时，工作流也可以自然结束。配置了 `goal set` 关卡时，关卡通过会自动停用工作流。

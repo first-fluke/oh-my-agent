@@ -219,7 +219,7 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 
 A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: multilingual keyword banks match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
 
-`/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times or 2 hours) until you say **"workflow done"**. These are the only workflows a plain sentence can start, and only by name.
+`/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times after each of your messages) until you say **"workflow done"**. These are the only workflows a plain sentence can start, and only by name.
 
 **Measured, with caveats.** In the [benchmark](./benchmarks/README.md) (one prompt, Claude Code with five different add-on setups including plain, `claude-opus-4-6`, one build each), oma scored 80.6 against 70.7 for plain Claude Code, at 1.7x the cost ($4.04 vs $2.37) and 1.8x the time.
 
@@ -344,7 +344,7 @@ These pipelines report a missing source or vendor key instead of silently return
 |---|---|---|
 | Keyword start | Starts `/oma-mode`, `/work` or `/ultrawork` when a plain request names it | Questions, pasted text and code blocks are skipped |
 | Skill injector | Points your agent at the right skills for the prompt | Paused while a persistent workflow is active |
-| Stop gate | Sends a persistent workflow back to work; with `oma goal set --gate test`, the stop is allowed when that script exits 0 within 25 s | Say "workflow done"; it also releases after 5 blocks or 2 hours |
+| Stop gate | Sends a persistent workflow back to work, except inside Orca or while its subagents still run; with `oma goal set --gate test`, the stop is allowed when that script exits 0 within 25 s | Say "workflow done"; it also releases after 5 blocks without a message from you |
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
 | Secret guard | Blocks `git add` of `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` and similar files | Prefix that one command with `OMA_SCM_ALLOW_SECRETS=1` |
 | Code-search guard | Blocks native recursive search in the project so the agent uses Serena or Gortex | `providers.code_intelligence_guard: off` |
@@ -594,7 +594,7 @@ Usually, yes. Skills load only when a task needs them, but multi-agent workflows
 <details>
 <summary><strong>The Stop hook keeps blocking. How do I get out?</strong></summary>
 
-Say "workflow done" (or "workflow complete" / "workflow finished", or the equivalent in the other supported languages), or delete `.agents/state/<workflow>-state-<sid>.json`. If you do neither, it releases on its own after 5 blocks or 2 hours.
+Say "workflow done" (or "workflow complete" / "workflow finished", or the equivalent in the other supported languages), or delete `.agents/state/<workflow>-state-<sid>.json`. If you do neither, it releases on its own after 5 blocks without a message from you and records the workflow as failed.
 
 </details>
 

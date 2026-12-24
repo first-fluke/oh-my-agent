@@ -670,7 +670,8 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 
 **行为说明**：
 - 关卡通过 → 工作流停用，发出 `gate.passed`，允许停止。
-- 每次关卡运行的预算为 25 秒（`OMA_GATE_TIMEOUT_MS` 只能调低它）。关卡失败和超时都会计入强化次数上限（5 次），因此始终失败的关卡不会永远阻止停止；2 小时的过期失效机制仍是最后一道保障。只有当 `test` 脚本能在这个预算内轻松完成时，才优先使用 `--gate test`。
+- 每次关卡运行的预算为 25 秒（`OMA_GATE_TIMEOUT_MS` 只能调低它）。关卡失败和超时都会计入强化次数上限（5 次），因此始终失败的关卡不会永远阻止停止。只有当 `test` 脚本能在这个预算内轻松完成时，才优先使用 `--gate test`。
+- 会话在等待其子智能体或后台命令时，以及[在 Orca 中](../core-concepts/parallel-execution.md#inside-orca)时，允许停止且不运行关卡。`--budget-minutes` 仍然有效。
 - 没有目标契约时，持久化模式的行为与以前完全相同（只有强化提示）；契约完全由用户选择启用。
 
 **示例**：

@@ -135,6 +135,7 @@ W [Orca](https://github.com/stablyai/orca) oma zachowuje treść przebiegu (role
 | Dispatch | Natywny subagent, gdy dostawca się zgadza, w przeciwnym razie `oma agent spawn` | Każdy agent jest workerem Orca: `orca orchestration worker-start --agent <vendor>`, z `--model` i `--effort`, gdy konfiguracja przypina model. Rolę może wykonać dowolny dostawca zainstalowany w Orca |
 | Stan zadań | Pliki `task-board-*.md` i `progress-*.md` | Zadania Orca tworzone przez `orca orchestration task-create --deps` |
 | Oczekiwanie | Powiadomienia o ukończeniu albo odpytywanie `oma agent status` i plików postępu | Koordynator kończy turę; Orca budzi go, gdy worker wyśle `worker_done` albo zada pytanie. Bez odpytywania |
+| Zbyt wczesne zatrzymanie | Hook Stop odsyła workflow trwały do pracy | Hook Stop nie interweniuje, bo nie widzi workerów. Jeśli koordynator zatrzyma się zbyt wcześnie, powiedz mu, żeby kontynuował |
 | Dowody | Potwierdzenia `oma agent begin`/`verify`/`finish` | Bez zmian. Każdy worker sam uruchamia te polecenia, a potwierdzenie zapisuje dostawcę workera |
 | Recenzenci tylko do odczytu | `oma agent spawn --read-only` | Tylko przez instrukcję: specyfikacja workera mówi „do not edit files” |
 | Limity kosztu i czasu | `session.quota_cap`, `session.execution` | Nie są stosowane. Oba liczą tylko uruchomienia `oma agent spawn` |

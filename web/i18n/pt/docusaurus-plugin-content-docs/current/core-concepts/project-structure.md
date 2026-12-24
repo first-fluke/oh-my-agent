@@ -373,7 +373,7 @@ As fontes dos handlers são a SSOT em `.agents/hooks/core/` e são executadas em
 2. Examina a entrada limpa em busca de `keywords` de disparo
 3. Verifica padrões informativos em uma janela de 60 caracteres ao redor de cada correspondência
 4. Aplica uma guarda de reforço (suprime o evento se o mesmo workflow tiver sido acionado 2 ou mais vezes em 60 s)
-5. Retorna um resultado `context` que injeta `[OMA WORKFLOW: ...]` ou `[OMA PERSISTENT MODE: ...]`
+5. Retorna um resultado `context` que injeta `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**: handler puro (`run()`) que verifica arquivos de estado ativos em `.agents/state/` e reforça a execução de workflows persistentes. É chamado em processo por `oma hook run` em eventos `Stop`.
 

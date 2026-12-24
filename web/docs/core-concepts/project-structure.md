@@ -371,7 +371,7 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 1. Sanitizes input (strips code blocks, quoted strings, pasted system-echo blocks)
 2. Scans cleaned input against trigger `keywords`
 3. Checks for informational patterns in a 60-character window around each match
-4. Returns a `context` result injecting `[OMA WORKFLOW: ...]` or `[OMA PERSISTENT MODE: ...]`
+4. Returns a `context` result injecting `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**: Pure handler (`run()`) that checks for active state files in `.agents/state/` and reinforces persistent workflow execution. Called in-process via `oma hook run` on `Stop` events.
 

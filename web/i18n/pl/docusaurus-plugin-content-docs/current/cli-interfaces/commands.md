@@ -705,7 +705,8 @@ Podaj co najmniej jedną z opcji `--gate`, `--budget-minutes` lub `--description
 
 **Uwagi dotyczące działania:**
 - Przejście bramki → workflow zostaje dezaktywowany, emitowane jest `gate.passed`, a zatrzymanie jest dozwolone.
-- Każde uruchomienie bramki ma budżet 25 sekund (`OMA_GATE_TIMEOUT_MS` może go tylko obniżyć). Błąd bramki i timeout liczą się do limitu wzmocnień (5), więc stale niespełniona bramka nie może blokować zatrzymania bez końca; końcowym zabezpieczeniem pozostaje wygaśnięcie nieaktualności po 2 godzinach. Wybieraj `--gate test` tylko wtedy, gdy skrypt `test` kończy się z dużym zapasem w tym budżecie.
+- Każde uruchomienie bramki ma budżet 25 sekund (`OMA_GATE_TIMEOUT_MS` może go tylko obniżyć). Błąd bramki i timeout liczą się do limitu wzmocnień (5), więc stale niespełniona bramka nie może blokować zatrzymania bez końca. Wybieraj `--gate test` tylko wtedy, gdy skrypt `test` kończy się z dużym zapasem w tym budżecie.
+- Dopóki sesja czeka na swoich subagentów lub polecenia w tle, a [w Orca](../core-concepts/parallel-execution.md#inside-orca) zawsze, zatrzymanie jest dozwolone i bramka się nie uruchamia. `--budget-minutes` nadal się liczy.
 - Bez kontraktu celu tryb trwały działa dokładnie jak wcześniej (tylko monity wzmacniające) — kontrakt jest w pełni opcjonalny.
 
 **Przykłady:**

@@ -373,7 +373,7 @@ MCP 服务器配置，包括：
 2. 在清理后的输入中扫描触发器的 `keywords`
 3. 在每次匹配前后 60 个字符的窗口内检查信息模式
 4. 应用强化保护机制（同一工作流在 60 秒内触发 2 次或以上时抑制）
-5. 返回 `context` 结果，注入 `[OMA WORKFLOW: ...]` 或 `[OMA PERSISTENT MODE: ...]`
+5. 返回 `context` 结果，注入 `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**：纯处理器（`run()`），检查 `.agents/state/` 中的活动状态文件，并强化持久化工作流执行。在 `Stop` 事件上通过 `oma hook run` 进程内调用。
 

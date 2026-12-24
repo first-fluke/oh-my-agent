@@ -135,6 +135,7 @@ agents:
 | ディスパッチ | ベンダーが一致すればネイティブサブエージェント、そうでなければ `oma agent spawn` | すべてのエージェントが Orca ワーカーです: `orca orchestration worker-start --agent <vendor>`。設定がモデルを固定している場合は `--model` と `--effort` を付けます。Orca にインストール済みのベンダーならどれでもロールを実行できます |
 | タスクの状態 | `task-board-*.md` と `progress-*.md` ファイル | `orca orchestration task-create --deps` で作成する Orca Task |
 | 待機 | 完了通知、または `oma agent status` と progress ファイルのポーリング | コーディネーターはターンを終了し、ワーカーが `worker_done` を送るか質問すると Orca が起こします。ポーリングはしません |
+| 早すぎる停止 | Stop フックが永続ワークフローを作業に戻します | Stop フックは介入しません。ワーカーが見えないためです。コーディネーターが早く止まりすぎたら、続けるよう伝えてください |
 | エビデンス | `oma agent begin`/`verify`/`finish` のレシート | 変わりません。各ワーカーが自分でこれらのコマンドを実行し、レシートにはワーカーのベンダーが記録されます |
 | 読み取り専用レビュアー | `oma agent spawn --read-only` | 指示のみ: ワーカーの spec に「do not edit files」と書きます |
 | コストと時間の上限 | `session.quota_cap`、`session.execution` | 適用されません。どちらも `oma agent spawn` の実行だけを数えます |

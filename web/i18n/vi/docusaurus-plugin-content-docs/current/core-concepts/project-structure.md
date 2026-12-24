@@ -373,7 +373,7 @@ Nguồn handler là SSOT tại `.agents/hooks/core/` và chạy trong process qu
 2. Quét input đã làm sạch theo `keywords` trigger
 3. Kiểm tra pattern thông tin trong cửa sổ 60 ký tự quanh mỗi match
 4. Áp dụng guard củng cố (suppress nếu cùng workflow đã trigger từ 2 lần trở lên trong 60 giây)
-5. Trả về result `context` chèn `[OMA WORKFLOW: ...]` hoặc `[OMA PERSISTENT MODE: ...]`
+5. Trả về result `context` chèn `[OMA WORKFLOW: ...]`
 
 **`persistent-mode.ts`**: Handler thuần (`run()`) kiểm tra các state file đang hoạt động trong `.agents/state/` và củng cố việc chạy workflow liên tục. Được gọi trong process qua `oma hook run` trên event `Stop`.
 

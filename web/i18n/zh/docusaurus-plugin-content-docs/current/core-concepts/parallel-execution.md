@@ -135,6 +135,7 @@ agents:
 | 调度 | 供应商匹配时使用原生子智能体，否则使用 `oma agent spawn` | 每个智能体都是一个 Orca worker：`orca orchestration worker-start --agent <vendor>`，配置固定了模型时带上 `--model` 和 `--effort`。Orca 已安装的任何供应商都可以运行角色 |
 | 任务状态 | `task-board-*.md` 和 `progress-*.md` 文件 | 用 `orca orchestration task-create --deps` 创建的 Orca Task |
 | 等待 | 完成通知，或轮询 `oma agent status` 和进度文件 | 协调者结束本轮；worker 发送 `worker_done` 或提问时，Orca 会唤醒它。不轮询 |
+| 过早停止 | Stop 钩子让持久化工作流继续工作 | Stop 钩子不介入，因为它看不到这些 worker。如果协调者停得太早，请让它继续 |
 | 证据 | `oma agent begin`/`verify`/`finish` 回执 | 不变。每个 worker 自己运行这些命令，回执记录该 worker 的供应商 |
 | 只读审查者 | `oma agent spawn --read-only` | 仅靠指令：worker 的 spec 写明“do not edit files” |
 | 成本和时间上限 | `session.quota_cap`、`session.execution` | 不适用。两者都只统计 `oma agent spawn` 运行 |

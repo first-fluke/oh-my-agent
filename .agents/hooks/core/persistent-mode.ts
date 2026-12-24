@@ -28,6 +28,8 @@ import {
   normalizeForMatching,
   stripSystemEchoes,
 } from "./keyword-detector.ts";
+import { hasOpenSubagents } from "./open-subagents.ts";
+import { isOrcaSession } from "./orca-session.ts";
 import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type {
   HandlerCtx,
@@ -37,12 +39,10 @@ import type {
 } from "./types.ts";
 
 const MAX_REINFORCEMENTS = 5;
-const STALE_HOURS = 2;
 
 /**
- * Persistent state older than this belongs to a session that is gone. A live
- * session's own Stop releases its workflow after STALE_HOURS, so a file this
- * old is an orphan (crashed or closed session, pre-fix `-unknown` files).
+ * A workflow without a user message or a Stop for this long is an orphan: its
+ * session crashed or was closed.
  */
 const ORPHAN_STATE_HOURS = 24;
 
@@ -57,6 +57,14 @@ const ORPHAN_STATE_HOURS = 24;
  * PreToolUse permission layer. Never widen this to free-form strings.
  */
 const GATE_KEYWORDS = new Set(["typecheck", "test", "lint"]);
+
+/**
+ * Gates the hook itself proposes as proof of finished work, in this order. A
+ * test suite runs only when the user or a workflow asks for it.
+ */
+const PROOF_GATES = ["typecheck", "lint"];
+
+const ABANDON_HINT = `To abandon instead, ask the user to say "workflow done".`;
 
 /**
  * Hard cap on a gate run. The Stop budget chain, smallest to largest, keeps a
@@ -366,11 +374,9 @@ async function finishPersistentSessions(
           : readEvents(projectDir, sid).findLast(
               (event) =>
                 event.kind === "gate.failed" &&
-                [
-                  "budget_exhausted",
-                  "stale_state",
-                  "reinforcement_exhausted",
-                ].includes(String(event.payload?.reason ?? "")),
+                ["budget_exhausted", "reinforcement_exhausted"].includes(
+                  String(event.payload?.reason ?? ""),
+                ),
             );
       await emitEvent(projectDir, sid, {
         kind: "session.ended",
@@ -445,11 +451,6 @@ function readModeState(
   }
 }
 
-export function isStale(state: ModeState): boolean {
-  const elapsed = Date.now() - new Date(state.activatedAt).getTime();
-  return elapsed > STALE_HOURS * 60 * 60 * 1000;
-}
-
 export function deactivate(
   projectDir: string,
   workflow: string,
@@ -489,16 +490,15 @@ export function isStandaloneDeactivation(text: string): boolean {
     .some((phrase) => normalizeForMatching(phrase) === core);
 }
 
-/** activatedAt of a state file, falling back to its mtime when unreadable. */
+/** Last sign of life in a state file, or its mtime when that is unreadable. */
 function stateTimestampMs(path: string): number {
   try {
     const parsed = JSON.parse(readFileSync(path, "utf-8")) as {
       activatedAt?: unknown;
+      lastActiveAt?: unknown;
     };
-    const ms =
-      typeof parsed?.activatedAt === "string"
-        ? Date.parse(parsed.activatedAt)
-        : Number.NaN;
+    const last = parsed?.lastActiveAt ?? parsed?.activatedAt;
+    const ms = typeof last === "string" ? Date.parse(last) : Number.NaN;
     if (Number.isFinite(ms)) return ms;
   } catch {
     // corrupt or half-written — judge by mtime instead
@@ -507,8 +507,8 @@ function stateTimestampMs(path: string): number {
 }
 
 /**
- * Remove persistent-workflow state files of OTHER sessions older than
- * ORPHAN_STATE_HOURS. Only that session's own Stop deletes its file, so a
+ * Remove persistent-workflow state files of OTHER sessions that are silent
+ * since ORPHAN_STATE_HOURS. Only that session's own Stop deletes its file, so a
  * session that ended without one (crash, closed terminal) left it behind
  * forever. The current session's file is never touched. Returns the removed
  * file names; best-effort, never throws.
@@ -550,6 +550,20 @@ export function sweepOrphanedModeStates(
   return removed;
 }
 
+/** Write the state back; every Stop is a sign of life. */
+function saveModeState(
+  projectDir: string,
+  workflow: string,
+  sessionId: string,
+  state: ModeState,
+): void {
+  state.lastActiveAt = new Date().toISOString();
+  writeFileSync(
+    join(getStateDir(projectDir), `${workflow}-state-${sessionId}.json`),
+    JSON.stringify(state, null, 2),
+  );
+}
+
 function incrementReinforcement(
   projectDir: string,
   workflow: string,
@@ -558,10 +572,7 @@ function incrementReinforcement(
 ): void {
   // Coalesce malformed/hand-edited state files (missing field -> NaN forever).
   state.reinforcementCount = (Number(state.reinforcementCount) || 0) + 1;
-  writeFileSync(
-    join(getStateDir(projectDir), `${workflow}-state-${sessionId}.json`),
-    JSON.stringify(state, null, 2),
-  );
+  saveModeState(projectDir, workflow, sessionId, state);
 }
 
 // ── Pure handler (canonical ABI) ─────────────────────────────
@@ -570,8 +581,8 @@ function incrementReinforcement(
  * Pure decision function — the single logic source for persistent-mode blocking.
  *
  * Returns a `block` HandlerResult when a persistent workflow is still active and
- * the stop should be blocked, or `null` when no workflow is active / all are
- * stale/exhausted.
+ * the stop should be blocked, or `null` when no workflow is active, the session
+ * waits for its workers, or every workflow has used up its reinforcements.
  *
  * Deactivation (H4): a genuine user "workflow done" arrives through the PROMPT
  * hook (keyword-detector's run() → deactivateAllPersistentModes), which deletes
@@ -635,6 +646,13 @@ export async function run(
     return null;
   }
 
+  // Somebody still works for this session: it waits, it did not stall. An Orca
+  // worker is a session of its own that this hook cannot see, so every stop
+  // inside Orca counts as waiting.
+  const waiting =
+    isOrcaSession() ||
+    (input.backgroundWork ?? hasOpenSubagents(projectDir, sessionId));
+
   const persistentWorkflows = loadPersistentWorkflows();
   const endings: SessionEnding[] = [];
 
@@ -656,9 +674,14 @@ export async function run(
       continue;
     }
 
-    if (isStale(state) || state.reinforcementCount >= MAX_REINFORCEMENTS) {
+    if (waiting) {
+      saveModeState(projectDir, workflow, sessionId, state);
+      continue;
+    }
+
+    if (state.reinforcementCount >= MAX_REINFORCEMENTS) {
       deactivate(projectDir, workflow, sessionId);
-      const reason = isStale(state) ? "stale_state" : "reinforcement_exhausted";
+      const reason = "reinforcement_exhausted";
       await emitGateEvent(projectDir, state, "gate.failed", {
         gate: "persistent-mode",
         reason,
@@ -671,8 +694,6 @@ export async function run(
       });
       continue;
     }
-
-    const stateFile = `.agents/state/${workflow}-state-${sessionId}.json`;
 
     // (2) Deterministic completion gate. Only allowlisted keywords resolve to
     // a runnable argv; anything else (including free-form shell strings an
@@ -689,6 +710,7 @@ export async function run(
           // An earlier workflow's gate spent this Stop's budget. That gate's
           // workflow is now settled, so the next Stop runs this one in full —
           // not a failure, no reinforcement charged.
+          saveModeState(projectDir, workflow, sessionId, state);
           await finishPersistentSessions(projectDir, sessionId, endings);
           return {
             type: "block",
@@ -696,7 +718,7 @@ export async function run(
               `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
               `Stop gate '${gateKeyword}' deferred: another gate used this stop's ${formatSeconds(gateBudgetMs)} gate budget.`,
               `Finish your current step and stop again — the gate runs then.`,
-              `To abandon instead: delete ${stateFile} or say "workflow done".`,
+              ABANDON_HINT,
             ].join("\n"),
           };
         }
@@ -762,7 +784,7 @@ export async function run(
           gate.outputTail
             ? `--- gate output (tail) ---\n${gate.outputTail}`
             : "",
-          `To abandon instead: delete ${stateFile} or say "workflow done".`,
+          ABANDON_HINT,
         ]
           .filter(Boolean)
           .join("\n");
@@ -774,11 +796,16 @@ export async function run(
 
     incrementReinforcement(projectDir, workflow, sessionId, state);
 
+    const proof = PROOF_GATES.find((gate) => resolveGateArgv(gate, projectDir));
     const reason = [
       `[OMA PERSISTENT MODE: ${workflow.toUpperCase()}]`,
       `The /${workflow} workflow is still active (reinforcement ${state.reinforcementCount}/${MAX_REINFORCEMENTS}).`,
-      `Continue executing the workflow. If all tasks are genuinely complete:`,
-      `  1. Delete the state file: ${stateFile}`,
+      `Read .agents/workflows/${workflow}.md again and compare it with the session record (session-${workflow}*.md).`,
+      `Continue at the first step that has no result, and name that step before you go on.`,
+      `If all tasks are genuinely complete:`,
+      proof
+        ? `  1. Prove it: run \`oma goal set --workflow ${workflow} --session-id ${sessionId} --gate ${proof}\` and stop again. The stop is allowed when the check passes.`
+        : `  1. Delete the state file: .agents/state/${workflow}-state-${sessionId}.json`,
       `  2. Or ask the user to say "워크플로우 완료" / "workflow done"`,
       ignoredGateNote,
     ]

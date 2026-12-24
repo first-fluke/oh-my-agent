@@ -373,7 +373,7 @@ Las fuentes de los handlers son la SSOT en `.agents/hooks/core/` y se ejecutan e
 2. Analiza la entrada limpia contra `keywords` de activación.
 3. Comprueba patrones informativos en una ventana de 60 caracteres alrededor de cada coincidencia.
 4. Aplica el guard de refuerzo (suprime el evento si el mismo flujo de trabajo se activó 2 o más veces en 60 s).
-5. Devuelve un resultado `context` que inyecta `[OMA WORKFLOW: ...]` o `[OMA PERSISTENT MODE: ...]`.
+5. Devuelve un resultado `context` que inyecta `[OMA WORKFLOW: ...]`.
 
 **`persistent-mode.ts`**: handler puro (`run()`) que comprueba archivos de estado activos en `.agents/state/` y refuerza la ejecución de flujos de trabajo persistentes. Se llama en proceso mediante `oma hook run` en eventos `Stop`.
 

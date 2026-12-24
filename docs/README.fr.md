@@ -213,7 +213,7 @@ Chaque étape passe un fichier à la suivante. `/brainstorm` enregistre une conc
 
 Une slash command lance un workflow. Une simple demande ne le fait pas, mais sur les runtimes dotés d'un prompt hook, elle reçoit quand même une suggestion de skill : des banques de mots-clés multilingues analysent le prompt et orientent ton agent vers les skills correspondants (« run a security audit » fait intervenir `oma-qa`). La suggestion est indicative, et les mots-clés à l'intérieur des blocs de code sont ignorés.
 
-`/oma-mode`, `/work` et `/ultrawork` sont **persistants** quand tu les invoques par leur nom, en slash command ou en texte libre (« ultrawork: add rate limiting »). L'agent est alors renvoyé au travail quand il essaie de s'arrêter trop tôt (jusqu'à 5 fois ou pendant 2 heures), jusqu'à ce que tu dises **« workflow done »**. Ces workflows sont les seuls qu'une simple phrase peut lancer, et uniquement par leur nom.
+`/oma-mode`, `/work` et `/ultrawork` sont **persistants** quand tu les invoques par leur nom, en slash command ou en texte libre (« ultrawork: add rate limiting »). L'agent est alors renvoyé au travail quand il essaie de s'arrêter trop tôt (jusqu'à 5 fois après chacun de tes messages), jusqu'à ce que tu dises **« workflow done »**. Ces workflows sont les seuls qu'une simple phrase peut lancer, et uniquement par leur nom.
 
 **Mesuré, avec des réserves.** Dans le [benchmark](../benchmarks/README.md) (un prompt, Claude Code avec cinq configurations d'extensions différentes dont la configuration de base, `claude-opus-4-6`, un build chacune), oma a obtenu 80,6 contre 70,7 pour Claude Code seul, pour 1,7 fois le coût (4,04 $ contre 2,37 $) et 1,8 fois le temps.
 
@@ -338,7 +338,7 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 |---|---|---|
 | Lancement par mot-clé | Lance `/oma-mode`, `/work` ou `/ultrawork` quand une simple demande le nomme | Les questions, le texte collé et les blocs de code sont ignorés |
 | Injecteur de skills | Oriente ton agent vers les bons skills pour le prompt | En pause tant qu'un workflow persistant est actif |
-| Stop gate | Renvoie un workflow persistant au travail ; avec `oma goal set --gate test`, l'arrêt est autorisé quand ce script sort avec le code 0 en moins de 25 s | Dis « workflow done » ; le blocage se lève aussi après 5 blocages ou 2 heures |
+| Stop gate | Renvoie un workflow persistant au travail, sauf dans Orca ou tant que ses sous-agents tournent ; avec `oma goal set --gate test`, l'arrêt est autorisé quand ce script sort avec le code 0 en moins de 25 s | Dis « workflow done » ; le blocage se lève aussi après 5 blocages sans message de ta part |
 | Garde refactor | À l'arrêt, signale à `refactor-engineer` les fichiers modifiés de plus de 500 lignes | Opt-in : `refactor_guard.enabled` |
 | Garde secrets | Bloque `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` et fichiers similaires | Préfixe cette seule commande par `OMA_SCM_ALLOW_SECRETS=1` |
 | Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise Serena ou Gortex | `providers.code_intelligence_guard: off` |
@@ -587,7 +587,7 @@ En général, oui. Les skills ne se chargent que lorsqu'une tâche en a besoin, 
 <details>
 <summary><strong>Le Stop hook bloque sans arrêt. Comment en sortir ?</strong></summary>
 
-Dis « workflow done » (ou « workflow complete » / « workflow finished », ou l'équivalent dans les autres langues prises en charge), ou supprime `.agents/state/<workflow>-state-<sid>.json`. Si tu ne fais ni l'un ni l'autre, le blocage se lève tout seul après 5 blocages ou 2 heures.
+Dis « workflow done » (ou « workflow complete » / « workflow finished », ou l'équivalent dans les autres langues prises en charge), ou supprime `.agents/state/<workflow>-state-<sid>.json`. Si tu ne fais ni l'un ni l'autre, le blocage se lève tout seul après 5 blocages sans message de ta part, et le workflow est enregistré comme échoué.
 
 </details>
 

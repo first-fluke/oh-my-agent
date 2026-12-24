@@ -194,6 +194,7 @@ Inside [Orca](https://github.com/stablyai/orca), oma keeps the content of a run 
 | Dispatch | Native subagent when the vendor matches, otherwise `oma agent spawn` | Every agent is an Orca worker: `orca orchestration worker-start --agent <vendor>`, with `--model` and `--effort` when the config pins a model. Any vendor Orca has installed can run a role |
 | Task state | `task-board-*.md` and `progress-*.md` files | Orca Tasks created with `orca orchestration task-create --deps` |
 | Waiting | Completion notifications, or polling `oma agent status` and progress files | The coordinator ends its turn; Orca wakes it when a worker sends `worker_done` or asks a question. No polling |
+| Early stops | The Stop hook sends a persistent workflow back to work | The Stop hook stands back, because it cannot see the workers. If the coordinator stops too early, tell it to go on |
 | Evidence | `oma agent begin`/`verify`/`finish` receipts | Unchanged. Each worker runs those commands itself, and the receipt records the worker's vendor |
 | Read-only reviewers | `oma agent spawn --read-only` | By instruction only: the worker's spec says "do not edit files" |
 | Cost and time caps | `session.quota_cap`, `session.execution` | Not applied. Both count `oma agent spawn` runs only |

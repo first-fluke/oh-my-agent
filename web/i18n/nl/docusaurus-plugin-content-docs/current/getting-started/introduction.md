@@ -267,7 +267,7 @@ Een slashcommando start een workflow. Bij een gewone aanvraag scant het hooksyst
 - **Elke andere workflow** → start alleen vanaf het bijbehorende `/command`
 - **Informatieve invoer** (bijvoorbeeld "what is ultrawork?") → wordt eruit gefilterd; er wordt geen workflow geactiveerd
 - **Expliciete `/command`** → de hook slaat detectie over om dubbele activatie te voorkomen
-- **Actieve persistente workflows** injecteren context opnieuw bij elk bericht totdat je "workflow done" zegt
+- **Actieve persistente workflows** zetten de agent weer aan het werk wanneer hij te vroeg probeert te stoppen, totdat je "workflow done" zegt
 
 Elk hookevent wordt afgeleverd via de canonieke `oma hook run`-ABI: de vendor roept `oma-hook.sh --vendor <v> --event <nativeEvent>` aan, waarna de in-process-handlerketen wordt uitgevoerd en de vendorspecifieke dialectvorm naar stdout wordt geschreven (altijd exit 0, fail-open).
 

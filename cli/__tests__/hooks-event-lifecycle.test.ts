@@ -11,6 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { run as runPromptHook } from "../../.agents/hooks/core/keyword-detector.ts";
+import {
+  recordSubagentStart,
+  recordSubagentStop,
+} from "../../.agents/hooks/core/open-subagents.ts";
 import { run } from "../../.agents/hooks/core/persistent-mode.ts";
 import {
   activateWorkflowSession,
@@ -69,6 +74,7 @@ describe("persistent stop event lifecycle", () => {
   afterEach(() => {
     rmSync(projectDir, { recursive: true, force: true });
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   function mode(overrides: Partial<ModeState> = {}): string {
@@ -253,27 +259,151 @@ describe("persistent stop event lifecycle", () => {
     expect(readIndex(projectDir).active.main).toBe(omaSid);
   });
 
-  it.each([
-    [
-      { activatedAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString() },
-      "stale_state",
-    ],
-    [{ reinforcementCount: 5 }, "reinforcement_exhausted"],
-  ] as const)(
-    "records a failed end when persistent state reaches its backstop: %s",
-    async (overrides, reason) => {
-      mode(overrides);
+  it("records a failed end when the reinforcements are used up", async () => {
+    mode({ reinforcementCount: 5 });
+    expect(await run({ kind: "stop", cwd: projectDir }, context())).toBeNull();
+    expect(
+      readEvents(projectDir, omaSid).find(
+        (event) => event.kind === "session.ended",
+      )?.payload,
+    ).toMatchObject({ status: "failed", reason: "reinforcement_exhausted" });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  const readMode = (path: string) =>
+    JSON.parse(readFileSync(path, "utf-8")) as ModeState;
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 3_600_000).toISOString();
+  const minutesSince = (iso?: string) =>
+    (Date.now() - Date.parse(iso ?? "")) / 60_000;
+
+  it("keeps a workflow that started hours ago", async () => {
+    const stateFile = mode({ goal: undefined, activatedAt: hoursAgo(9) });
+    expect(
+      (await run({ kind: "stop", cwd: projectDir }, context()))?.type,
+    ).toBe("block");
+    expect(readEvents(projectDir, omaSid).map((event) => event.kind)).toEqual([
+      "session.created",
+    ]);
+    // The Stop itself is the newest sign of life.
+    expect(minutesSince(readMode(stateFile).lastActiveAt)).toBeLessThan(1);
+  });
+
+  describe("while the session waits for work it started", () => {
+    /** One stop at the limit of five blocks, and what it leaves behind. */
+    async function stop(
+      stateFile: string,
+      input: { backgroundWork?: boolean } = {},
+    ) {
+      const result = await run(
+        { kind: "stop", cwd: projectDir, ...input },
+        context(),
+      );
+      const state = existsSync(stateFile) ? readMode(stateFile) : null;
+      return {
+        result,
+        count: state?.reinforcementCount,
+        seenNow: minutesSince(state?.lastActiveAt) < 1,
+        gateRuns: vi.mocked(spawn).mock.calls.length,
+        events: readEvents(projectDir, omaSid).map((event) => event.kind),
+        active: readIndex(projectDir).active.main,
+      };
+    }
+    const letThrough = {
+      result: null,
+      count: 5,
+      seenNow: true,
+      gateRuns: 0,
+      events: ["session.created"],
+      active: omaSid,
+    };
+
+    it.each(["backend-engineer", "Explore"])(
+      "neither blocks nor counts while a subagent runs: %s",
+      async (agentType) => {
+        const stateFile = mode({ reinforcementCount: 5 });
+        recordSubagentStart(projectDir, {
+          agentId: "a1",
+          agentType,
+          vendorSid,
+        });
+        expect(await stop(stateFile)).toEqual(letThrough);
+
+        recordSubagentStop(projectDir, "a1");
+        expect((await stop(stateFile)).events).toContain("session.ended");
+      },
+    );
+
+    it("does not wait for a subagent of another session", async () => {
+      const stateFile = mode({ goal: undefined });
+      recordSubagentStart(projectDir, {
+        agentId: "a1",
+        agentType: "backend-engineer",
+        vendorSid: "vendor-other",
+      });
+      expect((await stop(stateFile)).result?.type).toBe("block");
+    });
+
+    it("believes the host when it says whether background work runs", async () => {
       expect(
-        await run({ kind: "stop", cwd: projectDir }, context()),
-      ).toBeNull();
+        await stop(mode({ reinforcementCount: 5 }), { backgroundWork: true }),
+      ).toEqual(letThrough);
+
+      // A start whose stop never arrived must not switch the hook off.
+      recordSubagentStart(projectDir, {
+        agentId: "lost",
+        agentType: "backend-engineer",
+        vendorSid,
+      });
       expect(
-        readEvents(projectDir, omaSid).find(
-          (event) => event.kind === "session.ended",
-        )?.payload,
-      ).toMatchObject({ status: "failed", reason });
-      expect(spawn).not.toHaveBeenCalled();
-    },
-  );
+        (await stop(mode({ goal: undefined }), { backgroundWork: false }))
+          .result?.type,
+      ).toBe("block");
+    });
+
+    it.each(["ORCA_TERMINAL_HANDLE", "ORCA_CLI_COMMAND"])(
+      "stands back inside Orca, whose workers it cannot see: %s",
+      async (name) => {
+        vi.stubEnv(name, "orca");
+        expect(await stop(mode({ reinforcementCount: 5 }))).toEqual(letThrough);
+      },
+    );
+
+    it("still ends a workflow whose time budget is used up", async () => {
+      const stateFile = mode({
+        activatedAt: new Date(Date.now() - 30 * 60_000).toISOString(),
+        goal: { budget: { wallClockMinutes: 10 } },
+      });
+      expect(
+        (await stop(stateFile, { backgroundWork: true })).events,
+      ).toContain("session.ended");
+    });
+  });
+
+  it("counts the blocks anew after a message from the user, and only then", async () => {
+    const old = { reinforcementCount: 4, lastActiveAt: hoursAgo(5) };
+    const send = async (prompt: string) => {
+      const stateFile = mode(old);
+      await runPromptHook(
+        { kind: "prompt", prompt, cwd: projectDir },
+        context(),
+      );
+      return readMode(stateFile);
+    };
+
+    for (const prompt of ["how far are you?", "/review the last change"]) {
+      const state = await send(prompt);
+      expect(state.reinforcementCount, prompt).toBe(0);
+      expect(minutesSince(state.lastActiveAt), prompt).toBeLessThan(1);
+      expect(state.goal, prompt).toEqual({ completion: { gate: "test" } });
+    }
+    for (const prompt of [
+      "<task-notification><task-id>1</task-id></task-notification>",
+      "[OMA PERSISTENT MODE: ULTRAWORK]\nThe /ultrawork workflow is still active",
+    ]) {
+      expect(await send(prompt), prompt).toMatchObject(old);
+    }
+  });
 
   it("does not end a shared session while another workflow still needs a retry", async () => {
     mode();

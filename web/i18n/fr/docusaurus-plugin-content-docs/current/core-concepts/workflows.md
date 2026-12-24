@@ -58,7 +58,7 @@ La revue du plan réutilise l’autorisation déjà accordée pour la tâche. Le
 
 ## Workflows persistants {#persistent-workflows}
 
-Les workflows persistants continuent jusqu’à la fin de toutes les tâches. Ils conservent leur état dans `.agents/state/` et réinjectent le contexte `[OMA PERSISTENT MODE: ...]` à chaque message utilisateur jusqu’à leur désactivation explicite.
+Les workflows persistants continuent jusqu’à la fin de toutes les tâches. Ils conservent leur état dans `.agents/state/`, et le hook Stop renvoie l’agent au travail quand il essaie de s’arrêter trop tôt.
 
 Le mode persistant ne démarre que sur une **invocation explicite** : la commande slash du workflow (`/ultrawork`, ou une forme avec espace de noms comme `/oma:ultrawork`), ou le nom même du workflow en texte libre (la liste `explicit` de `triggers.json` : « oma-mode », « ultrawork »/« ulw », « work mode »/« work workflow »). Le hook de mots-clés n’ouvre un workflow à partir d’aucune autre phrase.
 
@@ -476,7 +476,7 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 
 1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, intégré au binaire `oma`) : la table `workflows` ne route par mots-clés que `oma-mode`, `ultrawork` et `work`, et uniquement par le nom explicite de chaque mode. Les indications de compétences par mots-clés se trouvent dans le même fichier et sont inchangées.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`) : logique TypeScript qui compare l’entrée de l’utilisateur à ces noms explicites et injecte le contexte d’activation du workflow.
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`) : impose l’exécution persistante en cherchant les fichiers d’état actifs et en réinjectant le contexte du workflow.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`) : s’exécute sur `Stop` et impose l’exécution persistante : tant qu’un fichier d’état est actif, il renvoie l’agent au travail.
 
 ### Flux de détection
 
@@ -537,11 +537,13 @@ Les workflows persistants (oma-mode, ultrawork, work) créent des fichiers d’�
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` est l’identifiant de session de l’hôte : des sessions concurrentes ne partagent donc pas de fichier. Un fichier consigne le nom du workflow, l’identifiant de session, l’heure d’activation et le compteur de renforcement, ainsi que le contrat d’objectif après `oma goal set`. La progression des phases est conservée dans des fichiers mémoire comme `session-ultrawork.md`, pas ici.
+`{sessionId}` est l’identifiant de session de l’hôte : des sessions concurrentes ne partagent donc pas de fichier. Un fichier consigne le nom du workflow, l’identifiant de session, l’heure d’activation, la dernière activité et le compteur de renforcement, ainsi que le contrat d’objectif après `oma goal set`. La progression des phases est conservée dans des fichiers mémoire comme `session-ultrawork.md`, pas ici.
 
 ### Renforcement
 
-Pendant l’activation d’un workflow persistant, le hook `persistent-mode.ts` injecte `[OMA PERSISTENT MODE: {workflow-name}]` dans chaque message utilisateur. Le workflow continue ainsi d’un tour de conversation à l’autre.
+Tant qu’un workflow persistant est actif, le hook `persistent-mode.ts` bloque un arrêt et répond par `[OMA PERSISTENT MODE: {workflow-name}]` : relire le workflow et reprendre à la première étape sans résultat. Après 5 blocages sans message de votre part, il laisse la session s’arrêter et enregistre le workflow comme échoué.
+
+Il ne bloque pas et ne compte pas tant que la session attend : ses sous-agents ou ses commandes en arrière-plan tournent encore, ou elle s’exécute [dans Orca](./parallel-execution.md#inside-orca), où les workers sont des sessions à part entière.
 
 ### Contrat d’objectif (porte d’arrêt et budget optionnels)
 
@@ -556,7 +558,7 @@ Sans contrat, le mode persistant se comporte comme décrit ci-dessus ; le contra
 
 Pour désactiver un workflow persistant, dire « workflow done » (ou l’équivalent dans la langue configurée). Cela :
 1. supprime le fichier d’état dans `.agents/state/` ;
-2. arrête l’injection du contexte de mode persistant ;
+2. laisse de nouveau la session s’arrêter ;
 3. revient au fonctionnement normal.
 
 Le workflow peut aussi se terminer naturellement lorsque toutes les étapes sont achevées et que la dernière porte passe. Lorsqu’une porte `goal set` est configurée, sa réussite désactive automatiquement le workflow.

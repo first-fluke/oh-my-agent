@@ -135,6 +135,7 @@ agents:
 | 디스패치 | 벤더가 일치하면 네이티브 서브에이전트, 아니면 `oma agent spawn` | 모든 에이전트가 Orca 워커: `orca orchestration worker-start --agent <vendor>`. 설정이 모델을 고정한 경우 `--model`과 `--effort`를 붙입니다. Orca에 설치된 어떤 벤더로도 역할을 실행할 수 있습니다 |
 | 태스크 상태 | `task-board-*.md`, `progress-*.md` 파일 | `orca orchestration task-create --deps`로 만든 Orca Task |
 | 대기 | 완료 알림, 또는 `oma agent status`와 진행 파일 폴링 | 코디네이터가 턴을 끝내고, 워커가 `worker_done`을 보내거나 질문하면 Orca가 깨웁니다. 폴링 없음 |
+| 이른 종료 | Stop 훅이 지속 워크플로우를 다시 작업으로 돌려보냅니다 | Stop 훅은 나서지 않습니다. 워커를 볼 수 없기 때문입니다. 코디네이터가 너무 일찍 멈추면 계속하라고 말하세요 |
 | 증거 | `oma agent begin`/`verify`/`finish` 실행 기록 | 동일. 각 워커가 직접 실행하며, 실행 기록에 워커의 벤더가 남습니다 |
 | 읽기 전용 리뷰어 | `oma agent spawn --read-only` | 지시문으로만: 워커의 스펙에 "do not edit files"라고 적습니다 |
 | 비용과 시간 상한 | `session.quota_cap`, `session.execution` | 적용되지 않음. 둘 다 `oma agent spawn` 실행만 셉니다 |

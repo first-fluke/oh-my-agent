@@ -58,7 +58,7 @@ Przegląd planu korzysta z autoryzacji już udzielonej dla zadania. Agenci pytaj
 
 ## Workflowy trwałe {#persistent-workflows}
 
-Workflowy trwałe działają do czasu ukończenia wszystkich zadań. Utrzymują stan w `.agents/state/` i ponownie wstrzykują kontekst `[OMA PERSISTENT MODE: ...]` przy każdej wiadomości użytkownika, dopóki nie zostaną jawnie dezaktywowane.
+Workflowy trwałe działają do czasu ukończenia wszystkich zadań. Utrzymują stan w `.agents/state/`, a hook Stop odsyła agenta do pracy, gdy próbuje on zatrzymać się zbyt wcześnie.
 
 Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash commandzie workflowu (`/ultrawork` albo formie z przestrzenią nazw, np. `/oma:ultrawork`) lub własnej nazwie workflowu w zwykłym tekście (lista `explicit` w `triggers.json`: „oma-mode”, „ultrawork”/„ulw”, „work mode”/„work workflow”). Hook słów kluczowych nie otwiera workflowu na podstawie żadnego innego zdania.
 
@@ -476,7 +476,7 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 
 1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, wbudowane w plik binarny `oma`): tabela `workflows` kieruje słowami kluczowymi wyłącznie do `oma-mode`, `ultrawork` i `work`, i to tylko po jawnej nazwie każdego trybu. Podpowiedzi słów kluczowych umiejętności znajdują się w tym samym pliku i pozostają bez zmian.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): logika TypeScript skanująca wejście użytkownika względem tych jawnych nazw i wstrzykująca kontekst aktywacji workflowu.
-3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): egzekwuje wykonywanie workflowu trwałego przez sprawdzanie aktywnych plików stanu i ponowne wstrzykiwanie kontekstu workflowu.
+3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): działa przy `Stop` i egzekwuje wykonywanie workflowu trwałego: dopóki plik stanu jest aktywny, odsyła agenta do pracy.
 
 ### Przepływ wykrywania {#detection-flow}
 
@@ -537,11 +537,13 @@ Workflowy trwałe (oma-mode, ultrawork, work) tworzą pliki stanu w `.agents/sta
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork.md`, a nie tutaj.
+`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji, ostatnią aktywność i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork.md`, a nie tutaj.
 
 ### Wzmocnienie {#reinforcement}
 
-Gdy aktywny jest workflow trwały, hook `persistent-mode.ts` wstrzykuje `[OMA PERSISTENT MODE: {workflow-name}]` do każdej wiadomości użytkownika. Dzięki temu workflow kontynuuje działanie także między turami rozmowy.
+Gdy aktywny jest workflow trwały, hook `persistent-mode.ts` blokuje zatrzymanie i odpowiada komunikatem `[OMA PERSISTENT MODE: {workflow-name}]`: przeczytaj workflow ponownie i kontynuuj od pierwszego kroku bez wyniku. Po 5 blokadach bez wiadomości od Ciebie pozwala sesji się zatrzymać i zapisuje workflow jako nieudany.
+
+Nie blokuje ani nie liczy, dopóki sesja czeka: jej subagenci lub polecenia w tle jeszcze działają albo sesja działa [w Orca](./parallel-execution.md#inside-orca), gdzie workery są osobnymi sesjami.
 
 ### Kontrakt celu (opcjonalna bramka zatrzymania + budżet) {#goal-contract-optional-stop-gate-budget}
 
@@ -556,7 +558,7 @@ Bez kontraktu tryb trwały zachowuje się jak opisano wyżej — kontrakt jest o
 
 Aby dezaktywować workflow trwały, użytkownik mówi „workflow done” (albo jego odpowiednik w skonfigurowanym języku). To:
 1. Usuwa plik stanu z `.agents/state/`
-2. Zatrzymuje wstrzykiwanie kontekstu trybu trwałego
+2. Pozwala sesji znów się zatrzymać
 3. Przywraca zwykłe działanie
 
 Workflow może także zakończyć się naturalnie, gdy wszystkie kroki zostaną ukończone i końcowa bramka przejdzie. Jeśli skonfigurowano bramkę przez `goal set`, przejście tej bramki dezaktywuje workflow automatycznie.

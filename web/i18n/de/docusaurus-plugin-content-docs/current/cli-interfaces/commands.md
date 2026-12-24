@@ -705,7 +705,8 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 
 **Hinweise zum Verhalten:**
 - Gate bestanden → Workflow wird deaktiviert, `gate.passed` wird ausgegeben, der Stopp ist erlaubt.
-- Jeder Gate-Lauf hat ein Budget von 25 Sekunden (`OMA_GATE_TIMEOUT_MS` kann es nur verringern). Gate-Fehler und Timeout zählen beide zum Verstärkungslimit (5), sodass ein dauerhaft rotes Gate Stopps nicht für immer blockieren kann; der Ablauf nach 2 Stunden bleibt der letzte Schutz. Bevorzuge `--gate test` nur, wenn das `test`-Skript deutlich innerhalb dieses Budgets fertig wird.
+- Jeder Gate-Lauf hat ein Budget von 25 Sekunden (`OMA_GATE_TIMEOUT_MS` kann es nur verringern). Gate-Fehler und Timeout zählen beide zum Verstärkungslimit (5), sodass ein dauerhaft rotes Gate Stopps nicht für immer blockieren kann. Bevorzuge `--gate test` nur, wenn das `test`-Skript deutlich innerhalb dieses Budgets fertig wird.
+- Solange die Sitzung auf ihre Subagenten oder Hintergrundbefehle wartet, und [in Orca](../core-concepts/parallel-execution.md#inside-orca) immer, ist der Stopp erlaubt und das Gate läuft nicht. `--budget-minutes` zählt trotzdem.
 - Ohne Zielvertrag verhält sich der persistente Modus genau wie zuvor (nur Verstärkungs-Prompts) — der Vertrag ist vollständig optional.
 
 **Beispiele:**

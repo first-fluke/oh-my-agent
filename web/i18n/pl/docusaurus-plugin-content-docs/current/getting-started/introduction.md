@@ -265,7 +265,7 @@ Workflow uruchamia polecenie slash. Dla zwykłego zapytania system hooków oh-my
 - **Każdy inny workflow** → uruchamia się wyłącznie ze swojego `/command`
 - **Dane informacyjne** (np. „what is ultrawork?”) → odfiltrowane, nie uruchamiają workflowu
 - **Jawne `/command`** → hook pomija wykrywanie, aby uniknąć duplikacji
-- **Aktywne workflowy trwałe** ponownie wstrzykują kontekst przy każdej wiadomości, dopóki nie powiesz „workflow done”
+- **Aktywne workflowy trwałe** odsyłają agenta do pracy, gdy próbuje on zatrzymać się zbyt wcześnie, dopóki nie powiesz „workflow done”
 
 Każde zdarzenie hooka jest dostarczane przez kanoniczne ABI `oma hook run`: dostawca uruchamia `oma-hook.sh --vendor <v> --event <nativeEvent>`, które kieruje zdarzenie do łańcucha handlerów działającego w procesie i emituje dialekt właściwy dla dostawcy na stdout (zawsze exit 0, fail-open).
 

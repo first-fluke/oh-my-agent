@@ -269,7 +269,7 @@ Một lệnh slash sẽ khởi động workflow. Với yêu cầu thông thườ
 - **Mọi workflow khác** → chỉ khởi động từ `/command` của nó
 - **Input mang tính thông tin** (ví dụ “what is ultrawork?”) → bị lọc, không kích hoạt workflow
 - **`/command` rõ ràng** → hook bỏ qua detection để tránh trùng lặp
-- **Workflow liên tục đang hoạt động** bơm lại context ở mỗi message cho tới khi bạn nói “workflow done”
+- **Workflow liên tục đang hoạt động** đưa agent quay lại làm việc khi nó cố dừng sớm, cho tới khi bạn nói “workflow done”
 
 Mọi hook event được gửi qua ABI chuẩn `oma hook run`: vendor gọi `oma-hook.sh --vendor <v> --event <nativeEvent>`, lệnh này chuyển tới chuỗi handler trong process và xuất dialect riêng của vendor trên stdout (luôn exit 0, fail-open).
 
