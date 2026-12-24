@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 
 use super::*;
 use crate::testing::{self, Project, is_locked, wait_until};
@@ -229,6 +229,38 @@ fn a_second_program_does_not_wait() {
     let second = context.start(helper("copy"), all).unwrap();
     drop((first, second));
     context.finish();
+}
+
+/// A program that was started ahead of its work goes on when its turn comes.
+#[test]
+fn a_program_can_wait_for_memory() {
+    let project = Project::new(&[]);
+    let budget = || Budget::new(project.root().path().to_path_buf(), 100);
+    let (first, second) = (Programs::of(budget()), Programs::of(budget()));
+    let [others, bounds] = [(); 2].map(|()| Bounds::new(Limits::default()));
+    let used = || first.memory().used_mb;
+
+    let large = first.start(helper("copy"), 60, &others).unwrap();
+    let mut started = second.start(helper("copy"), 10, &bounds).unwrap();
+    let process = &started.process;
+    assert_eq!(process.wait_for_memory(30), Ok(()));
+    assert_eq!(used(), 90);
+    thread::scope(|scope| {
+        let waits = scope.spawn(|| process.wait_for_memory(50));
+        wait_until("it has given back what it had", || used() == 60);
+        assert!(!waits.is_finished());
+        drop(large);
+        assert_eq!(waits.join().unwrap(), Ok(()));
+    });
+    assert_eq!(used(), 50);
+    started.input.write_all(b"still here\n").unwrap();
+    let mut lines = BufReader::new(started.output).lines();
+    assert!(lines.any(|line| line.unwrap() == "still here"));
+
+    // Beside another program of the same question it does not wait.
+    let _other = second.start(helper("copy"), 40, &bounds).unwrap();
+    assert_eq!(process.wait_for_memory(100), Ok(()));
+    assert_eq!(used(), 90);
 }
 
 #[test]

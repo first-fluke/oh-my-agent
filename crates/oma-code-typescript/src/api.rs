@@ -167,7 +167,13 @@ impl Api {
         process.is_some_and(|process| process.reserve(usual_mb))
     }
 
-    fn process(&self) -> Option<&Process> {
+    /// The same for a compiler that has loaded nothing yet: it waits for its turn.
+    pub fn wait_for_memory(&self, usual_mb: u32) -> Result<(), Refusal> {
+        let process = self.process();
+        process.map_or(Ok(()), |process| process.wait_for_memory(usual_mb))
+    }
+
+    pub fn process(&self) -> Option<&Process> {
         match self {
             Self::InTurn(turns) => turns.process.as_ref().ok(),
             Self::Overlapping(server) => Some(server.process()),

@@ -58,7 +58,7 @@ pub struct Process {
     /// The watch notices when this is gone.
     _owner: Sender<()>,
     /// See [`Programs::running`].
-    _running: Arc<()>,
+    running: Arc<()>,
 }
 
 impl Process {
@@ -76,6 +76,18 @@ impl Process {
     /// to the limit of the question.
     pub fn reserve(&self, usual_mb: u32) -> bool {
         self.memory.enlarge(usual_mb)
+    }
+
+    /// The same for a program that was started ahead of its first step. When there is not enough it waits for
+    /// its turn like a new one, and what it has goes back to the others. So it must not need much by then.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn wait_for_memory(&self, usual_mb: u32) -> Result<(), Refusal> {
+        if self.reserve(usual_mb) {
+            return Ok(());
+        }
+        self.memory.wait(usual_mb, &self.bounds, &self.running)
     }
 
     /// Why the program answers no more: the limit at which it was ended, or how it ended by itself and what
@@ -136,6 +148,21 @@ impl Memory {
         let budget = self.budget.as_ref();
         budget.is_none_or(|budget| budget.enlarge(&mut self.share(), mb))
     }
+
+    /// Waits for its turn, and holds nothing in the meantime. Beside another program of the question nobody
+    /// waits: two questions that hold memory and want more could wait for each other.
+    fn wait(&self, mb: u32, bounds: &Bounds, running: &Arc<()>) -> Result<(), Refusal> {
+        // One of these copies belongs to all programs of the question, and one to this program.
+        let is_alone = Arc::strong_count(running) == 2;
+        if let Some(budget) = self.budget.as_ref().filter(|_| is_alone) {
+            // The watch of the program stands still as long as this has the share. Nothing happens in the
+            // program then, and the limits of the question are looked at here.
+            let mut share = self.share();
+            *share = Share::default();
+            *share = budget.take(mb, || bounds.check())?;
+        }
+        Ok(())
+    }
 }
 
 /// All programs of one question.
@@ -178,20 +205,12 @@ impl Programs {
         bounds: &Bounds,
     ) -> Result<Started, Refusal> {
         bounds.check()?;
-        let budget = self.budget();
         let running = self.running.clone();
-        let share = match &budget {
-            // Beside another program of this question nobody waits: two questions that hold memory and want
-            // more could wait for each other. One of these copies is ours, one belongs to `self`.
-            Some(budget) if Arc::strong_count(&running) == 2 => {
-                budget.take(usual_mb, || bounds.check())?
-            }
-            _ => Share::default(),
-        };
         let memory = Memory {
-            budget,
-            share: Arc::new(Mutex::new(share)),
+            budget: self.budget(),
+            share: Arc::default(),
         };
+        memory.wait(usual_mb, bounds, &running)?;
         memory.enlarge(usual_mb);
 
         let name = Path::new(command.get_program()).file_stem();
@@ -223,7 +242,7 @@ impl Programs {
             bounds: bounds.clone(),
             end: Arc::default(),
             _owner: owner,
-            _running: running,
+            running,
         };
         let watch = Watch {
             name,

@@ -471,7 +471,11 @@ impl<'q> Compiler<'q> {
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
-        if !self.api.get_mut().reserve(level.usual_mb()) {
+        let api = self.api.get_mut();
+        if self.snapshot.is_none() {
+            // As long as it has loaded nothing it needs hardly any memory.
+            api.wait_for_memory(level.usual_mb())?;
+        } else if !api.reserve(level.usual_mb()) {
             self.restart(level)?;
         }
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
@@ -1236,7 +1240,9 @@ struct Opened {
 
 #[cfg(test)]
 mod tests {
-    use oma_code_core::testing::Project as Folder;
+    use std::thread;
+
+    use oma_code_core::testing::{self, Project as Folder};
 
     use super::*;
     use crate::pinned::Part;
@@ -1352,6 +1358,41 @@ mod tests {
         let said = checker.find(|| checker.findings(&path("a.ts"), false));
         let said = said.unwrap().unwrap();
         assert_eq!(said[0].pos as usize, text.find("total").unwrap());
+    }
+
+    /// This runs in a process of its own, with another temporary folder. So all others keep their memory.
+    #[test]
+    fn a_compiler_waits_for_memory() {
+        let folder = Folder::new(&[("a.ts", "let total: string = 1;")]);
+        if testing::work().is_none() {
+            let test = "program::tests::a_compiler_waits_for_memory";
+            let mut alone = testing::helper(test, "wait");
+            alone.envs(["TMPDIR", "TMP", "TEMP"].map(|name| (name, folder.root().path())));
+            let done = alone.output().unwrap();
+            assert!(done.status.success(), "{done:?}");
+            return;
+        }
+        let (others, context) = (folder.context(), folder.context());
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk, Talk::Overlapping).unwrap();
+        let id = |compiler: &Compiler| compiler.api.borrow().process().unwrap().id();
+        let first = id(&compiler);
+        let rest = context.memory().total_mb - Level::Files.usual_mb();
+        let large = Api::start(&others, Talk::InTurn, rest).unwrap();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let used = || others.memory().used_mb;
+                testing::wait_until("the compiler holds nothing", || used() == rest);
+                drop(large);
+            });
+            let files = BTreeSet::from([path("a.ts")]);
+            let project = Project {
+                files,
+                ..Project::default()
+            };
+            compiler.load(Level::Errors, vec![project]).unwrap();
+        });
+        assert_eq!(id(&compiler), first);
     }
 
     /// Packages are empty files until everything is loaded, and nothing of that stays. In between another
