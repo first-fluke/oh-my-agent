@@ -42,6 +42,7 @@ Decide `plan` when the plan stands, and the others after IMPL, from the diff. Be
 
 - At the end the file holds all five ids. Changed lines are the added and the removed ones, without generated files.
 - When the user asks for a review that is not due, or wants to do without one, that is the reason.
+- `verify` is the exception: it always runs. A user who wants to do without it uses `/work`, which reviews the merged result once.
 - A review that is due is never left out to save time or cost. A repair can make another one due: change its entry, then start it.
 
 ## How a review runs

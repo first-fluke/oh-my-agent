@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Gebruikersflows | De wijziging raakt schermen, routes of teksten die een gebruiker ziet |
 | **SHIP** | Release | De wijziging raakt migraties, secrets of de deployment |
 
-Eén eigen reviewer-subagent met verse context doet de reviews van één rij ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` zegt voor elke rij of die nodig is, en waarom. De PM-agent reviewt zijn eigen plan niet inline. De reviewers voeren zelf geen checks uit. Vóór elke fase draait de sessie één keer wat ze nodig hebben (tests en audit, later lint, typecheck en coverage) en geeft ze hun de output.
+Eén eigen reviewer-subagent met verse context doet de reviews van één rij ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` zegt voor elke rij of die nodig is, en waarom. De PM-agent reviewt zijn eigen plan niet inline. De reviewers voeren zelf geen checks uit. Vóór elke fase draait de sessie één keer wat ze nodig hebben (tests en audit, later lint, typecheck en coverage) en geeft ze hun de output. Vóór SHIP_GATE controleert `oma verify reviews` of elke benodigde review een eigen voltooide run heeft.
 
 **Gatedefinities:**
 - **PLAN_GATE:** Plan gedocumenteerd, aannames opgesomd, alternatieven bekeken, over-engineering uitgesloten en scope geautoriseerd.

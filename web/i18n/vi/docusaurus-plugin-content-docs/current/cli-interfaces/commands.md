@@ -56,7 +56,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1092,6 +1092,7 @@ Xác minh đầu ra của subagent theo các tiêu chí mong đợi.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
+oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 ```
 
 **Đối số của `verify agent`:**
@@ -1116,6 +1117,8 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất bại và yêu cầu một định danh tường minh thay vì chọn file theo tên. Một run mới chưa có báo cáo không thể dùng lại báo cáo của run trước đó. `--run-id` kiểm tra agent và workspace của receipt trước khi dùng session/task của nó. Không có receipt cục bộ, hãy cung cấp cả ba ID. Báo cáo TDD legacy không có phạm vi chỉ được chấp nhận với plan legacy `.agents/plan.json`.
 
 `verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `judge` (hoặc `qa-reviewer`) đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng Mọi vòng sau vòng thứ năm, giới hạn của `/oma-mode`, cũng thoát với `1`. `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
+
+`verify reviews` là cổng kiểm tra review của `/ultrawork`. Lệnh đọc `.agents/results/reviews-{sessionId}.json`, bản ghi các review cần làm, và biên nhận các lượt chạy. Lệnh chỉ thoát với `0` khi mỗi review cần làm (`plan`, `verify`, `refine`, `flow`, `release`) có một lượt chạy `qa-reviewer` đã xong với task id đó trong phiên `{sessionId}-reviews`. `verify` luôn phải làm, review nào cũng cần mục ghi kèm lý do, và lượt chạy mới nhất của một review được tính. Biên nhận không ghi agent, nên không phát hiện được một agent tự bắt đầu và kết thúc nhiều lượt chạy. Khi thất bại, một sự kiện `gate.failed` được thêm vào phiên đang hoạt động, trừ khi dùng `--no-emit`.
 
 Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
 

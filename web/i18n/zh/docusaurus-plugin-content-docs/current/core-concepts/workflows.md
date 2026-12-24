@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | 用户流程 | 变更涉及用户看到的界面、路由或文案 |
 | **SHIP** | 发布 | 变更涉及迁移、密钥或部署 |
 
-每一行的审查由一个专属的、全新上下文的审查子智能体完成（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。`.agents/results/reviews-{sessionId}.json` 记录每一行是否需要以及原因。PM 智能体不会在流程内审查自己的计划。审查者自己不运行检查。每个阶段开始前，会话会把审查者需要的内容运行一次（先是测试和审计，之后是 lint、类型检查和覆盖率），并把输出交给他们。
+每一行的审查由一个专属的、全新上下文的审查子智能体完成（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。`.agents/results/reviews-{sessionId}.json` 记录每一行是否需要以及原因。PM 智能体不会在流程内审查自己的计划。审查者自己不运行检查。每个阶段开始前，会话会把审查者需要的内容运行一次（先是测试和审计，之后是 lint、类型检查和覆盖率），并把输出交给他们。在 SHIP_GATE 之前，`oma verify reviews` 会检查每个应做的审查是否都有自己已完成的运行。
 
 **关卡定义：**
 - **PLAN_GATE：** 计划已文档化、假设已列出、替代方案已考虑、已排除过度工程、工作范围已获授权。

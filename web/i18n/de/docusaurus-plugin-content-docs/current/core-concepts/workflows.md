@@ -157,7 +157,7 @@ flowchart TD
 | **SHIP** | Nutzerabläufe | Die Änderung betrifft Bildschirme, Routen oder Texte, die Nutzer sehen |
 | **SHIP** | Release | Die Änderung betrifft Migrationen, Secrets oder das Deployment |
 
-Die Reviews einer Zeile übernimmt ein eigener Reviewer-Subagent mit frischem Kontext ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` hält für jede Zeile fest, ob sie fällig ist und warum. Der PM-Agent prüft seinen eigenen Plan nicht inline. Die Reviewer führen selbst keine Prüfungen aus. Vor jeder Phase lässt die Sitzung einmal laufen, was sie brauchen (Tests und Audit, später Lint, Typprüfung und Abdeckung), und gibt ihnen die Ausgabe.
+Die Reviews einer Zeile übernimmt ein eigener Reviewer-Subagent mit frischem Kontext ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` hält für jede Zeile fest, ob sie fällig ist und warum. Der PM-Agent prüft seinen eigenen Plan nicht inline. Die Reviewer führen selbst keine Prüfungen aus. Vor jeder Phase lässt die Sitzung einmal laufen, was sie brauchen (Tests und Audit, später Lint, Typprüfung und Abdeckung), und gibt ihnen die Ausgabe. Vor SHIP_GATE prüft `oma verify reviews`, ob jedes fällige Review einen eigenen abgeschlossenen Lauf hat.
 
 **Gate-Definitionen:**
 - **PLAN_GATE:** Plan dokumentiert, Annahmen aufgelistet, Alternativen berücksichtigt, Over-Engineering ausgeschlossen, Umfang autorisiert.
