@@ -28,6 +28,8 @@ export const PROBE_VENDORS: ProbeVendor[] = [
 
 export interface VendorCase {
   promptEvent: string;
+  /** The event whose answer brings the context, where it is not the prompt. */
+  contextEvent?: string;
   expectedHookEvent: string;
   injectionFields: string[];
   usesHookSpecificOutput: boolean;
@@ -103,16 +105,18 @@ export const VENDOR_CASES: Record<ProbeVendor, VendorCase> = {
   },
   grok: {
     promptEvent: "UserPromptSubmit",
-    expectedHookEvent: "UserPromptSubmit",
-    injectionFields: ["additionalContext"],
-    usesHookSpecificOutput: false,
+    contextEvent: "PostToolUse",
+    expectedHookEvent: "PostToolUse",
+    injectionFields: ["hookSpecificOutput.additionalContext"],
+    usesHookSpecificOutput: true,
     build: (projectDir, vendorSid, prompt) => ({
       input: {
-        hookEventName: "user_prompt_submit",
         sessionId: vendorSid,
         cwd: projectDir,
         workspaceRoot: projectDir,
         prompt,
+        toolName: "read_file",
+        toolInput: { target_file: "README.md" },
       },
       env: { GROK_WORKSPACE_ROOT: projectDir },
     }),

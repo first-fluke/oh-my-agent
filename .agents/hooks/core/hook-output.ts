@@ -40,6 +40,13 @@ const denial = (reason: string) => ({
 const preToolContext = (text: string) =>
   preTool({ additionalContext: text }, { systemMessage: text });
 
+/** New tool input without a permission decision. */
+const rewrite = (updatedInput: Json, context?: string) =>
+  preTool({
+    updatedInput,
+    ...(context ? { additionalContext: context } : {}),
+  });
+
 /** Context rendering of a host that has no pre-tool context channel. */
 const promptOnly =
   (render: (text: string, event: string) => string) =>
@@ -93,14 +100,7 @@ export const HOST_OUTPUT: Readonly<Record<Vendor | "copilot", HostOutput>> = {
   // Claude Code scans the skill and command directories again when a
   // SessionStart hook sets `reloadSkills`.
   claude: claudeFamily({ reloadSkills: true }),
-  qoder: {
-    ...codex,
-    mutate: (updatedInput, context) =>
-      preTool({
-        updatedInput,
-        ...(context ? { additionalContext: context } : {}),
-      }),
-  },
+  qoder: { ...codex, mutate: rewrite },
   // Kimi appends the stdout of a hook that exits 0 to the context. For a block
   // it documents both the decision keys and the permission decision.
   kimi: {
@@ -137,11 +137,21 @@ export const HOST_OUTPUT: Readonly<Record<Vendor | "copilot", HostOutput>> = {
     mutate: (updatedInput) =>
       preTool({ updatedInput }, { updated_input: updatedInput }),
   },
+  // Grok drops what a prompt hook returns. Its tool hooks reach the model with
+  // the nested keys (docs.x.ai/build/features/hooks).
   grok: {
-    context: promptOnly((text) => json({ additionalContext: text })),
+    context: (text, event = PROMPT) =>
+      event === PROMPT
+        ? ""
+        : json({
+            hookSpecificOutput: {
+              hookEventName: event,
+              additionalContext: text,
+            },
+          }),
     stop: block,
     deny: (reason) => json({ decision: "deny", reason }),
-    mutate: (toolInput) => json({ decision: "allow", toolInput }),
+    mutate: rewrite,
   },
   // agy (antigravity.google/docs/hooks) injects a transient system message with
   // `injectSteps`; `decision: "continue"` on Stop re-enters the loop.

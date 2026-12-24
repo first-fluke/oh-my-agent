@@ -55,7 +55,7 @@ Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendo
 | Codex CLI | `.codex/hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Qoder CLI | `.qoder/settings.json` + existing local overrides / `$QODER_CONFIG_DIR/settings.json` (global) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop, SubagentStart, SubagentStop | yes | yes |
 | Qwen Code | `.qwen/settings.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
-| Grok Build | `.grok/hooks/oma-hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
+| Grok Build | `.grok/hooks/oma-hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes (Grok drops what a prompt hook returns, so the text comes with the first file read or shell command of the turn) | yes |
 | Kimi Code CLI | `~/.kimi-code/config.toml` (global only) | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Cursor | `.cursor/hooks.json` | sessionStart, beforeSubmitPrompt, preToolUse, afterFileEdit, stop | yes | yes (re-enters as a follow-up message) |
 | Antigravity CLI | `.agents/hooks.json` | PreInvocation, PostToolUse, Stop | yes | yes (handlers run through `bun`, not the `oma` wrapper) |

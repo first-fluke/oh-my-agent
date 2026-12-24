@@ -80,12 +80,6 @@ function promptEnvelopeShape(
     };
   }
 
-  // Grok ignores passive prompt-hook stdout. Its hook still records the L1
-  // state events asserted below, but it has no additional-context envelope.
-  if (vendor === "grok") {
-    return { hookSpecificOutput: typeof parsed.hookSpecificOutput };
-  }
-
   const hookSpecificOutput = parsed.hookSpecificOutput as
     | Record<string, unknown>
     | undefined;
@@ -95,14 +89,16 @@ function promptEnvelopeShape(
   };
 }
 
-const EXPECTED_PROMPT_ENVELOPE: Record<Vendor, Record<string, string>> = {
-  claude: { additionalContext: "string" },
-  antigravity: { ephemeralMessage: "string" },
-  cursor: { additionalContext: "string", additional_context: "string" },
-  grok: { hookSpecificOutput: "undefined" },
-  codex: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
-  qwen: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
-};
+const EXPECTED_PROMPT_ENVELOPE: Record<Vendor, Record<string, string> | null> =
+  {
+    claude: { additionalContext: "string" },
+    antigravity: { ephemeralMessage: "string" },
+    cursor: { additionalContext: "string", additional_context: "string" },
+    // Its prompt hook cannot talk to the model (commands/hook/held-context.ts).
+    grok: null,
+    codex: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
+    qwen: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
+  };
 
 function getAdditionalContext(vendor: Vendor, raw: string): string {
   const parsed = JSON.parse(raw) as Record<string, unknown>;

@@ -84,12 +84,15 @@ describe("hook-output golden — context (context/prompt)", () => {
     expect(hso.additionalContext).toBe(ctx);
   });
 
-  it("grok -> {additionalContext}", () => {
-    const out = JSON.parse(HOST_OUTPUT.grok.context(ctx)) as Record<
-      string,
-      unknown
-    >;
-    expect(out).toStrictEqual({ additionalContext: ctx });
+  it("grok -> nothing for a prompt, {hookSpecificOutput} for a tool call", () => {
+    expect(HOST_OUTPUT.grok.context(ctx)).toBe("");
+    for (const hookEventName of ["PreToolUse", "PostToolUse"]) {
+      expect(
+        JSON.parse(HOST_OUTPUT.grok.context(ctx, hookEventName)),
+      ).toStrictEqual({
+        hookSpecificOutput: { hookEventName, additionalContext: ctx },
+      });
+    }
   });
 
   it("kiro -> plain string (not a JSON object envelope)", () => {
@@ -272,13 +275,10 @@ describe("hook-output golden — mutate (pre_tool/mutate)", () => {
     expect(hso.updatedInput).toStrictEqual(updatedInput);
   });
 
-  it("grok -> {decision:'allow',toolInput}", () => {
-    const out = JSON.parse(HOST_OUTPUT.grok.mutate(updatedInput)) as Record<
-      string,
-      unknown
-    >;
-    expect(out.decision).toBe("allow");
-    expect(out.toolInput).toStrictEqual(updatedInput);
+  it("grok -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
+    expect(JSON.parse(HOST_OUTPUT.grok.mutate(updatedInput))).toStrictEqual({
+      hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput },
+    });
   });
 
   it("kiro -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
