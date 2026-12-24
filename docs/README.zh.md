@@ -343,6 +343,7 @@ oma install --preset frontend --yes
 | 技能注入器 | 根据 prompt 为 agent 指出合适的技能 | 持久型工作流运行期间暂停 |
 | Stop 门禁 | 把持久型工作流送回去继续工作，但在 Orca 中或其 subagent 仍在运行时除外；设置了 `oma goal set --gate test` 时，只有该脚本在 25 秒内以 0 退出才允许停止 | 说“workflow done”；在没有你的消息的情况下阻止 5 次后也会自动解除 |
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
+| 角色守卫 | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色编辑项目，并阻止任何角色编辑 `.agents/` | `role_guard.enabled: false`；无法发现通过 shell 进行的编辑 |
 | 密钥守卫 | 阻止对 `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` 等文件执行 `git add` | 在那一条命令前加上 `OMA_SCM_ALLOW_SECRETS=1` |
 | 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 Serena 或 Gortex | `providers.code_intelligence_guard: off` |
 | 测试过滤器 | 只保留测试输出中的失败和摘要，从而少花 token | `OMA_TEST_FILTER=0` |

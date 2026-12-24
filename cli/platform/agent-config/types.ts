@@ -147,6 +147,8 @@ export interface OmaConfig {
     host_diagnostics?: boolean;
     timeout_ms?: number;
   };
+  /** Keeps the roles from edits that their definitions forbid. */
+  role_guard?: { enabled?: boolean };
   /** oma-docs skill configuration */
   docs?: OmaDocsConfig;
   /** Sparse skill overrides — see {@link SkillOverrideSection} */

@@ -21,6 +21,7 @@
 #  10. SCM & commit rules        scm
 #  11. Skill overrides           video, image, voice, hwp, pdf, scholar, diagram, market
 #  12. Refactor guard hook       refactor_guard
+#  13. Role guard hook           role_guard
 #
 # Every key:              https://firstfluke.com/oh-my-agent/docs/guide/configuration-reference/
 # A model for each agent: https://firstfluke.com/oh-my-agent/docs/guide/per-agent-models/
@@ -589,3 +590,18 @@ scm:
 # refactor_guard:
 #   enabled: false
 #   max_lines: 500
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 13. Role guard hook (role-guard)
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# In Claude Code and Codex, the roles that only review or research
+# (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) cannot edit a
+# file of the project, and no role can edit `.agents/`, because `oma update`
+# replaces its files. Their results in `.agents/results/` and `.agents/state/`
+# stay allowed. An edit through a shell command is not seen.
+# Handler: `.agents/hooks/core/role-guard.ts`.
+#
+# On by default. Turn it off when your agents develop what is in `.agents/`.
+# role_guard:
+#   enabled: true

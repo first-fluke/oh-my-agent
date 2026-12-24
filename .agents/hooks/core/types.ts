@@ -90,6 +90,8 @@ export type HookInput =
       toolName: string;
       toolInput: Record<string, unknown>;
       cwd: string;
+      /** Role of the agent that calls the tool, on a host that names it. */
+      agentType?: string;
     }
   | {
       kind: "post_tool";

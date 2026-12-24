@@ -349,6 +349,7 @@ These pipelines report a missing source or vendor key instead of silently return
 | Skill injector | Points your agent at the right skills for the prompt | Paused while a persistent workflow is active |
 | Stop gate | Sends a persistent workflow back to work, except inside Orca or while its subagents still run; with `oma goal set --gate test`, the stop is allowed when that script exits 0 within 25 s | Say "workflow done"; it also releases after 5 blocks without a message from you |
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
+| Role guard | In Claude Code and Codex, keeps roles that only review or research from editing the project, and every role from editing `.agents/` | `role_guard.enabled: false`; an edit through the shell is not seen |
 | Secret guard | Blocks `git add` of `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` and similar files | Prefix that one command with `OMA_SCM_ALLOW_SECRETS=1` |
 | Code-search guard | Blocks native recursive search in the project so the agent uses Serena or Gortex | `providers.code_intelligence_guard: off` |
 | Test filter | Keeps only failures and summaries from test output, so fewer tokens are spent | `OMA_TEST_FILTER=0` |

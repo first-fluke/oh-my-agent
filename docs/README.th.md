@@ -341,6 +341,7 @@ oma install --preset frontend --yes
 | Skill injector | ชี้ให้เอเจนต์ของคุณใช้ skill ที่เหมาะกับ prompt | หยุดชั่วคราวขณะที่ persistent workflow ทำงานอยู่ |
 | Stop gate | ส่ง persistent workflow กลับไปทำงานต่อ ยกเว้นเมื่ออยู่ใน Orca หรือขณะที่ subagent ของมันยังทำงานอยู่ เมื่อใช้ `oma goal set --gate test` จะอนุญาตให้หยุดเมื่อสคริปต์นั้นจบด้วย exit code 0 ภายใน 25 วินาที | พูดว่า "workflow done" นอกจากนี้ยังปลดเองหลังบล็อกครบ 5 ครั้งโดยไม่มีข้อความจากคุณ |
 | Refactor guard | ตอนหยุด จะชี้ไฟล์ที่แก้ไขซึ่งยาวเกิน 500 บรรทัดให้ `refactor-engineer` | ต้องเปิดเอง: `refactor_guard.enabled` |
+| Role guard | ใน Claude Code และ Codex กันไม่ให้บทบาทที่มีหน้าที่แค่รีวิวหรือค้นคว้าแก้ไขโปรเจกต์ และกันไม่ให้ทุกบทบาทแก้ไข `.agents/` | `role_guard.enabled: false` ทั้งนี้มองไม่เห็นการแก้ไขผ่าน shell |
 | Secret guard | บล็อก `git add` ของ `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` และไฟล์ทำนองเดียวกัน | เติม `OMA_SCM_ALLOW_SECRETS=1` หน้าคำสั่งนั้นเพียงคำสั่งเดียว |
 | Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ Serena หรือ Gortex | `providers.code_intelligence_guard: off` |
 | Test filter | เก็บเฉพาะความล้มเหลวและสรุปจากเอาต์พุตของเทสต์ เพื่อใช้ token น้อยลง | `OMA_TEST_FILTER=0` |

@@ -341,6 +341,7 @@ Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu z
 | Skill injector | Wskazuje agentowi właściwe umiejętności dla promptu | Wstrzymany, gdy aktywny jest persystentny workflow |
 | Bramka Stop | Odsyła persystentny workflow do pracy, ale nie w Orca ani wtedy, gdy jego subagenci jeszcze działają; z `oma goal set --gate test` zatrzymanie jest dozwolone, gdy ten skrypt zakończy się kodem 0 w ciągu 25 s | Powiedz „workflow done”; hook przestaje też blokować po 5 blokadach bez wiadomości od Ciebie |
 | Strażnik refaktoryzacji | Przy zatrzymaniu oznacza dla `refactor-engineer` edytowane pliki dłuższe niż 500 linii | Opt-in: `refactor_guard.enabled` |
+| Strażnik ról | W Claude Code i Codex nie pozwala rolom, które tylko recenzują lub badają, edytować projektu, a żadnej roli edytować `.agents/` | `role_guard.enabled: false`; edycji przez powłokę nie widzi |
 | Strażnik sekretów | Blokuje `git add` plików `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` i podobnych | Poprzedź to jedno polecenie `OMA_SCM_ALLOW_SECRETS=1` |
 | Strażnik wyszukiwania kodu | Blokuje natywne rekurencyjne wyszukiwanie w projekcie, aby agent używał Serena lub Gortex | `providers.code_intelligence_guard: off` |
 | Filtr testów | Zostawia z wyjścia testów tylko błędy i podsumowania, więc zużywa się mniej tokenów | `OMA_TEST_FILTER=0` |

@@ -344,6 +344,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 | Skill injector | Chỉ cho agent đúng skill cho prompt | Tạm dừng khi có persistent workflow đang hoạt động |
 | Stop gate | Đưa persistent workflow quay lại làm việc, trừ khi ở bên trong Orca hoặc khi subagent của nó còn đang chạy; với `oma goal set --gate test`, việc dừng được cho phép khi script đó thoát với mã 0 trong vòng 25 giây | Nói "workflow done"; nó cũng tự gỡ sau 5 lần chặn mà không có tin nhắn nào của bạn |
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
+| Role guard | Trong Claude Code và Codex, không cho các vai trò chỉ review hoặc nghiên cứu sửa dự án, và không cho vai trò nào sửa `.agents/` | `role_guard.enabled: false`; không thấy chỉnh sửa qua shell |
 | Secret guard | Chặn `git add` với `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` và các file tương tự | Thêm tiền tố `OMA_SCM_ALLOW_SECRETS=1` vào riêng lệnh đó |
 | Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng Serena hoặc Gortex | `providers.code_intelligence_guard: off` |
 | Bộ lọc test | Chỉ giữ lại lỗi và phần tóm tắt từ output test, để tốn ít token hơn | `OMA_TEST_FILTER=0` |

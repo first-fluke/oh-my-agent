@@ -160,6 +160,7 @@ export const OmaConfigSchema = z
     mcp: SkillSectionSchema,
     memory: SkillSectionSchema,
     refactor_guard: SkillSectionSchema,
+    role_guard: SkillSectionSchema,
     scm: SkillSectionSchema,
     serena: SkillSectionSchema,
     serena_reaper: SkillSectionSchema,

@@ -36,6 +36,11 @@
         "timeout": 2
       },
       {
+        "hook": "role-guard.ts",
+        "matcher": "apply_patch",
+        "timeout": 2
+      },
+      {
         "hook": "test-filter.ts",
         "matcher": "Bash",
         "timeout": 5

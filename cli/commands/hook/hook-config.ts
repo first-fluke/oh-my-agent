@@ -15,8 +15,9 @@ import type { HookConfig } from "./types.js";
 export interface ResolvedHookConfig {
   /**
    * Full effective config only when `<projectRoot>/.agents/` owns a layer.
-   * Otherwise only provider and diagnostic feedback preferences are projected,
-   * without granting global workflow settings project hook ownership.
+   * Otherwise only the preferences for providers, diagnostic feedback and the
+   * role guard are projected, without granting global workflow settings project
+   * hook ownership.
    * Undefined when no such preferences exist or loading failed.
    */
   config?: HookConfig;
@@ -72,5 +73,7 @@ export function resolveHookConfig(projectRoot: string): ResolvedHookConfig {
   }
   if (layers.config.diagnostic_feedback !== undefined)
     config.diagnostic_feedback = layers.config.diagnostic_feedback;
+  if (layers.config.role_guard !== undefined)
+    config.role_guard = layers.config.role_guard;
   return Object.keys(config).length ? { config, memory } : { memory };
 }
