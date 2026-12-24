@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 ---
 
-> **Vendor note:** This workflow executes inline (no subagent spawning), with one exception: the Step 5 blind-review escalation path may spawn fresh-context reviewer subagents for high-stakes designs. All vendors otherwise use their native code analysis and file tools.
+> **Vendor note:** This workflow runs in this session; the Step 5 reviewers are the only agents it starts. All vendors use their native code analysis and file tools.
 
 ---
 
@@ -135,42 +135,13 @@ Invite feedback on material decisions; reuse existing authorization under the ex
 
 ## Step 5: Blind Review Round
 
-Before saving the design, run an independent critique round to surface suppressed issues.
+Review the design before you save it. Skip this only for a trivially small design: one or two files and little at stake.
 
-Groupthink and authority bias hide real gaps. A blind round, where each perspective critiques independently without seeing others' feedback, surfaces issues the consensus round would have buried.
-
-**Procedure:**
-
-1. **Select relevant reviewer lenses in proportion to scope and risk**. Examples:
-   - Software skill: backend, frontend, devops, security, QA, CTO, end-user, docs-writer
-   - Infra skill: network, system, security, finops, SRE, compliance, CTO
-   - Customize to the feature's stakeholder map.
-
-2. **Independent critique**: each lens checks the Step 4 design without reference to other lenses' feedback. Report concrete supported gaps, including missing items, overlaps, or implementation risks; do not invent criticisms to fill a quota.
-
-3. **Consolidate and dedupe** into a unique issue list. Classify:
-   - **Tier 1**: critical gap, must resolve before save
-   - **Tier 2**: enhancement, should resolve or explicitly defer
-   - **Tier 3**: nice-to-have, defer to next version
-
-4. **Check for suppressed compromises**: revisit each Step 2–4 decision where a concern was raised but the design moved forward anyway (a clarification answered with an unvalidated assumption, a section approved with reservations, a tradeoff accepted under time pressure). Verify each was resolved on principle (regulatory, consumer, architectural) rather than waved through; restore any principled objection that was dropped.
-
-5. **Resolve Tier 1 issues** by updating Step 4 design with either new sections in existing files, new files, or explicit out-of-scope declarations.
-
-6. **Present the resolved design**, noting changes from the critique. Apply the execution policy before Step 6; ask only for unresolved material decisions or new authorization.
-
-**Blind fidelity — inline vs. delegated:**
-
-The default inline lenses run in *this* session, so the model that authored the Step 4 design is also critiquing it. That satisfies the "lenses don't see each other's feedback" requirement, but it does **not** remove authorship bias — the reviewer knows every rationale and approval that produced the design and tends to rationalize rather than challenge. That is a *lower-grade* blind review, acceptable for most designs.
-
-**Escalation (high-stakes designs only):** when the design is architecturally significant, hard to reverse, or security-/compliance-sensitive, delegate the critique to **fresh-context reviewer subagents** instead of inline lenses, so each reviewer sees only the design artifact — not the conversation history, rationale, or approval flow that carries the author's bias.
-
-- Dispatch each reviewer lens by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`.
-- Pass **only the Step 4 design document** (and minimal domain constraints) in its prompt. Do **not** include the clarification Q&A, prior reservations or accepted compromises, or user approvals — that context is exactly what a blind reviewer must not see.
-- Suggested reviewer agents: `qa-reviewer`, `architecture-reviewer`, plus domain lenses from the stakeholder map in point 1.
-- Consolidate their findings back through points 3-6 above.
-
-Skip only if the design is trivially small (1-2 files, low stakes). Otherwise the inline round is mandatory; the escalation path is recommended for high-stakes designs.
+1. Choose the viewpoints that fit the scope and the risk, for example security, operations and the end user.
+2. Give each viewpoint to a new reviewer (`qa-reviewer` or `architecture-reviewer`), started by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`. The isolation contract in `.agents/workflows/ultrawork/resources/multi-review-protocol.md` applies, with the viewpoint in place of a guide section: the reviewer gets the design and the limits it has to meet, never this conversation, your reasons or the approvals. It reports gaps it can support and invents none to fill a list. If no reviewer can be started, check the viewpoints here one by one and say so.
+3. Merge the findings. Repair what is critical before you save. For each of the rest, write down: now, later or not at all.
+4. Look again at every point of Steps 2 to 4 where a concern was raised and the design went on anyway. Settle it on its merits (rules, users, architecture) or put the objection back.
+5. Show the repaired design and what changed. Ask only about material decisions or authorization that are still open.
 
 ---
 
