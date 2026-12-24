@@ -64,7 +64,7 @@ def chosen(options):
 
 class Run:
     def __init__(self, options):
-        self.options, self.rows, self.guard = options, [], threading.Lock()
+        self.options, self.rows, self.guard, self.wanted = options, [], threading.Lock(), expected.load(options.set)
         self.slots = threading.Semaphore(options.jobs)
         binary = str(pathlib.Path(options.binary).resolve())
         self.binary = [sys.executable, binary] if binary.endswith(".py") else [binary]
@@ -87,7 +87,7 @@ class Run:
             self.rows.append(row)
             self.log.write(json.dumps(row, ensure_ascii=False) + "\n")
             self.log.flush()
-            if mark in ("wrong", "silent", "form"):
+            if mark in ("wrong", "silent", "form") and not expected.group(row["id"], self.wanted):
                 shown = {key: value[:4] if isinstance(value, (list, str)) and key != "why" else value for key, value in detail.items()}
                 print(f"  {mark:8} {row['id']} {row['repo']} {question.get('name', question['path'])}: {json.dumps(shown, ensure_ascii=False)[:400]}", flush=True)
 
@@ -186,7 +186,7 @@ def run(options):
             done.result()
     job.log.close()
     say(f"{len(job.rows)} answers in {time.monotonic() - begin:.0f} s\n\n{table(job.rows)}\n")
-    return tell(expected.compare(job.rows, expected.load(options.set)))
+    return tell(expected.compare(job.rows, job.wanted))
 
 
 def judge(options):

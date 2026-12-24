@@ -13,6 +13,8 @@ project, and writes one reply to stdout. Exit code 0 says that there is a reply,
     {"status": "incomplete", "partial": [...], "open": [{"path", "line", "column", "why", "message"}], "omitted": 0}
     {"status": "refused", "reason": "noSymbol", "message": "...", "places": [...]}
 
+A complete or incomplete reply about diagnostics can name files in `excluded` that the settings of the project leave out: nobody looked at them.
+
 Every item has `path`, `line` and `column`: relative to the root with `/`, counted from 1, a column is one character. Only a declaration outside of the project
 has an absolute path. A symbol has `name` with everything that encloses it (`Cart/total`), a diagnostic has `severity` and `message`. `text`, where there is one,
 is the line of the item.
@@ -37,7 +39,7 @@ class Item:
 class Answer:
     status: str  # ok, refused, form
     items: list = dataclasses.field(default_factory=list)
-    open: list = dataclasses.field(default_factory=list)  # places the answer calls undecided, as text
+    open: list = dataclasses.field(default_factory=list)  # places the answer calls undecided, as they came
     why: str = ""
     ms: int = 0
 
@@ -85,18 +87,17 @@ def declarations(found):
 def taken_apart(data):
     """(found, open places) of a reply that is no refusal"""
     status = data["status"]
-    if status == "complete":
-        return data["result"], []
-    if status != "incomplete":
+    if status not in ("complete", "incomplete"):
         raise Form(f"the status {status!r}")
+    unseen = [{"path": path, "why": "excluded", "message": "the settings of the project leave this file out"} for path in data.get("excluded", ())]
+    if status == "complete":
+        return data["result"], unseen
     left = list(data["open"]) + ([{"path": "", "why": "omitted", "message": f"{data['omitted']} left out"}] if data["omitted"] else [])
     if not left:
         raise Form("incomplete, but nothing is open or left out")
-    return data["partial"], left
-
-
-def said(one):
-    return f"{one['path']}:{one.get('line') or '-'} {one['why']}: {one['message']}"
+    for one in left:
+        one["path"], one["why"], one["message"]  # an open place without one of these cannot be read
+    return data["partial"], left + unseen
 
 
 def read(kind, data):
@@ -111,7 +112,7 @@ def read(kind, data):
         items = declarations(found)
     else:
         items = [item(one) for one in found]
-    return Answer("ok", items, [said(one) for one in left])
+    return Answer("ok", items, left)
 
 
 def read_many(places, data):
@@ -121,8 +122,7 @@ def read_many(places, data):
     found, left = taken_apart(data)
     if len(found) != len(places):
         raise Form(f"{len(found)} lists for {len(places)} places")
-    at = [(one["path"], one.get("line")) for one in left]
-    return [Answer("ok", declarations(items), [said(left[n]) for n, where in enumerate(at) if where in ((asked["path"], asked["line"]), (asked["path"], None))])
+    return [Answer("ok", declarations(items), [one for one in left if (one["path"], one.get("line") or asked["line"]) == (asked["path"], asked["line"])])
             for asked, items in zip(places, found)]
 
 

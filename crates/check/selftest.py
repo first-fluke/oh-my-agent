@@ -86,6 +86,7 @@ def cases(question, tree):
         yield "a warning is no error", complete([*found, item(path, 1, severity="warning", message="x")]), "right"
         if found:
             yield "clean", complete([]), "wrong"
+            yield "not looked at, and says so", {**complete([]), "excluded": [path]}, "open"
         else:
             yield "an error too many", complete([item(path, 1, severity="error", message="x")]), "wrong"
     yield "refused", {"status": "refused", "reason": "noSymbol", "message": "x"}, "refused"

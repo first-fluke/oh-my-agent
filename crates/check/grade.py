@@ -137,7 +137,7 @@ def grade(question, answer, tree):
         return answer.status, {"why": answer.why[:300]}
     mark, detail = KINDS[question["kind"]](question, answer, tree)
     if answer.open:
-        detail["open"] = answer.open[:3]
+        detail["open"] = [f"{one['path']}:{one.get('line') or '-'} {one['why']}: {one['message']}" for one in answer.open[:3]]
     bad = places(question, answer, tree)
     if bad:
         return "form", {"why": f"{len(bad)} places do not fit the file", "places": bad[:5], "otherwise": mark}
