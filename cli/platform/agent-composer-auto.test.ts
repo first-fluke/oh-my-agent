@@ -188,6 +188,54 @@ describe("native agent configuration with a pinned preset", () => {
     expect(output).toMatch(/^model: claude-opus-5-5$/m);
   });
 
+  describe("with the shipped claude.json", () => {
+    beforeEach(() => {
+      writeFileSync(
+        join(source, ".agents", "agents", "variants", "claude.json"),
+        readFileSync(
+          new URL("../../.agents/agents/variants/claude.json", import.meta.url),
+        ),
+      );
+    });
+
+    it("leaves the Claude agents on the session's model with auto", () => {
+      for (const file of ["backend-engineer.md", "architecture-reviewer.md"]) {
+        const { output } = generate("model_preset: auto\n", "claude", file);
+        expect(output).toMatch(/^model: inherit$/m);
+      }
+    });
+
+    it("replaces a model that an earlier install pinned", () => {
+      const file = join(target, ".claude", "agents", "backend-engineer.md");
+      mkdirSync(join(target, ".claude", "agents"), { recursive: true });
+      writeFileSync(file, "---\nmodel: sonnet\n---\nOld.\n");
+      const { output } = generate(
+        "model_preset: auto\n",
+        "claude",
+        "backend-engineer.md",
+      );
+      expect(output).toMatch(/^model: inherit$/m);
+    });
+
+    it("still pins the fixed claude preset", () => {
+      const { output } = generate(
+        "model_preset: claude\n",
+        "claude",
+        "backend-engineer.md",
+      );
+      expect(output).toMatch(/^model: claude-sonnet-5-5$/m);
+    });
+
+    it("still applies an agents override with auto", () => {
+      const { output } = generate(
+        "model_preset: auto\nagents:\n  backend:\n    model: anthropic/claude-sonnet-5-5\n",
+        "claude",
+        "backend-engineer.md",
+      );
+      expect(output).toMatch(/^model: claude-sonnet-5-5$/m);
+    });
+  });
+
   it("inherits the parent model when the preset cannot be resolved", () => {
     const { installed, output } = generate(
       "model_preset: missing-preset\n",

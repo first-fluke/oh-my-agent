@@ -94,6 +94,8 @@ Avec `auto`, OMA utilise le chemin de sous-agent natif du runtime courant lorsqu
 
 `oma doctor --profile` affiche `(vendor agent default)` pour les agents hérités et le modèle résolu pour les surcharges explicites. Les fichiers d'agents natifs conservent les définitions du fournisseur ; en mode auto, les surcharges du même fournisseur sont appliquées lors de la génération de ces fichiers par install/update.
 
+Les agents de Claude Code utilisent désormais le modèle de la session (`model: inherit` dans `.claude/agents/`) ; les versions précédentes imposaient Sonnet. Si vous travaillez avec Opus, vos agents s’exécutent désormais eux aussi avec Opus, ce qui coûte plus cher qu’auparavant. Pour retrouver Sonnet, définissez `model_preset: claude` (Sonnet pour la plupart des rôles) ou `agents.<id>.model`, puis lancez `oma link claude`.
+
 ## Configuration locale
 
 Utilisez `.agents/oma-config.local.yaml` pour les réglages de votre machine. Les commandes d’installation, de liaison et de mise à jour ajoutent ce fichier à `.gitignore`.

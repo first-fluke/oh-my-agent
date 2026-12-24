@@ -10,7 +10,12 @@ import {
   stopUnidentifiedOwnedChild,
 } from "../../io/owned-process.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
-import { type Invocation, planDispatch } from "../../io/runtime-dispatch.js";
+import {
+  ConfigError,
+  type Invocation,
+  planDispatch,
+  resolveAgentPlan,
+} from "../../io/runtime-dispatch.js";
 import {
   type ExecutionOptions,
   ExecutionStoppedError,
@@ -62,6 +67,18 @@ function buildReviewDiffPrompt(
   }
 }
 
+/** The model a fixed preset or `agents.qa` routes a Claude review to, if any. */
+function routedClaudeModel(): string | undefined {
+  try {
+    const plan = resolveAgentPlan("qa", "claude");
+    // A provider's model needs its gateway environment, which this path lacks.
+    if (plan.cli === "claude" && !plan.provider) return plan.cliModel;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+  }
+  return undefined;
+}
+
 interface ReviewArgsRequest {
   vendor: string;
   vendorConfig: VendorConfig;
@@ -96,8 +113,13 @@ function buildReviewArgs({
   const promptFlag = vendorConfig.prompt_flag || "-p";
   const args = [command, promptFlag, reviewPrompt];
 
-  if (vendorConfig.model_flag && vendorConfig.default_model) {
-    args.push(vendorConfig.model_flag, vendorConfig.default_model);
+  const model =
+    (vendor === "claude" ? routedClaudeModel() : undefined) ??
+    vendorConfig.default_model;
+  const modelFlag =
+    vendorConfig.model_flag ?? (vendor === "claude" ? "--model" : undefined);
+  if (modelFlag && model) {
+    args.push(modelFlag, model);
   }
 
   if (vendorConfig.auto_approve_flag) {

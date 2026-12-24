@@ -94,6 +94,8 @@ Với `auto`, OMA dùng native subagent path của runtime hiện tại khi có.
 
 `oma doctor --profile` hiển thị `(vendor agent default)` cho agent kế thừa và model resolve cho override explicit. Native agent file giữ vendor definition; override cùng vendor ở mode auto được áp dụng khi install/update sinh file.
 
+Agent của Claude Code giờ dùng model của session (`model: inherit` trong `.claude/agents/`); các phiên bản trước ghim cố định Sonnet. Nếu bạn làm việc bằng Opus, agent của bạn giờ cũng chạy trên Opus, tốn chi phí hơn trước. Để dùng lại Sonnet, hãy đặt `model_preset: claude` (Sonnet cho hầu hết role) hoặc `agents.<id>.model`, rồi chạy `oma link claude`.
+
 ## Cấu hình local
 
 Dùng `.agents/oma-config.local.yaml` cho thiết lập riêng trên máy. Các lệnh cài đặt, liên kết và cập nhật thêm file này vào `.gitignore`.

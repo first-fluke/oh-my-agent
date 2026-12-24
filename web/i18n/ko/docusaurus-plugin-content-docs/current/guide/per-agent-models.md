@@ -96,6 +96,8 @@ model_preset: auto
 
 `oma doctor --profile`은 상속된 에이전트에는 `(vendor agent default)`를, 명시적 오버라이드에는 해석된 모델을 표시합니다. 네이티브 에이전트 파일은 벤더 정의를 유지하며, auto 모드의 동일 벤더 오버라이드는 install/update에서 파일을 생성할 때 적용됩니다.
 
+이제 Claude Code의 에이전트는 세션의 모델을 사용합니다(`.claude/agents/`의 `model: inherit`). 이전 버전은 Sonnet으로 고정했습니다. Opus로 작업한다면 에이전트도 Opus로 실행되므로 이전보다 비용이 더 듭니다. Sonnet으로 되돌리려면 `model_preset: claude`(대부분의 역할이 Sonnet) 또는 `agents.<id>.model`을 설정한 뒤 `oma link claude`를 실행하세요.
+
 ## 로컬 설정 {#local-configuration}
 
 컴퓨터별 설정은 `.agents/oma-config.local.yaml`에 둡니다. 설치, 연결, 업데이트 시 이 파일이 `.gitignore`에 추가됩니다.

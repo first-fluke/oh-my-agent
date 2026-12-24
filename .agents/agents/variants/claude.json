@@ -2,7 +2,7 @@
   "$schema": "./agent-variant.schema.json",
   "vendor": "claude",
   "destDir": ".claude/agents",
-  "modelDefault": "sonnet",
+  "modelDefault": "inherit",
   "maxTurnsDefault": 100,
   "toolsDefault": "Read, Write, Edit, Bash, Grep, Glob",
   "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/claude.md",

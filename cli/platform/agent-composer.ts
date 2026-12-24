@@ -125,9 +125,10 @@ function renderMarkdownAgent(
       : undefined;
   tools.push(...(grant?.tools ?? []).filter((tool) => !tools.includes(tool)));
 
-  // "inherit" means "don't pin a model". These hosts have no such value, so
-  // the field is left out: an opencode slug in particular depends on the
-  // user's login (web/docs/guide/per-agent-models.md).
+  // "inherit" means "don't pin a model". Claude Code reads the word as "the
+  // model of the main conversation". These hosts have no such value, so the
+  // field is left out: an opencode slug in particular depends on the user's
+  // login (web/docs/guide/per-agent-models.md).
   const model = config.model || frontmatter.model || variant.modelDefault;
   const omitsInherit = opencode || copilot || vendor === "qwen";
   const fm: Record<string, unknown> = {
@@ -352,8 +353,8 @@ function modelRouter(
     // Invalid config is reported by dispatch/doctor; retain native defaults here.
   }
   const preset = userConfig.model_preset;
-  // Codex and Qwen inherit by default but still honor a pinned preset; other
-  // inherit-only variants keep inheriting.
+  // Claude, Codex and Qwen inherit by default but still honor a pinned preset;
+  // other inherit-only variants keep inheriting.
   const honorsPreset =
     !!preset &&
     preset !== "free" &&

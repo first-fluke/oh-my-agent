@@ -63,8 +63,12 @@ function loadDefinition(agentId: string, vendor: string, roots: string[]) {
     prompt: body.trim(),
     description: text(frontmatter.description),
     // Source definitions use OMA model selection; only a vendor projection's
-    // model is a CLI model identifier.
-    model: native ? text(frontmatter.model) : undefined,
+    // model is a CLI model identifier. A spawned process has no parent session
+    // to inherit from, so `inherit` leaves the CLI on its own default.
+    model:
+      native && frontmatter.model !== "inherit"
+        ? text(frontmatter.model)
+        : undefined,
     tools: stringList(frontmatter.tools),
     disallowedTools: stringList(frontmatter.disallowedTools),
   };

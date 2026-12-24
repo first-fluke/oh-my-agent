@@ -67,6 +67,21 @@ describe("spawn role definitions", () => {
     expect(plan.invocation.args.slice(-2)).toEqual(["-p", "Implement route"]);
   });
 
+  it("passes no model to a spawned Claude process for an inherit role", () => {
+    writeRole(
+      "claude",
+      "qa-reviewer.md",
+      "---\nmodel: inherit\n---\nReview changes.",
+    );
+    const plan = dispatch("claude", ["-p", "Review"]);
+    applyAgentDefinition(plan, "qa-reviewer", root, root);
+    const index = plan.invocation.args.indexOf("--agents");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(
+      JSON.parse(argumentAt(plan.invocation.args, index + 1))["qa-reviewer"],
+    ).not.toHaveProperty("model");
+  });
+
   it("keeps an explicit Claude model selection and existing role selector", () => {
     writeRole(
       "claude",
