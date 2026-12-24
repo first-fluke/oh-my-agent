@@ -186,7 +186,7 @@ jobs:
           migrations/044-stable-node-in-jobs.test
           opencode-plugin.test pi-extension.test antigravity/trust.test
           __tests__/hooks-state-index-lock.test.ts
-          io/oma-code-install.test
+          io/oma-code-install.test platform/oma-invocation.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   closeSync,
   existsSync,
@@ -18,6 +18,7 @@ import {
   currentOmaInvocation,
   launchdProgramArguments,
   pinnedServicePath,
+  startOmaDetached,
   systemdExecStart,
   WINDOWS_NO_CONSOLE,
   windowsTaskExec,
@@ -413,11 +414,7 @@ function defaultWatcherSpawner(
   args: readonly string[],
 ): boolean {
   try {
-    const child = spawn(command, [...args], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    });
+    const child = startOmaDetached(args, process.cwd(), [command]);
     child.once("error", () => {});
     if (typeof child.pid !== "number") return false;
     child.unref();
