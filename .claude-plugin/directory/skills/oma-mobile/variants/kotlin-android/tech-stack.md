@@ -87,8 +87,8 @@ Generated *Api → Ktor HttpClient → OkHttp → Backend
 **Mandatory rules:**
 
 1. Every read endpoint goes through a repository `Flow` that emits the Room rows first (instant render), then revalidates from the network and upserts, letting Room's reactive query re-emit.
-2. Cache **key** = operation + stable params (`"listTodos"`, `"getTodo:$id"`), stored alongside a `fetchedAt` column. Never key on URLs.
-3. Explicit TTL per resource; a stale row is served immediately and triggers revalidation. No implicit infinite TTL.
+2. Cache **key** = account id + operation + stable params (`"listTodos"`, `"getTodo:$id"`), stored alongside a `fetchedAt` column. Never key on URLs.
+3. Explicit TTL per resource; a stale row is served immediately and triggers revalidation. No implicit infinite TTL. A list is as old as its last whole-list load, not as its newest row.
 4. Every **write** (`POST`/`PATCH`/`DELETE`) upserts or deletes the affected rows after the server confirms, so the next read repopulates without a separate round-trip.
 5. Room cache is for transient, server-owned data. **Durable, user-owned** state (drafts, offline records) lives in its own Room tables as the system of record; **secrets** live in Keystore-backed storage. Never use the cache table as a system of record.
 

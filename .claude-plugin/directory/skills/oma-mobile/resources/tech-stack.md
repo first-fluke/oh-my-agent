@@ -18,8 +18,9 @@ themselves are the SKILL.md guardrails.
 Stack selection: when the skill has a `stack/` directory, it is the project's
 stack — `/stack-set` generates it from the detected codebase, seeded from the
 matching variant, and `oma verify agent mobile` reads its `stack.yaml`. Without
-`stack/`, detect the platform from project files (`Package.swift` /
-`settings.gradle.kts` + `com.android.application` / `pubspec.yaml` /
+`stack/`, detect the platform from project files (`*.xcodeproj` /
+`*.xcworkspace` / `Package.swift` without Flutter or React Native,
+`settings.gradle.kts` + `com.android.application`, `pubspec.yaml`,
 `package.json` + `react-native`) and read the matching variant directly.
 
 ## Stack at a glance
@@ -49,6 +50,8 @@ same philosophy across platforms, different idiomatic tooling:
 - **Invalidate on write**: every create/update/delete drops the affected cache
   keys so the next read repopulates.
 - Cache key = operation + params (never URLs); explicit TTL (never infinite).
+- **One account per cache**: the account id is part of the cache key or of the database file name.
+  On logout, drop the cache and the token in memory before the next sign-in.
 - The cache is for transient, server-owned data only. Durable user-owned data
   and secrets stay in the platform's durable store / secure store.
 

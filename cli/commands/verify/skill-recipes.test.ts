@@ -230,3 +230,61 @@ describe("account session recipe", () => {
     expect(result.status, result.stderr || result.stdout).toBe(0);
   });
 });
+
+const refreshRegressionScript = [
+  "import assert from 'node:assert/strict';",
+  "import { readFileSync } from 'node:fs';",
+  "import { join } from 'node:path';",
+  "",
+  "const source = readFileSync(join(process.argv[1], 'oma-mobile/variants/react-native/snippets.md'), 'utf8');",
+  "const start = 'async function refreshAccessToken(): Promise<string | null> {\\n';",
+  "const offset = source.indexOf(start);",
+  "assert.notEqual(offset, -1, start);",
+  "const tail = source.slice(offset + start.length);",
+  "const body = tail.slice(0, tail.indexOf('\\n}\\n')).replace('<{ accessToken: string }>', '');",
+  "const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;",
+  "const refresh = new AsyncFunction('useAuthStore', 'axios', 'BASE_URL', body);",
+  "",
+  "async function run(failure) {",
+  "  const seen = { cleared: 0 };",
+  "  const useAuthStore = { getState: () => ({",
+  "    sessionVersion: 1,",
+  "    updateToken: async () => true,",
+  "    clearToken: async () => { seen.cleared++; },",
+  "  }) };",
+  "  const axios = {",
+  "    isAxiosError: (error) => error.isAxiosError === true,",
+  "    post: async (_url, _data, config) => {",
+  "      seen.timeout = config.timeout;",
+  "      if (failure) throw failure;",
+  "      return { data: { accessToken: 'new' } };",
+  "    },",
+  "  };",
+  "  seen.token = await refresh(useAuthStore, axios, 'https://api.example.com');",
+  "  return seen;",
+  "}",
+  "",
+  "assert.deepEqual(await run(), { cleared: 0, timeout: 15000, token: 'new' });",
+  "const httpError = (status) => ({ isAxiosError: true, response: status && { status } });",
+  "for (const status of [undefined, 500, 503]) {",
+  "  assert.equal((await run(httpError(status))).cleared, 0, 'offline and server faults keep the session');",
+  "}",
+  "assert.equal((await run(new Error('keychain'))).cleared, 0, 'a local fault keeps the session');",
+  "for (const status of [400, 401, 403]) {",
+  "  const seen = await run(httpError(status));",
+  "  assert.equal(seen.cleared, 1, 'a refused refresh token ends the session');",
+  "  assert.equal(seen.token, null);",
+  "}",
+].join("\n");
+
+describe("token refresh recipe", () => {
+  it("ends the session only when the server refuses the refresh token", () => {
+    const result = spawnSync(
+      "node",
+      ["--input-type=module", "-e", refreshRegressionScript, skillsRoot],
+      { encoding: "utf8", timeout: 30_000, maxBuffer: 1024 * 1024 },
+    );
+    expect(result.error, result.stderr || result.stdout).toBeUndefined();
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+  });
+});

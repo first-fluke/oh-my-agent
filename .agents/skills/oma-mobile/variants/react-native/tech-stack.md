@@ -5,9 +5,9 @@ Starter reference for the selected platform. Preserve existing project choices. 
 ## Framework: React Native + TypeScript
 
 - **Language**: TypeScript (strict mode; `"strict": true` in `tsconfig.json`)
-- **UI Framework**: React Native 0.86 with React 19.2 (core components); Expo SDK 57 is the recommended toolchain for new projects (managed or bare workflow)
+- **UI Framework**: React Native 0.88 with React 19.3 (core components); Expo SDK 58 is the recommended toolchain for new projects (managed or bare workflow)
 - **Architecture**: New Architecture (Fabric + TurboModules) — default since RN 0.76 and the only mode from 0.82 onward
-- **Minimum OS**: iOS 16.0 / Android API 26 (Oreo)
+- **Minimum OS**: iOS 16.4 / Android API 26 (Oreo)
 - **Tooling**: Metro bundler, Expo CLI or React Native CLI, React Native DevTools for dev debugging
 
 React Native renders to native UI components — not a WebView or canvas. Expo adds a curated native module layer, OTA updates, and a first-class build service (EAS Build), which removes native toolchain friction for most projects. Bare workflow gives full native access when Expo modules do not cover a capability.
@@ -86,7 +86,7 @@ See `snippets.md §2` for QueryClient + MMKV persister setup and `snippets.md §
 **MMKV** is a C++-backed key-value store (the same one WeChat uses) that is 30× faster than `AsyncStorage` on both platforms. Use it for all non-secret durable state. Use `expo-secure-store` (Expo projects) or `react-native-keychain` (bare RN) for anything that must live in the platform secure enclave (iOS Keychain / Android Keystore).
 
 <!-- oma-docs:ignore-start -->
-Never store secrets in MMKV — it stores plain text unless an `encryptionKey` is passed. The access token lives in an in-memory Zustand `authStore` (`src/store/authStore.ts`) that is hydrated from the Keychain at app start; the axios request interceptor reads it synchronously via `useAuthStore.getState().accessToken`, and a 401 clears both the Keychain and the store. See `snippets.md §9`.
+Never store secrets in MMKV — it stores plain text unless an `encryptionKey` is passed. The access token lives in an in-memory Zustand `authStore` (`src/store/authStore.ts`) that is hydrated from the Keychain at app start; the axios request interceptor reads it synchronously via `useAuthStore.getState().accessToken`. A 401 triggers one token refresh; the Keychain and the store are cleared only when the server refuses that refresh (400, 401, 403), not when the app is offline or the server fails. See `snippets.md §9`.
 <!-- oma-docs:ignore-end -->
 
 ## Testing

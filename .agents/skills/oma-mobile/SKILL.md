@@ -98,7 +98,7 @@ Apply framework, library, architecture, and data-model defaults only when the ta
 ### Stack Detection
 
 <!-- oma-docs:ignore-start -->
-1. **Project files first**: detect the platform from `Package.swift` (Swift iOS), `settings.gradle.kts` + `com.android.application` (Kotlin Android), `pubspec.yaml` (Flutter), or `package.json` + `react-native` (React Native), and read the existing code.
+1. **Project files first**: detect the platform from `*.xcodeproj`, `*.xcworkspace` or `Package.swift` with neither `pubspec.yaml` nor `react-native` (Swift iOS), `settings.gradle.kts` + `com.android.application` (Kotlin Android), `pubspec.yaml` (Flutter), or `package.json` + `react-native` (React Native), and read the existing code.
 2. **Stack reference second**: use `stack/` when it exists; otherwise the matching `variants/<platform>/`. `/stack-set` writes `stack/` from the detected project, seeded from the variant, and `oma verify agent mobile` reads `stack/stack.yaml`. Treat either as supplementary reference for conventions and snippets — the project's own code wins.
 3. **Neither applies**: ask the user or suggest running `/stack-set`.
 <!-- oma-docs:ignore-end -->

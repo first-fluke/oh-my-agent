@@ -37,8 +37,8 @@ dependencies:
   path_provider: ^2.1.3
   path: ^1.9.0
 
-  # Secrets
-  flutter_secure_storage: ^9.2.2
+  # Secrets. Coming from 9: ship a release with 10 first, otherwise stored values become unreadable.
+  flutter_secure_storage: ^11.2.0
 
   # Lightweight preferences
   shared_preferences: ^2.3.2
@@ -206,6 +206,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../auth/current_account.dart';   // currentAccountIdProvider: your login code
 import '../../features/todos/data/local/todos_dao.dart';
 
 part 'app_database.g.dart';
@@ -227,17 +228,20 @@ class TodosTable extends Table {
 
 @DriftDatabase(tables: [TodosTable], daos: [TodosDao])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(_openConnection());
+  AppDatabase(String accountId) : super(_openConnection(accountId));
   AppDatabase.forTesting(super.executor);   // pass NativeDatabase.memory() in tests
 
   @override
   int get schemaVersion => 1;
 }
 
-LazyDatabase _openConnection() {
+/// One file per account, so that one user's rows never answer another.
+/// [accountId] is the account id from the server, never a token or an e-mail.
+/// A released app that shared one `app.sqlite` deletes it once (move user data out first).
+LazyDatabase _openConnection(String accountId) {
   return LazyDatabase(() async {
     final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'app.sqlite'));
+    final file = File(p.join(dir.path, 'cache_$accountId.sqlite'));
     return NativeDatabase.createInBackground(file);
   });
 }
@@ -246,9 +250,11 @@ LazyDatabase _openConnection() {
 // App-wide DB provider
 // ---------------------------------------------------------------------------
 
+/// A new sign-in rebuilds this provider and everything that watches it.
+/// Logout empties the cache first: `await db.delete(db.todosTable).go()`.
 @Riverpod(keepAlive: true)
 AppDatabase appDatabase(Ref ref) {
-  final db = AppDatabase();
+  final db = AppDatabase(ref.watch(currentAccountIdProvider));
   ref.onDispose(db.close);
   return db;
 }
@@ -386,18 +392,20 @@ import 'dtos/todo_dto.dart';
 import 'local/todos_dao.dart';
 import 'remote/todos_remote_data_source.dart';
 
-/// TTL for the todos list cache. Revalidate if the newest row is older than this.
+/// TTL for the todos cache: the list counts from its last whole load, one row from its own write.
 const _kCacheTtl = Duration(minutes: 5);
 
 /// Offline-first implementation of [TodoRepository].
 ///
 /// Caching contract:
 ///   - [watchAll] maps a warm Drift stream to domain entities immediately.
-///     A background revalidation triggers whenever the cache is stale (> TTL)
-///     when warm; a cold cache waits for the network and surfaces failure. Drift re-emits after writes.
+///     A warm cache revalidates in the background when the whole list is older
+///     than the TTL or was not loaded yet; a cold cache waits for the network
+///     and surfaces failure. Drift re-emits after writes.
 ///   - Writes ([create], [toggle], [delete]) hit the network first, then upsert
 ///     or delete the local Drift row so the stream emits the change instantly.
-///   - Cache key = logical operation, never URLs. TTL is explicit; no infinite cache.
+///   - Cache key = account (the database file) + logical operation, never URLs.
+///     TTL is explicit; no infinite cache.
 ///   - Secrets and user-authored data are NOT stored here — use flutter_secure_storage
 ///     or a separate Drift table with a different retention policy.
 ///
@@ -416,6 +424,10 @@ class TodoRepositoryImpl implements TodoRepository {
   final TodosDao _dao;
   final TodosRemoteDataSource _remote;
 
+  /// When the whole list last came from the server. A row written by create,
+  /// toggle or findById is not a list.
+  DateTime? _listLoadedAt;
+
   // ---------------------------------------------------------------------------
   // READ — stale-while-revalidate
   // ---------------------------------------------------------------------------
@@ -423,11 +435,11 @@ class TodoRepositoryImpl implements TodoRepository {
   @override
   Stream<List<Todo>> watchAll() async* {
     final snapshot = await _dao.watchAll().first;
-    final now = DateTime.now();
+    final loadedAt = _listLoadedAt;
     if (snapshot.isEmpty) {
       // Cold-cache failures must reach Riverpod's error state.
       await refresh();
-    } else if (snapshot.any((row) => now.difference(row.cachedAt) > _kCacheTtl)) {
+    } else if (loadedAt == null || DateTime.now().difference(loadedAt) > _kCacheTtl) {
       // Only warm-cache revalidation may degrade to the stale value.
       refresh().ignore();
     }
@@ -469,6 +481,7 @@ class TodoRepositoryImpl implements TodoRepository {
     await _dao.replaceAll(
       dtos.map((dto) => _dtoToCompanion(dto, cachedAt: now)).toList(),
     );
+    _listLoadedAt = now;
   }
 
   Future<void> _revalidateById(int id, DateTime now) async {
@@ -673,7 +686,8 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     if (err.response?.statusCode == 401) {
-      // TODO: trigger token refresh or sign-out flow via ref
+      // TODO: refresh the token or sign out via ref. Sign out only when the
+      // server refuses the refresh token, never because of no network or a 5xx.
       // For now, pass the error through to the caller.
     }
     handler.next(err);
@@ -1012,16 +1026,16 @@ void main() {
 
   tearDown(() => db.close());
 
-  test('watchAll emits cached rows immediately then revalidates', () async {
+  test('a cached row is not a loaded list: watchAll emits it, then revalidates', () async {
     final now = DateTime.now();
-    // Pre-populate the cache with a stale entry.
+    // Pre-populate the cache with a row that was just written, as create() does.
     // `.insert()` takes RAW values for required columns (id, title, cachedAt)
     // and Value() only for defaulted/nullable ones (completed).
     await dao.upsertAll([
       TodosTableCompanion.insert(
         id: 1,
         title: 'Cached todo',
-        cachedAt: now.subtract(const Duration(hours: 1)),  // older than TTL
+        cachedAt: now,
         completed: const Value(false),
       ),
     ]);
@@ -1058,7 +1072,7 @@ void main() {
     await expectLater(repo.watchAll().first, throwsA(isA<Exception>()));
   });
 
-  test('manual refresh bypasses a warm TTL and awaits the fresh write', () async {
+  test('manual refresh always fetches and awaits the fresh write', () async {
     await dao.upsertAll([
       TodosTableCompanion.insert(id: 1, title: 'Cached', cachedAt: DateTime.now()),
     ]);

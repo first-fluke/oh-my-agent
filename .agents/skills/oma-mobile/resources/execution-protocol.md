@@ -5,10 +5,10 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 
 ## Step 1: Analyze
 - Read the task requirements carefully
-- Identify target platform: check for `Package.swift` (Swift iOS), `settings.gradle.kts` + `com.android.application` plugin (Kotlin Android), `pubspec.yaml` (Flutter), or `package.json` + `react-native` dep (React Native)
+- Identify target platform: check for `*.xcodeproj`, `*.xcworkspace` or `Package.swift` with neither `pubspec.yaml` nor `react-native` (Swift iOS), `settings.gradle.kts` + `com.android.application` plugin (Kotlin Android), `pubspec.yaml` (Flutter), or `package.json` + `react-native` dep (React Native)
 <!-- oma-docs:ignore-start -->
 - Resolve the stack reference: when this skill has a `stack/` directory (written by `/stack-set`), use `stack/stack.yaml`, `stack/tech-stack.md`, and `stack/snippets.md`; otherwise use the detected platform's `variants/<platform>/` files
-- **If Swift (Package.swift detected)**: identify which `Features/` modules are affected; check for `Core/Networking/openapi.yaml`
+- **If Swift**: identify which `Features/` modules are affected; check for `Core/Networking/openapi.yaml`
 <!-- oma-docs:ignore-end -->
 - **If Kotlin Android**: identify which `ui/<feature>` slices are affected; read the `openApiGenerate {}` block in `app/build.gradle.kts` for the spec path and generated packages; find the Hilt module that constructs the generated `*Api` (Ktor engine lives there, not in repositories)
 - **If Flutter**: identify screens, widgets, and Riverpod/Bloc providers

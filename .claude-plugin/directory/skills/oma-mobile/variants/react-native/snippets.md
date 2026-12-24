@@ -11,16 +11,16 @@ Screens and components **never** call axios directly — they consume hooks buil
 // package.json (relevant dependencies)
 {
   "dependencies": {
-    // Core (Expo SDK 57 pairs RN 0.86 with React 19.2.3; RN 0.82+ is New-Arch only)
-    "react": "19.2.3",
-    "react-native": "^0.86.0",
+    // Core (Expo SDK 58 pairs RN 0.88 with React 19.3; RN 0.82+ is New-Arch only)
+    "react": "19.3.0",
+    "react-native": "^0.88.2",
 
     // Navigation (v7 is the current stable line)
     "@react-navigation/native": "^7.3.10",
     "@react-navigation/native-stack": "^7.3.10",
     "@react-navigation/bottom-tabs": "^7.3.10",
-    "react-native-screens": "^4.26.2",
-    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.31.0",
+    "react-native-safe-area-context": "~5.11.1",
 
     // HTTP transport
     "axios": "^1.7.7",
@@ -38,19 +38,20 @@ Screens and components **never** call axios directly — they consume hooks buil
     "react-native-nitro-modules": "0.35.9", // MMKV 4.3.2 uses this in its development dependencies
 
     // Secrets (choose one)
-    "expo-secure-store": "~57.0.4",
+    "expo-secure-store": "~58.0.4",
     // -- OR (bare RN) --
-    "react-native-keychain": "^10.0.0",
+    "react-native-keychain": "^11.0.0",
 
     // Client-state
     "zustand": "^5.0.14"
   },
   "devDependencies": {
-    "typescript": "^5.5.4",
-    "@types/react": "^19.0.0",
+    "typescript": "~6.0.3",
+    "@types/react": "~19.3.0",
+    "@types/jest": "^29.5.14",
     "jest": "^29.7.0",
     // Jest preset for React Native: set `preset: '@react-native/jest-preset'` in jest.config.js.
-    "@react-native/jest-preset": "^0.86.0",
+    "@react-native/jest-preset": "^0.88.0",
     // Matchers (toBeVisible, etc.) ship inside @testing-library/react-native >=12.4,
     // so no separate matcher package is needed. React Native ships its own types too.
     "@testing-library/react-native": "^14.0.1",
@@ -69,13 +70,13 @@ Screens and components **never** call axios directly — they consume hooks buil
     "lib": ["ES2022"],
     "jsx": "react-native",
     "moduleResolution": "bundler",
-    "baseUrl": ".",
+    "types": ["jest"],
     "paths": {
-      "@api/*": ["src/api/*"],
-      "@features/*": ["src/features/*"],
-      "@shared/*": ["src/shared/*"],
-      "@navigation/*": ["src/navigation/*"],
-      "@store/*": ["src/store/*"]
+      "@api/*": ["./src/api/*"],
+      "@features/*": ["./src/features/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@navigation/*": ["./src/navigation/*"],
+      "@store/*": ["./src/store/*"]
     },
     "skipLibCheck": true
   }
@@ -272,17 +273,22 @@ async function refreshAccessToken(): Promise<string | null> {
     const { data } = await axios.post<{ accessToken: string }>(
       `${BASE_URL}/auth/refresh`,
       {},
-      { withCredentials: true }, // refresh token rides as an httpOnly cookie
+      // The refresh token rides as an httpOnly cookie. Every waiting request shares this call.
+      { withCredentials: true, timeout: 15_000 },
     );
     if (!await useAuthStore.getState().updateToken(data.accessToken, version)) return null;
     return data.accessToken;
-  } catch {
-    await useAuthStore.getState().clearToken(version);
+  } catch (error) {
+    // Only a clear "no" from the server ends the session. Offline, timeout or 5xx: keep it.
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (status === 400 || status === 401 || status === 403) {
+      await useAuthStore.getState().clearToken(version);
+    }
     return null;
   }
 }
 
-// --- Response interceptor: refresh once on 401, else logout ---
+// --- Response interceptor: on a 401, refresh and replay once ---
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   async (error: AxiosError) => {
