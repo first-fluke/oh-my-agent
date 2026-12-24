@@ -35,7 +35,7 @@ Run the installed upstream `last30days` research engine for community-signal res
 
 ### Expected outputs
 - Single markdown brief at `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`
-- First line: the engine's badge (`🌐 last30days v{VERSION} · synced {date}`); body per the upstream OUTPUT CONTRACT; framework sections per intent after the body; engine footer last
+- First line: the engine's badge line (`🌐 last30days · …`), copied as printed; body per the upstream OUTPUT CONTRACT; framework sections per intent after the body; engine footer last
 - Raw engine artifacts under `market.save_dir` (default `.agents/results/market/raw/`)
 
 ```yaml
@@ -62,7 +62,7 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 - `--vs <entity>` or "A vs B" phrasing → competitor intent → upstream COMPARISON flow (two passes + head-to-head as its contract specifies) → SWOT + Porter's 5F.
 - Person / company / ticker topics → upstream person / hiring-signals / StockTwits handling applies unchanged.
 - Frameworks toggle by intent: pain / trend → SWOT; competitor → SWOT + Porter's 5F; discovery → SWOT + PESTEL.
-- A source that needs keys or cookies auto-skips inside the engine; keyless sources (Reddit, HN, GitHub, Polymarket, arXiv, Techmeme, Digg, web) always run.
+- A source that needs keys or cookies auto-skips inside the engine; Reddit, HN, GitHub, Polymarket, and web always run. arXiv, Techmeme, and Digg run only when their helper CLIs (`arxiv-pp-cli`, `techmeme-pp-cli`, `digg-pp-cli`) are on PATH; the engine's first-run setup installs them.
 
 ### Failure and recovery
 - detect-trap exit 2 → REFUSE; do not run the engine; `--force` only on explicit user reconfirmation.
@@ -72,7 +72,7 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 - Python 3.12+ absent → `oma market resolve` stops before the upstream setup wizard. Relay its install hint; after an authorized interpreter installation, retry resolution. Do not expect the skipped upstream Python preflight to install it.
 
 ### Exit
-- Success: brief written with badge, clusters, frameworks, and engine footer, in that order; path reported.
+- Success: brief written with badge, the engine's prose answer, frameworks, and engine footer, in that order; path reported.
 - Partial: engine ran with skipped sources (footer lists them) — say so; never pad with invented evidence.
 
 ## Logical Operations
@@ -83,8 +83,8 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 3. Read the upstream contract at `engine.skillMd` **top to bottom**. It is long by design; do not skim. Treat `engine.root` as its `SKILL_DIR`.
 4. Classify intent per `resources/intent-rules.md`; map to engine flags and framework set. Record the intent, flags, and frameworks with subject `market.route-selection` per `references/_shared/runtime/route-selection.md` (explicit flag, `--vs`, or the keyword score that decided it).
 5. Follow the upstream SKILL.md exactly — Step 0 (first-run setup wizard, consent-driven), intent parsing, Step 0.45 (its own query-quality preflight), Step 0.5 / 0.55 (handle, subreddit, hashtag resolution when WebSearch is available), Step 0.75 (query plan). Skip only its "Runtime Preflight" Python-hunt block: `oma market run` already resolved the interpreter.
-6. Wherever the upstream contract says `"${LAST30DAYS_PYTHON}" "${SKILL_DIR}/scripts/last30days.py" <args>`, run `oma market run <args>` with the **same arguments** (foreground, 5-minute timeout, `--emit=compact`); it passes them through to the resolved upstream engine's Python entry point. `--save-dir` is added automatically from `market.save_dir` unless you pass one.
-7. Produce the brief exactly as the upstream OUTPUT CONTRACT dictates (badge first line, Ranked Evidence Clusters, LAWs). Then add the framework sections selected for the intent between the engine body and the engine footer, using only clusters present in the engine output as evidence (`resources/frameworks/`).
+6. Wherever the upstream contract says `"${LAST30DAYS_PYTHON}" "${SKILL_DIR}/scripts/last30days.py" <args>`, run `oma market run <args>` with the **same arguments** (foreground, 5-minute timeout, 10 minutes for the second discovery command, `--emit=compact`); it passes them through to the resolved upstream engine's Python entry point. `--save-dir` is added automatically from `market.save_dir` unless you pass one.
+7. Produce the brief exactly as the upstream OUTPUT CONTRACT dictates (badge first line, prose in its template, LAWs). The ranked clusters stay out of the body. Then add the framework sections selected for the intent between the engine body and the engine footer, using only clusters present in the engine output as evidence (`resources/frameworks/`).
 8. Write `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`, run the self-check in `resources/output-laws.md` against the written file, fix and re-check, then preview the first 50 lines.
 
 ```bash

@@ -757,7 +757,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 - Die `SKILL.md` der aufgelösten Engine wörtlich befolgen; einzige Ersetzung ist `oma market run <args>` anstelle des rohen Aufrufs `python3 scripts/last30days.py`
 - Niemals nur WebSearch: Keine Engine, kein Python 3.12+ oder ein Exit ungleich null bedeutet stoppen und melden
 - Schlüsselbasierte Quellen nur über den Upstream-Einrichtungsassistenten mit Einwilligung des Benutzers aktivieren; übersprungene Quellen im Footer sichtbar halten
-- Frameworks nur mit Engine-Clustern belegen. Das Badge der Engine steht in der ersten Zeile; zunächst wird der Brief-Entwurf geschrieben, danach müssen die Upstream-LAWs 1–8 und die Selbstprüfung aus `resources/output-laws.md` auf die geschriebene Datei bestehen, bevor sie ausgeliefert wird
+- Frameworks nur mit Engine-Clustern belegen. Das Badge der Engine steht in der ersten Zeile; zunächst wird der Brief-Entwurf geschrieben, danach müssen die Upstream-LAWs und die Selbstprüfung aus `resources/output-laws.md` auf die geschriebene Datei bestehen, bevor sie ausgeliefert wird
 - Ein Brief pro Lauf unter `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; Frameworks werden nach Absicht automatisch gewählt (Schmerz/Trend → SWOT, Wettbewerber → SWOT + Porter's 5F, Discovery → SWOT + PESTEL)
 
 **Workflow:** detect-trap → `oma market resolve` → Upstream-`SKILL.md` lesen → Upstream-Vorrecherche (Einrichtungsassistent, Handle-/Subreddit-Auflösung, Abfrageplan) → `oma market run … --emit=compact` → gemäß Upstream-OUTPUT-CONTRACT synthetisieren → Framework-Abschnitte zwischen Engine-Hauptteil und Engine-Footer einfügen → schreiben → geschriebene Datei selbst prüfen, korrigieren und erneut prüfen.

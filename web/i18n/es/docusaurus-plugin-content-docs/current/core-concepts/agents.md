@@ -757,7 +757,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 - Sigue literalmente el `SKILL.md` del motor resuelto; la única sustitución es `oma market run <args>` en lugar de la llamada cruda `python3 scripts/last30days.py`
 - Nunca uses solo WebSearch: si no hay motor, no hay Python 3.12+ o hay una salida distinta de cero, detente e informa
 - Las fuentes con clave solo se habilitan mediante el asistente de configuración upstream con consentimiento del usuario; las fuentes omitidas permanecen visibles en el pie
-- Los marcos citan solo clusters del motor. El badge del motor es la primera línea; primero se escribe el brief candidato y, después, las LAWs 1–8 upstream y el self-check de `resources/output-laws.md` deben pasar sobre el archivo escrito antes de entregarlo
+- Los marcos citan solo clusters del motor. El badge del motor es la primera línea; primero se escribe el brief candidato y, después, las LAWs upstream y el self-check de `resources/output-laws.md` deben pasar sobre el archivo escrito antes de entregarlo
 - Un único brief por ejecución en `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; el framework cambia automáticamente según la intención (pain/trend → SWOT, competitor → SWOT + Porter's 5F, discovery → SWOT + PESTEL)
 
 **Flujo:** detect-trap → `oma market resolve` → leer el SKILL.md upstream → pasos upstream de pre-research (asistente de configuración, resolución de handles/subreddits y plan de consultas) → `oma market run … --emit=compact` → sintetizar según el OUTPUT CONTRACT upstream → añadir las secciones de marcos entre el cuerpo del motor y el pie del motor → escribir → self-check del archivo escrito, corregir y volver a comprobar.

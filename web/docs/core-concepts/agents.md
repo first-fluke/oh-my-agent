@@ -758,7 +758,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 - Follow the resolved engine's `SKILL.md` verbatim; the only substitution is `oma market run <args>` in place of the raw `python3 scripts/last30days.py` call
 - Never WebSearch-only: no engine, no Python 3.12+, or a non-zero exit → stop and report
 - Keyed sources are enabled only through the upstream setup wizard with user consent; skipped sources stay visible in the footer
-- Frameworks cite only engine clusters. The engine's badge is the first line; the candidate brief is written first, then upstream LAWs 1–8 and the `resources/output-laws.md` self-check must pass on the written file before it is delivered
+- Frameworks cite only engine clusters. The engine's badge is the first line; the candidate brief is written first, then the upstream LAWs and the `resources/output-laws.md` self-check must pass on the written file before it is delivered
 - Single brief per run at `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; framework auto-toggles by intent (pain/trend → SWOT, competitor → SWOT + Porter's 5F, discovery → SWOT + PESTEL)
 
 **Workflow:** detect-trap → `oma market resolve` → read upstream SKILL.md → upstream pre-research steps (setup wizard, handle/subreddit resolution, query plan) → `oma market run … --emit=compact` → synthesize per upstream OUTPUT CONTRACT → add the framework sections between the engine body and the engine footer → write → self-check the written file, fix, and re-check.

@@ -757,7 +757,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 - Tuân thủ nguyên văn `SKILL.md` của engine đã resolve; thay thế duy nhất là dùng `oma market run <args>` thay cho lệnh raw `python3 scripts/last30days.py`
 - Không chỉ WebSearch: không có engine, không có Python 3.12+ hoặc exit khác 0 → dừng và báo cáo
 - Chỉ bật keyed sources qua setup wizard upstream với sự đồng ý của người dùng; source bị bỏ qua vẫn hiện ở footer
-- Framework chỉ trích dẫn cluster của engine. Badge của engine là dòng đầu tiên; brief ứng viên được ghi trước, sau đó upstream LAWs 1–8 và phần tự kiểm tra `resources/output-laws.md` phải pass trên file đã ghi trước khi bàn giao
+- Framework chỉ trích dẫn cluster của engine. Badge của engine là dòng đầu tiên; brief ứng viên được ghi trước, sau đó upstream LAWs và phần tự kiểm tra `resources/output-laws.md` phải pass trên file đã ghi trước khi bàn giao
 - Mỗi run chỉ một brief tại `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; framework tự bật theo ý định (pain/trend → SWOT, competitor → SWOT + Porter's 5F, discovery → SWOT + PESTEL)
 
 **Quy trình:** detect-trap → `oma market resolve` → đọc SKILL.md upstream → bước pre-research upstream (setup wizard, phân giải handle/subreddit, kế hoạch query) → `oma market run … --emit=compact` → tổng hợp theo OUTPUT CONTRACT upstream → thêm các phần framework vào giữa phần thân của engine và footer của engine → ghi file → tự kiểm tra file đã ghi, sửa và kiểm tra lại.

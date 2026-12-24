@@ -28,11 +28,11 @@ Compare o sentimento da comunidade sobre Cursor vs Windsurf nos últimos 90 dias
 | `--intent pain`, `trend`, `competitor` ou `discovery` | Substitui a classificação automática de intenção |
 | `--frameworks none`, ou uma lista como `swot,5f,pestel` | Desativa as seções de framework ou escolhe quais incluir |
 
-O resultado é um único brief em `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. A primeira linha é o badge do engine (`🌐 last30days v<version> · synced <date>`), seguida de clusters de evidências ordenados com links, das seções de framework e do rodapé do engine que lista as fontes ignoradas.
+O resultado é um único brief em `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. A primeira linha é o badge do engine (`🌐 last30days · <topic> · <window> · v<version>`), seguida do resumo redigido pelo engine com links no texto, das seções de framework e do rodapé do engine que lista as fontes ignoradas.
 
 | Roda sem chaves | Precisa do assistente de configuração upstream (chaves ou cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, transcrições do YouTube, TikTok, Instagram e outras fontes com chave; as fontes ignoradas são listadas no rodapé |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme e Digg depois que suas CLIs auxiliares são instaladas (o assistente de configuração faz isso) | X, transcrições do YouTube, TikTok, Instagram e outras fontes com chave; as fontes ignoradas são listadas no rodapé |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` resolve o engine e o Python; para em `ok: false`.
 3. O agente lê o `SKILL.md` do engine resolvido do início ao fim e o segue: assistente de configuração da primeira execução, resolução prévia de handles/subreddits/hashtags (quando WebSearch estiver disponível), planejamento da consulta e gate de pré-condições.
 4. `oma market run "<topic>" <flags> --emit=compact` usa argumentos idênticos à chamada upstream `python3 scripts/last30days.py`; `--save-dir` é adicionado a partir de `market.save_dir`.
-5. A síntese segue o OUTPUT CONTRACT upstream (badge na primeira linha, clusters de evidências ordenados e LAWs 1–8); depois o oma adiciona seções de framework, posicionadas entre o corpo do engine e o rodapé do engine, que citam somente clusters do engine:
+5. A síntese segue o OUTPUT CONTRACT upstream (badge na primeira linha, o modelo em prosa do engine e suas LAWs numeradas); depois o oma adiciona seções de framework, posicionadas entre o corpo do engine e o rodapé do engine, que citam somente clusters do engine:
 
 | Intenção | Modelagem do engine | Frameworks |
 |---|---|---|
 | pain | tópico em formato de reclamação, `--days 30`, `--deep` quando houver poucos dados | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` para “o que está em alta” | SWOT |
+| trend | `--days 7/30/90/180`; “o que está em alta” roda como discovery | SWOT |
 | competitor | `"A vs B"` → fluxo de comparação upstream | SWOT + Porter's 5F |
 | discovery | `--discover`, depois follow-ups `--drill` | SWOT + PESTEL |
 

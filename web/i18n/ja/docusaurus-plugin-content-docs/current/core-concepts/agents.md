@@ -757,7 +757,7 @@ flowchart TD
 - 解決したエンジンの `SKILL.md` に従い、raw `python3 scripts/last30days.py` の代わりに `oma market run <args>` を使うことだけを置き換える
 - WebSearch だけで済ませない。エンジン、Python 3.12 以降、または正常終了がない場合は停止して報告する
 - キー付きソースは upstream のセットアップウィザードでユーザーが同意した場合だけ有効にし、スキップしたソースはフッターに残す
-- フレームワークはエンジンのクラスタだけを引用する。エンジンのバッジを先頭行にする。まず候補のブリーフを書き、書き出したファイルが upstream の LAWs 1〜8 と `resources/output-laws.md` のセルフチェックに合格してから納品する
+- フレームワークはエンジンのクラスタだけを引用する。エンジンのバッジを先頭行にする。まず候補のブリーフを書き、書き出したファイルが upstream の LAWs と `resources/output-laws.md` のセルフチェックに合格してから納品する
 - 実行ごとに `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` に 1 つのブリーフを書き、意図に応じてフレームワークを自動切替する（pain/trend → SWOT、competitor → SWOT + Porter's 5F、discovery → SWOT + PESTEL）
 
 **ワークフロー：** detect-trap → `oma market resolve` → upstream の `SKILL.md` を読む → upstream の事前調査（セットアップウィザード、ハンドル/サブレディット解決、クエリ計画）→ `oma market run … --emit=compact` → upstream の OUTPUT CONTRACT に従って合成 → エンジン本文とエンジンフッターの間にフレームワークのセクションを追加 → 書き込み → 書き出したファイルをセルフチェックし、修正して再チェック。

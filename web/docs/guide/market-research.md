@@ -28,11 +28,11 @@ Compare Cursor vs Windsurf community sentiment over the last 90 days, frameworks
 | `--intent pain`, `trend`, `competitor`, or `discovery` | Overrides the automatic intent classification |
 | `--frameworks none`, or a list such as `swot,5f,pestel` | Turns framework sections off, or picks them |
 
-The result is one brief at `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Its first line is the engine badge (`🌐 last30days v<version> · synced <date>`), followed by ranked evidence clusters with links, the framework sections, and the engine footer that lists skipped sources.
+The result is one brief at `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Its first line is the engine badge (`🌐 last30days · <topic> · <window> · v<version>`), followed by the engine's written summary with inline links, the framework sections, and the engine footer that lists skipped sources.
 
 | Runs without keys | Needs the upstream setup wizard (keys or cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, YouTube transcripts, TikTok, Instagram, and other keyed sources; skipped sources are listed in the footer |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme, and Digg once their helper CLIs are installed (the setup wizard does it) | X, YouTube transcripts, TikTok, Instagram, and other keyed sources; skipped sources are listed in the footer |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — engine + Python; stops on `ok: false`.
 3. The agent reads the resolved engine's `SKILL.md` top to bottom and follows it: first-run setup wizard, pre-research resolution of handles / subreddits / hashtags (when WebSearch is available), query planning, the precondition gate.
 4. `oma market run "<topic>" <flags> --emit=compact` — identical arguments to the upstream `python3 scripts/last30days.py` call; `--save-dir` is added from `market.save_dir`.
-5. Synthesis follows the upstream OUTPUT CONTRACT (badge first line, ranked evidence clusters, LAWs 1–8), then oma adds framework sections, placed between the engine body and the engine footer, that cite only engine clusters:
+5. Synthesis follows the upstream OUTPUT CONTRACT (badge first line, the engine's prose template, its numbered LAWs), then oma adds framework sections, placed between the engine body and the engine footer, that cite only engine clusters:
 
 | Intent | Engine shaping | Frameworks |
 |---|---|---|
 | pain | complaint-shaped topic, `--days 30`, `--deep` when thin | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` for "what's hot" | SWOT |
+| trend | `--days 7/30/90/180`; "what's hot" runs discovery | SWOT |
 | competitor | `"A vs B"` → upstream comparison flow | SWOT + Porter's 5F |
 | discovery | `--discover`, then `--drill` follow-ups | SWOT + PESTEL |
 

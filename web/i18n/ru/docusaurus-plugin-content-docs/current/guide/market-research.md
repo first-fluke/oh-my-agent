@@ -28,11 +28,11 @@ description: Как skill oma-market проводит исследование �
 | `--intent pain`, `trend`, `competitor` или `discovery` | Переопределяет автоматическую классификацию intent |
 | `--frameworks none` или список вроде `swot,5f,pestel` | Отключает разделы framework или выбирает их |
 
-Результат — один отчёт в `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Его первая строка — badge engine (`🌐 last30days v<version> · synced <date>`), за ней следуют упорядоченные evidence clusters со ссылками, разделы framework и footer engine со списком пропущенных источников.
+Результат — один отчёт в `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Его первая строка — badge engine (`🌐 last30days · <topic> · <window> · v<version>`), за ней следуют написанная engine сводка со ссылками в тексте, разделы framework и footer engine со списком пропущенных источников.
 
 | Работают без key | Требуют upstream setup wizard (key или cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, YouTube transcripts, TikTok, Instagram и другие источники с key; пропущенные источники перечислены в footer |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme и Digg после установки их вспомогательных CLI (это делает мастер настройки) | X, YouTube transcripts, TikTok, Instagram и другие источники с key; пропущенные источники перечислены в footer |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — engine и Python; останавливается при `ok: false`.
 3. Agent полностью читает `SKILL.md` разрешённого engine и следует ему: setup wizard при первом запуске, разрешение handle / subreddit / hashtag до исследования (если доступен WebSearch), планирование query, precondition gate.
 4. `oma market run "<topic>" <flags> --emit=compact` — те же аргументы, что и upstream-вызов `python3 scripts/last30days.py`; `--save-dir` добавляется из `market.save_dir`.
-5. Синтез следует upstream OUTPUT CONTRACT (badge в первой строке, упорядоченные evidence clusters, LAWs 1–8), затем oma добавляет разделы framework между основным текстом engine и footer engine, ссылаясь только на clusters engine:
+5. Синтез следует upstream OUTPUT CONTRACT (badge в первой строке, прозаический шаблон engine, его нумерованные LAWs), затем oma добавляет разделы framework между основным текстом engine и footer engine, ссылаясь только на clusters engine:
 
 | Intent | Формирование запроса к engine | Framework |
 |---|---|---|
 | pain | тема в форме жалобы, `--days 30`, `--deep` при малом объёме данных | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` для «что сейчас в топе» | SWOT |
+| trend | `--days 7/30/90/180`; «что сейчас в топе» выполняется как discovery | SWOT |
 | competitor | `"A vs B"` → upstream comparison flow | SWOT + Porter's 5F |
 | discovery | `--discover`, затем дополнительные `--drill` | SWOT + PESTEL |
 

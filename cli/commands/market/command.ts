@@ -51,7 +51,13 @@ export async function runLast30days(
   );
   const finalArgs = [res.engine.script, ...args];
   const first = args[0];
-  if (!hasSaveDir && first !== undefined && !first.startsWith("-")) {
+  // A research run starts with its topic. Discovery starts with a flag, and its
+  // three commands hand files over through one save dir.
+  const isResearch =
+    first !== undefined &&
+    (!first.startsWith("-") ||
+      args.some((a) => /^--discover(-shallow)?(=|$)/.test(a)));
+  if (!hasSaveDir && isResearch) {
     fs.mkdirSync(res.saveDir, { recursive: true });
     finalArgs.push(`--save-dir=${res.saveDir}`);
   }

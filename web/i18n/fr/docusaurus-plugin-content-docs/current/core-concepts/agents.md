@@ -757,7 +757,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 - suivre le `SKILL.md` du moteur résolu à la lettre ; la seule substitution est `oma market run <args>` à la place de l’appel brut `python3 scripts/last30days.py` ;
 - jamais de WebSearch seul : sans moteur, sans Python 3.12+ ou avec une sortie non nulle → s’arrêter et signaler ;
 - les sources à clé ne sont activées que via l’assistant de configuration upstream, avec le consentement de l’utilisateur ; les sources ignorées restent visibles dans le pied de page ;
-- les frameworks ne citent que les clusters du moteur. Le badge du moteur est la première ligne ; le brief candidat est d’abord écrit, puis les LAWs upstream 1–8 et l’auto-vérification de `resources/output-laws.md` doivent réussir sur le fichier écrit avant sa livraison ;
+- les frameworks ne citent que les clusters du moteur. Le badge du moteur est la première ligne ; le brief candidat est d’abord écrit, puis les LAWs upstream et l’auto-vérification de `resources/output-laws.md` doivent réussir sur le fichier écrit avant sa livraison ;
 - un seul brief par run dans `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` ; le framework bascule automatiquement selon l’intention (pain/trend → SWOT, competitor → SWOT + Porter 5F, discovery → SWOT + PESTEL).
 
 **Workflow :** detect-trap → `oma market resolve` → lire le `SKILL.md` upstream → étapes de pré-recherche upstream (assistant setup, résolution handle/subreddit, plan de requêtes) → `oma market run … --emit=compact` → synthétiser selon l’OUTPUT CONTRACT upstream → ajouter les sections de frameworks entre le corps du moteur et le pied de page du moteur → écrire → auto-vérifier le fichier écrit, corriger et revérifier.

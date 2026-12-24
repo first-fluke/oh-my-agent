@@ -28,11 +28,11 @@ Vergelijk het communitysentiment over Cursor vs Windsurf in de afgelopen 90 dage
 | `--intent pain`, `trend`, `competitor` of `discovery` | Overschrijft de automatische intentclassificatie |
 | `--frameworks none`, of een lijst zoals `swot,5f,pestel` | Zet frameworksecties uit, of kiest ze |
 
-Het resultaat is één brief in `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. De eerste regel is de engine-badge (`🌐 last30days v<version> · synced <date>`), gevolgd door gerangschikte evidenceclusters met links, de frameworksecties en de engine-footer met de overgeslagen bronnen.
+Het resultaat is één brief in `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. De eerste regel is de engine-badge (`🌐 last30days · <topic> · <window> · v<version>`), gevolgd door de uitgeschreven samenvatting van de engine met links in de tekst, de frameworksecties en de engine-footer met de overgeslagen bronnen.
 
 | Werkt zonder keys | Vereist de upstream-setupwizard (keys of cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, YouTube-transcripten, TikTok, Instagram en andere bronnen met keys; overgeslagen bronnen worden in de footer vermeld |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme en Digg zodra hun hulp-CLI's zijn geïnstalleerd (de setupwizard doet dat) | X, YouTube-transcripten, TikTok, Instagram en andere bronnen met keys; overgeslagen bronnen worden in de footer vermeld |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — engine plus Python; stopt bij `ok: false`.
 3. De agent leest de `SKILL.md` van de opgeloste engine van boven tot onder en volgt die: setupwizard voor het eerste gebruik, voorafgaand aan onderzoek handles / subreddits / hashtags oplossen (wanneer WebSearch beschikbaar is), queryplanning en de precondition-gate.
 4. `oma market run "<topic>" <flags> --emit=compact` — identieke argumenten als de upstream-call `python3 scripts/last30days.py`; `--save-dir` wordt toegevoegd vanuit `market.save_dir`.
-5. Synthese volgt het upstream OUTPUT CONTRACT (eerste regel is de badge, daarna gerangschikte evidenceclusters en LAWs 1–8), waarna oma frameworksecties toevoegt, geplaatst tussen de engine-body en de engine-footer, die alleen naar engineclusters verwijzen:
+5. Synthese volgt het upstream OUTPUT CONTRACT (eerste regel is de badge, daarna het prozasjabloon van de engine en zijn genummerde LAWs), waarna oma frameworksecties toevoegt, geplaatst tussen de engine-body en de engine-footer, die alleen naar engineclusters verwijzen:
 
 | Intent | Vormgeving door engine | Frameworks |
 |---|---|---|
 | pain | klachtvormig onderwerp, `--days 30`, `--deep` wanneer de resultaten dun zijn | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` voor "what's hot" | SWOT |
+| trend | `--days 7/30/90/180`; "what's hot" loopt via discovery | SWOT |
 | competitor | `"A vs B"` → upstream-vergelijkingsflow | SWOT + Porter's 5F |
 | discovery | `--discover`, daarna follow-ups met `--drill` | SWOT + PESTEL |
 

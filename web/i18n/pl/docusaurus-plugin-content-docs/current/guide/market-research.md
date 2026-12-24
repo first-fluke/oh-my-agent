@@ -28,11 +28,11 @@ Compare Cursor vs Windsurf community sentiment over the last 90 days, frameworks
 | `--intent pain`, `trend`, `competitor` albo `discovery` | Nadpisuje automatyczną klasyfikację intencji |
 | `--frameworks none` albo lista taka jak `swot,5f,pestel` | Wyłącza sekcje frameworków albo je wybiera |
 
-Wynikiem jest jeden raport w `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Jego pierwsza linia to odznaka silnika (`🌐 last30days v<version> · synced <date>`), a po niej następują uporządkowane klastry dowodów z linkami, sekcje frameworków i stopka silnika wymieniająca pominięte źródła.
+Wynikiem jest jeden raport w `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Jego pierwsza linia to odznaka silnika (`🌐 last30days · <topic> · <window> · v<version>`), a po niej następują napisane przez silnik podsumowanie z linkami w tekście, sekcje frameworków i stopka silnika wymieniająca pominięte źródła.
 
 | Działa bez kluczy | Wymaga upstreamowego kreatora konfiguracji (klucze albo cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, sieć | X, transkrypcje YouTube, TikTok, Instagram i inne źródła z kluczami; pominięte źródła są wymienione w stopce |
+| Reddit, Hacker News, GitHub, Polymarket, sieć; arXiv, Techmeme i Digg po zainstalowaniu ich pomocniczych CLI (robi to kreator konfiguracji) | X, transkrypcje YouTube, TikTok, Instagram i inne źródła z kluczami; pominięte źródła są wymienione w stopce |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — silnik i Python; zatrzymuje się przy `ok: false`.
 3. Agent czyta od początku do końca `SKILL.md` rozstrzygniętego silnika i postępuje zgodnie z nim: kreator pierwszej konfiguracji, rozstrzygnięcie uchwytów / subredditów / hashtagów przed badaniem (gdy dostępne jest WebSearch), planowanie zapytań i bramka warunku wstępnego.
 4. `oma market run "<topic>" <flags> --emit=compact` — identyczne argumenty jak w upstreamowym wywołaniu `python3 scripts/last30days.py`; `--save-dir` jest dodawane z `market.save_dir`.
-5. Synteza podąża za upstreamowym OUTPUT CONTRACT (odznaka w pierwszej linii, uporządkowane klastry dowodów, LAWs 1–8), a następnie oma dopisuje sekcje frameworków, umieszczane między treścią silnika a stopką silnika, które odwołują się wyłącznie do klastrów silnika:
+5. Synteza podąża za upstreamowym OUTPUT CONTRACT (odznaka w pierwszej linii, szablon prozy silnika, jego numerowane LAWs), a następnie oma dopisuje sekcje frameworków, umieszczane między treścią silnika a stopką silnika, które odwołują się wyłącznie do klastrów silnika:
 
 | Intencja | Kształtowanie silnika | Frameworki |
 |---|---|---|
 | pain | temat ukształtowany jak skarga, `--days 30`, `--deep` przy małej ilości danych | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` dla „co jest na topie” | SWOT |
+| trend | `--days 7/30/90/180`; „co jest na topie” to discovery | SWOT |
 | competitor | `"A vs B"` → upstreamowy przepływ porównania | SWOT + Porter’s 5F |
 | discovery | `--discover`, następnie kolejne `--drill` | SWOT + PESTEL |
 

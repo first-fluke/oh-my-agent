@@ -28,11 +28,11 @@ description: oh-my-agent 的 oma-market 技能如何在上游 mvanhorn/last30day
 | `--intent pain`、`trend`、`competitor` 或 `discovery` | 覆盖自动意图分类 |
 | `--frameworks none`，或 `swot,5f,pestel` 这样的列表 | 关闭框架部分，或选择要包含的框架 |
 
-结果是一份位于 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` 的简报。它的第一行是引擎徽章（`🌐 last30days v<version> · synced <date>`），随后是带链接的按排名排列的证据集群、框架部分，以及列出被跳过来源的引擎页脚。
+结果是一份位于 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` 的简报。它的第一行是引擎徽章（`🌐 last30days · <topic> · <window> · v<version>`），随后是引擎撰写的带文内链接的总结、框架部分，以及列出被跳过来源的引擎页脚。
 
 | 无需 key 即可运行 | 需要上游设置向导（key 或 cookie） |
 |---|---|
-| Reddit、Hacker News、GitHub、Polymarket、arXiv、Techmeme、Digg、Web | X、YouTube 转录、TikTok、Instagram 及其他需要 key 的来源；被跳过的来源会在页脚列出 |
+| Reddit、Hacker News、GitHub、Polymarket、Web；arXiv、Techmeme 和 Digg 需先安装对应的辅助 CLI（设置向导会安装） | X、YouTube 转录、TikTok、Instagram 及其他需要 key 的来源；被跳过的来源会在页脚列出 |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json`，解析引擎和 Python；`ok: false` 时停止。
 3. 智能体从头到尾读取解析出的引擎 `SKILL.md` 并遵循其中步骤：首次运行设置向导、研究前解析账号、子版块和标签（WebSearch 可用时）、查询规划以及前置条件关卡。
 4. `oma market run "<topic>" <flags> --emit=compact`，参数与上游 `python3 scripts/last30days.py` 调用相同；从 `market.save_dir` 添加 `--save-dir`。
-5. 综合遵循上游 OUTPUT CONTRACT（首行徽章、按排名排列的证据集群、LAWs 1 至 8），然后由 oma 在引擎正文与引擎页脚之间加入只引用引擎集群的框架部分：
+5. 综合遵循上游 OUTPUT CONTRACT（第一行为徽章、引擎的正文模板、编号的 LAWs），然后由 oma 在引擎正文与引擎页脚之间加入只引用引擎集群的框架部分：
 
 | 意图 | 引擎调整 | 框架 |
 |---|---|---|
 | pain | 投诉型主题，`--days 30`；结果过少时使用 `--deep` | SWOT |
-| trend | `--days 7/30/90/180`；询问“最近什么热门”时使用 `--discover "<domain>"` | SWOT |
+| trend | `--days 7/30/90/180`；询问“最近什么热门”时走 discovery | SWOT |
 | competitor | `"A vs B"` → 上游比较流程 | SWOT + Porter 的 5F |
 | discovery | `--discover`，然后进行 `--drill` 跟进 | SWOT + PESTEL |
 

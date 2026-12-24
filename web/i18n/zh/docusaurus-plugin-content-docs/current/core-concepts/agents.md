@@ -757,7 +757,7 @@ flowchart TD
 - 逐字遵循解析出的引擎 `SKILL.md`；唯一的替换是用 `oma market run <args>` 代替原始的 `python3 scripts/last30days.py` 调用
 - 绝不仅依赖 WebSearch：没有引擎、没有 Python 3.12+ 或退出码非零 → 停止并报告
 - 带密钥的来源只有通过上游设置向导并获得用户同意后才启用；跳过的来源仍在页脚中显示
-- 框架只引用引擎聚类。引擎的徽章是第一行；先写出候选简报，然后已写入的文件必须通过上游 LAWs 1 至 8 和 `resources/output-laws.md` 自检，之后才能交付
+- 框架只引用引擎聚类。引擎的徽章是第一行；先写出候选简报，然后已写入的文件必须通过上游 LAWs 和 `resources/output-laws.md` 自检，之后才能交付
 - 每次运行在 `.agents/results/market/{topic-slug}-{YYYYMMDD}.md` 生成一份简报；框架按意图自动切换（pain/trend → SWOT，competitor → SWOT + Porter 五力，discovery → SWOT + PESTEL）
 
 **工作流：** detect-trap → `oma market resolve` → 读取上游 SKILL.md → 上游研究前步骤（设置向导、handle/subreddit 解析、查询计划）→ `oma market run … --emit=compact` → 按上游 OUTPUT CONTRACT 综合 → 在引擎正文和引擎页脚之间加入框架章节 → 写入 → 对已写入的文件自检、修复并重新检查。

@@ -28,11 +28,11 @@ Compara la percepción de la comunidad sobre Cursor vs Windsurf en los últimos 
 | `--intent pain`, `trend`, `competitor` o `discovery` | Sustituye la clasificación automática de la intención |
 | `--frameworks none`, o una lista como `swot,5f,pestel` | Desactiva las secciones de marcos o las elige |
 
-El resultado es un único informe en `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Su primera línea es el badge del motor (`🌐 last30days v<version> · synced <date>`), seguida de clusters de evidencia ordenados con enlaces, las secciones de marcos y el pie del motor, que enumera las fuentes omitidas.
+El resultado es un único informe en `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Su primera línea es el badge del motor (`🌐 last30days · <topic> · <window> · v<version>`), seguida del resumen redactado por el motor con enlaces en el texto, las secciones de marcos y el pie del motor, que enumera las fuentes omitidas.
 
 | Funciona sin claves | Necesita el asistente de configuración upstream (claves o cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, web | X, transcripciones de YouTube, TikTok, Instagram y otras fuentes con clave; las fuentes omitidas se enumeran en el pie |
+| Reddit, Hacker News, GitHub, Polymarket, web; arXiv, Techmeme y Digg cuando sus CLI auxiliares están instaladas (lo hace el asistente de configuración) | X, transcripciones de YouTube, TikTok, Instagram y otras fuentes con clave; las fuentes omitidas se enumeran en el pie |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json`: motor y Python; se detiene con `ok: false`.
 3. El agente lee de principio a fin el `SKILL.md` del motor resuelto y lo sigue: asistente de configuración inicial, resolución previa a la investigación de handles, subreddits y hashtags (cuando WebSearch está disponible), planificación de consultas y gate de precondiciones.
 4. `oma market run "<topic>" <flags> --emit=compact`: argumentos idénticos a la llamada upstream `python3 scripts/last30days.py`; añade `--save-dir` desde `market.save_dir`.
-5. La síntesis sigue el CONTRATO DE SALIDA upstream (badge en la primera línea, clusters de evidencia ordenados y LAWs 1–8); después oma añade secciones de marcos, situadas entre el cuerpo del motor y el pie del motor, que citan solo clusters del motor:
+5. La síntesis sigue el CONTRATO DE SALIDA upstream (badge en la primera línea, la plantilla en prosa del motor y sus LAWs numeradas); después oma añade secciones de marcos, situadas entre el cuerpo del motor y el pie del motor, que citan solo clusters del motor:
 
 | Intención | Formulación del motor | Marcos |
 |---|---|---|
 | pain | tema con forma de queja, `--days 30`, `--deep` cuando los datos sean escasos | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` para «qué está de moda» | SWOT |
+| trend | `--days 7/30/90/180`; «qué está de moda» se hace con discovery | SWOT |
 | competitor | `"A vs B"` → flujo de comparación upstream | SWOT + 5 fuerzas de Porter |
 | discovery | `--discover` y después seguimientos `--drill` | SWOT + PESTEL |
 

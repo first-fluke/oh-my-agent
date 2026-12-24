@@ -757,7 +757,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 - Siga literalmente o `SKILL.md` do mecanismo resolvido; a única substituição é `oma market run <args>` no lugar da chamada bruta `python3 scripts/last30days.py`
 - Nunca use somente WebSearch: sem mecanismo, sem Python 3.12+ ou com saída diferente de zero, pare e informe
 - Fontes que exigem chave só são ativadas pelo assistente de configuração upstream com consentimento do usuário; fontes ignoradas continuam visíveis no rodapé
-- Frameworks citam somente clusters do mecanismo. O badge do mecanismo é a primeira linha; o brief candidato é gravado primeiro e, depois, as LAWs 1–8 upstream e a auto-verificação de `resources/output-laws.md` precisam passar no arquivo gravado antes da entrega
+- Frameworks citam somente clusters do mecanismo. O badge do mecanismo é a primeira linha; o brief candidato é gravado primeiro e, depois, as LAWs upstream e a auto-verificação de `resources/output-laws.md` precisam passar no arquivo gravado antes da entrega
 - Um único brief por execução em `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; frameworks alternam automaticamente por intenção (pain/trend → SWOT, competitor → SWOT + Porter 5F, discovery → SWOT + PESTEL)
 
 **Workflow:** detect-trap → `oma market resolve` → leia o SKILL.md upstream → etapas upstream de pré-pesquisa (assistente de configuração, resolução de handle/subreddit, plano de consultas) → `oma market run … --emit=compact` → sintetize conforme o OUTPUT CONTRACT upstream → adicione as seções de frameworks entre o corpo do mecanismo e o rodapé do mecanismo → grave → faça a auto-verificação do arquivo gravado, corrija e verifique novamente.

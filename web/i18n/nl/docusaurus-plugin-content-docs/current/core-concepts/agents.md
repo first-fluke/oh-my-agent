@@ -757,7 +757,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 - Volg de `SKILL.md` van de opgeloste engine letterlijk; de enige vervanging is `oma market run <args>` in plaats van de ruwe aanroep `python3 scripts/last30days.py`
 - Nooit alleen WebSearch: geen engine, geen Python 3.12+ of een niet-nul exitcode → stoppen en rapporteren
 - Bronnen met keys worden alleen via de upstream setup wizard met gebruikersconsent ingeschakeld; overgeslagen bronnen blijven in de footer zichtbaar
-- Frameworks citeren alleen engineclusters. De badge van de engine is de eerste regel; eerst wordt de kandidaat-brief geschreven, daarna moeten upstream LAWs 1–8 en de self-check uit `resources/output-laws.md` slagen op het geschreven bestand voordat het wordt opgeleverd
+- Frameworks citeren alleen engineclusters. De badge van de engine is de eerste regel; eerst wordt de kandidaat-brief geschreven, daarna moeten de upstream LAWs en de self-check uit `resources/output-laws.md` slagen op het geschreven bestand voordat het wordt opgeleverd
 - Eén brief per run in `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`; frameworks schakelen automatisch volgens intent (pain/trend → SWOT, competitor → SWOT + Porter's 5F, discovery → SWOT + PESTEL)
 
 **Workflow:** detect-trap → `oma market resolve` → upstream SKILL.md lezen → upstream pre-research-stappen (setup wizard, handle/subreddit oplossen, queryplan) → `oma market run … --emit=compact` → synthese volgens upstream OUTPUT CONTRACT → de frameworksecties toevoegen tussen de enginebody en de enginefooter → schrijven → self-check op het geschreven bestand, corrigeren en opnieuw controleren.

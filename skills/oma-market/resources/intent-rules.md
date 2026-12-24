@@ -10,7 +10,7 @@
 
 | Intent | English keywords |
 |---|---|
-| pain | broken, bug, crash, slow, freeze, lag, outage, migrate, ditched, quit, alternative, replacing, painful, frustrating, hate, worst, unusable, deprecated |
+| pain | broken, bug, crash, slow, freeze, lag, outage, migrate, ditched, quit, replacing, painful, frustrating, hate, worst, unusable, deprecated |
 | trend | trend, trending, growth, adoption, rising, popular, new, emerging, hot, forecast, survey, report, state of, this month |
 | competitor | vs, versus, alternative, replaced, switched, comparison, compare, benchmark, better than, worse than, switch from |
 | discovery | wish, need, missing, underrated, underserved, I want, if only, why doesn't, gap, overlooked, unmet, what's exploding |
@@ -26,9 +26,11 @@ The engine is `oma market run` (= upstream `scripts/last30days.py`). Flags below
 | Intent | Topic shaping / engine flags | Frameworks (`--frameworks auto`) |
 |---|---|---|
 | pain | topic as "<subject> problems / complaints"; `--days 30` default; `--deep` when the corpus is thin | SWOT |
-| trend | topic as-is; `--days 30` (7 for "this week", 90/180 for "this year"); `--discover "<domain>"` for "what's hot in X" | SWOT |
+| trend | topic as-is; `--days 30` (7 for "this week", 90/180 for "this year"); "what's hot in X" follows the discovery row | SWOT |
 | competitor | `"<A> vs <B>"` topic → upstream COMPARISON flow (pass A, pass B, head-to-head); `--x-related` when handles resolved | SWOT + Porter's 5F |
-| discovery | `--discover` (global) or `--discover "<domain>"`; then `--drill` on the chosen cluster when the user follows up | SWOT + PESTEL |
+| discovery | the engine's three commands (its LAW 11): `--discover --nominate-only` (add `"<domain>"` after `--discover` for one domain), `--discover --judgments -`, `--discover --finalize --angles -`; then `--drill` on the chosen cluster when the user follows up | SWOT + PESTEL |
+
+`oma market run` gives all three discovery commands the same `--save-dir`. Give the second one 600 seconds.
 
 Person, company, ticker, and hiring topics keep the upstream behaviour (person mode, `--github-user`, `--hiring-signals`, StockTwits auto-activation); frameworks default to `none` for person topics unless asked.
 

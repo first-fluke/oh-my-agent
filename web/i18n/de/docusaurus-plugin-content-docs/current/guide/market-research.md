@@ -28,11 +28,11 @@ Vergleiche das Community-Sentiment zu Cursor vs Windsurf über die letzten 90 Ta
 | `--intent pain`, `trend`, `competitor` oder `discovery` | Überschreibt die automatische Klassifizierung der Intention |
 | `--frameworks none` oder eine Liste wie `swot,5f,pestel` | Schaltet Framework-Abschnitte ab oder wählt sie aus |
 
-Das Ergebnis ist ein einzelnes Briefing unter `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Die erste Zeile ist das Engine-Badge (`🌐 last30days v<version> · synced <date>`), gefolgt von nach Rang geordneten Evidenzclustern mit Links, den Framework-Abschnitten und dem Engine-Footer, der übersprungene Quellen auflistet.
+Das Ergebnis ist ein einzelnes Briefing unter `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. Die erste Zeile ist das Engine-Badge (`🌐 last30days · <topic> · <window> · v<version>`), gefolgt von der ausformulierten Zusammenfassung der Engine mit Inline-Links, den Framework-Abschnitten und dem Engine-Footer, der übersprungene Quellen auflistet.
 
 | Läuft ohne Schlüssel | Benötigt den Upstream-Einrichtungsassistenten (Schlüssel oder Cookies) |
 |---|---|
-| Reddit, Hacker News, GitHub, Polymarket, arXiv, Techmeme, Digg, Web | X, YouTube-Transkripte, TikTok, Instagram und weitere schlüsselpflichtige Quellen; übersprungene Quellen werden im Footer aufgeführt |
+| Reddit, Hacker News, GitHub, Polymarket, Web; arXiv, Techmeme und Digg, sobald ihre Hilfs-CLIs installiert sind (das erledigt der Setup-Assistent) | X, YouTube-Transkripte, TikTok, Instagram und weitere schlüsselpflichtige Quellen; übersprungene Quellen werden im Footer aufgeführt |
 
 ---
 
@@ -101,12 +101,12 @@ flowchart TD
 2. `oma market resolve --json` — Engine und Python; bei `ok: false` wird angehalten.
 3. Der Agent liest die `SKILL.md` der aufgelösten Engine vollständig und folgt ihr: Einrichtungsassistent beim ersten Lauf, Auflösung von Handles/Subreddits/Hashtags vor der Recherche (wenn WebSearch verfügbar ist), Query-Planung und das Precondition-Gate.
 4. `oma market run "<topic>" <flags> --emit=compact` — identische Argumente wie beim Upstream-Aufruf `python3 scripts/last30days.py`; `--save-dir` wird aus `market.save_dir` ergänzt.
-5. Die Synthese folgt dem Upstream-OUTPUT-CONTRACT (Badge in der ersten Zeile, nach Rang geordnete Evidenzcluster, LAWs 1–8). Anschließend fügt oma zwischen dem Engine-Hauptteil und dem Engine-Footer Framework-Abschnitte ein, die ausschließlich auf Engine-Cluster verweisen:
+5. Die Synthese folgt dem Upstream-OUTPUT-CONTRACT (Badge in der ersten Zeile, die Prosavorlage der Engine, ihre nummerierten LAWs). Anschließend fügt oma zwischen dem Engine-Hauptteil und dem Engine-Footer Framework-Abschnitte ein, die ausschließlich auf Engine-Cluster verweisen:
 
 | Intention | Aufbereitung durch die Engine | Frameworks |
 |---|---|---|
 | pain | Beschwerdeorientiertes Thema, `--days 30`, bei dünner Datenlage `--deep` | SWOT |
-| trend | `--days 7/30/90/180`, `--discover "<domain>"` für „Was ist angesagt?“ | SWOT |
+| trend | `--days 7/30/90/180`; „Was ist angesagt?“ läuft als Discovery | SWOT |
 | competitor | `"A vs B"` → Upstream-Vergleichsablauf | SWOT + Porter's 5F |
 | discovery | `--discover`, danach Folgeabfragen mit `--drill` | SWOT + PESTEL |
 
