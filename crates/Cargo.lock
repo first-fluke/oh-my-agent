@@ -187,6 +187,7 @@ version = "0.1.0"
 dependencies = [
  "ignore",
  "oma-code-core",
+ "oma-code-syntax",
  "serde",
  "serde_json",
  "toml",

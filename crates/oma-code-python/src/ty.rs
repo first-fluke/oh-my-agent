@@ -9,14 +9,16 @@ use std::process::Command;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Context, Position, ProjectPath, Protocol, Reason, Refusal, Server, Severity, SourceText, Span,
-    Tool, uri,
+    Context, Flag, Position, ProjectPath, Protocol, Reason, Refusal, Server, Severity, SourceText,
+    Span, Tool, Unread, uri,
 };
+use oma_code_syntax::Outline;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::setup::{Empty, Setup};
+use crate::tokens::in_name;
 
 /// The memory that `ty` needs for a question as a rule.
 const USUAL_MB: u32 = 50;
@@ -47,7 +49,7 @@ impl Spot {
 }
 
 /// What `ty` leads to.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Target {
     /// A name in a file of the project.
     Inside(Spot),
@@ -220,7 +222,40 @@ impl<'c> Ty<'c> {
 
     /// Where the names at these places are declared. Imports on the way are followed.
     pub fn definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        self.about_places("textDocument/definition", spots, &json!({}))
+        let mut all = self.about_places("textDocument/definition", spots, &json!({}))?;
+        // Many places lead to the same declaration.
+        let mut known = HashMap::new();
+        for targets in all.iter_mut().flatten() {
+            targets.retain(|target| {
+                let known = known.entry(target.clone());
+                !*known.or_insert_with_key(|target| self.is_of_another(target))
+            });
+        }
+        Ok(all)
+    }
+
+    /// For `ty` the first parameter of every method is the object, and what the method puts into it declares
+    /// attributes of the class. In a static method it is something else.
+    fn is_of_another(&self, target: &Target) -> bool {
+        let Target::Inside(Spot { path, offset }) = target else {
+            return false;
+        };
+        let Ok(text) = self.text(path) else {
+            return false;
+        };
+        let before = text.as_str()[..*offset].trim_end().strip_suffix('.');
+        let object = before.and_then(|before| before.rsplit(|c| !in_name(c)).next());
+        if matches!(object, None | Some("self")) {
+            return false;
+        }
+        let line = text.position(*offset).line();
+        Outline::of(self.context, path).is_ok_and(|outline| {
+            let mut methods = outline.all().iter();
+            methods.any(|method| {
+                method.flags.contains(&Flag::Static)
+                    && (method.start_line..=method.end_line).contains(&line)
+            })
+        })
     }
 
     /// What is wrong in these files, each in the text that was opened last.
@@ -322,24 +357,28 @@ impl<'c> Ty<'c> {
             // No name is empty, so this means the file as a module.
             Named::Inside(path) if at == place.range.end => Ok(Target::Module(path.clone())),
             Named::Inside(path) => {
-                let text = match self.opened.get(path) {
-                    Some((text, _)) => text.clone(),
-                    None => context.read(path).map_err(|unread| unread.message)?,
-                };
-                let offset = text.from_lsp(at.line, at.character);
-                let offset = offset.ok_or_else(|| other_text(path))?;
-                Ok(Target::Inside(Spot::new(path, offset)))
+                let path = path.clone();
+                let text = self.text(&path).map_err(|unread| unread.message)?;
+                let offset = name_in(&text, &place.range).ok_or_else(|| other_text(&path))?;
+                Ok(Target::Inside(Spot { path, offset }))
             }
             Named::Outside(file) => {
-                // Only the column needs the text, and only in a line with characters of two units.
                 let text = context.read_outside(file).ok();
                 let place = text.and_then(|text| {
-                    let offset = text.from_lsp(at.line, at.character)?;
+                    let offset = name_in(&text, &place.range)?;
                     Some(text.position(offset))
                 });
                 let place = place.unwrap_or(Position::from_zero(at.line, at.character));
                 Ok(Target::Outside(file.clone(), place))
             }
+        }
+    }
+
+    /// The text of a file as `ty` has it.
+    fn text(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+        match self.opened.get(path) {
+            Some((text, _)) => Ok(text.clone()),
+            None => self.context.read(path),
         }
     }
 
@@ -364,6 +403,19 @@ fn named_by(context: &Context, uri: &str) -> Named {
         Some(path) => Named::Inside(path),
         None => Named::Outside(file),
     }
+}
+
+/// Where the name stands in what `ty` gives as a declaration. For an attribute that is all of `self.total`.
+fn name_in(text: &SourceText, declared: &Stretch) -> Option<usize> {
+    let from = text.from_lsp(declared.start.line, declared.start.character)?;
+    let to = text.from_lsp(declared.end.line, declared.end.character)?;
+    let declared = text.as_str().get(from..to)?;
+    let is_part = |c: char| in_name(c) || c.is_whitespace() || c == '.';
+    let name = match declared.rsplit_once('.') {
+        Some((_, name)) if declared.chars().all(is_part) => name.trim_start(),
+        _ => declared,
+    };
+    Some(to - name.len())
 }
 
 /// About a place that is not in the text that was read for the question.
@@ -440,6 +492,24 @@ mod tests {
         assert!(file.ends_with("builtins.pyi"), "{file:?}");
         assert_eq!(found[3], Ok(vec![]));
         assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
+    }
+
+    #[test]
+    fn the_name_in_a_declaration() {
+        let text = SourceText::new("é; self.total = 1\nself . size, a[b.c]\n");
+        let name = |line, start, end| {
+            let row = |character| Row { line, character };
+            let declared = Stretch {
+                start: row(start),
+                end: row(end),
+            };
+            name_in(&text, &declared).map(|at| text.position(at).column())
+        };
+        assert_eq!(name(0, 3, 13), Some(9));
+        assert_eq!(name(0, 8, 13), Some(9));
+        assert_eq!(name(1, 0, 11), Some(8));
+        assert_eq!(name(1, 13, 19), Some(14));
+        assert_eq!(name(9, 0, 1), None);
     }
 
     /// More questions than `ty` lets wait, and more bytes than a pipe holds.

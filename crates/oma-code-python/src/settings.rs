@@ -57,6 +57,31 @@ impl Settings {
     }
 }
 
+/// The folders of the project in which `ty` searches for a module before it looks anywhere else, in this order:
+/// those that the project names, or its root and some usual ones. A folder that is not there does no harm.
+pub fn roots(files: &Files) -> Vec<ProjectPath> {
+    let root = ProjectPath::root();
+    let environment = options(files, &root).and_then(|mut options| options.remove("environment"));
+    let named = |key| {
+        let folders = environment.as_ref()?.get(key)?.as_array()?.iter();
+        let folders = folders.filter_map(|folder| root.join(folder.as_str()?).ok());
+        Some(folders.collect::<Vec<_>>())
+    };
+    let usual = || {
+        let project = files.table(&root.join("pyproject.toml").expect("a name is a path"));
+        let name = project.as_ref().and_then(|project| {
+            let name = project.get("project")?.get("name")?;
+            name.as_str()
+        });
+        let folders = [Some("src"), name, Some("python"), Some(".")].into_iter();
+        let folders = folders.flatten().filter_map(|name| root.join(name).ok());
+        folders.collect()
+    };
+    let mut roots = named("extra-paths").unwrap_or_default();
+    roots.extend(named("root").unwrap_or_else(usual));
+    roots
+}
+
 /// The options for `ty` in a folder. A `ty.toml` counts more than a `pyproject.toml`.
 fn options(files: &Files, folder: &ProjectPath) -> Option<Table> {
     let table = |name| files.table(&folder.join(name).expect("a name is a path"));
