@@ -425,6 +425,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - 커밋 타입 분류 (feat, fix, chore 등)
 - 핫스팟 (가장 많이 변경된 파일)
 
+부분 클론(`git clone --filter=blob:none`)에서는 줄 수를 표시하지 않습니다(JSON에서는 `null`). 줄 수를 세려면 Git이 예전 파일 내용을 내려받아야 하기 때문입니다.
+
 **예시:**
 ```bash
 # Last 7 days (default)

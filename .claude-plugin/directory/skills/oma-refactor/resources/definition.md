@@ -32,10 +32,12 @@ Code whose reason is unknown is not deleted or reshaped. Recover the reason from
 
 ```bash
 git log -L <start>,<end>:<path>
-git log -S '<identifier>' --oneline
+git log -S '<identifier>' --oneline -- <file or directory>
 git blame -w -C -L <start>,<end> <path>
 gh api repos/{owner}/{repo}/commits/<sha>/pulls
 ```
+
+Always give `-S` a path. In a partial clone (`git config --get-regexp partialclonefilter` prints a line) Git downloads every old version that these commands read, commit by commit: name one file there, and leave out `-C`.
 
 Read the linked PR description and review comments. Report recorded rationale (commit message, PR, review thread) separately from inference. If the reason stays unknown, keep the code, pin its behavior with a characterization test, and report the open question.
 

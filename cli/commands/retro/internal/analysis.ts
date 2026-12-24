@@ -3,6 +3,7 @@ import {
   getCommits,
   getDefaultBranch,
   getShippingStreak,
+  isPartialClone,
   type RetroCommit,
 } from "./git.js";
 
@@ -83,7 +84,10 @@ function measure(commits: RetroCommit[]) {
 /** Everything the report shows, from one pass over the window's commits. */
 export function analyze(cwd: string, window: TimeWindow) {
   const branch = getDefaultBranch(cwd);
-  const commits = getCommits(cwd, window, branch);
+  // A partial clone would download the old contents of one commit after the other.
+  const lines = !isPartialClone(cwd);
+  const counted = (value: number) => (lines ? value : null);
+  const commits = getCommits(cwd, window, branch, lines);
   const authors = Object.groupBy(commits, (commit) => commit.author);
   const total = measure(commits);
   const sessions = detectSessions(commits);
@@ -101,11 +105,11 @@ export function analyze(cwd: string, window: TimeWindow) {
     metrics: {
       commits: commits.length,
       contributors: Object.keys(authors).length,
-      insertions: total.insertions,
-      deletions: total.deletions,
-      netLoc: total.insertions - total.deletions,
-      testLoc: total.testLoc,
-      testRatio: total.testRatio,
+      insertions: counted(total.insertions),
+      deletions: counted(total.deletions),
+      netLoc: counted(total.insertions - total.deletions),
+      testLoc: counted(total.testLoc),
+      testRatio: counted(total.testRatio),
       activeDays: new Set(
         commits.map(({ timestamp }) =>
           new Date(timestamp * 1000).toISOString().slice(0, 10),
@@ -114,10 +118,11 @@ export function analyze(cwd: string, window: TimeWindow) {
       sessions: sessions.length,
       deepSessions: sessions.filter(({ type }) => type === "deep").length,
       avgSessionMinutes: Math.round(minutes / (sessions.length || 1)),
-      locPerSessionHour:
+      locPerSessionHour: counted(
         Math.round(
           (total.insertions + total.deletions) / ((minutes || 1) / 60) / 50,
         ) * 50,
+      ),
       peakHour: hourly.indexOf(Math.max(...hourly)),
       focusScore: total.focus,
       focusArea: total.area,
@@ -130,7 +135,13 @@ export function analyze(cwd: string, window: TimeWindow) {
           measure(own);
         return [
           name,
-          { commits, insertions, deletions, testRatio, topArea: area },
+          {
+            commits,
+            insertions: counted(insertions),
+            deletions: counted(deletions),
+            testRatio: counted(testRatio),
+            topArea: area,
+          },
         ];
       }),
     ),

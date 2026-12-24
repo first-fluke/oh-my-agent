@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyze, detectSessions, isTestFile } from "./analysis.js";
-import { getCommits, type RetroCommit } from "./git.js";
+import { getCommits, isPartialClone, type RetroCommit } from "./git.js";
 
 vi.mock("./git.js", () => ({
   getCommits: vi.fn(() => []),
   getDefaultBranch: vi.fn(() => "origin/main"),
   getShippingStreak: vi.fn(() => 4),
+  isPartialClone: vi.fn(() => false),
 }));
 
 const WINDOW = { since: "7 days ago", label: "7d", days: 7 };
@@ -76,6 +77,35 @@ describe("retro/analysis.ts", () => {
     expect(sessions.map((session) => session.commits)).toEqual([2, 1]);
     expect(hourly).toHaveLength(24);
     expect(hourly.reduce((sum, count) => sum + count, 0)).toBe(3);
+  });
+
+  it("reports no line counts in a partial clone", () => {
+    vi.mocked(isPartialClone).mockReturnValueOnce(true);
+    vi.mocked(getCommits).mockReturnValue([
+      commit(0, "feat: x", [["src/auth.ts", 0, 0]]),
+    ]);
+
+    const { snapshot } = analyze("/repo", WINDOW);
+
+    expect(getCommits).toHaveBeenCalledWith(
+      "/repo",
+      WINDOW,
+      "origin/main",
+      false,
+    );
+    expect(snapshot.metrics).toMatchObject({
+      commits: 1,
+      insertions: null,
+      netLoc: null,
+      testRatio: null,
+      locPerSessionHour: null,
+      focusArea: "src",
+    });
+    expect(snapshot.authors.Grace).toMatchObject({
+      commits: 1,
+      insertions: null,
+      topArea: "src",
+    });
   });
 
   it("reports zeros for a window without commits", () => {

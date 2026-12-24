@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - コミット種別の内訳（feat、fix、chore など）
 - ホットスポット（変更が多いファイル）
 
+部分クローン（`git clone --filter=blob:none`）では行数を表示しません（JSON では `null`）。行数を数えるには、Git が古いファイル内容をダウンロードする必要があるためです。
+
 **例:**
 ```bash
 # Last 7 days (default)

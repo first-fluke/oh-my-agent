@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Phân tích theo loại commit (feat, fix, chore, v.v.)
 - Hotspot (các file thay đổi nhiều nhất)
 
+Trong một bản clone một phần (`git clone --filter=blob:none`), số dòng được bỏ qua (`null` trong JSON), vì Git sẽ phải tải nội dung file cũ để đếm.
+
 **Ví dụ:**
 ```bash
 # Last 7 days (default)

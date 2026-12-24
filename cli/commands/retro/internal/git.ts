@@ -37,18 +37,27 @@ const renamedTo = (file: string) =>
     .replace(/^.* => /, "")
     .replace("//", "/");
 
-/** The commits of a window with their files, from one `git log`. */
+/** A clone made with `--filter`: Git downloads old file contents when it needs them. */
+export const isPartialClone = (cwd: string) =>
+  git(cwd, ["config", "--get-regexp", "^remote\\..*\\.partialclonefilter$"]) !==
+  "";
+
+/**
+ * The commits of a window with their files, from one `git log`. It compares old
+ * contents to count lines. Without `lines` it reads none, and the counts are 0.
+ */
 export function getCommits(
   cwd: string,
   window: TimeWindow,
   branch: string,
+  lines = true,
 ): RetroCommit[] {
   const log = git(cwd, [
     "log",
     branch,
     `--since=${window.since}`,
     ...(window.until ? [`--until=${window.until}`] : []),
-    "--numstat",
+    ...(lines ? ["--numstat"] : ["--name-only", "--no-renames"]),
     "--format=%x1e%aN%x1f%at%x1f%s%x1f%b%x1f",
   ]);
   return log
@@ -66,7 +75,7 @@ export function getCommits(
             body,
           ),
         files: Array.from(
-          stats.matchAll(/^(\d+|-)\t(\d+|-)\t(.+)$/gm),
+          stats.matchAll(/^(?:(\d+|-)\t(\d+|-)\t)?(.+)$/gm),
           ([, added = "", removed = "", file = ""]) => ({
             file: renamedTo(file),
             binary: added === "-",

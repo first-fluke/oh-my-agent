@@ -22,19 +22,24 @@ export function fmtHourlyHistogram(hours: number[]): string {
 }
 
 export function fmtMetricsTable(metrics: RetroSnapshot["metrics"]): string {
+  const counted = metrics.netLoc !== null;
   return [
     ["Commits", metrics.commits],
     ["Contributors", metrics.contributors],
-    ["Insertions", `+${metrics.insertions}`],
-    ["Deletions", `-${metrics.deletions}`],
-    ["Net LOC", metrics.netLoc],
-    ["Test LOC (ins)", metrics.testLoc],
-    ["Test ratio", `${metrics.testRatio}%`],
+    ...(counted
+      ? [
+          ["Insertions", `+${metrics.insertions}`],
+          ["Deletions", `-${metrics.deletions}`],
+          ["Net LOC", metrics.netLoc],
+          ["Test LOC (ins)", metrics.testLoc],
+          ["Test ratio", `${metrics.testRatio}%`],
+        ]
+      : [["Lines", "not counted in a partial clone"]]),
     ["Active days", metrics.activeDays],
     ["Sessions", metrics.sessions],
     ["Deep sessions", metrics.deepSessions],
     ["Avg session", `${metrics.avgSessionMinutes} min`],
-    ["LOC/session-hour", metrics.locPerSessionHour],
+    ...(counted ? [["LOC/session-hour", metrics.locPerSessionHour]] : []),
     ["Peak hour", `${metrics.peakHour}:00`],
     ["Focus score", `${metrics.focusScore}% (${metrics.focusArea})`],
     ["Streak", `${metrics.streakDays} days`],
@@ -63,7 +68,9 @@ export function fmtLeaderboard(
         row(
           name === currentUser ? `You (${name})` : name,
           String(stats.commits),
-          `+${stats.insertions}/-${stats.deletions}`,
+          stats.insertions === null
+            ? "-"
+            : `+${stats.insertions}/-${stats.deletions}`,
           stats.topArea,
         ),
       ),
@@ -84,8 +91,9 @@ export function fmtDelta(
   current: RetroSnapshot,
   previous: RetroSnapshot,
 ): string {
-  const rows = DELTAS.map(([label, key, unit]) => {
+  const rows = DELTAS.flatMap(([label, key, unit]) => {
     const [from, to] = [previous.metrics[key], current.metrics[key]];
+    if (from === null || to === null) return [];
     const diff = to - from;
     const change = diff > 0 ? `↑+${diff}` : `${diff < 0 ? "↓" : "→"}${diff}`;
     return `  ${label.padEnd(20)} ${from}${unit}  →  ${to}${unit}  ${change}${unit}`;
@@ -136,5 +144,10 @@ export function fmtCommitTypes({
 }
 
 export function fmtTweetable({ date, window, metrics }: RetroSnapshot): string {
-  return `${date.slice(0, 10)} (${window}): ${metrics.commits} commits (${metrics.contributors} contrib), ${metrics.netLoc > 0 ? "+" : ""}${metrics.netLoc} LOC, ${metrics.testRatio}% tests, peak: ${metrics.peakHour}:00 | Streak: ${metrics.streakDays}d`;
+  const { netLoc, testRatio } = metrics;
+  const lines =
+    netLoc === null
+      ? ""
+      : `${netLoc > 0 ? "+" : ""}${netLoc} LOC, ${testRatio}% tests, `;
+  return `${date.slice(0, 10)} (${window}): ${metrics.commits} commits (${metrics.contributors} contrib), ${lines}peak: ${metrics.peakHour}:00 | Streak: ${metrics.streakDays}d`;
 }

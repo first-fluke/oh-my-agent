@@ -424,6 +424,8 @@ oma retro [window] [--json] [--output <format>] [--compare]
 - Aufschlüsselung der Commit-Typen (feat, fix, chore usw.)
 - Hotspots (am häufigsten geänderte Dateien)
 
+In einem Partial Clone (`git clone --filter=blob:none`) fehlen die Zeilenzahlen (`null` in JSON), weil Git dafür alte Dateiinhalte herunterladen müsste.
+
 **Beispiele:**
 ```bash
 # Last 7 days (default)
