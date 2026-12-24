@@ -359,7 +359,7 @@ Metodyka audytu Cloudflare służy do niezależnej weryfikacji i odtwarzania pro
 
 **Słowa kluczowe wyzwalające:** Brak (wywoływany jawnie ze ścieżką pliku wejściowego).
 
-**Kroki:** Zweryfikuj wejście i skieruj według kategorii (dokument `.pdf`/`.hwp*`; obraz `.jpg`/`.png`/`.webp`/…; wideo `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> rozstrzygnij format docelowy (dokument domyślnie = Markdown; media = jawne `--to`) -> konwertuj (PDF: `uvx opendataloader-pdf`, skany używają hybrydowego OCR; HWP: `bunx kordoc@latest`; media: `ffmpeg`) -> normalizuj dokumenty (PDF: `uvx mdformat`; HWP: `flatten-tables.ts`) -> zweryfikuj (odczytaj Markdown / media `ffprobe`) -> zaraportuj format źródło→cel oraz wybory jakości/kodeka.
+**Kroki:** Zweryfikuj wejście i skieruj według kategorii (dokument `.pdf`/`.hwp*`; obraz `.jpg`/`.png`/`.webp`/…; wideo `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> rozstrzygnij format docelowy (dokument domyślnie = Markdown; media = jawne `--to`) -> konwertuj (PDF: `uvx opendataloader-pdf`, skany używają hybrydowego OCR; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> zweryfikuj (odczytaj Markdown / media `ffprobe`) -> zaraportuj format źródło→cel oraz wybory jakości/kodeka.
 
 **Reguły:** Kieruj według kategorii — nigdy nie uruchamiaj konwertera dokumentów na pliku multimedialnym ani odwrotnie. Domyślna lokalizacja wyniku to ten sam katalog co plik wejściowy. Raportuj wybory jakości/kodeka dla mediów (transkodowanie nie jest bezstratne). Nigdy nie pomijaj kroków. Język odpowiedzi wynika z `.agents/oma-config.yaml`.
 

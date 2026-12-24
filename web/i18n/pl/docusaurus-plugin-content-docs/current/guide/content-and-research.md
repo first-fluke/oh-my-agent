@@ -10,7 +10,7 @@ Wybierz według artefaktu, którego potrzebujesz, a następnie użyj najmniejsze
 
 | Potrzeba | Punkt wejścia | Wymagania wstępne | Pierwszy wynik | Przewodnik |
 |---|---|---|---|---|
-| Wyodrębnij PDF | umiejętność `oma-pdf` albo pokazane niżej polecenia `uvx opendataloader-pdf` | `uv` (dla `uvx`) | Markdown, tekst, JSON albo krótki raport ekstrakcji | [niżej](#extract-pdf-content) |
+| Wyodrębnij PDF | umiejętność `oma-pdf` albo pokazane niżej polecenia `uvx opendataloader-pdf` | `uv` (dla `uvx`), Java 11+ | Markdown, tekst, JSON albo krótki raport ekstrakcji | [niżej](#extract-pdf-content) |
 | Wyodrębnij HWP/HWPX/HWPML | umiejętność `oma-hwp` i `bunx kordoc@latest` | Bun | Markdown albo ustrukturyzowany JSON/chunki | [niżej](#extract-hwp-family-documents) |
 | Mów albo transkrybuj dźwięk | `/oma-voice` | Aplikacja Voicebox na `127.0.0.1:17493` lub VoiceStudio na `127.0.0.1:3900` | Dźwięk z manifestem albo `transcript.md` z manifestem | [niżej](#generate-speech-or-transcribe-audio) |
 | Znajdź i zweryfikuj artykuły | `oma scholar` | brak; opcjonalnie `S2_API_KEY`, `OPENALEX_API_KEY` | Wyniki wyszukiwania, pobrany sidecar albo raport lint | [niżej](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ Aby szybko sprawdzić warstwę tekstową, wypisz niewielki zakres stron bez twor
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-Aby wyodrębnić i znormalizować Markdown:
+Aby wyodrębnić Markdown:
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 Dla dużych dokumentów wybierz zakres stron przez `--pages`. Jeśli warstwa tekstowa jest czytelna, pozostań przy ekstrakcji standardowej. Jeśli istnieje struktura tagowana, ale kolejność czytania jest zła, ponów próbę z `--use-struct-tree`; przy uszkodzonych tabelach wypróbuj `--table-method cluster` albo `--markdown-with-html` przed przejściem do OCR.
@@ -68,28 +67,22 @@ Udanym artefaktem jest plik Markdown albo tekstowy w wybranym katalogu wyniku, w
 
 ## Wyodrębnij dokumenty z rodziny HWP {#extract-hwp-family-documents}
 
-Użyj `oma-hwp` dla plików `.hwp`, `.hwpx` i `.hwpml`. Uruchamia `kordoc` przez Bun, a następnie w razie potrzeby przetwarza tabele Markdown i glify z obszaru Private Use Area.
+Użyj `oma-hwp` dla plików `.hwp`, `.hwpx` i `.hwpml`. Uruchamia `kordoc` przez Bun i zapisuje każdą tabelę jako tabelę GFM z pionowymi kreskami.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-W świeżym klonie helper może zgłosić `Cannot find module "turndown"`; uruchom `bun install` w katalogu `resources/` umiejętności `oma-hwp`, a następnie uruchom helper ponownie.
 
 Dla partii użyj jawnego katalogu wynikowego:
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 Domyślny wynik to Markdown. Dla ustrukturyzowanego AST użyj `bunx kordoc@latest "<input.hwp>" --format json`; dla fragmentów do retrieval użyj `--format chunks`. Opcje konwersji `--dedupe-headers`, `--keep-empty-cols` i `--inline-images` obsługują typowe przypadki tabel i obrazów. Przed przekazaniem wyniku innej umiejętności sprawdź nagłówki, tabele zagnieżdżone i scalone, listy, obrazy, przypisy i linki.
 
-`bun` i `bunx` są wymaganiami wstępnymi. Pusty wynik może oznaczać treść zeskanowaną jako obraz; skieruj ten przypadek do workflowu obsługującego OCR. Materiał zaszyfrowany albo ograniczony DRM może pozostać niekompletny. Wejścia PDF, DOCX i XLSX należą do odpowiadających im umiejętności, choć `kordoc` ma też inne podpolecenia do tworzenia i parsowania.
+`bun` i `bunx` są wymaganiami wstępnymi. Pusty wynik może oznaczać treść zeskanowaną jako obraz; uruchom wtedy ponownie z `--ocr-mode on`. Koreański OCR jest wbudowany i przy pierwszym użyciu pobiera model o rozmiarze około 18 MB. W przypadku dokumentu chronionego hasłem przekaż hasło w `KORDOC_PASSWORD`. Materiał ograniczony DRM może pozostać niekompletny. Wejścia PDF, DOCX i XLSX należą do odpowiadających im umiejętności, choć `kordoc` ma też inne podpolecenia do tworzenia i parsowania.
 
 ## Generuj mowę lub transkrybuj audio {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Użyj `oma scholar` do odkrywania źródeł i dowodów sidecara przed pisaniem. 
 
 | Objaw | Następne działanie |
 |---|---|
-| Wynik jest pusty albo strukturalnie uszkodzony | Sprawdź typ wejścia, a następnie wybierz tryb tagowany, tabelaryczny albo OCR dla PDF; w HWP sprawdź Bun i zobacz, czy źródło nie zawiera wyłącznie stron obrazowych. |
+| Wynik jest pusty albo strukturalnie uszkodzony | Sprawdź typ wejścia, a następnie wybierz tryb tagowany, tabelaryczny albo OCR dla PDF; w HWP sprawdź Bun i przetwórz ponownie strony obrazowe z `--ocr-mode on`. |
 | Lokalna umiejętność nie może się połączyć | Sprawdź lokalną usługę albo CLI właściciela (`Voicebox`, `Chrome`, `uvx`, `bunx`) przed zmianą żądania treści. |
 | Wynik badania jest ubogi | Poszerz zapytanie, sprawdź status zapasowego źródła i zachowaj niepewność w raporcie. |
 | Eksport slajdu nie działa | Uruchom `oma slide validate --workspace <dir> --output json`, popraw ustalenia geometrii albo fontu, a następnie eksportuj ponownie. |

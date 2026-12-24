@@ -359,7 +359,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 
 **Từ khóa trigger:** Không có (gọi tường minh với đường dẫn file đầu vào).
 
-**Các bước:** Xác minh đầu vào & định tuyến theo loại (tài liệu `.pdf`/`.hwp*`; hình ảnh `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; âm thanh `.mp3`/`.wav`/…) -> xác định định dạng đích (tài liệu mặc định = Markdown; media = `--to` tường minh) -> chuyển đổi (PDF: `uvx opendataloader-pdf`, PDF scan dùng OCR hybrid; HWP: `bunx kordoc@latest`; media: `ffmpeg`) -> chuẩn hóa tài liệu (PDF: `uvx mdformat`; HWP: `flatten-tables.ts`) -> xác minh (đọc Markdown / `ffprobe` media) -> báo cáo định dạng nguồn→đích và mọi lựa chọn chất lượng/codec.
+**Các bước:** Xác minh đầu vào & định tuyến theo loại (tài liệu `.pdf`/`.hwp*`; hình ảnh `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; âm thanh `.mp3`/`.wav`/…) -> xác định định dạng đích (tài liệu mặc định = Markdown; media = `--to` tường minh) -> chuyển đổi (PDF: `uvx opendataloader-pdf`, PDF scan dùng OCR hybrid; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> xác minh (đọc Markdown / `ffprobe` media) -> báo cáo định dạng nguồn→đích và mọi lựa chọn chất lượng/codec.
 
 **Quy tắc:** Định tuyến theo loại — không bao giờ chạy bộ chuyển đổi tài liệu trên file media hoặc ngược lại. Vị trí đầu ra mặc định là cùng thư mục với file đầu vào. Báo cáo lựa chọn chất lượng/codec cho media (transcode có mất mát). Không bao giờ bỏ qua bước. Ngôn ngữ phản hồi theo `.agents/oma-config.yaml`.
 

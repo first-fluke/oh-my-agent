@@ -32,18 +32,17 @@ Convert Korean HWP-family documents into readable Markdown or structured JSON wh
 - `output_path` or `output_dir`: optional explicit output target
 - `format`: optional output format — `markdown` (default), `json` (structured AST), or `chunks` (RAG-oriented structural chunk JSON with heading breadcrumbs and standalone table chunks)
 - `page_range`: optional page or section range
-- `kordoc_version`: optional pinned kordoc version
+- `kordoc_version`: optional pinned kordoc version (4.26.0 or later)
 
 ### Expected outputs
 - Markdown output next to the input file or in the requested directory
 - Optional JSON or RAG-chunks output when requested
-- Post-processed Markdown with flattened GFM tables and stripped Private Use Area glyphs by default
+- Markdown with every table as a GFM pipe table
 - A short report with output path, detected source format, and conversion issues
 
 ### Dependencies
 - `bun` and `bunx`
 - `bunx kordoc@latest` or configured pinned kordoc version
-- `resources/flatten-tables.ts` for Markdown cleanup
 - Local filesystem access to input and output paths
 
 ## Structural Flow
@@ -52,7 +51,7 @@ Convert Korean HWP-family documents into readable Markdown or structured JSON wh
 - If the input is `.pdf`, stop and route to `oma-pdf`.
 - If the input is `.xlsx` or `.docx`, explain that this skill does not advertise those formats.
 - If `bun` is unavailable, stop and ask the user to install Bun.
-- If Markdown is produced, run `resources/flatten-tables.ts` unless the caller explicitly needs HTML tables or PUA glyphs preserved.
+- Markdown output takes `--table-format gfm`. Leave it out only when the caller needs merged cells kept; kordoc then writes HTML tables.
 - If output is empty or garbled, consult `resources/troubleshooting.md`.
 
 ### Failure and recovery
@@ -60,14 +59,15 @@ Convert Korean HWP-family documents into readable Markdown or structured JSON wh
 |---------|----------|
 | `bun` or `bunx` unavailable | Ask user to install Bun |
 | Unsupported or mismatched format | Check extension and magic bytes, then route or stop |
-| Encrypted or DRM-locked document | Report limitation and request an accessible copy when needed |
-| Empty Markdown output | Treat as possible scanned-image content and recommend OCR outside this skill |
-| Complex merged tables | The post-process flattens merged cells into GFM pipe tables; nested tables and tables without a `<th>` heading row stay HTML. Accept as best effort and report it |
+| Password-protected document | Ask for the password and retry with it in `KORDOC_PASSWORD` |
+| DRM-locked document | If kordoc cannot open it, report it and request an accessible copy |
+| Empty output, or only image links | Scanned pages: retry with `--ocr-mode on` (built-in Korean OCR; the first use downloads about 18 MB) |
+| Merged or nested tables | `--table-format gfm` repeats a row-spanning value, leaves column-spanned cells empty, and puts a nested table after its parent. Report it |
 | Stale kordoc cache | Use `bunx kordoc@latest` or configured pinned version |
-| `Cannot find module "turndown"` from `flatten-tables.ts` | Run `bun install` in this skill's `resources/` directory (its `node_modules` is gitignored and absent on fresh clones) |
+| Pinned version missing or older than 4.26.0 | It lacks options used here: say so and ask for a newer pin, or use `@latest` |
 
 ### Exit
-- Success: output file exists and structure is readable after post-processing.
+- Success: output file exists and structure is readable.
 - Partial success: output exists with explicitly reported table, glyph, encryption, or fidelity limitations.
 - Failure: no reliable output is produced and the blocking cause is reported.
 
@@ -78,23 +78,17 @@ Convert Korean HWP-family documents into readable Markdown or structured JSON wh
 2. Resolve the output path or directory, the default filename, and the requested format; the output location must be writable or creatable.
 3. Run `kordoc` with an explicit output target and the requested options:
    ```bash
-   bunx kordoc@latest "{input_path}" -o "{output_path}"
+   bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm
    ```
    For batch conversion, use an explicit output directory:
    ```bash
-   bunx kordoc@latest "{input_pattern}" -d "{output_dir}"
+   bunx kordoc@latest "{input_pattern}" -d "{output_dir}" --table-format gfm
    ```
-4. For Markdown output, flatten tables and strip PUA glyphs (see Transitions for the exception):
-   ```bash
-   # fresh clone: run `bun install` in {skill_dir}/resources/ first (node_modules is gitignored)
-   bun "{skill_dir}/resources/flatten-tables.ts" "{output_path}"
-   # {skill_dir} = this skill's directory: .agents/skills/oma-hwp (project mode) or ~/.agents/skills/oma-hwp (global mode)
-   ```
-5. Inspect the structure for headings, tables, lists, images, and footnotes.
-6. Report the output path, source format, and any conversion limitations.
+4. Inspect the structure for headings, tables, lists, images, and footnotes.
+5. Report the output path, source format, and any conversion limitations.
 
 ### Resource scope and effects
-Reads the input HWP-family files and does not modify the source document. Creates Markdown or JSON output files next to the input or in the requested directory. Runs `bunx kordoc` and `bun` subprocesses. Post-processing may flatten merged-cell tables, trading cell fidelity for Markdown compatibility, and strips Private Use Area characters by default because they render as blanks without Hancom fonts.
+Reads the input HWP-family files and does not modify the source document. Creates Markdown or JSON output files next to the input or in the requested directory. Runs `bunx kordoc`. GFM tables trade merge fidelity for plain Markdown. kordoc turns the Hancom symbols it knows into ordinary characters; an unknown one can stay as a blank box.
 
 ### Guardrails
 1. Always pass `@latest` or an explicit pinned version to avoid stale `bunx` cache.
@@ -110,7 +104,7 @@ Reads the input HWP-family files and does not modify the source document. Create
 | HWPX | `.hwpx` | Full support incl. nested tables, merged cells |
 | HWPML | `.hwpml` (or an XML-variant `.hwp`) | Auto-detected by signature |
 
-> Conversion-quality flags (`--dedupe-headers`, `--keep-empty-cols`, `--inline-images`) and the `chunks` format are documented in `resources/execution-protocol.md`.
+> Passwords, OCR, the conversion-quality flags (`--dedupe-headers`, `--keep-empty-cols`, `--inline-images`), and the `chunks` format are documented in `resources/execution-protocol.md`.
 
 ## References
 - Execution protocol: `resources/execution-protocol.md`

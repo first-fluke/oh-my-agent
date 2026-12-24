@@ -24,26 +24,40 @@ If `bun` is not available, ask the user to install Bun (https://bun.sh). `bunx` 
 
 > **Important**: Without `-o` or `-d`, kordoc prints the Markdown to **stdout** and does not create a file. Always pass an explicit output path to match this skill's "same directory as input" convention.
 
+Markdown runs pass `--table-format gfm`, so merged cells stay in their columns. To keep the merges instead, leave it out: kordoc writes those tables as HTML.
+
 ### Standard conversion (single file, write next to input)
 ```bash
-bunx kordoc@latest "{input_path}" -o "{output_path}"
+bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm
 # {output_path} = "{dirname(input_path)}/{basename_without_ext(input_path)}.md"
 ```
 
 ### Output directory (multiple files)
 ```bash
-bunx kordoc@latest "{input_pattern}" -d "{output_dir}"
+bunx kordoc@latest "{input_pattern}" -d "{output_dir}" --table-format gfm
 ```
 
 ### Print to stdout (piping / preview)
 ```bash
-bunx kordoc@latest "{input_path}"
+bunx kordoc@latest "{input_path}" --table-format gfm
 # No file written; useful when piping to another tool
 ```
 
 ### Page / section range
 ```bash
-bunx kordoc@latest "{input_path}" -p "{range}"
+bunx kordoc@latest "{input_path}" -p "{range}" --table-format gfm
+```
+
+### Password-protected document
+Ask the user for the password. The environment variable keeps it out of the process list.
+```bash
+KORDOC_PASSWORD="<password>" bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm
+```
+
+### Scanned pages (images without text)
+```bash
+bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm --ocr-mode on
+# Built-in Korean OCR; the first use downloads a model of about 18 MB
 ```
 
 ### JSON output (structured intermediate form)
@@ -68,28 +82,12 @@ Notes:
 - Default format is `markdown`. Pass `--format json` for the structured AST, `--format chunks` for RAG chunks.
 - `--silent` suppresses progress output, useful in automation / piping contexts.
 
-## Step 2.5: Post-process kordoc output (default)
-
-`resources/flatten-tables.ts` cleans up two kordoc artifacts that hurt downstream use:
-
-1. **HTML `<table>` blocks**: kordoc emits these when a table has `colspan` / `rowspan` because GFM cannot represent merged cells. Converted to GFM pipe tables via `turndown-plugin-gfm`.
-2. **Private Use Area characters**: HWP references Hancom-font-specific glyphs via U+E000-U+F8FF / U+F0000-U+FFFFD / U+100000-U+10FFFD code points. Without the Hancom font these render as blanks or tofu squares. Silently stripped.
-
-```bash
-bun "{skill_resources}/flatten-tables.ts" "{output_path}"
-```
-
-- `{skill_resources}` = this skill's `resources/` directory (`.agents/skills/oma-hwp/resources` in project mode, `~/.agents/skills/oma-hwp/resources` in global mode)
-- Ensure `bun install` has been run once inside that directory (it installs `turndown` + `turndown-plugin-gfm` locally)
-- Merged cells get flattened during the conversion (accepted trade-off)
-- Skip this step only if the caller explicitly needs HTML tables or PUA characters preserved (rare)
-
 ## Step 3: Verify
 
 1. Read the generated Markdown file
 2. Verify structure:
    - Headings preserved (`#`, `##`, etc.)
-   - Tables rendered as GFM pipe syntax; after Step 2.5 only nested tables and tables without a `<th>` heading row remain HTML `<table>`
+   - Tables rendered as GFM pipe syntax; a nested table follows its parent, linked by a `<!-- <table … /> -->` comment
    - Lists maintained (bullets, numbered)
    - Images referenced (relative paths or inline)
    - Footnotes linked via `[^id]`
@@ -111,13 +109,13 @@ Tell the user:
 |-------|----------|
 | `bunx` / `bun` not found | Ask user to install Bun: `curl -fsSL https://bun.sh/install \| bash` |
 | `지원하지 않는 파일 형식` / `unsupported file format` | Confirm extension matches actual content; check magic bytes |
-| `암호화된 문서` / `encrypted document` | Ask user for password; current kordoc CLI may not accept it inline (document as limitation) |
-| Empty Markdown output | Likely a scanned-image-only HWP; suggest OCR pipeline (out of this skill's scope) |
-| Broken / missing tables | After Step 2.5, merged-cell tables are GFM pipe tables with the merges flattened; nested tables and tables without a `<th>` heading row stay HTML `<table>`. Accept as best-effort and report it |
+| `암호로 보호된 … 문서` / code `ENCRYPTED` | Ask the user for the password and retry with it in `KORDOC_PASSWORD` |
+| Empty output, or only image links | Scanned pages: retry with `--ocr-mode on` |
+| Broken / missing tables | Rerun without `--table-format gfm` to see the merged cells as HTML; report what differs |
 | kordoc crash or stack trace | Ensure `@latest` is passed (bunx cache can be stale); if persistent, capture fixture and file issue upstream at https://github.com/chrisryugj/kordoc/issues |
 | Slow conversion on large files | Use `-p` to narrow the page range; process sections separately |
 
 ## Pin vs Latest
 
 - **Default**: `bunx kordoc@latest` (always latest). Gets upstream fixes automatically. `@latest` is required because a bare `bunx kordoc` can reuse a stale cached version indefinitely.
-- **Reproducibility**: pin with `bunx kordoc@4.7.3 ...` or similar. Record the pinned version under `hwp.version` in `.agents/oma-config.yaml` (`channel: pinned`, `pinned: "4.7.3"`). Do not edit `config/hwp-config.yaml` — `oma update` overwrites it.
+- **Reproducibility**: `npm view kordoc version` prints the current version; pin that one with `bunx kordoc@<version> ...`. Record it under `hwp.version` in `.agents/oma-config.yaml` (`channel: pinned`, `pinned: "<version>"`). A version older than 4.26.0 lacks options used here. Do not edit `config/hwp-config.yaml`; `oma update` overwrites it.

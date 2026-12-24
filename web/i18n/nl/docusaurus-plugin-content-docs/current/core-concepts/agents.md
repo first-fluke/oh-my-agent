@@ -614,8 +614,8 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 - Zonder uitvoermap komt de uitvoer in dezelfde map als het invoerbestand
 - kordoc behoudt structuur (koppen, tabellen, geneste tabellen, voetnoten, hyperlinks en afbeeldingen)
 - kordoc levert beveiligingen tegen ZIP-bombs, XXE, SSRF en XSS; voeg geen eigen beveiligingen toe
-- Meld de beperking duidelijk wanneer HWP versleuteld of met DRM vergrendeld is
-- Gebruik daarna `resources/flatten-tables.ts` om HTML-`<table>`-blokken om te zetten naar GFM-pipe-tabellen en Hancom Private Use Area-tekens te verwijderen
+- Vraag bij een HWP met wachtwoord om het wachtwoord; meld een DRM-vergrendeling duidelijk aan de gebruiker
+- Schrijf tabellen als GFM-pipe-tabellen met `--table-format gfm`
 
 ---
 
@@ -628,12 +628,11 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 **Wanneer NIET gebruiken:** PDF's genereren of maken (gebruik passende documenttools), bestaande PDF's bewerken (buiten scope) of al-tekstbestanden eenvoudig lezen (gebruik de Read-tool direct).
 
 **Kernregels:**
-- Gebruik `uvx opendataloader-pdf` (geen installatie nodig)
+- Gebruik `uvx opendataloader-pdf`; hiervoor zijn `uv` en Java 11 of nieuwer nodig
 - Het standaarduitvoerformaat is Markdown
 - Zonder uitvoermap komt de uitvoer in dezelfde map als de invoer-PDF
 - Behoud de documentstructuur (koppen, tabellen, lijsten en afbeeldingen)
 - Gebruik voor gescande PDF's de hybride modus met OCR
-- Voer altijd `uvx mdformat` uit op de uitvoer om Markdown te normaliseren
 - Valideer dat de Markdown leesbaar en goed gestructureerd is
 - Meld conversieproblemen (ontbrekende tabellen, verminkte tekst) aan de gebruiker
 

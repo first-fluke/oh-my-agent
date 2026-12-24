@@ -615,8 +615,8 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 - If no output directory is specified, output to the same directory as the input
 - kordoc handles structure preservation (headings, tables, nested tables, footnotes, hyperlinks, images)
 - Security defenses (ZIP bomb, XXE, SSRF, XSS) are provided by kordoc; do not add custom ones
-- For encrypted or DRM-locked HWP, report the limitation to the user clearly
-- Post-process with `resources/flatten-tables.ts` to convert HTML `<table>` blocks to GFM pipe tables and strip Hancom font Private Use Area characters
+- For a password-protected HWP, ask for the password; tell the user clearly when a file is DRM-locked
+- Write tables as GFM pipe tables with `--table-format gfm`
 
 ---
 
@@ -629,12 +629,11 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 **When NOT to use:** Generating/creating PDFs (use appropriate document tools), editing existing PDFs (out of scope), simple reading of already-text files (use Read tool directly).
 
 **Core rules:**
-- Use `uvx opendataloader-pdf` to run (no installation required)
+- Use `uvx opendataloader-pdf` to run; it needs `uv` and Java 11 or newer
 - Default output format is Markdown
 - If no output directory is specified, output to the same directory as the input PDF
 - Preserve document structure (headings, tables, lists, images)
 - For scanned PDFs, use hybrid mode with OCR
-- Always run `uvx mdformat` on the output to normalize Markdown formatting
 - Validate the output Markdown is readable and well-structured
 - Report any conversion issues (missing tables, garbled text) to the user
 

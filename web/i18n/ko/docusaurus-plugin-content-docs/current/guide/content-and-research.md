@@ -10,7 +10,7 @@ description: PDF와 HWP 추출, 음성, 학술 및 웹 리서치, 슬라이드, 
 
 | 필요한 작업 | 진입점 | 전제 조건 | 첫 결과 | 가이드 |
 |---|---|---|---|---|
-| PDF 추출 | `oma-pdf` 스킬 또는 아래의 `uvx opendataloader-pdf` 명령 | `uv`(`uvx`용) | Markdown, 텍스트, JSON 또는 짧은 추출 보고서 | [아래](#extract-pdf-content) |
+| PDF 추출 | `oma-pdf` 스킬 또는 아래의 `uvx opendataloader-pdf` 명령 | `uv`(`uvx`용), Java 11+ | Markdown, 텍스트, JSON 또는 짧은 추출 보고서 | [아래](#extract-pdf-content) |
 | HWP/HWPX/HWPML 추출 | `oma-hwp` 스킬과 `bunx kordoc@latest` | Bun | Markdown 또는 구조화된 JSON/청크 | [아래](#extract-hwp-family-documents) |
 | 음성 생성 또는 전사 | `/oma-voice` | `127.0.0.1:17493`에서 실행 중인 Voicebox 앱 또는 `127.0.0.1:3900`의 VoiceStudio | 오디오와 매니페스트 또는 `transcript.md`와 매니페스트 | [아래](#generate-speech-or-transcribe-audio) |
 | 논문 검색 및 검증 | `oma scholar` | 없음. 선택적으로 `S2_API_KEY`, `OPENALEX_API_KEY` | 검색 결과, 가져온 사이드카 또는 린트 보고서 | [아래](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ description: PDF와 HWP 추출, 음성, 학술 및 웹 리서치, 슬라이드, 
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-Markdown 추출 및 정규화:
+Markdown 추출:
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 큰 문서에는 `--pages`로 페이지 범위를 정합니다. 텍스트 계층이 읽기 좋으면 표준 추출을 유지합니다. tagged 구조는 있지만 읽기 순서가 나쁘면 `--use-struct-tree`로 재시도하고, 표가 깨졌으면 OCR로 바꾸기 전에 `--table-method cluster` 또는 `--markdown-with-html`을 시도합니다.
@@ -68,28 +67,22 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 ## HWP 계열 문서 추출 {#extract-hwp-family-documents}
 
-`.hwp`, `.hwpx`, `.hwpml` 파일에는 `oma-hwp`를 사용합니다. 이 스킬은 Bun으로 `kordoc`을 실행한 다음 필요할 때 Markdown 표와 Private Use Area 글리프를 후처리합니다.
+`.hwp`, `.hwpx`, `.hwpml` 파일에는 `oma-hwp`를 사용합니다. 이 스킬은 Bun으로 `kordoc`을 실행하고 모든 표를 GFM 파이프 표로 씁니다.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-새 클론에서는 도우미가 `Cannot find module "turndown"`을 보고할 수 있습니다. `oma-hwp` 스킬의 `resources/` 디렉토리에서 `bun install`을 실행한 다음 도우미를 다시 실행합니다.
 
 배치에는 명시적인 출력 디렉토리를 사용합니다.
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 기본 출력은 Markdown입니다. 구조화된 AST가 필요하면 `bunx kordoc@latest "<input.hwp>" --format json`을, 검색 지향 청크가 필요하면 `--format chunks`를 사용합니다. `--dedupe-headers`, `--keep-empty-cols`, `--inline-images` 변환 옵션은 일반적인 표와 이미지 문제를 제어합니다. 결과를 다른 스킬에 넘기기 전에 제목, 중첩 또는 병합된 표, 목록, 이미지, 각주, 링크를 확인합니다.
 
-`bun`과 `bunx`가 전제 조건입니다. 빈 출력은 스캔된 이미지 콘텐츠를 의미할 수 있으므로 OCR이 가능한 워크플로우로 보냅니다. 암호화되었거나 DRM으로 제한된 자료는 불완전한 상태로 남을 수 있습니다. PDF, DOCX, XLSX 입력은 `kordoc`에 다른 작성·파싱 하위 명령이 있더라도 해당 스킬에 맡깁니다.
+`bun`과 `bunx`가 전제 조건입니다. 빈 출력은 스캔된 이미지 콘텐츠를 의미할 수 있으므로 `--ocr-mode on`을 붙여 다시 실행합니다. 한국어 OCR이 내장되어 있으며 처음 한 번 약 18MB의 모델을 내려받습니다. 암호가 걸린 문서는 암호를 `KORDOC_PASSWORD`로 전달합니다. DRM으로 제한된 자료는 불완전한 상태로 남을 수 있습니다. PDF, DOCX, XLSX 입력은 `kordoc`에 다른 작성·파싱 하위 명령이 있더라도 해당 스킬에 맡깁니다.
 
 ## 음성 생성 또는 오디오 전사 {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Review this draft in review mode and return the compliance report with recommend
 
 | 증상 | 다음 조치 |
 |---|---|
-| 출력이 비어 있거나 구조가 깨짐 | 입력 유형을 확인한 다음 PDF에는 tagged, table, OCR 모드를 선택하고 HWP에는 Bun과 이미지 전용 페이지 여부를 확인합니다. |
+| 출력이 비어 있거나 구조가 깨짐 | 입력 유형을 확인한 다음 PDF에는 tagged, table, OCR 모드를 선택하고 HWP에는 Bun을 확인한 뒤 이미지 전용 페이지는 `--ocr-mode on`으로 다시 실행합니다. |
 | 로컬 스킬이 연결되지 않음 | 콘텐츠 요청을 바꾸기 전에 소유 로컬 서비스 또는 CLI(`Voicebox`, `Chrome`, `uvx`, `bunx`)를 확인합니다. |
 | 리서치 결과가 빈약함 | 질의를 넓히고 폴백/소스 상태를 확인하며 불확실성을 보고서에 보존합니다. |
 | 슬라이드 내보내기 실패 | `oma slide validate --workspace <dir> --output json`을 실행하고 기하 또는 글꼴 결과를 수정한 다음 다시 내보냅니다. |

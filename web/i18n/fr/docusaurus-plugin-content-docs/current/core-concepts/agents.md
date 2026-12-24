@@ -614,8 +614,8 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 - sans répertoire de sortie, écrire dans le même répertoire que l’entrée ;
 - kordoc gère la préservation de la structure (titres, tableaux, tableaux imbriqués, notes de bas de page, hyperliens, images) ;
 - les défenses de sécurité (ZIP bomb, XXE, SSRF, XSS) sont fournies par kordoc ; ne pas en ajouter de personnalisées ;
-- pour un HWP chiffré ou verrouillé par DRM, signaler clairement la limitation à l’utilisateur ;
-- post-traiter avec `resources/flatten-tables.ts` pour convertir les blocs HTML `<table>` en pipe tables GFM et retirer les caractères Private Use Area des polices Hancom.
+- pour un HWP protégé par mot de passe, demander le mot de passe ; signaler clairement à l’utilisateur un verrouillage DRM ;
+- écrire les tableaux sous forme de pipe tables GFM avec `--table-format gfm`.
 
 ---
 
@@ -628,12 +628,11 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 **Quand NE PAS l’utiliser :** générer/créer des PDF (utiliser les outils documentaires appropriés), modifier des PDF existants (hors périmètre), simple lecture de fichiers déjà textuels (utiliser directement l’outil Read).
 
 **Règles fondamentales :**
-- utiliser `uvx opendataloader-pdf` pour l’exécution (aucune installation requise) ;
+- utiliser `uvx opendataloader-pdf` pour l’exécution ; il faut `uv` et Java 11 ou plus récent ;
 - le format de sortie par défaut est Markdown ;
 - sans répertoire de sortie, écrire dans le même répertoire que le PDF d’entrée ;
 - préserver la structure du document (titres, tableaux, listes, images) ;
 - pour les PDF scannés, utiliser le mode hybride avec OCR ;
-- toujours exécuter `uvx mdformat` sur la sortie pour normaliser le formatage Markdown ;
 - valider que le Markdown produit est lisible et bien structuré ;
 - signaler à l’utilisateur tout problème de conversion (tableaux manquants, texte corrompu).
 

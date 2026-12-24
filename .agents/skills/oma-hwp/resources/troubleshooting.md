@@ -9,22 +9,20 @@
 - If the file is genuinely a different format (e.g., Word, Excel), it is outside this skill's scope (`SKILL.md`, When NOT to use).
 
 ### 2. Encrypted or password-protected HWP
-- kordoc reports `암호화된 문서` / "encrypted document".
-- General password-locked HWP: the CLI currently has no inline password flag. Ask the user to decrypt the file first (via Hancom Office) and retry.
+- kordoc reports `암호로 보호된 … 문서` (code `ENCRYPTED`).
+- Password-locked document (HWPX, HWP3, HWP5): ask the user for the password, then retry with it in `KORDOC_PASSWORD`. `--password <pw>` also works but shows in the process list.
 - DRM "distribution-only" HWP (배포용): kordoc ports rhwp's AES-128 ECB algorithm and often succeeds. If it still fails, note as best-effort and continue with other files.
+- A distribution-only HWPX and Hancom DRM documents cannot be opened: ask for a normal copy.
 
 ### 3. Empty Markdown output
 Most likely causes:
-- HWP contains only scanned images without a text layer → needs OCR (out of scope).
+- The document holds only scanned images, so the output is empty or only image links → retry with `--ocr-mode on` (built-in Korean OCR; the first use downloads a model of about 18 MB).
 - kordoc bug on a specific document → try `bunx kordoc@latest`; if still empty, report upstream with a sample.
 
 ### 4. Missing or broken tables
-- Simple tables: GFM pipe syntax.
-- Tables with `colspan` / `rowspan`: kordoc emits HTML `<table>`, and the default post-process (`flatten-tables.ts`) converts it to a GFM pipe table with the merged cells flattened. Skip the post-process when the merge structure must survive.
-- Tables without a `<th>` heading row: the post-process keeps them as HTML, because the GFM converter needs a heading row.
-- Nested tables: kordoc emits the nested `<table>` inside its parent cell. The post-processor preserves the complete balanced outer table as HTML rather than flattening it and risking structural loss.
-- If tables are completely absent, confirm the source file actually contains tables (sometimes they are images).
-- `flatten-tables.ts` scans balanced outer `<table>...</table>` blocks. If a block contains a nested table, it is kept as HTML so parent/child structure and closing tags remain intact.
+- `--table-format gfm` writes every table as a GFM pipe table: a row-spanning value repeats on each row, column-spanned cells stay empty, and a nested table follows its parent, linked by a `<!-- <table … /> -->` comment.
+- To keep merged cells, leave the flag out: kordoc writes those tables as HTML `<table>`.
+- If tables are completely absent, confirm the source file actually contains tables (sometimes they are images: `--ocr-mode on`).
 
 ### 5. Hyperlinks look wrong
 kordoc sanitizes links (XSS defense). If a legitimate link is stripped, verify the original URL scheme: only `http://`, `https://`, `mailto:`, and relative paths are preserved by default.
@@ -52,11 +50,10 @@ kordoc sanitizes links (XSS defense). If a legitimate link is stripped, verify t
   hwp:
     version:
       channel: pinned
-      pinned: "4.7.3"
+      pinned: "<version>"   # `npm view kordoc version` prints the current one
   ```
-  Then invoke via `bunx kordoc@4.7.3 ...` in commands. Check the current release with `npm view kordoc version` before pinning — the example above may itself be stale.
+  Then invoke via `bunx kordoc@<version> ...` in commands. Versions older than 4.26.0 lack `--table-format` or `--ocr-mode`.
 
 ## kordoc limitations (upstream-owned)
-- Inline password entry for encrypted HWP: not yet supported.
-- OCR of scanned HWPs: out of kordoc's scope; it does not perform OCR.
+- Hancom DRM documents and distribution-only HWPX cannot be decrypted.
 - Perfect fidelity of complex shapes / drawings: Markdown cannot represent drawing primitives; expect them to be dropped or replaced by placeholder markers.

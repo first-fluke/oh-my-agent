@@ -359,7 +359,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 
 **Trigger-keywords:** Geen (wordt expliciet met een invoerpad aangeroepen).
 
-**Stappen:** Invoer valideren en routeren op categorie (document `.pdf`/`.hwp*`; afbeelding `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> doelindeling oplossen (documentstandaard = Markdown; media = expliciete `--to`) -> converteren (PDF: `uvx opendataloader-pdf`, gescande PDF's gebruiken hybride OCR; HWP: `bunx kordoc@latest`; media: `ffmpeg`) -> documenten normaliseren (PDF: `uvx mdformat`; HWP: `flatten-tables.ts`) -> verifiëren (Markdown lezen / media met `ffprobe`) -> bron→doelindeling en kwaliteits-/codeckeuzes rapporteren.
+**Stappen:** Invoer valideren en routeren op categorie (document `.pdf`/`.hwp*`; afbeelding `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> doelindeling oplossen (documentstandaard = Markdown; media = expliciete `--to`) -> converteren (PDF: `uvx opendataloader-pdf`, gescande PDF's gebruiken hybride OCR; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> verifiëren (Markdown lezen / media met `ffprobe`) -> bron→doelindeling en kwaliteits-/codeckeuzes rapporteren.
 
 **Regels:** Routeer op categorie; draai nooit een documentconverter op media of omgekeerd. De standaardoutput staat in dezelfde map als de invoer. Rapporteer kwaliteits-/codeckeuzes voor media (transcoding is niet lossless). Sla geen stappen over. De responstaal volgt `.agents/oma-config.yaml`.
 

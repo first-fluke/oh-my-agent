@@ -614,8 +614,8 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 - Ohne angegebenes Ausgabeverzeichnis wird in das Eingangsverzeichnis geschrieben
 - kordoc kümmert sich um die Strukturerhaltung (Überschriften, Tabellen, verschachtelte Tabellen, Fußnoten, Hyperlinks, Bilder)
 - Sicherheitsabwehr (ZIP-Bombe, XXE, SSRF, XSS) wird von kordoc bereitgestellt; keine eigenen ergänzen
-- Bei verschlüsseltem oder DRM-gesperrtem HWP die Einschränkung dem Benutzer klar melden
-- Nachbearbeitung mit `resources/flatten-tables.ts`, um HTML-`<table>`-Blöcke in GFM-Pipe-Tabellen zu konvertieren und Hancom-Private-Use-Area-Zeichen zu entfernen
+- Bei passwortgeschütztem HWP nach dem Passwort fragen; eine DRM-Sperre dem Benutzer klar melden
+- Tabellen mit `--table-format gfm` als GFM-Pipe-Tabellen schreiben
 
 ---
 
@@ -628,12 +628,11 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 **Nicht verwenden bei:** Erzeugen/Erstellen von PDFs (geeignete Dokumenten-Tools verwenden), Bearbeiten bestehender PDFs (außerhalb des Umfangs), einfaches Lesen bereits vorhandener Textdateien (Read-Tool direkt verwenden).
 
 **Kernregeln:**
-- Ausführung mit `uvx opendataloader-pdf` (keine Installation erforderlich)
+- Ausführung mit `uvx opendataloader-pdf`; benötigt `uv` und Java 11 oder neuer
 - Standardausgabeformat ist Markdown
 - Ohne angegebenes Ausgabeverzeichnis wird in das Eingangsverzeichnis der PDF geschrieben
 - Dokumentstruktur erhalten (Überschriften, Tabellen, Listen, Bilder)
 - Für gescannte PDFs Hybridmodus mit OCR verwenden
-- Immer `uvx mdformat` auf die Ausgabe anwenden, um die Markdown-Formatierung zu normalisieren
 - Prüfen, dass die Markdown-Ausgabe lesbar und gut strukturiert ist
 - Konvertierungsprobleme (fehlende Tabellen, verstümmelter Text) dem Benutzer melden
 

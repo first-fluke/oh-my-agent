@@ -614,8 +614,8 @@ flowchart TD
 - 출력 디렉토리가 지정되지 않으면 입력과 동일한 디렉토리에 출력
 - kordoc이 구조 보존 처리(헤딩, 표, 중첩 표, 각주, 하이퍼링크, 이미지)
 - 보안 방어(ZIP bomb, XXE, SSRF, XSS)는 kordoc이 제공 (커스텀 방어 추가 금지)
-- 암호화된 또는 DRM 잠금 HWP의 경우 제한 사항을 사용자에게 명확히 보고
-- HTML `<table>` 블록을 GFM 파이프 테이블로 변환하고 Hancom 폰트 Private Use Area 문자를 제거하기 위해 `resources/flatten-tables.ts`로 후처리
+- 암호가 걸린 HWP는 암호를 묻고, DRM 잠금 파일은 사용자에게 명확히 보고
+- `--table-format gfm`으로 표를 GFM 파이프 테이블로 작성
 
 ---
 
@@ -628,12 +628,11 @@ flowchart TD
 **사용하지 말아야 할 때:** PDF 생성/작성(적절한 문서 도구 사용), 기존 PDF 편집(범위 외), 이미 텍스트인 파일의 단순 읽기(Read 도구 직접 사용).
 
 **핵심 규칙:**
-- 실행에 `uvx opendataloader-pdf` 사용 (설치 불필요)
+- 실행에 `uvx opendataloader-pdf` 사용 (`uv`와 Java 11 이상 필요)
 - 기본 출력 형식은 Markdown
 - 출력 디렉토리가 지정되지 않으면 입력 PDF와 동일한 디렉토리에 출력
 - 문서 구조 보존(헤딩, 표, 목록, 이미지)
 - 스캔된 PDF의 경우 OCR을 포함한 하이브리드 모드 사용
-- Markdown 포매팅 정규화를 위해 항상 출력에 `uvx mdformat` 실행
 - 출력 Markdown이 읽을 수 있고 구조적으로 양호한지 검증
 - 변환 문제(누락된 표, 깨진 텍스트)를 사용자에게 보고
 

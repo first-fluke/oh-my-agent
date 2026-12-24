@@ -61,6 +61,7 @@ const TEMPLATE =
 const SKILL = ".agents/skills/oma-coordination/SKILL.md";
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
+const HWP = ".agents/skills/oma-hwp/resources";
 
 let base: string;
 let root: string;
@@ -136,6 +137,27 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [TEMPLATE, TASKS],
     [COORDINATE_PATH, COORDINATE],
+    [
+      `${HWP}/flatten-tables.ts`,
+      "#!/usr/bin/env bun\n/**\n * flatten-tables.ts — post-process kordoc output for cleaner Markdown.\n */\n",
+    ],
+    [
+      `${HWP}/balanced-tables.ts`,
+      "/** Replace balanced outermost table blocks without regex nesting errors. */\n",
+    ],
+    [`${HWP}/package.json`, '{\n  "name": "oma-hwp-postprocess"\n}\n'],
+    [
+      `${HWP}/bun.lock`,
+      '{ "workspaces": { "": { "name": "oma-hwp-postprocess" } } }\n',
+    ],
+    [
+      `${HWP}/turndown-plugin-gfm.d.ts`,
+      'declare module "turndown-plugin-gfm" {}\n',
+    ],
+    [
+      `${HWP}/tsconfig.json`,
+      '{\n  "compilerOptions": {\n    "strict": true,\n    "module": "ESNext",\n    "moduleResolution": "bundler",\n    "types": ["node"],\n    "noEmit": true\n  },\n  "include": ["*.ts", "*.d.ts"]\n}\n',
+    ],
   ])("removes the shipped %s once, also from a CRLF checkout", (path, body) => {
     for (const content of [body, body.replace(/\n/g, "\r\n")]) {
       const file = put(path, content);
@@ -175,6 +197,9 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       ".agents/workflows/pdf.md",
       described("Render invoices to PDF with the billing service"),
     ],
+    [`${HWP}/flatten-tables.ts`, "// Flattens our own report tables.\n"],
+    [`${HWP}/package.json`, '{ "name": "our-hwp-tools" }\n'],
+    [`${HWP}/tsconfig.json`, '{ "compilerOptions": { "strict": false } }\n'],
   ])("keeps a project's own or edited %s", (path, body) => {
     const file = put(path, body);
     expect(migrateRemoveRetiredFiles.up(root)).toEqual([]);
