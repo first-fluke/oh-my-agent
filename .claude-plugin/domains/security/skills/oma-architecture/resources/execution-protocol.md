@@ -23,7 +23,6 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
   - ownership boundaries
   - integration points
   - current pain points
-- If context is vague, start in Diagnostic Mode before deeper analysis
 
 ## Step 3: Decide Consultation Depth
 - **Simple**: no stakeholder consultation, analyze inline
@@ -31,9 +30,10 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 - **Complex**: perform a structured stakeholder sweep, then synthesize
 
 ## Step 4: Run the Selected Method
+When to use which mode: `methodology-selection.md`.
 
 ### Diagnostic Mode
-- Convert vague pain into a concrete architecture problem
+- Convert vague pain into a concrete architecture problem, and say why it is one
 - Route into Recommendation, Design-Twice, ATAM-style, or CBAM-style mode
 
 ### Recommendation Mode

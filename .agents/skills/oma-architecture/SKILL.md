@@ -86,13 +86,6 @@ outputs:
 
 ## Structural Flow
 
-### Transitions
-- If the request is vague, use Diagnostic Mode before recommending.
-- If the decision is material, compare at least two genuinely different options.
-- If risk/quality attributes dominate, use ATAM-style analysis.
-- If prioritizing architecture investments, use CBAM-style cost/benefit framing.
-- If the decision is final, format it as an ADR.
-
 ### Failure and recovery
 - If evidence is insufficient, state assumptions and request or search for missing context.
 - If stakeholder interests conflict, synthesize tradeoffs instead of forcing consensus.
@@ -108,7 +101,7 @@ outputs:
 1. Identify the architecture problem, decision, or pain signal, and clarify scope, quality attributes, constraints, stakeholder context, and the target artifact.
 2. Read prior decisions in `docs/decisions/`; read `.agents/results/architecture/`, `docs/design-docs/`, and `docs/plans/designs/` as legacy fallback until migration.
 3. Use the configured code-intelligence provider for structure, symbols, references, and integration points: discover its file, symbol, reference, and pattern tools, then inspect architecture-relevant modules, ownership, and integration points within the selected scope. If unavailable, use native search only for paths outside this project or ignored paths.
-4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode before writing the artifact. Record the mode with subject `architecture.route-selection` per `../_shared/runtime/route-selection.md` (the lightest sufficient method and why heavier ones were not needed).
+4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode with `resources/methodology-selection.md` before writing the artifact. Record the mode with subject `architecture.route-selection` per `../_shared/runtime/route-selection.md` (the lightest sufficient method and why heavier ones were not needed).
 5. Diagnose, compare options, and analyze tradeoffs and risks in the selected mode, following `resources/execution-protocol.md`.
 6. Check assumptions, validation steps, and fit against constraints with `resources/checklist.md`.
 7. Write the recommendation, ADR, or run report from `resources/output-templates.md` to the location Guardrail 9 assigns. When the decision changes structure, add the diagram per `_shared/conditional/diagram-engine.md`. Report the recommendation with its assumptions, tradeoffs, risks, and validation steps.
@@ -128,14 +121,6 @@ Reads architecture-relevant source files and docs. Writes ADRs and retained reco
 9. Save ADRs and retained recommendations for a selected approach to `docs/decisions/` and update its index. Keep run reviews, diagnoses, CBAM analyses, and unselected drafts in `.agents/results/architecture/`. Promotion into `docs/` leaves a destination link in the source report.
 10. Read prior decisions in `docs/decisions/` before deciding; read legacy locations until migration. When replacing an old decision, mark it superseded rather than contradicting it. Dispatched `result-*.md` reports always go to `.agents/results/`, preserving their task/run/session filenames.
 11. When a durable artifact is finalized in an active OMA workflow, record its actual recommendation, authority status, rationale, revision, and evidence with `architecture.adr-complete` (execution protocol Step 7). A completed proposal does not supply user approval or authorize implementation.
-
-### Method Selection Summary
-- **Diagnostic Mode**: vague pain, unclear architecture symptom
-- **Recommendation Mode**: choose a direction for a concrete architecture decision
-- **Design-Twice Mode**: compare 2+ materially different designs before committing
-- **ATAM-style Mode**: quality-attribute scenarios, tradeoff points, architectural risks
-- **CBAM-style Mode**: cost/benefit prioritization of architecture investments
-- **ADR Mode**: concise final decision record after analysis
 
 ## References
 - Local code tools: `../_shared/core/code-intelligence.md` (code search/navigation)

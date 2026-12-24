@@ -71,13 +71,35 @@ describe("oma-architecture skill", () => {
     );
 
     expect(skillMd).toContain("name: oma-architecture");
-    expect(skillMd).toContain("Design-Twice Mode");
-    expect(skillMd).toContain("ATAM-style Mode");
-    expect(skillMd).toContain("CBAM-style Mode");
+    expect(skillMd).toContain("resources/methodology-selection.md");
+    expect(skillMd).toContain("resources/execution-protocol.md");
 
     expect(methodologyGuide).toContain("## 1. Diagnostic Mode");
     expect(methodologyGuide).toContain("## 2. Recommendation Mode");
     expect(methodologyGuide).toContain("## 6. ADR Mode");
+  });
+
+  it("explains when to use a mode and how to carry it out in one file each", () => {
+    const skillRoot = join(PROJECT_ROOT, ".agents/skills/oma-architecture");
+    const read = (file: string) => readFileSync(join(skillRoot, file), "utf-8");
+    const skillMd = read("SKILL.md");
+    const whenToUse = read("resources/methodology-selection.md");
+    const howTo = read("resources/execution-protocol.md");
+
+    const modes = [
+      "Diagnostic",
+      "Recommendation",
+      "Design-Twice",
+      "ATAM-style",
+      "CBAM-style",
+      "ADR",
+    ];
+    modes.forEach((mode, index) => {
+      expect(whenToUse).toContain(`## ${index + 1}. ${mode} Mode\n\nUse when:`);
+      expect(howTo).toContain(`### ${mode} Mode\n`);
+      expect(skillMd).not.toContain(`${mode} Mode`);
+    });
+    expect(whenToUse).not.toContain("Output:");
   });
 
   it("keeps the architecture procedure off the keyword hook", () => {
