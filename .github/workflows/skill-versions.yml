@@ -1,0 +1,37 @@
+name: Skill versions
+
+# The texts under .agents/ name versions of libraries, tools and actions. Every
+# week this compares them with the newest releases and keeps one open issue
+# about those that are behind.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# Two runs at the same time would open two issues.
+concurrency:
+  group: skill-versions
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Compare with the newest releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: bun
+
+      - name: Compare and keep the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/check-skill-versions.ts --issue
