@@ -47,7 +47,7 @@ const EXPECTED: Record<string, unknown> = {
   },
   "home/.claude/settings.json": { feedbackDrafts: "off" },
   ".codex/config.toml": {
-    features: { goals: true },
+    features: { goals: true, omit_skill_descriptions: false },
     analytics: { enabled: false },
     feedback: { enabled: false },
     check_for_update_on_startup: false,
@@ -218,7 +218,14 @@ describe("syncHostSettings", () => {
     [
       "codex",
       ".codex/config.toml",
-      { features: { goals: false, mine: true }, agents: { max_threads: 4 } },
+      {
+        features: {
+          goals: false,
+          mine: true,
+          omit_skill_descriptions: true,
+        },
+        agents: { max_threads: 4 },
+      },
     ],
     [
       "qwen",
@@ -251,7 +258,7 @@ describe("syncHostSettings", () => {
     write(
       path,
       path.endsWith(".toml")
-        ? "[features]\ngoals = false\nmine = true\n[agents]\nmax_threads = 4\n"
+        ? "[features]\ngoals = false\nmine = true\nomit_skill_descriptions = true\n[agents]\nmax_threads = 4\n"
         : own,
     );
     sync([vendor]);
@@ -259,6 +266,24 @@ describe("syncHostSettings", () => {
     expect(read(path)).not.toHaveProperty(
       "agents.max_concurrent_threads_per_session",
     );
+  });
+
+  it("leaves skill descriptions to the choice in the user's Codex config", () => {
+    const own = "[features]\nomit_skill_descriptions = true\n";
+    write("home/.codex/config.toml", own);
+    sync(["codex"]);
+    // A project file would win over the user's.
+    expect(read(".codex/config.toml").features).toEqual({ goals: true });
+    expect(text("home/.codex/config.toml")).toBe(own);
+  });
+
+  it("writes Codex's skill setting under CODEX_HOME in a global install", () => {
+    vi.stubEnv("CODEX_HOME", join(root, "codex-home"));
+    mkdirSync(join(root, "codex-home"));
+    sync(["codex"], { global: true });
+    expect(read("codex-home/config.toml").features).toEqual({
+      omit_skill_descriptions: false,
+    });
   });
 
   it("turns off the hosts' own commit trailers, whatever they were", () => {
@@ -305,7 +330,10 @@ describe("syncHostSettings", () => {
     expect(claude).toMatchObject({ cleanupPeriodDays: 365 });
     expect(claude).not.toHaveProperty("env.DISABLE_PROMPT_CACHING");
     expect(claude).not.toHaveProperty("env.cleanupPeriodDays");
-    expect(read(".codex/config.toml").features).toEqual({ goals: true });
+    expect(read(".codex/config.toml").features).toEqual({
+      goals: true,
+      omit_skill_descriptions: false,
+    });
     const qwen = read(".qwen/settings.json");
     expect(Object.keys(qwen)).not.toContain("contentGenerator");
     expect(Object.keys(qwen)).not.toContain("hooksConfig");

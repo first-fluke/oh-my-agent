@@ -157,6 +157,32 @@ function claudeEdits(root: string, telemetry: boolean): Edit[] {
   ];
 }
 
+// --- Codex -------------------------------------------------------------------
+
+/** A file that cannot be read counts as set: the user may have chosen there. */
+function tomlSets(path: string, keys: string[]): boolean {
+  try {
+    const doc = browserMcpDocument({ path, keys: [], format: "toml" });
+    return isBoolean(doc.get(keys));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Codex 0.176.0 and later lists its skills by name alone unless this is off.
+ * A project file wins over the user's, so a choice in `userConfig` keeps the
+ * key out of the project.
+ */
+function codexSkillDescriptions(userConfig: string | undefined): Edit {
+  const key = ["features", "omit_skill_descriptions"];
+  const turnOff = fill(key, false, { isSet: isBoolean });
+  return (doc, warn) => {
+    if (userConfig !== undefined && tomlSets(userConfig, key)) return;
+    turnOff(doc, warn);
+  };
+}
+
 // --- Qwen Code ---------------------------------------------------------------
 
 /**
@@ -280,6 +306,7 @@ function hostSettings(
     dir("CLAUDE_CONFIG_DIR", ".claude"),
   );
   const codex = scoped(".codex/config.toml", dir("CODEX_HOME", ".codex"));
+  const codexUser = join(dir("CODEX_HOME", ".codex"), "config.toml");
   const kiroGlobal = kiroHome(process.env, home);
   const grok = join(dir("GROK_HOME", ".grok"), "config.toml");
   const kimi = dir("KIMI_CODE_HOME", ".kimi-code");
@@ -374,6 +401,7 @@ function hostSettings(
         fill(["agents", "max_concurrent_threads_per_session"], 16, {
           aliases: [["agents", "max_threads"]],
         }),
+        codexSkillDescriptions(global ? undefined : codexUser),
       ],
     },
     {
