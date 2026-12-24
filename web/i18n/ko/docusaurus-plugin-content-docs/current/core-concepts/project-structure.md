@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ your-project/
 
 **`_shared/`**: 모든 에이전트가 사용하는 리소스입니다.
 - `core/`: 실행 정책, 코드 인텔리전스 규칙, 라우팅, 컨텍스트 로딩, 프롬프트 구조, 명확화 프로토콜, 컨텍스트 예산, 난이도 평가, 품질 원칙, 테스트 접근법, 벤더 감지, 공통 체크리스트, API 컨트랙트 템플릿
-- `runtime/`: 메모리 프로토콜, 이벤트 사양, 결과 계약, 벤더별 실행 프로토콜
+- `runtime/`: 메모리 프로토콜, 이벤트 사양, 결과 계약
 - `conditional/`: 실험과 교훈, 다이어그램 엔진 (트리거 시에만 로드됨)
 
 **`oma-{skill}/`**: 스킬별 디렉토리. 각각 다음을 포함합니다.

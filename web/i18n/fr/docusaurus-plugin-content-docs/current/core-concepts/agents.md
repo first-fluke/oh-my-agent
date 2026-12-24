@@ -894,7 +894,7 @@ Les demandes portant sur un fichier existant sont dirigées vers le traitement l
 
 ## Autorisation et clarification {#charter-preflight-charter_check}
 
-Les agents n’affichent pas de bloc preflight fixe. Chaque définition de `.agents/agents/` renvoie à `.agents/skills/_shared/core/execution-policy.md`, que `oma agent spawn` injecte dans le prompt de chaque sous-agent avec `.agents/skills/_shared/runtime/result-contract.md`.
+Les agents n’affichent pas de bloc preflight fixe. Chaque fichier d’agent qu’OMA écrit dans un projet nomme `.agents/skills/_shared/core/execution-policy.md` et `.agents/skills/_shared/runtime/result-contract.md`, et `oma agent spawn` injecte les deux dans le prompt de chaque sous-agent.
 
 | Situation | Ce que fait l’agent |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ Les limites se trouvent dans `.agents/skills/_shared/core/dispatch.md`. Une tâc
 
 ## Définitions d’agents {#agent-definitions}
 
-`.agents/agents/` contient les définitions de sous-agents suivies dans le dépôt et faisant foi, une par rôle du tableau [Rôles de dispatch](#dispatch-roles). Chaque fichier définit l’identité de l’agent et ses `skills:`, une section de protocole d’exécution qui renvoie à la politique d’exécution partagée et au contrat de résultat, ainsi que des règles de domaine ; certains ajoutent un résumé d’architecture ou de processus. Ils sont utilisés pour lancer des sous-agents via l’outil Task/Agent (Claude Code) ou le CLI, et OMA les projette vers les [fichiers d’agents natifs](#native-agent-files) de chaque runtime.
+`.agents/agents/` contient les définitions de sous-agents suivies dans le dépôt et faisant foi, une par rôle du tableau [Rôles de dispatch](#dispatch-roles). Chaque fichier définit l’identité de l’agent et ses `skills:`, le contenu de son rapport, ainsi que des règles de domaine ; certains ajoutent un résumé d’architecture ou de processus. OMA termine chaque fichier qu’il écrit dans un projet à partir d’elles par la ligne qui nomme la politique d’exécution partagée et le contrat de résultat. Ils sont utilisés pour lancer des sous-agents via l’outil Task/Agent (Claude Code) ou le CLI, et OMA les projette vers les [fichiers d’agents natifs](#native-agent-files) de chaque runtime.
 
 ---
 

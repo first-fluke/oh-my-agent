@@ -66,7 +66,7 @@ CLI ディスパッチはサブエージェントのプロンプトを自分で�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ flowchart TD
 | **`result-contract.md`** | エージェント結果の実行 ID、申告パス、完了コントラクト。すべての `oma agent spawn` プロンプトに注入されます。ネイティブエージェントは `oma agent begin`、`oma agent verify`、`oma agent finish` でこれに従います。 |
 | **`memory-protocol.md`** | 実行の記録。どのファイルがあり、誰が、いつ書くかを定めます。メモリツール（read / write / edit）は設定できます。 |
 | **`event-spec.md`** | ワークフローの決定を `oma state emit` で記録する方法と、その検証方法。 |
-| **`execution-protocols/claude.md`** | Claude Code 固有の実行パターン。ベンダーが claude のとき、`oma agent spawn` が注入します。 |
-| **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）の実行パターン。 |
-| **`execution-protocols/codex.md`** | Codex CLI 固有の実行パターン。 |
-| **`execution-protocols/commandcode.md`** | CommandCode の実行パターン。 |
-| **`execution-protocols/grok.md`** | Grok の実行パターン。 |
-| **`execution-protocols/kimi.md`** | Kimi Code の実行パターン。 |
-| **`execution-protocols/kiro.md`** | Kiro の実行パターン。 |
-| **`execution-protocols/opencode.md`** | OpenCode 拡張の実行パターン。 |
-| **`execution-protocols/pi.md`** | pi 拡張の実行パターン。 |
-| **`execution-protocols/qwen.md`** | Qwen CLI 固有の実行パターン。 |
 
-ベンダー固有の実行プロトコルは、CLI 起動のエージェントなら `oma agent spawn` が自動で注入します。ネイティブサブエージェントは、選択したベンダーの統合規則を使います。
+特定のベンダーだけに必要な内容（質問ツールやファイルツールの使い方など）は OMA に組み込まれています。`oma agent spawn` がプロンプトに追加し、OMA がそのベンダー向けに生成するエージェントファイルも末尾にこの内容を持ちます。
 
 ### 条件付きリソース（`.agents/skills/_shared/conditional/`）
 
@@ -344,7 +334,7 @@ context コマンドは、実際に注入されるタスクコンテキストを
 
 オーケストレーターがサブエージェントのプロンプト（`oma-orchestration/resources/subagent-prompt-template.md`）を書くときは、タスクのデータだけを渡します。エージェントのロール、タスク ID、ワークスペース、許可されたパス、タスクの説明、受入基準、ロード条件付きのタスクリファレンス、重要な制約です。
 
-- CLI ディスパッチでは、`oma agent spawn` が `execution-policy.md`、`result-contract.md`、ベンダーの実行プロトコル、担当の SKILL.md をすでに注入しているため、プロンプトでは繰り返しません。
+- CLI ディスパッチでは、`oma agent spawn` が `execution-policy.md`、`result-contract.md`、担当の SKILL.md をすでに注入しているため、プロンプトでは繰り返しません。
 - ネイティブディスパッチでは、ランタイムが提供していない場合に、それらのファイルと担当スキルのパスを渡します。
 - error-playbook のセクションは失敗を実際に確認した後にだけ追加し、`runtime/memory-protocol.md` はエージェントが永続的なタスク状態を調整または再開する場合にだけ追加します。
 

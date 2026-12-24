@@ -4,7 +4,6 @@
   "destDir": ".opencode/agents",
   "modelDefault": "inherit",
   "toolsDefault": [],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/opencode.md",
   "agents": {
     "backend-engineer": {},
     "frontend-engineer": {},

@@ -66,7 +66,7 @@ Dispatch przez CLI sam składa prompt subagenta, więc subagent zaczyna pracę z
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`result-contract.md`** | Tożsamość uruchomienia, ścieżka zgłoszenia i kontrakt ukończenia dla wyników agentów. Wstrzykiwany do każdego promptu `oma agent spawn`; natywni agenci stosują go przez `oma agent begin`, `oma agent verify` i `oma agent finish`. |
 | **`memory-protocol.md`** | Notatki z uruchomienia: jakie są pliki, kto je zapisuje i kiedy. Narzędzia pamięci (read/write/edit) są konfigurowalne. |
 | **`event-spec.md`** | Jak zapisać decyzję workflowu przez `oma state emit` i jak jest ona weryfikowana. |
-| **`execution-protocols/claude.md`** | Wzorce wykonywania właściwe dla Claude Code. Wstrzykiwane przez `oma agent spawn`, gdy dostawcą jest claude. |
-| **`execution-protocols/antigravity.md`** | Wzorce wykonywania CLI Antigravity (`agy`). |
-| **`execution-protocols/codex.md`** | Wzorce wykonywania właściwe dla Codex CLI. |
-| **`execution-protocols/commandcode.md`** | Wzorce wykonywania CommandCode. |
-| **`execution-protocols/grok.md`** | Wzorce wykonywania Grok. |
-| **`execution-protocols/kimi.md`** | Wzorce wykonywania Kimi Code. |
-| **`execution-protocols/kiro.md`** | Wzorce wykonywania Kiro. |
-| **`execution-protocols/opencode.md`** | Wzorce wykonywania rozszerzeń OpenCode. |
-| **`execution-protocols/pi.md`** | Wzorce wykonywania rozszerzeń pi. |
-| **`execution-protocols/qwen.md`** | Wzorce wykonywania właściwe dla Qwen CLI. |
 
-Protokoły wykonywania właściwe dla dostawcy są automatycznie wstrzykiwane agentom uruchamianym przez CLI przez `oma agent spawn`. Natywni subagenci korzystają z reguł integracji wybranego dostawcy.
+To, czego potrzebuje tylko jeden dostawca, na przykład sposób użycia jego narzędzia do pytań lub narzędzi plikowych, jest częścią OMA: `oma agent spawn` dołącza to do promptu, a pliki agentów, które OMA zapisuje dla tego dostawcy, kończą się tym tekstem.
 
 ### Zasoby warunkowe (`.agents/skills/_shared/conditional/`) {#conditional-resources-agentsskills_sharedconditional}
 
@@ -344,7 +334,7 @@ Referencja stosu ma charakter uzupełniający: pierwszeństwo mają manifesty pr
 
 Gdy orkiestrator pisze prompt subagenta (`oma-orchestration/resources/subagent-prompt-template.md`), dostarcza wyłącznie dane zadania: rolę agenta, ID zadania, przestrzeń roboczą, dozwolone ścieżki, opis zadania, kryteria akceptacji, referencje zadania z warunkami ich ładowania oraz istotne ograniczenia.
 
-- Przy dispatchu przez CLI `oma agent spawn` już wstrzykuje `execution-policy.md`, `result-contract.md`, protokół wykonywania dostawcy i właścicielski SKILL.md, więc prompt ich nie powtarza.
+- Przy dispatchu przez CLI `oma agent spawn` już wstrzykuje `execution-policy.md`, `result-contract.md` i właścicielski SKILL.md, więc prompt ich nie powtarza.
 - Przy natywnym dispatchu przekaż ścieżki tych plików i właścicielskiej umiejętności, jeśli runtime ich nie dostarczył.
 - Sekcję error-playbook dodawaj dopiero po zaobserwowanym niepowodzeniu, a `runtime/memory-protocol.md` tylko wtedy, gdy agent koordynuje lub wznawia trwały stan zadania.
 

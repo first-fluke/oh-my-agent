@@ -66,7 +66,7 @@ CLI dispatch assembles the subagent prompt itself, so the subagent starts with t
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | **`result-contract.md`** | Run identity, claim path, and completion contract for agent results. Injected into every `oma agent spawn` prompt; native agents follow it with `oma agent begin`, `oma agent verify`, and `oma agent finish`. |
 | **`memory-protocol.md`** | The notes of a run: which files there are, who writes them, and when. The memory tools (read/write/edit) are configurable. |
 | **`event-spec.md`** | How to record a workflow decision with `oma state emit`, and how it is verified. |
-| **`execution-protocols/claude.md`** | Claude Code-specific execution patterns. Injected by `oma agent spawn` when vendor is claude. |
-| **`execution-protocols/antigravity.md`** | Antigravity CLI (`agy`) execution patterns. |
-| **`execution-protocols/codex.md`** | Codex CLI-specific execution patterns. |
-| **`execution-protocols/commandcode.md`** | CommandCode execution patterns. |
-| **`execution-protocols/grok.md`** | Grok execution patterns. |
-| **`execution-protocols/kimi.md`** | Kimi Code execution patterns. |
-| **`execution-protocols/kiro.md`** | Kiro execution patterns. |
-| **`execution-protocols/opencode.md`** | OpenCode extension execution patterns. |
-| **`execution-protocols/pi.md`** | pi extension execution patterns. |
-| **`execution-protocols/qwen.md`** | Qwen CLI-specific execution patterns. |
 
-Vendor-specific execution protocols are injected automatically for CLI-spawned agents by `oma agent spawn`. Native subagents use the selected vendor's integration rules.
+What only one vendor needs, such as how its question tool or its file tools are used, is part of OMA: `oma agent spawn` appends it to the prompt, and the agent files that OMA writes for that vendor end with it.
 
 ### Conditional resources (`.agents/skills/_shared/conditional/`)
 
@@ -344,7 +334,7 @@ The stack reference is supplementary: project manifests and existing code come f
 
 When the orchestrator writes a subagent prompt (`oma-orchestration/resources/subagent-prompt-template.md`), it supplies only task data: agent role, task ID, workspace, allowed paths, task description, acceptance criteria, task references with their load conditions, and material constraints.
 
-- For CLI dispatch, `oma agent spawn` already injects `execution-policy.md`, `result-contract.md`, the vendor execution protocol, and the owning SKILL.md, so the prompt does not repeat them.
+- For CLI dispatch, `oma agent spawn` already injects `execution-policy.md`, `result-contract.md`, and the owning SKILL.md, so the prompt does not repeat them.
 - For native dispatch, pass the paths of those files and of the owning skill if the runtime has not supplied them.
 - Add an error-playbook section only after an observed failure, and `runtime/memory-protocol.md` only when the agent coordinates or resumes durable task state.
 

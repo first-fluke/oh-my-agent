@@ -13,7 +13,6 @@
     "web_search",
     "web_fetch"
   ],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/grok.md",
   "agents": {
     "qa-reviewer": {
       "tools": [

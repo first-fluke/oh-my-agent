@@ -584,7 +584,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Thứ tự phân giải vendor:** flag `--vendor` > override `agents:` trong `oma-config.yaml` > mặc định agent của `model_preset` đang hoạt động.
 
-**Phân giải prompt:** Nếu đối số prompt là đường dẫn tới một file tồn tại, nội dung file được dùng làm prompt. Nếu không, đối số được dùng làm văn bản inline. Các execution protocol riêng của từng vendor được tự động nối thêm vào.
+**Phân giải prompt:** Nếu đối số prompt là đường dẫn tới một file tồn tại, nội dung file được dùng làm prompt. Nếu không, đối số được dùng làm văn bản inline. Execution policy, result contract và phần chỉ vendor đó cần được tự động nối thêm vào.
 
 **Mã thoát:**
 

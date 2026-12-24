@@ -345,7 +345,7 @@ Além da divulgação progressiva, o oh-my-agent otimiza tokens por meio de:
 
 Quando você executa `oma agent spawn`, a CLI:
 1. Resolve o vendor do papel a partir das opções explícitas, substituições de agente, preset de modelo e fallback configurado
-2. Injeta o protocolo de execução específico do vendor de `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
+2. Acrescenta a política de execução, o contrato de resultado e o que só esse vendor precisa
 3. Compõe o prompt do agente usando as regras centrais do SKILL.md, o protocolo de execução e os recursos relevantes à tarefa
 4. Inicia o agente como um processo CLI independente
 5. A execução registra um recibo estruturado em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e injeta um caminho de claim

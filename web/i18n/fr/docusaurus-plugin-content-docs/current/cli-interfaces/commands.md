@@ -562,7 +562,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Ordre de résolution du fournisseur :** option `--vendor` > surcharge `agents:` dans `oma-config.yaml` > valeurs par défaut des agents du `model_preset` actif.
 
-**Résolution du prompt :** si l’argument du prompt est le chemin d’un fichier existant, son contenu est utilisé ; sinon l’argument est traité comme texte inline. Les protocoles d’exécution propres au fournisseur sont ajoutés automatiquement.
+**Résolution du prompt :** si l’argument du prompt est le chemin d’un fichier existant, son contenu est utilisé ; sinon l’argument est traité comme texte inline. La politique d’exécution, le contrat de résultat et ce dont seul ce fournisseur a besoin sont ajoutés automatiquement.
 
 **Codes de sortie :**
 

@@ -100,7 +100,7 @@ Details zur Konfiguration finden Sie unter [Modelle pro Agent](./per-agent-model
 
 **Standardordner:** Ohne `-w` startet der Agent im ersten seiner üblichen Ordner, der vorhanden ist, zum Beispiel `apps/web` oder `frontend` für den Frontend-Agenten. Für jeden anderen Ordner gib `-w` an.
 
-**Prompt-Auflösung:** Das `<prompt>`-Argument kann entweder Inline-Text oder ein Dateipfad sein. Wird der Pfad als vorhandene Datei aufgelöst, wird deren Inhalt als Prompt verwendet. Die CLI injiziert zudem vendor-spezifische Ausführungsprotokolle aus `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Prompt-Auflösung:** Das `<prompt>`-Argument kann entweder Inline-Text oder ein Dateipfad sein. Wird der Pfad als vorhandene Datei aufgelöst, wird deren Inhalt als Prompt verwendet. Ausführungsrichtlinie, Ergebnisvertrag und das, was nur dieser Vendor braucht, werden automatisch angehängt.
 
 ### Schritt 4: /review — QA-Verifikation
 

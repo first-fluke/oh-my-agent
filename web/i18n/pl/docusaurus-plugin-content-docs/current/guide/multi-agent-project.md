@@ -100,7 +100,7 @@ Szczegóły konfiguracji znajdziesz w [Modelach per agent](./per-agent-models.md
 
 **Folder domyślny:** bez `-w` agent zaczyna w pierwszym istniejącym ze swoich typowych folderów, np. `apps/web` lub `frontend` w przypadku agenta frontend. Każdy inny folder podaj przez `-w`.
 
-**Rozstrzyganie promptu:** argument `<prompt>` może być tekstem inline albo ścieżką do pliku. Jeśli ścieżka wskazuje istniejący plik, jego zawartość jest odczytywana i używana jako prompt. CLI wstrzykuje również protokoły wykonania zależne od dostawcy z `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Rozstrzyganie promptu:** argument `<prompt>` może być tekstem inline albo ścieżką do pliku. Jeśli ścieżka wskazuje istniejący plik, jego zawartość jest odczytywana i używana jako prompt. Polityka wykonywania, kontrakt wyniku i to, czego potrzebuje tylko ten dostawca, są dołączane automatycznie.
 
 ### Krok 4: /review — weryfikacja QA
 

@@ -148,7 +148,6 @@ describe("Copilot native projection", () => {
           destDir: ".github/agents",
           modelDefault: "inherit",
           toolsDefault: [],
-          protocolPath: ".agents/protocol.md",
           agents: {
             "backend-engineer": {
               tools,

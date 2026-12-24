@@ -345,7 +345,7 @@ Zusätzlich zur progressiven Offenlegung spart oh-my-agent Tokens durch:
 
 Bei `oma agent spawn` führt die CLI aus:
 1. Vendor der Rolle aus expliziten Optionen, Agenten-Overrides, Modell-Preset und konfiguriertem Fallback auflösen
-2. Vendor-spezifisches Ausführungsprotokoll aus `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` injizieren
+2. Ausführungsrichtlinie, Ergebnisvertrag und das, was nur dieser Vendor braucht, anhängen
 3. Agenten-Prompt aus SKILL.md-Kernregeln, Ausführungsprotokoll und aufgabenrelevanten Ressourcen zusammensetzen
 4. Agenten als unabhängigen CLI-Prozess starten
 5. Einen strukturierten Ausführungsbeleg (Receipt) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` aufzeichnen und einen Pfad zur Ergebnisdeklaration (Claim) injizieren

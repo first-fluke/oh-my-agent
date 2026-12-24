@@ -345,7 +345,7 @@ Ngoài progressive disclosure, oh-my-agent tối ưu token bằng:
 
 Khi chạy `oma agent spawn`, CLI:
 1. Resolve vendor của role từ option tường minh, override agent, model preset và fallback đã cấu hình
-2. Inject execution protocol theo vendor từ `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
+2. Nối thêm execution policy, result contract và phần chỉ vendor đó cần
 3. Soạn prompt agent bằng quy tắc cốt lõi SKILL.md, execution protocol và resource liên quan task
 4. Spawn agent như process CLI độc lập
 5. Run ghi receipt có cấu trúc tại `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và inject đường dẫn claim

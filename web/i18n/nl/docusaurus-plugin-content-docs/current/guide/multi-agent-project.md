@@ -100,7 +100,7 @@ Zie [Modellen per agent](./per-agent-models.md) voor configuratiedetails.
 
 **Standaardmap:** zonder `-w` start de agent in de eerste van zijn gebruikelijke mappen die bestaat, zoals `apps/web` of `frontend` voor de frontend-agent. Geef `-w` op voor elke andere map.
 
-**Promptresolutie:** Het argument `<prompt>` kan inline tekst of een bestandspad zijn. Als het pad naar een bestaand bestand verwijst, worden de inhoud ervan als prompt gebruikt. De CLI injecteert ook vendorspecifieke uitvoeringsprotocollen uit `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Promptresolutie:** Het argument `<prompt>` kan inline tekst of een bestandspad zijn. Als het pad naar een bestaand bestand verwijst, worden de inhoud ervan als prompt gebruikt. Het uitvoeringsbeleid, het resultaatcontract en wat alleen die vendor nodig heeft worden automatisch toegevoegd.
 
 ### Stap 4: /review voor QA-verificatie
 

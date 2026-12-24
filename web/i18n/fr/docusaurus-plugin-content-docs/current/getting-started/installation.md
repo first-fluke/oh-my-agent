@@ -147,7 +147,7 @@ Les entrées de domaine contiennent les compétences frontend, sécurité ou rec
 
 Les jobs CI épinglés des hôtes enregistrent le marketplace local sur des runners neufs, installent les entrées de domaine et inspectent l'inventaire résultant. Ces vérifications s'exécutent sans appels de modèle. Les identifiants d'exécution, les fournisseurs externes et la réussite d'une première tâche nécessitent toujours leur propre vérification. Les contrôles de release exigent aussi que les deux manifestes de chaque racine de domaine correspondent à la version de la CLI et disposent d'un outil de mise à jour Release Please.
 
-Les ressources partagées (`_shared/`) sont toujours installées, quel que soit le preset. Elles comprennent le routage central, le chargement du contexte, la structure des prompts, la détection des fournisseurs, les protocoles d'exécution et le protocole de mémoire.
+Les ressources partagées (`_shared/`) sont toujours installées, quel que soit le preset. Elles comprennent le routage central, le chargement du contexte, la structure des prompts, la détection des fournisseurs, le contrat de résultat et le protocole de mémoire.
 
 ### Fichiers créés {#what-gets-created}
 
@@ -160,7 +160,7 @@ Après l'installation, votre projet contient :
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

@@ -100,7 +100,7 @@ Consulte [Modelos por agente](./per-agent-models.md) para detalhes de configura�
 
 **Pasta padrão:** sem `-w`, o agente começa na primeira de suas pastas usuais que existir, como `apps/web` ou `frontend` para o agente de frontend. Use `-w` para qualquer outra pasta.
 
-**Resolução do prompt:** o argumento `<prompt>` pode ser texto inline ou caminho de arquivo. Se o caminho resolver para um arquivo existente, seu conteúdo será lido e usado como prompt. A CLI também injeta protocolos de execução específicos do vendor de `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Resolução do prompt:** o argumento `<prompt>` pode ser texto inline ou caminho de arquivo. Se o caminho resolver para um arquivo existente, seu conteúdo será lido e usado como prompt. A política de execução, o contrato de resultado e o que só esse vendor precisa são adicionados automaticamente.
 
 ### Etapa 4: /review para verificação QA
 

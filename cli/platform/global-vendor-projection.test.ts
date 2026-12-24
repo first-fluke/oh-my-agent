@@ -161,7 +161,6 @@ describe("global definitions and native vendor projections", () => {
       destDir: ".codex/agents",
       modelDefault: "gpt-6",
       toolsDefault: [],
-      protocolPath: ".agents/skills/_shared/protocol.md",
       agents: {},
     };
     const definitions = join(oma, ".agents");

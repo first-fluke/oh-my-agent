@@ -283,8 +283,6 @@ describe("installVendorAdaptations", () => {
             modelDefault: "sonnet",
             maxTurnsDefault: 20,
             toolsDefault: "Read, Write",
-            protocolPath:
-              ".agents/skills/_shared/runtime/execution-protocols/claude.md",
             agents: {
               "architecture-reviewer": { maxTurns: 15 },
               "tf-infra-engineer": {},
@@ -298,8 +296,6 @@ describe("installVendorAdaptations", () => {
             modelDefault: "gpt-5.6-terra",
             effortDefault: "high",
             toolsDefault: [],
-            protocolPath:
-              ".agents/skills/_shared/runtime/execution-protocols/codex.md",
             agents: {
               "architecture-reviewer": {
                 effort: "high",
@@ -320,7 +316,7 @@ describe("installVendorAdaptations", () => {
             "  - oma-architecture",
             "---",
             "",
-            "Follow the vendor-specific execution protocol:",
+            "You review designs.",
           ].join("\n");
         }
         if (n(path).endsWith("tf-infra-engineer.md")) {
@@ -332,7 +328,7 @@ describe("installVendorAdaptations", () => {
             "  - oma-tf-infra",
             "---",
             "",
-            "Follow the vendor-specific execution protocol:",
+            "You review designs.",
           ].join("\n");
         }
         return "";
@@ -346,7 +342,7 @@ describe("installVendorAdaptations", () => {
         join(mockTargetDir, ".claude", "agents", "architecture-reviewer.md"),
       ),
     ).toContainEqual([
-      expect.stringContaining("execution-protocols/claude.md"),
+      expect.stringContaining("runtime/result-contract.md"),
       expect.objectContaining({ encoding: "utf-8" }),
     ]);
     // The variant asks for a sandbox; Codex ignores that key in an agent file.
@@ -371,7 +367,7 @@ describe("installVendorAdaptations", () => {
         join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
       ),
     ).toContainEqual([
-      expect.stringContaining("execution-protocols/codex.md"),
+      expect.stringContaining("## User questions"),
       expect.objectContaining({ encoding: "utf-8" }),
     ]);
     expect(

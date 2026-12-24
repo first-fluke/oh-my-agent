@@ -4,7 +4,6 @@
   "destDir": ".cursor/agents",
   "modelDefault": "inherit",
   "toolsDefault": [],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/cursor.md",
   "agents": {
     "backend-engineer": {
       "extra": {

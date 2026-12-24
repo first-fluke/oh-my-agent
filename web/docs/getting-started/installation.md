@@ -208,7 +208,7 @@ task still need their own verification. Release checks also require both
 manifests in every domain root to match the CLI version and have a Release Please
 version updater.
 
-The shared resources (`_shared/`) are always installed regardless of preset. This includes core routing, context loading, prompt structure, vendor detection, execution protocols, and memory protocol.
+The shared resources (`_shared/`) are always installed regardless of preset. This includes core routing, context loading, prompt structure, vendor detection, the result contract, and memory protocol.
 
 ### What gets created
 
@@ -221,7 +221,7 @@ After installation, your project will contain:
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

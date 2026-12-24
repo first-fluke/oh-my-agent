@@ -18,6 +18,6 @@ Check prior messages, project configuration, and existing behavior before asking
 - Continue independent, authorized work while an answer is pending. Pause only the work that depends on required information or approval.
 - Silence, elapsed time, and a preselected option are not approval. Keep required questions pending until the user explicitly answers; do not repeat an unanswered question through multiple channels.
 - For an optional preference, allow a reasonable opportunity to answer, then state an assumption and proceed if necessary. An optional question must not become an approval gate.
-- Vendor execution protocols map this policy to tools exposed in the current session; do not assume every vendor provides the same tool name.
+- Use the question tool that the current session exposes; do not assume every vendor provides the same tool name.
 
 Subagents report the exact missing fact and any independent work completed in a structured `blocked` or `partial` result. The coordinator answers from existing context where possible and asks the user only when necessary.

@@ -42,14 +42,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -266,7 +259,7 @@ C'est ici que se trouve l'expertise des compétences. Il contient les répertoir
 
 **`_shared/`** : ressources utilisées par tous les agents :
 - `core/` : politique d'exécution, règles d'intelligence du code, routage, chargement du contexte, structure des prompts, protocole de clarification, budget de contexte, évaluation de difficulté, principes de qualité, approche de test, détection des fournisseurs, checklist commune et modèles de contrats d'API
-- `runtime/` : protocole de mémoire, spécification d'événements, contrat de résultat et protocoles d'exécution propres aux fournisseurs
+- `runtime/` : protocole de mémoire, spécification d'événements et contrat de résultat
 - `conditional/` : expériences et leçons apprises et moteur de diagrammes (chargés uniquement lorsqu'ils sont déclenchés)
 
 **`oma-{skill}/`** : répertoires propres aux compétences. Chacun contient :

@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ Hier staat de skillkennis. Hier staan de skilldirectories plus gedeelde `_shared
 
 **`_shared/`**: resources die alle agenten gebruiken:
 - `core/`: uitvoeringsbeleid, regels voor code-intelligence, routering, context loading, promptstructuur, clarification protocol, contextbudget, moeilijkheidsinschatting, kwaliteitsprincipes, testaanpak, vendordetectie, algemene checklist en API-contracttemplates
-- `runtime/`: memoryprotocol, event-specificatie, result contract en vendorspecifieke uitvoeringsprotocollen
+- `runtime/`: memoryprotocol, event-specificatie en result contract
 - `conditional/`: experimenten en lessen en diagram-engine (alleen geladen wanneer geactiveerd)
 
 **`oma-{skill}/`**: elke directory per skill bevat:

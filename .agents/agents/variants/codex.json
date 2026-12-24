@@ -5,7 +5,6 @@
   "modelDefault": "inherit",
   "effortDefault": "high",
   "toolsDefault": [],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/codex.md",
   "agents": {
     "backend-engineer": {},
     "frontend-engineer": {},

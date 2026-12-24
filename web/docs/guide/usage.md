@@ -346,7 +346,7 @@ Beyond progressive disclosure, oh-my-agent optimizes tokens through:
 
 When you run `oma agent spawn`, the CLI:
 1. Resolves the role's vendor from explicit options, agent overrides, the model preset, and the configured fallback
-2. Injects the vendor-specific execution protocol from `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
+2. Appends the execution policy, the result contract, and what only that vendor needs
 3. Composes the agent prompt using the SKILL.md core rules, execution protocol, and task-relevant resources
 4. Spawns the agent as an independent CLI process
 5. The run records a structured receipt under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and injects a claim path

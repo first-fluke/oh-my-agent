@@ -894,7 +894,7 @@ Verzoeken voor bestaande bestanden worden naar lokale verwerking gedispatcht vó
 
 ## Autorisatie en verduidelijking {#charter-preflight-charter_check}
 
-Agenten drukken geen vast preflightblok af. Elke definitie in `.agents/agents/` verwijst naar `.agents/skills/_shared/core/execution-policy.md`, dat `oma agent spawn` samen met `.agents/skills/_shared/runtime/result-contract.md` in elke subagentprompt injecteert.
+Agenten drukken geen vast preflightblok af. Elk agentbestand dat OMA in een project schrijft noemt `.agents/skills/_shared/core/execution-policy.md` en `.agents/skills/_shared/runtime/result-contract.md`, en `oma agent spawn` injecteert beide in elke subagentprompt.
 
 | Situatie | Wat de agent doet |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ De limieten staan in `.agents/skills/_shared/core/dispatch.md`. Een taak krijgt 
 
 ## Agentdefinities {#agent-definitions}
 
-`.agents/agents/` bevat de ingecheckte subagentdefinities die de bron van waarheid zijn, één per rol in de tabel [Dispatchrollen](#dispatch-roles). Elk bestand legt de identiteit van de agent en `skills:` vast, een sectie met het uitvoeringsprotocol die verwijst naar het gedeelde uitvoeringsbeleid en het resultaatcontract, en domeinregels; sommige voegen een samenvatting van architectuur of proces toe. Ze worden gebruikt bij het spawnen van subagenten via de Task/Agent-tool (Claude Code) of de CLI, en OMA projecteert ze naar de [native agentbestanden](#native-agent-files) voor elke runtime.
+`.agents/agents/` bevat de ingecheckte subagentdefinities die de bron van waarheid zijn, één per rol in de tabel [Dispatchrollen](#dispatch-roles). Elk bestand legt de identiteit van de agent en `skills:` vast, wat het rapport bevat, en domeinregels; sommige voegen een samenvatting van architectuur of proces toe. OMA sluit elk bestand dat het hieruit in een project schrijft af met de regel die het gedeelde uitvoeringsbeleid en het resultaatcontract noemt. Ze worden gebruikt bij het spawnen van subagenten via de Task/Agent-tool (Claude Code) of de CLI, en OMA projecteert ze naar de [native agentbestanden](#native-agent-files) voor elke runtime.
 
 ---
 

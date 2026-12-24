@@ -894,7 +894,7 @@ flowchart TD
 
 ## 授权与澄清 {#charter-preflight-charter_check}
 
-智能体不会输出固定的预检块。`.agents/agents/` 中的每个定义都遵循 `.agents/skills/_shared/core/execution-policy.md`，`oma agent spawn` 会将它与 `.agents/skills/_shared/runtime/result-contract.md` 一起注入每个子智能体提示。
+智能体不会输出固定的预检块。OMA 在项目中生成的每个智能体文件都会指明 `.agents/skills/_shared/core/execution-policy.md` 和 `.agents/skills/_shared/runtime/result-contract.md`，`oma agent spawn` 会将两者注入每个子智能体提示。
 
 | 情况 | 智能体的做法 |
 |------|------------|
@@ -975,7 +975,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## 智能体定义 {#agent-definitions}
 
-`.agents/agents/` 包含已签入的事实来源子智能体定义，[调度角色](#dispatch-roles)表中每个角色一个。每个文件设定智能体的身份和 `skills:`、一个指向共享执行策略和结果契约的执行协议章节，以及领域规则；有些还会添加架构或流程摘要。通过 Task/Agent 工具（Claude Code）或 CLI 启动子智能体时会使用这些定义，OMA 还会把它们投影为每个运行时的[原生智能体文件](#native-agent-files)。
+`.agents/agents/` 包含已签入的事实来源子智能体定义，[调度角色](#dispatch-roles)表中每个角色一个。每个文件设定智能体的身份和 `skills:`、其报告应包含的内容，以及领域规则；有些还会添加架构或流程摘要。OMA 根据这些定义在项目中生成的每个文件，末尾都会加上指向共享执行策略和结果契约的一行。通过 Task/Agent 工具（Claude Code）或 CLI 启动子智能体时会使用这些定义，OMA 还会把它们投影为每个运行时的[原生智能体文件](#native-agent-files)。
 
 ---
 

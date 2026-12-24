@@ -335,9 +335,7 @@ describe("agent/spawn-status.ts", () => {
       if (n(target).includes("user-preferences.yaml")) return false;
       if (n(target).includes("cli-config.yaml")) return false;
       if (
-        n(target).includes(
-          ".agents/skills/_shared/runtime/execution-protocols/claude.md",
-        )
+        n(target).includes(".agents/skills/_shared/runtime/result-contract.md")
       ) {
         return true;
       }
@@ -359,9 +357,7 @@ describe("agent/spawn-status.ts", () => {
       const target = pathArg.toString();
       if (n(target).includes("prompt.md")) return "prompt content";
       if (
-        n(target).includes(
-          ".agents/skills/_shared/runtime/execution-protocols/claude.md",
-        )
+        n(target).includes(".agents/skills/_shared/runtime/result-contract.md")
       ) {
         return "execution protocol";
       }
@@ -438,7 +434,7 @@ describe("agent/spawn-status.ts", () => {
 
     expect(child_process.spawn).toHaveBeenCalledWith(
       "codex",
-      expect.arrayContaining(["implement feature"]),
+      expect.arrayContaining([expect.stringContaining("implement feature")]),
       expect.objectContaining({
         cwd: expect.stringMatching(/project[\\/]apps[\\/]api/),
       }),
@@ -1073,7 +1069,7 @@ describe("agent/spawn-status.ts", () => {
         "gpt-6.1-terra",
         "--sandbox",
         "workspace-write",
-        "@backend-engineer\n\nimplement auth",
+        expect.stringContaining("@backend-engineer\n\nimplement auth"),
       ]),
       expect.objectContaining({
         cwd: expect.stringMatching(/[\\/]workspace(?:[\\/]|$)/),

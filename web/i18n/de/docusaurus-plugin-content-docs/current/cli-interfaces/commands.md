@@ -584,7 +584,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Reihenfolge der Vendor-Auflösung:** `--vendor`-Flag > `agents:`-Überschreibung in `oma-config.yaml` > Agentenstandards des aktiven `model_preset`.
 
-**Prompt-Auflösung:** Ist das Prompt-Argument der Pfad zu einer vorhandenen Datei, wird deren Inhalt als Prompt verwendet. Andernfalls wird das Argument als Inline-Text verwendet. Vendor-spezifische Ausführungsprotokolle werden automatisch angehängt.
+**Prompt-Auflösung:** Ist das Prompt-Argument der Pfad zu einer vorhandenen Datei, wird deren Inhalt als Prompt verwendet. Andernfalls wird das Argument als Inline-Text verwendet. Ausführungsrichtlinie, Ergebnisvertrag und das, was nur dieser Vendor braucht, werden automatisch angehängt.
 
 **Exit-Codes:**
 

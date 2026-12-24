@@ -345,7 +345,7 @@ oma stats get
 
 `oma agent spawn` を実行すると CLI は次の処理を行います。
 1. 明示的なオプション、エージェントのオーバーライド、モデルプリセット、設定済みのフォールバックに基づいてロールのベンダーを解決
-2. `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` からベンダー固有の実行プロトコルを注入
+2. 実行ポリシー、結果コントラクト、そのベンダーだけに必要な内容を追加
 3. SKILL.md のコアルール、実行プロトコル、タスクに関係するリソースを使ってエージェントのプロンプトを構成
 4. エージェントを独立した CLI プロセスとしてスポーン
 5. `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` に構造化された受領記録を保存し、申告パスを注入

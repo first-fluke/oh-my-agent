@@ -345,7 +345,7 @@ oma stats get
 
 При вызове `oma agent spawn` CLI:
 1. Разрешает vendor роли из явных options, agent overrides, model preset и настроенного fallback
-2. Внедряет vendor-specific execution protocol из `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
+2. Добавляет политику выполнения, контракт результата и то, что нужно только этому вендору
 3. Собирает prompt агента из core rules SKILL.md, execution protocol и task-relevant resources
 4. Запускает агента как независимый CLI process
 5. Запуск записывает structured receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и внедряет claim path

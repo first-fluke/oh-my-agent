@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { vendorDescriptor } from "../../vendors/descriptors.js";
 import { normalizeAgentId } from "./agent-ids.js";
 import { findConfigFileUp } from "./config-io.js";
 
@@ -13,22 +14,22 @@ export function resolvePromptContent(prompt: string): string {
 }
 
 export function loadExecutionProtocol(vendor: string, cwd: string): string {
-  return [
+  const shared = [
     "core/execution-policy.md",
     "runtime/result-contract.md",
-    `runtime/execution-protocols/${vendor}.md`,
-  ]
-    .flatMap((file) => {
-      const found = findConfigFileUp(
-        cwd,
-        path.join(".agents/skills/_shared", file),
-      );
-      try {
-        return found ? [fs.readFileSync(found, "utf-8")] : [];
-      } catch {
-        return [];
-      }
-    })
+  ].flatMap((file) => {
+    const found = findConfigFileUp(
+      cwd,
+      path.join(".agents/skills/_shared", file),
+    );
+    try {
+      return found ? [fs.readFileSync(found, "utf-8")] : [];
+    } catch {
+      return [];
+    }
+  });
+  return [...shared, vendorDescriptor(vendor).protocolNote]
+    .filter(Boolean)
     .join("\n\n");
 }
 

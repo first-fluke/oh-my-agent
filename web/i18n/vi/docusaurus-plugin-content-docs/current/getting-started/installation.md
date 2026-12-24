@@ -146,7 +146,7 @@ Các entry domain chứa các skill frontend, security hoặc research, cùng m�
 
 Các job CI của host được ghim đăng ký marketplace cục bộ trên runner mới, cài entry domain và kiểm tra inventory thu được. Các kiểm tra này chạy không gọi model. Credential runtime, provider bên ngoài và task đầu tiên thành công vẫn cần xác minh riêng. Kiểm tra release cũng yêu cầu cả hai manifest trong mỗi root domain khớp phiên bản CLI và có updater phiên bản của Release Please.
 
-Tài nguyên dùng chung (`_shared/`) luôn được cài đặt bất kể preset. Chúng gồm định tuyến cốt lõi, tải context, cấu trúc prompt, phát hiện vendor, protocol thực thi và protocol memory.
+Tài nguyên dùng chung (`_shared/`) luôn được cài đặt bất kể preset. Chúng gồm định tuyến cốt lõi, tải context, cấu trúc prompt, phát hiện vendor, result contract và protocol memory.
 
 ### Những gì được tạo
 
@@ -159,7 +159,7 @@ Sau khi cài đặt, project của bạn sẽ có:
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

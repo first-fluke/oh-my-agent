@@ -66,7 +66,7 @@ CLI 调度会自行组装子智能体提示，因此子智能体启动时上下�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ flowchart TD
 | **`result-contract.md`** | 智能体结果的运行标识、声明路径和完成契约。注入每个 `oma agent spawn` 提示；原生智能体通过 `oma agent begin`、`oma agent verify` 和 `oma agent finish` 遵循它。 |
 | **`memory-protocol.md`** | 一次运行的记录：有哪些文件、由谁写、何时写。记忆工具（read/write/edit）可以配置。 |
 | **`event-spec.md`** | 如何用 `oma state emit` 记录工作流决策，以及如何验证。 |
-| **`execution-protocols/claude.md`** | Claude Code 专用执行模式。供应商为 claude 时由 `oma agent spawn` 注入。 |
-| **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）执行模式。 |
-| **`execution-protocols/codex.md`** | Codex CLI 专用执行模式。 |
-| **`execution-protocols/commandcode.md`** | CommandCode 执行模式。 |
-| **`execution-protocols/grok.md`** | Grok 执行模式。 |
-| **`execution-protocols/kimi.md`** | Kimi Code 执行模式。 |
-| **`execution-protocols/kiro.md`** | Kiro 执行模式。 |
-| **`execution-protocols/opencode.md`** | OpenCode 扩展的执行模式。 |
-| **`execution-protocols/pi.md`** | pi 扩展的执行模式。 |
-| **`execution-protocols/qwen.md`** | Qwen CLI 专用执行模式。 |
 
-供应商专用的执行协议会由 `oma agent spawn` 自动注入 CLI 启动的智能体。原生子智能体使用所选供应商的集成规则。
+仅某一供应商需要的内容（例如如何使用它的提问工具或文件工具）内置于 OMA：`oma agent spawn` 会将其追加到提示词中，OMA 为该供应商生成的智能体文件也以它结尾。
 
 ### 条件资源（`.agents/skills/_shared/conditional/`） {#conditional-resources-agentsskills_sharedconditional}
 
@@ -344,7 +334,7 @@ oma agent context backend
 
 编排器编写子智能体提示（`oma-orchestration/resources/subagent-prompt-template.md`）时，只提供任务数据：智能体角色、任务 ID、工作区、允许的路径、任务描述、验收标准、带加载条件的任务参考资料，以及关键约束。
 
-- 对于 CLI 调度，`oma agent spawn` 已经注入 `execution-policy.md`、`result-contract.md`、供应商执行协议和所属 SKILL.md，因此提示中不再重复它们。
+- 对于 CLI 调度，`oma agent spawn` 已经注入 `execution-policy.md`、`result-contract.md` 和所属 SKILL.md，因此提示中不再重复它们。
 - 对于原生调度，如果运行时没有提供这些文件和所属技能，就传入它们的路径。
 - 只有在观察到失败后才加入 error-playbook 章节；只有当智能体需要协调或恢复持久任务状态时才加入 `runtime/memory-protocol.md`。
 

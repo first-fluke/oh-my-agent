@@ -146,7 +146,7 @@ De domeinitems bevatten de frontend-, security- of researchskills en een bijbeho
 
 De vastgezette host-CI-jobs registreren de lokale marketplace op schone runners, installeren domeinitems en inspecteren de resulterende inventaris. Deze controles draaien zonder modelaanroepen. Runtime-credentials, externe providers en een geslaagde eerste taak hebben nog steeds hun eigen verificatie nodig. Releasecontroles vereisen ook dat beide manifesten in elke domeinroot overeenkomen met de CLI-versie en een Release Please-versieupdater hebben.
 
-De gedeelde resources (`_shared/`) worden altijd geïnstalleerd, ongeacht de preset. Dit omvat core-routing, context loading, promptstructuur, vendordetectie, uitvoeringsprotocollen en het memoryprotocol.
+De gedeelde resources (`_shared/`) worden altijd geïnstalleerd, ongeacht de preset. Dit omvat core-routing, context loading, promptstructuur, vendordetectie, het result contract en het memoryprotocol.
 
 ### Wat wordt aangemaakt {#what-gets-created}
 
@@ -159,7 +159,7 @@ Na de installatie bevat je project:
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

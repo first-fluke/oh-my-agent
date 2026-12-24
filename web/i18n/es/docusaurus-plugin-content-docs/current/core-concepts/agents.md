@@ -894,7 +894,7 @@ Las solicitudes sobre archivos existentes se despachan al procesamiento local an
 
 ## Autorización y aclaración {#charter-preflight-charter_check}
 
-Los agentes no imprimen un bloque de preflight fijo. Todas las definiciones de `.agents/agents/` remiten a `.agents/skills/_shared/core/execution-policy.md`, que `oma agent spawn` inyecta en el prompt de cada subagente junto con `.agents/skills/_shared/runtime/result-contract.md`.
+Los agentes no imprimen un bloque de preflight fijo. Cada archivo de agente que OMA escribe en un proyecto nombra `.agents/skills/_shared/core/execution-policy.md` y `.agents/skills/_shared/runtime/result-contract.md`, y `oma agent spawn` inyecta ambos en el prompt de cada subagente.
 
 | Situación | Qué hace el agente |
 |-----------|--------------------|
@@ -975,7 +975,7 @@ Los límites están en `.agents/skills/_shared/core/dispatch.md`. Una tarea tien
 
 ## Definiciones de agentes {#agent-definitions}
 
-`.agents/agents/` contiene las definiciones de subagentes registradas que son la fuente de verdad, una por cada rol de la tabla [Roles de despacho](#dispatch-roles). Cada archivo establece la identidad del agente y `skills:`, una sección de protocolo de ejecución que apunta a la política de ejecución y al contrato de resultados compartidos, y reglas de dominio; algunos añaden un resumen de arquitectura o de proceso. Se usan al generar subagentes mediante la herramienta Task/Agent (Claude Code) o la CLI, y OMA los proyecta en los [archivos nativos de agentes](#native-agent-files) de cada runtime.
+`.agents/agents/` contiene las definiciones de subagentes registradas que son la fuente de verdad, una por cada rol de la tabla [Roles de despacho](#dispatch-roles). Cada archivo establece la identidad del agente y `skills:`, el contenido de su informe, y reglas de dominio; algunos añaden un resumen de arquitectura o de proceso. OMA termina cada archivo que escribe en un proyecto a partir de ellos con la línea que nombra la política de ejecución y el contrato de resultados compartidos. Se usan al generar subagentes mediante la herramienta Task/Agent (Claude Code) o la CLI, y OMA los proyecta en los [archivos nativos de agentes](#native-agent-files) de cada runtime.
 
 ---
 

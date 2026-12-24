@@ -345,7 +345,7 @@ oma stats get
 
 `oma agent spawn`을 실행하면 CLI가:
 1. 명시적 옵션, 에이전트 오버라이드, 모델 프리셋, 설정된 폴백 순으로 역할의 벤더를 결정합니다
-2. `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`에서 벤더별 실행 프로토콜을 주입합니다
+2. 실행 정책, 결과 계약, 그 벤더에만 필요한 내용을 덧붙입니다
 3. SKILL.md 핵심 규칙, 실행 프로토콜, 태스크 관련 리소스를 사용하여 에이전트 프롬프트를 구성합니다
 4. 독립 CLI 프로세스로 에이전트를 스폰합니다
 5. 실행은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`에 구조화된 실행 기록을 남기고 클레임 경로를 주입합니다

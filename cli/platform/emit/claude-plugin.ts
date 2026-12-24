@@ -1,6 +1,7 @@
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { bindPackagedAgent } from "../agent-composer.js";
 import { DOMAIN_PRESETS } from "../domain-presets.js";
 import { buildPluginManifest, PORTABLE_DESCRIPTION } from "./agent-plugin.js";
 import {
@@ -83,6 +84,30 @@ function domainHook(domain: string, event: string, matcher?: string) {
 }
 
 /**
+ * Write the agents of a package that carries its own `skills/`, with their
+ * paths inside the package. Returns the names that have a definition.
+ */
+function emitPackagedAgents(
+  repoRoot: string,
+  root: string,
+  names: readonly string[],
+): string[] {
+  return names.filter((name) => {
+    const source = join(repoRoot, AGENTS_DIR, name);
+    if (!existsSync(source)) return false;
+    writePackageFile(
+      join(root, "agents", name),
+      // Claude Code replaces the variable in the body of a plugin's agent.
+      bindPackagedAgent(
+        readFileSync(source, "utf-8"),
+        `\${CLAUDE_PLUGIN_ROOT}`,
+      ),
+    );
+    return true;
+  });
+}
+
+/**
  * Isolated roots prevent Claude from merging the full plugin manifest or
  * discovering every root skill while loading a domain entry.
  */
@@ -101,11 +126,11 @@ function emitDomainPlugin(
     skills: preset.skills,
     sharedResources: "package",
   });
-  const agents = preset.agents
-    .map((agent) => `agents/${agent}.md`)
-    .filter((file) =>
-      copyIfPresent(join(repoRoot, ".agents", file), join(root, file)),
-    );
+  const agents = emitPackagedAgents(
+    repoRoot,
+    root,
+    preset.agents.map((agent) => `${agent}.md`),
+  );
   for (const script of ["plugin-bootstrap.sh", "plugin-hook.sh"])
     copyIfPresent(
       join(repoRoot, "scripts", script),
@@ -122,7 +147,7 @@ function emitDomainPlugin(
     description: preset.description,
     author: { name: "First Fluke" },
     skills: skills.map((skill) => `./skills/${skill.skill}`),
-    agents: agents.map((file) => `./${file}`),
+    agents: agents.map((name) => `./agents/${name}`),
     hooks: {
       ...domainHook(domain, "SessionStart"),
       ...domainHook(domain, "UserPromptSubmit"),
@@ -191,8 +216,7 @@ function emitDirectoryPlugin(repoRoot: string, root: string): void {
   }).map((result) => result.skill);
   const agentsDir = join(repoRoot, AGENTS_DIR);
   const agents = listAgentFiles(repoRoot);
-  for (const name of agents)
-    copyIfPresent(join(agentsDir, name), join(root, "agents", name));
+  emitPackagedAgents(repoRoot, root, agents);
 
   const pkg = readPackageMetadata(repoRoot);
   writeJson(join(root, ".claude-plugin", "plugin.json"), {

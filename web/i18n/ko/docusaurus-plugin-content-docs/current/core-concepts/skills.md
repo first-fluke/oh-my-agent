@@ -66,7 +66,7 @@ CLI 디스패치는 서브에이전트 프롬프트를 직접 조립하므로, �
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ flowchart TD
 | **`result-contract.md`** | 에이전트 결과의 실행 식별자, 클레임 경로, 완료 컨트랙트. 모든 `oma agent spawn` 프롬프트에 주입되며, 네이티브 에이전트는 `oma agent begin`, `oma agent verify`, `oma agent finish`로 이를 따릅니다. |
 | **`memory-protocol.md`** | 실행의 기록: 어떤 파일이 있고, 누가, 언제 쓰는지. 메모리 도구(read/write/edit)는 설정할 수 있습니다. |
 | **`event-spec.md`** | 워크플로우 결정을 `oma state emit`으로 기록하는 방법과 검증 방식입니다. |
-| **`execution-protocols/claude.md`** | Claude Code 전용 실행 패턴. 벤더가 claude일 때 `oma agent spawn`이 주입합니다. |
-| **`execution-protocols/antigravity.md`** | Antigravity CLI(`agy`) 실행 패턴. |
-| **`execution-protocols/codex.md`** | Codex CLI 전용 실행 패턴. |
-| **`execution-protocols/commandcode.md`** | CommandCode 실행 패턴. |
-| **`execution-protocols/grok.md`** | Grok 실행 패턴. |
-| **`execution-protocols/kimi.md`** | Kimi Code 실행 패턴. |
-| **`execution-protocols/kiro.md`** | Kiro 실행 패턴. |
-| **`execution-protocols/opencode.md`** | OpenCode 확장 실행 패턴. |
-| **`execution-protocols/pi.md`** | pi 확장 실행 패턴. |
-| **`execution-protocols/qwen.md`** | Qwen CLI 전용 실행 패턴. |
 
-벤더별 실행 프로토콜은 CLI로 스폰된 에이전트에 `oma agent spawn`이 자동으로 주입합니다. 네이티브 서브에이전트는 선택된 벤더의 통합 규칙을 사용합니다.
+벤더 하나에만 필요한 내용(질문 도구나 파일 도구를 쓰는 방법 등)은 OMA 안에 들어 있습니다. `oma agent spawn`이 프롬프트에 덧붙이고, OMA가 그 벤더용으로 만드는 에이전트 파일도 이 내용으로 끝납니다.
 
 ### 조건부 리소스 (`.agents/skills/_shared/conditional/`)
 
@@ -344,7 +334,7 @@ oma agent context backend
 
 오케스트레이터가 서브에이전트 프롬프트(`oma-orchestration/resources/subagent-prompt-template.md`)를 작성할 때는 태스크 데이터만 제공합니다. 에이전트 역할, 태스크 ID, 워크스페이스, 허용 경로, 태스크 설명, 인수 기준, 로딩 조건이 붙은 태스크 레퍼런스, 중요한 제약 조건이 여기에 해당합니다.
 
-- CLI 디스패치에서는 `oma agent spawn`이 이미 `execution-policy.md`, `result-contract.md`, 벤더 실행 프로토콜, 담당 SKILL.md를 주입하므로 프롬프트에서 반복하지 않습니다.
+- CLI 디스패치에서는 `oma agent spawn`이 이미 `execution-policy.md`, `result-contract.md`, 담당 SKILL.md를 주입하므로 프롬프트에서 반복하지 않습니다.
 - 네이티브 디스패치에서는 런타임이 제공하지 않았다면 이 파일들과 담당 스킬의 경로를 전달합니다.
 - 에러 플레이북 섹션은 실패가 관찰된 뒤에만, `runtime/memory-protocol.md`는 에이전트가 영속 태스크 상태를 조율하거나 재개할 때만 추가합니다.
 

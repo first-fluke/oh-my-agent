@@ -66,7 +66,7 @@ CLI-dispatch stelt de subagentprompt zelf samen, zodat de subagent start met de 
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`result-contract.md`** | Runidentiteit, claimpad en voltooiingscontract voor agentresultaten. Geïnjecteerd in elke `oma agent spawn`-prompt; native agenten volgen het met `oma agent begin`, `oma agent verify` en `oma agent finish`. |
 | **`memory-protocol.md`** | De notities van een run: welke bestanden er zijn, wie ze schrijft en wanneer. De geheugentools (lezen/schrijven/bewerken) zijn configureerbaar. |
 | **`event-spec.md`** | Hoe je een workflowbeslissing vastlegt met `oma state emit` en hoe die wordt geverifieerd. |
-| **`execution-protocols/claude.md`** | Claude Code-specifieke uitvoeringspatronen. Wordt door `oma agent spawn` geïnjecteerd wanneer de vendor claude is. |
-| **`execution-protocols/antigravity.md`** | Uitvoeringspatronen voor de Antigravity CLI (`agy`). |
-| **`execution-protocols/codex.md`** | Uitvoeringspatronen voor Codex CLI. |
-| **`execution-protocols/commandcode.md`** | Uitvoeringspatronen voor CommandCode. |
-| **`execution-protocols/grok.md`** | Uitvoeringspatronen voor Grok. |
-| **`execution-protocols/kimi.md`** | Uitvoeringspatronen voor Kimi Code. |
-| **`execution-protocols/kiro.md`** | Uitvoeringspatronen voor Kiro. |
-| **`execution-protocols/opencode.md`** | Uitvoeringspatronen voor de OpenCode-extensie. |
-| **`execution-protocols/pi.md`** | Uitvoeringspatronen voor de pi-extensie. |
-| **`execution-protocols/qwen.md`** | Uitvoeringspatronen voor Qwen CLI. |
 
-Vendor-specifieke uitvoeringsprotocollen worden automatisch geïnjecteerd bij CLI-gespawnde agenten via `oma agent spawn`. Native subagenten gebruiken de integratieregels van de geselecteerde vendor.
+Wat alleen één vendor nodig heeft, zoals het gebruik van zijn vraagtool of bestandstools, zit in OMA zelf: `oma agent spawn` voegt het aan de prompt toe, en de agentbestanden die OMA voor die vendor schrijft eindigen ermee.
 
 ### Conditionele resources (`.agents/skills/_shared/conditional/`) {#conditional-resources-agentsskills_sharedconditional}
 
@@ -344,7 +334,7 @@ De stackreferentie is aanvullend: projectmanifesten en bestaande code gaan voor.
 
 Wanneer de orchestrator een subagentprompt schrijft (`oma-orchestration/resources/subagent-prompt-template.md`), levert hij alleen taakgegevens: agentrol, taak-ID, werkruimte, toegestane paden, taakbeschrijving, acceptatiecriteria, taakreferenties met hun laadvoorwaarden en wezenlijke beperkingen.
 
-- Bij CLI-dispatch injecteert `oma agent spawn` al `execution-policy.md`, `result-contract.md`, het uitvoeringsprotocol van de vendor en de verantwoordelijke SKILL.md, dus de prompt herhaalt die niet.
+- Bij CLI-dispatch injecteert `oma agent spawn` al `execution-policy.md`, `result-contract.md` en de verantwoordelijke SKILL.md, dus de prompt herhaalt die niet.
 - Geef bij native dispatch de paden van die bestanden en van de verantwoordelijke skill door als de runtime ze niet heeft aangeleverd.
 - Voeg pas een error-playbook-sectie toe na een waargenomen fout, en `runtime/memory-protocol.md` alleen wanneer de agent duurzame taakstatus coördineert of hervat.
 

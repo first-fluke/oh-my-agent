@@ -100,7 +100,7 @@ Xem [Cấu hình model theo từng agent](./per-agent-models.md) để biết c�
 
 **Thư mục mặc định:** khi không có `-w`, agent bắt đầu ở thư mục thông dụng đầu tiên có tồn tại, ví dụ `apps/web` hoặc `frontend` với agent frontend. Dùng `-w` cho mọi thư mục khác.
 
-**Resolve prompt:** đối số `<prompt>` có thể là text inline hoặc đường dẫn file. Nếu đường dẫn tồn tại, CLI đọc nội dung làm prompt. CLI cũng inject execution protocol theo vendor từ `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Resolve prompt:** đối số `<prompt>` có thể là text inline hoặc đường dẫn file. Nếu đường dẫn tồn tại, CLI đọc nội dung làm prompt. Execution policy, result contract và phần chỉ vendor đó cần được tự động nối thêm vào.
 
 ### Bước 4: /review để xác minh QA
 

@@ -100,7 +100,7 @@ See [Per-Agent Models](./per-agent-models.md) for configuration details.
 
 **Default folder:** without `-w`, the agent starts in the first of its usual folders that exists, such as `apps/web` or `frontend` for the frontend agent. Pass `-w` for any other folder.
 
-**Prompt resolution:** The `<prompt>` argument can be either inline text or a file path. If the path resolves to an existing file, its contents are read and used as the prompt. The CLI also injects vendor-specific execution protocols from `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Prompt resolution:** The `<prompt>` argument can be either inline text or a file path. If the path resolves to an existing file, its contents are read and used as the prompt. The execution policy, the result contract, and what only that vendor needs are appended automatically.
 
 ### Step 4: /review for QA verification
 

@@ -66,7 +66,7 @@ Dispatch qua CLI tự lắp ghép prompt của subagent, nên subagent bắt đ�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | **`result-contract.md`** | Danh tính run, claim path và contract hoàn tất cho kết quả của agent. Được inject vào mọi prompt `oma agent spawn`; agent native tuân theo nó bằng `oma agent begin`, `oma agent verify` và `oma agent finish`. |
 | **`memory-protocol.md`** | Ghi chú của một lần chạy: có những file nào, ai ghi và khi nào. Các memory tool (read/write/edit) có thể cấu hình. |
 | **`event-spec.md`** | Cách ghi một quyết định của workflow bằng `oma state emit` và cách nó được kiểm tra. |
-| **`execution-protocols/claude.md`** | Mẫu thực thi dành riêng cho Claude Code, được `oma agent spawn` inject khi vendor là claude. |
-| **`execution-protocols/antigravity.md`** | Mẫu thực thi Antigravity CLI (`agy`). |
-| **`execution-protocols/codex.md`** | Mẫu thực thi dành riêng cho Codex CLI. |
-| **`execution-protocols/commandcode.md`** | Mẫu thực thi CommandCode. |
-| **`execution-protocols/grok.md`** | Mẫu thực thi Grok. |
-| **`execution-protocols/kimi.md`** | Mẫu thực thi Kimi Code. |
-| **`execution-protocols/kiro.md`** | Mẫu thực thi Kiro. |
-| **`execution-protocols/opencode.md`** | Mẫu thực thi OpenCode extension. |
-| **`execution-protocols/pi.md`** | Mẫu thực thi pi extension. |
-| **`execution-protocols/qwen.md`** | Mẫu thực thi dành riêng cho Qwen CLI. |
 
-Các protocol thực thi theo vendor được tự động inject cho agent được spawn qua CLI bằng `oma agent spawn`. Subagent native sử dụng quy tắc tích hợp của vendor đã chọn.
+Những gì chỉ riêng một vendor cần, chẳng hạn cách dùng công cụ đặt câu hỏi hay công cụ file của nó, nằm sẵn trong OMA: `oma agent spawn` nối vào prompt, và các file agent mà OMA ghi cho vendor đó cũng kết thúc bằng phần này.
 
 ### Tài nguyên có điều kiện (`.agents/skills/_shared/conditional/`) {#conditional-resources-agentsskills_sharedconditional}
 
@@ -344,7 +334,7 @@ Tham chiếu stack chỉ mang tính bổ trợ: manifest của dự án và mã 
 
 Khi orchestrator viết prompt cho subagent (`oma-orchestration/resources/subagent-prompt-template.md`), nó chỉ cung cấp dữ liệu task: vai trò agent, task ID, workspace, đường dẫn được phép, mô tả task, tiêu chí chấp nhận, các tham chiếu của task kèm điều kiện tải và các ràng buộc quan trọng.
 
-- Với dispatch qua CLI, `oma agent spawn` đã inject `execution-policy.md`, `result-contract.md`, vendor execution protocol và SKILL.md sở hữu, nên prompt không lặp lại chúng.
+- Với dispatch qua CLI, `oma agent spawn` đã inject `execution-policy.md`, `result-contract.md` và SKILL.md sở hữu, nên prompt không lặp lại chúng.
 - Với dispatch native, hãy truyền đường dẫn của các file đó và của skill sở hữu nếu runtime chưa cung cấp.
 - Chỉ thêm phần error-playbook sau khi đã quan sát thấy lỗi, và chỉ thêm `runtime/memory-protocol.md` khi agent điều phối hoặc resume trạng thái task bền vững.
 

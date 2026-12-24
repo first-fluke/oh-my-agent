@@ -139,6 +139,14 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [`${SHARED}/core/session-metrics.md`, "# Session Evidence\n\nLegacy.\n"],
     [LESSONS_PATH, LESSONS],
+    [
+      `${SHARED}/runtime/execution-protocols/claude.md`,
+      "# Execution Protocol (Claude Code)\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/runtime/execution-protocols/copilot.md`,
+      "# Execution Protocol (GitHub Copilot CLI)\n\nLegacy copy.\n",
+    ],
     [VENDOR_DETECTION, "# Vendor Detection Protocol\n\nLegacy copy.\n"],
     [COLLABORATION, "# Collaboration Policy\n\nLegacy copy.\n"],
     [
@@ -282,6 +290,10 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [`${DEBUG}/checklist.md`, "# Our release checklist\n"],
     [COLLABORATION, "# How our team works together\n"],
     [LESSONS_PATH, `${LESSONS}\n### Our own lesson\n`],
+    [
+      `${SHARED}/runtime/execution-protocols/claude.md`,
+      "# How our roles report\n",
+    ],
     [JUDGE, "# Custom Project Rubric\n"],
     [`${OBSERVABILITY}/matrix.md`, "# Who watches which service\n"],
     [

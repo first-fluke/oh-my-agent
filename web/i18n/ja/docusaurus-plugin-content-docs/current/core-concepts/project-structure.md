@@ -42,14 +42,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -266,7 +259,7 @@ your-project/
 
 **`_shared/`** は全エージェントが使うリソースです。
 - `core/`: 実行ポリシー、コードインテリジェンスのルール、ルーティング、コンテキスト読み込み、プロンプト構造、明確化プロトコル、コンテキスト予算、難易度評価、品質原則、テストのアプローチ、ベンダー検出、共通チェックリスト、API コントラクトテンプレート
-- `runtime/`: メモリプロトコル、イベント仕様、結果コントラクト、ベンダー固有の実行プロトコル
+- `runtime/`: メモリプロトコル、イベント仕様、結果コントラクト
 - `conditional/`: 実験と教訓、ダイアグラムエンジン。トリガーされたときだけ読み込みます。
 
 **`oma-{skill}/`** はスキルごとのディレクトリです。それぞれに次があります。

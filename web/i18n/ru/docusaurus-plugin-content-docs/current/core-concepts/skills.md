@@ -66,7 +66,7 @@ Host runtime показывают модели `description` каждого на
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ flowchart TD
 | **`result-contract.md`** | Идентичность запуска, путь claim и контракт завершения для результатов агентов. Внедряется в каждый prompt `oma agent spawn`; нативные агенты следуют ему через `oma agent begin`, `oma agent verify` и `oma agent finish`. |
 | **`memory-protocol.md`** | Заметки запуска: какие файлы есть, кто их пишет и когда. Инструменты памяти (read/write/edit) настраиваются. |
 | **`event-spec.md`** | Как записать решение рабочего процесса через `oma state emit` и как оно проверяется. |
-| **`execution-protocols/claude.md`** | Паттерны выполнения, специфичные для Claude Code. Внедряются командой `oma agent spawn`, когда вендор — claude. |
-| **`execution-protocols/antigravity.md`** | Паттерны выполнения Antigravity CLI (`agy`). |
-| **`execution-protocols/codex.md`** | Паттерны выполнения, специфичные для Codex CLI. |
-| **`execution-protocols/commandcode.md`** | Паттерны выполнения CommandCode. |
-| **`execution-protocols/grok.md`** | Паттерны выполнения Grok. |
-| **`execution-protocols/kimi.md`** | Паттерны выполнения Kimi Code. |
-| **`execution-protocols/kiro.md`** | Паттерны выполнения Kiro. |
-| **`execution-protocols/opencode.md`** | Паттерны выполнения расширения OpenCode. |
-| **`execution-protocols/pi.md`** | Паттерны выполнения расширения pi. |
-| **`execution-protocols/qwen.md`** | Паттерны выполнения, специфичные для Qwen CLI. |
 
-Для агентов, запущенных через CLI, протоколы выполнения конкретного вендора автоматически внедряет `oma agent spawn`. Нативные субагенты используют правила интеграции выбранного вендора.
+То, что нужно только одному вендору, например как пользоваться его инструментом вопросов или файловыми инструментами, входит в сам OMA: `oma agent spawn` добавляет это в prompt, а файлы агентов, которые OMA пишет для этого вендора, этим заканчиваются.
 
 ### Условные ресурсы (`.agents/skills/_shared/conditional/`)
 
@@ -344,7 +334,7 @@ SKILL.md навыка-владельца внедряется целиком, а
 
 Когда оркестратор пишет prompt субагента (`oma-orchestration/resources/subagent-prompt-template.md`), он передаёт только данные задачи: роль агента, ID задачи, рабочее пространство, разрешённые пути, описание задачи, критерии приёмки, ссылки задачи с условиями их загрузки и существенные ограничения.
 
-- Для диспетчеризации через CLI `oma agent spawn` уже внедряет `execution-policy.md`, `result-contract.md`, протокол выполнения вендора и SKILL.md навыка-владельца, поэтому prompt их не повторяет.
+- Для диспетчеризации через CLI `oma agent spawn` уже внедряет `execution-policy.md`, `result-contract.md` и SKILL.md навыка-владельца, поэтому prompt их не повторяет.
 - Для нативной диспетчеризации передайте пути к этим файлам и к навыку-владельцу, если runtime их не предоставил.
 - Добавляйте раздел error-playbook только после наблюдаемого сбоя, а `runtime/memory-protocol.md` — только когда агент координирует или возобновляет устойчивое состояние задачи.
 
