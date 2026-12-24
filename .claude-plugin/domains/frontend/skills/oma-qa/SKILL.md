@@ -42,7 +42,7 @@ Review and verify software quality with priority on security, performance, acces
 ### Dependencies
 - `resources/execution-protocol.md`, ISO guide, and checklist
 - Automated tools such as `npm audit`, `bandit`, `lighthouse`, linters, tests, and coverage tools when applicable
-- `resources/test-smell-audit.py` through the Serena REPL when the review covers Vitest, pytest or Dart tests
+- `resources/test-smell-audit.py` with the configured code provider when the review covers Vitest, pytest or Dart tests
 
 ## Structural Flow
 
@@ -69,7 +69,7 @@ Review and verify software quality with priority on security, performance, acces
 2. Detect the stack and the project's existing audit, lint, test, and coverage commands.
 3. Select the checks that match the review scope and stack: dependency audit (e.g. `npm audit`), static security analysis (e.g. `bandit -r .`), runtime/performance audit (e.g. `lighthouse <url>`). Select only the tools that match the detected stack and available target.
 4. Run the selected tools against an available target, before manual review where practical; review statically where a tool or target is unavailable. Run project lint/test/coverage commands when the review request or the active workflow requires that evidence; otherwise report them as not run.
-5. When Vitest, pytest or Dart tests are in scope and `serena_repl` is available, run the test-smell audit from `resources/test-smell-audit.md`, changed test files first. Its findings are fixed in the test code; never suppress them or raise a threshold to pass.
+5. When Vitest, pytest or Dart tests are in scope and the configured code provider can run it, run the test-smell audit from `resources/test-smell-audit.md`, changed test files first. Its findings are fixed in the test code; never suppress them or raise a threshold to pass.
 6. Analyze security, performance, accessibility, correctness, and test coverage against the applicable standards (OWASP, WCAG, ISO guides). For product or landing-page copy in scope, apply `../_shared/core/copy-review.md` in review mode.
 7. Reproduce each candidate finding and reject false positives.
 8. Report findings, remediation, the verification summary, test gaps, and residual risk.
@@ -90,7 +90,7 @@ Reads the reviewed source, tests, configs, and diff. Runs read-heavy or diagnost
 - Execution steps (follow for the selected task): `resources/execution-protocol.md`
 - ISO quality guide: `resources/iso-quality.md` (standards-based review requested)
 - QA checklist: `resources/checklist.md` (check the items that apply to the review scope)
-- Test-smell audit: `resources/test-smell-audit.md` and `resources/test-smell-audit.py` (Vitest, pytest or Dart tests in scope and the Serena REPL available)
+- Test-smell audit: `resources/test-smell-audit.md` and `resources/test-smell-audit.py` (Vitest, pytest or Dart tests in scope; the first says which code providers can run it)
 - Error recovery: `resources/error-playbook.md` (a tool, source access, or quota failure during review)
 - Ultrawork VERIFY/SHIP gates and review guides: `.agents/workflows/ultrawork/resources/phase-gates.md`, `.agents/workflows/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
 - Context loading: `../_shared/core/context-loading.md`

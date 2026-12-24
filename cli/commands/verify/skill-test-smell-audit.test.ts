@@ -7,16 +7,20 @@ const fixturePath = fileURLToPath(
   new URL("./fixtures/test-smell-audit.json", import.meta.url),
 );
 
-// Runs the shipped oma-qa test-smell audit against a fixture project with the
-// Serena REPL facades replaced by doubles. The doubles replay the answers the
-// language servers (TypeScript, Python, Dart) gave for the same files (recorded
-// from live serena_repl runs), so no Serena, language server or Git is needed.
+// Runs the shipped oma-qa test-smell audit against a fixture project. Doubles
+// stand in for the Serena REPL facades and for the program `oma-code`. Both replay
+// the answers the language servers (TypeScript, Python, Dart) gave for the same
+// files (recorded from live serena_repl runs), so each case has to end the same
+// with either, and no Serena, `oma-code` or language server is needed.
 const regressionScript = String.raw`import copy
 import fnmatch
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 
 SKILLS = Path(sys.argv[1])
@@ -115,12 +119,79 @@ class Shell:
         return Box(stdout="", stderr="unexpected command", return_code=1, cwd=cwd)
 
 
-class Repl:
+class SerenaRepl:
     def __init__(self, files=None, git=(), broken=False, external=None):
         files = copy.deepcopy(FIXTURE["files"]) if files is None else files
         self.fs = Fs(files)
         self.lsp = Lsp(files, broken, external)
         self.shell = Shell(git)
+
+
+class OmaCode(SerenaRepl, tsa["OmaCode"]):
+    """What the doubles above know, in the words of the program."""
+
+    def __init__(self, *known, **options):
+        tsa["OmaCode"].__init__(self, "/project", "oma-code")
+        SerenaRepl.__init__(self, *known, **options)
+        # The recorded paths do not have the folder in which one case puts the project.
+        self.folder = "app/" if "app/src/cart.ts" in self.fs.files else ""
+
+    def read(self, path):
+        return self.fs.read_file(path).text
+
+    def run(self, command, root):
+        output = self.shell.execute_shell_command(command)
+        return output.return_code, output.stdout, output.stderr
+
+    def _reply(self, question):
+        try:
+            if question["operation"] == "files":
+                found = [path for glob in question["globs"] for path in self.fs.find_file(glob, "")]
+            elif question["operation"] == "symbols":
+                found = self.outline(question["path"])
+            else:
+                found = [self.definition(**place) for place in question["places"]]
+        except RuntimeError as error:
+            return {"status": "refused", "reason": "engineFailed", "message": str(error)}
+        if [] in found:
+            return {"status": "incomplete", "partial": found, "open": [], "omitted": 0}
+        return {"status": "complete", "result": found}
+
+    def place(self, path, line, name):
+        column = re.search(r"\b" + name + r"\b", self.read(path).split("\n")[line]).start()
+        return {"path": path, "line": line + 1, "column": column + 1}
+
+    def outline(self, path):
+        tables = FIXTURE["declarations"].values()
+        declared = [entry for table in tables for entry in table.values() if self.folder + entry[0] == path]
+        return [
+            {
+                "name": name_path,
+                "kind": {"Constant": "variable"}.get(kind, kind.lower()),
+                "startLine": line + 1,
+                "endLine": line + 1,
+                **self.place(path, line, name_path.rsplit("/", 1)[-1]),
+            }
+            for _path, name_path, kind, line in declared
+        ]
+
+    def definition(self, path, line, column):
+        regex = r"\A(?:[^\n]*\n){%d}[^\n]{%d}(\w+)" % (line - 1, column - 1)
+        text = self.read(path)
+        name = re.search(regex, text).group(1)
+        try:
+            symbol = self.lsp.find_declaration(path, regex).symbol
+        except ValueError as error:
+            return [{"path": "/pub-cache/frontend.dart", "line": 1, "column": 1}] if "outside" in str(error) else []
+        if symbol.relative_path != path:
+            return [self.place(self.folder + symbol.relative_path, symbol.line, name)]
+        # For a local variable of Dart, Serena names the function around it. Its own place is the first one.
+        first = re.search(r"\b" + name + r"\b", text).start()
+        return [self.place(path, text.count("\n", 0, first), name)]
+
+
+PROVIDER = sys.argv[4]
+Repl = {"serena": SerenaRepl, "oma-code": OmaCode}[PROVIDER]
 
 
 DART_FILES = sorted(path for path in FIXTURE["files"] if path.endswith("_test.dart"))
@@ -183,6 +254,33 @@ void main() {
 }
 """
 DART_BROKEN = "void main() {\n  test('never closes', () {\n    expect(1, 1);\n}\n"
+
+
+# Stands in for the program itself: knows the functions of src/prices.py, and notes what it is asked.
+PROGRAM = r"""#!/usr/bin/env python3
+import json, re, sys
+from pathlib import Path
+
+question = json.load(sys.stdin)
+with open(Path(__file__).with_name("asked"), "a") as asked:
+    print(json.dumps([sys.argv[1:], question]), file=asked)
+project = Path(sys.argv[sys.argv.index("--project") + 1])
+lines = (project / "src/prices.py").read_text().splitlines()
+declared = [
+    {"name": text[4:-8], "kind": "function", "path": "src/prices.py", "line": line, "column": 5, "startLine": line, "endLine": line}
+    for line, text in enumerate(lines, 1)
+    if text.startswith("def ")
+]
+
+
+def definition(path, line, column):
+    text = (project / path).read_text(encoding="utf-8-sig").splitlines()[line - 1]
+    return [symbol for symbol in declared if text.startswith(symbol["name"] + "(", column - 1)]
+
+
+found = declared if question["operation"] == "symbols" else [definition(**place) for place in question["places"]]
+print(json.dumps({"status": "complete", "result": found}))
+"""
 
 
 def keys(result):
@@ -381,12 +479,13 @@ class TestSmellAudit(unittest.TestCase):
             if item["smell"] == "general-fixture"
         )
         # A top-level variable is a symbol the server can list references of; a variable
-        # local to main() or to a group is not, and is read from source.
+        # local to main() or to a group is not, and is read from source. oma-code knows both.
+        local = "source" if PROVIDER == "serena" else "lsp"
         self.assertEqual(
             dict((symbol, (field["name"], field["resolution"])) for symbol, field in fixtures.items()),
             {
                 "top-level fixture offending > setUp": ("spareCart", "lsp"),
-                "general fixture offending > setUp": ("backup", "source"),
+                "general fixture offending > setUp": ("backup", local),
                 "makeContext": ("log", "source"),
             },
         )
@@ -399,7 +498,7 @@ class TestSmellAudit(unittest.TestCase):
             {
                 "counter": ({"file": "test/dependent_test.dart", "line": 4}, "lsp"),
                 "registry": ({"file": "lib/cart.dart", "line": 26}, "lsp"),
-                "seen": ({"file": "test/dependent_test.dart", "line": 7}, "source"),
+                "seen": ({"file": "test/dependent_test.dart", "line": 7}, local),
             },
         )
         snapshots = [item["evidence"] for item in result["findings"] if item["smell"] == "complex-snapshot"]
@@ -551,27 +650,140 @@ class TestSmellAudit(unittest.TestCase):
             sorted(set(entry["smell"] for entry in broken["unresolved"])), ["eager-test", "lazy-test", "missing-assertion"]
         )
 
+    def test_oma_code_names_and_chooses_declarations(self):
+        # name -> places as path, line and column; and what src/cart.ts declares, with its last line.
+        declared = {
+            "Cart": [("src/cart.ts", 2, 3), ("src/cart.ts", 1, 7)],
+            "total": [("src/cart.ts", 7, 5)],
+            "makeCart": [("node_modules/shop/index.d.ts", 1, 1), ("src/cart.ts", 6, 10)],
+            "expect": [("/usr/lib/vitest.d.ts", 1, 1)],
+            "missing": [],
+        }
+        outline = [("Cart", "class", 1, 7, 4), ("Cart/constructor", "constructor", 2, 3, 2), ("makeCart", "function", 6, 10, 8)]
+        asked = []
+
+        class Program(tsa["OmaCode"]):
+            MOST_PLACES = 3
+
+            def read(self, path):
+                return " ".join(declared)
+
+            def _reply(self, question):
+                asked.append(question)
+                if question["operation"] == "symbols":
+                    keys = ("name", "kind", "line", "column", "endLine")
+                    return {"status": "complete", "result": [dict(zip(keys, symbol), startLine=symbol[2]) for symbol in outline]}
+                if question["places"][0]["path"].endswith(".py"):
+                    return {"status": "refused", "reason": "notInstalled", "message": "ty is not installed"}
+                names = [re.compile(r"\w+").match(self.read(""), place["column"] - 1).group() for place in question["places"]]
+                return {"status": "incomplete", "partial": [[dict(zip(("path", "line", "column"), at)) for at in declared[name]] for name in names]}
+
+        code = Program("/shop", "oma-code")
+
+        def ask(question, path, name):
+            return question(path, 0, code.read(path).index(name), name)
+
+        def known(path):
+            return [ask(code.declaration, path, name) for name in declared]
+
+        self.assertEqual(known("a.test.ts"), [None] * 5)
+        with self.assertRaises(LookupError):
+            code.declaration("a.test.ts", 0, 1, "Cart")
+        ask(code.declaration, "test_a.py", "Cart")
+        self.assertTrue(code.ask_missed())
+        self.assertEqual([len(question["places"]) for question in asked if question["operation"] == "definitions"], [3, 2, 1])
+        self.assertEqual([question["path"] for question in asked if question["operation"] == "symbols"], ["src/cart.ts"])
+        self.assertEqual(
+            [found and (found["path"], found["name_path"], found["kind"], found["line"]) for found in known("a.test.ts")],
+            [
+                # The class, not the constructor that a call of it runs.
+                ("src/cart.ts", "Cart", "Class", 0),
+                # In the object that a function returns: no outline has it.
+                ("src/cart.ts", "makeCart/total", "Variable", 6),
+                # The source, not the package.
+                ("src/cart.ts", "makeCart", "Function", 5),
+                None,
+                None,
+            ],
+        )
+        self.assertEqual([ask(code.resolves_imports, "a.test.ts", name) for name in ("expect", "missing")], [True, False])
+        self.assertEqual([code.has_symbol(name, "src/cart.ts") for name in ("Cart/constructor", "Cart/total")], [True, False])
+        # A language without its compiler does not spoil the others.
+        with self.assertRaisesRegex(RuntimeError, "ty is not installed"):
+            ask(code.declaration, "test_a.py", "Cart")
+        self.assertFalse(code.ask_missed())
+
+    def test_runs_as_a_script_that_asks_oma_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder).resolve()
+            shop = home / "shop"
+            # Git tells its hooks in the environment which repository they are about.
+            environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+            environment["OMA_CODE_BIN"] = str(home / "oma-code")
+
+            def run(*command, cwd=shop):
+                return subprocess.run(command, cwd=cwd, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            def write(path, text):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(text.encode("utf-8"))
+
+            write(home / "oma-code", PROGRAM)
+            (home / "oma-code").chmod(0o755)
+            write(shop / "src/prices.py", "def net(value):\n    return value\n\n\ndef gross(value):\n    return value\n")
+            write(shop / "tests/test_old.py", "from src.prices import net\n\n\ndef test_net():\n    assert net(1) == 1\n")
+            for command in ("init -q", "add .", "-c user.name=a -c user.email=a@example.invalid commit -q -m one"):
+                self.assertEqual(run("git", *command.split()).stderr, b"")
+            # Python counts these columns in bytes; the program counts characters, and not the mark in front.
+            write(
+                shop / "tests/test_prices.py",
+                "\ufefffrom src.prices import gross, net\r\n\r\n\r\n"
+                "def test_both():\r\n    assert '\uac12' == net('\uac12') and '\uac12' == gross('\uac12')\r\n",
+            )
+
+            done = run(sys.executable, str(MODULE), "--base", "HEAD", cwd=shop / "src")
+            self.assertEqual((done.returncode, done.stderr), (0, b""))
+            result = json.loads(done.stdout)
+            self.assertEqual((result["mode"], result["checked"], result["unresolved"]), ("changed", ["tests/test_prices.py"], []))
+            self.assertEqual(
+                one(result, "eager-test", "tests/test_prices.py")["evidence"]["callables"],
+                [{"callable": "src/prices.py::gross", "lines": [5]}, {"callable": "src/prices.py::net", "lines": [5]}],
+            )
+            # Both callees in one question, and one more for the names in the file that declares them.
+            asked = [json.loads(line) for line in (home / "asked").read_text().splitlines()]
+            self.assertEqual([question["operation"] for _arguments, question in asked], ["definitions", "symbols"])
+            self.assertEqual(asked[0][0], ["ask", "--project", str(shop), "--timeout", "300"])
+
+            environment["OMA_CODE_BIN"] = str(home / "gone")
+            failed = run(sys.executable, str(MODULE))
+            self.assertEqual((failed.returncode, failed.stdout), (1, b""))
+            self.assertIn(b"cannot list the test files", failed.stderr)
+
 
 unittest.main(argv=[sys.argv[0], "TestSmellAudit." + sys.argv[3]], verbosity=2)
 `;
 
-/** Runs one TestSmellAudit case; PASSED matches when it succeeded. */
-function runRegression(name: string) {
-  const result = spawnSync(
-    "python3",
-    ["-c", regressionScript, skillsRoot, fixturePath, name],
-    {
-      encoding: "utf8",
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-      timeout: 60_000,
-      maxBuffer: 4 * 1024 * 1024,
-    },
-  );
-  return {
-    error: result.error,
-    status: result.status,
-    output: result.stderr || result.stdout,
-  };
+/** Runs one TestSmellAudit case with each provider; PASSED matches when it succeeded with all of them. */
+function runRegression(name: string, providers = ["serena", "oma-code"]) {
+  const results = providers.map((provider) => {
+    const result = spawnSync(
+      "python3",
+      ["-c", regressionScript, skillsRoot, fixturePath, name, provider],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+        timeout: 60_000,
+        maxBuffer: 4 * 1024 * 1024,
+      },
+    );
+    return {
+      provider,
+      error: result.error,
+      status: result.status,
+      output: result.stderr || result.stdout,
+    };
+  });
+  return results.find((result) => result.status !== 0) ?? results[0];
 }
 const PASSED = { error: undefined, status: 0 };
 
@@ -655,6 +867,20 @@ describe("oma-qa test-smell audit", {
   it("reports unresolved Dart package imports instead of a clean file", () => {
     expect(
       runRegression("test_dart_unresolved_imports_are_reported_not_clean"),
+    ).toMatchObject(PASSED);
+  });
+
+  it("names what oma-code declares, also inside of functions, and takes a source before a package", () => {
+    expect(
+      runRegression("test_oma_code_names_and_chooses_declarations", [
+        "oma-code",
+      ]),
+    ).toMatchObject(PASSED);
+  });
+
+  it("runs as a script that asks oma-code about all callees in one go", () => {
+    expect(
+      runRegression("test_runs_as_a_script_that_asks_oma_code", ["oma-code"]),
     ).toMatchObject(PASSED);
   });
 });

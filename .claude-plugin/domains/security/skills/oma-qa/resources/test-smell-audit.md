@@ -1,15 +1,15 @@
-# Test-Smell Audit (Vitest, pytest and Dart tests, through the Serena REPL)
+# Test-Smell Audit (Vitest, pytest and Dart tests)
 
 [test-smell-audit.py](test-smell-audit.py) finds the test smells a linter cannot see
 because they need symbols, declarations and references: which callee is production
 code, whether two tests touch the same declaration, what a setup builds and who
-reads it. It runs inside Serena's `serena_repl` tool as plain Python and uses only
-the documented REPL facades, so it needs no change to Serena and no extra tool.
+reads it. It is plain Python without packages and asks the code provider about
+symbols: `oma-code`, or Serena from inside its `serena_repl` tool.
 
 Use it when a review covers changed or existing Vitest (TS/JS), pytest or Dart
-(`package:test`, `flutter_test`) tests and the code-intelligence provider is Serena
-(`serena_repl` is available). Without that tool, report the audit as not run; do
-not approximate it with text search.
+(`package:test`, `flutter_test`) tests and the code-intelligence provider is
+`oma-code` or Serena (`serena_repl` is available). With any other provider, report
+the audit as not run; do not approximate it with text search.
 
 For Vitest and pytest it complements, and does not repeat, the two syntactic
 layers: lint rules (for example Biome test rules) and the `Test Smells` check of
@@ -21,8 +21,30 @@ what they already report ([Dart-only smells](#dart-only-smells)).
 
 ## Run it
 
+`<skill-directory>` is the absolute path of this skill's directory.
+
+### With `oma-code`
+
+Run the script in any folder of the project. It prints its result as JSON.
+
+```sh
+python3 <skill-directory>/resources/test-smell-audit.py --base origin/main
+```
+
+| Goal | Arguments |
+|------|-----------|
+| Test files changed against a ref (committed since the merge base, uncommitted, untracked) | `--base origin/main` |
+| An explicit list | `src/cart.test.ts tests/test_cart.py test/cart_test.dart` |
+| Every test file Git does not ignore | none |
+| With options | `--base origin/main --options '{"verbose_max_lines": 40}'` |
+| A checkout or package below the root of the project | add `--root packages/app` (`--root apps/mobile` for a Flutter app in a monorepo); files are then relative to it |
+
+Start with the changed files: that is where the fix is cheapest.
+
+### With Serena
+
 Call `initial_instructions` once for the Serena session ID, then run this in
-`serena_repl`. `<skill-directory>` is the absolute path of this skill's directory.
+`serena_repl`.
 
 ```python
 tsa = {"__name__": "oma_test_smell_audit"}
@@ -44,6 +66,8 @@ at call time.
 `audit(...)` takes the same arguments and returns the dict instead of JSON text.
 Start with the changed-files call: each language-server answer can take seconds
 on a large workspace, and the changed files are where the fix is cheapest.
+
+### Which files are tests
 
 Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
 `mts`, `cts`), files directly under `__tests__/` (explicit or changed files only),
@@ -76,13 +100,13 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
 }
 ```
 
-- Paths are relative to Serena's project root; lines are 1-based. `symbol` is the
+- Paths are relative to the root of the project; lines are 1-based. `symbol` is the
   test (`suite > title` for Vitest, `Class/test` name path for pytest,
   `group > description` for Dart), or the hook, fixture or factory a
   `general-fixture` finding is about. `framework` is `vitest`, `pytest`,
   `package:test` or `flutter_test`.
 - `unchecked` lists files no rule ran on. `unresolved` lists candidates that needed
-  a language-server answer and did not get one (budget used up, server failure).
+  an answer about a symbol and did not get one (budget used up, provider failure).
   A clean result means `findings`, `unchecked` and `unresolved` are all empty.
 - `evidence` carries the lines, symbols and numbers behind the finding; quote it in
   the review finding.
@@ -100,9 +124,9 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
 | `complex-snapshot` | An inline, stored (`__snapshots__/*.snap`, syrupy `*.ambr`) or file snapshot has more than `snapshot_max_lines` non-blank lines or nests deeper than `snapshot_max_depth`. Dart: the list, map or set literal or multi-line string that `expect`/`expectLater` compares with (inline), and a text file read with `File('...').readAs*()` inside the `expect` (file) | `lines`, `depth`, snapshot file and key |
 
 Definitions follow the test-smell literature (van Deursen et al.; tsDetect, PyNose
-and SNUTS.js as detector references). "Production callable" means the language
-server places the declaration in a workspace file that is neither a test file nor
-under `test_support_patterns`.
+and SNUTS.js as detector references). "Production callable" means the code
+provider places the declaration in a file of the project that is neither a test file
+nor under `test_support_patterns`.
 
 ### Dart-only smells
 
@@ -112,7 +136,7 @@ lint reports for JS/TS in a Biome-linted project and no Dart lint reports
 
 | Smell | Counts as the smell | Evidence |
 |-------|---------------------|----------|
-| `missing-assertion` | A `test`/`testWidgets` body makes no assertion: no call named `expect*`, `verify*`, `assert*`, `check`, `fail`, `screenMatchesGolden` or `multiScreenGolden`, no function or method of the test file that makes one, and no function of another test-support file that makes one (found through the language server) | `assertions: 0` |
+| `missing-assertion` | A `test`/`testWidgets` body makes no assertion: no call named `expect*`, `verify*`, `assert*`, `check`, `fail`, `screenMatchesGolden` or `multiScreenGolden`, no function or method of the test file that makes one, and no function of another test-support file that makes one (found through the code provider) | `assertions: 0` |
 | `conditional-assertion` | An assertion (`expect*`, `verify*`, `assert*`, `check`) runs only inside `if`/`else`, a `for`/`while`/`do` loop or `forEach` callback, a `switch`, or a `catch` block of the test body | each assertion: name, line, `inside` |
 | `exception-handling` | The test body has a `try` with a `catch`/`on` clause that neither asserts in the clause (that is `conditional-assertion`) nor rethrows: the outcome is kept in a flag or swallowed where a `throwsA` matcher belongs | `try_line`, `catch_lines` |
 | `sleepy-test` | A test or hook waits a fixed real time: `Future.delayed(d)` or `sleep(d)` with a duration other than `Duration.zero`; in a file that uses `IntegrationTestWidgetsFlutterBinding` or `LiveTestWidgetsFlutterBinding`, also `pump(duration)` | each wait: call, line, argument |
@@ -150,9 +174,9 @@ Left to the Dart lints, because `very_good_analysis` 11.1.0 already reports them
   files and mocks is not seen. Class attributes are not tracked for pytest. A
   per-test reset is a `beforeEach`/`afterEach` hook, an autouse fixture, a
   requested fixture or an xunit setup/teardown that touches the state.
-- `general-fixture`: pytest injects fixtures by parameter name, which the language
-  server does not model, so fixture usage is read from the test's parameters and
-  body. Vitest setup fields are confirmed with the server's reference list
+- `general-fixture`: pytest injects fixtures by parameter name, which no code
+  provider models, so fixture usage is read from the test's parameters and body.
+  Vitest setup fields are confirmed with the provider's references
   (`resolution: "lsp"`); factories and pytest setups are read from source.
 - `complex-snapshot`: stored snapshots are matched to tests by Vitest's
   `suite > test N` key or syrupy's `# name:`; an entry that matches no test (for
@@ -180,17 +204,17 @@ Left to the Dart lints, because `very_good_analysis` 11.1.0 already reports them
   mockito) are interactions with a test double, and every class declared in the
   test file is test support, so neither counts as production code.
 - Dart imports do not name what they bring in. A call whose root name the test
-  file does not declare is sent to the language server when the file imports a
+  file does not declare is sent to the code provider when the file imports a
   library that is not the SDK, `test`, `flutter_test`, `flutter`, `matcher`,
   `mocktail`, `mockito` or a similar test package; names those packages declare
   (`expect`, `find`, `when`, `Duration`, ...) are never sent. Expect about one
   request per distinct call, so a full audit of a large suite can reach
   `max_lsp_calls`; what is left is listed under `unresolved`.
-- The Dart server has no symbol for a variable local to a function, and the
+- Serena has no symbol for a variable that is local to a Dart function, and the
   usual `late` fixture variable is local to `main()`. For those, `general-fixture`
   and `dependent-test` read usage from source (`resolution: "source"`, string
   interpolation included); top-level variables and imported state are confirmed
-  by the server (`resolution: "lsp"`).
+  by the server (`resolution: "lsp"`). `oma-code` confirms local variables, too.
 - `general-fixture`: variables that `setUp`/`setUpAll` assign and that are declared
   outside it, and the named fields of a record a test-file function returns
   (`final (:a, b: _) = make()` leaves `b` unused). Positional records, maps and
@@ -211,7 +235,7 @@ Left to the Dart lints, because `very_good_analysis` 11.1.0 already reports them
   nesting to measure, so they are not a `complex-snapshot`.
 - `missing-assertion`: an assertion made by a function of another package under a
   different name is not recognised, so such a test is reported. A function from
-  another file is followed one file deep, and only when the language server
+  another file is followed one file deep, and only when the code provider
   places it in a test file or under `test_support_patterns`.
 - `conditional-assertion`: a loop or condition around the `test(...)` call itself
   (generated cases) is not a conditional assertion. Assertions in a conditional
@@ -225,8 +249,8 @@ Left to the Dart lints, because `very_good_analysis` 11.1.0 already reports them
 - `skipped-without-reason`: a `skip:` that is a variable or another expression is
   not judged. `duplicate-test-name`: descriptions with interpolation are not
   compared.
-- `flutter_test` and Flutter types resolve only when the Dart server runs with a
-  Flutter SDK. Without one the source-level checks still run; calls that go
+- With Serena, `flutter_test` and Flutter types resolve only when its Dart server
+  runs with a Flutter SDK. Without one the source-level checks still run; calls that go
   through Flutter types stay unresolved or count as not production.
 
 ## Options
@@ -247,7 +271,7 @@ options apply to all three languages; the Dart-only smells have none.
 | `general_fixture_min_unused_tests` | `1` | In-scope tests that leave a setup field unused |
 | `general_fixture_min_unused_share` | `0.0` | Share of in-scope tests that leave it unused (`1.0`: no test uses it) |
 | `test_support_patterns` | tests, fixtures, mocks, `conftest.py`, test utils, `integration_test/`, `test_driver/` | Path regexes whose declarations are test support, not production |
-| `max_lsp_calls` | `400` | Language-server requests per audit; what is left goes to `unresolved` |
+| `max_lsp_calls` | `400` | Questions about symbols per audit; what is left goes to `unresolved` |
 
 ## Acting on findings
 
@@ -271,22 +295,31 @@ options apply to all three languages; the Dart-only smells have none.
 
 ## Requirements
 
+- Dart: the package must have its dependencies resolved (`dart pub get` or
+  `flutter pub get`, which writes `.dart_tool/package_config.json`). When no package
+  import of a file resolves, the audit lists `eager-test`, `lazy-test` and
+  `dependent-test` for that file under `unresolved` instead of reporting it clean.
+- The module reads files and asks the code provider; it writes nothing and runs
+  no test.
+
+With `oma-code`:
+
+- The program on the `PATH`, or its path in `OMA_CODE_BIN`.
+- `python3` 3.9 or newer, and Git for `--base`. pytest files are read with the parser
+  of that Python: if one uses newer syntax, run the script with the Python of the
+  project.
+
+With Serena:
+
 - Serena 2.x with the REPL tool (`serena_repl`); verified against 2.1.0 with the
   TypeScript and Python language servers and the Dart analysis server.
 - Dart: Serena runs `dart language-server` from a Dart SDK it downloads itself
   (3.7.1 unless `ls_specific_settings.dart.dart_sdk_version` in
   `serena_config.yml` names another; verified with 3.7.1 and 3.13.4), so no system
-  Dart is needed for the server. The project
-  must list `dart` under `languages` in `.serena/project.yml`, and the package
-  must have its dependencies resolved (`dart pub get` or `flutter pub get`, which
-  writes `.dart_tool/package_config.json`). When the server resolves no package
-  import of a file, the audit lists `eager-test`, `lazy-test` and `dependent-test`
-  for that file under `unresolved` instead of reporting it clean. A Serena session
-  whose project does not have Dart active cannot answer: report the Dart audit as
-  not run.
+  Dart is needed for the server. The project must list `dart` under `languages` in
+  `.serena/project.yml`. A Serena session whose project does not have Dart active
+  cannot answer: report the Dart audit as not run.
 - Facades used: `s.fs.read_file`, `s.fs.find_file`, `s.lsp.find_declaration`,
   `s.lsp.find_referencing_symbols`, `s.lsp.find_symbol`, and
   `s.shell.execute_shell_command` for `git` in changed-files mode only. When the
   shell facade is unavailable, pass `files=[...]`.
-- The module reads files and asks the language server; it writes nothing and runs
-  no test.
