@@ -171,7 +171,7 @@ Zespołem kieruje Twój własny agent. W `/work` i `/ultrawork` przekazuje każd
 | **Architekt** (`architecture-reviewer`) | oma-architecture | `/architecture` | ADR lub rekomendacja w `.agents/results/architecture/` |
 | **Inżynierowie backendu, frontendu, mobile, baz danych i infrastruktury** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Kod, testy i plik `result-<agent>` dla każdego zadania |
 | **Recenzent QA** (`qa-reviewer`) | oma-qa | `/review` | Ustalenia uszeregowane od CRITICAL do LOW, każde z file:line i kodem poprawki |
-| **Debuger** (`debug-investigator`) | oma-debug | `/debug` | Minimalna poprawka, test regresji i, gdy jest uzasadniona, notatka o błędzie w `.agents/results/bugs/` |
+| **Debuger** (`debug-investigator`) | oma-debug | `/debug` | Minimalna poprawka, test regresji i raport błędu w `.agents/results/bugs/` |
 
 <details>
 <summary>Pozostałe role i umiejętności bez roli</summary>
@@ -284,7 +284,7 @@ Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promp
 |---|---|---|
 | `/review` | Audyt zależności, a potem OWASP Top 10, wydajność, WCAG 2.2 AA i jakość kodu. Każde ustalenie dostaje file:line i kod poprawki | Raport w czacie i wpis w pamięci; bez pliku raportu |
 | `/security` | Skanuje Twój kod źródłowy, umiejętności agentów i serwery MCP (Cisco Skill and MCP Scanner; Deepsec lub Cloudflare `security-audit` na żądanie) i weryfikuje ustalenia. Pentesty uruchamia tylko na wyraźne żądanie i wyłącznie na platformie uruchomieniowej, którą sam dostarczasz i która została sprawdzona. Workflow wymaga, by silnik, który nie zdołał się uruchomić, był zgłaszany jako nieudany, a nie jako czysty | `.agents/results/security/<run-id>/` |
-| `/debug` | Odtwarza błąd, naprawia jego przyczynę minimalną zmianą, dodaje test regresji i szuka tego samego wzorca w innych miejscach | Poprawka i test; notatka o błędzie w `.agents/results/bugs/`, gdy jest uzasadniona |
+| `/debug` | Odtwarza błąd, naprawia jego przyczynę minimalną zmianą, dodaje test regresji i szuka tego samego wzorca w innych miejscach | Poprawka i test oraz raport błędu w `.agents/results/bugs/` |
 | oma-refactor | Zmienia strukturę bez zmiany zachowania: najpierw testy charakteryzujące, potem małe kroki zawierające wyłącznie refaktoryzację | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits podzielone według logicznych zmian; gałęzie, scalenia, rebase'y i worktrees | Commity i gałęzie |
 

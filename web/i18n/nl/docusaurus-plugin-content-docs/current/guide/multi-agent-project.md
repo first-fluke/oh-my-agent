@@ -48,8 +48,8 @@ Wat er gebeurt:
 2. **Technische haalbaarheid analyseren:** Gebruikt de geconfigureerde code-intelligenceprovider om herbruikbare code en architectuurpatronen in de bestaande codebase te vinden.
 3. **API-contracten definiëren:** Ontwerpt endpointcontracten (methode, pad, request-/responseschema's, auth en foutresponses) en slaat ze op in `.agents/results/api-contracts/` (runartefacten). Duurzame specs worden gepromoveerd naar `docs/plans/contracts/` wanneer ze worden gecommit.
 4. **Opsplitsen in taken:** Deelt het project op in uitvoerbare taken, elk met een toegewezen agent, titel, acceptatiecriteria, prioriteitstier (tier 1 draait als eerste) en afhankelijkheden.
-5. **Plan met de gebruiker reviewen:** Presenteert het volledige plan ter bevestiging. De workflow gaat pas verder na expliciete goedkeuring.
-6. **Plan opslaan:** Schrijft het goedgekeurde plan naar `.agents/results/plan-{sessionId}.json` en legt een samenvatting vast in het geheugen.
+5. **Plan tonen:** Presenteert taken, agenten, volgorde en afrondingscriteria en gaat dan verder. De workflow vraagt alleen iets als er een beslissing of autorisatie ontbreekt.
+6. **Plan opslaan:** Schrijft het plan naar `.agents/results/plan-{sessionId}.json` en bij Medium- en Complex-werk een tracker naar `docs/plans/work/`.
 
 De output `.agents/results/plan-{sessionId}.json` is de input voor `/work`.
 
@@ -59,7 +59,7 @@ De output `.agents/results/plan-{sessionId}.json` is de input voor `/work`.
 /work
 ```
 
-1. Laadt `.agents/results/plan-{sessionId}.json`, of een ander plan dat is genoemd of dat het doel van dit verzoek heeft, en zegt welk plan het is. Als er geen bruikbaar plan is, maakt het er een via `/plan` met dezelfde sessie-ID; dat plan gaat nog steeds door de reviewgate van `/plan` voordat een agent start.
+1. Laadt `.agents/results/plan-{sessionId}.json`, of een ander plan dat is genoemd of dat het doel van dit verzoek heeft, en zegt welk plan het is. Als er geen bruikbaar plan is, maakt het er een via `/plan` met dezelfde sessie-ID; dat plan krijg je te zien voordat een agent start.
 2. Genereert de sessie-ID (`YYYYMMDD-HHmmss`), of hergebruikt de ID die een aanroeper zoals `/oma-mode` heeft doorgegeven.
 3. Selecteert de skillreferenties die elke taak nodig heeft en legt de taken vast: in `task-board-{sessionId}.md` in de geheugenmap, of als Orca Tasks met afhankelijkheden binnen een Orca-sessie. De geselecteerde referenties zijn notities van de coördinator; de launcher dwingt ze niet af.
 4. Dispatcht agents per prioriteitsniveau (eerst niveau 1, dan niveau 2, enzovoort), met taken van hetzelfde niveau parallel. Elke agent krijgt zijn taakbeschrijving, de API-contracten, de context en de geselecteerde referenties. Binnen Orca is elke agent een Orca-worker; elders is het een native subagent wanneer de vendor overeenkomt, en anders `oma agent spawn`.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 API-contracten zijn het synchronisatiemechanisme tussen agenten. De contract-first-regel betekent:
 
-1. **Contracten worden gedefinieerd voordat de implementatie begint.** Stap 3 van de `/plan`-workflow maakt API-contracten aan en slaat ze op in `.agents/results/api-contracts/` (of in `docs/plans/contracts/` voor duurzame specs).
+1. **Contracten worden gedefinieerd voordat de implementatie begint.** De `/plan`-workflow maakt API-contracten aan en slaat ze op in `.agents/results/api-contracts/` (of in `docs/plans/contracts/` voor duurzame specs).
 
 2. **Elke agent ontvangt de relevante contracten als context.** Wanneer `/work` agenten start in stap 2, ontvangt elke agent de taakomschrijving, API-contracten en relevante context.
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Het plan klakkeloos goedkeuren
 
-`/work` kan inline een plan maken via `/plan` wanneer er geen bruikbaar planbestand is. Ook dat inline plan doorloopt de reviewgate van `/plan`, waarna de fan-out de goedgekeurde decompositie volgt. Voor grote multi-domeinprojecten kun je `/plan` vooraf draaien om een duurzame tracker in `docs/plans/work/` te maken en de decompositie te verfijnen voordat agenten starten.
+`/work` kan inline een plan maken via `/plan` wanneer er geen bruikbaar planbestand is. Dat inline plan krijg je te zien voordat een agent start, waarna de fan-out het plan volgt. Voor grote multi-domeinprojecten kun je `/plan` vooraf draaien om een duurzame tracker in `docs/plans/work/` te maken en de decompositie te verfijnen voordat agenten starten.
 
 ### 2. Overlappende workspaces
 

@@ -1,7 +1,7 @@
 # script.json Schema — agent-as-key authoring reference
 
 `oma video generate --script <path>` hard-validates the file against this
-schema (mirrors `cli/commands/video/types.ts` `ScriptSchema`). A mismatch is
+schema. A mismatch is
 exit 4 (invalid-input) with the offending field named. **`schemaVersion` is
 required** — omitting it is the most common authoring failure.
 

@@ -10,7 +10,7 @@ description: Strukturierter Debugging-Workflow in sieben Schritten mit Schweregr
 
 Verwenden Sie `/debug`, um einen bestimmten Bug zu diagnostizieren. Eine einfache Anfrage wie "find the root cause" lädt den Skill `oma-debug` über den Skill-Hinweis, aber nur der Slash-Befehl startet diesen Workflow. Der Workflow in sieben Schritten umfasst die Triage nach Schweregrad, eine quellengestützte Diagnose und die Validierung nach der Korrektur.
 
-Der Debug-Workflow unterstützt alle konfigurierten Vendors. Die Schritte 1-5 werden inline ausgeführt. Schritt 6 (Scan nach ähnlichen Mustern) kann an einen `debug-investigator`-Subagenten delegiert werden, wenn der Scan-Umfang groß ist (10+ Dateien oder domänenübergreifende Fehler); anschließend legt Schritt 7 den Memory-Eintrag an.
+Der Debug-Workflow unterstützt alle konfigurierten Vendors. Die Schritte 1-5 werden inline ausgeführt. Schritt 6 (Scan nach ähnlichen Mustern) kann an einen `debug-investigator`-Subagenten delegiert werden, wenn der Scan-Umfang groß ist (10+ Dateien oder domänenübergreifende Fehler); anschließend speichert Schritt 7 den Fehlerbericht.
 
 ---
 
@@ -166,11 +166,11 @@ Der Workflow präsentiert den Vorschlag vor der Bearbeitung. Er wartet auf Best�
 
 In diesem Schritt geschehen zwei Dinge:
 
-1. **Korrektur implementieren** — Die genehmigte minimale Änderung wird angewendet.
-2. **Regressionstest schreiben** — Ein Test, der:
+1. **Regressionstest schreiben** — Ein Test, der:
    - Den ursprünglichen Bug reproduziert (der Test muss ohne die Korrektur fehlschlagen)
    - Bestätigt, dass die Korrektur wirkt (der Test muss mit der Korrektur bestehen)
    - Verhindert, dass derselbe Bug bei zukünftigen Änderungen erneut auftritt
+2. **Korrektur implementieren** — Die genehmigte minimale Änderung wird angewendet.
 
 Der Regressionstest ist die wichtigste Ausgabe des Debug-Workflows. Ohne ihn kann jede spätere Änderung denselben Bug wieder einführen.
 
@@ -199,7 +199,7 @@ Alle ähnlichen verwundbaren Stellen werden gemeldet. Bestätigte Fälle werden 
 
 ### Schritt 7: Den Bug dokumentieren
 
-Der Workflow schreibt eine Memory-Datei mit:
+Der Workflow speichert einen Bericht in `.agents/results/bugs/` mit:
 - Symptom und Grundursache
 - Angewendete Korrektur und geänderte Dateien
 - Regressionstest-Speicherort
@@ -290,7 +290,7 @@ Nach dem Anwenden der Korrektur und des Regressionstests ist zu prüfen:
 - [ ] **Relevante vorhandene Prüfungen bestehen weiterhin** — Die Projektprüfungen ausführen, die das geänderte Verhalten abdecken. Einen Build nur ausführen, wenn die Aufgabe ihn ausdrücklich verlangt.
 - [ ] **Ähnliche Muster gescannt** — Schritt 6 wurde abgeschlossen und alle gefundenen Fälle sind behoben oder dokumentiert.
 - [ ] **Korrektur ist minimal** — Nur die notwendigen Zeilen wurden geändert. Kein unverwandtes Refactoring enthalten.
-- [ ] **Grundursache dokumentiert** — Die Memory-Datei enthält: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
+- [ ] **Grundursache dokumentiert** — Der Fehlerbericht enthält: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
 
 ---
 
@@ -302,7 +302,7 @@ Der Debug-Workflow ist abgeschlossen, wenn:
 2. Eine minimale Korrektur im Rahmen der Aufgabenautorisierung angewendet wurde.
 3. Ein Regressionstest existiert, der ohne die Korrektur fehlschlägt und mit ihr besteht.
 4. Die Codebasis nach ähnlichen Mustern gescannt wurde und alle bestätigten Fälle behandelt sind.
-5. Ein Fehlerbericht im Memory mit folgenden Informationen hinterlegt ist: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
+5. Ein Fehlerbericht mit folgenden Informationen in `.agents/results/bugs/` gespeichert ist: Symptom, Grundursache, angewendete Korrektur, geänderte Dateien, Regressionstest-Speicherort und gefundene ähnliche Muster.
 6. Alle vorhandenen Tests nach der Korrektur weiterhin bestehen.
 
 ---

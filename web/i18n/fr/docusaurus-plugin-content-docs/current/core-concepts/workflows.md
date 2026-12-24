@@ -206,11 +206,11 @@ flowchart TD
 
 **Mots-clés de déclenchement :** aucun. Lancez-le avec `/plan`. Le hook de mots-clés n’ouvre pas ce workflow à partir d’une phrase.
 
-**Étapes :** recueillir les exigences -> analyser la faisabilité technique (analyse du code MCP) -> évaluer la difficulté (Simple/Medium/Complex) -> définir les contrats d’API si la tâche traverse des frontières -> décomposer en tâches -> revoir avec l’utilisateur -> enregistrer les artefacts du plan (JSON lisible par machine + tracker Markdown lisible par humain pour Medium/Complex).
+**Étapes :** recueillir les exigences -> analyser la faisabilité technique (analyse du code MCP) -> évaluer la difficulté (Simple/Medium/Complex) -> définir les contrats d’API si la tâche traverse des frontières -> décomposer en tâches -> montrer le plan -> enregistrer les artefacts du plan (JSON lisible par machine + tracker Markdown lisible par humain pour Medium/Complex).
 
-**Sortie :** `.agents/results/plan-{sessionId}.json`, écriture en mémoire et, pour Medium/Complex, `docs/plans/work/{NNN}-{name}.md` avec table des tâches, journal de décisions et notes de progression. Le cycle de vie est suivi par le champ `Status` de l’en-tête (`Active` -> `Completed`) ; les plans ne changent pas de dossier. Les approches retenues via `/brainstorm` sont enregistrées dans `docs/decisions/{NNN}-{name}.md`.
+**Sortie :** `.agents/results/plan-{sessionId}.json` et, pour Medium/Complex, `docs/plans/work/{NNN}-{name}.md` avec table des tâches, journal de décisions et notes de progression. Le cycle de vie est suivi par le champ `Status` de l’en-tête (`Active` -> `Completed`) ; les plans ne changent pas de dossier. Les approches retenues via `/brainstorm` sont enregistrées dans `docs/decisions/{NNN}-{name}.md`.
 
-**Exécution :** inline (aucun lancement de sous-agent). `/work` consomme ce workflow et met à jour les champs de tâche et de statut.
+**Exécution :** inline (aucun lancement de sous-agent). `/work` consomme le plan et met à jour le tracker une fois, à la fin de l’exécution.
 
 ---
 
@@ -309,7 +309,7 @@ La compétence `security-audit` de Cloudflare est un moteur sur demande, utilis�
 
 **Mots-clés de déclenchement :** aucun. Lancez-le avec `/debug`. Le hook de mots-clés n’ouvre pas ce workflow à partir d’une phrase.
 
-**Étapes :** recueillir les informations d’erreur -> reproduire (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> diagnostiquer la cause profonde (Serena REPL `s.lsp.find_referencing_symbols` pour suivre le chemin d’exécution) -> proposer la correction minimale (confirmation utilisateur requise) -> appliquer la correction et écrire le test de régression -> rechercher les motifs similaires (peut lancer un sous-agent debug-investigator au-delà de 10 fichiers) -> documenter le bug en mémoire.
+**Étapes :** recueillir les informations d’erreur -> reproduire (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> diagnostiquer la cause profonde (Serena REPL `s.lsp.find_referencing_symbols` pour suivre le chemin d’exécution) -> proposer la correction minimale (question seulement s’il manque une décision) -> écrire un test de régression qui échoue, puis appliquer la correction -> rechercher les motifs similaires (peut lancer un sous-agent debug-investigator au-delà de 10 fichiers) -> enregistrer le rapport de bug dans `.agents/results/bugs/`.
 
 **Critères de lancement d’un sous-agent :** erreur qui traverse plusieurs domaines, périmètre de plus de 10 fichiers ou traçage de dépendances approfondi.
 

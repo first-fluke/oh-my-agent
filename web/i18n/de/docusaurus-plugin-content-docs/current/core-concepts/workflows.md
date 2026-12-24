@@ -206,11 +206,11 @@ flowchart TD
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/plan`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Anforderungen erfassen -> technische Machbarkeit analysieren (MCP-Code-Analyse) -> Komplexität einstufen (Simple/Medium/Complex) -> API-Verträge definieren (bei Cross-Boundary-Arbeit) -> in Aufgaben zerlegen -> mit dem Benutzer prüfen -> Plan-Artefakte speichern (maschinenlesbares JSON und für Medium/Complex ein menschenlesbares Markdown-Task-Board).
+**Schritte:** Anforderungen erfassen -> technische Machbarkeit analysieren (MCP-Code-Analyse) -> Komplexität einstufen (Simple/Medium/Complex) -> API-Verträge definieren (bei Cross-Boundary-Arbeit) -> in Aufgaben zerlegen -> den Plan zeigen -> Plan-Artefakte speichern (maschinenlesbares JSON und für Medium/Complex ein menschenlesbares Markdown-Task-Board).
 
-**Ausgabe:** `.agents/results/plan-{sessionId}.json`, Memory-Eintrag und bei Medium/Complex `docs/plans/work/{NNN}-{name}.md` mit Aufgabentabelle, Entscheidungsprotokoll und Fortschrittsnotizen. Der Lebenszyklus wird über das Feld `Status` im Markdown-Kopf (`Active` -> `Completed`) verfolgt; Pläne wechseln nicht zwischen Verzeichnissen. Über `/brainstorm` gewählte Ansätze werden in `docs/decisions/{NNN}-{name}.md` gespeichert.
+**Ausgabe:** `.agents/results/plan-{sessionId}.json` und bei Medium/Complex `docs/plans/work/{NNN}-{name}.md` mit Aufgabentabelle, Entscheidungsprotokoll und Fortschrittsnotizen. Der Lebenszyklus wird über das Feld `Status` im Markdown-Kopf (`Active` -> `Completed`) verfolgt; Pläne wechseln nicht zwischen Verzeichnissen. Über `/brainstorm` gewählte Ansätze werden in `docs/decisions/{NNN}-{name}.md` gespeichert.
 
-**Ausführung:** Inline (kein Subagenten-Spawning). Wird von `/work` verwendet, das Aufgaben- und Statusfelder während der Ausführung aktualisiert.
+**Ausführung:** Inline (kein Subagenten-Spawning). Wird von `/work` verwendet, das den Tracker einmal am Ende eines Laufs aktualisiert.
 
 ---
 
@@ -309,7 +309,7 @@ Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüf
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/debug`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Fehlerinformationen sammeln -> Reproduzieren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Grundursache diagnostizieren (Serena REPL `s.lsp.find_referencing_symbols` zur Rückverfolgung des Ausführungspfads) -> Minimale Korrektur vorschlagen (Benutzerbestätigung erforderlich) -> Korrektur anwenden + Regressionstest schreiben -> Nach ähnlichen Mustern scannen (kann debug-investigator-Subagenten starten, wenn Umfang > 10 Dateien) -> Bug im Memory dokumentieren.
+**Schritte:** Fehlerinformationen sammeln -> Reproduzieren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Grundursache diagnostizieren (Serena REPL `s.lsp.find_referencing_symbols` zur Rückverfolgung des Ausführungspfads) -> Minimale Korrektur vorschlagen (Rückfrage nur, wenn eine Entscheidung fehlt) -> Fehlschlagenden Regressionstest schreiben + Korrektur anwenden -> Nach ähnlichen Mustern scannen (kann debug-investigator-Subagenten starten, wenn Umfang > 10 Dateien) -> Fehlerbericht in `.agents/results/bugs/` speichern.
 
 **Kriterien für Subagenten-Start:** Fehler umfasst mehrere Domänen, Scan-Umfang > 10 Dateien oder tiefe Abhängigkeitsverfolgung erforderlich.
 

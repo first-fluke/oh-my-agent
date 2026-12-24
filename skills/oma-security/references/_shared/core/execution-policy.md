@@ -28,5 +28,3 @@ This is the shared OMA policy for authorization, clarification, verification, an
 - Prefer hermetic tests. A test that needs Docker, containers (including testcontainers), or another external service is a last resort: isolate it in the project's opt-in integration task and keep it out of default hooks and required gates.
 - Use the shared [result contract](../runtime/result-contract.md) for agent handoffs. Process exit zero and a Markdown file alone are not verified completion.
 - Report completed, partial, blocked, or failed accurately, with remaining work and verification limits. Run a required check again after a relevant change or failure, not to fill a review count. A gate failure means repair evidence/work within the existing scope and retry; it is not automatically a new permission requirement.
-
-Repository check: `cli/platform/execution-policy.test.ts`.

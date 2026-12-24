@@ -207,11 +207,11 @@ flowchart TD
 
 **트리거 키워드:** 없음. `/plan`으로 시작합니다. 키워드 훅은 문장만으로 이 워크플로우를 열지 않습니다.
 
-**단계:** 요구사항 수집 -> 기술 실현 가능성 분석 (MCP 코드 분석) -> 복잡도 평가 (Simple/Medium/Complex) -> API 컨트랙트 정의 (경계를 넘는 경우) -> 태스크 분해 -> 사용자 리뷰 -> 계획 산출물 저장 (기계가 읽는 JSON과, Medium/Complex일 때 사람이 읽는 Markdown 트래커).
+**단계:** 요구사항 수집 -> 기술 실현 가능성 분석 (MCP 코드 분석) -> 복잡도 평가 (Simple/Medium/Complex) -> API 컨트랙트 정의 (경계를 넘는 경우) -> 태스크 분해 -> 계획 제시 -> 계획 산출물 저장 (기계가 읽는 JSON과, Medium/Complex일 때 사람이 읽는 Markdown 트래커).
 
-**출력:** `.agents/results/plan-{sessionId}.json`, 메모리 기록, (Medium/Complex인 경우) 태스크 표, 결정 로그, 진행 메모가 담긴 `docs/plans/work/{NNN}-{name}.md`. 라이프사이클은 Markdown 헤더의 `Status` 필드(`Active` -> `Completed`)로 추적하며, 계획 파일을 폴더 간에 옮기지 않습니다. `/brainstorm`으로 선택한 접근 방식은 `docs/decisions/{NNN}-{name}.md`에 저장됩니다.
+**출력:** `.agents/results/plan-{sessionId}.json`, (Medium/Complex인 경우) 태스크 표, 결정 로그, 진행 메모가 담긴 `docs/plans/work/{NNN}-{name}.md`. 라이프사이클은 Markdown 헤더의 `Status` 필드(`Active` -> `Completed`)로 추적하며, 계획 파일을 폴더 간에 옮기지 않습니다. `/brainstorm`으로 선택한 접근 방식은 `docs/decisions/{NNN}-{name}.md`에 저장됩니다.
 
-**실행:** 인라인 (서브에이전트 스폰 없음). `/work`에서 소비하며, 실행 중에 태스크와 상태 필드를 업데이트합니다.
+**실행:** 인라인 (서브에이전트 스폰 없음). `/work`에서 소비하며, 실행이 끝날 때 트래커를 한 번 업데이트합니다.
 
 ---
 
@@ -310,7 +310,7 @@ Cloudflare의 `security-audit` 스킬은 검토한 커밋 하나로만 쓰는 �
 
 **트리거 키워드:** 없음. `/debug`로 시작합니다. 키워드 훅은 문장만으로 이 워크플로우를 열지 않습니다.
 
-**단계:** 에러 정보 수집 -> 재현 (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> 근본 원인 진단 (Serena REPL `s.lsp.find_referencing_symbols`로 실행 경로 추적) -> 최소 수정 제안 (사용자 확인 필수) -> 수정 적용 + 회귀 테스트 작성 -> 유사 패턴 스캔 (범위가 10파일을 넘으면 debug-investigator 서브에이전트를 스폰할 수 있음) -> 메모리에 버그 문서화.
+**단계:** 에러 정보 수집 -> 재현 (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> 근본 원인 진단 (Serena REPL `s.lsp.find_referencing_symbols`로 실행 경로 추적) -> 최소 수정 제안 (결정이 빠졌을 때만 질문) -> 실패하는 회귀 테스트 작성 + 수정 적용 -> 유사 패턴 스캔 (범위가 10파일을 넘으면 debug-investigator 서브에이전트를 스폰할 수 있음) -> `.agents/results/bugs/`에 버그 리포트 저장.
 
 **서브에이전트 스폰 기준:** 에러가 여러 도메인에 걸치거나, 스캔 범위 > 10파일이거나, 깊은 의존성 추적이 필요한 경우.
 

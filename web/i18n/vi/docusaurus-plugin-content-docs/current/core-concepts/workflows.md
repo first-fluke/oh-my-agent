@@ -206,11 +206,11 @@ flowchart TD
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/plan`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Thu thập yêu cầu -> phân tích khả thi kỹ thuật (MCP code analysis) -> đánh giá độ phức tạp (Simple/Medium/Complex) -> định nghĩa API contract (nếu vượt ranh giới) -> phân rã thành task -> review với người dùng -> lưu artifact plan (JSON máy đọc được + tracker Markdown cho người đọc với Medium/Complex).
+**Các bước:** Thu thập yêu cầu -> phân tích khả thi kỹ thuật (MCP code analysis) -> đánh giá độ phức tạp (Simple/Medium/Complex) -> định nghĩa API contract (nếu vượt ranh giới) -> phân rã thành task -> trình bày plan -> lưu artifact plan (JSON máy đọc được + tracker Markdown cho người đọc với Medium/Complex).
 
-**Đầu ra:** `.agents/results/plan-{sessionId}.json`, ghi memory và (với Medium/Complex) `docs/plans/work/{NNN}-{name}.md` có bảng task, decision log, progress notes. Vòng đời được theo dõi qua field `Status` trong header Markdown (`Active` -> `Completed`); plan không bị chuyển giữa các thư mục. Hướng tiếp cận được chọn qua `/brainstorm` được lưu tại `docs/decisions/{NNN}-{name}.md`.
+**Đầu ra:** `.agents/results/plan-{sessionId}.json` và (với Medium/Complex) `docs/plans/work/{NNN}-{name}.md` có bảng task, decision log, progress notes. Vòng đời được theo dõi qua field `Status` trong header Markdown (`Active` -> `Completed`); plan không bị chuyển giữa các thư mục. Hướng tiếp cận được chọn qua `/brainstorm` được lưu tại `docs/decisions/{NNN}-{name}.md`.
 
-**Thực thi:** Inline (không spawn subagent). `/work` sử dụng plan và cập nhật field task/status trong lúc thực thi.
+**Thực thi:** Inline (không spawn subagent). `/work` sử dụng plan và cập nhật tracker một lần, khi kết thúc.
 
 ---
 
@@ -309,7 +309,7 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/debug`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Thu thập thông tin lỗi -> tái hiện (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> chẩn đoán nguyên nhân gốc (Serena REPL `s.lsp.find_referencing_symbols` để lần theo execution path) -> đề xuất sửa tối thiểu (cần người dùng xác nhận) -> áp dụng sửa + viết regression test -> quét pattern tương tự (có thể spawn subagent debug-investigator nếu phạm vi > 10 file) -> ghi bug vào memory.
+**Các bước:** Thu thập thông tin lỗi -> tái hiện (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> chẩn đoán nguyên nhân gốc (Serena REPL `s.lsp.find_referencing_symbols` để lần theo execution path) -> đề xuất sửa tối thiểu (chỉ hỏi khi thiếu một quyết định) -> viết regression test bị fail + áp dụng sửa -> quét pattern tương tự (có thể spawn subagent debug-investigator nếu phạm vi > 10 file) -> lưu bug report trong `.agents/results/bugs/`.
 
 **Điều kiện spawn subagent:** Lỗi trải trên nhiều domain, phạm vi quét > 10 file hoặc cần lần theo dependency sâu.
 

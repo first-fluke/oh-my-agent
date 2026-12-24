@@ -174,7 +174,7 @@ Chính agent của bạn dẫn dắt đội ngũ. Trong `/work` và `/ultrawork`
 | **Kiến trúc sư** (`architecture-reviewer`) | oma-architecture | `/architecture` | Một ADR hoặc khuyến nghị trong `.agents/results/architecture/` |
 | **Kỹ sư backend, frontend, mobile, database và infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Code, test và một file `result-<agent>` cho mỗi task |
 | **QA reviewer** (`qa-reviewer`) | oma-qa | `/review` | Các phát hiện xếp hạng từ CRITICAL đến LOW, mỗi phát hiện có file:line và code sửa lỗi |
-| **Debugger** (`debug-investigator`) | oma-debug | `/debug` | Một bản sửa tối thiểu, một regression test và một ghi chú bug trong `.agents/results/bugs/` khi cần thiết |
+| **Debugger** (`debug-investigator`) | oma-debug | `/debug` | Một bản sửa tối thiểu, một regression test và một bug report trong `.agents/results/bugs/` |
 
 <details>
 <summary>Các vai trò còn lại, và các skill không có vai trò</summary>
@@ -287,7 +287,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 |---|---|---|
 | `/review` | Kiểm tra dependency, rồi OWASP Top 10, hiệu suất, WCAG 2.2 AA và chất lượng code. Mọi phát hiện đều có file:line và code sửa lỗi | Báo cáo trong chat cùng một bản ghi memory; không có file báo cáo |
 | `/security` | Quét mã nguồn, skill của agent và MCP server của bạn (Cisco Skill and MCP Scanner; Deepsec hoặc Cloudflare `security-audit` khi được yêu cầu), đồng thời xác minh các phát hiện. Pen test chỉ chạy khi được yêu cầu rõ ràng, trên một nền tảng runtime mà bạn cung cấp và đã rà soát. Workflow yêu cầu engine nào không chạy được phải được báo là thất bại, không phải là sạch | `.agents/results/security/<run-id>/` |
-| `/debug` | Tái hiện lỗi, sửa nguyên nhân gốc bằng thay đổi tối thiểu, thêm regression test và quét cùng pattern ở những chỗ khác | Bản sửa và test; một ghi chú bug trong `.agents/results/bugs/` khi cần thiết |
+| `/debug` | Tái hiện lỗi, sửa nguyên nhân gốc bằng thay đổi tối thiểu, thêm regression test và quét cùng pattern ở những chỗ khác | Bản sửa và test, cùng một bug report trong `.agents/results/bugs/` |
 | oma-refactor | Thay đổi cấu trúc mà không đổi hành vi: characterization test trước, rồi các bước nhỏ chỉ chứa refactor | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits tách theo thay đổi logic; branch, merge, rebase và worktree | Commit và branch |
 

@@ -46,6 +46,50 @@ describe("shared execution policy", () => {
       );
     }
   });
+  it("starts /debug, /plan and /brainstorm from their own skill", () => {
+    for (const [workflow, skill] of [
+      ["debug", "oma-debug"],
+      ["plan", "oma-pm"],
+      ["brainstorm", "oma-brainstorm"],
+    ]) {
+      expect(
+        readFileSync(join(root, `.agents/workflows/${workflow}.md`), "utf8"),
+      ).toContain(`Read \`.agents/skills/${skill}/SKILL.md\``);
+    }
+  });
+  it("keeps the form of a plan's tracker in one file of oma-pm", () => {
+    const form = ".agents/skills/oma-pm/resources/tracker-template.md";
+    expect(existsSync(join(root, form))).toBe(true);
+    for (const workflow of ["plan", "work"]) {
+      const body = readFileSync(
+        join(root, `.agents/workflows/${workflow}.md`),
+        "utf8",
+      );
+      expect(body).toContain(form);
+      expect(body).not.toContain("## Progress Notes");
+    }
+  });
+  // Projects receive .agents/ only: a path into cli/ leads nowhere there.
+  it("names no source file of the CLI in the texts that projects receive", () => {
+    const texts = ["skills", "workflows", "rules", "agents"].flatMap((folder) =>
+      readdirSync(join(root, ".agents", folder), {
+        encoding: "utf8",
+        recursive: true,
+      })
+        .filter((file) => /\.(md|ya?ml|json)$/.test(file))
+        .map((file) => `.agents/${folder}/${file}`),
+    );
+    const config = ".agents/oma-config.yaml";
+    expect(
+      [config, ...texts].filter((file) =>
+        /\bcli\/[\w./-]+\.ts\b/.test(readFileSync(join(root, file), "utf8")),
+      ),
+    ).toEqual([
+      // The contract still names the test of its schema.
+      ".agents/skills/_shared/runtime/result-contract.md",
+    ]);
+    expect(readFileSync(join(root, config), "utf8")).not.toContain("web/docs/");
+  });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
     const work = readFileSync(join(root, ".agents/workflows/work.md"), "utf8");
     const dispatch = readFileSync(

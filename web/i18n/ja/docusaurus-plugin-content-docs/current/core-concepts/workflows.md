@@ -212,11 +212,11 @@ flowchart TD
 
 **トリガーキーワード：** なし。`/plan` で開始します。キーワードフックが文からこのワークフローを開くことはありません。
 
-**ステップ：** 要件収集 -> 技術的実現可能性の分析（MCP コード解析） -> 複雑度の評価（Simple / Medium / Complex） -> 必要なら API コントラクトを定義 -> タスクを分解 -> ユーザーレビュー -> 成果物を保存（機械可読 JSON と、Medium / Complex の場合は人間向け Markdown トラッカー）。
+**ステップ：** 要件収集 -> 技術的実現可能性の分析（MCP コード解析） -> 複雑度の評価（Simple / Medium / Complex） -> 必要なら API コントラクトを定義 -> タスクを分解 -> プランを提示 -> 成果物を保存（機械可読 JSON と、Medium / Complex の場合は人間向け Markdown トラッカー）。
 
-**出力：** `.agents/results/plan-{sessionId}.json`、メモリ書き込み、Medium / Complex では `docs/plans/work/{NNN}-{name}.md`（タスク表、決定ログ、進捗ノート付き）。ライフサイクルは Markdown ヘッダーの `Status` フィールド（`Active` -> `Completed`）で管理します。プランをフォルダー間で移動しません。`/brainstorm` で選んだアプローチは `docs/decisions/{NNN}-{name}.md` に保存します。
+**出力：** `.agents/results/plan-{sessionId}.json`、Medium / Complex では `docs/plans/work/{NNN}-{name}.md`（タスク表、決定ログ、進捗ノート付き）。ライフサイクルは Markdown ヘッダーの `Status` フィールド（`Active` -> `Completed`）で管理します。プランをフォルダー間で移動しません。`/brainstorm` で選んだアプローチは `docs/decisions/{NNN}-{name}.md` に保存します。
 
-**実行：** インラインで行い、サブエージェントはスポーンしません。`/work` が実行中にタスクとステータスを更新します。
+**実行：** インラインで行い、サブエージェントはスポーンしません。`/work` がプランを使い、実行の最後に一度だけトラッカーを更新します。
 
 ---
 
@@ -315,7 +315,7 @@ Cloudflare の `security-audit` スキルは、確認済みの 1 つのコミッ
 
 **トリガーキーワード：** なし。`/debug` で開始します。キーワードフックが文からこのワークフローを開くことはありません。
 
-**ステップ：** エラー情報を収集 -> Serena REPL（`s.fs.search_for_pattern`、`s.lsp.find_symbol`）で再現 -> Serena REPL の `s.lsp.find_referencing_symbols` で実行経路を追跡して根本原因を診断 -> 最小修正を提案（ユーザー確認が必要） -> 修正と回帰テストを実装 -> 類似パターンをスキャン（10 ファイル超なら debug-investigator サブエージェントをスポーンできる） -> メモリにバグを記録します。
+**ステップ：** エラー情報を収集 -> Serena REPL（`s.fs.search_for_pattern`、`s.lsp.find_symbol`）で再現 -> Serena REPL の `s.lsp.find_referencing_symbols` で実行経路を追跡して根本原因を診断 -> 最小修正を提案（決定が足りないときだけ確認） -> 失敗する回帰テストを書いて修正を適用 -> 類似パターンをスキャン（10 ファイル超なら debug-investigator サブエージェントをスポーンできる） -> `.agents/results/bugs/` にバグレポートを保存します。
 
 **サブエージェントのスポーン条件：** エラーが複数ドメインにまたがる、スキャン対象が 10 ファイルを超える、または深い依存関係の追跡が必要な場合。
 

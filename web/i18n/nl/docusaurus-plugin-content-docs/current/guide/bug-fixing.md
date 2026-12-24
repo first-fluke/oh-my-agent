@@ -10,7 +10,7 @@ description: Gestructureerde debugworkflow in zeven stappen met ernsttriage, esc
 
 Gebruik `/debug` om een specifieke bug te diagnosticeren. Een gewone aanvraag zoals "find the root cause" laadt de skill `oma-debug` via de skillhint, maar alleen het slashcommando start deze workflow. De workflow van zeven stappen omvat ernsttriage, op broncode gebaseerde diagnose en validatie na de fix.
 
-De debugworkflow ondersteunt alle geconfigureerde vendors. Stappen 1–5 draaien inline. Stap 6 (scannen op vergelijkbare patronen) kan een `debug-investigator`-subagent delegeren wanneer de scope breed is (10+ bestanden of fouten over meerdere domeinen), gevolgd door de geheugenregistratie in stap 7.
+De debugworkflow ondersteunt alle geconfigureerde vendors. Stappen 1–5 draaien inline. Stap 6 (scannen op vergelijkbare patronen) kan een `debug-investigator`-subagent delegeren wanneer de scope breed is (10+ bestanden of fouten over meerdere domeinen). Daarna slaat stap 7 het bugrapport op.
 
 ---
 
@@ -166,11 +166,11 @@ De workflow presenteert het voorstel vóór het bewerken. Er wordt om bevestigin
 
 In deze stap gebeuren twee dingen:
 
-1. **De fix implementeren:** De goedgekeurde minimale wijziging wordt toegepast.
-2. **Een regressietest schrijven:** Een test die:
+1. **Een regressietest schrijven:** Een test die:
    - De oorspronkelijke bug reproduceert (zonder de fix moet de test falen)
    - Controleert dat de fix werkt (met de fix moet de test slagen)
    - Voorkomt dat dezelfde bug in toekomstige wijzigingen terugkomt
+2. **De fix implementeren:** De goedgekeurde minimale wijziging wordt toegepast.
 
 De regressietest is het belangrijkste resultaat van de debugworkflow. Zonder test kan elke toekomstige wijziging dezelfde bug opnieuw introduceren.
 
@@ -199,7 +199,7 @@ Alle kwetsbare locaties die overeenkomen worden gerapporteerd. Bevestigde gevall
 
 ### Stap 7: de bug documenteren
 
-De workflow schrijft een memorybestand met:
+De workflow slaat een rapport op in `.agents/results/bugs/` met:
 - Symptoom en hoofdoorzaak
 - Toegepaste fix en gewijzigde bestanden
 - Locatie van de regressietest
@@ -290,7 +290,7 @@ Controleer na de fix en de regressietest:
 - [ ] **Relevante bestaande controles slagen:** voer de projectcontroles uit die het gewijzigde gedrag dekken. Voer alleen een build uit wanneer de taak daar expliciet om vraagt.
 - [ ] **Op vergelijkbare patronen gescand:** stap 6 is voltooid en alle gevonden gevallen zijn opgelost of gedocumenteerd.
 - [ ] **Fix is minimaal:** alleen noodzakelijke regels zijn gewijzigd. Er is geen ongerelateerde refactoring toegevoegd.
-- [ ] **Hoofdoorzaak gedocumenteerd:** het memorybestand bevat symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
+- [ ] **Hoofdoorzaak gedocumenteerd:** het bugrapport bevat symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
 
 ---
 
@@ -302,7 +302,7 @@ De debugworkflow is voltooid wanneer:
 2. Onder de autorisatie van de taak is een minimale fix toegepast.
 3. Er een regressietest bestaat die zonder de fix faalt en met de fix slaagt.
 4. De codebase op vergelijkbare patronen is gescand en alle bevestigde gevallen zijn aangepakt.
-5. Een bugrapport in memory is vastgelegd met symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
+5. Een bugrapport is opgeslagen in `.agents/results/bugs/` met symptoom, hoofdoorzaak, toegepaste fix, gewijzigde bestanden, locatie van de regressietest en gevonden vergelijkbare patronen.
 6. Alle bestaande tests blijven slagen na de fix.
 
 ---

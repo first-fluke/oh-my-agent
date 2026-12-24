@@ -206,11 +206,11 @@ flowchart TD
 
 **Trigger-keywords:** Geen. Start de workflow met `/plan`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Requirements verzamelen -> technische haalbaarheid analyseren (MCP-codeanalyse) -> complexiteit inschatten (Simple/Medium/Complex) -> API-contracten definiëren (bij werk over grenzen) -> taken opsplitsen -> review met gebruiker -> planartefacten opslaan (machineleesbare JSON + mensleesbare tracker voor Medium/Complex).
+**Stappen:** Requirements verzamelen -> technische haalbaarheid analyseren (MCP-codeanalyse) -> complexiteit inschatten (Simple/Medium/Complex) -> API-contracten definiëren (bij werk over grenzen) -> taken opsplitsen -> plan tonen -> planartefacten opslaan (machineleesbare JSON + mensleesbare tracker voor Medium/Complex).
 
-**Uitvoer:** `.agents/results/plan-{sessionId}.json`, een geheugenbericht en (Medium/Complex) `docs/plans/work/{NNN}-{name}.md` met taakentabel, beslislog en voortgangsnotities. De levenscyclus wordt gevolgd via het veld `Status` in de Markdown-header (`Active` -> `Completed`); plannen worden niet tussen mappen verplaatst. Benaderingen die via `/brainstorm` zijn gekozen, worden opgeslagen in `docs/decisions/{NNN}-{name}.md`.
+**Uitvoer:** `.agents/results/plan-{sessionId}.json` en (Medium/Complex) `docs/plans/work/{NNN}-{name}.md` met taakentabel, beslislog en voortgangsnotities. De levenscyclus wordt gevolgd via het veld `Status` in de Markdown-header (`Active` -> `Completed`); plannen worden niet tussen mappen verplaatst. Benaderingen die via `/brainstorm` zijn gekozen, worden opgeslagen in `docs/decisions/{NNN}-{name}.md`.
 
-**Uitvoering:** Inline (zonder subagenten te spawnen). `/work` gebruikt het resultaat en werkt taak/statusvelden bij.
+**Uitvoering:** Inline (zonder subagenten te spawnen). `/work` gebruikt het resultaat en werkt de tracker één keer bij, aan het einde van een run.
 
 ---
 
@@ -309,7 +309,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 **Trigger-keywords:** Geen. Start de workflow met `/debug`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Foutinformatie verzamelen -> reproduceren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> grondoorzaak diagnosticeren (Serena REPL `s.lsp.find_referencing_symbols` om uitvoeringspad te volgen) -> minimale fix voorstellen (gebruikersbevestiging vereist) -> fix toepassen + regressietest schrijven -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bug in geheugen documenteren.
+**Stappen:** Foutinformatie verzamelen -> reproduceren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> grondoorzaak diagnosticeren (Serena REPL `s.lsp.find_referencing_symbols` om uitvoeringspad te volgen) -> minimale fix voorstellen (vraagt alleen iets als er een beslissing ontbreekt) -> falende regressietest schrijven + fix toepassen -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bugrapport opslaan in `.agents/results/bugs/`.
 
 **Criteria voor subagent-spawn:** Fout overspant meerdere domeinen, scope > 10 bestanden of diepe afhankelijkheidstracing is nodig.
 

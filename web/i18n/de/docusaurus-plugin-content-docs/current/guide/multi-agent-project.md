@@ -48,8 +48,8 @@ Was passiert:
 2. **Technische Machbarkeit analysieren** — Verwendet den konfigurierten Code-Intelligence-Anbieter, um die vorhandene Codebasis nach wiederverwendbarem Code und Architekturmustern zu scannen.
 3. **API-Verträge definieren** — Entwirft Endpunkt-Verträge (Methode, Pfad, Anfrage-/Antwort-Schemata, Auth, Fehlerantworten) und speichert sie in `.agents/results/api-contracts/` (Laufartefakte); dauerhafte Spezifikationen werden beim Commit nach `docs/plans/contracts/` übernommen.
 4. **In Aufgaben zerlegen** — Zerlegt das Projekt in umsetzbare Aufgaben, jeweils mit: zugewiesenem Agenten, Titel, Akzeptanzkriterien, Prioritätsstufe (Stufe 1 läuft zuerst) und Abhängigkeiten.
-5. **Plan mit Benutzer prüfen** — Präsentiert den vollständigen Plan zur Bestätigung. Der Workflow fährt ohne explizite Benutzergenehmigung nicht fort.
-6. **Plan speichern** — Schreibt den genehmigten Plan nach `.agents/results/plan-{sessionId}.json` und zeichnet eine Zusammenfassung im Memory auf.
+5. **Plan zeigen** — Präsentiert Aufgaben, Agenten, Reihenfolge und Abschlusskriterien und fährt dann fort. Der Workflow fragt nur, wenn eine Entscheidung oder eine Genehmigung fehlt.
+6. **Plan speichern** — Schreibt den Plan nach `.agents/results/plan-{sessionId}.json` und bei Medium- und Complex-Arbeit einen Tracker nach `docs/plans/work/`.
 
 Die Ausgabe `.agents/results/plan-{sessionId}.json` ist die Eingabe für `/work`.
 
@@ -59,7 +59,7 @@ Die Ausgabe `.agents/results/plan-{sessionId}.json` ist die Eingabe für `/work`
 /work
 ```
 
-1. Lädt `.agents/results/plan-{sessionId}.json` oder einen anderen Plan, den Sie genannt haben oder der das Ziel dieser Anfrage hat, und sagt, welcher es ist. Wenn kein verwendbarer Plan vorhanden ist, erstellt es über `/plan` einen mit derselben Sitzungs-ID; dieser Plan durchläuft weiterhin das Review-Gate von `/plan`, bevor ein Agent startet.
+1. Lädt `.agents/results/plan-{sessionId}.json` oder einen anderen Plan, den Sie genannt haben oder der das Ziel dieser Anfrage hat, und sagt, welcher es ist. Wenn kein verwendbarer Plan vorhanden ist, erstellt es über `/plan` einen mit derselben Sitzungs-ID; Sie sehen diesen Plan, bevor ein Agent startet.
 2. Erzeugt die Sitzungs-ID (`YYYYMMDD-HHmmss`) oder verwendet die ID wieder, die ein Aufrufer wie `/oma-mode` übergeben hat.
 3. Wählt die Skill-Referenzen aus, die jede Aufgabe braucht, und hält die Aufgaben fest: in `task-board-{sessionId}.md` im Memory-Verzeichnis oder, in einer Orca-Sitzung, als Orca-Tasks mit Abhängigkeiten. Die ausgewählten Referenzen sind Koordinator-Notizen; der Launcher erzwingt sie nicht.
 4. Dispatcht Agenten nach Prioritätsstufe (zuerst Stufe 1, dann Stufe 2 usw.), wobei Aufgaben derselben Stufe parallel laufen. Jeder Agent erhält seine Aufgabenbeschreibung, die API-Verträge, den Kontext und die ausgewählten Referenzen. In Orca ist jeder Agent ein Orca-Worker; sonst ist er ein nativer Subagent, wenn der Vendor übereinstimmt, und andernfalls `oma agent spawn`.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 API-Verträge sind der Synchronisierungsmechanismus zwischen Agenten. Die Contract-First-Regel bedeutet:
 
-1. **Verträge werden definiert, bevor die Implementierung beginnt.** Schritt 3 des `/plan`-Workflows erzeugt API-Verträge, die in `.agents/results/api-contracts/` gespeichert werden (oder in `docs/plans/contracts/` für dauerhafte Spezifikationen).
+1. **Verträge werden definiert, bevor die Implementierung beginnt.** Der `/plan`-Workflow erzeugt API-Verträge, die in `.agents/results/api-contracts/` gespeichert werden (oder in `docs/plans/contracts/` für dauerhafte Spezifikationen).
 
 2. **Jeder Agent erhält seine relevanten Verträge als Kontext.** Wenn `/work` Agenten in Schritt 2 startet, erhält jeder Agent "Aufgabenbeschreibung, API-Verträge, relevanter Kontext."
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Den Plan unkritisch abnicken
 
-`/work` kann über `/plan` inline einen Plan erstellen, wenn keine verwendbare Plandatei vorhanden ist. Dieser Inline-Plan durchläuft weiterhin das Review-Gate von `/plan`, und der Fan-out im nächsten Schritt folgt dieser bestätigten Zerlegung. Bei umfangreicher domänenübergreifender Arbeit sollte `/plan` vorher ausgeführt werden, damit ein dauerhafter Tracker unter `docs/plans/work/` verfügbar ist und die Zerlegung vor dem Agenten-Spawn verfeinert werden kann.
+`/work` kann über `/plan` inline einen Plan erstellen, wenn keine verwendbare Plandatei vorhanden ist. Sie sehen diesen Inline-Plan, bevor ein Agent startet, und der Fan-out im nächsten Schritt folgt ihm. Bei umfangreicher domänenübergreifender Arbeit sollte `/plan` vorher ausgeführt werden, damit ein dauerhafter Tracker unter `docs/plans/work/` verfügbar ist und die Zerlegung vor dem Agenten-Spawn verfeinert werden kann.
 
 ### 2. Überlappende Workspaces
 

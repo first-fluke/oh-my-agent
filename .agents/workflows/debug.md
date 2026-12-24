@@ -4,108 +4,24 @@ description: Structured bug diagnosis and fixing workflow that reproduces, diagn
 disable-model-invocation: true
 ---
 
-- Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
-- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider’s tools; when they are unavailable or time out, use the fallback described there. Do not install a provider or track a repository automatically.
-- Use native file tools and `.agents/skills/_shared/runtime/memory-protocol.md` for durable coordination state; code-intelligence memory tools are not required.
+# /debug
 
----
+Find the cause of a bug, repair it there and prove it. This session does the work.
 
-## Vendor Detection
+Read `.agents/skills/oma-debug/SKILL.md` first, when the skill is installed, and follow it with its resources. This page adds only the order, the checks that this workflow asks for, and what to record. `.agents/skills/_shared/core/execution-policy.md` says what needs an authorization.
 
-How to start an agent stands in `.agents/skills/_shared/core/dispatch.md`.
+1. **Collect** the error message, the steps to reproduce, what was expected and the environment from the request and the project. Ask only for what is missing there. An error message is enough to begin.
+2. **Reproduce**: run the smallest thing that shows the failure, such as one test, one command or one log query, and keep its output. When nothing shows it here, follow "Cannot Reproduce the Bug" in `.agents/skills/oma-debug/resources/error-playbook.md` and write this limit into the report.
+3. **Diagnose**: follow the failure back to the place where it begins. Record the cause before you change code. `{sessionId}` is the ID that the caller passed; otherwise make one in the form `YYYYMMDD-HHmmss`. More about these commands: `.agents/skills/_shared/runtime/event-spec.md`.
 
-Steps 1-5 execute inline for all vendors. Step 6 (similar pattern scanning) may delegate to a `debug-investigator` subagent when the scan scope is broad.
+   ```bash
+   oma state emit "decision.made" '{"subject":"debug.root-cause","instanceId":"<bug or reproduction revision>","decision":"<specific causal mechanism at the affected file/symbol and selected fix approach>","rationale":"<how the reproduction and trace establish this cause and reject competing hypotheses>","evidence":["<reproduction/log/test artifact paths>"]}' --session-id {sessionId}
+   oma state verify --workflow debug --checkpoint root-cause --instance "<bug or reproduction revision>" --session-id {sessionId}
+   ```
 
-### L1 Decision Events
+4. **Propose**: tell the user the cause, the smallest repair, and why it removes the cause and not only the symptom. Then go on. Ask only for a decision that is missing or for rights that the request does not give.
+5. **Repair**: write the regression test first and run it. It has to fail because of the bug. Make the repair, then run the test and the command of step 2 again. These two checks belong to this workflow; run others only when the user asks for them.
+6. **Scan**: search the project for the pattern that caused the bug. Repair the places where it is confirmed, and name the others.
+7. **Document**: save the report as `.agents/results/bugs/bug-{YYYYMMDD}-{short-description}.md`: symptom, cause, repair and changed files, where the test is and its output before and after, and the places of step 6. Tell the user the same in short.
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
-
-### Subagent Spawn Criteria
-
-Spawn `debug-investigator` when:
-- Error spans multiple domains
-- Similar pattern scan scope is 10+ files
-- Deep dependency tracing is needed for diagnosis
-
-### Spawn (Step 6)
-
-Start `debug-investigator` as `.agents/skills/_shared/core/dispatch.md` says, with the diagnosis results so far and the scan scope in the prompt.
-
-CLI fallback:
-
-```bash
-oma agent spawn debug "scan prompt with diagnosis context" {session_id} -w {workspace}
-```
-
----
-
-## Step 1: Collect Error Information
-
-Ask the user for:
-- Error message, steps to reproduce
-- Expected vs actual behavior
-- Environment (browser, OS, device)
-
-If an error message is provided, proceed immediately.
-
----
-
-## Step 2: Reproduce the Bug
-
-Run the smallest available failing test, runtime command, or log query that exercises the reported behavior and capture the observed failure signal. If the environment cannot reproduce it, follow `.agents/skills/oma-debug/resources/error-playbook.md` § "Cannot Reproduce the Bug" and record that limitation before continuing.
-
-Use configured pattern search with the error message or stack trace to locate the error in the codebase.
-Locate the exact function and file with configured symbol tools.
-
----
-
-## Step 3: Diagnose Root Cause
-
-Use configured reference tools or native caller inspection to trace the execution path backward from the error point.
-Identify the root cause, not just the symptom. Check:
-- null/undefined access
-- Race conditions
-- Missing error handling
-- Wrong data types
-- Stale state
-
-When the root cause is confirmed, emit and verify the required diagnosis decision:
-
-```bash
-oma state emit "decision.made" '{"subject":"debug.root-cause","instanceId":"<bug or reproduction revision>","decision":"<specific causal mechanism at the affected file/symbol and selected fix approach>","rationale":"<how the reproduction and trace establish this cause and reject competing hypotheses>","evidence":["<reproduction/log/test artifact paths>"]}' --session-id {sessionId}
-oma state verify --workflow debug --checkpoint root-cause --instance "<bug or reproduction revision>" --session-id {sessionId}
-```
-
----
-
-## Step 4: Propose Minimal Fix
-
-Present the root cause and proposed fix to the user.
-- The fix should change only what is necessary.
-- Explain why this fixes the root cause, not just the symptom.
-- Apply `.agents/skills/_shared/core/execution-policy.md`: proceed when the requested work or decision is already authorized; ask only for a material missing decision or new authorization.
-
----
-
-## Step 5: Apply Fix and Write Regression Test
-
-1. Implement the minimal fix.
-2. Write a regression test that reproduces the original bug and verifies the fix.
-3. The test must fail without the fix and pass with it.
-
----
-
-## Step 6: Scan for Similar Patterns
-
-Use configured pattern tools or native search to search the codebase for the same pattern that caused the bug.
-Report any other locations that may have the same vulnerability. Fix them if confirmed.
-
----
-
-## Step 7: Document the Bug
-
-Use memory write tool to record a bug report (for durable artifacts, also save it under `.agents/results/bugs/` per the oma-debug skill's expected outputs):
-- Symptom, root cause
-- Fix applied, files changed
-- Regression test location
-- Similar patterns found
+Steps 3 and 6 can go to a `debug-investigator` when the error crosses domains, when dependencies have to be traced deeply, or when the scan covers ten files or more. Start it as `.agents/skills/_shared/core/dispatch.md` says, with what you know so far and the part of the project that it looks at.

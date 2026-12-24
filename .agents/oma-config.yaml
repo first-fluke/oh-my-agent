@@ -22,7 +22,8 @@
 #  11. Skill overrides           video, image, voice, hwp, pdf, scholar, diagram, market
 #  12. Refactor guard hook       refactor_guard
 #
-# Full schema: web/docs/guide/per-agent-models.md
+# Every key:              https://firstfluke.com/oh-my-agent/docs/guide/configuration-reference/
+# A model for each agent: https://firstfluke.com/oh-my-agent/docs/guide/per-agent-models/
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 1. Global preferences
@@ -223,7 +224,6 @@ agents:
 # .agents/state/memories/session-cost-{sessionId}.md. Omit to disable.
 #
 # All keys optional. Omitting a key leaves that dimension uncapped.
-# Schema source: cli/io/session-cost.ts (loadQuotaCap / normalizeQuotaCap).
 #
 # session:
 #   quota_cap:
@@ -248,8 +248,7 @@ agents:
 # ─────────────────────────────────────────────────────────────────────────────
 #
 # Tunes the project-local memory sweep. CLI flags (--keep / --max-age-days)
-# override these; these override the built-in defaults. Schema source:
-# cli/commands/memory/memory/gc.ts (loadMemoryGcConfig).
+# override these; these override the built-in defaults.
 #
 # memory:
 #   gc:
@@ -446,8 +445,7 @@ scm:
 # Precedence: shipped defaults < this file < env < flags
 
 # ── video (oma-video) ────────────────────────────────────────────────────────
-# Brief → script → assets → render. Defaults: DEFAULT_VIDEO_CONFIG in
-# cli/commands/video/config.ts.
+# Brief → script → assets → render.
 # video:
 #   default_output_dir: .agents/results/videos
 #   default_mode: shorts            # shorts | explainer | demo
@@ -487,8 +485,7 @@ scm:
 #     check_interval_min: 60        # 0 = check on every compose
 
 # ── image (oma-image) ────────────────────────────────────────────────────────
-# Image generation across codex / antigravity / pollinations. Defaults:
-# DEFAULTS in cli/commands/image/config.ts.
+# Image generation across codex / antigravity / pollinations.
 # image:
 #   default_output_dir: .agents/results/images
 #   default_vendor: auto            # auto | codex | antigravity | pollinations
@@ -566,8 +563,7 @@ scm:
 # Claude plugin cache. Engine config and
 # API keys live in ~/.config/last30days/ (owned by the upstream setup wizard).
 # Inspect with `oma market resolve --json`; force a refresh with
-# `oma market update`. Defaults: DEFAULT_MARKET_CONFIG in
-# cli/commands/market/resolve.ts.
+# `oma market update`.
 # market:
 #   path: null                      # explicit engine dir (pin)
 #   python: null                    # Python ≥ 3.12 interpreter; else LAST30DAYS_PYTHON,

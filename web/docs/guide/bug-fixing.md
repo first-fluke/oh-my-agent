@@ -10,7 +10,7 @@ description: Structured seven-step debugging workflow with severity triage, esca
 
 Use `/debug` to diagnose a specific bug. A plain request such as "find the root cause" loads the `oma-debug` skill through the skill hint, but only the slash command starts this workflow. The seven-step workflow includes severity triage, source-backed diagnosis, and post-fix validation.
 
-The debug workflow supports all configured vendors. Steps 1-5 run inline. Step 6 (similar pattern scanning) may delegate to a `debug-investigator` subagent when the scan scope is broad (10+ files or multi-domain errors), followed by step 7’s memory record.
+The debug workflow supports all configured vendors. Steps 1-5 run inline. Step 6 (similar pattern scanning) may delegate to a `debug-investigator` subagent when the scan scope is broad (10+ files or multi-domain errors). Step 7 saves the bug report.
 
 ---
 
@@ -166,11 +166,11 @@ The workflow presents the proposal before editing. It waits for confirmation whe
 
 Two actions happen in this step:
 
-1. **Implement the fix**: The approved minimal change is applied.
-2. **Write a regression test**: A test that:
+1. **Write a regression test**: A test that:
    - Reproduces the original bug (the test must fail without the fix)
    - Verifies the fix works (the test must pass with the fix)
    - Prevents the same bug from recurring in future changes
+2. **Implement the fix**: The approved minimal change is applied.
 
 The regression test is the most important output of the debug workflow. Without it, the same bug can be reintroduced by any future change.
 
@@ -199,7 +199,7 @@ All similar vulnerable locations are reported. Confirmed instances are fixed as 
 
 ### Step 7: document the bug
 
-The workflow writes a memory file with:
+The workflow saves a report in `.agents/results/bugs/` with:
 - Symptom and root cause
 - Fix applied and files changed
 - Regression test location
@@ -290,7 +290,7 @@ After applying the fix and regression test, verify:
 - [ ] **Relevant existing checks still pass**: Run the project checks that cover the changed behavior. Run a build only when the task explicitly requires one.
 - [ ] **Similar patterns scanned**: Step 6 has been completed and all found instances are either fixed or documented.
 - [ ] **Fix is minimal**: Only the necessary lines were changed. No unrelated refactoring was included.
-- [ ] **Root cause documented**: The memory file records the symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
+- [ ] **Root cause documented**: The bug report records the symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
 
 ---
 
@@ -302,7 +302,7 @@ The debug workflow is complete when:
 2. A minimal fix is applied under the task's authorization.
 3. A regression test exists that fails without the fix and passes with it.
 4. The codebase has been scanned for similar patterns, and all confirmed instances are addressed.
-5. A bug report is recorded in memory with: symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
+5. A bug report is saved in `.agents/results/bugs/` with: symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
 6. All existing tests continue to pass after the fix.
 
 ---

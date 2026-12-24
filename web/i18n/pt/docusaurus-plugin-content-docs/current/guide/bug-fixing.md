@@ -10,7 +10,7 @@ description: Workflow estruturado de debugging em sete etapas, com triagem de se
 
 Use `/debug` para diagnosticar um bug específico. Um pedido simples como "find the root cause" carrega a skill `oma-debug` por meio da dica de skill, mas somente o comando de barra inicia este workflow. O workflow de sete etapas inclui triagem de severidade, diagnóstico respaldado pela fonte e validação pós-correção.
 
-O workflow de debug é compatível com todos os vendors configurados. As etapas 1-5 executam inline. A etapa 6 (varredura de padrões similares) pode delegar a um subagente `debug-investigator` quando o escopo da varredura for amplo (10+ arquivos ou erros de vários domínios), seguida do registro em memória da etapa 7.
+O workflow de debug é compatível com todos os vendors configurados. As etapas 1-5 executam inline. A etapa 6 (varredura de padrões similares) pode delegar a um subagente `debug-investigator` quando o escopo da varredura for amplo (10+ arquivos ou erros de vários domínios). Depois, a etapa 7 salva o relatório de bug.
 
 ---
 
@@ -166,11 +166,11 @@ O workflow apresenta a proposta antes de editar. Aguarda confirmação quando a 
 
 Duas ações acontecem nesta etapa:
 
-1. **Implementar a correção:** A mudança mínima aprovada é aplicada.
-2. **Escrever um teste de regressão:** Um teste que:
+1. **Escrever um teste de regressão:** Um teste que:
    - Reproduz o bug original (o teste deve falhar sem a correção)
    - Verifica que a correção funciona (o teste deve passar com a correção)
    - Impede que o mesmo bug volte em mudanças futuras
+2. **Implementar a correção:** A mudança mínima aprovada é aplicada.
 
 O teste de regressão é a saída mais importante do workflow de debug. Sem ele, qualquer mudança futura pode reintroduzir o mesmo bug.
 
@@ -199,7 +199,7 @@ Todas as localizações vulneráveis similares são relatadas. Instâncias confi
 
 ### Etapa 7: documentar o bug
 
-O workflow escreve um arquivo de memória com:
+O workflow salva um relatório em `.agents/results/bugs/` com:
 - Sintoma e causa raiz
 - Correção aplicada e arquivos alterados
 - Localização do teste de regressão
@@ -290,7 +290,7 @@ Depois de aplicar a correção e o teste de regressão, verifique:
 - [ ] **As verificações existentes relevantes continuam passando:** execute as verificações do projeto que cobrem o comportamento alterado. Execute um build somente quando a tarefa exigir explicitamente.
 - [ ] **Os padrões similares foram procurados:** a Etapa 6 foi concluída e todas as instâncias encontradas foram corrigidas ou documentadas.
 - [ ] **A correção é mínima:** somente as linhas necessárias foram alteradas. Nenhuma refatoração não relacionada foi incluída.
-- [ ] **A causa raiz foi documentada:** o arquivo de memória registra sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
+- [ ] **A causa raiz foi documentada:** o relatório de bug registra sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
 
 ---
 
@@ -302,7 +302,7 @@ O workflow de debug está concluído quando:
 2. Uma correção mínima é aplicada dentro da autorização da tarefa.
 3. Existe um teste de regressão que falha sem a correção e passa com ela.
 4. O codebase foi procurado por padrões similares, e todas as instâncias confirmadas foram tratadas.
-5. Um relatório de bug está registrado na memória com sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
+5. Um relatório de bug está salvo em `.agents/results/bugs/` com sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
 6. Todos os testes existentes continuam passando após a correção.
 
 ---

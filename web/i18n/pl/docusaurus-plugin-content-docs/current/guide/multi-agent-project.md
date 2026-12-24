@@ -48,8 +48,8 @@ Co się dzieje:
 2. **Analiza wykonalności technicznej**: korzysta ze skonfigurowanego dostawcy inteligencji kodu, aby przeanalizować istniejącą bazę kodu pod kątem kodu do ponownego użycia i wzorców architektonicznych.
 3. **Definicja kontraktów API**: projektuje kontrakty endpointów (metoda, ścieżka, schematy żądania/odpowiedzi, uwierzytelnianie, odpowiedzi błędów) i zapisuje je w `.agents/results/api-contracts/` (artefakty uruchomienia), a trwałe specyfikacje przenosi do `docs/plans/contracts/`, gdy są zatwierdzane.
 4. **Podział na zadania**: rozbija projekt na zadania możliwe do wykonania, z przypisanym agentem, tytułem, kryteriami akceptacji, poziomem priorytetu (poziom 1 wykonuje się jako pierwszy) i zależnościami.
-5. **Przegląd planu z użytkownikiem**: przedstawia pełny plan do zatwierdzenia. Workflow nie przejdzie dalej bez wyraźnej zgody użytkownika.
-6. **Zapisanie planu**: zapisuje zatwierdzony plan w `.agents/results/plan-{sessionId}.json` i rejestruje podsumowanie w pamięci.
+5. **Pokazanie planu**: przedstawia zadania, agentów, kolejność i kryteria ukończenia, po czym kontynuuje. Pyta tylko wtedy, gdy brakuje decyzji lub upoważnienia.
+6. **Zapisanie planu**: zapisuje plan w `.agents/results/plan-{sessionId}.json`, a przy pracy Medium i Complex także tracker w `docs/plans/work/`.
 
 Wynik `.agents/results/plan-{sessionId}.json` jest wejściem dla `/work`.
 
@@ -59,7 +59,7 @@ Wynik `.agents/results/plan-{sessionId}.json` jest wejściem dla `/work`.
 /work
 ```
 
-1. Wczytuje `.agents/results/plan-{sessionId}.json` albo inny plan, który został wskazany lub ma cel tego zlecenia, i podaje, który to plan. Gdy nie ma nadającego się do użycia planu, tworzy go przez `/plan` z tym samym identyfikatorem sesji; ten plan nadal przechodzi bramkę przeglądu `/plan`, zanim wystartuje jakikolwiek agent.
+1. Wczytuje `.agents/results/plan-{sessionId}.json` albo inny plan, który został wskazany lub ma cel tego zlecenia, i podaje, który to plan. Gdy nie ma nadającego się do użycia planu, tworzy go przez `/plan` z tym samym identyfikatorem sesji; zobaczysz ten plan, zanim wystartuje jakikolwiek agent.
 2. Generuje identyfikator sesji (`YYYYMMDD-HHmmss`) albo używa ponownie tego, który przekazał wywołujący, na przykład `/oma-mode`.
 3. Wybiera referencje umiejętności potrzebne każdemu zadaniu i zapisuje zadania: w `task-board-{sessionId}.md` w katalogu pamięci albo, w sesji Orca, jako zadania Orca z zależnościami. Wybrane referencje to notatki koordynatora; launcher ich nie wymusza.
 4. Dispatchuje agentów według poziomu priorytetu (najpierw poziom 1, potem poziom 2 i tak dalej), a zadania z tego samego poziomu działają równolegle. Każdy agent dostaje opis zadania, kontrakty API, kontekst i wybrane referencje. W Orca każdy agent jest workerem Orca; poza nią jest natywnym subagentem, gdy dostawca się zgadza, a w przeciwnym razie używany jest `oma agent spawn`.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 Kontrakty API są mechanizmem synchronizacji między agentami. Reguła contract-first oznacza, że:
 
-1. **Kontrakty są definiowane przed rozpoczęciem implementacji.** Krok 3 workflow `/plan` tworzy kontrakty API i zapisuje je w `.agents/results/api-contracts/` (albo w `docs/plans/contracts/` dla trwałych specyfikacji).
+1. **Kontrakty są definiowane przed rozpoczęciem implementacji.** Workflow `/plan` tworzy kontrakty API i zapisuje je w `.agents/results/api-contracts/` (albo w `docs/plans/contracts/` dla trwałych specyfikacji).
 
 2. **Każdy agent otrzymuje odpowiednie kontrakty jako kontekst.** Gdy `/work` uruchamia agentów w Kroku 2, każdy dostaje „opis zadania, kontrakty API i odpowiedni kontekst”.
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Mechaniczne zatwierdzanie planu
 
-`/work` może utworzyć plan przez `/plan` inline, gdy nie istnieje użyteczny plik planu. Plan inline nadal przechodzi przez bramkę przeglądu `/plan`, a rozdzielenie zadań w następnym kroku korzysta z zatwierdzonego podziału. Przy dużej pracy obejmującej wiele domen uruchom `/plan` z wyprzedzeniem, aby mieć trwały rejestr w `docs/plans/work/` i miejsce na dopracowanie podziału przed uruchomieniem agentów.
+`/work` może utworzyć plan przez `/plan` inline, gdy nie istnieje użyteczny plik planu. Zobaczysz plan inline, zanim wystartuje jakikolwiek agent, a rozdzielenie zadań w następnym kroku z niego korzysta. Przy dużej pracy obejmującej wiele domen uruchom `/plan` z wyprzedzeniem, aby mieć trwały rejestr w `docs/plans/work/` i miejsce na dopracowanie podziału przed uruchomieniem agentów.
 
 ### 2. Nakładające się workspace’y
 

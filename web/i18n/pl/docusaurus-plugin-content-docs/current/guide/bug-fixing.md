@@ -10,7 +10,7 @@ description: "Ustrukturyzowany, siedmiokrokowy workflow debugowania z triage wa�
 
 Użyj `/debug`, aby zdiagnozować konkretny błąd. Zwykłe żądanie, takie jak „find the root cause”, ładuje umiejętność `oma-debug` przez podpowiedź umiejętności, ale tylko polecenie slash uruchamia ten workflow. Siedmiokrokowy workflow obejmuje triage ważności, diagnozę opartą na źródłach oraz walidację po poprawce.
 
-Workflow debugowania obsługuje wszystkich skonfigurowanych dostawców. Kroki 1–5 działają inline. Krok 6 (wyszukiwanie podobnych wzorców) może delegować zadanie do subagenta `debug-investigator`, gdy zakres skanu jest szeroki (co najmniej 10 plików albo błędy obejmują wiele domen), a następnie krok 7 zapisuje wynik w pamięci.
+Workflow debugowania obsługuje wszystkich skonfigurowanych dostawców. Kroki 1–5 działają inline. Krok 6 (wyszukiwanie podobnych wzorców) może delegować zadanie do subagenta `debug-investigator`, gdy zakres skanu jest szeroki (co najmniej 10 plików albo błędy obejmują wiele domen), a następnie krok 7 zapisuje raport błędu.
 
 ---
 
@@ -166,11 +166,11 @@ Workflow przedstawia propozycję przed edycją. Czeka na potwierdzenie, gdy zmia
 
 W tym kroku dzieją się dwie rzeczy:
 
-1. **Zaimplementuj poprawkę:** Zastosuj zatwierdzoną minimalną zmianę.
-2. **Napisz test regresji:** Test, który:
+1. **Napisz test regresji:** Test, który:
    - odtwarza pierwotny błąd (bez poprawki test musi się nie udać)
    - sprawdza działanie poprawki (z poprawką test musi przejść)
    - zapobiega powrotowi tego samego błędu w przyszłych zmianach
+2. **Zaimplementuj poprawkę:** Zastosuj zatwierdzoną minimalną zmianę.
 
 Test regresji jest najważniejszym wynikiem workflowu debugowania. Bez niego ten sam błąd może wrócić przy dowolnej przyszłej zmianie.
 
@@ -199,7 +199,7 @@ Raportowane są wszystkie podatne lokalizacje podobnych wzorców. Potwierdzone p
 
 ### Krok 7: udokumentuj błąd
 
-Workflow zapisuje w pamięci plik zawierający:
+Workflow zapisuje w `.agents/results/bugs/` raport zawierający:
 - objaw i przyczynę źródłową
 - zastosowaną poprawkę i zmienione pliki
 - lokalizację testu regresji
@@ -290,7 +290,7 @@ Po zastosowaniu poprawki i testu regresji sprawdź:
 - [ ] **Odpowiednie istniejące kontrole nadal przechodzą:** uruchom kontrole projektu obejmujące zmienione zachowanie. Build uruchamiaj tylko, gdy zadanie wyraźnie tego wymaga.
 - [ ] **Przeskanowano podobne wzorce:** ukończono krok 6, a wszystkie znalezione przypadki naprawiono albo udokumentowano.
 - [ ] **Poprawka jest minimalna:** zmieniono tylko konieczne linie, bez niepowiązanej refaktoryzacji.
-- [ ] **Udokumentowano przyczynę źródłową:** plik pamięci zawiera objaw, przyczynę źródłową, zastosowaną poprawkę, zmienione pliki, lokalizację testu regresji i znalezione podobne wzorce.
+- [ ] **Udokumentowano przyczynę źródłową:** raport błędu zawiera objaw, przyczynę źródłową, zastosowaną poprawkę, zmienione pliki, lokalizację testu regresji i znalezione podobne wzorce.
 
 ---
 
@@ -302,7 +302,7 @@ Workflow debugowania jest ukończony, gdy:
 2. Zastosowano minimalną poprawkę zgodnie z autoryzacją zadania.
 3. Istnieje test regresji, który nie przechodzi bez poprawki i przechodzi z poprawką.
 4. Bazę kodu przeskanowano pod kątem podobnych wzorców, a wszystkie potwierdzone przypadki obsłużono.
-5. W pamięci zapisano raport błędu z: objawem, przyczyną źródłową, zastosowaną poprawką, zmienionymi plikami, lokalizacją testu regresji i znalezionymi podobnymi wzorcami.
+5. W `.agents/results/bugs/` zapisano raport błędu z: objawem, przyczyną źródłową, zastosowaną poprawką, zmienionymi plikami, lokalizacją testu regresji i znalezionymi podobnymi wzorcami.
 6. Po poprawce wszystkie istniejące testy nadal przechodzą.
 
 ---

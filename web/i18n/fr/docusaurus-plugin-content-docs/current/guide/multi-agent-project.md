@@ -48,8 +48,8 @@ Ce qui se passe :
 2. **Analyser la faisabilité technique :** utilise le fournisseur d'intelligence du code configuré pour analyser le dépôt existant à la recherche de code réutilisable et de motifs d'architecture.
 3. **Définir les contrats d'API :** conçoit les contrats d'endpoint (méthode, chemin, schémas de requête/réponse, authentification et réponses d'erreur), puis les enregistre dans `.agents/results/api-contracts/` (artefacts d'exécution), en promouvant les spécifications durables vers `docs/plans/contracts/` lorsqu'elles sont validées.
 4. **Décomposer les tâches :** découpe le projet en tâches actionnables, chacune avec un agent assigné, un titre, des critères d'acceptation, un niveau de priorité (le niveau 1 s'exécute en premier) et des dépendances.
-5. **Revoir le plan avec l'utilisateur :** présente le plan complet pour confirmation. Le workflow ne continue pas sans l'approbation explicite de l'utilisateur.
-6. **Enregistrer le plan :** écrit le plan approuvé dans `.agents/results/plan-{sessionId}.json` et enregistre un résumé en mémoire.
+5. **Montrer le plan :** présente les tâches, les agents, l'ordre et les critères d'achèvement, puis continue. Il ne pose une question que s'il manque une décision ou une autorisation.
+6. **Enregistrer le plan :** écrit le plan dans `.agents/results/plan-{sessionId}.json` et, pour le travail Medium et Complex, un suivi dans `docs/plans/work/`.
 
 La sortie `.agents/results/plan-{sessionId}.json` sert d'entrée à `/work`.
 
@@ -59,7 +59,7 @@ La sortie `.agents/results/plan-{sessionId}.json` sert d'entrée à `/work`.
 /work
 ```
 
-1. Charge `.agents/results/plan-{sessionId}.json`, ou un autre plan que vous avez nommé ou qui a le but de cette demande, et indique lequel. Lorsqu'aucun plan exploitable n'existe, il en crée un via `/plan` avec le même identifiant de session ; ce plan passe toujours la porte de revue de `/plan` avant le démarrage du moindre agent.
+1. Charge `.agents/results/plan-{sessionId}.json`, ou un autre plan que vous avez nommé ou qui a le but de cette demande, et indique lequel. Lorsqu'aucun plan exploitable n'existe, il en crée un via `/plan` avec le même identifiant de session ; vous voyez ce plan avant le démarrage du moindre agent.
 2. Génère l'identifiant de session (`YYYYMMDD-HHmmss`), ou réutilise celui transmis par un appelant tel que `/oma-mode`.
 3. Sélectionne les références de compétences dont chaque tâche a besoin et enregistre les tâches : dans `task-board-{sessionId}.md` dans le répertoire mémoire, ou comme tâches Orca avec dépendances dans une session Orca. Les références sélectionnées sont des notes du coordinateur ; le lanceur ne les impose pas.
 4. Dispatche les agents par niveau de priorité (niveau 1 d'abord, puis niveau 2, et ainsi de suite), les tâches d'un même niveau s'exécutant en parallèle. Chaque agent reçoit la description de sa tâche, les contrats d'API, le contexte et les références sélectionnées. Dans Orca, chaque agent est un worker Orca ; ailleurs, c'est un sous-agent natif quand le fournisseur correspond, et `oma agent spawn` sinon.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 Les contrats d'API sont le mécanisme de synchronisation entre les agents. La règle contract-first signifie :
 
-1. **Les contrats sont définis avant le début de l'implémentation.** L'étape 3 du workflow `/plan` produit des contrats d'API enregistrés dans `.agents/results/api-contracts/` (ou dans `docs/plans/contracts/` pour les spécifications durables).
+1. **Les contrats sont définis avant le début de l'implémentation.** Le workflow `/plan` produit des contrats d'API enregistrés dans `.agents/results/api-contracts/` (ou dans `docs/plans/contracts/` pour les spécifications durables).
 
 2. **Chaque agent reçoit ses contrats pertinents comme contexte.** Quand `/work` lance les agents à l'étape 2, chacun reçoit « description de la tâche, contrats d'API, contexte pertinent ».
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Approuver machinalement le plan
 
-`/work` peut créer un plan via `/plan` en ligne lorsqu'aucun fichier de plan utilisable n'existe. Ce plan en ligne passe tout de même par la porte de revue de `/plan`, puis la répartition de l'étape suivante suit cette décomposition approuvée. Pour un travail multi-domaines important, lancez `/plan` en amont afin de disposer d'un suivi durable dans `docs/plans/work/` et de pouvoir affiner la décomposition avant tout lancement d'agent.
+`/work` peut créer un plan via `/plan` en ligne lorsqu'aucun fichier de plan utilisable n'existe. Vous voyez ce plan en ligne avant le démarrage du moindre agent, puis la répartition de l'étape suivante le suit. Pour un travail multi-domaines important, lancez `/plan` en amont afin de disposer d'un suivi durable dans `docs/plans/work/` et de pouvoir affiner la décomposition avant tout lancement d'agent.
 
 ### 2. Workspaces qui se chevauchent
 

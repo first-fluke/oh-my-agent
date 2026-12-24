@@ -110,7 +110,7 @@ Use the requested subject and constraints. Infer setting, style, lighting, and a
 
 ### Configuration
 
-Project-specific settings: the `image:` section of `.agents/oma-config.yaml`, which `oma update` preserves. Shipped defaults live in the CLI (`DEFAULTS` in `cli/commands/image/config.ts`) — write only the keys you change.
+Project-specific settings: the `image:` section of `.agents/oma-config.yaml`, which `oma update` preserves. Write only the keys you change; the CLI has the defaults.
 Env vars: `OMA_IMAGE_DEFAULT_VENDOR`, `OMA_IMAGE_DEFAULT_OUT`, `OMA_IMAGE_YES`, `POLLINATIONS_API_KEY`.
 
 - Execution steps (follow for the selected task): `resources/execution-protocol.md`

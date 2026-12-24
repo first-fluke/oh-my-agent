@@ -173,7 +173,7 @@ Ton propre agent dirige l'équipe. Dans `/work` et `/ultrawork`, il confie chaqu
 | **Architecte** (`architecture-reviewer`) | oma-architecture | `/architecture` | Un ADR ou une recommandation dans `.agents/results/architecture/` |
 | **Ingénieurs backend, frontend, mobile, base de données et infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Du code, des tests et un fichier `result-<agent>` par tâche |
 | **Relecteur QA** (`qa-reviewer`) | oma-qa | `/review` | Des constats classés de CRITICAL à LOW, chacun avec file:line et du code de correction |
-| **Débogueur** (`debug-investigator`) | oma-debug | `/debug` | Un correctif minimal, un test de régression et, si nécessaire, une note de bug dans `.agents/results/bugs/` |
+| **Débogueur** (`debug-investigator`) | oma-debug | `/debug` | Un correctif minimal, un test de régression et un rapport de bug dans `.agents/results/bugs/` |
 
 <details>
 <summary>Les autres rôles, et les skills sans rôle</summary>
@@ -286,7 +286,7 @@ Un test évalue la précision du déclenchement sur un corpus annoté de 212 pro
 |---|---|---|
 | `/review` | Un audit des dépendances, puis OWASP Top 10, performance, WCAG 2.2 AA et qualité du code. Chaque constat reçoit file:line et du code de correction | Le rapport dans le chat plus un enregistrement en mémoire ; pas de fichier de rapport |
 | `/security` | Scanne ton code source, tes skills d'agents et tes serveurs MCP (Cisco Skill and MCP Scanner ; Deepsec ou Cloudflare `security-audit` sur demande) et valide les constats. Les tests d'intrusion ne s'exécutent que sur demande explicite, contre une plateforme d'exécution que tu fournis et que tu as vérifiée. Le workflow exige qu'un moteur qui n'a pas pu s'exécuter soit signalé en échec, et non comme propre | `.agents/results/security/<run-id>/` |
-| `/debug` | Reproduit l'échec, corrige la cause racine avec un changement minimal, ajoute un test de régression et cherche le même motif ailleurs | Le correctif et le test ; une note de bug dans `.agents/results/bugs/` si nécessaire |
+| `/debug` | Reproduit l'échec, corrige la cause racine avec un changement minimal, ajoute un test de régression et cherche le même motif ailleurs | Le correctif et le test, et un rapport de bug dans `.agents/results/bugs/` |
 | oma-refactor | Change la structure sans changer le comportement : d'abord des tests de caractérisation, puis de petites étapes de refactor uniquement | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits découpés par changement logique ; branches, merges, rebases et worktrees | Commits et branches |
 

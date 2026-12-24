@@ -48,8 +48,8 @@ Workflow `/plan` chạy inline, không spawn subagent, và tạo kế hoạch c�
 2. **Phân tích khả thi kỹ thuật:** Dùng provider code-intelligence đã cấu hình để quét codebase, tìm code có thể tái sử dụng và pattern kiến trúc.
 3. **Định nghĩa API contract:** Thiết kế contract endpoint gồm method, path, schema request/response, auth và lỗi; lưu vào `.agents/results/api-contracts/` (run artifact), rồi đưa spec lâu dài vào `docs/plans/contracts/` khi commit.
 4. **Phân tách tác vụ:** Chia dự án thành các tác vụ có thể thực hiện, mỗi tác vụ có agent, title, tiêu chí chấp nhận, priority tier (tier 1 chạy trước) và dependency.
-5. **Review kế hoạch với user:** Trình bày toàn bộ plan để xác nhận. Workflow không tiếp tục nếu chưa được user chấp thuận.
-6. **Lưu plan:** Ghi plan đã duyệt vào `.agents/results/plan-{sessionId}.json` và lưu tóm tắt vào memory.
+5. **Trình bày plan:** Cho xem task, agent, thứ tự và tiêu chí hoàn thành, rồi tiếp tục. Workflow chỉ hỏi khi thiếu một quyết định hoặc quyền.
+6. **Lưu plan:** Ghi plan vào `.agents/results/plan-{sessionId}.json`, và với công việc Medium và Complex thì thêm tracker vào `docs/plans/work/`.
 
 File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 
@@ -59,7 +59,7 @@ File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 /work
 ```
 
-1. Tải `.agents/results/plan-{sessionId}.json`, hoặc một plan khác mà bạn đã nêu tên hay có mục tiêu của yêu cầu này, và cho biết đó là plan nào. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; plan đó vẫn đi qua cổng review của `/plan` trước khi bất kỳ agent nào bắt đầu.
+1. Tải `.agents/results/plan-{sessionId}.json`, hoặc một plan khác mà bạn đã nêu tên hay có mục tiêu của yêu cầu này, và cho biết đó là plan nào. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; bạn thấy plan đó trước khi bất kỳ agent nào bắt đầu.
 2. Tạo session ID (`YYYYMMDD-HHmmss`), hoặc dùng lại ID mà bên gọi như `/oma-mode` đã truyền.
 3. Chọn các tham chiếu skill mà mỗi task cần và ghi lại các task: trong `task-board-{sessionId}.md` ở thư mục memory, hoặc dưới dạng Orca Task có dependency bên trong một session Orca. Các tham chiếu đã chọn là ghi chú của coordinator; launcher không ép buộc chúng.
 4. Dispatch agent theo tầng ưu tiên (tầng 1 trước, rồi tầng 2, cứ thế tiếp tục), các task cùng tầng chạy song song. Mỗi agent nhận mô tả task, API contract, ngữ cảnh và các tham chiếu đã chọn. Bên trong Orca mọi agent là một Orca worker; ở nơi khác nó là native subagent khi vendor khớp, còn không thì dùng `oma agent spawn`.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-first có nghĩa là:
 
-1. **Định nghĩa contract trước khi bắt đầu triển khai.** Bước 3 của workflow `/plan` tạo API contract và lưu vào `.agents/results/api-contracts/` (hoặc `docs/plans/contracts/` cho spec lâu dài).
+1. **Định nghĩa contract trước khi bắt đầu triển khai.** Workflow `/plan` tạo API contract và lưu vào `.agents/results/api-contracts/` (hoặc `docs/plans/contracts/` cho spec lâu dài).
 
 2. **Mỗi agent nhận contract liên quan làm context.** Khi `/work` spawn agent ở Bước 2, mỗi agent nhận "task description, API contracts, relevant context".
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Chấp nhận plan một cách máy móc
 
-`/work` có thể tạo plan qua `/plan` inline khi chưa có file plan dùng được. Plan inline vẫn đi qua review gate của `/plan`, và fan-out ở bước tiếp theo theo phân tách đã được duyệt. Với công việc nhiều lĩnh vực lớn, hãy chạy `/plan` trước để có tracker bền trong `docs/plans/work/` và có chỗ refine phân tách trước khi bất kỳ agent nào spawn.
+`/work` có thể tạo plan qua `/plan` inline khi chưa có file plan dùng được. Bạn thấy plan inline trước khi bất kỳ agent nào bắt đầu, và fan-out ở bước tiếp theo đi theo plan đó. Với công việc nhiều lĩnh vực lớn, hãy chạy `/plan` trước để có tracker bền trong `docs/plans/work/` và có chỗ refine phân tách trước khi bất kỳ agent nào spawn.
 
 ### 2. Workspace chồng chéo
 
