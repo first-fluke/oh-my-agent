@@ -43,7 +43,7 @@ Ta tabela jest autorytatywną listą zainstalowanych umiejętności. Generuje j�
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -134,7 +134,7 @@ flowchart TD
 | **Dokumentacja** | oma-docs | Utrzymanie dokumentacji: uszkodzone odwołania, dokumenty dotknięte diffem, dryf tłumaczeń i lintowanie przetłumaczonych dokumentów |
 | **Objaśnienia** | oma-explanation | Offline'owe objaśnienia HTML dla zmiany w kodzie (diff, PR, branch, zakres commitów) albo dla tematu, systemu lub pytania |
 | **Pisanie akademickie** | oma-academic-writing, oma-scholar | Tworzenie i audyt publikacyjnej prozy akademickiej oraz badania naukowe, wyszukiwanie i recenzowanie z sidecarami Knows |
-| **Bezpieczeństwo** | oma-security | Skanowanie kodu źródłowego aplikacji, pakietów umiejętności agentów i komponentów MCP (Deepsec, skanery Cisco), z niezależną walidacją ustaleń i bramkami CI; testy penetracyjne testowego wdrożenia webowego o określonym zakresie wyłącznie na dostarczonej przez użytkownika i sprawdzonej platformie ARTEX |
+| **Bezpieczeństwo** | oma-security | Skanowanie kodu źródłowego aplikacji, pakietów umiejętności agentów i komponentów MCP (przegląd przez czytanie kodu, skanery Cisco; Deepsec na żądanie), z niezależną walidacją ustaleń i bramkami CI; testy penetracyjne testowego wdrożenia webowego o określonym zakresie wyłącznie na dostarczonej przez użytkownika i sprawdzonej platformie ARTEX |
 | **Refaktoryzacja** | oma-refactor | Stopniowa restrukturyzacja zachowująca działanie, kierowanie hotspotami, testy charakterystyki jako siatka bezpieczeństwa, commity tylko refaktoryzacyjne |
 | **Badania rynku** | oma-market | Badanie bólu, trendów, konkurencji i odkrywania sygnałów społecznościowych z frameworkami SWOT/5F Portera/PESTEL dobieranymi do intencji |
 | **Tworzenie umiejętności** | oma-skill-creation | Tworzenie i walidowanie umiejętności OMA w formacie SSL-lite |
@@ -673,7 +673,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 | Cel | Domyślny silnik |
 |--------|----------------|
-| Kod źródłowy aplikacji lub diff kodu źródłowego | Deepsec (Cisco AI Deep SAST, gdy zostanie jawnie wybrany) |
+| Kod źródłowy aplikacji lub diff kodu źródłowego | Agent czyta kod (Deepsec lub Cisco AI Deep SAST, gdy użytkownik wskaże jeden z nich lub zgodzi się na koszt) |
 | Katalog lub pakiet umiejętności agenta | Cisco Skill Scanner |
 | Kod źródłowy, konfiguracja lub serwer MCP | Cisco MCP Scanner |
 | Testowe wdrożenie webowe (`web_runtime`, `pentest`) | Domyślnie brak. ARTEX tylko na wyraźne żądanie, na dostarczonej przez użytkownika i sprawdzonej platformie |
@@ -685,7 +685,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 - Nieudany lub pusty wynik nigdy nie wybiera automatycznie innego silnika, modelu ani płatnego analizatora
 - Zachowuj i wznawiaj istniejący stan `.deepsec/`; nigdy nie inicjalizuj go ponownie, aby wymazać nieudany lub zaszumiony przebieg
 - Zainstalowany klucz lub narzędzie nie upoważnia do płatnych wywołań ani szerszego zakresu; korzystaj z istniejącej autoryzacji zgodnie ze współdzieloną polityką wykonywania
-- Każdy unikalny kandydat trafia do nowego weryfikatora, który go nie wykrył; status `confirmed` wymaga niezależnego, zaobserwowanego dowodu
+- Każdy unikalny kandydat trafia do nowego weryfikatora, który go nie wykrył; status `confirmed` oznacza, że ten przeczytał kod i się zgadza, z adnotacją „not executed”, dopóki uruchomienie tego nie odtworzy
 - Żaden wynik nie dowodzi, że cel jest bezpieczny; bramka nie może przejść, dopóki wymagane kontrole są niekompletne
 
 **Wyjście:** jeden katalog `.agents/results/security/<run-id>/` na wywołanie z `run.json`, `findings.json` i `report.md` (oraz `runtime.json` dla runtime webowego i `gate.json` dla CI).

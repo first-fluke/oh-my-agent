@@ -43,7 +43,7 @@ Bảng này là danh sách chính thức các skill đã cài đặt. Bảng đ�
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -134,7 +134,7 @@ flowchart TD
 | **Tài liệu** | oma-docs | Bảo trì tài liệu: tham chiếu hỏng, tài liệu bị ảnh hưởng bởi diff, drift bản dịch và lint tài liệu đã dịch |
 | **Giải thích** | oma-explanation | Bản giải thích HTML ngoại tuyến cho một thay đổi mã (diff, PR, branch, commit range) hoặc cho một chủ đề, hệ thống hay câu hỏi |
 | **Viết học thuật** | oma-academic-writing, oma-scholar | Soạn thảo và audit văn phong học thuật chuẩn xuất bản; nghiên cứu, tìm kiếm và peer review bằng sidecar Knows |
-| **Bảo mật** | oma-security | Quét mã nguồn ứng dụng, gói skill của agent và thành phần MCP (Deepsec, trình quét Cisco), với xác thực phát hiện độc lập và cổng CI; penetration test trên một bản triển khai web thử nghiệm có phạm vi xác định chỉ chạy trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát |
+| **Bảo mật** | oma-security | Quét mã nguồn ứng dụng, gói skill của agent và thành phần MCP (rà soát bằng cách đọc mã, trình quét Cisco; Deepsec khi được yêu cầu), với xác thực phát hiện độc lập và cổng CI; penetration test trên một bản triển khai web thử nghiệm có phạm vi xác định chỉ chạy trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát |
 | **Tái cấu trúc** | oma-refactor | Tái cấu trúc tăng dần bảo toàn hành vi, nhắm hotspot, có safety net bằng characterization test và commit chỉ refactor |
 | **Nghiên cứu thị trường** | oma-market | Nghiên cứu pain point, xu hướng, đối thủ và discovery từ tín hiệu cộng đồng với khung SWOT/Porter's 5F/PESTEL tự bật theo ý định |
 | **Soạn skill** | oma-skill-creation | Tạo và xác thực skill OMA theo định dạng SSL-lite |
@@ -673,7 +673,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 | Mục tiêu | Engine mặc định |
 |--------|----------------|
-| Mã nguồn ứng dụng hoặc diff mã nguồn | Deepsec (Cisco AI Deep SAST khi được chọn tường minh) |
+| Mã nguồn ứng dụng hoặc diff mã nguồn | Agent đọc mã (Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí) |
 | Thư mục hoặc gói skill của agent | Cisco Skill Scanner |
 | Mã nguồn, cấu hình hoặc server MCP | Cisco MCP Scanner |
 | Bản triển khai web thử nghiệm (`web_runtime`, `pentest`) | Mặc định không có. ARTEX chỉ khi được yêu cầu tường minh, trên nền tảng do người dùng cung cấp và đã được rà soát |
@@ -685,7 +685,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 - Kết quả thất bại hoặc rỗng không bao giờ tự động chọn engine, model hoặc trình phân tích có phí khác
 - Giữ nguyên và resume trạng thái `.deepsec/` hiện có; không bao giờ khởi tạo lại để xóa một lần chạy thất bại hoặc nhiễu
 - Khóa hoặc công cụ đã cài không đồng nghĩa với ủy quyền cho các lần gọi có phí hay phạm vi rộng hơn; dùng lại ủy quyền hiện có theo execution policy dùng chung
-- Mỗi candidate duy nhất được chuyển cho một verifier mới không phải là bên phát hiện ra nó; `confirmed` cần bằng chứng quan sát độc lập
+- Mỗi candidate duy nhất được chuyển cho một verifier mới không phải là bên phát hiện ra nó; `confirmed` nghĩa là verifier đó đã đọc mã và đồng ý, được ghi "not executed" cho đến khi một lần chạy tái hiện được
 - Không kết quả nào chứng minh một mục tiêu là an toàn; cổng không thể pass khi các kiểm tra bắt buộc vẫn chưa hoàn tất
 
 **Đầu ra:** mỗi lần gọi một thư mục `.agents/results/security/<run-id>/` với `run.json`, `findings.json` và `report.md` (cùng `runtime.json` cho web runtime và `gate.json` cho CI).

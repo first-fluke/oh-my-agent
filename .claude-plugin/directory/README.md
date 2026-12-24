@@ -49,7 +49,7 @@ This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only w
 - **oma-scholar** Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis.
 - **oma-scm** Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations.
 - **oma-search** Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools.
-- **oma-security** Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation.
+- **oma-security** Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation.
 - **oma-skill-creation** Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation.
 - **oma-slide** Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery.
 - **oma-tf-infra** Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes.

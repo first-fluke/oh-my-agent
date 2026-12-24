@@ -111,7 +111,7 @@ Record format validation separately from evidence validation: a schema pass does
       "required": ["id", "type", "reference", "identity", "scope", "baseline"],
       "properties": {
         "id": {"type": "string", "minLength": 1},
-        "type": {"enum": ["source", "skill", "mcp", "web_runtime"]},
+        "type": {"enum": ["source", "skill", "mcp", "image", "web_runtime"]},
         "reference": {"type": "string", "minLength": 1},
         "identity": {"$ref": "#/$defs/identity"},
         "scope": {
@@ -130,7 +130,7 @@ Record format validation separately from evidence validation: a schema pass does
       "type": "object", "additionalProperties": false,
       "required": ["engine", "target_id", "version", "mode", "required", "status", "native_exit", "invocation", "backend", "model", "config_digest", "prompt_digest", "raw_artifacts", "coverage", "gaps"],
       "properties": {
-        "engine": {"enum": ["deepsec", "cisco-source", "skill-scanner", "mcp-scanner", "artex", "cloudflare-validation"]},
+        "engine": {"enum": ["code-review", "deepsec", "cisco-source", "skill-scanner", "mcp-scanner", "gitleaks", "osv-scanner", "package-audit", "trivy", "artex", "cloudflare-validation"]},
         "target_id": {"type": "string", "minLength": 1}, "version": {"$ref": "#/$defs/nullableString"},
         "mode": {"type": "string", "minLength": 1}, "required": {"type": "boolean"},
         "status": {"enum": ["planned", "running", "completed", "partial", "failed", "skipped"]},
@@ -193,10 +193,13 @@ Record format validation separately from evidence validation: a schema pass does
       },
       "allOf": [
         {"if": {"properties": {"status": {"const": "confirmed"}}}, "then": {"properties": {
-          "validation": {"const": "supported"}, "reproduction": {"const": "reproduced"},
-          "proof_context": {"enum": ["local_sandbox", "authorized_runtime"]},
+          "validation": {"const": "supported"}, "reproduction": {"enum": ["not_attempted", "blocked", "reproduced"]},
           "severity": {"enum": ["info", "low", "medium", "high", "critical"]},
-          "evidence": {"minItems": 1}, "expected_result": {"type": "string"}, "observed_result": {"type": "string"}
+          "evidence": {"minItems": 1}
+        }}},
+        {"if": {"properties": {"reproduction": {"const": "reproduced"}}}, "then": {"properties": {
+          "proof_context": {"enum": ["local_sandbox", "authorized_runtime"]},
+          "expected_result": {"type": "string"}, "observed_result": {"type": "string"}
         }}},
         {"if": {"properties": {"status": {"const": "needs_validation"}}}, "then": {"properties": {
           "validation": {"enum": ["supported", "inconclusive"]}, "severity": {"const": null},
@@ -282,10 +285,11 @@ Record format validation separately from evidence validation: a schema pass does
 | Observation | Independent validation | Reproduction | OMA disposition |
 |---|---|---|---|
 | Engine reports a candidate; no verifier | Unreviewed | Any native claim | `pending_candidates`; not a final finding |
-| Current source supports a claim; decisive proof unavailable | Supported/inconclusive | Not attempted/blocked | `needs_validation`, exact blocker and next check, no normalized severity |
-| Independent bounded proof observes the claimed boundary crossing | Supported | Reproduced | `confirmed`, proof context and demonstrated severity |
+| Fresh verifier read the current code and agrees | Supported | Not attempted/blocked | `confirmed`, severity, note "not executed" |
+| Fresh verifier's bounded run observes the claimed boundary crossing | Supported | Reproduced | `confirmed`, proof context, severity, note "reproduced" |
+| A decisive fact is missing | Inconclusive | Not attempted/blocked | `needs_validation`, the missing fact, next check, and the engine's own severity; no normalized severity |
 | Current evidence shows a preventing control or impossible prerequisite | Refuted | Not required | `rejected`, retain counterevidence |
-| Replay does not produce the claimed result | Inconclusive unless refuted | Not reproduced | Preserve observation; do not infer safety or automatic rejection |
+| Replay does not produce the claimed result | Inconclusive unless refuted | Not reproduced | `needs_validation` unless refuted; preserve the observation and infer neither safety nor rejection |
 | Engine errors, refuses, times out, or exceeds budget | Not a vulnerability verdict | Not proof | Failed/partial engine receipt; never an empty successful scan |
 
 A native Deepsec `true-positive`, Cisco confidence, or ARTEX finding label stays in `origins`; none automatically selects an OMA confirmed branch.
@@ -301,7 +305,7 @@ For a runtime proof retain the deployment/session identity, authorized scope, re
 - Discoverer and verifier are different; each retained record has current independent review. Material changes to root cause, proof, impact, or status require fresh independent review.
 - Every evidence/raw reference resolves to retained content with a matching hash/size; restricted originals and redacted derivatives are distinguished.
 - Artifact paths stay under the run directory or an explicitly recorded native workspace; reject unsafe relative traversal and symlink promotion.
-- Every confirmed claim has identity-bound observed proof and a nonempty explanation of demonstrated impact; an engine's severity cannot substitute for it.
+- Every confirmed claim has a current non-discoverer review and a nonempty explanation of its impact, and a `reproduced` one has identity-bound observed results; an engine's severity cannot substitute for either.
 - Runtime replay finding IDs and session match the receipt. Missing deployment revision limits the report to that observed session, never the checked-out source.
 - `reviewed` and `unreviewed` are disjoint subsets of planned coverage; skips and exclusions remain visible; no engine failure is converted to zero findings.
 - Required runtime tasks have bounded allowlists/budgets and task completion evidence; LLM/backend egress does not expand attack-target scope.
@@ -334,7 +338,7 @@ For a runtime proof retain the deployment/session identity, authorized scope, re
 }
 ```
 
-## Example: reviewed lead without executable proof
+## Example: confirmed from the code, not executed
 
 ```json
 {
@@ -343,24 +347,24 @@ For a runtime proof retain the deployment/session identity, authorized scope, re
   "findings": [{
     "id": "source-authorization-handler",
     "target_id": "app-source",
-    "claim": "The handler may return another tenant's record without checking ownership.",
+    "claim": "The handler returns another tenant's record without checking ownership.",
     "locations": ["src/handler.ts:42"],
     "origins": [{"engine": "deepsec", "native_id": "native-17", "run_revision": "pass-1", "native_severity": "HIGH", "native_confidence": null, "native_verdict": "true-positive", "raw_artifacts": ["raw/deepsec/native-17.json"]}],
     "cwe": "CWE-862",
     "validation": "supported",
-    "reproduction": "blocked",
+    "reproduction": "not_attempted",
     "proof_context": null,
-    "status": "needs_validation",
-    "severity": null,
-    "rationale": "The independent source trace supports the claim; no bounded execution evidence exists.",
+    "status": "confirmed",
+    "severity": "high",
+    "rationale": "The verifier followed the request to the query and found no ownership check on the way.",
     "discoverer": "deepsec-pass-1",
     "verifier": "verifier-1",
     "evidence": ["evidence/verifier-1-source.json"],
     "expected_result": null,
     "observed_result": null,
     "runtime_receipt": null,
-    "gaps": ["No OS-enforced sandbox is available."],
-    "next_check": "In an isolated local fixture, compare ownership enforcement for two dummy tenants."
+    "gaps": ["Not executed."],
+    "next_check": null
   }],
   "pending_candidates": []
 }
@@ -403,6 +407,6 @@ Within a group retain each origin, native severity/verdict, raw artifact, suppre
 Do not merge across distinct source/deployment revisions merely because the title matches; link the records as related issues instead.
 After target changes, retain old proof and mark the new identity unverified until affected source/runtime checks rerun.
 Keep rejected leads to prevent repeated unsupported claims; suppression needs a recorded reason and current evidence, not deletion of the raw finding.
-Reports derive from current records: confirmed findings with demonstrated severity, reviewed validation leads without severity, pending candidates, rejection rationale where relevant, measured coverage, failures, and next checks.
+Reports derive from current records: confirmed findings with severity and the note "reproduced" or "not executed", `needs_validation` leads with the engine's own severity, pending candidates, rejection rationale where relevant, measured coverage, failures, and next checks.
 Retain raw traffic/logs in restricted local storage; produce separate redacted sharing copies. Credentials and private user data never appear in normalized records or reports.
 When an active `/security` workflow requires state decisions, follow its actual event/checkpoint contract using this run/finding identity; do not invent checkpoints.

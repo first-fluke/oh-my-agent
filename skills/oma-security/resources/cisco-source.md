@@ -1,7 +1,7 @@
 # Cisco AI Deep SAST
 
 Load for an explicitly selected Cisco application-source pass, its setup, or troubleshooting.
-Application-source scans otherwise use Deepsec. Do not add Cisco after an empty result without a selected plan.
+Application source is otherwise reviewed by reading it. Do not add Cisco after an empty result without a selected plan.
 Use [findings-contract.md](findings-contract.md) for receipts and [validation.md](validation.md) for independent proof.
 
 ## Resolve the artifact and mode

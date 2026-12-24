@@ -112,7 +112,7 @@ Pliki definicji znajdujące się w repozytorium obejmują role runtime'u, po jed
 
 | Agent | Rola | Kluczowe możliwości |
 |-------|------|-----------------|
-| **oma-security** | Skanowanie i walidacja bezpieczeństwa | Skanuje kod źródłowy aplikacji, umiejętności agentów i komponenty MCP, weryfikuje ustalenia i konfiguruje bramki skanowania. Domyślne silniki według celu: Deepsec dla kodu źródłowego aplikacji lub diffów, Cisco Skill Scanner dla pakietów umiejętności agentów oraz Cisco MCP Scanner dla komponentów MCP. Testy penetracyjne w runtime nie mają domyślnego silnika: test penetracyjny ograniczonego zakresem testowego wdrożenia webowego działa wyłącznie na wyraźne żądanie ARTEX, na dostarczonej przez użytkownika i zweryfikowanej platformie ARTEX. Do szerokich przeglądów jakości używaj `oma-qa`, a do remediacji umiejętności domenowych. |
+| **oma-security** | Skanowanie i walidacja bezpieczeństwa | Skanuje kod źródłowy aplikacji, umiejętności agentów i komponenty MCP, weryfikuje ustalenia i konfiguruje bramki skanowania. Domyślnie kod źródłowy aplikacji lub diffy czyta sam agent (Deepsec lub Cisco AI Deep SAST, gdy użytkownik wskaże jeden z nich lub zgodzi się na koszt), pakiety umiejętności agentów sprawdza Cisco Skill Scanner, a komponenty MCP Cisco MCP Scanner. Testy penetracyjne w runtime nie mają domyślnego silnika: test penetracyjny ograniczonego zakresem testowego wdrożenia webowego działa wyłącznie na wyraźne żądanie ARTEX, na dostarczonej przez użytkownika i zweryfikowanej platformie ARTEX. Do szerokich przeglądów jakości używaj `oma-qa`, a do remediacji umiejętności domenowych. |
 
 ### Dokumentacja i metanarzędzia {#documentation-and-meta-tooling}
 

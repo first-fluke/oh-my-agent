@@ -43,7 +43,7 @@ Ce tableau est la liste de référence des compétences installées. Il est gén
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -134,7 +134,7 @@ flowchart TD
 | **Documentation** | oma-docs | Maintenance de la documentation : références cassées, docs touchées par un diff, dérive des traductions et lint des docs traduites |
 | **Explication** | oma-explanation | Explications HTML hors ligne d’un changement de code (diff, PR, branche, plage de commits) ou d’un sujet, d’un système ou d’une question |
 | **Écriture académique** | oma-academic-writing, oma-scholar | Rédaction/audit de prose académique de niveau publication, et recherche, lecture critique et peer review académiques avec sidecars Knows |
-| **Sécurité** | oma-security | Analyse du code source applicatif, des packages de compétences d’agents et des composants MCP (Deepsec, scanners Cisco), avec validation indépendante des constats et gates CI ; tests d’intrusion d’un déploiement web de test délimité uniquement sur une plateforme ARTEX fournie et vérifiée par l’utilisateur |
+| **Sécurité** | oma-security | Analyse du code source applicatif, des packages de compétences d’agents et des composants MCP (revue du code par lecture, scanners Cisco ; Deepsec sur demande), avec validation indépendante des constats et gates CI ; tests d’intrusion d’un déploiement web de test délimité uniquement sur une plateforme ARTEX fournie et vérifiée par l’utilisateur |
 | **Refactoring** | oma-refactor | Restructuration incrémentale préservant le comportement, ciblage de hotspots, filets de tests de caractérisation et commits réservés au refactoring |
 | **Recherche de marché** | oma-market | Recherche de pain points, tendances, concurrents et découverte depuis les signaux communautaires, avec frameworks SWOT/Porter 5F/PESTEL choisis automatiquement selon l’intention |
 | **Création de compétences** | oma-skill-creation | Création et validation de compétences OMA au format SSL-lite |
@@ -673,7 +673,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 | Cible | Moteur par défaut |
 |-------|-------------------|
-| Code source applicatif ou diff de code source | Deepsec (Cisco AI Deep SAST lorsqu’il est explicitement sélectionné) |
+| Code source applicatif ou diff de code source | L’agent lit le code (Deepsec ou Cisco AI Deep SAST lorsque l’utilisateur en nomme un ou accepte le coût) |
 | Répertoire ou package de compétence d’agent | Cisco Skill Scanner |
 | Source, configuration ou serveur MCP | Cisco MCP Scanner |
 | Déploiement web de test (`web_runtime`, `pentest`) | Aucun par défaut. ARTEX uniquement sur demande explicite, sur une plateforme fournie et vérifiée par l’utilisateur |
@@ -685,7 +685,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 - un résultat en échec ou vide ne sélectionne jamais automatiquement un autre moteur, un autre modèle ou un analyseur payant ;
 - préserver et reprendre l’état `.deepsec/` existant ; ne jamais réinitialiser pour effacer un run en échec ou bruité ;
 - une clé ou un outil installé n’autorise ni appels payants ni périmètre élargi ; réutiliser l’autorisation existante selon la politique d’exécution partagée ;
-- chaque candidat unique est confié à un nouveau vérificateur qui ne l’a pas découvert ; `confirmed` exige une preuve observée indépendante ;
+- chaque candidat unique est confié à un nouveau vérificateur qui ne l’a pas découvert ; `confirmed` signifie qu’il a lu le code et qu’il est d’accord, avec la mention « not executed » tant qu’aucune exécution ne l’a reproduit ;
 - aucun résultat n’établit qu’une cible est sûre ; un gate ne peut pas passer tant que des contrôles requis restent incomplets.
 
 **Sortie :** un répertoire `.agents/results/security/<run-id>/` par invocation, avec `run.json`, `findings.json` et `report.md` (plus `runtime.json` pour l’exécution web et `gate.json` pour la CI).

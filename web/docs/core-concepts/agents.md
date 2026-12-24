@@ -43,7 +43,7 @@ This table is the authoritative list of installed skills. It is generated from e
 | [`oma-scholar`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scholar/SKILL.md) | Search academic literature and generate, validate, or compare Knows paper sidecars. Use for claim/evidence analysis and literature synthesis. |
 | [`oma-scm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-scm/SKILL.md) | Manage Git branches, merges, conflicts, commits, and release baselines. Use for repository history and change-management operations. |
 | [`oma-search`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-search/SKILL.md) | Find external documentation, web sources, or remote code with citations. Local code navigation uses the configured code tools. |
-| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Scan application source, agent skills, and MCP components, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
+| [`oma-security`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-security/SKILL.md) | Check application source, agent skills, MCP components, leaked keys, packages, and images for security problems, validate findings, and configure scan gates. Penetration tests of a scoped web test deployment run only on a user-supplied, reviewed runtime platform. Use oma-qa for broad quality reviews and domain skills for remediation. |
 | [`oma-skill-creation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-skill-creation/SKILL.md) | Create or revise OMA skills and their references. Use for skill routing, execution contracts, conditional loading, and authoring validation. |
 | [`oma-slide`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-slide/SKILL.md) | Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery. |
 | [`oma-tf-infra`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-tf-infra/SKILL.md) | Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes. |
@@ -135,7 +135,7 @@ flowchart TD
 | **Documentation** | oma-docs | Documentation maintenance: broken references, docs affected by a diff, translation drift, and translated-doc linting |
 | **Explanation** | oma-explanation | Offline HTML explanations of a code change (diff, PR, branch, commit range) or of a topic, system, or question |
 | **Academic Writing** | oma-academic-writing, oma-scholar | Publication-grade academic prose drafting/audit and Knows-sidecar scholarly research, search, and peer review |
-| **Security** | oma-security | Scanning application source, agent skill packages, and MCP components (Deepsec, Cisco scanners), with independent finding validation and CI gates; penetration tests of a scoped web test deployment only on a user-supplied, reviewed ARTEX platform |
+| **Security** | oma-security | Scanning application source, agent skill packages, and MCP components (code review by reading, Cisco scanners; Deepsec on request), with independent finding validation and CI gates; penetration tests of a scoped web test deployment only on a user-supplied, reviewed ARTEX platform |
 | **Refactoring** | oma-refactor | Behavior-preserving incremental restructuring with hotspot targeting, characterization-test safety nets, refactor-only commits |
 | **Market Research** | oma-market | Community-signal pain/trend/competitor/discovery research with intent-auto SWOT/Porter's 5F/PESTEL frameworks |
 | **Skill Authoring** | oma-skill-creation | Creating and validating OMA skills in the SSL-lite format |
@@ -674,7 +674,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 | Target | Default engine |
 |--------|----------------|
-| Application source or source diff | Deepsec (Cisco AI Deep SAST when explicitly selected) |
+| Application source or source diff | The agent reads the code (Deepsec or Cisco AI Deep SAST when you name one or agree to the cost) |
 | Agent skill directory or package | Cisco Skill Scanner |
 | MCP source, configuration, or server | Cisco MCP Scanner |
 | Web test deployment (`web_runtime`, `pentest`) | None by default. ARTEX only on explicit request, on a user-supplied, reviewed platform |
@@ -686,7 +686,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 - A failed or empty result never selects another engine, model, or paid analyzer automatically
 - Preserve and resume existing `.deepsec/` state; never reinitialize to erase a failed or noisy run
 - An installed key or tool does not authorize paid calls or a wider scope; reuse existing authorization under the shared execution policy
-- Each unique candidate goes to a fresh verifier that did not discover it; `confirmed` requires independent observed proof
+- Each unique candidate goes to a fresh verifier that did not discover it; `confirmed` means that verifier read the code and agrees, marked "not executed" until a run reproduces it
 - No result establishes that a target is secure; a gate cannot pass while required checks remain incomplete
 
 **Output:** one `.agents/results/security/<run-id>/` per invocation with `run.json`, `findings.json`, and `report.md` (plus `runtime.json` for web runtime and `gate.json` for CI).

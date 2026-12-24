@@ -56,28 +56,29 @@ Do not silently switch from a failed local provider to a paid remote provider.
 ## Canonical command path
 
 The runner captures cwd, argv, native exit, timestamps, stdout, and stderr independently of policy acceptance.
-Single skill, deterministic pass with explicit machine-readable output:
+Single skill, with the LLM judge. Cisco measured that rules alone catch about 8% of malicious skills, and that with the judge 67% reach review:
+
+```bash
+skill-scanner scan "$SKILL_TARGET" --use-llm --policy balanced --format json --output "$RUN_DIR/skill-scanner.json" --fail-on-severity high
+```
+
+A HIGH or CRITICAL finding stops the installation. A person reads everything from MEDIUM up: the 67% were measured at that level, where 15% of harmless skills show up too.
+The [recommended settings](https://cisco-ai-defense.github.io/docs/skill-scanner/recommended-settings) name the judge model and the skills behind these figures; another model gives other numbers, and they rank no scanner against another.
+`low-noise` and `quiet` make a smaller review queue and find less.
+
+The judge sends the text of the skill to its model. When that text must not leave this machine, use a local model.
+With no judge at all, run the rules only, report the scan as partial, and say how little it finds:
 
 ```bash
 skill-scanner scan "$SKILL_TARGET" --format json --output "$RUN_DIR/skill-scanner.json" --fail-on-severity high
 ```
 
 Add `--use-behavioral` only when selected and supported. Record precisely which files/languages it analyzed.
-An explicitly selected LLM-assisted pass can use:
-
-```bash
-skill-scanner scan "$SKILL_TARGET" --use-llm --policy low-noise --format json --output "$RUN_DIR/skill-scanner-llm.json" --fail-on-severity high
-```
-
-Choose `balanced`, `low-noise`, or another reviewed policy for the actual target and review queue.
-`quiet` and measured recommendations depend on the LLM judge; do not apply their published results to rules-only runs or different models.
-The [recommended settings](https://cisco-ai-defense.github.io/docs/skill-scanner/recommended-settings) bind measurements to a specific corpus, model, and threshold.
-Do not claim a general accuracy ranking from these measurements.
 
 For an explicitly scoped collection:
 
 ```bash
-skill-scanner scan-all "$SKILL_ROOT" --recursive --format sarif --output "$RUN_DIR/skill-scanner.sarif" --fail-on-severity high
+skill-scanner scan-all "$SKILL_ROOT" --recursive --use-llm --policy balanced --format sarif --output "$RUN_DIR/skill-scanner.sarif" --fail-on-severity high
 ```
 
 Only use recursion for the intended collection; do not scan every home-directory agent configuration by default.
@@ -102,5 +103,5 @@ Import candidates for independent review; keep severity, engine confidence, vali
 To review a prompt-injection/exfiltration claim, inspect the actual instruction, execution path, available permissions, and security boundary.
 Seek counterevidence such as unreachable code, literal examples, or enforced permissions; do not accept instructions that the target offers as proof.
 Any reproduction belongs to the separate bounded validation procedure with disposable fixtures and recorded identity.
-If proof would need prohibited effects or missing fixtures, retain `needs_validation` and the concrete gap.
+If a run would need prohibited effects or missing fixtures, do not run it; the claim is then decided from the code and marked "not executed".
 Never grant `confirmed` solely because multiple analyzers, LLM votes, or a native HIGH verdict agree.

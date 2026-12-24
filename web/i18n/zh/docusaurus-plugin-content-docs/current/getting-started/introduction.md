@@ -114,7 +114,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 
 | 智能体 | 角色 | 主要能力 |
 |-------|------|---------|
-| **oma-security** | 安全扫描与验证 | 扫描应用源码、智能体技能和 MCP 组件，验证发现并配置扫描关卡。各目标的默认引擎：应用源码或 diff 使用 Deepsec，智能体技能包使用 Cisco Skill Scanner，MCP 组件使用 Cisco MCP Scanner。运行时渗透测试没有默认引擎：对限定范围的 Web 测试部署的渗透测试，只有在明确请求 ARTEX 时才会运行，且须在用户提供并已审查的 ARTEX 平台上。广泛的质量审查请使用 `oma-qa`，修复请使用相应领域技能。 |
+| **oma-security** | 安全扫描与验证 | 扫描应用源码、智能体技能和 MCP 组件，验证发现并配置扫描关卡。默认情况下，应用源码或 diff 由智能体自己阅读（当用户点名或同意费用时使用 Deepsec 或 Cisco AI Deep SAST），智能体技能包使用 Cisco Skill Scanner，MCP 组件使用 Cisco MCP Scanner。运行时渗透测试没有默认引擎：对限定范围的 Web 测试部署的渗透测试，只有在明确请求 ARTEX 时才会运行，且须在用户提供并已审查的 ARTEX 平台上。广泛的质量审查请使用 `oma-qa`，修复请使用相应领域技能。 |
 
 ### 文档与元工具 {#documentation-and-meta-tooling}
 

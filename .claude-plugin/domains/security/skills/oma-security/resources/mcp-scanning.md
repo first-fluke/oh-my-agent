@@ -119,4 +119,4 @@ Package-scan commands can download artifacts or build/run Docker; they are separ
 - Resume/retry only against the recorded identity and scope; preserve previous attempts and do not substitute another server/backend.
 
 Use [ci.md](ci.md) for policy gates and the common contract for candidate statuses.
-Native maliciousness/is-safe labels remain engine claims until a fresh verifier checks reachability, permissions, counterevidence, and observed proof.
+Native maliciousness/is-safe labels remain engine claims until a fresh verifier checks reachability, permissions, counterevidence, and any observed behavior.

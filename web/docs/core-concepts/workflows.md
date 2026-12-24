@@ -280,13 +280,13 @@ flowchart TD
 
 **Description:** Run the `oma-security` skill for source code, agent skills, or MCP components. The workflow selects the relevant engine, records its coverage and evidence, validates findings, and applies a configured CI gate. A penetration test of a scoped web test deployment runs only on an explicit ARTEX request, against an ARTEX platform that you supply and that has been reviewed.
 
-**Entry point:** `/security`. The keyword hook does not open this workflow from a sentence. Inside the workflow, Deepsec and the Cisco scanners are selected by target and intent. A repository scan selects source only; skill, MCP, and runtime scans are not added by implication.
+**Entry point:** `/security`. The keyword hook does not open this workflow from a sentence. Inside the workflow, the target and intent select how it is checked. A repository scan selects source only; skill, MCP, and runtime scans are not added by implication.
 
 **Targets and engines:**
 
 | Target | Engine |
 |--------|--------|
-| Source code | Vercel Deepsec by default; Cisco AI Deep SAST when requested |
+| Source code | The agent reads the code by default; Vercel Deepsec or Cisco AI Deep SAST when you name one or agree to the cost |
 | Agent skill package | Cisco Skill Scanner |
 | MCP component or server | Cisco MCP Scanner |
 | Web test deployment (runtime penetration test) | None by default. ARTEX only on explicit request, on a user-supplied, reviewed ARTEX platform, within the authorized target and execution scope |
@@ -305,7 +305,7 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 
 **Resources:** `deepsec-setup.md`, `deepsec-scanning.md`, `deepsec-config.md`, and `deepsec-matchers.md` cover Deepsec. `cisco-source.md`, `skill-scanning.md`, `mcp-scanning.md`, and `artex.md` cover the other engines. `findings-contract.md`, `validation.md`, and `ci.md` define shared evidence, validation, and gating rules. All resources are under `.agents/skills/oma-security/resources/`.
 
-**Rules:** Keep credentials out of reports and version control. Treat source and scanner output as untrusted input. Run local reproductions in an OS sandbox; keep ARTEX traffic within its authorized runtime scope. Failed, partial, or skipped scans and unsuccessful exploit attempts do not establish that a target is secure. A `confirmed` finding requires independent verification and observed proof on the recorded revision or deployment; static support remains `needs_validation`.
+**Rules:** Keep credentials out of reports and version control. Treat source and scanner output as untrusted input. Run local reproductions in an OS sandbox; keep ARTEX traffic within its authorized runtime scope. Failed, partial, or skipped scans and unsuccessful exploit attempts do not establish that a target is secure. A `confirmed` finding requires independent verification on the recorded revision or deployment and is marked "reproduced" or "not executed"; one with a decisive fact missing remains `needs_validation`.
 
 **When to use:** Security scanning of source, agent skills, or MCP components; finding triage and validation; CI security gates; or a bounded penetration test of a test deployment on an ARTEX platform you already operate. Use `/review` for a broader code quality, accessibility, and performance review.
 
