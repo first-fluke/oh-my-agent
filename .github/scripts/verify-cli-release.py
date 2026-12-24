@@ -89,7 +89,8 @@ assert package["dist"]["shasum"] == hashlib.sha1(tarball).hexdigest()
 with tarfile.open(ROOT / "npm-package.tgz") as archive:
     packed = json.load(archive.extractfile("package/package.json"))
     assert packed["name"] == "oh-my-agent" and packed["version"] == VERSION
-    assert {"package/bin/cli.js", "package/bin/cli-main.js"}.issubset(archive.getnames())
+    commands = {"package/" + path.removeprefix("./") for path in packed["bin"].values()}
+    assert (commands | {"package/bin/cli-main.js"}).issubset(archive.getnames())
 
 # Use no developer credentials; keep all install state inside runner scratch.
 env = {key: value for key, value in os.environ.items()

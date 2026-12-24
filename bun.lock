@@ -21,6 +21,7 @@
       "bin": {
         "oh-my-agent": "./bin/cli.js",
         "oma": "./bin/cli.js",
+        "oma-code": "./bin/oma-code.js",
       },
       "dependencies": {
         "@clack/prompts": "^1.9.0",

@@ -5,7 +5,8 @@
   "type": "module",
   "bin": {
     "oh-my-agent": "./bin/cli.js",
-    "oma": "./bin/cli.js"
+    "oma": "./bin/cli.js",
+    "oma-code": "./bin/oma-code.js"
   },
   "files": [
     "bin",
@@ -57,7 +58,7 @@
   "scripts": {
     "sync:readme": "node ./scripts/sync-readme.mjs",
     "generate:skill-data": "node ./scripts/generate-skill-data.mjs",
-    "build": "bun run generate:skill-data && bun run sync:readme && bun build cli.ts --outfile bin/cli-main.js --target node --minify --external @napi-rs/keyring --external jsonc-parser --external oxc-parser && node ./scripts/write-bin-entry.mjs && bun run check:bundle",
+    "build": "bun run generate:skill-data && bun run sync:readme && bun build cli.ts --outfile bin/cli-main.js --target node --minify --external @napi-rs/keyring --external jsonc-parser --external oxc-parser && bun build oma-code.ts --outfile bin/oma-code.js --target node --minify && node ./scripts/write-bin-entry.mjs && bun run check:bundle",
     "dev": "bun run generate:skill-data && bun run cli.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write --unsafe .",
