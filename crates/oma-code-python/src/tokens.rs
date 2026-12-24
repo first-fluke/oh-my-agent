@@ -51,7 +51,7 @@ pub enum Role {
 /// `from module import a, b as c`, or `import a.b, c as d`. The numbers are those of tokens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Import {
-    /// From `from` or `import` to the last name.
+    /// From `from` or `import` to the last name, or to the star.
     pub all: Range<usize>,
     /// Dots in front of the module: `..` in `from ..a import b`.
     pub dots: usize,
@@ -87,22 +87,25 @@ enum Frame {
 
 impl Tokens {
     pub fn new(source: Arc<SourceText>) -> Self {
-        let text = source.as_str();
-        let mut reader = Reader {
-            text,
-            bytes: text.as_bytes(),
-            at: 0,
-            all: Vec::new(),
-            brackets: Vec::new(),
-            frames: Vec::new(),
-            sound: true,
-        };
+        let mut reader = Reader::new(source.as_str());
         reader.read();
+        Self::read_by(reader, &source)
+    }
+
+    /// Only the statements with an import, for a file in which nothing else matters. That is much less to read, but the
+    /// words in a text can look like an import as well.
+    pub fn of_imports(source: &Arc<SourceText>) -> Self {
+        let mut reader = Reader::new(source.as_str());
+        reader.read_imports();
+        Self::read_by(reader, source)
+    }
+
+    fn read_by(reader: Reader, source: &Arc<SourceText>) -> Self {
         let mut tokens = Self {
             sound: reader.sound && reader.brackets.is_empty(),
             all: reader.all,
             imports: Vec::new(),
-            source,
+            source: source.clone(),
         };
         let imports = (0..tokens.len()).filter(|at| tokens.is(*at, "import"));
         tokens.imports = imports.map(|at| tokens.import(at)).collect();
@@ -192,6 +195,12 @@ impl Tokens {
         &self.imports
     }
 
+    /// The import that begins at this offset. In the middle of a text there is none, whatever it says.
+    pub fn import_from(&self, offset: usize) -> Option<&Import> {
+        let mut imports = self.imports.iter();
+        imports.find(|import| self.range(import.all.start).start == offset)
+    }
+
     /// The import statement that a token belongs to.
     pub fn import_at(&self, token: usize) -> Option<&Import> {
         let behind = self
@@ -217,6 +226,20 @@ impl Tokens {
             let modules = import.names.iter();
             modules.map(|(parts, _)| (texts(parts), vec![])).collect()
         }
+    }
+
+    /// The modules that a test tells pytest to load, which is as good as an import: `a.b` and `c` of
+    /// `pytest_plugins = ["a.b", "c"]`.
+    pub fn plugins(&self) -> Vec<Vec<&str>> {
+        let named = (0..self.len()).filter(|at| self.is(*at, "pytest_plugins"));
+        let texts = named
+            .filter(|at| self.statement(*at) == *at)
+            .flat_map(|at| {
+                let statement = (at..self.len()).take_while(|at| self.kind(*at) != Some(Kind::End));
+                statement.filter(|at| self.kind(*at) == Some(Kind::Text))
+            });
+        let names = texts.flat_map(|text| self.source.as_str()[self.content(text)].split(','));
+        names.map(|name| name.trim().split('.').collect()).collect()
     }
 
     pub fn role(&self, offset: usize) -> Role {
@@ -359,8 +382,76 @@ impl Tokens {
         end.map_or(0, |end| end + 1)
     }
 
+    /// All tokens of the statement that a token belongs to.
+    pub fn around(&self, token: usize) -> Range<usize> {
+        let mut behind = token..self.len();
+        let end = behind.find(|at| self.kind(*at) == Some(Kind::End));
+        self.statement(token)..end.unwrap_or(self.len())
+    }
+
+    /// Does this bracket belong to the value in front of it, as in `f(…)` and `a[…]`?
+    pub fn is_behind_value(&self, bracket: usize) -> bool {
+        let Some(before) = bracket.checked_sub(1) else {
+            return false;
+        };
+        match self.kind(before) {
+            Some(Kind::Name) => !matches!(
+                self.text(before),
+                "and"
+                    | "as"
+                    | "assert"
+                    | "await"
+                    | "case"
+                    | "del"
+                    | "elif"
+                    | "else"
+                    | "except"
+                    | "for"
+                    | "from"
+                    | "if"
+                    | "import"
+                    | "in"
+                    | "is"
+                    | "lambda"
+                    | "match"
+                    | "not"
+                    | "or"
+                    | "raise"
+                    | "return"
+                    | "while"
+                    | "with"
+                    | "yield"
+            ),
+            Some(Kind::Sign) => matches!(self.text(before), ")" | "]" | "}"),
+            Some(Kind::Text) => true,
+            Some(Kind::End) | None => false,
+        }
+    }
+
+    /// Where the value begins that ends in front of a token: at `shop` in `shop.carts[0].total`, for the last dot.
+    pub fn value(&self, end: usize) -> usize {
+        let mut start = end;
+        while let Some(last) = start.checked_sub(1) {
+            match self.kind(last) {
+                Some(Kind::Sign) if matches!(self.text(last), ")" | "]" | "}") => {
+                    start = self.bracket(last).unwrap_or(last);
+                    if self.is_behind_value(start) {
+                        continue;
+                    }
+                }
+                Some(Kind::Name | Kind::Text) => start = last,
+                _ => break,
+            }
+            if self.before(start) != "." {
+                break;
+            }
+            start -= 1;
+        }
+        start
+    }
+
     /// How far to the right a token begins.
-    fn column(&self, token: usize) -> u32 {
+    pub fn column(&self, token: usize) -> u32 {
         self.source.position(self.range(token).start).column()
     }
 
@@ -483,6 +574,9 @@ impl Tokens {
         let bracket = self.is(at, "(");
         at += usize::from(bracket);
         let star = self.is(at, "*");
+        if star {
+            all.end = at + 1;
+        }
         let mut names = Vec::new();
         while self.is_name(at) && !self.is(at, "import") {
             let mut parts = vec![at];
@@ -525,7 +619,65 @@ pub fn in_name(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
-impl Reader<'_> {
+impl<'t> Reader<'t> {
+    fn new(text: &'t str) -> Self {
+        Self {
+            text,
+            bytes: text.as_bytes(),
+            at: 0,
+            all: Vec::new(),
+            brackets: Vec::new(),
+            frames: Vec::new(),
+            sound: true,
+        }
+    }
+
+    /// Every line with the word `import`, with the lines that brackets and backslashes join to it.
+    fn read_imports(&mut self) {
+        let text = self.text;
+        for (at, word) in text.match_indices("import") {
+            let is_part =
+                text[..at].ends_with(in_name) || text[at + word.len()..].starts_with(in_name);
+            if is_part || at < self.at {
+                continue;
+            }
+            let mut start = at;
+            loop {
+                start = text[..start].rfind(['\n', '\r']).map_or(0, |end| end + 1);
+                let before = text[..start].trim_end_matches(['\n', '\r']);
+                if start == 0 || !before.ends_with('\\') {
+                    break;
+                }
+                start = before.len();
+            }
+            self.at = self.at.max(start);
+            while self.at <= at {
+                self.statement();
+            }
+        }
+    }
+
+    /// Up to the end of a statement, or to a text: there is none in an import.
+    fn statement(&mut self) {
+        let before = self.all.len();
+        while self.at < self.bytes.len() {
+            // The letters of a prefix can stand in front of it.
+            let letters = self.name_length();
+            if matches!(self.peek(letters), b'"' | b'\'') {
+                self.at += letters;
+                self.brackets.clear();
+                self.push(Kind::End, 1);
+            } else {
+                self.code();
+            }
+            if self.all.len() > before && self.all.last().is_some_and(|last| last.kind == Kind::End)
+            {
+                break;
+            }
+        }
+        self.brackets.clear();
+    }
+
     fn read(&mut self) {
         while self.at < self.bytes.len() {
             match self.frames.last() {
@@ -1014,6 +1166,56 @@ mod tests {
         assert_eq!(ends, [0, 0, 1]);
     }
 
+    /// The imports of a text as they are written.
+    fn written(tokens: &Tokens) -> Vec<&str> {
+        let text = tokens.source().as_str();
+        let imports = tokens.imports().iter().map(|import| {
+            let last = tokens.range(import.all.end - 1);
+            &text[tokens.range(import.all.start).start..last.end]
+        });
+        imports.collect()
+    }
+
+    /// A quick look sees every import, and in a text it can see one where there is none.
+    #[test]
+    fn only_the_imports() {
+        for (text, imports) in [
+            (
+                "import a\nb = 1\nfrom c import d",
+                &["import a", "from c import d"][..],
+            ),
+            (
+                "x = 1; import a; y = 2\r\n  import b",
+                &["import a", "import b"],
+            ),
+            (
+                "if a: from . import b\nelse: import c",
+                &["from . import b", "import c"],
+            ),
+            (
+                "from a import (  # it's one\n    b as c,\n    d,\n)\nimport e",
+                &[
+                    "from a import (  # it's one\n    b as c,\n    d",
+                    "import e",
+                ],
+            ),
+            (
+                "from a \\\n  import b, \\\n  c\nimport d",
+                &["from a \\\n  import b, \\\n  c", "import d"],
+            ),
+            (
+                "'''a'''; import b\nx = rb'''c\n'''; import d",
+                &["import b", "import d"],
+            ),
+            ("f(a, 'b'); import c", &["import c"]),
+            ("reimport = a.imports\nimportant = 1", &[]),
+            ("'''\nimport a from b\n'''", &["import a"]),
+        ] {
+            let source = Arc::new(SourceText::new(text));
+            assert_eq!(written(&Tokens::of_imports(&source)), imports, "{text}");
+        }
+    }
+
     #[test]
     fn the_names_in_front_of_a_name() {
         let chain = |text: &str| {
@@ -1159,6 +1361,24 @@ mod tests {
                 let token = tokens.at(at(name) + "class ".len()).unwrap();
                 assert_eq!(tokens.block(token), &text[begin..end]);
             }
+        }
+    }
+
+    #[test]
+    fn plugins_of_pytest() {
+        for (text, plugins) in [
+            ("pytest_plugins = 'a.b'\n", vec![vec!["a", "b"]]),
+            (
+                "pytest_plugins = 'a, b.c'\n",
+                vec![vec!["a"], vec!["b", "c"]],
+            ),
+            (
+                "import a\npytest_plugins: list[str] = [\n    'a.b',  # one\n    \"c\",\n]\nd = 'e'\n",
+                vec![vec!["a", "b"], vec!["c"]],
+            ),
+            ("a = pytest_plugins\nb = 'c'\n", vec![]),
+        ] {
+            assert_eq!(Tokens::of(text).plugins(), plugins, "{text}");
         }
     }
 

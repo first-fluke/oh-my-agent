@@ -1,12 +1,12 @@
 //! What a project says about `ty`, in `ty.toml` or in `[tool.ty]` of `pyproject.toml`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use oma_code_core::ProjectPath;
 use toml::{Table, Value};
 
-use crate::files::Files;
+use crate::files::{Files, Module};
 
 /// The settings that hold for a file: the nearest ones above it. In a repository with several apps each can
 /// have its own, and `ty check` runs there.
@@ -57,15 +57,34 @@ impl Settings {
     }
 }
 
-/// The folders of the project in which `ty` searches for a module before it looks anywhere else, in this order:
-/// those that the project names, or its root and some usual ones. A folder that is not there does no harm.
-pub fn roots(files: &Files) -> Vec<ProjectPath> {
-    let root = ProjectPath::root();
-    let environment = options(files, &root).and_then(|mut options| options.remove("environment"));
-    let named = |key| {
-        let folders = environment.as_ref()?.get(key)?.as_array()?.iter();
-        let folders = folders.filter_map(|folder| root.join(folder.as_str()?).ok());
-        Some(folders.collect::<Vec<_>>())
+/// The folders in which `ty` searches for a module before it looks anywhere else.
+#[derive(Debug, Default)]
+pub struct Folders {
+    /// Further ones that the project names. They come first.
+    pub further: Vec<ProjectPath>,
+    /// Its own folder, and some usual ones when it names none.
+    pub roots: Vec<ProjectPath>,
+    /// Those that the project names and that lie elsewhere.
+    pub outside: Vec<PathBuf>,
+}
+
+pub fn folders(files: &Files, root: &ProjectPath) -> Folders {
+    let environment = options(files, root).and_then(|mut options| options.remove("environment"));
+    let mut outside = Vec::new();
+    let mut named = |key| {
+        let mut inside = Vec::new();
+        for folder in environment.as_ref()?.get(key)?.as_array()? {
+            let Some(folder) = folder.as_str() else {
+                continue;
+            };
+            let project = files.context.root();
+            let there = root.join(folder).ok();
+            match there.or_else(|| project.relative(Path::new(folder))) {
+                Some(folder) => inside.push(folder),
+                None => outside.push(project.absolute(root).join(folder)),
+            }
+        }
+        Some(inside)
     };
     let usual = || {
         let project = files.table(&root.join("pyproject.toml").expect("a name is a path"));
@@ -73,13 +92,32 @@ pub fn roots(files: &Files) -> Vec<ProjectPath> {
             let name = project.get("project")?.get("name")?;
             name.as_str()
         });
-        let folders = [Some("src"), name, Some("python"), Some(".")].into_iter();
-        let folders = folders.flatten().filter_map(|name| root.join(name).ok());
-        folders.collect()
+        let folder = files.context.root().absolute(root);
+        let folder = folder.file_name().map(|name| name.to_string_lossy());
+        let name = name.or(folder.as_deref()).unwrap_or_default();
+        let mut roots = vec![];
+        for (folder, inside) in [("src", ""), (name, name), ("python", "")] {
+            // A folder with the name of the project counts when there is one more in it, and no package does.
+            if let (Ok(folder), Ok(inside)) =
+                (root.join(folder), root.join(&format!("{folder}/{inside}")))
+                && files.context.root().absolute(&inside).is_dir()
+                && files.folders.module(&folder, &[]) != Some(Module::Package)
+                && folder != *root
+                && !roots.contains(&folder)
+            {
+                roots.push(folder);
+            }
+        }
+        roots.push(root.clone());
+        roots
     };
-    let mut roots = named("extra-paths").unwrap_or_default();
-    roots.extend(named("root").unwrap_or_else(usual));
-    roots
+    let further = named("extra-paths").unwrap_or_default();
+    let roots = named("root").unwrap_or_else(usual);
+    Folders {
+        further,
+        roots,
+        outside,
+    }
 }
 
 /// The options for `ty` in a folder. A `ty.toml` counts more than a `pyproject.toml`.
@@ -135,6 +173,61 @@ mod tests {
         assert!(Settings::of(&files, &path("a.py")).folder.is_root());
         // The file `ty.toml` hides those in `pyproject.toml`.
         assert!(!Settings::of(&files, &path("a.py")).leaves_out(&path("a.py")));
+    }
+
+    #[test]
+    fn folders_in_which_ty_searches() {
+        let named =
+            "[environment]\nroot = ['./lib', '.']\nextra-paths = ['../more', '../../else']\n";
+        for (files, further, roots) in [
+            (&[("a.py", "")][..], "", "app"),
+            (
+                &[("src/a.py", ""), ("python/b.py", "")],
+                "",
+                "app/src app/python app",
+            ),
+            // They are packages themselves.
+            (
+                &[("src/__init__.py", ""), ("python/__init__.pyi", "")],
+                "",
+                "app",
+            ),
+            // The folder has the name of the project, and one more inside.
+            (&[("app/app/a.py", "")], "", "app/app app"),
+            (&[("app/a.py", "")], "", "app"),
+            (
+                &[
+                    ("pyproject.toml", "[project]\nname = 'shop'\n"),
+                    ("shop/shop/a.py", ""),
+                    ("app/app/a.py", ""),
+                ],
+                "",
+                "app/shop app",
+            ),
+            (
+                &[("ty.toml", named), ("src/a.py", "")],
+                "more",
+                "app/lib app",
+            ),
+        ] {
+            let files = files
+                .iter()
+                .map(|(file, text)| (format!("app/{file}"), *text));
+            let files: Vec<_> = files.collect();
+            let files: Vec<_> = files.iter().map(|(file, text)| (&**file, *text)).collect();
+            let project = Project::new(&files);
+            let context = project.context();
+            let shown = |folders: &[ProjectPath]| {
+                let folders: Vec<_> = folders.iter().map(ProjectPath::as_str).collect();
+                folders.join(" ")
+            };
+            let found = folders(&Files::new(&context), &path("app"));
+            assert_eq!(shown(&found.further), further, "{files:?}");
+            assert_eq!(shown(&found.roots), roots, "{files:?}");
+            let app = project.root().path().join("app");
+            let outside = (!further.is_empty()).then(|| app.join("../../else"));
+            assert_eq!(found.outside, Vec::from_iter(outside), "{files:?}");
+        }
     }
 
     #[test]

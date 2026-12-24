@@ -3,6 +3,8 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::iter;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -15,10 +17,11 @@ use crate::tokens::{Tokens, in_name};
 pub struct Files<'c> {
     pub context: &'c Context,
     tokens: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
+    imports: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Tree>,
     own_names: OnceCell<HashSet<String>>,
-    pub folders: Folders<'c>,
+    pub folders: Rc<Folders<'c>>,
 }
 
 /// What an import can find in the project, wherever it lies.
@@ -40,6 +43,28 @@ pub enum Module {
     File,
     /// `a/__init__.py`
     Package,
+}
+
+/// The endings of files that can be imported.
+const ENDINGS: [&str; 2] = ["py", "pyi"];
+/// The files that say that a folder is a package.
+pub const PACKAGE: [&str; 3] = ["pyproject.toml", "setup.py", "setup.cfg"];
+/// Those that say it to `ty`.
+pub const PROJECT: [&str; 2] = ["pyproject.toml", "ty.toml"];
+
+/// What an import finds at this path without an ending.
+pub fn module_at(path: &Path) -> Option<Module> {
+    let is_file = |path: &Path| {
+        let mut endings = ENDINGS.iter();
+        endings.any(|ending| path.with_extension(ending).is_file())
+    };
+    if is_file(&path.join("__init__")) {
+        Some(Module::Package)
+    } else if is_file(path) {
+        Some(Module::File)
+    } else {
+        path.is_dir().then_some(Module::Folder)
+    }
 }
 
 impl Tree {
@@ -111,19 +136,50 @@ impl Tree {
     }
 }
 
-/// The folders of the project as they are on the disk. Each is listed when somebody asks for it: a walk through
-/// the whole project would cost more than the rest of a question about definitions.
+/// The folders of the project as they are on the disk. Each is listed when somebody asks for it: the list of all files
+/// would cost more than the rest of a question about definitions.
 pub struct Folders<'c> {
     context: &'c Context,
     known: RefCell<HashMap<String, Rc<Folder>>>,
 }
 
-/// What lies in one of them.
+/// What an import can find in one of them.
 #[derive(Debug, Default)]
-struct Folder {
-    /// The names of the files with code, without their endings.
-    files: HashSet<String>,
+pub struct Folder {
+    /// The names of the files with code, and which of the [`ENDINGS`] each has.
+    files: HashMap<String, [bool; 2]>,
     folders: HashSet<String>,
+    /// Which files it has of [`PACKAGE`] and [`PROJECT`].
+    settings: Vec<&'static str>,
+}
+
+impl Folder {
+    /// The names of everything in it. One that a file and a folder have comes twice.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        let names = self.files.keys().chain(&self.folders);
+        names.map(String::as_str)
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.files.contains_key(name) || self.folders.contains(name)
+    }
+
+    fn is_package(&self) -> bool {
+        self.files.contains_key("__init__")
+    }
+}
+
+/// A folder in which a module is searched, or the path of one that is found there, without an ending.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Where {
+    Project(String),
+    Installed(PathBuf),
+}
+
+impl Where {
+    pub fn of(folder: &ProjectPath) -> Self {
+        Self::Project(folder.as_str().to_owned())
+    }
 }
 
 impl<'c> Folders<'c> {
@@ -137,85 +193,216 @@ impl<'c> Folders<'c> {
     /// What `a.b` leads to when it is searched in this folder.
     pub fn module(&self, folder: &ProjectPath, parts: &[&str]) -> Option<Module> {
         let mut path = folder.as_str().to_owned();
+        let mut found = None;
         for part in parts {
-            self.at(&path, part)?;
+            // Nothing lies in a file, also when a folder has the same name.
+            if found == Some(Module::File) {
+                return None;
+            }
+            found = Some(self.at(&path, part)?);
             push(&mut path, part);
         }
-        match path.rsplit_once('/') {
+        found.or_else(|| match path.rsplit_once('/') {
             Some((folder, name)) => self.at(folder, name),
-            None if path.is_empty() => {
-                let has_init = self.listed("").files.contains("__init__");
-                Some(if has_init {
-                    Module::Package
-                } else {
-                    Module::Folder
-                })
-            }
+            None if path.is_empty() => Some(match self.listed("").is_package() {
+                true => Module::Package,
+                false => Module::Folder,
+            }),
             None => self.at("", &path),
-        }
+        })
     }
 
-    /// Where a search through these folders finds `a.b`: one path, or several folders that are one package
-    /// together. The first file or package `a` hides all others, also when there is no `b` in it.
-    pub fn find(&self, folders: &[ProjectPath], parts: &[&str]) -> Vec<String> {
-        let mut found: Vec<_> = folders.iter().map(|folder| joined(folder, &[])).collect();
-        for part in parts {
-            let mut next = Vec::new();
-            for mut path in found {
-                let module = self.at(&path, part);
-                push(&mut path, part);
-                match module {
-                    Some(Module::Folder) => next.push(path),
-                    Some(Module::File | Module::Package) => {
-                        next = vec![path];
-                        break;
-                    }
-                    None => {}
+    /// Has a folder one of these files, which are all of [`PACKAGE`] or [`PROJECT`]? It is not listed only for that.
+    pub fn has_settings(&self, folder: &ProjectPath, names: &[&str]) -> bool {
+        if let Some(known) = self.known.borrow().get(folder.as_str()) {
+            return names.iter().any(|name| known.settings.contains(name));
+        }
+        let folder = self.context.root().absolute(folder);
+        names.iter().any(|name| folder.join(name).is_file())
+    }
+
+    /// The files of the module at this path without an ending: `a.py` or `a/__init__.py`, and the same with `.pyi`.
+    pub fn files_of(&self, module: &str) -> Vec<ProjectPath> {
+        let (folder, name) = module.rsplit_once('/').unwrap_or(("", module));
+        let (folder, name) = match self.at(folder, name) {
+            Some(Module::Package) => (module, "__init__"),
+            Some(Module::File) => (folder, name),
+            Some(Module::Folder) | None => return vec![],
+        };
+        let listed = self.listed(folder);
+        let endings = iter::zip(ENDINGS, listed.files[name]).filter(|(_, is_there)| *is_there);
+        let files = endings
+            .map(|(ending, _)| ProjectPath::new(&inside(folder, &format!("{name}.{ending}"))));
+        files.flatten().collect()
+    }
+
+    /// What a search for `a.b` through these folders finds, and where.
+    pub fn find(
+        &self,
+        folders: impl IntoIterator<Item = Where>,
+        parts: &[&str],
+    ) -> Option<(Module, Where)> {
+        self.search(folders, parts).into_iter().next()
+    }
+
+    /// The same for `ty` when it knows some of these folders as extra ones. It searches for `a` in them, and then once more in
+    /// the others. So there can be two packages, and what the second one has for `b` counts where the first has only a plain
+    /// folder.
+    pub fn find_twice(
+        &self,
+        extra: impl Iterator<Item = Where> + Clone,
+        others: impl Iterator<Item = Where> + Clone,
+        parts: &[&str],
+    ) -> Option<(Module, Where)> {
+        let (name, rest) = parts.split_at(1);
+        let package = |found: Option<(Module, Where)>| {
+            let (kind, place) = found?;
+            (kind == Module::Package).then_some(place)
+        };
+        if !rest.is_empty()
+            && let Some(first) = package(self.find(extra.clone(), name))
+            && let Some(second) = package(self.find(others.clone(), name))
+            && first != second
+            && ![&first, &second].iter().any(|one| self.is_shared(one))
+        {
+            // Where the first has nothing it hides the second.
+            self.enter(first.clone(), rest[0])?;
+            return self.find([first, second], rest);
+        }
+        self.find(extra.chain(others), parts)
+    }
+
+    /// The first stub that these folders have for `a.b`.
+    pub fn stub(&self, folders: impl IntoIterator<Item = Where>, parts: &[&str]) -> Option<Where> {
+        let (name, package) = parts.split_last()?;
+        let places = self.search(folders, package).into_iter();
+        let mut stubs = places.filter_map(|(_, place)| {
+            let (_, there) = self.enter(place, name)?;
+            let is_stub = match &there {
+                Where::Project(path) => {
+                    let files = self.files_of(path);
+                    files.iter().any(|file| file.name().ends_with(".pyi"))
                 }
+                Where::Installed(path) => {
+                    let mut files = [path.join("__init__"), path.clone()].into_iter();
+                    files.any(|file| file.with_extension("pyi").is_file())
+                }
+            };
+            is_stub.then_some(there)
+        });
+        stubs.next()
+    }
+
+    /// Everything that is `a.b` together. The first file or package `a` hides all others, also when there is no `b` in
+    /// it, and plain folders wherever they are.
+    fn search(
+        &self,
+        folders: impl IntoIterator<Item = Where>,
+        parts: &[&str],
+    ) -> Vec<(Module, Where)> {
+        let folders = folders.into_iter().map(|place| (Module::Folder, place));
+        let mut found: Vec<_> = folders.collect();
+        for part in parts {
+            let around = found.into_iter().filter(|(kind, _)| *kind != Module::File);
+            let mut all = around
+                .filter_map(|(_, place)| self.enter(place, part))
+                .peekable();
+            let mut next = Vec::new();
+            while let Some((kind, place)) = all.next() {
+                let is_plain = kind == Module::Folder
+                    || kind == Module::Package
+                        // Most have no other one beside them, and need not be read.
+                        && (!next.is_empty() || all.peek().is_some())
+                        && self.is_shared(&place);
+                if !is_plain {
+                    next = vec![(kind, place)];
+                    break;
+                }
+                next.push((kind, place));
             }
             found = next;
         }
         found
     }
 
+    /// What has this name in a folder.
+    fn enter(&self, folder: Where, name: &str) -> Option<(Module, Where)> {
+        Some(match folder {
+            Where::Project(mut path) => {
+                let module = self.at(&path, name)?;
+                push(&mut path, name);
+                (module, Where::Project(path))
+            }
+            Where::Installed(mut path) => {
+                path.push(name);
+                (module_at(&path)?, Where::Installed(path))
+            }
+        })
+    }
+
+    /// Does a package say that others with its name belong to it? This was necessary as long as a folder without an
+    /// `__init__.py` could be none.
+    pub fn is_shared(&self, package: &Where) -> bool {
+        let folder = match package {
+            Where::Project(path) => match ProjectPath::new(path) {
+                Ok(path) => self.context.root().absolute(&path),
+                Err(_) => return false,
+            },
+            Where::Installed(path) => path.clone(),
+        };
+        let mut texts = ["__init__.pyi", "__init__.py"]
+            .iter()
+            .filter_map(|name| self.context.read_outside(&folder.join(name)).ok());
+        texts.next().is_some_and(|text| {
+            text.as_str().lines().any(|line| {
+                line.starts_with("__path__") && line.contains("extend_path(")
+                    || line.starts_with("__import__(") && line.contains("declare_namespace(")
+            })
+        })
+    }
+
     fn at(&self, folder: &str, name: &str) -> Option<Module> {
         let around = self.listed(folder);
         let is_folder = around.folders.contains(name);
-        let mut path = folder.to_owned();
-        push(&mut path, name);
-        if is_folder && self.listed(&path).files.contains("__init__") {
+        if is_folder && self.listed(&inside(folder, name)).is_package() {
             Some(Module::Package)
-        } else if around.files.contains(name) {
+        } else if around.files.contains_key(name) {
             Some(Module::File)
         } else {
             is_folder.then_some(Module::Folder)
         }
     }
 
-    fn listed(&self, path: &str) -> Rc<Folder> {
+    /// What lies in a folder. Nothing when it is none, or cannot be read: then `ty` finds nothing in it either.
+    pub fn listed(&self, path: &str) -> Rc<Folder> {
         if let Some(known) = self.known.borrow().get(path) {
             return known.clone();
         }
+        let (around, name) = path.rsplit_once('/').unwrap_or(("", path));
+        let known = self.known.borrow().get(around).cloned();
+        if known.is_some_and(|around| !name.contains('.') && !around.folders.contains(name)) {
+            // Often it is a module, and somebody wants to know whether it is a package.
+            return Rc::default();
+        }
         let mut folder = Folder::default();
-        // What cannot be listed has nothing that `ty` could read.
         let on_disk = ProjectPath::new(path).map(|path| self.context.root().absolute(&path));
         let entries = on_disk.ok().and_then(|folder| fs::read_dir(folder).ok());
         for entry in entries.into_iter().flatten().flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
-            match name.rsplit_once('.') {
-                Some((name, "py" | "pyi")) => {
-                    folder.files.insert(name.to_owned());
+            let settings = PACKAGE.iter().chain(&PROJECT);
+            folder
+                .settings
+                .extend(settings.filter(|known| **known == name));
+            // No import can write a dot in the name of a folder.
+            if let Some((name, ending)) = name.rsplit_once('.') {
+                if let Some(ending) = ENDINGS.iter().position(|known| *known == ending) {
+                    folder.files.entry(name.to_owned()).or_default()[ending] = true;
                 }
-                // No import can name a folder with a dot.
-                Some(_) => {}
-                None => {
-                    let kind = entry.file_type();
-                    let is_link = kind.as_ref().is_ok_and(fs::FileType::is_symlink);
-                    if kind.is_ok_and(|kind| kind.is_dir()) || is_link && entry.path().is_dir() {
-                        folder.folders.insert(name.to_owned());
-                    }
-                }
+            } else if let Ok(kind) = entry.file_type()
+                && (kind.is_dir() || kind.is_symlink() && entry.path().is_dir())
+            {
+                folder.folders.insert(name.to_owned());
             }
         }
         let folder = Rc::new(folder);
@@ -223,6 +410,14 @@ impl<'c> Folders<'c> {
         known.insert(path.to_owned(), folder.clone());
         folder
     }
+}
+
+/// The path of what has this name in a folder.
+fn inside(folder: &str, name: &str) -> String {
+    let mut path = String::with_capacity(folder.len() + 1 + name.len());
+    path.push_str(folder);
+    push(&mut path, name);
+    path
 }
 
 /// The path of a module without its ending.
@@ -244,11 +439,22 @@ impl<'c> Files<'c> {
         Self {
             context,
             tokens: RefCell::default(),
+            imports: RefCell::default(),
             tables: RefCell::default(),
             tree: OnceCell::new(),
             own_names: OnceCell::new(),
-            folders: Folders::new(context),
+            folders: Rc::new(Folders::new(context)),
         }
+    }
+
+    /// The same project where some files have other texts.
+    pub fn with<'t>(&self, texts: impl Iterator<Item = (&'t ProjectPath, &'t str)>) -> Self {
+        let mut files = Self::new(self.context);
+        files.folders = Rc::clone(&self.folders);
+        for (path, text) in texts {
+            files.keep(path, Tokens::of(text));
+        }
+        files
     }
 
     pub fn tokens(&self, path: &ProjectPath) -> Result<Rc<Tokens>, Unread> {
@@ -257,6 +463,25 @@ impl<'c> Files<'c> {
         }
         let tokens = Tokens::new(self.context.read(path)?);
         Ok(self.keep(path, tokens))
+    }
+
+    /// The imports of a file, and nothing else of it when nobody has needed that so far.
+    pub fn imports(&self, path: &ProjectPath) -> Result<Rc<Tokens>, Unread> {
+        if let Some(known) = self.tokens.borrow().get(path) {
+            return Ok(known.clone());
+        }
+        if let Some(known) = self.imports.borrow().get(path) {
+            return Ok(known.clone());
+        }
+        let source = self.context.read(path)?;
+        // They are as good as an import.
+        if source.as_str().contains("pytest_plugins") {
+            return self.tokens(path);
+        }
+        let tokens = Rc::new(Tokens::of_imports(&source));
+        let mut known = self.imports.borrow_mut();
+        known.insert(path.clone(), tokens.clone());
+        Ok(tokens)
     }
 
     /// What a file declares.
@@ -457,22 +682,34 @@ mod tests {
             ("b/one/y.py", ""),
             ("b/two/y.pyi", ""),
             ("b/three.py", ""),
+            ("b/four.py", ""),
+            ("b/four.pyi", ""),
+            ("b/four/x.py", ""),
         ]);
         let context = project.context();
         let files = Files::new(&context);
         let folders = ["a", "b"].map(|folder| ProjectPath::new(folder).unwrap());
         for (module, found) in [
-            ("one.x", &["a/one/x"][..]),
+            ("one", Some((Module::Package, "a/one"))),
+            ("one.x", Some((Module::File, "a/one/x"))),
             // The package is found, and nobody looks for another one.
-            ("one.y", &[]),
-            ("two", &["a/two", "b/two"]),
-            ("two.y", &["b/two/y"]),
+            ("one.y", None),
+            // These are only folders.
+            ("two", Some((Module::Folder, "a/two"))),
+            ("two.x", Some((Module::File, "a/two/x"))),
+            ("two.y", Some((Module::File, "b/two/y"))),
             // A file counts more than a folder without an `__init__.py`.
-            ("three", &["b/three"]),
-            ("four", &[]),
+            ("three", Some((Module::File, "b/three"))),
+            ("three.x", None),
+            // Nothing lies in a file, also when a folder has its name.
+            ("four", Some((Module::File, "b/four"))),
+            ("four.x", None),
+            ("five", None),
         ] {
             let parts: Vec<_> = module.split('.').collect();
-            assert_eq!(files.folders.find(&folders, &parts), found, "{module}");
+            let there = files.folders.find(folders.iter().map(Where::of), &parts);
+            let found = found.map(|(kind, path)| (kind, Where::Project(path.to_owned())));
+            assert_eq!(there, found, "{module}");
         }
         let [a, b] = folders;
         let module = |folder, parts: &[&str]| files.folders.module(folder, parts);
@@ -481,6 +718,16 @@ mod tests {
         assert_eq!(module(&a, &["gone", "y"]), None);
         assert_eq!(module(&a, &["one"]), Some(Module::Package));
         assert_eq!(module(&a, &[]), Some(Module::Folder));
+        assert_eq!(module(&b, &["four"]), Some(Module::File));
+        assert_eq!(module(&b, &["four", "x"]), None);
+        let files_of = |module| {
+            let files = files.folders.files_of(module).into_iter();
+            files.map(|file| file.to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(files_of("a/one"), ["a/one/__init__.py"]);
+        assert_eq!(files_of("b/four"), ["b/four.py", "b/four.pyi"]);
+        assert_eq!(files_of("a/two"), [""; 0]);
+        assert_eq!(files_of("a/one/y"), [""; 0]);
         assert_eq!(module(&ProjectPath::root(), &[]), Some(Module::Folder));
         project.write("__init__.py", "");
         let later = Files::new(&context);
@@ -491,6 +738,169 @@ mod tests {
         assert_eq!(tree.end(&a, &["two", "y"]), None);
         assert_eq!(tree.end(&b, &["two"]), Some(Module::Folder));
         assert!(Module::Folder < Module::File);
+    }
+
+    /// A package can say in its own file that others with its name belong to it.
+    #[test]
+    fn packages_that_lie_in_several_folders() {
+        let extend = "__path__ = __import__('pkgutil').extend_path(__path__, __name__)\n";
+        let declare = "__import__('pkg_resources').declare_namespace(__name__)\n";
+        let project = Project::new(&[
+            ("a/one/__init__.py", extend),
+            ("a/one/x.py", ""),
+            ("b/one/__init__.py", declare),
+            ("b/one/y.py", ""),
+            ("a/two/__init__.py", extend),
+            ("a/two/x.py", ""),
+            ("b/two/__init__.py", ""),
+            ("a/three/__init__.py", ""),
+            ("b/three/__init__.py", extend),
+            ("b/three/y.py", ""),
+            ("a/four/x.py", ""),
+            ("b/four/__init__.py", extend),
+            ("b/four/y.py", ""),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        for (module, found) in [
+            ("one", Some((Module::Package, "a/one"))),
+            ("one.x", Some((Module::File, "a/one/x"))),
+            ("one.y", Some((Module::File, "b/one/y"))),
+            // One that says nothing hides them, also from behind.
+            ("two", Some((Module::Package, "b/two"))),
+            ("two.x", None),
+            ("three.y", None),
+            ("four", Some((Module::Folder, "a/four"))),
+            ("four.y", Some((Module::File, "b/four/y"))),
+        ] {
+            let parts: Vec<_> = module.split('.').collect();
+            let folders = ["a", "b"].map(|folder| Where::Project(folder.to_owned()));
+            let there = files.folders.find(folders, &parts);
+            let found = found.map(|(kind, path)| (kind, Where::Project(path.to_owned())));
+            assert_eq!(there, found, "{module}");
+        }
+        // It is the same with those that are installed.
+        let installed =
+            ["a", "b"].map(|folder| Where::Installed(project.root().path().join(folder)));
+        let there = files.folders.find(installed, &["one", "y"]);
+        let y = project.root().path().join("b/one/y");
+        assert_eq!(there, Some((Module::File, Where::Installed(y))));
+    }
+
+    #[test]
+    fn packages_with_the_same_name_in_extra_folders() {
+        let project = Project::new(&[
+            ("a/one/__init__.py", ""),
+            ("a/one/x.py", ""),
+            ("a/one/plain/x.py", ""),
+            ("a/one/plains/x.py", ""),
+            ("a/two/__init__.py", ""),
+            ("a/two/plain/x.py", ""),
+            ("b/one/__init__.py", ""),
+            ("b/one/x/__init__.py", ""),
+            ("b/one/y.py", ""),
+            ("b/one/plain/__init__.py", ""),
+            ("b/one/plain/y.py", ""),
+            ("b/one/plains/y.py", ""),
+            (
+                "b/two/__init__.py",
+                "__path__ = extend_path(__path__, __name__)",
+            ),
+            ("b/two/plain/__init__.py", ""),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        for (extra, other, module, found) in [
+            ("a", "b", "one", Some((Module::Package, "a/one"))),
+            ("a", "b", "one.x", Some((Module::File, "a/one/x"))),
+            ("a", "b", "one.y", None),
+            (
+                "a",
+                "b",
+                "one.plain",
+                Some((Module::Package, "b/one/plain")),
+            ),
+            ("a", "b", "one.plain.x", None),
+            (
+                "a",
+                "b",
+                "one.plain.y",
+                Some((Module::File, "b/one/plain/y")),
+            ),
+            (
+                "a",
+                "b",
+                "one.plains.x",
+                Some((Module::File, "a/one/plains/x")),
+            ),
+            (
+                "a",
+                "b",
+                "one.plains.y",
+                Some((Module::File, "b/one/plains/y")),
+            ),
+            (
+                "b",
+                "a",
+                "one.plain",
+                Some((Module::Package, "b/one/plain")),
+            ),
+            ("b", "a", "one.plain.x", None),
+            ("a", "a", "one.plain", Some((Module::Folder, "a/one/plain"))),
+            // A package that others belong to is hidden like a plain folder.
+            ("a", "b", "two.plain", Some((Module::Folder, "a/two/plain"))),
+        ] {
+            let parts: Vec<_> = module.split('.').collect();
+            let [extra, other] = [extra, other].map(|folder| Where::Project(folder.to_owned()));
+            let [extra, other] = [extra, other].map(iter::once);
+            let there = files.folders.find_twice(extra, other, &parts);
+            let found = found.map(|(kind, path)| (kind, Where::Project(path.to_owned())));
+            assert_eq!(there, found, "{module}");
+        }
+    }
+
+    #[test]
+    fn stubs_in_several_folders() {
+        let project = Project::new(&[
+            ("a/one/x.py", ""),
+            ("b/one/x.pyi", ""),
+            ("b/one/y/__init__.pyi", ""),
+            ("a/two/__init__.py", ""),
+            ("b/two/x.pyi", ""),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        for (module, found) in [
+            ("one.x", Some("b/one/x")),
+            ("one.y", Some("b/one/y")),
+            ("one", None),
+            // The package hides the plain folder.
+            ("two.x", None),
+        ] {
+            let parts: Vec<_> = module.split('.').collect();
+            let folders = ["a", "b"].map(|folder| Where::Project(folder.to_owned()));
+            let there = files.folders.stub(folders, &parts);
+            let found = found.map(|path| Where::Project(path.to_owned()));
+            assert_eq!(there, found, "{module}");
+        }
+    }
+
+    /// `ty` goes through a link like any other folder.
+    #[cfg(unix)]
+    #[test]
+    fn folders_that_are_links() {
+        use std::os::unix::fs::symlink;
+
+        let project = Project::new(&[("lib/one/x.py", ""), ("app/a.py", "")]);
+        let app = project.root().path().join("app");
+        symlink("../lib/one", app.join("two")).unwrap();
+        symlink("gone", app.join("three")).unwrap();
+        let context = project.context();
+        let files = Files::new(&context);
+        let app = ProjectPath::new("app").unwrap();
+        let module = |parts: &[&str]| files.folders.module(&app, parts);
+        assert_eq!(module(&["two", "x"]), Some(Module::File));
+        assert_eq!(module(&["three"]), None);
     }
 
     #[test]

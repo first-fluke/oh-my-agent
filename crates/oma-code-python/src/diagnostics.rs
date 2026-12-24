@@ -1,17 +1,20 @@
 //! What is wrong in some files.
 
 use std::collections::{BTreeMap, HashSet};
+use std::mem;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, SourceText, TextToCheck, Why,
+    Answer, Checked, Context, Diagnostic, Found, Open, ProjectPath, SourceText, TextToCheck,
+    Unread, Why,
 };
 
-use crate::environment::Environments;
+use crate::environment::{Environments, Group, Modules};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::setup::{Setup, Step};
 use crate::ty::{Finding, Said, Ty};
+use crate::walk::Unsure;
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
     let files = Files::new(context);
@@ -41,34 +44,93 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     }
     let mut read = HashSet::new();
     for (folder, numbers) in of_folder {
-        let paths: Vec<_> = numbers.iter().map(|at| texts[*at].path.clone()).collect();
-        for (modules, group) in environments.groups(&paths, Step::Real)? {
-            let setup = Setup::for_checks(&modules)?;
-            let mut ty = start(context, setup.environment.as_deref())?;
-            ty.begin(&folder, setup)?;
-            let group = group.into_iter().map(|at| numbers[at]).collect();
-            for round in TextToCheck::rounds(texts, group) {
-                for number in &round {
-                    let TextToCheck { path, text } = &texts[*number];
-                    let text = match text {
-                        Some(text) => Arc::new(SourceText::new(text.as_str())),
-                        None => context.read(path)?,
-                    };
-                    ty.write(path, text)?;
+        let rounds = TextToCheck::rounds(texts, numbers);
+        let views = rounds.iter().map(|round| {
+            let texts = round.iter().map(|number| &texts[*number]);
+            files.with(texts.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))))
+        });
+        let views: Vec<_> = views.collect();
+        let mut left = rounds.clone();
+        // At last once more what turned out to need another order of the folders.
+        for is_last in [false, true] {
+            // What sees the same modules is checked by one `ty`, also when it is of another round.
+            let mut runs = Vec::<(Modules, Vec<(usize, Vec<usize>, Group)>)>::new();
+            for (round, numbers) in left.iter_mut().enumerate() {
+                let numbers = mem::take(numbers);
+                let paths = numbers.iter().map(|number| texts[*number].path.clone());
+                let paths: Vec<_> = paths.collect();
+                for group in environments.groups(&views[round], &paths, &folder, Step::Real)? {
+                    let numbers = group.numbers.iter().map(|at| numbers[*at]).collect();
+                    let known = runs.iter();
+                    let mut known = known.map(|(modules, _)| *modules == group.modules);
+                    let run = known.position(|is_same| is_same).unwrap_or_else(|| {
+                        runs.push((group.modules.clone(), vec![]));
+                        runs.len() - 1
+                    });
+                    runs[run].1.push((round, numbers, group));
                 }
-                let paths: Vec<_> = round.iter().map(|at| texts[*at].path.clone()).collect();
-                let said = ty.diagnostics(&paths)?;
-                for ((number, path), said) in round.into_iter().zip(&paths).zip(said) {
-                    let (found, why) = judge(path, said);
-                    all[number] = Checked::Analysed(found);
-                    open.extend(why);
+            }
+            for (modules, parts) in runs {
+                let setup = Setup::for_checks(&modules)?;
+                let mut ty = start(context, setup.environment.as_deref())?;
+                ty.begin(&folder, setup)?;
+                for (round, numbers, group) in parts {
+                    for number in &rounds[round] {
+                        let TextToCheck { path, text } = &texts[*number];
+                        let text = match text {
+                            Some(text) => Arc::new(SourceText::new(text.as_str())),
+                            None if numbers.contains(number) => context.read(path)?,
+                            // `ty` reads it from the disk.
+                            None => continue,
+                        };
+                        ty.write(path, text)?;
+                    }
+                    let paths = numbers.iter().map(|number| texts[*number].path.clone());
+                    let paths: Vec<_> = paths.collect();
+                    let said = ty.diagnostics(&paths)?;
+                    let checked = environments.check(&group, ty.seen()?);
+                    for ((number, path), said) in numbers.into_iter().zip(&paths).zip(said) {
+                        if !is_last && checked.again.contains(path) {
+                            left[round].push(number);
+                            continue;
+                        }
+                        let (found, why) = judge(path, said);
+                        all[number] = Checked::Analysed(found);
+                        let unsure = checked.unsure.get(path);
+                        let unsure = unsure.map(|unsure| doubts(&views[round], path, unsure));
+                        for why in why
+                            .into_iter()
+                            .chain(unsure.transpose()?.unwrap_or_default())
+                        {
+                            // The same import can stand in several texts of a file.
+                            if !open.contains(&why) {
+                                open.push(why);
+                            }
+                        }
+                    }
+                    read.extend(paths);
                 }
-                read.extend(paths);
             }
         }
     }
     open.extend(context.changed(&Vec::from_iter(read)));
     Ok(Found::new(all, open))
+}
+
+/// The imports of a file that can lead elsewhere than `ty` says. Everything that comes from them is unsure.
+fn doubts(files: &Files, path: &ProjectPath, unsure: &Unsure) -> Result<Vec<Open>, Unread> {
+    let tokens = files.tokens(path)?;
+    let unsure = unsure.iter().filter_map(|(begin, why)| {
+        let (path, why) = (path.clone(), why.clone());
+        let Some(begin) = *begin else {
+            return Some(Open::file(path, Why::Undecided, why));
+        };
+        // Some are only words in a text.
+        tokens.import_from(begin)?;
+        let at = tokens.source().position(begin);
+        Some(Open::at(path, at, Why::Undecided, why))
+    });
+    Ok(unsure.collect())
 }
 
 fn judge(path: &ProjectPath, said: Said<Vec<Finding>>) -> (Vec<Diagnostic>, Option<Open>) {
@@ -272,10 +334,116 @@ class Groups:
                 "my-lib/tests/a.py",
                 "from tests.utils import near\nfrom .utils import near as same\nfrom tests.utils import far\n",
             ),
+            (
+                "my-lib/tests/b.py",
+                "from tests.utils import near\nnear(1)\n",
+            ),
+            // It gets the function from a module that finds it near itself.
+            ("my-lib/tests/c.py", "from .b import near\nnear(1)\n"),
         ]);
+        let files = ["b", "c"].map(|name| format!("my-lib/tests/{name}.py"));
+        let files = files.each_ref().map(|file| (&**file, None));
+        let (said, open) = say(&project, &files);
+        assert_eq!(said, ["2 too-many-positional-arguments"; 2]);
+        assert_eq!(open, []);
+        // Only the other module has what the last import takes, and nobody knows whether that is wrong or its name.
         let (said, open) = say(&project, &[("my-lib/tests/a.py", None)]);
         assert_eq!(said, ["3 missing-module-member"]);
+        assert_eq!(open, [Why::Undecided]);
+    }
+
+    /// Two services have a module with this name. Only for a script that lies in none of them it is open which one counts.
+    #[test]
+    fn a_module_of_two_services() {
+        let use_ = "from config import load\nload(1)\n";
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/config.py", "def load(): ...\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/config.py", "def load(size: int): ...\n"),
+            ("b/src/main.py", use_),
+            ("b/tests/test_main.py", use_),
+            ("start.py", use_),
+            (
+                "later.py",
+                "\"\"\"As in:\n\nfrom start import load\n\"\"\"\nimport os\nfrom start import load\nload(os)\n",
+            ),
+        ]);
+        let files = [("b/src/main.py", None), ("b/tests/test_main.py", None)];
+        assert_eq!(say(&project, &files), (vec![String::new(); 2], vec![]));
+        let (said, open) = say(&project, &[("start.py", None)]);
+        assert_eq!(said, ["2 too-many-positional-arguments"]);
+        assert_eq!(open, [Why::Undecided]);
+        // It has the function from there, and only the second of its imports is one.
+        let later = TextToCheck {
+            path: path("later.py"),
+            text: None,
+        };
+        let (_, open) = parts(diagnostics(&project.context(), &[later]).unwrap());
+        let places = open.iter().map(|open| open.at.unwrap().line());
+        assert_eq!(places.collect::<Vec<_>>(), [6]);
+    }
+
+    /// Two packages have tests with a module of the same name, and the text that somebody has changed is one of them.
+    #[test]
+    fn texts_that_see_different_modules() {
+        let use_ = "from tests.utils import make\nmake(1)\n";
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/tests/__init__.py", ""),
+            ("a/tests/utils.py", "def make(size): ...\n"),
+            ("a/tests/test_a.py", use_),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/tests/__init__.py", ""),
+            ("b/tests/utils.py", "def make(): ...\n"),
+            ("b/tests/test_b.py", use_),
+        ]);
+        let [a, b] = ["a/tests/test_a.py", "b/tests/test_b.py"];
+        let few = "2 too-many-positional-arguments";
+        let (said, open) = say(&project, &[(a, None), (b, None), (a, Some(use_))]);
+        assert_eq!(
+            (said, open),
+            (vec!["".into(), few.into(), "".into()], vec![])
+        );
+        // The earlier text of the module had another function, and only for its neighbour.
+        let earlier = Some("def make(size, more): return size + more\n");
+        let texts = [
+            (a, None),
+            (b, None),
+            ("a/tests/utils.py", earlier),
+            (a, Some(use_)),
+            (b, Some(use_)),
+        ];
+        let (said, open) = say(&project, &texts);
+        assert_eq!(said, ["", few, "", "2 missing-argument", few]);
         assert_eq!(open, []);
+        // An earlier text did not need the module at all.
+        let texts = [
+            (b, Some("def make(size): return size\nmake(1)\n")),
+            (b, None),
+        ];
+        assert_eq!(say(&project, &texts), (vec!["".into(), few.into()], vec![]));
+    }
+
+    /// `ty` gets a setting for all files, so that it names those in which it follows imports. That changes nothing.
+    #[test]
+    fn a_module_that_may_be_missing() {
+        let project = Project::new(&[("a.py", "import gone\nimport lost\n")]);
+        for (settings, said) in [
+            ("", "1 import-not-found, 2 import-not-found"),
+            (
+                "[analysis]\nallowed-unresolved-imports = ['gone']\n",
+                "2 import-not-found",
+            ),
+            (
+                "[[overrides]]\ninclude = ['a.py']\n[overrides.analysis]\nallowed-unresolved-imports = ['lost']\n",
+                "1 import-not-found",
+            ),
+        ] {
+            project.write("ty.toml", settings);
+            let found = say(&project, &[("a.py", None)]);
+            assert_eq!(found, (vec![said.to_owned()], vec![]), "{settings}");
+        }
     }
 
     /// Each app of a repository can have settings of its own for `ty`.

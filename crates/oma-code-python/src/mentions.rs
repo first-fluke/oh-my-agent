@@ -1,7 +1,7 @@
 //! Where the name of a question stands, as far as the text alone tells: in which files, under which other names,
 //! and at which places it could mean what was asked. What it does mean there is for `ty`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use oma_code_core::{
     Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word, parallel,
@@ -219,6 +219,8 @@ pub enum Look {
     Name,
     /// Between quotes in square brackets, where a type can stand: `Mapped["list[Cart]"]`.
     Type,
+    /// Between quotes elsewhere: a type like `def make() -> "Cart"`, or any other text.
+    Quoted,
     /// Between quotes in square brackets, as the key of a dictionary or an `Enum`: `Colour["RED"]`.
     Key,
     /// In `__all__`, or in `__slots__` or `__match_args__` of the class.
@@ -244,6 +246,10 @@ pub struct Mentions {
     pub all: Vec<Mention>,
     /// Where an import gives another name: `go` in `from shop import start as go`.
     pub renamed: Vec<Spot>,
+    /// The name of the question, and all that imports give it.
+    pub names: BTreeSet<String>,
+    /// Files where one of these always stands for itself, and never behind a dot or in a text.
+    pub plain: HashSet<ProjectPath>,
     pub open: Vec<Open>,
 }
 
@@ -300,9 +306,19 @@ impl Mentions {
         let modules = search.modules();
         for (path, tokens) in &search.seen {
             let before = out.all.len();
-            let is_in_type = search.look(path, tokens, &modules, &mut out.all);
-            if (out.all.len() > before || is_in_type) && !out.files.contains(path) {
+            search.look(path, tokens, &modules, &mut out.all);
+            if out.all.len() > before && !out.files.contains(path) {
                 out.files.push(path.clone());
+            }
+            let mut here = out.all[before..].iter();
+            let is_plain = |mention: &Mention| match mention.look {
+                Look::Name => {
+                    matches!(tokens.role_of(mention.token), Role::Name | Role::Import)
+                }
+                look => look == Look::Listed,
+            };
+            if here.all(is_plain) {
+                out.plain.insert(path.clone());
             }
             if !tokens.is_sound() {
                 let message = format!(
@@ -313,6 +329,7 @@ impl Mentions {
             }
         }
         out.renamed = search.renamed.into_iter().collect();
+        out.names = search.names;
         Ok(out)
     }
 }
@@ -399,15 +416,14 @@ impl Search<'_> {
         parts.collect()
     }
 
-    /// Finds the places in one file. Gives back whether one of the names can stand in a type between quotes: `ty`
-    /// reads those by itself, if it gets the file.
+    /// Finds the places in one file.
     fn look(
         &self,
         path: &ProjectPath,
         tokens: &Tokens,
         modules: &[Vec<&str>],
         all: &mut Vec<Mention>,
-    ) -> bool {
+    ) {
         let declared = self.asked.declared.iter();
         let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
         let is_declaring = !declared.is_empty();
@@ -420,7 +436,6 @@ impl Search<'_> {
         } else {
             vec![]
         };
-        let mut in_type = false;
         let mut known = BTreeMap::new();
         for token in 0..tokens.len() {
             let mention = |offset, look| Mention {
@@ -454,7 +469,6 @@ impl Search<'_> {
                                 let first = first.unwrap_or(name);
                                 *known.entry(first).or_insert_with(|| knows(tokens, first))
                             };
-                            in_type |= is_known;
                             let mut decorators = decorators.iter();
                             let look = if decorators.any(|all| all.contains(&token))
                                 && can_be_parameter(text, at)
@@ -466,14 +480,17 @@ impl Search<'_> {
                                 look
                             } else if self.is_way_to_it(modules, text, at) {
                                 Look::Text
-                            } else if (is_known || can_be_type && first.is_none())
-                                // `Mapped["Cart"]`, but not `carts()["Cart"]`
-                                && let Some(of) = subscripted(tokens, token)
-                                && tokens.kind(of) == Some(Kind::Name)
-                            {
-                                Look::Type
                             } else {
-                                continue;
+                                let of = subscripted(tokens, token);
+                                match of.map(|of| tokens.kind(of) == Some(Kind::Name)) {
+                                    // `Mapped["Cart"]`
+                                    Some(true) if is_known || can_be_type && first.is_none() => {
+                                        Look::Type
+                                    }
+                                    None if is_known => Look::Quoted,
+                                    // `carts()["Cart"]` is the key of something.
+                                    _ => continue,
+                                }
                             };
                             all.push(mention(content.start + at, look));
                         }
@@ -482,7 +499,6 @@ impl Search<'_> {
                 _ => {}
             }
         }
-        in_type
     }
 
     /// Can a name in the code mean what was asked?
@@ -801,17 +817,17 @@ total  # |Name
 cart.total  # |Name
 make(total=1)
 def f(total): ...
-one: 'dict[str, total]'
+one: 'dict[str, total]'  # |Quoted
 Mapped['total']  # |Type
 Mapped['dict[str, cart.total]']  # |Type
 Mapped['a total of 3']
-carts()['total']
-['total', 'a total of 3', 'totals']
+carts()['total'], carts['a']['total']
+['total', 'a total of 3', 'totals']  # |Quoted
 getattr(shop, 'total')  # |Member
 patch('shop.total')  # |Text
 patch('app:total')  # |Text
 patch('other.total')
-patch('.total')
+patch('.total')  # |Quoted
 Mapped['shop.total'], Mapped['cart.total'], Mapped['other.total']  # |Text Type
 ",
             ),

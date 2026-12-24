@@ -105,6 +105,34 @@ fn a_renamed_import() {
     ]);
 }
 
+/// The module has the name, but from an import that nobody can follow.
+#[test]
+fn a_star_that_leads_nowhere() {
+    check(&[
+        ("cart.py", "def make(): ...  # is:make\n"),
+        ("shop.py", "from .gone import make  # open:make\n"),
+        ("app.py", "from shop import *\n\nmake()  # open:make\n"),
+        (
+            "other.py",
+            "from shop import make  # open:make\n\nmake()  # open:make\n",
+        ),
+    ]);
+}
+
+/// Who asks for the source has to hear of a use that leads to a stub with the same name.
+#[test]
+fn a_stub_somewhere_else() {
+    check(&[
+        ("ty.toml", "[environment]\nextra-paths = ['typings']\n"),
+        ("typings/cart.pyi", "def make(): ...\n"),
+        ("cart.py", "def make(): ...  # is:make\n"),
+        (
+            "app.py",
+            "from cart import make  # open:make\n\nmake()  # open:make\n",
+        ),
+    ]);
+}
+
 #[test]
 fn a_namespace_package() {
     check(&[
@@ -278,6 +306,93 @@ make()  # use:make@other
     }
 }
 
+/// A test takes something from a module near it, which takes it from one that has the same name elsewhere.
+#[test]
+fn equal_modules_behind_another() {
+    let utils = |whose| {
+        format!(
+            r"
+def make(): ...  # is:make@{whose}
+
+class Base:
+    def run(self): ...  # is:Base/run@{whose}
+"
+        )
+    };
+    check(&[
+        ("pyproject.toml", "[project]\nname = 'all'\n"),
+        ("tests/__init__.py", ""),
+        ("tests/utils.py", &utils("all")),
+        (
+            "tests/test_a.py",
+            "from .utils import make  # use:make@all\n\nmake()  # use:make@all\n",
+        ),
+        ("packages/one/pyproject.toml", "[project]\nname = 'one'\n"),
+        ("packages/one/tests/__init__.py", ""),
+        ("packages/one/tests/utils.py", &utils("one")),
+        (
+            "packages/one/tests/helpers.py",
+            r"
+from tests.utils import Base
+from tests.utils import make  # use:make@one
+
+class Near(Base): ...
+",
+        ),
+        (
+            "packages/one/tests/more.py",
+            "from tests import helpers\nfrom .helpers import Near\n",
+        ),
+        (
+            "packages/one/tests/test_a.py",
+            "from .helpers import make  # use:make@one\n\nmake()  # use:make@one\n",
+        ),
+        (
+            "packages/one/tests/test_b.py",
+            "from tests.helpers import *\n\nmake()  # use:make@one\nNear().run()  # use:Base/run@one\n",
+        ),
+        (
+            "packages/one/tests/test_c.py",
+            "from . import helpers\n\nhelpers.make()  # use:make@one\nhelpers.Near().run()  # use:Base/run@one\n",
+        ),
+        (
+            "packages/one/tests/test_d.py",
+            "import tests.more\n\ntests.more.helpers.make()  # use:make@one\ntests.more.Near().run()  # use:Base/run@one\n",
+        ),
+    ]);
+}
+
+/// A test names no module for its fixtures: pytest reads each `conftest.py` above it.
+#[test]
+fn equal_fixtures() {
+    let fixtures =
+        |whose| format!("import pytest\n\n@pytest.fixture\ndef cart(): ...  # is:cart@{whose}\n");
+    let test = |whose| {
+        format!("def test_total(cart):  # use:cart@{whose}\n    cart.total  # use:cart@{whose}\n")
+    };
+    let from = |whose| format!("from tests.fixtures import cart  # use:cart@{whose}\n");
+    check(&[
+        ("pyproject.toml", "[project]\nname = 'all'\n"),
+        ("tests/__init__.py", ""),
+        ("tests/fixtures.py", &fixtures("all")),
+        ("tests/conftest.py", &from("all")),
+        ("tests/test_cart.py", &test("all")),
+        ("packages/one/pyproject.toml", "[project]\nname = 'one'\n"),
+        ("packages/one/tests/__init__.py", ""),
+        ("packages/one/tests/fixtures.py", &fixtures("one")),
+        ("packages/one/tests/conftest.py", &from("one")),
+        ("packages/one/tests/test_cart.py", &test("one")),
+        ("packages/two/pyproject.toml", "[project]\nname = 'two'\n"),
+        ("packages/two/tests/__init__.py", ""),
+        ("packages/two/tests/fixtures.py", &fixtures("two")),
+        (
+            "packages/two/tests/conftest.py",
+            "pytest_plugins = ['tests.fixtures']\n",
+        ),
+        ("packages/two/tests/deep/test_cart.py", &test("two")),
+    ]);
+}
+
 /// The same in folders without an `__init__.py`, and below a folder whose name can be in no import.
 #[test]
 fn equal_modules_without_packages() {
@@ -305,6 +420,187 @@ fn equal_modules_without_packages() {
             "from tests import helpers\n\nhelpers.make()  # use:make@app\n",
         ),
     ]);
+}
+
+/// Each of two services has its modules in a folder of its own from which they are imported, and some of them have the
+/// same names.
+#[test]
+fn equal_modules_of_two_services() {
+    let config = |whose| {
+        format!(
+            r"
+class Config:
+    total = 1  # is:Config/total@{whose}
+
+def load() -> Config: ...  # is:load@{whose}
+"
+        )
+    };
+    let main = |whose| {
+        format!(
+            r"
+from config import load  # use:load@{whose}
+
+config = load()  # use:load@{whose}
+config.total  # use:Config/total@{whose}
+"
+        )
+    };
+    let test = |whose| {
+        format!(
+            r"
+import main
+
+main.load()  # use:load@{whose}
+main.config.total  # use:Config/total@{whose}
+"
+        )
+    };
+    check(&[
+        ("services/a/pyproject.toml", "[project]\nname = 'a'\n"),
+        ("services/a/src/config.py", &config("a")),
+        ("services/a/src/main.py", &main("a")),
+        ("services/a/tests/test_main.py", &test("a")),
+        ("services/b/pyproject.toml", "[project]\nname = 'b'\n"),
+        ("services/b/src/config.py", &config("b")),
+        ("services/b/src/main.py", &main("b")),
+        ("services/b/tests/test_main.py", &test("b")),
+        // Nobody can tell in which of them it is started. `ty` takes the first one.
+        (
+            "start.py",
+            r"
+from config import load as start  # open:load@a open:load@b
+
+config = start()  # open:load@a open:load@b
+config.total  # open:Config/total@a open:Config/total@b
+",
+        ),
+    ]);
+}
+
+/// `ty` lists the types between quotes only for the module that it takes itself. Another text is none.
+#[test]
+fn types_between_quotes() {
+    let config = |whose| {
+        format!("class Cart:  # is:Cart@{whose}\n    class Item: ...  # is:Cart/Item@{whose}\n")
+    };
+    let types = |import: &str, cart, item| {
+        format!(
+            r#"
+{import}
+def one(cart: "Cart"): ...  # {cart}
+def two(carts: "list[Cart]") -> "Cart.Item": ...  # {cart} {item}
+print("Cart", {{"Cart": 1}}, vars()["Cart"], [{{}}][0]["Cart"])
+"#
+        )
+    };
+    let (cart, item) = (
+        "open:Cart@near open:Cart@far",
+        "open:Cart/Item@near open:Cart/Item@far",
+    );
+    let import = format!("from config import Cart  # {cart}");
+    check(&[
+        ("pyproject.toml", "[project]\n"),
+        ("config.py", &config("near")),
+        ("src/config.py", &config("far")),
+        ("tests/test_a.py", &types(&import, cart, item)),
+    ]);
+    let (cart, item) = ("use:Cart@one", "use:Cart/Item@one");
+    let import = format!("from tests.config import Cart  # {cart}");
+    check(&[
+        ("tests/__init__.py", ""),
+        ("tests/config.py", &config("all")),
+        ("one/pyproject.toml", "[project]\n"),
+        ("one/tests/__init__.py", ""),
+        ("one/tests/config.py", &config("one")),
+        ("one/tests/test_a.py", &types(&import, cart, item)),
+    ]);
+    // `ty` takes the module of Python, which has no such class.
+    let (cart, item) = ("open:Cart@own", "open:Cart/Item@own");
+    let import = format!("from json import Cart  # {cart}");
+    check(&[
+        ("app/pyproject.toml", "[project]\n"),
+        ("app/src/json.py", &config("own")),
+        ("tool/pyproject.toml", "[project]\n"),
+        ("tool/a.py", &types(&import, cart, item)),
+        ("tool/b.py", &types("from json import *", cart, item)),
+    ]);
+    // In the one that `ty` takes it is a `str`, as every text is.
+    check(&[
+        ("pyproject.toml", "[project]\n"),
+        ("config.py", "class Cart: ...  # is:Cart\n"),
+        ("src/config.py", "Cart = str\n"),
+        (
+            "tests/test_a.py",
+            "from config import Cart  # open:Cart\ndef one(cart: \"Cart\"): ...  # open:Cart\n",
+        ),
+    ]);
+}
+
+/// Each module only turns out to be the wrong one when the one before it is right. That goes on for some time, but what is
+/// left then is not forgotten.
+#[test]
+fn a_chain_of_equal_modules() {
+    let other = "class Cart:\n    total = 1\n";
+    check(&[
+        ("src/prices.py", other),
+        ("src/shop.py", other),
+        ("src/basket.py", other),
+        ("tests/conftest.py", ""),
+        (
+            "tests/prices.py",
+            "class Cart:\n    total = 1  # is:Cart/total\n",
+        ),
+        ("tests/unit/conftest.py", ""),
+        (
+            "tests/unit/shop.py",
+            "from prices import Cart\n\ndef build(): return Cart()\n",
+        ),
+        (
+            "tests/unit/deep/basket.py",
+            "from shop import build\n\ndef make(): return build()\n",
+        ),
+        (
+            "tests/unit/deep/helpers.py",
+            "from basket import make\n\ncart = make()\n",
+        ),
+        (
+            "tests/unit/deep/test_a.py",
+            "from helpers import cart\n\ncart.total  # open:Cart/total\n",
+        ),
+    ]);
+}
+
+/// Without the installed packages `ty` takes the package near the file for the one that it wants to import.
+#[test]
+fn a_package_with_the_name_of_an_installed_one() {
+    let files = [
+        ("lib/pyproject.toml", "[project]\nname = 'lib'\n"),
+        (
+            "lib/src/far/grpc/__init__.py",
+            "def connect(): ...  # is:connect\n",
+        ),
+        (
+            "lib/src/far/grpc/a.py",
+            "from grpc import connect\n\nconnect()\n",
+        ),
+        (
+            "lib/src/far/grpc/b.py",
+            "from far.grpc import connect  # use:connect\n\nconnect()  # use:connect\n",
+        ),
+        (
+            "lib/tests/test_a.py",
+            "from far.grpc.a import connect\n\nconnect()\n",
+        ),
+    ];
+    let project = Project::new(&files);
+    environment(
+        &project,
+        ".venv",
+        "grpc/__init__.py",
+        "def connect(): ...\n",
+    );
+    check_in(&project, &files);
 }
 
 /// The tests of a package have its name, and import it.
