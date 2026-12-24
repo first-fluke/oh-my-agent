@@ -71,7 +71,25 @@ impl Experts for Crates {
     }
 }
 
+/// Lets reading and writing wait again. Node hands over streams where both fail instead when it becomes this
+/// program, as in `oma bridge`.
+#[cfg(unix)]
+fn let_streams_wait() -> std::io::Result<()> {
+    use std::io::{stderr, stdin, stdout};
+    use std::os::{fd::AsFd, unix::net::UnixStream};
+
+    let (input, output, errors) = (stdin(), stdout(), stderr());
+    for stream in [input.as_fd(), output.as_fd(), errors.as_fd()] {
+        // It holds for every copy of a stream. Only the type here says that it is a socket.
+        UnixStream::from(stream.try_clone_to_owned()?).set_nonblocking(false)?;
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
+    // One that is closed cannot be changed, and says so when it is used.
+    #[cfg(unix)]
+    let _ = let_streams_wait();
     let here = std::env::current_dir().unwrap_or_default();
     let done = match command(std::env::args_os().skip(1), &here) {
         Ok(Command::One {
