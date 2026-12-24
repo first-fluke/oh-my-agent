@@ -32,7 +32,7 @@ verify:                          # consumed by `oma verify agent frontend` (see 
 Generate an Angular-specific tech stack reference with these MANDATORY sections:
 - Angular version and CLI workflow (`ng generate`, `ng build`, `ng serve`, detected build system)
 - Standalone components (no NgModules in new code)
-- Change detection: `ChangeDetectionStrategy.OnPush` default; zoneless setup if detected
+- Change detection for the detected Angular version (`angular-rules.md` §Core Conventions 2): `OnPush` and zoneless are defaults in current versions
 - Signals as the default state primitive (`signal`, `computed`, `effect`, `input()`, `model()`)
 - Lazy routes (`loadComponent` / `loadChildren`)
 - UI library + styling integration (detected values)
@@ -41,7 +41,7 @@ Generate an Angular-specific tech stack reference with these MANDATORY sections:
 
 ### snippets.md
 Generate copy-paste code patterns. MANDATORY patterns (all 8 required):
-- [ ] Standalone component with `ChangeDetectionStrategy.OnPush` + signals + new control flow (`@if` / `@for`)
+- [ ] Standalone `OnPush` component (`changeDetection` written only below Angular 22) + signals + new control flow (`@if` / `@for`)
 - [ ] `inject()`-based service + provider example
 - [ ] Lazy route config (`loadComponent` / `loadChildren`)
 - [ ] Typed Reactive Form + validation example
@@ -52,7 +52,7 @@ Generate copy-paste code patterns. MANDATORY patterns (all 8 required):
 
 ### component-template.ts
 Generate a standalone CRUD feature (component + data service) in the detected style. The template must:
-- Use standalone components with `ChangeDetectionStrategy.OnPush` and signals for state.
+- Use standalone `OnPush` components (`changeDetection` written only below Angular 22) and signals for state.
 - Be lazy-routable (`loadComponent`) and use `inject()` for DI.
 - Use the detected UI library and styling conventions.
 - If the data service exposes RxJS streams, include a paired `*.spec.ts` marble test using `TestScheduler`.

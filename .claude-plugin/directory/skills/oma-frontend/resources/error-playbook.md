@@ -65,9 +65,9 @@ Use the relevant recovery steps. If required information or authority is missing
 1. Find the component that renders differently on server vs client
 2. Common causes:
    - `Date.now()` or `Math.random()` in render
-   - Browser-only APIs (`window`, `localStorage`) without `useEffect`
+   - Browser-only APIs (`window`, `localStorage`) read while rendering
    - Conditional rendering based on client-only state
-3. Fix: keep the server and first client render identical, then set browser-only state in `useEffect`; use a narrowly scoped `dynamic(..., { ssr: false })` boundary when rendering must be client-only
+3. Fix: keep the server and first client render identical. Read browser-only values with `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)`; use a narrowly scoped `dynamic(..., { ssr: false })` boundary (in a Client Component) when rendering must be client-only
 4. If third-party component: wrap with `dynamic(() => import(...), { ssr: false })`
 
 ---

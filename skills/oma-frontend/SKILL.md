@@ -91,8 +91,8 @@ Apply framework, library, architecture, and data-model defaults only when the ta
 3. Check the applicable checklist items before handoff and report what was verified and what was not.
 4. **Self-describing file names**: every new file follows the File Naming convention in `../../rules/frontend.md` §Naming Conventions — domain + role readable from the basename alone (`order-summary-card.tsx`, `use-order-polling.ts`, `cart.atoms.ts`). Grab-bag names (`utils.ts`, `helpers.ts`, `misc.ts`) and version suffixes (`*-v2`, `*-final`) are banned.
 5. Use the project's Link prefetch policy; adjust specific routes only when measured behavior or the task requires it.
-6. **Angular projects follow `resources/angular-rules.md`**: standalone components + `OnPush` + signals-first, `inject()` DI, lazy routes, new control flow. **Any non-trivial RxJS pipeline MUST ship with a marble test (`TestScheduler` from `rxjs/testing`)** — a stream without a marble test fails review. React/Next.js-specific rules (shadcn workflow, `proxy.ts`, Libraries table below) do not apply in Angular projects.
-7. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use the project's Jotai atoms or Zustand store only for genuine shared client state (add one if the project has neither); (3) use composition through `children` or slots. Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `../../rules/frontend.md` §Core Rules 7.
+6. **Angular projects follow `resources/angular-rules.md`**: standalone components + `OnPush` (the default from Angular 22) + signals-first, `inject()` DI, lazy routes, new control flow. **Any non-trivial RxJS pipeline MUST ship with a marble test (`TestScheduler` from `rxjs/testing`)** — a stream without a marble test fails review. React/Next.js-specific rules (shadcn workflow, `proxy.ts`, Libraries table below) do not apply in Angular projects.
+7. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use composition through `children` or slots; (3) only when composition does not fit, use the project's Jotai atoms or Zustand store for genuine shared client state (add one if the project has neither, and report it). Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `../../rules/frontend.md` §Core Rules 7.
 
 ### Libraries
 
@@ -133,7 +133,7 @@ When a shadcn MCP server is connected, its registry search, example, and add-com
 
 ### UI Implementation (Shadcn/UI)
 
-- **Usage**: Prefer strict shadcn primitives (`Card`, `Sheet`, `Typography`, `Table`) over `div` or generic classes.
+- **Usage**: Prefer strict shadcn primitives (`Card`, `Sheet`, `Table`) over `div` or generic classes. Text styles are Tailwind classes; shadcn has no `Typography` component to install.
 - **Responsiveness**: Use `Drawer` (mobile) vs `Dialog` (desktop) via `useResponsive`.
 <!-- oma-docs:ignore-start -->
 - **Customization**: Treat `components/ui/*` as read-only. Create wrappers (e.g., `components/common/ProductButton.tsx`) or use `cva` composition. Never edit `components/ui/button.tsx` directly.
@@ -145,6 +145,14 @@ When a shadcn MCP server is connected, its registry search, example, and add-com
 - **Design Tokens**: the project's token source (`packages/design-tokens` or equivalent); never hardcode colors
 - **i18n strings**: the project's i18n source (`packages/i18n` or equivalent); never hardcode UI text
 - **Custom utilities**: check `es-toolkit` first; if implementing custom logic, use the project or task coverage target and risk-relevant tests
+
+### Stack Detection
+
+<!-- oma-docs:ignore-start -->
+1. **Project files first**: read `package.json`, the lockfile and the existing components.
+2. **Stack reference second**: use `stack/` when `/stack-set` has written it (`stack.yaml`, `tech-stack.md`, `snippets.md`, `component-template.*`); for Angular it may be in `../angular-developer/stack/`. Treat it as supplementary reference — the project's own code wins.
+3. **No `stack/`**: use the files under Stack Reference, or suggest running `/stack-set`.
+<!-- oma-docs:ignore-end -->
 
 ### Stack Reference
 

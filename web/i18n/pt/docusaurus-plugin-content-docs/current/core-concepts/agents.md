@@ -235,7 +235,7 @@ Estes resumos explicam o domínio e as regras principais de cada skill. O SKILL.
 - shadcn/ui primeiro, estender via cva, nunca modificar `components/ui/*` diretamente
 - Mapeamento 1:1 de design tokens (nunca hardcode cores)
 - Proxy de requisições: preserve a convenção `proxy.ts` existente do Next.js 16+; verifique a versão instalada e o roteamento antes de propor renomear para `middleware.ts`
-- Rastreie todo o percurso do valor entre arquivos, do componente que o possui até aquele que o lê: cruzar 3 ou mais limites de componentes por intermediários que apenas repassam o valor é prop drilling. Escolha a primeira estratégia aplicável: (1) leia o estado do servidor no TanStack Query ou o estado da URL no nuqs diretamente onde é consumido; (2) use os atoms Jotai ou Zustand do projeto apenas para estado de cliente realmente compartilhado; (3) componha componentes com `children` ou slots. Não mova estado do servidor/URL para uma store de cliente nem exija as três estratégias.
+- Rastreie todo o percurso do valor entre arquivos, do componente que o possui até aquele que o lê: cruzar 3 ou mais limites de componentes por intermediários que apenas repassam o valor é prop drilling. Escolha a primeira estratégia aplicável: (1) leia o estado do servidor no TanStack Query ou o estado da URL no nuqs diretamente onde é consumido; (2) componha componentes com `children` ou slots; (3) somente quando a composição não servir, use os atoms Jotai ou Zustand do projeto para estado de cliente realmente compartilhado. Não mova estado do servidor/URL para uma store de cliente nem exija as três estratégias.
 - Imports absolutos com `@/` obrigatório
 - Meta de FCP < 1s
 - Breakpoints responsivos: 320px, 768px, 1024px, 1440px
