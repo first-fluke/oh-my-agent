@@ -1,6 +1,7 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { formatDanglingWrappers } from "./dangling-wrappers.js";
+import { formatPluginDuplicates } from "./plugin-duplicates.js";
 import type { DoctorReport } from "./types.js";
 import { renderFooter } from "./ui/footer.js";
 import {
@@ -41,6 +42,8 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
       report.danglingWrappers ?? [],
     );
     if (danglingWrappers) p.note(danglingWrappers, "Vendor wrappers");
+    const twice = formatPluginDuplicates(report.pluginDuplicates ?? []);
+    if (twice) p.note(twice, "Skills listed twice");
     renderCliTable(report);
     renderMcpTable(report);
     renderSkillsTable(report);

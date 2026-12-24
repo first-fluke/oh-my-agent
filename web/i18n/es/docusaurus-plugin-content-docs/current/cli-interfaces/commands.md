@@ -171,6 +171,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Salud de AgentMemory y de state/hooks, diagnósticos del reaper de Serena y contadores de incidencias relacionados.
 - Wrappers de proveedor huérfanos (`danglingWrappers` en JSON): enlaces y archivos wrapper generados que oma escribió en una carpeta de proveedor, esté seleccionado o no, cuyo flujo de trabajo o habilidad ya no existe en `.agents/`. El host muestra cada uno como un comando que lee un archivo inexistente. Cada uno cuenta en el total de incidencias, y el informe indica el comando que los elimina (`oma link`).
 - Habilidades retiradas (`retiredSkills` en JSON): habilidades que oma instaló y que esta versión ya no distribuye. Se conservan, porque nada en el disco indica si las modificaste, y el informe muestra el comando que elimina cada una. Es un aviso y no cuenta como incidencia.
+- Skills listadas dos veces (`pluginDuplicates` en JSON): el plugin oh-my-agent de Claude Code o de Codex está activo y `oma install` dio las mismas skills al proyecto o a ti. El informe nombra las skills y explica cómo desactivar el plugin para este proyecto. No se desactiva nada y no cuenta como problema.
 
 **Reparación automática:** Si detecta habilidades ausentes, `doctor` ofrece instalarlas de forma interactiva. Si falta la configuración de git recomendada o es incorrecta, ofrece las mismas correcciones globales opt-in que install/update. Sin una terminal, o con `CI=true` u `OMA_YES=1`, no pregunta nada e informa de estos hallazgos con el comando que corrige cada uno.
 
