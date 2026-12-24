@@ -117,6 +117,22 @@ fn everywhere_with_choices() {
 }
 
 #[test]
+fn everywhere_with_comparisons() {
+    check(include_str!("../../traps/compared.txt"));
+    check(include_str!("../../traps/joined.txt"));
+}
+
+#[test]
+fn everywhere_with_expected_types() {
+    check(include_str!("../../traps/expected.txt"));
+}
+
+#[test]
+fn everywhere_with_absent_names() {
+    check(include_str!("../../traps/absent.txt"));
+}
+
+#[test]
 fn everywhere_with_additions() {
     check(include_str!("../../traps/added.txt"));
 }

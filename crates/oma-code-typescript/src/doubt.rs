@@ -59,6 +59,16 @@ const ALONE: [Kind; 6] = [
     Kind::CLASS_EXPRESSION,
 ];
 
+/// Has a type something with a name?
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Has {
+    Yes,
+    No,
+    /// It is `null` or `undefined`, and nobody asks those.
+    Nothing,
+    Unknown(Why),
+}
+
 /// Why the compiler knows nothing about a type; nothing when it knows it.
 pub fn unknown(type_: &Type) -> Option<Why> {
     if !type_.flags.has(types::ANY) {
@@ -92,23 +102,31 @@ impl Judge<'_> {
             .decide(&files, |file| self.checker.file(file))?;
         let places = places.values().zip(&files);
         let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
-        let mut asked = Vec::new();
+        let (mut asked, mut handles) = (Vec::new(), Vec::new());
         for ((file, place), verdict) in places.zip(verdicts) {
-            let (Ok(file), Verdict::Use | Verdict::Other) = (file, &*verdict) else {
-                continue;
-            };
+            let Ok(file) = file else { continue };
+            match &*verdict {
+                Verdict::Use | Verdict::Other => {}
+                Verdict::Undeclared(names) => handles.extend(names.iter().cloned()),
+                Verdict::Open(..) | Verdict::Failed(_) => continue,
+            }
             let name = file.tree.name_at(place.end);
             if !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value) {
                 asked.push((Handle::new(file, name), verdict));
             }
         }
-        let handles: Vec<_> = asked.iter().map(|(handle, _)| handle.clone()).collect();
+        handles.extend(asked.iter().map(|(handle, _)| handle.clone()));
         let mut walk = Walk::new(ways);
         walk.go(self.checker, &handles)?;
         for (handle, verdict) in asked {
             let behind = walk.behind(&handle);
             if behind.is_chosen || behind.lacks.contains(&Lack::Unknown) {
                 let message = "what decides the type here is not loaded";
+                *verdict = Verdict::Open(Why::Missing, message);
+            } else if let Verdict::Undeclared(names) = verdict
+                && !names.iter().all(|name| walk.behind(name).is_undeclared())
+            {
+                let message = "something that can declare this name is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
             }
         }
@@ -136,39 +154,47 @@ impl Doubts<'_> {
     /// that is not there, so something is missing. The compiler says it nowhere: when `Model` is not known,
     /// `interface Cart extends Model<Priced>` just has nothing of `Priced`.
     fn vague(&self, type_: &Type, name: &str, is_key: bool) -> Reply<Option<Why>> {
-        let (mut has, mut lacks) = (false, false);
-        let mut parts = vec![type_.clone()];
-        while let Some(part) = parts.pop() {
-            if let Some(why) = unknown(&part) {
-                return Ok(Some(why));
-            }
-            let is_nothing = part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL);
-            if is_nothing {
-                continue;
-            }
-            if part.flags.has(types::UNKNOWN) || self.checker.property(&part, name)?.is_some() {
-                has = true;
-                continue;
-            }
-            if part.flags.has(types::UNION) {
-                parts.extend(self.checker.parts(&part)?);
-                continue;
-            }
-            let indexes = self.checker.indexes(&part)?;
-            if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
-                return Ok(Some(why));
-            }
-            let mut indexes = indexes.iter();
-            // The small library has only a few of the names that a list has.
-            let takes_it = indexes.any(|index| !self.for_everyone || index.fits(name));
-            match takes_it || is_key && self.takes_every_key(&part)? {
-                true => has = true,
-                false => lacks = true,
-            }
+        let parts = self
+            .checker
+            .each(type_, |part| self.vague_part(part, name, is_key))?;
+        if let Some(why) = parts.iter().find_map(|part| match part {
+            Has::Unknown(why) => Some(*why),
+            _ => None,
+        }) {
+            return Ok(Some(why));
         }
         // `pet.name` needs it in both parts of `Cat | Dog`, `{ name: "" }` only in one.
-        let is_missing = lacks && !(is_key && has);
+        let is_missing = parts.contains(&Has::No) && !(is_key && parts.contains(&Has::Yes));
         Ok(is_missing.then_some(Why::Missing))
+    }
+
+    /// Has a type something with this name? Nothing for a union that does not have it as a whole.
+    fn vague_part(&self, part: &Type, name: &str, is_key: bool) -> Reply<Option<Has>> {
+        if let Some(why) = unknown(part) {
+            return Ok(Some(Has::Unknown(why)));
+        }
+        if part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL) {
+            return Ok(Some(Has::Nothing));
+        }
+        if part.flags.has(types::UNKNOWN) || self.checker.property(part, name)?.is_some() {
+            return Ok(Some(Has::Yes));
+        }
+        if part.flags.has(types::UNION) {
+            return Ok(None);
+        }
+        let indexes = self.checker.indexes(part)?;
+        if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
+            return Ok(Some(Has::Unknown(why)));
+        }
+        let mut indexes = indexes.iter();
+        // The small library has only a few of the names that a list has.
+        let takes_it = indexes.any(|index| !self.for_everyone || index.fits(name));
+        Ok(Some(
+            match takes_it || is_key && self.takes_every_key(part)? {
+                true => Has::Yes,
+                false => Has::No,
+            },
+        ))
     }
 
     /// `{}` and `object` take every key. An interface without properties can have lost them.
@@ -288,7 +314,7 @@ impl Doubts<'_> {
     /// `<Cart total={1} />`: why is it not known whether the tag takes something with this name?
     pub fn vague_attribute(&self, file: &File, attributes: Node, name: &str) -> Reply<Option<Why>> {
         let tag = attributes.parent().child(Part::TagName);
-        if tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase) {
+        if is_of_element(attributes) {
             // What an element like `<div>` takes is declared by a package. Only what holds for everyone can
             // add to it.
             if !self.for_everyone {
@@ -334,6 +360,12 @@ impl Doubts<'_> {
         }
         self.vague_context(file, function, None)
     }
+}
+
+/// Are these the attributes of an element like `<div>`?
+pub fn is_of_element(attributes: Node) -> bool {
+    let tag = attributes.parent().child(Part::TagName);
+    tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase)
 }
 
 fn is_expression(node: Node) -> bool {

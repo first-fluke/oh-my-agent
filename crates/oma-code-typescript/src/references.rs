@@ -580,7 +580,7 @@ fn judge<'q>(
                     known.uses.entry(file).or_default().push(place);
                     continue;
                 }
-                Verdict::Other => continue,
+                Verdict::Other | Verdict::Undeclared(_) => continue,
                 Verdict::Open(why, message) => (why, message.into()),
                 Verdict::Failed(message) => (Why::Undecided, message.into()),
             };

@@ -21,11 +21,13 @@ pub struct Guards {
 }
 
 #[derive(Debug)]
-struct Test {
+pub struct Test {
     /// The way to what is tested.
-    way: String,
+    pub way: String,
+    /// The number of the variable at its beginning. Another function can have one with the same name.
+    pub root: u32,
     /// The number of the node of the test, or of a call that depends on it.
-    node: u32,
+    pub node: u32,
     /// Where that stands. It says nothing about what is inside of it.
     place: Range<u32>,
     /// The function around it. No other one knows what it says.
@@ -142,6 +144,7 @@ impl Guards {
             }
             Some(Test {
                 way: way(tested)?,
+                root: root(tested).index(),
                 node: test.index(),
                 place: test.begin()..test.end(),
                 inside,
@@ -173,18 +176,18 @@ impl Guards {
         }
     }
 
-    /// The tests that can say something about a value with a sign at this place: the numbers of their nodes.
-    pub fn about(&self, value: &str, at: u32) -> impl Iterator<Item = u32> {
+    /// The tests that can say something about a value with a sign at this place.
+    pub fn about(&self, value: &str, at: u32) -> impl Iterator<Item = &Test> {
         self.all_about(value, at, false)
     }
 
     /// Those that only say which part of a union it is.
-    pub fn picking(&self, value: &str, at: u32) -> impl Iterator<Item = u32> {
+    pub fn picking(&self, value: &str, at: u32) -> impl Iterator<Item = &Test> {
         self.all_about(value, at, true)
     }
 
-    fn all_about(&self, value: &str, at: u32, only_picks: bool) -> impl Iterator<Item = u32> {
-        let tests = self.tests.iter().filter(move |test| {
+    fn all_about(&self, value: &str, at: u32, only_picks: bool) -> impl Iterator<Item = &Test> {
+        self.tests.iter().filter(move |test| {
             let is_before = test.place.end <= at || test.around.contains(&at);
             let is_here = test.inside.contains(&at) && !test.place.contains(&at) && is_before;
             // Files can have thousands of tests, and only a few are about this place.
@@ -192,8 +195,7 @@ impl Guards {
                 let rest = value.strip_prefix(&test.way);
                 rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
             }
-        });
-        tests.map(|test| test.node)
+        })
     }
 
     /// The nodes of all values that the file assigns to a variable or a field, and of those that it puts into
@@ -318,6 +320,15 @@ pub fn way(value: Node) -> Option<String> {
     }
 }
 
+/// The variable at the beginning of a way.
+pub fn root(value: Node) -> Node {
+    let mut root = plain(value);
+    while !root.child(Part::Expression).is_missing() {
+        root = plain(root.child(Part::Expression));
+    }
+    root
+}
+
 /// `total` for `cart.total` and `cart["total"]`.
 fn last(value: Node) -> Option<String> {
     let name = match value.kind() {
@@ -361,7 +372,7 @@ mod tests {
         let source = tree.root().text();
         let (guards, value) = (Guards::read(&tree), reference(variable));
         let tests = guards.all_about(&value, variable.end() - 1, only_picks);
-        let tests = tests.map(|test| tree.node(test));
+        let tests = tests.map(|test| tree.node(test.node));
         let tests = tests.map(|test| source[test.begin() as usize..test.end() as usize].trim());
         tests.map(str::to_owned).collect()
     }

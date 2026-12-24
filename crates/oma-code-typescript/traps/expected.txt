@@ -1,0 +1,135 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "expected", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "jsx": "react-jsx", "jsxImportSource": "tiny" }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export type Flow<T, R = void> = Generator<T, R>;
+export type Later<T> = Promise<T>;
+export type With<P> = P & { more?: string };
+export type Handler<T> = (one: T) => void;
+export declare function run<T>(make: () => Generator<T>): T;
+export declare function start<T>(make: () => Generator<unknown, T>): T;
+export declare function later<T>(make: () => Promise<T>): T;
+export declare function make<T>(make: () => T): T;
+export declare function each<T>(run: (one?: T) => unknown): void;
+export declare function visit<T>(run: (one: T) => unknown): void;
+export declare const ok: boolean;
+=== node_modules/tiny/package.json
+{ "name": "tiny", "exports": { "./jsx-runtime": { "types": "./runtime.d.ts" } } }
+=== node_modules/tiny/runtime.d.ts
+export namespace JSX { type Element = null; interface ElementChildrenAttribute { children: {}; } interface IntrinsicElements {} }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+=== src/generators.ts
+import { later, make, run, start, type Flow, type Later } from "kit";
+import type { Cart } from "./cart";
+export function* first(): Flow<Cart> { yield { total: 1 }; } // use:Cart/total
+export function* second(): Flow<string, Cart> { return { total: 1 }; } // use:Cart/total
+export const third = run<Cart>(function* () { yield { total: 1 }; }); // use:Cart/total
+export const fourth = start<Cart>(function* () { return { total: 1 }; }); // use:Cart/total
+export const fifth = later<Cart>(async () => ({ total: 1 })); // use:Cart/total
+export const sixth = make<Cart>(() => ({ total: 1 })); // use:Cart/total
+export const seventh = later<Cart>(async () => { return { total: 1 }; }); // use:Cart/total
+export async function eighth(): Later<Cart> { return { total: 1 }; } // use:Cart/total
+export function* ninth(): Flow<Cart[]> { yield [{ total: 1 }]; } // use:Cart/total
+export function* tenth(): Flow<Cart> { const one = yield { total: 1 }; return one; } // use:Cart/total
+export function* eleventh(): Flow<Cart & { get(): number }> {
+  yield {
+    total: 1, // use:Cart/total
+    get() { return this.total; }, // use:Cart/total
+  };
+}
+export function* twelfth(): Flow<Cart> { const one = { total: 1 }; yield one; } // other:Cart/total
+export function* last() { yield { total: 1 }; } // other:Cart/total
+=== src/defaults.ts
+import { each, ok, visit, type Handler, type With } from "kit";
+import type { Cart } from "./cart";
+export function first({ one = { total: 1 } }: With<{ one?: Cart }>) { return one; } // use:Cart/total
+each<Cart>((one = { total: 1 }) => one); // use:Cart/total
+each<Cart>(
+  (one = { total: 1 }) => // use:Cart/total
+    one.total); // use:Cart/total
+export const { two = { total: 1 } }: With<{ two?: Cart }> = {}; // use:Cart/total
+each<Cart[]>(([one = { total: 1 }] = []) => one); // use:Cart/total
+export function second({ one = [{ total: 1 }] }: With<{ one?: Cart[] }>) { return one; } // use:Cart/total
+each<{ one: Cart }>(({ one = { total: 1 } }: { one?: Cart } = {}) => one); // use:Cart/total
+each<{ one?: Cart }>(({ one = { total: 1 } } = {}) => one); // other:Cart/total
+export class Shelf { one: With<Cart> = { total: 1 }; } // use:Cart/total
+export const third: With<{ one: Cart }> = { get one() { return { total: 1 }; } }; // other:Cart/total
+export const fourth: Handler<Cart> = (one = { total: 1 }) => { console.log(one); }; // use:Cart/total
+export const fifth: With<{ show(one: Cart): unknown }> = { show(one = { total: 1 }) { return one; } }; // use:Cart/total
+export const sixth: Parameters<Handler<Cart>> = [{ total: 1 }]; // use:Cart/total
+export const seventh: Parameters<Handler<Cart>>[0] = { total: 1 }; // use:Cart/total
+export const eighth: With<Cart> | false = ok && { total: 1 }; // use:Cart/total
+export function ninth(one = { total: 1 }) { return one; } // other:Cart/total
+export const tenth = ok && { total: 1 }; // other:Cart/total
+export const last = ok ? { one: { total: 1 } } : null; // other:Cart/total
+visit<{ one?: Cart }>(({
+  one = { total: 1 } // use:Cart/total
+}) =>
+  one.total); // use:Cart/total
+visit<{ one?: Cart }>(({
+  one = { total: 1 } // use:Cart/total
+}) => {
+  const { total } = one; // use:Cart/total
+  return total;
+});
+visit<Cart>((
+  { total } // use:Cart/total
+  = { total: 1 } // use:Cart/total
+) => total);
+=== src/inside.ts
+import { each, type Flow, type With } from "kit";
+interface Own { size: number; } // is:Own/size
+export function* first(): Generator<Own> { yield { size: 1 }; } // use:Own/size
+export function* second(): Flow<Own> { yield { size: 1 }; } // use:Own/size
+export function* third(): Iterable<Own> { yield { size: 1 }; } // use:Own/size
+export async function* fourth(): AsyncGenerator<Own> { yield { size: 1 }; } // use:Own/size
+export function fifth({ one = { size: 1 } }: With<{ one?: Own }>) { return one; } // use:Own/size
+export function sixth({ one = { size: 1 } }: Partial<{ one: Own }>) { return one; } // use:Own/size
+each<Own>((one = { size: 1 }) => one); // use:Own/size
+export function* seventh(): Generator<string, Own> { return { size: 1 }; } // use:Own/size
+export function last({ one = { size: 1 } }) { return one; } // other:Own/size
+=== src/tags.tsx
+import type { With } from "kit";
+import type { Cart } from "./cart";
+declare function Load(all: With<{ children: Cart }>): null;
+declare function Show(all: With<{ one: Cart; children?: Cart[] }>): null;
+declare function View(all: With<{ children: (one: Cart) => number }>): null;
+interface Every extends With<Cart> { [name: string]: unknown }
+declare function Open(all: Every): null;
+export const first = <Load>{{ total: 1 }}</Load>; // use:Cart/total
+export const second = <Show one={{ total: 1 }} />; // use:Cart/total
+export const third = <View>{(one = { total: 1 }) => one.total}</View>; // use:Cart/total
+export const fourth = <View>{(one) => one.total}</View>; // use:Cart/total
+export const fifth = <Load {...{ children: { total: 1 } }} />; // use:Cart/total
+export const last = <Open total={1} />; // use:Cart/total
+=== src/indexes.ts
+import type { With } from "kit";
+import type { Cart } from "./cart";
+type Errors<T> = { [K in keyof T]?: string };
+interface Open extends With<Cart> { [name: string]: unknown }
+declare class Shelf { [name: string]: unknown }
+interface Wide extends Shelf, With<Cart> {}
+export const first: Errors<With<Cart>> = { total: "a" }; // use:Cart/total
+export const second = (one: Errors<With<Cart>>) => one.total; // use:Cart/total
+export const third: Open = { total: 1 }; // use:Cart/total
+export const fourth = (one: Open) => one.total; // use:Cart/total
+export const fifth = ({ total }: Open) => total; // use:Cart/total
+export const sixth = ({ total }: Errors<With<Cart>>) => total; // use:Cart/total
+export const seventh = (one: Wide) => one.total; // use:Cart/total
+export const eighth = (one: Open) => one["total"]; // use:Cart/total
+export type Ninth = Open["total"]; // use:Cart/total
+interface Held { held: Cart; } // is:Held/held
+interface Large { total: number; } // is:Large/total
+interface Inner extends With<Held> { [name: string]: Large | Cart }
+export const inner = (one: Inner) => one.held.total; // use:Cart/total other:Large/total
+export const tenth = (one: Record<string, With<Cart>>) => one.total; // other:Cart/total
+export const eleventh = { total: 1 } satisfies Open; // use:Cart/total
+export const twelfth = eleventh.total; // more:Cart/total
+export const thirteenth = () => { const { total } = eleventh; return total; }; // more:Cart/total
+export const last: Record<string, With<Cart>> = { total: { total: 1 } }; // use:Cart/total

@@ -217,9 +217,12 @@ const TYPE_FLAGS = [
   "Number",
   "ESSymbol",
   "TypeParameter",
+  "Object",
+  "Index",
   "Union",
+  "Intersection",
 ];
-const SYMBOL_FLAGS = ["Alias"];
+const SYMBOL_FLAGS = ["Alias", "Optional"];
 
 const PINNED = join(import.meta.dir, "..", "src", "pinned");
 const HEADER = `// Written by scripts/typescript.ts from typescript ${VERSION}. Do not edit.\n`;

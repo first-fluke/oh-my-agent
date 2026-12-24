@@ -16,7 +16,7 @@ pub use kinds::{ENCODING, Part, place, symbols, types};
 pub struct Kind(pub u32);
 
 /// Flags of a type or a symbol.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(transparent)]
 pub struct Flags(u32);
 

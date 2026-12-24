@@ -1,12 +1,12 @@
 //! Calls and tests: which functions can be meant, what decides between them, and what they say about a value.
 
-use super::forms::{Form, Forms, called};
+use super::forms::{CHILDREN, Form, Forms, called, given, parameters};
 use super::{FUNCTIONS, Look, SIGNATURES, TYPES, VALUES, extended, is_script, plain};
 use crate::class::is_class;
 use crate::pinned::{self, Kind, Part, types};
-use crate::program::{Handle, Reply, Symbol, Type};
+use crate::program::{Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
-use crate::walk::guards::{asserting, is_constructor, way};
+use crate::walk::guards::{asserting, is_constructor, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 /// What a declaration is for somebody who calls it.
@@ -15,6 +15,13 @@ enum Callable {
     /// A value. Its type says how it can be called.
     Value,
     No,
+}
+
+/// What one parameter takes.
+struct Takes {
+    types: Vec<Type>,
+    /// `...carts: Cart[]` takes all values from there on, and each is a cart.
+    has_rest: bool,
 }
 
 impl<'l> Look<'l, '_> {
@@ -33,10 +40,7 @@ impl<'l> Look<'l, '_> {
     /// The names in what is called. The type of the function itself does not matter, only what it returns.
     pub fn function(&mut self, function: Node<'l>) {
         match function.kind() {
-            Kind::IDENTIFIER => {
-                self.go(Step::Called, function);
-                self.tested(function);
-            }
+            Kind::IDENTIFIER => self.go(Step::Called, function),
             Kind::PROPERTY_ACCESS_EXPRESSION => {
                 self.names(function.child(Part::Expression));
                 self.go(Step::Called, function.child(Part::Name));
@@ -55,6 +59,7 @@ impl<'l> Look<'l, '_> {
             self.takes(&forms);
             self.given(call, call.missing());
             self.fits(call, &forms)?;
+            self.results(call, &forms)?;
         }
         Ok(())
     }
@@ -73,22 +78,8 @@ impl<'l> Look<'l, '_> {
 
     /// What is given to a function, except for one of the values.
     pub fn given(&mut self, call: Node<'l>, except: Node<'l>) {
-        for value in call.child(Part::Arguments).children() {
-            if value != except {
-                self.names(value);
-            }
-        }
-        // sql`${table}`
-        if call.kind() == Kind::TAGGED_TEMPLATE_EXPRESSION {
-            let spans = call.below().filter(|node| {
-                node.kind() == Kind::TEMPLATE_SPAN && node.parent().parent() == call
-            });
-            for value in spans.map(|span| span.child(Part::Expression)) {
-                if value != except {
-                    self.names(value);
-                }
-            }
-        }
+        let given = given(call).into_iter().filter(|one| one.value != except);
+        given.for_each(|one| self.names(one.value));
     }
 
     /// The functions that a call or a tag can mean. Nothing when nobody knows what it calls.
@@ -113,29 +104,36 @@ impl<'l> Look<'l, '_> {
     /// The same by the type of what is called: `const run: Runner = …`, `load()(cart)`.
     fn signed(&mut self, call: Node<'l>) -> Reply<Forms> {
         self.seen.is_typed = true;
+        let mut forms = Forms::default();
+        let type_ = self.checker.type_at(self.file, called(call))?;
+        for one in self.functions(call, type_)? {
+            let form = one.declaration.as_ref().map(|one| self.form(one));
+            match form.transpose()? {
+                Some(Callable::Form(form)) => forms.all.push(form),
+                _ => forms.has_more = true,
+            }
+        }
+        Ok(forms)
+    }
+
+    /// The functions in the type of what is called.
+    fn functions(&self, call: Node<'l>, type_: Option<Type>) -> Reply<Vec<Signature>> {
         let with_new = match call.kind() {
             Kind::CALL_EXPRESSION | Kind::TAGGED_TEMPLATE_EXPRESSION => &[false][..],
             Kind::NEW_EXPRESSION | Kind::EXPRESSION_WITH_TYPE_ARGUMENTS => &[true],
             _ => &[false, true],
         };
-        let type_ = self.checker.type_at(self.file, called(call))?;
         let parts = match type_ {
             Some(type_) if type_.flags.has(types::UNION) => self.checker.parts(&type_)?,
             type_ => type_.into_iter().collect(),
         };
-        let mut forms = Forms::default();
+        let mut functions = Vec::new();
         for part in &parts {
             for with_new in with_new {
-                for one in self.checker.signatures(part, *with_new)? {
-                    let form = one.declaration.as_ref().map(|one| self.form(one));
-                    match form.transpose()? {
-                        Some(Callable::Form(form)) => forms.all.push(form),
-                        _ => forms.has_more = true,
-                    }
-                }
+                functions.extend(self.checker.signatures(part, *with_new)?);
             }
         }
-        Ok(forms)
+        Ok(functions)
     }
 
     fn form(&self, declared: &Handle) -> Reply<Callable> {
@@ -291,77 +289,154 @@ impl<'l> Look<'l, '_> {
         Ok(symbol.is_none())
     }
 
-    /// Behind `if (isFull(shelf))` a property can be the one that `Full` declares anew. When the compiler
-    /// takes another one, it has compared both types.
+    /// Behind `if (isFull(shelf))` a property can be the one that `Full` declares anew, and in the other branch
+    /// everything is missing that is full. When a type has fallen away there, the compiler has compared it.
     pub fn narrowed(&mut self, value: Node<'l>, name: &str, found: &[Symbol]) -> Reply<()> {
         let Some(way) = way(value) else {
             return Ok(());
         };
-        for test in self.file.guards().about(&way, value.end() - 1) {
-            let Some(says) = self.says(self.file.tree.node(test))? else {
+        let variable = self.variable(root(value))?;
+        let tests = self.tests(&way, value, variable.as_ref(), true)?;
+        if tests.is_empty() {
+            return Ok(());
+        }
+        let before = match self.symbol(plain(value))? {
+            Some(symbol) => self.checker.type_of(&symbol)?,
+            None => None,
+        };
+        let is_other = |one: &Symbol| {
+            let mut declared = one.declarations.iter();
+            declared.any(|one| !found.iter().any(|found| found.declarations.contains(one)))
+        };
+        let had = self.checker.declared_in(before.clone(), name)?;
+        let has_lost = had.iter().any(is_other);
+        for test in tests {
+            let Some(says) = self.says(test)? else {
                 continue;
             };
-            let other = self.checker.property(&says, name)?;
-            let mut other = other.iter().flat_map(|other| &other.declarations);
-            let is_other = |one| !found.iter().any(|found| found.declarations.contains(one));
-            if other.any(is_other) {
-                let type_ = self.checker.type_at(self.file, value)?;
-                self.compares(type_, Some(says))?;
+            if has_lost || self.checker.property(&says, name)?.iter().any(is_other) {
+                let now = self.checker.type_at(self.file, value)?;
+                let types = before.iter().cloned().chain(now).collect();
+                self.compare(vec![[types, vec![says]]], &[value]);
             }
         }
         Ok(())
     }
 
-    /// The compiler compares two types by their members, and one whose type is missing goes with everything. So
-    /// it has to be known what those are that both of them declare.
-    fn compares(&mut self, one: Option<Type>, other: Option<Type>) -> Reply<()> {
-        self.seen.is_typed = true;
-        let (Some(one), Some(other)) = (one, other) else {
-            return Ok(());
-        };
-        let (ones, others) = (
-            self.checker.properties(&one)?,
-            self.checker.properties(&other)?,
-        );
-        for one in &ones {
-            let same = others
-                .iter()
-                .filter(|other| other.name == one.name && other.declarations != one.declarations);
-            for declared in
-                same.flat_map(|other| one.declarations.iter().chain(&other.declarations))
-            {
-                if VALUES.contains(&declared.kind()) && !self.checker.is_library(declared.file()) {
-                    self.seen.next.push(Step::Declared(declared.clone()));
-                    self.choose(Choice::Here);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// The compiler has taken one of these functions, and others stand behind it. So it has compared what that
-    /// one takes with what it is given.
+    /// The compiler compares what a call gives with what the functions take. That is how it chooses one of them,
+    /// and how it finds out what stands for a type parameter that gets several values.
     pub fn fits(&mut self, call: Node<'l>, forms: &Forms) -> Reply<()> {
-        let chosen = self.checker.called_at(self.file, call)?;
-        let Some(chosen) = chosen.and_then(|chosen| chosen.declaration) else {
+        if !forms.is_compared() {
+            return Ok(());
+        }
+        // Whatever does not need another answer is asked at once, here and below.
+        let given = given(call);
+        let types = given.iter();
+        let types = types.map(|one| self.checker.type_at(self.file, one.value));
+        let types: Vec<_> = types.collect();
+        let Some(chosen) = self.checker.called_at(self.file, call)? else {
             return Ok(());
         };
-        let forms_behind = forms.all.iter().rev();
-        let mut behind = forms_behind.take_while(|form| form.handle() != chosen);
-        // The last one with a body is no choice.
-        let is_last = !forms.has_more && behind.all(Form::has_body);
-        if is_last || self.checker.is_library(chosen.file()) {
+        let mut takers = forms.takers();
+        takers.retain(|taker| chosen.declaration.as_ref() != Some(taker));
+        let takes: Vec<_> = takers.iter().map(|taker| self.written(taker)).collect();
+        let mut functions = vec![self.filled(&chosen)?];
+        for takes in takes {
+            functions.push(takes?);
+        }
+        let mut pairs = Vec::new();
+        // Behind `...carts` nobody knows the number of a value.
+        let mut is_spread = false;
+        for (one, type_) in given.iter().zip(types) {
+            is_spread |= one.value.kind() == Kind::SPREAD_ELEMENT;
+            let type_ = Vec::from_iter(type_?);
+            for takes in &functions {
+                let taken = takes.iter().enumerate().filter(|(at, takes)| {
+                    *at == one.number
+                        || takes.has_rest && *at < one.number
+                        || is_spread && *at > one.number
+                });
+                let taken = taken.flat_map(|(_, takes)| &takes.types);
+                let taken = match &one.name {
+                    Some(name) => self.named(taken, name)?,
+                    None => taken.cloned().collect(),
+                };
+                pairs.push([type_.clone(), taken]);
+            }
+        }
+        let values: Vec<_> = given.into_iter().map(|one| one.value).collect();
+        self.compare(pairs, &values);
+        Ok(())
+    }
+
+    /// What a function takes, with the types that the compiler has put into it for a call.
+    fn filled(&self, function: &Signature) -> Reply<Vec<Takes>> {
+        let parameters = self.checker.parameters(function)?;
+        let types = parameters.iter().map(|one| self.checker.type_of(one));
+        let types: Vec<_> = types.collect();
+        let takes = parameters.iter().zip(types).map(|(one, type_)| {
+            let has_rest = match one.declarations.first() {
+                Some(at) => has_rest(self.checker.file_by(at.file())?.tree.node(at.index())),
+                None => false,
+            };
+            self.taken(type_?, has_rest)
+        });
+        let takes: Vec<_> = takes.collect();
+        takes.into_iter().collect()
+    }
+
+    /// What a function takes, as somebody has written it.
+    fn written(&self, function: &Handle) -> Reply<Vec<Takes>> {
+        let file = self.checker.file_by(function.file())?;
+        let takes = parameters(file.tree.node(function.index())).map(|one| {
+            let type_ = self.checker.type_at(&file, one)?;
+            self.taken(type_, has_rest(one))
+        });
+        let takes: Vec<_> = takes.collect();
+        takes.into_iter().collect()
+    }
+
+    fn taken(&self, type_: Option<Type>, has_rest: bool) -> Reply<Takes> {
+        let types = match type_ {
+            Some(type_) if has_rest => self.checker.arguments(&type_)?,
+            type_ => type_.into_iter().collect(),
+        };
+        Ok(Takes { types, has_rest })
+    }
+
+    /// The types of the property with this name. Several children of a tag are a list.
+    fn named<'t>(&self, of: impl Iterator<Item = &'t Type>, name: &str) -> Reply<Vec<Type>> {
+        let mut found = Vec::new();
+        for one in of {
+            for property in self.checker.declared_in(Some(one.clone()), name)? {
+                let Some(type_) = self.checker.type_of(&property)? else {
+                    continue;
+                };
+                if name == CHILDREN {
+                    found.extend(self.checker.arguments(&type_)?);
+                }
+                found.push(type_);
+            }
+        }
+        Ok(found)
+    }
+
+    /// A call of `load: (() => Cart) | (() => Order)` makes one type from what all of them return.
+    fn results(&mut self, call: Node<'l>, forms: &Forms) -> Reply<()> {
+        if forms.all.len() < 2 && !forms.has_more {
             return Ok(());
         }
-        let file = self.checker.file_by(chosen.file())?;
-        let takes = file.tree.node(chosen.index()).children();
-        let takes = takes.filter(|one| one.kind() == Kind::PARAMETER);
-        for (value, one) in call.child(Part::Arguments).children().zip(takes) {
-            let value = self.checker.type_at(self.file, value)?;
-            let one = self.checker.type_at(&file, one)?;
-            self.compares(value, one)?;
+        let called = called(call);
+        let type_ = self.checker.type_at(self.file, called)?;
+        let Some(type_) = type_.filter(|type_| type_.flags.has(types::UNION)) else {
+            return Ok(());
+        };
+        let mut all = Vec::new();
+        for function in self.functions(call, Some(type_))? {
+            all.extend(self.checker.result(&function)?);
         }
-        Ok(())
+        let whole = self.checker.type_at(self.file, call)?;
+        self.dropped(&all, whole.as_slice(), &[called])
     }
 
     /// The type that a test finds.
@@ -376,6 +451,11 @@ impl<'l> Look<'l, '_> {
         };
         Ok(class)
     }
+}
+
+/// Does this parameter take all values from there on?
+fn has_rest(parameter: Node) -> bool {
+    !parameter.child(Part::DotDotDotToken).is_missing()
 }
 
 /// The class in `shape instanceof Derived`, `shape.constructor === Derived` and

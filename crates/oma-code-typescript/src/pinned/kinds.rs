@@ -157,7 +157,10 @@ pub mod types {
     pub const NUMBER: Flags = Flags(1 << 6);
     pub const ES_SYMBOL: Flags = Flags(1 << 9);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);
+    pub const OBJECT: Flags = Flags(1 << 20);
+    pub const INDEX: Flags = Flags(1 << 21);
     pub const UNION: Flags = Flags(1 << 27);
+    pub const INTERSECTION: Flags = Flags(1 << 28);
 }
 
 /// `SymbolFlags` of the compiler.
@@ -165,6 +168,7 @@ pub mod symbols {
     use super::Flags;
 
     pub const ALIAS: Flags = Flags(1 << 21);
+    pub const OPTIONAL: Flags = Flags(1 << 24);
 }
 
 /// What a child is to its node.

@@ -64,8 +64,11 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
         ..Meaning::default()
     };
     let mut declarations: BTreeSet<_> = ways.into_iter().flatten().collect();
+    let is_key = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
+    let is_own =
+        |one: &Handle| one.file() == file.key && file.tree.node(one.index()) == node.parent();
+    out.is_itself = is_key && declarations.iter().all(is_own);
     if declarations.is_empty() {
-        out.is_itself = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
         let symbol = checker.symbol_at(&file, node.end() - 1)?;
         let symbol = match symbol {
             Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
@@ -123,6 +126,12 @@ impl Partial<'_> {
     /// Loads what the walk asks for, until nothing new comes.
     fn ask(&mut self, file: &ProjectPath, name: &Handle) -> (Meaning, Behind) {
         let config = self.configs.of(file);
+        let has_browser = |config: &str| self.configs.read(config).has_browser();
+        let level = match self.level {
+            // Like a question does it. A project without the browser can have something else with the same name.
+            Level::Browser if !config.as_deref().is_none_or(has_browser) => Level::Library,
+            level => level,
+        };
         let mut project = Project {
             files: BTreeSet::from([file.clone()]),
             options: self.ways.options(config.as_deref()),
@@ -132,11 +141,11 @@ impl Partial<'_> {
         let mut walk = Walk::new(self.ways);
         loop {
             let projects = vec![project.clone()];
-            self.compiler.load(self.level, projects).unwrap();
+            self.compiler.load(level, projects).unwrap();
             let checker = Checker::new(&self.compiler, &self.compiler.programs()[0]);
             walk.go(checker, std::slice::from_ref(name)).unwrap();
             assert!(walk.is_whole());
-            if !walk.extend(&mut project, self.level > Level::Files) {
+            if !walk.extend(&mut project, level > Level::Files) {
                 let found = checker.decide(&[()], |()| meaning(checker, name)).unwrap();
                 let found = found.into_iter().next().unwrap().unwrap_or_default();
                 return (found, walk.behind(name));
@@ -215,13 +224,16 @@ enum Outcome {
     Wrong,
     /// It is certain, but other files add something to it.
     Part,
+    /// It is certain, but it names a part of a union too many. A test like `cart.kind === Kinds.full` or an
+    /// assignment picks one, and what decides that is not always on the way.
+    Wide,
     /// Nothing is found, although nothing seems to be missing.
     Nothing,
     /// Nothing is found, and a file or a package is missing.
     Missing,
     /// Nothing is found, and a name is missing that something declares for everyone.
     Global,
-    /// The parts of a union differ, or only the small library has it.
+    /// Only the small library has it.
     Later,
     /// It is not certain.
     Doubted,
@@ -238,12 +250,17 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     }
     match behind.is_certain() {
         false => Outcome::Doubted,
-        true if found.is_small || found.is_mixed => Outcome::Later,
+        true if found.is_small => Outcome::Later,
         true if is_found => {
             let is_same = |truth: &Meaning| truth.declarations == found.declarations;
+            let is_wide = |truth: &Meaning| {
+                !truth.declarations.is_empty()
+                    && found.declarations.is_superset(&truth.declarations)
+            };
             match truth.iter().any(is_same) {
                 true => Outcome::Right,
                 false if truth.iter().any(|one| !one.is_mixed && has_all(one)) => Outcome::Part,
+                false if found.is_mixed && truth.iter().any(is_wide) => Outcome::Wide,
                 false => Outcome::Wrong,
             }
         }
@@ -295,7 +312,8 @@ fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked], library: Leve
 /// Files with names that only a whole project knows, and the walk does not see that something is missing:
 /// other files add them to a module or to everything, or they are members of a type that another one gets, as
 /// in `Emitter<Events>`.
-const ONLY_WHOLE: [&str; 4] = [
+const ONLY_WHOLE: [&str; 5] = [
+    "src/added-by-others.ts",
     "shop/src/chains.ts",
     "shop/src/merged.ts",
     "shop/src/more-user.ts",
@@ -324,7 +342,7 @@ fn check(text: &str, library: Level) {
     let asked = truth(folder.context(), &files, |names| names);
     let all = outcomes(|| folder.context(), &asked, library);
     let (counts, bad) = say(&all, |level, outcome, name| match (level, outcome) {
-        (_, Outcome::Wrong) => true,
+        (_, Outcome::Wrong | Outcome::Wide) => true,
         // With only the small library much is missing.
         (Level::Files, _) => false,
         (_, Outcome::Nothing | Outcome::Missing) => {
@@ -412,6 +430,8 @@ fn calls_that_stand_alone() {
         ("made(all[0](cart));", false),
         // The function says nothing about the cart, so it does not matter what `kit` says about its result.
         ("kit(count(cart));", false),
+        // This is another cart.
+        ("{ const cart = shop; kit(cart); }", false),
     ];
     let bodies = calls.map(|(call, _)| {
         format!("export function _(cart: Cart) {{ {call} return cart.total; }}\n")
@@ -474,6 +494,25 @@ fn choices() {
 #[test]
 fn tags() {
     check(include_str!("../../traps/tags.txt"), Level::Browser);
+}
+
+/// The traps for types that the compiler compares.
+#[test]
+fn compared_types() {
+    check(include_str!("../../traps/compared.txt"), Level::Library);
+    check(include_str!("../../traps/joined.txt"), Level::Library);
+}
+
+/// The traps for types that somebody expects of an object.
+#[test]
+fn expected_types() {
+    check(include_str!("../../traps/expected.txt"), Level::Library);
+}
+
+/// The traps for names that a type seems not to have.
+#[test]
+fn absent_names() {
+    check(include_str!("../../traps/absent.txt"), Level::Library);
 }
 
 /// The traps for references.

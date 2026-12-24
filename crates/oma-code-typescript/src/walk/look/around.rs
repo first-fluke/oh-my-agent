@@ -96,9 +96,11 @@ impl<'l> Look<'l, '_> {
                 // `module.exports = { total }`
                 Kind::BINARY_EXPRESSION if is_exports(outer.child(Part::Left)) => return Ok(false),
                 Kind::BINARY_EXPRESSION => {
-                    // Also for `({ total } = cart)`: there it is the pattern that takes something.
+                    // Also for `({ total } = cart)`: there it is the pattern that takes something. But
+                    // `ok && { total: 1 }` says nothing about the object.
+                    let through = [Kind::COMMA_TOKEN, Kind::AMPERSAND_AMPERSAND_TOKEN];
                     let operator = outer.child(Part::OperatorToken).kind();
-                    if HANDING_ON.contains(&operator) && operator != Kind::COMMA_TOKEN {
+                    if HANDING_ON.contains(&operator) && !through.contains(&operator) {
                         let is_left = outer.child(Part::Left) == inner;
                         let other = if is_left { Part::Right } else { Part::Left };
                         self.names(outer.child(other));
@@ -196,7 +198,13 @@ impl<'l> Look<'l, '_> {
         let forms = self.forms(tag)?;
         if forms.is_open(written, Form::is_generic) {
             self.choose(Choice::Here);
+            self.fits(tag, &forms)?;
             self.go(Step::Inside, tag.child(Part::Attributes));
+            self.given(tag, tag.missing());
+            if tag.kind() == Kind::JSX_OPENING_ELEMENT {
+                // Only the types for tags say that the tag takes what stands in it, and how.
+                self.go(Step::Element, tag.parent());
+            }
         }
         self.takes(&forms);
         Ok(())

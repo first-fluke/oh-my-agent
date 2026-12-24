@@ -1,5 +1,6 @@
 //! How the functions are written that a call can mean.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use super::{FUNCTIONS, plain};
@@ -35,6 +36,31 @@ impl Form {
         Handle::new(&self.file, self.node())
     }
 
+    /// The functions that take something. A class has its constructors for that.
+    fn takers(&self) -> Vec<Node<'_>> {
+        let node = self.node();
+        match is_class(node) {
+            true => node
+                .children()
+                .filter(|one| one.kind() == Kind::CONSTRUCTOR)
+                .collect(),
+            false => vec![node],
+        }
+    }
+
+    /// Can more than one value say what stands for one of its type parameters, as in `<T>(one: T, other: T) => T`?
+    fn is_mixed(&self) -> bool {
+        let mut names = HashSet::new();
+        let parameters = self.takers().into_iter().flat_map(parameters);
+        parameters.into_iter().any(|one| {
+            let takes_many = !one.child(Part::DotDotDotToken).is_missing();
+            let type_ = one.child(Part::Type);
+            let words = std::iter::once(type_).chain(type_.below());
+            let mut own = words.filter(|word| self.is_own(*word));
+            own.any(|word| takes_many || !names.insert(word.text()))
+        })
+    }
+
     /// It has type parameters, so each value that it is given can say something about the other ones.
     pub fn is_generic(&self) -> bool {
         let mut parts = self.node().children();
@@ -48,11 +74,16 @@ impl Form {
 
     /// Does this type name one of its type parameters?
     fn is_named(&self, type_: Node) -> bool {
+        std::iter::once(type_)
+            .chain(type_.below())
+            .any(|word| self.is_own(word))
+    }
+
+    /// Is this the name of one of its type parameters?
+    fn is_own(&self, word: Node) -> bool {
         let parts = self.node().children();
-        let names = parts.filter(|one| one.kind() == Kind::TYPE_PARAMETER);
-        let names: Vec<_> = names.map(|one| one.child(Part::Name).text()).collect();
-        let mut words = std::iter::once(type_).chain(type_.below());
-        words.any(|word| word.is_word() && names.contains(&word.text()))
+        let mut own = parts.filter(|one| one.kind() == Kind::TYPE_PARAMETER);
+        word.is_word() && own.any(|one| one.child(Part::Name).text() == word.text())
     }
 
     /// Does this type mean the same in the other function? They are next to each other, so the same names do.
@@ -67,10 +98,6 @@ impl Form {
             true => !findings(self.node()).is_empty(),
             false => self.result().kind() == Kind::TYPE_PREDICATE,
         }
-    }
-
-    pub fn has_body(&self) -> bool {
-        !self.node().child(Part::Body).is_missing()
     }
 }
 
@@ -94,6 +121,27 @@ impl Forms {
         self.has_more || self.all.len() > 1 || is_generic()
     }
 
+    /// Those that take something. The one with the body behind the others is not for calls.
+    pub fn takers(&self) -> Vec<Handle> {
+        let all = self.all.iter();
+        let all = all.flat_map(|form| form.takers().into_iter().map(|one| (&form.file, one)));
+        let all: Vec<_> = all.collect();
+        let has_body = |one: Node| !one.child(Part::Body).is_missing();
+        let is_behind = |(file, one): &&(&Rc<File>, Node)| {
+            let mut others = all.iter().filter(|(other, _)| other.key == file.key);
+            has_body(*one)
+                && others.any(|(_, other)| !has_body(*other) && other.parent() == one.parent())
+        };
+        let takers = all.iter().filter(|one| !is_behind(one));
+        takers.map(|(file, one)| Handle::new(file, *one)).collect()
+    }
+
+    /// Does the compiler compare what they take with what they are given?
+    pub fn is_compared(&self) -> bool {
+        let is_mixed = self.all.iter().any(Form::is_mixed);
+        self.has_more || is_mixed || self.takers().len() > 1
+    }
+
     pub fn can_test(&self) -> bool {
         self.has_more || self.all.iter().any(Form::can_test)
     }
@@ -113,10 +161,7 @@ impl Forms {
     pub fn settled(&self, argument: usize, function: Option<Kind>) -> Option<Vec<Handle>> {
         let mut found: Vec<(&Form, Node)> = Vec::new();
         for form in &self.all {
-            let parts = form.node().children();
-            let parameters = parts.filter(|one| one.kind() == Kind::PARAMETER);
-            let parameters = parameters.filter(|one| one.child(Part::Name).text() != "this");
-            let parameters: Vec<_> = parameters.take(argument + 1).collect();
+            let parameters: Vec<_> = parameters(form.node()).take(argument + 1).collect();
             let takes_many = |one: &Node| one.child(Part::DotDotDotToken).is_missing();
             if is_class(form.node()) || !parameters.iter().all(takes_many) {
                 return None;
@@ -134,6 +179,74 @@ impl Forms {
         let handle = |(form, parameter): &(&Form, Node)| Handle::new(&form.file, *parameter);
         let is_settled = found.iter().all(is_same);
         is_settled.then(|| found.iter().map(handle).collect())
+    }
+}
+
+/// The parameters that get what a function is given.
+pub fn parameters(function: Node) -> impl Iterator<Item = Node> {
+    let parameters = function
+        .children()
+        .filter(|one| one.kind() == Kind::PARAMETER);
+    parameters.filter(|one| one.child(Part::Name).text() != "this")
+}
+
+/// What stands between `<Cart>` and `</Cart>` is a property with this name.
+pub const CHILDREN: &str = "children";
+
+/// A value that a call or a tag gives to a function.
+pub struct Given<'t> {
+    /// The number of the parameter that gets it.
+    pub number: usize,
+    /// `<Cart total={1} />`: only this property of the parameter gets it.
+    pub name: Option<String>,
+    pub value: Node<'t>,
+}
+
+/// All that a call or a tag gives to a function.
+pub fn given(call: Node) -> Vec<Given> {
+    let numbered = |(number, value)| Given {
+        number,
+        name: None,
+        value,
+    };
+    match call.kind() {
+        Kind::JSX_OPENING_ELEMENT | Kind::JSX_SELF_CLOSING_ELEMENT => {
+            let attributes = call.child(Part::Attributes).children();
+            let attributes = attributes.map(|one| match one.kind() {
+                Kind::JSX_ATTRIBUTE => {
+                    let name = one.child(Part::Name).text().into_owned();
+                    (Some(name), one.child(Part::Initializer))
+                }
+                _ => (None, one),
+            });
+            let whole = call.parent().children();
+            let inner = whole.filter(|one| {
+                let is_inside = call.kind() == Kind::JSX_OPENING_ELEMENT;
+                is_inside && one.kind() == Kind::JSX_EXPRESSION
+            });
+            let inner = inner.map(|one| (Some(CHILDREN.to_owned()), one));
+            let all = attributes.chain(inner).map(|(name, value)| Given {
+                number: 0,
+                name,
+                value: match value.child(Part::Expression) {
+                    inner if inner.is_missing() => value,
+                    inner => inner,
+                },
+            });
+            all.collect()
+        }
+        // sql`${table}`: the first one gets the texts.
+        Kind::TAGGED_TEMPLATE_EXPRESSION => {
+            let spans = call.below().filter(|node| {
+                node.kind() == Kind::TEMPLATE_SPAN && node.parent().parent() == call
+            });
+            let values = spans.map(|span| span.child(Part::Expression));
+            (1..).zip(values).map(numbered).collect()
+        }
+        _ => {
+            let values = call.child(Part::Arguments).children();
+            values.enumerate().map(numbered).collect()
+        }
     }
 }
 

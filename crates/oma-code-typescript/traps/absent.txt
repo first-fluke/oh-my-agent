@@ -1,0 +1,48 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "absent", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Kit { screws: string[]; }
+declare module "../../src/sizes" { interface Cart { packed: number[]; } }
+=== src/sizes.ts
+export interface First { size: number; } // is:First/size
+export interface Second { size: number; } // is:Second/size
+export interface Cart { total: number; } // is:Cart/total
+export interface Carts extends Array<Cart> { from: string; }
+export declare const cart: Cart;
+export declare const carts: Cart[];
+export declare const all: Carts;
+export declare function pick(one: string[]): First;
+export declare function pick(one: Cart[]): Second;
+export declare function count(one: string[]): First;
+export declare function count(one: number[]): Second;
+export declare function tell(one: number): First;
+export declare function tell(one: string[] | string): Second;
+export type Which<T> = T extends string[] ? First : Second;
+export declare function which<T>(one: T): Which<T>;
+=== src/more.ts
+declare module "./sizes" { interface Cart { parts: number[]; } }
+export const more = 1;
+=== src/uses.ts
+import { all, cart, carts, pick, tell, which } from "./sizes";
+export const first = pick(carts.reverse()).size; // use:Second/size other:First/size
+export const second = which(carts.reverse()).size; // use:Second/size other:First/size
+export const third = pick(all.reverse()).size; // use:Second/size other:First/size
+export const fourth = tell("one two".split(" ")).size; // use:Second/size other:First/size
+export const fifth = tell(cart.toString()).size; // use:Second/size other:First/size
+export const sixth = () => { const { reverse } = carts; return pick(reverse()).size; }; // use:Second/size other:First/size
+export const seventh = pick(Array.from(carts)).size; // use:Second/size other:First/size
+export const last = carts.reverse().map((one) => one.total); // use:Cart/total
+=== src/added-by-others.ts
+import type { Kit } from "kit";
+import { cart, type Cart, count } from "./sizes";
+export const kit: Kit = { screws: [] };
+export const first = count(cart.packed).size; // use:Second/size other:First/size
+export const second = count(cart.parts).size; // use:Second/size other:First/size
+export const third = (parts: Cart["parts"]) => count(parts).size; // use:Second/size other:First/size
+export const last = ({ parts }: Cart) => count(parts).size; // use:Second/size other:First/size
