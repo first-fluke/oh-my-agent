@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::str::Chars;
 
 use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::own::{Own, package};
@@ -271,6 +271,30 @@ impl<'d> Configs<'d> {
         } else {
             path.to_lowercase()
         }
+    }
+
+    /// The options of a project that count more than what the compiler reads in its config: import paths of
+    /// packages of the repository, and all of them when there is no config that it understands.
+    pub fn told(&self, config: Option<&str>, mut paths: Paths) -> Map<String, Value> {
+        let mut options = Map::new();
+        if let Some(config) = config {
+            let config = self.read(config);
+            if config.is_pieced() {
+                options.extend(config.options().clone());
+            }
+            paths.extend(config.paths().clone());
+        } else {
+            let usual = [
+                ("jsx", "preserve"),
+                ("module", "esnext"),
+                ("moduleResolution", "bundler"),
+            ];
+            options.extend(usual.map(|(name, value)| (name.to_owned(), value.into())));
+        }
+        if !paths.is_empty() {
+            options.insert("paths".to_owned(), json!(paths));
+        }
+        options
     }
 
     /// What a config says; the same as an empty one when it does not exist.

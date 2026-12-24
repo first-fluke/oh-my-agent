@@ -1,0 +1,437 @@
+//! The walk calls an answer certain only when the complete compiler gives the same one. So for each name in
+//! the traps only the files are loaded that the walk asks for.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+use std::time::Duration;
+
+use oma_code_core::testing::Project as Folder;
+use oma_code_core::{Context, Language, Limits, ProjectPath};
+
+use super::*;
+use crate::complete::Complete;
+use crate::config::Configs;
+use crate::disk::Disk;
+use crate::names::Texts;
+use crate::own::Own;
+use crate::parts;
+use crate::pinned::{Part, symbols, types};
+use crate::program::{Compiler, Level, Project, Reply};
+use crate::random::Sample;
+use crate::role::{Role, is_pattern};
+use crate::traps::write;
+
+/// Where the compiler says that a name is declared, in few words.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Meaning {
+    /// All of the library is one.
+    declarations: BTreeSet<String>,
+    /// It is different in the parts of a union.
+    is_mixed: bool,
+    /// The name is a key, and the compiler knows no other declaration of it.
+    is_itself: bool,
+    /// Something of it stands in the small library.
+    is_small: bool,
+}
+
+fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
+    let file = checker.file_by(name.file())?;
+    let node = file.tree.node(name.index());
+    let role = Role::of(node);
+    let of = match role {
+        Role::Key(object) if !is_pattern(object) => checker.expected_at(&file, object)?,
+        Role::Attribute(attributes) => checker.expected_at(&file, attributes)?,
+        Role::Taken(pattern) => checker.type_at(&file, pattern)?,
+        Role::Property(left) => checker.type_at(&file, left)?,
+        _ => None,
+    };
+    let mut ways = Vec::new();
+    let mut queue: Vec<_> = of.into_iter().collect();
+    while let Some(part) = queue.pop() {
+        if part.flags.has(types::UNION) {
+            queue.extend(checker.parts(&part)?);
+        } else if !part.flags.has(types::ANY)
+            && let Some(property) = checker.property(&part, &node.text())?
+        {
+            let declarations: BTreeSet<_> = property.declarations.into_iter().collect();
+            if !declarations.is_empty() && !ways.contains(&declarations) {
+                ways.push(declarations);
+            }
+        }
+    }
+    let mut out = Meaning {
+        is_mixed: ways.len() > 1,
+        ..Meaning::default()
+    };
+    let mut declarations: BTreeSet<_> = ways.into_iter().flatten().collect();
+    if declarations.is_empty() {
+        out.is_itself = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
+        let symbol = checker.symbol_at(&file, node.end() - 1)?;
+        let symbol = match symbol {
+            Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
+            symbol => symbol,
+        };
+        declarations.extend(symbol.into_iter().flat_map(|found| found.declarations));
+    }
+    for one in declarations {
+        out.is_small |= checker.is_small_library(one.file());
+        if checker.is_library(one.file()) {
+            out.declarations.insert("library".to_owned());
+            continue;
+        }
+        let short = one.file().rsplit('/').next().unwrap();
+        out.declarations.insert(format!("{short}:{}", one.index()));
+    }
+    Ok(out)
+}
+
+/// The compiler with only a part of a repository.
+struct Partial<'q> {
+    level: Level,
+    configs: &'q Configs<'q>,
+    ways: &'q Ways<'q>,
+    compiler: Compiler<'q>,
+}
+
+/// Starts a compiler that will see only parts of a repository.
+fn partly<T>(context: Context, level: Level, run: impl FnOnce(&mut Partial) -> T) -> T {
+    context.set_limits(Limits {
+        memory_mb: 4000,
+        time: Duration::from_secs(3600),
+    });
+    let disk = Disk::new(&context);
+    let (files, _) = parts(context.files().unwrap());
+    let own = Own::new(&disk, &files);
+    let mut compiler = Compiler::start(&context, &disk).unwrap();
+    compiler.know(&files);
+    let configs = Configs::new(&disk, &own, compiler.is_exact(), &files);
+    let texts = Texts::new(&context);
+    let ways = Ways::new(&disk, &own, &configs, &texts);
+    let mut partial = Partial {
+        level,
+        configs: &configs,
+        ways: &ways,
+        compiler,
+    };
+    let result = run(&mut partial);
+    // The question ends only after its compiler.
+    drop(partial);
+    context.finish();
+    result
+}
+
+impl Partial<'_> {
+    /// Loads what the walk asks for, until nothing new comes.
+    fn ask(&mut self, file: &ProjectPath, name: &Handle) -> (Meaning, Behind) {
+        let config = self.configs.of(file);
+        let mut project = Project {
+            files: BTreeSet::from([file.clone()]),
+            options: self.ways.options(config.as_deref()),
+            config,
+            ..Project::default()
+        };
+        let mut walk = Walk::new(self.ways);
+        loop {
+            let projects = vec![project.clone()];
+            self.compiler.load(self.level, projects).unwrap();
+            let checker = Checker::new(&self.compiler, &self.compiler.programs()[0]);
+            walk.go(checker, std::slice::from_ref(name)).unwrap();
+            assert!(walk.is_whole());
+            if !walk.extend(&mut project, self.level == Level::Library) {
+                let found = checker.decide(&[()], |()| meaning(checker, name)).unwrap();
+                let found = found.into_iter().next().unwrap().unwrap_or_default();
+                return (found, walk.behind(name));
+            }
+        }
+    }
+}
+
+/// Every name of a file that can mean something that is declared elsewhere.
+fn names(file: &File) -> Vec<Handle> {
+    let nodes = file.tree.root().below();
+    let nodes = nodes.filter(|node| node.is_word() || node.is_quoted());
+    let nodes = nodes.filter(|node| match Role::of(*node) {
+        Role::Value => false,
+        Role::Name => node.parent().child(Part::Name) != *node,
+        _ => true,
+    });
+    nodes.map(|node| Handle::new(file, node)).collect()
+}
+
+/// A name with what it means in each of the complete projects.
+struct Asked {
+    path: ProjectPath,
+    name: Handle,
+    line: String,
+    truth: Vec<Meaning>,
+}
+
+fn sources(context: &Context) -> Vec<ProjectPath> {
+    let (files, _) = parts(context.files().unwrap());
+    let files = files.into_iter();
+    let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
+    files.filter(|path| !context.is_ignored(path)).collect()
+}
+
+/// Names of a repository, as the complete compiler knows them. `pick` says which ones of a file.
+fn truth(
+    context: Context,
+    files: &[ProjectPath],
+    mut pick: impl FnMut(Vec<Handle>) -> Vec<Handle>,
+) -> Vec<Asked> {
+    let disk = Disk::new(&context);
+    let complete = Complete::load(&context, &disk);
+    let mut asked = Vec::new();
+    for path in files {
+        let checkers: Vec<_> = complete.checkers(path).collect();
+        let Some(checker) = checkers.first() else {
+            continue;
+        };
+        let file = checker.decide(&[()], |()| checker.file(path)).unwrap();
+        let file = file.into_iter().next().unwrap().unwrap();
+        let names = pick(names(&file));
+        let mut truth: Vec<_> = names.iter().map(|_| Vec::new()).collect();
+        for checker in checkers {
+            let found = checker.decide(&names, |name| meaning(checker, name));
+            for (truth, found) in truth.iter_mut().zip(found.unwrap()) {
+                truth.push(found.unwrap_or_default());
+            }
+        }
+        let source = context.read(path).unwrap();
+        for (name, truth) in names.into_iter().zip(truth) {
+            let node = file.tree.node(name.index());
+            let at = source.position(source.from_utf16(node.end() - 1));
+            let line = context.line(path, at).unwrap();
+            asked.push(Asked {
+                line: format!("{path}:{at} {} in {}", node.text(), line.trim()),
+                path: path.clone(),
+                name,
+                truth,
+            });
+        }
+    }
+    // The question ends only after its compiler.
+    drop(complete);
+    context.finish();
+    asked
+}
+
+/// What came out for one name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Outcome {
+    /// It is said to be certain, and the complete compiler says something else.
+    Wrong,
+    /// It is certain, but other files add something to it.
+    Part,
+    /// Nothing is found, although nothing seems to be missing.
+    Nothing,
+    /// Nothing is found, and a file or a package is missing.
+    Missing,
+    /// Nothing is found, and a name is missing that something declares for everyone.
+    Global,
+    /// The parts of a union differ, or only the small library has it.
+    Later,
+    /// It is not certain.
+    Doubted,
+    Right,
+    /// The complete compiler does not know it either.
+    Unknown,
+}
+
+fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
+    let is_found = !found.declarations.is_empty() && (!found.is_itself || behind.is_free);
+    let has_all = |truth: &Meaning| truth.declarations.is_superset(&found.declarations);
+    if truth.iter().all(|truth| truth.declarations.is_empty()) {
+        return Outcome::Unknown;
+    }
+    match behind.is_certain() {
+        false => Outcome::Doubted,
+        true if found.is_small || found.is_mixed => Outcome::Later,
+        true if is_found => {
+            let is_same = |truth: &Meaning| truth.declarations == found.declarations;
+            match truth.iter().any(is_same) {
+                true => Outcome::Right,
+                false if truth.iter().any(|one| !one.is_mixed && has_all(one)) => Outcome::Part,
+                false => Outcome::Wrong,
+            }
+        }
+        true if truth.iter().all(|truth| truth.is_itself) => Outcome::Right,
+        true => match behind.lacks.iter().find(|lack| lack.is_gap()) {
+            Some(Lack::Global(_)) => Outcome::Global,
+            Some(_) => Outcome::Missing,
+            None => Outcome::Nothing,
+        },
+    }
+}
+
+type Outcomes = BTreeMap<(Level, Outcome), Vec<String>>;
+
+/// Asks for each of these names with only the files that the walk wants. Four compilers work at it.
+fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked]) -> Outcomes {
+    let halves = [Level::Files, Level::Library].map(|level| [(level, 0), (level, 1)]);
+    std::thread::scope(|scope| {
+        let threads = halves.as_flattened().iter().map(|(level, first)| {
+            let asked = asked.iter().skip(*first).step_by(2);
+            let context = &context;
+            scope.spawn(move || {
+                partly(context(), *level, |partial| {
+                    let results = asked.map(|asked| {
+                        let (found, behind) = partial.ask(&asked.path, &asked.name);
+                        let outcome = outcome(&found, &behind, &asked.truth);
+                        let mut out = format!("{}\n    {found:?}\n", asked.line);
+                        for truth in &asked.truth {
+                            writeln!(out, "    {truth:?}").unwrap();
+                        }
+                        writeln!(out, "    {:?}", behind.lacks).unwrap();
+                        ((*level, outcome), out)
+                    });
+                    results.collect::<Vec<_>>()
+                })
+            })
+        });
+        let threads: Vec<_> = threads.collect();
+        let results = threads.into_iter().flat_map(|one| one.join().unwrap());
+        let mut all: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for (outcome, message) in results {
+            all.entry(outcome).or_default().push(message);
+        }
+        all
+    })
+}
+
+/// Files with names that only a whole project knows, and the walk does not see that something is missing:
+/// other files add them to a module or to everything, or they are members of a type that another one gets, as
+/// in `Emitter<Events>`.
+const ONLY_WHOLE: [&str; 4] = [
+    "shop/src/chains.ts",
+    "shop/src/merged.ts",
+    "shop/src/more-user.ts",
+    "shop/src/neighbour.ts",
+];
+
+/// All counts, and what is written about the names that are wanted.
+fn say(all: &Outcomes, is_wanted: impl Fn(Level, Outcome, &str) -> bool) -> (String, String) {
+    let (mut counts, mut wanted) = (String::new(), String::new());
+    for ((level, outcome), names) in all {
+        writeln!(counts, "{level:?} {outcome:?}: {}", names.len()).unwrap();
+        for name in names
+            .iter()
+            .filter(|name| is_wanted(*level, *outcome, name))
+        {
+            write!(wanted, "{level:?} {outcome:?} {name}").unwrap();
+        }
+    }
+    (counts, wanted)
+}
+
+fn check(text: &str) {
+    let (folder, _) = write(text);
+    let files = sources(&folder.context());
+    let asked = truth(folder.context(), &files, |names| names);
+    let all = outcomes(|| folder.context(), &asked);
+    let (counts, bad) = say(&all, |level, outcome, name| match (level, outcome) {
+        (_, Outcome::Wrong) => true,
+        // With only the small library much is missing.
+        (Level::Library, Outcome::Nothing | Outcome::Missing) => {
+            !ONLY_WHOLE.iter().any(|file| name.contains(file))
+        }
+        _ => false,
+    });
+    assert!(bad.is_empty(), "{counts}{bad}");
+    // It has to be of use, too.
+    let count = |outcome| all.get(&(Level::Library, outcome)).map_or(0, Vec::len);
+    let known = asked.len() - count(Outcome::Unknown);
+    assert!(count(Outcome::Right) * 5 > known * 4, "{counts}");
+}
+
+/// What the walk says about a place besides the files that it wants.
+#[test]
+fn behind_a_place() {
+    let app = "import type { Cart } from \"./cart\";\nimport { run } from \"kit\";\n\
+        declare const carts: Cart[];\n\
+        export const first = (cart: Cart) => cart.total;\n\
+        it(\"adds\", () => Promise.all(carts.map(async (cart) => cart.total)));\n\
+        run((cart) => cart.total);\n\
+        export const second = { total: 1 };\n\
+        run({ total: 1 });\n";
+    let folder = Folder::new(&[
+        ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
+        ("tsconfig.json", "{}"),
+        ("cart.ts", "export interface Cart { total: number; }\n"),
+        ("app.ts", app),
+    ]);
+    let path = ProjectPath::new("app.ts").unwrap();
+    let said = partly(folder.context(), Level::Library, |partial| {
+        let project = Project {
+            files: BTreeSet::from([path.clone()]),
+            ..Project::default()
+        };
+        partial.compiler.load(partial.level, vec![project]).unwrap();
+        let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+        let file = checker.decide(&[()], |()| checker.file(&path)).unwrap();
+        let file = file.into_iter().next().unwrap().unwrap();
+        let names = names(&file).into_iter();
+        let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
+        let said = names.map(|name| {
+            let (_, behind) = partial.ask(&path, &name);
+            let files = behind.files.len();
+            assert!(behind.is_certain(), "{behind:?}");
+            (
+                behind.is_hidden(),
+                behind.is_free,
+                behind.has_own_types,
+                files,
+            )
+        });
+        said.collect::<Vec<_>>()
+    });
+    let wanted = [
+        (false, false, true, 2),
+        // The list says what the function takes, so it does not matter that nobody knows `it`.
+        (false, false, true, 2),
+        (true, false, false, 1),
+        (false, true, false, 1),
+        (true, false, false, 1),
+    ];
+    assert_eq!(said, wanted);
+}
+
+/// The traps for the choices of the compiler.
+#[test]
+fn choices() {
+    check(include_str!("../../traps/chosen.txt"));
+    check(include_str!("../../traps/walk.txt"));
+}
+
+/// The traps for references.
+#[test]
+fn references() {
+    check(include_str!("../../traps/references.txt"));
+}
+
+#[test]
+fn references_in_a_repository() {
+    check(include_str!("../../traps/repository.txt"));
+}
+
+/// Random names of a real repository, see `random.rs`.
+#[test]
+#[ignore = "needs a repository in OMA_COMPARE"]
+fn random_names() {
+    let mut sample = Sample::read();
+    let (root, count) = (sample.root.clone(), sample.count);
+    let folder = Folder::new(&[]);
+    let context = || folder.context_in(root.clone());
+    let files = sources(&context());
+    let picked = (0..count).map(|_| files[sample.below(files.len())].clone());
+    let picked: Vec<_> = picked.collect();
+    let asked = truth(context(), &picked, |mut names| match names.len() {
+        0 => names,
+        count => vec![names.swap_remove(sample.below(count))],
+    });
+    let all = outcomes(context, &asked);
+    let (counts, more) = say(&all, |_, outcome, _| outcome != Outcome::Right);
+    println!("{counts}{more}");
+    let is_wrong = all.keys().any(|(_, outcome)| *outcome == Outcome::Wrong);
+    assert!(!is_wrong, "{counts}");
+}

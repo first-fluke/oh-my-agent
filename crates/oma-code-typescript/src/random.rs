@@ -1,5 +1,5 @@
 //! Answers about random declarations of a real repository, compared with the complete compiler. By hand, see
-//! `.github/workflows/code-tool-compare.yml`.
+//! `.github/workflows/code-tool-compare.yml`, which also asks for random names, see `walk/tests.rs`.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -12,26 +12,44 @@ use crate::disk::Disk;
 use crate::parts;
 use crate::traps::{ask, is_named};
 
-/// `OMA_COMPARE` is the folder of the repository.
+/// A random part of a real repository.
+pub struct Sample {
+    pub root: Root,
+    pub count: usize,
+    state: u64,
+}
+
+impl Sample {
+    /// `OMA_COMPARE` is the folder of the repository.
+    pub fn read() -> Self {
+        let variable = |name: &str| std::env::var(name).ok();
+        let number = |name: &str, usual: u64| {
+            let text = variable(name);
+            text.map_or(usual, |text| text.parse().expect("a number"))
+        };
+        let root = variable("OMA_COMPARE").expect("the folder of a repository");
+        Self {
+            root: Root::open(Path::new(&root)).unwrap(),
+            count: usize::try_from(number("OMA_COMPARE_COUNT", 100)).unwrap(),
+            state: number("OMA_COMPARE_SEED", 1),
+        }
+    }
+
+    /// The next random number, smaller than `limit`.
+    pub fn below(&mut self, limit: usize) -> usize {
+        self.state = self
+            .state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.state >> 33).unwrap() % limit
+    }
+}
+
 #[test]
 #[ignore = "needs a repository in OMA_COMPARE"]
 fn references_to_random_declarations() {
-    let variable = |name: &str| std::env::var(name).ok();
-    let number = |name: &str, usual: u64| {
-        let text = variable(name);
-        text.map_or(usual, |text| text.parse().expect("a number"))
-    };
-    let root = variable("OMA_COMPARE").expect("the folder of a repository");
-    let root = Root::open(Path::new(&root)).unwrap();
-    let mut state = number("OMA_COMPARE_SEED", 1);
-    let count = usize::try_from(number("OMA_COMPARE_COUNT", 100)).unwrap();
-    let mut random = |limit: usize| {
-        state = state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        usize::try_from(state >> 33).unwrap() % limit
-    };
-
+    let mut sample = Sample::read();
+    let (root, count) = (sample.root.clone(), sample.count);
     let project = Project::new(&[]);
     let context = project.context_in(root.clone());
     let (files, _) = parts(context.files().unwrap());
@@ -40,12 +58,12 @@ fn references_to_random_declarations() {
     let files: Vec<_> = files.collect();
     let mut asked = Vec::new();
     while asked.len() < count {
-        let found = oma_code_syntax::outline(&context, files[random(files.len())]);
+        let found = oma_code_syntax::outline(&context, files[sample.below(files.len())]);
         let mut symbols = found.map_or(Vec::new(), |found| parts(found).0);
         if symbols.is_empty() {
             continue;
         }
-        let symbol = symbols.swap_remove(random(symbols.len()));
+        let symbol = symbols.swap_remove(sample.below(symbols.len()));
         let context = project.context_in(root.clone());
         let answer = ask(&context, &symbol);
         context.finish();

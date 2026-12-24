@@ -16,7 +16,7 @@ use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
     Word,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::api::Failure;
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
@@ -382,7 +382,7 @@ impl<'q> Search<'q> {
             let mut packages = Vec::new();
             match level {
                 Level::Files => others.extend(names.through.files().iter().cloned()),
-                Level::Imports => {}
+                Level::Library | Level::Imports => {}
                 Level::Everything => {
                     let ambient = graph.ambient().iter();
                     let ambient = ambient.filter(|file| self.has(configs, &config, file));
@@ -398,6 +398,7 @@ impl<'q> Search<'q> {
                 config,
                 files,
                 others,
+                outside: BTreeSet::new(),
                 packages,
             });
         }
@@ -412,29 +413,11 @@ impl<'q> Search<'q> {
 
     /// The options that count more than those that the compiler reads in the config.
     fn options(&self, around: Around<'q>, config: Option<&str>) -> Map<String, Value> {
-        let mut options = Map::new();
         // Where the packages of the repository are. Also the first step needs it: an import leads to a file
         // that is loaded because it has the name.
         let paths = || around.own.paths(&around.graph.own_paths());
-        let mut paths = self.known.paths.get_or_init(paths).clone();
-        if let Some(config) = config {
-            let config = around.configs.read(config);
-            if config.is_pieced() {
-                options.extend(config.options().clone());
-            }
-            paths.extend(config.paths().clone());
-        } else {
-            let usual = [
-                ("jsx", "preserve"),
-                ("module", "esnext"),
-                ("moduleResolution", "bundler"),
-            ];
-            options.extend(usual.map(|(name, value)| (name.to_owned(), value.into())));
-        }
-        if !paths.is_empty() {
-            options.insert("paths".to_owned(), json!(paths));
-        }
-        options
+        let paths = self.known.paths.get_or_init(paths).clone();
+        around.configs.told(config, paths)
     }
 
     /// Finds `new Cart()` and `super()`, also those of classes that take over the constructor.

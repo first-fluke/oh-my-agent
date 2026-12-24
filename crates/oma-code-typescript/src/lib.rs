@@ -29,6 +29,9 @@ mod testing;
 #[cfg(test)]
 mod traps;
 mod tree;
+// Public until the answers go by them.
+pub mod walk;
+pub mod ways;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,

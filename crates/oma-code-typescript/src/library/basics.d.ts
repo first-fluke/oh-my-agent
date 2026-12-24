@@ -2,12 +2,6 @@
 // files gets this in place of the real library, which takes much longer to read. Whatever is declared here
 // has as many forms as there, and its guards (`value is S`): a test compares both.
 
-interface Window {}
-interface Document {}
-declare var window: Window & typeof globalThis;
-declare var self: Window & typeof globalThis;
-declare var document: Document;
-
 interface Array<T> {
   readonly length: number;
   [n: number]: T;

@@ -10,6 +10,9 @@ use oma_code_core::{Language, Word};
 /// What a module exports without a name.
 pub const DEFAULT: &str = "default";
 
+/// All that a module exports, as in `import * as cart from "./cart"`.
+pub const ALL: &str = "*";
+
 /// A name on its way from one place to another.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passed {
@@ -35,6 +38,10 @@ pub struct Statements {
     pub objects: Vec<String>,
     /// It hands something on with `exports`, so all of that is one object, too.
     pub is_common: bool,
+    /// It exports something without a name.
+    pub has_default: bool,
+    /// With `export = cart` the properties of `cart` are names of the module.
+    pub is_object: bool,
     /// Where these statements stand.
     ranges: Vec<Range<usize>>,
 }
@@ -63,7 +70,7 @@ impl Statements {
 
     fn import(&mut self, text: &str, at: usize) {
         let mut read = Reader::behind(text, at, "import");
-        let (mut names, mut object) = (Vec::new(), None);
+        let mut names = Vec::new();
         let from = loop {
             if let Some(path) = read.from() {
                 break path;
@@ -77,7 +84,7 @@ impl Statements {
                     // `* as all`
                     read.token();
                     if let Token::Word(name) = read.token() {
-                        object = Some(name);
+                        names.push((ALL, name));
                     }
                 }
                 Token::Sign('=') => {
@@ -104,7 +111,8 @@ impl Statements {
             .iter()
             .map(|(there, here)| passed(there, here, Some(from)));
         self.imports.extend(all);
-        if object.is_some_and(|name| goes_on(text, name)) {
+        let mut objects = names.iter().filter(|(there, _)| *there == ALL);
+        if objects.any(|(_, name)| goes_on(text, name)) {
             self.objects.push(from.to_owned());
         }
         self.ranges.push(at..read.at);
@@ -171,14 +179,22 @@ impl Statements {
                 self.exports.extend(names);
             }
             Token::Sign('*') => {
-                let mut ahead = read.clone();
+                let (mut ahead, mut name) = (read.clone(), None);
                 if ahead.token() == Token::Word("as") {
-                    ahead.token();
+                    if let Token::Word(word) | Token::Text(word) = ahead.token() {
+                        name = Some(word);
+                    }
                     read = ahead;
                 }
-                self.stars.extend(read.from().map(str::to_owned));
+                if let Some(from) = read.from() {
+                    let name = name.map(|name| passed(ALL, name, Some(from)));
+                    self.exports.extend(name);
+                    self.stars.push(from.to_owned());
+                }
             }
             Token::Sign('=') | Token::Word(DEFAULT) => {
+                self.has_default = true;
+                self.is_object |= token == Token::Sign('=');
                 let words = ["async", "abstract", "function", "class", "interface"];
                 while let Token::Word(word) = read.peek()
                     && words.contains(&word)
@@ -209,6 +225,10 @@ impl Statements {
         }
         if token != Token::Sign('=') {
             return;
+        }
+        if here == DEFAULT {
+            self.has_default = true;
+            self.is_object = true;
         }
         if here == DEFAULT && read.peek() == Token::Sign('{') {
             read.token();
@@ -488,7 +508,8 @@ mod tests {
             ("import { type } from 'x'", vec!["type>type<x"]),
             ("import { default as a } from 'x'", vec!["default>a<x"]),
             ("import { 'any text' as a } from 'x'", vec!["any text>a<x"]),
-            ("import a, * as b from 'x'", vec!["default>a<x"]),
+            ("import a, * as b from 'x'", vec!["default>a<x", "*>b<x"]),
+            ("import type * as a from 'x'", vec!["*>a<x"]),
             (
                 "import a from 'x' with { type: 'json' }",
                 vec!["default>a<x"],
@@ -510,6 +531,8 @@ mod tests {
             ("export { default } from 'x'", vec!["default>default<x"]),
             ("export { a as default }", vec!["a>default"]),
             ("export { a as 'any text' }", vec!["a>any text"]),
+            ("export * as a from 'x'", vec!["*>a<x"]),
+            ("export * from 'x'", vec![]),
             ("export default a", vec!["a>default"]),
             ("export default async function* a() {}", vec!["a>default"]),
             ("export default abstract class A<T> {}", vec!["A>default"]),
@@ -528,6 +551,23 @@ mod tests {
         ] {
             let exports = exports(text);
             assert_eq!(exports, names, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_is_exported_without_a_name() {
+        for (text, has_default, is_object) in [
+            ("export default 1", true, false),
+            ("export default a", true, false),
+            ("export = a", true, true),
+            ("module.exports = { a }", true, true),
+            ("module.exports = () => 1", true, true),
+            ("exports.a = b", false, false),
+            ("export { a as b }", false, false),
+        ] {
+            let statements = Statements::read(text);
+            let found = (statements.has_default, statements.is_object);
+            assert_eq!(found, (has_default, is_object), "{text}");
         }
     }
 

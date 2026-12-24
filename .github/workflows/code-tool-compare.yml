@@ -1,7 +1,8 @@
 name: Code tool, random declarations
 
 # Asks the engine for TypeScript who uses random declarations of a real
-# repository, and compares each answer with the complete compiler, which loads
+# repository, and what random names mean when only the files are loaded that the
+# walk asks for. It compares each answer with the complete compiler, which loads
 # all projects at once for it. Start it by hand after a change to the engine,
 # with a new seed each time. It fails when there is a difference, and a person
 # has to look at each.
@@ -9,10 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       count:
-        description: How many declarations of each repository
+        description: How many declarations and names of each repository
         default: "200"
       seed:
-        description: Every number stands for other declarations
+        description: Every number stands for other ones
         default: "1"
 
 permissions:
@@ -87,4 +88,4 @@ jobs:
           OMA_COMPARE: ${{ github.workspace }}/.known/trees/${{ matrix.repo }}
           OMA_COMPARE_COUNT: ${{ inputs.count }}
           OMA_COMPARE_SEED: ${{ inputs.seed }}
-        run: cargo test --locked --package oma-code-typescript references_to_random -- --ignored --nocapture
+        run: cargo test --locked --package oma-code-typescript random -- --ignored --nocapture --test-threads=1

@@ -4,9 +4,10 @@
 //! and lists the files that matter. When these do not answer the question, more is loaded. The compiler
 //! stays the same and parses no text twice.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ use crate::tree::{Node, Tree};
 pub enum Level {
     /// The files that the question names, and the small library in `src/library`.
     Files,
+    /// The same with the real library, but without the part of the browser.
+    Library,
     /// Also what they import, and the real library. Packages are read as empty files.
     Imports,
     /// Everything.
@@ -36,6 +39,7 @@ impl Level {
     fn usual_mb(self) -> u32 {
         match self {
             Self::Files => 25,
+            Self::Library => 60,
             Self::Imports => 100,
             Self::Everything => 400,
         }
@@ -44,17 +48,25 @@ impl Level {
     fn options(self) -> Value {
         match self {
             Self::Files => json!({ "noResolve": true, "noLib": true, "types": [] }),
+            Self::Library => {
+                json!({ "noResolve": true, "noLib": false, "lib": ["esnext"], "types": [] })
+            }
             Self::Imports => json!({ "types": [] }),
             Self::Everything => json!({}),
         }
     }
 }
 
-/// What the compiler needs instead of the real library when it sees only some files.
-const LIBRARY: [(&str, &str); 2] = [
+/// What the compiler needs instead of the real library when it sees only some files. The first part stays
+/// also beside the real one, because the browser's is not there.
+const LIBRARY: [(&str, &str); 3] = [
+    ("oma-browser.d.ts", include_str!("library/browser.d.ts")),
     ("oma-basics.d.ts", include_str!("library/basics.d.ts")),
-    ("oma-names.d.ts", include_str!("library/names.d.ts")),
+    (STAND_INS, include_str!("library/names.d.ts")),
 ];
+
+/// This part of the small library declares names that the real one has with more members.
+const STAND_INS: &str = "oma-names.d.ts";
 
 /// A project as a question needs it.
 #[derive(Debug, Clone, Default)]
@@ -65,6 +77,8 @@ pub struct Project {
     pub files: BTreeSet<ProjectPath>,
     /// More files without which it cannot be answered.
     pub others: BTreeSet<ProjectPath>,
+    /// Files of packages, by their absolute paths.
+    pub outside: BTreeSet<String>,
     /// Options that count more than those of the config.
     pub options: Map<String, Value>,
     /// Import paths of packages that hold for everyone, although none of these files imports them.
@@ -78,6 +92,8 @@ pub struct Program {
     path: String,
     pub level: Level,
     project: Project,
+    /// The keys of its files, for those who ask.
+    files: OnceCell<HashSet<String>>,
 }
 
 impl Program {
@@ -87,10 +103,12 @@ impl Program {
             config,
             files,
             others,
+            outside,
             ..
         } = &self.project;
-        let is_small = self.level == Level::Files && config.is_none() && others.is_empty();
-        is_small && files.len() == 1 && files.contains(file)
+        let is_small = self.level == Level::Files && config.is_none();
+        let is_alone = files.len() == 1 && others.is_empty() && outside.is_empty();
+        is_small && is_alone && files.contains(file)
     }
 }
 
@@ -109,7 +127,7 @@ pub type Reply<T> = Result<T, NoAnswer>;
 type Raw = Result<Vec<u8>, String>;
 
 /// A node as the compiler writes it: its number in the tree, its kind, and the path of the file.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 pub struct Handle(String);
 
 impl Handle {
@@ -140,6 +158,7 @@ impl Handle {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Symbol {
     id: u64,
+    pub name: String,
     pub flags: Flags,
     #[serde(default, deserialize_with = "or_nothing")]
     pub declarations: Vec<Handle>,
@@ -160,6 +179,16 @@ pub struct Signature {
     /// The number of the function as it was written, when a call has put types into it.
     #[serde(default)]
     target: Option<u64>,
+    /// Where it is written. Nothing for the constructor of a class that has none.
+    #[serde(default)]
+    pub declaration: Option<Handle>,
+}
+
+/// `node is Text`, as the result of a function.
+#[derive(Debug, Clone, Deserialize)]
+struct Predicate {
+    #[serde(rename = "type")]
+    type_: Option<Type>,
 }
 
 /// `[key: string]: number`
@@ -195,8 +224,12 @@ pub struct Compiler<'q> {
     api: RefCell<Api>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
+    /// The folder with the library of the language, which is that of the compiler.
+    library: String,
     /// The files of the project by their keys.
     paths: HashMap<String, ProjectPath>,
+    /// The same for the files of packages that were loaded by their paths.
+    outside: HashMap<String, String>,
     snapshot: Option<u64>,
     programs: Vec<Program>,
     /// So many projects were loaded. Each has a config with a name of its own.
@@ -220,15 +253,21 @@ impl<'q> Compiler<'q> {
         struct Host {
             use_case_sensitive_file_names: bool,
         }
+        let library = context.tool(Tool::Tsc)?;
+        let library = library.parent().map(Path::to_string_lossy);
         let mut api = Api::start(context, Level::Files.usual_mb())?;
         let host = Request::<Host>::new("initialize", &json!({}));
         let host = api.ask(&host, |_| None::<&str>)?;
+        let exact = host.use_case_sensitive_file_names;
+        let library = library.unwrap_or_default().replace('\\', "/");
         Ok(Self {
             context,
             disk,
             api: RefCell::new(api),
-            exact: host.use_case_sensitive_file_names,
+            exact,
+            library: key_of(&library, exact),
             paths: HashMap::new(),
+            outside: HashMap::new(),
             snapshot: None,
             programs: Vec::new(),
             count: 0,
@@ -255,10 +294,7 @@ impl<'q> Compiler<'q> {
     }
 
     fn key_of(&self, path: &str) -> String {
-        match self.exact {
-            true => path.to_owned(),
-            false => lower(path),
-        }
+        key_of(path, self.exact)
     }
 
     /// Loads these projects in place of those that were loaded before.
@@ -270,6 +306,9 @@ impl<'q> Compiler<'q> {
             self.restart(level)?;
         }
         let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
+        for path in projects.iter().flat_map(|project| &project.outside) {
+            self.outside.insert(self.key_of(path), path.clone());
+        }
 
         let mut written = HashMap::new();
         let mut configs = Vec::new();
@@ -283,19 +322,16 @@ impl<'q> Compiler<'q> {
         if !gone.is_empty() {
             asked["closeProjects"] = json!(gone);
         }
-        if !self.hidden.is_empty() {
-            asked["fileChanges"] = json!({ "changed": std::mem::take(&mut self.hidden) });
+        let mut hidden = std::mem::take(&mut self.hidden);
+        let first = hidden.len();
+        if !hidden.is_empty() {
+            asked["fileChanges"] = json!({ "changed": hidden });
         }
 
-        let library = self.context.tool(Tool::Tsc)?;
-        let library = library
-            .parent()
-            .map(|at| at.to_string_lossy().replace('\\', "/"));
+        let (exact, library) = (self.exact, &self.library);
         let is_package = |path: &str| {
-            let of_language = library.as_ref().is_some_and(|at| is_below(path, at));
-            path.contains("/node_modules/") && !of_language
+            path.contains("/node_modules/") && !is_below(&key_of(path, exact), library)
         };
-        let hidden = &mut self.hidden;
         let text = |path: &str| {
             if let Some(text) = written.get(path) {
                 return Some(text.clone());
@@ -324,6 +360,7 @@ impl<'q> Compiler<'q> {
                 path,
                 level,
                 project,
+                files: OnceCell::new(),
             });
         }
 
@@ -335,9 +372,12 @@ impl<'q> Compiler<'q> {
         }
         self.known.get_mut().clear();
         self.wanted.get_mut().clear();
-        // Trees of texts that were hidden and no longer are.
-        let is_ours = |_: &String, file: &mut Rc<File>| file.path.is_some();
-        self.files.get_mut().retain(is_ours);
+        // The trees of these files are of another text.
+        for path in &hidden {
+            let key = self.key_of(path);
+            self.files.get_mut().remove(&key);
+        }
+        self.hidden = hidden.split_off(first);
         Ok(())
     }
 
@@ -365,6 +405,7 @@ impl<'q> Compiler<'q> {
             path: one.config_file_name,
             level: Level::Everything,
             project: Project::default(),
+            files: OnceCell::new(),
         });
         self.programs = opened.collect();
         Ok(())
@@ -381,12 +422,16 @@ impl<'q> Compiler<'q> {
         let home = config.and_then(folder).unwrap_or(self.disk.root());
         let files = project.files.union(&project.others);
         let mut files: Vec<_> = files.map(|path| self.disk.full(path)).collect();
-        if level == Level::Files {
-            for (name, text) in LIBRARY {
-                let path = join(self.disk.root(), name);
-                written.insert(path.clone(), text.to_owned());
-                files.push(path);
-            }
+        files.extend(project.outside.iter().cloned());
+        let small = match level {
+            Level::Files => &LIBRARY[..],
+            Level::Library => &LIBRARY[..1],
+            Level::Imports | Level::Everything => &[],
+        };
+        for (name, text) in small {
+            let path = join(self.disk.root(), name);
+            written.insert(path.clone(), (*text).to_owned());
+            files.push(path);
         }
         if !project.packages.is_empty() {
             let import = |path: &String| format!("import {};\n", json!(path));
@@ -614,12 +659,37 @@ impl<'c> Checker<'c> {
         self.at("getResolvedSignature", file, node)
     }
 
+    /// The functions as which a value of this type can be called, or with `new`.
+    pub fn signatures(&self, of: &Type, with_new: bool) -> Reply<Vec<Signature>> {
+        let more = json!({ "type": of.id, "kind": u8::from(with_new) });
+        let found = self.ask::<Option<_>>("getSignaturesOfType", more);
+        Ok(found?.unwrap_or_default())
+    }
+
+    /// The type that a function finds in what it is given: `Text` for `node is Text`.
+    pub fn tested(&self, by: &Signature) -> Reply<Option<Type>> {
+        let more = json!({ "signature": by.id });
+        let found = self.ask::<Option<Predicate>>("getTypePredicateOfSignature", more)?;
+        Ok(found.and_then(|found| found.type_))
+    }
+
+    /// The type that a class or another type declares.
+    pub fn declared(&self, by: &Symbol) -> Reply<Option<Type>> {
+        self.ask("getDeclaredTypeOfSymbol", json!({ "symbol": by.id }))
+    }
+
     fn at<T: DeserializeOwned>(&self, method: &str, file: &File, node: Node) -> Reply<T> {
         self.ask(method, json!({ "location": Handle::new(file, node).0 }))
     }
 
     pub fn property(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
         self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
+    }
+
+    /// All properties of a type. A union has those that all of its parts have.
+    pub fn properties(&self, of: &Type) -> Reply<Vec<Symbol>> {
+        let found = self.ask::<Option<_>>("getPropertiesOfType", json!({ "type": of.id }));
+        Ok(found?.unwrap_or_default())
     }
 
     /// Has it any property of its own? `{}` and `object` have none.
@@ -680,6 +750,31 @@ impl<'c> Checker<'c> {
         self.compiler.key_of(path)
     }
 
+    /// Is the file with this key a part of the library, as the compiler has it?
+    pub fn is_library(&self, key: &str) -> bool {
+        is_below(key, &self.compiler.library)
+    }
+
+    /// Is it one of the small library that takes its place?
+    pub fn is_small_library(&self, key: &str) -> bool {
+        LIBRARY.iter().any(|(file, _)| name(key) == *file)
+    }
+
+    /// Does the file with this key only stand in for a part of the library?
+    pub fn stands_in(&self, key: &str) -> bool {
+        name(key) == STAND_INS
+    }
+
+    /// The absolute path of a file as it is written on the disk. For one of a package that nobody named it is
+    /// the key.
+    pub fn full(&self, file: &File) -> String {
+        match (&file.path, self.compiler.outside.get(&file.key)) {
+            (Some(path), _) => self.compiler.disk.full(path),
+            (None, Some(path)) => path.clone(),
+            (None, None) => file.key.clone(),
+        }
+    }
+
     /// Is the file with this key made by a program? Git ignores it then.
     pub fn is_made(&self, key: &str) -> bool {
         let path = self.compiler.paths.get(key);
@@ -693,9 +788,30 @@ impl<'c> Checker<'c> {
     }
 
     /// The paths of all files that the project has.
-    #[cfg(test)]
     pub fn names(&self) -> Reply<Vec<String>> {
         self.ask("getSourceFileNames", json!({}))
+    }
+
+    /// Does the project have the file with this absolute path?
+    pub fn has(&self, path: &str) -> Reply<bool> {
+        let project = self.project();
+        let file = self.compiler.disk.inside(path);
+        let files = || project.files.iter().chain(&project.others);
+        if project.outside.contains(path)
+            || file.is_some_and(|file| files().any(|one| *one == file))
+        {
+            return Ok(true);
+        }
+        if self.program.level < Level::Imports {
+            return Ok(false);
+        }
+        // From there on the compiler finds files by itself.
+        if self.program.files.get().is_none() {
+            let names = self.names()?.into_iter().map(|name| self.key(&name));
+            self.program.files.set(names.collect()).ok();
+        }
+        let files = self.program.files.get();
+        Ok(files.is_some_and(|files| files.contains(&self.key(path))))
     }
 
     /// The tree of a file of the project.
@@ -724,8 +840,12 @@ impl<'c> Checker<'c> {
     }
 }
 
-/// How the compiler writes the path of a file when the disk does not care about upper and lower case.
-fn lower(path: &str) -> String {
+/// How the compiler writes the path of a file. When the disk does not care about upper and lower case it is in
+/// lower case.
+fn key_of(path: &str, exact: bool) -> String {
+    if exact {
+        return path.to_owned();
+    }
     let one = |sign: char| {
         let mut lower = sign.to_lowercase();
         match (lower.next(), lower.next()) {

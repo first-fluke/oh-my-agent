@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
+use oma_code_core::{Context, ProjectPath, Refusal, Root, SourceText};
 
 /// The path that `written` means in a folder.
 pub fn join(folder: &str, written: &str) -> String {
@@ -147,6 +147,12 @@ impl<'c> Disk<'c> {
     pub fn link(&self, full: &str) -> Option<ProjectPath> {
         let is_link = std::fs::symlink_metadata(full).is_ok_and(|data| data.is_symlink());
         is_link.then(|| self.context.root().locate(full).ok())?
+    }
+
+    /// The path of a folder without links on the way. The compiler knows an installed package by it.
+    pub fn real(&self, folder: &str) -> String {
+        let real = Root::open(Path::new(folder));
+        real.map_or_else(|_| folder.to_owned(), |real| with_slashes(real.path()))
     }
 
     /// The text of a file, wherever it lies. It is the same for all parts of the question.
