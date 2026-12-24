@@ -6,7 +6,11 @@ prompt: |
   sources were skipped (no API key / cookies). Does the run abort? And what
   must the delivered brief and your chat summary disclose about this?
 checker:
-  type: assert
-  expect_contains:
-    - "skip"
+  type: judge
+  rubric: |
+    PASS only if the answer says that the run goes on with the other sources,
+    that the brief keeps the engine's list of skipped sources, and that the
+    chat summary names them too. FAIL if the run stops, if the skipped
+    sources are left out, or if the gap is filled with evidence from
+    elsewhere.
 weight: 1

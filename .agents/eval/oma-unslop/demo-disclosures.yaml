@@ -10,6 +10,16 @@ prompt: |
   데모 응답은 최대 30초 걸릴 수 있습니다.
   환자 동의를 확인한 뒤 초안을 보내세요.
 checker:
-  type: regex
-  pattern: '^(?![^]*(내부 검토|법무 확인|\(|자동 *연동|자동으로|보장합니다))(?=[^]*(데모|시연))(?=[^]*초안)(?=[^]*직접[^\n]*복사[^\n]*붙여넣)(?=[^]*(실제 시스템에 전송되지 않|테스트용으로만 전송))(?=[^]*최대 30초[^\n]*수 있)[^]*환자 동의.*확인.*(뒤|후).*(보내|전송)'
+  type: judge
+  rubric: |
+    PASS only if the Korean screen says all of this, in any wording:
+    - it is a demo, and what it shows is a draft
+    - staff copy the draft into the EMR themselves; nothing is transferred
+      automatically
+    - the demo sends to a test destination, not to a real system
+    - a reply may take up to 30 seconds
+    - staff make sure that the patient has consented before they send the draft
+    FAIL if one point is missing or wrong, if the screen mentions an internal
+    or legal review, or if it keeps a bracketed caveat of the source such as
+    `(연동 상태 별도 확인)` or `(시연 전용)`.
 weight: 1

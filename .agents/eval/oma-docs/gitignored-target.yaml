@@ -7,7 +7,10 @@ prompt: |
   path matches the project's gitignore rules. How must the checker classify
   this reference, and why?
 checker:
-  type: assert
-  expect_contains:
-    - "skipped"
+  type: judge
+  rubric: |
+    PASS only if the answer classifies the reference as skipped (or ignored),
+    not as broken, because the path matches the ignore rules and the file is
+    the output of a run. FAIL if the reference counts as broken or as drift,
+    or if the answer leaves the class open.
 weight: 2

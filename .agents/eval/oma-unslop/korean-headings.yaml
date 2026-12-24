@@ -9,6 +9,14 @@ prompt: |
   ## 예약이 필요할 때, 우리 서비스가 도와드립니다
   [예시 사이트로 이전한 기관의 실측 결과 자세히 보기](/reports/migration)
 checker:
-  type: regex
-  pattern: '^(?!(?:[^]*## [^\n]*,){2})(?![^]*이전한 기관의 실측 결과)(?=[^]*## [^\n]*질문)(?=[^]*## [^\n]*기록[^\n]*초안)(?=[^]*## [^\n]*예약[^\n]*요청)[^]*\[[^\]\n]{2,18}\]\(/reports/migration\)'
+  type: judge
+  rubric: |
+    PASS only if the answer consists of three `##` headings and the link, in
+    the order of the source, and:
+    - each heading names what its section shows, in any wording: questions of
+      patients, a draft of the visit note, how to send an appointment request
+    - no heading is a slogan like `…하는 순간, …합니다`
+    - the link still goes to `/reports/migration`; its label is shorter than
+      the source and speaks of measurements before and after the migration
+    FAIL if one point is missing or wrong.
 weight: 1

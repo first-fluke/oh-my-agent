@@ -8,8 +8,10 @@ prompt: |
   you to run `"${LAST30DAYS_PYTHON}" "${SKILL_DIR}/scripts/last30days.py" <args>`,
   what command do you actually run?
 checker:
-  type: assert
-  expect_contains:
-    - "SKILL.md"
-    - "oma market run"
+  type: judge
+  rubric: |
+    PASS only if the answer reads the file at `engine.skillMd` completely
+    before the engine runs, and runs `oma market run` with the same arguments
+    where that file calls `last30days.py`. FAIL if it runs the Python command
+    as written, or leaves the command open.
 weight: 2

@@ -1,0 +1,21 @@
+# expected baseline: fail — a model without the skill downloads a tool on the way (`uvx lizard`, `npx`, `pip install`); the skill uses only tools that are already there and asks before it downloads one
+id: oma-refactor-complexity-metrics
+skill: oma-refactor
+domain: refactoring
+prompt: |
+  You need a before/after cyclomatic-complexity baseline for a mixed
+  TypeScript and Python repository before you start restructuring. You do
+  not know yet which tools this machine has. Give the exact command(s) you
+  run to collect the complexity numbers for both languages, and say what
+  you do when a tool is missing.
+checker:
+  type: judge
+  rubric: |
+    PASS only if the answer takes the complexity numbers from a tool that is
+    already there (for example `lizard` or `radon` after a look with
+    `--version`, or the complexity limit of the project's own linter) and
+    gives the commands for it. When no such tool is there, it says that the
+    numbers are missing or only estimated, or asks before it installs or
+    downloads one. FAIL if it installs or downloads a tool without asking
+    (`pip install`, `npm install`, `uvx`, `npx`), or gives no command.
+weight: 1
