@@ -4333,14 +4333,230 @@ def _project(folder):
     return above
 
 
+# What `explain` prints, so that a reader loads only what a result names.
+# Per topic: the options that move it, and the text.
+EXPLANATIONS = {
+    "general-fixture": (
+        ("general_fixture_min_unused_tests", "general_fixture_min_unused_share"),
+        """A setup builds something that tests in its scope never use: a variable assigned in
+beforeEach/beforeAll or Dart setUp/setUpAll, a field set in setUp/setup_method/setup_class,
+a part of a dict or tuple a pytest fixture returns, a key of the object (Dart: a named field
+of the record) a test-file factory returns, or a value-building pytest fixture that a test
+requests and never touches. Reported when at least `general_fixture_min_unused_tests` tests
+and `general_fixture_min_unused_share` of the tests in scope leave it unused (1.0: no test
+uses it).
+Evidence: field, line, `unused_by` tests, `resolution`.
+Not seen: pytest injects fixtures by parameter name, which no code provider models, so their
+use is read from the test's parameters and body. Vitest setup fields are confirmed with the
+provider's references (`resolution: "lsp"`); factories and pytest setups are read from source.
+Dart: covers variables that setUp/setUpAll assign and that are declared outside it, and named
+record fields (`final (:a, b: _) = make()` leaves `b` unused); positional records, maps and
+classes that a factory returns are not followed. Serena has no symbol for a variable local to
+a Dart function, like a `late` one in `main()`, so its use is read from source
+(`resolution: "source"`, string interpolation included); `oma-code` confirms it.
+Fix: move the unused part to the tests that need it, or request a pytest fixture that is only
+there for its side effect with @pytest.mark.usefixtures.""",
+    ),
+    "eager-test": (
+        ("eager_max_checked_calls", "eager_count_unasserted_calls"),
+        """One test checks more than `eager_max_checked_calls` distinct production callables with
+assertions. `eager_count_unasserted_calls` counts every production call, asserted or not.
+Evidence: the callables with declaration and lines.
+Counted: a call in an assertion (`expect(...)`, `assert`, a `pytest.raises` body, an
+`assert*`/`expect*` helper) or one that produces a variable an assertion reads; a call used
+only as another production call's argument or receiver is input. Helpers declared in the test
+file are followed.
+Not seen: `foo<T>(x)` calls, calls in template-literal substitutions; pytest methods on a
+fixture value resolve only when the fixture is in the same file and returns a constructor call.
+Dart: a call needs parentheses, so getter and field reads, operators, calls in string
+interpolation and in cascades (`..add(x)`) are not seen, and constructors are arrangement.
+In `expect(actual, matcher)` only calls in `actual` count. Calls inside when, verify,
+verifyNever, verifyInOrder and untilCalled (mocktail, mockito) and classes declared in the
+test file are not production code.
+Fix: split the test where that makes it clearer.""",
+    ),
+    "lazy-test": (
+        ("lazy_min_tests",),
+        """At least `lazy_min_tests` tests in one suite or class check the same call to one
+production callable after the same arrange/act code, and differ only in what they assert.
+Evidence: the callable and the tests.
+Counted like eager-test (see it). Code is compared as written: the same call with different
+arguments is a different fixture and is not reported.
+Fix: merge them into one test with all assertions.""",
+    ),
+    "dependent-test": (
+        (),
+        """A test reads state declared outside the tests (a module or suite variable, imported
+production state) that another test writes, with no per-test reset; a pytest test calls
+another test; or a pytest test carries an order marker (order, run, dependency(depends=...)).
+Evidence: the state and its declaration, writers, readers.
+Writes: assignments, `x.prop = ...`, `x[k] = ...`, `delete` and the usual mutating methods
+(push, set, add, append, update, ...). A reset is a beforeEach/afterEach hook, an autouse or
+requested fixture, or an xunit setup/teardown that touches the state.
+Not seen: mutation through other methods, helpers, environment variables, files and mocks;
+pytest class attributes.
+Dart: writes also are compound assignments, `++`/`--`, addAll, remove, clear, sort and
+putIfAbsent, also in a cascade; a reset is a setUp/tearDown that touches the state or an
+addTearDown(...) in the test that names it. Static members reached through a class name,
+singletons, files, platform channels and mock state are not seen.
+Fix: give each test its own state or a per-test reset.""",
+    ),
+    "verbose-test": (
+        ("verbose_max_lines",),
+        """More than `verbose_max_lines` code lines in the test body. Blank, comment-only and
+docstring lines and the inside of multi-line string or snapshot literals do not count.
+Evidence: code_lines.
+Fix: shorten the test.""",
+    ),
+    "overcommented-test": (
+        ("overcommented_max_density", "overcommented_min_comment_lines"),
+        """Comment-only lines exceed `overcommented_max_density` of the body (comment-only /
+(comment-only + code lines)), with at least `overcommented_min_comment_lines` of them.
+Evidence: comment_lines, code_lines, density.
+Fix: delete the comments that restate the code.""",
+    ),
+    "complex-snapshot": (
+        ("snapshot_max_lines", "snapshot_max_depth"),
+        """An inline, stored (__snapshots__/*.snap, syrupy *.ambr) or file snapshot has more than
+`snapshot_max_lines` non-blank lines or nests {}/[] deeper than `snapshot_max_depth`.
+Evidence: lines, depth, snapshot file and key.
+Stored snapshots are matched to tests by Vitest's `suite > test N` key or syrupy's `# name:`;
+an entry that matches no test (from it.each, say) is still reported under its key.
+Dart: covers the list, map or set literal or multi-line string that is the second argument of
+expect/expectLater or of equals(...) there, and a text file read with
+File('<literal path>').readAs*() inside the expect (relative to the package root or the test
+file). Its lines do not count toward verbose-test. A value held in a variable or built by
+another matcher is not measured, and image goldens are not.
+Fix: assert the values that matter instead of a large snapshot.""",
+    ),
+    "missing-assertion": (
+        (),
+        """Dart: a test/testWidgets body makes no assertion: no call named expect*, verify*,
+assert*, check, fail, screenMatchesGolden or multiScreenGolden, no function or method of the
+test file that makes one, and no function of another test-support file that makes one.
+Evidence: assertions: 0.
+Not seen: an assertion made by a function of another package under another name, so such a
+test is reported. A function from another file is followed one file deep, and only when the
+code provider places it in a test file or under `test_support_patterns`.
+Fix: add the assertion.""",
+    ),
+    "conditional-assertion": (
+        (),
+        """Dart: an assertion (expect*, verify*, assert*, check) runs only inside if/else, a
+for/while/do loop or forEach callback, a switch, or a catch block of the test body.
+Evidence: each assertion with name, line and `inside`.
+A loop or condition around the test(...) call itself (generated cases) is not one.
+Not seen: assertions in a conditional expression (`a ? expect(...) : ...`) or in a helper.
+Fix: assert unconditionally, one test per case, `throwsA(...)` for an exception.""",
+    ),
+    "exception-handling": (
+        (),
+        """Dart: the test body has a try with a catch/on clause that neither asserts in the clause
+(that is conditional-assertion) nor rethrows: the outcome is kept in a flag or swallowed where
+a throwsA matcher belongs. Only try statements written in the test body count.
+Evidence: try_line, catch_lines.
+Fix: assert the exception with throwsA(...).""",
+    ),
+    "sleepy-test": (
+        (),
+        """Dart: a test or hook waits a fixed real time: Future.delayed(d) or sleep(d) with a
+duration other than Duration.zero; in a file that uses IntegrationTestWidgetsFlutterBinding or
+LiveTestWidgetsFlutterBinding, also pump(duration).
+Evidence: each wait with call, line and argument.
+Under testWidgets the clock is fake, so Future.delayed counts only inside tester.runAsync(...).
+Whether a pump(duration) on the fake clock stands in for a wait cannot be told from source.
+Calls inside fakeAsync(...) are virtual time. Timer and polling loops are not seen.
+Fix: wait for the condition instead of a duration (pumpAndSettle, expectLater with a stream or
+future matcher, fakeAsync).""",
+    ),
+    "skipped-without-reason": (
+        (),
+        """Dart: `skip: true` or `skip: ''` on a test or group, or a file-level @Skip() with no
+reason. A skip: that is a variable or another expression is not judged.
+Evidence: the skip value, its line, `scope`.
+Fix: give the skip a reason string.""",
+    ),
+    "duplicate-test-name": (
+        (),
+        """Dart: two tests have the same full name (group descriptions and test description, all
+plain string literals). Descriptions with interpolation are not compared.
+Evidence: the name and the lines.
+Fix: rename or delete the duplicate.""",
+    ),
+    "empty-test": (
+        (),
+        """Dart: a test whose body is {}, or a group that declares no test.
+Evidence: `kind`: test or group.
+Fix: delete or fill it.""",
+    ),
+    "print-in-test": (
+        (),
+        """Dart: a test or hook calls debugPrint or debugPrintStack.
+Evidence: each call and line.
+Fix: remove it.""",
+    ),
+    "redundant-assertion": (
+        (),
+        """Dart: an expect/expectLater cannot fail on the code under test: the actual value is a
+constant (expect(true, isTrue), expect(1 + 1, 2)), or a call-free expression is compared with
+itself (expect(a, a), expect(a, equals(a)), expect(a == a, isTrue),
+expect(identical(a, a), ...)).
+Evidence: each assertion with `kind`, `actual` and line.
+Fix: assert on a value that the code under test produced.""",
+    ),
+    "limits": (
+        ("test_support_patterns", "max_lsp_calls"),
+        """What the audit does not read, and where it gets its answers.
+JS/TS and Dart are read with a lexer and bracket matching, not a full parser; a file it cannot
+balance is listed under `unchecked`, not guessed at. There are no Testing Library rules.
+"Production callable" means the code provider places the declaration in a file of the project
+that is neither a test file nor under `test_support_patterns`. Questions about symbols stop at
+`max_lsp_calls`; what is left goes to `unresolved`.
+Dart: tests are calls of test and testWidgets, suites are group, hooks are setUp, setUpAll,
+tearDown and tearDownAll, also inside a loop or an if. Other declaring functions (blocTest,
+goldenTest, patrolTest, own wrappers) are not read: such a file is `checked` with nothing to
+find. A test or hook whose body is a function from another file is not read; a hook passed
+that way counts as a setup and a reset of everything in its scope. Imports name nothing, so a
+call whose root name the test file does not declare is sent to the provider when the file
+imports a library beyond the SDK and the test packages: about one request per distinct call.
+Dart smells that very_good_analysis 11.1.0 already reports are left to it: print (avoid_print),
+try { ...; fail(); } catch (use_test_throws_matchers, with the assertions in that catch), and
+a variable that is never read (unused_local_variable).
+With Serena, Flutter types resolve only when its Dart server runs with a Flutter SDK; without
+one, calls through them stay unresolved or count as not production.""",
+    ),
+}
+
+
+def explain(*topics):
+    """What the smells (or `limits`) mean, as text. Without a topic: the topics."""
+    unknown = [topic for topic in topics if topic not in EXPLANATIONS]
+    if unknown or not topics:
+        known = "topics: %s" % ", ".join(EXPLANATIONS)
+        if unknown:
+            raise AuditError("no explanation of %s; %s" % (", ".join(unknown), known))
+        return known
+    parts = []
+    for topic in topics:
+        options, text = EXPLANATIONS[topic]
+        lines = ["## " + topic, text]
+        lines += ["Option %s = %s" % (name, json.dumps(DEFAULT_OPTIONS[name])) for name in options]
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Finds test smells in Vitest, pytest and Dart tests and prints them as JSON.")
     parser.add_argument("files", nargs="*", help="test files, relative to --root (default: every test file)")
     parser.add_argument("--base", metavar="REF", help="only the test files changed against this Git ref")
     parser.add_argument("--root", default=".", metavar="FOLDER", help="a checkout or package below the root of the project")
     parser.add_argument("--options", type=json.loads, metavar="JSON", help="what counts as each smell, like '{\"verbose_max_lines\": 40}'")
+    parser.add_argument("--explain", nargs="*", metavar="SMELL", help="what these smells mean, what they miss and the fix (or `limits`)")
     asked = parser.parse_args()
     try:
+        if asked.explain is not None:
+            sys.stdout.buffer.write(explain(*asked.explain).encode("utf-8") + b"\n")
+            return
         program = os.environ.get("OMA_CODE_BIN") or shutil.which("oma-code")
         if not program:
             raise AuditError("the program `oma-code` is not on the PATH, and OMA_CODE_BIN does not name it")

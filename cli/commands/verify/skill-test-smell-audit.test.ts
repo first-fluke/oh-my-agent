@@ -826,6 +826,24 @@ class TestSmellAudit(unittest.TestCase):
         self.assertEqual((found, [entry[1] for entry in unresolved]), ([], ["(every test)"] * 3))
         self.assertEqual(told("test/eager_test.dart", test="undecided"), (["eager-test"], []))
 
+    def test_explains_smells_without_asking_a_provider(self):
+        environment = dict(os.environ, OMA_CODE_BIN="/nowhere/oma-code")
+
+        def run(*topics):
+            return subprocess.run([sys.executable, str(MODULE), "--explain", *topics], env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        done = run("eager-test", "limits")
+        self.assertEqual((done.returncode, done.stderr), (0, b""))
+        for expected in (b"## eager-test", b"Option eager_max_checked_calls = 3", b"## limits"):
+            self.assertIn(expected, done.stdout)
+        self.assertNotIn(b"## lazy-test", done.stdout)
+        # Every smell that a result can name has its text.
+        for smell in tsa["SMELLS"]:
+            self.assertIn("## " + smell, tsa["explain"](smell))
+        unknown = run("eager")
+        self.assertEqual(unknown.returncode, 1)
+        self.assertIn(b"no explanation of eager; topics: general-fixture", unknown.stderr)
+
     def test_runs_as_a_script_that_asks_oma_code(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder).resolve()
@@ -1000,6 +1018,14 @@ describe("oma-qa test-smell audit", {
   it("reports what oma-code leaves open as unresolved, where it can change the result", () => {
     expect(
       runRegression("test_what_oma_code_leaves_open_is_unresolved", [
+        "oma-code",
+      ]),
+    ).toMatchObject(PASSED);
+  });
+
+  it("explains each smell on request, without a code provider", () => {
+    expect(
+      runRegression("test_explains_smells_without_asking_a_provider", [
         "oma-code",
       ]),
     ).toMatchObject(PASSED);
