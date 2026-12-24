@@ -636,6 +636,7 @@ study/
     contracts_on_fixes.py  whether the contracts pass on the upstream fixes, once + CI job (Amendment 19)
     trial_fixes.py     trial fixes on five contracts and on upstream's tests, once + CI job (Amendment 21)
     trial/             the trial fixes, the notes of their sessions and the prompt
+    open_heldout.py    held-out files of S2, S6 and S9 for the repair of their contracts + CI job (Amendment 23)
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
@@ -668,6 +669,7 @@ study/
 - induction verification on base, also with M taken back where the base has it (Amendment 17);
 - the one check of the contracts on the upstream fixes, also on Windows (Amendment 19);
 - the one run of the trial fixes, also on Windows (Amendment 21);
+- opening the held-out files of S2, S6 and S9, and the check of their repaired contracts on the upstream fixes, the latter also on Windows (Amendment 23);
 - the harness self-test with the scripted runner;
 - the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendments 14 and 15);
 - the oracle and both baselines over archived final states;
