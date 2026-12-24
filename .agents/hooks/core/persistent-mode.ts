@@ -753,7 +753,7 @@ export async function run(
           gate: gateKeyword,
           timedOut: gate.timedOut,
           ...(gate.timedOut ? { budgetMs } : {}),
-          // event-spec.md: gate.failed payload requires {gate, reason}.
+          // cli/state/event-spec.md: gate.failed payload requires {gate, reason}.
           reason: codeChanged
             ? "code_changed_during_gate"
             : gate.timedOut
