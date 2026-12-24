@@ -108,7 +108,7 @@ La severidad determina cómo se gestiona el bug y con qué rapidez debe corregir
 
 ## El bucle de depuración de siete pasos en detalle {#the-seven-stage-debug-loop-in-detail}
 
-El flujo `/debug` ejecuta estos pasos en orden. Usa el proveedor configurado de inteligencia de código. La búsqueda nativa solo se usa para rutas fuera del proyecto o rutas ignoradas cuando ese proveedor no está disponible o agota el tiempo de espera.
+El flujo `/debug` ejecuta estos pasos en orden. Usa el proveedor configurado de inteligencia de código y, mientras este no responda, la búsqueda normal (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

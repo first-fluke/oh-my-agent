@@ -476,10 +476,10 @@ flowchart TD
 **핵심 규칙:**
 - 증상이 아닌 근본 원인 식별
 - 최소 수정: 필요한 것만 변경
-- 모든 수정에 회귀 테스트. 원래 실패하던 검사와 함께 다시 실행 (수정 전 red, 수정 후 green)
+- 모든 수정에 회귀 테스트. 사용자나 활성 워크플로우가 검사를 요청하면 원래 실패하던 검사와 함께 실행하고 (수정 전 red, 수정 후 green), 그렇지 않으면 명령을 알려 주고 실행하지 않았다고 보고
 - 더 넓은 테스트 스위트는 사용자나 활성 워크플로우가 요구할 때만 실행하고, 그렇지 않으면 실행하지 않았다고 보고
 - 다른 곳에서 유사한 패턴 검색
-- 버그를 `.agents/results/bugs/` 아래에 문서화: `resources/debugging-checklist.md`의 축약 보고서, 또는 Complex이거나 CRITICAL/HIGH인 버그에는 전체 `resources/bug-report-template.md`
+- 사용자나 활성 워크플로우가 요청했거나 CRITICAL/HIGH 버그일 때 `.agents/results/bugs/` 아래에 버그 보고서 작성 (양식: `resources/bug-report-template.md`)
 
 **사용하는 코드 인텔리전스 도구 (Gortex 또는 Serena):**
 - `s.lsp.find_symbol` 또는 Gortex 심볼 탐색: 함수 위치 찾기

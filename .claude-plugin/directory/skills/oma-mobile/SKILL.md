@@ -63,7 +63,7 @@ Build, modify, and verify cross-platform mobile application features with clean 
 
 ### Canonical workflow path
 1. Detect the platform and stack (see Stack Detection) and identify the target platform(s), screen or feature, architecture layer, state boundary, platform constraints, and acceptance criteria. State assumptions where a required SDK, permission, or API contract is unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider (operations: `../_shared/core/code-intelligence.md`). If it does not know the language of a file, search for the name instead. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
+2. Locate files and inspect symbols or content with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
 3. Read the existing domain, data, and presentation code: widgets or screens, providers or blocs, API clients, tests, and dependencies.
 4. Implement the mobile UI, state, platform integration, offline handling, and tests, following the Guardrails. Check resource disposal, permissions, and offline behavior. For changed screen copy, apply `../_shared/core/copy-review.md` to the affected flow and states.
 <!-- oma-docs:ignore-start -->

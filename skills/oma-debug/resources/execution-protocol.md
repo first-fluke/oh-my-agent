@@ -24,15 +24,15 @@ Before fixing a confirmed cause in an active OMA debug workflow, record `debug.r
   - Fails without the fix
   - Passes with the fix
   - Covers the specific edge case
-- **Run the regression test before applying the fix where feasible**: record the failing output (RED), apply the minimal fix, record the pass (GREEN) — include both in the bug report / result file (see `../references/_shared/core/test-approach.md` §Debug parity)
+- **When the user or the active workflow asks for checks, run the regression test before applying the fix where feasible**: record the failing output (RED), apply the minimal fix, record the pass (GREEN), and include both in the answer, result file, or bug report (see `../references/_shared/core/test-approach.md` §Debug parity). Otherwise give the command and report the test as not run
 - Apply minimal fix that addresses the root cause
 - Search the project for the same bug pattern
 - If found, fix proactively or report them
 
 ## Step 4: Document & Verify
 - Check applicable items in `resources/checklist.md`
-- Save bug report to `.agents/results/bugs/` using `resources/bug-report-template.md` (full template for Complex/CRITICAL/HIGH; condensed form in `resources/debugging-checklist.md` §Documentation Template for Simple/Medium)
-- Include: root cause, fix, prevention advice
+- State in the answer: root cause, fix, test, residual risk, prevention advice
+- Save a bug report to `.agents/results/bugs/` when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug: `resources/bug-report-template.md` for Complex/CRITICAL/HIGH, the condensed form in `resources/debugging-checklist.md` §Documentation Template for Simple/Medium
 - Review related functionality for regressions. Run broader suites only when the user or the active workflow requires it; otherwise report them as not run
 
 ## On Error

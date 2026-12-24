@@ -476,10 +476,10 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 **Kernregels:**
 - Zoek de grondoorzaak, niet alleen de symptomen
 - Minimale fix: verander alleen wat nodig is
-- Elke fix krijgt een regressietest; draai die opnieuw samen met de oorspronkelijk falende controle (rood vóór de fix, groen erna)
+- Elke fix krijgt een regressietest. Vraagt de gebruiker of de actieve workflow om controles, draai die test dan samen met de oorspronkelijk falende controle (rood vóór de fix, groen erna); geef anders de commando's en meld ze als niet uitgevoerd
 - Draai bredere suites alleen wanneer de gebruiker of de actieve workflow dat vereist; meld ze anders als niet uitgevoerd
 - Zoek elders naar vergelijkbare patronen
-- Documenteer de bug onder `.agents/results/bugs/`: het beknopte rapport in `resources/debugging-checklist.md`, of het volledige `resources/bug-report-template.md` voor Complex- of CRITICAL/HIGH-bugs
+- Schrijf een bugrapport onder `.agents/results/bugs/` wanneer de gebruiker of de actieve workflow erom vraagt, of bij een CRITICAL/HIGH-bug (sjabloon: `resources/bug-report-template.md`)
 
 **Gebruikte code-intelligentietools (Gortex of Serena):**
 - `s.lsp.find_symbol` of symbolnavigatie in Gortex: lokaliseer de functie

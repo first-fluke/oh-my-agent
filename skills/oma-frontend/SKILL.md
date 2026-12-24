@@ -71,7 +71,7 @@ Build, modify, and verify React/Next.js or Angular TypeScript user interfaces th
 
 ### Canonical workflow path
 1. Identify the target route, component, state boundary, design-system constraints, UI requirements, and acceptance criteria. State assumptions where design tokens, i18n sources, or API contracts are unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider (operations: `references/_shared/core/code-intelligence.md`). If it does not know the language of a file, search for the name instead. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
+2. Locate files and inspect symbols or content with the configured code-intelligence provider. `references/_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
 3. Read the existing components, routes, hooks, styles, tokens, i18n keys, APIs, and shadcn availability before adding components or utilities.
 4. Decide whether the work belongs in Server Components, Client Components, wrappers, hooks, or styles.
 5. For a specialized visual capability, use `resources/specialized-visual-implementation.md`. For affected motion, touch, component feedback, or interaction performance, use `references/_shared/ui-interaction-quality.md`. Ordinary UI work does not preload these paths.

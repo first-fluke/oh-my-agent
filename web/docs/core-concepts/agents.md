@@ -477,10 +477,10 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 **Core rules:**
 - Identify root cause, not just symptoms
 - Minimal fix: change only what is necessary
-- Every fix gets a regression test; re-run it with the original failing check (red before the fix, green after)
+- Every fix gets a regression test. When the user or the active workflow asks for checks, run it with the original failing check (red before the fix, green after); otherwise give the commands and report them as not run
 - Run broader suites only when the user or the active workflow requires it; otherwise report them as not run
 - Search for similar patterns elsewhere
-- Document the bug under `.agents/results/bugs/`: the condensed report in `resources/debugging-checklist.md`, or the full `resources/bug-report-template.md` for Complex or CRITICAL/HIGH bugs
+- Write a bug report under `.agents/results/bugs/` when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug (form: `resources/bug-report-template.md`)
 
 **Code intelligence tools used (Gortex or Serena):**
 - `s.lsp.find_symbol` or Gortex symbol navigation: locate the function

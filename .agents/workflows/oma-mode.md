@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
-- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider's tools; use native search only for paths outside this project or ignored paths when unavailable or timed out. Do not install a provider or track a repository automatically.
+- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider's tools; when they are unavailable or time out, use the fallback described there. Do not install a provider or track a repository automatically.
 - Persist coordination notes through the file-memory contract in `.agents/skills/_shared/runtime/memory-protocol.md`; that path is independent of code-intelligence MCP tools.
 - Apply `.agents/skills/_shared/core/quality-principles.md` to implementation and review decisions on the **Answer** and **Skill** routes. A workflow route applies its own.
 - Apply `.agents/skills/_shared/core/anti-ai-prose.md` to user-facing prose you write in this mode (the final report, docs, PR descriptions, and explanations): cut inflated significance, filler, and chatbot phrasing while preserving concrete evidence, exact identifiers, and required structure.

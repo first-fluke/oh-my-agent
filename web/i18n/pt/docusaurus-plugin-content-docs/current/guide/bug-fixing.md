@@ -108,7 +108,7 @@ A severidade determina como o bug é tratado e com que rapidez deve ser corrigid
 
 ## O loop de debug de sete etapas em detalhe {#the-seven-stage-debug-loop-in-detail}
 
-O workflow `/debug` executa estas etapas em ordem. Usa o provider de inteligência de código configurado. A busca nativa é usada apenas para caminhos fora do projeto ou caminhos ignorados quando esse provider está indisponível ou sofre timeout.
+O workflow `/debug` executa estas etapas em ordem. Usa o provider de inteligência de código configurado e, enquanto ele não responder, a busca normal (`rg`, `grep`).
 
 ```mermaid
 flowchart LR

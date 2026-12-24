@@ -45,7 +45,7 @@ Workflow `/plan` chạy inline, không spawn subagent, và tạo kế hoạch c�
 Điều gì xảy ra:
 
 1. **Thu thập yêu cầu:** Agent PM hỏi về user mục tiêu, tính năng cốt lõi, ràng buộc và mục tiêu triển khai.
-2. **Phân tích khả thi kỹ thuật:** Dùng provider code-intelligence đã cấu hình để quét codebase, tìm code có thể tái sử dụng và pattern kiến trúc. Native search chỉ dành cho path nằm ngoài project hoặc path bị ignore.
+2. **Phân tích khả thi kỹ thuật:** Dùng provider code-intelligence đã cấu hình để quét codebase, tìm code có thể tái sử dụng và pattern kiến trúc.
 3. **Định nghĩa API contract:** Thiết kế contract endpoint gồm method, path, schema request/response, auth và lỗi; lưu vào `.agents/results/api-contracts/` (run artifact), rồi đưa spec lâu dài vào `docs/plans/contracts/` khi commit.
 4. **Phân tách tác vụ:** Chia dự án thành các tác vụ có thể thực hiện, mỗi tác vụ có agent, title, tiêu chí chấp nhận, priority tier (tier 1 chạy trước) và dependency.
 5. **Review kế hoạch với user:** Trình bày toàn bộ plan để xác nhận. Workflow không tiếp tục nếu chưa được user chấp thuận.
@@ -182,7 +182,7 @@ API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-fi
    - Yêu cầu authentication
    - Format error response
 
-4. **Vi phạm contract được phát hiện khi monitor.** Bước 5 của `/work` dùng provider code-intelligence đã cấu hình để xác minh các agent khớp API contract với nhau. Native search chỉ dành cho path nằm ngoài project hoặc path bị ignore.
+4. **Vi phạm contract được phát hiện khi monitor.** Bước 5 của `/work` dùng provider code-intelligence đã cấu hình để xác minh các agent khớp API contract với nhau.
 
 5. **QA review kiểm tra tuân thủ contract.** Alignment Review của agent QA (Bước 6 trong ultrawork) đối chiếu trực tiếp triển khai với kế hoạch, bao gồm API contract.
 
@@ -265,7 +265,7 @@ Dùng `agent spawn` trực tiếp mà không ghi result contract. Chạy check �
 
 Sau khi mọi agent hoàn tất task riêng, phải xác minh tích hợp:
 
-1. **API contract:** provider code-intelligence đã cấu hình xác minh backend khớp contract mà frontend và mobile dùng. Native search chỉ dành cho path nằm ngoài project hoặc path bị ignore.
+1. **API contract:** provider code-intelligence đã cấu hình xác minh backend khớp contract mà frontend và mobile dùng.
 
 2. **Nhất quán kiểu:** TypeScript type, Python dataclass hoặc Dart model dùng chung phải giữ tên field và kiểu nhất quán.
 

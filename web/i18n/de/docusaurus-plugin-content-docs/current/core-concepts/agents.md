@@ -476,10 +476,10 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 **Kernregeln:**
 - Grundursache identifizieren, nicht nur Symptome
 - Minimale Korrektur: nur das Notwendige ändern
-- Jede Korrektur erhält einen Regressionstest; diesen mit der ursprünglich fehlschlagenden Prüfung erneut ausführen (rot vor der Korrektur, grün danach)
+- Jede Korrektur erhält einen Regressionstest. Verlangt der Benutzer oder der aktive Workflow Prüfungen, diesen mit der ursprünglich fehlschlagenden Prüfung ausführen (rot vor der Korrektur, grün danach); andernfalls die Befehle nennen und als nicht ausgeführt melden
 - Breitere Testsuiten nur ausführen, wenn der Benutzer oder der aktive Workflow sie verlangt; andernfalls als nicht ausgeführt melden
 - Nach ähnlichen Mustern an anderen Stellen suchen
-- Den Bug unter `.agents/results/bugs/` dokumentieren: den Kurzbericht aus `resources/debugging-checklist.md` oder die vollständige `resources/bug-report-template.md` bei komplexen oder CRITICAL/HIGH-Bugs
+- Einen Bug-Bericht unter `.agents/results/bugs/` schreiben, wenn der Benutzer oder der aktive Workflow ihn verlangt oder der Bug CRITICAL/HIGH ist (Vorlage: `resources/bug-report-template.md`)
 
 **Verwendete Code-Intelligenz-Tools (Gortex oder Serena):**
 - `s.lsp.find_symbol` oder Gortex-Symbolnavigation: Funktion lokalisieren

@@ -476,10 +476,10 @@ flowchart TD
 **核心规则：**
 - 找到根因，而非仅处理症状
 - 最小修复：只改必要的部分
-- 每个修复都要有回归测试；连同最初失败的检查一起重跑（修复前红、修复后绿）
+- 每个修复都要有回归测试。用户或当前工作流要求检查时，连同最初失败的检查一起运行（修复前红、修复后绿）；否则给出命令并报告为未运行
 - 仅在用户或当前工作流要求时运行更大范围的测试套件；否则报告为未运行
 - 在其他地方搜索相似模式
-- 在 `.agents/results/bugs/` 下记录 Bug：使用 `resources/debugging-checklist.md` 中的精简报告；对于 Complex 或 CRITICAL/HIGH 级别的 Bug，使用完整的 `resources/bug-report-template.md`
+- 用户或当前工作流要求时，或 Bug 为 CRITICAL/HIGH 级别时，在 `.agents/results/bugs/` 下编写 Bug 报告（模板：`resources/bug-report-template.md`）
 
 **使用的代码智能工具（Gortex 或 Serena）：**
 - `s.lsp.find_symbol` 或 Gortex 符号导航：定位函数

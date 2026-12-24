@@ -45,7 +45,7 @@ Der `/plan`-Workflow läuft inline (kein Subagenten-Spawning) und erzeugt einen 
 Was passiert:
 
 1. **Anforderungen erfassen** — Der PM-Agent fragt nach Zielgruppen, Kernfunktionen, Einschränkungen und Deployment-Zielen.
-2. **Technische Machbarkeit analysieren** — Verwendet den konfigurierten Code-Intelligence-Anbieter, um die vorhandene Codebasis nach wiederverwendbarem Code und Architekturmustern zu scannen. Native Suche ist nur für Pfade außerhalb des Projekts oder für ignorierte Pfade vorgesehen.
+2. **Technische Machbarkeit analysieren** — Verwendet den konfigurierten Code-Intelligence-Anbieter, um die vorhandene Codebasis nach wiederverwendbarem Code und Architekturmustern zu scannen.
 3. **API-Verträge definieren** — Entwirft Endpunkt-Verträge (Methode, Pfad, Anfrage-/Antwort-Schemata, Auth, Fehlerantworten) und speichert sie in `.agents/results/api-contracts/` (Laufartefakte); dauerhafte Spezifikationen werden beim Commit nach `docs/plans/contracts/` übernommen.
 4. **In Aufgaben zerlegen** — Zerlegt das Projekt in umsetzbare Aufgaben, jeweils mit: zugewiesenem Agenten, Titel, Akzeptanzkriterien, Prioritätsstufe (Stufe 1 läuft zuerst) und Abhängigkeiten.
 5. **Plan mit Benutzer prüfen** — Präsentiert den vollständigen Plan zur Bestätigung. Der Workflow fährt ohne explizite Benutzergenehmigung nicht fort.
@@ -182,7 +182,7 @@ API-Verträge sind der Synchronisierungsmechanismus zwischen Agenten. Die Contra
    - Authentifizierungsanforderungen
    - Fehlerantwortformate
 
-4. **Vertragsverletzungen werden während der Überwachung erkannt.** Schritt 5 von `/work` verwendet den konfigurierten Code-Intelligence-Anbieter, um die API-Vertrags-Übereinstimmung zwischen Agenten zu verifizieren. Native Suche ist nur für Pfade außerhalb des Projekts oder für ignorierte Pfade vorgesehen.
+4. **Vertragsverletzungen werden während der Überwachung erkannt.** Schritt 5 von `/work` verwendet den konfigurierten Code-Intelligence-Anbieter, um die API-Vertrags-Übereinstimmung zwischen Agenten zu verifizieren.
 
 5. **QA-Review prüft die Vertragseinhaltung.** Das Alignment-Review des QA-Agenten (Schritt 6 in ultrawork) vergleicht explizit die Implementierung mit dem Plan, einschließlich der API-Verträge.
 
@@ -265,7 +265,7 @@ Aufgaben der Stufe 2 ausführen, bevor die Aufgaben der Stufe 1 abgeschlossen si
 
 Nachdem alle Agenten ihre individuellen Aufgaben abgeschlossen haben, muss die domänenübergreifende Integration validiert werden:
 
-1. **API-Vertrags-Übereinstimmung** — Der konfigurierte Code-Intelligence-Anbieter verifiziert, dass Backend-Implementierungen den Verträgen entsprechen, die von Frontend und Mobile konsumiert werden. Native Suche ist nur für Pfade außerhalb des Projekts oder für ignorierte Pfade vorgesehen.
+1. **API-Vertrags-Übereinstimmung** — Der konfigurierte Code-Intelligence-Anbieter verifiziert, dass Backend-Implementierungen den Verträgen entsprechen, die von Frontend und Mobile konsumiert werden.
 
 2. **Typkonsistenz** — TypeScript-Typen, Python-Dataclasses oder Dart-Modelle, die domänenübergreifend geteilt werden, müssen konsistente Feldnamen und -typen verwenden.
 
