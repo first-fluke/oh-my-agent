@@ -137,6 +137,11 @@ impl T {
         matches!(self, T::StrBegin | T::StrMiddle)
     }
 
+    /// Is this a string or a piece of one?
+    pub fn is_text(self) -> bool {
+        self.goes_on() || matches!(self, T::Str | T::StrEnd)
+    }
+
     pub fn is_reserved(self) -> bool {
         self as u8 >= T::Assert as u8
     }

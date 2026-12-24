@@ -27,6 +27,11 @@ impl<'a> Doubt<'a> {
     pub fn missing(text: &'static str, name: &'a str) -> Self {
         Doubt::new(Why::Missing, text, name)
     }
+
+    /// Is only this name missing, and nothing on the way to it?
+    pub fn says_nobody(&self, name: &str) -> bool {
+        self.why == Why::Missing && self.name == name
+    }
 }
 
 impl fmt::Display for Doubt<'_> {

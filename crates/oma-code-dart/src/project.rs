@@ -1,5 +1,7 @@
 //! What names mean from one file to another, as one project sees it: imports, exports and extensions.
 
+use std::cell::OnceCell;
+
 use memchr::memmem;
 use oma_code_core::{Language, Why};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -46,8 +48,12 @@ struct Reach<'a> {
 pub struct Project<'w, 'a> {
     pub world: &'w World<'a>,
     pub packages: Packages<'a>,
-    /// For the package that is asked about.
-    pub outside: Outside,
+    /// The file that is asked about.
+    pub asked: Option<F<'a>>,
+    /// What can need its package from outside.
+    outside: OnceCell<Outside>,
+    /// The condition that holds, for directives that lead to several files. Nothing: every one leads to its first.
+    case: Option<&'a str>,
     /// Where directives lead, by their number.
     targets: FxHashMap<u32, Option<F<'a>>>,
     /// The files that list a part, for parts that know only the name of their library.
@@ -62,12 +68,24 @@ impl<'w, 'a> Project<'w, 'a> {
         Project {
             world,
             packages,
-            outside: Outside::default(),
+            asked: None,
+            outside: OnceCell::new(),
+            case: None,
             targets: FxHashMap::default(),
             wholes: None,
             reaches: FxHashMap::default(),
             exports: FxHashMap::default(),
             extensions: FxHashMap::default(),
+        }
+    }
+
+    /// The same project, when this condition holds.
+    pub fn under(&mut self, case: &'a str) -> Self {
+        Project {
+            asked: self.asked,
+            outside: std::mem::take(&mut self.outside),
+            case: Some(case),
+            ..Project::new(self.world, std::mem::take(&mut self.packages))
         }
     }
 
@@ -93,14 +111,52 @@ impl<'w, 'a> Project<'w, 'a> {
     }
 
     /// The file that an import, an export or a part leads to. Of several that conditions choose from, it is the first,
-    /// as for the analyzer.
+    /// as for the analyzer, unless this project looks at one of the conditions.
     pub fn target(&mut self, node: N<'a>) -> Option<F<'a>> {
         if let Some(&known) = self.targets.get(&node.id) {
             return known;
         }
-        let target = self.find(directive(node)?.uri, self.world.file_of(node));
+        let one = directive(node)?;
+        let uri = self.case.and_then(|case| under(one.others, case));
+        let target = self.find(uri.unwrap_or(one.uri), self.world.file_of(node));
         self.targets.insert(node.id, target);
         target
+    }
+
+    /// All files that one names, under whatever condition.
+    pub fn leads_to(&mut self, file: F<'a>) -> Vec<F<'a>> {
+        let kinds = [
+            DirectiveKind::Import,
+            DirectiveKind::Export,
+            DirectiveKind::Part,
+            DirectiveKind::PartOf,
+        ];
+        let directives = self.world.directives(file, &kinds).filter_map(directive);
+        let uris = directives.flat_map(|one| {
+            let others = one.others.iter().map(|&(_, uri)| uri);
+            std::iter::once(one.uri).chain(others)
+        });
+        let uris: Vec<&str> = uris.collect();
+        let files = uris.into_iter().filter_map(|uri| self.find(uri, file));
+        files.collect()
+    }
+
+    /// Notes the conditions of a directive when the name comes from behind it, or can come from there. It can mean
+    /// something else in each of these cases.
+    fn note(&mut self, node: N<'a>, name: &'a str, whose: Whose, comes: bool) {
+        let others = directive(node).map_or(&[][..], |one| one.others);
+        let from = self.world.file_of(node);
+        for &(case, uri) in others {
+            // What a package has only in some cases is a mistake of others.
+            let can_come = comes
+                || from.own.is_some() && {
+                    let other = self.find(uri, from);
+                    other.is_some_and(|file| self.exported(file, name, whose) != Ok(&[]))
+                };
+            if can_come {
+                self.world.note(case, from);
+            }
+        }
     }
 
     // ---- libraries
@@ -248,6 +304,8 @@ impl<'w, 'a> Project<'w, 'a> {
         if let Some(known) = self.exports.get(&key) {
             return *known;
         }
+        // Whoever comes back here on the way finds nothing new.
+        self.exports.insert(key, Ok(&[]));
         let found = match whose {
             Whose::Ours => self.search_from(entry, name, whose),
             Whose::Anybody => {
@@ -288,8 +346,10 @@ impl<'w, 'a> Project<'w, 'a> {
             let ours = found.iter().all(|node| world.file_of(node).own.is_some());
             return if ours { found } else { &[] };
         }
+        // Nobody can import a part, or export it.
+        let is_part = world.directives(entry, PART_OF).next().is_some();
         let library = self.library(entry);
-        if !seen.insert(library.main.id) {
+        if is_part || !seen.insert(library.main.id) {
             return &[];
         }
         let found = self.declared(library, name);
@@ -301,11 +361,14 @@ impl<'w, 'a> Project<'w, 'a> {
                 if !shows(export, name) {
                     continue;
                 }
-                let Some(target) = self.target(export) else {
-                    *doubt = doubt.or_else(|| self.dead_end(export, whose));
-                    continue;
+                let found = match self.target(export) {
+                    Some(target) => self.search(target, name, whose, seen, doubt),
+                    None => {
+                        *doubt = doubt.or_else(|| self.dead_end(export, whose));
+                        &[]
+                    }
                 };
-                let found = self.search(target, name, whose, seen, doubt);
+                self.note(export, name, whose, !found.is_empty());
                 if !found.is_empty() {
                     return found;
                 }
@@ -370,10 +433,12 @@ impl<'w, 'a> Project<'w, 'a> {
 
     /// What an import or an export gives under this name, whatever it shows or hides.
     pub fn given(&mut self, node: N<'a>, name: &'a str, whose: Whose) -> Found<'a> {
-        match self.target(node) {
+        let found = match self.target(node) {
             Some(target) => self.exported(target, name, whose),
             None => or_doubt(&[], self.dead_end(node, whose)),
-        }
+        };
+        self.note(node, name, whose, found.is_ok_and(|all| !all.is_empty()));
+        found
     }
 
     /// Why nobody knows what stands behind an import or an export that leads nowhere. Without the packages of others the
@@ -385,12 +450,19 @@ impl<'w, 'a> Project<'w, 'a> {
             .and_then(|path| path.split('/').next());
         let can_know_ours = match package {
             Some(name) => {
-                self.outside.can_need_it(name) || self.world.own_packages().contains_key(name)
+                self.outside().can_need_it(name) || self.world.own_packages().contains_key(name)
             }
             None => !uri.starts_with("dart:"),
         };
         let matters = (whose == Whose::Anybody || can_know_ours) && self.is_missed(node);
         matters.then(|| leads_nowhere(node))
+    }
+
+    fn outside(&self) -> &Outside {
+        self.outside.get_or_init(|| {
+            let outside = self.asked.map(|file| Outside::of(self.world, file));
+            outside.unwrap_or_default()
+        })
     }
 
     /// Does anything miss the file that a directive names in vain? Not in the SDK: it is whole, and names some that only
@@ -544,6 +616,9 @@ impl<'w, 'a> Project<'w, 'a> {
                     let exported = self.exported(target, name, Whose::Anybody);
                     if exported.is_ok_and(|all| all.contains(&extension)) {
                         found.push(extension);
+                        if let Some(import) = import {
+                            self.note(import, name, Whose::Anybody, true);
+                        }
                     }
                 }
             }
@@ -553,8 +628,8 @@ impl<'w, 'a> Project<'w, 'a> {
         found
     }
 
-    /// Can the name in this file mean something that another library of the project declares? Its imports say so; also
-    /// `show` and `hide` can name it. No package is read for that.
+    /// Can the name in this file mean something that another library of the project declares? Its imports say so. No
+    /// package is read for that.
     pub fn sees(&mut self, file: F<'a>, name: &'a str, home: L<'a>) -> bool {
         if self.library(file) == home {
             return true;
@@ -562,11 +637,39 @@ impl<'w, 'a> Project<'w, 'a> {
         if name.starts_with('_') {
             return false;
         }
-        let exports: Vec<N> = self.world.directives(file, EXPORTS).collect();
-        let all = self.imports(file).iter().chain(&exports);
-        all.into_iter()
-            .any(|node| names_it(node, name) || self.given(node, name, Whose::Ours) != Ok(&[]))
+        let mut imports = self.imports(file).iter();
+        imports.any(|node| shows(node, name) && self.given(node, name, Whose::Ours) != Ok(&[]))
             || self.doubt_of_imports(file, name).is_some()
+    }
+
+    /// Do `show` and `hide` of this file have the name?
+    pub fn combines(&mut self, file: F<'a>, name: &str) -> bool {
+        let mut exports = self.world.directives(file, EXPORTS);
+        let mut imports = self.imports(file).iter();
+        imports.any(|node| names_it(node, name)) || exports.any(|node| names_it(node, name))
+    }
+}
+
+/// The address that a condition puts in the place of the usual one. Whoever does not name the condition itself can name
+/// another one that holds on the same computers.
+fn under<'a>(others: &[(&'a str, &'a str)], case: &str) -> Option<&'a str> {
+    let same = others.iter().find(|(condition, _)| *condition == case);
+    let like = || {
+        let kind = platform(case)?;
+        let mut others = others.iter();
+        others.find(|(condition, _)| platform(condition) == Some(kind))
+    };
+    same.or_else(like).map(|&(_, uri)| uri)
+}
+
+/// The libraries of the SDK that only browsers have, and those that they do not have. Conditions ask for them.
+fn platform(condition: &str) -> Option<bool> {
+    let library = condition.strip_prefix("dart.library.")?;
+    match library {
+        "io" | "ffi" | "isolate" | "mirrors" | "cli" => Some(false),
+        "html" | "js" | "js_util" | "js_interop" | "js_interop_unsafe" | "indexed_db" | "svg"
+        | "web_audio" | "web_gl" | "ui_web" => Some(true),
+        _ => None,
     }
 }
 

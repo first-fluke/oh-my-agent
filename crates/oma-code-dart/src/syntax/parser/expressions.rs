@@ -492,7 +492,11 @@ impl<'a> Parser<'a, '_> {
             }
         }
         let parts = self.arena.list(&parts);
-        Ok(self.node(start, Kind::Text(parts)))
+        let text = self.node(start, Kind::Text(parts));
+        if self.need.asks_between(start, text.end) {
+            self.texts.push(text);
+        }
+        Ok(text)
     }
 
     fn is_closure(&mut self) -> bool {

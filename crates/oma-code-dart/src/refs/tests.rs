@@ -609,7 +609,7 @@ class B extends A {
   void g() { final (:x, y: b) = (x: 1, y: 2); x; ({int? x}) => x; }
 }
 int x = 1;
-void h(({int x, int y}) pair, Map<String, int> map) { x; pair.x; map['x']; #x; 'x'; }
+void h(({int x, int y}) pair, Map<String, int> map) { x; pair.x; map['x']; #/*?x*/x; 'x'; }
 ",
         ),
         (
@@ -707,11 +707,11 @@ void f(A a, B b, Far far, Near near) {
 fn an_example_with_another_copy_of_a_class() {
     let published = r#"{"packages": [{"name": "shape", "rootUri": "../../../shape-1.0"}]}"#;
     let here = r#"{"packages": [{"name": "shape", "rootUri": "../"}]}"#;
-    let shape = "class A { int /*x*//*=b*//*?far*/x = 1; void /*m*/m({int? /*a*/a}) {} String /*text*/toString() => ''; }";
+    let shape = "class A { int /*x*//*=b*//*?far*/x = 1; void /*m*/m({int? /*a*/a}) {} String /*text*//*?text*/toString() => ''; }";
     // There is only one SDK. What it declares belongs to members in both projects, and does not relate these.
     let used = "import 'package:shape/shape.dart';
 class B extends A { int /*b*//*=x*/x = 2; }
-class C { String /*c*/toString() => ''; }
+class C { String /*c*//*?c*/toString() => ''; }
 void f(A a, B b, C c, Object any) {
   a./*=x,b*//*?far*/x + b./*=x,b*/x;
   a./*=m*/m(/*=a*/a: 1);
@@ -719,7 +719,7 @@ void f(A a, B b, C c, Object any) {
 }";
     let far = "import 'package:shape/shape.dart';
 class B extends A { int /*far*//*?x*/x = 2; }
-class C { String /*other*/toString() => ''; }
+class C { String /*other*//*?other*/toString() => ''; }
 void f(A a, B b, C c, Object any) {
   a./*?x,b*//*=far*/x + b./*?x*//*=far*/x;
   a./*?m*/m(/*?a*/a: 1);
@@ -758,7 +758,7 @@ fn the_second_sdk_of_flutter() {
             r"
 abstract class Mock implements Stream<int> {
   Future<int> get /*first*/first;
-  String /*text*/toString() => '';
+  String /*text*//*?text*/toString() => '';
 }
 void f(Stream<int> stream, Object any) { stream./*=first*/first; any./*=text*/toString(); }
 ",
@@ -783,6 +783,181 @@ fn a_file_that_git_ignores() {
         ("lib/a.dart", "import 'a.g.dart';\n/*=A*/A? a;"),
         ("lib/b.g.dart", "import 'a.g.dart';\nA? a;"),
     ]);
+}
+
+// ---- the ways from one file to another
+
+#[test]
+fn files_that_conditions_choose() {
+    check(&[
+        (
+            "lib/store.dart",
+            "export 'src/stub.dart'\n    if (dart.library.io) 'src/io.dart'\n    if (dart.library.js_interop) 'src/web.dart';",
+        ),
+        (
+            "lib/src/stub.dart",
+            "class /*stub*/Store { void /*stubClose*//*=ownClose*/close() {} }\n/*=stub*/Store /*stubOpen*/open() => throw '';",
+        ),
+        (
+            "lib/src/io.dart",
+            "class /*io*/Store { void /*ioClose*//*=ownClose*/close() {} int? /*ioPath*/path; }\n/*=io*/Store /*ioOpen*/open() => /*=io*/Store();",
+        ),
+        (
+            "lib/src/web.dart",
+            "class /*web*/Store { void /*webClose*//*=ownClose*/close() {} }\n/*=web*/Store /*webOpen*/open() => /*=web*/Store();",
+        ),
+        (
+            "lib/main.dart",
+            "import 'store.dart';\nfinal s = /*=stubOpen,ioOpen,webOpen*/open();\nvoid f(/*=stub,io,web*/Store t) { s./*=stubClose,ioClose,webClose,ownClose*/close(); t./*=stubClose,ioClose,webClose,ownClose*/close(); }",
+        ),
+        (
+            "lib/direct.dart",
+            "import 'src/stub.dart' if (dart.library.io) 'src/io.dart' as store;\nfinal s = store./*=stubOpen,ioOpen*/open();",
+        ),
+        (
+            "lib/shown.dart",
+            "export 'src/stub.dart' if (dart.library.io) 'src/io.dart' show /*=stub,io*/Store;\nimport 'src/stub.dart' if (dart.library.io == 'true') 'src/io.dart' hide /*=stubOpen,ioOpen*/open;",
+        ),
+        // What stands above it depends on the condition, and so does who else is meant.
+        (
+            "lib/below.dart",
+            "import 'store.dart';\nclass /*own*/Own extends /*=stub,io,web*/Store { void /*ownClose*//*=stubClose,ioClose,webClose*/close() {} }",
+        ),
+        (
+            "lib/io_only.dart",
+            "import 'src/io.dart';\nvoid g(/*=io*/Store s) { s./*=ioClose,ownClose*/close(); s./*=ioPath*/path; }",
+        ),
+    ]);
+}
+
+#[test]
+fn exports_with_show_and_hide() {
+    check(&[
+        (
+            "lib/a.dart",
+            "class /*A*/A {}\nclass /*B*/B {}\nint /*x*/x = 1;",
+        ),
+        ("lib/show.dart", "export 'a.dart' show /*=A*/A;"),
+        ("lib/hide.dart", "export 'a.dart' hide /*=A*/A;"),
+        (
+            "lib/both.dart",
+            "export 'show.dart';\nexport 'hide.dart' show /*=B*/B;",
+        ),
+        (
+            "lib/two.dart",
+            "export 'a.dart' show /*=A*/A, /*=B*/B hide /*=B*/B;",
+        ),
+        (
+            "lib/m.dart",
+            "import 'show.dart';\n/*=A*/A? a; B? b; final y = x;",
+        ),
+        (
+            "lib/n.dart",
+            "import 'hide.dart';\nA? a; /*=B*/B? b; final y = /*=x*/x;",
+        ),
+        (
+            "lib/o.dart",
+            "import 'both.dart';\n/*=A*/A? a; /*=B*/B? b; final y = x;",
+        ),
+        ("lib/p.dart", "import 'two.dart';\n/*=A*/A? a; B? b;"),
+        (
+            "lib/q.dart",
+            "import 'both.dart' hide /*=A*/A;\nimport 'a.dart' as a show /*=A*/A;\nA? b; a./*=A*/A? c; a.B? d; /*=B*/B? e;",
+        ),
+    ]);
+}
+
+#[test]
+fn names_that_belong_to_one_library() {
+    check(&[
+        (
+            "lib/a.dart",
+            "part 'b.dart';\nint /*x*/_x = 1;\nclass A { int /*y*/_y = /*=x*/_x; }",
+        ),
+        (
+            "lib/b.dart",
+            "part of 'a.dart';\nint b(A a) => /*=x*/_x + a./*=y*/_y;",
+        ),
+        // The library does not list it, so it sees nothing of it.
+        ("lib/c.dart", "part of 'a.dart';\nint c(A a) => _x + a._y;"),
+        (
+            "lib/d.dart",
+            "import 'a.dart';\nint d(A a, dynamic any) => _x + a._y + any._y;",
+        ),
+    ]);
+}
+
+#[test]
+fn files_with_parts() {
+    check(&[
+        (
+            "lib/a.dart",
+            "library shop.a;\nimport 'c.dart' as c;\npart 'src/p.dart';\npart 'src/q.dart';\nclass /*A*/A { int /*x*/_x = 1; }",
+        ),
+        (
+            "lib/src/p.dart",
+            "part of '../a.dart';\nimport '../d.dart';\npart 'r.dart';\nfinal p = /*=A*/A()./*=x*/_x + c./*=c*/one + /*=d*/two;",
+        ),
+        (
+            "lib/src/q.dart",
+            "part of shop.a;\nfinal q = /*=A*/A()./*=x*/_x + c./*=c*/one + two;",
+        ),
+        (
+            "lib/src/r.dart",
+            "part of 'p.dart';\nfinal r = /*=A*/A()./*=x*/_x + c./*=c*/one + /*=d*/two;",
+        ),
+        ("lib/c.dart", "int /*c*/one = 1;"),
+        ("lib/d.dart", "int /*d*/two = 1;"),
+        ("lib/e.dart", "import 'src/p.dart';\nA? a;"),
+    ]);
+}
+
+#[test]
+fn extension_types() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+extension type /*Id*/Id(int /*value*/value) implements int {
+  /*=Id*/Id.zero() : this(0);
+  /*=Id*/Id./*named*/named(this./*=value*/value);
+  static /*=Id*/Id /*parse*/parse(String s) => /*=Id*/Id(int.parse(s));
+  bool get /*isZero*/isZero => /*=value*/value == 0;
+  int get next => this./*=value*/value + 1;
+}
+extension type /*Sub*/Sub(/*=Id*/Id id) implements /*=Id*/Id {
+  bool get /*subEmpty*/isEmpty => /*=isZero*/isZero || id./*=isZero*/isZero;
+}
+extension type Other(int value) { bool get isZero => value == 0; }
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+void f(/*=Id*/Id a, /*=Sub*/Sub b, Other c, dynamic d) {
+  a./*=isZero*/isZero; a./*=value*/value; b./*=isZero*/isZero; b./*=subEmpty*/isEmpty; c.isZero; c.value;
+  /*=Id*/Id./*=parse*/parse('1'); /*=Id*/Id./*=named*/named(2); d.isZero;
+  (a as Other).isZero;
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn other_ways_to_a_class() {
+    check(&[(
+        "lib/a.dart",
+        r"
+class Cart { Cart./*named*/named(); static int /*tax*/tax = 0; static int /*call*/call() => 1; }
+typedef Basket = Cart;
+extension on Type { int get /*tag*/tag => 1; }
+final all = [Basket./*=named*/named(), Basket./*=tax*/tax];
+final type = Cart;
+final tags = [(Cart)./*=tag*/tag, (Basket)./*=tag*/tag, type./*=tag*/tag, [Cart].first./*=tag*/tag];
+",
+    )]);
 }
 
 #[test]

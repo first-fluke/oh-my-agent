@@ -179,8 +179,8 @@ fn directives() {
             _ => unreachable!("a header has only directives"),
         })
         .collect();
-    let none: &[&str] = &[];
-    assert_eq!(uris[0], ("package:a/b.dart", &["c.dart"][..]));
+    let none: &[(&str, &str)] = &[];
+    assert_eq!(uris[0], ("package:a/b.dart", &[("x.y == z", "c.dart")][..]));
     assert_eq!(uris[1..], [("d.dart", none), ("", none), ("g", none)]);
 }
 

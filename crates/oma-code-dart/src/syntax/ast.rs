@@ -107,8 +107,8 @@ pub struct Directive<'a> {
     pub meta: Ns<'a>,
     /// What stands between the quotation marks; empty when there are none, as in `part of a.b;`
     pub uri: &'a str,
-    /// The files that conditions may put in its place: `if (dart.library.io) 'other.dart'`.
-    pub others: &'a [&'a str],
+    /// What conditions put in its place, each with its condition: `if (dart.library.io) 'other.dart'`.
+    pub others: &'a [(&'a str, &'a str)],
     /// The words of the name of a library, and those of conditions.
     pub words: Ns<'a>,
     pub prefix: Option<N<'a>>,

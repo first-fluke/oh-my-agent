@@ -3,7 +3,8 @@
 //! A test writes into its sources what it expects. `/*1*/` in front of the name of a declaration gives it a label, and
 //! `/*=1*/` in front of a name says that it has to mean this declaration; `/*=1,2*/` are several, and `/*=*/` none.
 //! `/*=<String>*/` is the declaration of the SDK with this name. `/*?1*/` stands in front of a name of which nobody can
-//! know whether it means the first. Several marks can stand in front of one name.
+//! know whether it means the first. Several marks can stand in front of one name. In front of a quotation mark they are
+//! about the name behind it.
 
 use std::collections::BTreeSet;
 
@@ -99,6 +100,7 @@ impl<'t> Sources<'t> {
                 while text[at..].starts_with("/*") {
                     at += text[at..].find("*/").expect("the end of a comment") + 2;
                 }
+                at += usize::from(text[at..].starts_with(['\'', '"']));
                 marks.push(Mark {
                     path: path.clone(),
                     at,
