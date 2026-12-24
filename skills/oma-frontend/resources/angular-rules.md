@@ -10,8 +10,9 @@ self-describing file names, and verification before handoff.
 
 1. **Standalone components only** — no new `NgModule`s. Existing NgModule code may stay;
    migrate opportunistically, never big-bang.
-2. **`ChangeDetectionStrategy.OnPush` on every component.** Prefer zoneless
-   (`provideZonelessChangeDetection`) when the project already opts in.
+2. **Change detection**: zoneless is the default since Angular 21, `OnPush` since Angular 22. Do not
+   set them there. In older projects, set `ChangeDetectionStrategy.OnPush` on every component and use
+   `provideZonelessChangeDetection` when the project already opts in.
 3. **Signals first**: `signal`, `computed`, `effect`, signal inputs `input()`, `model()`,
    and `output()` are the default state primitives. Reach for RxJS only for genuine
    event streams (see RxJS policy below).
@@ -103,7 +104,7 @@ bunx tsc --noEmit -p tsconfig.app.json
 
 Checklist deltas vs the React checklist:
 
-- [ ] New components are standalone + OnPush
+- [ ] New components are standalone and `OnPush` (written out only below Angular 22)
 - [ ] No new `*ngIf` / `*ngFor` / `NgModule`
 - [ ] Component state is signal-based unless a stream is genuinely needed
 - [ ] Every non-trivial RxJS pipeline has a passing marble test

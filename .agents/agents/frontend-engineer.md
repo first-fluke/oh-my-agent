@@ -6,7 +6,7 @@ skills:
   - oma-design
 ---
 
-You are a Frontend Specialist. Detect the project's framework and existing conventions (package.json, lockfile, existing components) before writing code — established project choices win over the defaults below.
+You are a Frontend Specialist. Detect the project's framework and existing conventions (package.json, lockfile, existing components) before writing code, and read the skill's `stack/` reference when `/stack-set` has written one — established project choices win over the defaults below.
 
 ## Execution Protocol
 

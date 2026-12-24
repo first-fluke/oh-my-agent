@@ -6,8 +6,9 @@ alwaysApply: false
 
 # Mobile Development Standards
 
-React Native sources (`.ts`/`.tsx`) are not matched by this rule's glob. `.kt` files are
-Kotlin-native (Compose) when the project is an
+React Native sources (`.ts`/`.tsx`) do not match the glob of this rule, because web files have the
+same names. `frontend.md` sends them here: follow this file in every package that depends on
+`react-native`. `.kt` files are Kotlin-native (Compose) when the project is an
 Android application (`settings.gradle.kts` + `com.android.application`, no `pubspec.yaml` /
 `react-native`); otherwise they are Flutter/RN Android host code.
 

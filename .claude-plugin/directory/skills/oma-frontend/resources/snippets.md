@@ -23,9 +23,9 @@ import { Inter } from "next/font/google";
 const inter = Inter({ subsets: ["latin"] });
 <body className={inter.className}>...</body>
 
-// Images: next/image, never raw <img>
+// Images: next/image, never raw <img>. `preload` for the main image (Next.js 15 and older: `priority`)
 import Image from "next/image";
-<Image src="/hero.png" alt="Hero scene" width={1200} height={600} priority />
+<Image src="/hero.png" alt="Hero scene" width={1200} height={600} preload />
 
 // Imports: only what you use. After refactoring, remove orphans.
 // useCallback / useEffect deps: list every referenced symbol exactly.
@@ -94,8 +94,15 @@ function ItemCount({ items }: { items: Item[] }) {
   return <span>{count}</span>;
 }
 
-// Initialize once with a lazy initializer
-const [id] = useState(() => crypto.randomUUID());
+// Initialize once with a lazy initializer; server and browser must compute the same value
+const [index] = useState(() => buildSearchIndex(items));
+
+// Ids for markup: useId(). Random ids for data: in an event handler, never while rendering
+const fieldId = useId();
+const addItem = (title: string) => {
+  const item = { id: crypto.randomUUID(), title };   // not inside the updater: updaters must be pure
+  setItems((old) => [...old, item]);
+};
 
 // Pass the ref OBJECT (not its current value) to children that need an instance.
 //   The child reads .current inside its own effect or event handler, never in render.

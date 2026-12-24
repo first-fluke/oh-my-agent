@@ -23,13 +23,15 @@ Map all colors to design tokens in the project's token source (`packages/design-
 <div className="bg-white text-black border-gray-300">
 ```
 
-Available tokens:
+Available tokens (the project's own CSS file wins):
 - `background` / `foreground`
+- `card` / `card-foreground`
+- `popover` / `popover-foreground`
 - `primary` / `primary-foreground`
 - `secondary` / `secondary-foreground`
 - `muted` / `muted-foreground`
 - `accent` / `accent-foreground`
-- `destructive` / `destructive-foreground`
+- `destructive`
 - `border` / `input` / `ring`
 
 ## `cn()` Utility
