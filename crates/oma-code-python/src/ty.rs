@@ -24,6 +24,9 @@ const USUAL_MB: u32 = 50;
 /// So many questions wait for their answers at most. `ty` takes 2,048 and refuses more.
 const WAITING: usize = 1000;
 
+/// The number of threads with which `ty` looks at the parts of one file.
+const THREADS: &str = "RAYON_NUM_THREADS";
+
 /// What `ty` says about one of many things that it was asked, or why it could not.
 pub type Said<T> = Result<T, String>;
 
@@ -67,6 +70,8 @@ pub struct Finding {
 pub struct Ty<'c> {
     context: &'c Context,
     server: Server,
+    /// So many questions are on their way at a time.
+    waiting: usize,
     /// The texts that `ty` has from here, with their versions.
     opened: HashMap<ProjectPath, (Arc<SourceText>, u32)>,
     /// The files that `ty` has named, by their addresses.
@@ -122,16 +127,35 @@ impl<'c> Ty<'c> {
     /// Starts `ty` in the root of the project, with this virtual environment. It loads nothing before
     /// [`begin`](Self::begin), so the settings can be put together while it gets up.
     pub fn start(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
+        Self::run(context, environment, WAITING)
+    }
+
+    /// Starts a `ty` that does one thing after the other, for whoever compares what it says about two texts.
+    /// Otherwise, where types need each other in a circle, it depends on the fastest thread whether there
+    /// is an error, and how `ty` words it. A large file takes a third longer in this way.
+    pub fn start_steady(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
+        Self::run(context, environment, 1)
+    }
+
+    fn run(
+        context: &'c Context,
+        environment: Option<&Path>,
+        waiting: usize,
+    ) -> Result<Self, Refusal> {
         let mut command = Command::new(context.tool(Tool::Ty)?);
         command.arg("server").current_dir(context.root().path());
         match environment {
             Some(folder) => command.env("VIRTUAL_ENV", folder),
             None => command.env_remove("VIRTUAL_ENV"),
         };
+        if waiting == 1 {
+            command.env(THREADS, "1");
+        }
         let server = Server::start(context, command, USUAL_MB, Protocol::LanguageServer)?;
         Ok(Self {
             context,
             server,
+            waiting,
             opened: HashMap::new(),
             named: HashMap::new(),
             _empty: None,
@@ -256,7 +280,7 @@ impl<'c> Ty<'c> {
         questions: Vec<Value>,
     ) -> Result<Vec<Said<T>>, Refusal> {
         let mut all = Vec::with_capacity(questions.len());
-        for questions in questions.chunks(WAITING) {
+        for questions in questions.chunks(self.waiting) {
             let asked = questions.iter().map(|asked| self.server.ask(method, asked));
             let asked: Vec<_> = asked.collect::<Result<_, _>>()?;
             for asked in asked {
