@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.0...cli-v28.1.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **serena:** start the installed oma on Windows ([#1372](https://github.com/first-fluke/oh-my-agent/issues/1372)) ([ceda73e](https://github.com/first-fluke/oh-my-agent/commit/ceda73e4bb2091eeb7682ab6e497a0ca041a91d5))
+
 ## [28.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.18...cli-v28.1.0) (2026-12-24)
 
 
