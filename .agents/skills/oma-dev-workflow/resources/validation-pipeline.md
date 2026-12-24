@@ -76,10 +76,61 @@ module.exports = {
 
 ## Local hooks
 
+A project that has a hook manager (husky, lefthook, the pre-commit framework, hk)
+keeps it: add the tasks below to its configuration. Without one, offer hk. When the
+user wants no further tool, write plain hook files.
+
+### hk
+
+[hk](https://hk.jdx.dev) sets up all hooks from one file and runs the steps of a hook
+in parallel. Pin it with `mise use --pin hk` and let every `mise install` install the
+hooks:
+
+```toml
+[hooks]
+postinstall = "hk install --mise"
+```
+
+```pkl
+// hk.pkl. `hk:` is the schema of the installed version, for hk newer than 2.14.
+amends "hk:/Config.pkl"
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      // OMA's own check. Leave it out in a project without .githooks/commit-msg.
+      ["co-author-guard"] { check = "sh .githooks/commit-msg {{commit_msg_file}}" }
+      ["commitlint"] { check = "mise run git:commit-msg -- {{commit_msg_file}}" }
+    }
+  }
+  ["pre-commit"] {
+    steps {
+      ["lint"] { check = "mise run git:pre-commit" }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["validate"] { check = "mise run git:pre-push" }
+    }
+  }
+}
+```
+
+- `hk validate` checks the file. `depends = "<step>"` puts steps in an order.
+- Write `hooks`, not top-level `steps`: with those, hk stashes unstaged work during a
+  commit, also what other agents are editing in the same folder.
+- Before Git 2.54, `core.hooksPath` hides the hooks that hk writes, and OMA sets it to
+  `.githooks`. Run `git config --unset core.hooksPath` once the `co-author-guard` step
+  is in the file.
+- Without JavaScript tooling, hk can check the message itself, and no Node is needed:
+  `import "hk:/Builtins.pkl"` and `["message"] = Builtins.check_conventional_commit`.
+
+### Plain hook files
+
 Resolve the actual Git hooks directory so linked worktrees work. The block below
 rewrites its own hooks on every `mise install`, so a changed command reaches
 everybody. Any other hook stays as it is and is named in a warning: add the command
-to it through the project's chosen hook manager.
+to it.
 
 ```toml
 [hooks]
