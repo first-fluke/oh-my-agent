@@ -231,6 +231,7 @@ oma auth status # Check CLI auth status
 oma search # Mechanical search primitives
 oma image # Multi-vendor AI image generation
 oma video # Video generation and capture
+oma voice # Speech and transcription through a local app
 oma slide # Presentation generation and export
 ```
 

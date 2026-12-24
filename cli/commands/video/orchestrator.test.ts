@@ -8,8 +8,8 @@ import {
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { silentWav } from "@cli/io/speech/__fixtures__/silent-wav";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { silentWav } from "./__fixtures__/silent-wav.js";
 import { loadVideoConfig } from "./config.js";
 import { VideoOrchestrator } from "./orchestrator.js";
 import { buildSkeletonScript } from "./providers/script.js";

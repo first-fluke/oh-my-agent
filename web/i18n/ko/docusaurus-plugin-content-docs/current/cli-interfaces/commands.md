@@ -21,6 +21,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | 에이전트에서 명령 또는 옵션 찾기 | `oma describe` 또는 `oma describe "image generate"` | 인자, 옵션, 중첩 명령을 설명하는 JSON입니다. |
 | 이미지 생성 | `oma image generate "<prompt>" --output json` | `.agents/results/images/` 아래 이미지 경로와 매니페스트입니다. |
 | 비디오 계획 또는 렌더링 | `oma video generate "<brief>" --dry-run` | 계획 산출물이 있는 실행 디렉토리입니다. 컴포지션을 작성한 뒤에만 compose와 render를 실행합니다. |
+| 음성 생성 또는 전사 | `oma voice say "<text>" --profile <name>` 또는 `oma voice transcribe <file>` | `.agents/results/voice/` 아래의 WAV 파일 또는 Markdown 전사문과 각각의 매니페스트. |
 | 대화형 코드 설명서 만들기 | `/explain` | `.agents/results/explain/` 아래 검증된 자체 완결 HTML 산출물입니다. |
 | 다이어그램 엔진 해석 | `oma diagram resolve --output json` | 선택된 Mermaid 또는 archify 엔진과 그 이유입니다. |
 | 커뮤니티 신호 조사 | `oma market detect-trap "<topic>"` | 사전 점검 결과입니다. 통과한 경우에만 `oma market resolve --output json`과 upstream 실행으로 이어갑니다. |
@@ -1578,6 +1579,17 @@ oma video render <runDir> --output json
 `doctor`는 캐시된 HyperFrames/MPT 도구 체인을 검사하며 `--install`, `--upgrade`, `--install-mpt`, `--install-strudel`을 받습니다. `provider list`는 프로바이더 가용성과 키 상태를 보고합니다. `compose`는 실행 컴포지션을 만들거나 새로 고치고 작성 계약을 보고하며, `render`는 lint와 렌더링을 실행하고 출력을 검사합니다. compositor, 컴포지션, 도구 체인 의존성이 없으면 오류입니다. 테스트 전용 `OMA_VIDEO_MOCK=1` 경로만 placeholder 모드이며, 일반 실행은 텍스트나 아주 작은 파일을 MP4로 대신하지 않습니다.
 
 성공한 JSON 출력에는 `runDir`, `manifestPath`, `scriptPath`, `renderSpecPath`가 포함됩니다. 매니페스트에는 선택된 프로바이더, 입력, 생성된 자산이 기록됩니다. `compose` 뒤에는 생성된 `AUTHORING.md`에 따라 컴포지션을 작성하고 `render`를 다시 실행합니다. 프로바이더 키가 없으면 `oma video doctor`를 실행하고, 데모 실행이 녹화 안내를 출력하고 멈추면 `--capture`로 녹화본을 전달하며, 렌더링이 실패하면 컴포지션 진단을 해결한 뒤 재시도합니다.
+
+### voice
+
+로컬 Voicebox 앱이나 VoiceStudio 백엔드(`voice.backend`)로 텍스트를 WAV 파일로, 음성 파일을 전사문으로 만듭니다.
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say`는 `--profile`, `--output-file`, `--language`, `--engine`, `--force`, `--no-manifest`를 받습니다. `--profile`이 없으면 `voice.asset_profile`을 씁니다. `--language`와 `--engine`은 Voicebox에서만 동작하며, 아무것도 재생하지 않습니다. `transcribe`는 `--output-file`, `--language`, `--model`, `--force`를 받습니다. `--output-file`이 없으면 결과는 `.agents/results/voice/` 아래의 새 폴더에 들어갑니다. 둘 다 `manifest.json`을 기록하며, `--force`가 없으면 기존 파일을 그대로 둡니다. Voicebox는 모델이 없으면 거부합니다. VoiceStudio는 음성 엔진을 처음 쓸 때 가중치를 내려받을 수 있습니다.
 
 ### star
 

@@ -12,7 +12,7 @@ description: PDF, HWP, Office 문서 추출, 음성, 학술 및 웹 리서치, �
 |---|---|---|---|---|
 | PDF 추출 | `oma-pdf` 스킬 또는 아래의 `uvx opendataloader-pdf` 명령 | `uv`(`uvx`용), Java 11+; 한국어·영어 스캔에는 Bun | Markdown, 텍스트, JSON 또는 짧은 추출 보고서 | [아래](#extract-pdf-content) |
 | HWP, Word, Excel, PowerPoint 파일 추출 | `oma-hwp` 스킬과 `bunx kordoc@latest` | Bun | Markdown 또는 구조화된 JSON/청크 | [아래](#extract-hwp-family-documents) |
-| 음성 생성 또는 전사 | `/oma-voice` | `127.0.0.1:17493`에서 실행 중인 Voicebox 앱 또는 `127.0.0.1:3900`의 VoiceStudio | 오디오와 매니페스트 또는 `transcript.md`와 매니페스트 | [아래](#generate-speech-or-transcribe-audio) |
+| 음성 생성 또는 전사 | `/oma-voice`, `oma voice` | `127.0.0.1:17493`에서 실행 중인 Voicebox 앱 또는 `127.0.0.1:3900`의 VoiceStudio | 오디오와 매니페스트 또는 `transcript.md`와 매니페스트 | [아래](#generate-speech-or-transcribe-audio) |
 | 논문 검색 및 검증 | `oma scholar` | 없음. 선택적으로 `S2_API_KEY`, `OPENALEX_API_KEY` | 검색 결과, 가져온 사이드카 또는 린트 보고서 | [아래](#search-and-validate-scholarly-material) |
 | 웹 검색 또는 페이지 가져오기 | `oma-search` 스킬, `oma search` | 선택적으로 Chrome, Python `curl_cffi`, `yt-dlp`, `gh`(`oma search doctor`로 확인) | stdout의 JSON | [CLI 명령: search](../cli-interfaces/commands.md#search) |
 | 프레젠테이션 제작 | `oma-slide` 스킬과 `oma slide` | Chrome 또는 `OMA_CHROME_PATH` | 검증된 HTML 슬라이드와 선택적 내보내기 파일 | [아래](#slides-and-presentations) |
@@ -26,7 +26,7 @@ description: PDF, HWP, Office 문서 추출, 음성, 학술 및 웹 리서치, �
 | 현지화된 문장 번역 또는 검토 | `oma-translation` 스킬 | 없음 | 대상 언어 텍스트 또는 증거 기반 검토 | [아래](#translate-or-review-localized-content) |
 | 학술 문장 초안 또는 검토 | `oma-academic-writing` 스킬 | 없음 | Claim-Evidence Map이 포함된 초안, 수정본 또는 준수 보고서 | [아래](#draft-or-audit-academic-writing) |
 
-이 페이지의 `oma` 명령 이름은 등록된 공개 명령입니다. `uvx`, `bunx`, `bun`은 담당 스킬이 문서화하는 외부 변환 도구입니다. 나머지 [스킬](../getting-started/glossary.md#skill)은 자연어 또는 슬래시 명령 진입점이며 독립적인 `oma pdf`, `oma hwp`, `oma voice`, `oma translation`, `oma academic-writing` 명령은 없습니다.
+이 페이지의 `oma` 명령 이름은 등록된 공개 명령입니다. `uvx`, `bunx`, `bun`은 담당 스킬이 문서화하는 외부 변환 도구입니다. 나머지 [스킬](../getting-started/glossary.md#skill)은 자연어 또는 슬래시 명령 진입점이며 독립적인 `oma pdf`, `oma hwp`, `oma translation`, `oma academic-writing` 명령은 없습니다.
 
 ## PDF 콘텐츠 추출 {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## 음성 생성 또는 오디오 전사 {#generate-speech-or-transcribe-audio}
 
-`oma-voice`는 로컬 Voicebox 서버를 MCP와 REST API로 사용합니다. 에이전트에서 슬래시 명령으로 호출합니다.
+`oma voice`는 로컬 Voicebox 앱이나 VoiceStudio 백엔드로 텍스트를 WAV 파일로, 음성 파일을 전사문으로 만듭니다.
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+에이전트에서는 `/oma-voice`가 목소리를 고르고, 물어야 할 것을 묻고, 이 명령들을 실행합니다.
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS에는 Voicebox 음성 프로필이 필요합니다. 긴 텍스트는 Voicebox가 직접 나누므로 50,000자까지 그대로 보낼 수 있습니다. 음성 파일은 재생하지 않고 만들며, 소리 내어 읽는 것은 알림뿐입니다. 전사는 TTS 프로필이 필요하지 않으며 최대 30분 오디오를 받습니다. 저장하는 TTS와 STT 작업은 `.agents/results/voice/` 아래에 기록되며, 전사는 `transcript.md`와 `manifest.json`을 만듭니다. 알림 모드는 보통 Voicebox Captures에 남고 로컬 오디오 파일을 만들지 않습니다.
+음성 생성에는 음성 프로필이 필요하고 전사에는 필요 없습니다. 긴 글은 Voicebox가 직접 나누므로 50,000자까지 그대로 보낼 수 있습니다. 음성 파일은 재생하지 않고 만들며, 소리 내어 말하는 것은 알림뿐입니다. 전사는 30분까지의 오디오를 받습니다. 두 명령 모두 매니페스트를 기록하고, `--output-file`이 없으면 결과를 `.agents/results/voice/` 아래에 둡니다. 옵션은 [`oma voice`](../cli-interfaces/commands.md#voice)에 있습니다. 알림 모드는 보통 Voicebox Captures에 남으며 로컬 음성 파일을 쓰지 않습니다.
 
-로컬 MCP 엔드포인트는 `http://127.0.0.1:17493/mcp`입니다. 첫 사용 설정은 에이전트에 Voicebox를 등록하며, Voicebox 데스크톱 앱이 음성 프로필을 제공합니다. 스킬은 `tools/list`로 실제 MCP 도구 이름을 찾은 다음 `voicebox_speak`, `voicebox_transcribe`, `voicebox_list_profiles`를 사용합니다. 음성 파일은 Voicebox REST 경로로 만듭니다. TTS에 프로필이 없으면 Voicebox에서 만들거나 에이전트에게 설계하게 합니다(목소리 복제에는 주인의 허락이 필요합니다). 서버를 사용할 수 없으면 로컬 health 엔드포인트를 확인하고 Voicebox를 다시 시작한 뒤 재시도합니다.
+알림과 새 목소리에는 Voicebox의 로컬 MCP 엔드포인트 `http://127.0.0.1:17493/mcp`를 씁니다. 처음 설정할 때 Voicebox를 에이전트에 등록하고, Voicebox 데스크톱 앱이 음성 프로필을 제공합니다. 스킬은 `tools/list`로 실제 MCP 도구 이름을 확인한 다음 `voicebox_speak`와 `voicebox_list_profiles`를 사용합니다. 프로필이 없으면 Voicebox에서 만들거나 에이전트에게 설계하게 합니다(목소리를 복제하려면 당사자의 허락이 필요합니다). 서버를 사용할 수 없으면 로컬 health 엔드포인트를 확인하고 Voicebox를 다시 시작한 뒤 재시도합니다.
 
 Voicebox 대신 [VoiceStudio](https://github.com/debpalash/VoiceStudio)를 쓰려면 `.agents/oma-config.yaml`의 `voice.backend`를 `voicestudio`로 설정하세요. `auto`로 두면 Voicebox가 실행 중이 아닐 때 VoiceStudio를 사용합니다. 스킬은 upstream `voicestudio` 스킬을 불러오고 VoiceStudio 프로필 ID를 사용하며, 목소리를 클로닝하거나 디자인하거나 모델을 내려받기 전에 확인을 받습니다. `oma video` 내레이션도 같은 설정을 따릅니다.
 

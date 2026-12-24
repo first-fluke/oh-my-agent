@@ -10,7 +10,7 @@ vi.mock("@cli/io/http", () => ({
 }));
 
 import { http } from "@cli/io/http";
-import { silentWav } from "../__fixtures__/silent-wav.js";
+import { silentWav } from "@cli/io/speech/__fixtures__/silent-wav";
 import { VoiceboxVoiceProvider } from "./voice.js";
 
 const BASE = "http://127.0.0.1:17493";

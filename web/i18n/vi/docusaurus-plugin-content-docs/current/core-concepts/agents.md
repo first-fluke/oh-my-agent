@@ -871,7 +871,7 @@ Clip có sẵn dùng việc kiểm tra stream/PTS của nguồn, tiêu chí ch�
 
 ### oma-voice
 
-**Lĩnh vực:** Tạo/transcribe speech cục bộ qua Voicebox, cùng chuyển đổi audio có sẵn, khớp thời lượng và xử lý loudness bằng FFmpeg.
+**Lĩnh vực:** Tạo/transcribe speech cục bộ qua Voicebox hoặc VoiceStudio, cùng chuyển đổi audio có sẵn, khớp thời lượng và xử lý loudness bằng FFmpeg.
 
 **Khi nào sử dụng:** Tạo audio notification ngắn khi agent hoàn tất task hoặc bị chặn, tạo voiceover/narration/audio asset (mp3 hoặc wav), transcribe file audio cục bộ (mp3, wav, m4a, webm, flac) thành Markdown, so sánh voice profile bằng cách chạy lại cùng text với các profile id khác nhau.
 
@@ -880,16 +880,16 @@ Cũng dùng để khớp speech có sẵn vào một khoảng thời gian đư�
 **Khi nào KHÔNG sử dụng:** Cloud TTS hoặc voice đa ngôn ngữ fidelity cao trên cloud, dictation microphone terminal thời gian thực (dùng hotkey dictation của Voicebox), clone giọng nói khi chủ giọng chưa cho phép, video/music/sound design.
 
 **Quy tắc cốt lõi:**
-- Cần Voicebox cho việc tạo/transcribe; xử lý audio có sẵn bỏ qua các kiểm tra health, profile và model của nó
+- File speech và transcript được tạo bằng `oma voice say` và `oma voice transcribe` qua Voicebox hoặc VoiceStudio (`voice.backend`); xử lý audio có sẵn không cần backend, profile hay model
 - Chỉ TTS mới cần profile; transcribe và xử lý file cục bộ không cần
-- Giới hạn độ dài: Voicebox tự chia văn bản TTS dài (10.000 ký tự mỗi lần gọi, 50.000 qua `POST /generate`); STT 30 phút
+- Giới hạn độ dài: thông báo bằng giọng nói bị cắt ở 240 ký tự; một file speech nhận tối đa 50.000 ký tự với Voicebox (tự chia văn bản dài), và 4.096 ký tự mỗi lần gọi với VoiceStudio; STT 30 phút
 - Minh bạch khi tự gọi: notification chỉ chạy khi task vượt `auto_notify_after_sec` (mặc định 60s); luôn thông báo ý định trong một dòng
 - Output path được yêu cầu tường minh đồng nghĩa với ủy quyền cho đích đó; hãy làm rõ khi việc thay thế các file không liên quan còn mơ hồ. Lần gọi bị ngắt không ghi output dở dang
 - Audio/transcript được lưu đều kèm manifest; việc xử lý ghi lại dữ liệu nguồn/thao tác thực, không bịa generation id
 
-**Quy trình:** PREPARE (xác thực text/audio/language/path/profile) → ACQUIRE (hỏi một lần nếu thiếu tín hiệu) → ACT (file audio qua các route REST của Voicebox, thông báo bằng giọng nói qua MCP `voicebox_speak`, transcript qua `voicebox_transcribe`) → VERIFY (audio/transcript tồn tại + field manifest) → FINALIZE (ghi `manifest.json`, báo cáo path).
+**Quy trình:** PREPARE (xác thực text/audio/language/path/profile) → ACQUIRE (hỏi một lần nếu thiếu tín hiệu) → ACT (file qua `oma voice say` hoặc `oma voice transcribe`, thông báo bằng giọng nói qua MCP `voicebox_speak`) → VERIFY (audio/transcript tồn tại) → FINALIZE (báo cáo path).
 
-Yêu cầu trên file có sẵn được chuyển sang xử lý cục bộ trước chuỗi Voicebox này. Giữ nguyên audio gốc, suy ra mục tiêu tempo và loudness từ yêu cầu bàn giao, và tách các phép đo kỹ thuật khỏi độ tự nhiên của speech chưa được đánh giá.
+Yêu cầu trên file có sẵn được chuyển sang xử lý cục bộ trước chuỗi này. Giữ nguyên audio gốc, suy ra mục tiêu tempo và loudness từ yêu cầu bàn giao, và tách các phép đo kỹ thuật khỏi độ tự nhiên của speech chưa được đánh giá.
 
 ---
 

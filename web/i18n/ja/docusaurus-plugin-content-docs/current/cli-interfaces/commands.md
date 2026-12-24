@@ -21,6 +21,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | エージェントからコマンドやオプションを探す | `oma describe` または `oma describe "image generate"` | 引数、オプション、入れ子のコマンドを含む JSON。 |
 | 画像を生成する | `oma image generate "<prompt>" --output json` | `.agents/results/images/` 配下の画像パスとマニフェスト。 |
 | 動画を計画またはレンダリングする | `oma video generate "<brief>" --dry-run` | 計画成果物を含む実行ディレクトリ。composition を作成してから compose と render を実行します。 |
+| 音声の生成または文字起こし | `oma voice say "<text>" --profile <name>` または `oma voice transcribe <file>` | `.agents/results/voice/` の下の WAV ファイルまたは Markdown の文字起こし（それぞれマニフェスト付き）。 |
 | インタラクティブなコード解説を作る | `/explain` | `.agents/results/explain/` 配下の検証済み自己完結 HTML 成果物。 |
 | ダイアグラムエンジンを解決する | `oma diagram resolve --output json` | 選択された Mermaid または archify エンジンと、その理由。 |
 | コミュニティの兆候を調べる | `oma market detect-trap "<topic>"` | preflight の結果。通過した場合だけ `oma market resolve --output json` と上流実行に進みます。 |
@@ -1622,6 +1623,17 @@ oma video render <runDir> --output json
 `doctor` はキャッシュ済み HyperFrames/MPT ツールチェーンを確認し、`--install`、`--upgrade`、`--install-mpt`、`--install-strudel` を受け付けます。`provider list` はプロバイダーの利用可能性とキー状態を報告します。`compose` は実行用 composition を作成または更新して作成規約を示し、`render` は lint、レンダー、出力検査を行います。compositor、composition、ツールチェーンの不足はエラーです。テスト専用の `OMA_VIDEO_MOCK=1` だけがプレースホルダーモードで、通常の実行はテキストや小さなファイルを MP4 の代わりにしません。
 
 JSON が成功すると `runDir`、`manifestPath`、`scriptPath`、`renderSpecPath` が含まれます。マニフェストには選択したプロバイダー、入力、生成アセットを記録します。`compose` の後は生成された composition を `AUTHORING.md` に従って作成し、`render` を再実行します。プロバイダーキーがない場合は `oma video doctor` を実行し、デモの実行が録画の手順を示して停止した場合は `--capture` で録画を渡し、レンダーに失敗した場合は composition の診断を確認します。
+
+### voice {#voice}
+
+ローカルの Voicebox アプリまたは VoiceStudio バックエンド（`voice.backend`）で、テキストを WAV ファイルに、音声ファイルを文字起こしにします。
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` は `--profile`、`--output-file`、`--language`、`--engine`、`--force`、`--no-manifest` を受け付けます。`--profile` がなければ `voice.asset_profile` を使います。`--language` と `--engine` は Voicebox でのみ有効で、何も再生しません。`transcribe` は `--output-file`、`--language`、`--model`、`--force` を受け付けます。`--output-file` がなければ、結果は `.agents/results/voice/` の下の新しいフォルダーに入ります。どちらも `manifest.json` を書き出し、`--force` がなければ既存のファイルを残します。Voicebox はモデルがないと実行を拒否します。VoiceStudio は音声エンジンの初回利用時に重みをダウンロードすることがあります。
 
 ### star {#star}
 

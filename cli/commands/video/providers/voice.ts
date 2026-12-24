@@ -11,18 +11,17 @@
 //   fallback : estimated timing, no audio file (source: estimated)
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ESTIMATED_SECONDS_PER_WORD, isMockMode } from "../internal/mock.js";
 import {
-  type SpokenPiece,
-  splitWords,
-  timeLines,
-  wavSeconds,
-} from "../internal/narration-timing.js";
-import {
+  firstHealthy,
   type SpeechClient,
+  speechClients,
   VoiceboxClient,
   VoiceStudioClient,
-} from "../internal/speech-api.js";
+} from "@cli/io/speech/client";
+import type { SpokenPiece, VoiceBackend } from "@cli/io/speech/types";
+import { wavSeconds } from "@cli/io/speech/wav";
+import { ESTIMATED_SECONDS_PER_WORD, isMockMode } from "../internal/mock.js";
+import { splitWords, timeLines } from "../internal/narration-timing.js";
 import type {
   Availability,
   CostEstimate,
@@ -34,7 +33,6 @@ import {
   type NarrationLine,
   type Timing,
   VIDEO_SCHEMA_VERSION,
-  type VoiceBackend,
 } from "../types.js";
 
 export class VoiceboxVoiceProvider implements VoiceProvider {
@@ -47,8 +45,10 @@ export class VoiceboxVoiceProvider implements VoiceProvider {
     backend: VoiceBackend = "auto",
     studio: VoiceStudioClient = new VoiceStudioClient(),
   ) {
-    this.clients = [new VoiceboxClient(voiceboxUrl), studio].filter(
-      (client) => backend === "auto" || client.id === backend,
+    this.clients = speechClients(
+      backend,
+      new VoiceboxClient(voiceboxUrl),
+      studio,
     );
   }
 
@@ -75,7 +75,7 @@ export class VoiceboxVoiceProvider implements VoiceProvider {
       );
     }
     if (isMockMode() || opts.dryRun) return estimatedNarration(lines);
-    const client = await this.firstHealthy();
+    const client = await firstHealthy(this.clients);
     if (!client) {
       const tried = this.clients.map(
         ({ id, baseUrl }) => `${id} at ${baseUrl}`,
@@ -90,13 +90,6 @@ export class VoiceboxVoiceProvider implements VoiceProvider {
       return estimatedNarration(lines, (err as Error).message);
     }
   }
-
-  private async firstHealthy(): Promise<SpeechClient | undefined> {
-    for (const client of this.clients) {
-      if (await client.healthy()) return client;
-    }
-    return undefined;
-  }
 }
 
 async function speak(
@@ -104,10 +97,10 @@ async function speak(
   lines: NarrationLine[],
   opts: VoiceOpts,
 ): Promise<Narration> {
-  const wav = await client.speech(
+  const { wav } = await client.speech(
     lines.map((line) => line.text).join("\n"),
     opts.voice,
-    opts.locale,
+    { language: opts.locale },
   );
   const audio = path.join("audio", "narration-01.wav");
   await mkdir(path.join(opts.runDir, "audio"), { recursive: true });

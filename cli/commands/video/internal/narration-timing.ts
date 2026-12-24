@@ -4,14 +4,8 @@
 // "three" for "3" and spells names its own way, and its segments do not follow
 // the scenes. A word that both texts have carries its recognised time; the
 // words between two of those share the time between them.
+import type { SpokenPiece } from "@cli/io/speech/types";
 import type { NarrationLine, Timing } from "../types.js";
-
-/** A recognised word, or a whole segment when the backend times no words. */
-export interface SpokenPiece {
-  text: string;
-  start: number;
-  end: number;
-}
 
 type Segment = Timing["segments"][number];
 type TimedWord = Segment["words"][number];
@@ -43,25 +37,6 @@ export function splitWords(text: string): string[] {
       /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]\p{P}*|[^\s\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]+/gu,
     ) ?? []
   );
-}
-
-/** Length of a PCM wav from its header; 0 when the header does not tell. */
-export function wavSeconds(wav: Buffer): number {
-  let bytesPerSec = 0;
-  for (let at = 12; at + 8 <= wav.length; ) {
-    const id = wav.toString("ascii", at, at + 4);
-    const size = wav.readUInt32LE(at + 4);
-    if (id === "fmt " && at + 20 <= wav.length) {
-      bytesPerSec = wav.readUInt32LE(at + 16);
-    }
-    if (id === "data") {
-      // A streamed wav carries a dummy size that is larger than the file.
-      const bytes = Math.min(size, wav.length - at - 8);
-      return bytesPerSec > 0 ? bytes / bytesPerSec : 0;
-    }
-    at += 8 + size + (size % 2);
-  }
-  return 0;
 }
 
 function timeWords(

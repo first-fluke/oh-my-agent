@@ -6,6 +6,8 @@ import {
   readRootOmaConfig,
   skillSectionFrom,
 } from "../../platform/agent-config/skill-sections.js";
+import { voiceConfigFrom } from "../speech/config.js";
+import type { VoiceBackend } from "../speech/types.js";
 import {
   type CaptionStyleSchema,
   type CompositorNameSchema,
@@ -13,8 +15,6 @@ import {
   type VideoAspectInputSchema,
   VideoModeSchema,
   type VisualModeSchema,
-  type VoiceBackend,
-  VoiceBackendSchema,
 } from "./types.js";
 
 type VideoMode = z.infer<typeof VideoModeSchema>;
@@ -135,10 +135,7 @@ export async function loadVideoConfig(
     merged.hyperframes = { ...DEFAULT_VIDEO_CONFIG.hyperframes };
   }
   // One speech backend setting serves oma-voice and video narration alike.
-  const backend = VoiceBackendSchema.safeParse(
-    skillSectionFrom(root, "voice")?.backend,
-  );
-  if (backend.success) merged.voiceBackend = backend.data;
+  merged.voiceBackend = voiceConfigFrom(root).backend;
   applyEnvOverrides(merged);
   return merged;
 }

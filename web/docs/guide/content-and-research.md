@@ -12,7 +12,7 @@ Choose by the artifact you need, then use the smallest command or skill entry po
 |---|---|---|---|---|
 | Extract a PDF | `oma-pdf` skill, or the `uvx opendataloader-pdf` commands below | `uv` (for `uvx`), Java 11+; Bun for Korean and English scans | Markdown, text, JSON, or a short extraction report | [below](#extract-pdf-content) |
 | Extract HWP, Word, Excel, or PowerPoint files | `oma-hwp` skill and `bunx kordoc@latest` | Bun | Markdown or structured JSON/chunks | [below](#extract-hwp-family-documents) |
-| Speak or transcribe audio | `/oma-voice` | Voicebox app on `127.0.0.1:17493`, or VoiceStudio on `127.0.0.1:3900` | Audio plus a manifest, or `transcript.md` plus a manifest | [below](#generate-speech-or-transcribe-audio) |
+| Speak or transcribe audio | `/oma-voice`, `oma voice` | Voicebox app on `127.0.0.1:17493`, or VoiceStudio on `127.0.0.1:3900` | Audio plus a manifest, or `transcript.md` plus a manifest | [below](#generate-speech-or-transcribe-audio) |
 | Find and validate papers | `oma scholar` | none; optional `S2_API_KEY`, `OPENALEX_API_KEY` | Search results, a fetched sidecar, or a lint report | [below](#search-and-validate-scholarly-material) |
 | Search the web or fetch a page | `oma-search` skill, `oma search` | optional Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (check with `oma search doctor`) | JSON on stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
 | Build a presentation | `oma-slide` skill and `oma slide` | Chrome, or `OMA_CHROME_PATH` | Validated HTML slides and optional exports | [below](#slides-and-presentations) |
@@ -28,7 +28,7 @@ Choose by the artifact you need, then use the smallest command or skill entry po
 | Translate or review localized prose | `oma-translation` skill | none | Target-language text or an evidence-backed review | [below](#translate-or-review-localized-content) |
 | Draft or audit academic prose | `oma-academic-writing` skill | none | Draft, revision, or compliance report with a Claim-Evidence Map | [below](#draft-or-audit-academic-writing) |
 
-Every `oma` command named below is a registered public command. `uvx`, `bunx`, and `bun` are external conversion tools documented by their owning skills. The remaining [skills](../getting-started/glossary.md#skill) are natural-language or slash-command entry points; there is no standalone `oma pdf`, `oma hwp`, `oma voice`, `oma translation`, or `oma academic-writing` command.
+Every `oma` command named below is a registered public command. `uvx`, `bunx`, and `bun` are external conversion tools documented by their owning skills. The remaining [skills](../getting-started/glossary.md#skill) are natural-language or slash-command entry points; there is no standalone `oma pdf`, `oma hwp`, `oma translation`, or `oma academic-writing` command.
 
 ## Extract PDF content
 
@@ -100,7 +100,14 @@ The default output is Markdown. For a structured AST use `bunx kordoc@latest "<i
 
 ## Generate speech or transcribe audio
 
-`oma-voice` uses a local Voicebox server, over MCP and its REST API. Invoke it in an agent with a slash command:
+`oma voice` turns text into a WAV file and an audio file into a transcript, with a local Voicebox app or a VoiceStudio backend:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+In an agent, `/oma-voice` chooses the voice, asks what it has to ask, and runs these commands:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -108,9 +115,9 @@ The default output is Markdown. For a structured AST use `bunx kordoc@latest "<i
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS needs a Voicebox voice profile. Voicebox splits long text itself, so up to 50,000 characters can be sent as they are. An audio file is made without playing it; only a notification is spoken aloud. Transcription does not need a TTS profile and accepts audio up to 30 minutes. Persisted TTS and STT work writes under `.agents/results/voice/`; transcription produces `transcript.md` and `manifest.json`. Notification mode normally stays in Voicebox Captures and does not write a local audio file.
+Speech needs a voice profile; transcription does not. Voicebox splits long text itself, so up to 50,000 characters can be sent as they are. An audio file is made without playing it; only a notification is spoken aloud. Transcription accepts audio up to 30 minutes. Both commands write a manifest and, without `--output-file`, put the result under `.agents/results/voice/`; [`oma voice`](../cli-interfaces/commands.md#voice) lists the options. Notification mode normally stays in Voicebox Captures and does not write a local audio file.
 
-The local MCP endpoint is `http://127.0.0.1:17493/mcp`. A first-use setup registers Voicebox with the agent, and the Voicebox desktop app supplies voice profiles. The skill discovers the actual MCP tool names with `tools/list`, then uses `voicebox_speak`, `voicebox_transcribe`, and `voicebox_list_profiles`; audio files are made over Voicebox's REST routes. If TTS has no profile, create one in Voicebox or have the agent design one (cloning a voice needs its owner's permission). If the server is unavailable, check the local health endpoint and restart Voicebox before retrying.
+Notifications and new voices use Voicebox's local MCP endpoint, `http://127.0.0.1:17493/mcp`. A first-use setup registers Voicebox with the agent, and the Voicebox desktop app supplies voice profiles. The skill discovers the actual MCP tool names with `tools/list`, then uses `voicebox_speak` and `voicebox_list_profiles`. If there is no profile, create one in Voicebox or have the agent design one (cloning a voice needs its owner's permission). If the server is unavailable, check the local health endpoint and restart Voicebox before retrying.
 
 To use [VoiceStudio](https://github.com/debpalash/VoiceStudio) instead, set `voice.backend` in `.agents/oma-config.yaml` to `voicestudio`, or leave it at `auto` to use VoiceStudio whenever Voicebox is not running. The skill loads the upstream `voicestudio` skill, uses VoiceStudio profile IDs, and asks before cloning or designing a voice or downloading a model. `oma video` narration follows the same setting.
 

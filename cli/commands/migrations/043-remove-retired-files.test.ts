@@ -77,6 +77,7 @@ const COORDINATE_PATH = ".agents/workflows/coordinate.md";
 const HOTSPOTS = ".agents/skills/oma-refactor/resources/hotspots.py";
 const HWP = ".agents/skills/oma-hwp/resources";
 const OBSERVABILITY = ".agents/skills/oma-observability/resources";
+const VOICE = ".agents/skills/oma-voice/resources";
 
 let base: string;
 let root: string;
@@ -278,6 +279,22 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       `${HWP}/tsconfig.json`,
       '{\n  "compilerOptions": {\n    "strict": true,\n    "module": "ESNext",\n    "moduleResolution": "bundler",\n    "types": ["node"],\n    "noEmit": true\n  },\n  "include": ["*.ts", "*.d.ts"]\n}\n',
     ],
+    [
+      `${VOICE}/execution-protocol.md`,
+      "# Execution Protocol\n\nThis file lays out the Voicebox generation/transcription sequence. Existing-audio processing dispatches to `audio-processing.md`.\n",
+    ],
+    [
+      `${VOICE}/execution-protocol.md`,
+      "# Execution Protocol\n\nThis file lays out the runtime sequence for every oma-voice call. SKILL.md gives the high-level scenes.\n",
+    ],
+    [
+      `${VOICE}/checklist.md`,
+      "# Pre-flight Checklist\n\nThis checklist applies to Voicebox TTS/STT calls. Existing-file processing uses `audio-processing.md`.\n",
+    ],
+    [
+      `${VOICE}/checklist.md`,
+      "# Pre-flight Checklist\n\nRun this check before every TTS or STT call. The agent should be able to answer yes.\n",
+    ],
   ])("removes the shipped %s once, also from a CRLF checkout", (path, body) => {
     for (const content of [body, body.replace(/\n/g, "\r\n")]) {
       const file = put(path, content);
@@ -331,6 +348,8 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [`${HWP}/flatten-tables.ts`, "// Flattens our own report tables.\n"],
     [`${HWP}/package.json`, '{ "name": "our-hwp-tools" }\n'],
     [`${HWP}/tsconfig.json`, '{ "compilerOptions": { "strict": false } }\n'],
+    [`${VOICE}/execution-protocol.md`, "# Execution Protocol\n\nOur studio.\n"],
+    [`${VOICE}/checklist.md`, "# Pre-flight Checklist\n\nBooth is quiet.\n"],
   ])("keeps a project's own or edited %s", (path, body) => {
     const file = put(path, body);
     expect(migrateRemoveRetiredFiles.up(root)).toEqual([]);

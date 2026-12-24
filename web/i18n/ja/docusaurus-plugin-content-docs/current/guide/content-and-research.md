@@ -12,7 +12,7 @@ description: PDF、HWP、Office の抽出、音声、学術リサーチと Web �
 |---|---|---|---|---|
 | PDF を抽出する | `oma-pdf` スキル、または下記の `uvx opendataloader-pdf` コマンド | `uv`（`uvx` 用）、Java 11+、韓国語と英語のスキャンには Bun | Markdown、テキスト、JSON、または短い抽出レポート | [下記](#extract-pdf-content) |
 | HWP、Word、Excel、PowerPoint を抽出する | `oma-hwp` スキルと `bunx kordoc@latest` | Bun | Markdown または構造化 JSON／チャンク | [下記](#extract-hwp-family-documents) |
-| 音声を合成または文字起こしする | `/oma-voice` | `127.0.0.1:17493` で動作する Voicebox アプリ、または `127.0.0.1:3900` の VoiceStudio | マニフェスト付きの音声、またはマニフェスト付きの `transcript.md` | [下記](#generate-speech-or-transcribe-audio) |
+| 音声を合成または文字起こしする | `/oma-voice`, `oma voice` | `127.0.0.1:17493` で動作する Voicebox アプリ、または `127.0.0.1:3900` の VoiceStudio | マニフェスト付きの音声、またはマニフェスト付きの `transcript.md` | [下記](#generate-speech-or-transcribe-audio) |
 | 論文を探して検証する | `oma scholar` | なし。任意で `S2_API_KEY`、`OPENALEX_API_KEY` | 検索結果、取得したサイドカー、または lint レポート | [下記](#search-and-validate-scholarly-material) |
 | Web を検索する、またはページを取得する | `oma-search` スキル、`oma search` | 任意で Chrome、Python の `curl_cffi`、`yt-dlp`、`gh`（`oma search doctor` で確認） | 標準出力の JSON | [CLI コマンド：search](../cli-interfaces/commands.md#search) |
 | プレゼンテーションを作る | `oma-slide` スキルと `oma slide` | Chrome、または `OMA_CHROME_PATH` | 検証済み HTML スライドと任意のエクスポート | [下記](#slides-and-presentations) |
@@ -26,7 +26,7 @@ description: PDF、HWP、Office の抽出、音声、学術リサーチと Web �
 | ローカライズ文を翻訳またはレビューする | `oma-translation` スキル | なし | 対象言語の文章、または証拠に基づくレビュー | [下記](#translate-or-review-localized-content) |
 | アカデミックライティングを下書きまたは監査する | `oma-academic-writing` スキル | なし | 主張と証拠の対応表を含む下書き、改稿、または適合性レポート | [下記](#draft-or-audit-academic-writing) |
 
-このページの `oma` コマンド名は登録済みの公開コマンドです。`uvx`、`bunx`、`bun` は所有するスキルが記載する外部変換ツールです。それ以外の[スキル](../getting-started/glossary.md#skill)は自然言語またはスラッシュコマンドの入口です。独立した `oma pdf`、`oma hwp`、`oma voice`、`oma translation`、`oma academic-writing` コマンドはありません。
+このページの `oma` コマンド名は登録済みの公開コマンドです。`uvx`、`bunx`、`bun` は所有するスキルが記載する外部変換ツールです。それ以外の[スキル](../getting-started/glossary.md#skill)は自然言語またはスラッシュコマンドの入口です。独立した `oma pdf`、`oma hwp`、`oma translation`、`oma academic-writing` コマンドはありません。
 
 ## PDF の内容を抽出する {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## 音声を生成または文字起こしする {#generate-speech-or-transcribe-audio}
 
-`oma-voice` はローカルの Voicebox サーバーを MCP と REST API で使います。エージェントでスラッシュコマンドを呼び出します。
+`oma voice` は、ローカルの Voicebox アプリまたは VoiceStudio バックエンドを使って、テキストを WAV ファイルに、音声ファイルを文字起こしにします。
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+エージェントでは `/oma-voice` が声を選び、必要なことを確認してから、これらのコマンドを実行します。
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS には Voicebox の音声プロファイルが必要です。長いテキストは Voicebox が分割するので、50,000 文字まではそのまま送れます。音声ファイルは再生せずに作成し、声に出すのは通知だけです。文字起こしには TTS プロファイルは不要で、最大 30 分の音声に対応します。保存する TTS と STT は `.agents/results/voice/` に書き込みます。文字起こしは `transcript.md` と `manifest.json` を生成します。通知モードでは通常 Voicebox Captures に保存し、ローカルの音声ファイルは書きません。
+音声の生成には音声プロファイルが必要ですが、文字起こしには不要です。長い文章は Voicebox が分割するため、50,000 文字まではそのまま送れます。音声ファイルは再生せずに生成され、読み上げられるのは通知だけです。文字起こしは30分までの音声を受け付けます。どちらのコマンドもマニフェストを書き出し、`--output-file` がなければ結果を `.agents/results/voice/` の下に置きます。オプションは [`oma voice`](../cli-interfaces/commands.md#voice) を参照してください。通知モードは通常 Voicebox Captures に残り、ローカル音声ファイルを書き出しません。
 
-ローカルの MCP エンドポイントは `http://127.0.0.1:17493/mcp` です。初回セットアップでは Voicebox をエージェントに登録し、Voicebox デスクトップアプリが音声プロファイルを提供します。スキルは `tools/list` で実際の MCP ツール名を見つけ、`voicebox_speak`、`voicebox_transcribe`、`voicebox_list_profiles` を使います。音声ファイルは Voicebox の REST ルートで作成します。TTS にプロファイルがない場合は、Voicebox で作成するか、エージェントに設計させます（声のクローンには持ち主の許可が必要です）。サーバーが利用できない場合は、ローカルのヘルスエンドポイントを確認して Voicebox を再起動してから再試行します。
+通知と新しい声の作成には、Voicebox のローカル MCP エンドポイント `http://127.0.0.1:17493/mcp` を使います。初回設定で Voicebox をエージェントに登録し、Voicebox デスクトップアプリが音声プロファイルを提供します。スキルは `tools/list` で実際の MCP ツール名を確認してから `voicebox_speak` と `voicebox_list_profiles` を使います。プロファイルがない場合は、Voicebox で作成するかエージェントに設計させます（声のクローンには本人の許可が必要です）。サーバーが利用できない場合は、再試行の前にローカルのヘルスエンドポイントを確認して Voicebox を再起動してください。
 
 代わりに [VoiceStudio](https://github.com/debpalash/VoiceStudio) を使う場合は、`.agents/oma-config.yaml` の `voice.backend` を `voicestudio` に設定します。`auto` のままにすると、Voicebox が起動していないときに VoiceStudio を使います。スキルは upstream の `voicestudio` スキルを読み込み、VoiceStudio のプロファイル ID を使い、声のクローンや設計、モデルのダウンロードの前に確認します。`oma video` のナレーションも同じ設定に従います。
 

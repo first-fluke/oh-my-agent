@@ -4,6 +4,7 @@
 // can gate real-vs-fallback branches off the same source of truth.
 import { findChromeExecutable } from "@cli/io/chrome";
 import { http } from "@cli/io/http";
+import { VOICEBOX_BASE_URL, VOICESTUDIO_BASE_URL } from "@cli/io/speech/client";
 import { binaryAvailable, resolveOmaInvocation, runCapture } from "./exec.js";
 import {
   describeToolchain,
@@ -20,15 +21,6 @@ export interface ReadinessCheck {
   detail: string;
   remediation?: string;
 }
-
-export const VOICEBOX_BASE_URL =
-  process.env.OMA_VOICEBOX_URL ?? "http://127.0.0.1:17493";
-
-/** VoiceStudio backend (debpalash/VoiceStudio); upstream's own env var second. */
-export const VOICESTUDIO_BASE_URL =
-  process.env.OMA_VOICESTUDIO_URL ??
-  process.env.VOICESTUDIO_URL ??
-  "http://127.0.0.1:3900";
 
 /** One report row; the hint is only shown when the check fails. */
 function check(

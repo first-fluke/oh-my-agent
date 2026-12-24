@@ -22,6 +22,7 @@ sidebar_label: CLI 命令
 | 供智能体查找命令或选项 | `oma describe` 或 `oma describe "image generate"` | 描述参数、选项和嵌套命令的 JSON。 |
 | 生成图像 | `oma image generate "<prompt>" --output json` | 图像路径，以及 `.agents/results/images/` 下的清单。 |
 | 规划或渲染视频 | `oma video generate "<brief>" --dry-run` | 包含规划产物的运行目录；编写好组合之后再进行合成和渲染。 |
+| 生成语音或转录音频 | `oma voice say "<text>" --profile <name>` 或 `oma voice transcribe <file>` | `.agents/results/voice/` 下的 WAV 文件或 Markdown 转录稿，各带一份清单。 |
 | 制作交互式代码讲解 | `/explain` | `.agents/results/explain/` 下经过校验、自包含的 HTML 产物。 |
 | 解析图表引擎 | `oma diagram resolve --output json` | 选中的 Mermaid 或 archify 引擎及选择原因。 |
 | 研究社区信号 | `oma market detect-trap "<topic>"` | 预检结果；只有通过后，才继续执行 `oma market resolve --output json` 和上游运行。 |
@@ -1580,6 +1581,17 @@ oma video render <runDir> --output json
 `doctor` 检查缓存的 HyperFrames/MPT 工具链，接受 `--install`、`--upgrade`、`--install-mpt` 和 `--install-strudel`。`provider list` 报告提供商的可用性和密钥状态。`compose` 为运行搭建或刷新组合，并报告编写契约；`render` 对输出执行 lint、渲染和探测。缺少合成器、组合或工具链依赖都会报错。仅供测试使用的 `OMA_VIDEO_MOCK=1` 路径是唯一的占位模式；正常运行绝不会用文本或极小的文件冒充 MP4。
 
 成功时的 JSON 输出包含 `runDir`、`manifestPath`、`scriptPath` 和 `renderSpecPath`；清单记录所选的提供商、输入和生成的素材。运行 `compose` 后，按照生成的 `AUTHORING.md` 编写组合，然后重新运行 `render`。如果缺少提供商密钥，运行 `oma video doctor`；如果 demo 运行停下并给出录制说明，请通过 `--capture` 提供录制文件；如果渲染失败，先修复组合诊断中报告的问题再重试。
+
+### voice {#voice}
+
+通过本地 Voicebox 应用或 VoiceStudio 后端（`voice.backend`），把文本变成 WAV 文件，或把音频文件变成转录稿。
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` 接受 `--profile`、`--output-file`、`--language`、`--engine`、`--force` 和 `--no-manifest`。没有 `--profile` 时使用 `voice.asset_profile`；`--language` 和 `--engine` 仅对 Voicebox 有效，并且不播放任何声音。`transcribe` 接受 `--output-file`、`--language`、`--model` 和 `--force`。没有 `--output-file` 时，结果放入 `.agents/results/voice/` 下的新文件夹。两者都会写入 `manifest.json`，未传 `--force` 时保留现有文件。缺少模型时 Voicebox 会拒绝执行；VoiceStudio 可能在首次使用某个语音引擎时下载其权重。
 
 ### star（Star） {#star}
 

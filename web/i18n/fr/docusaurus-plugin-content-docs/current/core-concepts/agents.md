@@ -871,7 +871,7 @@ Les clips existants s’appuient sur l’inspection des flux/PTS de la source, s
 
 ### oma-voice
 
-**Domaine :** Génération et transcription de parole en local via Voicebox, ainsi que conversion d’audio existant, ajustement de durée et traitement du loudness avec FFmpeg.
+**Domaine :** Génération et transcription de parole en local via Voicebox ou VoiceStudio, ainsi que conversion d’audio existant, ajustement de durée et traitement du loudness avec FFmpeg.
 
 **Quand l’utiliser :** générer de courts audios de notification pour la fin de tâche ou les blocages d’un agent, produire des voiceovers/narrations/assets audio (mp3 ou wav), transcrire des fichiers audio locaux (mp3, wav, m4a, webm, flac) vers Markdown, comparer des profils vocaux en relançant le même texte avec différents identifiants de profil.
 
@@ -880,16 +880,16 @@ Les clips existants s’appuient sur l’inspection des flux/PTS de la source, s
 **Quand NE PAS l’utiliser :** TTS cloud ou voix cloud multilingues haute fidélité, dictée micro en temps réel dans le terminal (utiliser la dictée par raccourci clavier de Voicebox), clonage d’une voix sans l’autorisation de son propriétaire, vidéo/musique/sound design.
 
 **Règles fondamentales :**
-- Voicebox est requis pour la génération/transcription ; le traitement d’audio existant contourne ses contrôles de santé, de profil et de modèle ;
+- les fichiers de parole et les transcriptions viennent de `oma voice say` et `oma voice transcribe` avec Voicebox ou VoiceStudio (`voice.backend`) ; le traitement d’audio existant ne demande ni backend, ni profil, ni modèle ;
 - un profil n’est requis que pour le TTS ; la transcription et le traitement de fichiers locaux n’en nécessitent pas ;
-- limites de longueur : Voicebox découpe lui-même les longs textes TTS (10 000 caractères par appel, 50 000 via `POST /generate`) ; le STT plafonne à 30 minutes ;
+- limites de longueur : une notification parlée est coupée à 240 caractères ; un fichier de parole prend jusqu’à 50 000 caractères avec Voicebox, qui découpe lui-même les longs textes, et 4 096 par appel avec VoiceStudio ; le STT plafonne à 30 minutes ;
 - transparence de l’invocation automatique : les notifications ne se déclenchent que lorsque la tâche dépasse `auto_notify_after_sec` (60 s par défaut) ; toujours annoncer l’intention en une ligne ;
 - un chemin de sortie explicitement demandé autorise cette destination ; clarifier tout remplacement ambigu de fichiers sans rapport. Un appel interrompu n’écrit aucune sortie partielle ;
 - l’audio et les transcriptions persistés incluent un manifest ; le traitement consigne les données réelles de source et d’opération, sans identifiants de génération inventés.
 
-**Workflow :** PREPARE (valider texte/audio/langue/chemin/profil) → ACQUIRE (clarifier une fois si un signal manque) → ACT (fichier audio par les routes REST de Voicebox, notification parlée avec MCP `voicebox_speak`, transcription avec `voicebox_transcribe`) → VERIFY (présence de l’audio/de la transcription + champs du manifest) → FINALIZE (écrire `manifest.json`, indiquer le chemin).
+**Workflow :** PREPARE (valider texte/audio/langue/chemin/profil) → ACQUIRE (clarifier une fois si un signal manque) → ACT (un fichier avec `oma voice say` ou `oma voice transcribe`, une notification parlée avec MCP `voicebox_speak`) → VERIFY (présence de l’audio/de la transcription) → FINALIZE (indiquer le chemin).
 
-Les demandes portant sur un fichier existant sont dirigées vers le traitement local avant cette séquence Voicebox. Préserver l’audio brut, déduire les cibles de tempo et de loudness de la livraison demandée, et séparer les mesures techniques du naturel de la parole, qui n’est pas évalué.
+Les demandes portant sur un fichier existant sont dirigées vers le traitement local avant cette séquence. Préserver l’audio brut, déduire les cibles de tempo et de loudness de la livraison demandée, et séparer les mesures techniques du naturel de la parole, qui n’est pas évalué.
 
 ---
 

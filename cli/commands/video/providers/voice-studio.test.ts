@@ -11,7 +11,7 @@ vi.mock("@cli/io/http", () => ({
 }));
 
 import { http } from "@cli/io/http";
-import { VoiceStudioClient } from "../internal/speech-api.js";
+import { VoiceStudioClient } from "@cli/io/speech/client";
 import { VoiceboxVoiceProvider } from "./voice.js";
 
 const VOICEBOX = "http://127.0.0.1:17493";

@@ -12,7 +12,7 @@ Wählen Sie nach dem benötigten Artefakt und verwenden Sie dann den kleinsten B
 |---|---|---|---|---|
 | PDF extrahieren | Skill `oma-pdf` oder die folgenden `uvx opendataloader-pdf`-Befehle | `uv` (für `uvx`), Java 11+; Bun für koreanische und englische Scans | Markdown, Text, JSON oder ein kurzer Extraktionsbericht | [unten](#extract-pdf-content) |
 | HWP-, Word-, Excel- oder PowerPoint-Dateien extrahieren | Skill `oma-hwp` und `bunx kordoc@latest` | Bun | Markdown oder strukturiertes JSON/Chunks | [unten](#extract-hwp-family-documents) |
-| Sprachausgabe erzeugen oder Audio transkribieren | `/oma-voice` | Voicebox-App auf `127.0.0.1:17493` oder VoiceStudio auf `127.0.0.1:3900` | Audio mit Manifest oder `transcript.md` mit Manifest | [unten](#generate-speech-or-transcribe-audio) |
+| Sprachausgabe erzeugen oder Audio transkribieren | `/oma-voice`, `oma voice` | Voicebox-App auf `127.0.0.1:17493` oder VoiceStudio auf `127.0.0.1:3900` | Audio mit Manifest oder `transcript.md` mit Manifest | [unten](#generate-speech-or-transcribe-audio) |
 | Paper finden und validieren | `oma scholar` | keine; optional `S2_API_KEY`, `OPENALEX_API_KEY` | Suchergebnisse, ein abgerufenes Sidecar oder ein Lint-Bericht | [unten](#search-and-validate-scholarly-material) |
 | Im Web suchen oder eine Seite abrufen | Skill `oma-search`, `oma search` | optional Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (mit `oma search doctor` prüfen) | JSON auf stdout | [CLI-Befehle: search](../cli-interfaces/commands.md#search) |
 | Präsentation erstellen | Skill `oma-slide` und `oma slide` | Chrome oder `OMA_CHROME_PATH` | Validierte HTML-Folien und optionale Exporte | [unten](#slides-and-presentations) |
@@ -26,7 +26,7 @@ Wählen Sie nach dem benötigten Artefakt und verwenden Sie dann den kleinsten B
 | Lokalisierte Prosa übersetzen oder prüfen | Skill `oma-translation` | keine | Zielsprachentext oder evidenzbasierte Prüfung | [unten](#translate-or-review-localized-content) |
 | Akademische Prosa entwerfen oder prüfen | Skill `oma-academic-writing` | keine | Entwurf, Überarbeitung oder Compliance-Bericht mit Claim-Evidence-Map | [unten](#draft-or-audit-academic-writing) |
 
-Die in dieser Seite genannten `oma`-Befehle sind registrierte öffentliche Befehle. `uvx`, `bunx` und `bun` sind externe Konvertierungswerkzeuge, die von ihren zuständigen Skills dokumentiert werden. Die übrigen [Skills](../getting-started/glossary.md#skill) sind Einstiege über natürliche Sprache oder Slash-Befehle; es gibt keinen eigenständigen Befehl `oma pdf`, `oma hwp`, `oma voice`, `oma translation` oder `oma academic-writing`.
+Die in dieser Seite genannten `oma`-Befehle sind registrierte öffentliche Befehle. `uvx`, `bunx` und `bun` sind externe Konvertierungswerkzeuge, die von ihren zuständigen Skills dokumentiert werden. Die übrigen [Skills](../getting-started/glossary.md#skill) sind Einstiege über natürliche Sprache oder Slash-Befehle; es gibt keinen eigenständigen Befehl `oma pdf`, `oma hwp`, `oma translation` oder `oma academic-writing`.
 
 ## PDF-Inhalte extrahieren {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ Die Standardausgabe ist Markdown. Für einen strukturierten AST verwenden Sie `b
 
 ## Sprachausgabe erzeugen oder Audio transkribieren {#generate-speech-or-transcribe-audio}
 
-`oma-voice` verwendet einen lokalen Voicebox-Server über MCP und dessen REST-API. Rufen Sie es in einem Agenten mit einem Slash-Befehl auf:
+`oma voice` macht aus Text eine WAV-Datei und aus einer Audiodatei ein Transkript, mit einer lokalen Voicebox-App oder einem VoiceStudio-Backend:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+In einem Agenten wählt `/oma-voice` die Stimme, stellt die nötigen Rückfragen und führt diese Befehle aus:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ Die Standardausgabe ist Markdown. Für einen strukturierten AST verwenden Sie `b
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS benötigt ein Voicebox-Stimmprofil. Lange Texte teilt Voicebox selbst, daher können bis zu 50.000 Zeichen unverändert gesendet werden. Eine Audiodatei wird erzeugt, ohne sie abzuspielen; nur eine Benachrichtigung wird laut ausgegeben. Für die Transkription ist kein TTS-Profil erforderlich; sie akzeptiert Audio bis zu 30 Minuten. Persistierte TTS- und STT-Ergebnisse werden unter `.agents/results/voice/` abgelegt; eine Transkription erzeugt `transcript.md` und `manifest.json`. Der Benachrichtigungsmodus bleibt normalerweise in Voicebox Captures und schreibt keine lokale Audiodatei.
+Für die Sprachausgabe braucht es ein Stimmprofil, für die Transkription nicht. Lange Texte teilt Voicebox selbst, daher können bis zu 50.000 Zeichen unverändert gesendet werden. Eine Audiodatei wird erzeugt, ohne sie abzuspielen; nur eine Benachrichtigung wird laut ausgegeben. Die Transkription akzeptiert Audio bis zu 30 Minuten. Beide Befehle schreiben ein Manifest und legen das Ergebnis ohne `--output-file` unter `.agents/results/voice/` ab; die Optionen stehen bei [`oma voice`](../cli-interfaces/commands.md#voice). Der Benachrichtigungsmodus bleibt normalerweise in Voicebox Captures und schreibt keine lokale Audiodatei.
 
-Der lokale MCP-Endpunkt ist `http://127.0.0.1:17493/mcp`. Bei der ersten Verwendung wird Voicebox beim Agenten registriert; die Voicebox-Desktop-App stellt Stimmprofile bereit. Der Skill ermittelt die tatsächlichen MCP-Toolnamen mit `tools/list` und verwendet danach `voicebox_speak`, `voicebox_transcribe` und `voicebox_list_profiles`; Audiodateien entstehen über die REST-Routen von Voicebox. Wenn für TTS kein Profil vorhanden ist, erstellen Sie eines in Voicebox oder lassen Sie den Agenten eines entwerfen (das Klonen einer Stimme braucht die Erlaubnis der Person, der sie gehört). Wenn der Server nicht verfügbar ist, prüfen Sie den lokalen Health-Endpunkt und starten Sie Voicebox vor dem nächsten Versuch neu.
+Benachrichtigungen und neue Stimmen nutzen den lokalen MCP-Endpunkt von Voicebox, `http://127.0.0.1:17493/mcp`. Bei der ersten Verwendung wird Voicebox beim Agenten registriert; die Voicebox-Desktop-App stellt Stimmprofile bereit. Der Skill ermittelt die tatsächlichen MCP-Toolnamen mit `tools/list` und verwendet danach `voicebox_speak` und `voicebox_list_profiles`. Wenn kein Profil vorhanden ist, erstellen Sie eines in Voicebox oder lassen Sie den Agenten eines entwerfen (das Klonen einer Stimme braucht die Erlaubnis der Person, der sie gehört). Wenn der Server nicht verfügbar ist, prüfen Sie den lokalen Health-Endpunkt und starten Sie Voicebox vor dem nächsten Versuch neu.
 
 Um stattdessen [VoiceStudio](https://github.com/debpalash/VoiceStudio) zu verwenden, setzen Sie `voice.backend` in `.agents/oma-config.yaml` auf `voicestudio`, oder belassen Sie es bei `auto`, damit VoiceStudio immer dann verwendet wird, wenn Voicebox nicht läuft. Der Skill lädt den Upstream-Skill `voicestudio`, verwendet VoiceStudio-Profil-IDs und fragt nach, bevor er eine Stimme klont oder entwirft oder ein Modell herunterlädt. Die Sprecherstimme von `oma video` folgt derselben Einstellung.
 
