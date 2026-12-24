@@ -244,6 +244,18 @@ function isOmaSerenaLauncher(argv: readonly string[]): boolean {
   return true;
 }
 
+// The opencode family keeps the whole argv in `command`.
+const argvOf = ({ command, args }: Record<string, unknown>): unknown[] =>
+  [command, args ?? []].flat();
+
+/** True when `entry` starts Serena in a form oma has written. */
+export function isOmaSerenaEntry(entry: Record<string, unknown>): boolean {
+  const argv = argvOf(entry);
+  return (
+    argv.every((part) => typeof part === "string") && isOmaSerenaLauncher(argv)
+  );
+}
+
 /**
  * Replace a launcher oma wrote with `current`, the one it writes now. Every
  * other key (env, timeouts, `enabled`) stays; an env without the usage setting
@@ -253,17 +265,9 @@ export function refreshSerenaEntry(
   entry: Record<string, unknown>,
   current: Record<string, unknown>,
 ): Record<string, unknown> {
-  // The opencode family keeps the whole argv in `command`.
-  const argvOf = ({ command, args }: Record<string, unknown>): unknown[] =>
-    [command, args ?? []].flat();
-  const argv = argvOf(entry);
-  if (
-    !argv.every((part) => typeof part === "string") ||
-    !isOmaSerenaLauncher(argv)
-  )
-    return entry;
+  if (!isOmaSerenaEntry(entry)) return entry;
   const usage = missingUsageEnv(entry, current);
-  if (isDeepStrictEqual(argv, argvOf(current)))
+  if (isDeepStrictEqual(argvOf(entry), argvOf(current)))
     return usage ? { ...entry, ...usage } : entry;
   // Codex refuses to start when a `required` server is down.
   const { required: _required, ...rest } = entry;

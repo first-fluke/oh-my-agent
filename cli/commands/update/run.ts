@@ -46,6 +46,7 @@ import {
   migrateInstallHome,
   prepareSharedMemory,
   setUpGortex,
+  setUpOmaCode,
 } from "../../platform/install-lifecycle.js";
 import {
   getExistingInstallPreset,
@@ -188,6 +189,12 @@ function refreshSerenaBinary(
 function refreshGortexProject(cwd: string, ui: UpdateUI): boolean {
   const { ready, notes } = setUpGortex(cwd);
   if (notes.length > 0) ui.note(notes.join("\n"), "Gortex");
+  return ready;
+}
+
+function refreshOmaCode(ui: UpdateUI): boolean {
+  const { ready, notes } = setUpOmaCode();
+  if (notes.length > 0) ui.note(notes.join("\n"), "oma-code");
   return ready;
 }
 
@@ -524,10 +531,11 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           refreshGortexProject(cwd, ui);
         const serenaReady =
           provider !== "serena" || refreshSerenaBinary(cwd, ui, false);
+        const omaCodeReady = provider !== "oma-code" || refreshOmaCode(ui);
         await refreshSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
         spinner.stop(
-          migrationsDeferred || !serenaReady || !gortexReady
+          migrationsDeferred || !serenaReady || !gortexReady || !omaCodeReady
             ? pc.yellow(
                 "OMA assets are current. See the remaining setup above.",
               )
@@ -720,7 +728,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           }
         }
 
-        if (loadProviders(cwd).code_intelligence === "serena") {
+        const provider = loadProviders(cwd).code_intelligence;
+        if (provider === "serena") {
           refreshSerenaBinary(cwd, ui, true);
           // --- Serena Project Setup ---
           // Language servers follow the project's own files; the skill-derived
@@ -749,10 +758,9 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
               "Serena",
             );
           }
-        } else if (
-          loadProviders(cwd).code_intelligence === "gortex" &&
-          mode !== "global"
-        ) {
+        } else if (provider === "oma-code") {
+          refreshOmaCode(ui);
+        } else if (mode !== "global") {
           // --- Gortex Project Setup ---
           // Reconciled on every update like Serena's project.yml: re-adds the
           // OMA exclude patterns and re-registers the root if it was

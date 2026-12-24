@@ -87,6 +87,16 @@ export async function promptProviders(
             label: "Gortex",
             hint: "experimental — requires a separately installed Gortex",
           },
+          // Not offered yet, but a saved choice must not turn into another.
+          ...(chosen.providers.code_intelligence === "oma-code"
+            ? [
+                {
+                  value: "oma-code" as const,
+                  label: "oma-code",
+                  hint: "experimental — your saved choice",
+                },
+              ]
+            : []),
         ],
       }),
     );

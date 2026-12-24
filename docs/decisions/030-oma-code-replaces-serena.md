@@ -131,17 +131,21 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 5. The new default and the migration, prepared and not switched on.
 6. The switch, then the removal of the Serena code.
 
-## Open decisions
+## Decisions
 
-| # | Question | Proposal |
+Decided on 2026-12-24.
+
+| # | Question | Decision |
 |---|---|---|
-| 1 | How do hosts start the program? MCP files are committed, so they cannot hold an absolute path. | `oma-code` as a second command of OMA's npm package: a few lines that start the fetched binary and replace themselves with it where Node can do that (macOS, Linux). The entry is `oma-code mcp` everywhere. `oma code mcp` would load all of OMA for every session. |
-| 2 | Where do the binary, `tsc` and `ty` live, and what fetches them? | `$OMA_HOME/tools/<name>/<version>/`, filled by one function that `oma install` and `oma update` call. A question never fetches. |
+| 1 | How do hosts start the program? MCP files are committed, so they cannot hold an absolute path. | `oma-code` is a second command of OMA's npm package: a few lines that start the fetched binary and replace themselves with it where Node can do that (macOS, Linux). The entry is `oma-code mcp` everywhere. If this start costs more than about 60 ms over the bare binary, something better has to come before the switch. Without the binary the command still serves the host, and every answer is one sentence with the command that fetches it. |
+| 2 | Where do the binary, `tsc` and `ty` live, and what fetches them? | `$OMA_HOME/tools/<name>/<version>/`, each with a pinned hash, filled by one function that `oma install` and `oma update` call. A question never fetches. An update removes old versions, except one that a process still runs from; that one goes at the next update. |
 | 3 | Names of the server and its tools | Server `oma-code`, tools `code_search`, `code_files` and so on, because some hosts show a tool without its server. |
-| 4 | What happens to a saved `code_intelligence: serena`? The template writes it into every project, so a choice cannot be told from the default. | It becomes `oma-code`. Who wants to keep Serena adds it to the host as an own server, which OMA leaves alone. |
+| 4 | What happens to a saved `code_intelligence: serena`? The template writes it into every project, so a choice cannot be told from the default. | It becomes `oma-code`. The update says once that Serena was replaced, which languages lose symbol questions, and how to keep Serena: as an own server of the host, which OMA leaves alone. |
 | 5 | Projects that were not updated yet still start `oma bridge`. | `oma bridge` stays and starts `oma-code mcp`, so that no session loses its tools. |
-| 6 | Remove the uv tool `serena-agent`? Nothing records whether OMA or the user installed it. | Leave it, take OMA's patch out, print the command that removes it. |
-| 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | Take back the trust where it is exactly what OMA writes (`["**"]`). Leave the answer size. |
-| 8 | The Dart check in Git hooks | A new name, `oma code check`. `oma serena check` and `oma-dart-check` stay as names for the same thing. |
+| 6 | Remove the uv tool `serena-agent`? Nothing records whether OMA or the user installed it. | It stays. The update takes OMA's patch out and prints the command that removes the tool. |
+| 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | The trust is taken back where it is exactly what OMA writes (`["**"]`). The answer size stays. |
+| 8 | The Dart check in Git hooks | A new name, `oma code check`. `oma serena check` and `oma-dart-check` stay as names for the same thing, with the same exit codes and output. |
 | 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. |
-| 10 | Does the search guard stay on for `oma-code`? 78 % of the calls it sends to the provider are plain text searches, which the host can do as well. | Leave it on at the switch, so that only one thing changes, and measure afterwards. |
+| 10 | Does the search guard stay on for `oma-code`? 78 % of the calls it sends to the provider are plain text searches, which the host can do as well. | It stays on at the switch, so that only one thing changes. It is measured afterwards. |
+
+Every language beyond TypeScript/JavaScript, Python and Dart has `search` and `files`. A question about a symbol in such a file is refused with a message that points to `search`, and the skills for Terraform, Rust, Kotlin and Swift do not name symbol questions as if they worked.

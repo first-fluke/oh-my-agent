@@ -2,6 +2,7 @@ import { existsSync, realpathSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { serenaTransportMode } from "../utils/config.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
+import { loadProviders } from "../utils/providers.js";
 import { safeReadJson } from "../utils/safe-json.js";
 import { safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
@@ -12,6 +13,7 @@ import {
   browserMcpTargets,
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
+import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
 import {
   RECOMMENDED_CHROME_DEVTOOLS_MCP,
   refreshSerenaEntry,
@@ -55,10 +57,10 @@ function catalogEntry(target: BrowserMcpTarget, server: unknown): unknown {
 }
 
 /**
- * Register oma's MCP servers with the selected hosts: Serena, chrome-devtools
- * and, for some hosts, the servers of `.agents/mcp.json`. A server the user
- * configured stays; only a Serena launcher oma wrote is brought up to date.
- * Returns the files that changed.
+ * Register oma's MCP servers with the selected hosts: the code server,
+ * chrome-devtools and, for some hosts, the servers of `.agents/mcp.json`. A
+ * server the user configured stays; only a Serena launcher oma wrote is brought
+ * up to date. Returns the files that changed.
  */
 export function seedHostMcp(
   root: string,
@@ -68,6 +70,7 @@ export function seedHostMcp(
   const templatePath = join(root, ".agents", "mcp.json");
   const template = safeReadJson<Record<string, unknown>>(templatePath);
   const catalog = isRecord(template?.mcpServers) ? template.mcpServers : {};
+  const usesOmaCode = loadProviders(root).code_intelligence === "oma-code";
   const serena = serenaMcpEntry("ide", serenaTransportMode(root));
   const targets = browserMcpTargets(root, vendors, options);
   const written: string[] = [];
@@ -100,7 +103,13 @@ export function seedHostMcp(
         doc.set(key, catalogEntry(target, server));
     }
     const servers = [
-      { name: "serena", launcher: serena, extra: seed.serena },
+      usesOmaCode
+        ? {
+            name: OMA_CODE_SERVER,
+            launcher: omaCodeMcpEntry(),
+            extra: seed.code ?? {},
+          }
+        : { name: "serena", launcher: serena, extra: seed.serena },
       {
         name: "chrome-devtools",
         launcher: RECOMMENDED_CHROME_DEVTOOLS_MCP,

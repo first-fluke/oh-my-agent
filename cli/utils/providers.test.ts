@@ -65,9 +65,10 @@ describe("capability provider selection", () => {
     expect(resolveProviders({ web: "native" }).code_intelligence).toBe(
       "serena",
     );
-    expect(
-      resolveProviders({ code_intelligence: "gortex" }).code_intelligence,
-    ).toBe("gortex");
+    for (const code_intelligence of ["gortex", "oma-code"])
+      expect(resolveProviders({ code_intelligence }).code_intelligence).toBe(
+        code_intelligence,
+      );
     for (const [value, path] of [
       [null, []],
       [{ code_intelligence: "none" }, ["code_intelligence"]],

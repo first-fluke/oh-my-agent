@@ -93,7 +93,8 @@ const CapabilityProvidersSchema = z
   .object({
     docs: z.literal("context7").optional(),
     web: SearchProviderIdSchema.optional(),
-    code_intelligence: z.enum(["serena", "gortex"]).optional(),
+    // `oma-code` can be written here by hand; no command offers it yet.
+    code_intelligence: z.enum(["serena", "gortex", "oma-code"]).optional(),
     /**
      * PreToolUse guard (`code-intelligence-guard` hook) that denies native
      * Grep/Glob/recursive shell search while a code-intelligence provider is
@@ -131,6 +132,7 @@ export type ProvidersConfig = z.infer<typeof CapabilityProvidersSchema> & {
 export type CapabilityProviders = Required<
   z.infer<typeof CapabilityProvidersSchema>
 >;
+export type CodeProviderName = CapabilityProviders["code_intelligence"];
 export type SemanticMemoryProviderName = "agentmemory" | "honcho" | "none";
 
 /** The LLM provider objects under `providers:`, without the reserved keys. */

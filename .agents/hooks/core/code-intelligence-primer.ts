@@ -5,11 +5,12 @@
  * Antigravity, Grok, Kiro.
  *
  * Injects a short, vendor-neutral reminder ONCE per session so the selected
- * code-intelligence provider (Serena or Gortex) tools are loaded and preferred.
+ * code-intelligence provider's tools are loaded and preferred.
  *
  * Gating:
  *   - Only fires when a code-intelligence provider is configured:
- *     - "gortex" via providers.code_intelligence in oma-config.yaml
+ *     - "gortex" or "oma-code" via providers.code_intelligence in
+ *       oma-config.yaml
  *     - "serena" via providers.code_intelligence or .serena/project.yml
  *   - Only fires once per session (session-once.ts).
  *
@@ -59,7 +60,8 @@ export function detectCodeIntelligenceProvider(
   config?: HookConfig,
 ): CodeIntelligenceProvider | null {
   const selected = readProvidersValue(config, "code_intelligence");
-  if (selected === "gortex" || selected === "serena") return selected;
+  if (selected === "gortex" || selected === "serena" || selected === "oma-code")
+    return selected;
   return existsSync(join(projectDir, ".serena", "project.yml"))
     ? "serena"
     : null;
@@ -96,6 +98,15 @@ export function primerContext(
       "For code work, use Gortex MCP tools for code search, navigation, impact, contracts and edits.",
       "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to confirmed provider exclusions or paths outside this project are allowed.",
       "Load deferred tools before use. Native search is only for paths outside this project or ignored paths. If Gortex MCP tools are absent from this session or time out, do not retry them; list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads.",
+    ].join("\n");
+  }
+  if (provider === "oma-code") {
+    return [
+      "[OMA CODE PRIMER]",
+      "For code work, use the oma-code MCP tools. Load them first when they are deferred.",
+      "`code_search` finds text and `code_files` finds paths, in every file. For TypeScript, JavaScript, Python and Dart, `code_symbols` lists declarations by name or of one file, `code_body` shows a declaration, `code_definition` and `code_references` follow a name, and `code_diagnostics` asks the compiler.",
+      "An answer is complete, or it says that it is not and names each open place with the reason. Look at those places before you conclude that something is not used or does not exist.",
+      "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to ignored paths or paths outside this project are allowed. If the oma-code MCP tools are absent from this session, list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads.",
     ].join("\n");
   }
   return [
