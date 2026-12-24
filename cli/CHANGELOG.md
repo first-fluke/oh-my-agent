@@ -1,5 +1,40 @@
 # Changelog
 
+## [28.1.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.2...cli-v28.1.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **agent:** say when a run does not count, and start Cursor with its CLI alone ([f34cee7](https://github.com/first-fluke/oh-my-agent/commit/f34cee7ca1ee013e39c9c3122795be1849acd57c))
+* **agents:** debug, architecture and brainstorm instructions follow the shared rules ([65ab0ab](https://github.com/first-fluke/oh-my-agent/commit/65ab0abcc3b28ff5a39baee0915cbe0f7e6164c7))
+* **convert:** keep HWP table columns and PDF list numbers as in the document ([3306025](https://github.com/first-fluke/oh-my-agent/commit/33060258205fad44250d7631deab02cedb8bbc72))
+* **docs:** fail a docs check that found nothing to read ([87a0229](https://github.com/first-fluke/oh-my-agent/commit/87a0229ca337ee0832e3712bb87e0146cdef4c2b))
+* **frontend:** skills and rules give web and Angular advice that works today ([6cd2b43](https://github.com/first-fluke/oh-my-agent/commit/6cd2b43535dedf18b00af84790e02d371b4cbf3a))
+* **market:** accept the engine's current brief and run its discovery steps ([5087ee2](https://github.com/first-fluke/oh-my-agent/commit/5087ee2b64359e9fa3cedeb619772c71b05fec34))
+* **mobile:** keep each account's data apart and stay signed in offline ([9ba91be](https://github.com/first-fluke/oh-my-agent/commit/9ba91be585ae0eedc8896668793d8150b5fdb230))
+* **mobile:** refresh keeps the list, and translations and iOS generator errors resolve ([30053f3](https://github.com/first-fluke/oh-my-agent/commit/30053f388ea9173700a18ddc9e9c5c77fb5e87e6))
+* **models:** run agents on the model and effort that the config names ([c7ec7b9](https://github.com/first-fluke/oh-my-agent/commit/c7ec7b90680856fe9cdb24ee762bbdd48de33624))
+* **observability:** alerts, SLO rules and canary checks fire when something breaks ([d2460b3](https://github.com/first-fluke/oh-my-agent/commit/d2460b36e7007e356846c8dd58fd06a91aeb19e4))
+* **observability:** personal data stays out of the backend, and tenants stay apart ([18fd0d2](https://github.com/first-fluke/oh-my-agent/commit/18fd0d2391b474cae16f8b97e7476586953a646d))
+* **oma-backend:** backend examples keep archived items archived and limit sign-ins ([0d9ee1f](https://github.com/first-fluke/oh-my-agent/commit/0d9ee1fc31be82d0e0a25e2cb5e738ee111b5941))
+* **oma-mode:** name the files that broke a passed check, and route copy work to /unslop ([3577535](https://github.com/first-fluke/oh-my-agent/commit/357753501fa431b18c10bf817c76a1a23755d4e4))
+* **qa:** the test audit flags fewer sound tests, and reviews rank by severity ([d3b2383](https://github.com/first-fluke/oh-my-agent/commit/d3b2383f18f01a72d4d25eebea3f14deac3706b0))
+* **scholar:** find older papers and stop sending an e-mail to OpenAlex ([0819ac1](https://github.com/first-fluke/oh-my-agent/commit/0819ac11fbf6c0ac0f71f08b64df38afddbb8e7c))
+* **security:** findings get a severity, and the checks run without paid tools ([22d9168](https://github.com/first-fluke/oh-my-agent/commit/22d91684be000510f171ec7ae478b8e2528e0bb3))
+* **skills:** checks no longer pass raw SQL, broken indexes or skipped apps ([ceaa671](https://github.com/first-fluke/oh-my-agent/commit/ceaa671f86d2e9bf1030a13a5f38dd677797c898))
+* **skills:** skill choice, context loading and /deepinit are described as they work ([93c3943](https://github.com/first-fluke/oh-my-agent/commit/93c39434b737fea0634ad27124fbb1d890218946))
+* **tf-infra:** examples grant, block and run only what they claim ([a2a183a](https://github.com/first-fluke/oh-my-agent/commit/a2a183a96c84768bf9096c9afd60c2d8495fd3c7))
+* **voice:** make audio files without playing them and send long text as it is ([313558d](https://github.com/first-fluke/oh-my-agent/commit/313558de1aacfeccaae7d0e0d8103b667451a125))
+* **workflows:** the commands of a run work with parallel agents and several chats ([378f815](https://github.com/first-fluke/oh-my-agent/commit/378f8151842c62aff97068ab9f13134070934a66))
+
+
+### Refactoring
+
+* **agents:** keep only role rules in three definitions ([0feef89](https://github.com/first-fluke/oh-my-agent/commit/0feef89aabde0628c6126ad503fa32bdb598caec))
+* **brainstorm:** the workflow owns the brainstorm steps ([d67d8e6](https://github.com/first-fluke/oh-my-agent/commit/d67d8e62d603141a637e9c50af316ec302c278d9))
+* **pm:** show two short plan examples, with inputs for parallel tasks ([793e225](https://github.com/first-fluke/oh-my-agent/commit/793e225ccfe2fb9970e8d061ced2eb58d4f38af4))
+* **workflows:** /schedule leaves the checks to the command ([56777a3](https://github.com/first-fluke/oh-my-agent/commit/56777a3575de5123159393d80e25999755b87b8d))
+
 ## [28.1.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.1...cli-v28.1.2) (2026-12-24)
 
 
