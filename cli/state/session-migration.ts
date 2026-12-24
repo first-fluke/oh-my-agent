@@ -29,6 +29,7 @@ import {
   projectStateDir,
   type StateIndex,
   sessionArchiveRoot,
+  sessionFolders,
   sessionsDir,
 } from "./events.js";
 import {
@@ -83,6 +84,13 @@ function activeIndex(projectDir: string): StateIndex {
   );
 }
 
+/** The folders left in `root`, which must not be a file or a link. */
+function legacyFolders(root: string): string[] {
+  if (lstatSync(root, { throwIfNoEntry: false })?.isDirectory() === false)
+    throw new Error(`Invalid legacy session directory: ${root}`);
+  return sessionFolders(root);
+}
+
 function candidates(projectDir: string): SessionMigrationEntry[] {
   const entries: SessionMigrationEntry[] = [];
   const cleanupRoot = join(
@@ -98,17 +106,13 @@ function candidates(projectDir: string): SessionMigrationEntry[] {
     kind: "session" | "archive",
     pendingCleanup = false,
   ) {
-    if (!existsSync(root)) return;
-    if (!lstatSync(root).isDirectory())
-      throw new Error(`Invalid legacy session directory: ${root}`);
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !isValidSid(entry.name)) continue;
+    for (const sid of legacyFolders(root)) {
       entries.push({
-        sid: entry.name,
+        sid,
         kind,
-        source: join(root, entry.name),
-        destination: join(destination, entry.name),
-        cleanup: join(cleanup, entry.name),
+        source: join(root, sid),
+        destination: join(destination, sid),
+        cleanup: join(cleanup, sid),
         pendingCleanup,
       });
     }
@@ -130,19 +134,14 @@ function candidates(projectDir: string): SessionMigrationEntry[] {
     [join(projectDir, ".agents", "state", "archive"), false],
     [join(cleanupRoot, "archive"), true],
   ] as const) {
-    if (existsSync(archive)) {
-      if (!lstatSync(archive).isDirectory())
-        throw new Error(`Invalid legacy archive: ${archive}`);
-      for (const bucket of readdirSync(archive, { withFileTypes: true })) {
-        if (!bucket.isDirectory() || !isValidSid(bucket.name)) continue;
-        collect(
-          join(archive, bucket.name),
-          join(sessionArchiveRoot(projectDir), bucket.name),
-          join(cleanupRoot, "archive", bucket.name),
-          "archive",
-          pendingCleanup,
-        );
-      }
+    for (const bucket of legacyFolders(archive)) {
+      collect(
+        join(archive, bucket),
+        join(sessionArchiveRoot(projectDir), bucket),
+        join(cleanupRoot, "archive", bucket),
+        "archive",
+        pendingCleanup,
+      );
     }
   }
   return entries.sort(
