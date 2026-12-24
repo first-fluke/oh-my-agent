@@ -750,7 +750,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 
 **Podstawowe reguły:**
 - Najpierw detect-trap: nigdy nie uruchamiaj silnika bez preflight (`--force` tylko po jawnym ponownym potwierdzeniu użytkownika)
-- Jeden silnik, instalowany jako umiejętność: `oma market resolve` odczytuje instalację ze skills CLI (albo przypięcie); `oma market update` instaluje go, gdy go brakuje, a w przeciwnym razie aktualizuje, po zgodzie użytkownika
+- Jeden silnik, instalowany jako umiejętność: `oma market resolve` odczytuje instalację ze skills CLI (albo przypięcie); `oma market update` po zgodzie użytkownika instaluje wersję sprawdzoną przez OMA albo przenosi do niej zainstalowany silnik
 - Postępuj dokładnie według rozstrzygniętego `SKILL.md` silnika; jedyna zamiana to `oma market run <args>` zamiast surowego wywołania `python3 scripts/last30days.py`
 - Nigdy tylko WebSearch: brak silnika, brak Pythona 3.12+ lub kod wyjścia różny od zera → zatrzymaj i zgłoś
 - Źródła wymagające klucza są włączane tylko przez kreator konfiguracji upstream za zgodą użytkownika; pominięte źródła pozostają widoczne w stopce
@@ -838,7 +838,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Widoczne stany focus i kanoniczna struktura slajdu na każdym slajdzie: `oma slide validate` mierzy każdy `.slide` wewnątrz `.deck-stage` jako ramkę 1920×1080, bez możliwości wyłączenia dla pojedynczego slajdu lub elementu
 - Maksymalnie 3 iteracje automatycznej poprawki podczas walidacji, potem pokaż użytkownikowi diff
 - Generowanie obrazów przekazuj do oma-image; Canva MCP jest opcjonalny i dostarczany automatycznie wyłącznie po jawnym potwierdzeniu użytkownika
-- `native-pptx`: ładuje ppt-master z katalogu umiejętności runtime'u albo przez `bunx skills use hugohe3/ppt-master@ppt-master`, nigdy go nie modyfikuje, instaluje jego pakiety Pythona tylko za zgodą i stosuje jego własne bramki
+- `native-pptx`: ładuje ppt-master ([zainstalowaną kopię albo sprawdzoną wersję](./skills.md#skills-from-other-repositories)), nigdy go nie modyfikuje, instaluje jego pakiety Pythona tylko za zgodą i stosuje jego własne bramki
 
 **CLI:** `oma slide create` (szkielet przestrzeni roboczej), `oma slide style get` (wypisanie jednego stylu), `oma slide asset fetch-video` (pobieranie wideo), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` i `oma slide doctor`.
 

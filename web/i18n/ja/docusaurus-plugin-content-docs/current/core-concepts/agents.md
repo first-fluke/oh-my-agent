@@ -750,7 +750,7 @@ flowchart TD
 
 **コアルール：**
 - detect-trap を最初に実行し、明示的な再確認がない限り（`--force`）エンジンを起動しない
-- エンジンは 1 つで、スキルとしてインストールする：`oma market resolve` は skills CLI のインストール（またはピン）を読み取る。`oma market update` は、ユーザーの同意を得たうえで、エンジンがなければインストールし、あれば更新する
+- エンジンは 1 つで、スキルとしてインストールする：`oma market resolve` は skills CLI のインストール（またはピン）を読み取る。`oma market update` は、ユーザーの同意を得たうえで、OMA が確認したバージョンをインストールするか、インストール済みのものをそのバージョンにそろえる
 - 解決したエンジンの `SKILL.md` に従い、raw `python3 scripts/last30days.py` の代わりに `oma market run <args>` を使うことだけを置き換える
 - WebSearch だけで済ませない。エンジン、Python 3.12 以降、または正常終了がない場合は停止して報告する
 - キー付きソースは upstream のセットアップウィザードでユーザーが同意した場合だけ有効にし、スキップしたソースはフッターに残す
@@ -838,7 +838,7 @@ flowchart TD
 - 見えるフォーカス状態と正規のスライド構造をすべてのスライドに必須とする：`oma slide validate` は `.deck-stage` 内の各 `.slide` を 1920×1080 のフレームとして測定し、スライド単位や要素単位のオプトアウトはない
 - 検証の自動修正は最大 3 回。その後は差分をユーザーに示す
 - 画像生成は oma-image に委譲し、Canva MCP は明示的な同意がある場合だけ任意で自動提供する
-- `native-pptx`：ppt-master をランタイムのスキルカタログまたは `bunx skills use hugohe3/ppt-master@ppt-master` からロードし、変更は加えない。Python パッケージは同意がある場合だけインストールし、ppt-master 自身のゲートに従う
+- `native-pptx`：ppt-master（[インストール済みのコピーか、確認済みのバージョン](./skills.md#skills-from-other-repositories)）をロードし、変更は加えない。Python パッケージは同意がある場合だけインストールし、ppt-master 自身のゲートに従う
 
 **CLI：** `oma slide create`（ワークスペースの足場）、`oma slide style get`（スタイル 1 件の表示）、`oma slide asset fetch-video`（動画のダウンロード）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit`、`oma slide doctor`。
 

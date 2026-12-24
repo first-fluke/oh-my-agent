@@ -11,30 +11,20 @@ The route runs the upstream [hugohe3/ppt-master](https://github.com/hugohe3/ppt-
 skill (MIT). OMA owns route selection, the substitutions below, and delivery.
 Upstream owns everything else.
 
-## Resolve the upstream skill
+## Load the upstream skill
 
-1. Check the runtime skill catalog for `ppt-master` from
-   `https://github.com/hugohe3/ppt-master`. Reuse its advertised installed
-   location and read its complete `SKILL.md` when available.
-2. If it is absent or its support bundle is incomplete, load it without a
-   persistent installation or another agent:
+1. Load it as [external-skill.md](../references/_shared/runtime/external-skill.md)
+   describes. Its folder is `SKILL_DIR` for every path:
 
    ```bash
-   bunx skills use hugohe3/ppt-master@ppt-master
+   bunx skills@1.12.2 use hugohe3/ppt-master@11f13e3fc85c9367130f9bb0d48e72d5509a1a02 --skill ppt-master
    ```
 
-   Omit `--agent`. Read the emitted skill instructions and use the actual
-   supporting-files directory from the result as `SKILL_DIR` for every path.
-   Do not guess a cache path.
-3. Confirm that `SKILL_DIR` retains the complete package: `SKILL.md`,
+2. Confirm that `SKILL_DIR` retains the complete package: `SKILL.md`,
    `LICENSE`, `SPONSORS.md`, `SPONSORS_CN.md`, `requirements.txt`, and all of
    `scripts/`, `workflows/`, `references/`, and `templates/`. Then run
-   `python3 "$SKILL_DIR/scripts/attribution_guard.py"`; it must exit 0.
-   Record the source, version (`metadata.version` in `SKILL.md`), and
-   `SKILL_DIR` with the run. Report an incomplete bundle or a guard failure;
-   never repair, assemble, or bypass it.
-4. Never copy, vendor, or edit upstream files. Upstream is the authority for
-   its own routes and scripts; do not restate them in OMA resources.
+   `python3 "$SKILL_DIR/scripts/attribution_guard.py"`; it must exit 0. Report an
+   incomplete bundle or a guard failure; never repair, assemble, or bypass it.
 
 ## Python capability
 

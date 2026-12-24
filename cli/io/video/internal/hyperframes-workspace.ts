@@ -440,7 +440,9 @@ export function syncHyperframesSkills(opts: {
   const updated: string[] = [];
   const failures: string[] = [];
   if (opts.install && before.missing.length > 0) {
-    const r = installSkills(HYPERFRAMES_REPO, before.missing, opts.spawn);
+    const r = installSkills(HYPERFRAMES_REPO, before.missing, {
+      spawn: opts.spawn,
+    });
     if (r.ok) installed.push(...before.missing);
     else failures.push(`install: ${r.detail}`);
   }

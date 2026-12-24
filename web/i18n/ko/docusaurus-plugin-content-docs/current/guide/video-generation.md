@@ -102,7 +102,7 @@ oma video render <runDir> --output json    # lint → render with the cached Hyp
 ```
 
 - 툴체인 최신 버전 확인(npm)은 `video.hyperframes.check_interval_min`(기본 60, `0`이면 모든 compose 호출)의 적용을 받습니다. `oma update`도 이 주기를 따르고 `oma video doctor --upgrade`는 확인을 강제로 실행하며, 오프라인 실행은 캐시된 툴체인을 사용하고 `stale` 상태를 보고합니다.
-- 스킬: `oma video doctor --install`은 없는 스킬을 설치하고(`bunx skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli -g -y`), `--upgrade`는 설치된 스킬도 업데이트하며, `oma update`는 이미 설치된 스킬만 업데이트합니다. 스킬이 없으면 `AUTHORING.md`가 대신 업스트림 문서를 링크합니다. 예전 `~/.cache/oma-video/hyperframes-skills/` 사본은 더 이상 읽지 않으므로 삭제해도 됩니다.
+- 스킬: `oma video doctor --install`은 없는 스킬([heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)의 `hyperframes`와 `hyperframes-cli`)을 설치하고, `--upgrade`는 설치된 스킬도 업데이트하며, `oma update`는 이미 설치된 스킬만 업데이트합니다. 스킬이 없으면 `AUTHORING.md`가 대신 업스트림 문서를 링크합니다. 예전 `~/.cache/oma-video/hyperframes-skills/` 사본은 더 이상 읽지 않으므로 삭제해도 됩니다.
 - 재현성의 기준은 실행 디렉토리의 `render-spec.json`, 작성된 컴포지션 소스, 생성된 HyperFrames 패키지 메타데이터에 기록된 툴체인 버전입니다. 같은 실행을 다시 렌더링하면 해당 렌더링 계약을 재사용하고, 새 실행은 최신 HyperFrames를 확인합니다.
 - lint나 렌더링 실패를 플레이스홀더로 **숨기지 않습니다**(플레이스홀더는 `OMA_VIDEO_MOCK=1`에서만 존재합니다). `oma video render`는 진단과 함께 종료 코드 1을 반환하고, 에이전트가 최신 스킬로 컴포지션을 수정합니다. 새 HyperFrames 릴리스에서 생긴 문제는 컴포지션 버그이며, 버전을 고정할 이유가 아닙니다.
 

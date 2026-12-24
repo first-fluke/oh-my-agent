@@ -85,8 +85,8 @@ Deliver clear, educational explanations through two routes:
   not a failure).
 - Opt-in archify sidecar (HTML route): `{YYYY-MM-DD}-{slug}.archify.html` (+ `.archify.json`)
   linked from the explainer by a plain anchor when the user explicitly asks for an archify
-  diagram and the upstream `tt-a1i/archify@archify` skill resolves per
-  `_shared/conditional/diagram-engine.md`. Never embedded — the self-contained contract holds.
+  diagram and the upstream `archify` skill loads per
+  `../_shared/conditional/diagram-engine.md`. Never embedded — the self-contained contract holds.
 - `understand-anything` route: knowledge graph artifacts under `.ua/` (or legacy
   `.understand-anything/`), optional `docs/UA_ONBOARDING.md`, and/or a local loopback dashboard
   URL (`http://127.0.0.1:<port>?token=...`), plus upstream source/freshness summary.
@@ -116,7 +116,7 @@ outputs:
   (MIT) skill routing, `PLUGIN_ROOT` / MCP resolution, consent gates, and delivery (`understand-anything` route)
 - `../_shared/runtime/route-selection.md` — record route choices with subject `explain.route-selection`
 - `git`; optional `gh` CLI for PR refs
-- `_shared/conditional/diagram-engine.md` for the opt-in `archify` sidecar (pure upstream skill routing via catalog or `bunx skills use tt-a1i/archify@archify`)
+- `../_shared/conditional/diagram-engine.md` for the opt-in `archify` sidecar
 - Configured `code_intelligence` capability for surrounding-code exploration, and native search while it does not answer
 - `oma explain render | lint | components | patch | validate`
 
@@ -201,7 +201,7 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
 7. The render saved `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. Open it
    by rendering the validated draft with `--open` (a failed open is not a failure), then
    report TL;DR + path. If the user also asked for an archify sidecar, follow
-   `_shared/conditional/diagram-engine.md` (Steps 0–4, bounded to 2 attempts / 5 minutes)
+   `../_shared/conditional/diagram-engine.md` (Steps 0–4, bounded to 2 attempts / 5 minutes)
    to generate `{YYYY-MM-DD}-{slug}.archify.html` (+ `.archify.json`) beside the explainer
    and link it with a plain relative anchor. A sidecar failure never blocks delivery.
 
@@ -210,11 +210,10 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
   under `.agents/results/explain/` plus optional `.archify.html`/`.archify.json` sidecar files;
   runs `git`, `gh`, and `oma explain` subprocesses; network is read-only `gh pr diff` for PR
   refs only.
-- `understand-anything` route: loads upstream skill instructions via catalog or
-  `bunx skills use`; may read/write `.ua/` (or legacy `.understand-anything/`) and optional
-  `docs/UA_ONBOARDING.md`, and run upstream scripts or a `127.0.0.1` dashboard server (cloning,
-  `bun` install/build, viewer downloads, and `api.figma.com` calls are consent-gated per
-  `resources/understand-anything.md`).
+- `understand-anything` route: may read/write `.ua/` (or legacy `.understand-anything/`) and
+  optional `docs/UA_ONBOARDING.md`, and run upstream scripts or a `127.0.0.1` dashboard server
+  (cloning, `bun` install/build, viewer downloads, and `api.figma.com` calls are consent-gated
+  per `resources/understand-anything.md`).
 - Credentials: the `gh` auth token for PR refs, and `FIGMA_TOKEN` only on an explicit
   `understand-figma` request; no other secrets handled.
 

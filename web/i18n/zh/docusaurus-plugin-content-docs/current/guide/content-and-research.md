@@ -166,11 +166,7 @@ oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.
 
 交付物必须是可编辑的 PowerPoint 文件时，`oma-slide` 切换到 `native-pptx` 路线。同一路线也负责：在保留原有设计的同时填写或编辑已有 PPTX，把 PDF、DOCX、XLSX 或 URL 转成演示文稿，构建可复用的品牌、样式、布局或演示文稿模板，以及带旁白的 PPTX 或 MP4。网页、动画和 Canva 演示文稿仍走上面的 HTML 路线。
 
-该路线运行上游 [ppt-master](https://github.com/hugohe3/ppt-master) 技能（MIT，作者 Hugo He），并且不修改它。运行时技能目录里已有副本时，`oma-slide` 使用该副本；否则在本次会话中这样加载：
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+该路线运行上游 [ppt-master](https://github.com/hugohe3/ppt-master) 技能（MIT，作者 Hugo He），并且不修改它。`oma-slide` 使用已为你的运行时安装的副本；否则为该任务加载 [OMA 审阅过的版本](../core-concepts/skills.md#skills-from-other-repositories)。
 
 ppt-master 编写 SVG 页面，并导出原生的 DrawingML 形状、文本框、图表和表格，因此 PPTX 落在项目 `.agents/results/slides/<session-id>/` 下的 `exports/` 目录。它的 Python 脚本需要该技能 `requirements.txt` 里的包；`oma-slide` 会先询问，再把它们装进 `uv` 虚拟环境。如果你拒绝，它会改提供 HTML 路线。这条路线上的 AI 图像用 `oma-image` 生成，其余流程由 ppt-master 自己的关卡和确认界面决定。
 

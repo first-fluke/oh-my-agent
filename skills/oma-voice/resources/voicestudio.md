@@ -40,23 +40,18 @@ voice cloning, voice design, transcription and dubbing. `oma voice say` and
 Voice discovery, cloning, design, dubbing and long-form jobs are not in
 `oma voice`. For them:
 
-1. Check the runtime skill catalog for `voicestudio` from
-   `https://github.com/debpalash/VoiceStudio` and read its complete `SKILL.md`.
-2. If it is absent, load it without a persistent installation or another agent:
+1. Load `voicestudio` as
+   [external-skill.md](../references/_shared/runtime/external-skill.md) describes. It is
+   one `SKILL.md`; `voicestudio-maintainer` is not part of this route:
 
    ```bash
-   bunx skills use debpalash/VoiceStudio@voicestudio
+   bunx skills@1.12.2 use debpalash/VoiceStudio@ff6506738292e7e176636712f827606db72f66bd --skill voicestudio
    ```
 
-   Omit `--agent`. `voicestudio-maintainer` maintains that repository and is
-   not part of this route.
-3. Follow the loaded upstream instructions for discovery (`/openapi.json`,
-   `/v1/audio/voices`), endpoints, authentication, and the clone, design,
-   dubbing and long-form job operations. Do not copy them into OMA resources.
-4. An already-connected VoiceStudio MCP server is an optional surface. Discover
-   its actual tools before calling them. Use `say` for a file on disk, unless
-   the MCP server runs in `files` mode with `OMNIVOICE_MCP_BASE_PATH` inside
-   `$PWD`.
+2. Follow it for discovery (`/openapi.json`, `/v1/audio/voices`), endpoints,
+   authentication, and the clone, design, dubbing and long-form job operations.
+3. With a connected VoiceStudio MCP server, use `say` for a file on disk, unless
+   the server runs in `files` mode with `OMNIVOICE_MCP_BASE_PATH` inside `$PWD`.
 
 ## Consent and side effects
 
@@ -78,7 +73,5 @@ Voice discovery, cloning, design, dubbing and long-form jobs are not in
 
 ## References
 
-- [Upstream VoiceStudio](https://github.com/debpalash/VoiceStudio):
-  `skills/voicestudio/SKILL.md`, `docs/mcp.md` and `docs/speech-platform.md`.
-- [Skills CLI use](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-use):
-  prompt and complete support-directory loading without an installed skill.
+- [mcp.md](https://github.com/debpalash/VoiceStudio/blob/ff6506738292e7e176636712f827606db72f66bd/docs/mcp.md)
+- [speech-platform.md](https://github.com/debpalash/VoiceStudio/blob/ff6506738292e7e176636712f827606db72f66bd/docs/speech-platform.md)

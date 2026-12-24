@@ -166,11 +166,7 @@ oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.
 
 Когда результатом должен быть редактируемый файл PowerPoint, `oma-slide` переключается на маршрут `native-pptx`. Тот же маршрут заполняет или редактирует существующий PPTX, сохраняя оформление, превращает PDF, DOCX, XLSX или URL в deck, собирает переиспользуемый шаблон бренда, стиля, раскладки или deck, а также выдаёт озвученный PPTX или MP4. Web, анимированные и Canva deck остаются на HTML-маршруте выше.
 
-Маршрут запускает upstream skill [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, автор Hugo He), не изменяя его. Если в каталоге skills runtime уже есть установленная копия, `oma-slide` использует её; иначе загружает skill на сессию так:
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+Маршрут запускает upstream skill [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, автор Hugo He), не изменяя его. `oma-slide` использует копию, установленную для вашего runtime; иначе загружает для задачи [версию, проверенную OMA](../core-concepts/skills.md#skills-from-other-repositories).
 
 ppt-master создаёт SVG-страницы и экспортирует нативные фигуры DrawingML, текстовые поля, charts и tables, поэтому PPTX попадает в каталог `exports/` проекта внутри `.agents/results/slides/<session-id>/`. Python-скриптам нужны пакеты из `requirements.txt` skill; `oma-slide` спрашивает перед установкой их в виртуальное окружение `uv`. Если вы отказываетесь, skill предлагает HTML-маршрут. Изображения AI на этом маршруте создаются через `oma-image`, а собственные gates и экран подтверждения ppt-master определяют дальнейший ход.
 

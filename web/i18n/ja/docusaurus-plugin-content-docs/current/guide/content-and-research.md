@@ -166,11 +166,7 @@ oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.
 
 成果物が編集可能な PowerPoint ファイルでなければならないとき、`oma-slide` は `native-pptx` ルートに切り替えます。同じルートは、既存の PPTX のデザインを保ったまま記入または編集すること、PDF、DOCX、XLSX、URL をデッキにすること、再利用できるブランド、スタイル、レイアウト、デッキテンプレートを作ること、ナレーション付きの PPTX または MP4 を出力することも扱います。Web、アニメーション、Canva のデッキは、上の HTML ルートのままです。
 
-このルートは、上流の [ppt-master](https://github.com/hugohe3/ppt-master) スキル（MIT、Hugo He）を変更せずに実行します。`oma-slide` は、ランタイムのスキルカタログにインストール済みのコピーがあればそれを使います。なければ、セッション用に次のコマンドでスキルを読み込みます。
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+このルートは、上流の [ppt-master](https://github.com/hugohe3/ppt-master) スキル（MIT、Hugo He）を変更せずに実行します。`oma-slide` は、ランタイムにインストール済みのコピーを使います。なければ、その作業のために [OMA が確認したバージョン](../core-concepts/skills.md#skills-from-other-repositories)を読み込みます。
 
 ppt-master は SVG ページを作成し、ネイティブの DrawingML 図形、テキストボックス、チャート、表を書き出します。PPTX は、`.agents/results/slides/<session-id>/` 配下のプロジェクトの `exports/` フォルダーに置かれます。Python スクリプトには、スキルの `requirements.txt` にあるパッケージが必要です。`oma-slide` は、それらを `uv` の仮想環境へインストールする前に確認します。断った場合は、代わりに HTML ルートを提案します。このルートの AI 画像は `oma-image` で生成します。残りの流れは、ppt-master 自身のゲートと確認画面が決めます。
 

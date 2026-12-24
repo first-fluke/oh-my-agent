@@ -39,9 +39,7 @@ description: oh-my-agent 的 oma-market 技能如何在上游 mvanhorn/last30day
 ## 安装引擎（需要 Python 3.12+） {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` 只读取已安装的技能目录，不会访问网络。未安装时返回不正常结果并给出安装命令；技能会在运行 `oma market update` 前先询问。
-- `oma update` 不会安装该引擎。请使用 `oma market update`（或 `bunx skills update last30days -g -y`）更新。
+- `oma update` 不会改动该引擎。请在它之后运行 `oma market update`：新的 OMA 版本可能带来[更新的审阅版本](../core-concepts/skills.md#skills-from-other-repositories)。
 - Python：`LAST30DAYS_PYTHON` → `market.python` → PATH 中的 `python3.14`、`python3.13`、`python3.12`、`python3`、`python`（必须 ≥ 3.12）→ `uv python find '>=3.12'`。找不到时，`resolve` 返回不正常并打印安装提示；技能停止，不会退回到仅 Web 搜索的研究。
 - 引擎配置和 API key 位于 `~/.config/last30days/`（由上游设置向导在征得你同意后写入），因此引擎更新后仍会保留。
 
@@ -129,7 +127,7 @@ flowchart TD
 ## 后续步骤 {#next-steps}
 
 - [内容和研究工作流](./content-and-research.md)：为其他研究和文档任务选择合适的能力
-- [图表引擎](./diagram-engine.md)：archify 同样采用 skills CLI 安装模式
+- [来自其他仓库的技能](../core-concepts/skills.md#skills-from-other-repositories)：你会得到外部技能的哪个版本
 - [oma-config.yaml 语义](./oma-config-semantics.md)：`market:` 区段如何合并
 - [CLI 命令：market](../cli-interfaces/commands.md#market)：完整选项列表
 - 上游：[mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

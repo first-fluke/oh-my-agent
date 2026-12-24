@@ -750,7 +750,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 **Quy tắc cốt lõi:**
 - detect-trap trước: không chạy engine nếu chưa preflight (`--force` chỉ sau khi người dùng xác nhận lại rõ ràng)
-- Một engine, được cài như một skill: `oma market resolve` đọc bản cài qua skills CLI (hoặc một bản pin); `oma market update` cài engine khi còn thiếu và cập nhật nó trong trường hợp còn lại, sau khi người dùng đồng ý
+- Một engine, được cài như một skill: `oma market resolve` đọc bản cài qua skills CLI (hoặc một bản pin); `oma market update` cài phiên bản mà OMA đã xem xét, hoặc chuyển engine đã cài sang phiên bản đó, sau khi người dùng đồng ý
 - Tuân thủ nguyên văn `SKILL.md` của engine đã resolve; thay thế duy nhất là dùng `oma market run <args>` thay cho lệnh raw `python3 scripts/last30days.py`
 - Không chỉ WebSearch: không có engine, không có Python 3.12+ hoặc exit khác 0 → dừng và báo cáo
 - Chỉ bật keyed sources qua setup wizard upstream với sự đồng ý của người dùng; source bị bỏ qua vẫn hiện ở footer
@@ -838,7 +838,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 - Focus state hiển thị và cấu trúc slide chuẩn trên mỗi slide: `oma slide validate` đo từng `.slide` bên trong `.deck-stage` như khung 1920×1080, không có opt-out theo từng slide hay từng phần tử
 - Tối đa 3 vòng auto-fix khi validate, sau đó đưa diff cho người dùng
 - Giao việc tạo ảnh cho oma-image; Canva MCP là tùy chọn và chỉ tự cấp khi người dùng đồng ý rõ ràng
-- `native-pptx`: tải ppt-master từ danh mục skill của runtime hoặc `bunx skills use hugohe3/ppt-master@ppt-master`, không bao giờ sửa nó, chỉ cài các package Python của nó khi có sự đồng ý, và tuân theo các gate riêng của nó
+- `native-pptx`: tải ppt-master ([bản đã cài hoặc phiên bản đã xem xét](./skills.md#skills-from-other-repositories)), không bao giờ sửa nó, chỉ cài các package Python của nó khi có sự đồng ý, và tuân theo các gate riêng của nó
 
 **CLI:** `oma slide create` (scaffold workspace), `oma slide style get` (in ra một style), `oma slide asset fetch-video` (tải video), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` và `oma slide doctor`.
 

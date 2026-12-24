@@ -39,9 +39,7 @@ Het resultaat is één brief in `.agents/results/market/{topic-slug}-{YYYYMMDD}.
 ## De engine installeren (Python 3.12+ vereist) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` leest alleen geïnstalleerde skillmappen en raakt het netwerk nooit aan. Wanneer niets is geïnstalleerd, is `resolve` niet ok en noemt het het installatiecommando; de skill vraagt eerst toestemming voordat `oma market update` wordt uitgevoerd.
-- `oma update` installeert de engine niet. Werk hem bij met `oma market update` (of `bunx skills update last30days -g -y`).
+- `oma update` laat de engine ongemoeid. Voer daarna `oma market update` uit: een nieuwe OMA-release kan [een nieuwere beoordeelde versie](../core-concepts/skills.md#skills-from-other-repositories) meebrengen.
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` op PATH (moet ≥ 3.12 zijn) → `uv python find '>=3.12'`. Als niets wordt gevonden, is `resolve` niet ok en geeft het de installatietip; de skill stopt in plaats van terug te vallen op onderzoek dat alleen via websearch werkt.
 - Engineconfiguratie en API-keys staan in `~/.config/last30days/` (geschreven door de upstream-setupwizard met jouw toestemming), zodat ze updates van de engine overleven.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Volgende stappen {#next-steps}
 
 - [Inhouds- en onderzoeksworkflows](./content-and-research.md) — kies de juiste capability voor andere onderzoeks- en documenttaken
-- [Diagramengine](./diagram-engine.md) — hetzelfde installatiepatroon via de skills-CLI als voor archify
+- [Skills uit andere repositories](../core-concepts/skills.md#skills-from-other-repositories) — welke versie van een externe skill je krijgt
 - [oma-config.yaml-semantiek](./oma-config-semantics.md) — hoe de sectie `market:` wordt samengevoegd
 - [CLI-commando's: market](../cli-interfaces/commands.md#market) — volledige lijst met opties
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

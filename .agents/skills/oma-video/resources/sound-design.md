@@ -9,54 +9,50 @@ brief asks for them or the user accepts a proposal.
 
 ## Route to the upstream skill
 
-`Leonxlnx/earshot` ships two skills. Route each request to the one that
-supports it:
+[earshot](https://github.com/Leonxlnx/earshot) ships two skills. Route each
+request to the one that supports it:
 
 | Request | Upstream skill | Upstream section |
 |---|---|---|
 | Effects for a generated video (ticks, pops, whooshes, hits, typing, a lockup) | `earshot` | Loop 5: `sfx` / `kit` |
 | Choose, trim or compare candidate sound files | `earshot` | Loop 1, Loop 3 |
 | Review a video's audio: events, sync, loudness, launch-film scorecard | `earshot` | Loop 2 |
-| Make a new sound in code, only when explicitly requested | `earshot` | Loop 4: `forge` |
+| One sound that the bank lacks | `earshot` | Making sounds: `make`, then `build` |
+| A sound written as synthesis code, only when explicitly requested | `earshot` | Loop 4: `forge` |
 | A soundtrack from real licensed recordings (foley, ambience, a licensed music track) | `real-sound` | its full process |
 
 The shipped bank is made in code, not recorded. When the brief asks for
 recorded or real sound, route to `real-sound`; never present a bank take as a
 recording.
 
-1. Check the runtime skill catalog for `earshot` or `real-sound` from
-   `https://github.com/Leonxlnx/earshot`. Reuse its advertised installed
-   location and read its complete `SKILL.md` when available.
-2. If it is absent, load it without a persistent installation or another agent:
+1. Load that skill, only its command, as
+   [external-skill.md](../../_shared/runtime/external-skill.md) describes:
 
    ```bash
-   bunx skills use Leonxlnx/earshot@earshot
-   bunx skills use Leonxlnx/earshot@real-sound
+   bunx skills@1.12.2 use Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97 --skill earshot
+   bunx skills@1.12.2 use Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97 --skill real-sound
    ```
 
-   Omit `--agent`. Read the emitted instructions and use the actual
-   supporting-files directory from the result for every relative path.
    `real-sound` needs its complete `scripts/`, `templates/` and `references/`.
-3. A loaded skill is instructions, not the runtime. Resolve earshot in this
-   order: an already-connected earshot MCP server (discover its actual tools
-   before calling them), `EARSHOT_PYTHON`, `earshot` on PATH, then a Python
+2. The skill is instructions, not the program. Take the first that works: a
+   connected earshot MCP server, `EARSHOT_PYTHON`, `earshot` on PATH, a Python
    where `import earshot` succeeds. FFmpeg/FFprobe must be on PATH. Record the
-   resolved interpreter, the earshot version and the bank version from
-   `kit.lock.json`.
-4. If no runtime resolves, report the missing capability with the upstream
-   setup steps and stop this branch. Do not clone the repository, create a
-   virtual environment, install torch or fetch models without the user's
-   consent. The video can still render without effects; say so in the report.
-5. Follow the loaded upstream instructions for commands, flags, kit schema,
-   presets, roles, alignment, levels and QA thresholds. Do not copy its cookbook
-   into OMA resources.
+   interpreter, the earshot version and the bank version from `kit.lock.json`.
+3. When none works, report the missing capability and stop this branch. Name the
+   upstream setup steps, with the commit in the address
+   (`git+https://github.com/Leonxlnx/earshot@7a7f7c5c70d4a763a1eca4b3666af7c77e313f97`);
+   `earshot` on PyPI is another project. Do not install it, create a virtual
+   environment or fetch models without the user's consent. The video can still
+   render without effects; say so in the report.
+4. Upstream owns commands, flags, kit schema, presets, roles, alignment, levels
+   and QA thresholds.
 
-`sfx`, `kit` and `measure` load no models. `describe`, `match`, `rank`, `find`,
-`realness`, `timeline`, `sheet` and `critique` load CLAP and AST (about 1.1 GB
-on first use); for more than a few calls, use the MCP server or one Python
-process. `earshot llm` uploads audio to Google: run it only when a Gemini key is
-set and the user explicitly agreed to the upload. Never pass `--yes-upload` or
-`consent=true` on your own.
+`make`, `sfx`, `kit` and `measure` load no models. `build`, `describe`, `match`,
+`rank`, `find`, `realness`, `timeline`, `sheet` and `critique` load CLAP and AST
+(about 1.1 GB on first use); for more than a few calls, use the MCP server or
+one Python process. `earshot llm` uploads audio to Google: run it only when a
+Gemini key is set and the user explicitly agreed to the upload. Never pass
+`--yes-upload` or `consent=true` on your own.
 
 ## Bank effects in an OMA video
 
@@ -120,8 +116,5 @@ branch.
 
 ## References
 
-- [Upstream earshot](https://github.com/Leonxlnx/earshot): `skills/earshot`,
-  `skills/real-sound`, `docs/SFX.md` (bank, kit and lock schema) and
-  `docs/INTEGRATION.md` (cue file and placement bridge).
-- [Skills CLI use](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-use):
-  prompt and complete support-directory loading without an installed skill.
+- Kit and lock schema: [SFX.md](https://github.com/Leonxlnx/earshot/blob/7a7f7c5c70d4a763a1eca4b3666af7c77e313f97/docs/SFX.md)
+- Cue file: [cues.json](https://github.com/Leonxlnx/earshot/blob/7a7f7c5c70d4a763a1eca4b3666af7c77e313f97/skills/real-sound/templates/cues.json)

@@ -3,6 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  EXTERNAL_PACKAGES,
+  EXTERNAL_SKILLS,
+} from "../constants/external-sources.js";
+import {
   findInstalledSkill,
   installSkills,
   readSkillVersion,
@@ -110,6 +114,8 @@ describe("skill-install resolution", () => {
 });
 
 describe("skills CLI invocation", () => {
+  const SKILLS_CLI = `skills@${EXTERNAL_PACKAGES.skills}`;
+
   function recorder(result: Partial<ReturnType<SkillsCliSpawn>> = {}) {
     const calls: Array<{ args: string[]; env: NodeJS.ProcessEnv }> = [];
     const spawn: SkillsCliSpawn = (args, env) => {
@@ -121,12 +127,12 @@ describe("skills CLI invocation", () => {
 
   it("installs globally and non-interactively with telemetry off", () => {
     const { calls, spawn } = recorder();
-    expect(installSkills("acme/x", ["a", "b"], spawn)).toEqual({
+    expect(installSkills("acme/x", ["a", "b"], { spawn })).toEqual({
       ok: true,
       detail: "",
     });
     expect(calls[0]?.args).toEqual([
-      "skills",
+      SKILLS_CLI,
       "add",
       "acme/x",
       "--skill",
@@ -138,14 +144,35 @@ describe("skills CLI invocation", () => {
     ]);
     expect(calls[0]?.env.DISABLE_TELEMETRY).toBe("1");
     expect(skillsAddCommand("acme/x", ["a"])).toBe(
-      "bunx skills add acme/x --skill a -g -y",
+      `bunx ${SKILLS_CLI} add acme/x --skill a -g -y`,
     );
+  });
+
+  it("installs a listed repository at its commit, on request into the project", () => {
+    const { calls, spawn } = recorder();
+    const repo = "mvanhorn/last30days-skill";
+    installSkills(repo, ["last30days"], { spawn, project: true });
+    expect(calls[0]?.args).toEqual([
+      SKILLS_CLI,
+      "add",
+      `${repo}@${EXTERNAL_SKILLS[repo]}`,
+      "--skill",
+      "last30days",
+      "-y",
+    ]);
   });
 
   it("updates named skills globally", () => {
     const { calls, spawn } = recorder();
     updateSkills(["a", "b"], spawn);
-    expect(calls[0]?.args).toEqual(["skills", "update", "a", "b", "-g", "-y"]);
+    expect(calls[0]?.args).toEqual([
+      SKILLS_CLI,
+      "update",
+      "a",
+      "b",
+      "-g",
+      "-y",
+    ]);
   });
 
   it("surfaces the last output lines without ANSI codes on failure", () => {
@@ -153,7 +180,7 @@ describe("skills CLI invocation", () => {
       status: 1,
       stderr: "\x1b[31mone\x1b[0m\ntwo\nthree\nfour\n",
     });
-    expect(installSkills("acme/x", ["a"], spawn)).toEqual({
+    expect(installSkills("acme/x", ["a"], { spawn })).toEqual({
       ok: false,
       detail: "skills CLI exit 1: two | three | four",
     });

@@ -9,7 +9,7 @@ Two upstream skill routes exist — neither has an `oma` CLI wrapper or an
 bounds, and delivery; upstream owns schemas, layout, and rendering:
 
 - **Structural route** (Steps 0–4) — draws boundaries, call chains, data flow,
-  and lifecycles with [archify](https://github.com/tt-a1i/archify) (MIT,
+  and lifecycles with [archify](https://github.com/tt-a1i/archify) (Apache-2.0,
   Node ≥ 18, zero runtime deps) or the built-in **Mermaid** fallback.
 - **Stack route** (last section) — draws a tech-stack / infrastructure poster
   with official vendor logos through
@@ -30,31 +30,26 @@ Mermaid is always available and is the **text SSOT** that lives inside Markdown
 artifacts (`/architecture`). Both upstream HTML artifacts are derived from the
 same topology and linked as sibling files — never embedded.
 
-## Step 0 — Resolve the upstream `archify` skill
+## Step 0 — Load the upstream `archify` skill
 
 Skip to Step 1 (Mermaid only) when the user asked for Mermaid only.
 
-1. Check the runtime skill catalog for `archify` from
-   `https://github.com/tt-a1i/archify` (or `ARCHIFY_HOME` env if explicitly
-   set). Reuse its installed location (`SKILL_DIR`) and read `$SKILL_DIR/SKILL.md`
-   in full when available.
-2. If it is absent, load it without a persistent installation or another agent:
+1. Use the folder in `ARCHIFY_HOME` when it is set. Otherwise load the skill as
+   [external-skill.md](../runtime/external-skill.md) describes:
 
    ```bash
-   bunx skills use tt-a1i/archify@archify
+   bunx skills@1.12.2 use tt-a1i/archify@50e924bcff4a9c89feb831b3ba94539e9cd84f72 --skill archify
    ```
 
-   Omit `--agent`. Use the supporting-files directory from the result as
-   `SKILL_DIR` for every path, and confirm `$SKILL_DIR/bin/archify.mjs` exists.
-   Do not guess a cache path.
-3. Confirm Node.js ≥ 18 is available (`node --version`). Record the resolved
-   source, version (from `$SKILL_DIR/package.json` when present), and
-   `SKILL_DIR` with the run.
-4. When `archify` cannot resolve or Node.js is missing:
+   That folder is `SKILL_DIR` for every path. Confirm that
+   `$SKILL_DIR/bin/archify.mjs` exists and Node.js is 18 or newer
+   (`node --version`).
+2. When `archify` does not load or Node.js is missing:
    - If the user **explicitly requested `archify`**, report the failed route
      and missing capability instead of silently pretending it ran; deliver the
      Mermaid block (or primary `/explain` HTML) with that disclosure.
-   - Otherwise deliver Mermaid only and report the one-line skip reason.
+   - Otherwise deliver Mermaid only and report the one-line skip reason. Do not
+     ask the user to pass over a security audit for an engine they did not name.
 
 ## Step 1 — Always author Mermaid first
 
@@ -142,31 +137,24 @@ skipped):
 
 ## Stack route — stack-diagram
 
-[stack-diagram](https://github.com/Caru-ini/stack-diagram) (MIT; Python 3.9+
-standard library, network access for logos) turns a described stack into a
-poster with official vendor logos from hand-placed HTML. It uses the same pure
-skill-routing pattern as `archify` above and `ppt-master` in `oma-slide`: no
-`oma` CLI, no config key. OMA owns route selection, the output path, the
-substitutions below, and delivery. Upstream owns everything else. This route is
-HTML only: upstream's PNG export and screenshot check depend on Playwright +
-Chromium, and neither is installed or run here.
+[stack-diagram](https://github.com/Caru-ini/stack-diagram) turns a described
+stack into a poster with official vendor logos from hand-placed HTML. OMA owns
+route selection, the output path, the substitutions below, and delivery;
+upstream owns everything else. This route is HTML only: upstream's PNG and
+draw.io output and its screenshot check need Playwright and Chromium, and
+neither is installed or run here.
 
-### Resolve the upstream skill
+### Load the upstream skill
 
-1. Check the runtime skill catalog for `stack-diagram` from
-   `https://github.com/Caru-ini/stack-diagram`. Reuse its advertised installed
-   location and read its complete `SKILL.md` when available.
-2. If it is absent, load it without a persistent installation or another agent:
+1. Load it as [external-skill.md](../runtime/external-skill.md) describes. Its
+   folder is `SKILL_DIR` for every path:
 
    ```bash
-   bunx skills use caru-ini/stack-diagram@stack-diagram
+   bunx skills@1.12.2 use caru-ini/stack-diagram@26a1b747afa04571d7a58e15d769a09b90cf92b3 --skill stack-diagram
    ```
 
-   Omit `--agent`. Use the supporting-files directory from the result as
-   `SKILL_DIR` for every path. Do not guess a cache path.
-3. Confirm `python3 --version` reports 3.9 or newer. Record the source,
-   version, and `SKILL_DIR` with the run.
-4. When the skill cannot be resolved, Python is missing, or the logo sources are
+2. Confirm `python3 --version` reports 3.9 or newer.
+3. When the skill does not load, Python is missing, or the logo sources are
    unreachable: take the structural route from Step 0, deliver that, and report
    the reason. The stack route never blocks delivery.
 
@@ -175,16 +163,17 @@ Chromium, and neither is installed or run here.
 Read `$SKILL_DIR/SKILL.md` top to bottom and follow its content, icon, layout,
 and build steps (`scripts/fetch_icons.py`, `references/geometry.md`,
 `assets/template.html`, `scripts/build.py`). Skip its verify step
-(`scripts/render_png.py`), its PNG delivery, and its gallery step. Apply the
-rest within the user's scope and OMA execution policy; vendor guidance does not
-expand authorization. Translate the Mermaid topology from Step 1 semantically:
-same nodes, same groups, same edges, same labels.
+(`scripts/render_png.py`), its PNG and draw.io delivery, and its gallery step.
+Apply the rest within the user's scope and OMA execution policy; vendor guidance
+does not expand authorization. Translate the Mermaid topology from Step 1
+semantically: same nodes, same groups, same edges, same labels.
 
 ### OMA substitutions and guardrails
 
 - Output: `<artifact-stem>.stack.html` beside the Markdown artifact, and
-  nothing else. Never run `scripts/render_png.py` and never install Playwright
-  or Chromium, even when PNG is requested; say that PNG is not on this route.
+  nothing else. Never run `scripts/render_png.py` or `scripts/to_drawio.py` and
+  never install Playwright or Chromium, even when PNG or draw.io is requested;
+  say that they are not on this route.
 - Link, don't embed: under the artifact's Diagram section add
   `Stack: [<stem>.stack.html](./<stem>.stack.html)` and keep the Mermaid block
   above it.

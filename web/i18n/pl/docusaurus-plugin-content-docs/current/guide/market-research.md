@@ -39,9 +39,7 @@ Wynikiem jest jeden raport w `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`
 ## Zainstaluj silnik (wymagany Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` czyta wyłącznie katalogi zainstalowanych umiejętności i nigdy nie łączy się z siecią. Gdy nic nie jest zainstalowane, zwraca stan negatywny i podaje polecenie instalacji; umiejętność pyta przed uruchomieniem `oma market update`.
-- `oma update` nie instaluje silnika. Zaktualizuj go przez `oma market update` (albo `bunx skills update last30days -g -y`).
+- `oma update` nie rusza silnika. Uruchom potem `oma market update`: nowe wydanie OMA może przynieść [nowszą sprawdzoną wersję](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` w PATH (musi być ≥ 3.12) → `uv python find '>=3.12'`. Jeśli nie ma żadnego interpretera, `resolve` nie jest poprawne i wypisuje wskazówkę instalacji; umiejętność zatrzymuje się zamiast zredukować badanie do samego wyszukiwania w sieci.
 - Konfiguracja silnika i klucze API znajdują się w `~/.config/last30days/` (zapisywane za zgodą użytkownika przez kreator upstream), więc przetrwają aktualizacje silnika.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Następne kroki
 
 - [Workflowy treści i badań](./content-and-research.md) — wybierz właściwą możliwość dla innych zadań badawczych i dokumentowych
-- [Silnik diagramów](./diagram-engine.md) — ten sam wzorzec instalacji przez CLI skills dla archify
+- [Umiejętności z innych repozytoriów](../core-concepts/skills.md#skills-from-other-repositories) — którą wersję zewnętrznej umiejętności dostajesz
 - [Semantyka oma-config.yaml](./oma-config-semantics.md) — jak scalana jest sekcja `market:`
 - [Polecenia CLI: market](../cli-interfaces/commands.md#market) — pełna lista opcji
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

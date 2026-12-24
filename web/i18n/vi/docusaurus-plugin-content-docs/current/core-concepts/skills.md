@@ -242,6 +242,25 @@ Mọi hành vi dưới đây đều đến từ `.agents/hooks/core/skill-inject
 
 ---
 
+## Skill từ các repository khác {#skills-from-other-repositories}
+
+Một số skill của OMA giao một phần công việc cho skill của dự án khác, ví dụ [ppt-master](https://github.com/hugohe3/ppt-master) cho file PowerPoint chỉnh sửa được hoặc [archify](https://github.com/tt-a1i/archify) cho sơ đồ tương tác. OMA không chứa bản sao nào của các skill này. Agent dùng bản đầu tiên tìm thấy:
+
+1. Bản đã cài cho runtime của bạn, đúng phiên bản bạn đã cài.
+2. Phiên bản mà OMA đã xem xét, được [skills CLI](https://github.com/vercel-labs/skills) tải cho tác vụ đang làm. Không có gì được cài đặt.
+
+Người bảo trì OMA đọc một commit của mỗi repository, và agent tải đúng commit đó. Thay đổi về sau ở dự án kia chỉ đến với bạn khi một bản phát hành OMA tiếp nhận nó. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) liệt kê tất cả.
+
+Ba trường hợp hoạt động khác:
+
+- **last30days** được cài đặt: `oma market update` cài phiên bản đã xem xét. Xem [Nghiên cứu thị trường](../guide/market-research.md).
+- **Understand-Anything** chỉ chạy khi có plugin đầy đủ: agent dùng plugin đã cài hoặc, sau khi bạn đồng ý, checkout và build phiên bản đã xem xét. Xem [Code Explainer](../guide/code-explainer.md).
+- **HyperFrames** theo bản phát hành mới nhất của nó, và các skill của nó phải khớp theo: `oma video doctor --install` cài chúng ở phiên bản mới nhất. Xem [Tạo video](../guide/video-generation.md).
+
+skills CLI từ chối skill bị một đợt kiểm tra bảo mật trên [skills.sh](https://www.skills.sh) đánh giá là critical. Khi đó agent cho bạn xem các phát hiện và chỉ tải skill sau khi bạn đồng ý. skills CLI bỏ qua bước kiểm tra này khi `DISABLE_TELEMETRY` hoặc `DO_NOT_TRACK` được đặt; OMA đặt `DISABLE_TELEMETRY` cho Claude Code, trừ khi `telemetry` là `true` trong oma-config.
+
+---
+
 ## Toán tiết kiệm token {#token-savings-math}
 
 Hãy đo chi phí ngữ cảnh trước khi khẳng định mức tiết kiệm. Các kịch bản do `scripts/measure-skill-context.ts` in ra (`routed`, `simple`, `medium`, `complex`, `all`) là phép so sánh kích thước file cộng dồn, không phải chính sách tải, và `all` chỉ là giới hạn trên.

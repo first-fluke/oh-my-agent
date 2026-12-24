@@ -242,6 +242,25 @@ Alle diese Verhaltensweisen stammen aus `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Skills aus anderen Repositories {#skills-from-other-repositories}
+
+Einige OMA-Skills geben einen Teil ihrer Arbeit an den Skill eines anderen Projekts ab, zum Beispiel an [ppt-master](https://github.com/hugohe3/ppt-master) für bearbeitbare PowerPoint-Dateien oder an [archify](https://github.com/tt-a1i/archify) für interaktive Diagramme. OMA enthält keine Kopie dieser Skills. Der Agent nimmt das Erste, was er findet:
+
+1. Eine Kopie, die für Ihre Laufzeit installiert ist, in der Version, die Sie installiert haben.
+2. Die von OMA geprüfte Version, die die [skills-CLI](https://github.com/vercel-labs/skills) für die aktuelle Aufgabe lädt. Installiert wird dabei nichts.
+
+Ein Maintainer von OMA liest einen Commit jedes Repositorys, und der Agent lädt genau diesen Commit. Eine spätere Änderung im anderen Projekt erreicht Sie erst, wenn ein OMA-Release sie übernimmt. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) führt alle auf.
+
+Drei funktionieren anders:
+
+- **last30days** wird installiert: `oma market update` installiert die geprüfte Version. Siehe [Marktforschung](../guide/market-research.md).
+- **Understand-Anything** läuft nur als vollständiges Plugin: Der Agent verwendet ein installiertes oder checkt nach Ihrem Ja die geprüfte Version aus und baut sie. Siehe [Code-Erklärer](../guide/code-explainer.md).
+- **HyperFrames** folgt seinem neuesten Release, und seine Skills müssen dazu passen: `oma video doctor --install` installiert sie in der neuesten Version. Siehe [Videoerzeugung](../guide/video-generation.md).
+
+Die skills-CLI verweigert einen Skill, den ein Sicherheitsaudit auf [skills.sh](https://www.skills.sh) als kritisch einstuft. Der Agent zeigt Ihnen dann die Befunde und lädt den Skill erst nach Ihrem Ja. Die skills-CLI lässt diese Prüfung aus, wenn `DISABLE_TELEMETRY` oder `DO_NOT_TRACK` gesetzt ist; OMA setzt `DISABLE_TELEMETRY` für Claude Code, solange `telemetry` in oma-config nicht `true` ist.
+
+---
+
 ## Token-Einsparungsberechnung {#token-savings-math}
 
 Messen Sie die Kontextkosten, bevor Sie Einsparungen behaupten. Die Szenarien, die `scripts/measure-skill-context.ts` ausgibt (`routed`, `simple`, `medium`, `complex`, `all`), sind kumulative Dateigrößenvergleiche und keine Laderichtlinien; `all` ist nur eine Obergrenze.

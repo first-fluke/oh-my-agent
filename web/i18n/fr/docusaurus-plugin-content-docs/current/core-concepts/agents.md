@@ -750,7 +750,7 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 **Règles fondamentales :**
 - detect-trap d’abord : ne jamais lancer le moteur sans preflight (`--force` uniquement après reconfirmation explicite de l’utilisateur) ;
-- un seul moteur, installé comme compétence : `oma market resolve` lit l’installation du CLI skills (ou une version épinglée) ; `oma market update` l’installe lorsqu’il manque et le met à jour sinon, après accord de l’utilisateur ;
+- un seul moteur, installé comme compétence : `oma market resolve` lit l’installation du CLI skills (ou une version épinglée) ; `oma market update` installe la version qu’OMA a relue, ou y amène celle qui est installée, après accord de l’utilisateur ;
 - suivre le `SKILL.md` du moteur résolu à la lettre ; la seule substitution est `oma market run <args>` à la place de l’appel brut `python3 scripts/last30days.py` ;
 - jamais de WebSearch seul : sans moteur, sans Python 3.12+ ou avec une sortie non nulle → s’arrêter et signaler ;
 - les sources à clé ne sont activées que via l’assistant de configuration upstream, avec le consentement de l’utilisateur ; les sources ignorées restent visibles dans le pied de page ;
@@ -838,7 +838,7 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 - états de focus visibles et structure de slide canonique sur chaque slide : `oma slide validate` mesure chaque `.slide` dans `.deck-stage` comme le cadre 1920×1080, sans dérogation par slide ni par élément ;
 - 3 itérations d’auto-correction au maximum lors de la validation, puis présenter le diff à l’utilisateur ;
 - déléguer la génération d’images à oma-image ; Canva MCP est facultatif et n’est provisionné automatiquement qu’avec le consentement explicite de l’utilisateur ;
-- `native-pptx` : charge ppt-master depuis le catalogue de compétences du runtime ou via `bunx skills use hugohe3/ppt-master@ppt-master`, ne le modifie jamais, n’installe ses packages Python qu’avec consentement et suit ses propres gates.
+- `native-pptx` : charge ppt-master ([une copie installée ou la version relue](./skills.md#skills-from-other-repositories)), ne le modifie jamais, n’installe ses packages Python qu’avec consentement et suit ses propres gates.
 
 **CLI :** `oma slide create` (scaffold du workspace), `oma slide style get` (afficher un style), `oma slide asset fetch-video` (téléchargement de vidéo), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` et `oma slide doctor`.
 

@@ -242,6 +242,25 @@ flowchart TD
 
 ---
 
+## ほかのリポジトリのスキル {#skills-from-other-repositories}
+
+OMA のスキルの一部は、作業の一部をほかのプロジェクトのスキルに任せます。たとえば、編集可能な PowerPoint ファイルには [ppt-master](https://github.com/hugohe3/ppt-master)、対話型の図には [archify](https://github.com/tt-a1i/archify) を使います。OMA はこれらのスキルのコピーを含みません。エージェントは次の順に探し、最初に見つかったものを使います。
+
+1. ランタイムにインストール済みのコピー。バージョンは、あなたがインストールしたものです。
+2. OMA が確認したバージョン。[skills CLI](https://github.com/vercel-labs/skills) が、その作業のために読み込みます。何もインストールしません。
+
+OMA のメンテナーは各リポジトリのコミットを 1 つ読み、エージェントはまさにそのコミットを読み込みます。その後のほかのプロジェクトでの変更は、OMA のリリースが取り込むまで届きません。一覧は [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) にあります。
+
+次の 3 つは扱いが異なります。
+
+- **last30days** はインストールします。`oma market update` が、確認済みのバージョンをインストールします。[市場調査](../guide/market-research.md)を参照してください。
+- **Understand-Anything** は、プラグイン全体がそろっていないと動きません。エージェントはインストール済みのものを使います。なければ、あなたの同意を得てから、確認済みのバージョンを取得してビルドします。[コード解説](../guide/code-explainer.md)を参照してください。
+- **HyperFrames** は常に最新リリースを使い、スキルもそれに合わせる必要があります。`oma video doctor --install` は最新バージョンのスキルをインストールします。[動画生成](../guide/video-generation.md)を参照してください。
+
+skills CLI は、[skills.sh](https://www.skills.sh) のセキュリティ監査で critical と評価されたスキルを拒否します。その場合、エージェントは指摘内容を見せ、あなたが同意したときだけスキルを読み込みます。`DISABLE_TELEMETRY` または `DO_NOT_TRACK` が設定されていると、skills CLI はこの確認を省きます。OMA は、oma-config の `telemetry` が `true` でない限り、Claude Code に `DISABLE_TELEMETRY` を設定します。
+
+---
+
 ## トークン節約の計算 {#token-savings-math}
 
 節約を主張する前に、コンテキストのコストを計測してください。`scripts/measure-skill-context.ts` が出力するシナリオ（`routed`、`simple`、`medium`、`complex`、`all`）は累積のファイルサイズ比較であり、ロードのポリシーではありません。`all` は上限にすぎません。

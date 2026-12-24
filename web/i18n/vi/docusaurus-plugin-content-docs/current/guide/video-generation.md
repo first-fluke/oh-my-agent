@@ -101,7 +101,7 @@ oma video render <runDir> --output json    # lint → render with the cached Hyp
 ```
 
 - Kiểm tra bản mới nhất của toolchain (npm) bị giới hạn bởi `video.hyperframes.check_interval_min` (mặc định 60; `0` = mỗi compose). `oma update` tuân theo interval; `oma video doctor --upgrade` ép kiểm tra; offline run dùng cached toolchain và báo `stale`.
-- Skill: `oma video doctor --install` cài các skill còn thiếu (`bunx skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli -g -y`); `--upgrade` cập nhật cả những skill đã cài; `oma update` chỉ cập nhật những skill đã cài sẵn. Nếu thiếu chúng, `AUTHORING.md` sẽ trỏ tới tài liệu upstream. Bản sao cũ `~/.cache/oma-video/hyperframes-skills/` không còn được đọc và bạn có thể xóa nó.
+- Skill: `oma video doctor --install` cài các skill còn thiếu (`hyperframes` và `hyperframes-cli` từ [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)); `--upgrade` cập nhật cả những skill đã cài; `oma update` chỉ cập nhật những skill đã cài sẵn. Nếu thiếu chúng, `AUTHORING.md` sẽ trỏ tới tài liệu upstream. Bản sao cũ `~/.cache/oma-video/hyperframes-skills/` không còn được đọc và bạn có thể xóa nó.
 - Tính tái lập nằm trong run dir: `render-spec.json`, authored composition source và toolchain version ghi trong generated HyperFrames package metadata. Render lại cùng run dùng lại render contract; run mới kiểm tra HyperFrames mới nhất.
 - Lint hoặc render failure **không** bị che bằng placeholder (chỉ tồn tại khi `OMA_VIDEO_MOCK=1`): `oma video render` thoát 1 kèm diagnostics và agent sửa composition bằng các skill mới nhất. Hỏng trên HyperFrames release mới là composition bug, không phải lý do pin.
 

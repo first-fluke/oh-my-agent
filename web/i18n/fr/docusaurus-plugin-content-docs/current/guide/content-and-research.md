@@ -166,11 +166,7 @@ Utilisez `--slide <file>` pour une vérification sur une seule diapositive et `-
 
 Lorsque le livrable doit être un fichier PowerPoint modifiable, `oma-slide` bascule sur sa route `native-pptx`. La même route remplit ou modifie un PPTX existant en conservant sa conception, transforme un PDF, DOCX, XLSX ou une URL en deck, construit une marque, un style, une mise en page ou un modèle de deck réutilisable, et produit un PPTX ou un MP4 narré. Les decks web, animés et Canva restent sur la route HTML ci-dessus.
 
-La route exécute la compétence amont [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, par Hugo He) sans la modifier. `oma-slide` utilise une copie installée du catalogue de compétences de votre environnement lorsqu’il y en a une ; sinon elle charge la compétence pour la session avec :
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+La route exécute la compétence amont [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, par Hugo He) sans la modifier. `oma-slide` utilise la copie installée pour votre environnement ; sinon elle charge pour la tâche [la version qu’OMA a relue](../core-concepts/skills.md#skills-from-other-repositories).
 
 ppt-master rédige des pages SVG et exporte des formes DrawingML natives, des zones de texte, des graphiques et des tableaux, de sorte que le PPTX arrive dans le dossier `exports/` du projet sous `.agents/results/slides/<session-id>/`. Ses scripts Python ont besoin des paquets listés dans le `requirements.txt` de la compétence ; `oma-slide` demande confirmation avant de les installer dans un environnement virtuel `uv`. Si vous refusez, elle propose la route HTML à la place. Les images IA de cette route sont générées avec `oma-image`, et les portes ainsi que l’écran de confirmation propres à ppt-master décident du reste du flux.
 

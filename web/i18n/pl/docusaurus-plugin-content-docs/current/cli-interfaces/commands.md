@@ -1751,7 +1751,7 @@ oma market resolve --output json
 oma market run "$TOPIC" --days 30 --emit=compact
 ```
 
-`market detect-trap` zwraca kod 2 i propozycję przeformułowania dla pułapki słów kluczowych lub zbyt szerokich tematów; `--force` omija tę bramkę tylko wtedy, gdy użytkownik jawnie chce kontynuować. `market resolve` przyjmuje `--refresh` i `--offline`, a `market update` odświeża pamięć podręczną zarządzanego silnika. `market run` przekazuje pozostałe argumenty rozpoznanemu silnikowi Pythona i dodaje `--save-dir` z `market.save_dir`, gdy podano temat. Przed wyborem flag upstream przeczytaj [Badania rynku](../guide/market-research.md); wynik `--help` należy do zarządzanego silnika i zmienia się wraz z wydaniem.
+`market detect-trap` zwraca kod 2 i propozycję przeformułowania dla pułapki słów kluczowych lub zbyt szerokich tematów; `--force` omija tę bramkę tylko wtedy, gdy użytkownik jawnie chce kontynuować. `market resolve` przyjmuje `--refresh` i `--offline`, a `market update` instaluje wersję last30days sprawdzoną przez OMA albo przenosi do niej zainstalowany silnik. `market run` przekazuje pozostałe argumenty rozpoznanemu silnikowi Pythona i dodaje `--save-dir` z `market.save_dir`, gdy podano temat. Przed wyborem flag upstream przeczytaj [Badania rynku](../guide/market-research.md); wynik `--help` należy do zarządzanego silnika i zmienia się wraz z wydaniem.
 
 ### docs
 

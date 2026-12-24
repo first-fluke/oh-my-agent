@@ -118,7 +118,7 @@ export function registerMarketCommand(program: Command): void {
   const updateCmd = market
     .command("update")
     .description(
-      "Install last30days with the skills CLI when missing, otherwise update it (bunx skills add|update -g -y)",
+      "Install the last30days version that OMA has reviewed, or move an installed one to it (bunx skills add)",
     );
   addOutputOptions(updateCmd);
   updateCmd.action(

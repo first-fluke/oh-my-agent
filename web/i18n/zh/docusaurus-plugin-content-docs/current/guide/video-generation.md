@@ -100,7 +100,7 @@ oma video render <runDir> --output json    # lint → render with the cached Hyp
 ```
 
 - 工具链最新版本检查（npm）由 `video.hyperframes.check_interval_min` 节流控制（默认 60；`0` 表示每次 compose 检查）。`oma update` 遵循该间隔；`oma video doctor --upgrade` 会强制检查；离线运行使用缓存的工具链并报告 `stale`。
-- 技能：`oma video doctor --install` 会安装缺失技能（`bunx skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli -g -y`）；`--upgrade` 同时更新已安装的技能；`oma update` 仅更新已安装的技能。未安装这些技能时，`AUTHORING.md` 会改为链接到上游文档。旧版 `~/.cache/oma-video/hyperframes-skills/` 副本不再被读取，可以直接删除。
+- 技能：`oma video doctor --install` 会安装缺失技能（来自 [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) 的 `hyperframes` 和 `hyperframes-cli`）；`--upgrade` 同时更新已安装的技能；`oma update` 仅更新已安装的技能。未安装这些技能时，`AUTHORING.md` 会改为链接到上游文档。旧版 `~/.cache/oma-video/hyperframes-skills/` 副本不再被读取，可以直接删除。
 - 可复现性保存在运行目录中：`render-spec.json`、编写的组合源代码，以及生成的 HyperFrames 软件包元数据中记录的工具链版本。重新渲染同一运行会复用该渲染契约；新运行会检查最新 HyperFrames。
 - lint 或渲染失败**不会**通过占位内容隐藏（占位仅在 `OMA_VIDEO_MOCK=1` 时存在）：`oma video render` 会带诊断退出 1，智能体需使用最新技能修复组合。新 HyperFrames 版本导致的损坏属于组合缺陷，不能因此固定版本。
 

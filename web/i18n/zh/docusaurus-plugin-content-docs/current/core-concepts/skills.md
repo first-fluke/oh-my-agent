@@ -242,6 +242,25 @@ flowchart TD
 
 ---
 
+## 来自其他仓库的技能 {#skills-from-other-repositories}
+
+OMA 的一些技能会把部分工作交给其他项目的技能，例如用 [ppt-master](https://github.com/hugohe3/ppt-master) 制作可编辑的 PowerPoint 文件，用 [archify](https://github.com/tt-a1i/archify) 绘制交互式图表。OMA 不包含这些技能的副本。代理按以下顺序查找，使用最先找到的一个：
+
+1. 已为你的运行时安装的副本，版本就是你安装的版本。
+2. OMA 审阅过的版本，由 [skills CLI](https://github.com/vercel-labs/skills) 为当前任务加载，不会安装任何内容。
+
+OMA 的维护者会阅读每个仓库的一个提交，代理加载的正是这个提交。其他项目之后的改动，只有在某个 OMA 版本采纳后才会到你这里。[`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) 列出了全部仓库。
+
+有三个的方式不同：
+
+- **last30days** 需要安装：`oma market update` 会安装审阅过的版本。参见[市场研究](../guide/market-research.md)。
+- **Understand-Anything** 只能作为完整插件运行：代理使用已安装的插件，或者在你同意后检出并构建审阅过的版本。参见[代码讲解器](../guide/code-explainer.md)。
+- **HyperFrames** 始终使用最新版本，它的技能也必须与之匹配：`oma video doctor --install` 会安装最新版本的技能。参见[视频生成](../guide/video-generation.md)。
+
+如果 [skills.sh](https://www.skills.sh) 上的安全审计把某个技能评为 critical，skills CLI 会拒绝加载它。这时代理会向你展示审计结果，只有在你同意后才加载该技能。设置了 `DISABLE_TELEMETRY` 或 `DO_NOT_TRACK` 时，skills CLI 会跳过这项检查；除非 oma-config 中的 `telemetry` 为 `true`，否则 OMA 会为 Claude Code 设置 `DISABLE_TELEMETRY`。
+
+---
+
 ## 令牌节省计算 {#token-savings-math}
 
 先测量上下文成本，再声称节省。`scripts/measure-skill-context.ts` 输出的场景（`routed`、`simple`、`medium`、`complex`、`all`）是累积文件大小对比，不是加载策略，`all` 只是上限。

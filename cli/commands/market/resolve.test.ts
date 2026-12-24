@@ -2,6 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  EXTERNAL_PACKAGES,
+  EXTERNAL_SKILLS,
+} from "../../constants/external-sources.js";
 import type { SkillsCliSpawn } from "../../platform/skill-install.js";
 import {
   findEngine,
@@ -23,6 +27,15 @@ function fakeEngine(root: string, version = "3.21.1"): void {
 }
 
 const pyOk = (c: string) => (c === "python3.12" ? "3.12.4" : undefined);
+
+/** The listed version, as `oma market update` asks the skills CLI for it. */
+const ADD_ENGINE = [
+  `skills@${EXTERNAL_PACKAGES.skills}`,
+  "add",
+  `mvanhorn/last30days-skill@${EXTERNAL_SKILLS["mvanhorn/last30days-skill"]}`,
+  "--skill",
+  "last30days",
+];
 
 describe("oma market engine resolution (last30days)", () => {
   let cwd: string;
@@ -120,7 +133,7 @@ describe("oma market engine resolution (last30days)", () => {
     expect(res.reason).toContain("oma market update");
     expect(res.reason).toContain(LAST30DAYS_INSTALL_COMMAND);
     expect(LAST30DAYS_INSTALL_COMMAND).toBe(
-      "bunx skills add mvanhorn/last30days-skill --skill last30days -g -y",
+      `bunx ${ADD_ENGINE.join(" ")} -g -y`,
     );
   });
 
@@ -139,20 +152,24 @@ describe("oma market engine resolution (last30days)", () => {
       const dest = path.join(home, ".agents", "skills", "last30days");
       const { calls, spawn } = spawnThatInstalls(dest);
       const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
-      expect(calls[0]?.slice(0, 3)).toEqual([
-        "skills",
-        "add",
-        "mvanhorn/last30days-skill",
-      ]);
+      expect(calls).toEqual([[...ADD_ENGINE, "-g", "-y"]]);
       expect(res.action).toBe("installed");
       expect(res.resolution.engine?.version).toBe("3.22.0");
     });
 
-    it("updates an existing skill-dir install", async () => {
+    it("moves an installed copy to the listed version", async () => {
       fakeEngine(path.join(home, ".agents", "skills", "last30days"));
       const { calls, spawn } = spawnThatInstalls();
       const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
-      expect(calls[0]).toEqual(["skills", "update", "last30days", "-g", "-y"]);
+      expect(calls).toEqual([[...ADD_ENGINE, "-g", "-y"]]);
+      expect(res.action).toBe("updated");
+    });
+
+    it("moves the copy of the project, not one beside it for the user", async () => {
+      fakeEngine(path.join(cwd, ".agents", "skills", "last30days"));
+      const { calls, spawn } = spawnThatInstalls();
+      const res = await updateMarketEngine({ cwd, home, env: {}, spawn });
+      expect(calls).toEqual([[...ADD_ENGINE, "-y"]]);
       expect(res.action).toBe("updated");
     });
 

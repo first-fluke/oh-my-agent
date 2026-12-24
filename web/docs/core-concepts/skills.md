@@ -242,6 +242,25 @@ All of these behaviors come from `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Skills from other repositories {#skills-from-other-repositories}
+
+Some OMA skills hand part of their work to a skill of another project, for example [ppt-master](https://github.com/hugohe3/ppt-master) for editable PowerPoint files or [archify](https://github.com/tt-a1i/archify) for interactive diagrams. OMA contains no copy of these skills. The agent takes the first one that it finds:
+
+1. A copy that is installed for your runtime, in the version that you installed.
+2. The version that OMA has reviewed, loaded with the [skills CLI](https://github.com/vercel-labs/skills) for the task at hand. Nothing is installed.
+
+A maintainer of OMA reads one commit of each repository, and the agent loads exactly that commit. A later change in the other project reaches you only when an OMA release moves to it. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) lists all of them.
+
+Three work differently:
+
+- **last30days** is installed: `oma market update` installs the reviewed version. See [Market Research](../guide/market-research.md).
+- **Understand-Anything** runs only as a complete plugin: the agent uses an installed one or, after your yes, checks out and builds the reviewed version. See [Code Explainer](../guide/code-explainer.md).
+- **HyperFrames** follows its newest release, and its skills have to match: `oma video doctor --install` installs them in the newest version. See [Video Generation](../guide/video-generation.md).
+
+The skills CLI refuses a skill that a security audit on [skills.sh](https://www.skills.sh) rates as critical. The agent then shows you the findings and loads the skill only after your yes. The skills CLI leaves the check out when `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set; OMA sets `DISABLE_TELEMETRY` for Claude Code unless `telemetry` is `true` in oma-config.
+
+---
+
 ## Token savings math
 
 Measure context cost before claiming savings. The scenarios that `scripts/measure-skill-context.ts` prints (`routed`, `simple`, `medium`, `complex`, `all`) are cumulative file-size comparisons, not loading policies, and `all` is only an upper bound.

@@ -242,6 +242,25 @@ Al dit gedrag komt uit `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Skills uit andere repositories {#skills-from-other-repositories}
+
+Sommige OMA-skills geven een deel van hun werk aan een skill van een ander project, bijvoorbeeld aan [ppt-master](https://github.com/hugohe3/ppt-master) voor bewerkbare PowerPoint-bestanden of aan [archify](https://github.com/tt-a1i/archify) voor interactieve diagrammen. OMA bevat geen kopie van deze skills. De agent neemt de eerste die hij vindt:
+
+1. Een kopie die voor je runtime is geïnstalleerd, in de versie die jij hebt geïnstalleerd.
+2. De versie die OMA heeft beoordeeld, door de [skills-CLI](https://github.com/vercel-labs/skills) geladen voor de taak van dat moment. Er wordt niets geïnstalleerd.
+
+Een maintainer van OMA leest één commit van elke repository, en de agent laadt precies die commit. Een latere wijziging in het andere project bereikt je pas wanneer een OMA-release die overneemt. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) somt ze allemaal op.
+
+Drie werken anders:
+
+- **last30days** wordt geïnstalleerd: `oma market update` installeert de beoordeelde versie. Zie [Marktonderzoek](../guide/market-research.md).
+- **Understand-Anything** werkt alleen als volledige plugin: de agent gebruikt een geïnstalleerde of haalt na jouw ja de beoordeelde versie op en bouwt die. Zie [Code-uitlegger](../guide/code-explainer.md).
+- **HyperFrames** volgt zijn nieuwste release, en de skills moeten daarbij passen: `oma video doctor --install` installeert ze in de nieuwste versie. Zie [Video genereren](../guide/video-generation.md).
+
+De skills-CLI weigert een skill die een beveiligingsaudit op [skills.sh](https://www.skills.sh) als kritiek beoordeelt. De agent toont je dan de bevindingen en laadt de skill alleen na jouw ja. De skills-CLI slaat deze controle over wanneer `DISABLE_TELEMETRY` of `DO_NOT_TRACK` is ingesteld; OMA stelt `DISABLE_TELEMETRY` in voor Claude Code, tenzij `telemetry` in oma-config `true` is.
+
+---
+
 ## Tokenbesparingsberekening {#token-savings-math}
 
 Meet contextkosten voordat je besparingen claimt. De scenario's die `scripts/measure-skill-context.ts` afdrukt (`routed`, `simple`, `medium`, `complex`, `all`) zijn cumulatieve vergelijkingen van bestandsgrootte, geen laadbeleid, en `all` is alleen een bovengrens.

@@ -39,9 +39,7 @@ description: skills CLI를 통해 스킬로 설치되는 upstream mvanhorn/last3
 ## 엔진 설치(Python 3.12 이상 필요) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve`는 설치된 스킬 디렉토리만 읽으며 네트워크에 접근하지 않습니다. 설치된 것이 없으면 ok가 아니며 설치 명령을 알려줍니다. 스킬은 `oma market update`를 실행하기 전에 사용자에게 묻습니다.
-- `oma update`는 엔진을 설치하지 않습니다. 엔진은 `oma market update`(또는 `bunx skills update last30days -g -y`)로 업데이트합니다.
+- `oma update`는 엔진을 건드리지 않습니다. 그다음에 `oma market update`를 실행하세요. OMA의 새 릴리스에 [더 새로운 검토 버전](../core-concepts/skills.md#skills-from-other-repositories)이 들어 있을 수 있습니다.
 - Python 선택 순서: `LAST30DAYS_PYTHON` → `market.python` → PATH의 `python3.14`, `python3.13`, `python3.12`, `python3`, `python`(3.12 이상이어야 함) → `uv python find '>=3.12'`. 사용할 Python이 없으면 `resolve`가 ok가 아니며 설치 힌트를 출력합니다. 스킬은 웹 검색 전용 조사로 낮추지 않고 중지합니다.
 - 엔진 설정과 API 키는 upstream 설정 마법사가 동의를 받아 기록하는 `~/.config/last30days/`에 저장되므로 엔진을 업데이트한 뒤에도 유지됩니다.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## 다음 단계 {#next-steps}
 
 - [콘텐츠와 리서치 워크플로우](./content-and-research.md): 다른 조사와 문서 작업에 맞는 기능을 고릅니다
-- [다이어그램 엔진](./diagram-engine.md): archify에 적용된 같은 skills CLI 설치 패턴
+- [다른 저장소의 스킬](../core-concepts/skills.md#skills-from-other-repositories): 외부 스킬의 어떤 버전을 쓰게 되는지
 - [oma-config.yaml 의미](./oma-config-semantics.md): `market:` 섹션이 병합되는 방식
 - [CLI 명령: market](../cli-interfaces/commands.md#market): 전체 옵션 목록
 - upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

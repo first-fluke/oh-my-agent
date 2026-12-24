@@ -15,7 +15,7 @@ Run `oma skill lint --skill <name>` first. Repair every `fail`; repair a `warn` 
 - The harmful actions of this field are named and forbidden: "never `terraform apply` without a plan that somebody has read".
 - Conditions, branches, side effects, and what counts as done, partly done and failed are clear, each in one place.
 - Examples that stay show a form that a program reads.
-- Nothing tells the agent to check its own answer again; only validators that run.
+- A `checklist.md` holds only points that a command or a file can prove: a passed validator, a path that exists, a rendered page. Nothing asks the agent to judge its own answer again.
 
 ## Once
 

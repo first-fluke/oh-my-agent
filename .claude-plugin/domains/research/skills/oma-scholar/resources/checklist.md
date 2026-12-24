@@ -1,39 +1,28 @@
-# Local Production Compatibility Checklist (v0.9.0)
+# Checklist: before you hand a sidecar over (v0.9.0)
 
-Check the items that apply to local-profile Generate/Review output. This
-checklist and local lint do not validate the complete canonical schema.
-Preserve wider canonical shapes in imported records (including author objects,
-imported provenance, and normative modality); report incompatibilities instead
-of destructively normalizing them.
+For local-profile output of Generate and Review. A command, the sidecar, or its
+source proves each point. Preserve wider canonical shapes in imported records
+(including author objects, imported provenance, and normative modality); report
+incompatibilities instead of destructively normalizing them.
 
-## Lint
-
-`oma scholar lint` covers the mechanical rules in `sidecar-spec.md`: required
-and recommended top-level keys, field names, the `provenance.actor`,
-`confidence`, and `coverage` shapes and enums, ID prefixes and duplicates,
-quoted numbers, placeholder values, past-tense predicates, dangling
-references, and the relation-ratio and statement-count diagnostics.
-
-- [ ] Newly generated local-profile output passes `oma scholar lint`; imported-record incompatibilities are reported without loss of canonical data
-- [ ] Warnings reviewed (recommended-key warnings are usually acceptable for local drafts)
-
-## What lint cannot judge
-
-- [ ] `venue`, `year`, `doi` present **only** if visible in the source or confirmed by enrichment
-- [ ] No fabricated DOIs, ORCIDs, URLs, author names, or affiliations
-- [ ] Statement text is paraphrased or quoted accurately from the source
-- [ ] `statement_type`, `modality`, `evidence_type`, and `artifact_type` values come from the `sidecar-spec.md` tables (review sidecars use the same `statement_type` enum; there is no `review_comment`)
-- [ ] `source_anchors` reference a `representation_ref` that exists (e.g., `rep:paper-pdf`)
-- [ ] Relations are source-supported and appropriate to each statement type; ratio warnings prompt a coverage review, not graph padding
-- [ ] Claims with evidence use `supported_by`; source-anchored questions/definitions are not given fabricated support
-- [ ] Methods have at least one of `implements`, `uses`, `evaluates_on`, `documents` when the source supports it
-- [ ] Review sidecars (Mode 3): cross-record refs use the `record_id#local_id` grammar (e.g., `knows:examples/resnet/1.0.0#stmt:main-contribution`); bare foreign ids are still errors
-
-## Density
-
-- [ ] Statement count appropriate for paper length (complex papers ≥ 15)
-- [ ] Limitations and discussion mined for additional statements
-- [ ] No important section ignored (abstract, methods, results, discussion, limits)
+- [ ] `oma scholar lint` ends without an error, and the report names the warnings
+  that are left; one about a recommended key is usually acceptable for a local
+  draft. The lint covers the mechanical rules in `sidecar-spec.md`, not the
+  complete canonical schema
+- [ ] Each `doi`, `venue`, `year`, ORCID, URL, author, and affiliation can be found
+  in the source or in the enrichment result; the others are omitted, not guessed
+- [ ] Each number and quotation in a statement can be found in the source
+- [ ] `statement_type`, `modality`, `evidence_type`, and `artifact_type` values come
+  from the `sidecar-spec.md` tables (review sidecars use the same
+  `statement_type` enum; there is no `review_comment`)
+- [ ] `source_anchors` reference a `representation_ref` that exists (e.g.,
+  `rep:paper-pdf`)
+- [ ] Abstract, methods, results, discussion, and limits each have a statement, or
+  the report names the section that has none
+- [ ] The sidecar of a complex paper has at least 15 statements
+- [ ] Review sidecars (Mode 3): cross-record refs use the `record_id#local_id`
+  grammar (e.g., `knows:examples/resnet/1.0.0#stmt:main-contribution`); bare
+  foreign ids are still errors
 
 ## Final Report to User
 

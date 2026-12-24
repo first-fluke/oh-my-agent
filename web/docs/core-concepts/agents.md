@@ -714,7 +714,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 **When to use:** Explaining a diff, pull request, branch, or commit range, or a topic, system, or question as one offline-capable HTML page; or exploring a codebase, business domain, or LLM wiki as an interactive knowledge graph and dashboard.
 
-**Workflow:** Choose between the default HTML route and the conditional `understand-anything` route (recorded as `explain.route-selection`). On the HTML route, the model writes a Markdown draft, `oma explain render` writes `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` checks it (at most 3 fix loops), and `oma explain render --open` opens it. On the `understand-anything` route, `resources/understand-anything.md` resolves an installed plugin, already-connected MCP server, or `bunx skills use` entry, applies consent gates for cloning/building/viewer downloads, and runs the matching upstream `understand*` skill. Activation is by `/explain`, naming the skill, or delegation; advisory skill hints match explainer-specific phrases only.
+**Workflow:** Choose between the default HTML route and the conditional `understand-anything` route (recorded as `explain.route-selection`). On the HTML route, the model writes a Markdown draft, `oma explain render` writes `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`, `oma explain validate` checks it (at most 3 fix loops), and `oma explain render --open` opens it. On the `understand-anything` route, `resources/understand-anything.md` takes an already-connected MCP server, an installed plugin, or a checkout of the reviewed version, applies consent gates for cloning/building/viewer downloads, and runs the matching upstream `understand*` skill. Activation is by `/explain`, naming the skill, or delegation; advisory skill hints match explainer-specific phrases only.
 
 **When NOT to use:** A plain documentation page, a live feature implementation, or a slide deck (use `oma-slide` for presentations).
 
@@ -751,7 +751,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 **Core rules:**
 - detect-trap first: never run the engine without preflight (`--force` only on explicit user reconfirmation)
-- One engine, installed as a skill: `oma market resolve` reads the skills-CLI install (or a pin); `oma market update` installs it when missing and updates it otherwise, after the user agrees
+- One engine, installed as a skill: `oma market resolve` reads the skills-CLI install (or a pin); `oma market update` installs the version that OMA has reviewed, or moves an installed one to it, after the user agrees
 - Follow the resolved engine's `SKILL.md` verbatim; the only substitution is `oma market run <args>` in place of the raw `python3 scripts/last30days.py` call
 - Never WebSearch-only: no engine, no Python 3.12+, or a non-zero exit → stop and report
 - Keyed sources are enabled only through the upstream setup wizard with user consent; skipped sources stay visible in the footer
@@ -839,7 +839,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 - Visible focus states and the canonical slide structure on every slide: `oma slide validate` measures each `.slide` inside `.deck-stage` as the 1920×1080 frame, with no per-slide or per-element opt-out
 - Max 3 auto-fix iterations on validation, then surface the diff to the user
 - Defers image generation to oma-image; Canva MCP is optional and auto-provisioned only with explicit user consent
-- `native-pptx`: loads ppt-master from the runtime skill catalog or `bunx skills use hugohe3/ppt-master@ppt-master`, never modifies it, installs its Python packages only with consent, and follows its own gates
+- `native-pptx`: loads ppt-master ([an installed copy or the reviewed version](./skills.md#skills-from-other-repositories)), never modifies it, installs its Python packages only with consent, and follows its own gates
 
 **CLI:** `oma slide create` (workspace scaffold), `oma slide style get` (print one style), `oma slide asset fetch-video` (video download), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, and `oma slide doctor`.
 

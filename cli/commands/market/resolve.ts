@@ -4,7 +4,8 @@
  * oma-market delegates community-signal research to the upstream
  * mvanhorn/last30days-skill engine (Python 3.12+, zero runtime deps), installed
  * as an agent skill through the skills CLI (`platform/skill-install.ts`). oma
- * never keeps its own copy; `oma market update` installs or updates the skill.
+ * never keeps its own copy; `oma market update` installs the version that oma
+ * lists (`constants/external-sources.ts`), or moves an older copy to it.
  *
  * Precedence (first hit wins):
  *   1. `market.path`               — explicit pin
@@ -22,7 +23,6 @@ import {
   type SkillsCliSpawn,
   skillsAddCommand,
   type UpstreamSkill,
-  updateSkills,
 } from "../../platform/skill-install.js";
 
 export const LAST30DAYS_REPO = "mvanhorn/last30days-skill";
@@ -342,9 +342,9 @@ export interface MarketUpdateResult {
 }
 
 /**
- * Install last30days when it is missing, otherwise `skills update` it. Pinned
- * copies (market.path / LAST30DAYS_HOME) and Claude plugin installs are left to
- * their owners.
+ * Install the listed version of last30days, over an older copy too: `skills
+ * update` would stay on the ref that copy came from. Pinned copies (market.path
+ * / LAST30DAYS_HOME) and Claude plugin installs are left to their owners.
  */
 export async function updateMarketEngine(
   opts: Omit<ResolveMarketOptions, "skipPython"> & { spawn?: SkillsCliSpawn },
@@ -360,9 +360,10 @@ export async function updateMarketEngine(
     action = "skipped-plugin";
     detail = "installed as a Claude Code plugin; update it with /plugin";
   } else {
-    const r = before.engine
-      ? updateSkills([LAST30DAYS_SKILL.name], opts.spawn)
-      : installSkills(LAST30DAYS_REPO, [LAST30DAYS_SKILL.name], opts.spawn);
+    const r = installSkills(LAST30DAYS_REPO, [LAST30DAYS_SKILL.name], {
+      spawn: opts.spawn,
+      project: source.startsWith("project:"),
+    });
     action = r.ok ? (before.engine ? "updated" : "installed") : "failed";
     detail = r.detail;
   }

@@ -153,11 +153,10 @@ an example. Fix that line and render again.
 ## 5. Opt-in archify sidecar
 
 When the user asks for an interactive `archify` diagram alongside the explainer, render the
-HTML page first, then follow `../../_shared/conditional/diagram-engine.md` (`tt-a1i/archify@archify`
-via the runtime catalog or `bunx skills use`) to write `{stem}.archify.html` and
-`{stem}.archify.json` next to the page and link it with a plain relative Markdown link
-(`[Open interactive diagram](./{stem}.archify.html)`). Never embed it. A sidecar is an extra
-and never blocks delivery.
+HTML page first, then follow `../../_shared/conditional/diagram-engine.md` to write
+`{stem}.archify.html` and `{stem}.archify.json` next to the page and link it with a plain
+relative Markdown link (`[Open interactive diagram](./{stem}.archify.html)`). Never embed it.
+A sidecar is an extra and never blocks delivery.
 
 ## 6. Change explainer drafts
 

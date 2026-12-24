@@ -166,11 +166,7 @@ Użyj `--slide <file>` do kontroli pojedynczego slajdu i `--report-file <path>` 
 
 Gdy wynik musi być edytowalnym plikiem PowerPoint, `oma-slide` przełącza się na ścieżkę `native-pptx`. Ta sama ścieżka obsługuje wypełnianie albo edycję istniejącego PPTX z zachowaniem jego projektu, zamianę PDF, DOCX, XLSX albo URL w deck, budowę wielokrotnego użytku marki, stylu, układu albo szablonu decku oraz wynik PPTX albo MP4 z narracją. Decki webowe, animowane i Canva zostają na ścieżce HTML powyżej.
 
-Ścieżka uruchamia nadrzędną umiejętność [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, Hugo He) bez jej modyfikowania. `oma-slide` używa zainstalowanej kopii z katalogu umiejętności runtime, gdy taka istnieje; w przeciwnym razie ładuje umiejętność na czas sesji poleceniem:
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+Ścieżka uruchamia nadrzędną umiejętność [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, Hugo He) bez jej modyfikowania. `oma-slide` używa kopii zainstalowanej dla Twojego runtime; w przeciwnym razie ładuje na potrzeby zadania [wersję sprawdzoną przez OMA](../core-concepts/skills.md#skills-from-other-repositories).
 
 ppt-master tworzy strony SVG i eksportuje natywne kształty DrawingML, pola tekstowe, wykresy i tabele, więc PPTX trafia do katalogu `exports/` projektu pod `.agents/results/slides/<session-id>/`. Jego skrypty Pythona potrzebują pakietów z `requirements.txt` umiejętności; `oma-slide` pyta przed ich instalacją w wirtualnym środowisku `uv`. Jeśli odmówisz, proponuje zamiast tego ścieżkę HTML. Obrazy AI na tej ścieżce generuje `oma-image`, a własne bramki ppt-master i ekran potwierdzenia decydują o reszcie przebiegu.
 
