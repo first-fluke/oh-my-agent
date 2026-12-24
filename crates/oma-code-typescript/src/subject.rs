@@ -2,6 +2,7 @@
 
 use oma_code_core::{Position, ProjectPath, Reason, Refusal, SourceText};
 
+use crate::graph::is_script;
 use crate::names::Reach;
 use crate::pinned::{Kind, Part};
 use crate::statements::{DEFAULT, Reader, Statements};
@@ -224,9 +225,8 @@ impl<'s> Source<'s> {
     }
 
     fn is_module(&self) -> bool {
-        let is_script = self.path.extension().is_some_and(|end| end.contains("js"));
         let mut nodes = self.tree.root().below();
-        self.tree.is_module() || is_script && nodes.any(is_of_module)
+        self.tree.is_module() || is_script(self.path.as_str()) && nodes.any(is_of_module)
     }
 
     /// Can others import this? In a file that only describes, all is exported if nothing says what is.

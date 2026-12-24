@@ -254,6 +254,12 @@ fn references_inside_of_a_file() {
     check(include_str!("../traps/inside.txt"), false);
 }
 
+/// What only a class can use, in code that nobody checks.
+#[test]
+fn references_that_nobody_checks() {
+    check(include_str!("../traps/unchecked.txt"), false);
+}
+
 /// Every kind of declaration that there is.
 #[test]
 fn references_to_everything() {

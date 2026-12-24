@@ -10,6 +10,7 @@ use forms::{findings, returned};
 use super::guards::reference;
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
+use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::role::{Role, import_path, is_pattern, key};
@@ -832,11 +833,4 @@ fn says_nothing(value: Node) -> bool {
 /// `<div>`, not `<Cart>`.
 fn is_element(tag: Node) -> bool {
     tag.kind() != Kind::PROPERTY_ACCESS_EXPRESSION && !tag.text().starts_with(char::is_uppercase)
-}
-
-/// Is this a file of JavaScript?
-fn is_script(path: &str) -> bool {
-    [".js", ".jsx", ".mjs", ".cjs"]
-        .iter()
-        .any(|ending| path.ends_with(ending))
 }

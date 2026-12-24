@@ -18,6 +18,7 @@ use oma_code_core::{
 };
 use serde_json::{Map, Value};
 
+use crate::alone::{MISTAKE, Past};
 use crate::api::Failure;
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Paths};
@@ -101,8 +102,8 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
 #[derive(Default)]
 struct Others {
     scanned: Option<Scanned>,
-    /// The files that use a private member all the same.
-    past: Option<Found<Vec<ProjectPath>>>,
+    /// The files that get past `private`, and how.
+    past: Option<Found<Vec<(ProjectPath, Past)>>>,
 }
 
 impl Others {
@@ -208,12 +209,7 @@ impl<'q> Search<'q> {
             Some(scanned) => scanned,
             None => graph::scan(self.context, None)?,
         };
-        let (files, _) = parts(self.context.files()?);
-        let files = known.files.get_or_init(|| files);
-        compiler.know(files);
-        let own = known.own.get_or_init(|| Own::new(self.disk, files));
-        let new = || Configs::new(self.disk, own, compiler.is_exact(), files);
-        let configs = known.configs.get_or_init(new);
+        let (own, configs) = self.configs(compiler)?;
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
         let new = || Ways::new(self.disk, own, configs, self.texts);
@@ -226,7 +222,28 @@ impl<'q> Search<'q> {
         })
     }
 
-    fn names(&self, around: Around, subject: &Subject) -> Result<Names, Refusal> {
+    /// The packages of the repository, and its configs.
+    fn configs(&self, compiler: &mut Compiler) -> Result<(&'q Own<'q>, &'q Configs<'q>), Refusal> {
+        let known = self.known;
+        let files = match known.files.get() {
+            Some(files) => files,
+            None => {
+                let (files, _) = parts(self.context.files()?);
+                compiler.know(&files);
+                known.files.get_or_init(|| files)
+            }
+        };
+        let own = known.own.get_or_init(|| Own::new(self.disk, files));
+        let new = || Configs::new(self.disk, own, compiler.is_exact(), files);
+        Ok((own, known.configs.get_or_init(new)))
+    }
+
+    fn names(
+        &self,
+        around: Around,
+        subject: &Subject,
+        past: &BTreeSet<ProjectPath>,
+    ) -> Result<Names, Refusal> {
         if subject.reach == Reach::File {
             return Ok(Names::alone(&subject.file, &subject.name));
         }
@@ -236,7 +253,7 @@ impl<'q> Search<'q> {
             disk: self.disk,
             texts: self.texts,
         };
-        finder.follow(&subject.file, &subject.name, subject.reach)
+        finder.follow(&subject.file, &subject.name, subject.reach, past)
     }
 
     /// What the file with a declaration says by itself about the places in it.
@@ -259,33 +276,46 @@ impl<'q> Search<'q> {
             return Ok(Known::default());
         }
         compiler.load_only(&subject.file)?;
-        Ok(judge(compiler, None, subject, &names, &places)?)
+        let mut known = judge(compiler, None, subject, &names, &places)?;
+        let is_mistake = |doubt: &Doubt| doubt.message == MISTAKE;
+        if known.doubts.iter().any(is_mistake) && self.configs(compiler)?.1.covers(&subject.file) {
+            known.doubts.retain(|doubt| !is_mistake(doubt));
+        }
+        Ok(known)
     }
 
-    /// The files that use a private member in a way that is left to them.
-    fn past(&self, subject: &Subject) -> Answer<Vec<ProjectPath>> {
+    /// The other files that get past `private`.
+    fn past(&self, compiler: &mut Compiler, subject: &Subject) -> Answer<BTreeSet<ProjectPath>> {
         let mut others = self.others.take();
         let past = match others.past.take() {
             Some(past) => past,
             None => alone::past(self.context, &subject.name)?,
         };
         self.others.set(others);
-        Ok(past.map(|mut files| {
-            files.retain(|file| *file != subject.file && !self.context.is_ignored(file));
-            files
-        }))
+        let (past, open) = parts(past);
+        let mut files = BTreeSet::new();
+        for (file, how) in past {
+            if file == subject.file || self.context.is_ignored(&file) {
+                continue;
+            }
+            if how == Past::Quiet || !self.configs(compiler)?.1.covers(&file) {
+                files.insert(file);
+            }
+        }
+        Ok(Found::new(files, open))
     }
 
     /// Finds the uses of a declaration by its names.
     fn follow(&self, compiler: &mut Compiler, subject: &Subject) -> Result<Known, Failure> {
         let mut known = Known::default();
+        let mut past = BTreeSet::new();
         let stays = matches!(subject.reach, Reach::File | Reach::Private);
         if stays {
             known = self.alone(compiler, subject)?;
-            let (past, open) = match subject.reach {
-                Reach::Private => parts(self.past(subject)?),
-                _ => (Vec::new(), Vec::new()),
-            };
+            let mut open = Vec::new();
+            if subject.reach == Reach::Private {
+                (past, open) = parts(self.past(compiler, subject)?);
+            }
             if known.doubts.is_empty() && past.is_empty() {
                 known.open.extend(open);
                 return Ok(known);
@@ -293,7 +323,7 @@ impl<'q> Search<'q> {
         }
 
         let around = self.around(compiler)?;
-        let names = self.names(around, subject)?;
+        let names = self.names(around, subject, &past)?;
         let (mut wanted, mixed) = self.places(subject, &names);
         if stays {
             // What the file says by itself is certain.
@@ -643,7 +673,7 @@ mod tests {
 
     /// What stays in its file is answered without a word about the others: neither who imports whom nor any
     /// config is read. As soon as one file gets past `private`, or the type of a value comes from elsewhere,
-    /// all of that is.
+    /// all of that is. When only a mistake could be a use, the config says whether somebody sees it.
     #[test]
     fn a_question_about_one_file() {
         let cart = "import { far } from \"./b\";\n\
@@ -652,19 +682,22 @@ mod tests {
                     private total = 1; sum() { return this.total; }\n\
                     private price = 1; cut() { return this.price; }\n\
                     private name = 1; call() { return far.name; }\n\
+                    private kind = 1; type() { return this.kind; }\n\
                     }\n\
-                    const own = 1; own;";
+                    const own = 1; own; ({ kind: 1 });";
         let far = "import { Cart } from \"./a\";\n\
                    export const far = new Cart(); const own = 1; own;\n\
                    far[\"price\"];";
-        let files = [("a.ts", cart), ("b.ts", far)];
-        let found = follow(&files, &["own", "#size", "total", "price", "name"]);
+        let files = [("a.ts", cart), ("b.ts", far), ("tsconfig.json", "{}")];
+        let names = ["own", "#size", "total", "price", "name", "kind"];
+        let found = follow(&files, &names);
         let wanted = [
             (1, false, Level::Files),
             (2, false, Level::Files),
             (1, false, Level::Files),
             (2, true, Level::Imports),
             (1, true, Level::Imports),
+            (1, true, Level::Files),
         ];
         assert_eq!(found, wanted);
     }

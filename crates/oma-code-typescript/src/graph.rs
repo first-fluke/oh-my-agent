@@ -752,6 +752,12 @@ fn is_for_everyone(path: &str, text: &str) -> bool {
         || !is_module(path, text)
 }
 
+/// Is this a file of JavaScript?
+pub fn is_script(path: &str) -> bool {
+    let endings = [".js", ".jsx", ".mjs", ".cjs"];
+    endings.iter().any(|ending| path.ends_with(ending))
+}
+
 /// `cart.d.ts`, and `cart.d.css.ts` with what `cart.css` has.
 pub fn has_only_declarations(path: &str) -> bool {
     let name = name(path);
@@ -788,8 +794,7 @@ fn refers(text: &str) -> bool {
 /// The compiler takes a JavaScript file that calls `require("x")` or gives something to `exports` for a
 /// module of its own kind.
 pub fn is_module(path: &str, text: &str) -> bool {
-    let mut ending = path.rsplit('.');
-    let is_script = ending.next().is_some_and(|end| end.contains("js"));
+    let is_script = is_script(path);
     let mut read = Reader { text, at: 0 };
     let mut depth = 0_u32;
     // The last two tokens.

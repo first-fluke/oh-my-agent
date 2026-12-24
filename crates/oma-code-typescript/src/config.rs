@@ -312,6 +312,13 @@ impl<'d> Configs<'d> {
         readable && fits(&config.include) && !fits(&config.exclude)
     }
 
+    /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
+    /// imports it.
+    pub fn covers(&self, file: &ProjectPath) -> bool {
+        let owner = self.of(file);
+        owner.is_some_and(|config| self.contains(&config, &self.disk.full(file)))
+    }
+
     fn spelling(&self, path: &str) -> String {
         if self.exact {
             path.to_owned()
