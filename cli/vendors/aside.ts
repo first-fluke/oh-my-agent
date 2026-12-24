@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import * as p from "@clack/prompts";
 import { findExecutable } from "../utils/find-executable.js";
-import type { DevToolsBrowser } from "./serena.js";
+import type { DevToolsBrowser } from "./browser-mcp.js";
 
 export const ASIDE_INSTALL_COMMAND =
   "curl -fsSL https://releases.aside.com/install.sh | bash";

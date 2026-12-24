@@ -10,12 +10,33 @@ import {
   piAgentDir,
   reconciliationMcpTargets,
 } from "./browser-mcp-targets.js";
-import {
-  type DevToolsBrowser,
-  RECOMMENDED_ASIDE_MCP,
-  RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  RECOMMENDED_FIREFOX_DEVTOOLS_MCP,
-} from "./serena.js";
+
+export const RECOMMENDED_CHROME_DEVTOOLS_MCP = {
+  command: "npx",
+  args: [
+    "-y",
+    "chrome-devtools-mcp@latest",
+    "--no-usage-statistics",
+    "--isolated",
+  ] as string[],
+} as const;
+
+export const RECOMMENDED_FIREFOX_DEVTOOLS_MCP = {
+  command: "npx",
+  args: [
+    "-y",
+    "@mozilla/firefox-devtools-mcp@latest",
+    "--autoProfile",
+  ] as string[],
+} as const;
+
+export const RECOMMENDED_ASIDE_MCP = {
+  command: "aside",
+  args: ["mcp"] as string[],
+} as const;
+
+/** `ego` (ego lite) is CLI + skill based: it writes no MCP entry. */
+export type DevToolsBrowser = "aside" | "chrome" | "ego" | "firefox";
 
 const SERVERS = {
   aside: { name: "aside", config: RECOMMENDED_ASIDE_MCP },

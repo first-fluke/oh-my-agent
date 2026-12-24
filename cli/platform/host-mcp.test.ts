@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectOmaSerenaEntry } from "../__tests__/helpers.js";
+import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/browser-mcp.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpTarget,
@@ -19,7 +20,6 @@ import {
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
 import { omaCodeMcpEntry } from "../vendors/oma-code.js";
-import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/serena.js";
 import { seedHostMcp } from "./host-mcp.js";
 
 /** Host, whether it gets chrome-devtools, and what its entries always carry. */

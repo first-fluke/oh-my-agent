@@ -19,7 +19,7 @@
  * `all` is exactly the default install (`PRESETS.all`).
  */
 import { PRESETS } from "../constants/index.js";
-import type { DevToolsBrowser } from "../vendors/serena.js";
+import type { DevToolsBrowser } from "../vendors/browser-mcp.js";
 
 export const INSTALL_PRESET_NAMES = [
   "all",

@@ -3,12 +3,12 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../utils/type-guards.js";
-import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
 import {
   RECOMMENDED_ASIDE_MCP,
   RECOMMENDED_CHROME_DEVTOOLS_MCP,
   RECOMMENDED_FIREFOX_DEVTOOLS_MCP,
-} from "../../vendors/serena.js";
+} from "../../vendors/browser-mcp.js";
+import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
 import type { Migration } from "./index.js";
 import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
 

@@ -1,5 +1,5 @@
 import { editConfig } from "../utils/config-edit.js";
-import type { DevToolsBrowser } from "../vendors/serena.js";
+import type { DevToolsBrowser } from "../vendors/browser-mcp.js";
 
 /** Save the browser choice for DevTools MCP. */
 export function saveDevToolsBrowsers(
