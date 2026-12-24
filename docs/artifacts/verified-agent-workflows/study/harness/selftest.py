@@ -29,6 +29,7 @@ from harness.selftest_primitives import primitive_cases  # noqa: E402
 from harness.selftest_seal import CASES as SEAL_CASES  # noqa: E402
 from harness.selftest_study import CASES as STUDY_CASES  # noqa: E402
 from harness.selftest_tables import CASES as TABLES_CASES  # noqa: E402
+from harness.selftest_trial import CASES as TRIAL_CASES  # noqa: E402
 from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
@@ -78,7 +79,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "study-selftest")
     parser.add_argument("--only", nargs="*", help="run only these cases: IDs of the scripted ones, names of the others")
     args = parser.parse_args()
-    others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **CONTRACT_CASES, **FILE_CASES, **STUDY_CASES, **TABLES_CASES}
+    others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **CONTRACT_CASES, **TRIAL_CASES, **FILE_CASES, **STUDY_CASES,
+              **TABLES_CASES}
     unknown = set(args.only or ()) - set(others) - {spec["id"] for spec in cases()}
     if unknown:
         parser.error(f"no such case: {', '.join(sorted(unknown))}")
