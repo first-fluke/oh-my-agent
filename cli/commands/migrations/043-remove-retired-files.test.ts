@@ -59,6 +59,7 @@ const SCRIPT = ".agents/skills/oma-orchestration/scripts/parallel-run.sh";
 const TEMPLATE =
   ".agents/skills/oma-orchestration/templates/tasks-example.yaml";
 const SKILL = ".agents/skills/oma-coordination/SKILL.md";
+const DEBUG = ".agents/skills/oma-debug/resources";
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
 const HWP = ".agents/skills/oma-hwp/resources";
@@ -95,6 +96,18 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [".claude/rules/quality.md", QUALITY_RULE],
     [".cursor/rules/commit.mdc", CURSOR_COMMIT_RULE],
     [SKILL, described("fixture", "oma-coordination")],
+    [
+      `${DEBUG}/checklist.md`,
+      "# Debug Agent - Self-Verification Checklist\n\n## Fix Quality\n",
+    ],
+    [
+      `${DEBUG}/debugging-checklist.md`,
+      "# Debugging Reference\n\n## Handoff\n",
+    ],
+    [
+      `${DEBUG}/debugging-checklist.md`,
+      "# Debugging Checklist\n\nQuick list.\n",
+    ],
     [JUDGE, "# JUDGE Protocol: Independent Verifier\n\nLegacy copy.\n"],
     [
       `${OBSERVABILITY}/matrix.md`,
@@ -205,6 +218,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       '---\ndescription: Database schema design\nglobs: "**/*.sql"\n---\n',
     ],
     [SKILL, described("fixture", "team-coordination")],
+    [`${DEBUG}/checklist.md`, "# Our release checklist\n"],
     [JUDGE, "# Custom Project Rubric\n"],
     [`${OBSERVABILITY}/matrix.md`, "# Who watches which service\n"],
     [

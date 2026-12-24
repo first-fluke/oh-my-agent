@@ -124,6 +124,16 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     emptyParents: 1,
   },
   {
+    path: ".agents/skills/oma-debug/resources/checklist.md",
+    shipped: /^# Debug Agent - Self-Verification Checklist$/m,
+    note: "file merged into resources/execution-protocol.md",
+  },
+  {
+    path: ".agents/skills/oma-debug/resources/debugging-checklist.md",
+    shipped: /^# Debugging (?:Checklist|Reference)$/m,
+    note: "file merged into resources/execution-protocol.md",
+  },
+  {
     path: ".agents/workflows/setup.md",
     shipped: new Set([
       "070238f8e98e27cf06f7cbc7ba2d180c5ca8cd56d40a7d4e5c8f97ee58e1058b",
