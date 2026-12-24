@@ -876,7 +876,7 @@ impl<'a> Parser<'a, '_> {
                 }
                 T::RBracket | T::RBrace if group != Flags::NONE => self.at += 1,
                 _ => {
-                    list.push(self.parameter(group, primary)?);
+                    list.push(self.deeper(|p| p.parameter(group, primary))?);
                     let more = matches!(
                         self.here(),
                         T::LBracket | T::LBrace | T::RBracket | T::RBrace

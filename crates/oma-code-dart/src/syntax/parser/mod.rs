@@ -3,7 +3,7 @@
 //!
 //! It follows the grammar as far as names need it, so it accepts more than a compiler. But it never drops a
 //! name: what it does not understand becomes an `Error` node and a [`Mistake`], and the next declaration is
-//! read again. [`file`] also counts afterwards whether every place of an asked name is accounted for.
+//! read again. [`file()`] also counts afterwards whether every place of an asked name is accounted for.
 
 mod declarations;
 mod expressions;
@@ -54,6 +54,8 @@ pub struct Parsed<'a> {
     pub lost: &'a [(u32, Mistake)],
 }
 
+/// This and everything else that uses the tree goes as deep as the text does. [`Need::Shape`] is content with a stack of
+/// 1 MB. The others are for a thread with much more.
 pub fn file<'a>(arena: &'a Arena, file: u32, text: &'a str, need: Need) -> Parsed<'a> {
     let mut parser = Parser::new(arena, file, text, 0, need);
     let mut list = Vec::new();
@@ -160,8 +162,12 @@ struct Context {
     no_closure: bool,
 }
 
-/// Beyond this depth a text is taken for broken, so that no text can exhaust the stack.
+/// Beyond this depth a text is taken for broken, so that no text can exhaust the stack. One level takes up to 6 KB of it
+/// when nothing is optimized.
 const DEEPEST: u32 = 1000;
+
+/// The same for the shape of a file, which is read by several threads that have a small stack.
+const DEEPEST_SHAPE: u32 = 100;
 
 struct Parser<'a, 'w> {
     arena: &'a Arena,
@@ -220,17 +226,22 @@ impl<'a, 'w> Parser<'a, 'w> {
         let mut found: Vec<u32> = hits.chain(self.keywords.iter().copied()).collect();
         found.sort_unstable();
         let tokens = self.lexer.tokens();
+        let unclosed = |place| {
+            let mut all = self.lexer.unclosed.iter();
+            all.any(|&(start, end)| start <= place && place < end)
+        };
         let is_asked = |place: u32| match tokens.binary_search_by_key(&place, |token| token.start) {
             Ok(number) => {
                 let token = tokens[number];
                 let word = &self.text[token.start as usize..token.end as usize];
                 token.kind == T::Name && self.need.asks_for(word)
             }
-            Err(_) => self
-                .lexer
-                .unclosed
-                .iter()
-                .any(|&(start, end)| start <= place && place < end),
+            // In a comment or a string, unless nobody looked: then it can be anything.
+            Err(behind) => {
+                let before = behind.checked_sub(1).map(|number| tokens[number]);
+                unclosed(place)
+                    || before.is_some_and(|token| token.kind == T::Skipped && place < token.end)
+            }
         };
         let all: Vec<u32>;
         let places = match self.need {
@@ -490,7 +501,11 @@ impl<'a, 'w> Parser<'a, 'w> {
     }
 
     fn deeper<X>(&mut self, read: impl FnOnce(&mut Self) -> Parse<X>) -> Parse<X> {
-        if self.depth >= DEEPEST {
+        let deepest = match self.need {
+            Need::Shape => DEEPEST_SHAPE,
+            Need::All | Need::Names { .. } => DEEPEST,
+        };
+        if self.depth >= deepest {
             return self.fail("less nesting");
         }
         self.depth += 1;
