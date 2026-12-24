@@ -99,7 +99,9 @@ echo '{"operation": "search", "pattern": "total"}' | oma-code ask --project ../s
 `ask` reads one question from the standard input and writes one reply. The exit code is 0 when there is a
 reply, whatever it says. Without `--project` it is about the repository around the current folder. The whole
 disk and the home folder are refused as a project. `--timeout <seconds>` replaces the usual limit, which is
-60 seconds for most questions.
+60 seconds for most questions. When the caller is killed, nobody reads the output any more; the program
+notices that and is gone about a second later. An output that goes into a file always has a reader, so then the
+program goes on until it has the answer, at most as long as its time allows.
 
 `oma-code --version` starts nothing. `tsc` and `ty` lie in the folder that `OMA_CODE_TOOLS` names, else beside
 the program.

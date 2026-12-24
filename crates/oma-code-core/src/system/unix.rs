@@ -181,6 +181,19 @@ pub(crate) fn own_memory() -> u64 {
     memory::of(id)
 }
 
+/// Is our output a pipe that nobody reads any more?
+pub(crate) fn nobody_reads() -> bool {
+    let mut output = libc::pollfd {
+        fd: libc::STDOUT_FILENO,
+        // Without this macOS says nothing about the other end.
+        events: libc::POLLOUT,
+        revents: 0,
+    };
+    // SAFETY: the pointer leads to one entry, as we say. The last argument is the time to wait.
+    let found = unsafe { libc::poll(&raw mut output, 1, 0) };
+    found == 1 && output.revents & (libc::POLLHUP | libc::POLLERR) != 0
+}
+
 /// The memory of the computer in bytes, or of the container when that has less.
 pub(crate) fn total_memory() -> u64 {
     // SAFETY: both only return a number.

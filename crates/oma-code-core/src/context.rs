@@ -166,10 +166,19 @@ impl Context {
     }
 
     /// Looks after this process itself, as after the programs that it starts. For a process that answers
-    /// only this question. `stop` gets the reason when the process goes on for a second after a limit was
-    /// reached, because some work in it never asks [`check`](Self::check), and has to end it.
+    /// only this question, on its standard output: when nobody reads that any more, because the caller was
+    /// killed, the question is over. This counts until [`set_answered`](Self::set_answered).
+    ///
+    /// `stop` gets the reason when the process goes on for a second after its end, because some work in it
+    /// never asks [`check`](Self::check), and has to end it.
     pub fn guard(&self, stop: impl FnOnce(Refusal) + Send + 'static) {
         guard::guard(self.bounds.clone(), stop);
+    }
+
+    /// There is an answer, and it is written now. From here on the caller can go: writing fails when nobody
+    /// reads, and what is left to do afterwards goes on.
+    pub fn set_answered(&self) {
+        self.bounds.set_answered();
     }
 
     /// Where a program lies that OMA brings along.

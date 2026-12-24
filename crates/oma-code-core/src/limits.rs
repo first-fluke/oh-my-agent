@@ -48,6 +48,7 @@ struct Shared {
     begin: Mutex<Instant>,
     cancel: Cancel,
     over: OnceLock<Refusal>,
+    answered: AtomicBool,
 }
 
 impl Bounds {
@@ -57,6 +58,7 @@ impl Bounds {
             begin: Mutex::new(Instant::now()),
             cancel,
             over: OnceLock::new(),
+            answered: AtomicBool::new(false),
         }))
     }
 
@@ -94,6 +96,15 @@ impl Bounds {
             ));
         }
         Ok(())
+    }
+
+    /// There is an answer.
+    pub fn set_answered(&self) {
+        self.0.answered.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_answered(&self) -> bool {
+        self.0.answered.load(Ordering::Relaxed)
     }
 
     /// The question ends here. The first reason counts, because the others follow from it.
