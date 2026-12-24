@@ -162,12 +162,10 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 |----------|---------|-------------|
 | **`execution-policy.md`** | Reguły autoryzacji, doprecyzowania, weryfikacji i ukończenia dla każdej umiejętności i każdego workflowu. | Wstrzykiwany do każdego promptu `oma agent spawn`; natywni agenci odczytują go, jeśli nie został dostarczony |
 | **`skill-routing.md`** | Kieruje według wyniku zadania, właściciela i rzeczywistych zależności; bez obowiązkowego łańcucha agentów ani limitu tur. | Referencja dla umiejętności orkiestratora i koordynacji |
-| **`context-loading.md`** | Właścicielski punkt wejścia, referencje warunkowe i granice ładowania w runtime. | Przy komponowaniu kontekstu |
-| **`prompt-structure.md`** | Wskazuje, co zawrzeć przy przekazaniu nieznanego zadania: cel, kontekst, rzeczywiste ograniczenia i dowody akceptacji; bez obowiązkowego szablonu dla zadań bezpośrednich. | Przy komponowaniu przekazania nieznanego zadania; nie jest obowiązkowo ładowany z góry |
+| **`context-loading.md`** | Co czytać, co przekazać innemu agentowi i co zapisać, zanim kontekst się zapełni. | Przy składaniu kontekstu lub przekazania oraz w długich zadaniach |
 | **`clarification-protocol.md`** | Rozstrzyga rutynowe szczegóły na podstawie kontekstu i pyta tylko o istotne brakujące informacje lub autoryzację. | Gdy wymagania są niejednoznaczne |
 | **`code-intelligence.md`** | Do wyszukiwania kodu, nawigacji i analizy wpływu używaj skonfigurowanego mechanizmu code intelligence. | Wyszukiwanie kodu lub nawigacja po nim |
 | **`test-approach.md`** | `test_approach` dla każdego zadania z planu PM oraz blok `TDD_EVIDENCE` dla zadań `tdd`. | Zadania, których plan ustawia `test_approach` |
-| **`context-budget.md`** | Szacunki rozmiaru plików, pomiar rzeczywistego promptu, zawężone odczyty i checkpointy. | Długie zadania lub diagnozowanie narzutu kontekstu |
 | **`difficulty-guide.md`** | Dobiera głębokość planowania i rezultaty na podstawie zależności i potrzeb weryfikacji. | Gdy dekompozycja wymaga oszacowania trudności |
 | **`quality-principles.md`** | Wskazówki dotyczące zakresu, łatwości utrzymania, dowodów i proporcjonalnej weryfikacji. | Na początku workflowów skupionych na jakości (ultrawork) |
 | **`vendor-detection.md`** | Ustala docelowego dostawcę każdego agenta na podstawie konfiguracji i wybiera natywny dispatch albo `oma agent spawn`. | Gdy szczegóły dispatchu nie są rozstrzygnięte |

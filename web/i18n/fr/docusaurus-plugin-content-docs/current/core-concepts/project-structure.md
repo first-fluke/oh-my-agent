@@ -27,9 +27,7 @@ your-project/
 │   │   │   │   ├── code-intelligence.md
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
-│   │   │   │   ├── prompt-structure.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── context-budget.md
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── vendor-detection.md

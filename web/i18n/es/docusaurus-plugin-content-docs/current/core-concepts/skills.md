@@ -162,12 +162,10 @@ Todos los agentes comparten fundamentos comunes de `.agents/skills/_shared/`. Se
 |---------|-----------|-----------------|
 | **`execution-policy.md`** | Reglas de autorización, aclaración, verificación y finalización para todas las habilidades y flujos. | Se inyecta en cada prompt de `oma agent spawn`; los agentes nativos la leen si no se les proporciona |
 | **`skill-routing.md`** | Enruta según el resultado de la tarea, la responsabilidad sobre ella y las dependencias reales; sin cadena de agentes obligatoria ni cuota de turnos. | Lo consultan las habilidades de orquestación y coordinación |
-| **`context-loading.md`** | Punto de entrada de la habilidad responsable, referencias condicionales y límites de carga en runtime. | Al componer el contexto |
-| **`prompt-structure.md`** | Orienta el traspaso de tareas poco familiares con objetivo, contexto, restricciones reales y evidencia de aceptación; sin plantilla obligatoria para tareas directas. | Al componer un traspaso poco familiar; no es una precarga obligatoria |
+| **`context-loading.md`** | Qué leer, qué entregar a otro agente y qué guardar antes de que se llene el contexto. | Al componer contexto o un traspaso, y en tareas largas |
 | **`clarification-protocol.md`** | Resuelve los detalles rutinarios a partir del contexto y solo solicita la información o la autorización relevantes que falten. | Cuando los requisitos son ambiguos |
 | **`code-intelligence.md`** | Usa la capacidad de inteligencia de código configurada para buscar, navegar y analizar el impacto en el código. | Búsqueda o navegación de código |
 | **`test-approach.md`** | `test_approach` por tarea a partir del plan del PM y el bloque `TDD_EVIDENCE` para las tareas `tdd`. | Tareas cuyo plan define `test_approach` |
-| **`context-budget.md`** | Estimaciones de tamaño de archivo, medición del prompt real, lecturas acotadas y checkpoints. | Tareas largas o diagnóstico de sobrecarga de contexto |
 | **`difficulty-guide.md`** | Elige la profundidad de planificación y los entregables según las dependencias y las necesidades de verificación. | Cuando la descomposición necesita una estimación de dificultad |
 | **`quality-principles.md`** | Orientación sobre alcance, mantenibilidad, evidencia y verificación proporcional. | Al comenzar flujos centrados en calidad (ultrawork) |
 | **`vendor-detection.md`** | Resuelve el proveedor objetivo de cada agente a partir de la configuración y elige entre el despacho nativo y `oma agent spawn`. | Cuando los detalles del despacho no están resueltos |

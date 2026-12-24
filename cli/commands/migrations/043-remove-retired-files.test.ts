@@ -138,6 +138,22 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [TEMPLATE, TASKS],
     [COORDINATE_PATH, COORDINATE],
     [
+      ".agents/skills/_shared/core/context-budget.md",
+      "# Context Budget Management\n\nContext window is finite.\n",
+    ],
+    [
+      ".agents/skills/_shared/core/context-budget.md",
+      "# Context Budget\n\nKeep the context relevant.\n",
+    ],
+    [
+      ".agents/skills/_shared/core/prompt-structure.md",
+      "# Task Handoffs\n\nUse this guide when composing a task.\n",
+    ],
+    [
+      ".agents/skills/_shared/core/prompt-structure.md",
+      "# Prompt Structure\n\nEvery task prompt has four elements.\n",
+    ],
+    [
       `${HWP}/flatten-tables.ts`,
       "#!/usr/bin/env bun\n/**\n * flatten-tables.ts — post-process kordoc output for cleaner Markdown.\n */\n",
     ],

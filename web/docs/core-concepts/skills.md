@@ -162,12 +162,10 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 |----------|---------|-------------|
 | **`execution-policy.md`** | Authorization, clarification, verification, and completion rules for every skill and workflow. | Injected into every `oma agent spawn` prompt; native agents read it if not supplied |
 | **`skill-routing.md`** | Routes by task outcome, ownership, and actual dependencies; no compulsory agent chain or turn quota. | Referenced by the orchestration skill and the multi-agent workflows |
-| **`context-loading.md`** | Owning entry, conditional references, and runtime loading boundaries. | When composing context |
-| **`prompt-structure.md`** | Guides unfamiliar task handoffs with goal, context, real constraints, and acceptance evidence; no mandatory template for direct tasks. | When composing an unfamiliar handoff; not a mandatory preload |
+| **`context-loading.md`** | What to read, what to hand to another agent, and what to save before the context fills up. | When composing context or a handoff, and in long tasks |
 | **`clarification-protocol.md`** | Resolves routine details from context and asks only for material missing information or authorization. | When requirements are ambiguous |
 | **`code-intelligence.md`** | Use the configured code-intelligence capability for code search, navigation, and impact analysis. | Code search or navigation |
 | **`test-approach.md`** | Per-task `test_approach` from the PM plan and the `TDD_EVIDENCE` block for `tdd` tasks. | Tasks whose plan sets `test_approach` |
-| **`context-budget.md`** | File-size estimates, actual prompt measurement, scoped reads, and checkpoints. | Long tasks or context overhead diagnosis |
 | **`difficulty-guide.md`** | Chooses planning depth and deliverables from dependencies and verification needs. | When decomposition needs a difficulty estimate |
 | **`quality-principles.md`** | Scope, maintainability, evidence, and proportionate verification guidance. | At workflow start for quality-focused workflows (ultrawork) |
 | **`vendor-detection.md`** | Resolves each agent's target vendor from configuration and chooses native dispatch or `oma agent spawn`. | When dispatch details are unresolved |

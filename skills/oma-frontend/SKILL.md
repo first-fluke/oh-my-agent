@@ -180,6 +180,5 @@ To extend: add `resources/<name>.md` and append a row above.
 - Error recovery: `resources/error-playbook.md`
 - Context loading: `references/_shared/core/context-loading.md`
 - Clarification: `references/_shared/core/clarification-protocol.md`
-- Context budget: `references/_shared/core/context-budget.md`
 - Lessons learned: `references/_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — Core Web Vitals targets and browser-to-backend trace correlation

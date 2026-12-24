@@ -162,12 +162,10 @@ flowchart TD
 |------|------|---------|
 | **`execution-policy.md`** | 适用于每个技能和工作流的授权、澄清、验证和完成规则。 | 注入每个 `oma agent spawn` 提示；未提供时由原生智能体自行读取 |
 | **`skill-routing.md`** | 按任务结果、归属和实际依赖路由；没有强制的智能体链，也没有回合配额。 | 由编排技能和协调技能引用 |
-| **`context-loading.md`** | 所属技能的入口、按条件加载的参考资料，以及运行时加载边界。 | 组合上下文时 |
-| **`prompt-structure.md`** | 指导不熟悉任务的交接，涵盖目标、上下文、真实约束和验收证据；直接任务没有强制模板。 | 组合不熟悉的交接时；不是强制预加载 |
+| **`context-loading.md`** | 读什么、交给另一个智能体什么，以及上下文装满前保存什么。 | 组织上下文或交接时，以及长任务中 |
 | **`clarification-protocol.md`** | 根据上下文确定常规细节，仅在缺少关键信息或授权时才询问。 | 需求不明确时 |
 | **`code-intelligence.md`** | 使用配置的代码智能能力进行代码搜索、导航和影响分析。 | 代码搜索或导航 |
 | **`test-approach.md`** | PM 计划中每个任务的 `test_approach`，以及 `tdd` 任务的 `TDD_EVIDENCE` 块。 | 计划设置了 `test_approach` 的任务 |
-| **`context-budget.md`** | 文件大小估算、实际提示测量、限定范围的读取和检查点。 | 长任务或上下文开销诊断 |
 | **`difficulty-guide.md`** | 根据依赖关系和验证需求，选择规划深度和交付物。 | 任务分解需要难度估计时 |
 | **`quality-principles.md`** | 范围、可维护性、证据，以及与任务相称的验证指导。 | 以质量为重点的工作流（ultrawork）开始时 |
 | **`vendor-detection.md`** | 根据配置解析每个智能体的目标供应商，并选择原生调度或 `oma agent spawn`。 | 调度细节尚未确定时 |

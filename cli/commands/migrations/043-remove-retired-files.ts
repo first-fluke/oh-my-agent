@@ -202,6 +202,16 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     ]),
     note: "retired workflow; use /security",
   },
+  {
+    path: ".agents/skills/_shared/core/context-budget.md",
+    shipped: /^# Context Budget(?: Management)?$/m,
+    note: "file merged into _shared/core/context-loading.md",
+  },
+  {
+    path: ".agents/skills/_shared/core/prompt-structure.md",
+    shipped: /^# (?:Prompt Structure|Task Handoffs)$/m,
+    note: "file merged into _shared/core/context-loading.md",
+  },
   // kordoc writes GFM tables itself, so oma-hwp ships no script any more.
   ...(
     [

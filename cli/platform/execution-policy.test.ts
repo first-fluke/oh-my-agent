@@ -27,7 +27,7 @@ describe("shared execution policy", () => {
   // Projects receive .agents/ only, never this repository's scripts/ folder.
   it("measures context without a script that is not shipped", () => {
     const budget = readFileSync(
-      join(root, ".agents/skills/_shared/core/context-budget.md"),
+      join(root, ".agents/skills/_shared/core/context-loading.md"),
       "utf8",
     );
     expect(budget).not.toMatch(/\bscripts\//);

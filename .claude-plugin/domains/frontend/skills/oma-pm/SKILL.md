@@ -109,5 +109,4 @@ Writes `.agents/results/plan-{sessionId}.json`, the task/run-scoped report, and 
 - Context loading: `../_shared/core/context-loading.md`
 - Planning depth: `../_shared/core/difficulty-guide.md` (unresolved scope or dependencies)
 - Clarification: `../_shared/core/clarification-protocol.md`
-- Context budget: `../_shared/core/context-budget.md`
 - Lessons learned: `../_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
