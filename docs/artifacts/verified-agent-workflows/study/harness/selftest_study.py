@@ -1,4 +1,4 @@
-"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 17).
+"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 17, and 25).
 
 A fixture agent stands in for the runtime and a small upstream repository for the task. The study runs go through
 harness/run_study.py as a real one does, from the start marker to the finished record. For R1's driver, a small
@@ -283,18 +283,23 @@ def plan_case(work: Path) -> list[str]:
 def refusal_case(work: Path) -> list[str]:
     """The command itself starts nothing while something is missing, and it names everything that is.
 
-    Here that is R2's key. The seal is missing too: either it is not published yet, or this checkout is shallow.
+    Here that is R2's key. In CI this checkout is shallow, so the seal cannot be checked either. selftest_openhands.py has
+    the case in which nothing is missing (Amendment 25).
     """
     command = [sys.executable, str(Path(__file__).with_name("run_study.py")), "--runtime", "R2", "--work", str(work / "w")]
     without_key = {name: value for name, value in os.environ.items() if name != "LLM_API_KEY"}
-    outcome = run(command, work, env=without_key)
-    problems = [f"missing in the output: {part}" for part in
-                ("Nothing was started:", "- R2: LLM_API_KEY is not set", "- The oracle refuses to run:") if part not in outcome["stdout"]]
-    _expect(problems, "exit status", outcome["exit"], PROBLEM)
+    shallow = git(Path(__file__).parent, "rev-parse", "--is-shallow-repository")["stdout"].strip() == "true"
+    expected = ["- R2: LLM_API_KEY is not set", *(["- The oracle refuses to run: this checkout is shallow"] if shallow else [])]
+    problems: list[str] = []
+    for name, options in (("a start", []), ("a check without a start", ["--check"])):
+        outcome = run([*command, *options], work, env=without_key)
+        said = outcome["stdout"].splitlines()
+        _expect(problems, name, (outcome["exit"], said[:1], [line.partition(", so")[0] for line in said[1:]], outcome["stderr"][-600:]),
+                (PROBLEM, ["Nothing was started:"], expected, ""))
     inside = run([*command[:-1], str(Path(__file__).parent)], work, env=without_key)
     if "lies in a Git checkout" not in inside["stdout"]:
         problems.append("a work directory inside a Git checkout is accepted")
-    return problems if not problems else [*problems, (outcome["stdout"] + outcome["stderr"])[-600:]]
+    return problems
 
 
 PINS = {"model": "claude-opus-5-5", "version": "2.1.353", "effort": "medium"}
@@ -438,13 +443,19 @@ def _environment(**variables):
             os.environ.pop(name, None) if value is None else os.environ.update({name: value})
 
 
+def stand_in_claude(folder: Path) -> Path:
+    """The launcher of a program that says it is the pinned Claude Code."""
+    program, launcher = folder / "fake.py", folder / ("claude.cmd" if os.name == "nt" else "claude")
+    write_text(program, CLI)
+    write_text(launcher, f'@"{sys.executable}" "{program}" %*\r\n' if os.name == "nt" else
+               f'#!/bin/sh\nexec "{sys.executable}" "{program}" "$@"\n')
+    launcher.chmod(0o755)
+    return launcher
+
+
 def claude_driver_case(work: Path) -> list[str]:
     """R1's driver from the prompt to its result: what the CLI gets, and which runs are refused."""
-    write_text(work / "cli/fake.py", CLI)
-    launcher = work / "cli" / ("claude.cmd" if os.name == "nt" else "claude")
-    write_text(launcher, f'@"{sys.executable}" "{work / "cli/fake.py"}" %*\r\n' if os.name == "nt" else
-               f'#!/bin/sh\nexec "{sys.executable}" "{work / "cli/fake.py"}" "$@"\n')
-    launcher.chmod(0o755)
+    launcher = stand_in_claude(work / "cli")
     write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     root, seen = work / "w/run/project", work / "cli/seen.json"
     root.mkdir(parents=True)

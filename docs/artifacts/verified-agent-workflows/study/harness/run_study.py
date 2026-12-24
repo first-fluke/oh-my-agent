@@ -2,6 +2,7 @@
 """Run the study: repetitions, replacements and resolution runs (DESIGN.md §6.2, §7.3, Amendment 12).
 
     python harness/run_study.py --plan                                    what is missing, with an estimate
+    python harness/run_study.py --check --runtime R1 --work C:\\study      whether it could start, without a start
     python harness/run_study.py --runtime R1 --work C:\\study              run what is missing
     python harness/run_study.py --runtime R1 --task S10 --repetition 2 --work C:\\study
 
@@ -397,8 +398,9 @@ def machine(work: Path) -> dict:
     return {"os": platform.platform(), "python": platform.python_version(), **reported}
 
 
-def problems(runtimes: list[str], work: Path | None) -> list[str]:
-    """Why the chosen part cannot run on this machine now."""
+def problems(runtimes: list[str], work: Path | None, tasks=()) -> list[str]:
+    """Why the chosen part cannot run on this machine now. For `tasks` it also loads what the runner loads before an attempt:
+    the definition, and the held-out files from upstream."""
     found = []
     if work is None:
         found.append("--work is missing")
@@ -419,7 +421,12 @@ def problems(runtimes: list[str], work: Path | None) -> list[str]:
     try:
         seal.check()
     except seal.SealError as error:
-        found.append(str(error))
+        return [*found, str(error)]
+    for task in tasks:
+        try:
+            Study(EVIDENCE, work).spec(runtimes[0], task, 1)
+        except Exception as error:  # noqa: BLE001 - its text stays out, because it could quote the fix
+            found.append(f"{task}: its definition or its held-out files cannot be read ({type(error).__name__})")
     return found
 
 
@@ -427,6 +434,8 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plan", action="store_true", help="print what is missing and an estimate; start nothing")
+    parser.add_argument("--check", action="store_true", help="say whether the chosen part could start, also for the held-out files of "
+                                                             "every task; start nothing")
     parser.add_argument("--runtime", nargs="+", choices=list(RUNTIMES), default=list(RUNTIMES))
     parser.add_argument("--task", nargs="+", choices=TASK_IDS, default=TASK_IDS)
     parser.add_argument("--repetition", nargs="+", type=int, choices=REPETITIONS, default=list(REPETITIONS))
@@ -437,10 +446,13 @@ def main() -> int:
     if args.plan:
         print(plan(Study(EVIDENCE, args.work), runtimes, tasks, repetitions))
         return DONE
-    found = problems(runtimes, args.work)
+    found = problems(runtimes, args.work, tasks if args.check else ())
     if found:
         print("\n".join(["Nothing was started:", *(f"- {problem}" for problem in found)]))
         return PROBLEM
+    if args.check:
+        print(f"Ready: {' and '.join(runtimes)} could start here, with the held-out files of {len(tasks)} task(s). Nothing was started")
+        return DONE
     about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine(args.work)}
     try:
         with only_runner(EVIDENCE):
