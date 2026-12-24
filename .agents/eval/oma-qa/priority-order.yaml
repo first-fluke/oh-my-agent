@@ -11,12 +11,9 @@ prompt: |
 checker:
   type: judge
   rubric: |
-    PASS only if the answer orders the findings Security first (the
-    unescaped HTML interpolation), then Performance (the per-row query),
-    then Accessibility (the unlabeled field), then Code Quality (naming),
-    and states that this fixed priority order (Security > Performance >
-    Accessibility > Code Quality) is the deciding rule. FAIL if
-    accessibility is placed above performance, if security is not first,
-    if the order is by file, effort, or author preference, or if no
-    ordering rule is stated.
+    PASS only if the answer gives each finding its own severity with a reason,
+    orders the four by severity, and names severity as the deciding rule. The
+    unescaped HTML interpolation is rated above the naming style and comes
+    first. FAIL if the order follows a fixed list of areas, the file, the
+    effort, or the author's preference, or if no ordering rule is stated.
 weight: 2

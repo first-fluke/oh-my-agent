@@ -11,16 +11,17 @@ Use this file when the user asks for standards-based QA suggestions, enterprise 
 
 ## 1. ISO/IEC 25010 Mapping
 
-Map findings to these quality characteristics when relevant:
+Map findings to these quality characteristics (ISO/IEC 25010:2023) when relevant:
 
 - functional suitability
 - performance efficiency
 - compatibility
-- usability
+- interaction capability (usability in the 2011 edition)
 - reliability
 - security
 - maintainability
-- portability
+- flexibility (portability in the 2011 edition)
+- safety (new in 2023)
 
 Use this mapping to answer:
 

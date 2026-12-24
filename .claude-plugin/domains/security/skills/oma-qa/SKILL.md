@@ -10,7 +10,7 @@ description: Review changes for correctness, security, accessibility, and
 ## Scheduling
 
 ### Goal
-Review and verify software quality with priority on security, performance, accessibility, correctness, test coverage, and standards-aligned quality evidence.
+Review and verify software quality with priority on security, correctness, performance, accessibility, test coverage, and standards-aligned quality evidence.
 
 ### Intent signature
 - User asks for review, QA, security audit, OWASP, performance, accessibility, coverage, lint, testing, or ISO/IEC quality recommendations.
@@ -18,7 +18,7 @@ Review and verify software quality with priority on security, performance, acces
 
 ### When to use
 - Final review before deployment
-- Security audits (OWASP Top 10)
+- Security audits (OWASP Top 10:2025, with A03 Software Supply Chain Failures and A10 Mishandling of Exceptional Conditions)
 - Performance analysis
 - Accessibility compliance (WCAG 2.2 AA)
 - Test coverage analysis
@@ -47,7 +47,7 @@ Review and verify software quality with priority on security, performance, acces
 ## Structural Flow
 
 ### Transitions
-- If security issues exist, prioritize them before performance/accessibility/code quality.
+- Security and correctness come before performance, accessibility, and code quality in the work; the report is sorted by severity.
 - If an automated tool is unavailable, document that limit and do manual checks.
 - Record verification completeness separately from defect severity: unavailable evidence makes the review `partial` or `blocked`, not a confirmed defect or a pass.
 - If no findings are found, state that and identify remaining test gaps or residual risk.
@@ -69,7 +69,7 @@ Review and verify software quality with priority on security, performance, acces
 2. Detect the stack and the project's existing audit, lint, test, and coverage commands.
 3. Select the checks that match the review scope and stack: dependency audit (e.g. `npm audit`), static security analysis (e.g. `bandit -r .`), runtime/performance audit (e.g. `lighthouse <url>`). Select only the tools that match the detected stack and available target.
 4. Run the selected tools against an available target, before manual review where practical; review statically where a tool or target is unavailable. Run project lint/test/coverage commands when the review request or the active workflow requires that evidence; otherwise report them as not run.
-5. When Vitest, pytest or Dart tests are in scope and the configured code provider can run it, run the test-smell audit from `resources/test-smell-audit.md`, changed test files first. Its findings are fixed in the test code; never suppress them or raise a threshold to pass.
+5. When Vitest, pytest or Dart tests are in scope and the configured code provider can run it, run the test-smell audit from `resources/test-smell-audit.md`, changed test files first. A finding is a candidate: fix a real defect in the test code, say why any other is left, and never suppress one or raise a threshold to pass.
 6. Analyze security, performance, accessibility, correctness, and test coverage against the applicable standards (OWASP, WCAG, ISO guides). For product or landing-page copy in scope, apply `../_shared/core/copy-review.md` in review mode.
 7. Reproduce each candidate finding and reject false positives.
 8. Report findings, remediation, the verification summary, test gaps, and residual risk.
@@ -78,7 +78,7 @@ Review and verify software quality with priority on security, performance, acces
 Reads the reviewed source, tests, configs, and diff. Runs read-heavy or diagnostic commands (audit, lint, test, coverage, performance, and accessibility tools), which may write reports and coverage output locally. Produces review findings and recommendations; does not write broad implementation changes unless explicitly requested.
 
 ### Guardrails
-1. Review in priority order: Security > Performance > Accessibility > Code Quality. Security findings from this skill are code-review findings rated with the severity rubric below; scanner candidates, exploit proof, and `confirmed`/`needs_validation` dispositions belong to `oma-security`
+1. Review in this order: security and correctness, performance, accessibility, code quality. Sort the report by severity, whatever the area. Security findings from this skill are code-review findings rated with the severity rubric below; scanner candidates, exploit proof, and `confirmed`/`needs_validation` dispositions belong to `oma-security`
 2. Every finding must include file:line, description, and fix
 3. Severity: CRITICAL (security breach/data loss), HIGH (blocks launch), MEDIUM (this sprint), LOW (backlog)
 4. Run the automated tools that apply to the project and review scope; do not require unrelated stack tools

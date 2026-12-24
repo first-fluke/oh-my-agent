@@ -447,7 +447,7 @@ The coverage matrix has four layers (L3, L4, mesh, L7), four boundaries (multi-t
 
 **When NOT to use:** Scanner-driven scans, penetration tests, finding validation, or security CI gates (use oma-security), initial implementation and new features (use the domain agents).
 
-**Review priority order:** Security > Performance > Accessibility > Code Quality.
+**Review order:** security and correctness, performance, accessibility, code quality. The report is sorted by severity, whatever the area.
 
 **Severity levels:**
 - **CRITICAL**: Security breach, data loss risk

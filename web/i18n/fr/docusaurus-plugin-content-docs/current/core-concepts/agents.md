@@ -446,7 +446,7 @@ La matrice de couverture comprend quatre couches (L3, L4, mesh, L7), quatre fron
 
 **Quand NE PAS l’utiliser :** analyses pilotées par scanner, tests d’intrusion, validation de constats ou gates CI de sécurité (utiliser oma-security), implémentation initiale et nouvelles fonctionnalités (utiliser les agents du domaine).
 
-**Ordre de priorité de la revue :** Sécurité > Performance > Accessibilité > Qualité du code.
+**Ordre de la revue :** sécurité et exactitude, performance, accessibilité, qualité du code. Le rapport est trié par sévérité, quel que soit le domaine.
 
 **Niveaux de sévérité :**
 - **CRITICAL** : brèche de sécurité ou risque de perte de données ;

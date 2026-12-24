@@ -446,7 +446,7 @@ Die Abdeckungsmatrix umfasst vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Mu
 
 **Nicht verwenden bei:** Scanner-gestützten Scans, Penetrationstests, Befundvalidierung oder Sicherheits-CI-Gates (oma-security verwenden), Erstimplementierung und neuen Features (die Domänen-Agenten verwenden).
 
-**Review-Prioritätsreihenfolge:** Sicherheit > Performance > Barrierefreiheit > Code-Qualität.
+**Review-Reihenfolge:** Sicherheit und Korrektheit, Performance, Barrierefreiheit, Code-Qualität. Der Bericht ist nach Schweregrad sortiert, unabhängig vom Bereich.
 
 **Schweregrade:**
 - **CRITICAL**: Sicherheitslücke, Risiko von Datenverlust

@@ -79,7 +79,7 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
 {
   "tool": "oma-test-smell-audit", "version": 2,
   "mode": "changed", "base": "origin/main", "root": ".",
-  "options": {"verbose_max_lines": 30},
+  "options": {"verbose_max_lines": 60},
   "checked": ["tests/cart.test.ts"],
   "unchecked": [{"file": "tests/broken.test.ts", "reason": "cannot parse: unclosed '{' on line 3"}],
   "findings": [
@@ -87,10 +87,10 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
       "file": "tests/cart.test.ts", "line": 5, "end_line": 11,
       "symbol": "cart > checks total, count and formatting at once",
       "smell": "eager-test", "framework": "vitest",
-      "message": "test checks 3 distinct production callables (limit 1)",
+      "message": "test checks 4 distinct production callables (limit 3)",
       "evidence": {
         "callables": [{"callable": "src/cart.ts::Cart/total", "lines": [8]}],
-        "limit": 1, "counted": "asserted production calls"
+        "limit": 3, "counted": "asserted production calls"
       }
     }
   ],
@@ -261,38 +261,41 @@ options apply to all three languages; the Dart-only smells have none.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `verbose_max_lines` | `30` | Code lines allowed in one test body (blank, comment-only and docstring lines and the inside of multi-line string or snapshot literals do not count) |
+| `verbose_max_lines` | `60` | Code lines allowed in one test body (blank, comment-only and docstring lines and the inside of multi-line string or snapshot literals do not count) |
 | `overcommented_max_density` | `0.3` | Comment-only lines / (comment-only + code lines) |
 | `overcommented_min_comment_lines` | `3` | Fewest comment-only lines before density is considered |
 | `snapshot_max_lines` | `50` | Non-blank lines of one snapshot |
 | `snapshot_max_depth` | `5` | `{}`/`[]` nesting of one snapshot |
-| `eager_max_checked_calls` | `1` | Distinct production callables one test may check |
+| `eager_max_checked_calls` | `3` | Distinct production callables one test may check |
 | `eager_count_unasserted_calls` | `false` | Count every production call in the test, asserted or not |
 | `lazy_min_tests` | `2` | Tests sharing one call and fixture before they are reported |
 | `general_fixture_min_unused_tests` | `1` | In-scope tests that leave a setup field unused |
-| `general_fixture_min_unused_share` | `0.0` | Share of in-scope tests that leave it unused (`1.0`: no test uses it) |
+| `general_fixture_min_unused_share` | `0.5` | Share of in-scope tests that leave it unused (`1.0`: no test uses it) |
 | `test_support_patterns` | tests, fixtures, mocks, `conftest.py`, test utils, `integration_test/`, `test_driver/` | Path regexes whose declarations are test support, not production |
 | `max_lsp_calls` | `400` | Questions about symbols per audit; what is left goes to `unresolved` |
 
 ## Acting on findings
 
-- Fix each finding in the test code: split an eager test, merge lazy tests into one
-  test with all assertions, move a general fixture's unused part to the tests that
-  need it (or request a side-effect-only pytest fixture with
-  `@pytest.mark.usefixtures`), give each test its own state or a per-test reset,
-  shorten the test, delete comments that restate the code, assert on the values
-  that matter instead of a large snapshot. Dart-only smells: add the assertion,
-  assert unconditionally (one test per case, `throwsA(...)` for an exception),
-  wait for the condition instead of a duration (`pumpAndSettle`, `expectLater`
-  with a stream or future matcher, `fakeAsync`), give the skip a reason string,
-  rename or delete the duplicate, delete or fill the empty test, remove the
-  `debugPrint`, assert on a value the code under test produced.
-- There is no ignore comment, severity setting or per-smell switch. Do not add lint
-  suppressions or raise a threshold to make a finding disappear; a threshold changes
-  only when the project's definition of the smell changes.
-- Re-run the same call after the fix and report the before/after `summary`.
-- Report the audit in the review's verification summary: the call, `checked`,
-  `unchecked`, `unresolved`, and each finding as `file:line`, smell, evidence, fix.
+A finding is a candidate. Read the test, then decide:
+
+- A real defect (tests that share state, an assertion inside a condition, an assertion that cannot fail): fix it.
+- A matter of style (several functions in one test, a setup value that one test does not need): change it only when
+  the test becomes clearer. Otherwise leave the test and say why in one line.
+
+To fix one: split an eager test, merge lazy tests into one test with all assertions, move a general fixture's unused
+part to the tests that need it (or request a side-effect-only pytest fixture with `@pytest.mark.usefixtures`), give
+each test its own state or a per-test reset, shorten the test, delete comments that restate the code, assert on the
+values that matter instead of a large snapshot. Dart-only smells: add the assertion, assert unconditionally (one
+test per case, `throwsA(...)` for an exception), wait for the condition instead of a duration (`pumpAndSettle`,
+`expectLater` with a stream or future matcher, `fakeAsync`), give the skip a reason string, rename or delete the
+duplicate, delete or fill the empty test, remove the `debugPrint`, assert on a value the code under test produced.
+
+- There is no ignore comment, severity setting or per-smell switch. Do not add lint suppressions, and do not raise a
+  threshold only to make a finding disappear; a threshold changes only when the project's definition of the smell
+  changes.
+- Re-run the same call after a fix and report the before/after `summary`.
+- Report the audit in the review's verification summary: the call, `checked`, `unchecked`, `unresolved`, and each
+  finding as `file:line`, smell, evidence, and the fix or the reason to leave it.
 
 ## Requirements
 

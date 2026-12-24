@@ -446,7 +446,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 **Khi nào KHÔNG sử dụng:** Quét bằng trình quét, penetration test, xác thực phát hiện hoặc cổng CI bảo mật (dùng oma-security), triển khai ban đầu và tính năng mới (dùng các agent lĩnh vực).
 
-**Thứ tự ưu tiên đánh giá:** Bảo mật > Hiệu suất > Accessibility > Chất lượng mã.
+**Thứ tự đánh giá:** bảo mật và tính đúng đắn, hiệu suất, accessibility, chất lượng mã. Báo cáo được sắp xếp theo mức độ nghiêm trọng, bất kể thuộc mảng nào.
 
 **Mức độ nghiêm trọng:**
 - **CRITICAL**: Vi phạm bảo mật, rủi ro mất dữ liệu

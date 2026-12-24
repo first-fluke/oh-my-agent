@@ -446,7 +446,7 @@ Macierz pokrycia ma cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-ten
 
 **Kiedy NIE używać:** Skany prowadzone przez skanery, testy penetracyjne, walidacja ustaleń lub bramki bezpieczeństwa CI (użyj oma-security), początkowa implementacja i nowe funkcje (użyj agentów domenowych).
 
-**Kolejność przeglądu:** Bezpieczeństwo > wydajność > dostępność > jakość kodu.
+**Kolejność przeglądu:** bezpieczeństwo i poprawność, wydajność, dostępność, jakość kodu. Raport jest posortowany według wagi, niezależnie od obszaru.
 
 **Poziomy ważności:**
 - **CRITICAL**: naruszenie bezpieczeństwa, ryzyko utraty danych
