@@ -224,6 +224,33 @@ fn files_that_no_config_contains() {
     assert_eq!(said, ["2 2322", "2 2339", ""]);
 }
 
+/// A project with `flow.ts` does not have a `flow.tsx` beside it: nobody there knows its names. What is wrong
+/// in it depends on the options of that project all the same.
+#[test]
+fn files_that_give_way_to_another_one() {
+    let project = Folder::new(&[
+        (
+            "tsconfig.json",
+            r#"{"files": [], "references": [{"path": "./app.json"}]}"#,
+        ),
+        (
+            "app.json",
+            r#"{"compilerOptions": {"composite": true, "noUnusedLocals": true}, "include": ["src"]}"#,
+        ),
+        ("src/flow.ts", "export const flow = shop;\n"),
+        (
+            "src/flow.tsx",
+            "var shop = 1;\nfunction flow() {\n  const one = 1;\n}\n",
+        ),
+        ("src/env.ts", "export const mode = env;\n"),
+        ("src/env.d.ts", "declare const env: string;\n"),
+    ]);
+    let asked = ["src/flow.ts", "src/flow.tsx", "src/env.ts", "src/env.d.ts"];
+    let (said, open) = say(&project, &asked.map(|file| (file, None)));
+    assert_eq!(said, ["1 2304", "3 6133", "1 2304", ""]);
+    assert_eq!(open, [""; 0]);
+}
+
 #[test]
 fn what_nobody_can_know() {
     let import = "import { kit } from 'kit';\nkit();\n";
