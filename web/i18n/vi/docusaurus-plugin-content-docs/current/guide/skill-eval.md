@@ -8,7 +8,7 @@ description: Cách viết eval task fixture cho oma skill eval, quy ước thư 
 
 `oma skill eval` đo mức thay đổi kết quả task khi agent nạp skill; `oma skill audit` kiểm tra mức độ chồng lấn giữa mô tả của hai skill.
 
-Thiết kế dựa trên hai phát hiện nghiên cứu. WikiSkill (arXiv:2608.27454) tách raw experience, persistent knowledge và executable skill nhưng vẫn giữ held-out gate cho evolution. SkillLens (arXiv:2605.23899) cho thấy utility của skill không phụ thuộc vào việc description có khác biệt hay không: skill có description riêng vẫn có thể vô dụng, còn skill có description chồng lấn vẫn có thể hữu ích.
+Thiết kế dựa trên một phát hiện của SkillLens (arXiv:2605.23899): utility của skill không phụ thuộc vào việc description có khác biệt hay không. Skill có description riêng vẫn có thể vô dụng, còn skill có description chồng lấn vẫn có thể hữu ích.
 
 ---
 

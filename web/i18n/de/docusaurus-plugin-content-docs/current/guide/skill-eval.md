@@ -8,7 +8,7 @@ description: Aufgaben-Fixtures für oma skill eval erstellen, die Konvention des
 
 `oma skill eval` vergleicht Aufgabenergebnisse mit und ohne einen Skill. `oma skill audit` prüft, ob zwei Skill-Beschreibungen redundant sind.
 
-Das Design folgt zwei Forschungsergebnissen: WikiSkill (arXiv:2608.27454) trennt rohe Erfahrung, persistentes Wissen und ausführbare Skills und behält dabei zurückgehaltene Gates für die Weiterentwicklung bei; SkillLens (arXiv:2605.23899) zeigt, dass der Nutzwert eines Skills unabhängig von der Eigenständigkeit seiner Beschreibung ist — ein eigenständiger Skill kann nutzlos bleiben, und ein überlappender Skill kann trotzdem helfen.
+Das Design folgt einem Forschungsergebnis von SkillLens (arXiv:2605.23899): Der Nutzwert eines Skills ist unabhängig von der Eigenständigkeit seiner Beschreibung. Ein eigenständiger Skill kann nutzlos bleiben, und ein überlappender Skill kann trotzdem helfen.
 
 ---
 

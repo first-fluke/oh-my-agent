@@ -8,7 +8,7 @@ description: Cómo escribir fixtures de tareas de evaluación para oma skill eva
 
 `oma skill eval` mide el efecto de cargar una habilidad en los resultados de tareas del agente. `oma skill audit` responde otra pregunta: si dos habilidades son redundantes.
 
-El diseño sigue dos hallazgos de investigación: WikiSkill (arXiv:2608.27454) separa experiencia en bruto, conocimiento persistente y habilidades ejecutables, conservando gates reservados para la evolución; SkillLens (arXiv:2605.23899) muestra que la utilidad de una habilidad es independiente de que su descripción sea distintiva: una habilidad distinta puede seguir siendo inútil y una que se solapa puede seguir ayudando.
+El diseño sigue un hallazgo de SkillLens (arXiv:2605.23899): la utilidad de una habilidad es independiente de que su descripción sea distintiva. Una habilidad distinta puede seguir siendo inútil y una que se solapa puede seguir ayudando.
 
 ---
 

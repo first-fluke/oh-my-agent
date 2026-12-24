@@ -8,7 +8,7 @@ description: How to write eval task fixtures for oma skill eval, the .agents/eva
 
 `oma skill eval` compares task outcomes with and without one skill. `oma skill audit` checks whether two skill descriptions are redundant.
 
-The design follows two research findings: WikiSkill (arXiv:2608.27454) separates raw experience, persistent knowledge, and executable skills while retaining held-out gates for evolution; SkillLens (arXiv:2605.23899) shows that skill utility is independent of description distinctiveness — a distinct skill can still be useless, and an overlapping skill can still be helpful.
+The design follows a finding of SkillLens (arXiv:2605.23899): skill utility is independent of description distinctiveness. A distinct skill can still be useless, and an overlapping skill can still be helpful.
 
 ---
 

@@ -8,7 +8,7 @@ description: Schrijf evaluatietaakfixtures voor oma skill eval, gebruik de conve
 
 `oma skill eval` meet of het laden van een skill de uitkomsten van agenttaken werkelijk verbetert. In tegenstelling tot `oma skill audit`, dat nagaat of twee skills redundant zijn, meet deze opdracht het effect van één skill op taakresultaten.
 
-Het ontwerp volgt twee onderzoeksbevindingen: WikiSkill (arXiv:2608.27454) scheidt ruwe ervaring, persistente kennis en uitvoerbare skills en behoudt daarbij gates op niet-gebruikte data voor evolutie; SkillLens (arXiv:2605.23899) laat zien dat skillnut onafhankelijk is van de onderscheidendheid van de beschrijving — een onderscheidende skill kan nog steeds nutteloos zijn en een overlappende skill kan toch helpen.
+Het ontwerp volgt een bevinding van SkillLens (arXiv:2605.23899): skillnut is onafhankelijk van de onderscheidendheid van de beschrijving. Een onderscheidende skill kan nog steeds nutteloos zijn en een overlappende skill kan toch helpen.
 
 ---
 
