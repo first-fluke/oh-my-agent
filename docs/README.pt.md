@@ -200,7 +200,7 @@ O engenheiro de infra (`tf-infra-engineer`) é instruído a perguntar antes de q
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que o `/plan` lê, e o `/plan` grava um plano em que cada tarefa tem um agente, dependências, critérios de aceitação e um comando de checagem. O `/work` carrega um `plan-*.json` existente (ou cria um via PM se não houver nenhum), inicia engenheiros em paralelo nível por nível, verifica as tarefas e roda os ciclos de revisão e correção de QA. O `/ultrawork` acrescenta cinco fases com portões e revisões isoladas em cada etapa. Pule qualquer etapa de que você não precise; cada etapa também funciona sozinha.
+Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que o `/plan` lê, e o `/plan` grava um plano em que cada tarefa tem um agente, dependências, critérios de aceitação e um comando de checagem. O `/work` carrega um `plan-*.json` existente (ou cria um via PM se não houver nenhum), inicia engenheiros em paralelo nível por nível, verifica as tarefas e roda os ciclos de revisão e correção de QA. O `/ultrawork` acrescenta cinco fases com portões e revisões isoladas, tantas quantas a mudança precisar. Pule qualquer etapa de que você não precise; cada etapa também funciona sozinha.
 
 **Qual workflow deve comandar o time?**
 
@@ -209,7 +209,7 @@ Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que
 | Informar um objetivo e deixar o oma conduzir | `/oma-mode` | Escolhe a rota, executa sem perguntar qual usar e continua até que um juiz com contexto novo aprove todos os critérios de conclusão; para com um relatório parcial quando há critérios bloqueados ou depois de 5 iterações |
 | Só um plano | `/plan` | Um arquivo de plano para trabalho em várias áreas, ou uma recomendação direta para trabalho pequeno |
 | Uma funcionalidade que abrange várias áreas, ou executar um arquivo de `/plan` existente | `/work` | Carrega um `plan-*.json` existente ou cria um via PM, inicia engenheiros em paralelo nível por nível, verifica os checks de cada tarefa (até 3 tentativas) e roda os ciclos de revisão e correção de QA (achados CRITICAL e HIGH, até 2 rodadas de revisão) |
-| A mesma build com uma revisão em cada etapa | `/ultrawork` | Cinco fases com gates (PLAN, IMPL, VERIFY, REFINE, SHIP) e 10 revisões em 15 etapas; cada revisão roda em uma sessão de revisor nova |
+| A mesma build com revisões isoladas | `/ultrawork` | Cinco fases com gates (PLAN, IMPL, VERIFY, REFINE, SHIP) e até 10 revisões, tantas quantas a mudança precisar, sempre em uma sessão de revisor nova |
 | O time em um agendamento | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Um log em Markdown por execução em `~/.oma/schedule/runs/<id>/` |
 
 Um slash command inicia um workflow. Um pedido em linguagem natural não inicia, mas, em runtimes com prompt hook, ele ainda recebe uma dica de skill: bancos de palavras-chave multilíngues são comparados com o prompt e apontam para o seu agente as skills correspondentes ("run a security audit" traz a `oma-qa`). A dica é apenas uma sugestão, e palavras-chave dentro de blocos de código são ignoradas.

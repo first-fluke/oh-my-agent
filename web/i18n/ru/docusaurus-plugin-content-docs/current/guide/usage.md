@@ -200,38 +200,36 @@ oma stats get
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Что происходит (5 phases, 15 steps, 10 изолированных review steps):**
+**Что происходит (5 phases, до 10 изолированных ревью):**
 
-**Phase 1, PLAN (Step 1 в этой сессии, Steps 2-3 у новых ревьюеров QA):**
-- Step 1: создать план с task breakdown, API contracts и dependencies
-- Step 2: Plan Review (проверка полноты; сопоставлены ли все требования?)
-- Step 3: Over-Engineering Review (фокус MVP, без лишней сложности)
+**Phase 1, PLAN (план в этой сессии, его ревью у нового ревьюера QA):**
+- Создать план с task breakdown, API contracts и dependencies
+- Completeness Review (сопоставлены ли все требования?)
+- Simplicity Review (фокус MVP, без лишней сложности)
 - PLAN_GATE: план задокументирован, допущения перечислены, scope разрешён
 
-**Phase 2, IMPL (Step 4, Dev Agents spawned):**
+**Phase 2, IMPL (Dev Agents spawned):**
 - Backend agent реализует Stripe integration (webhooks, idempotency, error handling)
 - Frontend agent создаёт checkout flow и payment status UI
 - Записать baseline, только если нужно определённое сравнение измерений
 - IMPL_GATE: применимые non-emitting checks и tests проходят, изменены только запланированные файлы; build checks запускаются только по явному запросу
 
-**Phase 3, VERIFY (Steps 5-7, на каждый step новый ревьюер QA):**
-- Step 5: Alignment Review (соответствует ли implementation плану?)
-- Step 6: Security/Bug Review (OWASP, npm audit, Stripe security best practices)
-- Step 7: Improvement/Regression Review (нет новых regressions)
+**Phase 3, VERIFY (всегда, новый ревьюер QA):**
+- Alignment Review (соответствует ли implementation плану?)
+- Safety Review (OWASP, npm audit, Stripe security best practices)
+- Regression Review (нет новых regressions)
 - VERIFY_GATE: Zero CRITICAL, zero HIGH, применимые целевые показатели измерений проекта достигнуты
 
-**Phase 4, REFINE (Steps 8-12, ревьюеры QA для Steps 9 и 11, затем Refactor Agent):**
-- Step 8: разделить большие files (> 500 lines) и functions (> 50 lines)
-- Step 9: Integration/Reuse Review (устранить duplicate logic)
-- Step 10: Side Effect Review (проследить cascade impact через `s.lsp.find_referencing_symbols`)
-- Step 11: Full Change Review (consistency имён, alignment стиля)
-- Step 12: удалить dead code
+**Phase 4, REFINE (изменено больше 50 строк: новый ревьюер QA, затем Refactor Agent):**
+- Reuse Review (устранить duplicate logic)
+- Consistency Review (consistency имён, alignment стиля)
+- Quality Review (lint, types, coverage)
+- Refactor Agent: разделить большие files (> 500 lines) и functions (> 50 lines), проверить каждое использование изменённых символов, удалить dead code
 - REFINE_GATE: нет нерешённой измеренной регрессии, код очищен
 
-**Phase 5, SHIP (Steps 13-15, на каждый step новый ревьюер QA):**
-- Step 13: Code Quality Review (lint, types, coverage)
-- Step 14: UX Flow Verification (end-to-end payment user journey)
-- Step 15: Deployment Readiness (финальная проверка cascade impact, secrets management, migration scripts, rollback plan)
+**Phase 5, SHIP (на каждое ревью новый ревьюер QA):**
+- User Flow Review, потому что меняются экраны checkout (end-to-end payment user journey)
+- Release Review, потому что ключи Stripe являются секретами (secrets management, migration scripts, SHIP_GATE)
 - SHIP_GATE: все проверки проходят; используется уже полученное разрешение. Публикация или deploy требуют разрешения на это действие.
 
 ---
@@ -242,7 +240,7 @@ oma stats get
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Принимает цель, выбирает маршрут, выполняет его и продолжает, пока не выполнится условие завершения или не сработает лимит | Когда вы хотите передать цель, а не выбирать workflow |
 | `/work` | Persistent | Канонический командный мультиагентный workflow: загружает существующий `plan-*.json` или создаёт его через PM, параллельно диспетчеризует специалистов, проверяет задачи и запускает QA-ревью | Фичи нескольких доменов или выполнение плана из `/plan` |
-| `/ultrawork` | Persistent | 5-фазный workflow качества, 15 шагов и 10 изолированных review checkpoints | Доставка максимального качества и production-critical code |
+| `/ultrawork` | Persistent | 5-фазный workflow качества, до 10 изолированных ревью, столько, сколько требует изменение | Доставка максимального качества и production-critical code |
 | `/plan` | Non-persistent | PM task breakdown, API contracts и tracked plan artifacts в `docs/plans/work/` (последовательные `NNN-name.md`, поле Status для lifecycle) | Перед сложной multi-agent работой и feature с журналом решений |
 | `/brainstorm` | Non-persistent | Design-first ideation с 2–3 предложениями подходов | Перед выбором подхода реализации |
 | `/deepinit` | Non-persistent | Записывает в AGENTS.md то, чего не видно из кода; другие документы — по запросу | Настройка oh-my-agent в существующей кодовой базе |
@@ -389,7 +387,7 @@ oma stats get
 
 9. **Настройте `model_preset`.** Начните с `auto`, выберите фиксированный preset вроде `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` или `mixed`, либо используйте `free` с локальным gateway. Добавьте переопределения `agents:` для точечного управления. См. [Модели по агентам](./per-agent-models.md).
 
-10. **Используйте `/ultrawork`, когда явно нужен полный процесс ревью.** 5-фазный workflow выполняет 10 изолированных review steps; одна загрузка skills не запускает эти проверки.
+10. **Используйте `/ultrawork`, когда явно нужен полный процесс ревью.** 5-фазный workflow выполняет до 10 изолированных ревью, столько, сколько требует изменение; одна загрузка skills их не запускает.
 
 ---
 

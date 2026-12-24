@@ -184,7 +184,7 @@ Os contratos de API são o mecanismo de sincronização entre agentes. A regra d
 
 4. **Violações de contrato são detectadas antes do merge.** A Etapa 4 de `/work` usa o provider de inteligência de código configurado para verificar o alinhamento do contrato de API entre agentes.
 
-5. **A revisão QA verifica a aderência ao contrato.** A Revisão de Alinhamento do agente QA (Etapa 5 do ultrawork) compara explicitamente a implementação com o plano, incluindo contratos de API.
+5. **A revisão QA verifica a aderência ao contrato.** A Revisão de Alinhamento do agente QA (fase VERIFY do ultrawork) compara explicitamente a implementação com o plano, incluindo contratos de API.
 
 Sem contratos, um agente backend pode retornar `{ "user_id": 1 }` enquanto o frontend consome `{ "userId": 1 }`. A regra de contratos primeiro evita esse tipo de bug de integração.
 
@@ -275,7 +275,7 @@ Depois que todos os agentes concluírem suas tarefas individuais, a integração
 
 5. **Alinhamento do schema de banco:** Se o agente de banco criar migrações, os modelos ORM do backend devem corresponder exatamente ao schema.
 
-A Revisão de Alinhamento do agente QA (Etapa 5 do ultrawork, Etapa 6 do work) realiza essa validação entre domínios de modo sistemático.
+A Revisão de Alinhamento do agente QA (fase VERIFY do ultrawork, Etapa 6 do work) realiza essa validação entre domínios de modo sistemático.
 
 ---
 

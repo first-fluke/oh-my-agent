@@ -200,38 +200,36 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**What happens (5 phases, 15 steps, 10 isolated review steps):**
+**What happens (5 phases, up to 10 isolated reviews):**
 
-**Phase 1, PLAN (Step 1 in this session, Steps 2-3 by new QA reviewers):**
-- Step 1: Create plan with task breakdown, API contracts, dependencies
-- Step 2: Plan Review (completeness check; are all requirements mapped?)
-- Step 3: Over-Engineering Review (MVP focus, no unnecessary complexity)
+**Phase 1, PLAN (the plan in this session, its reviews by a new QA reviewer):**
+- Create plan with task breakdown, API contracts, dependencies
+- Completeness review (are all requirements mapped?)
+- Simplicity review (MVP focus, no unnecessary complexity)
 - PLAN_GATE: Plan documented, assumptions listed, scope authorized
 
-**Phase 2, IMPL (Step 4, Dev Agents spawned):**
+**Phase 2, IMPL (Dev Agents spawned):**
 - Backend agent implements Stripe integration (webhooks, idempotency, error handling)
 - Frontend agent builds checkout flow and payment status UI
 - Record a baseline only when a defined measurement comparison is needed
 - IMPL_GATE: Applicable non-emitting checks and tests pass, only planned files modified; build checks run only when explicitly requested
 
-**Phase 3, VERIFY (Steps 5-7, a new QA reviewer for each):**
-- Step 5: Alignment Review (does implementation match the plan?)
-- Step 6: Security/Bug Review (OWASP, npm audit, Stripe security best practices)
-- Step 7: Improvement/Regression Review (no regressions introduced)
+**Phase 3, VERIFY (always, a new QA reviewer):**
+- Alignment review (does implementation match the plan?)
+- Safety review (OWASP, npm audit, Stripe security best practices)
+- Regression review (no regressions introduced)
 - VERIFY_GATE: Zero CRITICAL, zero HIGH, applicable project measurement targets met
 
-**Phase 4, REFINE (Steps 8-12, QA reviewers for Steps 9 and 11, then the Refactor Agent):**
-- Step 8: Split large files (> 500 lines) and functions (> 50 lines)
-- Step 9: Integration/Reuse Review (eliminate duplicate logic)
-- Step 10: Side Effect Review (trace cascade impact with `s.lsp.find_referencing_symbols`)
-- Step 11: Full Change Review (naming consistency, style alignment)
-- Step 12: Clean up dead code
+**Phase 4, REFINE (more than 50 changed lines: a new QA reviewer, then the Refactor Agent):**
+- Reuse review (eliminate duplicate logic)
+- Consistency review (naming consistency, style alignment)
+- Quality review (lint, types, coverage)
+- Refactor Agent: split large files (> 500 lines) and functions (> 50 lines), check every use of the changed symbols, clean up dead code
 - REFINE_GATE: no unresolved measured regression, code clean
 
-**Phase 5, SHIP (Steps 13-15, a new QA reviewer for each):**
-- Step 13: Code Quality Review (lint, types, coverage)
-- Step 14: UX Flow Verification (end-to-end payment user journey)
-- Step 15: Deployment Readiness (final cascade impact check, secrets management, migration scripts, rollback plan)
+**Phase 5, SHIP (a new QA reviewer for each review):**
+- User flow review, because the checkout screens change (end-to-end payment user journey)
+- Release review, because Stripe keys are secrets (secrets management, migration scripts, SHIP_GATE)
 - SHIP_GATE: All checks pass; reuse existing authorization. Publishing or deployment requires authorization for that action.
 
 ---
@@ -242,7 +240,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Takes a goal, selects the route, runs it, and continues until the finish condition holds or a limit is reached | When you want to hand over a goal instead of choosing a workflow |
 | `/work` | Persistent | Canonical multi-agent team workflow: loads an existing `plan-*.json` or creates one via PM, dispatches parallel specialists, verifies tasks, and runs QA review | Features spanning multiple domains or running a plan from `/plan` |
-| `/ultrawork` | Persistent | 5-phase, 15-step quality workflow with 10 isolated review checkpoints | Maximum quality delivery, production-critical code |
+| `/ultrawork` | Persistent | 5-phase quality workflow with up to 10 isolated reviews, as many as the change needs | Maximum quality delivery, production-critical code |
 | `/plan` | Non-persistent | PM-driven task breakdown, API contracts, and tracked plan artifacts in `docs/plans/work/` (sequential `NNN-name.md`, Status field for lifecycle) | Before any complex multi-agent work; complex features needing tracked progress and decision logs |
 | `/brainstorm` | Non-persistent | Approach exploration with 2-3 proposals and a draft in `docs/decisions/` | Before committing to an implementation approach |
 | `/deepinit` | Non-persistent | Writes AGENTS.md with what the code does not say; other documents on request | Setting up oh-my-agent in an existing codebase |
@@ -390,7 +388,7 @@ The `-w` flag on `agent spawn` isolates an agent to a specific directory. This i
 
 9. **Configure `model_preset`.** Start with `auto`, choose a fixed preset such as `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro`, or `mixed`, or use `free` with its local gateway. Add `agents:` overrides for fine-grained control. See [Per-Agent Models](./per-agent-models.md).
 
-10. **Use `/ultrawork` when you explicitly want its full review process.** The 5-phase workflow runs 10 isolated review steps; skill loading alone does not run those checks.
+10. **Use `/ultrawork` when you explicitly want its full review process.** The 5-phase workflow runs up to 10 isolated reviews, as many as the change needs; skill loading alone does not run them.
 
 ---
 

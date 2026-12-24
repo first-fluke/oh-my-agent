@@ -12,7 +12,7 @@ oh-my-agent voegt een repository-eigen laag toe rond de agent-CLI's die je team 
 OMA past goed wanneer je een of meer van deze dingen nodig hebt:
 
 - **Meerdere agenthosts of vendors.** `model_preset: auto` gebruikt de native configuratie van de huidige runtime. Vaste en aangepaste presets kunnen rollen naar andere vendors routeren; `oma agent spawn` verzorgt dispatch die niet native is.
-- **Een herhaalbare teamworkflow.** `/oma-mode` neemt een doel aan, kiest de route en laat een onafhankelijke judge het resultaat controleren, `/work` laadt of schrijft een plan, bouwt een feature over meerdere domeinen parallel met verificatie per taak en reviewt die, en `/ultrawork` voegt in elke fase een geïsoleerde review toe.
+- **Een herhaalbare teamworkflow.** `/oma-mode` neemt een doel aan, kiest de route en laat een onafhankelijke judge het resultaat controleren, `/work` laadt of schrijft een plan, bouwt een feature over meerdere domeinen parallel met verificatie per taak en reviewt die, en `/ultrawork` voegt geïsoleerde reviews toe, zoveel als de wijziging nodig heeft.
 - **Instructies die bij de repository horen.** Skills, workflows, regels en agentdefinities staan naast de code. `oma link` projecteert de geselecteerde bestanden naar indelingen van ondersteunde vendors.
 - **Mechanische controles en blijvende resultaten.** Agentruns kunnen gestructureerde status- en resultaatreceipts schrijven, terwijl `oma verify agent <agent-type>` en `oma docs verify` expliciete controles bieden.
 

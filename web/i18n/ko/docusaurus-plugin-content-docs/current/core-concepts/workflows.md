@@ -15,7 +15,7 @@ description: OMA 워크플로우 레퍼런스입니다. 슬래시 명령, 지속
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | 자율 모드: 목표를 말하면 경로를 고르고 실행하며, 목표를 달성할 때까지 계속 진행 | 예 |
 | [`/work`](#work) | 한 번의 실행으로 끝내는 멀티 도메인 구축: 계획을 불러오거나 PM이 새로 작성, 태스크별 체크가 붙은 병렬 구현, QA 리뷰, 수정 루프 | 예 |
-| [`/ultrawork`](#ultrawork) | 10개의 격리된 리뷰 스텝을 포함한 5단계 품질 워크플로우 | 예 |
+| [`/ultrawork`](#ultrawork) | 변경에 필요한 만큼, 최대 10개의 격리된 리뷰를 하는 5단계 품질 워크플로우 | 예 |
 | [`/plan`](#plan) | 의존성과 API 컨트랙트를 포함한 PM 태스크 분해 | 아니오 |
 | [`/brainstorm`](#brainstorm) | 기획 전 디자인 우선 아이디어 탐색 | 아니오 |
 | [`/architecture`](#architecture) | 아키텍처 결정, 리뷰, ADR | 아니오 |
@@ -138,7 +138,7 @@ flowchart TD
 
 ### /ultrawork
 
-**설명:** 품질에 초점을 둔 워크플로우입니다. `/work`에 격리된 리뷰 10개를 더한 것으로, 5단계 15스텝입니다. 모든 단계에는 진행 전 통과해야 하는 게이트가 있습니다.
+**설명:** 품질에 초점을 둔 워크플로우입니다. `/work`에 격리된 리뷰를 변경에 필요한 만큼, 최대 10개까지 더한 것으로, 5단계입니다. 모든 단계에는 진행 전 통과해야 하는 게이트가 있습니다.
 
 **지속:** 예. 상태 파일: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -147,20 +147,21 @@ flowchart TD
 |----------|----------|
 | 명시적 호출 (지속) | "ultrawork", "ulw", "울트라워크" |
 
-**단계 및 스텝:**
+**단계와 리뷰:**
 
-| 단계 | 스텝 | 에이전트 | 리뷰 관점 |
-|-------|-------|-------|-------------------|
-| **PLAN** | 1-3 | PM 에이전트 (작성, Step 1) + CCR 리뷰어 (Step 2-3) | 완전성, 과잉 엔지니어링/단순성 |
-| **IMPL** | 4 | Dev 에이전트 (스폰) | 구현 |
-| **VERIFY** | 5-7 | CCR 리뷰어 | 정렬, 안전성 (OWASP), 회귀 방지 |
-| **REFINE** | 8-12 | Refactor 에이전트 (Step 8, 10, 12) + CCR 리뷰어 (Step 9, 11) | 파일 분할, 재사용성, 연쇄 영향, 일관성, 데드 코드 |
-| **SHIP** | 13-15 | CCR 리뷰어 | 코드 품질 (lint/커버리지), UX 흐름, 배포 준비 |
+| 단계 | 리뷰 | 필요한 경우 |
+|---|---|---|
+| **PLAN** | 완전성, 단순성 | 계획에 작업 태스크가 둘 이상일 때 |
+| **IMPL** | 없음. 개발 에이전트가 병렬로 작업 | – |
+| **VERIFY** | 정렬, 안전성 (OWASP), 회귀 | 항상 |
+| **REFINE** | 재사용, 일관성, 품질 (lint, 타입, 커버리지). 그다음 Refactor 에이전트가 정리 | 변경이 50줄을 넘을 때 |
+| **SHIP** | 사용자 흐름 | 사용자가 보는 화면, 라우트, 문구를 바꿀 때 |
+| **SHIP** | 릴리스 | 마이그레이션, 시크릿, 배포를 건드릴 때 |
 
-각 리뷰 스텝은 새 컨텍스트로 시작하는 별도의 리뷰어 서브에이전트로 실행됩니다([교차 컨텍스트 리뷰](../getting-started/glossary.md#cross-context-review-ccr)). PM 에이전트는 자신이 작성한 계획을 인라인으로 리뷰하지 않습니다. 리뷰어는 검사를 직접 실행하지 않습니다. 각 단계 전에 리뷰어에게 필요한 것(테스트와 감사, 나중에는 lint, 타입 검사, 커버리지)을 세션이 한 번 실행하고 그 출력을 넘겨줍니다.
+한 행의 리뷰는 새 컨텍스트로 시작하는 별도의 리뷰어 서브에이전트 하나가 맡습니다([교차 컨텍스트 리뷰](../getting-started/glossary.md#cross-context-review-ccr)). 행마다 필요한지와 그 이유는 `.agents/results/reviews-{sessionId}.json`에 적힙니다. PM 에이전트는 자신이 작성한 계획을 인라인으로 리뷰하지 않습니다. 리뷰어는 검사를 직접 실행하지 않습니다. 각 단계 전에 리뷰어에게 필요한 것(테스트와 감사, 나중에는 lint, 타입 검사, 커버리지)을 세션이 한 번 실행하고 그 출력을 넘겨줍니다.
 
 **게이트 정의:**
-- **PLAN_GATE:** 계획 문서화, 가정 나열, 대안 검토, 과잉 엔지니어링 리뷰 완료, 작업 범위 승인.
+- **PLAN_GATE:** 계획 문서화, 가정 나열, 대안 검토, 과잉 엔지니어링 없음 확인, 작업 범위 승인.
 - **IMPL_GATE:** 산출물을 생성하지 않는 해당 검사와 테스트 통과, 계획된 파일만 수정, 실제 실험의 기준선 증거 기록. 빌드 검사는 명시적으로 요청한 경우에만 실행합니다.
 - **VERIFY_GATE:** 구현이 요구사항과 일치, CRITICAL 0건, HIGH 0건, 회귀 없음, 해당하는 프로젝트 측정 목표 충족.
 - **REFINE_GATE:** 프로젝트 유지보수성 규칙 준수, 통합 기회 포착, 부작용 확인, 코드 정리, 해결되지 않은 회귀 없음.
@@ -168,23 +169,23 @@ flowchart TD
 
 **게이트 실패 동작:**
 - 관련 스텝으로 돌아가 원인을 고칩니다. 원인을 알면 지적 사항과 함께 한 번 다시 시도하고, 모르면 서로 다른 가설 두 개를 나란히 시험합니다.
-- 한도: PLAN 실패는 첫 태스크 디스패치 전에만 Step 1로 돌아갑니다(이후에는 계획을 변경할 수 없습니다). 모든 단계에서 시도는 태스크당 모두 3회(또는 `max_attempts`), 리뷰는 변경당 2라운드입니다. `session.quota_cap`은 `oma agent spawn` 실행만 셉니다. 한도에 이르면 워크플로우는 멈추고 결과를 보존하며, 아직 실패하는 검사와 함께 `partial`로 보고합니다.
+- 한도: PLAN이 실패하면 첫 태스크 디스패치 전에만 계획을 고칠 수 있습니다(이후에는 변경할 수 없습니다). 모든 단계에서 시도는 태스크당 모두 3회(또는 `max_attempts`), 리뷰는 변경당 2라운드입니다. `session.quota_cap`은 `oma agent spawn` 실행만 셉니다. 한도에 이르면 워크플로우는 멈추고 결과를 보존하며, 아직 실패하는 검사와 함께 `partial`로 보고합니다.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
+  S1["Write the plan JSON, cleanup included"] --> PR["plan review, when due: completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  PG -->|pass| S4["Implementation agents in parallel, then decide which reviews are due"]
   S4 --> IG{"IMPL_GATE"}
   IG -->|"fail: only the failed tasks"| S4
-  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
+  IG -->|pass| VR["verify review, always: alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
   VG -->|"fail: root-cause fix"| S4
-  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
+  VG -->|pass| RF["refine review, when due: reuse, consistency, quality; then the Refactor Agent"]
   RF --> RG{"REFINE_GATE"}
   RG -->|"fail: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
+  RG -->|"pass, or not due"| SR["flow and release reviews, when due"]
   SR --> SG{"SHIP_GATE"}
   SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
@@ -192,8 +193,6 @@ flowchart TD
 ```
 
 **조건부 기능 확장:** 정의된 지표 비교, 실험 결정과 증거, 예산이 정해진 가설 탐색, 재사용 가능한 원인이 뒷받침하는 교훈.
-
-**REFINE 건너뛰기 조건:** 50줄 미만의 Simple 태스크.
 
 **사용 시기:** 결과가 출시 준비 상태인지 직접 판단하기 전에 전체 리뷰 절차를 실행할 때 사용합니다. 워크플로우는 검사와 발견 사항을 기록하지만 프로덕션 준비 여부를 대신 결정하지 않습니다.
 
@@ -577,7 +576,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 | 처음부터 끝까지 맡기는 목표 | `/oma-mode` → 경로 선택 → 종료 조건이 충족될 때까지 계속 → 보고 |
 | 복잡한 멀티 도메인 프로젝트 | `/work` → PM 계획 → 승인된 범위 내 리뷰 → 에이전트 스폰 → QA 리뷰 → 이슈 수정 → 보고 |
 | 확정된 계획 실행 | `/plan` → 태스크 분해 → `/work` → 의존성 해결 → 독립 태스크 스폰 → 태스크별 검증 → 보고 |
-| 최대 품질 제공 | `/ultrawork` → PLAN (계획 + 리뷰 2회) → IMPL → VERIFY (리뷰 3회) → REFINE (리뷰 2회 + 리팩터 작업 3회) → SHIP (리뷰 3회) |
+| 최대 품질 제공 | `/ultrawork` → PLAN (계획 + 리뷰 2개) → IMPL → VERIFY (리뷰 3개) → REFINE (리뷰 3개 + 정리) → SHIP (리뷰 2개). 변경에 필요한 리뷰만 실행 |
 | 버그 조사 | `/debug` → 재현 → 근본 원인 → 최소 수정 → 회귀 테스트 → 유사 패턴 스캔 |
 | 디자인에서 구현까지 | `/brainstorm` → 설계 문서 → `/plan` → 태스크 분해 → `/work` → 병렬 구현 → `/review` → `/scm` |
 | 새 코드베이스 설정 | `/deepinit` → AGENTS.md |

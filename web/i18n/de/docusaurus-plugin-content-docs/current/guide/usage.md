@@ -200,38 +200,36 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Was passiert (5 Phasen, 15 Schritte, 10 isolierte Review-Schritte):**
+**Was passiert (5 Phasen, bis zu 10 isolierte Reviews):**
 
-**Phase 1, PLAN (Schritt 1 in dieser Sitzung, Schritte 2–3 durch neue QA-Reviewer):**
-- Schritt 1: Plan mit Aufgabenzerlegung, API-Verträgen und Abhängigkeiten erstellen
-- Schritt 2: Plan-Review (Vollständigkeitsprüfung; sind alle Anforderungen abgebildet?)
-- Schritt 3: Over-Engineering-Review (MVP-Fokus, keine unnötige Komplexität)
+**Phase 1, PLAN (der Plan in dieser Sitzung, seine Reviews durch einen neuen QA-Reviewer):**
+- Plan mit Aufgabenzerlegung, API-Verträgen und Abhängigkeiten erstellen
+- Vollständigkeits-Review (sind alle Anforderungen abgebildet?)
+- Einfachheits-Review (MVP-Fokus, keine unnötige Komplexität)
 - PLAN_GATE: Plan dokumentiert, Annahmen aufgelistet, Umfang autorisiert
 
-**Phase 2, IMPL (Schritt 4, Dev-Agenten gestartet):**
+**Phase 2, IMPL (Dev-Agenten gestartet):**
 - Backend-Agent implementiert Stripe-Integration (Webhooks, Idempotenz, Fehlerbehandlung)
 - Frontend-Agent erstellt Checkout-Flow und UI für den Zahlungsstatus
 - Eine Baseline nur aufzeichnen, wenn ein definierter Messvergleich erforderlich ist
 - IMPL_GATE: Anwendbare Prüfungen ohne Dateiausgabe und Tests bestehen, nur geplante Dateien geändert; Build-Prüfungen nur auf ausdrücklichen Wunsch
 
-**Phase 3, VERIFY (Schritte 5–7, je ein neuer QA-Reviewer):**
-- Schritt 5: Alignment-Review (entspricht die Implementierung dem Plan?)
-- Schritt 6: Sicherheits-/Bug-Review (OWASP, npm audit, Stripe-Sicherheitspraktiken)
-- Schritt 7: Verbesserungs-/Regression-Review (keine Regressionen)
+**Phase 3, VERIFY (immer, ein neuer QA-Reviewer):**
+- Alignment-Review (entspricht die Implementierung dem Plan?)
+- Sicherheits-Review (OWASP, npm audit, Stripe-Sicherheitspraktiken)
+- Regressions-Review (keine Regressionen)
 - VERIFY_GATE: null CRITICAL, null HIGH, anwendbare Messziele des Projekts erreicht
 
-**Phase 4, REFINE (Schritte 8–12, QA-Reviewer für die Schritte 9 und 11, danach der Refactor-Agent):**
-- Schritt 8: Große Dateien (> 500 Zeilen) und Funktionen (> 50 Zeilen) aufteilen
-- Schritt 9: Integrations-/Wiederverwendungs-Review (doppelte Logik entfernen)
-- Schritt 10: Seiteneffekt-Review (Kaskadenauswirkung mit `s.lsp.find_referencing_symbols` verfolgen)
-- Schritt 11: Vollständiges Änderungs-Review (Namenskonsistenz, Stilabgleich)
-- Schritt 12: Toten Code bereinigen
+**Phase 4, REFINE (mehr als 50 geänderte Zeilen: ein neuer QA-Reviewer, danach der Refactor-Agent):**
+- Wiederverwendungs-Review (doppelte Logik entfernen)
+- Konsistenz-Review (Namenskonsistenz, Stilabgleich)
+- Qualitäts-Review (Lint, Typen, Abdeckung)
+- Refactor-Agent: große Dateien (> 500 Zeilen) und Funktionen (> 50 Zeilen) aufteilen, jede Verwendung der geänderten Symbole prüfen, toten Code bereinigen
 - REFINE_GATE: keine ungelöste gemessene Regression, Code bereinigt
 
-**Phase 5, SHIP (Schritte 13–15, je ein neuer QA-Reviewer):**
-- Schritt 13: Code-Qualitäts-Review (Lint, Typen, Abdeckung)
-- Schritt 14: UX-Flow-Verifikation (End-to-End-Zahlungsablauf)
-- Schritt 15: Deployment-Bereitschaft (abschließende Kaskadenprüfung, Secrets-Management, Migrationen, Rollback-Plan)
+**Phase 5, SHIP (für jedes Review ein neuer QA-Reviewer):**
+- Review der Nutzerabläufe, weil sich die Checkout-Bildschirme ändern (End-to-End-Zahlungsablauf)
+- Release-Review, weil Stripe-Schlüssel Secrets sind (Secrets-Management, Migrationen, SHIP_GATE)
 - SHIP_GATE: Alle Prüfungen bestehen; bestehende Autorisierung nutzen. Veröffentlichung oder Deployment erfordert eine Autorisierung für diese Aktion.
 
 ---
@@ -242,7 +240,7 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Ziel entgegennehmen, Route wählen, sie ausführen und weitermachen, bis die Abschlussbedingung erfüllt oder ein Limit erreicht ist | Wenn du ein Ziel übergeben möchtest, statt einen Workflow auszuwählen |
 | `/work` | Persistent | Kanonischer Multi-Agenten-Team-Workflow: lädt ein vorhandenes `plan-*.json` oder lässt den PM eines erstellen, dispatcht Spezialisten parallel, verifiziert Aufgaben und führt ein QA-Review durch | Features über mehrere Domänen oder das Ausführen eines Plans aus `/plan` |
-| `/ultrawork` | Persistent | Qualitätsworkflow mit 5 Phasen, 15 Schritten und 10 isolierten Review-Prüfpunkten | Maximale Qualität bei produktionskritischem Code |
+| `/ultrawork` | Persistent | Qualitätsworkflow mit 5 Phasen und bis zu 10 isolierten Reviews, so vielen, wie die Änderung braucht | Maximale Qualität bei produktionskritischem Code |
 | `/plan` | Nicht-persistent | PM-gesteuerte Aufgabenzerlegung, API-Verträge und nachverfolgte Plan-Artefakte in `docs/plans/work/` (fortlaufendes `NNN-name.md`, Feld `Status`) | Vor komplexer Multi-Agenten-Arbeit oder bei benötigten Entscheidungsprotokollen |
 | `/brainstorm` | Nicht-persistent | Design-first-Ideenfindung mit 2–3 Ansätzen | Vor der Festlegung auf einen Implementierungsansatz |
 | `/deepinit` | Nicht-persistent | Schreibt in AGENTS.md, was der Code nicht sagt; weitere Dokumente auf Wunsch | Einrichtung von oh-my-agent in einer bestehenden Codebasis |
@@ -389,7 +387,7 @@ Das `-w`-Flag von `agent spawn` isoliert einen Agenten in einem bestimmten Verze
 
 9. **`model_preset` konfigurieren.** Mit `auto` beginnen, ein festes Preset wie `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` oder `mixed` wählen oder `free` mit lokalem Gateway verwenden. Für feingranulare Steuerung `agents:`-Overrides ergänzen. Siehe [Modelle pro Agent](./per-agent-models.md).
 
-10. **`/ultrawork` verwenden, wenn der vollständige Review-Prozess ausdrücklich gewünscht ist.** Der 5-Phasen-Workflow führt 10 isolierte Review-Schritte aus; das Laden eines Skills löst diese Prüfungen allein nicht aus.
+10. **`/ultrawork` verwenden, wenn der vollständige Review-Prozess ausdrücklich gewünscht ist.** Der 5-Phasen-Workflow führt bis zu 10 isolierte Reviews aus, so viele, wie die Änderung braucht; das Laden eines Skills löst sie allein nicht aus.
 
 ---
 

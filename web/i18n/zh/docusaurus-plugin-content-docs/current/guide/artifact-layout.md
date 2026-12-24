@@ -35,6 +35,7 @@ OMA 使用三个位置：`docs/` 放维护中的项目文档，`.agents/results/
 | `.agents/results/explain/` | HTML 讲解 |
 | `.agents/results/api-contracts/` | API 契约草稿 |
 | `.agents/results/plan-{sessionId}.json` | 当前任务计划 |
+| `.agents/results/reviews-{sessionId}.json` | `/ultrawork` 需要哪些审查，以及原因 |
 | `.agents/state/memories/` | 会话摘要、任务板、进度、经验教训和实验记录 |
 | 运行时 `agent-runs/` | 结构化回执、声明和验证证据 |
 | 运行时 `agent-plans/` | 冻结的执行计划 |

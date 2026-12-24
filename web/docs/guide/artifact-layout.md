@@ -35,6 +35,7 @@ Use a project document index, such as `docs/README.md`, to link to the maintaine
 | `.agents/results/explain/` | HTML explanations |
 | `.agents/results/api-contracts/` | API contract drafts |
 | `.agents/results/plan-{sessionId}.json` | Current task plan |
+| `.agents/results/reviews-{sessionId}.json` | Which reviews of `/ultrawork` are due, and why |
 | `.agents/state/memories/` | Session summaries, task boards, progress, lessons, and experiment records |
 | Runtime `agent-runs/` | Structured receipts, claims, and verification evidence |
 | Runtime `agent-plans/` | Frozen execution plans |

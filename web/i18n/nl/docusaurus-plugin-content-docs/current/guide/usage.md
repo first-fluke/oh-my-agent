@@ -200,38 +200,36 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Wat gebeurt er (5 fasen, 15 stappen, 10 geïsoleerde reviewstappen):**
+**Wat gebeurt er (5 fasen, maximaal 10 geïsoleerde reviews):**
 
-**Fase 1, PLAN (stap 1 in deze sessie, stappen 2-3 door nieuwe QA-reviewers):**
-- Stap 1: Plan maken met taakverdeling, API-contracten en afhankelijkheden
-- Stap 2: Planreview (volledigheidscontrole; zijn alle requirements gekoppeld?)
-- Stap 3: Over-engineeringreview (MVP-focus, geen onnodige complexiteit)
+**Fase 1, PLAN (het plan in deze sessie, de reviews ervan door een nieuwe QA-reviewer):**
+- Plan maken met taakverdeling, API-contracten en afhankelijkheden
+- Volledigheidsreview (zijn alle requirements gekoppeld?)
+- Eenvoudreview (MVP-focus, geen onnodige complexiteit)
 - PLAN_GATE: Plan gedocumenteerd, aannames opgesomd, scope geautoriseerd
 
-**Fase 2, IMPL (stap 4, dev-agents gespawnd):**
+**Fase 2, IMPL (dev-agents gespawnd):**
 - Backend-agent implementeert Stripe-integratie (webhooks, idempotency, foutafhandeling)
 - Frontend-agent bouwt checkoutflow en UI voor betaalstatus
 - Alleen een baseline vastleggen wanneer een gedefinieerde meetvergelijking nodig is
 - IMPL_GATE: toepasselijke checks en tests zonder emit slagen, alleen geplande bestanden gewijzigd; buildchecks alleen wanneer expliciet gevraagd
 
-**Fase 3, VERIFY (stappen 5-7, voor elke stap een nieuwe QA-reviewer):**
-- Stap 5: Alignmentreview (komt implementatie overeen met het plan?)
-- Stap 6: Security-/bugreview (OWASP, npm audit, Stripe-security best practices)
-- Stap 7: Improvement-/regressiereview (geen regressies geïntroduceerd)
+**Fase 3, VERIFY (altijd, een nieuwe QA-reviewer):**
+- Alignmentreview (komt implementatie overeen met het plan?)
+- Veiligheidsreview (OWASP, npm audit, Stripe-security best practices)
+- Regressiereview (geen regressies geïntroduceerd)
 - VERIFY_GATE: nul CRITICAL, nul HIGH, toepasselijke meetdoelen van het project gehaald
 
-**Fase 4, REFINE (stappen 8-12, QA-reviewers voor de stappen 9 en 11, daarna de refactor-agent):**
-- Stap 8: Grote bestanden (> 500 regels) en functies (> 50 regels) splitsen
-- Stap 9: Integration-/reuse-review (dubbele logica verwijderen)
-- Stap 10: Side-effectreview (cascade-impact volgen met `s.lsp.find_referencing_symbols`)
-- Stap 11: Volledige changereview (naamgevingsconsistentie, stijlafstemming)
-- Stap 12: Dode code opruimen
+**Fase 4, REFINE (meer dan 50 gewijzigde regels: een nieuwe QA-reviewer, daarna de refactor-agent):**
+- Hergebruikreview (dubbele logica verwijderen)
+- Consistentiereview (naamgevingsconsistentie, stijlafstemming)
+- Kwaliteitsreview (lint, types, coverage)
+- Refactor-agent: grote bestanden (> 500 regels) en functies (> 50 regels) splitsen, elk gebruik van de gewijzigde symbolen controleren, dode code opruimen
 - REFINE_GATE: geen onopgeloste gemeten regressie, code schoon
 
-**Fase 5, SHIP (stappen 13-15, voor elke stap een nieuwe QA-reviewer):**
-- Stap 13: Codekwaliteitsreview (lint, types, coverage)
-- Stap 14: UX-flowverificatie (end-to-end betaalreis)
-- Stap 15: Deploymentgereedheid (laatste cascade-impactcheck, secretsmanagement, migratiescripts, rollbackplan)
+**Fase 5, SHIP (voor elke review een nieuwe QA-reviewer):**
+- Review van de gebruikersflows, omdat de checkoutschermen veranderen (end-to-end betaalreis)
+- Releasereview, omdat Stripe-sleutels secrets zijn (secretsmanagement, migratiescripts, SHIP_GATE)
 - SHIP_GATE: alle checks slagen; bestaande autorisatie hergebruiken. Publiceren of deployen vereist autorisatie voor die actie.
 
 ---
@@ -242,7 +240,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 |---------|------|-------------|---------|
 | `/oma-mode` | Persistent | Neemt een doel aan, kiest de route, voert die uit en gaat door tot aan de eindvoorwaarde is voldaan of een limiet is bereikt | Wanneer je een doel wilt overdragen in plaats van een workflow te kiezen |
 | `/work` | Persistent | Canonieke multi-agent-teamworkflow: laadt een bestaand `plan-*.json` of laat de PM er een maken, dispatcht specialisten parallel, verifieert taken en voert een QA-review uit | Features over meerdere domeinen of het uitvoeren van een plan uit `/plan` |
-| `/ultrawork` | Persistent | Kwaliteitsworkflow met 5 fasen, 15 stappen en 10 geïsoleerde reviewcheckpoints | Maximale kwaliteit, productie-kritieke code |
+| `/ultrawork` | Persistent | Kwaliteitsworkflow met 5 fasen en maximaal 10 geïsoleerde reviews, zoveel als de wijziging nodig heeft | Maximale kwaliteit, productie-kritieke code |
 | `/plan` | Niet-persistent | PM-gestuurde taakdecompositie, API-contracten en bijgehouden planartefacten in `docs/plans/work/` (sequentiële `NNN-name.md`, veld Status voor levenscyclus) | Vóór complex multi-agentwerk; complexe features met bijgehouden voortgang en beslislogs |
 | `/brainstorm` | Niet-persistent | Verkenning van aanpakken met 2-3 voorstellen en een concept in `docs/decisions/` | Vóór je een implementatieaanpak vastlegt |
 | `/deepinit` | Niet-persistent | Schrijft in AGENTS.md wat de code niet zegt; andere documenten op verzoek | oh-my-agent in een bestaande codebase instellen |
@@ -389,7 +387,7 @@ De vlag `-w` bij `agent spawn` isoleert een agent in een specifieke directory. D
 
 9. **Configureer `model_preset`.** Begin met `auto`, kies een vaste preset zoals `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` of `mixed`, of gebruik `free` met de lokale gateway. Voeg `agents:`-overrides toe voor fijnmazige controle. Zie [Modellen per agent](./per-agent-models.md).
 
-10. **Gebruik `/ultrawork` wanneer je expliciet het volledige reviewproces wilt.** De workflow met 5 fasen draait 10 geïsoleerde reviewstappen; alleen skills laden voert die checks niet uit.
+10. **Gebruik `/ultrawork` wanneer je expliciet het volledige reviewproces wilt.** De workflow met 5 fasen draait maximaal 10 geïsoleerde reviews, zoveel als de wijziging nodig heeft; alleen skills laden voert die niet uit.
 
 ---
 

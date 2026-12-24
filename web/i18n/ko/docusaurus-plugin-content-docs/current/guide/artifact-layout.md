@@ -35,6 +35,7 @@ OMA는 세 위치를 사용합니다. 유지하는 프로젝트 문서는 `docs/
 | `.agents/results/explain/` | HTML 설명 |
 | `.agents/results/api-contracts/` | API 계약 초안 |
 | `.agents/results/plan-{sessionId}.json` | 현재 태스크 계획 |
+| `.agents/results/reviews-{sessionId}.json` | `/ultrawork`의 어떤 리뷰가 필요한지와 그 이유 |
 | `.agents/state/memories/` | 세션 요약, 태스크 보드, 진행 상황, 교훈, 실험 기록 |
 | 런타임 `agent-runs/` | 구조화된 실행 기록, 클레임, 검증 증거 |
 | 런타임 `agent-plans/` | 고정된 실행 계획 |

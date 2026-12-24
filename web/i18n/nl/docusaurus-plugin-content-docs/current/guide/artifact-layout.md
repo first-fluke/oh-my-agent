@@ -35,6 +35,7 @@ Gebruik een documentindex van het project, zoals `docs/README.md`, om naar de on
 | `.agents/results/explain/` | HTML-uitleg |
 | `.agents/results/api-contracts/` | Concepten van API-contracten |
 | `.agents/results/plan-{sessionId}.json` | Huidig taakplan |
+| `.agents/results/reviews-{sessionId}.json` | Welke reviews van `/ultrawork` nodig zijn, en waarom |
 | `.agents/state/memories/` | Sessiesamenvattingen, taakborden, voortgang, lessen en experimentrecords |
 | Runtime `agent-runs/` | Gestructureerde receipts, claims en verificatie-evidence |
 | Runtime `agent-plans/` | Bevroren uitvoeringsplannen |

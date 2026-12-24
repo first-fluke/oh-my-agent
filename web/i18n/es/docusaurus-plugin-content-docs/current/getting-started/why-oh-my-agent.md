@@ -12,7 +12,7 @@ oh-my-agent añade una capa propiedad del repositorio alrededor de las CLIs de a
 OMA encaja cuando necesitas una o varias de estas capacidades:
 
 - **Varios hosts o proveedores de agentes.** `model_preset: auto` usa la configuración nativa del runtime actual. Los presets fijos y personalizados pueden dirigir roles a otros proveedores; `oma agent spawn` gestiona el despacho no nativo.
-- **Un flujo de trabajo de equipo repetible.** `/oma-mode` recibe un objetivo, elige la ruta y hace que un juez independiente compruebe el resultado, `/work` carga o escribe un plan, construye en paralelo una funcionalidad multidominio con verificación por tarea y la revisa, y `/ultrawork` añade una revisión aislada en cada etapa.
+- **Un flujo de trabajo de equipo repetible.** `/oma-mode` recibe un objetivo, elige la ruta y hace que un juez independiente compruebe el resultado, `/work` carga o escribe un plan, construye en paralelo una funcionalidad multidominio con verificación por tarea y la revisa, y `/ultrawork` añade revisiones aisladas, tantas como el cambio necesite.
 - **Instrucciones propiedad del repositorio.** Las habilidades, flujos de trabajo, reglas y definiciones de agentes viven junto al código. `oma link` proyecta los archivos seleccionados a los formatos compatibles de cada proveedor.
 - **Comprobaciones mecánicas y resultados duraderos.** Las ejecuciones de agentes pueden escribir estados y registros de resultados estructurados, mientras `oma verify agent <agent-type>` y `oma docs verify` ofrecen comprobaciones explícitas.
 

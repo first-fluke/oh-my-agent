@@ -203,7 +203,7 @@ Kỹ sư infra (`tf-infra-engineer`) được dặn phải hỏi trước khi ch
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu một bản thiết kế mà `/plan` đọc, và `/plan` viết một kế hoạch trong đó mỗi task có một agent, các phụ thuộc, tiêu chí chấp nhận và một lệnh kiểm tra. `/work` tải một `plan-*.json` có sẵn (hoặc tạo qua PM nếu chưa có), cho các kỹ sư chạy song song theo từng tầng, xác minh các task và chạy vòng review/sửa lỗi của QA. `/ultrawork` thêm năm giai đoạn có cổng kiểm soát với review cô lập ở mọi giai đoạn. Hãy bỏ qua bất kỳ giai đoạn nào bạn không cần; mỗi giai đoạn cũng hoạt động độc lập.
+Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu một bản thiết kế mà `/plan` đọc, và `/plan` viết một kế hoạch trong đó mỗi task có một agent, các phụ thuộc, tiêu chí chấp nhận và một lệnh kiểm tra. `/work` tải một `plan-*.json` có sẵn (hoặc tạo qua PM nếu chưa có), cho các kỹ sư chạy song song theo từng tầng, xác minh các task và chạy vòng review/sửa lỗi của QA. `/ultrawork` thêm năm giai đoạn có cổng kiểm soát với review cô lập, chỉ những lượt mà thay đổi cần. Hãy bỏ qua bất kỳ giai đoạn nào bạn không cần; mỗi giai đoạn cũng hoạt động độc lập.
 
 **Workflow nào nên điều hành đội ngũ?**
 
@@ -212,7 +212,7 @@ Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu m�
 | Nêu mục tiêu và để oma tự lo | `/oma-mode` | Chọn route, chạy mà không hỏi nên dùng cái nào, và tiếp tục cho đến khi một trọng tài có ngữ cảnh mới đánh pass mọi tiêu chí hoàn thành; dừng kèm báo cáo dở dang khi tiêu chí bị chặn hoặc sau 5 iteration |
 | Chỉ cần một kế hoạch | `/plan` | Một file kế hoạch cho công việc nhiều mảng, hoặc một khuyến nghị trực tiếp cho việc nhỏ |
 | Một tính năng trải trên nhiều mảng, hoặc chạy một file `/plan` có sẵn | `/work` | Tải một `plan-*.json` có sẵn hoặc tạo qua PM, cho các kỹ sư chạy song song theo từng tầng, xác minh check của từng task (tối đa 3 lần thử) và chạy vòng review/sửa lỗi của QA (phát hiện CRITICAL và HIGH, tối đa 2 vòng review) |
-| Cũng lần build đó nhưng có review ở mọi giai đoạn | `/ultrawork` | Năm phase có gate (PLAN, IMPL, VERIFY, REFINE, SHIP) với 10 lượt review trong 15 bước; mỗi lượt review chạy trong một phiên reviewer mới |
+| Cũng lần build đó nhưng có thêm review cô lập | `/ultrawork` | Năm phase có gate (PLAN, IMPL, VERIFY, REFINE, SHIP) với tối đa 10 lượt review, chỉ những lượt mà thay đổi cần, luôn trong một phiên reviewer mới |
 | Đội ngũ chạy theo lịch | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Một log Markdown cho mỗi lần chạy, trong `~/.oma/schedule/runs/<id>/` |
 
 Slash command khởi động một workflow. Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa đa ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.

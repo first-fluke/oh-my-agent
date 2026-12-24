@@ -15,7 +15,7 @@ Some workflows are [persistent](../getting-started/glossary.md#persistent-workfl
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Autonomous mode: state a goal and it picks the route, runs it, and continues until the goal is met | Yes |
 | [`/work`](#work) | A multi-domain build in one run: loads a plan or has the PM write one, parallel implementation with per-task checks, QA review, fix loop | Yes |
-| [`/ultrawork`](#ultrawork) | The 5-phase quality workflow with 10 isolated review steps | Yes |
+| [`/ultrawork`](#ultrawork) | The 5-phase quality workflow with up to 10 isolated reviews, as many as the change needs | Yes |
 | [`/plan`](#plan) | PM task breakdown with dependencies and API contracts | No |
 | [`/brainstorm`](#brainstorm) | Design-first ideation before planning | No |
 | [`/architecture`](#architecture) | Architecture decisions, reviews, and ADRs | No |
@@ -138,7 +138,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Description:** The quality-focused workflow: `/work` plus ten isolated reviews. It has 5 phases with 15 steps. Every phase has a gate that must pass before the next one starts.
+**Description:** The quality-focused workflow: `/work` plus up to ten isolated reviews, as many as the change needs. It has 5 phases. Every phase has a gate that must pass before the next one starts.
 
 **Persistent:** Yes. State file: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -147,20 +147,21 @@ flowchart TD
 |----------|----------|
 | Explicit (persistent) | "ultrawork", "ulw", "울트라워크" |
 
-**Phases and steps:**
+**Phases and reviews:**
 
-| Phase | Steps | Agent | Review Perspective |
-|-------|-------|-------|-------------------|
-| **PLAN** | 1-3 | PM Agent (author, Step 1) + CCR reviewers (Steps 2-3) | Completeness, Over-engineering/Simplicity |
-| **IMPL** | 4 | Dev Agents (spawned) | Implementation |
-| **VERIFY** | 5-7 | CCR reviewers | Alignment, Safety (OWASP), Regression Prevention |
-| **REFINE** | 8-12 | Refactor Agent (Steps 8, 10, 12) + CCR reviewers (Steps 9, 11) | File splitting, Reusability, Cascade Impact, Consistency, Dead Code |
-| **SHIP** | 13-15 | CCR reviewers | Code Quality (lint/coverage), UX Flow, Deployment Readiness |
+| Phase | Reviews | Due when |
+|---|---|---|
+| **PLAN** | Completeness, simplicity | The plan has more than one task for the work |
+| **IMPL** | None; the implementation agents work in parallel | – |
+| **VERIFY** | Alignment, safety (OWASP), regression | Always |
+| **REFINE** | Reuse, consistency, quality (lint, types, coverage); then the Refactor Agent cleans up | More than 50 lines changed |
+| **SHIP** | User flow | The change touches screens, routes, or texts that a user sees |
+| **SHIP** | Release | The change touches migrations, secrets, or the deployment |
 
-Each review step runs as its own fresh-context reviewer subagent ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). The PM Agent does not review its own plan inline. The reviewers run no checks themselves. Before each phase, the session runs once what they need (tests and audit, later lint, type check, and coverage) and hands them the output.
+One reviewer subagent of its own, with fresh context, does the reviews of one row ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` says for each row whether it is due, and why. The PM Agent does not review its own plan inline. The reviewers run no checks themselves. Before each phase, the session runs once what they need (tests and audit, later lint, type check, and coverage) and hands them the output.
 
 **Gate definitions:**
-- **PLAN_GATE:** Plan documented, assumptions listed, alternatives considered, over-engineering review done, scope authorized.
+- **PLAN_GATE:** Plan documented, assumptions listed, alternatives considered, over-engineering ruled out, scope authorized.
 - **IMPL_GATE:** Applicable non-emitting checks and tests pass, only planned files modified, baseline evidence recorded for actual experiments. Build checks run only when explicitly requested.
 - **VERIFY_GATE:** Implementation matches requirements, zero CRITICAL, zero HIGH, no regressions, applicable project measurement targets met.
 - **REFINE_GATE:** Project maintainability rules followed, integration opportunities captured, side effects verified, code cleaned, no unresolved regression.
@@ -168,23 +169,23 @@ Each review step runs as its own fresh-context reviewer subagent ([Cross-Context
 
 **Gate failure behavior:**
 - Return to the relevant step and fix the cause: one retry with the findings when the cause is known, or two different hypotheses side by side when it is not.
-- Limits: a PLAN failure returns to Step 1 only before the first task dispatch (the plan is immutable afterward). In every phase, a task gets 3 attempts in total (or `max_attempts`), and a change gets 2 review rounds. `session.quota_cap` counts `oma agent spawn` runs only. At a limit the workflow stops, keeps the results, and reports `partial` with the checks that still fail.
+- Limits: after a PLAN failure, the plan can change only before the first task dispatch (it is immutable afterward). In every phase, a task gets 3 attempts in total (or `max_attempts`), and a change gets 2 review rounds. `session.quota_cap` counts `oma agent spawn` runs only. At a limit the workflow stops, keeps the results, and reports `partial` with the checks that still fail.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
+  S1["Write the plan JSON, cleanup included"] --> PR["plan review, when due: completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  PG -->|pass| S4["Implementation agents in parallel, then decide which reviews are due"]
   S4 --> IG{"IMPL_GATE"}
   IG -->|"fail: only the failed tasks"| S4
-  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
+  IG -->|pass| VR["verify review, always: alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
   VG -->|"fail: root-cause fix"| S4
-  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
+  VG -->|pass| RF["refine review, when due: reuse, consistency, quality; then the Refactor Agent"]
   RF --> RG{"REFINE_GATE"}
   RG -->|"fail: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
+  RG -->|"pass, or not due"| SR["flow and release reviews, when due"]
   SR --> SG{"SHIP_GATE"}
   SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
@@ -192,8 +193,6 @@ flowchart TD
 ```
 
 **Conditional enhancements:** Defined metric comparisons, experiment decisions and evidence, budgeted hypothesis exploration, and lessons supported by reusable causes.
-
-**REFINE skip condition:** Simple tasks under 50 lines.
 
 **When to use:** A full review process before you decide whether the result is ready for release. The workflow records checks and findings; it does not make a production-readiness decision for you.
 
@@ -581,7 +580,7 @@ The workflow can also end naturally when all steps are completed and the final g
 | A goal handed over end to end | `/oma-mode` → select route → continue until the finish condition holds → report |
 | Complex multi-domain project | `/work` → PM plans → review within authorized scope → agents spawn → QA reviews → fix issues → report |
 | Running a settled plan | `/plan` → task breakdown → `/work` → resolve dependencies → spawn independent tasks → verify each task → report |
-| Maximum quality delivery | `/ultrawork` → PLAN (plan + 2 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactor actions) → SHIP (3 reviews) |
+| Maximum quality delivery | `/ultrawork` → PLAN (plan + 2 reviews) → IMPL → VERIFY (3 reviews) → REFINE (3 reviews + cleanup) → SHIP (2 reviews); only the reviews that the change needs run |
 | Bug investigation | `/debug` → reproduce → root cause → minimal fix → regression test → similar pattern scan |
 | Design-to-implementation pipeline | `/brainstorm` → design document → `/plan` → task breakdown → `/work` → parallel implementation → `/review` → `/scm` |
 | New codebase setup | `/deepinit` → AGENTS.md |

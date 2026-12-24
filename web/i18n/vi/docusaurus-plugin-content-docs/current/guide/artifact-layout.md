@@ -35,6 +35,7 @@ Dùng một mục lục tài liệu của project, chẳng hạn `docs/README.md
 | `.agents/results/explain/` | Tài liệu giải thích HTML |
 | `.agents/results/api-contracts/` | Bản nháp API contract |
 | `.agents/results/plan-{sessionId}.json` | Kế hoạch task hiện tại |
+| `.agents/results/reviews-{sessionId}.json` | Những review nào của `/ultrawork` cần chạy và vì sao |
 | `.agents/state/memories/` | Tóm tắt session, bảng task, tiến độ, bài học và bản ghi thí nghiệm |
 | Runtime `agent-runs/` | Receipt có cấu trúc, claim và bằng chứng xác minh |
 | Runtime `agent-plans/` | Kế hoạch thực thi đã đóng băng |

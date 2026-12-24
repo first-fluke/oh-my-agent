@@ -208,7 +208,7 @@ The infra engineer (`tf-infra-engineer`) is told to ask before any destructive o
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/work` loads an existing `plan-*.json` (or creates one via PM if none exists), spawns engineers tier by tier in parallel, verifies tasks, and runs QA review/fix loops. `/ultrawork` adds five gated phases with isolated reviews at every stage. Skip any stage you don't need; every stage also works on its own.
+Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/work` loads an existing `plan-*.json` (or creates one via PM if none exists), spawns engineers tier by tier in parallel, verifies tasks, and runs QA review/fix loops. `/ultrawork` adds five gated phases with isolated reviews, as many as the change needs. Skip any stage you don't need; every stage also works on its own.
 
 **Which workflow should run the team?**
 
@@ -217,7 +217,7 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 | To state a goal and let oma drive | `/oma-mode` | Picks the route, runs it without asking which to use, and continues until a fresh-context judge passes every completion criterion; stops with a partial report when criteria are blocked or after 5 iterations |
 | Just a plan | `/plan` | A plan file for multi-area work, or a direct recommendation for small work |
 | A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 2 review rounds) |
-| The same build with a review at every stage | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with 10 reviews across 15 steps; every review runs in a fresh reviewer session |
+| The same build with isolated reviews | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with up to 10 reviews, as many as the change needs, always in a fresh reviewer session |
 | The team on a timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | One Markdown log per run in `~/.oma/schedule/runs/<id>/` |
 
 A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: multilingual keyword banks match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.

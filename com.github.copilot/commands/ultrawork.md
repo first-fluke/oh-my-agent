@@ -1,6 +1,6 @@
 ---
-description: Ultrawork - high-quality 5-phase development workflow with 10
-  review steps out of 15
+description: Ultrawork - high-quality 5-phase development workflow with up to
+  ten reviews, as many as the change needs
 ---
 
 <!-- oma:generated -->

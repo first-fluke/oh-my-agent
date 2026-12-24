@@ -15,7 +15,7 @@ Một số workflow là [liên tục](../getting-started/glossary.md#persistent-
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Chế độ tự chủ: nêu mục tiêu, nó chọn route, chạy và tiếp tục đến khi đạt mục tiêu | Có |
 | [`/work`](#work) | Một lần build đa lĩnh vực trong một lần chạy: tải plan hoặc để PM viết plan, triển khai song song với kiểm tra theo từng task, QA review, vòng sửa lỗi | Có |
-| [`/ultrawork`](#ultrawork) | Workflow chất lượng 5 phase với 10 bước review cô lập | Có |
+| [`/ultrawork`](#ultrawork) | Workflow chất lượng 5 phase với tối đa 10 lượt review cô lập, chỉ những lượt mà thay đổi cần | Có |
 | [`/plan`](#plan) | Phân rã task do PM thực hiện, kèm dependency và API contract | Không |
 | [`/brainstorm`](#brainstorm) | Ideation ưu tiên thiết kế trước khi lập plan | Không |
 | [`/architecture`](#architecture) | Quyết định kiến trúc, review kiến trúc và ADR | Không |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Mô tả:** Workflow tập trung vào chất lượng: `/work` cộng thêm mười lượt review cô lập. Có 5 phase với 15 bước. Mỗi phase có gate phải đạt trước khi tiếp tục.
+**Mô tả:** Workflow tập trung vào chất lượng: `/work` cộng thêm tối đa mười lượt review cô lập, chỉ những lượt mà thay đổi cần. Có 5 phase. Mỗi phase có gate phải đạt trước khi tiếp tục.
 
 **Liên tục:** Có. File trạng thái: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -146,20 +146,21 @@ flowchart TD
 |----------|----------|
 | Tường minh (liên tục) | "ultrawork", "ulw", "울트라워크" |
 
-**Phase và bước:**
+**Phase và review:**
 
-| Phase | Bước | Agent | Góc nhìn review |
-|-------|------|-------|-----------------|
-| **PLAN** | 1-3 | PM Agent (tác giả, Bước 1) + reviewer CCR (Bước 2-3) | Tính đầy đủ, chống over-engineering/đơn giản |
-| **IMPL** | 4 | Dev Agent (spawn) | Triển khai |
-| **VERIFY** | 5-7 | Reviewer CCR | Đồng bộ, an toàn (OWASP), ngăn hồi quy |
-| **REFINE** | 8-12 | Refactor Agent (Bước 8, 10, 12) + reviewer CCR (Bước 9, 11) | Tách file, tái sử dụng, tác động lan truyền, nhất quán, dead code |
-| **SHIP** | 13-15 | Reviewer CCR | Chất lượng mã (lint/coverage), UX flow, sẵn sàng triển khai |
+| Phase | Review | Cần khi |
+|---|---|---|
+| **PLAN** | Tính đầy đủ, tính đơn giản | Plan có nhiều hơn một task cho công việc |
+| **IMPL** | Không có; các Dev Agent làm việc song song | – |
+| **VERIFY** | Đồng bộ, an toàn (OWASP), hồi quy | Luôn luôn |
+| **REFINE** | Tái sử dụng, nhất quán, chất lượng (lint, type, coverage); sau đó Refactor Agent dọn code | Hơn 50 dòng thay đổi |
+| **SHIP** | Luồng người dùng | Thay đổi chạm đến màn hình, route hoặc văn bản mà người dùng thấy |
+| **SHIP** | Phát hành | Thay đổi chạm đến migration, secret hoặc việc triển khai |
 
-Mỗi bước review chạy dưới dạng một subagent reviewer riêng với context mới ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). PM Agent không tự review plan của mình inline. Reviewer không tự chạy kiểm tra. Trước mỗi phase, session chạy một lần những gì reviewer cần (test và audit, sau đó là lint, type check và coverage) rồi đưa output cho họ.
+Một subagent reviewer riêng với context mới làm các review của một hàng ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). `.agents/results/reviews-{sessionId}.json` ghi cho từng hàng là có cần hay không và vì sao. PM Agent không tự review plan của mình inline. Reviewer không tự chạy kiểm tra. Trước mỗi phase, session chạy một lần những gì reviewer cần (test và audit, sau đó là lint, type check và coverage) rồi đưa output cho họ.
 
 **Định nghĩa gate:**
-- **PLAN_GATE:** Plan được ghi lại, giả định được liệt kê, phương án thay thế được cân nhắc, review chống over-engineering hoàn tất và phạm vi được cấp quyền.
+- **PLAN_GATE:** Plan được ghi lại, giả định được liệt kê, phương án thay thế được cân nhắc, đã loại trừ over-engineering và phạm vi được cấp quyền.
 - **IMPL_GATE:** Check và test không tạo output áp dụng đều pass, chỉ sửa file đã plan, đã ghi bằng chứng baseline cho các thí nghiệm thực sự. Chỉ chạy check build khi được yêu cầu rõ.
 - **VERIFY_GATE:** Triển khai khớp yêu cầu, không có CRITICAL, không có HIGH, không hồi quy, đạt các mục tiêu đo lường áp dụng của project.
 - **REFINE_GATE:** Tuân thủ các quy tắc bảo trì của project, cơ hội tích hợp đã được ghi nhận, side effect đã xác minh, code đã dọn và không còn hồi quy chưa giải quyết.
@@ -167,23 +168,23 @@ Mỗi bước review chạy dưới dạng một subagent reviewer riêng với 
 
 **Ứng xử khi gate thất bại:**
 - Quay lại bước liên quan và sửa nguyên nhân: thử lại một lần kèm các phát hiện khi đã biết nguyên nhân, hoặc thử song song hai giả thuyết khác nhau khi chưa biết.
-- Giới hạn: PLAN thất bại chỉ quay lại Bước 1 trước lần dispatch task đầu tiên (sau đó plan là bất biến). Ở mọi phase, mỗi task có tổng cộng 3 lần thử (hoặc `max_attempts`), mỗi thay đổi có 2 vòng review. `session.quota_cap` chỉ tính các lần chạy `oma agent spawn`. Khi chạm giới hạn, workflow dừng, giữ lại kết quả và báo `partial` cùng các kiểm tra vẫn thất bại.
+- Giới hạn: khi PLAN thất bại, chỉ có thể sửa plan trước lần dispatch task đầu tiên (sau đó plan là bất biến). Ở mọi phase, mỗi task có tổng cộng 3 lần thử (hoặc `max_attempts`), mỗi thay đổi có 2 vòng review. `session.quota_cap` chỉ tính các lần chạy `oma agent spawn`. Khi chạm giới hạn, workflow dừng, giữ lại kết quả và báo `partial` cùng các kiểm tra vẫn thất bại.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
+  S1["Write the plan JSON, cleanup included"] --> PR["plan review, when due: completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  PG -->|pass| S4["Implementation agents in parallel, then decide which reviews are due"]
   S4 --> IG{"IMPL_GATE"}
   IG -->|"fail: only the failed tasks"| S4
-  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
+  IG -->|pass| VR["verify review, always: alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
   VG -->|"fail: root-cause fix"| S4
-  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
+  VG -->|pass| RF["refine review, when due: reuse, consistency, quality; then the Refactor Agent"]
   RF --> RG{"REFINE_GATE"}
   RG -->|"fail: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
+  RG -->|"pass, or not due"| SR["flow and release reviews, when due"]
   SR --> SG{"SHIP_GATE"}
   SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
@@ -191,8 +192,6 @@ flowchart TD
 ```
 
 **Tăng cường có điều kiện:** So sánh theo chỉ số đã xác định, quyết định và bằng chứng của thí nghiệm, khám phá giả thuyết có ngân sách, và bài học dựa trên nguyên nhân có thể tái sử dụng.
-
-**Điều kiện bỏ qua REFINE:** Task đơn giản dưới 50 dòng.
 
 **Khi sử dụng:** Quy trình review đầy đủ trước khi quyết định kết quả đã sẵn sàng phát hành chưa. Workflow ghi lại check và finding; không tự quyết định mức sẵn sàng production thay bạn.
 
@@ -568,7 +567,7 @@ Workflow cũng có thể kết thúc tự nhiên khi mọi bước hoàn tất v
 | Một mục tiêu được giao trọn từ đầu đến cuối | `/oma-mode` → chọn route → tiếp tục đến khi điều kiện hoàn thành được thỏa → báo cáo |
 | Dự án đa lĩnh vực phức tạp | `/work` → PM lập plan → review trong phạm vi được cấp quyền → spawn agent → QA review → sửa vấn đề → báo cáo |
 | Chạy một plan đã chốt | `/plan` → phân rã task → `/work` → giải quyết dependency → spawn task độc lập → xác minh từng task → báo cáo |
-| Phân phối chất lượng tối đa | `/ultrawork` → PLAN (plan + 2 review) → IMPL → VERIFY (3 review) → REFINE (2 review + 3 thao tác refactor) → SHIP (3 review) |
+| Phân phối chất lượng tối đa | `/ultrawork` → PLAN (plan + 2 review) → IMPL → VERIFY (3 review) → REFINE (3 review + dọn dẹp) → SHIP (2 review); chỉ chạy những review mà thay đổi cần |
 | Điều tra lỗi | `/debug` → tái hiện → nguyên nhân gốc → sửa tối thiểu → regression test → quét pattern tương tự |
 | Pipeline từ thiết kế đến triển khai | `/brainstorm` → tài liệu design → `/plan` → phân rã task → `/work` → triển khai song song → `/review` → `/scm` |
 | Khởi tạo codebase mới | `/deepinit` → AGENTS.md |

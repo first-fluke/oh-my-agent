@@ -74,7 +74,7 @@ O log de eventos é o registro append-only de uma sessão do OMA, armazenado com
 
 ### Revisão entre contextos (CCR) {#cross-context-review-ccr}
 
-A revisão entre contextos (cross-context review) é a regra segundo a qual cada etapa de revisão do `/ultrawork` é executada em um subagente revisor novo e com contexto isolado. O revisor recebe apenas os artefatos em revisão, referenciados por caminho (diff, arquivos alterados, plano, saída de testes), além do guia dessa revisão específica; ele nunca vê o histórico da sessão principal nem o raciocínio de quem implementou. Cada revisor escreve um veredito estruturado que o coordenador da fase coleta. Consulte [/ultrawork](../core-concepts/workflows.md#ultrawork).
+A revisão entre contextos (cross-context review) é a regra segundo a qual as revisões do `/ultrawork` são executadas em subagentes revisores novos e com contexto isolado, um para cada grupo de revisões. O revisor recebe apenas os artefatos em revisão, referenciados por caminho (diff, arquivos alterados, plano, saída de testes), além do guia do seu grupo; ele nunca vê o histórico da sessão principal nem o raciocínio de quem implementou. Cada revisor escreve um veredito estruturado que o coordenador da fase coleta. Consulte [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

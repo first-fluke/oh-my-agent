@@ -184,7 +184,7 @@ API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-fi
 
 4. **Vi phạm contract được phát hiện trước khi merge.** Bước 4 của `/work` dùng provider code-intelligence đã cấu hình để xác minh các agent khớp API contract với nhau.
 
-5. **QA review kiểm tra tuân thủ contract.** Alignment Review của agent QA (Bước 5 trong ultrawork) đối chiếu trực tiếp triển khai với kế hoạch, bao gồm API contract.
+5. **QA review kiểm tra tuân thủ contract.** Alignment Review của agent QA (phase VERIFY trong ultrawork) đối chiếu trực tiếp triển khai với kế hoạch, bao gồm API contract.
 
 Không có contract, agent backend có thể trả `{ "user_id": 1 }` còn frontend dùng `{ "userId": 1 }`. Contract-first loại bỏ lớp lỗi tích hợp này.
 
@@ -275,7 +275,7 @@ Sau khi mọi agent hoàn tất task riêng, phải xác minh tích hợp:
 
 5. **Khớp schema database:** migration của database phải khớp chính xác ORM model backend.
 
-Alignment Review của agent QA (Bước 5 trong ultrawork, Bước 6 trong work) thực hiện xác minh xuyên lĩnh vực này một cách có hệ thống.
+Alignment Review của agent QA (phase VERIFY trong ultrawork, Bước 6 trong work) thực hiện xác minh xuyên lĩnh vực này một cách có hệ thống.
 
 ---
 
