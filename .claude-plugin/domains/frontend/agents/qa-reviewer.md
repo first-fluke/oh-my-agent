@@ -1,6 +1,6 @@
 ---
 name: qa-reviewer
-description: OWASP security, performance, accessibility, code quality review agent
+description: Correctness, OWASP security, performance, accessibility, code quality review agent
 skills:
   - oma-qa
 ---
