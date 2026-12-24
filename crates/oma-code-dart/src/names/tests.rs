@@ -212,7 +212,7 @@ fn parts_belong_to_their_library() {
         ),
         (
             "lib/src/lonely.dart",
-            "part of '../main.dart';\nint /*own*/_own = 0;\nfinal i = /*=secret*/_secret + /*=own*/_own;",
+            "part of '../main.dart';\nint /*own*/_own = 0;\nfinal i = /*=*/_secret + /*=own*/_own;",
         ),
         ("lib/x.dart", "class /*x*/X {}"),
         ("lib/y.dart", "class /*y*/Y {}"),

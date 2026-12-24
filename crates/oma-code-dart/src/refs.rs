@@ -4,6 +4,7 @@ mod generated;
 mod text;
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Reason, Refusal, SourceText,
@@ -40,15 +41,15 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
     let mut names = vec![arena.text(name)];
     if name.starts_with('_') {
         let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
-        let (files, missing) = library(&world, &symbol.place.path);
-        let files = with_names(&world, &names, files);
-        let search = Search::new(&world, symbol, &names, files, Vec::from_iter(missing))?;
+        let library = Own::of(&world, &symbol.place.path);
+        let files = with_names(&world, &names, library.files);
+        let search = Search::new(&world, symbol, &names, files, library.missing)?;
         // Nobody else can say it, unless a constructor makes a label of it.
         let label = label(names[0]).filter(|_| search.sets_label());
-        let Some(label) = label else {
+        if library.is_known && label.is_none() {
             return search.run();
-        };
-        names.push(label);
+        }
+        names.extend(label);
     }
     let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
     let listed = Listed::new(&world);
@@ -75,23 +76,44 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
     })
 }
 
-/// The files of the library that this one belongs to, and the first part that is not there.
-fn library<'a>(world: &World<'a>, path: &ProjectPath) -> (Vec<ProjectPath>, Option<Missing<'a>>) {
-    let home = world.own_file(path);
-    let (_, packages) = Choices::new(world, &[home]);
-    let packages = packages.into_iter().next().unwrap_or_default();
-    let library = Project::new(world, packages).library(home);
-    let paths = library.files.iter().filter_map(|file| file.own);
-    let files = paths.filter_map(|path| ProjectPath::new(path).ok());
-    let missing = library.missing.and_then(|part| {
-        Some(Missing {
-            file: world.file_of(part),
-            at: part.start,
-            uri: directive(part)?.uri.to_owned(),
-            is_part: true,
-        })
-    });
-    (files.collect(), missing)
+/// The library that a file belongs to.
+struct Own<'a> {
+    files: Vec<ProjectPath>,
+    /// Its parts that are not there.
+    missing: Vec<Missing<'a>>,
+    /// Nothing else can belong to it. Otherwise a line of it is not understood, a part of it is there and cannot be read,
+    /// or it is a part itself and no library lists it.
+    is_known: bool,
+}
+
+impl<'a> Own<'a> {
+    fn of(world: &World<'a>, path: &ProjectPath) -> Self {
+        let home = world.own_file(path);
+        let (_, packages) = Choices::new(world, &[home]);
+        let mut project = Project::new(world, packages.into_iter().next().unwrap_or_default());
+        let library = project.library(home);
+        let paths = library.files.iter().filter_map(|file| file.own);
+        let mut own = Own {
+            files: paths
+                .filter_map(|path| ProjectPath::new(path).ok())
+                .collect(),
+            missing: Vec::new(),
+            is_known: library.lonely.is_none() && project.unclear(library).is_none(),
+        };
+        for part in library.missing {
+            let file = world.file_of(part);
+            let uri = directive(part).map_or("", |one| one.uri);
+            let place = project.place(uri, file);
+            own.is_known &= !place.is_some_and(|part| Path::new(part.path).is_file());
+            own.missing.push(Missing {
+                file,
+                at: part.start,
+                uri: uri.to_owned(),
+                is_part: true,
+            });
+        }
+        own
+    }
 }
 
 /// Those of these files that have a name, each with the places.
@@ -271,8 +293,8 @@ impl<'w, 'a> Search<'w, 'a> {
         let project = &mut self.projects[number].project;
         // A name with `_` belongs to its library. Only its label can stand elsewhere.
         let is_hidden = self.name.starts_with('_') && {
-            let library = project.library(file);
-            library != project.library(self.home)
+            let home = project.library(self.home);
+            !project.may_belong(file, home)
         };
         match self.aim {
             Aim::Local if file != self.home => return,

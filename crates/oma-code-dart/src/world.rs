@@ -53,9 +53,9 @@ pub struct Library<'a> {
     pub main: F<'a>,
     /// All of them, the main one first.
     pub files: &'a [F<'a>],
-    /// A part that is not there, like a generated file that nobody has generated yet.
-    pub missing: Option<N<'a>>,
-    /// The main file says that it is a part itself, and nobody knows of what.
+    /// Parts that are not there, like generated files that nobody has generated yet.
+    pub missing: Ns<'a>,
+    /// The main file says that it is a part itself, and no library lists it.
     pub lonely: Option<N<'a>>,
 }
 

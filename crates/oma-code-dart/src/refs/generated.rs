@@ -10,7 +10,7 @@ use super::{Aim, Search, outermost};
 use crate::packages;
 use crate::paths;
 use crate::syntax::arena::Arena;
-use crate::syntax::ast::DirectiveKind;
+use crate::syntax::ast::{DirectiveKind, N};
 use crate::syntax::parser;
 use crate::world::{F, World, directive};
 
@@ -72,8 +72,18 @@ impl<'w, 'a> Listed<'w, 'a> {
     pub fn leads(&self, path: &ProjectPath, text: &str) -> Vec<Lead> {
         let folder = format!("{}/{}", self.root, paths::folder(path.as_str()));
         let mut leads = Vec::new();
+        let mut add = |at: u32, uri: &str, is_part: bool| {
+            let path = self.path(uri, &folder);
+            leads.extend(path.map(|path| Lead {
+                at,
+                uri: uri.to_owned(),
+                path,
+                is_part,
+            }));
+        };
         let arena = Arena::default();
-        for node in parser::header(&arena, 0, text).directives {
+        let header = parser::header(&arena, 0, text);
+        for node in header.directives {
             let Some(one) = directive(node) else {
                 continue;
             };
@@ -82,13 +92,15 @@ impl<'w, 'a> Listed<'w, 'a> {
             }
             let others = one.others.iter().map(|&(_, uri)| uri);
             for uri in std::iter::once(one.uri).chain(others) {
-                let path = self.path(uri, &folder);
-                leads.extend(path.map(|path| Lead {
-                    at: node.start,
-                    uri: uri.to_owned(),
-                    path,
-                    is_part: one.kind == DirectiveKind::Part,
-                }));
+                add(node.start, uri, one.kind == DirectiveKind::Part);
+            }
+        }
+        if header.broken {
+            let mut lost: Vec<_> = parser::addresses(text).collect();
+            let is_in = |node: &N, at: u32| node.start <= at && at < node.end;
+            lost.retain(|one| !header.directives.iter().any(|node| is_in(node, one.at)));
+            for one in lost {
+                add(one.at, one.uri, one.is_part);
             }
         }
         leads
@@ -181,7 +193,7 @@ impl<'a> Search<'_, 'a> {
             || around.is_some_and(|around| around.name().starts_with('_'));
         match self.aim {
             Aim::Local => false,
-            _ if is_hidden => one.is_part && project.library(one.file) == home,
+            _ if is_hidden => one.is_part && project.may_belong(one.file, home),
             // It has imports of its own, and nobody knows them.
             _ if !one.is_part => {
                 let package = packages::around(self.world, one.file).map(|(folder, _)| folder);

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use oma_code_core::{Reason, Refusal, UseKind, Why};
+use oma_code_core::{Open, Reason, Refusal, Use, UseKind, Why};
 
 use super::declared_by;
 use crate::syntax::arena::Arena;
@@ -89,6 +89,10 @@ final both = /*=Both*/Both(), id = /*=a*/a./*=Id*/Id(/*=two*/two);
         (
             "lib/c.dart",
             "part of 'b.dart';\nfinal c = /*=a*/a./*=one*/one;",
+        ),
+        (
+            "lib/late.dart",
+            "part of 'a.dart';\nfinal late = /*=two*/two;",
         ),
     ]);
 }
@@ -872,18 +876,35 @@ fn names_that_belong_to_one_library() {
     check(&[
         (
             "lib/a.dart",
-            "part 'b.dart';\nint /*x*/_x = 1;\nclass A { int /*y*/_y = /*=x*/_x; }",
+            "part 'b.dart';\nint /*x*/_x = 1;\nclass /*A*/A { int /*y*/_y = /*=x*/_x; }\nclass L { final int /*size*/_size; L({required this./*=size*/_size}); }",
         ),
         (
             "lib/b.dart",
-            "part of 'a.dart';\nint b(A a) => /*=x*/_x + a./*=y*/_y;",
+            "part of 'a.dart';\nint b(/*=A*/A a) => /*=x*/_x + a./*=y*/_y;",
         ),
         // The library does not list it, so it sees nothing of it.
-        ("lib/c.dart", "part of 'a.dart';\nint c(A a) => _x + a._y;"),
+        (
+            "lib/c.dart",
+            "part of 'a.dart';\nint c(/*?A*/A a, L l) => _x + a._y + l._size;",
+        ),
         (
             "lib/d.dart",
-            "import 'a.dart';\nint d(A a, dynamic any) => _x + a._y + any._y;",
+            "import 'a.dart';\nint d(/*=A*/A a, dynamic any) => _x + a._y + any._y;",
         ),
+    ]);
+}
+
+#[test]
+fn a_part_names_its_library() {
+    check(&[
+        (
+            "lib/a.dart",
+            "part 'b.dart'\nint one = 1;\nfinal a = /*?y*/_y;",
+        ),
+        ("lib/b.dart", "part of 'a.dart';\nint /*y*/_y = 1;"),
+        // A line of this one is not understood either, but the part belongs to another.
+        ("lib/c.dart", "import 'd.dart'\nint two = 2;\nfinal c = _y;"),
+        ("lib/d.dart", "class D {}"),
     ]);
 }
 
@@ -1152,4 +1173,127 @@ fn every_form_of_a_name() {
     }
     let expected = include_str!("../../compare/traps/uses.txt");
     assert!(found.lines().eq(expected.lines()), "found:\n{found}");
+}
+
+#[test]
+fn directives_behind_a_declaration() {
+    // The analyzer reports them, and they count all the same.
+    check(&[
+        (".gitignore", "*.g.dart\n"),
+        ("lib/a.dart", "class /*A*/A {}"),
+        ("lib/b.dart", "int one = 1;\nexport 'a.dart';"),
+        (
+            "lib/c.dart",
+            "import 'b.dart';\nint two = 2;\npart 'c.g.dart';\nfinal c = /*=A*/A();",
+        ),
+        ("lib/c.g.dart", "part of 'c.dart';\nfinal g = /*=A*/A();"),
+        ("lib/d.dart", "int three = 3;\npart 'e.dart';"),
+        ("lib/e.dart", "part of 'd.dart';\nclass /*E*/E {}"),
+        (
+            "lib/f.dart",
+            "class F {}\nimport 'd.dart';\nfinal f = /*=E*/E();",
+        ),
+        // Only a text, as in the tests of a generator.
+        (
+            "lib/g.dart",
+            "const code = \"\"\"\nimport 'a.dart';\n\"\"\";\nfinal a = A();",
+        ),
+    ]);
+}
+
+#[test]
+fn lines_that_bring_names_and_are_not_understood() {
+    // The analyzer does without a semicolon. The other lines give it no address.
+    let lines = [
+        "export 'b.dart'",
+        "export 'b.dart;",
+        "export b.dart;",
+        "export 'c.dart'\nexport 'b.dart';",
+        "class A {\nexport 'b.dart';",
+    ];
+    for line in lines {
+        check(&[
+            ("lib/a.dart", line),
+            ("lib/b.dart", "class /*Y*/Y {}"),
+            ("lib/c.dart", "class C {}"),
+            ("lib/d.dart", "export 'a.dart';"),
+            ("lib/e.dart", "import 'd.dart';\nfinal e = /*?Y*/Y();"),
+            // Nothing leads from here to the line.
+            ("lib/f.dart", "import 'c.dart';\nfinal f = Y();"),
+            // What is found is certain.
+            (
+                "lib/g.dart",
+                "import 'a.dart';\nimport 'b.dart';\nfinal g = /*=Y*/Y();",
+            ),
+        ]);
+        let line = line.replace("export", "import");
+        let import = format!("{line}\nint one = 1;\nfinal h = /*?Y*/Y();");
+        if !line.starts_with("class") {
+            check(&[("lib/b.dart", "class /*Y*/Y {}"), ("lib/h.dart", &import)]);
+        }
+    }
+}
+
+#[test]
+fn parts_in_lines_that_are_not_understood() {
+    // How a file lists a part, whether that can be understood, and how the part answers.
+    let lists = [
+        ("part 'b.dart';", true),
+        ("part\n'b.dart';", true),
+        ("import 'c.dart' shw A;\npart 'b.dart';", true),
+        ("final broken = ;\npart 'b.dart';", true),
+        ("class A {}\npart 'b.dart';", true),
+        ("part 'b.dart'", false),
+        ("part 'b.dart;", false),
+        ("part b.dart;", false),
+        ("import 'c.dart'\npart 'b.dart';", false),
+        (
+            "<<<<<<< HEAD\npart 'b.dart';\n=======\npart 'b.dart';",
+            false,
+        ),
+    ];
+    let says = [
+        "part of 'a.dart';",
+        "part of shop;",
+        "part of 'a.dart'",
+        "part of shop",
+        "part of 'a.dart;",
+        "part of;",
+        "import 'c.dart'\npart of 'a.dart';",
+    ];
+    let all = |(uses, open): (Vec<Use>, Vec<Open>)| {
+        let uses = uses.iter().map(|one| one.place.to_string());
+        let open = open.iter().map(|one| match one.at {
+            Some(at) => format!("{}:{at}", one.path),
+            None => one.path.to_string(),
+        });
+        (uses.collect::<Vec<_>>(), open.collect::<Vec<_>>())
+    };
+    for (list, is_listed) in lists {
+        for part in says {
+            let whole = format!("library shop;\n{list}\nint one = 1;\nint _x = 1;\nfinal a = _y;");
+            let text = format!("{part}\nint two = 2;\nint _y = 1;\nfinal b = _x;");
+            let files = [
+                ("lib/a.dart", whole.as_str()),
+                ("lib/b.dart", text.as_str()),
+                ("lib/c.dart", "final c = [_x, _y];"),
+            ];
+            let sources = Sources::new(&files);
+            let end = |text: &str| text.matches('\n').count() + 1;
+            let in_part = vec![format!("lib/b.dart:{}:11", end(&text))];
+            let in_whole = vec![format!("lib/a.dart:{}:11", end(&whole))];
+            let ask = |path, text: &str, name| {
+                let at = text.find(name).expect("the declaration");
+                all(sources.references(path, at))
+            };
+            let case = format!("{list} and {part}");
+            let expected = |place| match is_listed {
+                true => (place, vec![]),
+                false => (vec![], place),
+            };
+            let (used, back) = (expected(in_part), expected(in_whole));
+            assert_eq!(ask("lib/a.dart", &whole, "_x"), used, "_x, {case}");
+            assert_eq!(ask("lib/b.dart", &text, "_y"), back, "_y, {case}");
+        }
+    }
 }
