@@ -42,7 +42,18 @@ describe("describeRelease", () => {
     };
     compilers = {
       versions: { tsc: "7.0.2", ty: "1.5.0" },
-      platforms: { "linux-x64": pins, "linux-arm64": pins, "win32-x64": pins },
+      platforms: {
+        "linux-x64": pins,
+        "linux-x64-musl": {
+          ...pins,
+          ty: {
+            url: `${address}/ty-musl.whl`,
+            sha256: sha256Hex("/ty-musl.whl"),
+          },
+        },
+        "linux-arm64": pins,
+        "win32-x64": pins,
+      },
     };
   });
   afterEach(() => {
@@ -67,6 +78,11 @@ describe("describeRelease", () => {
         "linux-x64": {
           "oma-code": file("/v0.1.0/oma-code-linux-x64"),
           ...compiled,
+        },
+        "linux-x64-musl": {
+          "oma-code": file("/v0.1.0/oma-code-linux-x64"),
+          tsc: compiled.tsc,
+          ty: file("/ty-musl.whl"),
         },
         "win32-x64": {
           "oma-code": file("/v0.1.0/oma-code-win32-x64.exe"),

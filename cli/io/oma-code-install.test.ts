@@ -135,11 +135,19 @@ describe("installOmaCode", () => {
     );
   });
 
-  it("takes Linux without glibc for another platform", async () => {
+  it.each([
+    ["Debian on x64", "/lib64/ld-linux-x86-64.so.2", ""],
+    ["Debian on arm64", "/lib/ld-linux-aarch64.so.1", ""],
+    ["Alpine", "/lib/ld-musl-x86_64.so.1", "-musl"],
+    ["NixOS", "/nix/store/1-glibc/lib/ld-linux-aarch64.so.1", "-musl"],
+  ])("knows %s by the loader of Node", async (_, loader, suffix) => {
+    const node = join(home, "node");
+    writeFileSync(node, `ELF\0${loader}\0and the rest`);
     vi.spyOn(process, "platform", "get").mockReturnValue("linux");
-    vi.spyOn(process.report, "getReport").mockReturnValue({ header: {} });
+    vi.spyOn(process, "execPath", "get").mockReturnValue(node);
+    release.platforms = {};
     await expect(install()).rejects.toThrow(
-      `There is no oma-code for linux-${process.arch}-musl yet.`,
+      `There is no oma-code for linux-${process.arch}${suffix} yet.`,
     );
   });
 

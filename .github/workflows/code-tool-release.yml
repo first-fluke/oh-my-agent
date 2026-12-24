@@ -293,6 +293,19 @@ jobs:
           "$here/oma-code" diagnostics cart.py --project shop | tee answer.txt
           grep --quiet invalid-assignment answer.txt
 
+      # Linux without glibc gets another `ty`.
+      - name: Install and ask it on Alpine
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --volume "$PWD:/oma" --workdir /oma --env OMA_HOME=/oma/alpine \
+            "oven/bun:$(bun --version)-alpine" sh -ec '
+              bun cli/cli.ts code install
+              here=$(echo alpine/tools/oma-code/*)
+              "$here/tsc/lib/tsc" --version
+              "$here/oma-code" diagnostics cart.py --project shop
+            ' | tee answer.txt
+          grep --quiet invalid-assignment answer.txt
+
   # No other job waits for this one, because GitHub can give up looking for a
   # Mac with arm64. Then crates/README.md says how to try the program by hand.
   install-arm64:

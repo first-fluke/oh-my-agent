@@ -14,6 +14,16 @@
     "sha256": "af44fb4ec1a86f03c1689e45428886a9c1758307ef39af094f143d067534543a"
    }
   },
+  "linux-x64-musl": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.0.2.tgz",
+    "sha512": "EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/0d/a2/40d393b00e1193f04ec795b50bb9a73ec935e1e36314a8b69830865463ac/ty-1.5.0-py3-none-musllinux_1_2_x86_64.whl",
+    "sha256": "514308f4282bc631150e398b6ee985b2db706f15d61babc44d6d6fd88f4b01c0"
+   }
+  },
   "linux-arm64": {
    "tsc": {
     "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz",
@@ -22,6 +32,16 @@
    "ty": {
     "url": "https://files.pythonhosted.org/packages/9f/00/71f2e242fb4194037a6f196e9289d9436fcf7b3161af9769eb1999db7e64/ty-1.5.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
     "sha256": "6e73da1399c70f802c717f1bc2983e5dc86118f80dc63653788a450c166d45b7"
+   }
+  },
+  "linux-arm64-musl": {
+   "tsc": {
+    "url": "https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz",
+    "sha512": "Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ=="
+   },
+   "ty": {
+    "url": "https://files.pythonhosted.org/packages/60/2f/d7d65c8cd78e6977d9210f4a08f2e923ef86b8260f784d85fcf0ebfe1f77/ty-1.5.0-py3-none-musllinux_1_2_aarch64.whl",
+    "sha256": "863714d5126a10890132c4c82d6056e8e87c0971ec89723897bd8ff7bd42a2f7"
    }
   },
   "win32-x64": {

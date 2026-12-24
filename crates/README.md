@@ -223,4 +223,6 @@ uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
 `otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
 
 For another version of `tsc` or `ty`, change `check/tools.json`. It reaches users with the next release of
-`oma-code` and never alone, because a program is only tried with the compilers in that list.
+`oma-code` and never alone, because a program is only tried with the compilers in that list. `linux-x64-musl` and
+`linux-arm64-musl` are Linux without glibc, such as Alpine. They get the same `oma-code` and `tsc`, and a `ty`
+that needs no glibc. With glibc nobody gets that one, because it is 14 % slower on arm64 and 37 to 39 % on x64.

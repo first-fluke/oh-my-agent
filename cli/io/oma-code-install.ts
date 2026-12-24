@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -44,14 +47,29 @@ export interface OmaCodeRelease {
   >;
 }
 
-/** Like `darwin-arm64`. Linux without glibc is a platform of its own. */
+/** What starts a program made for glibc, on x64 and on arm64. */
+const GLIBC_LOADERS = [
+  "\0/lib64/ld-linux-x86-64.so.2\0",
+  "\0/lib/ld-linux-aarch64.so.1\0",
+];
+
+/**
+ * Like `darwin-arm64`. `linux-x64-musl` is a Linux without glibc at its usual
+ * place, like Alpine and NixOS. The program that runs this shows which one it
+ * is: the beginning of its file names the loader that has started it.
+ */
 function platformName(): string {
   const name = `${process.platform}-${process.arch}`;
   if (process.platform !== "linux") return name;
-  const { header } = process.report.getReport() as {
-    header: { glibcVersionRuntime?: string };
-  };
-  return header.glibcVersionRuntime ? name : `${name}-musl`;
+  const file = openSync(process.execPath, "r");
+  try {
+    const start = Buffer.alloc(4096);
+    readSync(file, start);
+    const hasGlibc = GLIBC_LOADERS.some((loader) => start.includes(loader));
+    return hasGlibc ? name : `${name}-musl`;
+  } finally {
+    closeSync(file);
+  }
 }
 
 async function download(
