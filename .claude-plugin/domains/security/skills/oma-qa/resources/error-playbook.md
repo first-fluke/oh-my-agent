@@ -70,24 +70,9 @@ Use the relevant recovery steps. If required information or authority is missing
 
 ---
 
-## Rate Limit / Quota Error
+## Rate Limit, Workflow State, Repeated Failures
 
-**Symptoms**: `429`, `RESOURCE_EXHAUSTED`, `rate limit exceeded`
-
-1. Identify the source. An expected rate-limit response from the application under review is a test result, not an agent-provider quota failure.
-2. For provider quota exhaustion, stop affected provider calls and record the unavailable checks; continue independent authorized work when possible.
-3. Preserve injected session/task/run IDs and the claim path. Save progress/results under the configured memory base using the task/run-scoped names in `../../_shared/runtime/memory-protocol.md`.
-4. Use a valid claim status (`partial`, `blocked`, or `failed`) with the actual cause and unresolved work per `../../_shared/runtime/result-contract.md`; do not invent a `quota_exceeded` status.
-
----
-
-## Coordination File Unavailable
-
-Use native file tools and the configured durable memory base per the shared
-memory/result contract. Code-intelligence availability is independent of file
-memory. Record a path/permission error and preserve available evidence in an
-authorized durable artifact location; report the actual saved path rather than
-claiming a missing receipt or substituting an undisclosed `/tmp` result.
+Follow `../../_shared/core/runtime-errors.md`.
 
 ---
 

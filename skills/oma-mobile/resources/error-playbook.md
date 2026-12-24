@@ -136,19 +136,6 @@ Build policy for every scenario below: commands that compile, bundle, or reinsta
 
 ---
 
-## Rate Limit / Quota Error (LLM runtime)
+## Rate Limit, Workflow State, Repeated Failures
 
-**Symptoms**: `429`, `RESOURCE_EXHAUSTED`, `rate limit exceeded` (any vendor runtime: Claude, Codex, etc.)
-
-1. Identify the source. An expected rate-limit response from the application under review is a test result, not an agent-provider quota failure.
-2. For provider quota exhaustion, stop affected provider calls and record the unavailable checks; continue independent authorized work when possible.
-3. Preserve injected session/task/run IDs and the claim path. Save progress/results under the configured memory base using the task/run-scoped names in `../references/_shared/runtime/memory-protocol.md`.
-4. Use a valid claim status (`partial`, `blocked`, or `failed`) with the actual cause and unresolved work per `../references/_shared/runtime/result-contract.md`; do not invent a `quota_exceeded` status.
-
----
-
-## General Principles
-
-- **After 3 failures**: If same approach fails 3 times, must try a different method
-- **Blocked**: when progress depends on a missing fact, credential, device, or authority, save the current state and report `blocked` with what is needed
-- **Out of scope**: Backend/frontend issues; only record in result
+Follow `../references/_shared/core/runtime-errors.md`.

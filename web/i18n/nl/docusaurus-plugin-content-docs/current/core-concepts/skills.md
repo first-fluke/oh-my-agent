@@ -171,6 +171,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`vendor-detection.md`** | Bepaalt de doelvendor van elke agent uit de configuratie en kiest native dispatch of `oma agent spawn`. | Wanneer dispatchdetails nog niet vaststaan |
 | **`session-metrics.md`** | Optioneel sessiebewijs zonder strafscores voor gesprekken of evaluators. | Gevraagde retrospective of wezenlijke correctie |
 | **`common-checklist.md`** | Toepasselijke domeinoverstijgende controles; geen globale limieten op het aantal regels en geen algemene catch-verplichting. | Domeinoverstijgende review wanneer relevant |
+| **`runtime-errors.md`** | Wat te doen bij een bereikt providerquotum, bij workflowbestanden die niet te lezen of te schrijven zijn en na herhaalde mislukkingen. | Na een van deze fouten |
 | **`lessons-learned.md`** | Op bewijs gebaseerde lessen vastleggen en toepassen, met versie-/triggervoorwaarden; geen automatische RCA-drempel. | Na fouten en aan het einde van een sessie |
 | **`anti-ai-prose.md`** | Gedeelde diagnostiek voor proza. | Audits van academische tekst en stijlreviews van vertalingen |
 | **`git-signals.md`** | Commando's die churn, auteurs, bugbestanden, trend en reverts uit de Git-geschiedenis lezen. | Refactoringdoelen kiezen, een onbekende repository beoordelen |

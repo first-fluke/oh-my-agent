@@ -171,6 +171,7 @@ Alle Agenten teilen gemeinsame Grundlagen aus `.agents/skills/_shared/`. Diese s
 | **`vendor-detection.md`** | Ermittelt den Ziel-Vendor jedes Agenten aus der Konfiguration und wählt nativen Dispatch oder `oma agent spawn`. | Wenn Dispatch-Details ungeklärt sind |
 | **`session-metrics.md`** | Optionale Sitzungsnachweise ohne gesprächs- oder evaluatorbezogene Strafpunkte. | Angeforderte Retrospektive oder wesentliche Korrektur |
 | **`common-checklist.md`** | Anwendbare domänenübergreifende Prüfungen; keine globalen Zeilenzahl-Limits und keine pauschale Catch-Pflicht. | Domänenübergreifendes Review, wenn relevant |
+| **`runtime-errors.md`** | Vorgehen bei erschöpftem Anbieter-Kontingent, bei nicht les- oder schreibbaren Workflow-Dateien und nach wiederholten Fehlschlägen. | Nach einem dieser Fehler |
 | **`lessons-learned.md`** | Erfassen und Anwenden belegter Lessons mit Versions- und Auslösebedingungen; kein automatischer RCA-Schwellenwert. | Nach Fehlern und am Sitzungsende referenziert |
 | **`anti-ai-prose.md`** | Gemeinsame Diagnosen für Prosa. | Audits akademischer Prosa und Stilprüfungen von Übersetzungen |
 | **`git-signals.md`** | Befehle, die Änderungshäufigkeit, Autorenschaft, Fehlerdateien, Trend und Reverts aus der Git-Historie lesen. | Auswahl von Refactoring-Zielen, Einschätzung eines unbekannten Repositorys |

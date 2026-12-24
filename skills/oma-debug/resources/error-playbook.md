@@ -81,14 +81,6 @@ Use the relevant recovery steps. If required information or authority is missing
 
 ---
 
-## Rate Limit / Quota / Memory Fallback
+## Rate Limit, Workflow State, Repeated Failures
 
-Same as the backend playbook: see `../../oma-backend/resources/error-playbook.md` §"Rate Limit / Quota Error (LLM runtime)" and §"Workflow State Unavailable".
-
----
-
-## General Principles
-
-- **After 3 failures**: If same approach fails 3 times, must try a different method
-- **Blocked**: If a missing fact or a repeated failure stops progress, save current state and report `blocked` with the cause in `unresolved`
-- **Another owner's code**: In an orchestrated run with assigned ownership, record the issue for its owner instead of modifying it
+Follow `../references/_shared/core/runtime-errors.md`. In a standalone run, fix the root cause where it lives (§Bug Is in Another Agent's Domain).

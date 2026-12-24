@@ -171,6 +171,7 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`vendor-detection.md`** | Ustala docelowego dostawcę każdego agenta na podstawie konfiguracji i wybiera natywny dispatch albo `oma agent spawn`. | Gdy szczegóły dispatchu nie są rozstrzygnięte |
 | **`session-metrics.md`** | Opcjonalne dowody sesji, bez punktacji karnej rozmowy ani ewaluatora. | Zlecona retrospektywa lub istotna korekta |
 | **`common-checklist.md`** | Stosowne kontrole międzydomenowe; bez globalnych limitów liczby wierszy ani ogólnego wymogu catch. | Przegląd międzydomenowy, gdy jest to istotne |
+| **`runtime-errors.md`** | Co zrobić po wyczerpaniu limitu dostawcy, gdy plików workflow nie da się odczytać lub zapisać, oraz po powtarzających się niepowodzeniach. | Po jednym z tych błędów |
 | **`lessons-learned.md`** | Utrwalaj i stosuj wnioski poparte dowodami, z warunkami wersji/wyzwalacza; bez automatycznego progu RCA. | Referencja po błędach i na końcu sesji |
 | **`anti-ai-prose.md`** | Współdzielona diagnostyka prozy. | Audyty prozy akademickiej i przeglądy stylu tłumaczeń |
 | **`git-signals.md`** | Polecenia odczytujące z historii Git najczęściej zmieniane pliki, autorów, pliki z błędami, trend i reverty. | Wybór celów refaktoryzacji, ocena nieznanego repozytorium |

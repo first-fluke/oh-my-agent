@@ -33,6 +33,7 @@ your-project/
 │   │   │   │   ├── vendor-detection.md
 │   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
+│   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
