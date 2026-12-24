@@ -23,127 +23,49 @@ Emit required L1 decisions by calling `oma state emit` directly, as documented i
 
 ## Step 1: Frame the Decision
 
-Clarify what kind of architecture work this is:
-- new architecture recommendation
-- review of an existing architecture
-- structural tradeoff analysis
-- investment prioritization
-- ADR authoring
-
-State explicitly:
-- the decision or pain point
-- constraints
-- quality attributes
-- non-goals
-
-If the problem is vague, start in Diagnostic Mode.
+Name the kind of work (new recommendation, review, tradeoff analysis, investment prioritization or ADR), the decision or pain point, the constraints, the quality attributes and the non-goals. If the problem is vague, start in Diagnostic Mode.
 
 ---
 
 ## Step 2: Analyze the Existing System
 
-Read prior decisions in `docs/decisions/` first. Read `.agents/results/architecture/`, `docs/design-docs/`, and `docs/plans/designs/` as legacy context until migration. New decisions supersede old ones explicitly (update the old ADR's `Status`), never contradict them silently.
+Read prior decisions in `docs/decisions/` first, and `.agents/results/architecture/`, `docs/design-docs/` and `docs/plans/designs/` as legacy context until migration. A new decision marks the one it replaces as superseded; it never contradicts it silently.
 
-Use MCP code analysis tools to understand the current architecture:
-- Configured structure tools or scoped directory/file inspection for project structure and boundaries
-- Configured symbol/reference search or native impact inspection for ownership and coupling
-- Configured pattern search or native search for integration points, layering, and recurring pain points
-
-Summarize:
-- key modules/services
-- boundary and ownership model
-- current coupling points
-- likely architecture risks
+Then map the code with the code-intelligence provider or native search: modules and services, boundaries and ownership, coupling, integration points, pain points and likely risks.
 
 ---
 
 ## Step 3: Select the Method
 
-Choose the lightest sufficient method by reading:
-- `.agents/skills/oma-architecture/resources/methodology-selection.md`
-
-Valid modes:
-- Diagnostic
-- Recommendation
-- Design-Twice
-- ATAM-style
-- CBAM-style
-- ADR
-
-State the selected mode and why it fits better than heavier alternatives.
+Choose the lightest sufficient mode from `.agents/skills/oma-architecture/resources/methodology-selection.md`. State the mode and why it fits better than heavier ones.
 
 ---
 
 ## Step 4: Run the Analysis
 
-Execute the selected method using:
-- `.agents/skills/oma-architecture/resources/execution-protocol.md`
-- `.agents/skills/oma-architecture/resources/output-templates.md`
-
-Requirements:
-- compare at least two materially different options for any significant structural decision
-- remain cost-aware: implementation cost, operational cost, team complexity, future change cost
-- distinguish architecture concerns from visual design, task planning, debugging, and Terraform implementation
+Run the mode as `.agents/skills/oma-architecture/resources/execution-protocol.md` says, with `.agents/skills/oma-architecture/resources/output-templates.md` for the shape of the result. A significant structural decision compares at least two materially different options and their implementation, operation, team and future change cost. Visual design, task planning, debugging and Terraform work are not architecture concerns.
 
 ---
 
 ## Step 5: Consult Stakeholders Only If Justified
 
-For cross-cutting decisions, read:
-- `.agents/skills/oma-architecture/resources/stakeholder-synthesis.md`
-
-Consult only the agents that matter to the decision (agent ids per the role table in `.agents/skills/_shared/core/vendor-detection.md`):
-- `pm` for business scope and priorities
-- `backend` for service/API/domain tradeoffs
-- `db` for data ownership and consistency
-- `tf-infra` for deployment and operational architecture
-- `qa` for security, performance, and testability risks
-- `frontend` / `mobile` for client complexity and integration impact
-
-Do not turn consultation into consensus theater. Synthesize and recommend explicitly.
+For a cross-cutting decision, read `.agents/skills/oma-architecture/resources/stakeholder-synthesis.md`, consult only the agents that matter, then recommend explicitly.
 
 ---
 
 ## Step 6: Present the Recommendation
 
-Present:
-- problem framing
-- selected method
-- options or scenarios reviewed
-- stakeholder perspectives, if any
-- recommendation
-- risks
-- assumptions
-- validation steps
-
-If the decision remains user-owned, present the options with clear tradeoffs rather than a vague summary.
+Present the problem, the method, the options reviewed, stakeholder views, the recommendation, risks, assumptions and validation steps. A decision that stays with the user is presented as options with clear tradeoffs.
 
 ---
 
 ## Step 7: Save the Artifact and Hand Off
 
-Save ADRs and retained recommendations for a selected approach to `docs/decisions/` and update `docs/decisions/index.md`. Keep run-specific reviews, diagnoses, CBAM analyses, and unselected comparison drafts in `.agents/results/architecture/`. When promoting a report into `docs/decisions/`, record the destination in the source report.
+Save as Step 7 of the execution protocol says: where each kind of artifact goes, its file name, the ADR `Status` and the report of a dispatched run.
 
-Suggested filenames (kebab-case topic, no sequence numbers):
-- `docs/decisions/adr-<topic>.md`
-- `docs/decisions/architecture-recommendation-<topic>.md` for a retained selected approach
-- `.agents/results/architecture/architecture-review-<topic>.md`
-- `.agents/results/architecture/cbam-<topic>.md`
-- `.agents/results/architecture/diagnosis-<topic>.md`
+### Step 7a: Diagram
 
-When dispatched, also write `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` and the injected structured claim. Preserve the injected IDs and link the architecture artifact from the report. Existing reports under coordination memory paths remain read fallback; new reports always use `.agents/results/`.
-
-ADR lifecycle: set `Status` (`Proposed` / `Accepted` / `Superseded by <adr-file>`) from the actual decision authority. A completed recommendation stays `Proposed` while a user-owned choice is unresolved; producing the artifact or emitting an event does not supply approval. When replacing an accepted ADR, update the prior artifact only when that supersession is authorized.
-
-### Step 7a: Render the structural diagram (archify or stack-diagram via upstream skills)
-
-Only when the decision changes structure (boundaries, dependencies, data flow) and the artifact therefore carries a Mermaid diagram:
-
-1. Read `.agents/skills/_shared/conditional/diagram-engine.md` and pick the route from its table.
-2. **Stack route** (vendor-product topology; logos or a poster requested) → resolve the upstream `stack-diagram` skill (catalog or `bunx skills use caru-ini/stack-diagram@stack-diagram`), deliver `<artifact-stem>.stack.html`, link it under the artifact's Diagram section, and skip the rest of this step. When it cannot resolve, say so and fall back to Step 3.
-3. **Structural route** (Mermaid only requested → keep the Mermaid block and finish; otherwise resolve upstream `archify` from the catalog, `ARCHIFY_HOME`, or `bunx skills use tt-a1i/archify@archify`).
-4. When `archify` resolves → author `<artifact-stem>.archify.json` from the Mermaid topology, then run `validate` / `deliver` with `ARCHIFY_UPDATE_CHECK_DISABLED=1 node "$SKILL_DIR/bin/archify.mjs" …` per the protocol. Allow at most 3 repair attempts or 10 minutes total, and stop earlier when the same diagnostic repeats. On success, link `<artifact-stem>.archify.html` under the artifact's Diagram section; on a bound or convergence failure, keep the Mermaid block, preserve the JSON, and report the last diagnostics.
-5. When `archify` cannot resolve → keep the Mermaid block and report the skip reason (if the user explicitly requested `archify`, disclose the failed route clearly).
+When the decision changes structure (boundaries, dependencies, data flow), put a Mermaid diagram in the artifact, then read `.agents/skills/_shared/conditional/diagram-engine.md` and follow it: it picks the route, saves the picture beside the artifact and links it there.
 
 Record the recommendation, its authority status, and supporting comparison. Keep recommendation completion separate from permission to implement:
 
