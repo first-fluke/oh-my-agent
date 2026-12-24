@@ -8,13 +8,17 @@
     "allowArbitraryExtensions": true,
     "types": ["./no-types", "told", "gone", "@acme/ui"],
     "typeRoots": ["./roots"],
-    "paths": {"@/*": ["./src/*"], "@/ui/*": ["./gone/*", "./ui/*"], "~cart": ["./src/shopping"], "both/*": ["./src/*", "./ui/*"]}
+    "paths": {
+      "@/*": ["./src/*"], "@/ui/*": ["./gone/*", "./ui/*"], "~cart": ["./src/shopping"], "both/*": ["./src/*", "./ui/*"],
+      "@/only/*": ["./gone/*"]
+    }
   }
 }
 === web/src/app/main.tsx
 import "@/cart"; import "@/ui/button"; import "~cart"; import "both/button"; import "@acme/ui"; import "@acme/ui/parts/menu";
 import "./many"; import "./some"; import "./either"; import "./exact.js"; import "./module.mjs"; import "./script";
 import "untyped"; import "./theme.css"; import "../tags"; import "#inner"; import "../../../shared"; import "./cart.vue"; import "./button";
+import "@/only/best"; import "../parts/one"; import "../parts/two"; import "../parts/three";
 === web/src/app/cart.vue
 <script>import "../only-vue"</script>
 === web/src/only-vue.txt
@@ -22,6 +26,12 @@ import "untyped"; import "./theme.css"; import "../tags"; import "#inner"; impor
 {"name": "web", "imports": {"#inner": "./src/inner.ts"}}
 === web/src/inner.ts
 === web/src/cart.ts
+=== web/src/only/best.ts
+=== web/src/parts/one.tsx
+=== web/src/parts/one/index.ts
+=== web/src/parts/two.js
+=== web/src/parts/two/index.ts
+=== web/src/parts/three.ios.ts
 === web/ui/button.ts
 === web/src/shopping.ts
 === web/src/app/many.ts
@@ -98,9 +108,15 @@ export {};
 === types/package.json
 {"name": "types", "imports": {"#more": "@acme/more/deep", "#types": "@acme/gone"}}
 === types/src/a.ts
-import "#more"; import "#types";
 /// <reference types="@acme/more" />
 /// <reference types="node" />
+/// <reference types="kit" />
+import "#more"; import "#types"; import "kit";
+=== types/node_modules/kit/index.d.ts
+export {};
+=== packages/kit/package.json
+{"name": "kit", "types": "./index.d.ts"}
+=== packages/kit/index.d.ts
 === types/env.d.ts
 === types/deep/all.d.ts
 === types/missing.d.ts

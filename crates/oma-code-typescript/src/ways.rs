@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
 use crate::names::Texts;
-use crate::own::{Own, package};
+use crate::own::{Own, is_usual, package};
 use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
@@ -27,9 +27,6 @@ pub const ENDINGS: [&str; 11] = [
 
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
-
-/// Conditions in a `package.json` that the compiler knows by itself.
-const USUAL: [&str; 5] = ["types", "import", "require", "node", "default"];
 
 /// Conditions in a `package.json` that an import seldom has.
 const SELDOM: [&str; 6] = [
@@ -592,9 +589,7 @@ fn collect(
 ) {
     let counts = |name: &str| {
         let is_own = |own: &[Value]| own.iter().any(|one| one == name);
-        // `types@<5.0` is for older compilers.
-        !name.starts_with("types@<")
-            && (name.starts_with("types@") || USUAL.contains(&name) || own.is_none_or(is_own))
+        is_usual(name) || !name.starts_with("types@") && own.is_none_or(is_own)
     };
     match entry {
         Value::String(path) => {

@@ -368,9 +368,9 @@ impl<'f, 'q> Follower<'f, 'q> {
     /// The file that a package of the repository has for an import path.
     fn by_name(&self, spec: &str) -> Option<usize> {
         let own = self.graph.own;
-        let source = own.source(spec).and_then(|source| self.at(&source.file));
-        // One that has only declarations has no source.
-        source.or_else(|| own.leads(spec).iter().find_map(|path| self.at(path)))
+        let file = own.file(spec).and_then(|source| self.at(&source.file));
+        // Perhaps there is nothing but what a build has made.
+        file.or_else(|| own.leads(spec).iter().find_map(|path| self.at(path)))
     }
 
     /// The file to which an import of another one leads.
@@ -424,11 +424,11 @@ impl<'f, 'q> Follower<'f, 'q> {
         let files = &self.graph.files;
         let named = self.graph.known.get(path)?.files.iter();
         let named = named.filter(|(form, _)| *form != Form::Part);
+        // The compiler takes `cart.js` before it looks into the folder `cart`.
         let rank = |(form, number): &&(Form, usize)| {
             let file = files[*number].as_str();
             let ending = &file[bare(file).len()..];
-            let ending = ENDINGS.iter().position(|other| *other == ending);
-            (is_script(file), *form, ending)
+            (*form, ENDINGS.iter().position(|other| *other == ending))
         };
         let (_, number) = *named.min_by_key(rank)?;
         self.is_loaded(files[number].as_str()).then_some(number)

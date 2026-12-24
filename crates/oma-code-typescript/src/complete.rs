@@ -202,6 +202,7 @@ impl<'q> Complete<'q> {
             .as_ref()
             .is_some_and(|own| own.flags.has(symbols::ALIAS));
         let own = declarations(own);
+        let is_taken = is_taken(&own);
         let mut found = Uses::default();
         for node in checker.references(&file, name, begin)? {
             let Some((place, file, node)) = self.place(checker, &node)? else {
@@ -222,7 +223,13 @@ impl<'q> Complete<'q> {
             let is_related = match name.kind() {
                 Kind::CONSTRUCTOR => node.is_word() && !is_made(node),
                 _ => {
-                    let there = declarations(symbol);
+                    let there = match symbol {
+                        // It can be an import of the variable, or of what the pattern reads.
+                        Some(symbol) if is_taken && symbol.flags.has(symbols::ALIAS) => {
+                            declarations(checker.aliased(&symbol)?)
+                        }
+                        symbol => declarations(symbol),
+                    };
                     let there = expected(checker, &file, node)?.unwrap_or(there);
                     is_related(checker, &own, &there)?
                 }
@@ -302,17 +309,21 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
     Ok((!found.is_empty()).then_some(found))
 }
 
+/// `const { total } = cart` declares a variable and reads something else, which the search finds as well: a
+/// property, or what a module exports.
+fn is_taken(own: &[Handle]) -> bool {
+    own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT)
+}
+
 /// Does a name mean something that only has to do with a declaration, by what each of them declares?
 fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool> {
-    // `const { total } = cart` declares a variable and reads a property, like other patterns do.
-    let is_taken = own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT);
+    let is_taken = is_taken(own);
     for other in there {
         let file = checker.file_by(other.file())?;
         let node = file.tree.node(other.index());
         let is_key = OBJECTS.contains(&node.parent().kind());
         let is_member = is_member(node) && !is_key;
-        let is_read = is_taken && (is_key || other.kind() == Kind::BINDING_ELEMENT);
-        if own.contains(other) || !is_member && !is_read {
+        if own.contains(other) || !is_member && !is_taken {
             return Ok(false);
         }
     }

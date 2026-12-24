@@ -26,6 +26,12 @@ declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
 declare const shelf: Shelf;
 export const first = get(shelf, "cart").weight; // use:Cart/weight
 export const second = counter.weight; // use:counter use:Cart/weight
+=== web/src/scales.d.ts
+declare var scales: import("./shop").Cart;
+=== web/src/weighing.ts
+export {};
+let kept = 0;
+({ weight: kept } = scales); // use:Cart/weight
 === web/src/kit.ts
 declare const plain: number; // is:plain
 === web/src/door.ts
@@ -68,6 +74,8 @@ export {};
 { "extends": "../../base.json", "include": ["."] }
 === all/part/page.ts
 export const total = (shop: Shop) => shop.total; // use:Shop use:Shop/total
+let kept = 0;
+({ weight: kept } = counter); // use:counter use:Cart/weight
 === tools/tsconfig.json
 { "extends": "../base.json", "files": ["main.ts"] }
 === tools/main.ts
@@ -123,9 +131,12 @@ export const unused = (one: Unused) => one.light; // other:Unused other:Unused/l
 === yard/tsconfig.json
 { "extends": "../base.json", "include": ["src"] }
 === yard/src/counting.ts
-// This file looks like one of those that import "../../web/src/shop". But it is in another project.
+// This path looks like one that a tool can import. But the file is in another project.
+export const path = "../../web/src/shop";
 import { gone } from "gone";
 export const first = counter.weight; // other:counter other:Cart/weight
+let kept = "";
+({ weight: kept } = counter); // other:counter other:Cart/weight
 // Nobody knows this one. But it cannot be from a file that the project does not have.
 export const second = gone.weight; // other:Cart/weight
 === yard/src/counters.d.ts

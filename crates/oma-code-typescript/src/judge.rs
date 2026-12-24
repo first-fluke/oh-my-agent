@@ -152,8 +152,13 @@ impl<'q> Judge<'q> {
     fn doubts(&self) -> Doubts<'q> {
         Doubts {
             checker: self.checker,
-            for_everyone: self.names.for_everyone,
+            for_everyone: self.for_everyone(),
         }
+    }
+
+    /// Can something that holds for everyone in this project know the symbol?
+    fn for_everyone(&self) -> bool {
+        self.names.for_everyone && !self.declarations.is_empty()
     }
 
     /// What each of these places is, in the same order.
@@ -343,7 +348,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if self.subject.is_member && !self.names.for_everyone && self.is_foreign(file, of)? {
+        if self.subject.is_member && !self.for_everyone() && self.is_foreign(file, of)? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";

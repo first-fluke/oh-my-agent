@@ -150,7 +150,8 @@ impl Config {
         self.scripts
     }
 
-    /// The absolute paths that `paths` and `baseUrl` give an import path, the one that says most first.
+    /// The absolute paths that `paths` and `baseUrl` give an import path. Of the patterns that it fits only the
+    /// one with the longest text in front of its star counts, also when nothing lies where that leads.
     pub fn leads(&self, path: &str) -> Vec<String> {
         let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
             let (length, star) = match pattern.split_once('*') {
@@ -161,12 +162,11 @@ impl Config {
                 None => (pattern == path).then_some((usize::MAX, ""))?,
             };
             let targets = targets.iter().map(|target| target.replace('*', star));
-            Some((length, targets.collect::<Vec<_>>()))
+            Some((length, targets.collect()))
         };
-        let mut fitting: Vec<_> = self.paths.iter().filter_map(fits).collect();
-        fitting.sort_by_key(|(length, _)| Reverse(*length));
-        let targets = fitting.into_iter().flat_map(|(_, targets)| targets);
-        targets.collect()
+        let fitting = self.paths.iter().filter_map(fits);
+        let best = fitting.min_by_key(|(length, _)| Reverse(*length));
+        best.map_or(Vec::new(), |(_, targets)| targets)
     }
 
     /// Does its library have the part of the browser? So it is when it says nothing about that.
@@ -618,7 +618,7 @@ impl<'d> Configs<'d> {
         }
         let inside = |folder: &str| {
             let ways = self.own.ways(folder, base).into_iter();
-            let mut ways = ways.map(|(way, _)| join(folder, &way));
+            let mut ways = ways.map(|way| join(folder, &way.path));
             ways.find_map(|way| {
                 let mut tries = vec![format!("{way}.json"), format!("{way}/tsconfig.json")];
                 tries.extend(way.ends_with(".json").then_some(way));
@@ -1271,6 +1271,36 @@ mod tests {
         );
         assert_eq!(paths("own/tsconfig.json"), ["* /own/types/* /own/*"]);
         assert_eq!(paths("gone/tsconfig.json"), [""; 0]);
+        let leads = |config: &str, path: &str| {
+            let leads = configs.read(&join(disk.root(), config)).leads(path);
+            let leads = leads.iter().map(|path| path.replace(disk.root(), ""));
+            leads.collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(leads("tsconfig.json", "#a"), "/a.ts");
+        assert_eq!(leads("tsconfig.json", "@/cart"), "/src/cart");
+        assert_eq!(leads("tsconfig.json", "cart"), "");
+        // `*` fits, too, but the compiler does not try that any more.
+        assert_eq!(leads("old/tsconfig.json", "@/cart"), "/old/src/src/cart");
+        assert_eq!(leads("old/tsconfig.json", "cart"), "/old/src/cart");
+        assert_eq!(leads("own/tsconfig.json", "a"), "/own/types/a /own/a");
+    }
+
+    /// Where the disk does not tell `A.ts` from `a.ts`, a pattern does not either.
+    #[test]
+    fn a_pattern_in_another_spelling() {
+        for (pattern, path, exactly, anyhow) in [
+            ("/src/deep", "/src/deep/a.ts", true, true),
+            ("/SRC/Deep", "/src/deep/a.ts", false, true),
+            ("/SRC/*.ts", "/src/a.ts", false, true),
+            ("/ÜBUNG", "/übung/a.ts", false, true),
+            ("/ÜBUNG/*.ts", "/übung/a.ts", false, true),
+            // Another folder begins with the same letters.
+            ("/dist/**", "/distant/a.ts", false, false),
+        ] {
+            let pattern = Pattern::new(pattern, false).unwrap();
+            assert_eq!(pattern.fits(path, true), exactly, "{pattern:?} {path}");
+            assert_eq!(pattern.fits(path, false), anyhow, "{pattern:?} {path}");
+        }
     }
 
     #[test]

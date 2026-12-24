@@ -372,7 +372,7 @@ impl<'q> Graph<'q> {
         for (spec, files) in std::mem::take(&mut graph.others) {
             let written = Written::Other(spec.clone());
             let keys = graph.keys(&written);
-            if spec.starts_with('#') || keys.iter().any(|key| graph.known.contains_key(key)) {
+            if keys.iter().any(|key| graph.known.contains_key(key)) {
                 for (file, sort) in files.iter().filter(|(_, sort)| **sort > Sort::Text) {
                     graph.imports[*file].push((written.clone(), *sort));
                 }
@@ -1419,12 +1419,37 @@ mod tests {
             ("App/d.ts", "import './generated/types'"),
             ("App/e.ts", "import '../ui/types'"),
             ("App/f.ts", "import '~/types'"),
+            // This is a package that comes from elsewhere.
+            ("App/g.ts", "/// <reference types='types' />"),
         ];
         let expected = ["App/e.ts", "App/f.ts", "a.ts", "b.ts"];
         assert_eq!(importers(&files, "ui/src/types.ts"), expected);
         // What a relative path means is in the package into which it leads.
         let expected = ["App/d.ts", "App/e.ts", "App/f.ts", "a.ts", "b.ts"];
         assert_eq!(importers(&files, "App/src/types.ts"), expected);
+    }
+
+    /// Only a compiler that is told of such endings takes one of these files.
+    #[test]
+    fn a_file_for_one_platform() {
+        let mut files = vec![
+            ("a.ts", "import './button'"),
+            ("button.ios.ts", ""),
+            ("tsconfig.json", "{}"),
+        ];
+        let loading = |files: &[(&str, &str)]| {
+            let mut found = String::new();
+            with_graph(&Project::new(files), "", |graph| {
+                let loading = graph.loading([path("button.ios.ts")]).unwrap();
+                let loading = loading.iter().map(ToString::to_string);
+                found = loading.collect::<Vec<_>>().join(" ");
+            });
+            found
+        };
+        assert_eq!(importers(&files, "button.ios.ts"), ["a.ts"]);
+        assert_eq!(loading(&files), "button.ios.ts");
+        files[2].1 = r#"{"compilerOptions": {"moduleSuffixes": [".ios", ""]}}"#;
+        assert_eq!(loading(&files), "a.ts button.ios.ts");
     }
 
     #[test]

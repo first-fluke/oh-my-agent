@@ -41,6 +41,88 @@ fn what_a_config_says_about_imports() {
     have_the_same(include_str!("configs.txt"));
 }
 
+/// An import leads to the source of a package in every project, also where only a condition of the repository
+/// names it, or where the package has only declarations or JavaScript. The compiler has to be told so.
+#[test]
+fn packages_that_the_compiler_does_not_find() {
+    let text = r#"
+=== .gitignore
+dist
+=== packages/common/package.json
+{"name": "@acme/common", "exports": {
+    ".": {"acme-source": "./src/index.ts", "types": "./dist/index.d.ts"},
+    "./*": {"acme-source": "./src/*.ts", "types": "./dist/*.d.ts"}
+}}
+=== packages/common/src/index.ts
+export * from "./parts";
+=== packages/common/src/parts.ts
+export {};
+=== packages/common/src/deep.ts
+export {};
+=== packages/common/src/other.ts
+export {};
+=== packages/kinds/package.json
+{"name": "@acme/kinds", "exports": {"./*": {"types": "./dist/*.d.ts"}}}
+=== packages/kinds/global.d.ts
+=== packages/kinds/other.d.ts
+=== packages/tools/package.json
+{"name": "@acme/tools", "main": "./index.js"}
+=== packages/tools/index.js
+module.exports = require("./tool");
+=== packages/tools/tool.js
+module.exports = 1;
+=== packages/tools/other.js
+=== packages/told/package.json
+{"name": "@acme/told", "main": "./index.js", "types": "./told.d.ts"}
+=== packages/told/index.js
+=== packages/told/told.d.ts
+=== packages/made/package.json
+{"name": "@acme/made", "types": "./dist/index.d.ts"}
+=== packages/made/dist/index.d.ts
+=== node_modules/@acme/common -> ../../packages/common
+=== node_modules/@acme/tools -> ../../packages/tools
+=== node_modules/@acme/made -> ../../packages/made
+=== web/tsconfig.json
+{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler"}}
+=== web/a.ts
+import "@acme/common"; import "@acme/common/deep.js"; import "@acme/kinds/global";
+import "@acme/tools"; import "@acme/told"; import "@acme/made";
+=== app/tsconfig.json
+{
+  "compilerOptions": {
+    "module": "esnext", "moduleResolution": "bundler", "allowJs": true, "customConditions": ["acme-source"]
+  }
+}
+=== app/a.ts
+import "@acme/common"; import "@acme/common/deep.js"; import "@acme/kinds/global";
+import "@acme/tools"; import "@acme/told"; import "@acme/made";
+"#;
+    with_graph(text, |disk, graph| {
+        let files = |config: &str| {
+            let config = disk.full(&ProjectPath::new(config).unwrap());
+            let files = graph.files().iter();
+            let files = files.filter(|file| graph.has(Some(&config), true, file).unwrap());
+            files.map(ToString::to_string).collect::<Vec<_>>()
+        };
+        let of_both = [
+            "packages/common/src/deep.ts",
+            "packages/common/src/index.ts",
+            "packages/common/src/parts.ts",
+            "packages/kinds/global.d.ts",
+            "packages/made/dist/index.d.ts",
+            "packages/told/told.d.ts",
+        ];
+        let of_web = [&of_both[..], &["web/a.ts"]].concat();
+        assert_eq!(files("web/tsconfig.json"), of_web);
+        let scripts = ["packages/tools/index.js", "packages/tools/tool.js"];
+        let of_app = [&["app/a.ts"], &of_both[..], &scripts].concat();
+        assert_eq!(files("app/tsconfig.json"), of_app);
+        let Graph { own, configs, .. } = graph;
+        let complete = Complete::with_sources(graph.context, disk, own, configs, graph);
+        assert_eq!(complete.differences(configs, graph), [""; 0]);
+    });
+}
+
 #[test]
 fn paths_in_code() {
     for (text, expected) in [
@@ -66,6 +148,13 @@ fn paths_in_code() {
         ("a = /\\/`/; import('b')", vec!["b"]),
         ("return /`/; import('a')", vec!["a"]),
         ("a[0] / 2; f() / 2; '`' / 2; import('b')", vec!["b"]),
+        (
+            "a[0] / import('b') / 2; f() / import('c') / 2",
+            vec!["b", "c"],
+        ),
+        ("a = {} / import('b') / 2", vec!["b"]),
+        ("<a><b></b>{import('c')}</a>", vec!["c"]),
+        ("<p>/ month\n{import('b')}</p>", vec!["b"]),
         ("<a>'</a>; import('b')\nimport('c')", vec!["c"]),
         ("// import('a')\n/* import('b') */ import('c')", vec!["c"]),
     ] {
@@ -97,14 +186,16 @@ import "../shared/b";
 import "./deep/kit";
 === test/deep/kit.d.ts
 === test/c.ts
-export {};
+import "../lib/tool";
 === lib/tsconfig.json
 { "files": [] }
 === lib/d.ts
 export {};
 === lib/kinds.d.ts
+=== lib/tool.js
+module.exports = 1;
 "#;
-    with_graph(text, |_, graph| {
+    with_graph(text, |disk, graph| {
         let of_project = "shared/b.d.ts src/kinds.d.ts";
         assert_eq!(around(graph, "src/a.ts"), of_project);
         // It has come in by an import.
@@ -112,6 +203,12 @@ export {};
         let all = "shared/b.d.ts src/kinds.d.ts test/deep/kit.d.ts test/setup.d.ts";
         assert_eq!(around(graph, "test/c.ts"), all);
         assert_eq!(around(graph, "lib/d.ts"), "lib/kinds.d.ts");
+        // Nobody knows what the options for these files are, so they can use everything.
+        let [config, script] = ["tsconfig.json", "lib/tool.js"].map(ProjectPath::new);
+        let config = disk.full(&config.unwrap());
+        let script = script.unwrap();
+        assert!(graph.has(Some(&config), false, &script).unwrap());
+        assert!(!graph.has(Some(&config), true, &script).unwrap());
     });
 }
 

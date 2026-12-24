@@ -109,7 +109,11 @@ export { default as Anonymous } from './kinds';
 === src/third.ts
 import { Anonymous, Engine, everything, Grade, type Grid } from './again';
 new Engine('a', 'b').owner; Engine.made; Grade.High; everything.config.port; everything.Tools.hammer; new Anonymous().nameless;
+export const { build, config: { port } } = everything; build(Grade.High); port;
 export function rows(grid: Grid) { return grid.rows; }
+=== src/fourth.ts
+import { port } from './third'; // use:port
+port; // use:port
 === src/plain.js
 import { config, Machine } from './kinds';
 config.port; new Machine('a', 'b').owner;
