@@ -1,5 +1,24 @@
 # Changelog
 
+## [19.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.2.0...web-v19.3.0) (2026-12-24)
+
+
+### Features
+
+* **oma-mode:** a judge role decides completion, and a sixth judgment fails ([820d3fd](https://github.com/first-fluke/oh-my-agent/commit/820d3fdf8df33e49ffe23bb79731c85e66cc9531))
+
+
+### Bug Fixes
+
+* **image:** make one picture with one vendor, and name what it costs ([87648c0](https://github.com/first-fluke/oh-my-agent/commit/87648c0a1bf33fa28ab6b7f773d446b2023eb7e8))
+
+
+### Refactoring
+
+* **oma-slide:** the first slide needs half as much reading ([d2a885b](https://github.com/first-fluke/oh-my-agent/commit/d2a885b1590f0da7839417e36edf9b39fe61a55b))
+* **skills:** the shared documents keep what only OMA knows ([712b7f9](https://github.com/first-fluke/oh-my-agent/commit/712b7f9daeb9251711b566d00db8908707fe8a2a))
+* **workflows:** /debug, /plan and /brainstorm start from their skill and keep only the order ([a1c78f5](https://github.com/first-fluke/oh-my-agent/commit/a1c78f5796a5ce746d7f23ce5909d873af9144d1))
+
 ## [19.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.1.0...web-v19.2.0) (2026-12-24)
 
 
