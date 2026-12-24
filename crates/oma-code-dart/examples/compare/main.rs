@@ -1,9 +1,11 @@
 //! Compares the answers of this crate with the index of the Dart analyzer, which `compare/bin/index.dart` writes.
 //!
-//! `compare <root> <index.jsonl> [most differences to show]`. It ends with 1 when there is a difference.
+//! `compare definitions|references <root> <index.jsonl> [most differences to show] [ask only one of so many]`. It ends
+//! with 1 when there is a difference.
 
 mod definitions;
 mod index;
+mod references;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -24,11 +26,16 @@ fn main() -> ExitCode {
 
 fn compare() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [root, index, rest @ ..] = arguments.as_slice() else {
-        eprintln!("compare <root> <index.jsonl> [most differences to show]");
+    let [what, root, index, rest @ ..] = arguments.as_slice() else {
+        eprintln!(
+            "compare definitions|references <root> <index.jsonl> [most differences to show] [ask only one of so many]"
+        );
         return ExitCode::from(2);
     };
-    let most = rest.first().and_then(|text| text.parse().ok());
+    let number = |at: usize, usual: usize| {
+        let given = rest.get(at).and_then(|text| text.parse().ok());
+        given.unwrap_or(usual)
+    };
     let root = Root::open(Path::new(root)).expect("the root");
     let limits = Limits {
         time: Duration::from_secs(6 * 3600),
@@ -38,13 +45,16 @@ fn compare() -> ExitCode {
     let context = Context::new(root, tools, limits);
     let index = index::read(&context, Path::new(index));
     let begin = Instant::now();
-    let differences = definitions::compare(&context, &index);
+    let differences = match what.as_str() {
+        "definitions" => definitions::compare(&context, &index.files),
+        _ => references::compare(&context, &index, number(1, 1).max(1)),
+    };
     println!(
         "{:.1} s, {} differences",
         begin.elapsed().as_secs_f64(),
         differences.len()
     );
-    for difference in differences.iter().take(most.unwrap_or(20)) {
+    for difference in differences.iter().take(number(0, 20)) {
         println!("{difference}");
     }
     ExitCode::from(u8::from(!differences.is_empty()))

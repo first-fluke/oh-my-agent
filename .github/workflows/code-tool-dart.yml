@@ -1,12 +1,21 @@
 name: Code tool, Dart against the analyzer
 
-# Asks crates/oma-code-dart what every name of some repositories means, and
-# compares the answers with the index that the Dart analyzer writes for its own
-# search.
+# Asks crates/oma-code-dart what every name of some repositories means, or where
+# their declarations are used, and compares the answers with the index that the
+# Dart analyzer writes for its own search.
 # It loads their packages and takes long, so it is started by hand: after a
 # change in the resolver, and when a new version of Dart comes out.
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: What to compare
+        type: choice
+        options: [definitions, references]
+        default: definitions
+      one_of:
+        description: Ask for the references of one of so many declarations
+        default: "10"
 
 permissions:
   contents: read
@@ -22,6 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Files in every form of the language, which are also a unit test.
+          - name: traps
           - name: base
             address: first-fluke/fullstack-starter
             commit: 808226a6388caf4966dd3d5722c2e3852cb43092
@@ -73,6 +84,10 @@ jobs:
           COMMIT: ${{ matrix.commit }}
         run: |
           git init --quiet "$TREE"
+          if [ -z "$COMMIT" ]; then
+            cp -R crates/oma-code-dart/compare/traps/. "$TREE"
+            exit
+          fi
           git -C "$TREE" fetch --quiet --depth 1 "$ADDRESS" "$COMMIT"
           git -C "$TREE" checkout --quiet FETCH_HEAD
           patch=crates/check/patches/${{ matrix.name }}.patch
@@ -102,10 +117,13 @@ jobs:
 
       - name: Compare
         working-directory: crates
+        env:
+          WHAT: ${{ inputs.what || 'definitions' }}
+          ONE_OF: ${{ matrix.commit && (inputs.one_of || '10') || '1' }}
         run: |
           export OMA_CODE_DART="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
           cargo run --release --locked -p oma-code-dart --example compare -- \
-            "$TREE" "$RUNNER_TEMP/index.jsonl" 2000 | tee "$RUNNER_TEMP/differences.txt"
+            "$WHAT" "$TREE" "$RUNNER_TEMP/index.jsonl" 2000 "$ONE_OF" | tee "$RUNNER_TEMP/differences.txt"
           exit "${PIPESTATUS[0]}"
 
       - if: always()

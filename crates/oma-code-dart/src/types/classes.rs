@@ -2,7 +2,9 @@
 
 use super::{Signature, Sub, Ty, Types, Tys, unknown};
 use crate::doubt::Doubt;
+use crate::names;
 use crate::project::Whose;
+use crate::scope::class_of;
 use crate::syntax::ast::{Class, ClassKind, Flags, Kind, N, Ns};
 use crate::world::{L, is_final};
 
@@ -38,6 +40,17 @@ pub enum Look<'a> {
     /// On a value of type `dynamic`: it can be anything with this name.
     Dynamic,
     Unknown(Doubt<'a>),
+}
+
+/// A member of a class with all that it overrides.
+#[derive(Default)]
+pub struct Family<'a> {
+    /// It is the first.
+    pub found: Vec<N<'a>>,
+    /// Why it can override something else in the project.
+    pub ours: Option<Doubt<'a>>,
+    /// Why it can override something else in a package.
+    pub others: Option<Doubt<'a>>,
 }
 
 /// How a class or the type of a value stands to a class that may be above it.
@@ -212,6 +225,54 @@ impl<'a> Types<'_, 'a> {
             }) => self.written(on),
             _ => Ty::Instance(node, self.own_args(node)),
         }
+    }
+
+    /// The declarations of a member's name in its class and in everything above it.
+    pub fn family(&mut self, member: N<'a>) -> Family<'a> {
+        let ask = self.ask(member.name(), false, member);
+        let mut family = Family::default();
+        let mut classes: Vec<N> = class_of(member).into_iter().collect();
+        if OF_OBJECT.contains(&ask.name) {
+            classes.extend(self.core("Object"));
+        }
+        let mut next = 0;
+        while let Some(&class) = classes.get(next) {
+            next += 1;
+            family.found.extend(self.own_members(class, ask));
+            let mut is_whole = true;
+            for &ty in self.above(class) {
+                match ty {
+                    Ty::Instance(above, _) if classes.contains(&above) => {}
+                    Ty::Instance(above, _) => classes.push(above),
+                    _ => is_whole = false,
+                }
+            }
+            if let (Kind::Class(class), false) = (class.kind, is_whole) {
+                let lists = [class.with, class.on, class.implements];
+                let all = class.extends.iter().chain(lists.into_iter().flatten());
+                for ty in all.copied() {
+                    let Ty::Unknown(doubt) = self.written(ty) else {
+                        continue;
+                    };
+                    let slot = if self.may_be_ours(ty) {
+                        &mut family.ours
+                    } else {
+                        &mut family.others
+                    };
+                    slot.get_or_insert(doubt);
+                }
+            }
+        }
+        family
+    }
+
+    /// Can a type that is not found be one of the project? A package that is not there has none of them.
+    fn may_be_ours(&mut self, ty: N<'a>) -> bool {
+        let Kind::NamedType { name, .. } = ty.kind else {
+            return true;
+        };
+        let ours = names::by_scope(&mut self.project, name, Whose::Ours);
+        !matches!(ours, Some(Ok([])))
     }
 
     // ---- members

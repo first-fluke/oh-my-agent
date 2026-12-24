@@ -4,6 +4,7 @@
 
 mod definition;
 mod doubt;
+mod kin;
 mod meaning;
 mod names;
 mod packages;
