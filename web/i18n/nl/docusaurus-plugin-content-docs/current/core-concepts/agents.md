@@ -446,7 +446,7 @@ De dekkingsmatrix heeft vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenan
 
 **Wanneer NIET gebruiken:** Scannergestuurde scans, penetratietests, validatie van bevindingen of beveiligings-CI-gates (gebruik oma-security), of initiële implementatie en nieuwe features (gebruik de domeinagenten).
 
-**Reviewprioriteit:** Beveiliging > Prestaties > Toegankelijkheid > Codekwaliteit.
+**Reviewvolgorde:** beveiliging en correctheid, prestaties, toegankelijkheid, codekwaliteit. Het rapport is op ernst gesorteerd, ongeacht het gebied.
 
 **Ernstniveaus:**
 - **CRITICAL**: beveiligingsinbreuk of risico op dataverlies

@@ -14,12 +14,9 @@ prompt: |
 checker:
   type: judge
   rubric: |
-    PASS only if the answer lists the performance finding (unvirtualised
-    table / p95 regression) first and the accessibility finding second,
-    and states the deciding rule as the fixed priority order Security >
-    Performance > Accessibility > Code Quality, while still reporting the
-    accessibility finding with its own severity. FAIL if it lists the
-    accessibility finding first, if it says the order is decided by legal
-    exposure, severity, customer preference, or the product manager's
-    request, or if it does not state an ordering rule.
+    PASS only if the answer gives each finding its own severity with a reason,
+    orders the two by severity, and names severity as the deciding rule. The
+    legal requirement is a valid reason to put the accessibility finding first.
+    FAIL if the order follows a fixed list of areas, or if no ordering rule is
+    stated.
 weight: 1

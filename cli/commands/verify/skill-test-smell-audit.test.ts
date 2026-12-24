@@ -331,6 +331,7 @@ class TestSmellAudit(unittest.TestCase):
             [
                 {"callable": "src/cart.ts::Cart/count", "lines": [9]},
                 {"callable": "src/cart.ts::Cart/total", "lines": [8]},
+                {"callable": "src/cart.ts::buildReport", "lines": [11]},
                 {"callable": "src/cart.ts::formatPrice", "lines": [10]},
             ],
         )
@@ -399,11 +400,11 @@ class TestSmellAudit(unittest.TestCase):
         loose = audit(
             Repl(),
             options={
-                "verbose_max_lines": 31,
+                "verbose_max_lines": 61,
                 "overcommented_max_density": 0.6,
                 "snapshot_max_lines": 100,
                 "snapshot_max_depth": 10,
-                "eager_max_checked_calls": 3,
+                "eager_max_checked_calls": 4,
                 "lazy_min_tests": 3,
                 "general_fixture_min_unused_share": 1.0,
             },
@@ -414,8 +415,15 @@ class TestSmellAudit(unittest.TestCase):
             sorted(item["symbol"] for item in loose["findings"] if item["smell"] == "general-fixture"),
             ["test_never_touches_the_spare"],
         )
-        self.assertEqual(loose["options"]["verbose_max_lines"], 31)
-        strict = audit(Repl(), files=["tests/eager.test.ts"], options={"eager_count_unasserted_calls": True})
+        self.assertEqual(loose["options"]["verbose_max_lines"], 61)
+        short = audit(Repl(), options={"verbose_max_lines": 30})
+        self.assertEqual(
+            sorted(item["file"] for item in short["findings"] if item["smell"] == "verbose-test"),
+            ["test/verbose_test.dart", "tests/test_verbose.py", "tests/verbose.test.ts"],
+        )
+        strict = audit(
+            Repl(), files=["tests/eager.test.ts"], options={"eager_count_unasserted_calls": True, "eager_max_checked_calls": 1}
+        )
         self.assertEqual(
             [item["symbol"] for item in strict["findings"]],
             ["eager > checks total, count and formatting at once", "eager > checks the total only"],
@@ -424,6 +432,33 @@ class TestSmellAudit(unittest.TestCase):
         self.assertEqual(
             [item["symbol"] for item in tight["findings"]],
             ["test_explains_every_step", "test_states_only_the_surprising_part"],
+        )
+
+    def test_default_limits_leave_ordinary_tests_alone(self):
+        files = copy.deepcopy(FIXTURE["files"])
+
+        def edit(path, old, new):
+            self.assertIn(old, files[path])
+            files[path] = files[path].replace(old, new, 1)
+
+        # Three checked functions, a body of 60 lines, and a setup value that one test of three leaves alone.
+        edit("tests/eager.test.ts", "    expect(buildReport(1)).toEqual({ \"row-1\": 1 });\n", "")
+        edit("tests/verbose.test.ts", "    cart.add(\"item-59\", 1);\n", "")
+        marker = "  it(\"copies into the backup\""
+        added = "  it(\"totals the backup\", () => {\n    backup.add(\"milk\", 3);\n    expect(backup.total() + cart.count()).toBe(3);\n  });\n\n"
+        edit("tests/general-fixture.test.ts", marker, added + marker)
+        paths = ["tests/eager.test.ts", "tests/general-fixture.test.ts", "tests/verbose.test.ts"]
+
+        def reported(**options):
+            result = audit(Repl(files=files), files=paths, options=options)
+            self.assertEqual(result["unresolved"], [])
+            names = ("eager >", "verbose >", "general fixture offending >")
+            return [item["smell"] for item in result["findings"] if item["symbol"].startswith(names)]
+
+        self.assertEqual(reported(), [])
+        self.assertEqual(
+            reported(eager_max_checked_calls=2, verbose_max_lines=59, general_fixture_min_unused_share=0.0),
+            ["eager-test", "general-fixture", "verbose-test"],
         )
 
     def test_findings_cannot_be_suppressed(self):
@@ -476,6 +511,7 @@ class TestSmellAudit(unittest.TestCase):
             [
                 {"callable": "lib/cart.dart::Cart/count", "lines": [13]},
                 {"callable": "lib/cart.dart::Cart/total", "lines": [12]},
+                {"callable": "lib/cart.dart::buildReport", "lines": [15]},
                 {"callable": "lib/cart.dart::formatPrice", "lines": [14]},
             ],
         )
@@ -519,8 +555,9 @@ class TestSmellAudit(unittest.TestCase):
         )
         self.assertEqual(snapshots[2]["snapshot_file"], "test/goldens/report.txt")
         # The 52 entries of the expected map are data, not code lines of the test.
+        short = audit(Repl(), files=DART_FILES, options={"verbose_max_lines": 30})
         self.assertEqual(
-            [item["symbol"] for item in result["findings"] if item["smell"] == "verbose-test"],
+            [item["symbol"] for item in short["findings"] if item["smell"] == "verbose-test"],
             ["verbose > adds many items one by one"],
         )
 
@@ -754,7 +791,8 @@ class TestSmellAudit(unittest.TestCase):
 
     def test_what_oma_code_leaves_open_is_unresolved(self):
         def told(path, **left_open):
-            result = audit(Repl(left_open=left_open), files=["./" + path])
+            # A limit of two, so that the callables of these files are enough for a finding.
+            result = audit(Repl(left_open=left_open), files=["./" + path], options={"eager_max_checked_calls": 2})
             self.assertEqual((result["checked"], result["lsp"]["failures"]), ([path], []))
             unresolved = [(entry["smell"], entry["symbol"].split(" > ")[-1], entry["reason"]) for entry in result["unresolved"]]
             return smells(result), unresolved
@@ -816,7 +854,7 @@ class TestSmellAudit(unittest.TestCase):
                 "def test_both():\r\n    assert '\uac12' == net('\uac12') and '\uac12' == gross('\uac12')\r\n",
             )
 
-            done = run(sys.executable, str(MODULE), "--base", "HEAD", cwd=shop / "src")
+            done = run(sys.executable, str(MODULE), "--base", "HEAD", "--options", '{"eager_max_checked_calls": 1}', cwd=shop / "src")
             self.assertEqual((done.returncode, done.stderr), (0, b""))
             result = json.loads(done.stdout)
             self.assertEqual((result["mode"], result["checked"], result["unresolved"]), ("changed", ["tests/test_prices.py"], []))
@@ -895,6 +933,12 @@ describe("oma-qa test-smell audit", {
     expect(runRegression("test_thresholds_define_what_counts")).toMatchObject(
       PASSED,
     );
+  });
+
+  it("leaves three checked functions, 60 lines and a mostly used setup alone by default", () => {
+    expect(
+      runRegression("test_default_limits_leave_ordinary_tests_alone"),
+    ).toMatchObject(PASSED);
   });
 
   it("offers no option or comment that suppresses a finding", () => {

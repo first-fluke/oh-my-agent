@@ -22,8 +22,8 @@ overcommented-test, complex-snapshot. Structure (tests, hooks, fixtures,
 comments, snapshots) is read from the source; which callee is production code,
 and whether two sites name the same declaration, is answered by `oma-code` or by
 Serena's language server. Dart files (`*_test.dart`, package:test and flutter_test) get the same
-seven and, because no Dart lint reports them, `DART_SMELLS` as well. `DEFAULT_OPTIONS` lists every threshold. A finding is fixed in the
-test code: there is no option that hides or downgrades one.
+seven and, because no Dart lint reports them, `DART_SMELLS` as well. `DEFAULT_OPTIONS` lists every threshold. A finding is a candidate that
+a reader judges; there is no option that hides or downgrades one.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ SMELLS = (
 
 DEFAULT_OPTIONS = {
     # verbose-test: code lines (no blank, comment-only or docstring lines) in one test body.
-    "verbose_max_lines": 30,
+    "verbose_max_lines": 60,
     # overcommented-test: comment-only lines / (comment-only + code lines), and the
     # fewest comment-only lines a test must have before density is considered.
     "overcommented_max_density": 0.3,
@@ -77,7 +77,7 @@ DEFAULT_OPTIONS = {
     "snapshot_max_lines": 50,
     "snapshot_max_depth": 5,
     # eager-test: distinct production callables one test may check with assertions.
-    "eager_max_checked_calls": 1,
+    "eager_max_checked_calls": 3,
     # eager-test: count every production call in the test, asserted or not (tsDetect's reading).
     "eager_count_unasserted_calls": False,
     # lazy-test: tests that check the same call on the same fixture before they are one test.
@@ -85,7 +85,7 @@ DEFAULT_OPTIONS = {
     # general-fixture: a setup field is general when at least this many in-scope tests,
     # and at least this share of them (1.0 = no test uses it), do not use it.
     "general_fixture_min_unused_tests": 1,
-    "general_fixture_min_unused_share": 0.0,
+    "general_fixture_min_unused_share": 0.5,
     # Declarations under these paths (regexes on "/"-separated paths) are test support,
     # not production code. Test files themselves never count as production.
     "test_support_patterns": [

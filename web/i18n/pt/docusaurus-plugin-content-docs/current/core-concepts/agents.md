@@ -446,7 +446,7 @@ A matriz de cobertura tem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (
 
 **Quando NÃO usar:** Scans conduzidos por scanners, testes de penetração, validação de achados ou gates de CI de segurança (use oma-security), implementação inicial e novas funcionalidades (use os agentes de domínio).
 
-**Ordem de prioridade da revisão:** Segurança > Performance > Acessibilidade > Qualidade de Código.
+**Ordem da revisão:** segurança e correção, desempenho, acessibilidade, qualidade do código. O relatório é ordenado por severidade, qualquer que seja a área.
 
 **Níveis de severidade:**
 - **CRITICAL**: Brecha de segurança, risco de perda de dados

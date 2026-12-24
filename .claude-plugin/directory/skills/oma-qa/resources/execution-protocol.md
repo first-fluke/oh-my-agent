@@ -13,10 +13,12 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 
 ## Step 2: Audit
 Review in this priority order:
-1. **Security** (CRITICAL): OWASP Top 10, auth, injection, data protection
+1. **Security and correctness** (CRITICAL): OWASP Top 10:2025 (also software supply chain failures and mishandled exceptional conditions), auth, injection, data protection; wrong results, lost or doubled data
 2. **Performance**: API latency, N+1 queries, bundle size, Core Web Vitals
 3. **Accessibility**: WCAG 2.2 AA, keyboard nav, screen reader, contrast
 4. **Code Quality**: task-defined coverage expectations, complexity, architecture adherence
+
+This is the order of the work. The report is sorted by severity, whatever the area.
 
 When applicable, map findings and gaps to:
 - **ISO/IEC 25010** quality characteristics
@@ -51,50 +53,17 @@ document/configuration review does not require starting or building an app.
 
 Browser verification uses the browsers selected in `mcp.devtools_browsers`: Aside (`aside`, default), Chrome DevTools MCP (`chrome`), Firefox DevTools MCP (`firefox`), and ego lite (`ego`). Multiple selections are supported; use `oma update mcp` to change them. For an MCP selection, discover the selected server’s actual tools before use; tool names and capabilities differ between servers. ego lite has no MCP server: run `ego-browser skill` and follow the guide it prints for the installed version; if `ego-browser` is missing, report it instead of installing ego lite. An empty selection disables browser verification; report any unverified UI checks.
 
-Run the following checks with a selected, available server. Prefer a separate test context when supported. The tool calls below are Chrome DevTools MCP examples only; for Aside and Firefox DevTools MCP, discover and use their supported equivalents, and for ego lite use the equivalents from `ego-browser skill`. Record missing capabilities instead of silently changing servers.
+Open the changed pages with the selected browser tool; its own description names the calls. Use a separate test context when it has one, and record missing capabilities instead of silently changing servers.
 
 1. Use the running target, or start the dev server when that is within the request (`bun run dev`, `uv run manage.py runserver`, etc.). Do not build.
-2. Open the app in an **isolated browser context** to avoid contaminating the user's session:
-   ```
-   new_page(url: "http://localhost:PORT", isolatedContext: "qa-test")
-   ```
-   - Pages in the same `isolatedContext` share cookies/storage
-   - Pages in different contexts are fully isolated
-   - When using Chrome DevTools MCP, use `isolatedContext: "qa-test"` for QA verification
-3. Navigate and inspect:
-   ```
-   navigate_page(url)            → navigate within the isolated context (SPA routes, sub-pages)
-   take_snapshot()               → a11y tree snapshot with uid-tagged elements (prefer over screenshots)
-   ```
-4. Interact with modified features:
-   ```
-   click(uid)                    → click buttons/links
-   fill(uid, value)              → fill input/textarea/select fields
-   fill_form(elements)           → fill multiple fields at once
-   type_text(text, submitKey)    → type into focused input
-   press_key(key)                → keyboard shortcuts, Enter, Tab
-   hover(uid)                    → hover for tooltips, dropdown menus, state changes
-   drag(from_uid, to_uid)        → drag-and-drop
-   ```
-5. Verify functional correctness:
-   - `list_console_messages(types: ["error", "warn"])` → detect JS errors
-   - `list_network_requests()` → verify API calls fired and returned expected status
-   - `get_network_request(reqid)` → inspect request/response bodies
-   - `evaluate_script(function)` → check DOM state, global variables, computed styles
-   - `wait_for(text)` → confirm expected content appears after interaction
-6. Visual and accessibility verification:
-   - `take_screenshot()` → visual output matches acceptance criteria
-   - `lighthouse_audit(mode: "snapshot")` → accessibility, SEO, best practices scores
-   - `emulate(viewport: "375x812x3,mobile,touch")` → responsive/mobile verification
-7. Performance profiling (when performance criteria exist):
-   - `performance_start_trace(reload: true)` → capture Core Web Vitals
-   - `performance_stop_trace()` → analyze LCP, INP, CLS
-   - `take_heapsnapshot(filePath)` → detect memory leaks
-8. Cleanup:
-   ```
-   close_page(pageId)  → close isolated test pages after verification
-   ```
-9. **Fallback** (no selected browser available):
+2. Check:
+   - the feature does what was asked, with real input
+   - no console errors and no failed requests
+   - empty, loading, and error states
+   - the page at phone width
+3. Where performance or accessibility criteria exist, use the tool's trace or audit when it has one.
+4. Close the pages you opened.
+5. **Fallback** (no selected browser available):
    - Use curl/httpie to hit rendered endpoints
    - Verify HTTP status codes and response bodies; record that HTTP checks do not verify browser interactions
    - Check redirects, auth flows, and error pages
@@ -110,8 +79,9 @@ Run the following checks with a selected, available server. Prefer a separate te
 
    # Verify rate limiting actually triggers
    for i in $(seq 1 20); do
-     curl -s -o /dev/null -w "%{http_code}" localhost:8000/api/auth/login
-   done
+     curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8000/api/auth/login \
+       -H "Content-Type: application/json" -d '{"email":"test@test.com","password":"wrong"}'
+   done | sort | uniq -c        # 429 has to appear
    ```
 3. Verify database state after operations (query directly or via API)
 
@@ -136,18 +106,18 @@ Append to the QA report under a new section:
 |---------|--------|----------|--------|--------|
 | User registration | curl POST /api/auth/register | 201 + user created | 201 + user in DB | PASS |
 | Rate limiting | 20x rapid POST /api/auth/login | 429 after threshold | 429 after 10 req | PASS |
-| Empty state UI | navigate_page + take_snapshot | Empty state message | Blank white page | FAIL |
-| Button handler | click(uid) + list_network_requests | POST /api/save fired | No request fired | FAIL |
-| Console errors | list_console_messages(["error"]) | 0 errors | TypeError at app.js:42 | FAIL |
+| Empty state UI | open the empty list in the browser | Empty state message | Blank white page | FAIL |
+| Button handler | click Save, watch requests | POST /api/save fired | No request fired | FAIL |
+| Console errors | browser console | 0 errors | TypeError at app.js:42 | FAIL |
 ```
 
 ### Stubbed Feature Detection
 
 Specifically check for these patterns that static review cannot catch:
-- Buttons/forms that render but have no backend handler → `click(uid)` + `list_network_requests()` to verify
-- Features that display placeholder data instead of real data → `evaluate_script()` to check data binding
-- Interactive elements that don't respond to user input → `click(uid)` + `take_snapshot()` to compare before/after
-- Audio/video/file upload controls with no actual processing → `upload_file(uid, filePath)` + verify response
+- Buttons/forms that render but have no backend handler: use them and watch for the request
+- Features that display placeholder data instead of real data: change the data and see the page follow
+- Interactive elements that don't respond to user input: compare the page before and after
+- Audio/video/file upload controls with no actual processing: upload a file and check the response
 
 ---
 
