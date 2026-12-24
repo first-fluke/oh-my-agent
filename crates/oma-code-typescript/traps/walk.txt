@@ -178,8 +178,13 @@ export function byVariable(one: Case) { const isFull = isFullCase(one); if (!isF
 export function byClause(one: Case) { switch (true) { case isFullCase(one): break; default: halt(); } return one.label; }
 export function byCatch(all: Case[], tagged: Tagged) { let one: Case | Tagged; try { one = all[0]; } catch { one = tagged; halt(); } return one.label; }
 export function byEither(one: Case, text: Text) { if (!isFullCase(one)) { end(text); } return one.label; }
+=== src/checks.ts
+import type { Case } from "./cases";
+import type { FullCase } from "./full-cases";
+export type Check = (one: Case) => one is FullCase;
 === src/wholes.ts
 import { Case } from "./cases";
+import type { Check } from "./checks";
 import { FullCase } from "./full-cases";
 export interface Held<T> { value: T; }
 export const isFullCase = (one: Case) => one instanceof FullCase;
@@ -191,12 +196,18 @@ export declare function areNamedFull(all: Named<Case>): all is Named<FullCase>;
 export declare function areRecordsFull(all: Record<string, Case>): all is Record<string, FullCase>;
 export declare function isPairFull(pair: Record<"first", Case>): pair is Record<"first", FullCase>;
 export declare const made: Record<"isFull", (one: Case) => one is FullCase>;
+export declare const listed: Check[];
+export declare const recorded: Record<string, Check>;
+export declare const named: Record<"isFull", Check>;
 export enum Keys { First = "first" }
 export class Branded extends FullCase { #brand = 1; static label(one: Case) { return #brand in one ? one.label : undefined; } }
+=== src/names.ts
+export enum Names { First = "first", Same = "first" }
 === src/whole.ts
 import { pass } from "kit";
 import type { Case } from "./cases";
-import { areNamedFull, areRecordsFull, type Held, isExtended, isFullCase, isFullHeld, isPairFull, Keys, made, type Named } from "./wholes";
+import { Names } from "./names";
+import { areNamedFull, areRecordsFull, type Held, isExtended, isFullCase, isFullHeld, isPairFull, Keys, listed, made, type Named, named, recorded } from "./wholes";
 export const byNumber = (all: Case[]) => all.every(isFullCase) ? all[0].label : undefined;
 export const byMap = (all: Case[]) => all.every(isFullCase) ? all.map((one) => one.label) : undefined;
 export const byList = (all: { cases: Case[] }) => all.cases.every(isFullCase) ? [...all.cases][0].label : undefined;
@@ -210,8 +221,13 @@ export const byName = (all: Named<Case>) => areNamedFull(all) ? all.first.label 
 export const byRecord = (all: Record<string, Case>) => areRecordsFull(all) ? all.first.label : undefined;
 export const byPair = (pair: Record<"first", Case>) => isPairFull(pair) ? pair.first.label : undefined;
 export const byMade = (one: Case) => made.isFull(one) ? one.label : undefined;
+export const byListed = (one: Case) => listed[0](one) ? one.label : undefined;
+export const byRecorded = (one: Case) => recorded.isFull(one) ? one.label : undefined;
+export const byNamed = (one: Case) => named.isFull(one) ? one.label : undefined;
 export const byPlace = (all: Case[]) => isFullCase(all[0]) ? [all[0]].map((one) => one.label) : all[0].label;
 export const byEnum = (box: Record<Keys, Case>) => isFullCase(box[Keys.First]) ? [box[Keys.First].label, box.first.label] : undefined;
+export const byConstant = (box: { first: Case }) => isFullCase(box[Names.First]) ? box.first.label : undefined;
+export const byConstants = (box: { first: Case }) => isFullCase(box[Names.First]) ? box[Names.Same].label : undefined;
 export const byTypeOf = (box: { one: Case }) => isFullCase(box.one) ? ({ of: box.one } as { of: typeof box.one }).of.label : undefined;
 export const bySure = (one: Case) => (isFullCase(one) satisfies boolean)! ? one.label : undefined;
 export function byAssigned(all: Case[]) { let one: Case; if (isFullCase((one = all[0]))) { return one.label; } }

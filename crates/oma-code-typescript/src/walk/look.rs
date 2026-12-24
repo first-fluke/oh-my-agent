@@ -937,7 +937,7 @@ impl<'l> Look<'l, '_> {
         let value = reference(name);
         let tests = self.file.guards().about(&value, name.end() - 1);
         for test in self.same(tests.collect(), variable)? {
-            self.by(self.file.tree.node(test.node), test.by);
+            self.by_test(test, &value);
         }
         Ok(())
     }
@@ -954,6 +954,24 @@ impl<'l> Look<'l, '_> {
     /// Goes on at a test.
     fn by(&mut self, test: Node<'l>, by: By) {
         self.go(|at| Step::Test(at, by), test);
+    }
+
+    /// Goes on at a test about the value that is reached in this way.
+    fn by_test(&mut self, test: &Test, way: &str) {
+        let tree = &self.file.tree;
+        self.by(tree.node(test.node), test.by);
+        if way.starts_with(&test.way) {
+            return;
+        }
+        // `isFull(carts[KEY])` is about `carts.first` when the key is this name.
+        let mut tested = tree.node(test.root);
+        while owner(tested.parent()) == tested {
+            tested = tested.parent();
+            let key = member(tested);
+            if !matches!(Role::of(key), Role::Property(_)) {
+                self.names(key);
+            }
+        }
     }
 
     /// Goes on at the calls in the branches around a test about this value that may never come back.
@@ -999,8 +1017,9 @@ impl<'l> Look<'l, '_> {
     }
 
     fn this(&mut self, word: Node<'l>) {
-        for test in self.file.guards().about(&reference(word), word.end() - 1) {
-            self.by(self.file.tree.node(test.node), test.by);
+        let value = reference(word);
+        for test in self.file.guards().about(&value, word.end() - 1) {
+            self.by_test(test, &value);
         }
         let mut is_own = false;
         for outer in word.above() {
@@ -1236,6 +1255,24 @@ fn is_inline(function: Node) -> bool {
         }
         _ => false,
     }
+}
+
+/// Can other files add to this declaration without a word about it? Those of an interface and of a namespace are
+/// one when both hold for everyone.
+pub fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
+    if ![Kind::INTERFACE_DECLARATION, Kind::MODULE_DECLARATION].contains(&declared.kind()) {
+        return Ok(false);
+    }
+    let file = checker.file_by(declared.file())?;
+    let node = file.tree.node(declared.index());
+    let mut above = node.above();
+    let holder = above.find(|outer| outer.kind() != Kind::MODULE_BLOCK);
+    let holder = holder.unwrap_or(node.missing());
+    Ok(match holder.kind() {
+        Kind::SOURCE_FILE => !file.tree.is_module(),
+        Kind::MODULE_DECLARATION => holder.child(Part::Name).text() == "global",
+        _ => false,
+    })
 }
 
 /// `as const`

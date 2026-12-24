@@ -115,8 +115,8 @@ impl Test {
                 Some((part, behind)) => (part, Some(behind)),
                 None => (rest?, None),
             };
-            // Nobody knows which one `cart[KEY]` is.
-            let can_be = own.starts_with('[') != part.starts_with('[');
+            // Nobody knows which one `cart[KEY]` is. Also `cart[OTHER]` can be the same.
+            let can_be = own.starts_with('[') || part.starts_with('[');
             if own != part && !can_be {
                 return None;
             }
@@ -713,7 +713,8 @@ mod tests {
             ("if (#b in a) a|.total;", &["#b in a"]),
             ("if (\"b\" in a) a|.total;", &[]),
             ("if (isB(a[B.c])) a|[B.c].total;", &["isB(a[B.c])"]),
-            ("if (isB(a[B.c])) a|[B.d].total;", &[]),
+            ("if (isB(a[B.c])) a|[B.d].total;", &["isB(a[B.c])"]),
+            ("if (isB(a[\"c\"])) a|[\"d\"].total;", &[]),
             ("if (isB(a[B.c])) a|.d.total;", &["isB(a[B.c])"]),
             ("if (isB(a[b].c)) a|.d.total;", &[]),
             ("if (isB(a.b)) a|[c].total;", &["isB(a.b)"]),

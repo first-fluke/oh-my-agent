@@ -733,7 +733,8 @@ mod tests {
                 "(all: Box[]) => Object.values(all)[0].cart.total;",
                 Level::Library,
             ),
-            // What lists have says nothing about them, also when the small library does not know it.
+            // What lists have says nothing about them or about what they are given, also when the small library does
+            // not know it.
             (
                 "(box: Box, all: Box[]) => { all.push(box); return all.includes(box) ? all[0].cart.total : 0; };",
                 Level::Files,
@@ -743,10 +744,9 @@ mod tests {
                 "(box: Box) => { const one = { total: 1 }; return box.cart.total + clone(one).total; };",
                 Level::Library,
             ),
-            // The small library does not say whether `push` tells something about the box.
             (
                 "(box: Box, all: Box[]) => { all.push(box); return box.cart.total; };",
-                Level::Library,
+                Level::Files,
             ),
             (
                 "(box: Box) => pick(box.cart, box.order).total;",

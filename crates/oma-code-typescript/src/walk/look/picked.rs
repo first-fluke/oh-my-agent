@@ -84,9 +84,10 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::Unknown);
                 return Ok(true);
             }
-            // `check(cart.kind);`
+            // `check(cart.kind);`: also the type of `kind` in each part decides.
             Kind::CALL_EXPRESSION => {
                 self.by(by, By::Given);
+                self.given(by, by.missing());
                 return Ok(true);
             }
             Kind::VARIABLE_DECLARATION => vec![by.child(Part::Initializer), by.child(Part::Name)],
