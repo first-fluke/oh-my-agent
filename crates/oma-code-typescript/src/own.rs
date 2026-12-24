@@ -17,16 +17,7 @@ use crate::config::Paths;
 use crate::disk::{Disk, bare, join, upward};
 
 /// Endings of files with source, in the order in which they are tried.
-const SOURCES: [&str; 8] = [
-    ".ts",
-    ".tsx",
-    ".mts",
-    ".cts",
-    "/index.ts",
-    "/index.tsx",
-    "/index.mts",
-    "/index.cts",
-];
+const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
 
 /// What a `package.json` says about import paths.
 #[derive(Debug, Default)]
@@ -61,7 +52,10 @@ pub struct Own<'d> {
     /// The folders of those that nobody can read.
     nameless: OnceCell<Vec<Rc<str>>>,
     folders: RefCell<HashMap<String, Option<Rc<str>>>>,
+    /// By folder, each `node_modules` that a file in it can use, the nearest first.
+    modules: RefCell<HashMap<String, Rc<[String]>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
+    sources: RefCell<HashMap<String, Option<Source>>>,
 }
 
 /// The package that an import path begins with: `@scope/name` of `@scope/name/part`.
@@ -95,7 +89,9 @@ impl<'d> Own<'d> {
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
             folders: RefCell::default(),
+            modules: RefCell::default(),
             abouts: RefCell::default(),
+            sources: RefCell::default(),
         }
     }
 
@@ -119,6 +115,10 @@ impl<'d> Own<'d> {
 
     /// The folder in which a package of this repository lies; nothing for all others.
     pub fn folder(&self, package: &str) -> Option<Rc<str>> {
+        if package.starts_with('#') {
+            // This is something that a package calls so for itself. And colours look like it.
+            return None;
+        }
         if let Some(known) = self.folders.borrow().get(package) {
             return known.clone();
         }
@@ -169,7 +169,7 @@ impl<'d> Own<'d> {
     /// The folders in which the package around a file has what others get from it, by its `package.json`.
     pub fn outputs(&self, file: &ProjectPath) -> Vec<String> {
         let folder = self.disk.full(&file.folder());
-        let mut above = upward(&folder).take_while(|at| at.len() >= self.disk.root().len());
+        let mut above = self.above(&folder);
         let Some(home) = above.find(|at| self.about(at).name.is_some()) else {
             return Vec::new();
         };
@@ -205,12 +205,14 @@ impl<'d> Own<'d> {
 
     /// The folders of the packages that can have this name, because nobody can read what they are called.
     pub fn nameless(&self, package: &str) -> &[Rc<str>] {
-        let installed = join(self.disk.root(), &format!("node_modules/{package}"));
-        if self.disk.is_folder(&installed) {
+        let nameless = self
+            .nameless
+            .get_or_init(|| self.folders(|about| about.is_broken));
+        let installed = || join(self.disk.root(), &format!("node_modules/{package}"));
+        if nameless.is_empty() || self.disk.is_folder(&installed()) {
             return &[];
         }
-        self.nameless
-            .get_or_init(|| self.folders(|about| about.is_broken))
+        nameless
     }
 
     /// Does this import path certainly mean something that is no part of the repository? That is a module of
@@ -228,31 +230,53 @@ impl<'d> Own<'d> {
             return true;
         }
         let folder = self.disk.full(&file.folder());
-        let above = || upward(&folder).take_while(|at| at.len() >= self.disk.root().len());
-        let mut installed = above().map(|at| join(at, &format!("node_modules/{name}")));
-        match installed.find(|at| self.disk.is_folder(at)) {
+        match self.installed(name, &folder) {
             Some(at) => self.linked(&at).is_none(),
             None => {
-                let asked = above().any(|at| self.about(at).dependencies.contains(name));
+                let mut above = self.above(&folder);
+                let asked = above.any(|at| self.about(at).dependencies.contains(name));
                 asked && self.nameless(name).is_empty()
             }
         }
     }
 
-    /// Does a file in this folder find the package in a `node_modules`?
-    fn is_installed(&self, package: &str, folder: &str) -> bool {
-        let inside = format!("node_modules/{package}");
-        upward(folder)
-            .take_while(|at| at.len() >= self.disk.root().len())
-            .any(|at| self.disk.is_folder(&join(at, &inside)))
+    /// This folder and those above it, up to the root of the project.
+    fn above<'f>(&self, folder: &'f str) -> impl Iterator<Item = &'f str> {
+        let least = self.disk.root().len();
+        upward(folder).take_while(move |at| at.len() >= least)
+    }
+
+    /// Where a file in this folder finds the package in a `node_modules`.
+    fn installed(&self, package: &str, folder: &str) -> Option<String> {
+        let modules = self.modules(folder);
+        let mut places = modules.iter().map(|at| join(at, package));
+        places.find(|at| self.disk.is_folder(at))
+    }
+
+    fn modules(&self, folder: &str) -> Rc<[String]> {
+        if let Some(known) = self.modules.borrow().get(folder) {
+            return known.clone();
+        }
+        let modules = self.above(folder).map(|at| join(at, "node_modules"));
+        let modules: Rc<[_]> = modules.filter(|at| self.disk.is_folder(at)).collect();
+        let mut all = self.modules.borrow_mut();
+        all.insert(folder.to_owned(), modules.clone());
+        modules
     }
 
     /// The file with source that a path stands for, whatever its ending is, or a folder.
     fn source_at(&self, path: &str) -> Option<String> {
-        let mut tries = SOURCES.iter().map(|ending| bare(path).to_owned() + ending);
-        tries.find(|path| {
-            let path = self.disk.inside(path);
-            path.is_some_and(|path| self.files.binary_search(&path).is_ok())
+        let path = self.disk.inside(bare(path))?;
+        let itself = (path != ProjectPath::root()).then(|| format!("{path}."));
+        let mut names = itself.into_iter().chain([join(path.as_str(), "index.")]);
+        names.find_map(|name| {
+            // The files with this name lie side by side.
+            let first = self.files.partition_point(|file| file.as_str() < &*name);
+            let near = self.files[first..].iter();
+            let near = near.map_while(|file| file.as_str().strip_prefix(&*name));
+            let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
+            let ending = SOURCES.iter().find(is_there)?;
+            Some(join(self.disk.root(), &(name + ending)))
         })
     }
 
@@ -268,13 +292,24 @@ impl<'d> Own<'d> {
 
     /// The source file that an import path of an own package means.
     pub fn source(&self, spec: &str) -> Option<Source> {
+        if let Some(known) = self.sources.borrow().get(spec) {
+            return known.clone();
+        }
         let home = self.folder(package(spec))?;
-        self.source_of(&home, &self.ways(&home, spec))
+        let source = self.source_of(&home, &self.ways(&home, spec));
+        let mut sources = self.sources.borrow_mut();
+        sources.insert(spec.to_owned(), source.clone());
+        source
     }
 
     fn source_of(&self, home: &str, ways: &[(String, bool)]) -> Option<Source> {
-        let built =
-            |(way, _): &(String, bool)| is_declaration(way) && self.disk.is_file(&join(home, way));
+        let built = |(way, _): &(String, bool)| {
+            // Most of the time nothing is built, and then not even the first folder is there.
+            let first = way.split_once('/').map_or("", |(first, _)| first);
+            is_declaration(way)
+                && self.disk.is_folder(&join(home, first))
+                && self.disk.is_file(&join(home, way))
+        };
         // An entry can be source itself.
         let source = ways
             .iter()
@@ -313,13 +348,18 @@ impl<'d> Own<'d> {
     /// `package.json` names for it, built or not, and the source behind them. For a path like `#inner`
     /// those of all packages, because only the compiler knows whose it is.
     pub fn leads(&self, spec: &str) -> Vec<String> {
-        let homes = match spec.starts_with('#') {
+        let is_inner = spec.starts_with('#');
+        let homes = match is_inner {
             true => self.importing().to_vec(),
             false => Vec::from_iter(self.folder(package(spec))),
         };
         let leads = |home: &Rc<str>| {
             let ways = self.ways(home, spec);
-            let source = self.source_of(home, &ways).map(|source| source.file);
+            let source = match is_inner {
+                true => self.source_of(home, &ways),
+                false => self.source(spec),
+            };
+            let source = source.map(|source| source.file);
             let named = ways.iter().map(|(way, _)| join(home, way));
             let all = named.chain(source).map(|path| bare(&path).to_owned());
             all.collect::<Vec<_>>()
@@ -337,7 +377,7 @@ impl<'d> Own<'d> {
             };
             let name = package(spec);
             let folders: BTreeSet<_> = files.iter().map(ProjectPath::folder).collect();
-            let sees = |folder: &str| self.is_installed(name, folder);
+            let sees = |folder: &str| self.installed(name, folder).is_some();
             // A link at the root serves everyone.
             let there = sees(self.disk.root())
                 || folders.iter().all(|folder| sees(&self.disk.full(folder)));
@@ -429,6 +469,7 @@ mod tests {
             ".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"},
             "./parts/*": "./dist/parts/*.js",
             "./theme": ["./src/theme.ts"],
+            "./shown": {"types": "./dist/shown.d.ts", "source": "./src/shown.ts"},
             "./old/": "./old/"},
         "imports": {"#inner": "./src/inner.ts"}}"##;
 
@@ -439,7 +480,10 @@ mod tests {
             ("packages/ui/src/index.ts", ""),
             ("packages/ui/src/parts/button.tsx", ""),
             ("packages/ui/src/theme.ts", ""),
+            ("packages/ui/src/shown.ts", ""),
+            ("packages/ui/dist/shown.d.ts", ""),
             ("packages/ui/old/list.ts", ""),
+            ("packages/ui/old/list/index.ts", ""),
             ("packages/ui/tools/index.ts", ""),
             ("packages/plain/package.json", r#"{"name": "plain"}"#),
             ("packages/plain/index.ts", ""),
@@ -525,6 +569,8 @@ mod tests {
                     false,
                 ),
                 ("@acme/ui/theme", "packages/ui/src/theme.ts", true),
+                // The compiler takes the built file.
+                ("@acme/ui/shown", "packages/ui/src/shown.ts", false),
                 ("@acme/ui/old/list", "packages/ui/old/list.ts", true),
                 ("@acme/ui/tools", "packages/ui/tools/index.ts", true),
                 ("plain", "packages/plain/index.ts", true),

@@ -148,6 +148,25 @@ export as namespace Umd;
 export const bell: number; // is:bell
 === apps/shop/src/umd-user.ts
 Umd.bell; // use:bell
+=== apps/shop/src/umd.d.css.ts
+export as namespace Styles;
+export const chime: string; // is:chime
+=== apps/shop/src/umd-source.ts
+export as namespace Source;
+export const gong = 1; // is:gong
+=== apps/shop/src/umd-others.ts
+Styles.chime; // use:chime
+Source.gong; // other:gong
+=== apps/shop/src/plate.ts
+export interface Plate { weight: Weight; }
+export interface Weight { grams: number; } // is:Weight
+=== apps/shop/src/plate-more.ts
+export {};
+declare module "./plate" { interface Plate { spare: Weight; } } // use:Weight
+=== apps/shop/src/rail.ts
+export const rail = 1; // is:rail
+=== apps/shop/src/rail-user.ts
+export const rails = (kind: string) => { switch (kind) { case "import": return import("./rail").then((all) => all.rail); } }; // use:rail
 === apps/dirs/tsconfig.json
 { "extends": "../../tsconfig.base.json", "compilerOptions": { "rootDirs": ["src", "made"] }, "include": ["src", "made"] }
 === apps/dirs/made/parts.ts

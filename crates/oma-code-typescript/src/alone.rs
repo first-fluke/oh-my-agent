@@ -46,7 +46,7 @@ pub fn guess(symbol: &Symbol, text: &str, statements: &Statements) -> Reach {
     let is_exported = is_passed || is_exported.into_iter().any(has);
     let path = &symbol.place.path;
     let is_inner = match symbol.name == symbol.own_name {
-        true => !has_only_declarations(path) && is_module(path.as_str(), text),
+        true => !has_only_declarations(path.as_str()) && is_module(path.as_str(), text),
         // It lies in a namespace. Whether a constructor can be used is a matter of its class.
         false => !has(Flag::Ambient) && symbol.kind != SymbolKind::Constructor,
     };

@@ -78,7 +78,8 @@ fn sort(files: &mut Vec<ProjectPath>) {
 }
 
 /// Is this a file that a compiler reads for the whole project, although it was generated and Git ignores
-/// it? Declarations of TypeScript can speak for everyone, and Dart notes where its packages lie.
+/// it? Declarations of TypeScript can speak for everyone, its configs say which files belong together, and
+/// Dart notes where its packages lie.
 fn speaks_for_the_project(path: &str) -> bool {
     [
         ".d.ts",
@@ -88,6 +89,14 @@ fn speaks_for_the_project(path: &str) -> bool {
     ]
     .iter()
     .any(|end| path.ends_with(end))
+        || is_config(path.rsplit('/').next().unwrap_or(path))
+}
+
+/// TypeScript looks for these in each folder.
+fn is_config(name: &str) -> bool {
+    ["tsconfig.json", "jsconfig.json"]
+        .iter()
+        .any(|config| name.eq_ignore_ascii_case(config))
 }
 
 /// The rules for ignored files in one folder, and those around it. The nearest one that fits decides.
@@ -289,7 +298,11 @@ impl<'a> Walk<'a> {
                     .push(Open::file(path, Why::Unread, message));
             } else if kind.is_file() && !ignored {
                 seen.listed.files.push(self.project_path(&path));
-            } else if kind.is_file() && exact && speaks_for_the_project(&path) {
+            } else if exact
+                && speaks_for_the_project(&path)
+                && (kind.is_file() || is_config(&name) && full.join(&name).is_file())
+            {
+                // A link to a config counts like one.
                 seen.listed.ignored.push(self.project_path(&path));
             }
         }
@@ -546,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn declarations_that_git_ignores() {
+    fn what_a_compiler_reads_although_git_ignores_it() {
         let project = Project::new(&[
             (
                 ".gitignore",
@@ -556,6 +569,8 @@ mod tests {
             ("b.gen.d.ts", ""),
             (".nuxt/types/c.d.mts", ""),
             (".nuxt/c.ts", ""),
+            (".nuxt/tsconfig.json", ""),
+            (".nuxt/tsconfig.app.json", ""),
             ("node_modules/d/index.d.ts", ""),
             (".venv/pyvenv.cfg", ""),
             (".venv/lib/e.d.ts", ""),
@@ -570,6 +585,7 @@ mod tests {
         let ignored: Vec<_> = files.items().iter().filter(ignored).cloned().collect();
         let expected = [
             ".dart_tool/package_config.json",
+            ".nuxt/tsconfig.json",
             ".nuxt/types/c.d.mts",
             "b.gen.d.ts",
         ];
@@ -610,6 +626,8 @@ mod tests {
         let project = Project::new(&[("a.ts", ""), ("closed/b.ts", "")]);
         let root = project.root().path();
         symlink("a.ts", root.join("link.ts")).unwrap();
+        symlink("a.ts", root.join("tsconfig.json")).unwrap();
+        symlink("gone", root.join("jsconfig.json")).unwrap();
         symlink(".", root.join("again")).unwrap();
         let allow = |mode| std::fs::Permissions::from_mode(mode);
         std::fs::set_permissions(root.join("closed"), allow(0)).unwrap();
@@ -620,5 +638,6 @@ mod tests {
             assert_eq!(names(&listed.files), ["a.ts"]);
             assert_eq!(listed.open[0].path.as_str(), "closed");
         }
+        assert_eq!(names(&listed.ignored), ["tsconfig.json"]);
     }
 }

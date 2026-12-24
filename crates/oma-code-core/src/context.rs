@@ -264,8 +264,9 @@ impl Context {
     /// All files of the project in the order of their paths, not only those with code: what Git tracks, also
     /// when a rule ignores it, and what Git would add. Folders that cannot be listed are open.
     ///
-    /// Beyond these it has files that Git ignores and a compiler reads all the same, `*.d.ts` and
-    /// `.dart_tool/package_config.json`; [`is_ignored`](Self::is_ignored) tells them from the others.
+    /// Beyond these it has files that Git ignores and a compiler reads all the same, `*.d.ts`,
+    /// `tsconfig.json`, also as a link, and `.dart_tool/package_config.json`;
+    /// [`is_ignored`](Self::is_ignored) tells them from the others.
     /// Packages in `node_modules` are not listed. Like every file of the project they can be read.
     ///
     /// # Errors

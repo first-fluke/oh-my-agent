@@ -221,6 +221,7 @@ dependencies = [
 name = "oma-code-typescript"
 version = "0.1.0"
 dependencies = [
+ "memchr",
  "oma-code-core",
  "oma-code-syntax",
  "serde",
