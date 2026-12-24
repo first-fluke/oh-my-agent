@@ -91,6 +91,19 @@ describe("passHeldContext", () => {
     expect(pass("pre_tool")).toEqual(context("workflow"));
   });
 
+  it("gives Copilot the context after a tool, the only call that takes it", () => {
+    const copilot = { vendor: "copilot" } as const;
+    expect(pass("prompt", context("workflow"), copilot)).toBeNull();
+    expect(pass("pre_tool", null, copilot)).toBeNull();
+    expect(pass("post_tool", null, copilot)).toEqual(context("workflow"));
+  });
+
+  it("leaves the context of a session start, which Copilot reads", () => {
+    const result = context("primer");
+    const start = { vendor: "copilot", event: "SessionStart" } as const;
+    expect(pass("prompt", result, start)).toBe(result);
+  });
+
   it("leaves the prompt to a host that listens to it", () => {
     const result = context("workflow");
     expect(pass("prompt", result, { vendor: "claude" })).toBe(result);

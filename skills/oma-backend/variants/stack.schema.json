@@ -31,6 +31,10 @@
           "type": "string",
           "description": "Manifest file that identifies this stack (e.g., package.json). Informational: no verify check reads it."
         },
+        "cwd": {
+          "type": "string",
+          "description": "Folder the commands run in, from the project root: the part of a monorepo. Without it they run in the folder that holds this .agents/."
+        },
         "syntax": {
           "$ref": "../../_shared/core/stack-verify.schema.json#/definitions/commandCheck"
         },

@@ -175,4 +175,42 @@ describe("formatMermaid", () => {
     );
     expect(kstResult).toContain("2026-04-13");
   });
+
+  it("puts the day on each bar when the period has several", () => {
+    const first = Date.parse("2026-04-12T10:00:00Z");
+    const result = formatMermaid(
+      makeRecap({
+        window: { start: first, end: first + 3 * 86_400_000 },
+        entries: [
+          { tool: "claude", timestamp: first, prompt: "a", project: "p" },
+          {
+            tool: "claude",
+            timestamp: first + 86_400_000,
+            prompt: "b",
+            project: "p",
+          },
+        ],
+      }),
+    );
+    expect(result).toContain("dateFormat YYYY-MM-DD HH:mm");
+    expect(result).toContain("p :2026-04-12 10:00, 5m");
+    expect(result).toContain("p :2026-04-13 10:00, 5m");
+  });
+
+  it("keeps times of day for one day", () => {
+    const first = Date.parse("2026-04-12T10:00:00Z");
+    const result = formatMermaid(
+      makeRecap({
+        window: {
+          start: Date.parse("2026-04-12T00:00:00Z"),
+          end: Date.parse("2026-04-13T00:00:00Z"),
+        },
+        entries: [
+          { tool: "claude", timestamp: first, prompt: "a", project: "p" },
+        ],
+      }),
+    );
+    expect(result).toContain("dateFormat HH:mm");
+    expect(result).toContain("p :10:00, 5m");
+  });
 });

@@ -2,6 +2,8 @@
 
 The generation and verification spec `/stack-set` follows for a mobile project. `/stack-set` detects the stack, resolves the target skill, and writes the files below into that skill's `stack/` directory; this file says what each file must contain.
 
+For a part in a subfolder (`oma stack detect` gives it a `path` other than `.`), set `verify.cwd` to that path and write every command in `verify:` as it runs inside that folder.
+
 ## Swift / iOS native
 
 **Adapt, not copy:** Seed from `variants/swift-ios/` as the baseline, then adapt every value to match the detected project. Specifically:

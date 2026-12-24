@@ -1135,6 +1135,8 @@ Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `
 | autres rôles | Uniquement les vérifications communes |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` est lu dans le workspace, sinon à la racine du projet. Ses commandes s’exécutent dans le dossier qui contient ce `.agents/`, ou dans `verify.cwd` en dessous, par exemple une partie d’un monorepo.
+
 Les vérifications de `refactor`, `db`, `docs`, `tf-infra` et `architecture` portent sur ce que ce rôle a modifié depuis l’écriture du plan, commits compris, ou, sans plan, sur ce qui n’est pas commité. Les fichiers du périmètre d’une autre tâche lui sont laissés.
 
 **Format de sortie :**

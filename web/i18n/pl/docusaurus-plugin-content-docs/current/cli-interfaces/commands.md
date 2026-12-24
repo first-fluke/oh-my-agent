@@ -1178,6 +1178,8 @@ Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `om
 | pozostałe role | Tylko wspólne sprawdzenia |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` jest czytany z workspace'u, a jeśli go tam nie ma, z katalogu głównego projektu. Jego polecenia działają w folderze zawierającym ten `.agents/` albo w `verify.cwd` poniżej niego, na przykład w jednej części monorepo.
+
 Sprawdzenia dla `refactor`, `db`, `docs`, `tf-infra` i `architecture` obejmują to, co ta rola zmieniła od napisania planu, łącznie z commitami, a bez planu to, co nie zostało zacommitowane. Pliki z zakresu innego zadania pozostają przy tym zadaniu.
 
 **Format wyjścia:**

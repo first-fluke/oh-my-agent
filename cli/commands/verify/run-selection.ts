@@ -171,6 +171,10 @@ export function findResultFile(
       `result-${selection.agentId ?? agentType}-${selection.taskId}-${selection.runId}-${selection.sessionId}.md`,
     );
   } else if (selection.sessionId) {
+    const attempts = new Map<
+      string,
+      { startedAt: unknown; report: string }[]
+    >();
     for (const file of receiptFiles(root)) {
       const name = basename(file);
       try {
@@ -188,12 +192,28 @@ export function findResultFile(
           (selection.taskId && run.taskId !== selection.taskId)
         )
           continue;
-        expected.add(
-          `result-${run.agentId}-${run.taskId}-${run.runId}-${run.sessionId}.md`,
-        );
+        attempts.set(run.taskId, [
+          ...(attempts.get(run.taskId) ?? []),
+          {
+            startedAt: run.startedAt,
+            report: `result-${run.agentId}-${run.taskId}-${run.runId}-${run.sessionId}.md`,
+          },
+        ]);
       } catch {
         // An unreadable receipt cannot bind a report to this task/session.
       }
+    }
+    // A task that was run again counts with its newest run; without the start
+    // times the caller has to name one.
+    for (const runs of attempts.values()) {
+      const newest = runs.every((run) => typeof run.startedAt === "string")
+        ? [...runs]
+            .sort((a, b) =>
+              String(a.startedAt).localeCompare(String(b.startedAt)),
+            )
+            .slice(-1)
+        : runs;
+      for (const run of newest) expected.add(run.report);
     }
   }
   if (expected.size > 1)

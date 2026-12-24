@@ -1216,6 +1216,8 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 | other roles | Only the common checks |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` is read from the workspace, or else from the project root. Its commands run in the folder that holds that `.agents/`, or in `verify.cwd` below it, such as one part of a monorepo.
+
 The checks for `refactor`, `db`, `docs`, `tf-infra` and `architecture` look at what that role changed since the plan was written, commits included, or without a plan at what is not committed. Files in another task's scope are left to that task.
 
 **Output format:**

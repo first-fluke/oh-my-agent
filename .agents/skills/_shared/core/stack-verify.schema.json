@@ -31,6 +31,10 @@
           "type": "string",
           "description": "Relative path whose existence in the workspace selects this variant (e.g., package.json, Package.swift)."
         },
+        "cwd": {
+          "type": "string",
+          "description": "Folder the commands run in, from the project root: the part of a monorepo. Without it they run in the folder that holds this .agents/."
+        },
         "syntax": {
           "$ref": "#/definitions/commandCheck"
         },

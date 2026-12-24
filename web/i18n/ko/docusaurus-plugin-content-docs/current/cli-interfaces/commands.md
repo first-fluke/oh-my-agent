@@ -1132,6 +1132,8 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 | `architecture` | `docs/decisions/`와 `.agents/results/` 밖에서 바뀐 파일을 경고 |
 | 그 외 역할 | 공통 체크만 |
 
+`stack.yaml`은 워크스페이스에서 읽고, 없으면 프로젝트 루트에서 읽습니다. 그 안의 명령은 해당 `.agents/`가 있는 폴더, 또는 그 아래의 `verify.cwd`(모노레포의 한 부분 등)에서 실행됩니다.
+
 `refactor`, `db`, `docs`, `tf-infra`, `architecture` 체크는 플랜이 작성된 뒤 해당 역할이 바꾼 내용(커밋 포함)을 대상으로 하며, 플랜이 없으면 커밋하지 않은 변경을 대상으로 합니다. 다른 태스크 스코프의 파일은 그 태스크에 맡깁니다.
 
 **출력 형식:**

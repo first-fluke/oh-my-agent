@@ -64,6 +64,7 @@ describe("run-scoped TDD evidence", () => {
     sessionId: string,
     taskId = "task-api",
     agentId = "backend",
+    startedAt?: string,
   ) {
     mkdirSync(runtimeStateDir(workspace, "agent-runs"), { recursive: true });
     writeFileSync(
@@ -74,6 +75,7 @@ describe("run-scoped TDD evidence", () => {
         taskId,
         agentId,
         workspace,
+        startedAt,
       }),
     );
   }
@@ -186,6 +188,39 @@ describe("run-scoped TDD evidence", () => {
         runId: "old",
       }).status,
     ).toBe("pass");
+  });
+
+  it("counts the newest attempt of a task that was run again", () => {
+    plan("current");
+    report("task-api", "first", "current", "No evidence");
+    report("task-api", "again", "current");
+    for (const [run, day] of [
+      ["first", "01"],
+      ["again", "02"],
+    ] as const)
+      receipt(
+        run,
+        "current",
+        "task-api",
+        "backend",
+        `2026-01-${day}T00:00:00.000Z`,
+      );
+    const selected = { sessionId: "current" };
+    expect(checkTddEvidence(workspace, "backend", selected).status).toBe(
+      "pass",
+    );
+
+    // A third run without a report: the older report does not count for it.
+    receipt(
+      "third",
+      "current",
+      "task-api",
+      "backend",
+      "2026-01-03T00:00:00.000Z",
+    );
+    const result = checkTddEvidence(workspace, "backend", selected);
+    expect(result.status).toBe("fail");
+    expect(result.message).toContain("--run-id");
   });
 
   it("does not reuse a previous attempt while the new run has no report", () => {

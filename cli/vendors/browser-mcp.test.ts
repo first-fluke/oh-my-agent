@@ -208,9 +208,11 @@ describe("browser MCP reconciliation", () => {
       global: true,
       home: root,
     });
-    expect(
-      read(".gemini/antigravity-cli/mcp_config.json").mcpServers.aside?.command,
-    ).toBe("aside");
+    for (const path of [
+      ".gemini/antigravity-cli/mcp_config.json",
+      ".gemini/config/mcp_config.json",
+    ])
+      expect(read(path).mcpServers.aside?.command).toBe("aside");
   });
 
   it("previews without writes and refuses malformed configs before any writes", () => {

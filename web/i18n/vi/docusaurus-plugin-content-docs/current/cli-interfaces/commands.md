@@ -1178,6 +1178,8 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 | vai trò khác | Chỉ các kiểm tra chung |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` được đọc từ workspace, nếu không có thì từ thư mục gốc của dự án. Các lệnh trong đó chạy tại thư mục chứa `.agents/` đó, hoặc tại `verify.cwd` bên dưới, ví dụ một phần của monorepo.
+
 Các kiểm tra của `refactor`, `db`, `docs`, `tf-infra` và `architecture` xem những gì vai trò đó đã sửa kể từ khi plan được viết, gồm cả commit; nếu không có plan thì xem phần chưa commit. File thuộc phạm vi của task khác được để cho task đó.
 
 **Định dạng đầu ra:**

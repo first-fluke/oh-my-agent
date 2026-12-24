@@ -337,6 +337,7 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     passHeldContext(withCliNotice(chainResult, cliNotice), {
       vendor,
       kind,
+      event: nativeEvent,
       projectRoot,
       sid,
     }),

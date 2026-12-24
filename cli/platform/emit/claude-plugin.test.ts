@@ -68,7 +68,8 @@ describe("emitClaudePlugin", () => {
       readFileSync(path.join(outDir, "plugin.json"), "utf8"),
     );
     expect(manifest.agents).toEqual(["./.agents/agents/fixture-agent.md"]);
-    expect(manifest.skills).toHaveLength(4);
+    // Claude Code adds listed folders to its own scan of `skills/`.
+    expect(manifest).not.toHaveProperty("skills");
   });
 
   it("packages only each domain's selected skills, roles, and preset bootstrap", () => {

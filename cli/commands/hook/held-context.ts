@@ -1,5 +1,5 @@
-// Grok drops what a prompt hook returns, but listens to its tool hooks. So the
-// context of a prompt waits in the project's state for the next tool call.
+// Grok and Copilot drop what a prompt hook returns, but listen to tool hooks. So
+// the context of a prompt waits in the project's state for the next tool call.
 
 import {
   mkdirSync,
@@ -11,12 +11,19 @@ import {
 import { dirname, join } from "node:path";
 import type { HandlerResult, HookInput, Vendor } from "./types.js";
 
-/** Hosts whose prompt hook cannot talk to the model. */
-const DEAF_PROMPT_HOSTS: ReadonlySet<Vendor> = new Set<Vendor>(["grok"]);
+/** Hosts whose prompt hook cannot talk to the model, and the calls that can. */
+const DEAF_PROMPT_HOSTS: Partial<Record<Vendor, readonly HookInput["kind"][]>> =
+  {
+    grok: ["pre_tool", "post_tool"],
+    // Copilot's preToolUse has no field for context.
+    copilot: ["post_tool"],
+  };
 
 export interface HeldContextScope {
   vendor: Vendor;
   kind: HookInput["kind"];
+  /** The host's name of the event. A session start runs as a prompt, and is heard. */
+  event?: string;
   projectRoot: string;
   /** The host's session; without one nothing is held. */
   sid?: string;
@@ -48,9 +55,10 @@ function claim(file: string): string {
  */
 export function passHeldContext(
   result: HandlerResult | null,
-  { vendor, kind, projectRoot, sid }: HeldContextScope,
+  { vendor, kind, event = "", projectRoot, sid }: HeldContextScope,
 ): HandlerResult | null {
-  if (!DEAF_PROMPT_HOSTS.has(vendor) || !sid) return result;
+  const calls = DEAF_PROMPT_HOSTS[vendor];
+  if (!calls || !sid || /^sessionstart$/i.test(event)) return result;
   const file = heldFile(projectRoot, sid);
   try {
     if (kind === "prompt") {
@@ -67,6 +75,7 @@ export function passHeldContext(
       rmSync(file, { force: true });
       return result;
     }
+    if (!calls.includes(kind)) return result;
     const held = claim(file);
     if (!held) return result;
     const additionalContext = [held, result?.additionalContext]

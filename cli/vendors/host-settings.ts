@@ -378,7 +378,7 @@ function hostSettings(
     },
     {
       vendor: "codex",
-      path: join(native, ".codex", "config.toml"),
+      path: codex,
       edits: [
         fill(["features", "goals"], true, { isSet: isBoolean }),
         // Flags Codex renamed or removed; --strict-config rejects them.

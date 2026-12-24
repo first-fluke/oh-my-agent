@@ -14,8 +14,8 @@ Badge first line, the prose template, and footer come from the engine. Do not
 re-title, re-section, or reorder them. `Ranked Evidence Clusters` is the
 engine's working material: cite from it, never copy it into the brief.
 Framework sections go **after** the
-engine body and **before** the engine footer, so the footer stays the last
-block as the upstream ending rule requires. Use the exact headers `## SWOT`,
+engine body and **before** the engine footer, so that the footer and what
+upstream puts after it stay at the end. Use the exact headers `## SWOT`,
 `## Porter's Five Forces`, `## PESTEL` (these `##` headers are the one
 sanctioned exception to LAW 4, as COMPARISON sections already are upstream).
 
@@ -45,9 +45,11 @@ running the engine. Founders, creators, and public handles are allowed
 # Write the candidate brief first; these checks read its actual bytes.
 f=".agents/results/market/<slug>-<date>.md"
 head -1 "$f" | grep -q '^🌐 last30days '           || echo "FAIL: badge not first line"
-grep -nE '—|–' "$f"                               && echo "FAIL: em/en-dash"
+sed -E 's/"[^"]*"//g; s/“[^”]*”//g; s/\[[^]]*\]\([^)]*\)//g' "$f" |
+  grep -nE '—|–'                                   && echo "FAIL: em/en-dash outside a quote or title"
 grep -niE '^(Sources|References|Citations):' "$f" && echo "FAIL: sources block"
 grep -nE '\[[^]]+\]\(\)' "$f"                     && echo "FAIL: empty citation"
+awk '/All agents reported back/{seen=1} seen && /^## (SWOT|Porter|PESTEL)/{print "FAIL: framework after the engine footer"}' "$f"
 ```
 
 Check the newly written draft, not an older output at the same path. Fix and re-check until clean; do not deliver a brief that fails the badge or

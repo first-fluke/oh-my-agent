@@ -65,6 +65,9 @@ dev_dependencies:
 
   # Lint
   flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true  # the font behind Icons
 ```
 
 Run code generation after adding packages:

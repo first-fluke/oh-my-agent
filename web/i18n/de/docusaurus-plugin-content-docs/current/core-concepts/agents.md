@@ -835,7 +835,7 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 - Der Skill schreibt HTML; die CLI übernimmt alles Weitere (Scaffold, Validierung, Bündelung, Export)
 - Nur lokale Assets: keine externen URLs in `<img src>`/`<video src>`, ausschließlich `./assets/<file>`
 - CJK → Schrift der jeweiligen Sprache erforderlich: Pretendard für Koreanisch, Pretendard JP oder Noto Sans JP für Japanisch, Noto Sans SC oder TC für Chinesisch
-- `prefers-reduced-motion`-Wrapper, sichtbare Fokuszustände und die kanonische Folienstruktur auf jeder Folie erforderlich: `oma slide validate` misst jedes `.slide` innerhalb von `.deck-stage` als Frame von 1920×1080 ohne Opt-out pro Folie oder pro Element
+- Sichtbare Fokuszustände und die kanonische Folienstruktur auf jeder Folie erforderlich: `oma slide validate` misst jedes `.slide` innerhalb von `.deck-stage` als Frame von 1920×1080 ohne Opt-out pro Folie oder pro Element
 - Höchstens 3 automatische Korrekturschleifen bei der Validierung, danach Diff dem Benutzer vorlegen
 - Bilderzeugung an oma-image delegieren; Canva MCP ist optional und wird nur mit ausdrücklicher Zustimmung des Benutzers automatisch bereitgestellt
 - `native-pptx`: lädt `ppt-master` aus dem Laufzeit-Skill-Katalog oder über `bunx skills use hugohe3/ppt-master@ppt-master`, verändert ihn nie, installiert seine Python-Pakete nur mit Zustimmung und folgt seinen eigenen Gates

@@ -1134,6 +1134,8 @@ oma verify reviews --session-id <id> [--no-emit] [--json] [--output <format>]
 | 其他角色 | 仅通用检查 |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` 从工作区读取，工作区没有时从项目根目录读取。其中的命令在包含该 `.agents/` 的文件夹中运行，或在其下的 `verify.cwd`（例如 monorepo 的某一部分）中运行。
+
 `refactor`、`db`、`docs`、`tf-infra` 和 `architecture` 的检查针对该角色自计划写成以来的改动（包括已提交的部分）；没有计划时针对未提交的改动。其他任务范围内的文件交给那个任务。
 
 **输出格式**：

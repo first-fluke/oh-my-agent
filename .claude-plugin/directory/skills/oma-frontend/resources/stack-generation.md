@@ -2,6 +2,8 @@
 
 The generation and verification spec `/stack-set` follows for a frontend project. `/stack-set` detects the stack, resolves the target skill, and writes the files below into that skill's `stack/` directory; this file says what each file must contain. An Angular project writes into the `angular-developer` skill's `stack/` when that skill is installed, otherwise into this skill's.
 
+For a part in a subfolder (`oma stack detect` gives it a `path` other than `.`), set `verify.cwd` to that path and write every command in `verify:` as it runs inside that folder.
+
 ## Angular
 
 ### stack.yaml
