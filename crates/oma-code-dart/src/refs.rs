@@ -3,7 +3,7 @@
 mod generated;
 mod text;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Reason, Refusal, SourceText,
@@ -14,7 +14,7 @@ use crate::doubt::Doubt;
 use crate::kin::{Belongs, Kin};
 use crate::meaning::{Meaning, by_place};
 use crate::names::by_scope;
-use crate::packages::{Choices, Outside};
+use crate::packages::Choices;
 use crate::project::{Project, Whose};
 use crate::refs::generated::{Listed, Missing};
 use crate::scope::class_of;
@@ -22,7 +22,7 @@ use crate::syntax::arena::Arena;
 use crate::syntax::ast::{Class, ClassKind, Flags, Kind, N, Ns};
 use crate::syntax::parser::Mistake;
 use crate::types::{Look, Ty, Types};
-use crate::world::{F, L, World, found};
+use crate::world::{F, L, World, directive};
 
 /// # Errors
 /// The question is over, or it is about something that has no name to look for.
@@ -38,13 +38,24 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
     }
     let arena = Arena::default();
     let mut names = vec![arena.text(name)];
-    names.extend(label(names[0]));
+    if name.starts_with('_') {
+        let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+        let (files, missing) = library(&world, &symbol.place.path);
+        let files = with_names(&world, &names, files);
+        let search = Search::new(&world, symbol, &names, files, Vec::from_iter(missing))?;
+        // Nobody else can say it, unless a constructor makes a label of it.
+        let label = label(names[0]).filter(|_| search.sets_label());
+        let Some(label) = label else {
+            return search.run();
+        };
+        names.push(label);
+    }
     let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
     let listed = Listed::new(&world);
-    // Where the name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
+    // Where a name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
     let looked = context.scan(Language::Dart, |path, text| {
         let text = text.as_str();
-        let seen = (asked_in(name, text), listed.leads(path, text));
+        let seen = (places(&names, text), listed.leads(path, text));
         (!seen.0.is_empty() || !seen.1.is_empty()).then_some(seen)
     })?;
     looked.and_then(|looked| {
@@ -53,48 +64,66 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
             if !more.is_empty() {
                 leads.push((path.clone(), more));
             }
-            files.push((path, places));
+            if !places.is_empty() {
+                files.push((path, places));
+            }
         }
         let beside = listed.follow(&world, leads);
-        files.extend(beside.files.into_iter().map(|path| {
-            let places = asked_in(name, world.text(world.own_file(&path)));
-            (path, places)
-        }));
-        files.retain(|(_, places)| !places.is_empty());
-        let found = Search::new(&world, symbol, files, beside.missing)?.run()?;
+        files.extend(with_names(&world, &names, beside.files));
+        let found = Search::new(&world, symbol, &names, files, beside.missing)?.run()?;
         Ok(found.with_open(beside.unread))
     })
 }
 
-/// Where the name stands in a text, and then also its label.
-fn asked_in(name: &str, text: &str) -> Vec<u32> {
-    let own = places(name, text);
-    if own.is_empty() {
-        return own;
+/// The files of the library that this one belongs to, and the first part that is not there.
+fn library<'a>(world: &World<'a>, path: &ProjectPath) -> (Vec<ProjectPath>, Option<Missing<'a>>) {
+    let home = world.own_file(path);
+    let (_, packages) = Choices::new(world, &[home]);
+    let packages = packages.into_iter().next().unwrap_or_default();
+    let library = Project::new(world, packages).library(home);
+    let paths = library.files.iter().filter_map(|file| file.own);
+    let files = paths.filter_map(|path| ProjectPath::new(path).ok());
+    let missing = library.missing.and_then(|part| {
+        Some(Missing {
+            file: world.file_of(part),
+            at: part.start,
+            uri: directive(part)?.uri.to_owned(),
+            is_part: true,
+        })
+    });
+    (files.collect(), missing)
+}
+
+/// Those of these files that have a name, each with the places.
+fn with_names(
+    world: &World,
+    names: &[&str],
+    files: Vec<ProjectPath>,
+) -> Vec<(ProjectPath, Vec<u32>)> {
+    let files = files.into_iter().map(|path| {
+        let places = places(names, world.text(world.own_file(&path)));
+        (path, places)
+    });
+    files.filter(|(_, places)| !places.is_empty()).collect()
+}
+
+/// Where the names stand, in the order of the text.
+fn places(names: &[&str], text: &str) -> Vec<u32> {
+    let mut all = Vec::new();
+    for name in names {
+        let word = Word::new(name, Language::Dart);
+        all.extend(word.places(text).map(|at| at as u32));
     }
-    with_label(name, text, own)
+    all.sort_unstable();
+    all
 }
 
-fn places(name: &str, text: &str) -> Vec<u32> {
-    let word = Word::new(name, Language::Dart);
-    word.places(text).map(|at| at as u32).collect()
-}
-
-/// Who calls a constructor with `this._x` calls it `x`.
+/// Who calls a constructor with `{this._x}` calls it `x`.
 fn label(name: &str) -> Option<&str> {
     let label = name.strip_prefix('_')?;
     label
         .starts_with(|first: char| first.is_ascii_alphabetic())
         .then_some(label)
-}
-
-/// The places of a name and of its label, in the order of the text.
-fn with_label(name: &str, text: &str, mut own: Vec<u32>) -> Vec<u32> {
-    if let Some(label) = label(name) {
-        own.extend(places(label, text));
-        own.sort_unstable();
-    }
-    own
 }
 
 /// What the target is, which says who can mean it.
@@ -122,6 +151,8 @@ struct Search<'w, 'a> {
     files: Vec<(F<'a>, ProjectPath)>,
     missing: Vec<Missing<'a>>,
     name: &'a str,
+    /// Others call it by a label that does not begin with `_`.
+    has_label: bool,
     home: F<'a>,
     aim: Aim<'a>,
     kin: Kin<'a>,
@@ -135,10 +166,10 @@ impl<'w, 'a> Search<'w, 'a> {
     fn new(
         world: &'w World<'a>,
         symbol: &'w Symbol,
+        names: &[&'a str],
         looked: Vec<(ProjectPath, Vec<u32>)>,
         missing: Vec<Missing<'a>>,
     ) -> Result<Self, Refusal> {
-        let name = world.arena.text(&symbol.own_name);
         let mut files = Vec::new();
         for (path, places) in looked {
             let file = world.own_file(&path);
@@ -148,11 +179,9 @@ impl<'w, 'a> Search<'w, 'a> {
         let home = world.own_file(&symbol.place.path);
         if !files.iter().any(|(file, _)| *file == home) {
             // A file that is not in the list of the project, like one that Git ignores.
-            let text = world.text(home);
-            world.ask(home, &with_label(name, text, places(name, text)));
+            world.ask(home, &places(names, world.text(home)));
             files.push((home, symbol.place.path.clone()));
         }
-        files.extend(labelled(world, name, &files)?);
         files.sort_by(|(_, one), (_, other)| one.cmp(other));
 
         let of_files = files.iter().map(|(file, _)| *file);
@@ -160,7 +189,7 @@ impl<'w, 'a> Search<'w, 'a> {
         let (choices, packages) = Choices::new(world, &of_files.collect::<Vec<F>>());
         let projects = packages.into_iter().map(|packages| {
             let mut project = Project::new(world, packages);
-            project.outside = Outside::of(world, home);
+            project.asked = Some(home);
             Types::new(project)
         });
         let mut projects: Vec<Types> = projects.collect();
@@ -175,7 +204,8 @@ impl<'w, 'a> Search<'w, 'a> {
             choices,
             files,
             missing,
-            name,
+            name: names[0],
+            has_label: names.len() > 1,
             home,
             aim,
             kin,
@@ -408,6 +438,19 @@ impl<'w, 'a> Search<'w, 'a> {
         Meaning::of(types.name(hit), hit)
     }
 
+    /// Does a constructor have a parameter like `{this._x}`? Everybody can call that with `x: 1`.
+    fn sets_label(&self) -> bool {
+        let trees = self
+            .files
+            .iter()
+            .filter_map(|(file, _)| self.world.tree(file));
+        let mut around = trees.flat_map(|tree| tree.hits.iter().filter_map(|hit| hit.parent()));
+        around.any(|node| {
+            let is_named = node.has(Flags::NAMED) && node.has(Flags::THIS | Flags::DECLARING);
+            is_named && matches!(node.kind, Kind::Parameter(_))
+        })
+    }
+
     /// An example can use a published copy of the package that the target lies in: the same address, another file.
     fn has_other_copy(&self, number: usize) -> bool {
         let own = self.choices.of(self.world, self.home).unwrap_or_default();
@@ -417,39 +460,6 @@ impl<'w, 'a> Search<'w, 'a> {
         let other = self.projects[number].project.packages.has(package);
         other.is_some_and(|other| other != folder)
     }
-}
-
-/// The files that have the label of a name with `_` and not the name itself. Nobody can write it as a label unless a
-/// constructor has a parameter `this._x`.
-fn labelled<'a>(
-    world: &World<'a>,
-    name: &'a str,
-    files: &[(F<'a>, ProjectPath)],
-) -> Result<Vec<(F<'a>, ProjectPath)>, Refusal> {
-    let sets_it = |hit: &N<'a>| {
-        let parent = hit.parent().filter(|parent| {
-            hit.word() == name
-                && parent.has(Flags::NAMED)
-                && parent.has(Flags::THIS | Flags::DECLARING)
-        });
-        parent.is_some_and(|parent| matches!(parent.kind, Kind::Parameter(_)))
-    };
-    let mut trees = files.iter().filter_map(|(file, _)| world.tree(file));
-    let Some(label) = label(name).filter(|_| trees.any(|tree| tree.hits.iter().any(sets_it)))
-    else {
-        return Ok(Vec::new());
-    };
-    let known: HashSet<&ProjectPath> = files.iter().map(|(_, path)| path).collect();
-    let more = world.context.scan(Language::Dart, |path, text| {
-        let places = places(label, text.as_str());
-        (!places.is_empty() && !known.contains(path)).then_some(places)
-    })?;
-    let more = found(Ok(more)).into_iter().map(|(path, places)| {
-        let file = world.own_file(&path);
-        world.ask(file, &places);
-        (file, path)
-    });
-    Ok(more.collect())
 }
 
 /// What the question is about, and what is declared there: both halves of a property.

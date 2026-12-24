@@ -1,5 +1,7 @@
 //! What names mean from one file to another, as one project sees it: imports, exports and extensions.
 
+use std::cell::OnceCell;
+
 use memchr::memmem;
 use oma_code_core::{Language, Why};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -46,8 +48,10 @@ struct Reach<'a> {
 pub struct Project<'w, 'a> {
     pub world: &'w World<'a>,
     pub packages: Packages<'a>,
-    /// For the package that is asked about.
-    pub outside: Outside,
+    /// The file that is asked about.
+    pub asked: Option<F<'a>>,
+    /// What can need its package from outside.
+    outside: OnceCell<Outside>,
     /// The condition that holds, for directives that lead to several files. Nothing: every one leads to its first.
     case: Option<&'a str>,
     /// Where directives lead, by their number.
@@ -64,7 +68,8 @@ impl<'w, 'a> Project<'w, 'a> {
         Project {
             world,
             packages,
-            outside: Outside::default(),
+            asked: None,
+            outside: OnceCell::new(),
             case: None,
             targets: FxHashMap::default(),
             wholes: None,
@@ -77,6 +82,7 @@ impl<'w, 'a> Project<'w, 'a> {
     /// The same project, when this condition holds.
     pub fn under(&mut self, case: &'a str) -> Self {
         Project {
+            asked: self.asked,
             outside: std::mem::take(&mut self.outside),
             case: Some(case),
             ..Project::new(self.world, std::mem::take(&mut self.packages))
@@ -444,12 +450,19 @@ impl<'w, 'a> Project<'w, 'a> {
             .and_then(|path| path.split('/').next());
         let can_know_ours = match package {
             Some(name) => {
-                self.outside.can_need_it(name) || self.world.own_packages().contains_key(name)
+                self.outside().can_need_it(name) || self.world.own_packages().contains_key(name)
             }
             None => !uri.starts_with("dart:"),
         };
         let matters = (whose == Whose::Anybody || can_know_ours) && self.is_missed(node);
         matters.then(|| leads_nowhere(node))
+    }
+
+    fn outside(&self) -> &Outside {
+        self.outside.get_or_init(|| {
+            let outside = self.asked.map(|file| Outside::of(self.world, file));
+            outside.unwrap_or_default()
+        })
     }
 
     /// Does anything miss the file that a directive names in vain? Not in the SDK: it is whole, and names some that only

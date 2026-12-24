@@ -868,6 +868,26 @@ fn exports_with_show_and_hide() {
 }
 
 #[test]
+fn names_that_belong_to_one_library() {
+    check(&[
+        (
+            "lib/a.dart",
+            "part 'b.dart';\nint /*x*/_x = 1;\nclass A { int /*y*/_y = /*=x*/_x; }",
+        ),
+        (
+            "lib/b.dart",
+            "part of 'a.dart';\nint b(A a) => /*=x*/_x + a./*=y*/_y;",
+        ),
+        // The library does not list it, so it sees nothing of it.
+        ("lib/c.dart", "part of 'a.dart';\nint c(A a) => _x + a._y;"),
+        (
+            "lib/d.dart",
+            "import 'a.dart';\nint d(A a, dynamic any) => _x + a._y + any._y;",
+        ),
+    ]);
+}
+
+#[test]
 fn files_with_parts() {
     check(&[
         (

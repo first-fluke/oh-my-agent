@@ -52,6 +52,30 @@ class /*Cart*/Cart {
     ]);
 }
 
+#[test]
+fn a_label_in_generated_files() {
+    check(&[
+        (".gitignore", "*.config.dart\n"),
+        (
+            "lib/cart.dart",
+            "class Cart { final int /*size*/_size; Cart({required this./*=size*/_size}); }",
+        ),
+        (
+            "lib/main.dart",
+            "import 'main.config.dart';\nvoid main() => start();",
+        ),
+        (
+            "lib/main.config.dart",
+            "import 'cart.dart';\nvoid start() => Cart(/*=size*/size: 1);",
+        ),
+        // What is not there can have the label as well.
+        (
+            "lib/other.dart",
+            "import 'cart.dart';\n/*?size*/import 'other.config.dart';",
+        ),
+    ]);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_file_that_nobody_can_read() {

@@ -177,7 +177,7 @@ impl<'a> Search<'_, 'a> {
         let project = &mut self.projects[number].project;
         let home = project.library(self.home);
         let around = self.kin.wanted.first().map(|one| outermost(one));
-        let is_hidden = self.name.starts_with('_')
+        let is_hidden = self.name.starts_with('_') && !self.has_label
             || around.is_some_and(|around| around.name().starts_with('_'));
         match self.aim {
             Aim::Local => false,
