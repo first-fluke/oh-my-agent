@@ -19,4 +19,8 @@ Repository instructions for developing `oh-my-agent` itself.
 - Do not run `build` unless explicitly requested. Do not bump versions by hand; release-please owns releases.
 - Write code, comments, commit messages, and PRs in English.
 
+## Rust
+
+- `crates/` is the Cargo workspace of `oma-code`; `crates/README.md` has its rules and commands. Only `.github/workflows/code-tool.yml` and the hk steps for `crates/` may need cargo: every other change has to work without it.
+
 See `cli/ARCHITECTURE.md` for CLI slice ownership and concurrency conventions.

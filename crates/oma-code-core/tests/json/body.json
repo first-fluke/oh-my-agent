@@ -1,0 +1,22 @@
+{
+  "question": {
+    "operation": "body",
+    "path": "src/cart.ts",
+    "name": "Cart/total"
+  },
+  "reply": {
+    "status": "complete",
+    "result": [
+      {
+        "name": "Cart/total",
+        "kind": "method",
+        "path": "src/cart.ts",
+        "line": 6,
+        "column": 3,
+        "startLine": 6,
+        "endLine": 8,
+        "text": "  total(): number {\n    return this.items.reduce((sum, item) => sum + item.price, 0);\n  }"
+      }
+    ]
+  }
+}

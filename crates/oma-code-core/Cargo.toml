@@ -1,0 +1,23 @@
+[package]
+name = "oma-code-core"
+description = "What all parts of oma-code share: questions, answers, the files of a project and the limits of a question"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A project in a temporary folder, for tests. Other crates name it in their dev-dependencies.
+testing = []
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

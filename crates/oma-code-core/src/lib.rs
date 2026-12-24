@@ -1,0 +1,33 @@
+//! What all parts of `oma-code` share.
+//!
+//! A [`Question`] goes to the [`Engine`] of its language. The engine works with a [`Context`], which has
+//! the files as they were read for this question, its limits, and starts programs that end with it. What
+//! comes back is an [`Answer`]: complete, or incomplete with every open place, or refused with a reason.
+//! [`Reply`] is its JSON form.
+
+mod answer;
+mod context;
+mod engine;
+mod item;
+mod place;
+mod process;
+pub mod question;
+mod reply;
+mod root;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+mod text;
+
+pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
+pub use context::{Cancel, Context, Limits, Tool, Tools, Unread};
+pub use engine::{Engine, Language, TextToCheck};
+pub use item::{
+    Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
+    Shown, Status, Symbol, SymbolKind, Use, UseKind,
+};
+pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
+pub use process::{Process, Started};
+pub use question::{Operation, Question};
+pub use reply::Reply;
+pub use root::Root;
+pub use text::SourceText;

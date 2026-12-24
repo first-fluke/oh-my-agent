@@ -1,0 +1,17 @@
+{
+  "question": {
+    "operation": "files",
+    "globs": [
+      "*.ts"
+    ],
+    "limit": 1
+  },
+  "reply": {
+    "status": "incomplete",
+    "partial": [
+      "src/cart.ts"
+    ],
+    "open": [],
+    "omitted": 1
+  }
+}
