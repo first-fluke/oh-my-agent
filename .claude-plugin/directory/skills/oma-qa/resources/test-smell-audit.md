@@ -106,7 +106,8 @@ Test files are `*.test.*` / `*.spec.*` (`js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`,
   `general-fixture` finding is about. `framework` is `vitest`, `pytest`,
   `package:test` or `flutter_test`.
 - `unchecked` lists files no rule ran on. `unresolved` lists candidates that needed
-  an answer about a symbol and did not get one (budget used up, provider failure).
+  an answer about a symbol and did not get one: the budget was used up, the provider
+  failed, or `oma-code` left the place open. `reason` says which, and names the place.
   A clean result means `findings`, `unchecked` and `unresolved` are all empty.
 - `evidence` carries the lines, symbols and numbers behind the finding; quote it in
   the review finding.

@@ -130,9 +130,10 @@ class SerenaRepl:
 class OmaCode(SerenaRepl, tsa["OmaCode"]):
     """What the doubles above know, in the words of the program."""
 
-    def __init__(self, *known, **options):
+    def __init__(self, *known, left_open=None, **options):
         tsa["OmaCode"].__init__(self, "/project", "oma-code")
         SerenaRepl.__init__(self, *known, **options)
+        self.left_open = left_open or {}  # name -> why nobody knows what it means
         # The recorded paths do not have the folder in which one case puts the project.
         self.folder = "app/" if "app/src/cart.ts" in self.fs.files else ""
 
@@ -144,18 +145,28 @@ class OmaCode(SerenaRepl, tsa["OmaCode"]):
         return output.return_code, output.stdout, output.stderr
 
     def _reply(self, question):
+        left_open = []
         try:
             if question["operation"] == "files":
                 found = [path for glob in question["globs"] for path in self.fs.find_file(glob, "")]
             elif question["operation"] == "symbols":
                 found = self.outline(question["path"])
             else:
-                found = [self.definition(**place) for place in question["places"]]
+                places = [(place, self.why(**place)) for place in question["places"]]
+                found = [[] if why else self.definition(**place) for place, why in places]
+                left_open = [dict(place, why=why, message="nobody knows this") for place, why in places if why]
         except RuntimeError as error:
             return {"status": "refused", "reason": "engineFailed", "message": str(error)}
-        if [] in found:
-            return {"status": "incomplete", "partial": found, "open": [], "omitted": 0}
+        if left_open:
+            return {"status": "incomplete", "partial": found, "open": left_open, "omitted": 0}
         return {"status": "complete", "result": found}
+
+    def why(self, path, line, column):
+        text = self.read(path).split("\n")[line - 1]
+        receivers = tuple(rule["receiver"] + "." for rule in FIXTURE["untyped"] if rule["path"] == path)
+        if text[: column - 1].endswith(receivers):
+            return "untyped"
+        return self.left_open.get(re.match(r"\w+", text[column - 1 :]).group())
 
     def place(self, path, line, name):
         column = re.search(r"\b" + name + r"\b", self.read(path).split("\n")[line]).start()
@@ -658,8 +669,11 @@ class TestSmellAudit(unittest.TestCase):
             "makeCart": [("node_modules/shop/index.d.ts", 1, 1), ("src/cart.ts", 6, 10)],
             "expect": [("/usr/lib/vitest.d.ts", 1, 1)],
             "missing": [],
+            "untyped": [],
+            "noName": [],
         }
         outline = [("Cart", "class", 1, 7, 4), ("Cart/constructor", "constructor", 2, 3, 2), ("makeCart", "function", 6, 10, 8)]
+        unread = []
         asked = []
 
         class Program(tsa["OmaCode"]):
@@ -672,11 +686,19 @@ class TestSmellAudit(unittest.TestCase):
                 asked.append(question)
                 if question["operation"] == "symbols":
                     keys = ("name", "kind", "line", "column", "endLine")
-                    return {"status": "complete", "result": [dict(zip(keys, symbol), startLine=symbol[2]) for symbol in outline]}
+                    symbols = [dict(zip(keys, symbol), startLine=symbol[2]) for symbol in outline]
+                    if unread:
+                        return {"status": "incomplete", "partial": symbols, "open": unread}
+                    return {"status": "complete", "result": symbols}
                 if question["places"][0]["path"].endswith(".py"):
                     return {"status": "refused", "reason": "notInstalled", "message": "ty is not installed"}
                 names = [re.compile(r"\w+").match(self.read(""), place["column"] - 1).group() for place in question["places"]]
-                return {"status": "incomplete", "partial": [[dict(zip(("path", "line", "column"), at)) for at in declared[name]] for name in names]}
+                return {
+                    "status": "incomplete",
+                    "partial": [[dict(zip(("path", "line", "column"), at)) for at in declared[name]] for name in names],
+                    # Three reasons have the name of what they are about.
+                    "open": [dict(place, why=name, message="nobody knows") for place, name in zip(question["places"], names) if not declared[name]],
+                }
 
         code = Program("/shop", "oma-code")
 
@@ -684,14 +706,15 @@ class TestSmellAudit(unittest.TestCase):
             return question(path, 0, code.read(path).index(name), name)
 
         def known(path):
-            return [ask(code.declaration, path, name) for name in declared]
+            return [ask(code.declaration, path, name) for name in declared if name not in ("missing", "untyped")]
 
         self.assertEqual(known("a.test.ts"), [None] * 5)
+        self.assertEqual([ask(code.declaration, "a.test.ts", name) for name in ("missing", "untyped")], [None, None])
         with self.assertRaises(LookupError):
             code.declaration("a.test.ts", 0, 1, "Cart")
         ask(code.declaration, "test_a.py", "Cart")
         self.assertTrue(code.ask_missed())
-        self.assertEqual([len(question["places"]) for question in asked if question["operation"] == "definitions"], [3, 2, 1])
+        self.assertEqual([len(question["places"]) for question in asked if question["operation"] == "definitions"], [3, 3, 1, 1])
         self.assertEqual([question["path"] for question in asked if question["operation"] == "symbols"], ["src/cart.ts"])
         self.assertEqual(
             [found and (found["path"], found["name_path"], found["kind"], found["line"]) for found in known("a.test.ts")],
@@ -708,10 +731,62 @@ class TestSmellAudit(unittest.TestCase):
         )
         self.assertEqual([ask(code.resolves_imports, "a.test.ts", name) for name in ("expect", "missing")], [True, False])
         self.assertEqual([code.has_symbol(name, "src/cart.ts") for name in ("Cart/constructor", "Cart/total")], [True, False])
+        for question in (code.declaration, code.resolves_imports):
+            with self.assertRaisesRegex(tsa["_Open"], r"nobody knows \(a\.test\.ts:1\)"):
+                ask(question, "a.test.ts", "untyped")
         # A language without its compiler does not spoil the others.
         with self.assertRaisesRegex(RuntimeError, "ty is not installed"):
             ask(code.declaration, "test_a.py", "Cart")
         self.assertFalse(code.ask_missed())
+
+        # A part of the file that nobody can read may declare what the rest does not.
+        unread.append({"path": "src/cart.ts", "line": 9, "column": 1, "why": "syntax", "message": "unknown syntax"})
+        code = Program("/shop", "oma-code")
+        for name in ("Cart", "total"):
+            ask(code.declaration, "a.test.ts", name)
+        self.assertTrue(code.ask_missed())
+        self.assertEqual(ask(code.declaration, "a.test.ts", "Cart")["name_path"], "Cart")
+        self.assertTrue(code.has_symbol("Cart/constructor", "src/cart.ts"))
+        with self.assertRaisesRegex(tsa["_Open"], r"unknown syntax \(src/cart\.ts:9\)"):
+            ask(code.declaration, "a.test.ts", "total")
+        with self.assertRaisesRegex(tsa["_Open"], "unknown syntax"):
+            code.has_symbol("Cart/total", "src/cart.ts")
+
+    def test_what_oma_code_leaves_open_is_unresolved(self):
+        def told(path, **left_open):
+            result = audit(Repl(left_open=left_open), files=["./" + path])
+            self.assertEqual((result["checked"], result["lsp"]["failures"]), ([path], []))
+            unresolved = [(entry["smell"], entry["symbol"].split(" > ")[-1], entry["reason"]) for entry in result["unresolved"]]
+            return smells(result), unresolved
+
+        def reason(path, line):
+            return "nobody knows this (%s:%d)" % (path, line)
+
+        eager, lazy = "tests/eager.test.ts", "tests/lazy.test.ts"
+        # Two of the three callables are enough for this finding. And whatever is behind the only
+        # call that the second test checks, it checks no more than one.
+        self.assertEqual(told(eager, total="untyped"), (["eager-test"], []))
+        self.assertEqual(
+            told(eager, total="untyped", count="untyped"),
+            ([], [("eager-test", "checks total, count and formatting at once", reason(eager, 8))]),
+        )
+        # The third test does something else, so nothing is lazy about it.
+        self.assertEqual(
+            told(lazy, formatPrice="missing"),
+            ([], [("lazy-test", name, reason(lazy, 6)) for name in ("returns a string", "uses two decimals")]),
+        )
+        self.assertEqual(
+            told("tests/dependent.test.ts", registry="missing"),
+            (["dependent-test"], [("dependent-test", "finds the registered name :: registry", reason("tests/dependent.test.ts", 17))]),
+        )
+        self.assertEqual(
+            told("tests/general-fixture.test.ts", backup="undecided"),
+            (["general-fixture"], [("general-fixture", "beforeEach :: backup", reason("tests/general-fixture.test.ts", 9))]),
+        )
+        # Without the package of the test runner nothing in a Dart file can be known.
+        found, unresolved = told("test/eager_test.dart", test="missing")
+        self.assertEqual((found, [entry[1] for entry in unresolved]), ([], ["(every test)"] * 3))
+        self.assertEqual(told("test/eager_test.dart", test="undecided"), (["eager-test"], []))
 
     def test_runs_as_a_script_that_asks_oma_code(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -873,6 +948,14 @@ describe("oma-qa test-smell audit", {
   it("names what oma-code declares, also inside of functions, and takes a source before a package", () => {
     expect(
       runRegression("test_oma_code_names_and_chooses_declarations", [
+        "oma-code",
+      ]),
+    ).toMatchObject(PASSED);
+  });
+
+  it("reports what oma-code leaves open as unresolved, where it can change the result", () => {
+    expect(
+      runRegression("test_what_oma_code_leaves_open_is_unresolved", [
         "oma-code",
       ]),
     ).toMatchObject(PASSED);
