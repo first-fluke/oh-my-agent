@@ -48,7 +48,7 @@ Check the items that apply to the target platform and the change before submitti
 - [ ] Maestro flow updated for critical user flows (`e2e/`)
 
 ## Swift Native (iOS)
-> Applies when the project is Swift native (`Package.swift` / `.xcodeproj` present). Skip for Flutter/RN/Kotlin.
+> Applies when the project is Swift native (`.xcodeproj` / `.xcworkspace` / `Package.swift`, no `pubspec.yaml` / `react-native`). Skip for Flutter/RN/Kotlin.
 - [ ] `App/Core/Features/Shared` layout respected (App = entry/DI, Core = networking/generated client, Features = view+`@Observable` VM slices, Shared = reusable UI/util)
 - [ ] API access goes through the generated `Client` from `swift-openapi-generator` — no hand-rolled `URLRequest`/`JSONDecoder` for spec-covered endpoints
 <!-- oma-docs:ignore-start -->

@@ -26,15 +26,15 @@ structure: App/Core/Features/Shared
 test: XCTest
 source: detected
 detected_from:
-  - {manifest_file}          # e.g. Package.swift
+  - {manifest_file}          # e.g. App.xcodeproj or Package.swift
 verify:                      # consumed by `oma verify agent mobile` (see _shared/core/stack-verify.schema.json)
-  detect: Package.swift
+  detect: {manifest_file}
   syntax:
     cmd: "{non_emitting_syntax_check_cmd}" # detected project command; do not default to swift build
     skip_if_missing: "swift"
   tests:
-    cmd: "swift test"
-    skip_if_missing: "swift"
+    cmd: "{test_cmd}"        # package: swift test; Xcode: xcodebuild -scheme <scheme> -destination <destination> test
+    skip_if_missing: "{test_binary}"       # swift or xcodebuild
 ```
 
 ### tech-stack.md

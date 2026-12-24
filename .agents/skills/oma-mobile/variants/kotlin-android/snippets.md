@@ -311,6 +311,10 @@ object NetworkModule {
         config.install(HttpTimeout) { requestTimeoutMillis = 20_000 }
         config.install(Auth) {
             bearer {
+                // Ask TokenStore for every request, so that a logout counts at once (Ktor 3.4+).
+                cacheTokens = false
+                // A closed screen must not cancel a refresh that the server has already answered.
+                nonCancellableRefresh = true
                 loadTokens { tokenStore.current()?.let { BearerTokens(it.access, it.refresh) } }
                 refreshTokens { tokenStore.refresh()?.let { BearerTokens(it.access, it.refresh) } }
             }
@@ -651,9 +655,10 @@ package com.example.app.data.cache
 import androidx.room3.*
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "todo_cache")
+@Entity(tableName = "todo_cache", primaryKeys = ["accountId", "id"])
 data class TodoCacheRow(
-    @PrimaryKey val id: String,
+    val accountId: String,        // the owner; the account id from the server, never a token or an e-mail
+    val id: String,
     val title: String,
     val completed: Boolean,
     val fetchedAt: Long,          // epoch millis — explicit TTL lives in the repository
@@ -661,19 +666,20 @@ data class TodoCacheRow(
 
 @Dao
 interface TodoCacheDao {
-    @Query("SELECT * FROM todo_cache ORDER BY title")
-    fun observeAll(): Flow<List<TodoCacheRow>>
+    @Query("SELECT * FROM todo_cache WHERE accountId = :accountId ORDER BY title")
+    fun observeAll(accountId: String): Flow<List<TodoCacheRow>>
 
-    @Query("SELECT MIN(fetchedAt) FROM todo_cache")
-    suspend fun oldestFetchedAt(): Long?
+    @Query("SELECT MIN(fetchedAt) FROM todo_cache WHERE accountId = :accountId")
+    suspend fun oldestFetchedAt(accountId: String): Long?
 
     @Transaction
-    suspend fun replaceAll(rows: List<TodoCacheRow>) { clear(); upsertAll(rows) }
+    suspend fun replaceAll(accountId: String, rows: List<TodoCacheRow>) { clear(accountId); upsertAll(rows) }
 
     @Upsert suspend fun upsertAll(rows: List<TodoCacheRow>)
     @Upsert suspend fun upsert(row: TodoCacheRow)
-    @Query("DELETE FROM todo_cache WHERE id = :id") suspend fun delete(id: String)
-    @Query("DELETE FROM todo_cache") suspend fun clear()
+    @Query("DELETE FROM todo_cache WHERE accountId = :accountId AND id = :id")
+    suspend fun delete(accountId: String, id: String)
+    @Query("DELETE FROM todo_cache WHERE accountId = :accountId") suspend fun clear(accountId: String)
 }
 
 // A disposable response cache: no schema history to export.
@@ -687,6 +693,7 @@ abstract class AppDatabase : RoomDatabase() {
 // app/src/main/java/com/example/app/data/CachedTodoRepository.kt
 package com.example.app.data
 
+import com.example.app.data.auth.TokenStore
 import com.example.app.data.cache.TodoCacheDao
 import com.example.app.data.cache.TodoCacheRow
 import com.example.generated.model.Todo
@@ -699,48 +706,79 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Reads: emit cached rows immediately, revalidate when stale, let Room re-emit.
+ * Reads: emit the account's cached rows immediately, revalidate a stale list, let Room re-emit.
  * Writes: hit the server, then upsert/delete the affected rows — never a blind refetch.
- * Cache key = operation ("listTodos") + params; TTL is explicit.
+ * Cache key = account + operation ("listTodos") + params; TTL is explicit.
  */
 @Singleton
 class CachedTodoRepository(
     private val dao: TodoCacheDao,
     private val remote: TodoDataSource,            // §4 — owns HttpResponse unwrapping
+    private val accountId: () -> String?,          // the signed-in account (§12)
     private val clock: () -> Long,                 // tests pass a fake clock here
 ) {
-    // The injected constructor supplies the wall clock; tests call the primary one.
-    @Inject constructor(dao: TodoCacheDao, remote: TodoDataSource) :
-        this(dao, remote, System::currentTimeMillis)
+    // The injected constructor supplies account and wall clock; tests call the primary one.
+    @Inject constructor(dao: TodoCacheDao, remote: TodoDataSource, tokens: TokenStore) :
+        this(dao, remote, tokens::accountId, System::currentTimeMillis)
 
     private val ttl = 5.minutes.inWholeMilliseconds
 
+    // Owner and time of the last whole-list load. A row written by toggle/create is not a list.
+    @Volatile private var listLoaded: Pair<String, Long>? = null
+
     fun observeTodos(): Flow<List<Todo>> = channelFlow {
-        launch { revalidateIfStale() }             // concurrent with the cached rows below
-        dao.observeAll()
+        val account = requireAccount()
+        launch { revalidateIfStale(account) }      // concurrent with the cached rows below
+        dao.observeAll(account)
             .map { rows -> rows.map { it.toModel() } }
             .collect { send(it) }
     }
 
-    private suspend fun revalidateIfStale() {
-        val oldest = dao.oldestFetchedAt()
-        if (oldest != null && clock() - oldest < ttl) return
+    private suspend fun revalidateIfStale(account: String) {
+        listLoaded?.let { (owner, at) -> if (owner == account && clock() - at < ttl) return }
         try {
+            val now = clock()
             val fresh = remote.list()
-            dao.replaceAll(fresh.map { it.toRow(clock()) })
+            if (accountId() != account) return     // signed out or switched while waiting
+            dao.replaceAll(account, fresh.map { it.toRow(account, now) })
+            listLoaded = account to now
         } catch (failure: ApiFailure) {
-            if (oldest == null) throw failure         // nothing cached → surface the error
-            // warm cache → keep serving stale rows, swallow
+            // An expired login must reach the screen, and so must a failure with nothing to show.
+            // Otherwise (offline, 5xx) keep serving the stale rows.
+            if (failure is ApiFailure.Unauthorized || dao.oldestFetchedAt(account) == null) throw failure
         }
     }
 
-    suspend fun toggle(id: String) { dao.upsert(remote.toggle(id).toRow(clock())) }
-    suspend fun create(title: String) { dao.upsert(remote.create(title).toRow(clock())) }
-    suspend fun delete(id: String) { remote.delete(id); dao.delete(id) }
+    // Read the account before the call: the answer belongs to whoever asked.
+    suspend fun toggle(id: String) {
+        val account = requireAccount()
+        dao.upsert(remote.toggle(id).toRow(account, clock()))
+    }
+
+    suspend fun create(title: String) {
+        val account = requireAccount()
+        dao.upsert(remote.create(title).toRow(account, clock()))
+    }
+
+    suspend fun delete(id: String) {
+        val account = requireAccount()
+        remote.delete(id)
+        dao.delete(account, id)
+    }
+
+    /** Logout: read the account id, call TokenStore.clear(), then drop what was cached for it. */
+    suspend fun forget(account: String) {
+        listLoaded = null
+        dao.clear(account)
+    }
+
+    private fun requireAccount(): String = accountId() ?: throw ApiFailure.Unauthorized()
 }
 
 private fun TodoCacheRow.toModel() = Todo(id = id, title = title, completed = completed)
-private fun Todo.toRow(now: Long) = TodoCacheRow(id = id, title = title, completed = completed, fetchedAt = now)
+
+private fun Todo.toRow(account: String, now: Long) =
+    TodoCacheRow(accountId = account, id = id, title = title, completed = completed, fetchedAt = now)
 ```
 
 ```kotlin
@@ -972,15 +1010,26 @@ class TokenStore @Inject constructor(@ApplicationContext ctx: Context) {
         return Tokens(access, refresh)
     }
 
-    fun save(tokens: Tokens) = prefs.edit()
+    /** The signed-in account, which owns the cached rows (§8). Not a secret. */
+    fun accountId(): String? = prefs.getString("account", null)
+
+    fun save(tokens: Tokens, accountId: String) = prefs.edit()
+        .putString("account", accountId)
         .putString("access", encrypt(tokens.access))
         .putString("refresh", encrypt(tokens.refresh))
         .apply()
 
     fun clear() = prefs.edit().clear().apply()
 
-    /** Called by Ktor's Auth plugin (§3) on 401; perform the refresh through the generated AuthApi. */
-    suspend fun refresh(): Tokens? = null // TODO: wire to AuthApi.refreshToken(); return null to force re-login
+    /**
+     * Called by Ktor's Auth plugin (§3) on 401. Call the generated AuthApi on a client without
+     * that plugin, then:
+     * - save the new tokens before returning them, because every request reads this store;
+     * - return null only when the server refuses the refresh token, which forces a new login;
+     *   offline or on a 5xx, throw IOException so that the session stays;
+     * - save nothing if the account changed while the call was running.
+     */
+    suspend fun refresh(): Tokens? = null // TODO: wire to AuthApi.refreshToken()
 
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }

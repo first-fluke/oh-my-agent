@@ -13,7 +13,7 @@ structure: App/Core/Features/Shared
 source: variant
 
 verify:
-  detect: Package.swift
+  detect: Package.swift   # an Xcode project: its .xcodeproj, and test with xcodebuild
   syntax:
     # Non-emitting lint pass. `swift build` compiles the package and must not
     # be the default; /stack-set swaps in the project's own check.
