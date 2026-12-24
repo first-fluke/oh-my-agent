@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 
 use super::*;
 use crate::testing::Project;
-use crate::{Cancel, Context, Limits, ProjectPath};
+use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
 
 const WORK: &str = "OMA_CODE_TEST_HELPER";
 
@@ -50,8 +50,15 @@ fn does_what_a_test_wants() {
             assert!(child.try_wait().unwrap().is_none());
         }
         "ask" => {
-            let project = Project::new(&[]);
-            let context = project.context();
+            // The project of the test, because nobody would remove one of our own.
+            let folder = Path::new(with).parent().unwrap();
+            let tools = Tools::in_folder(folder);
+            let context = Context::new(
+                Root::open(folder).unwrap(),
+                tools,
+                Limits::default(),
+                Cancel::default(),
+            );
             let _started = context
                 .start(helper(&format!("start-lock {with}")), 1)
                 .unwrap();

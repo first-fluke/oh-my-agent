@@ -54,6 +54,8 @@ impl Group {
             return Err(io::Error::last_os_error());
         }
         let mut child = command.creation_flags(CREATE_NO_WINDOW).spawn()?;
+        // What the program starts before the next step would not belong to the job. Ours start nothing that
+        // early.
         // SAFETY: both handles are open.
         let assigned =
             unsafe { AssignProcessToJobObject(group.job.as_raw_handle(), child.as_raw_handle()) };
