@@ -1036,7 +1036,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Verplicht | Beschrijving |
 |:---------|:---------|:-----------|
-| `agent-type` | Ja | Een van: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Ja | Een rol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`) |
 
 **Opties:**
 
@@ -1058,9 +1058,9 @@ Wanneer meerdere sessieplannen of runreceipts overeenkomen, faalt de verificatie
 Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma verify <agent-type>` wordt geweigerd met `Unexpected argument`.
 
 **Gemeenschappelijke controles (alle agenttypen):**
-- **Scopecontrole**: leest taakscope uit `.agents/results/plan-{sessionId}.json`. Vergelijkt gewijzigde bestanden uit `git diff` met de gedefinieerde scopepatronen. Faalt als bestanden buiten de toegewezen agentscope zijn gewijzigd.
+- **Scopecontrole**: leest de taakscopes uit `.agents/results/plan-{sessionId}.json` in de projectroot, ook als `--workspace` een submap of een eigen worktree is. Faalt op een bestand uit `git diff`, of een nieuw niet-gevolgd bestand, buiten de scope van de agent. Bestanden van een andere taak uit het plan, nieuwe bestanden van vóór het plan en OMA's eigen bestanden tellen niet mee.
 - **TDD-bewijs**: vereist dat het geselecteerde rapport van elke toepasselijke taak de exacte taak-ID en eigen, niet-lege `red:`- en `green:`-items bevat. Rapporten uit een andere sessie of nieuwe poging kunnen het geselecteerde rapport niet vervangen.
-- **Hardcoded secrets**: scant `.py`-, `.ts`-, `.tsx`-, `.js`- en `.dart`-bestanden op patronen zoals `password = "..."` en `api_key = "..."` (test- en voorbeeldbestanden uitgesloten).
+- **Hardcoded secrets**: scant `.py`-, `.ts`-, `.tsx`-, `.js`- en `.dart`-bestanden op patronen zoals `password = "..."` en `api_key = "..."` (test- en voorbeeldbestanden uitgesloten). Alleen bestanden die Git volgt of niet negeert worden gelezen.
 - **Test Smells**: parset de testbestanden die de working tree ten opzichte van `HEAD` wijzigt (plus untracked bestanden) zonder iets uit te voeren, en faalt bij tests die slagen wat de code ook doet. JS/TS via `oxc-parser` (`JS001`–`JS007`), Python via de `ast` uit de standaardbibliotheek (`TS001`–`TS005`). Een bewuste uitzondering krijgt het commentaar `test-smell: ignore[CODE] <reden>`.
 - **TODO/FIXME-commentaar**: telt commentaren met `TODO`, `FIXME`, `HACK` en `XXX` (waarschuwt als er een wordt gevonden).
 
@@ -1073,9 +1073,10 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 | `backend` | Syntaxisvalidatie, zoeken naar mogelijke SQL-injectie (voor Python met ruff-regel `S608` via `uvx`, anders met tekstpatronen) en tests, allemaal via de `verify`-commando's in `.agents/skills/oma-backend/stack/stack.yaml` (geschreven door `/stack-set`). Overgeslagen als dat bestand ontbreekt |
 | `frontend` | Syntaxisvalidatie en tests via de `verify`-commando's in `.agents/skills/oma-frontend/stack/stack.yaml` (of `.agents/skills/angular-developer/stack/stack.yaml` als die skill geïnstalleerd is); zonder dat bestand TypeScript-compilatie (`tsc --noEmit`) en frontendtests (`vitest`). Altijd: detectie van inline styles (`style={{`, alleen waarschuwing), gebruik van type `any` (faalt bij > 3) |
 | `mobile` | Syntaxisvalidatie en tests via de `verify`-commando's in `.agents/skills/oma-mobile/stack/stack.yaml`; zonder dat bestand Flutter/Dart-analyse (`flutter analyze` of `dart analyze`) en Flutter-tests (`flutter test`) |
-| `qa` | Geen mechanische checks; registreert één `QA Report`-check als `PASS` |
+| `qa` | Faalt als er voor de sessie geen QA-rapport (`.agents/results/result-qa-*.md`) is of als het geen oordeel noemt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Voert Python- of frontendtests uit op basis van het gedetecteerde projecttype |
 | `pm` | Valideert dat `.agents/results/plan-{sessionId}.json` bestaat en geldige JSON bevat |
+| overige rollen | Alleen de gemeenschappelijke checks |
 <!-- oma-docs:ignore-end -->
 
 **Uitvoerformaat:**

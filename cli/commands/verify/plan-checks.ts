@@ -1,24 +1,37 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   AGENTS_DIR,
   AGENTS_RESULTS_DIR,
   agentsPathFromRoot,
 } from "../../constants/paths.js";
+import { tryGit } from "../../io/git.js";
 import { TaskContractSchema } from "../../state/task-contract.js";
 import type { VerifyCheck } from "../../types/index.js";
 import { checkClosure } from "../../utils/skill-outputs.js";
-import type { AgentType } from "./agent-types.js";
+import { type AgentType, parseAgent } from "./agent-types.js";
 import { createCheck } from "./check-utils.js";
 import {
   findResultFile,
+  resolveArtifactRoot,
   resolveVerifySelection,
   type VerifySelection,
 } from "./run-selection.js";
 
 export const TEST_APPROACHES = ["tdd", "test_after", "not_applicable"] as const;
 export type TestApproach = (typeof TEST_APPROACHES)[number];
+
+/** A plan may name a role either way: "db" or "db-engineer". */
+function isTaskOf(task: { agent?: string }, agentType: string): boolean {
+  return parseAgent(task.agent ?? "") === agentType;
+}
 
 export interface PlanTask {
   required_checks?: unknown;
@@ -36,7 +49,9 @@ export function findLatestPlan(
   workspace: string,
   selection: VerifySelection = {},
 ): string | null {
-  workspace = selection.artifactRoot ?? workspace;
+  workspace =
+    selection.artifactRoot ??
+    resolveArtifactRoot(workspace, selection.sessionId);
   const resultsDir = agentsPathFromRoot(workspace, AGENTS_RESULTS_DIR);
   if (selection.sessionId) {
     const file = join(resultsDir, `plan-${selection.sessionId}.json`);
@@ -57,31 +72,59 @@ export function findLatestPlan(
   return existsSync(legacyPath) ? legacyPath : null;
 }
 
-/**
- * Shell-free `git diff --name-only HEAD || git diff --name-only --cached`.
- * The old execSync string used POSIX `2>/dev/null`, which fails under
- * cmd.exe and made the scope check silently report "No files changed" on
- * Windows. Null (both invocations failed) preserves the old contract.
- */
-function gitChangedFiles(workspace: string): string | null {
-  const options = {
-    cwd: workspace,
-    encoding: "utf-8" as const,
-    stdio: "pipe" as const,
-  };
+/** NUL-separated paths from a Git command, or null when it fails. */
+function gitPaths(cwd: string, args: string[]): string[] | null {
   try {
-    return execFileSync("git", ["diff", "--name-only", "HEAD"], options).trim();
+    const output = execFileSync("git", args, {
+      cwd,
+      encoding: "utf-8",
+      stdio: "pipe",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return String(output).split("\0").filter(Boolean);
   } catch {
-    try {
-      return execFileSync(
-        "git",
-        ["diff", "--name-only", "--cached"],
-        options,
-      ).trim();
-    } catch {
-      return null;
-    }
+    return null;
   }
+}
+
+/** What every agent is told to write, whatever its scope is. */
+const RUN_OUTPUT =
+  /(?:^|\/)(?:\.agents\/(?:results|state)|\.serena\/memories)\//;
+/** OMA's own folders. New files there come from installing or running it. */
+const OMA_FOLDER = /(?:^|\/)\.(?:agents|serena)\//;
+
+/**
+ * Files Git does not track yet; `git diff` leaves them out until `git add`.
+ * A file last written before the plan was there before this run, so it is
+ * nobody's work. Paths are relative to the repository root, like the diff.
+ */
+function newFiles(workspace: string, planPath: string): string[] {
+  const root = tryGit(workspace, ["rev-parse", "--show-toplevel"]);
+  if (!root) return [];
+  const untracked =
+    gitPaths(root, ["ls-files", "-z", "--others", "--exclude-standard"]) ?? [];
+  const plan = statSync(planPath);
+  const planned = Math.min(plan.birthtimeMs || plan.mtimeMs, plan.mtimeMs);
+  return untracked.filter((file) => {
+    // Git names a nested repository or worktree as a folder, not as files.
+    if (file.endsWith("/") || OMA_FOLDER.test(file)) return false;
+    try {
+      return lstatSync(join(root, file)).mtimeMs >= planned;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Changed and new files of the work tree, without the run's own reports. */
+function changedFiles(workspace: string, planPath: string): string[] {
+  const tracked =
+    gitPaths(workspace, ["diff", "--name-only", "-z", "HEAD"]) ??
+    gitPaths(workspace, ["diff", "--name-only", "-z", "--cached"]) ??
+    [];
+  return [...new Set([...tracked, ...newFiles(workspace, planPath)])].filter(
+    (file) => !RUN_OUTPUT.test(file),
+  );
 }
 
 export function checkScopeViolation(
@@ -107,7 +150,7 @@ export function checkScopeViolation(
 
   const tasks = plan.tasks?.filter(
     (t) =>
-      t.agent?.toLowerCase() === agentType &&
+      isTaskOf(t, agentType) &&
       (!selection.taskId || t.id === selection.taskId),
   );
   if (!tasks || tasks.length === 0) {
@@ -119,17 +162,20 @@ export function checkScopeViolation(
     return createCheck("Scope Check", "skip", "No scope defined in plan");
   }
 
-  const diffOutput = gitChangedFiles(workspace);
-  if (!diffOutput)
+  const changed = changedFiles(workspace, planPath);
+  if (changed.length === 0)
     return createCheck("Scope Check", "pass", "No files changed");
 
-  const changedFiles = diffOutput.split("\n").filter(Boolean);
-  const violations: string[] = [];
-
-  for (const file of changedFiles) {
-    const inScope = scopePatterns.some((pattern) => file.startsWith(pattern));
-    if (!inScope) violations.push(file);
-  }
+  // Agents share the work tree: a file in another task's scope is that task's.
+  const otherScopes = (plan.tasks ?? [])
+    .filter((task) => !tasks.includes(task))
+    .flatMap((task) => task.scope ?? []);
+  const violations = changed.filter(
+    (file) =>
+      ![...scopePatterns, ...otherScopes].some((pattern) =>
+        file.startsWith(pattern),
+      ),
+  );
 
   if (violations.length > 0) {
     return createCheck(
@@ -141,7 +187,7 @@ export function checkScopeViolation(
   return createCheck(
     "Scope Check",
     "pass",
-    `All ${changedFiles.length} files in scope`,
+    `All ${changed.length} files in scope`,
   );
 }
 
@@ -164,7 +210,7 @@ export function validateTestApproach(tasks: PlanTask[]): string[] {
       );
       return;
     }
-    if (approach === "tdd" && task.agent?.toLowerCase() === "refactor") {
+    if (approach === "tdd" && isTaskOf(task, "refactor")) {
       errors.push(
         `${id}: refactor tasks keep characterization tests; test_approach must not be "tdd"`,
       );
@@ -255,8 +301,7 @@ export function checkTddEvidence(
   if (
     selection.taskId &&
     !(plan.tasks ?? []).some(
-      (task) =>
-        task.id === selection.taskId && task.agent?.toLowerCase() === agentType,
+      (task) => task.id === selection.taskId && isTaskOf(task, agentType),
     )
   )
     return createCheck(
@@ -266,7 +311,7 @@ export function checkTddEvidence(
     );
   const tddTasks = (plan.tasks ?? []).filter(
     (t) =>
-      t.agent?.toLowerCase() === agentType &&
+      isTaskOf(t, agentType) &&
       (!selection.taskId || t.id === selection.taskId) &&
       t.test_approach === "tdd" &&
       t.tdd_evidence_required !== false,
@@ -347,7 +392,7 @@ export function checkDeclaredOutputs(
   workspace: string,
   agentType: string,
 ): VerifyCheck {
-  const result = checkClosure(workspace, agentType);
+  const result = checkClosure(resolveArtifactRoot(workspace), agentType);
   if (!result.hasStructuredOutputs) {
     return createCheck(
       "Declared outputs",

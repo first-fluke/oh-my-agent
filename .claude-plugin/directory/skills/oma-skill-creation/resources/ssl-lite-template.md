@@ -87,7 +87,7 @@ description: >
 
 When artifacts can be globbed, replace the freeform Expected outputs bullets with an
 `outputs:` YAML block. The block is enforced only for agent-type skills: `oma verify agent
-<agent-type>` (backend, frontend, mobile, qa, debug, pm) reads it from the skill named
+<agent-type>` reads it from the skill named
 `oma-<agent-type>` and checks required artifact presence. In any
 other skill nothing reads the block; it documents the artifact, so the enforcing check
 must be a step in the canonical path:

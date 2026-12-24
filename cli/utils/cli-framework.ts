@@ -1,16 +1,12 @@
 import { Command } from "commander";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
+import {
+  AGENT_ROLES,
+  normalizeAgentId,
+} from "../platform/agent-config/agent-ids.js";
 
 const JSON_OUTPUT_ENV = "OH_MY_AG_OUTPUT_FORMAT";
 const OUTPUT_FORMATS = ["text", "json"] as const;
-const AGENT_TYPES = [
-  "backend",
-  "frontend",
-  "mobile",
-  "qa",
-  "debug",
-  "pm",
-] as const;
 
 type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
@@ -238,12 +234,10 @@ function validateCommandInputs(command: Command): void {
     const value = args[index];
     validateValue(value, argName, validationModeForName(argName));
 
-    if (
-      argName === "agent-type" &&
-      typeof value === "string" &&
-      !AGENT_TYPES.includes(value as (typeof AGENT_TYPES)[number])
-    ) {
-      failValidation(`agent-type must be one of ${AGENT_TYPES.join(", ")}`);
+    if (argName === "agent-type" && typeof value === "string") {
+      const role = normalizeAgentId(value);
+      if (!role || role === "eval")
+        failValidation(`agent-type must be one of ${AGENT_ROLES.join(", ")}`);
     }
   });
 

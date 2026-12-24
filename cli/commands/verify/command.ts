@@ -7,7 +7,7 @@ import {
   runAction,
 } from "../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
-import { collectVerifyReport, isValidAgent, VALID_AGENTS } from "./report.js";
+import { collectVerifyReport, parseAgent, VALID_AGENTS } from "./report.js";
 import type { VerifySelection } from "./run-selection.js";
 import {
   printVerifyError,
@@ -21,8 +21,8 @@ export async function verify(
   jsonMode = false,
   selection: VerifySelection = {},
 ): Promise<void> {
-  const normalized = agentType.toLowerCase();
-  if (!isValidAgent(normalized)) {
+  const role = parseAgent(agentType);
+  if (!role) {
     const error = `Invalid agent type: ${agentType}. Valid types: ${VALID_AGENTS.join(", ")}`;
     if (jsonMode) console.log(JSON.stringify({ ok: false, error }));
     else printVerifyError(error);
@@ -37,7 +37,7 @@ export async function verify(
     process.exit(2);
   }
 
-  const report = collectVerifyReport(normalized, resolvedWorkspace, selection);
+  const report = collectVerifyReport(role, resolvedWorkspace, selection);
 
   if (jsonMode) {
     console.log(JSON.stringify(report, null, 2));
@@ -88,15 +88,13 @@ export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
 export function registerVerify(program: Command): void {
   const verifyCmd = program
     .command("verify")
-    .description(
-      "Verify subagent output (backend/frontend/mobile/qa/debug/pm) or the /oma-mode judge run",
-    );
+    .description("Verify an agent's output or the /oma-mode judge run");
 
   addOutputOptions(
     verifyCmd
       .command("agent <agent-type>", { isDefault: true, hidden: true })
       .description(
-        "Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm)",
+        `Run the check battery on one agent's output. Roles: ${VALID_AGENTS.join(", ")} (or the full agent name, such as db-engineer)`,
       )
       .option("-w, --workspace <path>", "Workspace path", process.cwd())
       .option(

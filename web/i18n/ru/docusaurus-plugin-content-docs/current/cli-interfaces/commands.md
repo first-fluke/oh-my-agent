@@ -1039,7 +1039,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-type` | Да | Одно из значений: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Да | Роль: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` или полное имя агента (`db-engineer`) |
 
 **Параметры:**
 
@@ -1061,9 +1061,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
 
 **Общие проверки для всех типов агентов:**
-- **Scope Check**: читает scope задач из `.agents/results/plan-{sessionId}.json`. Сравнивает файлы, изменённые по `git diff`, с заданными шаблонами scope. Завершается ошибкой, если изменены файлы вне scope, назначенного агенту.
+- **Scope Check**: читает scope задач из `.agents/results/plan-{sessionId}.json` в корне проекта, в том числе когда `--workspace` — это подпапка или отдельный worktree. Завершается ошибкой на файле из `git diff` или новом неотслеживаемом файле вне scope агента. Файлы другой задачи того же плана, новые файлы, появившиеся до плана, и собственные файлы OMA не считаются.
 - **TDD Evidence**: требует, чтобы выбранный отчёт каждой применимой задачи содержал её точный ID задачи и собственные непустые записи `red:` и `green:`. Отчёты из другой сессии или повторной попытки не могут заменить выбранный отчёт.
-- **Hardcoded Secrets**: ищет в файлах `.py`, `.ts`, `.tsx`, `.js`, `.dart` шаблоны вроде `password = "..."`, `api_key = "..."` (тестовые и примерные файлы исключаются).
+- **Hardcoded Secrets**: ищет в файлах `.py`, `.ts`, `.tsx`, `.js`, `.dart` шаблоны вроде `password = "..."`, `api_key = "..."` (тестовые и примерные файлы исключаются). Читаются только файлы, которые Git отслеживает или не игнорирует.
 - **Test Smells**: разбирает тестовые файлы, изменённые в рабочем дереве относительно `HEAD` (и неотслеживаемые), ничего не запуская, и завершается ошибкой на тестах, которые проходят при любом поведении кода. JS/TS — через `oxc-parser` (`JS001`–`JS007`), Python — через `ast` из стандартной библиотеки (`TS001`–`TS005`). Намеренное исключение помечается комментарием `test-smell: ignore[CODE] <причина>`.
 - **TODO/FIXME Comments**: подсчитывает комментарии `TODO`, `FIXME`, `HACK`, `XXX` (если они есть, выдаёт предупреждение).
 
@@ -1076,9 +1076,10 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `backend` | Проверка синтаксиса, поиск возможных SQL-инъекций (для Python — правилом `S608` линтера ruff через `uvx`, в остальных случаях — текстовыми паттернами) и тесты — всё по командам `verify` из `.agents/skills/oma-backend/stack/stack.yaml` (его создаёт `/stack-set`). Пропускаются, если этого файла нет |
 | `frontend` | Проверка синтаксиса и тесты по командам `verify` из `.agents/skills/oma-frontend/stack/stack.yaml` (или `.agents/skills/angular-developer/stack/stack.yaml`, если этот навык установлен); без этого файла — компиляция TypeScript (`tsc --noEmit`) и тесты фронтенда (`vitest`). Всегда: обнаружение inline-стилей (`style={{`, только предупреждение), использование типа `any` (ошибка, если > 3) |
 | `mobile` | Проверка синтаксиса и тесты по командам `verify` из `.agents/skills/oma-mobile/stack/stack.yaml`; без этого файла — анализ Flutter/Dart (`flutter analyze` или `dart analyze`) и тесты Flutter (`flutter test`) |
-| `qa` | Механических проверок нет; записывает одну проверку `QA Report` со статусом `PASS` |
+| `qa` | Ошибка, если для сессии нет отчёта QA (`.agents/results/result-qa-*.md`) или в нём не указан вердикт (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Запускает тесты Python или тесты фронтенда в зависимости от определённого типа проекта |
 | `pm` | Проверяет, что `.agents/results/plan-{sessionId}.json` существует и содержит корректный JSON |
+| остальные роли | Только общие проверки |
 <!-- oma-docs:ignore-end -->
 
 **Формат вывода:**

@@ -1,8 +1,24 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { getCoordinationStoreDirs } from "../../io/memory.js";
-import { normalizeAgentId } from "../../platform/agent-config.js";
+import {
+  AGENTS_DIR,
+  AGENTS_RESULTS_DIR,
+  agentsPathFromRoot,
+} from "../../constants/paths.js";
+import { tryGit } from "../../io/git.js";
+import { getCoordinationStoreDirs, getResultsPath } from "../../io/memory.js";
+import {
+  AGENT_CONFIG_ALIASES,
+  normalizeAgentId,
+} from "../../platform/agent-config/agent-ids.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
+import { resolveProjectRoot } from "../../utils/fs-utils.js";
 
 function receiptFiles(root: string): string[] {
   const dir = runtimeStateDir(root, "agent-runs");
@@ -24,6 +40,50 @@ export interface VerifySelection {
   artifactRoot?: string;
   /** Role name the run was started with, such as "backend-engineer". */
   agentId?: string;
+}
+
+function hasPlan(root: string, sessionId?: string): boolean {
+  const resultsDir = agentsPathFromRoot(root, AGENTS_RESULTS_DIR);
+  if (sessionId) return existsSync(join(resultsDir, `plan-${sessionId}.json`));
+  if (existsSync(join(agentsPathFromRoot(root, AGENTS_DIR), "plan.json")))
+    return true;
+  return (
+    existsSync(resultsDir) &&
+    readdirSync(resultsDir).some(
+      (name) => name.startsWith("plan-") && name.endsWith(".json"),
+    )
+  );
+}
+
+/** A checkout and its worktrees share one Git directory. */
+function sameRepository(left: string, right: string): boolean {
+  const [first, second] = [left, right].map((dir) => {
+    const gitDir = tryGit(dir, ["rev-parse", "--git-common-dir"]);
+    return gitDir ? realpathSync(resolve(dir, gitDir)) : null;
+  });
+  return !!first && first === second;
+}
+
+/**
+ * Where the plan and the reports of a run are: the root of the project, also
+ * when the workspace is a folder below it. A worktree of its own has no plan,
+ * so it is the root of the checkout this command runs in.
+ */
+export function resolveArtifactRoot(
+  workspace: string,
+  sessionId?: string,
+): string {
+  const own = resolveProjectRoot(workspace);
+  if (hasPlan(own, sessionId)) return own;
+  const here = resolveProjectRoot();
+  return here !== own && hasPlan(here, sessionId) && sameRepository(own, here)
+    ? here
+    : own;
+}
+
+/** The protocol's place for reports first, then the ones older runs used. */
+function reportDirs(root: string): string[] {
+  return [getResultsPath(root), ...getCoordinationStoreDirs(root)];
 }
 
 function hasAgentType(
@@ -52,7 +112,9 @@ export function resolveVerifySelection(
   if (!selection.runId) return selection;
 
   for (const root of new Set([
-    selection.artifactRoot ?? workspace,
+    selection.artifactRoot ??
+      resolveArtifactRoot(workspace, selection.sessionId),
+    workspace,
     process.cwd(),
   ])) {
     const file = join(
@@ -100,7 +162,9 @@ export function findResultFile(
   selection: VerifySelection = {},
   allowLegacy = false,
 ): string | null {
-  const root = selection.artifactRoot ?? workspace;
+  const root =
+    selection.artifactRoot ??
+    resolveArtifactRoot(workspace, selection.sessionId);
   const expected = new Set<string>();
   if (selection.sessionId && selection.taskId && selection.runId) {
     expected.add(
@@ -138,7 +202,7 @@ export function findResultFile(
     );
   const matches = new Map<string, string>();
   let unboundReport = false;
-  for (const dir of getCoordinationStoreDirs(root)) {
+  for (const dir of reportDirs(root)) {
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir)) {
       let selected = expected.has(name);
@@ -156,7 +220,7 @@ export function findResultFile(
           name === `result-${agentType}-${selection.sessionId}.md`)
       )
         selected = true;
-      // The canonical coordination store takes precedence over its legacy mirror.
+      // The first directory wins: later ones only mirror an older layout.
       if (selected && !matches.has(name)) matches.set(name, join(dir, name));
     }
   }
@@ -170,4 +234,45 @@ export function findResultFile(
       "Multiple result reports match; supply --session-id, --task-id and --run-id",
     );
   return unique[0] ?? null;
+}
+
+/**
+ * The newest report a role left: of the named run or task, else of the named
+ * session, else any. Unlike findResultFile this does not bind a report to one
+ * receipt, so a task that was run again has its latest report count.
+ */
+export function latestReport(
+  workspace: string,
+  role: string,
+  selection: VerifySelection = {},
+): string | null {
+  const { sessionId, taskId, runId } = selection;
+  const names = [
+    role,
+    ...Object.keys(AGENT_CONFIG_ALIASES).filter(
+      (alias) => normalizeAgentId(alias) === role,
+    ),
+  ];
+  const matches = (file: string) => {
+    if (!file.startsWith("result-") || !file.endsWith(".md")) return false;
+    const stem = file.slice("result-".length, -".md".length);
+    return names.some((name) => {
+      if (stem !== name && !stem.startsWith(`${name}-`)) return false;
+      if (runId) return stem.includes(`-${runId}-`);
+      if (sessionId && !stem.endsWith(`-${sessionId}`)) return false;
+      return !taskId || stem.startsWith(`${name}-${taskId}-`);
+    });
+  };
+  const root =
+    selection.artifactRoot ?? resolveArtifactRoot(workspace, sessionId);
+  const reports = reportDirs(root)
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) =>
+      readdirSync(dir)
+        .filter(matches)
+        .map((file) => join(dir, file)),
+    )
+    .map((path) => ({ path, written: statSync(path).mtimeMs }))
+    .sort((a, b) => b.written - a.written);
+  return reports[0]?.path ?? null;
 }

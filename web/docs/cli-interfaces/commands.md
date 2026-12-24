@@ -1077,7 +1077,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Required | Description |
 |:---------|:---------|:-----------|
-| `agent-type` | Yes | One of: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Yes | A role: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, or the full agent name (`db-engineer`) |
 
 **Options:**
 
@@ -1099,9 +1099,9 @@ When several session plans or run receipts match, verification fails and asks fo
 The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
 
 **Common checks (all agent types):**
-- **Scope Check**: Reads `.agents/results/plan-{sessionId}.json` task scopes. Compares `git diff` changed files against defined scope patterns. Fails if files are modified outside the agent's assigned scope.
+- **Scope Check**: Reads the task scopes in `.agents/results/plan-{sessionId}.json` at the project root, also when `--workspace` is a folder below it or a worktree of its own. Fails on a file that `git diff` shows, or a new untracked one, outside the agent's scope. Files of another task of the plan, new files from before the plan and OMA's own files do not count.
 - **TDD Evidence**: Requires each applicable task's selected report to contain its exact task ID and its own nonempty `red:` and `green:` entries. Reports from another session or retry cannot replace the selected report.
-- **Hardcoded Secrets**: Scans `.py`, `.ts`, `.tsx`, `.js`, `.dart` files for patterns like `password = "..."`, `api_key = "..."` (excludes test/example files).
+- **Hardcoded Secrets**: Scans `.py`, `.ts`, `.tsx`, `.js`, `.dart` files for patterns like `password = "..."`, `api_key = "..."` (excludes test/example files). Only files that Git tracks or does not ignore are read.
 - **Test Smells**: Parses the test files the working tree changes against `HEAD` (plus untracked ones) and fails on tests that pass whatever the code does. Nothing is executed. JS/TS (`*.test.*`, `*.spec.*`, `__tests__/`) is parsed with `oxc-parser`: no assertion (`JS001`), focused test (`JS002`), skipped test (`JS003`), duplicate title (`JS004`), duplicate hook (`JS005`), floating promise (`JS006`), tautological assertion (`JS007`). Python (`test_*.py`, `*_test.py`) is parsed with the standard-library `ast` through `uv run --no-project python`, falling back to `python3`: no assertion (`TS001`), assertions only under `if`/`for`/`while`/`except` (`TS002`), swallowed exception (`TS003`), unconditional skip or non-strict `xfail` (`TS004`), tautology (`TS005`). A test that only checks for a crash says so in its title or a comment (`smoke`, `does not throw`); any other deliberate case takes `test-smell: ignore[CODE] <reason>` in a comment on the reported line or the line above. Skipped when no test file changed; warns when a changed test file could not be parsed. `--json` lists every finding in `details`.
 - **TODO/FIXME Comments**: Counts `TODO`, `FIXME`, `HACK`, `XXX` comments (warns if any found).
 
@@ -1114,9 +1114,10 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 | `backend` | Syntax check, search for possible SQL injection (for Python with ruff's rule `S608` through `uvx`, otherwise with text patterns), and tests, all from the `verify` commands in `.agents/skills/oma-backend/stack/stack.yaml` (written by `/stack-set`). Skipped when that file is missing |
 | `frontend` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-frontend/stack/stack.yaml` (or `.agents/skills/angular-developer/stack/stack.yaml` when that skill is installed); without it, TypeScript compilation (`tsc --noEmit`) and frontend tests (`vitest`). Always: inline style detection (`style={{`, warns only), `any` type usage (fails if > 3) |
 | `mobile` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-mobile/stack/stack.yaml`; without it, Flutter/Dart analysis (`flutter analyze` or `dart analyze`) and Flutter tests (`flutter test`) |
-| `qa` | No mechanical checks; records a single `QA Report` check as `PASS` |
+| `qa` | Fails when there is no QA report (`.agents/results/result-qa-*.md`) for the session, or it names no verdict (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Runs Python tests or frontend tests based on detected project type |
 | `pm` | Validates `.agents/results/plan-{sessionId}.json` exists and is valid JSON |
+| other roles | Only the common checks |
 <!-- oma-docs:ignore-end -->
 
 **Output format:**

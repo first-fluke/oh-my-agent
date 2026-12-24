@@ -996,7 +996,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-type` | 是 | 取值为以下之一：`backend`、`frontend`、`mobile`、`qa`、`debug`、`pm` |
+| `agent-type` | 是 | 角色：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`） |
 
 **选项**：
 
@@ -1018,9 +1018,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 注册路径是 `verify agent`；旧的顶层写法 `oma verify <agent-type>` 会以 `Unexpected argument` 被拒绝。
 
 **通用检查**（所有智能体类型）：
-- **范围检查**：读取 `.agents/results/plan-{sessionId}.json` 中的任务范围，将 `git diff` 中的变更文件与定义的范围模式比较。如果修改了智能体分配范围之外的文件，则检查失败。
+- **范围检查**：从项目根目录的 `.agents/results/plan-{sessionId}.json` 读取任务范围；`--workspace` 是子目录或独立 worktree 时也一样。`git diff` 中的文件或新的未跟踪文件超出智能体范围时检查失败。同一计划中其他任务的文件、计划之前就存在的新文件以及 OMA 自身的文件不计入。
 - **TDD 证据**：要求每个适用任务所选的报告包含确切的任务 ID，以及属于该任务的非空 `red:` 和 `green:` 条目。来自其他会话或重试的报告不能替代所选的报告。
-- **硬编码机密**：扫描 `.py`、`.ts`、`.tsx`、`.js`、`.dart` 文件中类似 `password = "..."`、`api_key = "..."` 的模式（排除测试和示例文件）。
+- **硬编码机密**：扫描 `.py`、`.ts`、`.tsx`、`.js`、`.dart` 文件中类似 `password = "..."`、`api_key = "..."` 的模式（排除测试和示例文件）。只读取 Git 跟踪或未忽略的文件。
 - **Test Smells**：在不执行任何内容的前提下解析工作区相对 `HEAD` 改动的测试文件（含未跟踪文件），发现无论代码如何都会通过的测试即失败。JS/TS 使用 `oxc-parser`（`JS001`–`JS007`），Python 使用标准库 `ast`（`TS001`–`TS005`）。有意为之的情况用注释 `test-smell: ignore[CODE] <原因>` 标注。
 - **TODO/FIXME 注释**：统计 `TODO`、`FIXME`、`HACK`、`XXX` 注释（发现任何一条都会警告）。
 
@@ -1032,9 +1032,10 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `backend` | 语法校验、查找可能的 SQL 注入（Python 通过 `uvx` 使用 ruff 规则 `S608`，其他语言使用文本模式）和测试执行，均来自 `.agents/skills/oma-backend/stack/stack.yaml`（由 `/stack-set` 生成）中的 `verify` 命令。该文件不存在时跳过 |
 | `frontend` | 语法校验和测试执行，来自 `.agents/skills/oma-frontend/stack/stack.yaml`（若已安装 `angular-developer` 技能，也可为 `.agents/skills/angular-developer/stack/stack.yaml`）中的 `verify` 命令；该文件不存在时改为 TypeScript 编译（`tsc --noEmit`）和前端测试（`vitest`）。始终运行：内联样式检测（`style={{`，仅警告）、`any` 类型使用情况（超过 3 处则失败） |
 | `mobile` | 语法校验和测试执行，来自 `.agents/skills/oma-mobile/stack/stack.yaml` 中的 `verify` 命令；该文件不存在时改为 Flutter/Dart 分析（`flutter analyze` 或 `dart analyze`）和 Flutter 测试（`flutter test`） |
-| `qa` | 没有机械检查；仅记录一项 `QA Report` 检查为 `PASS` |
+| `qa` | 当前会话没有 QA 报告（`.agents/results/result-qa-*.md`）或报告未写明结论（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）时失败 |
 | `debug` | 根据检测到的项目类型运行 Python 测试或前端测试 |
 | `pm` | 校验 `.agents/results/plan-{sessionId}.json` 是否存在且为有效 JSON |
+| 其他角色 | 仅通用检查 |
 <!-- oma-docs:ignore-end -->
 
 **输出格式**：

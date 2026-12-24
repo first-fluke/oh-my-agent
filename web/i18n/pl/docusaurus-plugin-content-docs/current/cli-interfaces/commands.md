@@ -1039,7 +1039,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Wymagane | Opis |
 |:---------|:---------|:-----------|
-| `agent-type` | Tak | Jedna z wartości: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Tak | Rola: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` albo pełna nazwa agenta (`db-engineer`) |
 
 **Opcje:**
 
@@ -1061,9 +1061,9 @@ Gdy pasuje kilka planów sesji lub potwierdzeń uruchomień, weryfikacja kończy
 Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `oma verify <agent-type>` jest odrzucana z błędem `Unexpected argument`.
 
 **Wspólne kontrole (wszystkie typy agentów):**
-- **Kontrola zakresu**: Odczytuje zakresy zadań z `.agents/results/plan-{sessionId}.json`. Porównuje zmienione pliki z `git diff` ze zdefiniowanymi wzorcami zakresu. Kończy się błędem, jeśli pliki zmieniono poza zakresem agenta.
+- **Kontrola zakresu**: Odczytuje zakresy zadań z `.agents/results/plan-{sessionId}.json` w katalogu głównym projektu, także gdy `--workspace` jest podkatalogiem lub osobnym worktree. Kończy się błędem przy pliku widocznym w `git diff` albo nowym, nieśledzonym pliku poza zakresem agenta. Nie liczą się pliki innego zadania z planu, nowe pliki sprzed planu ani własne pliki OMA.
 - **Dowody TDD**: Wymaga, aby wybrany raport każdego objętego zadania zawierał jego dokładne ID zadania oraz własne niepuste wpisy `red:` i `green:`. Raporty z innej sesji lub ponownej próby nie mogą zastąpić wybranego raportu.
-- **Sekrety zakodowane na stałe**: Skanuje pliki `.py`, `.ts`, `.tsx`, `.js`, `.dart` pod kątem wzorców takich jak `password = "..."`, `api_key = "..."` (z wyłączeniem plików testowych/przykładowych).
+- **Sekrety zakodowane na stałe**: Skanuje pliki `.py`, `.ts`, `.tsx`, `.js`, `.dart` pod kątem wzorców takich jak `password = "..."`, `api_key = "..."` (z wyłączeniem plików testowych/przykładowych). Czytane są tylko pliki śledzone przez Git lub przez niego nieignorowane.
 - **Test Smells**: Parsuje pliki testów, które drzewo robocze zmienia względem `HEAD` (oraz nieśledzone), niczego nie uruchamiając, i kończy się błędem przy testach, które przechodzą niezależnie od kodu. JS/TS przez `oxc-parser` (`JS001`–`JS007`), Python przez `ast` z biblioteki standardowej (`TS001`–`TS005`). Celowy wyjątek oznacza się komentarzem `test-smell: ignore[CODE] <powód>`.
 - **Komentarze TODO/FIXME**: Zlicza komentarze `TODO`, `FIXME`, `HACK`, `XXX` (ostrzega, jeśli znajdzie któryś z nich).
 
@@ -1076,9 +1076,10 @@ Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `om
 | `backend` | Walidacja składni, wyszukiwanie możliwych SQL injection (dla Pythona regułą `S608` programu ruff przez `uvx`, w innych przypadkach wzorcami tekstowymi) i testy, wszystko z poleceń `verify` w `.agents/skills/oma-backend/stack/stack.yaml` (zapisywanym przez `/stack-set`). Pomijane, gdy tego pliku brak |
 | `frontend` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-frontend/stack/stack.yaml` (lub `.agents/skills/angular-developer/stack/stack.yaml`, jeśli ta umiejętność jest zainstalowana); bez tego pliku kompilacja TypeScript (`tsc --noEmit`) i testy frontendu (`vitest`). Zawsze: wykrywanie stylów inline (`style={{`, tylko ostrzeżenie), użycie typu `any` (błąd powyżej 3) |
 | `mobile` | Walidacja składni i testy z poleceń `verify` w `.agents/skills/oma-mobile/stack/stack.yaml`; bez tego pliku analiza Flutter/Dart (`flutter analyze` lub `dart analyze`) i testy Flutter (`flutter test`) |
-| `qa` | Brak sprawdzeń mechanicznych; zapisuje jedno sprawdzenie `QA Report` jako `PASS` |
+| `qa` | Kończy się błędem, gdy sesja nie ma raportu QA (`.agents/results/result-qa-*.md`) albo raport nie podaje werdyktu (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Uruchamia testy Pythona lub frontendu na podstawie wykrytego typu projektu |
 | `pm` | Sprawdza, czy `.agents/results/plan-{sessionId}.json` istnieje i zawiera poprawny JSON |
+| pozostałe role | Tylko wspólne sprawdzenia |
 <!-- oma-docs:ignore-end -->
 
 **Format wyjścia:**

@@ -197,7 +197,7 @@ describe("Test Smells check", () => {
 
     it("joins the agent check battery beside Hardcoded Secrets", () => {
       write("src/add.test.ts", SMELLY);
-      const report = collectVerifyReport("qa", workspace);
+      const report = collectVerifyReport("debug", workspace);
       const names = report.checks.map((check) => check.name);
       expect(names.indexOf("Test Smells")).toBe(
         names.indexOf("Hardcoded Secrets") + 1,
@@ -208,7 +208,7 @@ describe("Test Smells check", () => {
 
     it("leaves a clean change passing the battery", () => {
       write("src/add.test.ts", `${CLEAN}// reviewed\n`);
-      const report = collectVerifyReport("qa", workspace);
+      const report = collectVerifyReport("debug", workspace);
       expect(
         report.checks.find((check) => check.name === "Test Smells")?.status,
       ).toBe("pass");
