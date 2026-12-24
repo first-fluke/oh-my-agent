@@ -1,14 +1,18 @@
 //! Where names are declared.
 
+use std::collections::HashSet;
+
 use oma_code_core::{
     Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal, Why,
 };
 
 use crate::environment::Environments;
 use crate::files::Files;
+use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
-use crate::tokens::{Role, Tokens};
+use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::{Said, Spot, Target, Ty};
+use crate::walk::About;
 
 /// What is known about one place of the question.
 #[derive(Debug, Default)]
@@ -22,12 +26,18 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
     // It gets up while everything else is prepared.
     let mut ready = Some(Ty::start(context, None)?);
     let files = Files::new(context);
-    let environments = Environments::new(&files);
+    let mut about = About::default();
     let mut states = Vec::with_capacity(places.len());
     let mut asked = Vec::with_capacity(places.len());
     for (number, place) in places.iter().enumerate() {
         let state = match spot(&files, place) {
             Ok(spot) => {
+                let tokens = files.tokens(&spot.path)?;
+                if let Some(token) = tokens.at(spot.offset) {
+                    about.names.insert(tokens.text(token).to_owned());
+                    let bracket = tokens.bracket(token);
+                    about.fixtures |= bracket.is_some_and(|at| tokens.function(at).is_some());
+                }
                 asked.push((number, spot));
                 State::default()
             }
@@ -38,22 +48,40 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         };
         states.push(state);
     }
-    // First without the installed packages. That answers most questions, and costs a small part of the time.
-    for step in [Step::Hidden, Step::Real] {
+    let environments = Environments::new(&files).about(about, HashSet::new());
+    // First without the installed packages. That answers most questions, and costs a small part of the time. At last
+    // once more what only then turned out to need another order of the folders.
+    for step in [Step::Hidden, Step::Real, Step::Real] {
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
-        for (modules, numbers) in environments.groups(&paths, step)? {
-            let spots: Vec<_> = numbers.iter().map(|at| asked[*at].1.clone()).collect();
-            let setup = Setup::for_names(&modules, step)?;
+        let mut again = HashSet::new();
+        for group in environments.groups(&files, &paths, &ProjectPath::root(), step)? {
+            let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
+            let spots: Vec<_> = spots.collect();
+            let setup = Setup::for_names(&group.modules, step)?;
             let mut ty = match ready.take() {
                 Some(ty) => ty,
                 None => Ty::start(context, setup.environment.as_deref())?,
             };
             ty.begin(&ProjectPath::root(), setup)?;
-            let answers = ty.definitions(&spots)?;
+            let mut answers = ty.definitions(&spots)?;
+            ty.sources(&spots, &mut answers)?;
+            let checked = environments.check(&group, ty.seen()?);
             drop(ty);
-            for (at, answer) in numbers.into_iter().zip(answers) {
-                let (number, spot) = &asked[at];
-                let answer = judge(&files, spot, answer)?;
+            let doubts = Doubts::new(&files, &checked.unsure)?;
+            for (at, answer) in group.numbers.iter().zip(answers) {
+                let (number, spot) = &asked[*at];
+                let mut answer = judge(&files, spot, answer)?;
+                let doubt = doubts.at(spot);
+                if let Some(why) = doubt {
+                    answer.open = Some((Why::Undecided, why.to_owned()));
+                }
+                let can_change = match step {
+                    Step::Hidden => answer.open.is_some(),
+                    Step::Real => doubt.is_some() && checked.again.contains(&spot.path),
+                };
+                if can_change {
+                    again.insert(*number);
+                }
                 let state = &mut states[*number];
                 // An import that was found without the packages says more than nothing with them.
                 if answer.open.is_none() || !answer.targets.is_empty() || state.targets.is_empty() {
@@ -61,7 +89,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 }
             }
         }
-        asked.retain(|(number, _)| states[*number].open.is_some());
+        asked.retain(|(number, _)| again.contains(number));
     }
 
     let mut open = Vec::new();
@@ -108,6 +136,14 @@ fn spot(files: &Files, place: &Place) -> Result<Spot, (Why, String)> {
     let tokens = tokens.map_err(|unread| (Why::Unread, unread.message))?;
     let offset = tokens.source().offset(place.at);
     let offset = offset.ok_or_else(|| (Why::NoName, format!("there is no {place}")))?;
+    // Wherever in a name the place is, it means the name.
+    let name = tokens
+        .at(offset)
+        .map(|token| (tokens.kind(token), tokens.range(token).start));
+    let offset = name.map_or(offset, |(kind, start)| match kind {
+        Some(Kind::Name) => start,
+        _ => offset,
+    });
     Ok(Spot::new(&place.path, offset))
 }
 
@@ -170,6 +206,11 @@ pub fn nowhere(tokens: &Tokens, offset: usize) -> Option<String> {
     let import = tokens.import_at(token)?;
     Some(if import.is_from() {
         let module = tokens.module(import);
+        if tokens.is(token, "*") {
+            return Some(format!(
+                "an import in `{module}`, which gives it, leads nowhere"
+            ));
+        }
         let name = tokens.text(token);
         format!("`{name}` comes from `{module}`, which is not installed or does not have it")
     } else {
@@ -267,6 +308,27 @@ mod tests {
         assert_eq!(found, ["app.py:4:5 ~metrics.py:1:1"]);
     }
 
+    /// The tests have a folder with the name of the package, and `ty` looks there when nothing is behind a name.
+    #[test]
+    fn a_name_that_a_package_has_from_another_one() {
+        let project = Project::new(&[
+            ("pyproject.toml", "[project]\n"),
+            ("src/shop/__init__.py", "from webpay import client\n"),
+            ("tests/shop/client.py", "def connect(): ...\n"),
+            (
+                "tests/shop/test_a.py",
+                "from shop import client\nclient.connect()\n",
+            ),
+        ]);
+        let test = "tests/shop/test_a.py";
+        let places = [(test, "import |client"), (test, "|client.connect")];
+        let (_, open) = declared(&project, &places);
+        assert_eq!(open, [(1, Why::Undecided), (2, Why::Undecided)]);
+        environment(&project, ".venv", "webpay/client.py", "\nlevel = 1\n");
+        let found = all_known(&project, &places);
+        assert_eq!(found, ["~client.py:1:1"; 2]);
+    }
+
     #[test]
     fn a_hidden_package() {
         let project = Project::new(&[(
@@ -295,6 +357,91 @@ mod tests {
         );
         assert_eq!(open, [(3, Why::Missing), (4, Why::Missing)]);
         assert!(!site(".venv").is_empty());
+    }
+
+    /// The project is installed as a link that only Python can read, and its modules lie in the root. There `ty` has to
+    /// find what lies beside a test, also when it sees the packages.
+    #[test]
+    fn a_root_that_is_installed() {
+        let project = Project::new(&[
+            ("pyproject.toml", "[project]\nname = 'shop'\n"),
+            ("shop/__init__.py", ""),
+            (
+                "tests/data.py",
+                "from metrics import Gauge\ndef make() -> Gauge: ...\n",
+            ),
+            (
+                "tests/test_a.py",
+                "import shop\nfrom data import make\nmake().total\n",
+            ),
+        ]);
+        let gauge = "class Gauge:\n    total = 1\n";
+        environment(&project, ".venv", "metrics/__init__.py", gauge);
+        let shop = project.root().path().join("shop").display().to_string();
+        let hook = format!("MAPPING = {{'shop': {shop:?}}}\n");
+        environment(&project, ".venv", "__editable___shop_finder.py", &hook);
+        let places = [
+            ("tests/test_a.py", "make().|total"),
+            ("tests/test_a.py", "import |shop"),
+        ];
+        let found = all_known(&project, &places);
+        assert_eq!(found, ["~__init__.py:2:5", "shop/__init__.py:1:1"]);
+    }
+
+    /// Nobody knows where Python lies, and `ty` finds another `json` when it looks for the source.
+    #[test]
+    fn a_module_with_a_name_from_python() {
+        let project = Project::new(&[
+            ("shop/pyproject.toml", "[project]\nname = 'shop'\n"),
+            ("shop/src/json.py", "def loads(): ...\n"),
+            ("shop/src/basket.py", "from .json import loads\nloads()\n"),
+            ("app.py", "import json\njson.loads('1')\n"),
+        ]);
+        let places = [
+            ("app.py", "|json\n"),
+            ("app.py", "json.|loads"),
+            ("shop/src/basket.py", "|loads()"),
+        ];
+        let found = all_known(&project, &places);
+        assert_eq!(found[0], "~__init__.pyi:1:1");
+        assert!(found[1].starts_with("~__init__.pyi:"), "{}", found[1]);
+        assert_eq!(found[2], "shop/src/json.py:1:5");
+    }
+
+    /// The other package has modules with the same names, and `ty` takes the source of one for that of the stub.
+    #[test]
+    fn stubs_and_their_sources() {
+        let use_ = "import native, pure\nnative.make()\npure.make()\n";
+        let project = Project::new(&[
+            ("lib-a/pyproject.toml", "[project]\n"),
+            ("lib-a/src/native.pyi", "def make(): ...\n"),
+            ("lib-a/src/pure.pyi", "def make(): ...\n"),
+            ("lib-a/src/pure.py", "one = 1\ndef make(): ...\n"),
+            ("lib-a/src/main.py", use_),
+            ("lib-b/pyproject.toml", "[project]\n"),
+            ("lib-b/src/native.py", "two = 2\ndef make(): ...\n"),
+            ("lib-b/src/pure.py", "def make(): ...\n"),
+        ]);
+        let places = [
+            ("lib-a/src/main.py", "native.|make"),
+            ("lib-a/src/main.py", "pure.m|ake"),
+        ];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["", "lib-a/src/pure.py:2:5"]);
+        assert_eq!(open, [(2, Why::Undecided)]);
+    }
+
+    /// The module has the name, but from an import that nobody can follow.
+    #[test]
+    fn a_star_that_leads_nowhere() {
+        let project = Project::new(&[
+            ("shop.py", "from gone import make\ndef sell(): ...\n"),
+            ("app.py", "from shop import *\nmake()\nsell()\n"),
+        ]);
+        let places = [("app.py", "|make()"), ("app.py", "|sell()")];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["app.py:1:18", "shop.py:2:5"]);
+        assert_eq!(open, [(2, Why::Missing)]);
     }
 
     #[test]
@@ -390,15 +537,127 @@ mod tests {
             ("my-lib/tests/__init__.py", ""),
             ("my-lib/tests/utils.py", "\ndef make(): ...\n"),
             ("my-lib/tests/a.py", use_),
+            // These get it from another module.
+            ("my-lib/tests/b.py", "from .a import make as other\nother\n"),
+            ("my-lib/tests/c.py", "from tests import a\na.same\n"),
         ]);
         let places = [
             ("tests/a.py", "|make, same"),
             ("tests/a.py", "make, |same"),
             ("my-lib/tests/a.py", "|make, same"),
             ("my-lib/tests/a.py", "make, |same"),
+            ("my-lib/tests/b.py", "\n|other"),
+            ("my-lib/tests/c.py", "a.|same"),
         ];
         let (root, own) = ("tests/utils.py:1:5", "my-lib/tests/utils.py:2:5");
-        assert_eq!(all_known(&project, &places), [root, root, own, own]);
+        assert_eq!(
+            all_known(&project, &places),
+            [root, root, own, own, own, own]
+        );
+    }
+
+    /// The project says where `ty` has to look first, and nothing comes before that.
+    #[test]
+    fn a_folder_that_the_project_names() {
+        let project = Project::new(&[
+            ("ty.toml", "[environment]\nextra-paths = ['lib']\n"),
+            ("lib/utils.py", "def make(): ...\n"),
+            ("tools/utils.py", "\ndef make(): ...\n"),
+            ("tools/a.py", "from utils import make\nmake()\n"),
+        ]);
+        let (found, open) = declared(&project, &[("tools/a.py", "|make()")]);
+        assert_eq!(found, ["lib/utils.py:1:5"]);
+        assert_eq!(open, [(2, Why::Undecided)]);
+    }
+
+    /// Nobody can tell which of two services a script means. What is found is shown all the same.
+    #[test]
+    fn a_module_of_two_services() {
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/config.py", "def load(): ...\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/config.py", "\ndef load(): ...\n"),
+            ("b/src/main.py", "from config import load\n"),
+            (
+                "start.py",
+                "from config import load\nimport os\nload, os.path\n",
+            ),
+        ]);
+        let main = ("b/src/main.py", "import |load");
+        assert_eq!(all_known(&project, &[main]), ["b/src/config.py:2:5"]);
+        let places = [
+            ("start.py", "import |load"),
+            ("start.py", "|load, os"),
+            ("start.py", "|os.path"),
+        ];
+        let (found, open) = declared(&project, &places);
+        let first = "a/src/config.py:1:5";
+        assert_eq!(found[..2], [first, first]);
+        assert_eq!(open, [(1, Why::Undecided), (3, Why::Undecided)]);
+    }
+
+    /// Only `ty` knows through which modules it gets to a type. One of them imports what two services have.
+    #[test]
+    fn a_module_behind_a_type() {
+        let use_ = "from helpers import cart\ncart.size\n";
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/config.py", "class Cart:\n    size = 1\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/config.py", "\nclass Cart:\n    size = 1\n"),
+            (
+                "b/src/helpers.py",
+                "from config import Cart\ncart = Cart()\n",
+            ),
+            ("b/src/main.py", use_),
+            ("start.py", use_),
+        ]);
+        let found = all_known(&project, &[("b/src/main.py", "cart.|size")]);
+        assert_eq!(found, ["b/src/config.py:3:5"]);
+        // Nothing says that this one belongs to the second service.
+        let (_, open) = declared(&project, &[("start.py", "cart.|size")]);
+        assert_eq!(open, [(2, Why::Undecided)]);
+    }
+
+    /// What is in doubt in one file is so where others import it. The rest of them is sure.
+    #[test]
+    fn a_module_that_another_file_cannot_tell() {
+        let project = Project::new(&[
+            ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+            ("a/src/config.py", "def load(): ...\n"),
+            ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+            ("b/src/config.py", "\ndef load(): ...\n"),
+            ("start.py", "from config import load\n"),
+            (
+                "main.py",
+                "\"\"\"As in:\n\nfrom start import run\n\"\"\"\nrun = [1]\nfrom start import load\nrun\nload()\n",
+            ),
+        ]);
+        let places = [("main.py", "|run\nload"), ("main.py", "|load()")];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["main.py:5:1", "a/src/config.py:1:5"]);
+        assert_eq!(open, [(8, Why::Undecided)]);
+    }
+
+    /// The package that a module wants to import is installed, and has the name of the one that it lies in.
+    #[test]
+    fn the_name_of_an_installed_package() {
+        let project = Project::new(&[
+            ("pyproject.toml", "[project]\nname = 'lib'\n"),
+            ("src/far/grpc/__init__.py", "connect = 1\n"),
+            (
+                "src/far/grpc/a.py",
+                "from grpc import connect\nimport grpc\n",
+            ),
+        ]);
+        environment(&project, ".venv", "grpc/__init__.py", "\nconnect = 1\n");
+        let places = [
+            ("src/far/grpc/a.py", "import |connect"),
+            ("src/far/grpc/a.py", "import |grpc"),
+        ];
+        let found = all_known(&project, &places);
+        assert_eq!(found, ["~__init__.py:2:1", "~__init__.py:1:1"]);
     }
 
     /// `ty` takes the first parameter of every method for the object, and would lead into `patch`.

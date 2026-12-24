@@ -20,6 +20,14 @@ pub fn fixture_name(tokens: &Tokens, name: usize) -> Option<usize> {
     Some(given.map_or(name, |given| given + 2))
 }
 
+/// The test or fixture with this parameter: pytest can give it a value. That goes by the usual names of tests, and by
+/// the usual decorators.
+pub fn asking(tokens: &Tokens, parameter: usize) -> Option<usize> {
+    let function = tokens.function(tokens.bracket(parameter)?)?;
+    let is_test = tokens.text(function).starts_with("test");
+    (is_test || fixture_name(tokens, function).is_some()).then_some(function)
+}
+
 /// Does the test itself say what this parameter gets: `@pytest.mark.parametrize("cart", [1])`? Then it does not ask
 /// for the fixture with this name.
 pub fn is_given(tokens: &Tokens, test: usize, name: &str) -> bool {

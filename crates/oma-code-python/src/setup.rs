@@ -5,9 +5,10 @@
 //! from an empty environment that knows only the repository's own packages, and what is open then is asked
 //! again with the real one.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::{env, fs, io};
+use std::{env, fs, io, iter};
 
 use oma_code_core::{ProjectPath, Reason, Refusal};
 use serde_json::{Value, json};
@@ -95,12 +96,23 @@ impl Setup {
     }
 
     /// Uses are searched in these files only, whatever the settings of the project say about them.
+    ///
+    /// `ty` leaves out everything, and then not these. A few hundred of them are too many to be named as what counts:
+    /// then it looks into every folder, also into those with the installed packages.
     pub fn search_in<'p>(&mut self, files: impl Iterator<Item = &'p ProjectPath>) {
-        let patterns: Vec<_> = files.map(pattern).collect();
+        let mut kept = BTreeSet::new();
+        for file in files {
+            kept.insert(format!("!{}", pattern(file)));
+            let mut folder = file.folder();
+            while !folder.is_root() && kept.insert(format!("!{}/", pattern(&folder))) {
+                folder = folder.folder();
+            }
+        }
+        // The usual exceptions, and those of the project, come before these.
+        let exclude: Vec<_> = iter::once("**".to_owned()).chain(kept).collect();
         self.options["configuration"]["src"] = json!({
-            "include": patterns,
-            // The usual exceptions, and those of the project, come before this one.
-            "exclude": ["!**"],
+            "include": ["**"],
+            "exclude": exclude,
             "respect-ignore-files": false,
         });
     }
@@ -137,7 +149,7 @@ impl Setup {
     }
 }
 
-/// A pattern that means this one file.
+/// A pattern that means this one file or folder.
 fn pattern(path: &ProjectPath) -> String {
     let mut pattern = String::with_capacity(path.as_str().len());
     for character in path.as_str().chars() {
@@ -154,7 +166,7 @@ fn pattern(path: &ProjectPath) -> String {
 }
 
 /// `ty` replaces `$NAME` in a path.
-fn written(path: &Path) -> String {
+pub fn written(path: &Path) -> String {
     path.to_string_lossy().replace('$', "$$")
 }
 
@@ -163,7 +175,11 @@ fn written(path: &Path) -> String {
 pub struct Temporary(PathBuf);
 
 impl Temporary {
-    fn new(fill: impl FnOnce(&Path) -> io::Result<()>) -> Result<Self, Refusal> {
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    pub fn new(fill: impl FnOnce(&Path) -> io::Result<()>) -> Result<Self, Refusal> {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let made = loop {
             let number = COUNT.fetch_add(1, Ordering::Relaxed);
@@ -218,6 +234,7 @@ fn without_packages(modules: &Modules) -> Result<Temporary, Refusal> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
     use std::rc::Rc;
 
     use super::*;
@@ -240,6 +257,7 @@ mod tests {
             version: Some("3.12".to_owned()),
             linked: vec!["/a/src".into()],
             hooked: vec![],
+            names: HashSet::new(),
         }
     }
 

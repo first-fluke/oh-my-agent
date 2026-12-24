@@ -70,6 +70,11 @@ impl Classes {
     pub(super) fn forget_open(&mut self) {
         self.lines.retain(|_, line| !line.is_open);
     }
+
+    /// Nothing that `ty` has said about them is certain.
+    pub(super) fn forget(&mut self) {
+        self.lines.clear();
+    }
 }
 
 impl Search<'_> {

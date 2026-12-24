@@ -6,6 +6,9 @@
 //! told, and `ty` talks to the program. `tokens` reads a file without types: what a name does at a place, and what is
 //! imported.
 //!
+//! One `ty` can not always find for each file what this file means. So `walk` looks at all imports behind an answer, and
+//! `influence` at what depends on one of them. An answer that can come from another module says so.
+//!
 //! For the uses of a name `mentions` finds all places where it stands, and `references` finds out what it means
 //! there. So a place that `ty` says nothing about is known, and can be named. `fixtures` knows what pytest does with
 //! names.
@@ -16,6 +19,7 @@ mod diagnostics;
 mod environment;
 mod files;
 mod fixtures;
+mod influence;
 mod mentions;
 mod references;
 mod settings;
@@ -24,6 +28,7 @@ mod setup;
 mod testing;
 mod tokens;
 mod ty;
+mod walk;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Symbol,

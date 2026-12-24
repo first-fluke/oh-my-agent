@@ -9,7 +9,8 @@ mod doubt;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::mem;
 
 use oma_code_core::{
     Answer, Context, Found, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
@@ -17,13 +18,15 @@ use oma_code_core::{
 
 use self::classes::Classes;
 use crate::definition::nowhere;
-use crate::environment::{Environments, Modules};
+use crate::environment::{Environments, Group};
 use crate::files::Files;
-use crate::fixtures::{fixture_name, is_given};
+use crate::fixtures::{asking, is_given};
+use crate::influence::Doubts;
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
 use crate::setup::{Setup, Step};
 use crate::tokens::Role;
-use crate::ty::{Spot, Target, Ty};
+use crate::ty::{Spot, Target, Ty, Type};
+use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     // It gets up while the files are searched.
@@ -31,14 +34,11 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let files = Files::new(context);
     let asked = Asked::new(&files, symbol)?;
     let mentions = Mentions::find(&files, &asked)?;
-    let environments = Environments::new(&files);
-    let setup = |modules: &Modules, step| {
-        let mut setup = Setup::for_names(modules, step)?;
-        if asked.fixture.is_some() {
-            setup.know_fixtures()?;
-        }
-        Ok::<_, Refusal>(setup)
+    let about = About {
+        names: mentions.names,
+        fixtures: asked.fixture.is_some(),
     };
+    let environments = Environments::new(&files).about(about, mentions.plain);
     let mut search = Search {
         files: &files,
         asked: &asked,
@@ -47,34 +47,47 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         classes: Classes::default(),
         unclear: BTreeMap::new(),
     };
-    let (mut left, mut still) = (Vec::new(), Vec::new());
-    for (modules, numbers) in environments.groups(&mentions.files, Step::Hidden)? {
-        let inside: BTreeSet<_> = numbers.iter().map(|at| &mentions.files[*at]).collect();
-        let mut setup = setup(&modules, Step::Hidden)?;
-        let declaring = asked.declared.iter().map(|spot| &spot.path);
-        setup.search_in(inside.iter().copied().chain(declaring));
-        let mut ty = match ready.take() {
-            Some(ty) => ty,
-            None => Ty::start(context, None)?,
-        };
-        ty.begin(&ProjectPath::root(), setup)?;
-        search.list(&mut ty, &mentions.renamed, &inside)?;
-        let here = mentions.all.iter();
-        let here = here.filter(|mention| inside.contains(&mention.spot.path));
-        let is_last = modules.installed.is_none();
-        let rest = search.explain(&mut ty, here.cloned().collect(), is_last)?;
-        if is_last { &mut still } else { &mut left }.extend(rest);
+    let root = ProjectPath::root();
+    let mut first = Some((mentions.files.clone(), mentions.all));
+    let mut rest = Rest::default();
+    // First without the installed packages. What is left is asked again with them, and at last once more where only then
+    // turned out that other folders have to come first.
+    for step in [Step::Hidden, Step::Real, Step::Real] {
+        let (paths, all) = first.take().unwrap_or_else(|| rest.again());
+        for group in environments.groups(&files, &paths, &root, step)? {
+            let inside: BTreeSet<_> = group.numbers.iter().map(|at| &paths[*at]).collect();
+            let here = all.iter();
+            let here = here.filter(|mention| inside.contains(&mention.spot.path));
+            let mut here: Vec<_> = here.cloned().collect();
+            let mut setup = Setup::for_names(&group.modules, step)?;
+            if asked.fixture.is_some() {
+                setup.know_fixtures()?;
+            }
+            let mut ty;
+            if step == Step::Hidden {
+                let declaring = asked.declared.iter().map(|spot| &spot.path);
+                setup.search_in(inside.iter().copied().chain(declaring));
+                ty = match ready.take() {
+                    Some(ty) => ty,
+                    None => Ty::start(context, None)?,
+                };
+                ty.begin(&root, setup)?;
+                search.list(&mut ty, &mentions.renamed, &inside)?;
+                search.drop_texts(&mut ty, &mut here)?;
+                here = search.doubt(&group.unsure, here, &mut rest.left)?;
+            } else {
+                here = search.doubt(&group.unsure, here, &mut rest.open)?;
+                if here.is_empty() {
+                    continue;
+                }
+                ty = Ty::start(context, setup.environment.as_deref())?;
+                ty.begin(&root, setup)?;
+            }
+            search.ask(ty, &environments, &group, step, here, &mut rest)?;
+        }
     }
-    let paths = left.iter().map(|left| left.mention.spot.path.clone());
-    let paths: Vec<_> = paths.collect();
-    for (modules, numbers) in environments.groups(&paths, Step::Real)? {
-        let mentions = numbers.iter().map(|at| left[*at].mention.clone()).collect();
-        let setup = setup(&modules, Step::Real)?;
-        let mut ty = Ty::start(context, setup.environment.as_deref())?;
-        ty.begin(&ProjectPath::root(), setup)?;
-        still.extend(search.explain(&mut ty, mentions, true)?);
-    }
-    search.finish(still, &mentions.files)
+    rest.open.append(&mut rest.left);
+    search.finish(rest.open, &mentions.files)
 }
 
 struct Search<'q> {
@@ -92,6 +105,25 @@ struct Left {
     mention: Mention,
     why: Why,
     message: String,
+}
+
+/// The places that are still open.
+#[derive(Default)]
+struct Rest {
+    /// Another `ty` can know more about them.
+    left: Vec<Left>,
+    /// Nobody does.
+    open: Vec<Left>,
+}
+
+impl Rest {
+    /// The places to ask about once more, and their files.
+    fn again(&mut self) -> (Vec<ProjectPath>, Vec<Mention>) {
+        let left = mem::take(&mut self.left).into_iter();
+        let all: Vec<_> = left.map(|left| left.mention).collect();
+        let paths = all.iter().map(|mention| mention.spot.path.clone());
+        (paths.collect(), all)
+    }
 }
 
 impl Left {
@@ -177,26 +209,116 @@ impl Search<'_> {
         Ok(())
     }
 
+    /// Asks what the name means at these places, and believes it where the imports lead to what they mean.
+    fn ask(
+        &mut self,
+        mut ty: Ty,
+        environments: &Environments,
+        group: &Group,
+        step: Step,
+        mentions: Vec<Mention>,
+        rest: &mut Rest,
+    ) -> Result<(), Refusal> {
+        let is_last = step == Step::Real || group.modules.installed.is_none();
+        let (mut left, mut texts) = self.explain(&mut ty, &mentions, is_last)?;
+        let checked = environments.check(group, ty.seen()?);
+        if !checked.unsure.is_empty() {
+            let mut unsure = Vec::new();
+            self.doubt(&checked.unsure, mentions, &mut unsure)?;
+            // What was learned about classes can be wrong as well.
+            self.classes.forget();
+            let spots: HashSet<_> = unsure.iter().map(|left| &left.mention.spot).collect();
+            left.retain(|left| !spots.contains(&left.mention.spot));
+            texts.retain(|left| !spots.contains(&left.mention.spot));
+            let (again, open): (Vec<_>, Vec<_>) = unsure.into_iter().partition(|left| {
+                step == Step::Hidden || checked.again.contains(&left.mention.spot.path)
+            });
+            rest.left.extend(again);
+            rest.open.extend(open);
+        }
+        rest.open.extend(texts);
+        if is_last {
+            rest.open.extend(left);
+        } else {
+            rest.left.extend(left);
+        }
+        Ok(())
+    }
+
+    /// Takes out the places where a name can mean something else than `ty` says, and gives back the other mentions.
+    fn doubt(
+        &mut self,
+        unsure: &HashMap<ProjectPath, Unsure>,
+        mentions: Vec<Mention>,
+        left: &mut Vec<Left>,
+    ) -> Result<Vec<Mention>, Refusal> {
+        if unsure.is_empty() {
+            return Ok(mentions);
+        }
+        let doubts = Doubts::new(self.files, unsure)?;
+        let mut sure = Vec::new();
+        for mention in mentions {
+            match doubts.at(&mention.spot).map(str::to_owned) {
+                Some(why) => {
+                    self.uses.remove(&mention.spot);
+                    left.push(Left::new(mention, Why::Undecided, why));
+                }
+                None => sure.push(mention),
+            }
+        }
+        // What is listed under a name that an import gives is no mention.
+        let uses = self.uses.iter();
+        let others = uses.filter_map(|spot| Some((spot.clone(), doubts.at(spot)?.to_owned())));
+        for (spot, why) in others.collect::<Vec<_>>() {
+            self.uses.remove(&spot);
+            let token = self.files.tokens(&spot.path)?.at(spot.offset);
+            let (token, look) = (token.unwrap_or_default(), Look::Name);
+            let mention = Mention { spot, token, look };
+            left.push(Left::new(mention, Why::Undecided, why));
+        }
+        Ok(sure)
+    }
+
+    /// Leaves out the texts that are no types. They lead nowhere, but `ty` knows what they are, unlike a type that it does
+    /// not find.
+    fn drop_texts(&self, ty: &mut Ty, mentions: &mut Vec<Mention>) -> Result<(), Refusal> {
+        let is_quoted = |mention: &&Mention| mention.look == Look::Quoted;
+        let quoted = mentions.iter().filter(is_quoted);
+        let others = quoted.filter(|mention| !self.uses.contains(&mention.spot));
+        let others: Vec<_> = others.map(|mention| mention.spot.clone()).collect();
+        let led = ty.definitions(&others)?;
+        let known = led.into_iter().zip(ty.types(&others)?);
+        let texts = others.iter().zip(known).filter(|(_, (led, types))| {
+            led.as_deref() == Ok(&[])
+                && matches!(types.as_deref(), Ok([Type::Class(Target::Outside(..))]))
+        });
+        let texts: HashSet<_> = texts.map(|(spot, _)| spot).collect();
+        mentions.retain(|mention| !texts.contains(&mention.spot));
+        Ok(())
+    }
+
     fn is_ours(&self, target: &Target) -> bool {
         matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
     }
 
-    /// Asks what the name means at the places that are not listed. Gives back those that are still open.
+    /// Finds out what the name means at the places that are not listed. Gives back those that are still open, and names
+    /// that are given as text, about which no package says more.
     fn explain(
         &mut self,
         ty: &mut Ty,
-        mentions: Vec<Mention>,
+        mentions: &[Mention],
         is_last: bool,
-    ) -> Result<Vec<Left>, Refusal> {
+    ) -> Result<(Vec<Left>, Vec<Left>), Refusal> {
         self.classes.forget_open();
         self.unclear.clear();
-        let mut left = Vec::new();
-        let others = mentions.into_iter();
+        let (mut left, mut named_texts) = (Vec::new(), Vec::new());
+        let others = mentions.iter();
         let others = others.filter(|mention| !self.uses.contains(&mention.spot));
+        let others = others.cloned();
         let (named, texts): (Vec<_>, Vec<_>) = others.partition(|mention| {
             matches!(
                 mention.look,
-                Look::Name | Look::Type | Look::Key | Look::Text
+                Look::Name | Look::Type | Look::Quoted | Look::Key | Look::Text
             )
         });
         let spots: Vec<_> = named.iter().map(|mention| mention.spot.clone()).collect();
@@ -226,13 +348,12 @@ impl Search<'_> {
         for (doubt, value) in doubts {
             match value {
                 Some(value) if is_last => untyped.push((doubt, value)),
-                // The packages do not say more about it.
-                None if doubt.why == Why::Text => self.name(doubt)?,
+                None if doubt.why == Why::Text => named_texts.push(doubt),
                 _ => left.push(doubt),
             }
         }
         left.extend(self.by_types(ty, untyped)?);
-        Ok(left)
+        Ok((left, named_texts))
     }
 
     /// Why it is not known what these targets are: one of them is an import that nobody can follow, and it does
@@ -265,13 +386,10 @@ impl Search<'_> {
         let tokens = self.files.tokens(&spot.path)?;
         let sees_it = self.can_be_seen(&spot.path)
             && (!self.asked.is_member() || tokens.class_around(*token).is_some());
-        let bracket = tokens.bracket(*token);
-        let Some(function) = bracket.and_then(|bracket| tokens.function(bracket)) else {
+        let Some(function) = asking(&tokens, *token).filter(|_| sees_it) else {
             return Ok(false);
         };
-        let is_test = tokens.text(function).starts_with("test");
-        let can_ask = is_test || fixture_name(&tokens, function).is_some();
-        Ok(sees_it && can_ask && !is_given(&tokens, function, tokens.text(*token)))
+        Ok(!is_given(&tokens, function, tokens.text(*token)))
     }
 
     /// Can a test in this file ask for the fixture?

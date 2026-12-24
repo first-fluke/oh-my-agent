@@ -1,21 +1,25 @@
 //! Where the modules come from that a file imports: packages that are installed for it, and packages that the
 //! repository has itself.
 
+use std::borrow::Borrow;
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::{env, fs, io};
 
-use oma_code_core::{ProjectPath, Refusal};
+use oma_code_core::uri::to_path;
+use oma_code_core::{ProjectPath, Refusal, Root};
 use toml::Table;
 
 use crate::around::Around;
-use crate::files::{Files, Module};
+use crate::files::{Files, Module, module_at};
 use crate::settings;
 use crate::setup::Step;
 use crate::tokens::{Kind, Tokens};
+use crate::ty::Seen;
+use crate::walk::{About, Unsure, Walk};
 
 /// The usual names of an environment beside the files it is for.
 const NAMES: [&str; 2] = [".venv", "venv"];
@@ -35,6 +39,17 @@ pub struct Installed {
     pub linked: Vec<PathBuf>,
     /// The same, but known only to a hook that Python runs at its start. `ty` runs nothing.
     pub hooked: Vec<PathBuf>,
+    /// The first parts of the names of all files and folders among the packages.
+    pub names: HashSet<String>,
+}
+
+/// Where a search ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum End {
+    /// At a file or package that does not have the rest. Nobody looks elsewhere for it.
+    Before,
+    /// At the module.
+    There,
 }
 
 impl Installed {
@@ -70,15 +85,76 @@ impl Installed {
             sites: sites.into_iter().map(|(site, _)| site).collect(),
             linked: links.linked,
             hooked: links.hooked,
+            names: links.names,
         })
     }
 
     /// Is a module with this name installed?
     pub fn has(&self, name: &str) -> bool {
-        let file = format!("{name}.py");
-        let mut sites = self.sites.iter();
-        sites.any(|site| site.join(name).is_dir() || site.join(&file).is_file())
+        self.names.contains(name)
     }
+
+    /// Where a search for `a.b` through the installed packages ends. Nothing when it goes on: there is no `a`, or only a
+    /// plain folder without `b`.
+    pub fn finds(&self, module: &[&str]) -> Option<End> {
+        if !self.has(module.first()?) {
+            return None;
+        }
+        // One that is compiled has another ending, and stubs can lie in `a-stubs`.
+        let is_there = |folder: &Path, name: &str| {
+            let is_so = |entry: &str| (first_name(entry) == Some(name)).then_some(());
+            !entries(folder, is_so).is_empty()
+        };
+        let ends = self.sites.iter().filter_map(|site| {
+            let mut folder = site.clone();
+            let mut end = None;
+            for (number, name) in module.iter().enumerate() {
+                let path = folder.join(name);
+                let found = module_at(&path);
+                let found = found.or_else(|| is_there(&folder, name).then_some(Module::File));
+                let is_last = number + 1 == module.len();
+                match found {
+                    None => return end,
+                    Some(Module::Folder) if is_last => return end,
+                    Some(_) if is_last => return Some(End::There),
+                    Some(Module::File) => return Some(End::Before),
+                    Some(Module::Package) => end = Some(End::Before),
+                    Some(Module::Folder) => {}
+                }
+                folder = path;
+            }
+            None
+        });
+        ends.max()
+    }
+
+    /// Was the module with this name copied here from the project? Then nobody means another one than that of the
+    /// project.
+    pub fn is_copied(&self, name: &str, root: &Root) -> bool {
+        let is_package = |entry: &str| entry.ends_with(".dist-info").then_some(());
+        let mut packages = self.sites.iter().flat_map(|site| entries(site, is_package));
+        packages.any(|(folder, ())| {
+            let text = |file: &str| fs::read_to_string(folder.join(file)).unwrap_or_default();
+            let from: Option<serde_json::Value> =
+                serde_json::from_str(&text("direct_url.json")).ok();
+            let from = from.and_then(|from| to_path(from.get("url")?.as_str()?));
+            let is_ours = from.is_some_and(|from| root.relative(&from).is_some());
+            is_ours
+                && text("RECORD").lines().any(|line| {
+                    let first = line.split(['/', ',']).next().unwrap_or_default();
+                    first_name(first) == Some(name)
+                })
+        })
+    }
+}
+
+/// The name by which a file or folder among the packages is imported. Nothing for what is no module: a link to the
+/// sources of `shop` can be called `shop.pth`.
+fn first_name(entry: &str) -> Option<&str> {
+    let (name, endings) = entry.split_once('.').unwrap_or((entry, ""));
+    let ending = endings.rsplit('.').next().unwrap_or_default();
+    let is_module = matches!(ending, "" | "py" | "pyi" | "pyc" | "so" | "pyd");
+    is_module.then(|| name.strip_suffix("-stubs").unwrap_or(name))
 }
 
 /// The folders for packages in an environment, with the version of Python where the path has it.
@@ -100,7 +176,7 @@ fn sites(folder: &Path) -> Vec<(PathBuf, Option<String>)> {
 
 /// What lies in a folder and counts by its name, with what the name says, in the order of the names. Nothing when
 /// the folder cannot be read.
-fn entries<T>(folder: &Path, by_name: impl Fn(&str) -> Option<T>) -> Vec<(PathBuf, T)> {
+fn entries<T>(folder: &Path, mut by_name: impl FnMut(&str) -> Option<T>) -> Vec<(PathBuf, T)> {
     let all = fs::read_dir(folder).into_iter().flatten().flatten();
     let counting = all.map(|entry| entry.file_name()).filter_map(|name| {
         let said = by_name(&name.to_string_lossy())?;
@@ -118,6 +194,7 @@ fn entries<T>(folder: &Path, by_name: impl Fn(&str) -> Option<T>) -> Vec<(PathBu
 struct Links {
     linked: Vec<PathBuf>,
     hooked: Vec<PathBuf>,
+    names: HashSet<String>,
 }
 
 /// The two kinds of files that lead to a package elsewhere.
@@ -139,7 +216,11 @@ impl Link {
 impl Links {
     fn read(&mut self, site: &Path, environment: Option<&Path>) {
         // Everything else in there are the packages, and that can be hundreds.
-        for (file, link) in entries(site, Link::by_name) {
+        let by_name = |name: &str| {
+            self.names.extend(first_name(name).map(str::to_owned));
+            Link::by_name(name)
+        };
+        for (file, link) in entries(site, by_name) {
             let text = fs::read_to_string(&file).unwrap_or_default();
             let (found, known) = match link {
                 Link::Path => (linked(&text), &mut self.linked),
@@ -209,6 +290,11 @@ pub struct Environments<'f> {
     active: OnceCell<Option<Rc<Installed>>>,
     beside: RefCell<HashMap<PathBuf, Option<Rc<Installed>>>>,
     packages: OnceCell<Vec<Package>>,
+    about: About,
+    /// Files in which nothing is asked but what the names of the question mean.
+    plain: HashSet<ProjectPath>,
+    /// The files in which some `ty` has followed imports.
+    used: RefCell<HashSet<ProjectPath>>,
 }
 
 /// Where some files get their modules from.
@@ -221,12 +307,24 @@ pub struct Modules {
     pub first: Vec<PathBuf>,
 }
 
-/// Adds a number to the group with this key.
-fn put<K: PartialEq>(groups: &mut Vec<(K, Vec<usize>)>, key: K, number: usize) {
-    match groups.iter_mut().find(|(known, _)| *known == key) {
-        Some((_, numbers)) => numbers.push(number),
-        None => groups.push((key, vec![number])),
-    }
+/// Files that can share a `ty`.
+pub struct Group<'f> {
+    pub modules: Modules,
+    /// The numbers of the files, each as often as somebody asks about it, and the files themselves.
+    pub numbers: Vec<usize>,
+    files: BTreeSet<ProjectPath>,
+    /// What can lead elsewhere all the same in some of them, as far as their own imports tell it.
+    pub unsure: HashMap<ProjectPath, Unsure>,
+    around: Rc<Around<'f>>,
+    /// The folders that come before all others.
+    first: Vec<ProjectPath>,
+}
+
+/// What can mean something else than `ty` has said.
+pub struct Checked {
+    pub unsure: HashMap<ProjectPath, Unsure>,
+    /// For these files it can help when other folders come first.
+    pub again: HashSet<ProjectPath>,
 }
 
 impl<'f> Environments<'f> {
@@ -241,7 +339,17 @@ impl<'f> Environments<'f> {
             active: OnceCell::new(),
             beside: RefCell::default(),
             packages: OnceCell::new(),
+            about: About::default(),
+            plain: HashSet::new(),
+            used: RefCell::default(),
         }
+    }
+
+    /// Says what the question is about. In some files its names only stand for themselves, so no other import counts
+    /// there, and more files can share a `ty`.
+    pub fn about(mut self, about: About, plain: HashSet<ProjectPath>) -> Self {
+        (self.about, self.plain) = (about, plain);
+        self
     }
 
     /// The nearest environment above a file, also above the root of the project; without one that of the
@@ -288,34 +396,50 @@ impl<'f> Environments<'f> {
         self.active.get_or_init(find).clone()
     }
 
-    /// Puts files together that see the same modules, by their numbers. Each group needs a `ty` of its own.
-    pub fn groups(
+    /// Puts files together that see the same modules when `ty` begins in this folder. Each group needs one of its own.
+    /// What they import is read from the texts in `view`.
+    pub fn groups<'v>(
         &self,
+        view: &'v Files<'v>,
         files: &[ProjectPath],
+        folder: &ProjectPath,
         step: Step,
-    ) -> Result<Vec<(Modules, Vec<usize>)>, Refusal> {
+    ) -> Result<Vec<Group<'v>>, Refusal> {
         if files.is_empty() {
             return Ok(vec![]);
         }
-        let mut environments = Vec::new();
+        let mut environments = Vec::<(_, Vec<_>)>::new();
         for (number, path) in files.iter().enumerate() {
-            put(&mut environments, self.of(path), number);
+            let installed = self.of(path);
+            match environments
+                .iter_mut()
+                .find(|(known, _)| *known == installed)
+            {
+                Some((_, numbers)) => numbers.push(number),
+                None => environments.push((installed, vec![number])),
+            }
         }
         let root = self.files.context.root();
-        let roots = settings::roots(self.files);
+        let search = settings::folders(self.files, folder);
+        let named = [&search.further[..], &search.roots].concat();
         let mut groups = Vec::new();
         for (installed, numbers) in environments {
-            let own = match installed.as_deref() {
+            let mut own = match installed.as_deref() {
                 Some(installed) if self.has_own(installed) => {
                     [&installed.linked[..], &installed.hooked].concat()
                 }
                 // No package of the repository is installed.
                 _ => {
                     let files = numbers.iter().map(|number| &files[*number]);
-                    let sources = self.sources(files, &roots)?;
+                    let sources = self.sources(view, files, &named)?;
                     sources.iter().map(|folder| root.absolute(folder)).collect()
                 }
             };
+            // `ty` searches in the roots by itself. One in which it also has to search for another reason is none any more.
+            own.retain(|folder| {
+                let folder = root.relative(folder);
+                folder.is_none_or(|folder| !search.roots.contains(&folder))
+            });
             let shown = installed.as_deref().filter(|_| step == Step::Real);
             let is_behind =
                 |folder: &&PathBuf| shown.is_none_or(|installed| installed.linked.contains(folder));
@@ -326,22 +450,82 @@ impl<'f> Environments<'f> {
                     .filter_map(|folder| root.relative(folder))
                     .collect::<Vec<_>>()
             };
-            let before = [inside(before), roots.clone()].concat();
-            let around = Around::new(self.files, before, inside(behind), shown);
-            let mut parts = Vec::new();
-            for number in numbers {
-                put(&mut parts, around.first(&files[number]), number);
+            let seen = [inside(before), inside(behind)];
+            let around = Around::new(view, folder.clone(), &search, seen, installed.clone(), step);
+            let around = Rc::new(around);
+            let paths: BTreeSet<_> = numbers.iter().map(|number| &files[*number]).collect();
+            let used = self.used.borrow();
+            let walk = Walk::new(&around, self.starts(&paths), &self.about, &used);
+            let mut firsts = walk.first();
+            let mut here = Vec::<Group>::new();
+            let mut known = HashMap::new();
+            for path in paths {
+                let first = firsts.remove(path).unwrap_or_default();
+                let same = here.iter().position(|group| group.first == first);
+                let group = same.unwrap_or_else(|| {
+                    let absolute = first.iter().map(|folder| root.absolute(folder));
+                    here.push(Group {
+                        modules: Modules {
+                            installed: installed.clone(),
+                            own: own.clone(),
+                            first: absolute.collect(),
+                        },
+                        numbers: vec![],
+                        files: BTreeSet::new(),
+                        unsure: HashMap::new(),
+                        around: Rc::clone(&around),
+                        first,
+                    });
+                    here.len() - 1
+                });
+                here[group].files.insert(path.clone());
+                known.insert(path, group);
             }
-            groups.extend(parts.into_iter().map(|(first, numbers)| {
-                let modules = Modules {
-                    installed: installed.clone(),
-                    own: own.clone(),
-                    first,
-                };
-                (modules, numbers)
-            }));
+            for number in numbers {
+                here[known[&files[number]]].numbers.push(number);
+            }
+            for group in &mut here {
+                let starts = self.starts(&group.files);
+                let walk = Walk::new(&around, starts, &self.about, &HashSet::new());
+                group.unsure = walk.unsure(&group.first);
+            }
+            groups.extend(here);
         }
         Ok(groups)
+    }
+
+    /// Before `ty` has said which imports it follows all of them count, except in the plain files.
+    fn starts<'p, F: Borrow<ProjectPath> + 'p>(
+        &self,
+        files: impl IntoIterator<Item = &'p F>,
+    ) -> impl Iterator<Item = (ProjectPath, bool)> {
+        let files = files.into_iter().map(Borrow::borrow);
+        files.map(|path| (path.clone(), !self.plain.contains(path)))
+    }
+
+    /// Looks at what the `ty` for a group has `seen`: which of its imports lead elsewhere than they mean?
+    pub fn check(&self, group: &Group, seen: Seen) -> Checked {
+        let about = About {
+            names: &self.about.names | &seen.names,
+            ..self.about
+        };
+        let files = (&group.files | &seen.asked).into_iter();
+        let starts = files.map(|path| (path, false));
+        let walk = Walk::new(&group.around, starts, &about, &seen.used);
+        let unsure = walk.unsure(&group.first);
+        let mut used = self.used.borrow_mut();
+        used.extend(seen.used);
+        let mut again = HashSet::new();
+        if !unsure.is_empty() {
+            let walk = Walk::new(&group.around, self.starts(unsure.keys()), &about, &used);
+            let firsts = walk.first();
+            let is_other = |path: &&ProjectPath| {
+                let first = firsts.get(*path).map(Vec::as_slice);
+                first.unwrap_or_default() != group.first
+            };
+            again = unsure.keys().filter(is_other).cloned().collect();
+        }
+        Checked { unsure, again }
     }
 
     /// Has somebody installed a package of the repository in this environment?
@@ -357,6 +541,7 @@ impl<'f> Environments<'f> {
     /// not find near itself.
     fn sources<'p>(
         &self,
+        view: &Files,
         files: impl Iterator<Item = &'p ProjectPath>,
         roots: &[ProjectPath],
     ) -> Result<Vec<ProjectPath>, Refusal> {
@@ -376,7 +561,7 @@ impl<'f> Environments<'f> {
         }
         let tree = self.files.tree()?;
         for path in files {
-            let Ok(tokens) = self.files.tokens(path) else {
+            let Ok(tokens) = view.tokens(path) else {
                 continue;
             };
             let imports = tokens.imports().iter().filter(|import| import.dots == 0);
@@ -414,7 +599,7 @@ impl<'f> Environments<'f> {
             };
             let folder = path.folder();
             if is_package && packages.last().is_none_or(|last| last.folder != folder) {
-                let sources = self.layout(&folder);
+                let sources = layout(self.files, &folder);
                 packages.push(Package { folder, sources });
             }
         }
@@ -434,35 +619,36 @@ impl<'f> Environments<'f> {
             _ => lines.any(|line| tables.contains(&line)),
         }
     }
+}
 
-    /// The folders from which the modules of a package are imported: what its build settings say, else `src`,
-    /// else its folder.
-    fn layout(&self, folder: &ProjectPath) -> Vec<ProjectPath> {
-        let settings = folder.join("pyproject.toml").expect("a name is a path");
-        let settings = self.files.table(&settings).unwrap_or_default();
-        let is_folder = |path: &ProjectPath| self.files.context.root().absolute(path).is_dir();
-        let mut sources = Vec::new();
-        for named in named_sources(&settings) {
-            if let Ok(source) = folder.join(&named)
-                && is_folder(&source)
-                && !sources.contains(&source)
-            {
-                sources.push(source);
-            }
+/// The folders from which the modules of a package are imported: what its build settings say, else `src`, else its
+/// folder.
+pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
+    let settings = folder.join("pyproject.toml").expect("a name is a path");
+    let settings = files.table(&settings).unwrap_or_default();
+    let root = files.context.root();
+    let is_folder = |path: &ProjectPath| root.absolute(path).is_dir();
+    let mut sources = Vec::new();
+    for named in named_sources(&settings) {
+        if let Ok(source) = folder.join(&named)
+            && is_folder(&source)
+            && !sources.contains(&source)
+        {
+            sources.push(source);
         }
-        if !sources.is_empty() {
-            return sources;
-        }
-        let source = folder.join("src").expect("a name is a path");
-        let is_module = ["__init__.py", "__init__.pyi"].iter().any(|name| {
-            let file = source.join(name).expect("a name is a path");
-            self.files.context.root().absolute(&file).is_file()
-        });
-        if is_folder(&source) && !is_module {
-            vec![source]
-        } else {
-            vec![folder.clone()]
-        }
+    }
+    if !sources.is_empty() {
+        return sources;
+    }
+    let source = folder.join("src").expect("a name is a path");
+    let is_module = ["__init__.py", "__init__.pyi"].iter().any(|name| {
+        let file = source.join(name).expect("a name is a path");
+        root.absolute(&file).is_file()
+    });
+    if is_folder(&source) && !is_module {
+        vec![source]
+    } else {
+        vec![folder.clone()]
     }
 }
 
@@ -507,6 +693,7 @@ fn named_sources(settings: &Table) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use oma_code_core::testing::Project;
+    use oma_code_core::uri;
 
     use super::*;
     use crate::testing::{environment, path, site};
@@ -516,11 +703,13 @@ mod tests {
     }
 
     /// The modules of files that see the same ones.
-    fn modules(environments: &Environments, files: &[&str]) -> Modules {
+    fn modules(view: &Files, environments: &Environments, files: &[&str]) -> Modules {
         let files: Vec<_> = files.iter().map(|file| path(file)).collect();
-        let mut groups = environments.groups(&files, Step::Hidden).unwrap();
-        assert_eq!(groups.len(), 1, "{groups:?}");
-        groups.remove(0).0
+        let mut groups = environments
+            .groups(view, &files, &ProjectPath::root(), Step::Hidden)
+            .unwrap();
+        assert_eq!(groups.len(), 1);
+        groups.remove(0).modules
     }
 
     fn shown(project: &Project, own: &[PathBuf]) -> Vec<String> {
@@ -605,7 +794,7 @@ mod tests {
         let context = project.context();
         let files = Files::new(&context);
         let environments = Environments::with(&files, nothing);
-        let modules = modules(&environments, &["main.py"]);
+        let modules = modules(&files, &environments, &["main.py"]);
         assert_eq!(
             shown(&project, &modules.own),
             ["packages/a/src", "packages/b"]
@@ -613,6 +802,84 @@ mod tests {
         let installed = modules.installed.unwrap();
         assert!(installed.is_virtual);
         assert_eq!(shown(&project, &installed.linked), ["packages/a/src"]);
+    }
+
+    #[test]
+    fn modules_that_are_installed() {
+        let project = Project::new(&[]);
+        let other = project.root().path().with_extension("other");
+        for file in [
+            "package/__init__.py",
+            "package/part.py",
+            "file.py",
+            "plain/deep/x.py",
+            "plain/quick.abi3.so",
+            "fast.cpython-312-darwin.so",
+            "typed-stubs/__init__.pyi",
+            "shop/__init__.py",
+            "linked.pth",
+        ] {
+            environment(&project, ".venv", file, "");
+        }
+        let address = |folder: &Path| {
+            let from = serde_json::json!({ "url": uri::from_path(folder) });
+            from.to_string()
+        };
+        let here = address(&project.root().path().join("packages/shop"));
+        for (package, from, record) in [
+            (
+                "shop-1.0",
+                here,
+                "shop/__init__.py,sha256=x,0\nshop_tools.py,,\n",
+            ),
+            ("package-1.0", address(&other), "package/__init__.py,,\n"),
+            ("file-1.0", "{}".to_owned(), "file.py,,\n"),
+        ] {
+            let file = |name| format!("{package}.dist-info/{name}");
+            environment(&project, ".venv", &file("direct_url.json"), &from);
+            environment(&project, ".venv", &file("RECORD"), record);
+        }
+        let installed = Installed::at(&project.root().path().join(".venv")).unwrap();
+        for (module, found) in [
+            ("package", Some(End::There)),
+            ("package.part", Some(End::There)),
+            // It is a package, and nobody looks elsewhere for what it does not have.
+            ("package.gone", Some(End::Before)),
+            ("package.gone.x", Some(End::Before)),
+            ("package.part.x", Some(End::Before)),
+            ("file", Some(End::There)),
+            ("file.x", Some(End::Before)),
+            // Others can have more of a plain folder.
+            ("plain", None),
+            ("plain.deep", None),
+            ("plain.deep.x", Some(End::There)),
+            ("plain.gone", None),
+            // These have no source.
+            ("plain.quick", Some(End::There)),
+            ("fast", Some(End::There)),
+            ("typed", Some(End::There)),
+            // This one is only a link.
+            ("linked", None),
+            ("linked.x", None),
+            ("gone", None),
+        ] {
+            let parts: Vec<_> = module.split('.').collect();
+            assert_eq!(installed.finds(&parts), found, "{module}");
+        }
+        // Only two of them come from this project.
+        for (name, is_copied) in [
+            ("shop", true),
+            ("shop_tools", true),
+            ("package", false),
+            ("file", false),
+            ("gone", false),
+        ] {
+            assert_eq!(
+                installed.is_copied(name, project.root()),
+                is_copied,
+                "{name}"
+            );
+        }
     }
 
     #[test]
@@ -656,7 +923,7 @@ mod tests {
         let files = Files::new(&context);
         let environments = Environments::with(&files, nothing);
         let own = |file: &str| {
-            let modules = modules(&environments, &[file]);
+            let modules = modules(&files, &environments, &[file]);
             assert_eq!(modules.installed, None);
             shown(&project, &modules.own)
         };

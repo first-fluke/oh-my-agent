@@ -199,6 +199,31 @@ A few checks are different in TypeScript 7 whatever it is told. Errors of an old
 import that needs `esModuleInterop`, and with the target `es5` for loops over iterators and for newer regular
 expressions. On the other hand a script without `strict` is read as strict code, in which `package` cannot be a name.
 
+## Which module an import means in Python
+
+In a repository with several packages `tests.utils` or `config` can be several files. `ty` takes the same one for
+every import, but Python goes by the program that runs. An answer follows Python, and searches in this order:
+
+1. where the program begins. For a module these are the sources of its package, for a script its own folder. For a
+   test it is what pytest puts first: the first folder above it without an `__init__.py`, and the same for every
+   `conftest.py` above it.
+2. the package that the file lies in, then those around it
+3. all other packages of the repository
+
+A package with an `__init__.py` hides folders without one, wherever these are. When it says that others share its
+name, as with `pkgutil.extend_path`, each of its modules is searched in this order. A file that imports another module
+with its own name is not that module: `import yaml` in `examples/yaml.py` means the installed package, also for the
+files beside it.
+
+Where Python can take one module or another, every place that depends on it is named as open, with both files:
+
+- one in the sources of a package and one beside them, like `shop/src/config.py` and `shop/config.py`
+- one of the repository and an installed one. That of the repository comes first where the program begins, in the root
+  of the project and its `src`, and in folders that the settings of `ty` name.
+- one of the repository and one of Python itself, like `secrets`. When `ty` finds the one of the repository, and that
+  has what the import takes, it is meant.
+- modules of two packages, when the file lies in neither of them
+
 ## What an answer does not promise
 
 An answer names nearly everything that it does not know. Two things it leaves out without a word, because to look for

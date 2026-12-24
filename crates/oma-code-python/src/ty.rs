@@ -3,7 +3,9 @@
 //! It gets its settings, the texts and all places at once, and answers in any order. One place that it
 //! cannot answer does not spoil the others.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -17,7 +19,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::setup::{Setup, Temporary};
+use crate::setup::{Setup, Temporary, written};
 use crate::tokens::in_name;
 
 /// The memory that `ty` needs for a question as a rule.
@@ -59,6 +61,16 @@ pub enum Target {
     Outside(PathBuf, Position),
 }
 
+impl Target {
+    /// The file of the project that it leads to.
+    pub fn path(&self) -> Option<&ProjectPath> {
+        match self {
+            Self::Inside(Spot { path, .. }) | Self::Module(path) => Some(path),
+            Self::Outside(..) => None,
+        }
+    }
+}
+
 /// What is known about a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
@@ -84,6 +96,22 @@ pub struct Finding {
     pub message: String,
 }
 
+/// What `ty` has looked at for its answers.
+#[derive(Debug, Default)]
+pub struct Seen {
+    /// The files that it was asked about, and the names at the places there.
+    pub asked: BTreeSet<ProjectPath>,
+    pub names: BTreeSet<String>,
+    /// The files of the project in which it has followed imports.
+    pub used: HashSet<ProjectPath>,
+}
+
+/// What stands before and behind the name of a file in the log of `ty`, after the word `Applying`.
+const NAMING: [(&str, &str); 2] = [
+    ("override for file `", "`: include=["),
+    ("multiple overrides for file `", "`: (include=["),
+];
+
 /// The running `ty`. It ends when this is dropped.
 pub struct Ty<'c> {
     context: &'c Context,
@@ -94,6 +122,10 @@ pub struct Ty<'c> {
     opened: HashMap<ProjectPath, (Arc<SourceText>, u32)>,
     /// The files that `ty` has named, by their addresses.
     named: HashMap<String, Named>,
+    /// The files and names that it was asked about.
+    asked: BTreeSet<ProjectPath>,
+    names: BTreeSet<String>,
+    log: PathBuf,
     /// They go when `ty` is gone.
     _temporary: Vec<Temporary>,
 }
@@ -184,6 +216,9 @@ impl<'c> Ty<'c> {
             waiting,
             opened: HashMap::new(),
             named: HashMap::new(),
+            asked: BTreeSet::new(),
+            names: BTreeSet::new(),
+            log: PathBuf::new(),
             _temporary: vec![],
         })
     }
@@ -194,6 +229,17 @@ impl<'c> Ty<'c> {
         let root = self.uri(folder);
         let mut options = setup.options;
         self._temporary = setup.temporary;
+        let folder = Temporary::new(|_| Ok(()))?;
+        self.log = folder.path().join("log");
+        self._temporary.push(folder);
+        options["logFile"] = written(&self.log).into();
+        options["logLevel"] = "debug".into();
+        // `ty` asks for the settings of a file before it follows an import there, and writes down when they are not
+        // those of all files. These say the same as without them.
+        options["configuration"]["overrides"] = json!([{
+            "include": ["**"],
+            "analysis": { "allowed-unresolved-imports": [] },
+        }]);
         // Without this the settings of a project could start `uv`, and that could want the network.
         options["untrustedWorkspace"] = true.into();
         options["diagnosticMode"] = "openFilesOnly".into();
@@ -211,6 +257,35 @@ impl<'c> Ty<'c> {
         // The answer only says what `ty` can do, and that is known. So nobody waits for it.
         let _ = self.server.ask("initialize", hello)?;
         self.server.tell("initialized", json!({}))
+    }
+
+    /// What it has looked at for everything that it has answered so far.
+    pub fn seen(&self) -> Result<Seen, Refusal> {
+        let failed = |why: &str| {
+            let message = format!("cannot read what `ty` has written down: {why}");
+            Refusal::new(Reason::EngineFailed, message)
+        };
+        let log = File::open(&self.log).map_err(|error| failed(&error.to_string()))?;
+        let mut used = HashSet::new();
+        for line in BufReader::new(log).lines() {
+            let line = line.map_err(|error| failed(&error.to_string()))?;
+            let Some((_, line)) = line.split_once("Applying ") else {
+                continue;
+            };
+            for (before, behind) in NAMING {
+                if let Some(named) = line.strip_prefix(before) {
+                    let (file, _) = named
+                        .split_once(behind)
+                        .ok_or_else(|| failed("a line has no end"))?;
+                    used.extend(in_project(self.context, Path::new(file)));
+                }
+            }
+        }
+        Ok(Seen {
+            asked: self.asked.clone(),
+            names: self.names.clone(),
+            used,
+        })
     }
 
     /// Gives `ty` the text of a file as this question reads it.
@@ -244,9 +319,15 @@ impl<'c> Ty<'c> {
         Ok(())
     }
 
-    /// Where the names at these places are declared. Imports on the way are followed.
+    /// Where the names at these places are declared. Imports on the way are followed, and the parameter of a test
+    /// leads to the fixture that it asks for.
     pub fn definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        let mut all = self.about_places("textDocument/definition", spots, &json!({}))?;
+        let mut all = self.about_places("textDocument/declaration", spots, &json!({}))?;
+        self.go_on(spots, &mut all, |spot, target| {
+            // Only the second question knows fixtures, and the source of a stub.
+            matches!(target, Target::Inside(there) if there == spot)
+                || target.path().is_some_and(is_stub)
+        })?;
         // Many places lead to the same declaration.
         let mut known = HashMap::new();
         for targets in all.iter_mut().flatten() {
@@ -256,6 +337,63 @@ impl<'c> Ty<'c> {
             });
         }
         Ok(all)
+    }
+
+    /// Goes on to the source where a name is declared in a stub of Python or of a package.
+    pub fn sources(
+        &mut self,
+        spots: &[Spot],
+        all: &mut [Said<Vec<Target>>],
+    ) -> Result<(), Refusal> {
+        self.go_on(spots, all, |_, target| target.path().is_none())
+    }
+
+    /// Asks a second time where one of the declarations is like this.
+    ///
+    /// `ty` finds the source of a stub by the name of its module alone, and that can be another one with this name. So
+    /// the source counts only when it belongs to the stub.
+    fn go_on(
+        &mut self,
+        spots: &[Spot],
+        all: &mut [Said<Vec<Target>>],
+        has_more: impl Fn(&Spot, &Target) -> bool,
+    ) -> Result<(), Refusal> {
+        let places = all.iter().zip(spots).enumerate();
+        let places = places.filter(|(_, (declared, spot))| {
+            let mut declared = declared.iter().flatten();
+            declared.any(|target| has_more(spot, target))
+        });
+        let (places, spots): (Vec<_>, Vec<_>) =
+            places.map(|(at, (_, spot))| (at, spot.clone())).unzip();
+        if places.is_empty() {
+            return Ok(());
+        }
+        let further = self.about_places("textDocument/definition", &spots, &json!({}))?;
+        for (at, further) in places.into_iter().zip(further) {
+            let (Ok(declared), Ok(further)) = (&all[at], further) else {
+                continue;
+            };
+            let is_known = |target: &&Target| {
+                let name = target.path().map(module);
+                declared
+                    .iter()
+                    .any(|known| known.path().map(module) == name)
+            };
+            let stub = declared
+                .iter()
+                .find(|target| target.path().is_none_or(is_stub));
+            let other = further.iter().find(|target| !is_known(target));
+            all[at] = match stub.zip(other) {
+                None => Ok(further),
+                Some((stub, other)) => match stub.path().zip(other.path()) {
+                    Some((stub, other)) => Err(format!(
+                        "nobody knows whether {stub} is the stub of {other}"
+                    )),
+                    None => continue,
+                },
+            };
+        }
+        Ok(())
     }
 
     /// For `ty` the first parameter of every method is the object, and what the method puts into it declares
@@ -363,6 +501,7 @@ impl<'c> Ty<'c> {
     ) -> Result<Vec<Said<Vec<Finding>>>, Refusal> {
         for path in paths {
             self.open(path)?;
+            self.asked.insert(path.clone());
         }
         let questions = paths.iter().map(|path| {
             let document = json!({ "uri": self.uri(path) });
@@ -388,6 +527,16 @@ impl<'c> Ty<'c> {
         // All texts come first: one that is opened later makes `ty` begin anew with what it works on.
         for spot in spots {
             self.open(&spot.path)?;
+        }
+        for Spot { path, offset } in spots {
+            if !self.asked.contains(path) {
+                self.asked.insert(path.clone());
+            }
+            let behind = &self.opened[path].0.as_str()[*offset..];
+            let name = behind.split(|c| !in_name(c)).next().unwrap_or_default();
+            if !self.names.contains(name) {
+                self.names.insert(name.to_owned());
+            }
         }
         let questions = spots.iter().map(|spot| {
             let (line, character) = self.opened[&spot.path].0.to_lsp(spot.offset);
@@ -485,22 +634,37 @@ impl<'c> Ty<'c> {
     }
 }
 
-/// The file that an address of `ty` means. What is installed is no part of the project, although it can lie
-/// in its folder.
+/// The file that an address of `ty` means.
 fn named_by(context: &Context, uri: &str) -> Named {
     let file = uri::to_path(uri).unwrap_or_else(|| uri.into());
-    let root = context.root();
-    let installed = file.components().any(|part| {
-        ["site-packages", "dist-packages"].contains(&&*part.as_os_str().to_string_lossy())
-    });
-    // It can be spelled in another way than the root, through a link for example.
-    let inside = root
-        .relative(&file)
-        .or_else(|| root.locate(file.to_str()?).ok());
-    match inside.filter(|_| !installed) {
+    match in_project(context, &file) {
         Some(path) => Named::Inside(path),
         None => Named::Outside(file),
     }
+}
+
+fn is_stub(path: &ProjectPath) -> bool {
+    path.name().ends_with(".pyi")
+}
+
+/// The path of a module, which a stub has in common with its source.
+fn module(path: &ProjectPath) -> &str {
+    let (path, _) = path.as_str().rsplit_once('.').unwrap_or_default();
+    path.strip_suffix("/__init__").unwrap_or(path)
+}
+
+/// The path of a file in the project. What is installed is no part of it, although it can lie in its folder.
+fn in_project(context: &Context, file: &Path) -> Option<ProjectPath> {
+    let is_installed = |part: std::path::Component| {
+        ["site-packages", "dist-packages"].contains(&&*part.as_os_str().to_string_lossy())
+    };
+    if file.components().any(is_installed) {
+        return None;
+    }
+    let root = context.root();
+    // It can be spelled in another way than the root, through a link for example.
+    root.relative(file)
+        .or_else(|| root.locate(file.to_str()?).ok())
 }
 
 /// Where the name stands in what `ty` gives as a declaration. For an attribute that is all of `self.total`.
@@ -596,6 +760,39 @@ mod tests {
             inside(&uses[0]),
             [("model.py", 4), ("the shop/größe.py", from)]
         );
+    }
+
+    /// The answers are only as good as this list, so another `ty` must not word it otherwise.
+    #[test]
+    fn files_in_which_imports_were_followed() {
+        let shop = "from two import cart\nfrom three import Cart\ncart.size\n";
+        let project = Project::new(&[
+            ("the `shop`/größe.py", shop),
+            (
+                "two.py",
+                "import four\nfrom three import Cart\ncart = Cart()\n",
+            ),
+            ("three.py", "import four\nclass Cart:\n    size = 1\n"),
+            ("four.py", ""),
+        ]);
+        let shop_path = path("the `shop`/größe.py");
+        let ask = |options| {
+            let context = project.context();
+            let mut ty = Ty::start(&context, None).unwrap();
+            ty.begin(&ProjectPath::root(), setup(options)).unwrap();
+            let size = Spot::new(&shop_path, shop.find("size").unwrap());
+            let found = ty.definitions(&[size]).unwrap();
+            assert_eq!(inside(&found[0]), [("three.py", 28)]);
+            ty.seen().unwrap()
+        };
+        let seen = ask(json!({}));
+        assert_eq!(seen.asked, [shop_path.clone()].into());
+        assert_eq!(seen.names, ["size".to_owned()].into());
+        assert_eq!(seen.used, [shop_path.clone(), path("two.py")].into());
+        // Another line names a file for which the project has settings.
+        let settings = "[[overrides]]\ninclude = ['two.py']\nrules = { all = 'warn' }\n";
+        project.write("ty.toml", settings);
+        assert_eq!(ask(json!({})).used, seen.used);
     }
 
     #[test]
