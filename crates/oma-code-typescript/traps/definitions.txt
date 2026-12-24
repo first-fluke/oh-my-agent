@@ -54,6 +54,16 @@ declare module "kit" { export const ^total: number; }
 === a.ts
 import { total } from "kit";
 ~total;
+##### a name that a package declares for everyone, when only another file imports it
+lists all files
+loads everything
+=== node_modules/kit/index.d.ts
+export {};
+declare global { const ^kit: number }
+=== begin.ts
+import "kit";
+=== a.ts
+~kit;
 ##### a package of the repository that is not linked and not built
 lists all files
 === packages/kit/package.json
