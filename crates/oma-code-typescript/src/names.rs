@@ -11,11 +11,11 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use oma_code_core::{Context, Language, ProjectPath, Refusal, SourceText, Word};
+use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
 use crate::config::Configs;
 use crate::disk::Disk;
-use crate::graph::{Graph, Modules};
+use crate::graph::{Graph, Modules, is_mixed};
 use crate::statements::{DEFAULT, Passed, Statements};
 
 /// Who can use a declaration?
@@ -76,6 +76,9 @@ pub struct Names {
     /// A declaration that holds without an import has to do with it. So it can come in by way of a package
     /// or a global name, and it matters which project a file belongs to.
     pub for_everyone: bool,
+    /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
+    /// can stand.
+    pub open: Vec<Open>,
 }
 
 impl Names {
@@ -114,6 +117,7 @@ impl Finder<'_> {
             files: BTreeSet::from([file.clone()]),
             as_property: matches!(who, Reach::Holders | Reach::Private),
             for_everyone: false,
+            open: Vec::new(),
         };
         self.graph.add(file, &mut names.through);
         match who {
@@ -129,7 +133,31 @@ impl Finder<'_> {
         }
         let context = self.texts.context;
         names.files.retain(|file| !context.is_ignored(file));
+        if who != Reach::File {
+            names.open = self.open(&names);
+        }
         Ok(names)
+    }
+
+    /// What nobody can read. A config counts where it alone says what an import path means. And for a symbol
+    /// that everyone sees it counts that it lists the files of a project.
+    fn open(&self, names: &Names) -> Vec<Open> {
+        let is_vague = |file: &ProjectPath| {
+            let config = self.configs.of(file);
+            config.is_some_and(|config| self.configs.read(&config).is_vague())
+        };
+        let mut open = self.graph.open().to_vec();
+        // In a mixed file every place is open in any case.
+        for file in names.files.iter().filter(|file| !is_mixed(file)) {
+            if self.graph.is_unsure(file) || names.for_everyone && is_vague(file) {
+                for gap in self.configs.open(file) {
+                    if !open.contains(&gap) {
+                        open.push(gap);
+                    }
+                }
+            }
+        }
+        open
     }
 
     /// A member goes wherever a value of its type goes.
@@ -344,7 +372,10 @@ impl<'f> Sight<'f> {
                 let config = config.as_ref();
                 config.is_some_and(|config| configs.contains(config, &disk.full(file)))
             };
-            self.around.iter().any(|file| own(file) || listed(file))
+            let config = config.as_ref();
+            // Nobody can say it of a config that cannot be read.
+            config.is_some_and(|config| configs.read(config).is_vague())
+                || self.around.iter().any(|file| own(file) || listed(file))
         })
     }
 }
@@ -375,7 +406,8 @@ mod tests {
         let context = project.context();
         let disk = Disk::new(&context);
         let (all, _) = parts(context.files().unwrap());
-        let (configs, own) = (Configs::new(&disk, true, &all), Own::new(&disk, &all));
+        let own = Own::new(&disk, &all);
+        let configs = Configs::new(&disk, &own, true, &all);
         let scanned = scan(&context, Some(name)).unwrap();
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         let texts = Texts::new(&context);
@@ -460,6 +492,51 @@ mod tests {
             ["a.js: open shut", "b.js: mine open shut", "c.ts: open shut"]
         );
         assert!(names.as_property);
+    }
+
+    /// In a project whose config extends one that is not there an import path can mean anything.
+    #[test]
+    fn a_config_that_nobody_can_read() {
+        let mut files = [
+            ("a.ts", "export default function open() {}"),
+            ("web/tsconfig.json", r#"{"extends": "strictest"}"#),
+            ("web/b.ts", "import any from '~door'; any()"),
+            ("web/c.ts", "import fs from 'node:fs'; fs.open()"),
+            ("web/e.ts", "import open from 'opener'; open()"),
+            ("package.json", r#"{"dependencies": {"opener": "1"}}"#),
+            ("d.ts", "import any from '~door'; any()"),
+        ];
+        let (found, names) = follow(&files, "open", Reach::Importers);
+        assert_eq!(found, ["a.ts: open", "web/b.ts: any open"]);
+        let open = names.open.iter().map(|open| open.path.as_str());
+        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        // It does not matter for a name that nobody writes there.
+        files[0].1 = "export interface Cart { total: 1 }";
+        let (found, names) = follow(&files, "total", Reach::Holders);
+        assert_eq!(
+            (found, names.open),
+            (vec!["a.ts: total".to_owned()], vec![])
+        );
+    }
+
+    /// When a merge left its marks in a `package.json`, nobody knows the name of the package.
+    #[test]
+    fn a_package_that_nobody_can_read() {
+        let (files, _) = follow(
+            &[
+                ("ui/src/a.ts", "export function open() {}"),
+                (
+                    "ui/package.json",
+                    "{\n<<<<<<< HEAD\n  \"name\": \"@acme/ui\"",
+                ),
+                ("b.ts", "import { open } from '@acme/ui'"),
+                ("c.ts", "import { open } from 'pack'"),
+                ("node_modules/pack/package.json", "{}"),
+            ],
+            "open",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["b.ts: open", "ui/src/a.ts: open"]);
     }
 
     const EVERYONE: [(&str, &str); 7] = [

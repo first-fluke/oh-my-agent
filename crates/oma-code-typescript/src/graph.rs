@@ -69,7 +69,7 @@ impl Seen {
         };
         let for_everyone = !is_mixed(path) && speaks_for_everyone(path, text);
         Self {
-            paths: written(import_paths(text)),
+            paths: written(import_paths(text).map(|(path, _)| path).collect()),
             describes: written(described(text)),
             named: word.is_some_and(|word| word.is_in(text)),
             for_everyone,
@@ -140,6 +140,8 @@ pub struct Graph<'q> {
     /// Import paths without a dot in front, without their endings, and the files with them.
     others: BTreeMap<String, BTreeSet<ProjectPath>>,
     leads: RefCell<HashMap<String, Rc<[String]>>>,
+    /// Files with an import path that only their config explains, while nobody can read all of the config.
+    unsure: BTreeSet<ProjectPath>,
     named: BTreeSet<ProjectPath>,
     for_everyone: BTreeSet<ProjectPath>,
     ambient: BTreeSet<ProjectPath>,
@@ -154,11 +156,17 @@ impl<'q> Graph<'q> {
         configs: &Configs,
         Scanned { files, open }: Scanned,
     ) -> Self {
+        // This reads all configs.
+        let aliases = aliases(disk, configs);
+        let has_gap = |path: &&ProjectPath| configs.has_gaps() && !configs.open(path).is_empty();
+        let gaps = files.iter().map(|(path, _)| path).filter(has_gap);
+        let gaps: BTreeSet<_> = gaps.cloned().collect();
         let mut graph = Self {
             context,
             disk,
             own,
-            aliases: aliases(disk, configs),
+            aliases,
+            unsure: BTreeSet::new(),
             files: Vec::with_capacity(files.len()),
             known: HashMap::new(),
             patterns: BTreeSet::new(),
@@ -220,6 +228,16 @@ impl<'q> Graph<'q> {
             }
             graph.others.insert(spec, files);
         }
+        let is_unsure = |file: &&ProjectPath| {
+            let text = context.read(file);
+            text.is_ok_and(|text| {
+                let mut paths = import_paths(text.as_str());
+                paths.any(|(path, imported)| imported && graph.is_free(path, file))
+            })
+        };
+        graph.unsure = gaps.iter().filter(is_unsure).cloned().collect();
+        let anywhere = graph.importers.entry(within("")).or_default();
+        anywhere.extend(graph.unsure.iter().cloned());
         graph
     }
 
@@ -274,12 +292,15 @@ impl<'q> Graph<'q> {
             .collect();
         if !keys.iter().any(|key| self.known[key]) {
             let home = self.own.folder(package(spec));
-            let home = home.and_then(|home| self.disk.inside(&home));
-            keys.push(match home {
+            if let Some(home) = home.and_then(|home| self.disk.inside(&home)) {
                 // Nobody knows from what it was made, but that is in the package.
-                Some(home) => within(home.as_str()),
-                None => vague(&key(spec)),
-            });
+                keys.push(within(home.as_str()));
+            } else {
+                let homes = self.own.nameless(package(spec)).iter();
+                let homes = homes.filter_map(|home| self.disk.inside(home));
+                keys.extend(homes.map(|home| within(home.as_str())));
+                keys.push(vague(&key(spec)));
+            }
         }
         for other in self.own.renamed(spec) {
             keys.extend(self.leads(&other).iter().cloned());
@@ -288,6 +309,17 @@ impl<'q> Graph<'q> {
         let mut leads = self.leads.borrow_mut();
         leads.insert(spec.to_owned(), keys.clone());
         keys
+    }
+
+    /// Can only a config say what this import path means in this file?
+    fn is_free(&self, spec: &str, file: &ProjectPath) -> bool {
+        let is_own = spec.starts_with('.') || self.own.folder(package(spec)).is_some();
+        !is_own && !self.own.is_elsewhere(spec, file)
+    }
+
+    /// Does the file have an import path that can mean anything, because nobody can read its config?
+    pub fn is_unsure(&self, file: &ProjectPath) -> bool {
+        self.unsure.contains(file)
     }
 
     /// The files that import this one directly.
@@ -308,7 +340,11 @@ impl<'q> Graph<'q> {
 
     /// Can this import path, written in `importer`, mean one of these modules?
     pub fn means(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
-        let keys = self.keys(&Written::new(spec, importer));
+        let written = Written::new(spec, importer);
+        let is_free = self.unsure.contains(importer)
+            && matches!(&written, Written::Other(spec) if self.is_free(spec, importer));
+        let mut keys = self.keys(&written);
+        keys.extend(is_free.then(|| within("")));
         keys.iter().any(|key| modules.keys.contains(key))
     }
 
@@ -447,31 +483,34 @@ fn keys_of(file: &str) -> Vec<String> {
     keys
 }
 
-/// Every import path in a text, and whatever else in quotation marks looks like one.
-fn import_paths(text: &str) -> Vec<&str> {
+/// Every import path in a text, and whatever else in quotation marks looks like one. With each comes whether
+/// an `import`, `from` or `require` stands in front of it.
+fn import_paths(text: &str) -> impl Iterator<Item = (&str, bool)> {
     let bytes = text.as_bytes();
     let is_mark = |byte: &u8| matches!(byte, b'\'' | b'"' | b'`');
-    let (mut out, mut at) = (Vec::new(), 0);
-    while let Some(offset) = bytes[at..].iter().position(is_mark) {
-        let mark = at + offset;
-        at = mark + 1;
-        let rest = &bytes[at..];
-        let imports = is_imported(&text[..mark]);
-        let end = rest.iter().take(LONGEST).position(|byte| match imports {
-            // `from "./my file"`
-            true => *byte == bytes[mark] || *byte == b'\n',
-            false => is_mark(byte) || byte.is_ascii_whitespace(),
-        });
-        let Some(end) = end.filter(|end| *end > 0 && is_mark(&rest[*end])) else {
-            continue;
-        };
-        let path = &text[at..at + end];
-        if imports || looks_like_path(path) {
-            out.push(path);
-            at += end + 1;
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        while let Some(offset) = bytes[at..].iter().position(is_mark) {
+            let mark = at + offset;
+            at = mark + 1;
+            let rest = &bytes[at..];
+            let imports = is_imported(&text[..mark]);
+            let end = rest.iter().take(LONGEST).position(|byte| match imports {
+                // `from "./my file"`
+                true => *byte == bytes[mark] || *byte == b'\n',
+                false => is_mark(byte) || byte.is_ascii_whitespace(),
+            });
+            let Some(end) = end.filter(|end| *end > 0 && is_mark(&rest[*end])) else {
+                continue;
+            };
+            let path = &text[at..at + end];
+            if imports || looks_like_path(path) {
+                at += end + 1;
+                return Some((path, imports));
+            }
         }
-    }
-    out
+        None
+    })
 }
 
 /// Does a text in quotation marks behind this one belong to `from`, `import` or `require`?
@@ -583,8 +622,8 @@ mod tests {
         let scanned = scan(&context, Some(word)).unwrap();
         let (files, _) = parts(context.files().unwrap());
         let disk = Disk::new(&context);
-        let configs = Configs::new(&disk, true, &files);
         let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         assert_eq!(graph.open(), []);
         check(&graph);
@@ -618,7 +657,8 @@ mod tests {
             ("import o from ''", vec![]),
             ("import p from '", vec![]),
         ] {
-            assert_eq!(import_paths(text), paths, "{text}");
+            let found: Vec<_> = import_paths(text).map(|(path, _)| path).collect();
+            assert_eq!(found, paths, "{text}");
         }
     }
 

@@ -7,7 +7,7 @@
 //! stands for, as an entry of `paths` in the config that exists only for the question.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
@@ -34,6 +34,10 @@ pub struct About {
     pub name: Option<String>,
     /// An import path, and a file or a pattern that some condition gives it. Both can have a `*`.
     pub targets: Vec<(String, String)>,
+    /// The packages that it takes from elsewhere.
+    pub dependencies: HashSet<String>,
+    /// It is there, and nobody can read it.
+    pub is_broken: bool,
 }
 
 /// The source file that an import path stands for.
@@ -54,6 +58,8 @@ pub struct Own<'d> {
     names: OnceCell<HashMap<String, Vec<String>>>,
     /// The folders of those that have `imports`, for paths like `#inner`.
     importing: OnceCell<Vec<Rc<str>>>,
+    /// The folders of those that nobody can read.
+    nameless: OnceCell<Vec<Rc<str>>>,
     folders: RefCell<HashMap<String, Option<Rc<str>>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
 }
@@ -64,6 +70,12 @@ pub fn package(spec: &str) -> &str {
     let end = spec.match_indices('/').nth(parts - 1);
     end.map_or(spec, |(at, _)| &spec[..at])
 }
+
+/// Modules that Node has built in.
+const BUILT_IN: &str = " assert async_hooks buffer child_process cluster console constants crypto dgram \
+    diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks \
+    process punycode querystring readline repl stream string_decoder sys test timers tls trace_events \
+    tty url util v8 vm wasi worker_threads zlib ";
 
 fn is_declaration(path: &str) -> bool {
     [".d.ts", ".d.mts", ".d.cts"]
@@ -81,6 +93,7 @@ impl<'d> Own<'d> {
             packages: packages.cloned().collect(),
             names: OnceCell::new(),
             importing: OnceCell::new(),
+            nameless: OnceCell::new(),
             folders: RefCell::default(),
             abouts: RefCell::default(),
         }
@@ -92,10 +105,13 @@ impl<'d> Own<'d> {
             return known.clone();
         }
         let file = join(folder, "package.json");
-        let there = self.disk.is_file(&file);
-        let text = there.then(|| self.disk.text(&file)).flatten();
+        let is_broken = self.disk.is_file(&file);
+        let text = is_broken.then(|| self.disk.text(&file).ok()).flatten();
         let json = text.and_then(|text| serde_json::from_str(text.as_str()).ok());
-        let about = Rc::new(json.as_ref().map(read).unwrap_or_default());
+        let about = Rc::new(json.as_ref().map(read).unwrap_or(About {
+            is_broken,
+            ..About::default()
+        }));
         let mut abouts = self.abouts.borrow_mut();
         abouts.insert(folder.to_owned(), about.clone());
         about
@@ -144,16 +160,56 @@ impl<'d> Own<'d> {
         })
     }
 
+    /// The folders of the packages whose `package.json` is like this.
+    fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Rc<str>> {
+        let homes = self.packages.iter().map(ProjectPath::folder);
+        let homes = homes.map(|home| self.disk.full(&home));
+        homes
+            .filter(|home| is(&self.about(home)))
+            .map(Rc::from)
+            .collect()
+    }
+
     fn importing(&self) -> &[Rc<str>] {
         self.importing.get_or_init(|| {
-            let homes = self.packages.iter().map(ProjectPath::folder);
-            let homes = homes.map(|home| self.disk.full(&home));
-            let imports = |home: &String| {
-                let targets = &self.about(home).targets;
-                targets.iter().any(|(key, _)| key.starts_with('#'))
-            };
-            homes.filter(imports).map(Rc::from).collect()
+            self.folders(|about| about.targets.iter().any(|(key, _)| key.starts_with('#')))
         })
+    }
+
+    /// The folders of the packages that can have this name, because nobody can read what they are called.
+    pub fn nameless(&self, package: &str) -> &[Rc<str>] {
+        let installed = join(self.disk.root(), &format!("node_modules/{package}"));
+        if self.disk.is_folder(&installed) {
+            return &[];
+        }
+        self.nameless
+            .get_or_init(|| self.folders(|about| about.is_broken))
+    }
+
+    /// Does this import path certainly mean something that is no part of the repository? That is a module of
+    /// Node or of some other program, and a package that is installed or that a `package.json` asks for.
+    pub fn is_elsewhere(&self, spec: &str, file: &ProjectPath) -> bool {
+        if spec.contains(':') {
+            // `node:fs`, `https://esm.sh/react`
+            return true;
+        }
+        let name = package(spec);
+        if spec.starts_with(['.', '/', '#']) || self.folder(name).is_some() {
+            return false;
+        }
+        if BUILT_IN.contains(&format!(" {name} ")) {
+            return true;
+        }
+        let folder = self.disk.full(&file.folder());
+        let above = || upward(&folder).take_while(|at| at.len() >= self.disk.root().len());
+        let mut installed = above().map(|at| join(at, &format!("node_modules/{name}")));
+        match installed.find(|at| self.disk.is_folder(at)) {
+            Some(at) => self.linked(&at).is_none(),
+            None => {
+                let asked = above().any(|at| self.about(at).dependencies.contains(name));
+                asked && self.nameless(name).is_empty()
+            }
+        }
     }
 
     /// Does a file in this folder find the package in a `node_modules`?
@@ -175,7 +231,7 @@ impl<'d> Own<'d> {
 
     /// What an import path stands for in the package that lies in this folder: paths from there, and
     /// whether `package.json` names them. The one that it says itself comes last.
-    fn ways(&self, home: &str, spec: &str) -> Vec<(String, bool)> {
+    pub fn ways(&self, home: &str, spec: &str) -> Vec<(String, bool)> {
         let named = targets(&self.about(home), spec).into_iter();
         let named = named.map(|way| (join("", &way), true));
         let inside = &spec[package(spec).len()..];
@@ -286,13 +342,35 @@ fn read(json: &Value) -> About {
     let name = json.get("name").and_then(Value::as_str).map(str::to_owned);
     let mut targets = Vec::new();
     if let Some(name) = &name {
-        for key in ["main", "module", "types", "typings", "exports", "source"] {
+        let keys = [
+            "main", "module", "types", "typings", "exports", "source", "tsconfig",
+        ];
+        for key in keys {
             collect(name, &json[key], &mut targets);
         }
     }
     // These are for the files of the package itself, so it needs no name for them.
     collect("", &json["imports"], &mut targets);
-    About { name, targets }
+    let kinds = [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies",
+    ];
+    let asked = kinds.iter().filter_map(|kind| json[kind].as_object());
+    let asked = asked.flatten().filter(|(_, version)| {
+        // The other ones are folders of the repository.
+        let version = version.as_str().unwrap_or_default();
+        !["workspace:", "file:", "link:", "portal:"]
+            .iter()
+            .any(|kind| version.starts_with(kind))
+    });
+    About {
+        dependencies: asked.map(|(name, _)| name.clone()).collect(),
+        name,
+        targets,
+        is_broken: false,
+    }
 }
 
 fn collect(spec: &str, value: &Value, out: &mut Vec<(String, String)>) {
@@ -363,12 +441,42 @@ mod tests {
     #[test]
     fn a_package_without_a_name() {
         let json = serde_json::json!({"imports": {"#inner": {"default": "./src/inner.ts"}}});
-        let About { name, targets } = read(&json);
+        let About { name, targets, .. } = read(&json);
         assert_eq!(name, None);
         assert_eq!(
             targets,
             [("#inner".to_owned(), "./src/inner.ts".to_owned())]
         );
+    }
+
+    #[test]
+    fn an_import_path_that_leads_elsewhere() {
+        let asks = r#"{"name": "web", "dependencies": {"react": "19", "tools": "workspace:*"},
+            "devDependencies": {"@acme/ui": "*"}}"#;
+        let mut files = vec![
+            ("package.json", r#"{"peerDependencies": {"vue": "3"}}"#),
+            ("apps/web/package.json", asks),
+            ("apps/web/node_modules/@acme/pack/index.d.ts", ""),
+            ("packages/ui/package.json", UI),
+        ];
+        let file = ProjectPath::new("apps/web/src/a.ts").unwrap();
+        with_own(&Project::new(&files), |_, own| {
+            for spec in ["fs", "fs/promises", "node:test", "virtual:pages", "react"] {
+                assert!(own.is_elsewhere(spec, &file), "{spec}");
+            }
+            for spec in ["vue/server", "@acme/pack/list"] {
+                assert!(own.is_elsewhere(spec, &file), "{spec}");
+            }
+            for spec in ["./fs", "#fs", "@acme/ui", "tools", "@/fs", "svelte"] {
+                assert!(!own.is_elsewhere(spec, &file), "{spec}");
+            }
+            assert!(!own.is_elsewhere("react", &ProjectPath::new("b.ts").unwrap()));
+        });
+        // Nobody knows the name of this one.
+        files.push(("packages/new/package.json", "{"));
+        with_own(&Project::new(&files), |_, own| {
+            assert!(!own.is_elsewhere("react", &file) && own.is_elsewhere("fs", &file));
+        });
     }
 
     #[test]

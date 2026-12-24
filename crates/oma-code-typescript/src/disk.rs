@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, SourceText};
+use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
 
 /// The path that `written` means in a folder.
 pub fn join(folder: &str, written: &str) -> String {
@@ -149,15 +149,12 @@ impl<'c> Disk<'c> {
         is_link.then(|| self.context.root().locate(full).ok())?
     }
 
-    /// The text of a file. One of the project is the same for all parts of the question.
-    pub fn text(&self, full: &str) -> Option<Arc<SourceText>> {
-        match self.inside(full) {
-            Some(path) => self.context.read(&path).ok(),
-            None => {
-                let bytes = std::fs::read(full).ok()?;
-                Some(Arc::new(SourceText::from_bytes(bytes)))
-            }
-        }
+    /// The text of a file, wherever it lies. It is the same for all parts of the question.
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read.
+    pub fn text(&self, full: &str) -> Result<Arc<SourceText>, Refusal> {
+        self.context.read_outside(Path::new(full))
     }
 }
 
@@ -223,7 +220,7 @@ mod tests {
         assert_eq!(disk.inside(disk.root()), Some(ProjectPath::root()));
         assert_eq!(disk.inside(&format!("{}2/a.ts", disk.root())), None);
         let missing = join(disk.root(), "b.ts");
-        assert!(!disk.is_file(&missing) && disk.text(&missing).is_none());
+        assert!(!disk.is_file(&missing) && disk.text(&missing).is_err());
         assert_eq!(disk.link(&file), None);
         // A file that comes during the question does not change its answer.
         project.write("b.ts", "");
