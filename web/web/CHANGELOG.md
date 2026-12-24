@@ -1,5 +1,25 @@
 # Changelog
 
+## [19.0.6](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.5...web-v19.0.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **agent:** say when a run does not count, and start Cursor with its CLI alone ([f34cee7](https://github.com/first-fluke/oh-my-agent/commit/f34cee7ca1ee013e39c9c3122795be1849acd57c))
+* **convert:** keep HWP table columns and PDF list numbers as in the document ([3306025](https://github.com/first-fluke/oh-my-agent/commit/33060258205fad44250d7631deab02cedb8bbc72))
+* **docs:** fail a docs check that found nothing to read ([87a0229](https://github.com/first-fluke/oh-my-agent/commit/87a0229ca337ee0832e3712bb87e0146cdef4c2b))
+* **frontend:** skills and rules give web and Angular advice that works today ([6cd2b43](https://github.com/first-fluke/oh-my-agent/commit/6cd2b43535dedf18b00af84790e02d371b4cbf3a))
+* **market:** accept the engine's current brief and run its discovery steps ([5087ee2](https://github.com/first-fluke/oh-my-agent/commit/5087ee2b64359e9fa3cedeb619772c71b05fec34))
+* **models:** run agents on the model and effort that the config names ([c7ec7b9](https://github.com/first-fluke/oh-my-agent/commit/c7ec7b90680856fe9cdb24ee762bbdd48de33624))
+* **oma-backend:** backend examples keep archived items archived and limit sign-ins ([0d9ee1f](https://github.com/first-fluke/oh-my-agent/commit/0d9ee1fc31be82d0e0a25e2cb5e738ee111b5941))
+* **qa:** the test audit flags fewer sound tests, and reviews rank by severity ([d3b2383](https://github.com/first-fluke/oh-my-agent/commit/d3b2383f18f01a72d4d25eebea3f14deac3706b0))
+* **scholar:** find older papers and stop sending an e-mail to OpenAlex ([0819ac1](https://github.com/first-fluke/oh-my-agent/commit/0819ac11fbf6c0ac0f71f08b64df38afddbb8e7c))
+* **security:** findings get a severity, and the checks run without paid tools ([22d9168](https://github.com/first-fluke/oh-my-agent/commit/22d91684be000510f171ec7ae478b8e2528e0bb3))
+* **skills:** checks no longer pass raw SQL, broken indexes or skipped apps ([ceaa671](https://github.com/first-fluke/oh-my-agent/commit/ceaa671f86d2e9bf1030a13a5f38dd677797c898))
+* **skills:** skill choice, context loading and /deepinit are described as they work ([93c3943](https://github.com/first-fluke/oh-my-agent/commit/93c39434b737fea0634ad27124fbb1d890218946))
+* **voice:** make audio files without playing them and send long text as it is ([313558d](https://github.com/first-fluke/oh-my-agent/commit/313558de1aacfeccaae7d0e0d8103b667451a125))
+* **workflows:** the commands of a run work with parallel agents and several chats ([378f815](https://github.com/first-fluke/oh-my-agent/commit/378f8151842c62aff97068ab9f13134070934a66))
+
 ## [19.0.5](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.4...web-v19.0.5) (2026-12-24)
 
 
