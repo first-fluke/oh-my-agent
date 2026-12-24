@@ -26,9 +26,8 @@ Before implementation, carry these inputs from the request and project:
 - Build authorization and available browser/device evidence.
 
 Use the provider's actual source or selected skill, rather than treating this resource's summary as its implementation manual.
-Keep complete returned support files and resolve their relative references from the returned skill directory.
+Load a skill with the command given here, as [external-skill.md](../references/_shared/runtime/external-skill.md) describes; do not install plugins, hooks or provider-agent definitions as an activation step.
 Keep cwd at the target application when running authorized provider scripts.
-A load without `--agent` reads instructions into the current runtime; do not install plugins, hooks or provider-agent definitions as an activation step.
 Do not vendor provider code, packages, registries or skill manuals into OMA.
 
 User instructions, project authority and OMA execution policy remain above the external procedure.
@@ -88,7 +87,7 @@ It seeks through video; it does not implement a freely navigable WebGL world and
 Load the complete external skill:
 
 ```sh
-bunx skills use oso95/scroll-world@scroll-world
+bunx skills@1.12.2 use oso95/scroll-world@71cc36d3bb150248ae36a2c552f9cbf88802a79c --skill scroll-world
 ```
 
 Read the returned SKILL.md and the applicable support files from its returned directory:
@@ -140,29 +139,25 @@ Official sources: [skill and complete flow](https://github.com/oso95/scroll-worl
 
 Enter only after GSAP is already used or explicitly selected for the target.
 The external skills' recommendation to default to GSAP does not replace the project's Motion/CSS choice.
-Load the few relevant skills, then read and follow their complete returned instructions:
-
-| Need | Actual skill selector |
-|---|---|
-| Core tween/easing/matchMedia API | `greensock/gsap-skills@gsap-core` |
-| React/Next.js lifecycle | `greensock/gsap-skills@gsap-react` |
-| ScrollTrigger pin/scrub/refresh | `greensock/gsap-skills@gsap-scrolltrigger` |
-| Timeline sequencing | `greensock/gsap-skills@gsap-timeline` |
-| A named extra plugin | `greensock/gsap-skills@gsap-plugins` |
-| GSAP utility API | `greensock/gsap-skills@gsap-utils` |
-| A GSAP performance problem | `greensock/gsap-skills@gsap-performance` |
-| Vue/Svelte or other framework lifecycle | `greensock/gsap-skills@gsap-frameworks` |
-
-For a React ScrollTrigger task, the relevant initial set is core + react + scrolltrigger:
+Load the few relevant skills, one command for each, then read and follow their complete returned instructions:
 
 ```sh
-bunx skills use greensock/gsap-skills@gsap-core
-bunx skills use greensock/gsap-skills@gsap-react
-bunx skills use greensock/gsap-skills@gsap-scrolltrigger
+bunx skills@1.12.2 use greensock/gsap-skills@aed9cfd3277740755f6bfc1155c7aa645403b760 --skill gsap-core
 ```
 
-A smaller task loads a smaller set.
-When a skill returns a support directory, resolve its references there; a SKILL-only result need not have one.
+| Need | Skill |
+|---|---|
+| Core tween/easing/matchMedia API | `gsap-core` |
+| React/Next.js lifecycle | `gsap-react` |
+| ScrollTrigger pin/scrub/refresh | `gsap-scrolltrigger` |
+| Timeline sequencing | `gsap-timeline` |
+| A named extra plugin | `gsap-plugins` |
+| GSAP utility API | `gsap-utils` |
+| A GSAP performance problem | `gsap-performance` |
+| Vue/Svelte or other framework lifecycle | `gsap-frameworks` |
+
+For a React ScrollTrigger task, the relevant initial set is core + react + scrolltrigger; a smaller task loads a smaller set.
+Each of these skills is one `SKILL.md` without supporting files.
 Loading these guides does not install `gsap`, `@gsap/react`, plugins or example applications.
 
 ### Runtime, outputs and verification
