@@ -5,6 +5,7 @@
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
 use std::cell::{OnceCell, RefCell};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
@@ -135,8 +136,37 @@ impl Config {
 
     /// The packages of which it says that their types hold for everyone in the project.
     pub fn types(&self) -> impl Iterator<Item = &str> {
-        let types = self.options.get("types").and_then(Value::as_array);
-        types.into_iter().flatten().filter_map(Value::as_str)
+        self.texts("types")
+    }
+
+    /// The texts in an option with several.
+    pub fn texts(&self, option: &str) -> impl Iterator<Item = &str> {
+        let texts = self.options.get(option).and_then(Value::as_array);
+        texts.into_iter().flatten().filter_map(Value::as_str)
+    }
+
+    /// Does it have files of JavaScript, also those that only an import brings?
+    pub fn has_scripts(&self) -> bool {
+        self.scripts
+    }
+
+    /// The absolute paths that `paths` and `baseUrl` give an import path, the one that says most first.
+    pub fn leads(&self, path: &str) -> Vec<String> {
+        let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
+            let (length, star) = match pattern.split_once('*') {
+                Some((begin, end)) => {
+                    let star = path.strip_prefix(begin)?.strip_suffix(end)?;
+                    (begin.len(), star)
+                }
+                None => (pattern == path).then_some((usize::MAX, ""))?,
+            };
+            let targets = targets.iter().map(|target| target.replace('*', star));
+            Some((length, targets.collect::<Vec<_>>()))
+        };
+        let mut fitting: Vec<_> = self.paths.iter().filter_map(fits).collect();
+        fitting.sort_by_key(|(length, _)| Reverse(*length));
+        let targets = fitting.into_iter().flat_map(|(_, targets)| targets);
+        targets.collect()
     }
 
     /// Does its library have the part of the browser? So it is when it says nothing about that.
@@ -704,6 +734,8 @@ fn meaning(options: &Map<String, Value>) -> String {
 /// A pattern of `include` or `exclude`, one part for each folder.
 #[derive(Debug)]
 struct Pattern {
+    /// The folders in front of the first part with a star. Most files that do not fit are not in there.
+    base: String,
     parts: Vec<String>,
     includes: bool,
 }
@@ -724,17 +756,34 @@ impl Pattern {
             // A folder stands for everything in it.
             parts.extend(["**".to_owned(), "*".to_owned()]);
         }
-        Some(Self { parts, includes })
+        let is_plain = |part: &&String| part.is_ascii() && !part.contains(['*', '?']);
+        let count = parts.iter().take_while(is_plain).count();
+        Some(Self {
+            base: parts.drain(..count).collect::<Vec<_>>().join("/"),
+            parts,
+            includes,
+        })
     }
 
     fn names_data(&self) -> bool {
-        self.parts
-            .last()
-            .is_some_and(|last| last.ends_with(".json"))
+        let last = self.parts.last().unwrap_or(&self.base);
+        last.ends_with(".json")
     }
 
     fn fits(&self, full: &str, exact: bool) -> bool {
-        self.fits_from(&self.parts, full.trim_start_matches('/'), exact)
+        let path = full.trim_start_matches('/');
+        if self.base.is_empty() {
+            return self.fits_from(&self.parts, path, exact);
+        }
+        let Some((base, inside)) = path.split_at_checked(self.base.len()) else {
+            return false;
+        };
+        let is_base = base == self.base || !exact && base.eq_ignore_ascii_case(&self.base);
+        is_base
+            && match inside.strip_prefix('/') {
+                Some(inside) => self.fits_from(&self.parts, inside, exact),
+                None => inside.is_empty() && self.fits_from(&self.parts, "", exact),
+            }
     }
 
     fn fits_from(&self, parts: &[String], path: &str, exact: bool) -> bool {
@@ -746,6 +795,9 @@ impl Pattern {
             return !self.includes;
         };
         let (name, inside) = path.split_once('/').unwrap_or((path, ""));
+        if self.includes && further.is_empty() && !inside.is_empty() {
+            return false;
+        }
         let hidden = self.includes && name.starts_with('.');
         let package = self.includes && is_package_folder(name);
         if part == "**" {
@@ -771,6 +823,9 @@ fn is_package_folder(name: &str) -> bool {
 
 /// One name against one part of a pattern: `*` is any text, `?` one character.
 fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
+    if pattern == name || pattern == "*" {
+        return true;
+    }
     let same = |a: char, b: char| a == b || !exact && a.to_lowercase().eq(b.to_lowercase());
     let (mut pattern, mut name) = (pattern.chars(), name.chars());
     // What follows the last star, and the text from where it goes on.
@@ -870,7 +925,7 @@ mod tests {
     use crate::api::{Api, Request, Talk};
 
     /// Files with every ending, in every place that patterns treat in a special way.
-    const FILES: [&str; 27] = [
+    const FILES: [&str; 28] = [
         "src/a.ts",
         "src/a.d.mts",
         "src/b.tsx",
@@ -898,6 +953,7 @@ mod tests {
         "packages/ui/src/t.ts",
         "packages/ui/test/u.ts",
         "packages/ui/src/index.vue",
+        "übung/v.ts",
     ];
 
     /// What the compiler says about the same configs is the measure.
@@ -970,6 +1026,18 @@ mod tests {
             (
                 "y.json",
                 r#"{"include": ["./configs/../o*", "packages/ui/{src,test}"]}"#,
+            ),
+            (
+                "z.json",
+                r#"{"include": ["sRc/A.ts", "src/data.json", "src/dee", "SRC/Deep/deeper/"]}"#,
+            ),
+            (
+                "za.json",
+                r#"{"exclude": ["src/deep/d", "Src/A.ts", "other/m.ts", "Dist", "node_modules"]}"#,
+            ),
+            (
+                "zb.json",
+                r#"{"include": ["ÜBUNG", "src/a.ts/b", "o.ts/"]}"#,
             ),
             ("jsconfig.json", r#"{"include": ["src", "other"]}"#),
             (

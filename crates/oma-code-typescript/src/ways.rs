@@ -6,7 +6,6 @@
 //! to say. This only decides what it gets to see.
 
 use std::cell::RefCell;
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -22,7 +21,7 @@ use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
 /// Endings of files with source, in the order in which the compiler tries them.
-const ENDINGS: [&str; 11] = [
+pub const ENDINGS: [&str; 11] = [
     ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
 ];
 
@@ -287,22 +286,8 @@ impl<'q> Ways<'q> {
 
     /// What `paths` and `baseUrl` of a project say.
     pub fn by_paths(&self, config: &Config, path: &str) -> Option<String> {
-        let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
-            let (length, star) = match pattern.split_once('*') {
-                Some((begin, end)) => {
-                    let star = path.strip_prefix(begin)?.strip_suffix(end)?;
-                    (begin.len(), star)
-                }
-                None => (pattern == path).then_some((usize::MAX, ""))?,
-            };
-            let targets = targets.iter().map(|target| target.replace('*', star));
-            Some((length, targets.collect::<Vec<_>>()))
-        };
-        let mut fitting: Vec<_> = config.paths().iter().filter_map(fits).collect();
-        // The one that says most counts first.
-        fitting.sort_by_key(|(length, _)| Reverse(*length));
-        let mut targets = fitting.iter().flat_map(|(_, targets)| targets);
-        targets.find_map(|target| self.source(target))
+        let targets = config.leads(path);
+        targets.iter().find_map(|target| self.source(target))
     }
 
     fn of_own_package(&self, file: &ProjectPath, path: &str) -> Option<String> {

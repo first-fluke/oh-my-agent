@@ -259,7 +259,6 @@ impl<'q> Search<'q> {
         let finder = Finder {
             graph: around.graph,
             configs: around.configs,
-            disk: self.disk,
             texts: self.texts,
         };
         finder.follow(&subject.file, &subject.name, subject.reach, past)
@@ -430,24 +429,30 @@ impl<'q> Search<'q> {
                 true => configs.read(config).meaning().to_owned(),
                 false => config.to_string(),
             });
-            let (_, files) = groups.entry(key).or_insert((config, BTreeSet::new()));
+            // For a file beside a project can hold more than for those in it.
+            let ambient = match level {
+                Level::Everything | Level::Errors => Some(graph.around(file)?),
+                _ => None,
+            };
+            let group = groups.entry((key, ambient, names.apart.get(file)));
+            let (_, files) = group.or_insert((config, BTreeSet::new()));
             files.insert(file.clone());
         }
 
         let mut projects = Vec::new();
-        for (config, files) in groups.into_values() {
+        for ((_, ambient, apart), (config, files)) in groups {
             let mut others = BTreeSet::from([subject.file.clone()]);
             let mut packages = Vec::new();
-            match level {
-                Level::Files => others.extend(names.through.files().iter().cloned()),
-                Level::Library | Level::Browser | Level::Imports => {}
-                Level::Everything | Level::Errors => {
-                    let ambient = graph.ambient().iter();
-                    let ambient = ambient.filter(|file| configs.has(config.as_deref(), file));
-                    others.extend(ambient.cloned());
-                    // Those that hold for everyone, although none of these files imports them.
-                    packages = packages::speaking(self.disk, configs, graph, config.as_deref());
-                }
+            if level == Level::Files {
+                others.extend(names.through.files().iter().cloned());
+            }
+            if let Some(apart) = apart {
+                others.retain(|file| !apart.contains(file));
+            }
+            if let Some(ambient) = ambient {
+                others.extend(ambient.files.iter().cloned());
+                // Those that hold for everyone, although none of these files imports them.
+                packages = packages::speaking(self.disk, configs, graph, config.as_deref());
             }
             projects.push(Project {
                 options: self.options(around, config.as_deref()),

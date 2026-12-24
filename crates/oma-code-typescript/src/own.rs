@@ -396,7 +396,14 @@ impl<'d> Own<'d> {
         let folder = self.disk.full(&file.folder());
         let mut above = upward(&folder);
         let home = above.find(|at| self.disk.is_file(&join(at, "package.json")));
-        home.map_or(Vec::new(), |home| self.leads_in(home, spec))
+        home.map_or(Vec::new(), |home| {
+            let mut leads = self.leads_in(home, spec);
+            // `"#ui": "@acme/ui"`
+            let renamed = targets(&self.about(home), spec).into_iter();
+            let renamed = renamed.filter(|target| !target.starts_with(['.', '#']));
+            leads.extend(renamed.flat_map(|target| self.leads(&target)));
+            leads
+        })
     }
 
     /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find

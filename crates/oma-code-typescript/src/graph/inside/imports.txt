@@ -1,0 +1,133 @@
+=== tsconfig.json
+{"files": ["src/main.ts", "src/old.ts"]}
+=== src/main.ts
+/// <reference path="./referred.d.ts" />
+import a from "./name";
+import type { B } from './type';
+import { type C } from "./part"; import "./effect.js";
+import d = require("./require");
+import type longer =
+    require("./require-type");
+export * from "./star";
+export { e } from "./passed";
+export * as f from "./folder";
+export type * from "./types";
+export const g = import("./call");
+export const h = async () => await import(/* webpackChunkName: "h" */ "./long");
+export let i: import("./import-type").I;
+export let j: typeof import('./typeof');
+export const k = `${import("./in-braces")} k ${{ k: `${import("./in-two")}` }}`;
+export const l = ["l", import("./behind-text")], in_backticks = import(`./in-backticks`);
+import {
+    m,
+    n,
+} from "./lines";
+/** m */ import o from "./behind-comment";
+import p from "./Upper"; import q from "..";
+export const r = "src/*"; import s from "./behind-star";
+export const behind = [/`/, 6 / 2, import("./behind-pattern")];
+// import "./no/comment";
+/* import "./no/block"; */
+/*
+import "./no/lines";
+*/
+/**
+ * import { t } from "./no/doc";
+ * @type {import("./no/doc-type").T}
+ */
+const t = require("./no/require");
+const u = 'import "./no/text"';
+const v = `
+import "./no/long-text";
+${"} import './no/text-in-braces'"} import "./no/behind-braces"
+`;
+const w = { "./no/key": 1, from: './no/value' }, x = ["import", "./no/list"];
+jest.mock("./no/mock");
+new URL("./no/url.ts", import.meta.url);
+declare module "./no/added" {}
+import y from "./gone"; import z from "kit"; import "name";
+=== src/old.ts
+/// <reference path="other.d.ts" />
+// /// <reference path="./no/comment.ts" />
+namespace Old { export const old = import("./old/dynamic"); }
+/// <reference path="./no/behind.ts" />
+=== src/other.d.ts
+/// <reference path="./deep/chain.d.ts" />
+=== src/deep/chain.d.ts
+declare const chain: import("../deeper").Deeper;
+=== src/deeper/index.d.ts
+import "../star";
+export interface Deeper {}
+=== src/old/dynamic.ts
+export {};
+=== src/referred.d.ts
+=== src/name.ts
+export default 1;
+=== src/name.test.ts
+export {};
+=== src/kit.config.ts
+export {};
+=== src/type.ts
+export {};
+=== src/part.ts
+export {};
+=== src/effect.ts
+=== src/require.ts
+export {};
+=== src/require-type.ts
+export {};
+=== src/star.d.ts
+export {};
+=== src/passed.ts
+export {};
+=== src/folder/index.ts
+export {};
+=== src/types.ts
+export {};
+=== src/call.ts
+export {};
+=== src/long.ts
+export {};
+=== src/import-type.ts
+export {};
+=== src/typeof.ts
+export {};
+=== src/in-braces.ts
+export {};
+=== src/in-two.ts
+export {};
+=== src/behind-text.ts
+export {};
+=== src/in-backticks.ts
+export {};
+=== src/lines.ts
+export {};
+=== src/behind-comment.ts
+export {};
+=== src/Upper.ts
+export {};
+=== index.ts
+export {};
+=== src/behind-star.ts
+export {};
+=== src/behind-pattern.ts
+export {};
+=== src/no/comment.ts
+=== src/no/block.ts
+=== src/no/lines.ts
+=== src/no/doc.ts
+=== src/no/doc-type.ts
+=== src/no/require.ts
+=== src/no/text.ts
+=== src/no/long-text.ts
+=== src/no/text-in-braces.ts
+=== src/no/behind-braces.ts
+=== src/no/key.ts
+=== src/no/value.ts
+=== src/no/list.ts
+=== src/no/mock.ts
+=== src/no/url.ts
+=== src/no/added.ts
+=== src/no/behind.ts
+=== src/no/gone.ts
+=== src/no/name.ts
