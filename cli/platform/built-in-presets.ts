@@ -28,8 +28,8 @@ function everyRole(
 
 const argon = { model: "antigravity/gemini-4-argon" };
 const flash = { model: "antigravity/gemini-3.8-flash" };
-const opus = { model: "anthropic/claude-opus-5-5" };
-const sonnet = { model: "anthropic/claude-sonnet-5-5" };
+const opus = { model: "anthropic/claude-opus-5-6" };
+const sonnet = { model: "anthropic/claude-sonnet-5-6" };
 const terra: AgentSpec = { model: "openai/gpt-6.1-terra", effort: "high" };
 const terraMedium: AgentSpec = { ...terra, effort: "medium" };
 const luna: AgentSpec = { model: "openai/gpt-6-luna", effort: "low" };

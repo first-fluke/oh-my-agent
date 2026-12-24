@@ -58,10 +58,10 @@ Stałe presety przypisują poniższe identyfikatory z rejestru. Prefiksy właśc
 
 | Rola | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). Rola, której preset nie wymienia, na przykład `eval`, podąża za runtime'em, tak jak przy `auto`.
@@ -85,9 +85,9 @@ Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). 
 Jak pasują do tego pozostałe elementy:
 
 - **Wyszukiwanie presetu.** OMA sprawdza najpierw nazwy wbudowane, potem aliasy (`gemini` przekierowuje do `antigravity` z ostrzeżeniem). Nieznana nazwa zatrzymuje działanie komunikatem `Unknown model_preset "..."`, który wymienia prawidłowe nazwy. `custom_presets` nie jest już odczytywany; zobacz [Własne presety (usunięte)](#custom-presets).
-- **Wyszukiwanie modelu.** Identyfikator jest wyszukiwany najpierw w `models:`, a potem we wbudowanym rejestrze. Nieznany identyfikator albo specyfikacja z `api_only: true` zatrzymuje dispatch.
+- **Wyszukiwanie modelu.** Identyfikator jest wyszukiwany najpierw w `models:`, a potem we wbudowanym rejestrze. Identyfikator Claude lub Codex (`anthropic/…`, `openai/…`), którego nie ma w żadnym z nich, trafia do CLI bez zmian, z ostrzeżeniem; błędną nazwę zgłasza wtedy to CLI. Każdy inny nieznany identyfikator albo specyfikacja z `api_only: true` zatrzymuje dispatch.
 - **Reguła nadpisania vendora.** Gdy `--vendor` albo `OMA_RUNTIME_VENDOR` wskazuje vendora dla wiersza opartego na modelu, `pi` zawsze przejmuje wykonanie (tylko modele rzeczywistych dostawców; zobacz [Dispatch przez pi](#dispatching-through-pi-transport-runtime)). Każdy inny vendor przejmuje je tylko wtedy, gdy jest wymieniony w `supports.native_dispatch_from` modelu. W przeciwnym razie OMA wyświetla ostrzeżenie i zachowuje własne `cli` modelu.
-- **Effort.** `effort` jest pomijany, z ostrzeżeniem, dla modeli, których CLI nie ma flagi effort (Claude Code). Jest zachowywany dla pi, które mapuje go na `--thinking`.
+- **Effort.** `effort` trafia do Claude Code jako `--effort`. `none` staje się tam `low`, czyli najniższym poziomem, a poziom, którego model nie ma, działa jako najbliższy niższy. Pliki w `.claude/agents/` nie zawierają effort: poziom agentów, które Claude Code uruchamia samodzielnie, wybiera Claude Code. pi otrzymuje `effort` jako `--thinking`.
 - **Wartości domyślne.** `agents.default` dostarcza `effort`, `thinking` i `memory` każdej roli, która nie ustawia własnych, w każdym wierszu powyżej, a jego `cli` jest zapasowym vendorem, który wiersze nazywają `agents.default.cli` (starsze `default_cli` najwyższego poziomu nadal jest odczytywane). To `cli` odczytuje tylko `oma agent spawn`. Nigdy nie dostarcza modelu.
 
 ## Automatyczny dispatch
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 Każdy wpis jest obiektem `AgentSpec`:
@@ -210,7 +210,7 @@ Scalanie jest płytkie: każde pole nadpisania zastępuje wartość presetu dla 
 
 ## Wstawianie identyfikatorów modeli {#inlining-model-slugs}
 
-Zarejestruj identyfikatory modeli, których nie ma jeszcze we wbudowanym rejestrze, w `models:`. Po rejestracji odwołuj się do identyfikatora z `agents:`. `cli_model` i `supports.native_dispatch_from` odczytuje tylko `oma agent spawn`.
+Zarejestruj identyfikatory modeli, których nie ma jeszcze we wbudowanym rejestrze, w `models:`. Modele Claude i Codex nie wymagają wpisu. Po rejestracji odwołuj się do identyfikatora z `agents:`. `cli_model` i `supports.native_dispatch_from` odczytuje tylko `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -238,7 +238,7 @@ Do zarejestrowanego identyfikatora używanego w `agents:` stosują się dwie reg
    `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` albo `qwen`.
    `gemini` nie jest prawidłową wartością dla żadnego z nich. Niepoprawna specyfikacja zapisuje w logu
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`;
-   jeśli główny rejestr nie zawiera takiego identyfikatora, dispatch zatrzymuje się błędem nieznanego identyfikatora.
+   jeśli główny rejestr nie zawiera takiego identyfikatora, jest on traktowany jako nieznany (zobacz **Wyszukiwanie modelu**).
 
 > Jeśli identyfikator zdefiniowany przez użytkownika koliduje z wbudowanym identyfikatorem, wygrywa definicja użytkownika i pojawia się ostrzeżenie.
 
@@ -285,8 +285,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -358,7 +358,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

@@ -8,7 +8,10 @@ import {
   type RuntimeId,
 } from "./model-registry/schema.js";
 
-export { BUILT_IN_MODELS } from "./model-registry/raw-registry.js";
+export {
+  BUILT_IN_MODELS,
+  unlistedModelSpec,
+} from "./model-registry/raw-registry.js";
 export type {
   EffortLevel,
   EffortSpec,

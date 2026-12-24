@@ -39,6 +39,7 @@ export type EffortLevel = z.infer<typeof EffortLevelSchema>;
 
 const EffortSpecSchema = z.union([
   z.object({ type: z.literal("granular"), levels: z.array(EffortLevelSchema) }),
+  // Older `models:` entries for Claude Code say this. Effort works for them too.
   z.object({ type: z.literal("cli-session"), auto_default: EffortLevelSchema }),
   z.object({
     type: z.literal("thinking-budget"),

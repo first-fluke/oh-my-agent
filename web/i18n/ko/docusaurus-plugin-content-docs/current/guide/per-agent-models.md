@@ -58,10 +58,10 @@ model_preset: auto
 
 | 역할 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 괄호 안의 값은 프리셋의 `effort`(Codex) 또는 `thinking: true`(Qwen)입니다. `eval`처럼 프리셋에 나열되지 않은 역할은 `auto`와 마찬가지로 런타임을 따릅니다.
@@ -85,9 +85,9 @@ model_preset: auto
 나머지 요소는 다음과 같이 맞물립니다.
 
 - **프리셋 조회.** OMA는 빌트인 이름을 먼저 확인하고, 그다음 alias(`gemini`는 경고와 함께 `antigravity`로 리디렉션)를 확인합니다. 알 수 없는 이름이면 유효한 이름 목록과 함께 `Unknown model_preset "..."`로 중단합니다. `custom_presets`는 더 이상 읽지 않습니다. [커스텀 프리셋(제거됨)](#custom-presets)을 참고하세요.
-- **모델 조회.** 슬러그는 먼저 `models:`에서, 그다음 빌트인 registry에서 찾습니다. 알 수 없는 슬러그이거나 `api_only: true`인 스펙이면 디스패치를 중단합니다.
+- **모델 조회.** 슬러그는 먼저 `models:`에서, 그다음 빌트인 registry에서 찾습니다. 둘 다에 없는 Claude 또는 Codex 슬러그(`anthropic/…`, `openai/…`)는 경고와 함께 적힌 그대로 CLI에 넘기며, 이름이 틀렸으면 그 CLI가 오류를 냅니다. 그 밖의 알 수 없는 슬러그이거나 `api_only: true`인 스펙이면 디스패치를 중단합니다.
 - **벤더 오버라이드 규칙.** 모델 기반 행에서 `--vendor` 또는 `OMA_RUNTIME_VENDOR`가 벤더를 지정하면, `pi`는 항상 실행을 넘겨받습니다(실제 프로바이더 모델만 해당. [pi를 통한 디스패치](#dispatching-through-pi-transport-runtime) 참고). 다른 벤더는 모델의 `supports.native_dispatch_from`에 나열된 경우에만 넘겨받습니다. 그렇지 않으면 OMA는 경고하고 모델 자체의 `cli`를 유지합니다.
-- **Effort.** CLI에 effort 플래그가 없는 모델(Claude Code)에서는 경고와 함께 `effort`를 버립니다. pi에서는 유지하며, pi가 이를 `--thinking`으로 매핑합니다.
+- **Effort.** `effort`는 Claude Code에 `--effort`로 전달합니다. 이때 `none`은 가장 낮은 단계인 `low`가 되고, 모델에 없는 단계는 지원하는 바로 아래 단계로 실행됩니다. `.claude/agents/` 파일에는 effort를 쓰지 않습니다. Claude Code가 직접 띄우는 에이전트의 단계는 Claude Code가 정합니다. pi에는 `--thinking`으로 전달합니다.
 - **기본값.** `agents.default`는 위 모든 행에서 자체 값을 하나도 설정하지 않은 역할에 `effort`, `thinking`, `memory`를 제공합니다. 그 `cli`가 각 행에서 `agents.default.cli`라고 부르는 벤더 폴백입니다. 예전 최상위 `default_cli`도 여전히 읽습니다. 이 `cli`는 `oma agent spawn`만 읽습니다. 모델은 제공하지 않습니다.
 
 ## 자동 디스패치 {#auto-dispatch}
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 각 항목은 `AgentSpec` 객체입니다.
@@ -210,7 +210,7 @@ agents:
 
 ## 모델 슬러그 인라인 등록 {#inlining-model-slugs}
 
-빌트인 레지스트리에 아직 없는 모델 슬러그는 `models:` 아래에 등록합니다. 등록한 슬러그는 `agents:`에서 참조할 수 있습니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다.
+빌트인 레지스트리에 아직 없는 모델 슬러그는 `models:` 아래에 등록합니다. Claude와 Codex 모델은 등록하지 않아도 됩니다. 등록한 슬러그는 `agents:`에서 참조할 수 있습니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -238,7 +238,7 @@ models:
    `kiro`, `opencode`, `qwen` 중 하나여야 합니다. `gemini`는 어느 쪽에도 유효한 값이
    아닙니다. 유효하지 않은 스펙은
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`를
-   기록하며, 코어 레지스트리에 해당 슬러그가 없으면 알 수 없는 슬러그 오류로 디스패치를 중단합니다.
+   기록하며, 코어 레지스트리에 해당 슬러그가 없으면 알 수 없는 슬러그로 처리합니다(**모델 조회** 참고).
 
 > 사용자 정의 슬러그가 빌트인 슬러그와 충돌하면 사용자 정의가 우선 적용되며 경고가 출력됩니다.
 
@@ -284,8 +284,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -357,7 +357,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

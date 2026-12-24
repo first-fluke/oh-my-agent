@@ -56,7 +56,7 @@ Aby ustawić lokalne nadpisanie projektu, umieść w lokalnym pliku tylko zmieni
 model_preset: claude
 agents:
   backend:
-    model: anthropic/claude-sonnet-5-5
+    model: anthropic/claude-sonnet-5-6
 ```
 
 Uruchom polecenie z projektu, aby wybrany został najbliższy katalog `.agents/`. Niepoprawny plik lokalny kończy się wyraźnym błędem; napraw go albo usuń przed ponowieniem próby.

@@ -1009,7 +1009,7 @@ describe("agent/spawn-status.ts", () => {
         "--output-format",
         "json",
         "--model",
-        "claude-sonnet-5-5",
+        "claude-sonnet-5-6",
         "--dangerously-skip-permissions",
         "-p",
         "plan the work",

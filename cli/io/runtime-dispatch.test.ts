@@ -2,7 +2,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -515,21 +514,30 @@ describe("planDispatch — plan integration (T10b)", () => {
     ).toBe(true);
   });
 
-  it("Claude effort override → plan drops effort (no TOML write)", () => {
-    // claude preset + override with effort — effort should be dropped for Claude
+  it.each([
+    ["claude", { CLAUDECODE: "1" }],
+    ["codex", { CODEX_CI: "1" }],
+  ])("passes the Claude effort to a launch from %s", (_runtime, env) => {
     writeFileSync(
       join(tempDir, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: claude\nagents:\n  orchestrator:\n    model: anthropic/claude-sonnet-4-6\n    effort: high\n",
+      "language: en\nmodel_preset: claude\nagents:\n  qa:\n    model: anthropic/claude-opus-5-6\n    effort: xhigh\n",
     );
 
-    planDispatch("orchestrator", "claude", minimalVendorConfig, "-p", "hi", {
-      CLAUDECODE: "1",
-    });
+    const { invocation } = planDispatch(
+      "qa",
+      "claude",
+      { ...minimalVendorConfig, model_flag: "--model" },
+      "-p",
+      "hi",
+      env,
+    );
 
-    // No .codex/config.toml written (Claude path, not Codex)
-    expect(() =>
-      readFileSync(join(tempDir, ".codex", "config.toml"), "utf-8"),
-    ).toThrow(expect.objectContaining({ code: "ENOENT" }));
+    expect(invocation.args).toEqual(
+      expect.arrayContaining(["--model", "claude-opus-5-6"]),
+    );
+    expect(invocation.args[invocation.args.indexOf("--effort") + 1]).toBe(
+      "xhigh",
+    );
   });
 
   it("Qwen runtime + Codex target → forced external without Qwen-only flags", () => {
@@ -550,6 +558,44 @@ describe("planDispatch — plan integration (T10b)", () => {
 
     expect(plan.mode).toBe("external");
     expect(plan.invocation.args).not.toContain("--thinking");
+  });
+
+  it("passes a Claude model that OMA does not list on as written", () => {
+    writeFileSync(
+      join(tempDir, ".agents", "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\nagents:\n  backend:\n    model: anthropic/claude-opus-9-9\n",
+    );
+
+    const { invocation } = planDispatch(
+      "backend",
+      "claude",
+      {
+        ...minimalVendorConfig,
+        model_flag: "--model",
+        default_model: "sonnet",
+      },
+      "-p",
+      "hi",
+      { CLAUDECODE: "1" },
+    );
+
+    expect(invocation.args[invocation.args.indexOf("--model") + 1]).toBe(
+      "claude-opus-9-9",
+    );
+    expect(invocation.args).not.toContain("sonnet");
+  });
+
+  it("refuses an unknown model of the target CLI instead of running another one", () => {
+    writeFileSync(
+      join(tempDir, ".agents", "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\nagents:\n  backend:\n    model: cursor/composer-99\n",
+    );
+
+    expect(() =>
+      planDispatch("backend", "cursor", minimalVendorConfig, "-p", "hi", {
+        CURSOR_AGENT: "1",
+      }),
+    ).toThrow(/Unknown model slug "cursor\/composer-99"/);
   });
 
   it("unknown slug in agents override → ConfigError handled gracefully", () => {

@@ -56,10 +56,10 @@ Các fixed preset gán những registry slug sau. Tiền tố owner được lư
 
 | Role | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: true` (Qwen). Role mà preset không liệt kê, như `eval`, sẽ theo runtime, giống như với `auto`.
@@ -83,9 +83,9 @@ Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: tru
 Cách các phần còn lại khớp vào:
 
 - **Tra cứu preset.** OMA kiểm tra tên built-in trước, sau đó đến alias (`gemini` chuyển tới `antigravity` kèm warning). Tên không xác định sẽ dừng với `Unknown model_preset "..."`, thông báo này liệt kê các tên hợp lệ. `custom_presets` không còn được đọc; xem [Custom preset (đã gỡ bỏ)](#custom-presets).
-- **Tra cứu model.** Slug được tra trong `models:` trước, sau đó trong built-in registry. Slug không xác định, hoặc spec có `api_only: true`, sẽ dừng dispatch.
+- **Tra cứu model.** Slug được tra trong `models:` trước, sau đó trong built-in registry. Slug Claude hoặc Codex (`anthropic/…`, `openai/…`) không có ở cả hai nơi được truyền nguyên trạng cho CLI, kèm warning; nếu tên sai thì chính CLI đó báo lỗi. Slug không xác định khác, hoặc spec có `api_only: true`, sẽ dừng dispatch.
 - **Quy tắc vendor override.** Khi `--vendor` hoặc `OMA_RUNTIME_VENDOR` chỉ định một vendor cho dòng có model, `pi` luôn tiếp quản (chỉ với model của provider thật; xem [Dispatch qua pi](#dispatching-through-pi-transport-runtime)). Vendor khác chỉ tiếp quản nếu được liệt kê trong `supports.native_dispatch_from` của model. Nếu không, OMA cảnh báo và giữ `cli` riêng của model.
-- **Effort.** `effort` bị bỏ, kèm warning, với model mà CLI không có effort flag (Claude Code). Nó được giữ cho pi, vốn map nó sang `--thinking`.
+- **Effort.** `effort` được truyền cho Claude Code qua `--effort`. Ở đó `none` thành `low`, mức thấp nhất, và mức mà model không có sẽ chạy ở mức thấp hơn gần nhất. Các file trong `.claude/agents/` không ghi effort: Claude Code chọn mức cho các agent mà nó tự khởi chạy. pi nhận `effort` qua `--thinking`.
 - **Mặc định.** `agents.default` cung cấp `effort`, `thinking` và `memory` cho mọi role không tự đặt các giá trị đó, ở mọi dòng phía trên, và `cli` của nó là vendor fallback mà các dòng gọi là `agents.default.cli` (`default_cli` cấp cao nhất cũ vẫn được đọc). `cli` này chỉ được `oma agent spawn` đọc. Nó không bao giờ cung cấp model.
 
 ## Auto dispatch {#auto-dispatch}
@@ -188,7 +188,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 Mỗi entry là object `AgentSpec`:
@@ -208,7 +208,7 @@ Merge là shallow: mỗi field trong override thay field tương ứng của pre
 
 ## Khai báo model slug inline {#inlining-model-slugs}
 
-Đăng ký model slug chưa có trong built-in registry dưới `models:`. Sau đó dùng slug trong `agents:`. `cli_model` và `supports.native_dispatch_from` chỉ được `oma agent spawn` đọc.
+Đăng ký model slug chưa có trong built-in registry dưới `models:`. Model Claude và Codex không cần khai báo. Sau đó dùng slug trong `agents:`. `cli_model` và `supports.native_dispatch_from` chỉ được `oma agent spawn` đọc.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -226,7 +226,7 @@ models:
 Hai quy tắc áp dụng cho slug đã đăng ký khi tham chiếu từ `agents:`:
 
 1. **Key phải ở dạng `owner/model`:** `agents.<id>.model` validate theo pattern `owner/model`, nên key trần như `my-fast-model` bị từ chối; dùng key có slash như `antigravity/gemini-4-argon-low` hoặc slug `provider/model` của vendor.
-2. **Spec phải đầy đủ và hợp lệ:** `cli`, `cli_model`, `auth_hint` và mọi field trong `supports` bắt buộc ở thời điểm resolve. `cli` phải là một trong `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` hoặc `opencode`; các entry của `native_dispatch_from` phải là `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` hoặc `qwen`. `gemini` không phải giá trị hợp lệ cho cả hai. Spec không hợp lệ sẽ log `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; nếu core registry không có slug đó, dispatch dừng với lỗi unknown-slug.
+2. **Spec phải đầy đủ và hợp lệ:** `cli`, `cli_model`, `auth_hint` và mọi field trong `supports` bắt buộc ở thời điểm resolve. `cli` phải là một trong `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` hoặc `opencode`; các entry của `native_dispatch_from` phải là `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` hoặc `qwen`. `gemini` không phải giá trị hợp lệ cho cả hai. Spec không hợp lệ sẽ log `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; nếu core registry không có slug đó, slug được coi là không xác định (xem **Tra cứu model**).
 
 > Nếu user-defined slug trùng built-in slug, định nghĩa user thắng và phát warning.
 
@@ -273,8 +273,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -346,7 +346,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

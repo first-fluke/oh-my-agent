@@ -58,10 +58,10 @@ model_preset: auto
 
 | Роль | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 Значения в скобках — это `effort` пресета (Codex) или `thinking: true` (Qwen). Роль, которую пресет не перечисляет, например `eval`, следует за runtime, как при `auto`.
@@ -85,9 +85,9 @@ model_preset: auto
 Как сочетаются остальные элементы:
 
 - **Поиск пресета.** OMA сначала проверяет встроенные имена, затем алиасы (`gemini` перенаправляется на `antigravity` с предупреждением). Неизвестное имя останавливает выполнение с ошибкой `Unknown model_preset "..."`, в которой перечислены допустимые имена. `custom_presets` больше не читается; см. [Пользовательские пресеты (удалены)](#custom-presets).
-- **Поиск модели.** Слаг сначала ищется в `models:`, затем во встроенном реестре. Неизвестный слаг или спецификация с `api_only: true` останавливают диспетчеризацию.
+- **Поиск модели.** Слаг сначала ищется в `models:`, затем во встроенном реестре. Слаг Claude или Codex (`anthropic/…`, `openai/…`), которого нет ни там, ни там, передаётся в CLI как есть, с предупреждением; об ошибке в имени тогда сообщает сама CLI. Любой другой неизвестный слаг или спецификация с `api_only: true` останавливают диспетчеризацию.
 - **Правило переопределения поставщика.** Когда `--vendor` или `OMA_RUNTIME_VENDOR` называет поставщика для строки с моделью, `pi` всегда перехватывает запуск (только для моделей реальных провайдеров; см. [Диспетчеризацию через pi](#dispatching-through-pi-transport-runtime)). Любой другой поставщик перехватывает запуск, только если он указан в `supports.native_dispatch_from` модели. Иначе OMA выводит предупреждение и сохраняет собственный `cli` модели.
-- **Effort.** `effort` отбрасывается с предупреждением для моделей, у CLI которых нет флага effort (Claude Code). Для pi он сохраняется и сопоставляется с `--thinking`.
+- **Effort.** `effort` передаётся в Claude Code как `--effort`. `none` там становится `low`, самым низким уровнем, а уровень, которого у модели нет, выполняется как ближайший более низкий. Файлы в `.claude/agents/` не содержат effort: уровень агентов, которых Claude Code запускает сам, выбирает Claude Code. pi получает `effort` как `--thinking`.
 - **Значения по умолчанию.** `agents.default` задаёт `effort`, `thinking` и `memory` каждой роли, которая не задаёт свои, во всех строках выше, а его `cli` — это запасной поставщик, который строки называют `agents.default.cli` (устаревший ключ верхнего уровня `default_cli` всё ещё читается). Этот `cli` читает только `oma agent spawn`. Модель он никогда не задаёт.
 
 ## Автоматическая диспетчеризация {#auto-dispatch}
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 Каждая запись — объект `AgentSpec`:
@@ -210,7 +210,7 @@ agents:
 
 ## Встроенные слаги моделей {#inlining-model-slugs}
 
-Зарегистрируйте слаги моделей, которых ещё нет во встроенном реестре, в разделе `models:`. После регистрации ссылайтесь на слаг из `agents:`. `cli_model` и `supports.native_dispatch_from` читает только `oma agent spawn`.
+Зарегистрируйте слаги моделей, которых ещё нет во встроенном реестре, в разделе `models:`. Моделям Claude и Codex запись не нужна. После регистрации ссылайтесь на слаг из `agents:`. `cli_model` и `supports.native_dispatch_from` читает только `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -228,7 +228,7 @@ models:
 Для зарегистрированного слага, на который есть ссылка из `agents:`, действуют два правила:
 
 1. **Ключ должен иметь форму `owner/model`.** `agents.<id>.model` проверяется по шаблону `owner/model`, поэтому голый ключ вроде `my-fast-model` отклоняется — используйте ключ со слэшем, например `antigravity/gemini-4-argon-low` (или слаг `provider/model` самого поставщика).
-2. **Спецификация должна быть полной и корректной.** На этапе разрешения обязательны `cli`, `cli_model`, `auth_hint` и каждое поле `supports`. `cli` должен быть одним из `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` или `opencode`; записи `native_dispatch_from` должны быть `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` или `qwen`. `gemini` не является допустимым значением ни для одного из них. Для некорректной спецификации в журнал пишется `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; если в реестре ядра такого слага нет, диспетчеризация останавливается с ошибкой неизвестного слага.
+2. **Спецификация должна быть полной и корректной.** На этапе разрешения обязательны `cli`, `cli_model`, `auth_hint` и каждое поле `supports`. `cli` должен быть одним из `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` или `opencode`; записи `native_dispatch_from` должны быть `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` или `qwen`. `gemini` не является допустимым значением ни для одного из них. Для некорректной спецификации в журнал пишется `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; если в реестре ядра такого слага нет, он считается неизвестным (см. **Поиск модели**).
 
 > Если пользовательский слаг совпадает со встроенным, побеждает пользовательское определение и выводится предупреждение.
 
@@ -275,8 +275,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -348,7 +348,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

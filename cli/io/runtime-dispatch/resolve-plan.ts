@@ -13,7 +13,10 @@ import {
   buildUnknownSlugError,
   type EffortLevel,
   getModelSpec,
+  type ModelSpec,
+  ownerToVendor,
   type RuntimeId,
+  unlistedModelSpec,
 } from "../../platform/model-registry.js";
 import {
   isLlmProviderName,
@@ -21,7 +24,7 @@ import {
   resolveProviderVendor,
 } from "../../utils/free-provider.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { ConfigError } from "./config-error.js";
+import { ConfigError, UnknownModelError } from "./config-error.js";
 import { loadUserConfig } from "./config-loader.js";
 import { resolveAutoVendor } from "./detect.js";
 import { toPiModel } from "./pi-model-map.js";
@@ -58,6 +61,29 @@ function builtInPreset(name: string) {
       `[resolve-agent-plan] Preset alias "${name}" redirected to "${key}". Update your config to use the canonical key.`,
     );
   return preset;
+}
+
+/** The spec of a role's model. A Claude or Codex model that OMA does not list is used as written. */
+function modelSpecOf(
+  slug: string,
+  agentId: string,
+  config: Partial<OmaConfig>,
+): ModelSpec {
+  const listed = getModelSpec(
+    slug,
+    config.models as Record<string, unknown> | undefined,
+  );
+  if (listed) return listed;
+  const spec = unlistedModelSpec(slug);
+  if (!spec)
+    throw new UnknownModelError(
+      buildUnknownSlugError(slug, agentId),
+      ownerToVendor(slug.split("/")[0] ?? ""),
+    );
+  console.warn(
+    `[resolve-agent-plan] ${agentId}: "${slug}" is not in OMA's model list and is passed on as written.`,
+  );
+  return spec;
 }
 
 /**
@@ -122,12 +148,7 @@ export function resolveAgentPlanFromConfig(
   if (isLlmProviderName(owner, config))
     return throughProvider(owner, modelId, spec);
 
-  const modelSpec = getModelSpec(
-    spec.model,
-    config.models as Record<string, unknown> | undefined,
-  );
-  if (!modelSpec)
-    throw new ConfigError(buildUnknownSlugError(spec.model, agentId));
+  const modelSpec = modelSpecOf(spec.model, agentId, config);
   if (modelSpec.supports.api_only)
     throw new ConfigError(
       `Model "${spec.model}" has api_only: true. CLI dispatch is not supported. Use a supported model.`,
@@ -143,28 +164,18 @@ export function resolveAgentPlanFromConfig(
       spec: modelSpec,
       ...tuning(config, spec),
     };
-  const { native_dispatch_from: natives, effort } = modelSpec.supports;
+  const { native_dispatch_from: natives } = modelSpec.supports;
   const native = !!requested && natives.includes(requested);
   if (requested && !native)
     console.warn(
       `[resolve-agent-plan] ${agentId} agent: "${requested}" is not in native_dispatch_from [${natives.join(", ")}]. Falling back to external subprocess.`,
     );
-  const plan: AgentPlan = {
+  return {
     cli: native ? requested : modelSpec.cli,
     cliModel: modelSpec.cli_model,
     spec: modelSpec,
     ...tuning(config, spec),
   };
-  // A cli-session model (Claude Code) has no effort flag. A default is dropped
-  // silently, since the role never asked for one.
-  if (effort?.type === "cli-session") {
-    if (spec.effort !== undefined)
-      console.warn(
-        `[resolve-agent-plan] effort field is ignored for Claude CLI (cli-session model). Remove 'effort' from agents.${agentId} in .agents/oma-config.yaml.`,
-      );
-    delete plan.effort;
-  }
-  return plan;
 }
 
 /** Resolve the per-agent dispatch plan from the oma-config.yaml layers. */

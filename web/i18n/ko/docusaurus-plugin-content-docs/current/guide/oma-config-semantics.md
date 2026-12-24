@@ -56,7 +56,7 @@ OMA는 공유 설정을 `.agents/oma-config.yaml`에서 읽습니다. 각 범위
 model_preset: claude
 agents:
   backend:
-    model: anthropic/claude-sonnet-5-5
+    model: anthropic/claude-sonnet-5-6
 ```
 
 가장 가까운 `.agents/` 디렉토리를 선택하려면 프로젝트에서 명령을 실행하세요. 잘못된 local 파일은 오류를 표시하고 중단하므로, 다시 시도하기 전에 수정하거나 제거해야 합니다.

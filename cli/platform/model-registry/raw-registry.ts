@@ -15,11 +15,19 @@ interface OwnerModels {
   auth_hint: string;
   /** Runtimes that can start the model themselves. Default: the owning CLI. */
   native_dispatch_from?: RuntimeId[];
+  /**
+   * The CLI takes a model id as the vendor writes it and refuses a wrong one
+   * itself, so an id that is not listed here can go to it unchanged.
+   */
+  passes_unlisted?: true;
   /** `cli_model` defaults to the model part of the slug. */
-  models: Record<
-    string,
-    { cli_model?: string; effort?: EffortSpec; auth_hint?: string }
-  >;
+  models: Record<string, ModelEntry>;
+}
+
+interface ModelEntry {
+  cli_model?: string;
+  effort?: EffortSpec;
+  auth_hint?: string;
 }
 
 const levels = (...efforts: EffortLevel[]): EffortSpec => ({
@@ -36,9 +44,13 @@ const QWEN_KEY =
 const OWNERS: Record<string, OwnerModels> = {
   anthropic: {
     cli: "claude",
-    effort: { type: "cli-session", auto_default: "high" },
+    // `--effort`; a level the model lacks runs as the next lower one.
+    effort: levels("low", "medium", "high", "xhigh"),
     auth_hint: "Requires Claude Pro or Max subscription",
+    passes_unlisted: true,
     models: {
+      "claude-opus-5-6": { auth_hint: CLAUDE_MAX },
+      "claude-sonnet-5-6": {},
       "claude-opus-5-5": { auth_hint: CLAUDE_MAX },
       "claude-sonnet-5-5": {},
       "claude-haiku-5-5": {},
@@ -51,13 +63,13 @@ const OWNERS: Record<string, OwnerModels> = {
     cli: "codex",
     effort: levels("none", "low", "medium", "high", "xhigh"),
     auth_hint: "Requires ChatGPT Plus or Pro subscription",
+    passes_unlisted: true,
     models: {
+      "gpt-6.3-astra": { effort: GPT_6 },
+      "gpt-6.2-sol": { effort: GPT_6 },
+      "gpt-6.2-astra": { effort: GPT_6 },
       "gpt-6.1-terra": { effort: GPT_6 },
-      "gpt-6.1-sol": {
-        effort: GPT_6,
-        auth_hint:
-          "Requires ChatGPT Plus or Pro subscription (default Codex CLI model)",
-      },
+      "gpt-6.1-sol": { effort: GPT_6 },
       "gpt-6-astra": { effort: GPT_6 },
       "gpt-6-luna": { effort: GPT_6, auth_hint: CHATGPT_PLUS },
       "gpt-5.5": {},
@@ -137,19 +149,33 @@ const OWNERS: Record<string, OwnerModels> = {
   },
 };
 
+const toSpec = (shared: OwnerModels, name: string, own: ModelEntry = {}) =>
+  ({
+    cli: shared.cli,
+    cli_model: own.cli_model ?? name,
+    supports: {
+      effort: own.effort ?? shared.effort,
+      native_dispatch_from: shared.native_dispatch_from ?? [shared.cli],
+    },
+    auth_hint: own.auth_hint ?? shared.auth_hint,
+  }) satisfies ModelSpec;
+
 export const BUILT_IN_MODELS: ReadonlyMap<string, ModelSpec> = new Map(
   Object.entries(OWNERS).flatMap(([owner, shared]) =>
     Object.entries(shared.models).map(([name, own]): [string, ModelSpec] => [
       `${owner}/${name}`,
-      {
-        cli: shared.cli,
-        cli_model: own.cli_model ?? name,
-        supports: {
-          effort: own.effort ?? shared.effort,
-          native_dispatch_from: shared.native_dispatch_from ?? [shared.cli],
-        },
-        auth_hint: own.auth_hint ?? shared.auth_hint,
-      },
+      toSpec(shared, name, own),
     ]),
   ),
 );
+
+/**
+ * The spec of a slug that neither this list nor the config has, for owners
+ * whose CLI checks the model id itself: a model released today works at once,
+ * and a wrong name is that CLI's error. Undefined for every other owner.
+ */
+export function unlistedModelSpec(slug: string): ModelSpec | undefined {
+  const [, owner = "", name = ""] = /^([^/]+)\/(.+)$/.exec(slug) ?? [];
+  const shared = Object.hasOwn(OWNERS, owner) ? OWNERS[owner] : undefined;
+  return shared?.passes_unlisted ? toSpec(shared, name) : undefined;
+}

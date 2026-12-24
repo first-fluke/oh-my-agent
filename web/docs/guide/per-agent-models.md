@@ -58,10 +58,10 @@ The fixed presets assign these registry slugs. Owner prefixes are omitted: `anti
 
 | Role | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 Values in parentheses are the preset's `effort` (Codex) or `thinking: true` (Qwen). A role a preset does not list, such as `eval`, follows the runtime, as with `auto`.
@@ -86,9 +86,9 @@ Values in parentheses are the preset's `effort` (Codex) or `thinking: true` (Qwe
 How the remaining pieces fit in:
 
 - **Preset lookup.** OMA checks built-in names first, then aliases (`gemini` redirects to `antigravity` with a warning). An unknown name stops with `Unknown model_preset "..."`, which lists the valid names. `custom_presets` is no longer read; see [Custom presets (removed)](#custom-presets).
-- **Model lookup.** A slug is looked up in `models:` first, then in the built-in registry. An unknown slug, or a spec with `api_only: true`, stops dispatch.
+- **Model lookup.** A slug is looked up in `models:` first, then in the built-in registry. A Claude or Codex slug (`anthropic/…`, `openai/…`) that neither has goes to the CLI as written, with a warning; a wrong name is then that CLI's error. Any other unknown slug, or a spec with `api_only: true`, stops dispatch.
 - **Vendor override rule.** When `--vendor` or `OMA_RUNTIME_VENDOR` names a vendor for a model-backed row, `pi` always takes over (real-provider models only; see [Dispatching through pi](#dispatching-through-pi-transport-runtime)). Any other vendor takes over only if it is listed in the model's `supports.native_dispatch_from`. Otherwise OMA warns and keeps the model's own `cli`.
-- **Effort.** `effort` is dropped, with a warning, for models whose CLI has no effort flag (Claude Code). It is kept for pi, which maps it to `--thinking`.
+- **Effort.** `effort` goes to Claude Code as `--effort`. There `none` becomes `low`, the lowest level, and a level that the model lacks runs as the next lower one. The files in `.claude/agents/` carry no effort: Claude Code chooses the level of the agents that it starts itself. pi gets `effort` as `--thinking`.
 - **Defaults.** `agents.default` supplies `effort`, `thinking`, and `memory` to every role that sets none of its own, in every row above, and its `cli` is the vendor fallback the rows call `agents.default.cli` (the older top-level `default_cli` is still read). That `cli` is read by `oma agent spawn` only. It never supplies a model.
 
 ## Auto dispatch
@@ -191,7 +191,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 Each entry is an `AgentSpec` object:
@@ -211,7 +211,7 @@ The merge is shallow: each field in your override replaces the preset value for 
 
 ## Inlining model slugs
 
-Register model slugs that are not yet in the built-in registry under `models:`. Once registered, reference the slug from `agents:`. `cli_model` and `supports.native_dispatch_from` are read by `oma agent spawn` only.
+Register model slugs that are not yet in the built-in registry under `models:`. Claude and Codex models need no entry. Once registered, reference the slug from `agents:`. `cli_model` and `supports.native_dispatch_from` are read by `oma agent spawn` only.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -240,7 +240,7 @@ Two rules apply to a registered slug you reference from `agents:`:
    `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode`, or `qwen`.
    `gemini` is not a valid value for either. An invalid spec logs
    `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`;
-   if the core registry has no such slug, dispatch stops with an unknown-slug error.
+   if the core registry has no such slug, it counts as unknown (see **Model lookup**).
 
 > If a user-defined slug collides with a built-in slug, the user definition wins and a warning is emitted.
 
@@ -286,8 +286,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -359,7 +359,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

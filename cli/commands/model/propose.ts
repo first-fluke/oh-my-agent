@@ -49,7 +49,7 @@ export type ProposalWriteResult = {
  */
 const OWNER_DEFAULTS: Record<string, { effort: unknown; auth_hint: string }> = {
   anthropic: {
-    effort: { type: "cli-session", auto_default: "xhigh" },
+    effort: { type: "granular", levels: ["low", "medium", "high", "xhigh"] },
     auth_hint: "Requires Claude Pro or Max subscription",
   },
   openai: {

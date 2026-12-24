@@ -263,7 +263,7 @@ Aufgabenarme, Judges und Routing-Sonden lösen die Agentenrolle `eval` auf. Pinn
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Ohne `agents.eval` folgt die Rolle `eval` dem aktiven `model_preset` oder unter `model_preset: auto` dem `agents.default.cli`. Nur das geschützte Claude-Profil bietet `isolation: enforced` (siehe [Skill-Isolierung](#skill-isolation-keeping-the-baseline-honest)).

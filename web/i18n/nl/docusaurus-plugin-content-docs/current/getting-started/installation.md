@@ -310,7 +310,7 @@ telemetry: false
 # Optional — partial override per agent (object-only, shallow merge)
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 
 # Optional — user-defined model slugs
 # models:

@@ -261,7 +261,7 @@ Taakarmen, judges en routingprobes lossen de agentrol `eval` op. Pin die in `.ag
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Zonder `agents.eval` volgt de rol `eval` de actieve `model_preset`, of `agents.default.cli` bij `model_preset: auto`. Alleen het beschermde Claude-profiel biedt `isolation: enforced` (zie [Skillisolatie](#skill-isolation-keeping-the-baseline-honest)).

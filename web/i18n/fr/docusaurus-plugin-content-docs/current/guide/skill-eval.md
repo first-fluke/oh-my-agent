@@ -263,7 +263,7 @@ Les bras de tâches, les juges et les sondes d’acheminement résolvent le rôl
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Sans `agents.eval`, le rôle `eval` suit le `model_preset` actif, ou `agents.default.cli` sous `model_preset: auto`. Seul le profil protégé Claude fournit `isolation: enforced` (voir [Isolation de la compétence](#skill-isolation-keeping-the-baseline-honest)).

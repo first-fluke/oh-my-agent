@@ -140,7 +140,7 @@ describe("agent/review.ts", () => {
 
   it.each([
     ["auto", undefined],
-    ["claude", "claude-sonnet-5-5"],
+    ["claude", "claude-sonnet-5-6"],
   ])("routes a claude review with the %s preset", async (preset, model) => {
     mockFsFunctions.openSync.mockReturnValue(123);
     vi.mocked(loadUserConfig).mockReturnValue({ model_preset: preset });
@@ -155,6 +155,32 @@ describe("agent/review.ts", () => {
     const args = vi.mocked(child_process.spawn).mock.calls[0]?.[1] as string[];
     const flag = args.indexOf("--model");
     expect(flag < 0 ? undefined : args[flag + 1]).toBe(model);
+    expect(args).not.toContain("--effort");
+  });
+
+  it("gives a claude review the model and effort of agents.qa", async () => {
+    mockFsFunctions.openSync.mockReturnValue(123);
+    vi.mocked(loadUserConfig).mockReturnValue({
+      model_preset: "auto",
+      agents: { qa: { model: "anthropic/claude-opus-5-6", effort: "xhigh" } },
+    });
+    vi.mocked(child_process.spawn).mockReturnValue({
+      pid: 44449,
+      on: vi.fn(),
+    } as unknown as child_process.ChildProcess);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await reviewAgent({ model: "claude", workspace: "/tmp" });
+
+    const args = vi.mocked(child_process.spawn).mock.calls[0]?.[1] as string[];
+    expect(args.slice(args.indexOf("--model"))).toEqual(
+      expect.arrayContaining([
+        "--model",
+        "claude-opus-5-6",
+        "--effort",
+        "xhigh",
+      ]),
+    );
   });
 
   it("spawns qwen review with prompt flag", async () => {
