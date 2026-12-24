@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-エージェントは自分のコピーの中でファイルを編集し、コマンドを実行できます。Claude は自身の[サンドボックス](https://code.claude.com/docs/en/sandboxing)（macOS、Linux、WSL2）で、Codex は `workspace-write` でコマンドを実行します。他の CLI ではこれらのタスクを実行できません。確認はその後、サンドボックスなしであなたのコンピューター上で行われるため、エージェントが書いたコードが実行されます。
+エージェントは自分のコピーの中でファイルを編集し、コマンドを実行できます。Claude は自身の[サンドボックス](https://code.claude.com/docs/en/sandboxing)（macOS、Linux、WSL2）で、Codex は `workspace-write` でコマンドを実行します。他の CLI ではこれらのタスクを実行できません。確認はその後、サンドボックスなしであなたのコンピューター上で行われるため、エージェントが書いたコードが実行されます。エージェントの回答は `hidden/answer.md` にあります。
 
 `judge` チェッカーもプロジェクトと組み合わせられます。その場合、judge は変更内容も見ます。
 

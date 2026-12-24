@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-O agente pode editar arquivos e executar comandos na sua cópia. O Claude executa os comandos no seu [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux e WSL2), e o Codex em `workspace-write`. Outras CLIs não conseguem executar essas tarefas. A verificação roda depois no seu computador, sem sandbox, e portanto executa código escrito pelo agente.
+O agente pode editar arquivos e executar comandos na sua cópia. O Claude executa os comandos no seu [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux e WSL2), e o Codex em `workspace-write`. Outras CLIs não conseguem executar essas tarefas. A verificação roda depois no seu computador, sem sandbox, e portanto executa código escrito pelo agente. Ela encontra a resposta do agente em `hidden/answer.md`.
 
 Um verificador `judge` também funciona com um projeto. Nesse caso, o juiz vê também as alterações.
 

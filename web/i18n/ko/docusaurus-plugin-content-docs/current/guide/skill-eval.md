@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-에이전트는 자기 사본 안에서 파일을 고치고 명령을 실행할 수 있습니다. Claude는 자체 [샌드박스](https://code.claude.com/docs/en/sandboxing)(macOS, Linux, WSL2)에서, Codex는 `workspace-write`로 명령을 실행합니다. 다른 CLI로는 이 태스크를 실행할 수 없습니다. 검사는 그 뒤에 샌드박스 없이 사용자 컴퓨터에서 돌기 때문에, 에이전트가 쓴 코드를 실행하게 됩니다.
+에이전트는 자기 사본 안에서 파일을 고치고 명령을 실행할 수 있습니다. Claude는 자체 [샌드박스](https://code.claude.com/docs/en/sandboxing)(macOS, Linux, WSL2)에서, Codex는 `workspace-write`로 명령을 실행합니다. 다른 CLI로는 이 태스크를 실행할 수 없습니다. 검사는 그 뒤에 샌드박스 없이 사용자 컴퓨터에서 돌기 때문에, 에이전트가 쓴 코드를 실행하게 됩니다. 에이전트의 답변은 `hidden/answer.md`에 들어 있습니다.
 
 `judge` 체커도 프로젝트와 함께 쓸 수 있습니다. 이때 judge는 바뀐 내용도 함께 봅니다.
 

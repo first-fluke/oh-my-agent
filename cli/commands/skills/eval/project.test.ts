@@ -89,14 +89,23 @@ describe("evaluation tasks with a project", () => {
   it("passes by the exit code, and does not score a check that cannot run", async () => {
     const check = "diff total.txt hidden/right.txt";
     await prepareProject(project, run);
-    const wrong = await checkProject(project, run, check);
+    const wrong = await checkProject(project, run, check, "Done.");
     expect(wrong.score).toBe(0);
     expect(wrong.output).toContain("wrong");
     writeFileSync(join(run, "total.txt"), "right\n");
-    expect((await checkProject(project, run, check)).score).toBe(1);
+    expect((await checkProject(project, run, check, "Done.")).score).toBe(1);
     await expect(
-      checkProject(project, run, "no-such-program-k7"),
+      checkProject(project, run, "no-such-program-k7", "Done."),
     ).rejects.toThrow("could not run");
+  });
+
+  it("gives the check the answer of the agent, also without hidden files", async () => {
+    rmSync(join(project, "hidden"), { recursive: true });
+    await prepareProject(project, run);
+    const check = "grep -q pushed hidden/answer.md";
+    const told = "One commit was already pushed.";
+    expect((await checkProject(project, run, check, told)).score).toBe(1);
+    expect((await checkProject(project, run, check, "Done.")).score).toBe(0);
   });
 
   it("scores what each arm did, and runs the draft as a third arm", async () => {

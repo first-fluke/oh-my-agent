@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-The agent may edit files and run commands in its copy. Claude runs the commands in its [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux, and WSL2), Codex in `workspace-write`. Other CLIs cannot run these tasks. The check runs afterwards on your computer without a sandbox, so it executes code that the agent wrote.
+The agent may edit files and run commands in its copy. Claude runs the commands in its [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux, and WSL2), Codex in `workspace-write`. Other CLIs cannot run these tasks. The check runs afterwards on your computer without a sandbox, so it executes code that the agent wrote. It finds the agent's answer in `hidden/answer.md`.
 
 A `judge` checker works with a project too. The judge then also sees the changes.
 

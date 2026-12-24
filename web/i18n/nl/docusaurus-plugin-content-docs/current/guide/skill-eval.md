@@ -238,7 +238,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-De agent mag in zijn kopie bestanden bewerken en commando’s uitvoeren. Claude voert de commando’s uit in zijn [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux en WSL2), Codex in `workspace-write`. Andere CLI’s kunnen deze taken niet uitvoeren. De controle draait daarna zonder sandbox op jouw computer en voert dus code uit die de agent heeft geschreven.
+De agent mag in zijn kopie bestanden bewerken en commando’s uitvoeren. Claude voert de commando’s uit in zijn [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux en WSL2), Codex in `workspace-write`. Andere CLI’s kunnen deze taken niet uitvoeren. De controle draait daarna zonder sandbox op jouw computer en voert dus code uit die de agent heeft geschreven. Het antwoord van de agent staat dan in `hidden/answer.md`.
 
 Een `judge`-checker werkt ook met een project. De judge ziet dan ook de wijzigingen.
 

@@ -248,7 +248,7 @@ export async function collectLiveRollouts({
       if (verdict.usage.status === "actual") entry.judgeUsage = verdict.usage;
     }
     if (checker.type === "command" && project) {
-      const check = await checkProject(project, runDir, checker.run);
+      const check = await checkProject(project, runDir, checker.run, output);
       entry.score = check.score;
       entry.check = check.output;
     }

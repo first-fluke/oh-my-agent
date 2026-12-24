@@ -240,7 +240,7 @@ weight: 1
 └── setup.sh    ← optional, runs in the copy before the agent starts
 ```
 
-L’agent peut modifier des fichiers et exécuter des commandes dans sa copie. Claude exécute les commandes dans son [bac à sable](https://code.claude.com/docs/en/sandboxing) (macOS, Linux et WSL2), Codex en `workspace-write`. Les autres CLI ne peuvent pas exécuter ces tâches. La vérification s’exécute ensuite sur votre ordinateur sans bac à sable ; elle exécute donc du code écrit par l’agent.
+L’agent peut modifier des fichiers et exécuter des commandes dans sa copie. Claude exécute les commandes dans son [bac à sable](https://code.claude.com/docs/en/sandboxing) (macOS, Linux et WSL2), Codex en `workspace-write`. Les autres CLI ne peuvent pas exécuter ces tâches. La vérification s’exécute ensuite sur votre ordinateur sans bac à sable ; elle exécute donc du code écrit par l’agent. Elle trouve la réponse de l’agent dans `hidden/answer.md`.
 
 Un vérificateur `judge` fonctionne aussi avec un projet. Le juge voit alors également les modifications.
 

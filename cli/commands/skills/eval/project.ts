@@ -3,10 +3,12 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { devNull } from "node:os";
 import { join } from "node:path";
@@ -19,6 +21,8 @@ import { sha256Hex } from "../../../utils/hash.js";
 export const PROJECT_REPO = "repo";
 /** Joins the agent's copy for the check, after the agent has finished. */
 const PROJECT_HIDDEN = "hidden";
+/** What the agent told the user, beside the hidden files. */
+const PROJECT_ANSWER = "answer.md";
 /** Runs in the copy before the agent starts, for a state that a folder cannot hold. */
 const PROJECT_SETUP = "setup.sh";
 
@@ -26,7 +30,7 @@ const PROJECT_SETUP = "setup.sh";
 const SKILL_FOLDERS = [AGENTS_DIR, CLI_SKILLS_DIR.codex.projectPath];
 
 const CHECK_TIMEOUT_MS = 120_000;
-const CHECK_OUTPUT_LIMIT = 2_000;
+const CHECK_OUTPUT_LIMIT = 8_000;
 const DIFF_LIMIT = 40_000;
 
 /**
@@ -124,13 +128,14 @@ export function checkProject(
   project: string,
   runDir: string,
   command: string,
+  answer: string,
 ): Promise<{ score: 0 | 1; output: string }> {
   const hidden = join(project, PROJECT_HIDDEN);
-  if (existsSync(hidden)) {
-    const target = join(runDir, PROJECT_HIDDEN);
-    rmSync(target, { recursive: true, force: true });
-    cpSync(hidden, target, { recursive: true });
-  }
+  const target = join(runDir, PROJECT_HIDDEN);
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(target);
+  if (existsSync(hidden)) cpSync(hidden, target, { recursive: true });
+  writeFileSync(join(target, PROJECT_ANSWER), answer);
   return new Promise((resolve, reject) => {
     execFile(
       "sh",

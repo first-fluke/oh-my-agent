@@ -194,7 +194,8 @@ export const taskFixtureSchema = z
     prompt: z.string(),
     /**
      * Folder with the project that the arm changes. `repo/` is copied for the
-     * arm, `setup.sh` runs in the copy first, and `hidden/` joins it for the check.
+     * arm, `setup.sh` runs in the copy first, and `hidden/` joins it for the check,
+     * with the answer of the agent as `hidden/answer.md`.
      */
     project: z.string().optional(),
     /** Words of the skill → made-up ones, for names that a model knows by heart. */
