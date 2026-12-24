@@ -104,18 +104,17 @@ def check(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> dict:
     return {"study": str(study), "c_contracts": contracts, "published_by": published}
 
 
-def sealed_manifest(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> dict:
-    """The committed manifest, which must have the hash that was already recorded at C_contracts."""
-    data = git_blob(study, f"HEAD:./{MANIFEST}")
-    if sha256_bytes(data) != git_blob(study, f"{contracts}:./{MANIFEST_HASH}").decode("ascii").strip():
+def sealed_tasks(manifest: bytes, study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> dict:
+    """{task: its entry} of the sealed manifest, which must have the hash that was already recorded at C_contracts."""
+    if sha256_bytes(manifest) != git_blob(study, f"{contracts}:./{MANIFEST_HASH}").decode("ascii").strip():
         raise SealError(f"{MANIFEST} does not have the SHA-256 that C_contracts records")
-    return json.loads(data)
+    return {entry["kind"]: entry for entry in json.loads(manifest)["tasks"]}
 
 
 def heldout_for(spec: dict, *, pool: dict | None = None, study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> dict:
     """The held-out files of a real task (studylib/tasks.py `load_task`), with the record of `check`."""
     record = check(study, contracts)
-    sealed = {entry["kind"]: entry for entry in sealed_manifest(study, contracts)["tasks"]}[spec["sealed_task"]]
+    sealed = sealed_tasks(git_blob(study, f"HEAD:./{MANIFEST}"), study, contracts)[spec["sealed_task"]]
     work = Path(tempfile.mkdtemp(prefix="study-fix-"))
     try:
         fetch_fix(spec["repo"], spec["upstream_base"], sealed["fix"], work)
