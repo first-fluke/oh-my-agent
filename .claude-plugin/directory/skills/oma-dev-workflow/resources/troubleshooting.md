@@ -1,38 +1,14 @@
 # Troubleshooting
 
-Common issues and solutions.
+## Task or Runtime Not Found
 
-## Task Not Found
-
-```bash
-# List all available tasks
-mise tasks --all
-
-# Show task details
-mise tasks <task-name>
-```
-
-## Runtime Not Found
-
-```bash
-# Install all runtimes
-mise install
-
-# Install specific runtime
-mise install node@<version>
-
-# List installed runtimes
-mise list
-```
+`mise tasks --all` lists the tasks of every app; without `--all` only those of the
+root and of the current directory. `mise tasks <task-name>` shows where a task is
+defined and what it depends on. `mise install` installs a missing runtime.
 
 ## Port Already in Use
 
 ```bash
-# Check ports
-lsof -ti:8000  # API port
-lsof -ti:3000  # Web port
-lsof -ti:8080  # Mobile port
-
 # Inspect the owner and command before stopping a confirmed project process.
 lsof -nP -iTCP:8000 -sTCP:LISTEN
 # Set PROJECT_PID to the confirmed PID from that output.
@@ -42,16 +18,15 @@ kill -TERM "$PROJECT_PID" # escalate only if this same process does not stop
 
 ## Task Hangs
 
+Look for a question that nobody answers. Options for mise stand before the task name:
+
 ```bash
-# Run with verbose output (options for mise stand before the task name)
 mise run --verbose dev
-
-# Debug mode
 MISE_DEBUG=1 mise run dev
-
-# Check for interactive prompts (use --yes if available)
-mise run --yes install
 ```
+
+`mise run --yes <task>` accepts the questions of mise, also the `confirm` that
+protects a destructive task. Read the definition first.
 
 ## Clean State
 
@@ -66,13 +41,6 @@ mise ls --current
 
 ## Debug Configuration
 
-```bash
-# Show mise config
-mise config
-
-# Show environment
-mise env
-
-# Doctor - check for issues
-mise doctor
-```
+`mise config` lists the files in use, `mise doctor` finds common problems. `mise env`
+prints the values of all variables, also secret ones; `mise env --json | jq 'keys'`
+prints only the names.

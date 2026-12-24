@@ -200,18 +200,7 @@ an incomplete check, not a successful skip.
 
 ## Commit messages: commitlint
 
-Install both `@commitlint/cli` and `@commitlint/config-conventional` as locked local
-development dependencies using the existing JavaScript tooling area. Without one
-(for example, a Python-only repository), provision a pinned Node runtime and a
-private tooling `package.json` with a lockfile as part of requested commitlint
-setup. Keep tool dependencies separate from Python/Dart application dependencies.
-
-Preserve existing commitlint configuration and the hook manager. For new
-configuration, extend `@commitlint/config-conventional`; keep repository-specific
-types/scopes when present. Run the installed CLI from the local `commit-msg` hook
-for the quoted message-file path. Do not use transient `npx -y`, `bunx`, or
-`pnpm dlx` downloads in hooks, or assume a Python-only repository has Bun.
-
-Use [validation-pipeline.md](validation-pipeline.md) for the local dependency
-example and `commit-msg` integration.
-Initialize and install during setup; checks must only validate messages.
+[validation-pipeline.md](validation-pipeline.md) has the setup, the local command for
+each package manager, and the `commit-msg` hook. In a repository without JavaScript
+tooling, a private `package.json` with its own lockfile holds these tools, apart from
+the dependencies of the application.
