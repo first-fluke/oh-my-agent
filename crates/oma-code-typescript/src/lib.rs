@@ -7,7 +7,9 @@ mod class;
 #[cfg(test)]
 mod complete;
 mod config;
+mod defaults;
 mod definition;
+mod diagnostics;
 mod disk;
 mod doubt;
 #[cfg(test)]
@@ -24,6 +26,7 @@ mod program;
 mod property;
 #[cfg(test)]
 mod random;
+mod reach;
 mod references;
 mod role;
 mod statements;
@@ -39,7 +42,7 @@ mod ways;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Open, Place,
-    Reason, Refusal, Symbol, TextToCheck, Tool, Use,
+    Symbol, TextToCheck, Tool, Use,
 };
 
 /// The engine for TypeScript and JavaScript.
@@ -70,13 +73,9 @@ impl Engine for TypeScript {
         definition::definition(context, places)
     }
 
-    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {
-        Err(not_built())
+    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+        diagnostics::diagnostics(context, texts)
     }
-}
-
-fn not_built() -> Refusal {
-    Refusal::new(Reason::Unsupported, "TypeScript is not built yet")
 }
 
 /// The items of an answer, and what is open in it.

@@ -411,7 +411,7 @@ impl<'q> Search<'q> {
             match level {
                 Level::Files => others.extend(names.through.files().iter().cloned()),
                 Level::Library | Level::Browser | Level::Imports => {}
-                Level::Everything => {
+                Level::Everything | Level::Errors => {
                     let ambient = graph.ambient().iter();
                     let ambient = ambient.filter(|file| configs.has(config.as_deref(), file));
                     others.extend(ambient.cloned());
@@ -426,8 +426,8 @@ impl<'q> Search<'q> {
                 config,
                 files,
                 others,
-                outside: BTreeSet::new(),
                 packages,
+                ..Project::default()
             });
         }
         Ok(projects)

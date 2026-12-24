@@ -59,12 +59,13 @@ pub type Paths = BTreeMap<String, Vec<String>>;
 /// What a config says together with those that it extends.
 #[derive(Debug, Default)]
 pub struct Config {
+    /// The folder it lies in.
+    home: String,
     /// Files that belong to it whatever the patterns say.
     files: HashSet<String>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
     references: Vec<String>,
-    /// Do JavaScript files belong to it?
     scripts: bool,
     options: Map<String, Value>,
     paths: Paths,
@@ -77,6 +78,11 @@ pub struct Config {
 }
 
 impl Config {
+    /// The folder it lies in.
+    pub fn home(&self) -> &str {
+        &self.home
+    }
+
     /// Where `paths` and `baseUrl` lead.
     pub fn paths(&self) -> &Paths {
         &self.paths
@@ -90,6 +96,11 @@ impl Config {
     /// All options, with the paths absolute.
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
+    }
+
+    /// The configs of the projects that this one builds upon.
+    pub fn references(&self) -> &[String] {
+        &self.references
     }
 
     /// Does it extend a config that the compiler does not find? It lies in a package of the repository that
@@ -323,8 +334,11 @@ impl<'d> Configs<'d> {
         }
         let ending = &file[disk::bare(file).len()..];
         let readable = ending.contains("ts") || (config.scripts && !ending.is_empty());
-        let fits = |patterns: &[Pattern]| patterns.iter().any(|one| one.fits(file, self.exact));
-        readable && fits(&config.include) && !fits(&config.exclude)
+        let data = file.ends_with(".json");
+        let fits = |one: &Pattern| one.fits(file, self.exact);
+        // Only a pattern that says so means a file with data.
+        let includes = |one: &Pattern| (readable || data && one.names_data()) && fits(one);
+        config.include.iter().any(includes) && !config.exclude.iter().any(fits)
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -405,6 +419,7 @@ impl<'d> Configs<'d> {
             false => folder_of("baseUrl").unwrap_or(home.to_owned()),
         };
         Config {
+            home: home.to_owned(),
             files: files
                 .iter()
                 .map(|file| self.spelling(&absolute(file, home)))
@@ -676,6 +691,12 @@ impl Pattern {
         Some(Self { parts, includes })
     }
 
+    fn names_data(&self) -> bool {
+        self.parts
+            .last()
+            .is_some_and(|last| last.ends_with(".json"))
+    }
+
     fn fits(&self, full: &str, exact: bool) -> bool {
         self.fits_from(&self.parts, full.trim_start_matches('/'), exact)
     }
@@ -748,7 +769,7 @@ fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
 ///
 /// # Errors
 /// The offset at which it is something else.
-fn object(text: &str) -> Result<Map<String, Value>, usize> {
+pub fn object(text: &str) -> Result<Map<String, Value>, usize> {
     let plain = plain(text);
     if plain.trim().is_empty() {
         return Ok(Map::new());

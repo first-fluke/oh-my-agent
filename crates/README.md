@@ -172,6 +172,45 @@ leave out, so nobody looked at them.
 An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
 question is an error.
 
+## Errors in TypeScript and JavaScript
+
+A project decides what is wrong in its files. A file belongs to the nearest `tsconfig.json` or `jsconfig.json` that
+contains it, or to one that this config names in `references`. When no config contains the file, it is checked by
+itself, with the options of the nearest one. When there is no config at all, the options are those that an editor
+uses.
+
+The compiler is always TypeScript 7, and the answer has to be that of the project's own compiler. Versions 6 and 7
+changed what a config means by the options that it leaves out. So for an older project the compiler is told what that
+version takes:
+
+| TypeScript before | What the compiler is told when the config does not say it |
+|---|---|
+| 7 | `baseUrl`, when it is there, leads to modules as before. When packages are found in the old way (`moduleResolution` is `node`, `node10` or `classic`, before version 6 also by default), `resolveJsonModule`, `resolvePackageJsonExports` and `resolvePackageJsonImports` are `false` |
+| 6 | `strict` and `noUncheckedSideEffectImports` are `false`, and `libReplacement` is `true`. `types` has all packages in `@types`. `target` is `es5`, or what belongs to a `module` of Node. `module` is `commonjs` for the targets `es3` and `es5`, and else `es2015`. Files outside of the config's folder are no error |
+| 5.6 | `strictBuiltinIteratorReturn` is `false` |
+| 4.4 | `useUnknownInCatchVariables` is `false` |
+
+The version is that of the installed package `typescript` nearest above the config, also when a `package.json` asks
+for another one. When none is installed, the nearest `package.json` that asks for `typescript` counts, with the newest
+major version that it allows. When nothing says a version, the config is read as TypeScript 7 reads it. A range
+without an end, like `>=5`, `latest` or `catalog:`, says none.
+
+A few checks are different in TypeScript 7 whatever it is told. Errors of an older compiler are missing for a default
+import that needs `esModuleInterop`, and with the target `es5` for loops over iterators and for newer regular
+expressions. On the other hand a script without `strict` is read as strict code, in which `package` cannot be a name.
+
+## What an answer does not promise
+
+An answer names nearly everything that it does not know. Two things it leaves out without a word, because to look for
+them would cost more than the rest of the answer:
+
+- `definition` in TypeScript: more declarations of the same name in other files. A file can add to a type of another
+  one with `declare module "./cart" { interface Cart { … } }`. When the place already leads to a declaration, nobody
+  looks for these.
+- `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
+  them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
+  packages behind it are searched only when a name is missing.
+
 ## Work on it
 
 Rust comes from [rustup](https://rustup.rs); `rust-toolchain.toml` names the version. In this folder:
@@ -201,8 +240,9 @@ that asks the program for them. The workflow `code-tool-known.yml` runs it on Li
 `check/expected.json` says what is not right yet.
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
-with the complete compiler. It also asks where random names are declared, and compares that with TypeScript's
-language server. It is started by hand after a change to that engine, with a new seed each time.
+with the complete compiler. It also asks where random names are declared and what is wrong in random files, and
+compares that with TypeScript's language server. It is started by hand after a change to that engine, with a new
+seed each time.
 
 The workflow `code-tool-dart.yml` compares the answers for Dart with those of its analyzer, in eight
 repositories: what every name means, where declarations are used, or what is wrong in every file. The last one

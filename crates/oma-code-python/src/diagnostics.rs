@@ -47,7 +47,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
             let mut ty = start(context, setup.environment.as_deref())?;
             ty.begin(&folder, setup)?;
             let group = group.into_iter().map(|at| numbers[at]).collect();
-            for round in rounds(texts, group) {
+            for round in TextToCheck::rounds(texts, group) {
                 for number in &round {
                     let TextToCheck { path, text } = &texts[*number];
                     let text = match text {
@@ -69,25 +69,6 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     }
     open.extend(context.changed(&Vec::from_iter(read)));
     Ok(Found::new(all, open))
-}
-
-/// First the files as they are on disk, then all other texts together: when a change goes over several files,
-/// the earlier text of one means something only beside those of the others. One more text for the same
-/// file has to wait for the next round.
-fn rounds(texts: &[TextToCheck], numbers: Vec<usize>) -> Vec<Vec<usize>> {
-    let (now, mut others): (Vec<_>, Vec<_>) = numbers
-        .into_iter()
-        .partition(|number| texts[*number].text.is_none());
-    let mut rounds = vec![now];
-    while !others.is_empty() {
-        let mut seen = HashSet::new();
-        let (round, later) = others
-            .into_iter()
-            .partition(|number| seen.insert(&texts[*number].path));
-        rounds.push(round);
-        others = later;
-    }
-    rounds
 }
 
 fn judge(path: &ProjectPath, said: Said<Vec<Finding>>) -> (Vec<Diagnostic>, Option<Open>) {

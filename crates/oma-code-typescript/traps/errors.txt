@@ -1,0 +1,300 @@
+##### names that files declare for everyone
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "include": ["src"]}
+=== src/script.ts
+var shop = "corner";
+=== src/module.ts
+export {};
+declare global { interface Window { total: number } var till: { open(): void } }
+=== src/a.ts
+export const size: string = shop.length; // error:2322
+till.open();
+till.close(); // error:2339
+window.total.toFixed();
+basket; // error:2304
+=== other/apart.ts
+var basket = 1;
+##### a file that has no part in the project of the others
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "types": []}, "include": ["src"]}
+=== node_modules/chai/index.d.ts
+export {};
+declare global { interface Object { should: { equal(other: unknown): void } } }
+=== setup.ts
+import "chai";
+(1).should.equal(1);
+=== src/a.ts
+export const a = 1;
+a.should.equal(1); // error:2339
+##### a package that one file imports, and all know what it declares
+=== tsconfig.json
+{"compilerOptions": {"strict": true}}
+=== node_modules/chai/index.d.ts
+export {};
+declare global { interface Object { should: { equal(other: unknown): void } } }
+=== test/one.ts
+import "chai";
+export {};
+=== test/two.ts
+export const total = 1;
+total.should.equal(1);
+total.should.be(1); // error:2339
+##### what a package deep below another declares
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "lib": ["es2022"]}}
+=== node_modules/kit/package.json
+{"types": "./dist/index.d.ts"}
+=== node_modules/kit/dist/index.d.ts
+export * from "./inner.js";
+=== node_modules/kit/dist/inner.d.ts
+/// <reference types="node" />
+import "far";
+export declare function run(): void;
+=== node_modules/@types/node/index.d.ts
+/// <reference path="process.d.ts" />
+=== node_modules/@types/node/process.d.ts
+declare var process: { env: Record<string, string | undefined> };
+=== node_modules/far/index.d.ts
+/// <reference lib="dom" />
+export {};
+=== node_modules/unused/index.d.ts
+declare var unused: string;
+=== b.ts
+import { run } from "kit";
+run();
+=== a.ts
+export const mode: string = process.env.MODE; // error:2322
+document.title = "shop";
+unused; // error:2304
+##### what a package deep below another adds to a module
+=== tsconfig.json
+{"compilerOptions": {"strict": true}}
+=== node_modules/kit/index.d.ts
+export * from "./inner";
+=== node_modules/kit/inner.d.ts
+import "far";
+export declare function run(): void;
+=== node_modules/far/index.d.ts
+/// <reference path="plain.d.ts" />
+import "view";
+declare module "view" { interface Theme { dark: 1 } }
+=== node_modules/far/plain.d.ts
+declare module "plain" { export const one: 1; }
+=== node_modules/plain/index.js
+exports.one = 1;
+=== node_modules/view/index.d.ts
+export const view: 1;
+=== b.ts
+import { run } from "kit";
+run();
+=== a.ts
+import type { Theme } from "view";
+import { gone } from "view"; // error:2305
+import { away } from "./c"; // error:2305
+export const theme: Theme = { dark: 1 };
+=== c.ts
+import { one } from "plain";
+import { two } from "plain"; // error:2305
+export const three: string = one; // error:2322
+##### a project that another one imports
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "include": ["app"]}
+=== lib/index.ts
+import "./globals";
+import "chai";
+export const lib = 1;
+=== lib/globals.ts
+export {};
+declare global { var till: number }
+=== lib/apart.ts
+var apart = 1;
+=== node_modules/chai/index.d.ts
+declare var expect: (value: unknown) => void;
+=== app/b.ts
+export { lib } from "../lib/index";
+=== app/a.ts
+expect(till);
+expect(apart); // error:2304
+export {};
+##### files that are no source
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "noUncheckedSideEffectImports": true}}
+=== types/files.d.ts
+declare module "*.svg" { const path: string; export default path; }
+declare module "*.css";
+declare module "untyped" { export const one: 1; }
+=== cart.json
+{"total": 1}
+=== a.ts
+import logo from "./logo.svg";
+import "./cart.css";
+import "./cart.less"; // error:2882
+import { one } from "untyped";
+import cart from "./cart.json";
+export const all: number[] = [logo, one, cart.total]; // error:2322
+cart.price; // error:2339
+##### options that another config has
+=== base/tsconfig.base.json
+{"compilerOptions": {"strict": true, "noUnusedLocals": true, "noImplicitReturns": true}}
+=== tsconfig.json
+{"extends": "./base/tsconfig.base.json", "compilerOptions": {"noImplicitReturns": false}}
+=== a.ts
+import { b } from "./b"; // error:6133
+export function f(a?: string) { if (a) return a.length; }
+export const g = (a) => a; // error:7006
+=== b.ts
+const unused = 1; // error:6133
+export const b = 1;
+##### two projects side by side
+=== strict/tsconfig.json
+{"compilerOptions": {"strict": true}}
+=== strict/a.ts
+export const f = (a) => a; // error:7006
+=== loose/tsconfig.json
+{"compilerOptions": {"strict": false}}
+=== loose/a.ts
+export const f = (a) => a;
+export const n: number = null;
+##### a project for the tests and one for the rest
+=== tsconfig.json
+{"files": [], "references": [{"path": "./tsconfig.app.json"}, {"path": "./tsconfig.test.json"}]}
+=== tsconfig.app.json
+{"compilerOptions": {"composite": true, "strict": true, "types": []}, "include": ["src"], "exclude": ["**/*.test.ts"]}
+=== tsconfig.test.json
+{"compilerOptions": {"composite": true, "strict": true, "types": ["jest"]}, "include": ["src/**/*.test.ts"], "references": [{"path": "./tsconfig.app.json"}]}
+=== node_modules/@types/jest/index.d.ts
+declare function test(name: string, run: () => void): void;
+=== src/cart.ts
+export const total = 1;
+test("no", () => {}); // error:2593
+=== src/cart.test.ts
+import { total } from "./cart";
+test("yes", () => { total.toFixed(); });
+test(total); // error:2554
+##### a project that builds upon another one
+=== core/tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "outDir": "dist"}}
+=== core/index.ts
+export const size: number = "1"; // error:2322
+export interface Cart { total: number }
+=== shop/tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true, "outDir": "dist"}, "references": [{"path": "../core"}]}
+=== shop/a.ts
+import { type Cart, size } from "../core";
+export const cart: Cart = { total: size, price: 1 }; // error:2353
+##### a composite project that lists too few files
+=== tsconfig.json
+{"compilerOptions": {"composite": true, "strict": true}, "files": ["a.ts", "c.ts"]}
+=== a.ts
+import { b } from "./b"; // error:6307
+export const a = b;
+=== b.ts
+export const b = 1;
+=== c.ts
+export const c = 1;
+##### a file beside the root
+=== app/tsconfig.json
+{"compilerOptions": {"strict": true, "rootDir": "src", "outDir": "dist"}, "include": ["src"]}
+=== app/src/a.ts
+import { b } from "../../b"; // error:6059
+export const a: string = b; // error:2322
+=== b.ts
+export const b = 1;
+##### JavaScript that is checked
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "allowJs": true, "checkJs": true}}
+=== a.js
+/** @type {string} */
+export const a = 1; // error:2322
+/** @param {number} b */
+export const c = (b) => b.length; // error:2339
+=== b.js
+// @ts-nocheck
+export const b = missing;
+##### JavaScript that is not checked
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "allowJs": true}}
+=== a.js
+export const a = missing;
+=== b.js
+// @ts-check
+export const b = missing; // error:2304
+=== c.ts
+import { a } from "./a";
+export const c: string = a;
+##### the source of an own package that is not built
+=== package.json
+{"private": true, "workspaces": ["packages/*"]}
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "include": ["app"]}
+=== packages/ui/package.json
+{"name": "@acme/ui", "types": "./dist/index.d.ts"}
+=== packages/ui/src/index.ts
+export const button = 1;
+=== packages/kit/package.json
+{"name": "@acme/kit", "types": "./src/index.ts"}
+=== packages/kit/src/index.ts
+export const kit = 1;
+=== node_modules/@acme/ui -> ../../packages/ui
+=== node_modules/@acme/kit -> ../../packages/kit
+=== app/a.ts
+import { button } from "@acme/ui"; // error:2307
+import { kit } from "@acme/kit";
+export const a: string = button + kit;
+export const b: string = kit; // error:2322
+##### import paths of a config
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "paths": {"@/*": ["./src/*"], "kit": ["./vendor/kit.ts"]}}}
+=== src/b.ts
+export const b = 1;
+=== vendor/kit.ts
+export const kit = 1;
+=== src/a.ts
+import { b } from "@/b";
+import { kit } from "kit";
+import { c } from "@/c"; // error:2307
+export const all: string[] = [c, b.length]; // error:2339
+export const k: string = kit; // error:2322
+##### tags
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "jsx": "react-jsx", "jsxImportSource": "view"}}
+=== node_modules/view/package.json
+{"exports": {".": "./index.d.ts", "./jsx-runtime": "./jsx-runtime.d.ts"}}
+=== node_modules/view/index.d.ts
+export {};
+=== node_modules/view/jsx-runtime.d.ts
+export namespace JSX { interface Element {} interface IntrinsicElements { div: { id?: string } } }
+export function jsx(): JSX.Element;
+export function jsxs(): JSX.Element;
+=== a.tsx
+export const a = <div id="1" />;
+export const b = <div id={1} />; // error:2322
+export const c = <span />; // error:2339
+##### what others get to see
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true}}
+=== a.ts
+const key: unique symbol = Symbol();
+export class Shop { private total = 1; [key] = 2; }
+export const make = () => class { protected open = 1; }; // error:4094
+##### options that leave nothing to look at
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "noCheck": true, "skipLibCheck": true}}
+=== a.ts
+export const a: string = 1;
+=== b.ts
+export const = 1; // error:1134
+=== c.d.ts
+export const c: Missing;
+##### declarations that are looked at, too
+=== tsconfig.json
+{"compilerOptions": {"strict": true}}
+=== c.d.ts
+export const c: Missing; // error:2304
+##### a config inside of a folder for something else
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "include": ["src"]}
+=== scripts/build.ts
+export const f = (a) => a; // error:7006
+=== src/a.ts
+export const f = (a) => a; // error:7006

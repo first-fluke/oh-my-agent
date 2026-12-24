@@ -184,8 +184,10 @@ fn into_an_installed_package() {
             "node_modules/kit/package.json",
             r#"{"main": "./dist/index.js", "exports": {
                 ".": {"types@<5.0": "./old.d.ts", "require": "./dist/index.cjs", "import": "./dist/index.mjs"},
-                "./parts/*": {"browser": "./no.js", "default": {"types": "./types/*.d.ts"}}}}"#,
+                "./parts/*": {"browser": "./no.js", "default": {"types": "./types/*.d.ts"}},
+                "./shelf": {"types@>=5.5": "./types/shelf.d.ts", "types": "./old.d.ts"}}}"#,
         ),
+        ("node_modules/kit/old.d.ts", "export interface Shelf {}"),
         (
             "node_modules/kit/dist/index.d.cts",
             "export interface Box {}",
@@ -232,10 +234,10 @@ fn into_an_installed_package() {
             format!("{kit}/dist/index.d.mts")
         ]
     );
-    assert_eq!(
-        found(&files, "kit/parts/shelf", "Shelf"),
-        [format!("{kit}/types/shelf.d.ts")]
-    );
+    for path in ["kit/parts/shelf", "kit/shelf"] {
+        let types = format!("{kit}/types/shelf.d.ts");
+        assert_eq!(found(&files, path, "Shelf"), [types], "{path}");
+    }
     assert_eq!(
         found(&files, "@scope/plain", "plain"),
         ["node_modules/@types/scope__plain/plain.d.ts"]

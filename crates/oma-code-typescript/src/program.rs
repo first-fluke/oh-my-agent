@@ -11,7 +11,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, Refusal, SourceText, Tool};
+use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, Tool};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
@@ -35,6 +35,9 @@ pub enum Level {
     Imports,
     /// Everything.
     Everything,
+    /// The same with all options that the project has. The others change some that say nothing about names, and
+    /// what is wrong in a file depends on each of them.
+    Errors,
 }
 
 impl Level {
@@ -45,7 +48,7 @@ impl Level {
             Self::Library => 60,
             Self::Browser => 80,
             Self::Imports => 100,
-            Self::Everything => 400,
+            Self::Everything | Self::Errors => 400,
         }
     }
 
@@ -60,7 +63,7 @@ impl Level {
                 json!({ "noResolve": true, "noLib": false, "lib": library, "types": [] })
             }
             Self::Imports => json!({ "types": [] }),
-            Self::Everything => json!({}),
+            Self::Everything | Self::Errors => json!({}),
         }
     }
 }
@@ -91,6 +94,8 @@ pub struct Project {
     pub options: Map<String, Value>,
     /// Import paths of packages that hold for everyone, although none of these files imports them.
     pub packages: Vec<String>,
+    /// The configs of the projects that this one builds upon. An import of what they build leads to their source.
+    pub references: Vec<String>,
 }
 
 /// A project that is loaded.
@@ -242,6 +247,91 @@ struct Referenced {
     references: Vec<Handle>,
 }
 
+/// Something that the compiler says about a file.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Finding {
+    /// Where it begins and ends, in UTF-16 units.
+    pub pos: u32,
+    pub end: u32,
+    pub code: u32,
+    category: u32,
+    #[serde(flatten)]
+    pub message: Message,
+}
+
+impl Finding {
+    pub fn severity(&self) -> Severity {
+        match self.category {
+            0 => Severity::Warning,
+            1 => Severity::Error,
+            2 => Severity::Hint,
+            _ => Severity::Info,
+        }
+    }
+}
+
+/// A text of the compiler, and the reasons behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    pub text: String,
+    #[serde(default, deserialize_with = "or_nothing")]
+    message_chain: Vec<Message>,
+}
+
+impl Message {
+    /// The names of what it says is not there: `React` in `Cannot find name 'React'.`
+    pub fn missing(&self) -> Vec<&str> {
+        let says = |words: &str| self.text.contains(words);
+        let quoted = |number: usize| self.text.split('\'').nth(2 * number + 1);
+        let is_missing = [
+            "Cannot find",
+            "Could not find",
+            "does not exist",
+            "no interface",
+        ];
+        let own = if says("no exported member") {
+            // `Module '"./cart"' has no exported member 'total'.` No package adds something to a file here.
+            let is_near = quoted(0).is_some_and(|module| module.starts_with("\"."));
+            quoted(1).filter(|_| !is_near)
+        } else if is_missing.into_iter().any(says) {
+            quoted(0)
+        } else {
+            None
+        };
+        // `Do you need to change your target library? Try changing the 'lib' compiler option`
+        let library = self.text.contains("'lib'").then_some("lib");
+        let is_apart = |sign: char| !sign.is_alphanumeric() && !matches!(sign, '_' | '$');
+        let own = own.into_iter().flat_map(|names| names.split(is_apart));
+        let own = own.chain(library).filter(|name| !name.is_empty());
+        let reasons = self.message_chain.iter().flat_map(Self::missing);
+        own.chain(reasons).collect()
+    }
+
+    fn whole(&self) -> String {
+        let mut out = self.text.clone();
+        let mut open: Vec<_> = self
+            .message_chain
+            .iter()
+            .rev()
+            .map(|one| (one, 1))
+            .collect();
+        while let Some((reason, depth)) = open.pop() {
+            out.push('\n');
+            out.extend(std::iter::repeat_n("  ", depth));
+            out += &reason.text;
+            open.extend(
+                reason
+                    .message_chain
+                    .iter()
+                    .rev()
+                    .map(|one| (one, depth + 1)),
+            );
+        }
+        out
+    }
+}
+
 fn or_nothing<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
     Ok(Option::deserialize(from)?.unwrap_or_default())
 }
@@ -279,8 +369,10 @@ pub struct Compiler<'q> {
     programs: Vec<Program>,
     /// So many projects were loaded. Each has a config with a name of its own.
     count: usize,
-    /// The files that the compiler got as empty ones.
+    /// The files of which the compiler has another text than the one that it gets next.
     hidden: Vec<String>,
+    /// The texts that count in place of those on disk, by the keys of their files.
+    texts: HashMap<String, String>,
     files: RefCell<HashMap<String, Rc<File>>>,
     /// What it said about the projects that are loaded now, by the bytes of the question.
     known: RefCell<HashMap<Vec<u8>, Raw>>,
@@ -317,6 +409,7 @@ impl<'q> Compiler<'q> {
             programs: Vec::new(),
             count: 0,
             hidden: Vec::new(),
+            texts: HashMap::new(),
             files: RefCell::default(),
             known: RefCell::default(),
             wanted: RefCell::default(),
@@ -341,6 +434,12 @@ impl<'q> Compiler<'q> {
 
     fn key_of(&self, path: &str) -> String {
         key_of(path, self.exact)
+    }
+
+    /// From the next project on, this file has another text than on the disk.
+    pub fn write(&mut self, path: &ProjectPath, text: &str) {
+        self.hidden.push(self.disk.full(path));
+        self.texts.insert(self.key(path), text.to_owned());
     }
 
     /// Loads these projects in place of those that were loaded before.
@@ -380,12 +479,13 @@ impl<'q> Compiler<'q> {
             asked["fileChanges"] = json!({ "changed": hidden });
         }
 
-        let (exact, library) = (self.exact, &self.library);
+        let (exact, library, texts) = (self.exact, &self.library, &self.texts);
         let is_package = |path: &str| {
             path.contains("/node_modules/") && !is_below(&key_of(path, exact), library)
         };
         let text = |path: &str| {
-            if let Some(text) = written.get(path) {
+            let other = || texts.get(&key_of(path, exact));
+            if let Some(text) = written.get(path).or_else(other) {
                 return Some(text.clone());
             }
             if is_package(path) {
@@ -478,7 +578,7 @@ impl<'q> Compiler<'q> {
         let small = match level {
             Level::Files => &LIBRARY[..],
             Level::Library => &LIBRARY[..1],
-            Level::Browser | Level::Imports | Level::Everything => &[],
+            _ => &[],
         };
         for (name, text) in small {
             let path = join(self.disk.root(), name);
@@ -491,22 +591,27 @@ impl<'q> Compiler<'q> {
             written.insert(path.clone(), project.packages.iter().map(import).collect());
             files.push(path);
         }
-        let mut options = json!({
-            "allowJs": true,
-            "composite": false,
-            "disableReferencedProjectLoad": true,
-            "disableSolutionSearching": true,
-            "incremental": false,
-            "noEmit": true,
-            "skipLibCheck": true,
-        });
+        let mut options = match level {
+            Level::Errors => json!({}),
+            _ => json!({
+                "allowJs": true,
+                "composite": false,
+                "disableReferencedProjectLoad": true,
+                "disableSolutionSearching": true,
+                "incremental": false,
+                "noEmit": true,
+                "skipLibCheck": true,
+            }),
+        };
         let all = options.as_object_mut().expect("it is written above");
         all.extend(project.options.clone());
         all.extend(level.options().as_object().cloned().unwrap_or_default());
+        let references = project.references.iter();
+        let references: Vec<_> = references.map(|path| json!({ "path": path })).collect();
         let mut text = json!({
             "files": files,
             "include": [],
-            "references": [],
+            "references": references,
             "compilerOptions": options,
         });
         if let Some(config) = config {
@@ -642,7 +747,7 @@ impl<'c> Checker<'c> {
 
     /// Is the whole project loaded? Then nothing can be found that is not here.
     pub fn has_everything(&self) -> bool {
-        self.program.level == Level::Everything
+        self.program.level >= Level::Everything
     }
 
     /// Is the real library there, and not only the small one?
@@ -745,6 +850,37 @@ impl<'c> Checker<'c> {
             .into_iter()
             .filter_map(|entry| entry.symbol)
             .collect())
+    }
+
+    /// What is wrong in a file: in its syntax, in its types, what could be better, and, when others get to see its
+    /// declarations, what cannot be written there.
+    pub fn findings(&self, path: &ProjectPath, is_declared: bool) -> Reply<Vec<Finding>> {
+        let file = self.compiler.disk.full(path);
+        let methods = [
+            "getSyntacticDiagnostics",
+            "getSemanticDiagnostics",
+            "getSuggestionDiagnostics",
+            "getDeclarationDiagnostics",
+        ];
+        let methods = methods.iter().take(if is_declared { 4 } else { 3 });
+        let asked = methods.map(|method| self.ask(method, json!({ "file": file })));
+        // All of them are noted before the first one stops this.
+        let answers: Vec<Reply<Option<Vec<Finding>>>> = asked.collect();
+        let mut found = Vec::new();
+        for answer in answers {
+            found.extend(answer?.unwrap_or_default());
+        }
+        Ok(found)
+    }
+
+    /// The whole message, with each reason in a line of its own. It names the real config, and not the one that
+    /// was written for this conversation.
+    pub fn message(&self, finding: &Finding) -> String {
+        let message = finding.message.whole();
+        match self.program.project.config.as_deref() {
+            Some(config) => message.replace(&self.program.path, config),
+            None => message,
+        }
     }
 
     /// The function that a call calls.

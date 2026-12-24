@@ -87,7 +87,9 @@ impl Seen {
             describes,
             named: word.is_some_and(|word| word.is_in(text)),
             for_everyone,
-            ambient: for_everyone || has_only_declarations(path.as_str()) || refers(text),
+            ambient: for_everyone
+                || has_only_declarations(path.as_str())
+                || referred(text).next().is_some(),
         }
     }
 }
@@ -785,28 +787,78 @@ pub fn has_only_declarations(path: &str) -> bool {
         || name.ends_with(".ts") && name.contains(".d.")
 }
 
-/// Does it ask for the declarations of others with `/// <reference`? This counts only in the comments at the
-/// beginning.
-fn refers(text: &str) -> bool {
+/// What a file asks for with `/// <reference types="node" />`: `types="node" />`. This counts only in the
+/// comments at the beginning.
+fn referred(text: &str) -> impl Iterator<Item = &str> {
     let mut rest = text.trim_start_matches('\u{feff}');
     if rest.starts_with("#!") {
         rest = rest.split_once('\n').unwrap_or_default().1;
     }
-    loop {
+    let comments = std::iter::from_fn(move || {
         rest = rest.trim_start();
-        if let Some(comment) = rest.strip_prefix("/*") {
-            rest = comment.split_once("*/").unwrap_or_default().1;
-            continue;
-        }
-        let Some(comment) = rest.strip_prefix("//") else {
-            return false;
+        let (comment, behind) = if let Some(comment) = rest.strip_prefix("/*") {
+            comment.split_once("*/").unwrap_or_default()
+        } else {
+            let comment = rest.strip_prefix("//")?;
+            comment.split_once('\n').unwrap_or((comment, ""))
         };
-        let (line, behind) = comment.split_once('\n').unwrap_or((comment, ""));
-        let tag = line.strip_prefix('/').map(str::trim_start);
-        if tag.is_some_and(|tag| tag.starts_with("<reference")) {
-            return true;
-        }
+        let is_line = rest.starts_with("//");
         rest = behind;
+        Some(if is_line { comment } else { "" })
+    });
+    let tags = comments.filter_map(|line| {
+        line.strip_prefix('/')?
+            .trim_start()
+            .strip_prefix("<reference")
+    });
+    tags.map(str::trim_start)
+}
+
+/// What a file means for a project that has it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Part {
+    /// The import paths of the files that come with it.
+    pub leads: Vec<String>,
+    /// The packages whose types it asks for with `/// <reference types="node" />`.
+    pub types: Vec<String>,
+    /// It declares something for files that do not import it, or asks for others that do.
+    pub for_everyone: bool,
+}
+
+impl Part {
+    pub fn new(path: &str, text: &str) -> Self {
+        let mut part = Self::default();
+        let (begin, is_script) = (text.as_ptr().addr(), is_script(path));
+        for (spec, front) in quoted(text) {
+            part.for_everyone |= front == Front::Module;
+            if front == Front::Import {
+                let at = spec.as_ptr().addr() - begin;
+                let line = text[..at].rsplit('\n').next();
+                let line = line.unwrap_or_default().trim_start();
+                let is_told = line.starts_with(['*', '/']);
+                // A comment can stand in front of a path, and also of `"accent-color"?: string`.
+                let is_key = text[at + spec.len() + 1..].starts_with([':', '?']);
+                // `require("cart")` is only a call, except in a script, or as `import cart = require("cart")`.
+                let before = line.trim_end_matches(['\'', '"', '`', ' ', '(']);
+                let is_call = !is_script && before.ends_with("require") && !line.contains("import");
+                if !is_told && !is_key && !is_call {
+                    part.leads.push(spec.to_owned());
+                }
+            }
+        }
+        for tag in referred(text) {
+            part.for_everyone = true;
+            let parts: Vec<_> = tag.split(['"', '\'']).collect();
+            for [name, value] in parts.as_chunks().0 {
+                match (name.trim_matches([' ', '=']), *value) {
+                    ("types", name) if !name.starts_with('.') => part.types.push(name.to_owned()),
+                    ("types" | "path", path) => part.leads.push(format!("./{path}")),
+                    _ => {}
+                }
+            }
+        }
+        part.for_everyone |= is_for_everyone(path, text);
+        part
     }
 }
 
@@ -942,6 +994,33 @@ mod tests {
     }
 
     #[test]
+    fn what_comes_with_a_file() {
+        let leads = |text: &str| Part::new("a.ts", text).leads;
+        let text = "/// <reference types='node' />\n/// <reference path=\"b.d.ts\" />\n\
+            import a from './a';\nexport * from \"c\";\nimport type {\n  D,\n} from 'd/e';\n\
+            import f = require('f');\ntype G = import('g').G;\nconst no = 'h/i';\n";
+        assert_eq!(leads(text), ["./a", "c", "d/e", "f", "g", "./b.d.ts"]);
+        assert_eq!(Part::new("a.ts", text).types, ["node"]);
+        let text = "/// <reference lib=\"dom\" />\n///<reference types=\"./b\"/>\n\
+            /// <reference resolution-mode='import' types = 'c'/>\n";
+        assert_eq!(leads(text), ["././b"]);
+        assert_eq!(Part::new("a.ts", text).types, ["c"]);
+        let text = "const a = require('a');\nrequire('b');\nimport c = require('c');\n";
+        assert_eq!(leads(text), ["c"]);
+        assert_eq!(Part::new("a.js", text).leads, ["a", "b", "c"]);
+        // These only tell how something is used.
+        let text =
+            "/**\n * import { a } from 'a';\n */\n// import 'b';\nimport 'c'; // import 'd'\n";
+        assert_eq!(leads(text), ["c", "d"]);
+        let text = "const a = import(/* b */ 'c');\ntype D = {\n/** e */\n'f'?: 1;\n/** g */\n'h': 1;\n};\n";
+        assert_eq!(leads(text), ["c"]);
+        let speaks = |text: &str| Part::new("a.ts", text).for_everyone;
+        assert!(speaks("/// <reference types='node' />\nexport {};\n"));
+        assert!(speaks("export {};\ndeclare global {}\n") && speaks("declare module '*.svg';\n"));
+        assert!(speaks("var a = 1;\n") && !speaks("export const a = 1;\n"));
+    }
+
+    #[test]
     fn who_declares_for_everyone() {
         for (file, text, expected) in [
             ("a.ts", "import 'x'", false),
@@ -988,7 +1067,7 @@ mod tests {
             ("export {}\n/// <reference types='x' />", false),
             ("'use strict'; /// <reference types='x' />", false),
         ] {
-            assert_eq!(refers(text), expected, "{text}");
+            assert_eq!(referred(text).next().is_some(), expected, "{text}");
         }
         assert!(has_only_declarations("a.d.mts"));
         assert!(!has_only_declarations("a.mts"));

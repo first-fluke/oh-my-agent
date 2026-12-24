@@ -14,7 +14,7 @@ use std::sync::Arc;
 use oma_code_core::{Language, ProjectPath, SourceText, Word};
 use serde_json::{Map, Value};
 
-use crate::config::{Configs, Paths};
+use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
 use crate::names::Texts;
 use crate::own::{Own, package};
@@ -27,6 +27,9 @@ const ENDINGS: [&str; 11] = [
 
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
+
+/// Conditions in a `package.json` that the compiler knows by itself.
+const USUAL: [&str; 5] = ["types", "import", "require", "node", "default"];
 
 /// Conditions in a `package.json` that an import seldom has.
 const SELDOM: [&str; 6] = [
@@ -209,29 +212,49 @@ impl<'q> Ways<'q> {
             Some(file) => self
                 .by_config(&file, path)
                 .or_else(|| self.of_own_package(&file, path))
-                .or_else(|| self.types(home, path)),
-            None => self.types(home, path),
+                .or_else(|| self.types(home, path, None)),
+            None => self.types(home, path, None),
         };
         let mut modules = self.modules.borrow_mut();
         modules.insert(key, module.clone());
         module
     }
 
+    /// The files of the repository to which these import paths lead, where the disk has another spelling: it
+    /// can take `./Cart` for `cart.ts`.
+    pub fn misspelled(&self, file: &str, paths: &[String]) -> Vec<ProjectPath> {
+        let found = paths.iter().filter_map(|path| {
+            let written = self.inside(&self.module(file, path)?)?;
+            let real = self.disk.spelled(&written)?;
+            let is_same = real.as_str().eq_ignore_ascii_case(written.as_str());
+            (is_same && real != written).then_some(real)
+        });
+        found.collect()
+    }
+
     /// The source file at a path, which can lack its ending or name a folder.
-    fn source(&self, path: &str) -> Option<String> {
-        let with_ending = |path: String| ENDINGS.map(|ending| format!("{path}{ending}"));
+    pub fn source(&self, path: &str) -> Option<String> {
+        let with_ending =
+            |path: String| ENDINGS.iter().map(move |ending| format!("{path}{ending}"));
         let same = path.ends_with(".json").then(|| path.to_owned());
         let mut tries = same
             .into_iter()
             .chain(with_ending(bare(path).to_owned()))
-            .chain(with_ending(path.to_owned()))
-            .chain(with_ending(join(path, "index")));
-        tries.find(|path| self.disk.is_file(path))
+            .chain(with_ending(path.to_owned()));
+        let is_file = |path: &String| self.disk.is_file(path);
+        tries.find(is_file).or_else(|| {
+            let is_folder = self.disk.is_folder(path);
+            let inner = is_folder.then(|| with_ending(join(path, "index")));
+            inner?.find(is_file)
+        })
     }
 
-    /// What `paths` and `baseUrl` of the project say.
     fn by_config(&self, file: &ProjectPath, path: &str) -> Option<String> {
-        let config = self.configs.read(&self.configs.of(file)?);
+        self.by_paths(&self.configs.read(&self.configs.of(file)?), path)
+    }
+
+    /// What `paths` and `baseUrl` of a project say.
+    pub fn by_paths(&self, config: &Config, path: &str) -> Option<String> {
         let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
             let (length, star) = match pattern.split_once('*') {
                 Some((begin, end)) => {
@@ -265,26 +288,50 @@ impl<'q> Ways<'q> {
         Some(source.file)
     }
 
-    /// The file with the types of an installed package, for files in this folder.
-    fn types(&self, home: &str, path: &str) -> Option<String> {
+    /// The file with the types of an installed package, for files in this folder. `conditions`: those of the
+    /// project that count in `exports` beside the usual ones; without this every condition counts.
+    pub fn types(&self, home: &str, path: &str, conditions: Option<&[Value]>) -> Option<String> {
         let name = package(path);
         let inner = path[name.len()..].trim_start_matches('/');
-        let described = name.trim_start_matches('@').replace('/', "__");
-        let names = [name.to_owned(), format!("@types/{described}")];
-        let folders = upward(home).flat_map(|at| {
-            let at = join(at, "node_modules");
-            names.each_ref().map(|name| join(&at, name))
-        });
-        let mut folders = folders.filter(|folder| self.disk.is_folder(folder));
-        folders.find_map(|folder| {
-            // The compiler knows a package by the folder that a link leads to.
-            let folder = self.disk.real(&folder);
-            let about = self.disk.text(&join(&folder, "package.json")).ok();
-            let about = about.and_then(|text| serde_json::from_str(text.as_str()).ok());
-            let targets = targets(&about.unwrap_or_default(), inner);
-            let mut targets = targets.iter().map(|target| join(&folder, target));
-            targets.find_map(|target| self.described(&target))
-        })
+        let names = [name.to_owned(), format!("@types/{}", in_types(name))];
+        let installed = upward(home).map(|at| join(at, "node_modules"));
+        let installed = installed.filter(|at| self.disk.is_folder(at));
+        let mut folders = installed.flat_map(|at| names.each_ref().map(|name| join(&at, name)));
+        folders.find_map(|folder| self.packed(&folder, inner, conditions))
+    }
+
+    /// The file that `/// <reference types="name" />` means in a folder. The compiler looks first where the
+    /// config has its types, so that all files of a project get the same.
+    pub fn referred(&self, config: Option<&Config>, home: &str, name: &str) -> Option<String> {
+        let roots = config.and_then(|config| config.options().get("typeRoots")?.as_array());
+        let folders: Vec<_> = match roots {
+            Some(roots) => {
+                let roots = roots.iter().filter_map(Value::as_str);
+                roots.map(|root| join(root, name)).collect()
+            }
+            None => {
+                let at = config.map_or(self.disk.root(), Config::home);
+                let types = format!("node_modules/@types/{}", in_types(name));
+                upward(at).map(|at| join(at, &types)).collect()
+            }
+        };
+        let mut folders = folders.iter();
+        let found = folders.find_map(|folder| self.packed(folder, "", None));
+        found.or_else(|| self.types(home, name, None))
+    }
+
+    /// The file with the types of a package, or of a path in it. `conditions`: see [`types`](Self::types).
+    fn packed(&self, folder: &str, inner: &str, conditions: Option<&[Value]>) -> Option<String> {
+        if !self.disk.is_folder(folder) {
+            return None;
+        }
+        // The compiler knows a package by the folder that a link leads to.
+        let folder = self.disk.real(folder);
+        let about = self.disk.text(&join(&folder, "package.json")).ok();
+        let about = about.and_then(|text| serde_json::from_str(text.as_str()).ok());
+        let targets = targets(&about.unwrap_or_default(), inner, conditions);
+        let mut targets = targets.iter().map(|target| join(&folder, target));
+        targets.find_map(|target| self.described(&target))
     }
 
     /// The file with the types of what lies at a path in a package.
@@ -445,9 +492,14 @@ fn declared(mut read: Reader<'_>) -> Option<&str> {
     }
 }
 
+/// The name of the package in `@types` that describes another one: `acme__ui` for `@acme/ui`.
+fn in_types(name: &str) -> String {
+    name.trim_start_matches('@').replace('/', "__")
+}
+
 /// The files in a package that its `package.json` gives for an import path, those with types first. The path
 /// itself comes last.
-fn targets(about: &Value, inner: &str) -> Vec<String> {
+fn targets(about: &Value, inner: &str, conditions: Option<&[Value]>) -> Vec<String> {
     let wanted = match inner {
         "" => ".".to_owned(),
         inner => format!("./{inner}"),
@@ -464,21 +516,23 @@ fn targets(about: &Value, inner: &str) -> Vec<String> {
                     None => (*key == wanted).then_some(""),
                 };
                 if let Some(star) = star {
-                    collect(entry, star, Rank::default(), &mut found);
+                    collect(entry, star, Rank::default(), conditions, &mut found);
                 }
             }
         }
-        entry if inner.is_empty() => collect(entry, "", Rank::default(), &mut found),
+        entry if inner.is_empty() => {
+            collect(entry, "", Rank::default(), conditions, &mut found);
+        }
         _ => {}
     }
     if inner.is_empty() {
         let types = Rank {
             no_types: false,
-            seldom: false,
+            ..Rank::default()
         };
         let code = Rank {
-            no_types: true,
             seldom: true,
+            ..Rank::default()
         };
         for (key, rank) in [("types", types), ("typings", types), ("main", code)] {
             found.extend(about[key].as_str().map(|path| (rank, path.to_owned())));
@@ -495,6 +549,8 @@ fn targets(about: &Value, inner: &str) -> Vec<String> {
 struct Rank {
     /// Nothing says that it has types.
     no_types: bool,
+    /// It is not only for some versions of the compiler, as with `types@>=5.5`.
+    for_all: bool,
     /// An import seldom gets it.
     seldom: bool,
 }
@@ -503,33 +559,44 @@ impl Default for Rank {
     fn default() -> Self {
         Self {
             no_types: true,
+            for_all: true,
             seldom: false,
         }
     }
 }
 
-/// Collects what the conditions of an entry lead to.
-fn collect(entry: &Value, star: &str, rank: Rank, found: &mut Vec<(Rank, String)>) {
+/// Collects what the conditions of an entry lead to. `own`: see [`Ways::types`].
+fn collect(
+    entry: &Value,
+    star: &str,
+    rank: Rank,
+    own: Option<&[Value]>,
+    found: &mut Vec<(Rank, String)>,
+) {
+    let counts = |name: &str| {
+        let is_own = |own: &[Value]| own.iter().any(|one| one == name);
+        // `types@<5.0` is for older compilers.
+        !name.starts_with("types@<")
+            && (name.starts_with("types@") || USUAL.contains(&name) || own.is_none_or(is_own))
+    };
     match entry {
         Value::String(path) => {
             let no_types = rank.no_types && !path.contains(".d.");
             found.push((Rank { no_types, ..rank }, path.replace('*', star)));
         }
         Value::Object(conditions) => {
-            for (name, entry) in conditions {
-                // `types@<5.0` is for older compilers.
-                if !name.starts_with("types@<") {
-                    let rank = Rank {
-                        no_types: rank.no_types && !name.starts_with("types"),
-                        seldom: rank.seldom || SELDOM.contains(&name.as_str()),
-                    };
-                    collect(entry, star, rank, found);
-                }
+            for (name, entry) in conditions.iter().filter(|(name, _)| counts(name)) {
+                let rank = Rank {
+                    no_types: rank.no_types && !name.starts_with("types"),
+                    for_all: rank.for_all && !name.starts_with("types@"),
+                    seldom: rank.seldom || SELDOM.contains(&name.as_str()),
+                };
+                collect(entry, star, rank, own, found);
             }
         }
         Value::Array(entries) => {
             for entry in entries {
-                collect(entry, star, rank, found);
+                collect(entry, star, rank, own, found);
             }
         }
         _ => {}

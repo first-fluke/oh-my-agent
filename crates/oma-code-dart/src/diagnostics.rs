@@ -34,7 +34,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let mut started = None;
     let mut begun: Option<Setup> = None;
     let mut others = BTreeMap::new();
-    for round in rounds(texts) {
+    for round in TextToCheck::rounds(texts, (0..texts.len()).collect()) {
         let asked = round.iter().map(|&number| &texts[number]);
         others.extend(asked.filter_map(|asked| Some((&asked.path, asked.text.as_deref()?))));
         let world = World::new(&arena, context, None, None);
@@ -92,24 +92,6 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         analyzer.finish(context);
     }
     check.answer()
-}
-
-/// First the files as they are on disk, then all other texts together: when a change goes over several files, the
-/// earlier text of one means something only beside those of the others. One more text for the same file has to wait for
-/// the next round.
-fn rounds(texts: &[TextToCheck]) -> Vec<Vec<usize>> {
-    let (now, mut others): (Vec<_>, Vec<_>) =
-        (0..texts.len()).partition(|&number| texts[number].text.is_none());
-    let mut rounds = vec![now];
-    while !others.is_empty() {
-        let mut seen = HashSet::new();
-        let (round, later) = others
-            .into_iter()
-            .partition(|&number| seen.insert(&texts[number].path));
-        rounds.push(round);
-        others = later;
-    }
-    rounds
 }
 
 /// What is known so far.

@@ -27,7 +27,7 @@ use oma_code_core::{
 
 use crate::api::Failure;
 use crate::config::Configs;
-use crate::disk::{Disk, folder, join, upward};
+use crate::disk::{Disk, folder, join};
 use crate::graph::{
     self, Graph, described, fits, has_only_declarations, is_script, speaks_for_everyone,
 };
@@ -513,11 +513,9 @@ impl<'q> Search<'q> {
         doubt
     }
 
-    /// Is there a folder in which the compiler looks for the packages of a file?
     fn has_packages(&self, file: &File) -> bool {
-        let full = file.path.as_ref().map(|path| self.disk.full(path));
-        let mut folders = full.iter().flat_map(|full| upward(full).skip(1));
-        folders.any(|folder| self.disk.is_folder(&join(folder, "node_modules")))
+        let path = file.path.as_ref();
+        path.is_some_and(|path| self.disk.has_packages(&self.disk.full(path)))
     }
 
     /// Are packages and files that are not there all that is missing, and does no file say what they have? Then
