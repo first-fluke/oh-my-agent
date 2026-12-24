@@ -404,6 +404,12 @@ describe("required decision verifier", () => {
     expect(resolveDecisionVerifierSid({ projectDir })).toBe("oma-main");
   });
 
+  it("names the option to pass when no session is active", () => {
+    expect(() => resolveDecisionVerifierSid({ projectDir })).toThrow(
+      "No active session found. Pass --session-id <id> or run a workflow first.",
+    );
+  });
+
   it("rejects unknown checkpoints", async () => {
     await expect(
       verifyRequiredDecisions({

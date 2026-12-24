@@ -173,7 +173,7 @@ export function resolveDecisionVerifierSid(args: {
   const sid = getActiveSid(readIndex(args.projectDir), args.category ?? "main");
   if (!sid) {
     throw new Error(
-      "No active L1 session found. Pass --sid or run a workflow first.",
+      "No active session found. Pass --session-id <id> or run a workflow first.",
     );
   }
   return sid;

@@ -248,11 +248,11 @@ export function registerGoal(program: Command): void {
         );
         if (!file)
           throw new Error(
-            "No active persistent-workflow state file found. Start a persistent workflow (ultrawork/work/oma-mode) first, or check --workflow/--session.",
+            "No active persistent-workflow state file found. Start a persistent workflow (ultrawork/work/oma-mode) first, or check --workflow/--session-id.",
           );
         if (others.length > 0)
           throw new Error(
-            `Multiple active state files match — disambiguate with --workflow/--session:\n${[file, ...others].map((f) => `  ${path.basename(f)}`).join("\n")}`,
+            `Multiple active state files match — disambiguate with --workflow/--session-id:\n${[file, ...others].map((f) => `  ${path.basename(f)}`).join("\n")}`,
           );
         const state: PersistentModeState = JSON.parse(
           fs.readFileSync(file, "utf-8"),
