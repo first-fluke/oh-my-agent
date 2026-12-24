@@ -98,9 +98,8 @@ oma-pdf
 ├── skills
 │   └── none delegated in the current scope
 ├── CLI
-│   ├── uvx opendataloader-pdf
-│   ├── opendataloader-pdf-hybrid: optional OCR / hybrid path
-│   └── uvx mdformat
+│   ├── uvx opendataloader-pdf (Java 11+)
+│   └── opendataloader-pdf-hybrid: optional OCR / hybrid path
 ├── MCP
 │   └── none declared
 └── OMA-owned specs
@@ -113,24 +112,22 @@ oma-pdf
 
 ## oma-hwp
 
-근거: [SKILL.md](../../skills/oma-hwp/SKILL.md), [변환 절차](../../skills/oma-hwp/resources/execution-protocol.md), [후처리](../../skills/oma-hwp/resources/flatten-tables.ts).
+근거: [SKILL.md](../../skills/oma-hwp/SKILL.md), [변환 절차](../../skills/oma-hwp/resources/execution-protocol.md).
 
 ```text
 oma-hwp
 ├── skills
 │   └── none delegated in the current scope
 ├── CLI
-│   ├── bunx kordoc@latest: extraction; or configured pinned version
-│   └── bun <skill_dir>/resources/flatten-tables.ts: local post-processing
+│   └── bunx kordoc@latest: extraction with GFM tables and built-in OCR; or configured pinned version
 ├── MCP
 │   └── none declared
 └── OMA-owned specs
     ├── execution-protocol.md: format and output selection
-    ├── troubleshooting.md / config/hwp-config.yaml
-    └── GFM table and Hancom PUA cleanup rules
+    └── troubleshooting.md / config/hwp-config.yaml
 ```
 
-외부 엔진 kordoc과 OMA 소유 후처리를 구분한다. kordoc의 다른 문서 형식·생성·편집 기능은 현재 이 상위 스킬의 지원 범위에 포함하지 않는다.
+변환은 외부 엔진 kordoc이 하고 OMA 소유의 후처리는 없다. kordoc의 다른 문서 형식·생성·편집 기능은 현재 이 상위 스킬의 지원 범위에 포함하지 않는다.
 
 ## oma-design
 

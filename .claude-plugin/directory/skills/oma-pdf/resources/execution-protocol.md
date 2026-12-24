@@ -94,21 +94,9 @@ uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid --port 5002 --
 uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full "{input_path}" --format markdown --output-dir "{output_dir}"
 ```
 
-## Step 3: Lint & Format
+## Step 3: Verify
 
-Run `mdformat` to normalize the converted Markdown:
-
-```bash
-uvx mdformat "{output_path}"
-```
-
-This auto-fixes:
-- Inconsistent heading style
-- Missing blank lines around blocks
-- Trailing whitespace
-- Unordered list marker normalization
-
-## Step 4: Verify
+Keep the file as the converter wrote it: a Markdown formatter renumbers lists and breaks footnote marks.
 
 1. Read the generated Markdown file
 2. Verify structure:
@@ -119,7 +107,7 @@ This auto-fixes:
 3. If output directory is temporary, move the file to the target location
 4. If the user needs the content in the conversation, read and present it
 
-## Step 5: Report
+## Step 4: Report
 
 Tell the user:
 - Output file path
@@ -132,6 +120,7 @@ Tell the user:
 | Error | Recovery |
 |-------|----------|
 | `uvx` not found | Ask user to install `uv`: `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Java missing (`Unable to locate a Java Runtime`, `java: command not found`) | Ask user to install Java 11 or newer, for example `brew install --cask temurin` |
 | PDF password protected | Ask user for the password, then retry with `-p "{password}"` (`opendataloader-pdf --password`) |
 | Missing or broken tables | Retry with `--table-method cluster` or `--markdown-with-html` first; hybrid mode only for scanned tables |
 | Hybrid server not running | Guide user to start it, or fall back to standard mode with quality warning |

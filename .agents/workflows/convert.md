@@ -60,7 +60,7 @@ uvx opendataloader-pdf "{input_path}" --format markdown --output-dir "{output_di
 
 Variants: `--use-struct-tree` (Tagged PDF), `--image-output embedded` (inline images),
 `--format markdown,json` (multiple formats), `--table-method cluster` (borderless tables),
-`--pages "1-50"` (large PDFs in ranges). Then go to **Step 3 (document normalization)**.
+`--pages "1-50"` (large PDFs in ranges). Then go to **Step 3**.
 
 ---
 
@@ -69,13 +69,11 @@ Variants: `--use-struct-tree` (Tagged PDF), `--image-output embedded` (inline im
 Always pin `@latest` to avoid stale `bunx` cache:
 
 ```bash
-bunx kordoc@latest "{input_path}" -o "{output_path}"
+bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm
 ```
 
-Batch into a directory: `bunx kordoc@latest "{input_pattern}" -d "{output_dir}"`.
-
-> First run on a fresh clone: run `bun install` in `.agents/skills/oma-hwp/resources/` once
-> (its `node_modules` is gitignored). Then go to **Step 3 (document normalization)**.
+Batch into a directory: `bunx kordoc@latest "{input_pattern}" -d "{output_dir}" --table-format gfm`.
+Then go to **Step 3**.
 
 ---
 
@@ -96,7 +94,7 @@ ffmpeg -i in.png -vf "scale=800:-1" out.webp       # resize while converting
 ```
 
 > AVIF/HEIC support depends on the local ffmpeg build. If ffmpeg lacks the codec, report it and
-> suggest `sharp` (already used by `oma-slide`) or ImageMagick as a fallback. Then go to **Step 4**.
+> suggest `sharp` (already used by `oma-slide`) or ImageMagick as a fallback. Then go to **Step 3**.
 
 ---
 
@@ -113,7 +111,7 @@ ffmpeg -i in.mp4 -c:v libvpx-vp9 -crf 32 -b:v 0 out.webm      # MP4 -> WebM (VP9
 ffmpeg -i in.mp4 -vf "fps=12,scale=480:-1" out.gif           # MP4 -> GIF
 ```
 
-State the CRF/codec used in the report (quality is not lossless). Then go to **Step 4**.
+State the CRF/codec used in the report (quality is not lossless). Then go to **Step 3**.
 
 ---
 
@@ -130,27 +128,11 @@ ffmpeg -i in.m4a out.wav                            # M4A -> WAV (PCM)
 ffmpeg -i in.flac -c:a libopus -b:a 96k out.opus   # FLAC -> Opus
 ```
 
-Then go to **Step 4**.
+Then go to **Step 3**.
 
 ---
 
-## Step 3: Normalize (Document branches only)
-
-### PDF
-```bash
-uvx mdformat "{output_path}"          # add --check for dry-run
-```
-
-### HWP
-Flatten GFM tables and strip Hancom Private Use Area glyphs:
-```bash
-bun ".agents/skills/oma-hwp/resources/flatten-tables.ts" "{output_path}"
-```
-Skip flattening only when the caller explicitly needs HTML tables or PUA glyphs preserved.
-
----
-
-## Step 4: Verify Output
+## Step 3: Verify Output
 
 1. Confirm the output file was created (`ls -lh "{output_path}"`).
 2. **Document:** read the first ~50 lines — headings (`#`), tables (`|`), no garbled/encoding issues.
@@ -161,13 +143,13 @@ Skip flattening only when the caller explicitly needs HTML tables or PUA glyphs 
    Verify the codec/format, dimensions/duration, and that the file is non-empty.
 4. If quality is poor:
    - **PDF**: try `--use-struct-tree`; suggest hybrid OCR mode for scanned/complex PDFs
-   - **HWP**: empty output usually means scanned-image content → recommend OCR outside this skill;
-     see `.agents/skills/oma-hwp/resources/troubleshooting.md`
+   - **HWP**: empty output or only image links means scanned pages → rerun with `--ocr-mode on`
+     (built-in Korean OCR); see `.agents/skills/oma-hwp/resources/troubleshooting.md`
    - **Media**: adjust CRF/bitrate/quality, or report a missing codec in the local ffmpeg build
 
 ---
 
-## Step 5: Report
+## Step 4: Report
 
 Tell the user:
 - Output file path
@@ -194,11 +176,11 @@ the hybrid OCR server (console script of the `[hybrid]` extra — first run down
 
 ```bash
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid --port 5002 --force-ocr --ocr-lang "en"
-uvx opendataloader-pdf --hybrid docling-fast "{input_path}" --format markdown --output-dir "{output_dir}"
+uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full "{input_path}" --format markdown --output-dir "{output_dir}"
 ```
 
-For Korean documents, use `--ocr-lang "ko,en"`. HWP-family files have no OCR path here; an empty HWP
-conversion means image-based content that must be OCR'd outside `oma-hwp`.
+For Korean documents, use `--ocr-lang "ko,en"`. HWP-family files need no server: add `--ocr-mode on`
+to the `kordoc` command.
 
 ---
 
@@ -207,14 +189,14 @@ conversion means image-based content that must be OCR'd outside `oma-hwp`.
 | Error | Branch | Recovery |
 |-------|--------|----------|
 | `uvx` not found | PDF | Guide: `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Java missing (`Unable to locate a Java Runtime`, `java: command not found`) | PDF | Ask user to install Java 11 or newer, e.g. `brew install --cask temurin` |
 | `bun` / `bunx` not found | HWP | Ask user to install Bun |
-| `Cannot find module "turndown"` | HWP | `bun install` in `.agents/skills/oma-hwp/resources/` |
 | `ffmpeg` / `ffprobe` not found | media | Guide install (`brew install ffmpeg`); `oma video doctor` also provisions it |
 | Unknown encoder / codec | media | The local ffmpeg lacks that codec (e.g. AVIF/HEIC) → suggest `sharp` or ImageMagick |
 | File not found | all | Ask user to verify the path |
 | Permission denied | all | Check file permissions |
-| Empty output | document | PDF → suggest OCR mode; HWP → likely scanned-image content |
-| Encrypted / DRM-locked | document | PDF → ask for password/unlocked copy; HWP → kordoc handles many DRM cases |
+| Empty output | document | PDF → suggest OCR mode; HWP → rerun with `--ocr-mode on` |
+| Encrypted / DRM-locked | document | PDF → ask for password/unlocked copy; HWP → ask for the password and retry with `KORDOC_PASSWORD`; report a DRM-locked file that will not open |
 | Timeout on large file | all | Process page ranges / smaller batches; for video, transcode a clip first |
 
 ---

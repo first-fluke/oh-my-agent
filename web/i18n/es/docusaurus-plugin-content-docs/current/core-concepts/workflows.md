@@ -359,7 +359,7 @@ La metodología de auditoría de Cloudflare guía la verificación independiente
 
 **Palabras clave de activación:** Ninguna (se invoca explícitamente con una ruta de archivo).
 
-**Pasos:** Validar la entrada y enrutar por categoría (documento `.pdf`/`.hwp*`; imagen `.jpg`/`.png`/`.webp`/…; vídeo `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> Resolver el formato de destino (documento por defecto = Markdown; medio = `--to` explícito) -> Convertir (PDF: `uvx opendataloader-pdf`, PDF escaneado con OCR híbrido; HWP: `bunx kordoc@latest`; medios: `ffmpeg`) -> Normalizar documentos (PDF: `uvx mdformat`; HWP: `flatten-tables.ts`) -> Verificar (leer Markdown / `ffprobe` de medios) -> Informar el formato origen→destino y las decisiones de calidad o códec.
+**Pasos:** Validar la entrada y enrutar por categoría (documento `.pdf`/`.hwp*`; imagen `.jpg`/`.png`/`.webp`/…; vídeo `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> Resolver el formato de destino (documento por defecto = Markdown; medio = `--to` explícito) -> Convertir (PDF: `uvx opendataloader-pdf`, PDF escaneado con OCR híbrido; HWP: `bunx kordoc@latest --table-format gfm`; medios: `ffmpeg`) -> Verificar (leer Markdown / `ffprobe` de medios) -> Informar el formato origen→destino y las decisiones de calidad o códec.
 
 **Reglas:** Enruta por categoría: nunca ejecutes un convertidor de documentos sobre un medio ni viceversa. La salida se ubica por defecto en el mismo directorio del archivo de entrada. Informa las decisiones de calidad o códec de los medios (la transcodificación no es sin pérdidas). No omitas pasos. El idioma de respuesta sigue `.agents/oma-config.yaml`.
 

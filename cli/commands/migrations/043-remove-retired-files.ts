@@ -202,6 +202,26 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     ]),
     note: "retired workflow; use /security",
   },
+  // kordoc writes GFM tables itself, so oma-hwp ships no script any more.
+  ...(
+    [
+      ["flatten-tables.ts", /flatten-tables\.ts\W+post-process kordoc output/],
+      ["balanced-tables.ts", /Replace balanced outermost table blocks/],
+      ["package.json", /"name":\s*"oma-hwp-postprocess"/],
+      ["bun.lock", /"name":\s*"oma-hwp-postprocess"/],
+      ["turndown-plugin-gfm.d.ts", /declare module "turndown-plugin-gfm"/],
+      [
+        "tsconfig.json",
+        new Set([
+          "4894abcb137db941b7eacbec90acc6e21d2f82eae4d7332730fd094d9a1cf983",
+        ]),
+      ],
+    ] as const
+  ).map(([name, shipped]) => ({
+    path: `.agents/skills/oma-hwp/resources/${name}`,
+    shipped,
+    note: "file of the retired HWP table script",
+  })),
 ];
 
 function isShipped({ shipped }: RetiredFile, path: string): boolean {

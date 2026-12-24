@@ -10,7 +10,7 @@ description: Выберите правильный путь oh-my-agent и ег�
 
 | Задача | Точка входа | Предварительные требования | Первый результат | Руководство |
 |---|---|---|---|---|
-| Извлечь PDF | skill `oma-pdf` или команды `uvx opendataloader-pdf` ниже | `uv` (для `uvx`) | Markdown, text, JSON или краткий отчёт об извлечении | [ниже](#extract-pdf-content) |
+| Извлечь PDF | skill `oma-pdf` или команды `uvx opendataloader-pdf` ниже | `uv` (для `uvx`), Java 11+ | Markdown, text, JSON или краткий отчёт об извлечении | [ниже](#extract-pdf-content) |
 | Извлечь HWP/HWPX/HWPML | skill `oma-hwp` и `bunx kordoc@latest` | Bun | Markdown или структурированный JSON/chunks | [ниже](#extract-hwp-family-documents) |
 | Озвучить или транскрибировать аудио | `/oma-voice` | приложение Voicebox на `127.0.0.1:17493` или VoiceStudio на `127.0.0.1:3900` | Аудио с manifest или `transcript.md` с manifest | [ниже](#generate-speech-or-transcribe-audio) |
 | Найти и проверить статьи | `oma scholar` | нет; необязательно `S2_API_KEY`, `OPENALEX_API_KEY` | Результаты поиска, полученный sidecar или lint report | [ниже](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ description: Выберите правильный путь oh-my-agent и ег�
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-Для извлечения и нормализации Markdown:
+Для извлечения Markdown:
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 Для большого документа выбирайте диапазон с `--pages`. Если текстовый слой читаем, оставайтесь на standard extraction. Если структурированные теги есть, но порядок чтения плохой, повторите с `--use-struct-tree`; для повреждённых таблиц попробуйте `--table-method cluster` или `--markdown-with-html` перед переходом к OCR.
@@ -68,28 +67,22 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 ## Извлечение документов семейства HWP {#extract-hwp-family-documents}
 
-Используйте `oma-hwp` для файлов `.hwp`, `.hwpx` и `.hwpml`. Skill запускает `kordoc` через Bun, затем при необходимости обрабатывает таблицы Markdown и глифы из Private Use Area.
+Используйте `oma-hwp` для файлов `.hwp`, `.hwpx` и `.hwpml`. Skill запускает `kordoc` через Bun и записывает каждую таблицу как таблицу GFM.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-В новом clone helper может сообщить `Cannot find module "turndown"`; выполните `bun install` в каталоге `resources/` skill `oma-hwp`, затем запустите helper снова.
 
 Для batch используйте явный каталог вывода:
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 По умолчанию результатом является Markdown. Для структурированного AST используйте `bunx kordoc@latest "<input.hwp>" --format json`; для фрагментов, ориентированных на retrieval, — `--format chunks`. Параметры конвертации `--dedupe-headers`, `--keep-empty-cols` и `--inline-images` управляют распространёнными случаями таблиц и изображений. Перед передачей результата другому skill проверьте заголовки, вложенные или объединённые таблицы, списки, изображения, сноски и ссылки.
 
-`bun` и `bunx` — обязательные зависимости. Пустой результат может означать отсканированное содержимое; направьте такой случай в workflow с поддержкой OCR. Зашифрованный или ограниченный DRM материал может остаться неполным. PDF, DOCX и XLSX относятся к соответствующим skills, хотя у `kordoc` есть и другие команды authoring и parsing.
+`bun` и `bunx` — обязательные зависимости. Пустой результат может означать отсканированное содержимое; в этом случае повторите запуск с `--ocr-mode on`. Распознавание корейского текста встроено и при первом использовании загружает модель объёмом около 18 МБ. Для документа с паролем передайте пароль в `KORDOC_PASSWORD`. Ограниченный DRM материал может остаться неполным. PDF, DOCX и XLSX относятся к соответствующим skills, хотя у `kordoc` есть и другие команды authoring и parsing.
 
 ## Генерация речи и транскрибация audio {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Review this draft in review mode and return the compliance report with recommend
 
 | Симптом | Следующее действие |
 |---|---|
-| Результат пуст или структурно повреждён | Проверьте тип input, затем для PDF выберите tagged, table или OCR mode; для HWP проверьте Bun и наличие страниц только с изображениями в source. |
+| Результат пуст или структурно повреждён | Проверьте тип input, затем для PDF выберите tagged, table или OCR mode; для HWP проверьте Bun и повторно обработайте страницы только с изображениями с `--ocr-mode on`. |
 | Локальный skill не подключается | Проверьте сервис или CLI владельца (`Voicebox`, `Chrome`, `uvx`, `bunx`) до изменения content request. |
 | Результат исследования слишком слабый | Расширьте query, проверьте fallback/source status и сохраните неопределённость в report. |
 | Экспорт slide не удался | Запустите `oma slide validate --workspace <dir> --output json`, исправьте geometry или font findings, затем повторите export. |

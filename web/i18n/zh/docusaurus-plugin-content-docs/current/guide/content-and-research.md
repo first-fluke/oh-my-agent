@@ -10,7 +10,7 @@ description: 为 PDF 和 HWP 提取、语音、学术与 Web 研究、幻灯片�
 
 | 需求 | 入口 | 前置条件 | 首个结果 | 指南 |
 |---|---|---|---|---|
-| 提取 PDF | `oma-pdf` 技能，或下方的 `uvx opendataloader-pdf` 命令 | `uv`（用于 `uvx`） | Markdown、文本、JSON 或简短提取报告 | [见下文](#extract-pdf-content) |
+| 提取 PDF | `oma-pdf` 技能，或下方的 `uvx opendataloader-pdf` 命令 | `uv`（用于 `uvx`）、Java 11+ | Markdown、文本、JSON 或简短提取报告 | [见下文](#extract-pdf-content) |
 | 提取 HWP/HWPX/HWPML | `oma-hwp` 技能和 `bunx kordoc@latest` | Bun | Markdown 或结构化 JSON/分块 | [见下文](#extract-hwp-family-documents) |
 | 播放语音或转录音频 | `/oma-voice` | 运行在 `127.0.0.1:17493` 上的 Voicebox 应用，或 `127.0.0.1:3900` 上的 VoiceStudio | 音频和清单，或 `transcript.md` 与清单 | [见下文](#generate-speech-or-transcribe-audio) |
 | 查找并验证论文 | `oma scholar` | 无；可选 `S2_API_KEY`、`OPENALEX_API_KEY` | 搜索结果、获取的 sidecar 或 lint 报告 | [见下文](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ description: 为 PDF 和 HWP 提取、语音、学术与 Web 研究、幻灯片�
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-提取并规范化 Markdown：
+提取 Markdown：
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 大型文档可使用 `--pages` 选择页码范围。文本层可读时，继续使用标准提取。如果存在标记结构但阅读顺序不佳，重试 `--use-struct-tree`；表格损坏时，切换到 OCR 前先尝试 `--table-method cluster` 或 `--markdown-with-html`。
@@ -68,28 +67,22 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 ## 提取 HWP 系列文档 {#extract-hwp-family-documents}
 
-对 `.hwp`、`.hwpx` 和 `.hwpml` 文件使用 `oma-hwp`。它通过 Bun 运行 `kordoc`，必要时再处理 Markdown 表格和 Private Use Area 字形。
+对 `.hwp`、`.hwpx` 和 `.hwpml` 文件使用 `oma-hwp`。它通过 Bun 运行 `kordoc`，并把每个表格写成 GFM 管道表格。
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-在全新克隆的项目中，辅助程序可能报告 `Cannot find module "turndown"`；在 `oma-hwp` 技能的 `resources/` 目录中运行 `bun install`，然后重新运行辅助程序。
 
 批量处理时使用明确的输出目录：
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 默认输出为 Markdown。需要结构化 AST 时使用 `bunx kordoc@latest "<input.hwp>" --format json`；需要面向检索的分块时使用 `--format chunks`。转换选项 `--dedupe-headers`、`--keep-empty-cols` 和 `--inline-images` 控制常见的表格和图像情况。将结果交给其他技能前，检查标题、嵌套或合并表格、列表、图像、脚注和链接。
 
-`bun` 和 `bunx` 是前置条件。空输出可能表示内容是扫描图像，应将其交给支持 OCR 的工作流。加密或受 DRM 限制的材料可能不完整。即使 `kordoc` 还有其他创作和解析子命令，PDF、DOCX 和 XLSX 输入仍应交给对应技能。
+`bun` 和 `bunx` 是前置条件。空输出可能表示内容是扫描图像，请加上 `--ocr-mode on` 重新运行。它内置韩语 OCR，首次使用时下载约 18 MB 的模型。对于有密码保护的文档，请通过 `KORDOC_PASSWORD` 传入密码。受 DRM 限制的材料可能不完整。即使 `kordoc` 还有其他创作和解析子命令，PDF、DOCX 和 XLSX 输入仍应交给对应技能。
 
 ## 生成语音或转录音频 {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Review this draft in review mode and return the compliance report with recommend
 
 | 症状 | 下一步 |
 |---|---|
-| 输出为空或结构严重损坏 | 检查输入类型，然后为 PDF 选择标记结构、表格或 OCR 模式；对于 HWP，确认 Bun 并检查源文件是否只有图像页面。 |
+| 输出为空或结构严重损坏 | 检查输入类型，然后为 PDF 选择标记结构、表格或 OCR 模式；对于 HWP，确认 Bun，并对只有图像的页面用 `--ocr-mode on` 重新运行。 |
 | 本地技能无法连接 | 修改内容请求前，检查所属本地服务或 CLI（`Voicebox`、`Chrome`、`uvx`、`bunx`）。 |
 | 研究结果过少 | 扩大查询范围，检查回退或来源状态，并在报告中保留不确定性。 |
 | 幻灯片导出失败 | 运行 `oma slide validate --workspace <dir> --output json`，修复几何或字体问题，然后重试导出。 |

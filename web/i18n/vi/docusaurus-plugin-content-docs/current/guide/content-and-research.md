@@ -10,7 +10,7 @@ Hướng dẫn này định tuyến công việc về tài liệu, âm thanh, ng
 
 | Nhu cầu | Entry point | Prerequisite | Kết quả đầu tiên | Hướng dẫn |
 |---|---|---|---|---|
-| Trích xuất PDF | Skill `oma-pdf` hoặc command `uvx opendataloader-pdf` bên dưới | `uv` (cho `uvx`) | Markdown, text, JSON hoặc extraction report ngắn | [bên dưới](#extract-pdf-content) |
+| Trích xuất PDF | Skill `oma-pdf` hoặc command `uvx opendataloader-pdf` bên dưới | `uv` (cho `uvx`), Java 11+ | Markdown, text, JSON hoặc extraction report ngắn | [bên dưới](#extract-pdf-content) |
 | Trích xuất HWP/HWPX/HWPML | Skill `oma-hwp` và `bunx kordoc@latest` | Bun | Markdown hoặc JSON/chunk có cấu trúc | [bên dưới](#extract-hwp-family-documents) |
 | Phát hoặc transcript audio | `/oma-voice` | Ứng dụng Voicebox tại `127.0.0.1:17493`, hoặc VoiceStudio tại `127.0.0.1:3900` | Audio kèm manifest, hoặc `transcript.md` kèm manifest | [bên dưới](#generate-speech-or-transcribe-audio) |
 | Tìm và xác minh paper | `oma scholar` | không có; tùy chọn `S2_API_KEY`, `OPENALEX_API_KEY` | Search result, sidecar đã fetch hoặc lint report | [bên dưới](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ Dùng skill `oma-pdf` khi input là PDF và output cần cấu trúc dễ đọc
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-Để trích xuất và chuẩn hóa Markdown:
+Để trích xuất Markdown:
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 Với tài liệu lớn, chọn page range bằng `--pages`. Nếu text layer đọc được, giữ standard extraction. Nếu tagged structure có nhưng reading order kém, thử lại với `--use-struct-tree`; với table hỏng, thử `--table-method cluster` hoặc `--markdown-with-html` trước khi chuyển sang OCR.
@@ -68,28 +67,22 @@ Artifact thành công là Markdown hoặc text file trong output directory đã 
 
 ## Trích xuất tài liệu họ HWP {#extract-hwp-family-documents}
 
-Dùng `oma-hwp` cho file `.hwp`, `.hwpx` và `.hwpml`. Skill chạy `kordoc` qua Bun, sau đó post-process Markdown table và Private Use Area glyph khi cần.
+Dùng `oma-hwp` cho file `.hwp`, `.hwpx` và `.hwpml`. Skill chạy `kordoc` qua Bun và ghi mọi bảng thành bảng GFM.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-Ở clone mới, helper có thể báo `Cannot find module "turndown"`; chạy `bun install` trong thư mục `resources/` của skill `oma-hwp`, sau đó chạy lại helper.
 
 Dùng output directory rõ ràng cho batch:
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 Output mặc định là Markdown. Để có AST có cấu trúc, dùng `bunx kordoc@latest "<input.hwp>" --format json`; để có chunk hướng retrieval, dùng `--format chunks`. Các option conversion `--dedupe-headers`, `--keep-empty-cols` và `--inline-images` điều khiển các trường hợp table và image phổ biến. Kiểm tra heading, table lồng hoặc merge, list, image, footnote và link trong result trước khi chuyển cho skill khác.
 
-`bun` và `bunx` là prerequisite. Output rỗng có thể cho thấy nội dung là scanned image; chuyển trường hợp đó sang workflow có OCR. Tài liệu bị mã hóa hoặc giới hạn DRM có thể vẫn thiếu. Input PDF, DOCX và XLSX thuộc skill tương ứng dù `kordoc` có subcommand authoring và parsing khác.
+`bun` và `bunx` là prerequisite. Output rỗng có thể cho thấy nội dung là scanned image; hãy chạy lại với `--ocr-mode on`. OCR tiếng Hàn được tích hợp sẵn và tải một model khoảng 18 MB ở lần dùng đầu tiên. Với tài liệu có mật khẩu, truyền mật khẩu qua `KORDOC_PASSWORD`. Tài liệu bị giới hạn DRM có thể vẫn thiếu. Input PDF, DOCX và XLSX thuộc skill tương ứng dù `kordoc` có subcommand authoring và parsing khác.
 
 ## Tạo speech hoặc transcript audio {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Dùng `oma scholar` để discovery source và sidecar evidence trước khi so�
 
 | Triệu chứng | Hành động tiếp theo |
 |---|---|
-| Output rỗng hoặc sai cấu trúc | Kiểm tra input type, sau đó chọn tagged, table hoặc OCR mode cho PDF; với HWP, kiểm tra Bun và xem source có page chỉ chứa image không. |
+| Output rỗng hoặc sai cấu trúc | Kiểm tra input type, sau đó chọn tagged, table hoặc OCR mode cho PDF; với HWP, kiểm tra Bun và chạy lại các page chỉ chứa image với `--ocr-mode on`. |
 | Local skill không kết nối được | Kiểm tra local service hoặc CLI sở hữu (`Voicebox`, `Chrome`, `uvx`, `bunx`) trước khi đổi content request. |
 | Research result ít thông tin | Mở rộng query, kiểm tra fallback/source status và giữ uncertainty trong report. |
 | Slide export thất bại | Chạy `oma slide validate --workspace <dir> --output json`, sửa geometry hoặc font finding rồi export lại. |

@@ -614,8 +614,8 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 - Gdy nie podasz katalogu wyjściowego, zapisuj do tego samego katalogu co plik wejściowy
 - kordoc zachowuje strukturę (nagłówki, tabele, tabele zagnieżdżone, przypisy, hiperłącza, obrazy)
 - kordoc zapewnia ochronę (ZIP bomb, XXE, SSRF, XSS); nie dodawaj własnych zabezpieczeń
-- Przy HWP zaszyfrowanym lub z DRM jasno zgłoś użytkownikowi ograniczenie
-- Po konwersji użyj `resources/flatten-tables.ts`, aby przekształcić bloki HTML `<table>` w tabele GFM i usunąć znaki Hancom z obszaru Private Use Area
+- Przy HWP chronionym hasłem zapytaj o hasło; blokadę DRM jasno zgłoś użytkownikowi
+- Zapisuj tabele jako tabele GFM za pomocą `--table-format gfm`
 
 ---
 
@@ -628,12 +628,11 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 **Kiedy NIE używać:** Generowanie PDF-ów (użyj właściwych narzędzi dokumentowych), edycja istniejących PDF-ów (poza zakresem), proste czytanie już tekstowych plików (użyj bezpośrednio narzędzia Read).
 
 **Podstawowe reguły:**
-- Uruchamiaj przez `uvx opendataloader-pdf` (bez instalacji)
+- Uruchamiaj przez `uvx opendataloader-pdf`; wymaga `uv` i Javy 11 lub nowszej
 - Domyślny format wyniku to Markdown
 - Gdy nie podasz katalogu wyjściowego, zapisuj do tego samego katalogu co wejściowy PDF
 - Zachowuj strukturę dokumentu (nagłówki, tabele, listy, obrazy)
 - Dla skanowanych PDF-ów używaj trybu hybrydowego z OCR
-- Zawsze uruchamiaj `uvx mdformat` na wyjściu, aby ujednolicić formatowanie Markdown
 - Zweryfikuj, czy wynikowy Markdown jest czytelny i ma dobrą strukturę
 - Zgłoś użytkownikowi problemy z konwersją (brakujące tabele, zniekształcony tekst)
 

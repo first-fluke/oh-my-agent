@@ -614,8 +614,8 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 - Nếu không chỉ định thư mục đầu ra, kết quả xuất ra cùng thư mục với đầu vào
 - kordoc xử lý bảo toàn cấu trúc (tiêu đề, bảng, bảng lồng nhau, chú thích, hyperlink, hình ảnh)
 - Phòng vệ bảo mật (ZIP bomb, XXE, SSRF, XSS) do kordoc cung cấp; đừng thêm cơ chế tự chế
-- Với HWP được mã hóa hoặc khóa DRM, báo cáo rõ hạn chế cho người dùng
-- Hậu xử lý với `resources/flatten-tables.ts` để chuyển khối HTML `<table>` thành bảng pipe GFM và loại bỏ ký tự Private Use Area của font Hancom
+- Với HWP có mật khẩu, hỏi mật khẩu; báo rõ cho người dùng khi file bị khóa DRM
+- Ghi bảng thành bảng pipe GFM bằng `--table-format gfm`
 
 ---
 
@@ -628,12 +628,11 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 **Khi nào KHÔNG sử dụng:** Tạo/sinh PDF (dùng công cụ tài liệu phù hợp), chỉnh sửa PDF đã có (ngoài phạm vi), đọc đơn giản file đã là văn bản (dùng công cụ Read trực tiếp).
 
 **Quy tắc cốt lõi:**
-- Sử dụng `uvx opendataloader-pdf` để chạy (không cần cài đặt)
+- Sử dụng `uvx opendataloader-pdf` để chạy; cần `uv` và Java 11 trở lên
 - Định dạng đầu ra mặc định là Markdown
 - Nếu không chỉ định thư mục đầu ra, kết quả xuất ra cùng thư mục với PDF đầu vào
 - Bảo toàn cấu trúc tài liệu (tiêu đề, bảng, danh sách, hình ảnh)
 - Với PDF quét, dùng chế độ lai có OCR
-- Luôn chạy `uvx mdformat` trên đầu ra để chuẩn hóa định dạng Markdown
 - Xác thực Markdown đầu ra có thể đọc và có cấu trúc tốt
 - Báo cáo mọi vấn đề chuyển đổi (bảng thiếu, văn bản lỗi) cho người dùng
 

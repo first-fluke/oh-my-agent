@@ -614,8 +614,8 @@ flowchart TD
 - 若未指定输出目录，则输出到与输入相同的目录
 - kordoc 负责结构保留（标题、表格、嵌套表格、脚注、超链接、图像）
 - 安全防护（ZIP 炸弹、XXE、SSRF、XSS）由 kordoc 提供；不要另行添加自定义防护
-- 对于加密或 DRM 锁定的 HWP，向用户清晰报告限制
-- 使用 `resources/flatten-tables.ts` 后处理，将 HTML `<table>` 块转换为 GFM 管道表格，并去除 Hancom 字体私用区域字符
+- 对于有密码保护的 HWP，向用户询问密码；文件被 DRM 锁定时清晰报告
+- 使用 `--table-format gfm` 将表格写成 GFM 管道表格
 
 ---
 
@@ -628,12 +628,11 @@ flowchart TD
 **何时不使用：** 生成/创建 PDF（使用合适的文档工具），编辑现有 PDF（超出范围），简单读取已是文本的文件（直接使用 Read 工具）。
 
 **核心规则：**
-- 使用 `uvx opendataloader-pdf` 运行（无需安装）
+- 使用 `uvx opendataloader-pdf` 运行；需要 `uv` 和 Java 11 或更高版本
 - 默认输出格式为 Markdown
 - 若未指定输出目录，则输出到与输入 PDF 相同的目录
 - 保留文档结构（标题、表格、列表、图像）
 - 对扫描 PDF，使用带 OCR 的混合模式
-- 始终对输出运行 `uvx mdformat` 以规范化 Markdown 格式
 - 验证输出 Markdown 是否可读且结构良好
 - 向用户报告任何转换问题（缺失表格、乱码文本）
 

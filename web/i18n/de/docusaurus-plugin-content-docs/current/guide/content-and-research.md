@@ -10,7 +10,7 @@ Wählen Sie nach dem benötigten Artefakt und verwenden Sie dann den kleinsten B
 
 | Bedarf | Einstiegspunkt | Voraussetzungen | Erstes Ergebnis | Anleitung |
 |---|---|---|---|---|
-| PDF extrahieren | Skill `oma-pdf` oder die folgenden `uvx opendataloader-pdf`-Befehle | `uv` (für `uvx`) | Markdown, Text, JSON oder ein kurzer Extraktionsbericht | [unten](#extract-pdf-content) |
+| PDF extrahieren | Skill `oma-pdf` oder die folgenden `uvx opendataloader-pdf`-Befehle | `uv` (für `uvx`), Java 11+ | Markdown, Text, JSON oder ein kurzer Extraktionsbericht | [unten](#extract-pdf-content) |
 | HWP/HWPX/HWPML extrahieren | Skill `oma-hwp` und `bunx kordoc@latest` | Bun | Markdown oder strukturiertes JSON/Chunks | [unten](#extract-hwp-family-documents) |
 | Sprachausgabe erzeugen oder Audio transkribieren | `/oma-voice` | Voicebox-App auf `127.0.0.1:17493` oder VoiceStudio auf `127.0.0.1:3900` | Audio mit Manifest oder `transcript.md` mit Manifest | [unten](#generate-speech-or-transcribe-audio) |
 | Paper finden und validieren | `oma scholar` | keine; optional `S2_API_KEY`, `OPENALEX_API_KEY` | Suchergebnisse, ein abgerufenes Sidecar oder ein Lint-Bericht | [unten](#search-and-validate-scholarly-material) |
@@ -38,12 +38,11 @@ Für eine schnelle Prüfung der Textebene geben Sie einen kleinen Seitenbereich 
 uvx opendataloader-pdf "<input.pdf>" -f text --pages 1-3 --to-stdout -q
 ```
 
-Für Markdown-Extraktion und Normalisierung:
+Für die Markdown-Extraktion:
 
 ```bash
 OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
-uvx mdformat "$OUT/<document>.md"
 ```
 
 Wählen Sie für große Dokumente mit `--pages` einen Seitenbereich. Wenn die Textebene lesbar ist, bleiben Sie bei der Standardextraktion. Ist eine Tagged-Struktur vorhanden, aber die Lesereihenfolge schlecht, versuchen Sie es erneut mit `--use-struct-tree`; bei fehlerhaften Tabellen probieren Sie `--table-method cluster` oder `--markdown-with-html`, bevor Sie auf OCR wechseln.
@@ -68,28 +67,22 @@ Das erfolgreiche Artefakt ist die Markdown- oder Textdatei im ausgewählten Ausg
 
 ## Dokumente der HWP-Familie extrahieren {#extract-hwp-family-documents}
 
-Verwenden Sie `oma-hwp` für Dateien mit den Endungen `.hwp`, `.hwpx` und `.hwpml`. Der Skill führt `kordoc` über Bun aus und verarbeitet danach Markdown-Tabellen und Glyphen aus dem Private Use Area, wenn nötig.
+Verwenden Sie `oma-hwp` für Dateien mit den Endungen `.hwp`, `.hwpx` und `.hwpml`. Der Skill führt `kordoc` über Bun aus und schreibt jede Tabelle als GFM-Pipe-Tabelle.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
-bunx kordoc@latest "<input.hwp>" -o "$OUT"
-
-# The skill's cleanup helper; set this to the project or global oma-hwp skill directory.
-HWP_SKILL_DIR=".agents/skills/oma-hwp"
-bun "$HWP_SKILL_DIR/resources/flatten-tables.ts" "$OUT"
+bunx kordoc@latest "<input.hwp>" -o "$OUT" --table-format gfm
 ```
-
-Bei einem frischen Clone kann der Helfer `Cannot find module "turndown"` melden. Führen Sie dann `bun install` im Verzeichnis `resources/` des `oma-hwp`-Skills aus und starten Sie den Helfer erneut.
 
 Verwenden Sie für einen Batch ein ausdrückliches Ausgabeverzeichnis:
 
 ```bash
-bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp"
+bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format gfm
 ```
 
 Die Standardausgabe ist Markdown. Für einen strukturierten AST verwenden Sie `bunx kordoc@latest "<input.hwp>" --format json`; für auf Retrieval ausgerichtete Chunks verwenden Sie `--format chunks`. Die Konvertierungsoptionen `--dedupe-headers`, `--keep-empty-cols` und `--inline-images` steuern häufige Tabellen- und Bildfälle. Prüfen Sie Überschriften, verschachtelte oder zusammengeführte Tabellen, Listen, Bilder, Fußnoten und Links im Ergebnis, bevor Sie es an einen anderen Skill übergeben.
 
-`bun` und `bunx` sind Voraussetzungen. Eine leere Ausgabe kann auf gescannte Bildinhalte hinweisen; leiten Sie diesen Fall an einen OCR-fähigen Workflow weiter. Verschlüsselte oder DRM-beschränkte Inhalte können unvollständig bleiben. PDF-, DOCX- und XLSX-Eingaben gehören zu den passenden Skills, auch wenn `kordoc` weitere Erstellungs- und Parsing-Unterbefehle besitzt.
+`bun` und `bunx` sind Voraussetzungen. Eine leere Ausgabe kann auf gescannte Bildinhalte hinweisen; führen Sie den Befehl dann mit `--ocr-mode on` erneut aus. Die koreanische Texterkennung ist eingebaut und lädt bei der ersten Nutzung ein Modell von etwa 18 MB herunter. Bei einem passwortgeschützten Dokument übergeben Sie das Passwort in `KORDOC_PASSWORD`. DRM-beschränkte Inhalte können unvollständig bleiben. PDF-, DOCX- und XLSX-Eingaben gehören zu den passenden Skills, auch wenn `kordoc` weitere Erstellungs- und Parsing-Unterbefehle besitzt.
 
 ## Sprachausgabe erzeugen oder Audio transkribieren {#generate-speech-or-transcribe-audio}
 
@@ -206,7 +199,7 @@ Verwenden Sie `oma scholar` zur Quellenentdeckung und Sidecar-Evidenz vor dem En
 
 | Symptom | Nächste Aktion |
 |---|---|
-| Ausgabe ist leer oder strukturell beschädigt | Eingabetyp prüfen, dann für PDFs Tagged-, Tabellen- oder OCR-Modus wählen; bei HWP Bun prüfen und nach bildbasierten Seiten suchen. |
+| Ausgabe ist leer oder strukturell beschädigt | Eingabetyp prüfen, dann für PDFs Tagged-, Tabellen- oder OCR-Modus wählen; bei HWP Bun prüfen und bildbasierte Seiten mit `--ocr-mode on` erneut verarbeiten. |
 | Ein lokaler Skill kann keine Verbindung herstellen | Den zuständigen lokalen Dienst oder die CLI (`Voicebox`, `Chrome`, `uvx`, `bunx`) prüfen, bevor die Inhaltsanforderung geändert wird. |
 | Ein Rechercheergebnis ist dünn | Abfrage erweitern, Fallback-/Quellenstatus prüfen und die Unsicherheit im Bericht bewahren. |
 | Ein Folienexport schlägt fehl | `oma slide validate --workspace <dir> --output json` ausführen, Geometrie- oder Schriftbefunde korrigieren und danach exportieren. |

@@ -11,11 +11,11 @@ format: markdown              # "markdown" (default), "json", or "chunks" (RAG s
 
 # kordoc version policy
 # - "latest": always use latest (recommended for active kordoc development)
-# - "pinned": use the version in `version.pinned`
-#   (verify with `npm view kordoc version` before pinning; the example below may be stale)
+# - "pinned": use the version in `version.pinned`, 4.26.0 or later
+#   (`npm view kordoc version` prints the current one)
 version:
   channel: latest
-  pinned: "4.7.3"
+  # pinned: "<version>"
 
 # Output behavior
 output:

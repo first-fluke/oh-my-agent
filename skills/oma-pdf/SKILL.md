@@ -38,13 +38,12 @@ Convert PDF files into structured Markdown or another requested extraction forma
 
 ### Expected outputs
 - Markdown, text, JSON, HTML, or combined extraction output
-- Normalized Markdown when Markdown is produced
 - A short report with output path, page count, and conversion issues
 
 ### Dependencies
+- Java 11 or newer (`java -version`): `opendataloader-pdf` is a Java program
 - `uvx opendataloader-pdf` for standard conversion
 - `uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid` for OCR or hybrid conversion (the hybrid server is a console script of the `[hybrid]` extra, not a standalone package)
-- `uvx mdformat` for Markdown normalization
 - Local filesystem access to input and output paths
 - Optional OCR runtime via the hybrid server
 - Optional preflight commands when available: `file`, `wc`, or `pdfinfo`
@@ -64,6 +63,7 @@ Convert PDF files into structured Markdown or another requested extraction forma
 | Failure | Recovery |
 |---------|----------|
 | `uvx` unavailable | Ask user to install `uv` before conversion |
+| Java missing (`Unable to locate a Java Runtime`, `java: command not found`) | Ask the user to install Java 11 or newer, for example `brew install --cask temurin` |
 | `opendataloader-pdf-hybrid` not found | Invoke via `uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid`; the bare package name does not exist on PyPI |
 | Password-protected PDF | Ask for password or unlocked PDF |
 | Garbled output | Retry with tagged structure or hybrid mode |
@@ -72,7 +72,7 @@ Convert PDF files into structured Markdown or another requested extraction forma
 | Large file or memory pressure | Split into page ranges using distinct output directories or `--to-stdout`; never reuse one output directory for the same basename |
 
 ### Exit
-- Success: output file exists, Markdown is formatted when applicable, and extracted structure is readable.
+- Success: output file exists and extracted structure is readable.
 - Partial success: output exists but quality issues are reported explicitly.
 - Failure: no reliable output is produced and the blocking cause is reported.
 
@@ -93,10 +93,7 @@ Convert PDF files into structured Markdown or another requested extraction forma
    uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid --port 5002 --force-ocr --ocr-lang "{languages}"
    uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full "{input_path}" --format markdown --output-dir "{output_dir}"
    ```
-4. For Markdown output, normalize it and inspect the result for readable structure:
-   ```bash
-   uvx mdformat "{output_path}"
-   ```
+4. Inspect the result for readable structure. Do not run a Markdown formatter over it: it renumbers lists and breaks footnote marks.
 5. Report the output path, page count, format, and any extraction quality issues.
 
 On-request flags — `--sanitize` (PII masking), `--pages` (range extraction), `--threads` (parallel pages), `--detect-strikethrough`, hybrid `--enrich-formula` / `--enrich-picture-description` — are detailed in `resources/execution-protocol.md`. The two enrichment flags require client-side `--hybrid-mode full`.

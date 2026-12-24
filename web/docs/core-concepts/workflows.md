@@ -360,7 +360,7 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 
 **Trigger keywords:** None (invoked explicitly with an input file path).
 
-**Steps:** Validate input & route by category (document `.pdf`/`.hwp*`; image `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> Resolve target format (document default = Markdown; media = explicit `--to`) -> Convert (PDF: `uvx opendataloader-pdf`, scanned PDFs use hybrid OCR; HWP: `bunx kordoc@latest`; media: `ffmpeg`) -> Normalize documents (PDF: `uvx mdformat`; HWP: `flatten-tables.ts`) -> Verify (read Markdown / `ffprobe` media) -> Report source→target format and any quality/codec choices.
+**Steps:** Validate input & route by category (document `.pdf`/`.hwp*`; image `.jpg`/`.png`/`.webp`/…; video `.mp4`/`.mov`/…; audio `.mp3`/`.wav`/…) -> Resolve target format (document default = Markdown; media = explicit `--to`) -> Convert (PDF: `uvx opendataloader-pdf`, scanned PDFs use hybrid OCR; HWP: `bunx kordoc@latest --table-format gfm`; media: `ffmpeg`) -> Verify (read Markdown / `ffprobe` media) -> Report source→target format and any quality/codec choices.
 
 **Rules:** Route by category — never run a document converter on a media file or vice versa. Default output location is the same directory as the input file. Report quality/codec choices for media (transcode is not lossless). Never skip steps. Response language follows `.agents/oma-config.yaml`.
 
