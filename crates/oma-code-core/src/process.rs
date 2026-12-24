@@ -52,6 +52,10 @@ pub struct Process {
 }
 
 impl Process {
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
     pub fn id(&self) -> u32 {
         self.id
     }

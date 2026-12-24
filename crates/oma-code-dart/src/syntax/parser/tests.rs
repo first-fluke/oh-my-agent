@@ -788,7 +788,7 @@ fn a_word_of_the_grammar_is_no_name() {
     let text = "import 'a' show show; class A { get get => 1; static set set(x) {} }";
     let parsed = read(&arena, text, &["show", "get", "set", "static"]);
     assert_eq!(starts(parsed.hits), [16, 36, 57]);
-    assert_eq!(lost(&parsed), []);
+    assert!(lost(&parsed).is_empty());
 }
 
 #[test]
