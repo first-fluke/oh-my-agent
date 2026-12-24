@@ -154,6 +154,33 @@ const BYPASS_PREFIX_RE = new RegExp(
 /** Shell syntax this parser does not expand. */
 const UNEXPANDED_RE = /[$`*?[{]/;
 
+// A command can carry `git add .env` as text: a search for it, or a message
+// about it. Only the two forms below are read as text, and only when nothing
+// in the command makes the quoting hard to follow or runs text in a shell.
+
+/** `git … -m "$(cat <<'EOF' … EOF)"`: a message, which no shell runs. */
+const MESSAGE_HEREDOC_RE =
+  /((?:^|[;|&\n][ \t]*)(?:git|gh)\s[^;|&\n]*?(?:\s-[a-zA-Z]*m|\s--message|\s--body)[ =])"\$\(cat\s+<<-?\s*'(\w+)'\n[\s\S]*?\n[ \t]*\2\n[ \t]*\)"/g;
+const UNSURE_RE =
+  /`|\$\(|\$'|<<|(?:^|[;|&\n(])\s*(?:(?:sudo|env|exec|nohup|time)\s+)*(?:\.\/|(?:\S*\/)?(?:(?:ba|z|da|k)?sh|source|\.|eval|xargs)(?=\s|$))/;
+/** One command: quoted text and escaped characters stay inside it. */
+const PLAIN_COMMAND_RE = /(?:\\.|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^;|&\n"'\\])+/g;
+/** A program whose quoted words are text, at the start of a command. */
+const TEXT_PROGRAM_RE =
+  /^[\s({]*(?:(?:if|then|else|do|!)\s+)*(?:[-\w]+=[^\s"']*\s+)*(?:grep|egrep|fgrep|rg|ag|echo|printf|git\s+(?:log|grep|show))(?=\s)/;
+const ESCAPE_OR_QUOTED_RE = /(\\.)|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/g;
+
+/** The command without the text in it that only mentions a command. */
+function withoutMentions(command: string): string {
+  const rest = command.replace(MESSAGE_HEREDOC_RE, "$1''");
+  if (UNSURE_RE.test(rest)) return rest;
+  return rest.replace(PLAIN_COMMAND_RE, (part) =>
+    TEXT_PROGRAM_RE.test(part)
+      ? part.replace(ESCAPE_OR_QUOTED_RE, (_, escaped) => escaped ?? "''")
+      : part,
+  );
+}
+
 export interface StageSegment {
   /** Pathspecs as written, without options. */
   paths: string[];
@@ -186,7 +213,7 @@ export function extractStageSegments(
 ): StageSegment[] {
   const result: StageSegment[] = [];
   let shellDir: string | null = cwd;
-  for (const raw of command.split(SEGMENT_SPLIT_RE)) {
+  for (const raw of withoutMentions(command).split(SEGMENT_SPLIT_RE)) {
     const segment = raw.trim().replace(/^[({\s]+/, "");
     const cd = segment.match(CD_RE)?.[1];
     if (cd) {
@@ -288,13 +315,13 @@ export function hasGuardedGitCommit(command: string): boolean {
 async function blockCommitWhileSubagentsRun(
   command: string,
   projectDir: string,
-  vendorSid: string | undefined,
+  { vendor, sid }: HandlerCtx,
 ): Promise<HandlerResult | null> {
   if (!hasGuardedGitCommit(command)) return null;
   try {
     // Loaded on demand: only a commit needs the open-subagent records.
     const { listOpenSubagents } = await import("./open-subagents.ts");
-    const open = listOpenSubagents(projectDir, vendorSid).map(
+    const open = listOpenSubagents(projectDir, sid, Date.now(), vendor).map(
       (subagent) => subagent.agentType,
     );
     if (open.length === 0) return null;
@@ -2274,7 +2301,7 @@ export async function run(
   if (!/\bgit\b/.test(command) && !/\bgh\s+(?:pr\s+merge|api)\b/.test(command))
     return null;
 
-  const busy = await blockCommitWhileSubagentsRun(command, projectDir, ctx.sid);
+  const busy = await blockCommitWhileSubagentsRun(command, projectDir, ctx);
   if (busy) return busy;
 
   const invariant = await blockMergeInvariant(command, projectDir, ctx.config, {

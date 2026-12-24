@@ -77,6 +77,19 @@ describe("scm-guard — what a command would stage (real git)", () => {
     "cd app && git add . > /dev/null 2>&1",
     "git commit -am x",
     "git commit -a -m 'x y'",
+    // Words in front of git, or quotes around it, still stage the file.
+    "sudo git add .env",
+    "echo x | xargs git add .env",
+    "if true; then git add .env; fi",
+    "bash -c 'git add .env'",
+    "echo 'git add .env' | sh",
+    "cd app && git add -f .env",
+    "git add b.ts .env a.ts",
+    // Quoting that hides where the text ends.
+    "echo it\\'s; git add .env; echo 'x'",
+    "echo hi # don't\ngit add .env; echo 'x'",
+    "cat > notes.md <<EOF\necho the user's file\nEOF\ngit add .env && echo 'ok'",
+    "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\" && git add .env",
   ])("blocks %s", async (command) => {
     expect(await reasonFor(command)).toContain(".env");
   });
@@ -95,6 +108,10 @@ describe("scm-guard — what a command would stage (real git)", () => {
     "git commit -m 'fix -a flag'",
     "git commit --amend --no-edit",
     'git commit -m "see git add .env"',
+    'grep -n "git add .env" README.md',
+    "echo 'never run git add .env' >> NOTES.md",
+    'git log --grep "git add .env"',
+    "git commit -m \"$(cat <<'EOF'\nrefuse it\n\ngit add .env is blocked.\nEOF\n)\"",
     // Only the shell knows the path.
     "cd $DIR && git add .",
     // Confirmed by the user.

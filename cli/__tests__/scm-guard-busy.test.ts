@@ -4,10 +4,16 @@
  * the SubagentStart/SubagentStop lifecycle hook writes.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listOpenSubagents,
   OPEN_SUBAGENT_MAX_AGE_MS,
@@ -25,11 +31,22 @@ let project: string;
 beforeEach(() => {
   project = mkdtempSync(join(tmpdir(), "oma-scm-busy-"));
   mkdirSync(join(project, ".agents"));
+  // Never read the agents of whoever runs the tests.
+  vi.stubEnv("CLAUDE_CONFIG_DIR", join(project, "user-claude"));
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(project, { recursive: true, force: true });
 });
+
+function defineAgent(name: string, disallowedTools: string) {
+  mkdirSync(join(project, ".claude", "agents"), { recursive: true });
+  writeFileSync(
+    join(project, ".claude", "agents", `${name}.md`),
+    `---\nname: ${name}\ndisallowedTools: ${disallowedTools}\n---\nbody\n`,
+  );
+}
 
 function commit(command: string, sid = "host-1") {
   return run(
@@ -71,6 +88,27 @@ describe("scm-guard — commit while subagents run", () => {
 
     lifecycle("SubagentStop", { agent_id: "a1" });
     expect(await commit("git commit -m wip")).toBeNull();
+  });
+
+  it("does not count a reviewer whose definition takes every editing tool", async () => {
+    defineAgent("qa-reviewer", "Write, Edit, NotebookEdit, Agent");
+    lifecycle("SubagentStart", { agent_id: "a1", agent_type: "qa-reviewer" });
+
+    expect(await commit("git commit -m wip")).toBeNull();
+  });
+
+  it("counts a reviewer that keeps a way to edit", async () => {
+    defineAgent("qa-reviewer", "Write, Edit");
+    lifecycle("SubagentStart", { agent_id: "a1", agent_type: "qa-reviewer" });
+
+    expect((await commit("git commit -m wip"))?.type).toBe("block");
+  });
+
+  it("counts a subagent that is not known to be of this session", async () => {
+    defineAgent("qa-reviewer", "Write, Edit, NotebookEdit, Agent");
+    recordSubagentStart(project, { agentId: "a1", agentType: "qa-reviewer" });
+
+    expect((await commit("git commit -m wip"))?.type).toBe("block");
   });
 
   it("records the subagent without an active OMA session", () => {
