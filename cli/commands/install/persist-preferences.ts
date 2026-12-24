@@ -1,7 +1,7 @@
 import { saveDevToolsBrowsers } from "../../platform/browser-preferences.js";
 import type { InstallPresetName } from "../../platform/install-presets.js";
 import type { CliVendor } from "../../types/index.js";
-import type { DevToolsBrowser } from "../../vendors/serena.js";
+import type { DevToolsBrowser } from "../../vendors/browser-mcp.js";
 import { patchUserConfig } from "./preferences.js";
 import {
   type ProviderSelection,

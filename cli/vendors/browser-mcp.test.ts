@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DevToolsBrowser } from "./browser-mcp.js";
 import { syncBrowserMcp } from "./browser-mcp.js";
-import type { DevToolsBrowser } from "./serena.js";
 
 const aside = vi.hoisted(() => vi.fn(() => "aside"));
 vi.mock("node:os", async (original) => ({

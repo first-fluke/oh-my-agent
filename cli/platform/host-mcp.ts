@@ -6,6 +6,7 @@ import { loadProviders } from "../utils/providers.js";
 import { safeReadJson } from "../utils/safe-json.js";
 import { safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
+import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/browser-mcp.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
@@ -14,11 +15,7 @@ import {
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
-import {
-  RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  refreshSerenaEntry,
-  serenaMcpEntry,
-} from "../vendors/serena.js";
+import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
 
 const TRANSPORT_KEYS = ["command", "url", "httpUrl", "tcp", "serverUrl"];
 

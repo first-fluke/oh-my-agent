@@ -3,33 +3,6 @@ import { safeGetInstallMode } from "../platform/install-context.js";
 import { omaHome } from "../utils/oma-home.js";
 import { isRecord } from "../utils/type-guards.js";
 
-export const RECOMMENDED_CHROME_DEVTOOLS_MCP = {
-  command: "npx",
-  args: [
-    "-y",
-    "chrome-devtools-mcp@latest",
-    "--no-usage-statistics",
-    "--isolated",
-  ] as string[],
-} as const;
-
-export const RECOMMENDED_FIREFOX_DEVTOOLS_MCP = {
-  command: "npx",
-  args: [
-    "-y",
-    "@mozilla/firefox-devtools-mcp@latest",
-    "--autoProfile",
-  ] as string[],
-} as const;
-
-export const RECOMMENDED_ASIDE_MCP = {
-  command: "aside",
-  args: ["mcp"] as string[],
-} as const;
-
-/** `ego` (ego lite) is CLI + skill based: it writes no MCP entry. */
-export type DevToolsBrowser = "aside" | "chrome" | "ego" | "firefox";
-
 const DISABLE_DASHBOARD_OPEN_ARGS = ["--open-web-dashboard", "false"] as const;
 export const SERENA_NO_MEMORY_MODE_ARGS = [
   "--add-mode",

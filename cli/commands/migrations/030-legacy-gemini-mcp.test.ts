@@ -14,7 +14,7 @@ import {
   RECOMMENDED_ASIDE_MCP,
   RECOMMENDED_CHROME_DEVTOOLS_MCP,
   RECOMMENDED_FIREFOX_DEVTOOLS_MCP,
-} from "../../vendors/serena.js";
+} from "../../vendors/browser-mcp.js";
 import { migrateLegacyGeminiMcp } from "./030-legacy-gemini-mcp.js";
 
 let root: string;

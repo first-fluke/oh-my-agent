@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import { findExecutable } from "../utils/find-executable.js";
-import type { DevToolsBrowser } from "./serena.js";
+import type { DevToolsBrowser } from "./browser-mcp.js";
 
 export const EGO_LITE_URL = "https://lite.ego.app/";
 

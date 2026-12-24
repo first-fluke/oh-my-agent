@@ -1,6 +1,6 @@
 import * as p from "@clack/prompts";
 import { answered } from "../utils/prompt-answer.js";
-import type { DevToolsBrowser } from "../vendors/serena.js";
+import type { DevToolsBrowser } from "../vendors/browser-mcp.js";
 
 // Aside is only a suggestion for a person at the prompt. Unattended
 // (--yes / CI) runs never opt into a browser MCP — or the Aside download it
