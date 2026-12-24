@@ -593,7 +593,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 **Processus :**
 1. résoudre la date ou la fenêtre de temps à partir d’une entrée en langage naturel (today, yesterday, last Monday, date explicite) ;
-2. récupérer les données de conversation avec `oma recap --date YYYY-MM-DD --json` pour un jour calendaire ou `oma recap --window 7d --json` pour une fenêtre glissante (`1d`, `3d`, `7d`, `2w`, `30d`) ; affiner avec `--tool` ;
+2. récupérer les données de conversation avec `oma recap --date YYYY-MM-DD --json` pour un jour calendaire, un tel appel pour chaque jour d’une période calendaire comme cette semaine, ou `oma recap --window 7d --json` pour une fenêtre glissante (`1d`, `3d`, `7d`, `2w`, `30d`) ; affiner avec `--tool` ;
 3. regrouper par contenu (projets et thèmes), et non par outil ; une fenêtre de 3 jours ou plus regroupe par projet plutôt que par jour ;
 4. extraire les thèmes (fonctionnalités travaillées, bugs corrigés, outils explorés) ;
 5. produire le résumé quotidien/périodique thématique.
@@ -640,11 +640,11 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 ### oma-academic-writing
 
-**Domaine :** Prose académique anglaise de niveau publication : rédaction, révision et audit d’essais, rapports, sections d’analyse, résumés exécutifs, conclusions et revues de littérature.
+**Domaine :** Prose académique de niveau publication, dans la langue de remise du travail : rédaction, révision et audit d’essais, rapports, sections d’analyse, résumés exécutifs, conclusions et revues de littérature.
 
-**Quand l’utiliser :** rédiger ou réviser des rapports/essais/sections d’analyse académiques, rédiger des executive summaries, des conclusions ou des revues de littérature, réécrire une prose qui sonne IA en anglais académique naturel, polir un brouillon jusqu’à une qualité de rubric top-band (HD, A, top-band), relire une prose pour la variété des phrases / la qualité des verbes / le hedging / la conformité anti-IA.
+**Quand l’utiliser :** rédiger ou réviser des rapports/essais/sections d’analyse académiques, rédiger des executive summaries, des conclusions ou des revues de littérature, réécrire une prose qui sonne IA en une prose académique naturelle, polir un brouillon jusqu’à une qualité de rubric top-band (HD, A, top-band), relire une prose pour la variété des phrases / la qualité des verbes / le hedging / la conformité anti-IA.
 
-**Quand NE PAS l’utiliser :** traduction (utiliser oma-translation), découverte de sources / collecte de citations / recherche de littérature (utiliser oma-scholar), documentation de code / README / texte de référence d’API (utiliser la compétence de domaine concernée), texte informel ou marketing, rédaction académique non anglaise (rédiger en anglais, puis transmettre à oma-translation).
+**Quand NE PAS l’utiliser :** traduction (utiliser oma-translation), découverte de sources / collecte de citations / recherche de littérature (utiliser oma-scholar), documentation de code / README / texte de référence d’API (utiliser la compétence de domaine concernée), texte informel ou marketing.
 
 **Modes :** `draft` (titre + prose + Writing Notes + Claim-Evidence Map), `revise` (original + version révisée + liste des changements), `review` (rapport de conformité PASS/FAIL sur la structure des phrases, la qualité des verbes, l’anti-IA, la spécificité, le hedging, la clarté des paragraphes, le rythme et l’alignement claim/evidence).
 

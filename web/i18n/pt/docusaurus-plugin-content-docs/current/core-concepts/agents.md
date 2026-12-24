@@ -593,7 +593,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 **Processo:**
 1. Resolver data ou janela de tempo a partir de entrada em linguagem natural (today, yesterday, last Monday, data explícita)
-2. Obter os dados da conversa com `oma recap --date YYYY-MM-DD --json` para um dia do calendário ou `oma recap --window 7d --json` para uma janela móvel (`1d`, `3d`, `7d`, `2w`, `30d`); restrinja com `--tool`
+2. Obter os dados da conversa com `oma recap --date YYYY-MM-DD --json` para um dia do calendário, uma chamada assim para cada dia de um período de calendário como esta semana, ou `oma recap --window 7d --json` para uma janela móvel (`1d`, `3d`, `7d`, `2w`, `30d`); restrinja com `--tool`
 3. Agrupar por conteúdo (projetos e temas), não por ferramenta; uma janela de 3 dias ou mais agrupa por projeto em vez de por dia
 4. Extrair temas (funcionalidades trabalhadas, bugs corrigidos, ferramentas exploradas)
 5. Renderizar resumo temático diário/periódico
@@ -640,11 +640,11 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 ### oma-academic-writing
 
-**Domínio:** Prosa acadêmica em inglês, pronta para publicação: redigir, revisar e auditar ensaios, relatórios, seções de análise, resumos executivos, conclusões e revisões de literatura.
+**Domínio:** Prosa acadêmica pronta para publicação, no idioma em que o trabalho é entregue: redigir, revisar e auditar ensaios, relatórios, seções de análise, resumos executivos, conclusões e revisões de literatura.
 
-**Quando usar:** Redigir ou revisar relatórios, ensaios e seções de análise acadêmica, escrever resumos executivos, conclusões ou revisões de literatura, reescrever prosa com aparência de IA em inglês natural, polir um texto para qualidade de topo (HD, A, top-band) e revisar variedade de frases, qualidade verbal, modalização e conformidade anti-IA.
+**Quando usar:** Redigir ou revisar relatórios, ensaios e seções de análise acadêmica, escrever resumos executivos, conclusões ou revisões de literatura, reescrever prosa com aparência de IA em prosa acadêmica natural, polir um texto para qualidade de topo (HD, A, top-band) e revisar variedade de frases, qualidade verbal, modalização e conformidade anti-IA.
 
-**Quando NÃO usar:** Tradução (use oma-translation), descoberta de fontes, coleta de citações ou busca bibliográfica (use oma-scholar), documentação de código/README/texto de referência de API (use a skill de domínio correspondente), texto informal ou de marketing e escrita acadêmica que não seja em inglês (redija em inglês e depois encaminhe para oma-translation).
+**Quando NÃO usar:** Tradução (use oma-translation), descoberta de fontes, coleta de citações ou busca bibliográfica (use oma-scholar), documentação de código/README/texto de referência de API (use a skill de domínio correspondente), texto informal ou de marketing.
 
 **Modos:** `draft` (título + prosa + Writing Notes + Claim-Evidence Map), `revise` (original + revisão + lista de mudanças), `review` (relatório PASS/FAIL de conformidade sobre estrutura de frases, qualidade verbal, anti-IA, especificidade, modalização, clareza de parágrafos, ritmo e alinhamento entre alegações e evidências).
 

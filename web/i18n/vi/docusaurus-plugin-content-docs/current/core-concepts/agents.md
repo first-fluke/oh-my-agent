@@ -593,7 +593,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 **Quy trình:**
 1. Phân giải ngày hoặc cửa sổ thời gian từ đầu vào ngôn ngữ tự nhiên (today, yesterday, last Monday, ngày cụ thể)
-2. Lấy dữ liệu hội thoại bằng `oma recap --date YYYY-MM-DD --json` cho một ngày lịch hoặc `oma recap --window 7d --json` cho cửa sổ trượt (`1d`, `3d`, `7d`, `2w`, `30d`); thu hẹp bằng `--tool`
+2. Lấy dữ liệu hội thoại bằng `oma recap --date YYYY-MM-DD --json` cho một ngày lịch, mỗi ngày của một kỳ theo lịch như tuần này một lệnh như vậy, hoặc `oma recap --window 7d --json` cho cửa sổ trượt (`1d`, `3d`, `7d`, `2w`, `30d`); thu hẹp bằng `--tool`
 3. Nhóm theo nội dung (dự án và chủ đề), không theo công cụ; cửa sổ từ 3 ngày trở lên được nhóm theo dự án thay vì theo ngày
 4. Trích xuất chủ đề (tính năng đã làm, lỗi đã sửa, công cụ đã khám phá)
 5. Render tóm tắt theo chủ đề hàng ngày/theo kỳ
@@ -640,11 +640,11 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 ### oma-academic-writing
 
-**Lĩnh vực:** Văn phong học thuật tiếng Anh chuẩn xuất bản: soạn thảo, chỉnh sửa và audit bài luận, báo cáo, phần phân tích, tóm tắt điều hành, kết luận và tổng quan tài liệu.
+**Lĩnh vực:** Văn phong học thuật chuẩn xuất bản, bằng ngôn ngữ nộp bài: soạn thảo, chỉnh sửa và audit bài luận, báo cáo, phần phân tích, tóm tắt điều hành, kết luận và tổng quan tài liệu.
 
-**Khi nào sử dụng:** Soạn hoặc chỉnh sửa báo cáo/bài luận/phần phân tích học thuật, viết tóm tắt điều hành, kết luận hoặc tổng quan tài liệu, viết lại văn phong nghe như AI thành tiếng Anh học thuật tự nhiên, đánh bóng bản nháp theo tiêu chí hạng cao (HD, A, top-band), rà soát độ đa dạng câu, chất lượng động từ, hedging và tuân thủ anti-AI.
+**Khi nào sử dụng:** Soạn hoặc chỉnh sửa báo cáo/bài luận/phần phân tích học thuật, viết tóm tắt điều hành, kết luận hoặc tổng quan tài liệu, viết lại văn phong nghe như AI thành văn phong học thuật tự nhiên, đánh bóng bản nháp theo tiêu chí hạng cao (HD, A, top-band), rà soát độ đa dạng câu, chất lượng động từ, hedging và tuân thủ anti-AI.
 
-**Khi nào KHÔNG sử dụng:** Dịch thuật (dùng oma-translation), tìm nguồn / thu thập trích dẫn / tìm kiếm tài liệu (dùng oma-scholar), tài liệu mã / README / văn bản tham chiếu API (dùng skill lĩnh vực tương ứng), copy không trang trọng hoặc marketing, viết học thuật không phải tiếng Anh (soạn bằng tiếng Anh rồi chuyển cho oma-translation).
+**Khi nào KHÔNG sử dụng:** Dịch thuật (dùng oma-translation), tìm nguồn / thu thập trích dẫn / tìm kiếm tài liệu (dùng oma-scholar), tài liệu mã / README / văn bản tham chiếu API (dùng skill lĩnh vực tương ứng), copy không trang trọng hoặc marketing.
 
 **Chế độ:** `draft` (heading + prose + Writing Notes + Claim-Evidence Map), `revise` (bản gốc + bản sửa + danh sách thay đổi), `review` (báo cáo tuân thủ PASS/FAIL về cấu trúc câu, chất lượng động từ, anti-AI, tính cụ thể, hedging, độ rõ đoạn, nhịp điệu và liên kết claim-evidence).
 

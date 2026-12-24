@@ -391,7 +391,7 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 
 **Trigger keywords:** None. Start it with `/recap`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Detect mode and resolve window (`daily` default with today; `period` when phrases like "this week" / "지난 7일" resolve to `--window Nd`) -> Extract a `--tool` filter only when the user explicitly names tools (`grok, claude, codex, qwen, cursor, antigravity`) -> Preflight (`command -v oma`) -> Run `oma recap --json` (daily: `--date YYYY-MM-DD` or omitted; period: `--window 7d` / `30d`) -> Synthesize and save under the skill contract (15-minute theme threshold, daily vs multi-day template) -> Report a 3-bullet TL;DR and the save path.
+**Steps:** Detect mode and resolve window (`daily` default with today; `period` for a calendar period such as "this week" or a rolling one such as "지난 7일") -> Extract a `--tool` filter only when the user explicitly names tools (`grok, claude, codex, qwen, cursor, antigravity`) -> Preflight (`command -v oma`) -> Run `oma recap --json` (daily: `--date YYYY-MM-DD`; calendar period: one `--date` call for each day; rolling period: `--window 7d` / `30d`) -> Synthesize and save under the skill contract (15-minute theme threshold, daily vs multi-day template) -> Report a 3-bullet TL;DR and the save path.
 
 **Rules:** Never modify `.agents/` (SSOT). Never auto-translate technical terms (project names, tool names, CLI flags) in the saved recap. Do not fabricate a recap when no source is available.
 
@@ -447,7 +447,7 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 
 ### /explain
 
-**Description:** Drive the `oma-explanation` skill end-to-end: turn a diff, PR, branch, commit range, or topic into a self-contained interactive HTML explainer (default, inline), or conditionally route whole-codebase knowledge graphs, interactive dashboards, onboarding guides, domain flows, and LLM wiki graphs to upstream [Understand-Anything](https://github.com/Egonex-AI/Understand-Anything).
+**Description:** Drive the `oma-explanation` skill end-to-end: turn a diff, PR, branch, commit range, or topic into a self-contained interactive HTML explainer (default, inline), or conditionally route whole-codebase knowledge graphs, interactive dashboards, onboarding guides, domain flows, and LLM wiki graphs to upstream [Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
 **Trigger keywords:** None ("explain" is everyday vocabulary — keyword detection would false-positive on ordinary "explain this function" questions, so the workflow is slash-only).
 

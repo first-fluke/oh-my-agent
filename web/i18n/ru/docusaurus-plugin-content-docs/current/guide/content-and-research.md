@@ -183,7 +183,7 @@ oma recap --window 7d --tool claude,codex --json
 
 ## Черновик или аудит академического письма {#draft-or-audit-academic-writing}
 
-Используйте `oma-academic-writing` для английских эссе, отчётов, обзоров литературы, аналитики, резюме для руководства, выводов и revisions. Выберите один mode и передайте rubric или ограничения source:
+Используйте `oma-academic-writing` для эссе, отчётов, обзоров литературы, аналитики, резюме для руководства, выводов и revisions на том языке, на котором работа сдаётся. Выберите один mode и передайте rubric или ограничения source:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

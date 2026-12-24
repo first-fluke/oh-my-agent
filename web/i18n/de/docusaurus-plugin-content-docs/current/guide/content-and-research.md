@@ -183,7 +183,7 @@ Bei Dokumentation übersetzen Sie die stabile englische Seite, sobald Anker und 
 
 ## Akademische Prosa entwerfen oder prüfen {#draft-or-audit-academic-writing}
 
-Verwenden Sie `oma-academic-writing` für englische Essays, Berichte, Literaturübersichten, Analysen, Executive Summaries, Schlussfolgerungen und Überarbeitungen. Wählen Sie einen Modus und geben Sie Rubrik oder Quellenbedingungen an:
+Verwenden Sie `oma-academic-writing` für Essays, Berichte, Literaturübersichten, Analysen, Executive Summaries, Schlussfolgerungen und Überarbeitungen, verfasst in der Sprache, in der sie eingereicht werden. Wählen Sie einen Modus und geben Sie Rubrik oder Quellenbedingungen an:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

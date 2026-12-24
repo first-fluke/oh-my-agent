@@ -183,7 +183,7 @@ W dokumentacji tłumacz stabilną stronę angielską po ustaleniu jej kotwic i p
 
 ## Pisz albo kontroluj tekst akademicki {#draft-or-audit-academic-writing}
 
-Użyj `oma-academic-writing` do angielskich esejów, raportów, przeglądów literatury, analiz, podsumowań kierowniczych, zakończeń i rewizji. Wybierz jeden tryb i podaj rubrykę albo ograniczenia źródła:
+Użyj `oma-academic-writing` do esejów, raportów, przeglądów literatury, analiz, podsumowań kierowniczych, zakończeń i rewizji, pisanych w języku, w którym są składane. Wybierz jeden tryb i podaj rubrykę albo ograniczenia źródła:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

@@ -1,6 +1,6 @@
 ---
 name: recap
-description: Daily or period recap via `oma-recap`. Resolves a date or window from natural language, invokes `oma recap --json`, delegates theme analysis and Markdown formatting to the skill, and reports a TL;DR plus saved path.
+description: Daily or period recap via `oma-recap`. Resolves a date or period from natural language, invokes `oma recap --json`, delegates theme analysis and Markdown formatting to the skill, and reports a TL;DR plus saved path.
 disable-model-invocation: true
 ---
 
@@ -15,21 +15,23 @@ disable-model-invocation: true
 
 ---
 
-## Step 1: Detect Mode & Resolve Window
+## Step 1: Detect Mode & Resolve Period
 
 Inspect the user's request and resolve **at most three** arguments. Default mode is `daily` with today as the target date.
 
 | Mode | Triggers | CLI flag |
 |------|----------|----------|
 | `daily` | No date, "today", "오늘", "yesterday", "어제", specific date ("4월 10일", "2026-04-10") | `--date YYYY-MM-DD` (always pass it — the bare default is a rolling 24h window, not today) |
-| `period` | "this week", "지난 7일", "last month", "past 2 weeks", "이번달" | `--window Nd` |
+| `period`, calendar | "this week", "last week", "last month", "이번달" | one `--date YYYY-MM-DD` call for each day |
+| `period`, rolling | "지난 7일", "last 3 days", "past 2 weeks" | `--window Nd` |
 
 Only extract a tool filter when the user **explicitly names** one or more tools (e.g., "코덱스만", "claude only", "qwen과 codex"). Supported values: `grok, claude, codex, gemini, qwen, cursor, antigravity`. Otherwise omit `--tool`.
 
 Resolution rules (delegate ambiguous cases to the skill):
 - Relative day references → `--date YYYY-MM-DD`
 - Relative weekday references → calculate the date
-- Period phrases → `--window Nd` (1w=7d, 1mo=30d; the CLI caps windows at 30d)
+- Calendar periods → every day of the period up to today, each with its own `--date` (a week starts on Monday); `--window` counts back from now and would mix in the period before
+- Rolling periods → `--window Nd` (the CLI caps windows at 30d)
 - No date specified → today's date as `--date YYYY-MM-DD` (do not omit flags: the bare default `--window 1d` is a rolling 24h window ending now)
 
 If the user supplies multiple conflicting signals (e.g., "지난주 어제"), pick the more specific one and state the assumption in Step 5.
@@ -68,12 +70,14 @@ oma recap --date 2026-05-11 --tool claude,codex --json
 Use one of:
 
 ```bash
-# Past N days
+# Calendar period: one call for each of its days
+for day in 2026-05-11 2026-05-12 2026-05-13; do oma recap --date "$day" --json; done
+
+# Rolling period
 oma recap --window 7d --json
-oma recap --window 30d --json
 
 # Period with explicit tool filter
-oma recap --window 7d --tool codex --json
+oma recap --window 14d --tool codex --json
 ```
 
 The CLI emits a normalized history JSON. **Do not interpret the rows here** — Step 4 delegates that to the skill.
@@ -131,9 +135,10 @@ Append a single-line coverage note **only if** any of the following apply:
 | `/recap` | Today's recap |
 | `/recap yesterday` | Yesterday's recap |
 | `/recap 2026-04-10` | Specific date |
-| `/recap this week` | `--window 7d` |
-| `/recap last month` | `--window 30d` |
-| `/recap last week claude only` | `--window 7d --tool claude` |
+| `/recap this week` | `--date` for each day from Monday to today |
+| `/recap last month` | `--date` for each day of that month |
+| `/recap last week claude only` | `--date` for each day of that week, `--tool claude` |
+| `/recap past 2 weeks` | `--window 14d` |
 
 ---
 

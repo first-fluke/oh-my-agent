@@ -46,7 +46,7 @@ Collect AI tool conversation history for a date or window and synthesize it into
 
 ### Transitions
 - If no date is specified, use today via `--date` (bare `--window` is a rolling window ending now, not calendar-aligned).
-- If window is 3 days or longer, group by project instead of day chronology; a shorter window uses the daily format once per calendar day.
+- If the period is 3 days or longer, group by project instead of day chronology; a shorter one uses the daily format once per calendar day.
 - If CLI is unavailable, use Claude fallback only and report scope limits.
 - If tasks are under threshold, group them into Miscellaneous or Side Projects.
 
@@ -81,7 +81,7 @@ Reads local conversation history (prompts and project activity) through `oma rec
 1. **Evidence status**: A prompt alone proves a request, not a result. Mark work **completed** only with an explicit completion/result message, a receipt, or an artifact that supports the stated outcome. Mark it **in progress** with progress evidence; otherwise call it **requested**. Do not infer completion from a tool invocation or elapsed time.
 2. **TL;DR required**: Top 3 supported outcomes. Use "completed" only when the evidence-status rule permits it; otherwise summarize requested or in-progress work plainly. Project name + status/outcome. No tool names or unnecessary detail.
 3. **Overview**: After TL;DR, describe the flow. Start with "I" as subject and preserve evidence status.
-4. **Daily (windows under 3 days)**: themes by time block (15+ min), one dated block per calendar day. Rest goes to "Miscellaneous".
+4. **Daily (periods under 3 days)**: themes by time block (15+ min), one dated block per calendar day. Rest goes to "Miscellaneous".
 5. **Multi-day (3d+)**: sections by project, ordered by activity. Read like a sprint report, not a daily log.
 6. **2-4 bullets per theme/project**: Concise essentials only. Don't enumerate every step.
 7. **Themes by content**: Group by actual work, not by tool.
@@ -99,7 +99,8 @@ Determine the target date or window from the user's natural language input. Defa
 - Relative day references (today, yesterday, day before yesterday, etc.) → calculate `--date YYYY-MM-DD`
 - Specific date mentions (month + day, or full date) → convert to `--date YYYY-MM-DD`
 - Relative weekday references (last Monday, this Friday, etc.) → calculate the date
-- Period references (this week, last 3 days, past 2 weeks, etc.) → convert to `--window Nd`
+- Calendar periods (this week, last week, this month, etc.) → one `--date YYYY-MM-DD` call for each day of the period up to today, merged into one recap; a week starts on Monday
+- Rolling periods (last 3 days, past 2 weeks, etc.) → convert to `--window Nd`
 - No date specified → today, resolved to `--date YYYY-MM-DD`
 - The CLI caps windows at 30 days (longer values are trimmed with a warning) — when a requested period gets capped, say so in the recap
 
@@ -165,13 +166,13 @@ Read **all** extracted data and analyze with the following criteria:
 ### 4. Output Format
 
 Use the markdown templates in `resources/output-formats.md`: the daily format
-for a single date or a window under 3 days, the multi-day format with its
+for a single date or a period under 3 days, the multi-day format with its
 grouping rules for 3 days or longer.
 
 ### 5. Save Results
 
 Save to `.agents/results/recap/{date}.md` and display the recap as well.
-For window ranges, use `{start-date}~{end-date}.md` format.
+For periods of more than one day, use `{start-date}~{end-date}.md` format.
 
 ```bash
 # Example paths

@@ -390,7 +390,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 
 **Trigger-keywords:** Geen. Start de workflow met `/recap`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Modus detecteren en venster oplossen (`daily` standaard met vandaag; `period` bij zinnen als "this week" / "지난 7일" naar `--window Nd`) -> `--tool`-filter alleen ophalen als gebruiker tools expliciet noemt (`grok, claude, codex, qwen, cursor, antigravity`) -> preflight (`command -v oma`) -> `oma recap --json` draaien (daily: `--date YYYY-MM-DD` of weglaten; period: `--window 7d` / `30d`) -> synthese volgens skillcontract opslaan (15-minutendrempel voor thema's, dag- versus meerdagensjabloon) -> 3-bullet TL;DR en opslagpad rapporteren.
+**Stappen:** Modus detecteren en venster oplossen (`daily` standaard met vandaag; `period` voor een kalenderperiode zoals "this week" of een rollende zoals "지난 7일") -> `--tool`-filter alleen ophalen als gebruiker tools expliciet noemt (`grok, claude, codex, qwen, cursor, antigravity`) -> preflight (`command -v oma`) -> `oma recap --json` draaien (daily: `--date YYYY-MM-DD`; kalenderperiode: één `--date`-aanroep per dag; rollende periode: `--window 7d` / `30d`) -> synthese volgens skillcontract opslaan (15-minutendrempel voor thema's, dag- versus meerdagensjabloon) -> 3-bullet TL;DR en opslagpad rapporteren.
 
 **Regels:** Wijzig `.agents/` nooit (SSOT). Vertaal technische termen (projectnamen, toolnamen, CLI-vlaggen) in de opgeslagen recap nooit automatisch. Verzin geen recap als geen bron beschikbaar is.
 

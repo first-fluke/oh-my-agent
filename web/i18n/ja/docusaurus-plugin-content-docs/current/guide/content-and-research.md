@@ -183,7 +183,7 @@ UI 文字列、ドキュメント、レポート、マーケティング文、�
 
 ## アカデミックライティングを下書きまたは監査する {#draft-or-audit-academic-writing}
 
-英語のエッセイ、レポート、文献レビュー、分析、エグゼクティブサマリー、結論、改稿には `oma-academic-writing` を使います。モードを 1 つ選び、ルーブリックまたはソースの制約を指定します。
+エッセイ、レポート、文献レビュー、分析、エグゼクティブサマリー、結論、改稿には `oma-academic-writing` を使い、提出する言語で書きます。モードを 1 つ選び、ルーブリックまたはソースの制約を指定します。
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

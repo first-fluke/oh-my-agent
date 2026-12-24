@@ -62,4 +62,4 @@ sentence requires mental gymnastics to parse, rewrite it more simply.
 
 ## Transitional phrases for sentence openers
 
-By contrast, More specifically, In parallel, To this end, From a different perspective, On closer examination, Upon further analysis, In quantitative terms, At the aggregate level, Within this framework, Across all conditions
+By contrast, More specifically, In parallel, To this end, From a different perspective, In quantitative terms, At the aggregate level, Within this framework, Across all conditions

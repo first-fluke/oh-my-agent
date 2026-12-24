@@ -183,7 +183,7 @@ Pour la documentation, traduisez la page anglaise stable après la mise en place
 
 ## Rédiger ou auditer une écriture académique {#draft-or-audit-academic-writing}
 
-Utilisez `oma-academic-writing` pour les essais, rapports, revues de littérature, analyses, synthèses exécutives, conclusions et révisions en anglais. Sélectionnez un mode et fournissez la grille ou les contraintes de source :
+Utilisez `oma-academic-writing` pour les essais, rapports, revues de littérature, analyses, synthèses exécutives, conclusions et révisions, rédigés dans la langue de remise. Sélectionnez un mode et fournissez la grille ou les contraintes de source :
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

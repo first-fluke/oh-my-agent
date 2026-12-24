@@ -183,7 +183,7 @@ Para documentação, traduza a página inglesa estável depois que seus anchors 
 
 ## Redigir ou auditar escrita acadêmica {#draft-or-audit-academic-writing}
 
-Use `oma-academic-writing` para ensaios, relatórios, revisões de literatura, análises, resumos executivos, conclusões e revisões em inglês. Selecione um modo e forneça a rubrica ou as restrições da fonte:
+Use `oma-academic-writing` para ensaios, relatórios, revisões de literatura, análises, resumos executivos, conclusões e revisões, escritos no idioma em que serão entregues. Selecione um modo e forneça a rubrica ou as restrições da fonte:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

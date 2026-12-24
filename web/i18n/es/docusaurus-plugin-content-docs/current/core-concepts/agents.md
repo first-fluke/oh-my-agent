@@ -593,7 +593,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 **Proceso:**
 1. Resolver fecha o ventana de tiempo desde entrada en lenguaje natural (today, yesterday, last Monday, fecha explícita)
-2. Obtener datos de conversación con `oma recap --date YYYY-MM-DD --json` para un día natural o `oma recap --window 7d --json` para una ventana móvil (`1d`, `3d`, `7d`, `2w`, `30d`); acotarla con `--tool`
+2. Obtener datos de conversación con `oma recap --date YYYY-MM-DD --json` para un día natural, una llamada así por cada día de un periodo natural como esta semana, o `oma recap --window 7d --json` para una ventana móvil (`1d`, `3d`, `7d`, `2w`, `30d`); acotarla con `--tool`
 3. Agrupar por contenido (proyectos y temas), no por herramienta; una ventana de 3 días o más agrupa por proyecto en lugar de por día
 4. Extraer temas (funcionalidades trabajadas, bugs corregidos, herramientas exploradas)
 5. Renderizar resumen temático diario/periódico
@@ -640,11 +640,11 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 ### oma-academic-writing
 
-**Dominio:** Prosa académica en inglés de calidad editorial: redacción, revisión y auditoría de ensayos, informes, secciones de análisis, resúmenes ejecutivos, conclusiones y revisiones bibliográficas.
+**Dominio:** Prosa académica de calidad editorial, en el idioma en que se entrega el trabajo: redacción, revisión y auditoría de ensayos, informes, secciones de análisis, resúmenes ejecutivos, conclusiones y revisiones bibliográficas.
 
-**Cuándo usar:** Redactar o revisar informes o ensayos académicos y secciones de análisis, escribir resúmenes ejecutivos, conclusiones o revisiones bibliográficas, reescribir prosa que suene a IA en inglés académico natural, pulir un borrador según una rúbrica de nivel alto (HD, A, top-band), o revisar variedad de estructuras, calidad verbal, hedging y cumplimiento anti-IA.
+**Cuándo usar:** Redactar o revisar informes o ensayos académicos y secciones de análisis, escribir resúmenes ejecutivos, conclusiones o revisiones bibliográficas, reescribir prosa que suene a IA en prosa académica natural, pulir un borrador según una rúbrica de nivel alto (HD, A, top-band), o revisar variedad de estructuras, calidad verbal, hedging y cumplimiento anti-IA.
 
-**Cuándo NO usar:** Traducción (usar oma-translation), descubrimiento de fuentes, recopilación de citas o búsqueda bibliográfica (usar oma-scholar), documentación de código/README/referencia de API (usar la habilidad de dominio correspondiente), textos informales o de marketing, redacción académica no inglesa (redactar en inglés y después pasar a oma-translation).
+**Cuándo NO usar:** Traducción (usar oma-translation), descubrimiento de fuentes, recopilación de citas o búsqueda bibliográfica (usar oma-scholar), documentación de código/README/referencia de API (usar la habilidad de dominio correspondiente), textos informales o de marketing.
 
 **Modos:** `draft` (encabezado + prosa + Writing Notes + Claim-Evidence Map), `revise` (original + revisión + lista de cambios), `review` (informe PASS/FAIL sobre estructura de frases, calidad verbal, anti-IA, especificidad, hedging, claridad de párrafos, ritmo y alineación de afirmaciones con evidencia).
 

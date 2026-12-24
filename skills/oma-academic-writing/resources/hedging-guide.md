@@ -6,7 +6,7 @@ Academic writing requires calibrated certainty: neither overclaiming nor excessi
 
 | Evidence Strength | Description | Hedge Level | Example Constructions |
 |-------------------|-------------|-------------|----------------------|
-| Definitive | Mathematical proof, logical necessity, definitional truth | None | "X **is** Y", "The data **confirm** that..." |
+| Definitive | Mathematical proof, logical necessity, definitional truth | None | "X **is** Y", "It **follows** that..." |
 | Strong | Large-N replicated studies, meta-analyses, established consensus | Minimal | "The data **demonstrate** that...", "The evidence **establishes** that..." |
 | Moderate | Single well-designed study, consistent preliminary findings | Moderate | "The findings **suggest** that...", "The results **indicate** that..." |
 | Exploratory | Pilot study, limited sample, emerging trends | Strong | "This **may indicate** that...", "Preliminary evidence **points toward**..." |
@@ -69,7 +69,7 @@ These are too informal for academic writing. Replace with:
 
 These intensifiers are appropriate only for:
 
-- Mathematical certainties: "The mean is **clearly** higher than the median."
+- Mathematical certainties: "The sum of two even numbers is **necessarily** even."
 - Logical necessities: "If A > B and B > C, then A is **definitively** greater than C."
 - Universally accepted facts: appropriate in very limited contexts
 

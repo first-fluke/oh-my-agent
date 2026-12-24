@@ -593,7 +593,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 **Proces:**
 1. Los datum of tijdvenster op uit natuurlijke taal (today, yesterday, last Monday of een expliciete datum)
-2. Haal conversatiegegevens op met `oma recap --date YYYY-MM-DD --json` voor een kalenderdag of `oma recap --window 7d --json` voor een rollend venster (`1d`, `3d`, `7d`, `2w`, `30d`); verfijn met `--tool`
+2. Haal conversatiegegevens op met `oma recap --date YYYY-MM-DD --json` voor een kalenderdag, met één zo'n aanroep voor elke dag van een kalenderperiode zoals deze week, of `oma recap --window 7d --json` voor een rollend venster (`1d`, `3d`, `7d`, `2w`, `30d`); verfijn met `--tool`
 3. Groepeer op inhoud (projecten en thema's), niet op tool; een venster van 3 dagen of meer groepeert per project in plaats van per dag
 4. Extraheer thema's (features waaraan is gewerkt, bugs die zijn opgelost, tools die zijn verkend)
 5. Render een thematische dag- of periodesamenvatting
@@ -640,11 +640,11 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 ### oma-academic-writing
 
-**Domein:** Publicatieklare academische Engelse tekst: essays, rapporten, analysesecties, executive summaries, conclusies en literatuuroverzichten opstellen, reviseren en auditen.
+**Domein:** Publicatieklare academische tekst, in de taal waarin het werk wordt ingeleverd: essays, rapporten, analysesecties, executive summaries, conclusies en literatuuroverzichten opstellen, reviseren en auditen.
 
-**Wanneer gebruiken:** Academische rapporten, essays of analysesecties opstellen of reviseren, executive summaries, conclusies of literatuuroverzichten schrijven, AI-achtig klinkende tekst herschrijven tot natuurlijk academisch Engels, een concept polijsten tot rubric-kwaliteit in de hoogste band (HD, A, top-band), of tekst beoordelen op zinsvariatie, werkwoordkwaliteit, hedging en anti-AI-naleving.
+**Wanneer gebruiken:** Academische rapporten, essays of analysesecties opstellen of reviseren, executive summaries, conclusies of literatuuroverzichten schrijven, AI-achtig klinkende tekst herschrijven tot natuurlijke academische tekst, een concept polijsten tot rubric-kwaliteit in de hoogste band (HD, A, top-band), of tekst beoordelen op zinsvariatie, werkwoordkwaliteit, hedging en anti-AI-naleving.
 
-**Wanneer NIET gebruiken:** Vertalen (gebruik oma-translation), bronnen zoeken, citaties verzamelen of literatuur doorzoeken (gebruik oma-scholar), codedocumentatie/README/API-referentietekst (gebruik de relevante domeinskill), informele of marketingtekst, of niet-Engelse academische tekst (schrijf eerst in het Engels en draag daarna over aan oma-translation).
+**Wanneer NIET gebruiken:** Vertalen (gebruik oma-translation), bronnen zoeken, citaties verzamelen of literatuur doorzoeken (gebruik oma-scholar), codedocumentatie/README/API-referentietekst (gebruik de relevante domeinskill), informele of marketingtekst.
 
 **Modi:** `draft` (heading + prose + Writing Notes + Claim-Evidence Map), `revise` (origineel + revisie + lijst met wijzigingen) en `review` (PASS/FAIL-rapport over zinsstructuur, werkwoordkwaliteit, anti-AI, specificiteit, hedging, alineahelderheid, ritme en claim-evidence-alignment).
 

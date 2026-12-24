@@ -107,7 +107,7 @@ The checked-in definition files cover the runtime roles, one file per role: `res
 
 | Agent | Role | Key Capabilities |
 |-------|------|-----------------|
-| **oma-academic-writing** | Publication-grade English prose | Drafts, revises, and audits essays, reports, abstracts, executive summaries, conclusions, and literature reviews. Applies sentence-structure guidance (rhythm, openers, paragraph cohesion), verb guidance (`academic-verb-guide.md`: exact meaning and evidence strength), hedging matched to evidence, and the anti-AI prose audit. Quotes supplied rubric constraints before judging, and uses a Claim-Evidence Map and reverse outlining. Modes: `draft` / `revise` / `review`. |
+| **oma-academic-writing** | Publication-grade academic prose | Drafts, revises, and audits essays, reports, abstracts, executive summaries, conclusions, and literature reviews. Applies sentence-structure guidance (rhythm, openers, paragraph cohesion), verb guidance (`academic-verb-guide.md`: exact meaning and evidence strength), hedging matched to evidence, and the anti-AI prose audit. Quotes supplied rubric constraints before judging, and uses a Claim-Evidence Map and reverse outlining. Modes: `draft` / `revise` / `review`. |
 | **oma-scholar** | Research paper sidecar companion | Searches, generates, validates, reviews, and compares scholarly papers via the Knows `.knows.yaml` sidecar spec (v0.9.0 / `paper@1`). Token-efficient claim/evidence/relation access (~700 tokens for claims-only vs ~10K full PDF). `oma scholar search/resolve/get/lint` over knows.academy and OpenAlex, with Semantic Scholar when OpenAlex has nothing. Anti-fabrication: omits unknown fields rather than guessing. |
 
 ### Security

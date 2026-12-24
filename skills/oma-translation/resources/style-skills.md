@@ -19,27 +19,31 @@ and English code snippets do not select this route.
    existing upstream checkout; do not infer a path from a skill name.
 2. Load the upstream references required by the selected mode from that bundle.
    OMA owns the translation boundary below, not a copy of either pattern catalog.
-3. If the selected skill is absent, use the Skills CLI through Bun to load its
-   instructions and supporting files into a temporary directory:
+3. If the selected English skill is absent, use the Skills CLI through Bun to load
+   its instructions and supporting files into a temporary directory:
 
    ```bash
    bunx skills use blader/humanizer@humanizer
    ```
 
-   For Korean on Codex, select its runtime-specific entry explicitly:
+   Read the generated prompt and its supporting-files directory. Omit `--agent`:
+   the current executor consumes the instructions, and that flag launches another
+   interactive agent. The executor still performs the requested style pass. Reuse
+   the resolved content for the session.
+4. Korean execution needs the complete upstream repository: each runtime package
+   reads scripts or references outside its own folder, so that folder alone
+   cannot run. Reuse a complete checkout or an installation made by upstream's
+   installer. When neither exists, set `STYLE_SKILL_CHECKOUT` to a new writable
+   task-cache or scratch location and clone once:
 
    ```bash
-   bunx skills use https://github.com/epoko77-ai/im-not-ai/tree/main/codex/skills/humanize-korean
+   git clone --depth 1 https://github.com/epoko77-ai/im-not-ai.git "$STYLE_SKILL_CHECKOUT"
    ```
 
-   Read the generated prompt and its supporting-files directory. Omit `--agent`:
-   the current executor consumes the instructions. That flag launches another
-   interactive agent; it does not choose a Korean package variant. These commands
-   load instructions; the executor still performs the requested style pass.
-   Reuse the resolved content for the session.
-4. Korean execution requires references, role contracts and runnable Python
-   scripts. Resolve the matching package from upstream's
-   [installation guide](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md):
+   Load the runtime's entry and its dependencies from there, resolving symlinks to
+   physical paths, and check supporting files and script paths before executing.
+   Upstream's [installation guide](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md)
+   describes each package:
 
    | Runtime | Entry relative to the upstream checkout |
    |---|---|
@@ -47,29 +51,9 @@ and English code snippets do not select this route.
    | Claude Code | `skills/humanize-korean/SKILL.md` |
    | GitHub Copilot | `copilot/skills/humanize-korean/SKILL.md` |
 
-   For other Skills CLI loads, use the exact GitHub subpath of the matching
-   SKILL.md directory. A repository-wide name selector can choose a different
-   runtime variant. Do not assume Claude-specific dispatch or Codex gates are
-   available in an unsupported runtime.
-
-   Check supporting files and script indirections before executing. A file that
-   exists can still be a launcher depending on paths outside the temporary
-   bundle. The current Codex package's launchers call scripts in the original
-   repository root; copying those launchers alone does not preserve that root.
-   See the upstream [launcher](https://github.com/epoko77-ai/im-not-ai/blob/main/codex/skills/humanize-korean/scripts/prepare_monolith_input.py).
-
-   If the loaded bundle is incomplete, reuse a complete upstream checkout or a
-   self-contained installation produced by upstream's installer. When neither
-   exists, set `STYLE_SKILL_CHECKOUT` to a new writable task-cache or scratch
-   location and fetch the complete repository:
-
-   ```bash
-   git clone --depth 1 https://github.com/epoko77-ai/im-not-ai.git "$STYLE_SKILL_CHECKOUT"
-   ```
-
-   Load the runtime entry and dependencies from that checkout, resolving symlinks
-   to physical paths. This is a fallback for missing execution resources, not a
-   requirement to bypass Skills CLI loading.
+   Take the entry from this table; a repository-wide name selector can choose a
+   different runtime variant. Do not assume Claude-specific dispatch or Codex
+   gates are available in an unsupported runtime.
 5. If retrieval, a supported runtime contract, or required resources are unavailable,
    use the in-repo fallback: load `../references/_shared/core/anti-ai-prose.md` with
    `anti-ai-patterns.md` and the target profile, apply them as the style

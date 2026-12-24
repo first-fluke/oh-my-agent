@@ -185,7 +185,7 @@ For documentation, translate the stable English page after its anchors and comma
 
 ## Draft or audit academic writing
 
-Use `oma-academic-writing` for English essays, reports, literature reviews, analyses, executive summaries, conclusions, and revisions. Select one mode and provide the rubric or source constraints:
+Use `oma-academic-writing` for essays, reports, literature reviews, analyses, executive summaries, conclusions, and revisions, written in the language they are submitted in. Select one mode and provide the rubric or source constraints:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

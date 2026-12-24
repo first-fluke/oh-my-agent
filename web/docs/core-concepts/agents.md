@@ -594,7 +594,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 **Process:**
 1. Resolve date or time window from natural-language input (today, yesterday, last Monday, explicit date)
-2. Fetch conversation data with `oma recap --date YYYY-MM-DD --json` for a calendar day or `oma recap --window 7d --json` for a rolling window (`1d`, `3d`, `7d`, `2w`, `30d`); narrow it with `--tool`
+2. Fetch conversation data with `oma recap --date YYYY-MM-DD --json` for a calendar day, one such call for each day of a calendar period such as this week, or `oma recap --window 7d --json` for a rolling window (`1d`, `3d`, `7d`, `2w`, `30d`); narrow it with `--tool`
 3. Group by content (projects and themes), not by tool; a window of 3 days or more groups by project instead of by day
 4. Extract themes (features worked on, bugs fixed, tools explored)
 5. Render themed daily/period summary
@@ -641,11 +641,11 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 ### oma-academic-writing
 
-**Domain:** Publication-grade academic English prose: drafting, revising, and auditing essays, reports, analysis sections, executive summaries, conclusions, and literature reviews.
+**Domain:** Publication-grade academic prose, in the language the work is submitted in: drafting, revising, and auditing essays, reports, analysis sections, executive summaries, conclusions, and literature reviews.
 
-**When to use:** Drafting or revising academic reports/essays/analysis sections, writing executive summaries or conclusions or literature reviews, rewriting AI-sounding prose into natural academic English, polishing a draft to top-band rubric quality (HD, A, top-band), reviewing prose for sentence variety / verb quality / hedging / anti-AI compliance.
+**When to use:** Drafting or revising academic reports/essays/analysis sections, writing executive summaries or conclusions or literature reviews, rewriting AI-sounding prose into natural academic prose, polishing a draft to top-band rubric quality (HD, A, top-band), reviewing prose for sentence variety / verb quality / hedging / anti-AI compliance.
 
-**When NOT to use:** Translation (use oma-translation), source discovery / citation gathering / literature search (use oma-scholar), code documentation / README / API reference text (use the relevant domain skill), informal or marketing copy, non-English academic writing (draft in English, then hand off to oma-translation).
+**When NOT to use:** Translation (use oma-translation), source discovery / citation gathering / literature search (use oma-scholar), code documentation / README / API reference text (use the relevant domain skill), informal or marketing copy.
 
 **Modes:** `draft` (heading + prose + Writing Notes + Claim-Evidence Map), `revise` (original + revised + change list), `review` (PASS/FAIL compliance report across sentence structure, verb quality, anti-AI, specificity, hedging, paragraph clarity, rhythm, claim-evidence alignment).
 
@@ -713,7 +713,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 ### oma-explanation
 
-**Domain:** Offline, self-contained HTML explanations in two modes — change mode (a diff, PR, branch, or commit range, with background, intuition, a code walkthrough, and a five-question quiz) and topic mode (a concept, system, or question as a one-page visual sheet) — plus a conditional `understand-anything` route to upstream [Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything) for whole-codebase knowledge graphs, interactive dashboards, onboarding guides, domain flows, and LLM wiki graphs.
+**Domain:** Offline, self-contained HTML explanations in two modes — change mode (a diff, PR, branch, or commit range, with background, intuition, a code walkthrough, and a five-question quiz) and topic mode (a concept, system, or question as a one-page visual sheet) — plus a conditional `understand-anything` route to upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything) for whole-codebase knowledge graphs, interactive dashboards, onboarding guides, domain flows, and LLM wiki graphs.
 
 **When to use:** Explaining a diff, pull request, branch, or commit range, or a topic, system, or question as one offline-capable HTML page; or exploring a codebase, business domain, or LLM wiki as an interactive knowledge graph and dashboard.
 
