@@ -84,6 +84,10 @@ jobs:
             os: windows-latest
             target: x86_64-pc-windows-msvc
             flags: -C target-feature=+crt-static
+          - platform: win32-arm64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            flags: -C target-feature=+crt-static
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -165,7 +169,7 @@ jobs:
     uses: ./.github/workflows/code-tool-known.yml
     with:
       programs: program-
-      os: '["macos-26-intel", "ubuntu-latest", "ubuntu-26.04-arm", "windows-latest"]'
+      os: '["macos-26-intel", "ubuntu-latest", "ubuntu-26.04-arm", "windows-latest", "windows-11-arm"]'
       # One for each language.
       repos: '["excalidraw", "litestar", "localsend"]'
 
@@ -243,7 +247,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, ubuntu-latest, ubuntu-26.04-arm, windows-latest]
+        os: [macos-26-intel, ubuntu-latest, ubuntu-26.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:

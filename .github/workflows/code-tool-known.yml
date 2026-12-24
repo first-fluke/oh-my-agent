@@ -120,7 +120,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER }}
 
-      # For Linux on arm64 there is no archive, but its repository works.
+      # For Linux and Windows on arm64 there is no archive, but its repository
+      # works.
       - if: (matrix.repo == 'base' || matrix.repo == 'localsend') && endsWith(matrix.os, '-arm')
         run: |
           git clone --quiet --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -143,6 +144,10 @@ jobs:
           python -m pip install --disable-pip-version-check uv==0.14.0
 
       - name: Prepare the repository
+        env:
+          # litestar installs psycopg2-binary, which has no wheel for Windows on
+          # arm64. Python for x64 runs there too.
+          UV_PYTHON: ${{ matrix.os == 'windows-11-arm' && 'cpython-3.14-windows-x86_64-none' || '' }}
         run: python crates/check/check.py prepare "${{ matrix.repo }}" --trees "$TREES"
 
       - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && !inputs.programs
