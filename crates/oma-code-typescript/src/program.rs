@@ -8,8 +8,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use oma_code_core::{Context, ProjectPath, Refusal, Tool};
+use oma_code_core::{Context, ProjectPath, Refusal, SourceText, Tool};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
@@ -75,7 +76,22 @@ pub struct Program {
     id: String,
     /// The path of the config that was written for it.
     path: String,
+    pub level: Level,
     project: Project,
+}
+
+impl Program {
+    /// Does it have only this file, with nothing that it imports and no config?
+    fn is_only(&self, file: &ProjectPath) -> bool {
+        let Project {
+            config,
+            files,
+            others,
+            ..
+        } = &self.project;
+        let is_small = self.level == Level::Files && config.is_none() && others.is_empty();
+        is_small && files.len() == 1 && files.contains(file)
+    }
 }
 
 /// Why a question has no answer.
@@ -303,7 +319,12 @@ impl<'q> Compiler<'q> {
         for (path, project) in configs.into_iter().zip(projects) {
             let id = ids.remove(&path);
             let id = id.ok_or_else(|| Failure::Unexpected(format!("tsc has no {path}")))?;
-            self.programs.push(Program { id, path, project });
+            self.programs.push(Program {
+                id,
+                path,
+                level,
+                project,
+            });
         }
 
         // Its types are of no use any more.
@@ -342,6 +363,7 @@ impl<'q> Compiler<'q> {
         let opened = answer.projects.into_iter().map(|one| Program {
             id: one.id,
             path: one.config_file_name,
+            level: Level::Everything,
             project: Project::default(),
         });
         self.programs = opened.collect();
@@ -401,17 +423,40 @@ impl<'q> Compiler<'q> {
         &self.programs
     }
 
-    /// The syntax trees of some files, which need not have to do with each other.
+    /// Loads this file and nothing else, unless that is what is loaded.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn load_only(&mut self, file: &ProjectPath) -> Result<(), Failure> {
+        if let [program] = self.programs.as_slice()
+            && program.is_only(file)
+        {
+            return Ok(());
+        }
+        self.load_alone(BTreeSet::from([file.clone()]))
+    }
+
+    /// Loads some files, and nothing that says what their imports mean.
+    fn load_alone(&mut self, files: BTreeSet<ProjectPath>) -> Result<(), Failure> {
+        let project = Project {
+            files,
+            ..Project::default()
+        };
+        self.load(Level::Files, vec![project])
+    }
+
+    /// The syntax trees of some files, which need not have to do with each other. When all of them are known
+    /// already, the projects that are loaded stay.
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
     pub fn trees(&mut self, files: BTreeSet<ProjectPath>) -> Result<Vec<Rc<File>>, Failure> {
         let paths: Vec<_> = files.iter().cloned().collect();
-        let project = Project {
-            files,
-            ..Project::default()
-        };
-        self.load(Level::Files, vec![project])?;
+        let known = |path| self.files.borrow().get(&self.key(path)).cloned();
+        if let Some(known) = paths.iter().map(known).collect() {
+            return Ok(known);
+        }
+        self.load_alone(files)?;
         let checker = Checker::new(self, &self.programs[0]);
         let trees = self.decide(&paths, |path| checker.file(path))?;
         let trees: Result<_, _> = trees.into_iter().collect();
@@ -639,6 +684,12 @@ impl<'c> Checker<'c> {
     pub fn is_made(&self, key: &str) -> bool {
         let path = self.compiler.paths.get(key);
         path.is_some_and(|path| self.compiler.context.is_ignored(path))
+    }
+
+    /// The text of a file, as the compiler has got it. One that nobody can read counts as empty.
+    pub fn text(&self, file: &ProjectPath) -> Arc<SourceText> {
+        let text = self.compiler.context.read(file);
+        text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
     }
 
     /// The paths of all files that the project has.

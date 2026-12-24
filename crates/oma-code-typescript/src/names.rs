@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
+use crate::alone::gets_past;
 use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::{Graph, Modules, is_mixed};
@@ -426,17 +427,6 @@ impl<'f> Sight<'f> {
         }
         projects
     }
-}
-
-/// Is a private member used here in a way that the language allows to every file, `cart["total"]`, or in one
-/// that no compiler sees, `(cart as any).total`?
-fn gets_past(text: &str, name: &str) -> bool {
-    let word = Word::new(name, Language::TypeScript);
-    word.places(text).any(|at| {
-        let quoted = text[..at].ends_with(['"', '\'', '`']);
-        let before = text[..at].trim_end_matches(['.', '?', '!']).trim_end();
-        quoted || before.ends_with("any)")
-    })
 }
 
 #[cfg(test)]

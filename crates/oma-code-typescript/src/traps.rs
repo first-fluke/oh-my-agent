@@ -247,6 +247,12 @@ fn references_in_a_repository() {
     check(include_str!("../traps/repository.txt"), false);
 }
 
+/// Names that stay in their file, `#total`, and private members.
+#[test]
+fn references_inside_of_a_file() {
+    check(include_str!("../traps/inside.txt"), false);
+}
+
 /// Every kind of declaration that there is.
 #[test]
 fn references_to_everything() {

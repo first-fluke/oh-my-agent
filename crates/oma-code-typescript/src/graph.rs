@@ -12,7 +12,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use oma_code_core::{
-    Context, Language, Open, ProjectPath, Reason, Refusal, SourceText, Word, parallel,
+    Answer, Context, Found, Language, Open, ProjectPath, Reason, Refusal, SourceText, Word,
+    parallel,
 };
 
 use crate::config::Configs;
@@ -85,10 +86,26 @@ impl Seen {
 /// The question is over.
 pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
     let word = name.map(|name| Word::new(name, Language::TypeScript));
-    let look =
-        |path: &ProjectPath, text: &SourceText| Seen::new(path, text.as_str(), word.as_ref());
-    let found = context.scan(Language::TypeScript, |path, text| Some(look(path, text)))?;
-    let (mut files, mut open) = parts(found);
+    let found = each(context, |path, text| {
+        Some(Seen::new(path, text.as_str(), word.as_ref()))
+    })?;
+    let (files, open) = parts(found);
+    Ok(Scanned {
+        name: name.map(str::to_owned),
+        files,
+        open,
+    })
+}
+
+/// What `look` finds in the files of the language, and in those that mix it with something else.
+///
+/// # Errors
+/// The question is over.
+pub fn each<T: Send>(
+    context: &Context,
+    look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
+) -> Answer<Vec<(ProjectPath, T)>> {
+    let (mut files, mut open) = parts(context.scan(Language::TypeScript, &look)?);
     let (mut mixed, _) = parts(context.files()?);
     mixed.retain(is_mixed);
     let seen: Vec<Result<_, Refusal>> = parallel(&mixed, |_, path| {
@@ -97,16 +114,12 @@ pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
     });
     for (path, seen) in mixed.into_iter().zip(seen) {
         match seen? {
-            Ok(seen) => files.push((path, seen)),
+            Ok(seen) => files.extend(seen.map(|seen| (path, seen))),
             Err(unread) if unread.reason == Reason::NoSuchFile => {}
             Err(unread) => open.push(unread.into()),
         }
     }
-    Ok(Scanned {
-        name: name.map(str::to_owned),
-        files,
-        open,
-    })
+    Ok(Found::new(files, open))
 }
 
 /// Is this a file of a framework, with code in it that only the compiler of the framework understands?
@@ -664,7 +677,7 @@ pub fn speaks_for_everyone(path: &str, text: &str) -> bool {
         || !is_module(path, text)
 }
 
-fn has_only_declarations(path: &ProjectPath) -> bool {
+pub fn has_only_declarations(path: &ProjectPath) -> bool {
     let mut endings = [".d.ts", ".d.mts", ".d.cts"].iter();
     endings.any(|end| path.as_str().ends_with(end))
 }
@@ -676,30 +689,56 @@ fn refers(text: &str) -> bool {
 }
 
 /// Is there an `import` or `export` outside of everything? What a file without one declares, everyone sees.
-fn is_module(path: &str, text: &str) -> bool {
+/// The compiler takes a JavaScript file that calls `require("x")` or gives something to `exports` for a
+/// module of its own kind.
+pub fn is_module(path: &str, text: &str) -> bool {
+    let mut ending = path.rsplit('.');
+    let is_script = ending.next().is_some_and(|end| end.contains("js"));
     let mut read = Reader { text, at: 0 };
     let mut depth = 0_u32;
+    // The last two tokens.
+    let mut before = (Token::End, Token::End);
     loop {
-        match read.token() {
+        let token = read.token();
+        let is_member = before.1 == Token::Sign('.');
+        let mut ahead = read.clone();
+        match token {
             Token::Sign('{') => depth += 1,
             Token::Sign('}') => depth = depth.saturating_sub(1),
-            Token::Word("import" | "export") if depth == 0 => {
-                let mut ahead = read.clone();
+            Token::Word("import" | "export") if depth == 0 && !is_member => {
                 if ahead.token() != Token::Sign('(') {
                     return true;
                 }
             }
-            Token::End => break,
+            Token::Word("require") if is_script && !is_member => {
+                let next = [ahead.token(), ahead.token(), ahead.token()];
+                if let [Token::Sign('('), Token::Text(_), Token::Sign(')')] = next {
+                    return true;
+                }
+            }
+            Token::Word("exports") if is_script => {
+                let is_whole = is_member && before.0 == Token::Word("module");
+                if (is_whole || !is_member) && is_given(ahead, is_whole) {
+                    return true;
+                }
+            }
+            Token::End => return false,
             _ => {}
         }
+        before = (before.1, token);
     }
-    // The compiler takes a JavaScript file with one of these for a module of its own kind.
-    let common = ["exports", "require"].map(|word| Word::new(word, Language::TypeScript));
-    let is_script = path
-        .rsplit('.')
-        .next()
-        .is_some_and(|end| end.contains("js"));
-    is_script && common.iter().any(|word| word.is_in(text))
+}
+
+/// Does `= 1` or `.name = 1` come next? `is_whole`: also the first, as behind `module.exports`.
+fn is_given(mut read: Reader, is_whole: bool) -> bool {
+    let mut next = read.token();
+    let mut can_be = is_whole;
+    if next == Token::Sign('.') {
+        read.token();
+        (next, can_be) = (read.token(), true);
+    }
+    // Not `==`, and not `=>`.
+    can_be && next == Token::Sign('=') && !matches!(read.token(), Token::Sign('=' | '>'))
 }
 
 #[cfg(test)]
@@ -792,7 +831,16 @@ mod tests {
             ("a.d.ts", "export as namespace A; export {}", true),
             ("a.js", "const a = require('x')", false),
             ("a.ts", "const a = require('x')", true),
+            ("a.js", "function a() { exports.b = 1 }", false),
+            ("a.js", "module.exports = 1", false),
+            ("a.js", "module.exports.a = 1", false),
             ("a.js", "var a = 1", true),
+            // The compiler takes none of these for a module.
+            ("a.js", "// require('x')\nvar a = 1", true),
+            ("a.js", "a.require('x'); require('x', 1)", true),
+            ("a.js", "exports = 1; exports.a == 1; exports => 1", true),
+            ("a.js", "module.exports.a.b = 1; b.exports.a = 1", true),
+            ("a.js", "a.import.b; a.export.c", true),
         ] {
             assert_eq!(speaks_for_everyone(file, text), expected, "{text}");
         }

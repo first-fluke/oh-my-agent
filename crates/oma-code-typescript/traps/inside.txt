@@ -1,0 +1,102 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "allowJs": true, "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== src/cart.ts
+import { isCart, other, register, type Priced } from "./others";
+interface Item { total: number; price: number }
+export class Cart {
+  private total = 1; // is:Cart/total
+  private static count = 0; // is:Cart/count
+  price = this.total; // use:Cart/total
+  private add = () => { this.total++; }; // is:Cart/add use:Cart/total
+  sum() { const { total } = this; return total; } // use:Cart/total
+  renamed() { const { total: sum } = this; return sum; } // use:Cart/total
+  equals(cart: Cart, maybe?: Cart | null) { return cart.total === maybe?.total; } // use:Cart/total
+  taken({ total }: Cart) { return total; } // use:Cart/total
+  static make() { const cart = new Cart(); cart.total = 2; Cart.count++; return cart; } // use:Cart/total use:Cart/count
+  static many() { return this.count; } // use:Cart/count
+  type(): Cart["total"] { return 1; } // use:Cart/total
+  quoted() { return this["total"]; } // use:Cart/total
+  object() { return { total: 1, item: { total: this.price } }; } // other:Cart/total
+  through(item: Item) { return item.total; } // other:Cart/total
+  imported() { return other.total; } // use:Cart/total
+  guarded(item: Item | Cart) { return isCart(item) ? item.total : 0; } // use:Cart/total
+  excluded(item: Item | Cart) { return isCart(item) ? 0 : item.total; } // other:Cart/total
+  priced(item: Priced) { return item.total; } // other:Cart/total
+  given() { register({ total: 1 }); } // other:Cart/total
+  inner() { return class { total = 2; own() { return this.total; } }; } // other:Cart/total
+  called() { this.add(); } // use:Cart/add
+}
+export function outside(item: Priced, own: Item) { return item.total + own.total; } // other:Cart/total
+// @ts-expect-error
+other.total; // more:Cart/total
+=== src/others.ts
+import { Cart } from "./cart";
+export interface Priced { total: number }
+export const other = new Cart();
+export function isCart(value: unknown): value is Cart { return value instanceof Cart; }
+export function register(item: Priced) { return item.total; } // other:Cart/total
+other["total"]; // more:Cart/total
+const total: Cart["total"] = 1; // more:Cart/total
+const picked: Cart["price" | "total"] = 1; // more:Cart/total
+(other as any).total; // open:Cart/total
+=== src/texts.ts
+import { other } from "./others";
+export const texts = ["total", other.price];
+=== src/parts.ts
+export class Parts {
+  constructor(private size: number, readonly name = "") { // is:Parts/size
+    this.size = size; // use:Parts/size
+    const made = { size }; // use:Parts/size
+    log(made); // other:Parts/size
+  }
+  private get level() { return this.size; } // is:Parts/level use:Parts/size
+  private set level(value) { this.size = value; } // use:Parts/size
+  raise() { this.level = this.level + 1; } // use:Parts/level
+  private over(value: string): string; // is:Parts/over
+  private over(value: number): number; // use:Parts/over
+  private over(value: any) { return value; } // use:Parts/over
+  all() { return this.over(1) + this.over(""); } // use:Parts/over
+}
+class Heir extends Parts { own() { return this["size"]; } } // more:Parts/size
+function log(size: { size: number }) { return size.size; } // other:Parts/size
+=== src/hidden.ts
+import { box } from "./boxes";
+export class Box {
+  #size = 1; // is:Box/#size
+  static #count = 0; // is:Box/#count
+  get size() { return this.#size; } // use:Box/#size
+  is(other: unknown) { return other instanceof Box && #size in other; } // use:Box/#size
+  same() { return box.#size; } // use:Box/#size
+  any(box: any) { return box.#size; } // more:Box/#size
+  static make() { return Box.#count++; } // use:Box/#count
+  inner() { return class { #size = 2; own() { return this.#size; } }; } // other:Box/#size
+}
+class Other { #size = 3; get size() { return this.#size; } } // other:Box/#size
+// #size and "#size"
+=== src/boxes.ts
+import { Box } from "./hidden";
+export const box = new Box();
+=== src/names.ts
+import { Cart } from "./cart";
+const total = 1; // is:total
+export const sizes = { total }; // use:total
+export function run(total: number) { return total; } // other:total
+export namespace Shop { const tax = total; export const all = tax; } // use:total is:Shop/tax use:Shop/tax
+declare const told: number; // is:told
+told + new Cart().price; // use:told
+class Heir extends Cart { constructor() { super(); } } // is:Heir is:Heir/constructor
+new Heir(); // use:Heir use:Heir/constructor
+=== src/names-again.ts
+export {};
+declare const total: number, told: number; // other:total other:told
+total + told; // other:total other:told
+=== src/script.js
+// require("./x") and exports.a = 1
+var sum = 1; // is:sum
+=== src/script-user.js
+sum; // use:sum
+=== src/common.js
+const sizes = require("./x"); // is:sizes
+sizes; // use:sizes
+=== src/common-user.js
+sizes; // other:sizes

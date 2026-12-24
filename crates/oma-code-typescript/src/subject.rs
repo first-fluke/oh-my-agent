@@ -58,6 +58,13 @@ pub struct Subject {
     pub adds: bool,
 }
 
+impl Subject {
+    /// Is it a member like `#total`?
+    pub fn is_hidden(&self) -> bool {
+        self.is_member && self.reach == Reach::File
+    }
+}
+
 /// What a question asks for.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Asked {
@@ -205,16 +212,21 @@ impl<'s> Source<'s> {
         let Some(home) = home else {
             return Reach::File;
         };
-        let is_module = self.tree.is_module() || self.statements.is_common;
         match home.kind() {
             // A script gives everyone what it declares.
-            Kind::SOURCE_FILE if !is_module => Reach::Importers,
+            Kind::SOURCE_FILE if !self.is_module() => Reach::Importers,
             Kind::SOURCE_FILE if self.is_exported(declared, name) => Reach::Importers,
             Kind::MODULE_BLOCK if is_addition(home.parent()) => Reach::Importers,
             // `Shop.total`
             Kind::MODULE_BLOCK if self.is_exported(declared, name) => Reach::Holders,
             _ => Reach::File,
         }
+    }
+
+    fn is_module(&self) -> bool {
+        let is_script = self.path.extension().is_some_and(|end| end.contains("js"));
+        let mut nodes = self.tree.root().below();
+        self.tree.is_module() || is_script && nodes.any(is_of_module)
     }
 
     /// Can others import this? In a file that only describes, all is exported if nothing says what is.
@@ -242,6 +254,28 @@ pub fn is_member(declared: Node) -> bool {
         && declared.parent().kind() == Kind::CONSTRUCTOR
         && !declared.child(Part::Modifiers).is_missing();
     is_property || MEMBERS.contains(&declared.kind())
+}
+
+/// `require("x")`, `exports.a = 1` or `module.exports = 1`: these make a module of a JavaScript file.
+fn is_of_module(node: Node) -> bool {
+    let is_name = |node: Node, name| node.kind() == Kind::IDENTIFIER && node.text() == name;
+    let is_whole = |node: Node| {
+        let (of, name) = (node.child(Part::Expression), node.child(Part::Name));
+        is_name(of, "module") && is_name(name, "exports")
+    };
+    match node.kind() {
+        Kind::CALL_EXPRESSION => {
+            let arguments = node.child(Part::Arguments).children();
+            is_name(node.child(Part::Expression), "require") && arguments.count() == 1
+        }
+        Kind::BINARY_EXPRESSION => {
+            let left = node.child(Part::Left);
+            let of = left.child(Part::Expression);
+            let assigns = node.child(Part::OperatorToken).kind() == Kind::EQUALS_TOKEN;
+            assigns && (is_whole(left) || is_whole(of) || is_name(of, "exports"))
+        }
+        _ => false,
+    }
 }
 
 fn has_modifier(declared: Node, kind: Kind) -> bool {
@@ -314,8 +348,20 @@ mod tests {
         assert_eq!(reach("a.d.ts", "export {}; type |A = 1;"), Reach::Importers);
         let common = "function |close() {} module.exports = { close };";
         assert_eq!(reach("a.js", common), Reach::Importers);
-        let common = "function |close() {} exports.open = 1;";
-        assert_eq!(reach("a.js", common), Reach::File);
+        for (text, wanted) in [
+            ("exports.open = 1;", Reach::File),
+            ("function f() { module.exports = 1; }", Reach::File),
+            ("module.exports.open = 1;", Reach::File),
+            ("require(\"./x\");", Reach::File),
+            // The compiler takes none of these for a module.
+            ("// require(\"./x\"); exports.open = 1;", Reach::Importers),
+            ("exports = { open: 1 };", Reach::Importers),
+            ("exports.open == 1; exports.open;", Reach::Importers),
+            ("a.require(\"./x\"); require(1, 2);", Reach::Importers),
+        ] {
+            let common = format!("function |close() {{}} {text}");
+            assert_eq!(reach("a.js", &common), wanted, "{text}");
+        }
     }
 
     #[test]
