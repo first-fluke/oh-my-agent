@@ -78,6 +78,15 @@ describe("detectNativeSearchCommand — shell command classification", () => {
     ["/usr/bin/grep -r foo .", "grep"],
     ["sudo rg foo", "rg"],
     ["env -i rg foo", "rg"],
+    // A pipe does not make these filters.
+    ["git ls-files | rg api src", "rg"],
+    ["git ls-files | rg -e api src", "rg"],
+    ['git ls-files | rg "<div" src', "rg"],
+    ["echo | rg --files", "rg"],
+    ["git ls-files | fd api", "fd"],
+    ["cat a.txt | grep -r foo", "grep"],
+    ["ls || rg foo", "rg"],
+    ["rg --version && rg foo", "rg"],
   ])("flags %s", (command, expected) => {
     expect(detectNativeSearchCommand(command)).toBe(expected);
   });
@@ -97,6 +106,13 @@ describe("detectNativeSearchCommand — shell command classification", () => {
     "bun run test",
     "echo rg",
     "npm install ripgrep",
+    "git ls-files | rg api",
+    "cat src/a.ts | rg api",
+    "git ls-files | rg -i -C 3 'a|b' 2>&1 | head",
+    "git ls-files | rg api > out.txt",
+    "bun run lint 2>&1 | rg -v -e warning",
+    "rg --version",
+    "fd --help",
   ])("passes %s", (command) => {
     expect(detectNativeSearchCommand(command)).toBeNull();
   });
@@ -180,6 +196,21 @@ describe("code-intelligence-guard run() — serena configured", () => {
     "cd - && rg foo src",
   ])("still blocks project or unresolvable searches: %s", async (command) => {
     expect((await runShell(command))?.type).toBe("block");
+  });
+
+  it("allows a search of named files, not of a folder", async () => {
+    mkdirSync(join(projectDir, "src"), { recursive: true });
+    writeFileSync(join(projectDir, "src/a.ts"), "api\n");
+    writeFileSync(join(projectDir, "src/b.ts"), "api\n");
+    expect(await runShell("rg api src/a.ts")).toBeNull();
+    expect(await runShell("rg -n api src/a.ts src/b.ts")).toBeNull();
+    expect(await runShell("cd src && rg api a.ts")).toBeNull();
+    expect(await runShell("rg api src/a.ts | rg -v test")).toBeNull();
+    expect((await runShell("rg api src"))?.type).toBe("block");
+    expect((await runShell("rg api src/a.ts src"))?.type).toBe("block");
+    expect((await runShell("rg api --ignore-file src/a.ts"))?.type).toBe(
+      "block",
+    );
   });
 
   it("allows non-search shell commands and non-recursive grep", async () => {

@@ -25,8 +25,9 @@ requirement in a workflow or skill.
    provider is configured (`providers.code_intelligence_guard: block`, the
    default): native `Grep` / `Glob` and recursive shell search (`rg`, `grep -r`,
    `find -name`, `git grep`) are denied and the reason names the provider tool
-   to use. Searches whose entire scope is a confirmed exclusion or outside the
-   project already pass. The hook does not name a bypass for project source.
+   to use. A filter on a pipe (`… | rg x`) and a search of named files pass, and
+   so do searches whose entire scope is a confirmed exclusion or outside the
+   project. The hook does not name a bypass for project source.
 
 The fallback is valid evidence when it covers the requested scope; it is not a
 reason to stop independent work or to silently switch to another provider.

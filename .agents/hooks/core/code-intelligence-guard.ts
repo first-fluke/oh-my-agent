@@ -12,7 +12,8 @@
 //    recursive code search: `rg` / `ag` / `ack` / `fd`, `grep` with a
 //    recursive flag, `find` with a name/path predicate, or `git grep`.
 //    Non-recursive `grep` (filtering a pipe / a single file) and `find` without
-//    a name predicate pass through — they are not discovery.
+//    a name predicate pass through — they are not discovery. So do `rg` / `ag` /
+//    `ack` filtering a pipe, a search of named files only, and `--version`.
 //  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
 //    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
 //    `off`. Fails open when `$OMA_HOME/state/code-intelligence-unavailable.json`
@@ -22,7 +23,7 @@
 //    Serena's `ignored_paths`, or holds nothing but files git ignores. A path the
 //    guard cannot resolve counts as project source.
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import {
@@ -61,6 +62,8 @@ const SHELL_TOOLS = new Set([
 
 const RECURSIVE_SEARCHERS = new Set(["rg", "ag", "ack", "fd", "fdfind"]);
 const GREP_BINARIES = new Set(["grep", "egrep", "fgrep", "ggrep"]);
+/** Read a pipe instead of the tree when they get no path. `fd` does not. */
+const PIPE_READERS = new Set(["rg", "ag", "ack"]);
 const FIND_NAME_PREDICATES = new Set([
   "-name",
   "-iname",
@@ -78,9 +81,15 @@ function tokenize(segment: string): string[] {
   );
 }
 
-function commandSegments(command: string): string[] {
+function commandSegments(
+  command: string,
+): { segment: string; piped: boolean }[] {
   // Preserve quoted regex alternation, semicolons and spaces.
-  return command.match(/(?:"[^"]*"|'[^']*'|[^;|&\n])+/g) ?? [];
+  const parts = command.matchAll(/(?:"[^"]*"|'[^']*'|[^;|&\n])+/g);
+  return Array.from(parts, (part) => ({
+    segment: part[0],
+    piped: /(?:^|[^|])\|&?\s*$/.test(command.slice(0, part.index)),
+  }));
 }
 
 /**
@@ -131,23 +140,47 @@ function findHasNamePredicate(args: string[]): boolean {
   return args.some((a) => FIND_NAME_PREDICATES.has(a));
 }
 
+/** A redirection and its file, or quoted text, which is kept as it is. */
+const REDIRECTION =
+  /("[^"]*"|'[^']*')|\d*(?:>>?|<)\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+)?/g;
+
+/** True when the search gets no path, so that it reads what is piped in. */
+function filtersPipe(segment: string): boolean {
+  const [program = "", ...args] = stripPrefixes(
+    tokenize(segment.replace(REDIRECTION, "$1").trim()),
+  );
+  const bin = basename(program);
+  if (!PIPE_READERS.has(bin) || args.includes("--files")) return false;
+  if (bin !== "rg" && args.includes("-g")) return false; // file names
+  return searchWords(bin, args)?.every((word) => word === "-") === true;
+}
+
+/** The search command of one segment, or null when it searches no tree. */
+function searchBinary(segment: string, piped: boolean): string | null {
+  const tokens = stripPrefixes(tokenize(segment.trim()));
+  if (tokens.length === 0) return null;
+  const bin = basename(tokens[0] ?? "");
+  const args = tokens.slice(1);
+
+  if (args.length === 1 && /^(?:--version|--help|-V)$/.test(args[0] ?? ""))
+    return null;
+  if (piped && filtersPipe(segment)) return null;
+  if (RECURSIVE_SEARCHERS.has(bin)) return bin;
+  if (GREP_BINARIES.has(bin) && grepIsRecursive(args)) return bin;
+  if (bin === "find" && findHasNamePredicate(args)) return bin;
+  if (bin === "git" && args[0] === "grep") return "git grep";
+  return null;
+}
+
 /**
  * Returns the leading search command of the first shell segment that performs
  * a recursive code search, or null when the command is not a search.
  * Exported for tests.
  */
 export function detectNativeSearchCommand(command: string): string | null {
-  const segments = commandSegments(command);
-  for (const segment of segments) {
-    const tokens = stripPrefixes(tokenize(segment.trim()));
-    if (tokens.length === 0) continue;
-    const bin = basename(tokens[0] ?? "");
-    const args = tokens.slice(1);
-
-    if (RECURSIVE_SEARCHERS.has(bin)) return bin;
-    if (GREP_BINARIES.has(bin) && grepIsRecursive(args)) return bin;
-    if (bin === "find" && findHasNamePredicate(args)) return bin;
-    if (bin === "git" && args[0] === "grep") return "git grep";
+  for (const { segment, piped } of commandSegments(command)) {
+    const bin = searchBinary(segment, piped);
+    if (bin) return bin;
   }
   return null;
 }
@@ -165,7 +198,7 @@ function searchWords(bin: string, args: string[]): string[] | null {
   const isFd = bin.startsWith("fd");
   const takesValue = isFd
     ? /^-[deEt]$/
-    : /^(?:-[ABCefgmtT]|--(?:regexp|file|i?glob|include|exclude(?:-dir)?))$/;
+    : /^(?:-[ABCefgmtT]|--(?:regexp|file|i?glob|include|exclude(?:-dir)?|ignore-file|pre))$/;
   const words: string[] = [];
   let hasPattern = false;
   for (let i = 0; i < args.length; i++) {
@@ -208,7 +241,7 @@ function shellSearchRoots(
   const roots: string[] = [];
   // A literal `cd <dir>` moves the base later relative paths resolve from.
   let base = sessionCwd;
-  for (const segment of commandSegments(cleaned)) {
+  for (const { segment, piped } of commandSegments(cleaned)) {
     const tokens = stripPrefixes(tokenize(segment.trim()));
     const bin = basename(tokens[0] ?? "");
     if (bin === "cd") {
@@ -219,7 +252,7 @@ function shellSearchRoots(
       continue;
     }
     if (["pushd", "popd"].includes(bin)) return null;
-    if (!detectNativeSearchCommand(segment)) continue;
+    if (!searchBinary(segment, piped)) continue;
     const words = searchWords(bin, tokens.slice(1));
     if (!words) return null;
     const before = roots.length;
@@ -233,6 +266,14 @@ function shellSearchRoots(
     if (roots.length === before) return null;
   }
   return roots;
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 // --- Deny reasons ---
@@ -346,6 +387,8 @@ export async function run(
     roots = [resolve(sessionCwd, toolInput.path)];
   }
   if (roots && isExcludedSearchScope(projectDir, roots)) return null;
+  // A search of named files reads those files and finds no other one.
+  if (isShell && roots?.length && roots.every(isFile)) return null;
 
   if (isGrep) {
     return {
