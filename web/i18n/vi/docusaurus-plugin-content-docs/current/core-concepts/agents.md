@@ -134,7 +134,7 @@ flowchart TD
 | **Tài liệu** | oma-docs | Bảo trì tài liệu: tham chiếu hỏng, tài liệu bị ảnh hưởng bởi diff, drift bản dịch và lint tài liệu đã dịch |
 | **Giải thích** | oma-explanation | Bản giải thích HTML ngoại tuyến cho một thay đổi mã (diff, PR, branch, commit range) hoặc cho một chủ đề, hệ thống hay câu hỏi |
 | **Viết học thuật** | oma-academic-writing, oma-scholar | Soạn thảo và audit văn phong học thuật chuẩn xuất bản; nghiên cứu, tìm kiếm và peer review bằng sidecar Knows |
-| **Bảo mật** | oma-security | Quét mã nguồn ứng dụng, gói skill của agent và thành phần MCP (rà soát bằng cách đọc mã, trình quét Cisco; Deepsec khi được yêu cầu), với xác thực phát hiện độc lập và cổng CI; penetration test trên một bản triển khai web thử nghiệm có phạm vi xác định chỉ chạy trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát |
+| **Bảo mật** | oma-security | Quét mã nguồn ứng dụng, gói skill của agent và thành phần MCP (rà soát bằng cách đọc mã, trình quét Cisco; Deepsec hoặc Cloudflare `security-audit` khi được yêu cầu), với xác thực phát hiện độc lập và cổng CI; penetration test trên một bản triển khai web thử nghiệm có phạm vi xác định chỉ chạy trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát |
 | **Tái cấu trúc** | oma-refactor | Tái cấu trúc tăng dần bảo toàn hành vi, nhắm hotspot, có safety net bằng characterization test và commit chỉ refactor |
 | **Nghiên cứu thị trường** | oma-market | Nghiên cứu pain point, xu hướng, đối thủ và discovery từ tín hiệu cộng đồng với khung SWOT/Porter's 5F/PESTEL tự bật theo ý định |
 | **Soạn skill** | oma-skill-creation | Tạo và xác thực skill OMA theo định dạng SSL-lite |
@@ -672,11 +672,13 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 | Mục tiêu | Engine mặc định |
 |--------|----------------|
-| Mã nguồn ứng dụng hoặc diff mã nguồn | Agent đọc mã (Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí) |
+| Mã nguồn ứng dụng hoặc diff mã nguồn | Agent đọc mã (Cloudflare `security-audit`, Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí) |
 | Thư mục hoặc gói skill của agent | Cisco Skill Scanner |
 | Mã nguồn, cấu hình hoặc server MCP | Cisco MCP Scanner |
 | Bản triển khai web thử nghiệm (`web_runtime`, `pentest`) | Mặc định không có. ARTEX chỉ khi được yêu cầu tường minh, trên nền tảng do người dùng cung cấp và đã được rà soát |
-| Tái hiện cục bộ có giới hạn | Phương pháp xác thực của Cloudflare (không mạng bên ngoài) |
+| Tái hiện cục bộ có giới hạn | Quy tắc sandbox của skill (không mạng bên ngoài) |
+
+**Cloudflare `security-audit` (tùy chọn):** chỉ dùng khi người dùng gọi tên hoặc đồng ý chi phí, để rà soát một thay đổi hoặc kiểm toán toàn bộ. Snyk và Socket đều cảnh báo skill này, và công cụ `skills` từ chối tải nó. Snyk xếp rủi ro cao vì chỉ dẫn của nó yêu cầu người rà soát tìm khóa viết cứng trong mã (giá trị có thể đến được mô hình), đọc văn bản do người đóng góp viết và thay đổi cài đặt khi chuẩn bị chương trình agent OMP. Socket xếp mức nghiêm trọng mà không liệt kê cảnh báo nào, và lý do không được công bố. Vì vậy OMA lấy nó bằng `git` tại đúng một commit có chỉ dẫn và script đã được đọc trước; commit mới hơn chỉ được dùng sau khi đã có người đọc phần thay đổi.
 
 **Quy tắc cốt lõi:**
 - Một lần quét repository chung chỉ chọn mã nguồn; quét skill, MCP và runtime không được thêm vào theo ngụ ý

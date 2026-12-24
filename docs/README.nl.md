@@ -282,7 +282,7 @@ Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 
 | Commando of skill | Wat het doet | Schrijft |
 |---|---|---|
 | `/review` | Een dependency-audit, daarna OWASP Top 10, performance, WCAG 2.2 AA en codekwaliteit. Elke bevinding krijgt file:line en fixcode | Het rapport in de chat plus een geheugenrecord; geen rapportbestand |
-| `/security` | Scant je broncode, agentskills en MCP-servers (Cisco Skill and MCP Scanner; Deepsec op verzoek) en valideert de bevindingen. Pentests draaien alleen op uitdrukkelijk verzoek, tegen een runtimeplatform dat je zelf aanlevert en hebt beoordeeld. De workflow vereist dat een engine die niet kon draaien als gefaald wordt gemeld, niet als schoon | `.agents/results/security/<run-id>/` |
+| `/security` | Scant je broncode, agentskills en MCP-servers (Cisco Skill and MCP Scanner; Deepsec of Cloudflare `security-audit` op verzoek) en valideert de bevindingen. Pentests draaien alleen op uitdrukkelijk verzoek, tegen een runtimeplatform dat je zelf aanlevert en hebt beoordeeld. De workflow vereist dat een engine die niet kon draaien als gefaald wordt gemeld, niet als schoon | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduceert de fout, fixt de root cause met een minimale wijziging, voegt een regressietest toe en zoekt elders naar hetzelfde patroon | De fix en de test; als dat nodig is, een bugnotitie in `.agents/results/bugs/` |
 | oma-refactor | Verandert de structuur zonder het gedrag te veranderen: eerst karakterisatietests, daarna kleine refactor-only stappen | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits, opgesplitst per logische wijziging; branches, merges, rebases en worktrees | Commits en branches |

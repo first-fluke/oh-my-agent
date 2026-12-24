@@ -134,7 +134,7 @@ flowchart TD
 | **Documentatie** | oma-docs | Documentatieonderhoud: kapotte verwijzingen, docs die door een diff worden geraakt, vertaaldrift en linting van vertaalde docs |
 | **Uitleg** | oma-explanation | Offline HTML-uitleg van een codewijziging (diff, PR, branch, commitreeks) of van een onderwerp, systeem of vraag |
 | **Academisch schrijven** | oma-academic-writing, oma-scholar | Publicatieklare academische tekst opstellen/controleren en Knows-sidecars voor onderzoek, zoeken en peerreview |
-| **Beveiliging** | oma-security | Applicatiebroncode, agentskillpakketten en MCP-componenten scannen (codereview door te lezen, Cisco-scanners; Deepsec op verzoek), met onafhankelijke validatie van bevindingen en CI-gates; penetratietests van een afgebakende webtestdeployment alleen op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform |
+| **Beveiliging** | oma-security | Applicatiebroncode, agentskillpakketten en MCP-componenten scannen (codereview door te lezen, Cisco-scanners; Deepsec of Cloudflare `security-audit` op verzoek), met onafhankelijke validatie van bevindingen en CI-gates; penetratietests van een afgebakende webtestdeployment alleen op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform |
 | **Refactoring** | oma-refactor | Gedragsbehoudende, stapsgewijze herstructurering met hotspotselectie, karakteriseringstests als vangnet en refactor-only commits |
 | **Marktonderzoek** | oma-market | Communitysignalen onderzoeken naar pijnpunten, trends, concurrenten en discovery met intentafhankelijke SWOT/Porter's 5F/PESTEL-frameworks |
 | **Skill-auteurschap** | oma-skill-creation | OMA-skills maken en valideren in SSL-lite-formaat |
@@ -672,11 +672,13 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 | Doel | Standaardengine |
 |--------|----------------|
-| Applicatiebroncode of source-diff | De agent leest de code (Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt) |
+| Applicatiebroncode of source-diff | De agent leest de code (Cloudflare `security-audit`, Deepsec of Cisco AI Deep SAST wanneer de gebruiker er een noemt of met de kosten instemt) |
 | Map of pakket van een agentskill | Cisco Skill Scanner |
 | MCP-broncode, -configuratie of -server | Cisco MCP Scanner |
 | Webtestdeployment (`web_runtime`, `pentest`) | Standaard geen. ARTEX alleen op uitdrukkelijk verzoek, op een door de gebruiker aangeleverd en beoordeeld platform |
-| Afgebakende lokale reproductie | Validatiemethode van Cloudflare (geen extern netwerk) |
+| Afgebakende lokale reproductie | Sandboxregels van de skill (geen extern netwerk) |
+
+**Cloudflare `security-audit` (opt-in):** wordt alleen gebruikt wanneer de gebruiker de skill noemt of met de kosten instemt, voor de review van één wijziging of een volledige audit. Snyk en Socket markeren de skill, en de tool `skills` weigert hem te laden. Snyk geeft een hoog risico omdat de instructies reviewers laten zoeken naar hardgecodeerde sleutels (een waarde kan dan bij het model terechtkomen), tekst laten lezen die een bijdrager heeft geschreven en instellingen wijzigen bij het inrichten van het agentprogramma OMP. Socket noemt de skill kritiek zonder een melding te vermelden, en de reden is niet openbaar. Daarom haalt OMA de skill met `git` op bij één commit waarvan de instructies en scripts eerst zijn gelezen; een nieuwere commit wordt pas gebruikt nadat iemand de wijzigingen heeft gelezen.
 
 **Kernregels:**
 - Een algemene repositoryscan selecteert alleen broncode; skill-, MCP- en runtimescans worden niet impliciet toegevoegd

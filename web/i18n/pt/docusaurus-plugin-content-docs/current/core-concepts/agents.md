@@ -134,7 +134,7 @@ flowchart TD
 | **Documentação** | oma-docs | Manutenção da documentação: referências quebradas, documentos afetados por um diff, deriva de tradução e lint de documentos traduzidos |
 | **Explicação** | oma-explanation | Explicações HTML offline de uma mudança de código (diff, PR, branch, intervalo de commits) ou de um tema, sistema ou pergunta |
 | **Escrita acadêmica** | oma-academic-writing, oma-scholar | Redação e auditoria de prosa acadêmica de nível de publicação e pesquisa acadêmica, busca e peer review com sidecars Knows |
-| **Segurança** | oma-security | Scan de código-fonte de aplicações, pacotes de skills de agentes e componentes MCP (revisão por leitura do código, scanners da Cisco; Deepsec sob pedido), com validação independente de achados e gates de CI; testes de penetração de um deploy de teste web com escopo definido somente em uma plataforma ARTEX fornecida e revisada pelo usuário |
+| **Segurança** | oma-security | Scan de código-fonte de aplicações, pacotes de skills de agentes e componentes MCP (revisão por leitura do código, scanners da Cisco; Deepsec ou Cloudflare `security-audit` sob pedido), com validação independente de achados e gates de CI; testes de penetração de um deploy de teste web com escopo definido somente em uma plataforma ARTEX fornecida e revisada pelo usuário |
 | **Refatoração** | oma-refactor | Reestruturação incremental que preserva comportamento, com foco em hotspots, redes de testes de caracterização e commits apenas de refatoração |
 | **Pesquisa de mercado** | oma-market | Pesquisa de pain points, tendências, concorrentes e descoberta a partir de sinais comunitários, com frameworks SWOT/Porter 5F/PESTEL escolhidos automaticamente pela intenção |
 | **Criação de skills** | oma-skill-creation | Criação e validação de skills OMA no formato SSL-lite |
@@ -672,11 +672,13 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 | Alvo | Engine padrão |
 |--------|----------------|
-| Código-fonte da aplicação ou diff de código-fonte | O agente lê o código (Deepsec ou Cisco AI Deep SAST quando o usuário cita um deles ou aceita o custo) |
+| Código-fonte da aplicação ou diff de código-fonte | O agente lê o código (Cloudflare `security-audit`, Deepsec ou Cisco AI Deep SAST quando o usuário cita um deles ou aceita o custo) |
 | Diretório ou pacote de skill de agente | Cisco Skill Scanner |
 | Código-fonte, configuração ou servidor MCP | Cisco MCP Scanner |
 | Deploy de teste web (`web_runtime`, `pentest`) | Nenhum por padrão. ARTEX somente mediante pedido explícito, em uma plataforma fornecida e revisada pelo usuário |
-| Reprodução local delimitada | Método de validação da Cloudflare (sem rede externa) |
+| Reprodução local delimitada | Regras de sandbox da skill (sem rede externa) |
+
+**Cloudflare `security-audit` (opcional):** usada somente quando o usuário a cita ou aceita o custo, para revisar uma mudança ou fazer uma auditoria completa. Snyk e Socket a sinalizam, e a ferramenta `skills` se recusa a carregá-la. O Snyk a classifica como de alto risco porque as instruções mandam os revisores procurar chaves fixas no código (um valor pode então chegar ao modelo), ler texto escrito por um colaborador e alterar configurações na preparação do programa de agentes OMP. O Socket a classifica como crítica sem nenhum alerta listado, e o motivo não é público. Por isso o OMA a obtém com `git` em um único commit cujas instruções e scripts foram lidos antes; um commit mais novo só é usado depois que alguém lê o que mudou.
 
 **Regras principais:**
 - Um scan geral de repositório seleciona apenas o código-fonte; scans de skill, MCP e runtime não são adicionados por implicação

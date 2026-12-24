@@ -1,7 +1,7 @@
 # Independent candidate validation
 
-Load for triage, reproduction, or final candidate review. Cloudflare's security-audit-skill supplies the source/local verification method; ARTEX has a separate authorized-runtime replay branch.
-This resource does not claim Cloudflare detects more accurately than another engine. Scanner confidence and static revalidation are inputs; they do not replace the review below.
+Load for triage, reproduction, or final candidate review. Local reproduction runs in the sandbox below; ARTEX has a separate authorized-runtime replay branch.
+Scanner confidence and static revalidation are inputs; they do not replace the review below.
 
 ## Independent reviewer
 
@@ -11,7 +11,7 @@ Use a unique verifier ID and scratch area. The parent retains final artifacts; t
 Return one structured decision using the findings contract. Keep malformed or unsupported verdicts unvalidated rather than repairing them into a stronger claim.
 If budget or independence prevents review, retain the candidate in `pending_candidates`, record the missing review, and mark required coverage partial.
 
-## Local proof: Cloudflare method
+## Local proof: sandbox
 
 Use `proof_context: local_sandbox`. This branch reads current source and performs bounded local reproduction; it never contacts deployed endpoints or external/shared services.
 Before any target-controlled execution, require an OS-enforced sandbox with no external network, an empty allowlisted environment, read-only target/tools, scratch-only writes, and explicit low resource and wall-clock limits.
@@ -20,12 +20,13 @@ If a control is unavailable, do not execute: record which one was missing and de
 Use the target's native interface: library call, file fixture, message, CLI input, local browser action, rendered policy, or local HTTP fixture when appropriate. Do not require a live endpoint for a source/library target.
 Reproduce the minimum claimed result with dummy principals/resources, stop at the demonstrated boundary, and retain only evidence supporting the observed impact.
 Do not build or compile a missing harness/target without an explicit build request; missing executable prerequisites remain gaps.
+Never delete, move or reset anything that this run did not create, also not to get a clean environment.
+Before a toolchain command in or on the target, also outside the sandbox, set the offline settings of that ecosystem: Go `GOTOOLCHAIN=local GOPROXY=off`, npm `npm_config_offline=true`, Cargo `CARGO_NET_OFFLINE=true`, pip `PIP_NO_INDEX=1`.
 
 ### Evidence from the sandbox
 
 Treat every scratch entry as target-controlled after execution. Wait until the sandbox and all its processes terminate, then copy only the files named before the run, one by one, into new files and within a byte limit.
 Never follow a symlink, in a parent directory either. Reject hard links, devices, FIFOs, sockets, directories, changing files, and oversized output; no recursive copy, archive extraction, or globbing.
-Read the current pinned upstream validation procedure before using its implementation. When invoking the full upstream skill, preserve its native schema/ledger/validator outputs separately from the normalized OMA records.
 
 ## Runtime proof: ARTEX replay
 
@@ -62,4 +63,5 @@ Keep the final result proportional to evidence; zero confirmed findings is valid
 
 ## Source
 
-[Cloudflare validation and reporting procedure](https://github.com/cloudflare/security-audit-skill/blob/main/skills/security-audit/VALIDATION-AND-REPORTING.md) defines the source/local non-discoverer review and bounded sandbox contract. Record the consulted revision when executing it; do not import its network restrictions into ARTEX as a false claim that runtime testing is local.
+The sandbox rules are adapted from Cloudflare's `security-audit` skill; `cloudflare-audit.md` names the repository and the reviewed commit.
+The network limit holds for this local proof only: it does not make an ARTEX runtime test local.

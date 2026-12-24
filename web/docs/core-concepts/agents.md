@@ -135,7 +135,7 @@ flowchart TD
 | **Documentation** | oma-docs | Documentation maintenance: broken references, docs affected by a diff, translation drift, and translated-doc linting |
 | **Explanation** | oma-explanation | Offline HTML explanations of a code change (diff, PR, branch, commit range) or of a topic, system, or question |
 | **Academic Writing** | oma-academic-writing, oma-scholar | Publication-grade academic prose drafting/audit and Knows-sidecar scholarly research, search, and peer review |
-| **Security** | oma-security | Scanning application source, agent skill packages, and MCP components (code review by reading, Cisco scanners; Deepsec on request), with independent finding validation and CI gates; penetration tests of a scoped web test deployment only on a user-supplied, reviewed ARTEX platform |
+| **Security** | oma-security | Scanning application source, agent skill packages, and MCP components (code review by reading, Cisco scanners; Deepsec or Cloudflare `security-audit` on request), with independent finding validation and CI gates; penetration tests of a scoped web test deployment only on a user-supplied, reviewed ARTEX platform |
 | **Refactoring** | oma-refactor | Behavior-preserving incremental restructuring with hotspot targeting, characterization-test safety nets, refactor-only commits |
 | **Market Research** | oma-market | Community-signal pain/trend/competitor/discovery research with intent-auto SWOT/Porter's 5F/PESTEL frameworks |
 | **Skill Authoring** | oma-skill-creation | Creating and validating OMA skills in the SSL-lite format |
@@ -673,11 +673,13 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 | Target | Default engine |
 |--------|----------------|
-| Application source or source diff | The agent reads the code (Deepsec or Cisco AI Deep SAST when you name one or agree to the cost) |
+| Application source or source diff | The agent reads the code (Cloudflare `security-audit`, Deepsec or Cisco AI Deep SAST when you name one or agree to the cost) |
 | Agent skill directory or package | Cisco Skill Scanner |
 | MCP source, configuration, or server | Cisco MCP Scanner |
 | Web test deployment (`web_runtime`, `pentest`) | None by default. ARTEX only on explicit request, on a user-supplied, reviewed platform |
-| Bounded local reproduction | Cloudflare validation method (no external network) |
+| Bounded local reproduction | Sandbox rules of the skill (no external network) |
+
+**Cloudflare `security-audit` (opt-in):** used only when you name it or agree to its cost, for a review of one change or a full audit. Snyk and Socket flag it, and the `skills` tool refuses to load it. Snyk rates it high risk because its instructions have reviewers look for hard-coded keys (a value can then reach the model), read text that a contributor wrote, and change settings when the OMP agent program is set up for it. Socket rates it critical with no alert listed, and its reason is not public. OMA therefore fetches it with `git` at one commit whose instructions and scripts were read first; a newer commit comes into use only after someone has read what changed.
 
 **Core rules:**
 - A general repository scan selects source only; skill, MCP, and runtime scans are not added by implication

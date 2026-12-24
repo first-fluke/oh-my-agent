@@ -134,7 +134,7 @@ flowchart TD
 | **Documentation** | oma-docs | Maintenance de la documentation : références cassées, docs touchées par un diff, dérive des traductions et lint des docs traduites |
 | **Explication** | oma-explanation | Explications HTML hors ligne d’un changement de code (diff, PR, branche, plage de commits) ou d’un sujet, d’un système ou d’une question |
 | **Écriture académique** | oma-academic-writing, oma-scholar | Rédaction/audit de prose académique de niveau publication, et recherche, lecture critique et peer review académiques avec sidecars Knows |
-| **Sécurité** | oma-security | Analyse du code source applicatif, des packages de compétences d’agents et des composants MCP (revue du code par lecture, scanners Cisco ; Deepsec sur demande), avec validation indépendante des constats et gates CI ; tests d’intrusion d’un déploiement web de test délimité uniquement sur une plateforme ARTEX fournie et vérifiée par l’utilisateur |
+| **Sécurité** | oma-security | Analyse du code source applicatif, des packages de compétences d’agents et des composants MCP (revue du code par lecture, scanners Cisco ; Deepsec ou Cloudflare `security-audit` sur demande), avec validation indépendante des constats et gates CI ; tests d’intrusion d’un déploiement web de test délimité uniquement sur une plateforme ARTEX fournie et vérifiée par l’utilisateur |
 | **Refactoring** | oma-refactor | Restructuration incrémentale préservant le comportement, ciblage de hotspots, filets de tests de caractérisation et commits réservés au refactoring |
 | **Recherche de marché** | oma-market | Recherche de pain points, tendances, concurrents et découverte depuis les signaux communautaires, avec frameworks SWOT/Porter 5F/PESTEL choisis automatiquement selon l’intention |
 | **Création de compétences** | oma-skill-creation | Création et validation de compétences OMA au format SSL-lite |
@@ -672,11 +672,13 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 | Cible | Moteur par défaut |
 |-------|-------------------|
-| Code source applicatif ou diff de code source | L’agent lit le code (Deepsec ou Cisco AI Deep SAST lorsque l’utilisateur en nomme un ou accepte le coût) |
+| Code source applicatif ou diff de code source | L’agent lit le code (Cloudflare `security-audit`, Deepsec ou Cisco AI Deep SAST lorsque l’utilisateur en nomme un ou accepte le coût) |
 | Répertoire ou package de compétence d’agent | Cisco Skill Scanner |
 | Source, configuration ou serveur MCP | Cisco MCP Scanner |
 | Déploiement web de test (`web_runtime`, `pentest`) | Aucun par défaut. ARTEX uniquement sur demande explicite, sur une plateforme fournie et vérifiée par l’utilisateur |
-| Reproduction locale bornée | Méthode de validation Cloudflare (sans réseau externe) |
+| Reproduction locale bornée | Règles de bac à sable de la compétence (sans réseau externe) |
+
+**Cloudflare `security-audit` (sur demande) :** utilisée uniquement lorsque l’utilisateur la nomme ou en accepte le coût, pour la revue d’un changement ou un audit complet. Snyk et Socket la signalent, et l’outil `skills` refuse de la charger. Snyk la classe à risque élevé parce que ses instructions font chercher aux relecteurs des clés codées en dur (une valeur peut alors atteindre le modèle), leur font lire un texte écrit par un contributeur et modifient des réglages lors de la mise en place du programme d’agents OMP. Socket la classe critique sans aucune alerte listée, et sa raison n’est pas publique. C’est pourquoi OMA la récupère avec `git` à un seul commit dont les instructions et les scripts ont été lus au préalable ; un commit plus récent n’est utilisé qu’après lecture de ce qui a changé.
 
 **Règles fondamentales :**
 - une analyse générale de dépôt ne sélectionne que le code source ; les analyses de compétences, de MCP et du runtime ne sont pas ajoutées implicitement ;

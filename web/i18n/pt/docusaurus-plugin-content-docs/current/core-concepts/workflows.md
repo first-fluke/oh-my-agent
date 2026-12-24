@@ -285,14 +285,14 @@ flowchart TD
 
 | Alvo | Mecanismo |
 |------|-----------|
-| Código-fonte | Por padrão o agente lê o código; Vercel Deepsec ou Cisco AI Deep SAST quando o usuário cita um deles ou aceita o custo |
+| Código-fonte | Por padrão o agente lê o código; Cloudflare `security-audit`, Vercel Deepsec ou Cisco AI Deep SAST quando o usuário cita um deles ou aceita o custo |
 | Pacote de skills de agente | Cisco Skill Scanner |
 | Componente ou servidor MCP | Cisco MCP Scanner |
 | Implantação web de teste (pentest de runtime) | Nenhum por padrão. ARTEX somente mediante solicitação explícita, em uma plataforma ARTEX fornecida e revisada pelo usuário, dentro do escopo autorizado de alvos e execução |
 
 Os testes de runtime não têm um mecanismo incluído: a skill não instala, não compila nem implanta uma plataforma ARTEX. Sem uma solicitação explícita de ARTEX, uma implantação web de teste concreta e uma plataforma revisada, o workflow informa o pré-requisito ausente, registra a etapa de runtime como `skipped` e continua com as outras operações selecionadas.
 
-A metodologia de auditoria da Cloudflare orienta a verificação independente e a reprodução em sandbox local. Ela não acrescenta outro scanner nem comprova maior precisão de detecção.
+A skill `security-audit` da Cloudflare é um motor opcional, usado em um único commit revisado; [oma-security](./agents.md#oma-security) explica por que scanners a sinalizam. A reprodução local roda em sandbox segundo as regras do `oma-security`.
 
 **Etapas:**
 

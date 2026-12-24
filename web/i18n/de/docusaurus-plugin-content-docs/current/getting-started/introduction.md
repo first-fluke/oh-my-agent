@@ -112,7 +112,7 @@ Die eingecheckten Definitionsdateien decken die Laufzeitrollen ab, eine Datei pr
 
 | Agent | Rolle | Kernfähigkeiten |
 |-------|------|-----------------|
-| **oma-security** | Sicherheitsscans und Validierung | Scannt Anwendungsquellcode, Agenten-Skills und MCP-Komponenten, validiert Befunde und konfiguriert Scan-Gates. Anwendungsquellcode und Diffs liest der Agent standardmäßig selbst (Deepsec oder Cisco AI Deep SAST, wenn der Benutzer eines nennt oder den Kosten zustimmt), Agenten-Skill-Pakete prüft Cisco Skill Scanner und MCP-Komponenten Cisco MCP Scanner. Für Laufzeit-Penetrationstests gibt es keine Standard-Engine: Ein Penetrationstest eines abgegrenzten Web-Test-Deployments läuft nur auf ausdrückliche ARTEX-Anfrage und auf einer vom Benutzer bereitgestellten, geprüften ARTEX-Plattform. Für breite Qualitätsreviews `oma-qa` verwenden, für die Behebung die jeweiligen Domänen-Skills. |
+| **oma-security** | Sicherheitsscans und Validierung | Scannt Anwendungsquellcode, Agenten-Skills und MCP-Komponenten, validiert Befunde und konfiguriert Scan-Gates. Anwendungsquellcode und Diffs liest der Agent standardmäßig selbst (Cloudflare `security-audit`, Deepsec oder Cisco AI Deep SAST, wenn der Benutzer eines nennt oder den Kosten zustimmt), Agenten-Skill-Pakete prüft Cisco Skill Scanner und MCP-Komponenten Cisco MCP Scanner. Für Laufzeit-Penetrationstests gibt es keine Standard-Engine: Ein Penetrationstest eines abgegrenzten Web-Test-Deployments läuft nur auf ausdrückliche ARTEX-Anfrage und auf einer vom Benutzer bereitgestellten, geprüften ARTEX-Plattform. Für breite Qualitätsreviews `oma-qa` verwenden, für die Behebung die jeweiligen Domänen-Skills. |
 
 ### Dokumentation und Meta-Tooling
 

@@ -114,7 +114,7 @@ Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime,
 
 | Agent | Vai trò | Khả năng chính |
 |-------|------|-----------------|
-| **oma-security** | Quét và xác thực bảo mật | Quét mã nguồn ứng dụng, agent skill và thành phần MCP, xác thực phát hiện và cấu hình scan gate. Theo mặc định, agent tự đọc mã nguồn ứng dụng hoặc diff (Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí), Cisco Skill Scanner kiểm tra gói agent skill và Cisco MCP Scanner kiểm tra thành phần MCP. Penetration test trong runtime không có engine mặc định: penetration test cho bản triển khai web thử nghiệm có phạm vi chỉ chạy khi có yêu cầu ARTEX rõ ràng, trên nền tảng ARTEX đã qua rà soát do người dùng cung cấp. Dùng `oma-qa` cho review chất lượng tổng quát và các skill domain để khắc phục. |
+| **oma-security** | Quét và xác thực bảo mật | Quét mã nguồn ứng dụng, agent skill và thành phần MCP, xác thực phát hiện và cấu hình scan gate. Theo mặc định, agent tự đọc mã nguồn ứng dụng hoặc diff (Cloudflare `security-audit`, Deepsec hoặc Cisco AI Deep SAST khi người dùng gọi tên hoặc đồng ý chi phí), Cisco Skill Scanner kiểm tra gói agent skill và Cisco MCP Scanner kiểm tra thành phần MCP. Penetration test trong runtime không có engine mặc định: penetration test cho bản triển khai web thử nghiệm có phạm vi chỉ chạy khi có yêu cầu ARTEX rõ ràng, trên nền tảng ARTEX đã qua rà soát do người dùng cung cấp. Dùng `oma-qa` cho review chất lượng tổng quát và các skill domain để khắc phục. |
 
 ### Tài liệu và meta-tooling
 

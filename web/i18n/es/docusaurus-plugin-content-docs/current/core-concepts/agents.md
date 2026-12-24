@@ -134,7 +134,7 @@ flowchart TD
 | **Documentación** | oma-docs | Mantenimiento de la documentación: referencias rotas, documentos afectados por un diff, drift de traducciones y lint de documentos traducidos |
 | **Explicación** | oma-explanation | Explicaciones HTML offline de un cambio de código (diff, PR, branch, rango de commits) o de un tema, sistema o pregunta |
 | **Redacción académica** | oma-academic-writing, oma-scholar | Redacción/auditoría de prosa académica de calidad editorial e investigación, búsqueda y revisión por pares académicas con sidecars Knows |
-| **Seguridad** | oma-security | Escaneo de código fuente de aplicaciones, paquetes de habilidades de agentes y componentes MCP (revisión del código mediante lectura, escáneres de Cisco; Deepsec bajo petición), con validación independiente de hallazgos y puertas de CI; pruebas de penetración de un despliegue web de prueba acotado solo en una plataforma ARTEX aportada y revisada por el usuario |
+| **Seguridad** | oma-security | Escaneo de código fuente de aplicaciones, paquetes de habilidades de agentes y componentes MCP (revisión del código mediante lectura, escáneres de Cisco; Deepsec o Cloudflare `security-audit` bajo petición), con validación independiente de hallazgos y puertas de CI; pruebas de penetración de un despliegue web de prueba acotado solo en una plataforma ARTEX aportada y revisada por el usuario |
 | **Refactorización** | oma-refactor | Reestructuración incremental preservando comportamiento, con hotspots, redes de seguridad de pruebas de caracterización y commits solo de refactorización |
 | **Investigación de mercado** | oma-market | Investigación de señales comunitarias sobre problemas, tendencias, competidores y descubrimiento con marcos SWOT/Porter's 5F/PESTEL elegidos automáticamente según la intención |
 | **Creación de habilidades** | oma-skill-creation | Creación y validación de habilidades OMA en formato SSL-lite |
@@ -672,11 +672,13 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 | Objetivo | Motor predeterminado |
 |----------|----------------------|
-| Código fuente de aplicación o diff de código fuente | El agente lee el código (Deepsec o Cisco AI Deep SAST cuando el usuario nombra uno o acepta el coste) |
+| Código fuente de aplicación o diff de código fuente | El agente lee el código (Cloudflare `security-audit`, Deepsec o Cisco AI Deep SAST cuando el usuario nombra uno o acepta el coste) |
 | Directorio o paquete de habilidad de agente | Cisco Skill Scanner |
 | Código fuente, configuración o servidor MCP | Cisco MCP Scanner |
 | Despliegue web de prueba (`web_runtime`, `pentest`) | Ninguno por defecto. ARTEX solo a petición explícita, en una plataforma aportada y revisada por el usuario |
-| Reproducción local acotada | Método de validación de Cloudflare (sin red externa) |
+| Reproducción local acotada | Reglas de entorno aislado de la habilidad (sin red externa) |
+
+**Cloudflare `security-audit` (opcional):** solo se usa cuando el usuario la nombra o acepta su coste, para revisar un cambio o hacer una auditoría completa. Snyk y Socket la marcan, y la herramienta `skills` se niega a cargarla. Snyk la califica de riesgo alto porque sus instrucciones hacen que los revisores busquen claves escritas en el código (así un valor puede llegar al modelo), lean texto escrito por un colaborador y cambien ajustes al preparar el programa de agentes OMP. Socket la califica de crítica sin ninguna alerta listada, y su motivo no es público. Por eso OMA la descarga con `git` en un único commit cuyas instrucciones y scripts se han leído antes; un commit más nuevo solo se usa después de que alguien haya leído los cambios.
 
 **Reglas principales:**
 - Un escaneo general del repositorio selecciona solo el código fuente; los escaneos de habilidades, MCP y runtime no se añaden de forma implícita

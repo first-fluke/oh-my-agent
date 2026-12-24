@@ -14,7 +14,7 @@ Verify the installed/pinned version before applying this table. Preserve actual 
 | Cisco AI Deep SAST | `deepscan.py` exits 0 when its summary `success` is true, otherwise 1 | Parse produced reports and coverage separately; 0 can coexist with vulnerabilities, and dry-run success is not an LLM security scan |
 | Cisco Skill Scanner | Current official results guide: 0 below selected threshold, 1 threshold findings, 2 setup/policy/requested-analyzer construction error | Use the actual `--fail-on-severity` setting and inspect per-skill coverage; a setup error is not a finding |
 | Cisco MCP Scanner | Output and error handling depend on command/mode/version; no common severity exit contract is assumed here | Verify its actual interface and parse native results plus analyzer completion; do not borrow another scanner's exit mapping |
-| Cloudflare local validation | Structured verifier records and observed evidence; no native severity exit is assumed | Accept only validated current records; validator success proves format, not exploitability |
+| Cloudflare diff review (`cloudflare-audit.md`) | `gate.cjs` exits 0 pass, 1 blocking finding, 2 no review happened, 3 second check asked, 4 part of the change not covered; `build-packet.cjs` exits 10 when the change holds nothing to review | Only gate exit 0 or builder exit 10 passes; run both from the reviewed copy, never from the head of the change |
 | ARTEX | Autonomous platform/task interface; no assumed scanner CLI, headless mode, severity exit, or CI support | Require verified adapter or validated manual/external task receipts and evidence; never derive acceptance from service-process exit |
 
 Deepsec's documentation labels runtime errors separately but its numeric table is not sufficient to distinguish every implementation failure. If exit 1 has no usable finding receipt, preserve the ambiguity as error/incomplete rather than synthesizing a vulnerability.
@@ -124,6 +124,6 @@ The workflow's final process failure/success implements the recorded OMA gate de
 - [Cisco AI Deep SAST CLI success exit](https://github.com/cisco-open/ai-deep-sast/blob/main/deepscan.py).
 - [Cisco Skill Scanner results, exit codes, and incomplete judge notes](https://cisco-ai-defense.github.io/docs/skill-scanner/results-and-tuning).
 - [Cisco MCP Scanner supported interfaces](https://github.com/cisco-ai-defense/mcp-scanner).
-- [Cloudflare independent local validation](https://github.com/cloudflare/security-audit-skill/blob/main/skills/security-audit/VALIDATION-AND-REPORTING.md).
+- Cloudflare diff review: `DIFF-REVIEW.md` of the reviewed copy (`cloudflare-audit.md`).
 
 These are source references, not version pins. Record the installed release/commit and verify drift before execution; if its behavior disagrees, preserve the observation and update the mapping rather than guessing.
