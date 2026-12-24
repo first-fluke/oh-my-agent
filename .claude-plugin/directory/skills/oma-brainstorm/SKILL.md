@@ -41,7 +41,7 @@ Explore user intent, constraints, and alternative approaches before planning or 
 - Saved design artifact before handoff to planning
 
 ### Dependencies
-- Shared context loading, clarification protocol, quality principles, and skill routing
+- Shared context loading, clarification protocol, and skill routing
 - Optional `resources/triz-lite.md` for contradiction-shaped approach seeding
 - Per-agent reviewer dispatch (e.g. `qa-reviewer`, `architecture-reviewer`) for the blind review
 - Downstream PM workflow for task decomposition after design approval
@@ -91,5 +91,4 @@ Reads existing project context when the idea must fit a codebase. Writes the app
 - TRIZ-lite (optional, for new approaches): `resources/triz-lite.md`
 - Context loading: `../_shared/core/context-loading.md`
 - Clarification protocol: `../_shared/core/clarification-protocol.md`
-- Quality principles: `../_shared/core/quality-principles.md`
 - Skill-to-agent mapping: `../_shared/core/skill-routing.md`

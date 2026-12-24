@@ -909,7 +909,7 @@ flowchart TD
 
 ## 스킬 로딩 {#two-layer-skill-loading}
 
-에이전트는 담당 SKILL.md를 전부 읽고, `resources/` 파일은 태스크가 각 파일에 명시된 트리거를 충족할 때만 하나씩 읽습니다. 체크리스트 섹션은 검증이 끝나지 않았을 때, 에러 플레이북은 실패가 관찰된 뒤에만, `common-checklist.md`는 광범위한 크로스 도메인 리뷰일 때만 읽습니다. 로딩 모델은 [스킬](./skills.md)을, 태스크별 로딩은 [태스크별 리소스 로딩](./skills.md#resource-loading-by-task)을 참고하세요.
+에이전트는 담당 SKILL.md를 전부 읽고, `resources/` 파일은 태스크가 각 파일에 명시된 트리거를 충족할 때만 하나씩 읽습니다. 체크리스트 섹션은 검증이 끝나지 않았을 때, 에러 플레이북은 실패가 관찰된 뒤에만 읽습니다. 로딩 모델은 [스킬](./skills.md)을, 태스크별 로딩은 [태스크별 리소스 로딩](./skills.md#resource-loading-by-task)을 참고하세요.
 
 ---
 

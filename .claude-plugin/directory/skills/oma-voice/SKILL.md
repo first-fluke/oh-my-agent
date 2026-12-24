@@ -192,5 +192,4 @@ Other skills can request audio output by invoking `/oma-voice` with their text, 
 - Pre-flight checklist: `resources/checklist.md` (Voicebox calls)
 - Configuration: section `voice:`, defaults in `config/voice-config.yaml`, read as `../_shared/core/skill-config.md` says. `voice.backend` (`auto` | `voicebox` | `voicestudio`, default `auto`) lives only in oma-config. Both profiles ship as `null` and must be set per machine.
 - Context loading: `../_shared/core/context-loading.md`
-- Quality principles: `../_shared/core/quality-principles.md`
 - Design reference: `../../../docs/decisions/012-oma-voice.md` (source repo only; absent in global-mode installs)

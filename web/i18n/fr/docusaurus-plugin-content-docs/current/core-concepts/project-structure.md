@@ -28,10 +28,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -258,7 +255,7 @@ Cette liste couvre les clés les plus courantes. Consultez la [référence de co
 C'est ici que se trouve l'expertise des compétences. Il contient les répertoires de compétences et les ressources `_shared` ; le preset `all` est dérivé de cette arborescence active.
 
 **`_shared/`** : ressources utilisées par tous les agents :
-- `core/` : politique d'exécution, règles d'intelligence du code, routage, chargement du contexte, structure des prompts, protocole de clarification, budget de contexte, évaluation de difficulté, principes de qualité, approche de test, détection des fournisseurs, checklist commune et modèles de contrats d'API
+- `core/` : politique d'exécution, règles d'intelligence du code, routage, chargement du contexte, protocole de clarification, approche de test et modèles de contrats d'API
 - `runtime/` : protocole de mémoire, spécification d'événements et contrat de résultat
 - `conditional/` : expériences et leçons apprises et moteur de diagrammes (chargés uniquement lorsqu'ils sont déclenchés)
 

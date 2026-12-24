@@ -107,6 +107,5 @@ Writes `.agents/results/plan-{sessionId}.json`, the task/run-scoped report, and 
 - Human-readable tracker: when running inside the `/plan` workflow, also generate `docs/plans/work/{NNN}-{name}.md` per `.agents/workflows/plan.md`
 - API contract template (SSOT): `../_shared/core/api-contracts/template.md`; write generated contracts to `.agents/results/api-contracts/` (run artifact) or `docs/plans/contracts/` (durable spec)
 - Context loading: `../_shared/core/context-loading.md`
-- Planning depth: `../_shared/core/difficulty-guide.md` (unresolved scope or dependencies)
 - Clarification: `../_shared/core/clarification-protocol.md`
 - Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)

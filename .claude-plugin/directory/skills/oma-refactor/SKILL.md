@@ -128,5 +128,4 @@ Reads target source, tests, the coding guide, lint configs, and git history. Mut
 - Rules in detail (what must stay the same, when not to refactor, subtraction, provenance, naming, execution contexts): `resources/definition.md`
 - Measurement: 4 layers + git forensics commands: `resources/measurement.md`
 - Context loading: `../_shared/core/context-loading.md`
-- Quality principles: `../_shared/core/quality-principles.md`
 - Adjacent skills: `oma-debug` (bugs), `oma-qa` (audits), `oma-architecture` (boundaries/ADR), `oma-db` (schema), `oma-scm` (commits)

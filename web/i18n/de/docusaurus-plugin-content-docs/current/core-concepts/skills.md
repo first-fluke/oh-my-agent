@@ -166,10 +166,7 @@ Alle Agenten teilen gemeinsame Grundlagen aus `.agents/skills/_shared/`. Diese s
 | **`clarification-protocol.md`** | Klärt Routinedetails anhand des Kontexts und fragt nur nach wesentlichen fehlenden Informationen oder einer Autorisierung. | Bei unklaren Anforderungen |
 | **`code-intelligence.md`** | Die konfigurierte Code-Intelligence-Fähigkeit für Codesuche, Navigation und Impact-Analyse verwenden. | Codesuche oder Navigation |
 | **`test-approach.md`** | Aufgabenspezifischer `test_approach` aus dem PM-Plan und der `TDD_EVIDENCE`-Block für `tdd`-Aufgaben. | Aufgaben, deren Plan `test_approach` festlegt |
-| **`difficulty-guide.md`** | Wählt Planungstiefe und Liefergegenstände anhand von Abhängigkeiten und Verifikationsbedarf. | Wenn die Zerlegung eine Schwierigkeitsschätzung benötigt |
-| **`quality-principles.md`** | Leitlinien zu Umfang, Wartbarkeit, Nachweisen und verhältnismäßiger Verifikation. | Beim Workflow-Start qualitätsorientierter Workflows (ultrawork) |
 | **`dispatch.md`** | Wie Agenten gestartet werden, was sie bekommen, wie oft Arbeit wiederholt wird und wie sie zusammengeführt wird. | Bevor der erste Agent startet |
-| **`common-checklist.md`** | Anwendbare domänenübergreifende Prüfungen; keine globalen Zeilenzahl-Limits und keine pauschale Catch-Pflicht. | Domänenübergreifendes Review, wenn relevant |
 | **`runtime-errors.md`** | Vorgehen bei erschöpftem Anbieter-Kontingent, bei nicht les- oder schreibbaren Workflow-Dateien und nach wiederholten Fehlschlägen. | Nach einem dieser Fehler |
 | **`anti-ai-prose.md`** | Gemeinsame Diagnosen für Prosa. | Audits akademischer Prosa und Stilprüfungen von Übersetzungen |
 | **`git-signals.md`** | Befehle, die Änderungshäufigkeit, Autorenschaft, Fehlerdateien, Trend und Reverts aus der Git-Historie lesen. | Auswahl von Refactoring-Zielen, Einschätzung eines unbekannten Repositorys |

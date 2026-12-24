@@ -909,7 +909,7 @@ Un sous-agent lancé ne peut pas interroger directement l’utilisateur. Il sign
 
 ## Chargement des compétences {#two-layer-skill-loading}
 
-Un agent lit intégralement le SKILL.md de la compétence responsable et lit les fichiers `resources/` un par un, uniquement lorsque la tâche remplit le déclencheur indiqué pour chacun : les sections de checklist pour une vérification non résolue, un guide de résolution d’erreurs seulement après un échec observé, `common-checklist.md` seulement pour une revue transversale large. Voir [Compétences](./skills.md) pour le modèle de chargement et [Chargement des ressources selon la tâche](./skills.md#resource-loading-by-task).
+Un agent lit intégralement le SKILL.md de la compétence responsable et lit les fichiers `resources/` un par un, uniquement lorsque la tâche remplit le déclencheur indiqué pour chacun : les sections de checklist pour une vérification non résolue et un guide de résolution d’erreurs seulement après un échec observé. Voir [Compétences](./skills.md) pour le modèle de chargement et [Chargement des ressources selon la tâche](./skills.md#resource-loading-by-task).
 
 ---
 

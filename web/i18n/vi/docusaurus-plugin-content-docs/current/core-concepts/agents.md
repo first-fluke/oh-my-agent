@@ -909,7 +909,7 @@ Subagent được spawn không thể hỏi trực tiếp người dùng. Nó bá
 
 ## Tải skill {#two-layer-skill-loading}
 
-Agent đọc toàn bộ SKILL.md sở hữu của mình và đọc từng file `resources/` một, chỉ khi task đáp ứng trigger đã nêu của file đó: các phần checklist cho phần xác minh chưa giải quyết, error playbook chỉ sau khi quan sát thấy lỗi, `common-checklist.md` chỉ cho review rộng liên lĩnh vực. Xem [Skill](./skills.md) để biết mô hình tải và [Tải tài nguyên theo task](./skills.md#resource-loading-by-task).
+Agent đọc toàn bộ SKILL.md sở hữu của mình và đọc từng file `resources/` một, chỉ khi task đáp ứng trigger đã nêu của file đó: các phần checklist cho phần xác minh chưa giải quyết và error playbook chỉ sau khi quan sát thấy lỗi. Xem [Skill](./skills.md) để biết mô hình tải và [Tải tài nguyên theo task](./skills.md#resource-loading-by-task).
 
 ---
 

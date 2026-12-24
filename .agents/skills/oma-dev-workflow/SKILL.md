@@ -120,4 +120,3 @@ Reads and edits `mise.toml`, CI configs, hook configs, scripts, and env template
 | [resources/release-coordination.md](resources/release-coordination.md) | Versioning, changelog, releases |
 | [resources/troubleshooting.md](resources/troubleshooting.md) | A task is missing, hangs, or fails on runtime, port, or configuration problems |
 | `../_shared/core/clarification-protocol.md` | A missing fact changes the outcome |
-| `../_shared/core/difficulty-guide.md` | Unresolved scope or dependencies |

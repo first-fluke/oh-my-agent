@@ -6,6 +6,7 @@ This is the shared OMA policy for authorization, clarification, verification, an
 
 - Carry the user's requested work through implementation. Existing authorization persists; a plan review or proposed fix does not require another approval when that work is already authorized.
 - Resolve routine, reversible implementation choices from repository conventions. State material assumptions and continue independent work while a question is pending.
+- Keep edits within the requested scope and preserve unrelated work. An adjacent issue is no reason for a speculative feature or an unrequested refactor.
 - Ask only for information that changes the outcome or for an action outside the authorized scope. Pause only the dependent action. Before requesting new approval, prepare the concrete result for review.
 - Use the [Clarification Protocol](clarification-protocol.md) for question transport: prefer an available asynchronous question tool and keep independent work moving. Never treat silence, elapsed time, or a default selection as approval.
 - Do not infer permission to send messages, publish, spend beyond an agreed budget, destroy data, or expand scope. Conversely, do not request that permission again when explicitly granted.
@@ -26,6 +27,6 @@ This is the shared OMA policy for authorization, clarification, verification, an
 - Add a regression test with a bug fix. Do not invent implementation-mirroring tests for prose or configuration edits.
 - Prefer hermetic tests. A test that needs Docker, containers (including testcontainers), or another external service is a last resort: isolate it in the project's opt-in integration task and keep it out of default hooks and required gates.
 - Use the shared [result contract](../runtime/result-contract.md) for agent handoffs. Process exit zero and a Markdown file alone are not verified completion.
-- Report completed, partial, blocked, or failed accurately, with remaining work and verification limits. A gate failure means repair evidence/work within the existing scope and retry; it is not automatically a new permission requirement.
+- Report completed, partial, blocked, or failed accurately, with remaining work and verification limits. Run a required check again after a relevant change or failure, not to fill a review count. A gate failure means repair evidence/work within the existing scope and retry; it is not automatically a new permission requirement.
 
 Repository check: `cli/platform/execution-policy.test.ts`.

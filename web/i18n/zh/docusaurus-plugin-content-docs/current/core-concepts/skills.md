@@ -166,10 +166,7 @@ flowchart TD
 | **`clarification-protocol.md`** | 根据上下文确定常规细节，仅在缺少关键信息或授权时才询问。 | 需求不明确时 |
 | **`code-intelligence.md`** | 使用配置的代码智能能力进行代码搜索、导航和影响分析。 | 代码搜索或导航 |
 | **`test-approach.md`** | PM 计划中每个任务的 `test_approach`，以及 `tdd` 任务的 `TDD_EVIDENCE` 块。 | 计划设置了 `test_approach` 的任务 |
-| **`difficulty-guide.md`** | 根据依赖关系和验证需求，选择规划深度和交付物。 | 任务分解需要难度估计时 |
-| **`quality-principles.md`** | 范围、可维护性、证据，以及与任务相称的验证指导。 | 以质量为重点的工作流（ultrawork）开始时 |
 | **`dispatch.md`** | 如何启动智能体、交给它们什么、工作最多重复几次，以及如何合并。 | 启动第一个智能体之前 |
-| **`common-checklist.md`** | 适用的跨领域检查；没有全局行数限制，也没有一刀切的异常捕获要求。 | 跨领域审查（相关时） |
 | **`runtime-errors.md`** | 提供商配额用尽、工作流文件无法读写以及反复失败时的处理方法。 | 发生上述错误之后 |
 | **`anti-ai-prose.md`** | 共享的文字诊断规则。 | 学术文字审查和翻译风格审查 |
 | **`git-signals.md`** | 从 Git 历史读取变更频率、作者、易出错文件、趋势和回滚的命令。 | 选择重构目标，或评估陌生仓库时 |

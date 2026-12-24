@@ -133,6 +133,4 @@ Reads architecture-relevant source files and docs. Writes ADRs and retained reco
 - API evolution patterns (versioning, deprecation, lifecycle guarantees): `resources/api-evolution.md`
 - Migration/transition patterns (strangler fig, branch by abstraction, expand-contract): `resources/migration-patterns.md`
 - Context loading: `../_shared/core/context-loading.md`
-- Task decomposition: `../_shared/core/difficulty-guide.md` (unresolved scope or dependencies)
 - Clarification protocol: `../_shared/core/clarification-protocol.md`
-- Quality principles: `../_shared/core/quality-principles.md`

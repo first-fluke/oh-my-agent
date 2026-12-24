@@ -166,10 +166,7 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | **`clarification-protocol.md`** | Resolves routine details from context and asks only for material missing information or authorization. | When requirements are ambiguous |
 | **`code-intelligence.md`** | Use the configured code-intelligence capability for code search, navigation, and impact analysis. | Code search or navigation |
 | **`test-approach.md`** | Per-task `test_approach` from the PM plan and the `TDD_EVIDENCE` block for `tdd` tasks. | Tasks whose plan sets `test_approach` |
-| **`difficulty-guide.md`** | Chooses planning depth and deliverables from dependencies and verification needs. | When decomposition needs a difficulty estimate |
-| **`quality-principles.md`** | Scope, maintainability, evidence, and proportionate verification guidance. | At workflow start for quality-focused workflows (ultrawork) |
 | **`dispatch.md`** | How agents are started, what they are given, how often work is repeated, and how it is merged. | Before the first agent starts |
-| **`common-checklist.md`** | Applicable cross-domain checks; no global line-count limits or blanket catch requirement. | Cross-domain review when relevant |
 | **`runtime-errors.md`** | What to do at a provider quota limit, when workflow files cannot be read or written, and after repeated failures. | After one of these errors |
 | **`anti-ai-prose.md`** | Shared prose diagnostics. | Academic prose audits and translation style reviews |
 | **`git-signals.md`** | Commands that read churn, ownership, bug files, trend and reverts from Git history. | Choosing refactoring targets, assessing an unfamiliar repository |

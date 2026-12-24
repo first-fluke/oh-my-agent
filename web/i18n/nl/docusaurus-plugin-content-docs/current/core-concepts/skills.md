@@ -166,10 +166,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`clarification-protocol.md`** | Lost routinedetails op uit de context en vraagt alleen om wezenlijke ontbrekende informatie of toestemming. | Bij ambigue requirements |
 | **`code-intelligence.md`** | Gebruik de geconfigureerde code-intelligentie voor zoeken in code, navigatie en impactanalyse. | Zoeken of navigeren in code |
 | **`test-approach.md`** | `test_approach` per taak uit het PM-plan en het `TDD_EVIDENCE`-blok voor `tdd`-taken. | Taken waarvan het plan `test_approach` instelt |
-| **`difficulty-guide.md`** | Kiest planningsdiepte en deliverables op basis van afhankelijkheden en verificatiebehoeften. | Wanneer decompositie een moeilijkheidsinschatting nodig heeft |
-| **`quality-principles.md`** | Richtlijnen voor scope, onderhoudbaarheid, bewijs en evenredige verificatie. | Aan het begin van kwaliteitsworkflows (ultrawork) |
 | **`dispatch.md`** | Hoe agenten worden gestart, wat ze meekrijgen, hoe vaak werk wordt herhaald en hoe het wordt samengevoegd. | Voordat de eerste agent start |
-| **`common-checklist.md`** | Toepasselijke domeinoverstijgende controles; geen globale limieten op het aantal regels en geen algemene catch-verplichting. | Domeinoverstijgende review wanneer relevant |
 | **`runtime-errors.md`** | Wat te doen bij een bereikt providerquotum, bij workflowbestanden die niet te lezen of te schrijven zijn en na herhaalde mislukkingen. | Na een van deze fouten |
 | **`anti-ai-prose.md`** | Gedeelde diagnostiek voor proza. | Audits van academische tekst en stijlreviews van vertalingen |
 | **`git-signals.md`** | Commando's die churn, auteurs, bugbestanden, trend en reverts uit de Git-geschiedenis lezen. | Refactoringdoelen kiezen, een onbekende repository beoordelen |

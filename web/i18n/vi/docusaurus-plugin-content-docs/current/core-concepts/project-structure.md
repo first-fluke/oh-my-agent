@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hìn
 Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục skill cùng tài nguyên `_shared`; preset `all` được suy ra từ cây đang chạy này.
 
 **`_shared/`**: Tài nguyên dùng cho mọi agent:
-- `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, cấu trúc prompt, clarification protocol, context budget, đánh giá độ khó, quality principles, test approach, phát hiện vendor, common checklist và API contract template
+- `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, clarification protocol, test approach và API contract template
 - `runtime/`: Memory protocol, event spec và result contract
 - `conditional/`: Thử nghiệm và bài học, diagram engine (chỉ tải khi được kích hoạt)
 

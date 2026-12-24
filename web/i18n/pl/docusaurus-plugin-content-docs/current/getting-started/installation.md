@@ -146,7 +146,7 @@ Wpisy domenowe zawierają umiejętności frontendowe, bezpieczeństwa albo badaw
 
 Przypięte zadania CI hostów rejestrują lokalny marketplace na świeżych runnerach, instalują wpisy domenowe i sprawdzają wynikowy inwentarz. Te kontrole działają bez wywołań modeli. Poświadczenia runtime'u, zewnętrzni dostawcy oraz pierwsze udane zadanie nadal wymagają własnej weryfikacji. Kontrole wydań wymagają również, aby oba manifesty w każdym korzeniu domenowym odpowiadały wersji CLI i miały moduł aktualizacji wersji Release Please.
 
-Współdzielone zasoby (`_shared/`) są instalowane niezależnie od presetu. Obejmuje to routing podstawowy, ładowanie kontekstu, strukturę promptów, wykrywanie dostawcy, kontrakt wyniku i protokół pamięci.
+Współdzielone zasoby (`_shared/`) są instalowane niezależnie od presetu. Obejmuje to routing podstawowy, ładowanie kontekstu, kontrakt wyniku i protokół pamięci.
 
 ### Co zostanie utworzone {#what-gets-created}
 

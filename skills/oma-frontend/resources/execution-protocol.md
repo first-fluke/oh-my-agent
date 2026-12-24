@@ -36,7 +36,6 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 ## Step 4: Verify
 Select the checks relevant to the change. Run commands only when the user or the active workflow requires it; report the rest as not verified.
 - Check applicable items in `resources/checklist.md`
-- Use `../references/_shared/core/common-checklist.md` only for cross-domain verification
 - Check TypeScript strict mode: no errors
 - For `tdd` tasks, append the `TDD_EVIDENCE` block (test command, RED, GREEN) to the result file per `../references/_shared/core/test-approach.md`
 - Verify responsive design at the task's target breakpoints (checklist §Styling)

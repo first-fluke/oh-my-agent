@@ -146,7 +146,7 @@ Die Domain-Einträge enthalten die Frontend-, Security- oder Research-Skills und
 
 Die gepinnten Host-CI-Jobs registrieren den lokalen Marketplace auf frischen Runnern, installieren Domain-Einträge und prüfen das resultierende Inventar. Diese Prüfungen laufen ohne Modellaufrufe. Laufzeit-Zugangsdaten, externe Provider und eine erfolgreiche erste Aufgabe brauchen weiterhin eine eigene Verifikation. Release-Prüfungen verlangen außerdem, dass beide Manifeste in jedem Domain-Root zur CLI-Version passen und einen Release-Please-Versions-Updater haben.
 
-Die gemeinsamen Ressourcen (`_shared/`) werden unabhängig vom Preset immer installiert. Dazu gehören Core-Routing, Context Loading, Prompt-Struktur, Vendor-Erkennung, Ergebnisvertrag und Memory-Protokoll.
+Die gemeinsamen Ressourcen (`_shared/`) werden unabhängig vom Preset immer installiert. Dazu gehören Core-Routing, Context Loading, Ergebnisvertrag und Memory-Protokoll.
 
 ### Was erstellt wird
 

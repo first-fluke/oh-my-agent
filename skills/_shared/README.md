@@ -6,7 +6,7 @@
 
 - `core/`
   - Common policy and task-selected guides; not a task-start reading list.
-  - Examples: context loading, clarification, difficulty.
+  - Examples: context loading, clarification.
 - `conditional/`
   - Load only when the workflow reaches a specific trigger.
   - Examples: experiments and lessons, diagram engine (archify ↔ Mermaid, stack-diagram).

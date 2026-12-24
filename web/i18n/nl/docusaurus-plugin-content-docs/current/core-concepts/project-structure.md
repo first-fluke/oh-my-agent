@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie
 Hier staat de skillkennis. Hier staan de skilldirectories plus gedeelde `_shared`-resources; de preset `all` wordt afgeleid van de live skillboom.
 
 **`_shared/`**: resources die alle agenten gebruiken:
-- `core/`: uitvoeringsbeleid, regels voor code-intelligence, routering, context loading, promptstructuur, clarification protocol, contextbudget, moeilijkheidsinschatting, kwaliteitsprincipes, testaanpak, vendordetectie, algemene checklist en API-contracttemplates
+- `core/`: uitvoeringsbeleid, regels voor code-intelligence, routering, context loading, clarification protocol, testaanpak en API-contracttemplates
 - `runtime/`: memoryprotocol, event-specificatie en result contract
 - `conditional/`: experimenten en lessen en diagram-engine (alleen geladen wanneer geactiveerd)
 

@@ -366,8 +366,8 @@ The installer downloads the latest release tarball from the oh-my-agent GitHub r
 
 `installShared()` copies the `_shared/` directory to `.agents/skills/_shared/`. This includes:
 
-- `core/`: Skill routing, context loading, prompt structure, quality principles, vendor detection, API contracts.
-- `runtime/`: Memory protocol, execution protocols per vendor.
+- `core/`: Skill routing, context loading, API contracts.
+- `runtime/`: Memory protocol.
 - `conditional/`: Resources loaded only when specific conditions are met (experiments and lessons, diagram engine).
 
 ### 5. Workflow installation

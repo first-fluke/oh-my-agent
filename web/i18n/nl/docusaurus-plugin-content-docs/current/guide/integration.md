@@ -366,8 +366,8 @@ De installer downloadt de nieuwste releasetarball uit de GitHub-releases van oh-
 
 `installShared()` kopieert de map `_shared/` naar `.agents/skills/_shared/`. Die bevat:
 
-- `core/`: skillrouting, context loading, promptstructuur, kwaliteitsprincipes, vendordetectie en API-contracten.
-- `runtime/`: memoryprotocol en uitvoeringsprotocollen per vendor.
+- `core/`: skillrouting, context loading en API-contracten.
+- `runtime/`: memoryprotocol.
 - `conditional/`: resources die alleen onder bepaalde voorwaarden worden geladen (experimenten en lessen, diagram-engine).
 
 ### 5. Workflows installeren

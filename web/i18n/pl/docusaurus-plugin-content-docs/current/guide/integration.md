@@ -366,8 +366,8 @@ Instalator pobiera najnowszy tarball wydania z wydań GitHub oh-my-agent. Tarbal
 
 `installShared()` kopiuje katalog `_shared/` do `.agents/skills/_shared/`. Obejmuje on:
 
-- `core/`: routing umiejętności, ładowanie kontekstu, struktura promptu, zasady jakości, wykrywanie vendorów i kontrakty API.
-- `runtime/`: protokół pamięci i protokoły wykonania dla poszczególnych vendorów.
+- `core/`: routing umiejętności, ładowanie kontekstu i kontrakty API.
+- `runtime/`: protokół pamięci.
 - `conditional/`: zasoby ładowane tylko przy spełnieniu konkretnych warunków (eksperymenty i wnioski, silnik diagramów).
 
 ### 5. Instalacja workflowów

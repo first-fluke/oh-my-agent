@@ -367,8 +367,8 @@ Installer tải release tarball mới nhất từ GitHub release của oh-my-age
 
 `installShared()` copy thư mục `_shared/` vào `.agents/skills/_shared/`, gồm:
 
-- `core/`: skill routing, context loading, prompt structure, nguyên tắc chất lượng, phát hiện vendor, API contract.
-- `runtime/`: memory protocol và execution protocol theo vendor.
+- `core/`: skill routing, context loading, API contract.
+- `runtime/`: memory protocol.
 - `conditional/`: resource chỉ load khi điều kiện cụ thể đúng, như thử nghiệm và bài học hoặc diagram engine.
 
 ### 5. Cài workflow

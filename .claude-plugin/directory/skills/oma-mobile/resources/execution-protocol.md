@@ -43,7 +43,6 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 <!-- oma-docs:ignore-start -->
 - Select the relevant checks (the `verify:` commands in `stack/stack.yaml` when present, otherwise the variant's); run them only when the user or the active workflow requires it, and report what was not verified
 <!-- oma-docs:ignore-end -->
-- Use `../../_shared/core/common-checklist.md` only for cross-domain verification
 - For `tdd` tasks, append the `TDD_EVIDENCE` block (test command, RED, GREEN) to the result file per `../../_shared/core/test-approach.md`
 - Verify supported target platforms; native Swift iOS does not require Android checks and native Kotlin Android does not require iOS checks. Respect the build policy when selecting tests (Gradle test tasks compile Kotlin).
 - Verify 60fps performance (no jank)

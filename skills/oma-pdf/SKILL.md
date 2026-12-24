@@ -120,4 +120,3 @@ Reads the input PDFs and does not modify the source PDF. Creates or overwrites e
 - Execution protocol: `resources/execution-protocol.md`
 - Configuration: section `pdf:`, defaults in `config/pdf-config.yaml`, read as `references/_shared/core/skill-config.md` says
 - Context loading: `references/_shared/core/context-loading.md`
-- Quality principles: `references/_shared/core/quality-principles.md`

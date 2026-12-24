@@ -30,7 +30,6 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 
 ## Step 4: Verify
 - Check applicable items in `resources/checklist.md`
-- Use `../../_shared/core/common-checklist.md` only for cross-domain verification
 - Select the affected tests and project checks; run them only when the user or the active workflow requires it, and report what was not verified
 - For `tdd` tasks, append the `TDD_EVIDENCE` block (test command, RED, GREEN) to the result file per `../../_shared/core/test-approach.md`
 - When the project publishes OpenAPI docs, confirm they cover the changed endpoints

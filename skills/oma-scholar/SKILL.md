@@ -233,5 +233,4 @@ The `oma scholar` CLI always uses `https://knows.academy` and reads no config fi
 - Post-generation checklist (after Generate or Review): `resources/checklist.md`
 - CLI subcommands: `oma scholar search|resolve|get|cite|lint` (implementation under `cli/commands/scholar/`)
 - Context loading: `references/_shared/core/context-loading.md`
-- Quality principles: `references/_shared/core/quality-principles.md`
 - i18n rules: `references/_shared/rules/i18n-guide.md`
