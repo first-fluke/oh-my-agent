@@ -46,12 +46,13 @@ Envoy exposes golden signals per **listener** (inbound) and **cluster** (outboun
 
 ### 3.2 Distributed Traces
 
-Envoy automatically creates **ingress and egress spans** for every HTTP/gRPC call that traverses the proxy. Each span captures:
+Envoy automatically creates **ingress and egress spans** for every HTTP/gRPC call that traverses the proxy. Their attributes have Envoy's own names, not the OpenTelemetry names, even when it sends OTLP:
 
-- `http.request.method`, `http.response.status_code`, `url.full` (Stable semconv)
-- Peer service identity derived from the Envoy cluster name: `server.service.name` on client spans, `client.service.name` on server spans (Development semconv)
-- mTLS peer identity (SPIFFE SVID) via `tls.*` attributes (Development semconv; see the stability tiers in `resources/standards.md`)
-- `x-request-id` correlation ID (Istio-specific; carries across internal calls)
+- `http.method`, `http.status_code`, `http.url`: all strings. A 5xx, and a 4xx on a client span, sets the span status to error.
+- `upstream_cluster.name`, `peer.address`; `response_flags` says why the proxy itself failed a request (`UF`: no connection, `NR`: no route)
+- `guid:x-request-id`: the `x-request-id` of the call
+
+A query or a sampling rule on `http.response.status_code` misses these spans: use the span status, or read both names. The mTLS identity of the caller is not on the span but in the access log (Section 8).
 
 Spans are created without SDK changes. The caveat is that without application-level header forwarding, each service starts a **new root span** rather than contributing to the existing trace. This is the context propagation problem addressed in Section 5.
 
@@ -76,13 +77,11 @@ Structured access log format (JSON) is required for trace correlation:
 
 ### 3.4 mTLS Certificate Observability
 
-Istio exposes certificate expiry and rotation events as Prometheus metrics:
+Istio exposes these Prometheus metrics:
 
-- `citadel_server_csr_count`: certificate signing request volume
-- `pilot_xds_pushes{type="sds"}`: SDS secret delivery (certificate rotation)
-- Cert expiry: scraped from `istio-proxy` via `/pki` endpoint, alertable as a PrometheusRule
-
-`tls.*` attributes are Development tier; see the stability tiers in `resources/standards.md`.
+- `istio_agent_cert_expiry_seconds` (each proxy): time left of the workload certificate. It lives 24 h and is renewed at half of that by default, so less than 10 h means that the renewal fails.
+- `citadel_server_root_cert_expiry_seconds`, `citadel_server_cert_chain_expiry_seconds` (istiod): time left of the CA certificates; Section 8 has the alert for the root
+- `citadel_server_csr_count`, `citadel_server_success_cert_issuance_count` (istiod): certificates requested and issued
 
 ---
 
@@ -258,13 +257,12 @@ For Collector topology options see `resources/transport/collector-topology.md`.
 
 When Istio PeerAuthentication is set to `STRICT` mode, all pod-to-pod traffic is encrypted with mTLS. The mesh then exposes security context as observable attributes:
 
-- **TLS version**: `tls.protocol.version` (Development tier; see the stability tiers in `resources/standards.md`)
-- **Cipher suite**: `tls.cipher` (Development tier)
+- **TLS version and cipher suite**: in the Envoy access log via `%DOWNSTREAM_TLS_VERSION%` and `%DOWNSTREAM_TLS_CIPHER%`; record them as `tls.protocol.version` and `tls.cipher` (Development tier)
 - **Certificate expiry**: alertable via PrometheusRule on `citadel_server_root_cert_expiry_timestamp`
 - **SPIFFE peer identity**: available in Envoy access log via `%DOWNSTREAM_PEER_URI_SAN%`; identifies source workload for zero-trust audit
 
 ```yaml
-# PrometheusRule: alert when any Istio cert expires within 7 days
+# PrometheusRule: alert when the Istio root certificate expires within 7 days
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

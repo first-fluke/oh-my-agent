@@ -36,10 +36,16 @@ spec:
       otlp_http/tempo:
         endpoint: http://tempo.observability.svc:4318
         sending_queue: { batch: { flush_timeout: 5s, min_size: 8192 } }
+      # Loki and Mimir answer 401 without a tenant, unless multi-tenancy is off there.
+      # The Grafana data sources need the same header.
       otlp_http/loki:
         endpoint: http://loki.observability.svc:3100/otlp
+        headers: { X-Scope-OrgID: main }
         sending_queue: { batch: { flush_timeout: 5s, min_size: 8192 } }
-      prometheus_remote_write: { http: { endpoint: http://mimir.observability.svc:9009/api/v1/push } }
+      prometheus_remote_write:
+        http:
+          endpoint: http://mimir.observability.svc:9009/api/v1/push
+          headers: { X-Scope-OrgID: main }
     service:
       pipelines:
         traces: { receivers: [otlp], processors: [memory_limiter], exporters: [otlp_http/tempo] }

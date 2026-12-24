@@ -103,7 +103,7 @@ the mesh, and join on it.
 | Metric (node_exporter `netstat`) | `/proc/net/snmp` field | Measures |
 |--------|--------|----------|
 | `node_netstat_Udp_OutDatagrams`, `node_netstat_Udp_InDatagrams` | `OutDatagrams`, `InDatagrams` | Baseline throughput |
-| `node_netstat_Udp_RcvbufErrors` | `RcvbufErrors` | Socket receive buffer overflow; increase `net.core.rmem_max` |
+| `node_netstat_Udp_RcvbufErrors` | `RcvbufErrors` | Socket receive buffer overflow; raise `net.core.rmem_default`, or `net.core.rmem_max` when the program sets its own buffer, then restart it |
 | `node_netstat_Udp_SndbufErrors` | `SndbufErrors` | Send buffer exhaustion |
 | `node_netstat_Udp_NoPorts` | `NoPorts` | Drop because no listener on destination port |
 | `node_netstat_Udp_InErrors` | `InErrors` | Receive errors, including checksum failures |

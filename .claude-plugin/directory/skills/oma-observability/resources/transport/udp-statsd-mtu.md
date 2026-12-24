@@ -149,16 +149,15 @@ service:
 downstream Collector or backend. This decouples metric ingestion from processing and allows the
 receiver to be scaled or replaced without changing client configuration.
 
-For UDS on Linux, set socket permissions to allow the application user:
+**Rights of the Unix socket**: the receiver creates it at every start with mode `0622`, so every user
+of the host can write to it, and a `chmod` by hand is lost. To limit it, set
+`socket_permissions: 0660` and run the clients in the group of the Collector.
+
+**Bursts over UDP**: a full receive buffer drops datagrams (`node_netstat_Udp_RcvbufErrors` rises).
+The receiver has no option for the buffer, so the socket gets the kernel default, typically 208 KB.
+Raise that default on the node, then restart the Collector. `net.core.rmem_max` alone changes
+nothing: it only limits programs that ask for a larger buffer.
 
 ```bash
-chmod 0660 /var/run/statsd.sock
-chown root:app /var/run/statsd.sock
-```
-
-Set `SO_RCVBUF` on the collector socket to handle burst traffic (Linux default is typically 208 KB;
-increase to 8–25 MB for high-throughput agents via `net.core.rmem_max`):
-
-```bash
-sysctl -w net.core.rmem_max=26214400
+sysctl -w net.core.rmem_default=8388608
 ```
