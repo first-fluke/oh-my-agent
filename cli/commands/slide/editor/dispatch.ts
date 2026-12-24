@@ -69,7 +69,6 @@ export function assertSafeSlideFile(slideFile: string): void {
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
 
-const DOCTRINE_REF = `.agents/skills/oma-slide/resources/design-doctrine.md`;
 const ANIMATION_REF = `.agents/skills/oma-slide/resources/animation-patterns.md`;
 const STAGE_REF = `.agents/skills/oma-slide/resources/fixed-stage.md`;
 
@@ -81,7 +80,7 @@ const STAGE_REF = `.agents/skills/oma-slide/resources/fixed-stage.md`;
  * - Includes the current slide HTML (so the agent doesn't need to read it).
  * - Describes the bbox region in design-space px.
  * - Includes the user instruction.
- * - References the design doctrine and animation patterns for aesthetic guidance.
+ * - References the slide rules and animation patterns for aesthetic guidance.
  */
 export function buildEditPrompt(opts: {
   workDir: string;
@@ -130,9 +129,9 @@ ${userPrompt}
 
 ## Aesthetic guidance
 Consult these before making changes:
-- ${DOCTRINE_REF} (anti-"AI slop" aesthetics)
+- ${STAGE_REF} (layout, text sizes, contrast, and the font for Korean, Japanese, or Chinese text)
 - ${ANIMATION_REF} (motion)
-- ${STAGE_REF} §7 (font for Korean, Japanese, or Chinese text)
+Keep the colors and typefaces that the slide has.
 
 The canvas is always 1920x1080px. Never change the slide dimensions or the
 \`.deck-viewport > .deck-stage > .slide\` DOM contract.

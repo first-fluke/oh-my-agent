@@ -712,9 +712,9 @@ Esta tabela é gerada a partir de `oma describe`. Não a edite manualmente: exec
 | `slide export pptx` | — | `--workspace <path>`, `--output-file <path>` | [EXPERIMENTAL] Export to PPTX via pptxgenjs (raster-backed, gradients rasterized) |
 | `slide import pptx` | `<file>` | `--workspace <path>` | Import a .pptx file into slide fragments via officeparser (bunx, best-effort) |
 | `slide preview` | — | `--workspace <path>` | Build viewer.html (deck-stage web component + speaker-notes panel, toggle with `n`) |
-| `slide style get` | `<slug>` | `--refresh` | Fetch a bold template's design.md at its pinned commit (cached for offline use) |
-| `slide style list` | — | — | List available style presets (vendored + bold-template index) |
-| `slide style preview` | `<slug>` | — | Preview a style preset in the terminal |
+| `slide style get` | `<slug>` | `--refresh` | Print one style: a vendored preset, or a bold template's design.md at its pinned commit (cached for offline use) |
+| `slide style list` | — | — | Print every style on one line: color scheme, mood, what it suits and what it does not |
+| `slide style preview` | `<slug>` | — | Print the colors and fonts of a style |
 | `slide validate` | — | `--workspace <path>`, `--output <format>` (default: `concise`), `--slide <file>`, `--report-file <path>` | Geometric quality gate — renders slides via puppeteer-core and checks overflow/overlap/font-size |
 | `star` | — | — | Star oh-my-agent on GitHub |
 | `state activate` | `<session-id>` | `--category <category>` (default: `main`), `--archived`, `--all-projects`, `--project <project>`, `--search <text>`, `--older-than <duration>` (default: `90d`), `--dry-run`, `--json`, `--output <format>` | Set the active session for a category |

@@ -838,7 +838,7 @@ flowchart TD
 - Генерацию изображений передавайте oma-image; Canva MCP необязателен и автоматически подключается только с явного согласия пользователя
 - `native-pptx`: загружает ppt-master из каталога навыков runtime или через `bunx skills use hugohe3/ppt-master@ppt-master`, никогда его не изменяет, устанавливает его Python-пакеты только с согласия и следует его собственным шлюзам
 
-**CLI:** `oma slide create` (scaffold рабочего каталога), `oma slide style get` (получение файла стиля), `oma slide asset fetch-video` (загрузка видео), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` и `oma slide doctor`.
+**CLI:** `oma slide create` (scaffold рабочего каталога), `oma slide style get` (вывод одного стиля), `oma slide asset fetch-video` (загрузка видео), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` и `oma slide doctor`.
 
 **Рабочий процесс:** 7 фаз — DETECT (маршрут + режим), DISCOVER (использовать предоставленные цель, аудиторию, число слайдов и assets; один объединённый вопрос только о недостающих решениях, которые существенно влияют на колоду), STYLE (предоставленный стиль, соглашения существующей колоды или подходящий preset; 3 live preview только когда запрошено исследование стиля или направление остаётся существенным открытым выбором), GENERATE (`slide-NN.html` при 1920×1080), VALIDATE (`oma slide validate`, не более 3 циклов автоисправления), REVIEW (viewer + необязательный bbox editor), DELIVER (`bundle` + необязательный экспорт PDF/PNG/PPTX).
 

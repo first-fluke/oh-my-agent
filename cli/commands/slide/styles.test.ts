@@ -1,14 +1,16 @@
 import { readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   extractPresetSection,
   FALLBACK_PRESET_SLUG,
   getCachedStylePath,
   parsePresetsFromMd,
+  runStylesGet,
+  runStylesList,
   runStylesPreview,
-  slugToName,
   VENDORED_PRESET_SLUGS,
 } from "./styles.js";
 
@@ -29,17 +31,6 @@ const STYLE_PRESETS_MD = readFileSync(
 const TEMPLATES: Array<{ slug: string; source: string }> = JSON.parse(
   readFileSync(join(RESOURCES, "selection-index.json"), "utf8"),
 ).templates;
-
-describe("slugToName", () => {
-  it("title-cases a hyphenated slug", () => {
-    expect(slugToName("8-bit-orbit")).toBe("8 Bit Orbit");
-    expect(slugToName("night-signal")).toBe("Night Signal");
-  });
-
-  it("handles a single-word slug", () => {
-    expect(slugToName("vellum")).toBe("Vellum");
-  });
-});
 
 describe("parsePresetsFromMd", () => {
   const md = [
@@ -62,11 +53,10 @@ describe("parsePresetsFromMd", () => {
     expect(presets.map((p) => p.slug)).toEqual(["night-signal", "paper-ink"]);
   });
 
-  it("extracts mood + scheme metadata and derives the name", () => {
+  it("extracts mood + scheme metadata", () => {
     const presets = parsePresetsFromMd(md);
     expect(presets[0]).toMatchObject({
       slug: "night-signal",
-      name: "Night Signal",
       mood: "bold, confident",
       scheme: "dark",
     });
@@ -75,9 +65,10 @@ describe("parsePresetsFromMd", () => {
     expect(presets[1]).toMatchObject({ slug: "paper-ink", scheme: "light" });
   });
 
-  it("reads mood and scheme of every preset in the shipped file", () => {
+  it("reads what a choice needs from every preset in the shipped file", () => {
     const unread = parsePresetsFromMd(STYLE_PRESETS_MD).filter(
-      ({ mood, scheme }) => !mood || !/^(light|dark)/.test(scheme),
+      ({ mood, scheme, bestFor, avoidFor }) =>
+        !mood || !/^(light|dark)/.test(scheme) || !bestFor || !avoidFor,
     );
     expect(unread).toEqual([]);
   });
@@ -128,7 +119,7 @@ describe("bold templates", () => {
   });
 });
 
-describe("runStylesPreview", () => {
+describe("style commands", () => {
   const template = TEMPLATES[0] as (typeof TEMPLATES)[number];
   const sample = new URL("preview.md", template.source).href;
   let printed: string[];
@@ -137,7 +128,7 @@ describe("runStylesPreview", () => {
     printed = [];
     for (const method of ["log", "warn", "error"] as const) {
       vi.spyOn(console, method).mockImplementation((line = "") => {
-        printed.push(String(line));
+        printed.push(stripVTControlCharacters(String(line)));
       });
     }
   });
@@ -148,7 +139,34 @@ describe("runStylesPreview", () => {
     rmSync(getCachedStylePath(sample), { force: true });
   });
 
-  it("prints a preset with its colors and fonts", async () => {
+  it("list prints one line for each style, with what it suits and what it does not", async () => {
+    expect(await runStylesList()).toBe(0);
+    const lines = printed.join("\n").split("\n");
+    for (const { slug } of [
+      ...parsePresetsFromMd(STYLE_PRESETS_MD),
+      ...TEMPLATES,
+    ]) {
+      expect(lines.filter((line) => line.startsWith(`${slug} [`))).toEqual([
+        expect.stringMatching(/ \| for: .+ \| not for: .+/),
+      ]);
+    }
+  });
+
+  it("get prints a preset with its colors and fonts, and no other preset", async () => {
+    expect(await runStylesGet({ slug: "night-signal" })).toBe(0);
+    const output = printed.join("\n");
+    expect(output).toContain("--color-bg: #0d1b2a; /* Deep Navy */");
+    expect(output).toContain("family=DM+Serif+Display");
+    expect(output).toContain("**Avoid:**");
+    expect(output.match(/^### /gm)).toHaveLength(1);
+  });
+
+  it("get and preview refuse a slug that is no style", async () => {
+    expect(await runStylesGet({ slug: "night-.*" })).toBe(4);
+    expect(await runStylesPreview("night-.*")).toBe(4);
+  });
+
+  it("preview prints a preset with its colors and fonts", async () => {
     expect(await runStylesPreview("night-signal")).toBe(0);
     const output = printed.join("\n");
     expect(output).toContain("#0d1b2a");
@@ -156,7 +174,7 @@ describe("runStylesPreview", () => {
     expect(output).not.toContain("### `studio-electric`");
   });
 
-  it("prints a bold template's look from its upstream sample, once fetched from the cache", async () => {
+  it("preview prints a bold template's look from its upstream sample, once fetched from the cache", async () => {
     const fetch = vi.fn(
       async () =>
         new Response(
@@ -175,7 +193,7 @@ describe("runStylesPreview", () => {
     expect(output).not.toContain("Do something else.");
   });
 
-  it("fails when a bold template's colors are out of reach", async () => {
+  it("preview fails when a bold template's colors are out of reach", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("", { status: 404 })),

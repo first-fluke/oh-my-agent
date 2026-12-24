@@ -5,14 +5,15 @@
  *
  * list:     reads selection-index.json + style-presets.md from the oma-slide
  *           resources dir (located via the SAME upward-search resolver as workspace.ts)
- *           and prints all 12 presets + 34 bold-template metadata entries.
+ *           and prints one line for each of the 12 presets and 34 bold templates.
+ *           The skill chooses from these lines and never opens the two files.
  *
- * preview:  prints a metadata card plus the colors and fonts for a single slug:
- *           a preset's section of style-presets.md, or the look from a bold
- *           template's preview.md (upstream, next to its design.md).
+ * preview:  prints a preset's section of style-presets.md, or a bold template's
+ *           metadata card and the look from its preview.md (upstream, next to
+ *           its design.md).
  *
  * get <slug> [--refresh]:
- *           prints the bold template's design.md.
+ *           prints a preset's section, or a bold template's design.md.
  *           On 404/fetch error: falls back to a vendored preset with clear message.
  *
  * Upstream files come from the commit that the `source` URLs in
@@ -40,7 +41,17 @@ interface BoldTemplate {
   density: string;
   scheme: string;
   tagline: string;
+  best_for: string;
+  avoid_for: string;
   source: string;
+}
+
+interface StylePreset {
+  slug: string;
+  mood: string;
+  scheme: string;
+  bestFor: string;
+  avoidFor: string;
 }
 
 interface SelectionIndex {
@@ -141,23 +152,11 @@ function loadStylePresets(resourcesDir: string): string | null {
 }
 
 /**
- * Extract preset slugs and names from style-presets.md.
- * Looks for "### `<slug>`" headings followed by bold metadata lines.
+ * The presets of style-presets.md: "### `<slug>`" headings, each followed by
+ * bold metadata lines.
  */
-export function parsePresetsFromMd(md: string): Array<{
-  slug: string;
-  name: string;
-  mood: string;
-  scheme: string;
-  density: string;
-}> {
-  const presets: Array<{
-    slug: string;
-    name: string;
-    mood: string;
-    scheme: string;
-    density: string;
-  }> = [];
+export function parsePresetsFromMd(md: string): StylePreset[] {
+  const presets: StylePreset[] = [];
 
   // Match "### `slug`\n\n**Mood:** ...\n**Scheme:** ...\n..."
   const headingRe = /^### `([^`]+)`\s*\n([\s\S]*?)(?=^###|$(?![\s\S]))/gm;
@@ -167,11 +166,13 @@ export function parsePresetsFromMd(md: string): Array<{
     const slug = (m[1] ?? "").trim();
     const body = m[2] ?? "";
 
-    const mood = extractMeta(body, "Mood") ?? "";
-    const scheme = (extractMeta(body, "Scheme") ?? "").toLowerCase();
-    const density = "balanced"; // presets don't have explicit density field
-
-    presets.push({ slug, name: slugToName(slug), mood, scheme, density });
+    presets.push({
+      slug,
+      mood: extractMeta(body, "Mood") ?? "",
+      scheme: (extractMeta(body, "Scheme") ?? "").toLowerCase(),
+      bestFor: extractMeta(body, "When to use") ?? "",
+      avoidFor: extractMeta(body, "Avoid") ?? "",
+    });
     m = headingRe.exec(md);
   }
 
@@ -183,13 +184,6 @@ function extractMeta(body: string, key: string): string | null {
   const re = new RegExp(`\\*\\*${key}:?\\*\\*:?\\s*([^\n]+)`, "i");
   const g = re.exec(body)?.[1];
   return g !== undefined ? g.trim() : null;
-}
-
-export function slugToName(slug: string): string {
-  return slug
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
 }
 
 /**
@@ -220,11 +214,12 @@ export const FALLBACK_PRESET_SLUG = "ink-press";
 
 /** Extract a single "### `slug`" section from style-presets.md content. */
 export function extractPresetSection(md: string, slug: string): string | null {
-  const re = new RegExp(
-    `^### \`${slug}\`[\\s\\S]*?(?=^###|$(?![\\s\\S]))`,
-    "m",
+  return (
+    md
+      .split(/^(?=### )/m)
+      .find((section) => section.startsWith(`### \`${slug}\``))
+      ?.trimEnd() ?? null
   );
-  return re.exec(md)?.[0] ?? null;
 }
 
 /** The sections of an upstream preview.md that describe the look: colors, fonts, signature moves. */
@@ -238,9 +233,15 @@ export function extractLook(md: string): string {
     .trim();
 }
 
-function schemeTag(scheme: string): string {
-  const tag = /^(dark|light)/.exec(scheme)?.[0] ?? "auto";
-  return color.dim(`[${tag}]`.padEnd(8));
+/** Everything a choice needs, on one line. */
+function styleLine(
+  slug: string,
+  traits: string[],
+  mood: string,
+  bestFor: string,
+  avoidFor: string,
+): string {
+  return `${color.cyan(slug)} ${color.dim(`[${traits.join(", ")}]`)} ${mood} | for: ${bestFor} | not for: ${avoidFor}`;
 }
 
 // ─── list ─────────────────────────────────────────────────────────────────────
@@ -270,24 +271,21 @@ export async function runStylesList(): Promise<number> {
   // Load style-presets.md (12 presets)
   const presetsMd = loadStylePresets(resourcesDir);
 
-  // Print vendored presets section
   console.log(
-    color.bold("\n── Vendored Presets (12) — offline, always available ──\n"),
+    color.bold("Vendored presets [color scheme], always available offline"),
   );
 
   if (presetsMd) {
     const presets = parsePresetsFromMd(presetsMd);
     if (presets.length > 0) {
-      for (const p of presets) {
-        console.log(
-          `  ${color.cyan(p.slug.padEnd(20))} ${color.bold(p.name.padEnd(22))} ${schemeTag(p.scheme)} ${color.dim(p.mood)}`,
-        );
+      for (const { slug, scheme, mood, bestFor, avoidFor } of presets) {
+        console.log(styleLine(slug, [scheme], mood, bestFor, avoidFor));
       }
     } else {
       // Fallback: list the vendored preset slugs (kept in sync with
       // style-presets.md by styles.test.ts)
       for (const slug of VENDORED_PRESET_SLUGS) {
-        console.log(`  ${color.cyan(slug)}`);
+        console.log(color.cyan(slug));
       }
     }
   } else {
@@ -298,38 +296,28 @@ export async function runStylesList(): Promise<number> {
     );
   }
 
-  // Print bold templates section
-  console.log(
-    color.bold(
-      "\n── Bold Templates (34) — fetched on demand via 'oma slide style get' ──\n",
-    ),
-  );
-
   if (index) {
-    const templates = index.templates;
-    for (const t of templates) {
+    console.log(
+      color.bold(
+        "\nBold templates [color scheme, formality, density], fetched on demand",
+      ),
+    );
+    for (const t of index.templates) {
       console.log(
-        `  ${color.cyan(t.slug.padEnd(20))} ${color.bold(t.name.padEnd(22))} ${schemeTag(t.scheme)} ${color.dim(`${t.mood.join(", ")} · ${t.tone.join(", ")}`)}`,
+        styleLine(
+          t.slug,
+          [t.scheme, t.formality, t.density],
+          t.mood.join(", "),
+          t.best_for,
+          t.avoid_for,
+        ),
       );
     }
-    console.log(
-      color.dim(
-        `\n  Run 'oma slide style get <slug>' to fetch a template's design.md`,
-      ),
-    );
-  } else {
-    console.log(
-      color.dim(
-        "  Bold templates unavailable (selection-index.json not found).",
-      ),
-    );
   }
 
-  const totalPresets = presetsMd ? parsePresetsFromMd(presetsMd).length : 0;
-  const totalBold = index ? index.templates.length : 0;
   console.log(
     color.dim(
-      `\nTotal: ${totalPresets} presets + ${totalBold} bold templates = ${totalPresets + totalBold} styles\n`,
+      "\nColors and fonts of a style: oma slide style preview <slug>. The whole style: oma slide style get <slug>.",
     ),
   );
 
@@ -364,6 +352,8 @@ export async function runStylesPreview(slug: string): Promise<number> {
       console.log(`  Density:   ${template.density}`);
       console.log(`  Scheme:    ${template.scheme}`);
       console.log(`  Tagline:   ${color.dim(template.tagline)}`);
+      console.log(`  For:       ${template.best_for}`);
+      console.log(`  Not for:   ${template.avoid_for}`);
       console.log(`  Source:    ${color.dim(template.source)}`);
       console.log();
       try {
@@ -389,23 +379,13 @@ export async function runStylesPreview(slug: string): Promise<number> {
     }
   }
 
-  // Check vendored presets
-  const presetsMd = loadStylePresets(resourcesDir);
-  if (presetsMd) {
-    const presets = parsePresetsFromMd(presetsMd);
-    const preset = presets.find((p) => p.slug === slug);
-    if (preset) {
-      const presetsPath = join(resourcesDir, "style-presets.md");
-      console.log(color.bold(`\n── Vendored Preset: ${preset.name} ──\n`));
-      console.log(`  Slug:   ${color.cyan(preset.slug)}`);
-      console.log(`  Name:   ${color.bold(preset.name)}`);
-      console.log(`  Mood:   ${preset.mood}`);
-      console.log(`  Scheme: ${preset.scheme}`);
-      console.log(`  Path:   ${color.dim(presetsPath)}`);
-      console.log();
-      console.log(extractPresetSection(presetsMd, slug));
-      return 0;
-    }
+  const section = extractPresetSection(
+    loadStylePresets(resourcesDir) ?? "",
+    slug,
+  );
+  if (section) {
+    console.log(section);
+    return 0;
   }
 
   console.error(
@@ -441,12 +421,14 @@ export async function runStylesGet(opts: StylesGetOptions): Promise<number> {
   const index = loadSelectionIndex(resourcesDir);
   const template = index?.templates.find((t) => t.slug === slug);
 
-  // Also check vendored presets
-  const presetsMd = loadStylePresets(resourcesDir);
-  const presets = presetsMd ? parsePresetsFromMd(presetsMd) : [];
-  const preset = presets.find((p) => p.slug === slug);
+  const presetsMd = loadStylePresets(resourcesDir) ?? "";
 
-  if (!template && !preset) {
+  if (!template) {
+    const preset = extractPresetSection(presetsMd, slug);
+    if (preset) {
+      console.log(preset);
+      return 0;
+    }
     console.error(
       color.red(
         `Style slug "${slug}" not found. Run 'oma slide style list' to see all available styles.`,
@@ -455,26 +437,6 @@ export async function runStylesGet(opts: StylesGetOptions): Promise<number> {
     return 4;
   }
 
-  // For vendored presets: just print the path and excerpt
-  if (!template && preset) {
-    const presetsPath = join(resourcesDir, "style-presets.md");
-    console.log(
-      color.green(
-        `"${slug}" is a vendored preset — available offline in style-presets.md`,
-      ),
-    );
-    console.log(color.dim(`  Path: ${presetsPath}`));
-    console.log(
-      color.dim(
-        `  No network fetch needed for vendored presets. Full CSS variables in the file above.`,
-      ),
-    );
-    return 0;
-  }
-
-  // template is guaranteed non-null here: the `!template && !preset` and
-  // `!template && preset` branches above both returned early.
-  if (!template) return 4;
   try {
     console.log(`\n${await readUpstream(template.source, refresh)}`);
     return 0;
@@ -488,7 +450,7 @@ export async function runStylesGet(opts: StylesGetOptions): Promise<number> {
       `  No cache available for "${slug}". Falling back to vendored preset "${FALLBACK_PRESET_SLUG}".`,
     ),
   );
-  const section = extractPresetSection(presetsMd ?? "", FALLBACK_PRESET_SLUG);
+  const section = extractPresetSection(presetsMd, FALLBACK_PRESET_SLUG);
   if (!section) return 1;
   console.log(
     color.dim(

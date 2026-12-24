@@ -34,7 +34,7 @@ export interface SlideWorkspace {
 }
 
 /**
- * Canonical starter slide using the deck-stage.js DOM contract (fixed-stage.md §3):
+ * Canonical starter slide using the deck-stage.js DOM contract (generation-protocol.md §3b):
  *
  *   <deck-stage>
  *     <div class="deck-viewport">

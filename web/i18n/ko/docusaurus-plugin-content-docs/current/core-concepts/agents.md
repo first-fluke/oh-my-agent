@@ -838,7 +838,7 @@ flowchart TD
 - 이미지 생성은 oma-image에 위임하며, Canva MCP는 선택 사항이고 사용자가 명시적으로 동의할 때만 자동 프로비저닝
 - `native-pptx`: 런타임 스킬 카탈로그 또는 `bunx skills use hugohe3/ppt-master@ppt-master`로 ppt-master를 로드하고, 이를 절대 수정하지 않으며, Python 패키지는 동의를 받았을 때만 설치하고, ppt-master 자체의 게이트를 따름
 
-**CLI:** `oma slide create`(워크스페이스 스캐폴드), `oma slide style get`(스타일 파일 가져오기), `oma slide asset fetch-video`(비디오 다운로드), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, `oma slide doctor`.
+**CLI:** `oma slide create`(워크스페이스 스캐폴드), `oma slide style get`(스타일 하나 출력), `oma slide asset fetch-video`(비디오 다운로드), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, `oma slide doctor`.
 
 **워크플로우:** 7단계입니다. DETECT(경로와 모드) → DISCOVER(제공된 목적, 청중, 슬라이드 수, 에셋을 재사용하고, 덱에 크게 영향을 주는 빠진 선택이 있을 때만 질문을 하나로 묶어서 함) → STYLE(제공된 스타일, 기존 덱 관례, 또는 적합한 프리셋. 라이브 미리보기 3개는 스타일 탐색을 요청받았거나 방향이 아직 열려 있는 중요한 선택일 때만 제시) → GENERATE(1920×1080 `slide-NN.html`) → VALIDATE(`oma slide validate`, 자동 수정 3회 이하) → REVIEW(뷰어와 선택적 bbox 편집기) → DELIVER(`bundle`과 선택적 PDF/PNG/PPTX 내보내기).
 

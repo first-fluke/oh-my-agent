@@ -839,7 +839,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 - Defers image generation to oma-image; Canva MCP is optional and auto-provisioned only with explicit user consent
 - `native-pptx`: loads ppt-master from the runtime skill catalog or `bunx skills use hugohe3/ppt-master@ppt-master`, never modifies it, installs its Python packages only with consent, and follows its own gates
 
-**CLI:** `oma slide create` (workspace scaffold), `oma slide style get` (fetch a style file), `oma slide asset fetch-video` (video download), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, and `oma slide doctor`.
+**CLI:** `oma slide create` (workspace scaffold), `oma slide style get` (print one style), `oma slide asset fetch-video` (video download), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, and `oma slide doctor`.
 
 **Workflow:** 7 phases — DETECT (route + mode), DISCOVER (reuse the supplied purpose, audience, slide count, and assets; one bundled question only for missing choices that materially affect the deck), STYLE (the supplied style, existing deck conventions, or a suitable preset; 3 live previews only when style exploration is requested or the direction is a material open choice), GENERATE (`slide-NN.html` at 1920×1080), VALIDATE (`oma slide validate`, ≤3 auto-fix loops), REVIEW (viewer + optional bbox editor), DELIVER (`bundle` + optional PDF/PNG/PPTX export).
 
