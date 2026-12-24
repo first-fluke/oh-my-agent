@@ -1,0 +1,339 @@
+name: Release oma-code
+
+# Publishes the program of crates/ as a GitHub release of its own, and opens
+# the pull request that makes the CLI use it. Started by hand on main, after the
+# version in crates/Cargo.toml was raised. Nothing merges that pull request: a
+# person compares the hashes first.
+#
+# A pull request that changes this file builds the programs and asks them, and
+# publishes nothing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/code-tool-release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-tool-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/Cargo.toml)
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            exit
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A release is built from main."
+            exit 1
+          fi
+          if [ "$version" = 0.0.0 ] || gh release view "oma-code-v$version"; then
+            echo "::error::Raise the version in crates/Cargo.toml first."
+            exit 1
+          fi
+
+  # Without a cache, so that nothing from another run gets into a program.
+  build:
+    name: Program for ${{ matrix.platform }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - platform: darwin-x64
+            os: macos-26-intel
+            target: x86_64-apple-darwin
+          # With musl everything is in the program, so the version of glibc on
+          # the computer does not matter.
+          - platform: linux-x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - platform: linux-arm64
+            os: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-musl
+          # Otherwise it needs the runtime library of Visual C++.
+          - platform: win32-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            flags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      CARGO_INCREMENTAL: "0"
+      RUSTFLAGS: ${{ matrix.flags }}
+      TARGET: ${{ matrix.target }}
+      PROGRAM: oma-code-${{ matrix.platform }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Its version is in crates/rust-toolchain.toml.
+      - name: Install the toolchain
+        working-directory: crates
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+
+      - name: Install a C compiler for musl
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --quiet musl-tools
+          echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: crates
+        run: |
+          cargo build --release --locked --package oma-code --target "$TARGET"
+          exe=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          mkdir ../programs
+          cp "target/$TARGET/release/oma-code$exe" "../programs/$PROGRAM$exe"
+          ls -l ../programs
+          [ "$("../programs/$PROGRAM$exe" --version)" = "oma-code $VERSION" ]
+
+      - name: Size and start
+        run: |
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const { readdirSync, statSync } = require("node:fs");
+            const [file] = readdirSync("programs");
+            const starts = Array.from({ length: 100 }, () => {
+              const begin = performance.now();
+              spawnSync(`programs/${file}`, ["--version"]);
+              return performance.now() - begin;
+            }).sort((one, other) => one - other);
+            const size = (statSync(`programs/${file}`).size / 1e6).toFixed(1);
+            console.log(`${file}: ${size} MB, starts in ${starts[50].toFixed(1)} ms (median of 100), ${starts[0].toFixed(1)} ms at best`);
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Say who built it
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: programs/*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-${{ matrix.os }}
+          path: programs/
+          if-no-files-found: error
+          retention-days: 7
+
+  known:
+    name: Ask
+    needs: build
+    uses: ./.github/workflows/code-tool-known.yml
+    with:
+      programs: program-
+      os: '["macos-latest", "macos-26-intel", "ubuntu-latest", "ubuntu-26.04-arm", "windows-latest"]'
+      # One for each language.
+      repos: '["excalidraw", "litestar", "localsend"]'
+
+  release:
+    name: Release
+    needs: [version, known]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: program-*
+          path: programs
+          merge-multiple: true
+
+      # A release of the CLI stays the latest one. Until OMA uses oma-code by
+      # default, this is a prerelease.
+      - name: Publish what the job above has built
+        run: |
+          for program in programs/*; do
+            gh attestation verify "$program" --repo "$GH_REPO" \
+              --signer-workflow "$GH_REPO/.github/workflows/code-tool-release.yml"
+          done
+          gh release create "oma-code-v$VERSION" programs/* \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "oma-code $VERSION" \
+            --notes "The program with which OMA answers questions about code. OMA fetches it itself, there is nothing to install by hand."
+
+  # Fetches every file once from the address that users get it from.
+  file:
+    name: Addresses and hashes
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5
+        with:
+          install_args: bun
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: program-*
+          path: programs
+          merge-multiple: true
+
+      - name: Write the file of the CLI
+        run: bun cli/scripts/write-oma-code-release.ts "$VERSION" programs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oma-code.json
+          path: .agents/hooks/core/oma-code.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # What a user gets with this file, with nothing on the computer yet.
+  install:
+    name: Install on ${{ matrix.os }}
+    needs: [version, file]
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          [macos-latest, macos-26-intel, ubuntu-latest, ubuntu-26.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: oma-code.json
+          path: .agents/hooks/core
+
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5
+        with:
+          install_args: bun node
+
+      - name: Install
+        run: |
+          bun install --frozen-lockfile
+          OMA_HOME="$PWD/home" bun cli/cli.ts code install
+
+      # The three programs say their versions themselves.
+      - name: Are these the versions that were tried?
+        run: |
+          tried=$(jq -cS --arg version "$VERSION" '.versions + {"oma-code": $version}' crates/check/tools.json)
+          written=$(jq -cS .versions .agents/hooks/core/oma-code.json)
+          echo '{"operation": "status"}' | home/tools/oma-code/*/oma-code* ask > status.json
+          installed=$(jq -cS '.result | ([.engines[] | select(.language != "dart") | {(.engine): .version}] | add) + {"oma-code": .version}' status.json)
+          printf 'tried     %s\nwritten   %s\ninstalled %s\n' "$tried" "$written" "$installed"
+          if [ "$written" != "$tried" ] || [ "$installed" != "$tried" ]; then
+            cat status.json
+            echo "::error::These have to be the same."
+            exit 1
+          fi
+
+  pull-request:
+    name: Pull request
+    needs: [version, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      BRANCH: code/oma-code-${{ needs.version.outputs.version }}
+      # As soon as OMA uses oma-code by default, this has to be `feat(code)`:
+      # users get it with the release of the CLI that follows.
+      TITLE: "chore(code): use oma-code ${{ needs.version.outputs.version }}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: oma-code.json
+          path: .agents/hooks/core
+
+      - id: commit
+        name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "$TITLE" .agents/hooks/core/oma-code.json
+          git push --force origin "$BRANCH"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # It must not have the label "autorelease: pending": release-please.yml
+      # merges whatever has it.
+      - name: Open it
+        env:
+          COMMIT: ${{ steps.commit.outputs.commit }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > "$RUNNER_TEMP/body.md" <<BODY
+          With this, \`oma install\` and \`oma update\` fetch oma-code $VERSION and the compilers that it was tried with.
+
+          [The run that built the programs]($RUN) has installed them with this file on each of the five systems. GitHub starts no checks for a pull request that a workflow opens, so the same run also checks commit $COMMIT on Linux and Windows. Merge this when the run is green and the hashes are right:
+
+          \`\`\`sh
+          gh release download oma-code-v$VERSION --repo $GITHUB_REPOSITORY --dir programs
+          shasum -a 256 programs/*
+          for program in programs/*; do gh attestation verify "\$program" --repo $GITHUB_REPOSITORY; done
+          \`\`\`
+          BODY
+          if [ -z "$(gh pr list --head "$BRANCH" --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+  checks:
+    name: Test
+    needs: pull-request
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ needs.pull-request.outputs.commit }}
+      os: '["ubuntu-latest", "windows-latest"]'

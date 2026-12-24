@@ -15,14 +15,30 @@ on:
       - crates/**
       - .github/workflows/code-tool-known.yml
   workflow_dispatch:
+  # code-tool-release.yml asks the programs that it has built.
+  workflow_call:
+    inputs:
+      programs:
+        description: Beginning of the names of their artifacts; the runner label follows
+        required: true
+        type: string
+      os:
+        description: JSON array of runner labels
+        required: true
+        type: string
+      repos:
+        description: JSON array of repositories
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
   # A newer commit of a pull request makes the older run useless. Each run on
-  # main has a group of its own, as in code-tool.yml.
-  group: code-tool-known-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  # main has a group of its own, as in code-tool.yml, and so has a run for
+  # another workflow, whose name github.workflow then is.
+  group: code-tool-known-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -32,6 +48,7 @@ defaults:
 jobs:
   binary:
     name: Program for ${{ matrix.os }}
+    if: ${{ !inputs.programs }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,12 +85,12 @@ jobs:
   known:
     name: ${{ matrix.repo }} on ${{ matrix.os }}
     needs: binary
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        repo:
-          [base, typeorm, excalidraw, litestar, opentelemetry-python, localsend]
+        os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "windows-latest"]') }}
+        repo: ${{ fromJSON(inputs.repos || '["base", "typeorm", "excalidraw", "litestar", "opentelemetry-python", "localsend"]') }}
         pull_request:
           - ${{ github.event_name == 'pull_request' }}
         # excalidraw, litestar and localsend are left for a pull request.
@@ -88,6 +105,7 @@ jobs:
       OMA_CODE_TOOLS: ${{ github.workspace }}/.known/tools
       # package_config.json holds the paths of the packages.
       PUB_CACHE: ${{ github.workspace }}/.known/pub
+      FLUTTER: 3.50.3
     steps:
       - uses: actions/checkout@v7
 
@@ -97,10 +115,17 @@ jobs:
 
       # The Dart SDK of the project answers for Dart, so this is needed also
       # when the repository comes out of the cache.
-      - if: matrix.repo == 'base' || matrix.repo == 'localsend'
+      - if: (matrix.repo == 'base' || matrix.repo == 'localsend') && !endsWith(matrix.os, '-arm')
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: ${{ env.FLUTTER }}
+
+      # For Linux on arm64 there is no archive, but its repository works.
+      - if: (matrix.repo == 'base' || matrix.repo == 'localsend') && endsWith(matrix.os, '-arm')
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
 
       # A repository with its packages, by its commit and its lock files.
       - id: cache
@@ -109,7 +134,7 @@ jobs:
           path: |
             .known/trees/${{ matrix.repo }}
             .known/pub
-          key: known-1-${{ runner.os }}-${{ matrix.repo }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
+          key: known-1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.repo }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
 
       - if: steps.cache.outputs.cache-hit != 'true'
         name: Install bun and uv
@@ -120,7 +145,7 @@ jobs:
       - name: Prepare the repository
         run: python crates/check/check.py prepare "${{ matrix.repo }}" --trees "$TREES"
 
-      - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && !inputs.programs
         uses: actions/cache/save@v6
         with:
           path: |
@@ -135,7 +160,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: known-program-${{ matrix.os }}
+          name: ${{ inputs.programs || 'known-program-' }}${{ matrix.os }}
           path: .known/bin
 
       - name: Ask
@@ -159,7 +184,7 @@ jobs:
   verdict:
     name: All together
     needs: known
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.programs }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
