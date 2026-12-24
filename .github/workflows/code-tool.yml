@@ -1,7 +1,7 @@
 name: Code tool
 
 # The Rust workspace in crates/. Changes without Rust do not start this, and
-# the other workflows know nothing about it.
+# test.yml does not start for a change of only crates/.
 on:
   push:
     branches: [main]
@@ -18,9 +18,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: code-tool-${{ github.ref }}
   # A newer commit of a pull request makes the older run useless. On main every
-  # commit is checked.
+  # commit is checked, so each run there has a group of its own: in a shared one
+  # a third run cancels the waiting one even without cancel-in-progress.
+  group: code-tool-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -43,6 +44,13 @@ jobs:
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
+
+      # test.yml does not start for a change of only crates/, but these files
+      # count toward the archive of the whole repository.
+      - name: Repository archive size
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ${{ github.workspace }}
+        run: node cli/scripts/check-repo-archive.mjs
 
       # Version and components are in crates/rust-toolchain.toml.
       - name: Install the pinned toolchain

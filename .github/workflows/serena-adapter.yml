@@ -22,6 +22,12 @@ on:
 permissions:
   contents: read
 
+# A newer commit of a pull request cancels the older run. Scheduled and manual
+# runs have a group of their own and are never cancelled.
+concurrency:
+  group: serena-adapter-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   adapter:
     name: Latest released serena-agent

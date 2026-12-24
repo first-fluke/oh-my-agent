@@ -36,6 +36,12 @@ on:
 permissions:
   contents: read
 
+# A newer commit of a pull request cancels the older run. Manual runs have a
+# group of their own and are never cancelled.
+concurrency:
+  group: study-selftest-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   OMA_VERSION: "27.6.1"
   OMA_SKIP_VERSION_CHECK: "1"
