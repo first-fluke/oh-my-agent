@@ -74,7 +74,7 @@ Le journal d’événements est l’enregistrement en ajout seul d’une session
 
 ### Revue en contexte croisé (CCR) {#cross-context-review-ccr}
 
-La revue en contexte croisé (Cross-Context Review) est la règle selon laquelle chaque étape de revue de `/ultrawork` s’exécute dans un sous-agent reviewer neuf, au contexte isolé. Le reviewer ne reçoit que les artefacts à examiner, référencés par leur chemin (diff, fichiers modifiés, plan, résultats précédents, sortie des tests), ainsi que le guide de cette revue ; il ne voit jamais l’historique de la session principale ni le raisonnement de l’implémenteur. Chaque reviewer rédige un verdict structuré que le coordinateur de la phase collecte. Voir [/ultrawork](../core-concepts/workflows.md#ultrawork).
+La revue en contexte croisé (Cross-Context Review) est la règle selon laquelle chaque étape de revue de `/ultrawork` s’exécute dans un sous-agent reviewer neuf, au contexte isolé. Le reviewer ne reçoit que les artefacts à examiner, référencés par leur chemin (diff, fichiers modifiés, plan, sortie des tests), ainsi que le guide de cette revue ; il ne voit jamais l’historique de la session principale ni le raisonnement de l’implémenteur. Chaque reviewer rédige un verdict structuré que le coordinateur de la phase collecte. Voir [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

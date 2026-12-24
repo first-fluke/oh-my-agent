@@ -679,11 +679,11 @@ oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budge
 
 **示例**：
 ```bash
-# After starting /ultrawork: require typecheck to pass before the session may end
+# Near the end of /ultrawork: the session may end only when typecheck passes
 oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
-oma goal set --workflow ultrawork --gate typecheck --budget-minutes 120
+oma goal set --workflow ultrawork --budget-minutes 120
 ```
 
 ---

@@ -15,7 +15,7 @@ Some workflows are [persistent](../getting-started/glossary.md#persistent-workfl
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Autonomous mode: state a goal and it picks the route, runs it, and continues until the goal is met | Yes |
 | [`/work`](#work) | A multi-domain build in one run: loads a plan or has the PM write one, parallel implementation with per-task checks, QA review, fix loop | Yes |
-| [`/ultrawork`](#ultrawork) | The 5-phase quality workflow with 12 isolated review steps | Yes |
+| [`/ultrawork`](#ultrawork) | The 5-phase quality workflow with 10 isolated review steps | Yes |
 | [`/plan`](#plan) | PM task breakdown with dependencies and API contracts | No |
 | [`/brainstorm`](#brainstorm) | Design-first ideation before planning | No |
 | [`/architecture`](#architecture) | Architecture decisions, reviews, and ADRs | No |
@@ -138,7 +138,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Description:** The quality-focused workflow. It has 5 phases, 17 total steps, and 12 isolated review steps. Every phase has a gate that must pass before proceeding.
+**Description:** The quality-focused workflow: `/work` plus ten isolated reviews. It has 5 phases with 15 steps. Every phase has a gate that must pass before the next one starts.
 
 **Persistent:** Yes. State file: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -151,13 +151,13 @@ flowchart TD
 
 | Phase | Steps | Agent | Review Perspective |
 |-------|-------|-------|-------------------|
-| **PLAN** | 1-4 | PM Agent (author, Step 1) + CCR reviewers (Steps 2-4) | Completeness, Meta-review, Over-engineering/Simplicity |
-| **IMPL** | 5 | Dev Agents (spawned) | Implementation |
-| **VERIFY** | 6-8 | CCR reviewers | Alignment, Safety (OWASP), Regression Prevention |
-| **REFINE** | 9-13 | Refactor Agent (Steps 9, 11, 13) + CCR reviewers (Steps 10, 12) | File splitting, Reusability, Cascade Impact, Consistency, Dead Code |
-| **SHIP** | 14-17 | CCR reviewers | Code Quality (lint/coverage), UX Flow, Related Issues, Deployment Readiness |
+| **PLAN** | 1-3 | PM Agent (author, Step 1) + CCR reviewers (Steps 2-3) | Completeness, Over-engineering/Simplicity |
+| **IMPL** | 4 | Dev Agents (spawned) | Implementation |
+| **VERIFY** | 5-7 | CCR reviewers | Alignment, Safety (OWASP), Regression Prevention |
+| **REFINE** | 8-12 | Refactor Agent (Steps 8, 10, 12) + CCR reviewers (Steps 9, 11) | File splitting, Reusability, Cascade Impact, Consistency, Dead Code |
+| **SHIP** | 13-15 | CCR reviewers | Code Quality (lint/coverage), UX Flow, Deployment Readiness |
 
-Each review step runs as its own fresh-context reviewer subagent ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). The PM Agent does not review its own plan inline.
+Each review step runs as its own fresh-context reviewer subagent ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). The PM Agent does not review its own plan inline. The reviewers run no checks themselves. Before each phase, the session runs once what they need (tests and audit, later lint, type check, and coverage) and hands them the output.
 
 **Gate definitions:**
 - **PLAN_GATE:** Plan documented, assumptions listed, alternatives considered, over-engineering review done, scope authorized.
@@ -167,32 +167,28 @@ Each review step runs as its own fresh-context reviewer subagent ([Cross-Context
 - **SHIP_GATE:** Quality checks pass, UX verified, related issues resolved, deployment checklist complete, applicable project measurement targets met with current evidence. Reuse existing authorization; publishing or deployment requires authorization for that action.
 
 **Gate failure behavior:**
-- First failure: return to the relevant step, fix, and retry.
-- Second failure on the same issue: reassess the cause; if alternatives merit testing within the remaining budget, compare isolated experiments against required behavior and defined metrics.
-- Limits: a PLAN failure returns to Step 1 only before the first task dispatch (the plan is immutable afterward). VERIFY and REFINE retries stop when the gate-failure count reaches the configured maximum (default 5 VERIFY + REFINE cycles) or the session cost cap is exceeded.
+- Return to the relevant step and fix the cause: one retry with the findings when the cause is known, or two different hypotheses side by side when it is not.
+- Limits: a PLAN failure returns to Step 1 only before the first task dispatch (the plan is immutable afterward). In every phase, a task gets 3 attempts in total (or `max_attempts`), and a change gets 2 review rounds. `session.quota_cap` counts `oma agent spawn` runs only. At a limit the workflow stops, keeps the results, and reports `partial` with the checks that still fail.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **Conditional enhancements:** Defined metric comparisons, experiment decisions and evidence, budgeted hypothesis exploration, and lessons supported by reusable causes.
@@ -561,7 +557,7 @@ It neither blocks nor counts while the session waits: its subagents or backgroun
 
 `oma goal set` attaches a mechanical completion contract to an active persistent workflow:
 
-- `--gate typecheck|test|lint`: the Stop hook allows the session to end **only when that package.json script passes** (run as an argv array, no shell; free-form commands are rejected by design). On failure it blocks with the output tail; failures and timeouts count toward the reinforcement limit so a red gate cannot block forever.
+- `--gate typecheck|test|lint`: the Stop hook allows the session to end **only when that package.json script passes** (run as an argv array, no shell; free-form commands are rejected by design). On failure it blocks with the output tail; failures and timeouts count toward the reinforcement limit so a red gate cannot block forever. A gate that passes ends the workflow wherever it stands, so set it near the end. `/work` and `/ultrawork` do that in their last step, with `typecheck` or `lint`, when the project has such a script and it passes.
 - `--budget-minutes <n>`: wall-clock budget from activation. Exceeding it deactivates the workflow and allows an honest partial stop, recorded on the session event trail.
 
 Without a contract, persistent mode behaves as described above — the contract is opt-in. See `goal set` in the [CLI commands reference](../cli-interfaces/commands.md#goal-set).
@@ -585,7 +581,7 @@ The workflow can also end naturally when all steps are completed and the final g
 | A goal handed over end to end | `/oma-mode` → select route → continue until the finish condition holds → report |
 | Complex multi-domain project | `/work` → PM plans → review within authorized scope → agents spawn → QA reviews → fix issues → report |
 | Running a settled plan | `/plan` → task breakdown → `/work` → resolve dependencies → spawn independent tasks → verify each task → report |
-| Maximum quality delivery | `/ultrawork` → PLAN (plan + 3 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactor actions) → SHIP (4 reviews) |
+| Maximum quality delivery | `/ultrawork` → PLAN (plan + 2 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactor actions) → SHIP (3 reviews) |
 | Bug investigation | `/debug` → reproduce → root cause → minimal fix → regression test → similar pattern scan |
 | Design-to-implementation pipeline | `/brainstorm` → design document → `/plan` → task breakdown → `/work` → parallel implementation → `/review` → `/scm` |
 | New codebase setup | `/deepinit` → AGENTS.md |

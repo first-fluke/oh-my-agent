@@ -180,7 +180,7 @@ oma install --preset frontend --yes
 
 | 専門家 | 持っているスキル | 呼び出し方 | 残すもの |
 |---|---|---|---|
-| **リファクタラー** (`refactor-engineer`) | oma-refactor | `/ultrawork` の REFINE フェーズ | 挙動を保つ小さなステップの変更と `result-refactor-<session>.md` レポート |
+| **リファクタラー** (`refactor-engineer`) | oma-refactor | `/ultrawork` の REFINE フェーズ | 挙動を保つ小さなステップの変更と、タスクごとの `result-<agent>` ファイル |
 | **ドキュメントキュレーター** (`docs-curator`) | oma-docs | `/docs`、または "verify docs" | `docs/generated/doc-refs.json` と、承認したドキュメントパッチ |
 | **リサーチャー** (`research-explorer`) | oma-search, oma-market, oma-scholar | リサーチの依頼 | 出所つきの出典。市場ブリーフは `.agents/results/market/` |
 
@@ -209,7 +209,7 @@ oma install --preset frontend --yes
 | 目標を伝えて、あとは oma に任せる | `/oma-mode` | ルートを選び、どれを使うかを尋ねずに実行し、まっさらなコンテキストの judge がすべての完了基準を PASS と判定するまで続行。基準がブロックされたとき、または 5 回の iteration 後は部分的なレポートを出して停止 |
 | 計画だけ | `/plan` | 複数領域の作業なら計画ファイル、小さな作業なら直接の推奨案 |
 | 複数領域にまたがる機能を作る、または既存の `/plan` ファイルを実行する | `/work` | 既存の `plan-*.json` を読み込むか PM に作成させ、エンジニアをティアごとに並列で起動し、各タスクのチェックを検証し（最大 3 回）、QA レビューと修正のループを回します（CRITICAL と HIGH の指摘、レビューは最大 2 ラウンド） |
-| 同じ構築に、段階ごとのレビューを加えたもの | `/ultrawork` | ゲート付きの 5 フェーズ（PLAN、IMPL、VERIFY、REFINE、SHIP）と 12 回のレビュー。レビューはすべて新しいレビューアーセッションで実行 |
+| 同じ構築に、段階ごとのレビューを加えたもの | `/ultrawork` | ゲート付きの 5 フェーズ（PLAN、IMPL、VERIFY、REFINE、SHIP）、15 ステップと 10 回のレビュー。レビューはすべて新しいレビューアーセッションで実行 |
 | タイマーで動くチーム | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 実行ごとに `~/.oma/schedule/runs/<id>/` に Markdown ログを 1 つ |
 
 ワークフローはスラッシュコマンドで始まります。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。多言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。

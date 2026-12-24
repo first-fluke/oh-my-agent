@@ -74,7 +74,7 @@ The event log is the append-only record of an OMA session, stored as `events.jso
 
 ### Cross-context review (CCR)
 
-Cross-context review is the rule that each review step in `/ultrawork` runs in a fresh, context-isolated reviewer subagent. The reviewer receives only the artifacts under review, referenced by path (diff, changed files, plan, prior results, test output), plus that one review's guide; it never sees the main session's history or the implementer's reasoning. Each reviewer writes a structured verdict that the phase coordinator collects. See [/ultrawork](../core-concepts/workflows.md#ultrawork).
+Cross-context review is the rule that each review step in `/ultrawork` runs in a fresh, context-isolated reviewer subagent. The reviewer receives only the artifacts under review, referenced by path (diff, changed files, plan, test output), plus that one review's guide; it never sees the main session's history or the implementer's reasoning. Each reviewer writes a structured verdict that the phase coordinator collects. See [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter
 

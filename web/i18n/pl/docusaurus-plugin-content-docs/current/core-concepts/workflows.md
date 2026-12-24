@@ -15,7 +15,7 @@ Niektóre workflowy są [trwałe](../getting-started/glossary.md#persistent-work
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Tryb autonomiczny: podajesz cel, a on wybiera trasę, wykonuje ją i kontynuuje do osiągnięcia celu | Tak |
 | [`/work`](#work) | Budowa obejmująca wiele domen w jednym przebiegu: wczytuje plan albo zleca PM jego napisanie, równoległa implementacja z kontrolami każdego zadania, przegląd QA, pętla poprawek | Tak |
-| [`/ultrawork`](#ultrawork) | Pięciofazowy workflow jakości z 12 odizolowanymi etapami przeglądu | Tak |
+| [`/ultrawork`](#ultrawork) | Pięciofazowy workflow jakości z 10 odizolowanymi etapami przeglądu | Tak |
 | [`/plan`](#plan) | Podział zadań przez PM z zależnościami i kontraktami API | Nie |
 | [`/brainstorm`](#brainstorm) | Ideacja w stylu design-first przed planowaniem | Nie |
 | [`/architecture`](#architecture) | Decyzje architektoniczne, przeglądy i ADR | Nie |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork {#ultrawork}
 
-**Opis:** Workflow skupiony na jakości. Obejmuje 5 faz, łącznie 17 kroków i 12 odizolowanych etapów przeglądu. Każda faza ma bramkę, która musi przejść przed kontynuacją.
+**Opis:** Workflow skupiony na jakości: `/work` i dziesięć odizolowanych przeglądów. Obejmuje 5 faz i 15 kroków. Każda faza ma bramkę, która musi przejść przed kontynuacją.
 
 **Trwały:** Tak. Plik stanu: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -150,13 +150,13 @@ flowchart TD
 
 | Faza | Kroki | Agent | Perspektywa przeglądu |
 |-------|-------|-------|-------------------|
-| **PLAN** | 1–4 | Agent PM (autor, krok 1) + recenzenci CCR (kroki 2–4) | Kompletność, metarecenzja, nadmierne projektowanie/prostota |
-| **IMPL** | 5 | Agenci deweloperscy (uruchomieni) | Implementacja |
-| **VERIFY** | 6–8 | Recenzenci CCR | Zgodność, bezpieczeństwo (OWASP), zapobieganie regresji |
-| **REFINE** | 9–13 | Agent refaktoryzacji (kroki 9, 11, 13) + recenzenci CCR (kroki 10, 12) | Dzielenie plików, ponowne użycie, wpływ kaskadowy, spójność, martwy kod |
-| **SHIP** | 14–17 | Recenzenci CCR | Jakość kodu (lint/coverage), przepływ UX, powiązane problemy, gotowość wdrożeniowa |
+| **PLAN** | 1–3 | Agent PM (autor, krok 1) + recenzenci CCR (kroki 2–3) | Kompletność, nadmierne projektowanie/prostota |
+| **IMPL** | 4 | Agenci deweloperscy (uruchomieni) | Implementacja |
+| **VERIFY** | 5–7 | Recenzenci CCR | Zgodność, bezpieczeństwo (OWASP), zapobieganie regresji |
+| **REFINE** | 8–12 | Agent refaktoryzacji (kroki 8, 10, 12) + recenzenci CCR (kroki 9, 11) | Dzielenie plików, ponowne użycie, wpływ kaskadowy, spójność, martwy kod |
+| **SHIP** | 13–15 | Recenzenci CCR | Jakość kodu (lint/coverage), przepływ UX, gotowość wdrożeniowa |
 
-Każdy etap przeglądu działa jako osobny subagent recenzujący ze świeżym kontekstem ([przegląd międzykontekstowy, Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). Agent PM nie przegląda inline własnego planu.
+Każdy etap przeglądu działa jako osobny subagent recenzujący ze świeżym kontekstem ([przegląd międzykontekstowy, Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). Agent PM nie przegląda inline własnego planu. Recenzenci sami nie uruchamiają kontroli. Przed każdą fazą sesja uruchamia raz to, czego potrzebują (testy i audyt, później lint, typy i pokrycie), i przekazuje im wyjście.
 
 **Definicje bramek:**
 - **PLAN_GATE:** Plan udokumentowany, założenia wymienione, alternatywy rozważone, przegląd nadmiernego projektowania wykonany, zakres autoryzowany.
@@ -166,32 +166,28 @@ Każdy etap przeglądu działa jako osobny subagent recenzujący ze świeżym ko
 - **SHIP_GATE:** Kontrole jakości przechodzą, UX zweryfikowany, powiązane problemy usunięte, checklista wdrożeniowa ukończona, odpowiednie cele pomiarowe projektu spełnione na podstawie aktualnych dowodów. Korzystaj z istniejącej autoryzacji; publikacja lub wdrożenie wymaga autoryzacji dla tej czynności.
 
 **Zachowanie po niepowodzeniu bramki:**
-- Pierwsze niepowodzenie: wróć do właściwego kroku, popraw i spróbuj ponownie.
-- Drugie niepowodzenie tego samego problemu: oceń przyczynę ponownie; jeśli alternatywy warto przetestować w ramach pozostałego budżetu, porównaj izolowane eksperymenty z wymaganym zachowaniem i zdefiniowanymi metrykami.
-- Limity: niepowodzenie PLAN wraca do kroku 1 tylko przed pierwszym przydzieleniem zadania (potem plan jest niezmienny). Retry VERIFY i REFINE kończą się, gdy liczba niepowodzeń bramek osiągnie skonfigurowane maksimum (domyślnie 5 cykli VERIFY + REFINE) albo gdy zostanie przekroczony limit kosztu sesji.
+- Wróć do właściwego kroku i usuń przyczynę: jedna ponowna próba z ustaleniami, jeśli przyczyna jest znana, a jeśli nie, dwie różne hipotezy równolegle.
+- Limity: niepowodzenie PLAN wraca do kroku 1 tylko przed pierwszym przydzieleniem zadania (potem plan jest niezmienny). W każdej fazie zadanie ma łącznie 3 próby (albo `max_attempts`), a zmiana 2 rundy przeglądu. `session.quota_cap` liczy tylko uruchomienia `oma agent spawn`. Po osiągnięciu limitu workflow zatrzymuje się, zachowuje wyniki i zgłasza `partial` z kontrolami, które nadal nie przechodzą.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **Ulepszenia warunkowe:** porównania zdefiniowanych metryk, decyzje i dowody z eksperymentów, eksploracja hipotez w ramach budżetu oraz wnioski poparte przyczynami nadającymi się do ponownego użycia.
@@ -546,7 +542,7 @@ Nie blokuje ani nie liczy, dopóki sesja czeka: jej subagenci lub polecenia w tl
 
 `oma goal set` dołącza mechaniczny kontrakt ukończenia do aktywnego workflowu trwałego:
 
-- `--gate typecheck|test|lint`: hook Stop pozwala zakończyć sesję **wyłącznie wtedy, gdy przejdzie skrypt tego pakietu w package.json** (uruchamiany jako tablica argv, bez powłoki; polecenia dowolnego formatu są celowo odrzucane). Po błędzie blokuje z końcówką wyjścia; błędy i timeouty liczą się do limitu wzmocnienia, więc czerwona bramka nie może blokować wiecznie.
+- `--gate typecheck|test|lint`: hook Stop pozwala zakończyć sesję **wyłącznie wtedy, gdy przejdzie skrypt tego pakietu w package.json** (uruchamiany jako tablica argv, bez powłoki; polecenia dowolnego formatu są celowo odrzucane). Po błędzie blokuje z końcówką wyjścia; błędy i timeouty liczą się do limitu wzmocnienia, więc czerwona bramka nie może blokować wiecznie. Bramka, która przechodzi, kończy workflow bez względu na to, w którym jest miejscu, więc ustaw ją dopiero pod koniec. `/work` i `/ultrawork` robią to w ostatnim kroku, używając `typecheck` lub `lint`, jeśli projekt ma taki skrypt i on przechodzi.
 - `--budget-minutes <n>`: budżet czasu zegarowego od aktywacji. Po przekroczeniu dezaktywuje workflow i pozwala na uczciwe częściowe zatrzymanie, zapisane w śladzie zdarzeń sesji.
 
 Bez kontraktu tryb trwały zachowuje się jak opisano wyżej — kontrakt jest opcjonalny. Zobacz `goal set` w [referencji poleceń CLI](../cli-interfaces/commands.md#goal-set).
@@ -570,7 +566,7 @@ Workflow może także zakończyć się naturalnie, gdy wszystkie kroki zostaną 
 | Cel przekazany od początku do końca | `/oma-mode` → wybór trasy → kontynuacja do spełnienia warunku zakończenia → raport |
 | Złożony projekt wielodomenowy | `/work` → PM planuje → przegląd w autoryzowanym zakresie → uruchomienie agentów → przegląd QA → poprawki → raport |
 | Wykonanie ustalonego planu | `/plan` → podział zadań → `/work` → rozstrzygnięcie zależności → uruchomienie niezależnych zadań → weryfikacja każdego zadania → raport |
-| Dostarczenie o maksymalnej jakości | `/ultrawork` → PLAN (plan + 3 przeglądy) → IMPL → VERIFY (3 przeglądy) → REFINE (2 przeglądy + 3 działania refaktoryzacyjne) → SHIP (4 przeglądy) |
+| Dostarczenie o maksymalnej jakości | `/ultrawork` → PLAN (plan + 2 przeglądy) → IMPL → VERIFY (3 przeglądy) → REFINE (2 przeglądy + 3 działania refaktoryzacyjne) → SHIP (3 przeglądy) |
 | Badanie błędu | `/debug` → reprodukcja → przyczyna źródłowa → minimalna poprawka → test regresji → skan podobnych wzorców |
 | Pipeline od designu do implementacji | `/brainstorm` → dokument designu → `/plan` → podział zadań → `/work` → implementacja równoległa → `/review` → `/scm` |
 | Konfiguracja nowej bazy kodu | `/deepinit` → AGENTS.md |

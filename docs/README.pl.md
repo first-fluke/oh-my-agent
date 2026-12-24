@@ -177,7 +177,7 @@ Zespołem kieruje Twój własny agent. W `/work` i `/ultrawork` przekazuje każd
 
 | Twój specjalista | Ma przy sobie | Jak go przywołać | Co zostawia |
 |---|---|---|---|
-| **Refaktoryzator** (`refactor-engineer`) | oma-refactor | faza REFINE w `/ultrawork` | Modyfikacje w małych krokach, które nie zmieniają zachowania, i raport `result-refactor-<session>.md` |
+| **Refaktoryzator** (`refactor-engineer`) | oma-refactor | faza REFINE w `/ultrawork` | Modyfikacje w małych krokach, które nie zmieniają zachowania, i plik `result-<agent>` dla każdego zadania |
 | **Opiekun dokumentacji** (`docs-curator`) | oma-docs | `/docs` albo „verify docs” | `docs/generated/doc-refs.json` i poprawki dokumentacji, które zatwierdzisz |
 | **Badacz** (`research-explorer`) | oma-search, oma-market, oma-scholar | prośba o research | Cytowane źródła ze wskazaniem ich pochodzenia; briefy rynkowe w `.agents/results/market/` |
 
@@ -206,7 +206,7 @@ Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który 
 | Podać cel i pozwolić oma poprowadzić pracę | `/oma-mode` | Wybiera trasę, wykonuje ją bez pytania, której użyć, i kontynuuje, aż sędzia ze świeżym kontekstem zaliczy każde kryterium ukończenia; zatrzymuje się z raportem częściowym, gdy kryteria są zablokowane, albo po 5 iteracjach |
 | Tylko planu | `/plan` | Plik planu dla pracy obejmującej wiele obszarów albo bezpośrednia rekomendacja dla małej pracy |
 | Funkcja obejmująca kilka obszarów albo wykonanie istniejącego pliku `/plan` | `/work` | Ładuje istniejący `plan-*.json` albo tworzy go przez PM, uruchamia inżynierów równolegle poziom po poziomie, weryfikuje checki każdego zadania (do 3 prób) i prowadzi pętle przeglądu i poprawek QA (ustalenia CRITICAL i HIGH, do 2 rund przeglądu) |
-| Tej samej budowy z przeglądem na każdym etapie | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i 12 przeglądów; każdy przegląd odbywa się w świeżej sesji recenzenta |
+| Tej samej budowy z przeglądem na każdym etapie | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i 10 przeglądów w 15 krokach; każdy przegląd odbywa się w świeżej sesji recenzenta |
 | Zespołu działającego według harmonogramu | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Jeden log Markdown na przebieg w `~/.oma/schedule/runs/<id>/` |
 
 Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środowiskach z prompt hookiem i tak dostaje podpowiedź umiejętności: wielojęzyczne banki słów kluczowych dopasowują prompt i wskazują agentowi pasujące umiejętności („run a security audit” przywołuje `oma-qa`). Podpowiedź ma charakter doradczy, a słowa kluczowe w blokach kodu są ignorowane.

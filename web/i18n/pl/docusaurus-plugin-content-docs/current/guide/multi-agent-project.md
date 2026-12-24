@@ -184,7 +184,7 @@ Kontrakty API są mechanizmem synchronizacji między agentami. Reguła contract-
 
 4. **Naruszenia kontraktów są wykrywane przed scaleniem.** Krok 4 `/work` korzysta ze skonfigurowanego dostawcy inteligencji kodu, aby zweryfikować zgodność API między agentami.
 
-5. **Przegląd QA sprawdza zgodność z kontraktami.** Przegląd Alignment Review agenta QA (Krok 6 w ultrawork) jawnie porównuje implementację z planem, w tym z kontraktami API.
+5. **Przegląd QA sprawdza zgodność z kontraktami.** Przegląd Alignment Review agenta QA (Krok 5 w ultrawork) jawnie porównuje implementację z planem, w tym z kontraktami API.
 
 Bez kontraktów agent backend może zwrócić `{ "user_id": 1 }`, podczas gdy agent frontend konsumuje `{ "userId": 1 }`. Reguła contract-first zapobiega tej klasie błędów integracji.
 
@@ -275,7 +275,7 @@ Po ukończeniu indywidualnych zadań przez wszystkich agentów trzeba zweryfikow
 
 5. **Zgodność schematu bazy danych**: jeśli agent bazy danych tworzy migracje, modele ORM backendu muszą dokładnie odpowiadać schematowi.
 
-Przegląd Alignment Review agenta QA (Krok 6 w ultrawork, Krok 6 w work) systematycznie wykonuje tę walidację między domenami.
+Przegląd Alignment Review agenta QA (Krok 5 w ultrawork, Krok 6 w work) systematycznie wykonuje tę walidację między domenami.
 
 ---
 
@@ -289,7 +289,6 @@ Projekt wieloagentowy jest ukończony, gdy:
 - Potwierdzono zgodność kontraktów API między domenami.
 - Build kończy się pomyślnie i wszystkie testy przechodzą.
 - Raport końcowy został zapisany w pamięci i przedstawiony użytkownikowi.
-- Użytkownik wyraził końcową zgodę (w `/work` i w bramce SHIP_GATE workflowu ultrawork).
 
 ---
 

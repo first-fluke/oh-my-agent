@@ -74,7 +74,7 @@ Das Ereignisprotokoll ist der nur anhängbare Verlauf einer OMA-Sitzung, gespeic
 
 ### Cross-Context Review (CCR) {#cross-context-review-ccr}
 
-Cross-Context Review ist die Regel, dass jeder Review-Schritt in `/ultrawork` in einem frischen, kontextisolierten Reviewer-Subagenten läuft. Der Reviewer erhält nur die zu prüfenden Artefakte, per Pfad referenziert (Diff, geänderte Dateien, Plan, frühere Ergebnisse, Testausgabe), sowie den Leitfaden für genau dieses Review; den Verlauf der Hauptsitzung oder die Überlegungen des Implementierers sieht er nie. Jeder Reviewer schreibt ein strukturiertes Urteil, das der Phasenkoordinator einsammelt. Siehe [/ultrawork](../core-concepts/workflows.md#ultrawork).
+Cross-Context Review ist die Regel, dass jeder Review-Schritt in `/ultrawork` in einem frischen, kontextisolierten Reviewer-Subagenten läuft. Der Reviewer erhält nur die zu prüfenden Artefakte, per Pfad referenziert (Diff, geänderte Dateien, Plan, Testausgabe), sowie den Leitfaden für genau dieses Review; den Verlauf der Hauptsitzung oder die Überlegungen des Implementierers sieht er nie. Jeder Reviewer schreibt ein strukturiertes Urteil, das der Phasenkoordinator einsammelt. Siehe [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

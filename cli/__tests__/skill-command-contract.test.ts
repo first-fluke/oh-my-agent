@@ -171,6 +171,8 @@ describe("published skill CLI examples", () => {
       // A placeholder stands for one value: <role> in a skill, {role} in a workflow.
       const args = (call ?? "").replace(/<[^>]+>|\{[^}]+\}/g, "qa").split(" ");
       expect(args).toContain("--session-id");
+      // Without the task, the newest QA report of the session answers for all.
+      expect(args).toContain("--task-id");
       expect(() => surface.normalize(args)).not.toThrow();
       expect(
         unknownPublicFlags(surface.help, args),

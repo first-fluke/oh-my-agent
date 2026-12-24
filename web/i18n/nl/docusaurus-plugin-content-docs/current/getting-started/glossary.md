@@ -74,7 +74,7 @@ Het eventlog is het append-only verslag van een OMA-sessie, opgeslagen als `even
 
 ### Cross-context review (CCR) {#cross-context-review-ccr}
 
-Cross-context review is de regel dat elke reviewstap in `/ultrawork` draait in een verse, contextgeïsoleerde reviewer-subagent. De reviewer krijgt alleen de artefacten die worden beoordeeld, aangeduid met hun pad (diff, gewijzigde bestanden, plan, eerdere resultaten, testoutput), plus de handleiding voor die ene review; hij ziet nooit de geschiedenis van de hoofdsessie of de redenering van de implementer. Elke reviewer schrijft een gestructureerd oordeel dat de fasecoördinator verzamelt. Zie [/ultrawork](../core-concepts/workflows.md#ultrawork).
+Cross-context review is de regel dat elke reviewstap in `/ultrawork` draait in een verse, contextgeïsoleerde reviewer-subagent. De reviewer krijgt alleen de artefacten die worden beoordeeld, aangeduid met hun pad (diff, gewijzigde bestanden, plan, testoutput), plus de handleiding voor die ene review; hij ziet nooit de geschiedenis van de hoofdsessie of de redenering van de implementer. Elke reviewer schrijft een gestructureerd oordeel dat de fasecoördinator verzamelt. Zie [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

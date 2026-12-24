@@ -184,7 +184,7 @@ oma install --preset marketing --yes
 
 | 전문가 | 갖춘 스킬 | 부르는 방법 | 남기는 것 |
 |---|---|---|---|
-| **리팩터러** (`refactor-engineer`) | oma-refactor | `/ultrawork`의 REFINE phase | 동작을 보존하는 작은 단계의 변경과 `result-refactor-<session>.md` 보고서 |
+| **리팩터러** (`refactor-engineer`) | oma-refactor | `/ultrawork`의 REFINE phase | 동작을 보존하는 작은 단계의 변경, 태스크마다 `result-<agent>` 파일 |
 | **문서 큐레이터** (`docs-curator`) | oma-docs | `/docs`, 또는 "verify docs" | `docs/generated/doc-refs.json`과 승인한 문서 패치 |
 | **리서처** (`research-explorer`) | oma-search, oma-market, oma-scholar | 리서치 요청 | 어디서 어떻게 얻었는지가 표시된 출처, `.agents/results/market/`의 시장 브리프 |
 
@@ -213,7 +213,7 @@ oma install --preset marketing --yes
 | 목표만 말하고 진행은 oma에 맡기기 | `/oma-mode` | 경로를 고른 뒤 어느 것을 쓸지 묻지 않고 실행하고, 새 컨텍스트의 judge가 모든 완료 기준을 통과로 판정할 때까지 계속 진행. 기준이 막히거나 5회 iteration이 지나면 부분 보고서를 내고 멈춤 |
 | 계획만 | `/plan` | 여러 영역에 걸친 작업이면 계획 파일, 작은 작업이면 바로 권고안 |
 | 여러 영역에 걸친 기능, 또는 이미 있는 `/plan` 파일 실행 | `/work` | 기존 `plan-*.json`을 불러오거나 PM이 새로 쓰고, 엔지니어가 티어별로 병렬 구축한 뒤 태스크마다 체크를 확인(최대 3번 시도)하고 QA 리뷰와 수정 루프를 실행(CRITICAL과 HIGH 발견 사항, 리뷰는 최대 2라운드) |
-| 같은 구축에 단계마다 리뷰를 더한 것 | `/ultrawork` | 게이트가 있는 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP)와 리뷰 12회. 모든 리뷰는 새 리뷰어 세션에서 실행 |
+| 같은 구축에 단계마다 리뷰를 더한 것 | `/ultrawork` | 게이트가 있는 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP), 15스텝과 리뷰 10회. 모든 리뷰는 새 리뷰어 세션에서 실행 |
 | 정해진 주기로 일하는 팀 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 실행마다 `~/.oma/schedule/runs/<id>/`에 Markdown 로그 하나 |
 
 워크플로우는 슬래시 커맨드로 시작합니다. 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 다국어 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.

@@ -178,7 +178,7 @@ Dein eigener Agent leitet das Team. In `/work` und `/ultrawork` übergibt er jed
 
 | Dein Spezialist | Bringt mit | Aufruf | Hinterlässt |
 |---|---|---|---|
-| **Refactorer** (`refactor-engineer`) | oma-refactor | die REFINE-Phase von `/ultrawork` | Verhaltenserhaltende Änderungen in kleinen Schritten und einen `result-refactor-<session>.md`-Bericht |
+| **Refactorer** (`refactor-engineer`) | oma-refactor | die REFINE-Phase von `/ultrawork` | Verhaltenserhaltende Änderungen in kleinen Schritten und eine `result-<agent>`-Datei pro Aufgabe |
 | **Docs-Kurator** (`docs-curator`) | oma-docs | `/docs` oder „verify docs“ | `docs/generated/doc-refs.json` und die Doku-Patches, die du freigibst |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | eine Recherche-Anfrage | Belegte Quellen mit Herkunftsangabe; Markt-Briefings in `.agents/results/market/` |
 
@@ -207,7 +207,7 @@ Jeder Schritt übergibt dem nächsten eine Datei. `/brainstorm` speichert ein De
 | Ein Ziel nennen und oma steuern lassen | `/oma-mode` | Wählt die Route, führt sie aus, ohne zu fragen, welche es nehmen soll, und macht weiter, bis ein Judge mit frischem Kontext jedes Abschlusskriterium besteht; stoppt mit einem Teilbericht, wenn Kriterien blockiert sind, oder nach 5 Iterationen |
 | Nur einen Plan | `/plan` | Eine Plan-Datei bei Arbeit über mehrere Bereiche oder eine direkte Empfehlung bei kleiner Arbeit |
 | Ein Feature über mehrere Bereiche, oder eine vorhandene `/plan`-Datei ausführen | `/work` | Lädt eine vorhandene `plan-*.json` oder lässt den PM eine erstellen, startet Engineers Stufe für Stufe parallel, verifiziert die Checks jeder Aufgabe (bis zu 3 Versuche) und fährt QA-Review- und Fix-Schleifen (CRITICAL- und HIGH-Befunde, bis zu 2 Review-Runden) |
-| Denselben Build mit einem Review in jeder Phase | `/ultrawork` | Fünf Phasen mit Gates (PLAN, IMPL, VERIFY, REFINE, SHIP) und 12 Reviews; jedes Review läuft in einer frischen Reviewer-Session |
+| Denselben Build mit einem Review in jeder Phase | `/ultrawork` | Fünf Phasen mit Gates (PLAN, IMPL, VERIFY, REFINE, SHIP) und 10 Reviews in 15 Schritten; jedes Review läuft in einer frischen Reviewer-Session |
 | Das Team nach Zeitplan | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Ein Markdown-Log pro Lauf in `~/.oma/schedule/runs/<id>/` |
 
 Ein Slash Command startet einen Workflow. Eine einfache Anfrage tut das nicht, bekommt auf Runtimes mit Prompt-Hook aber trotzdem einen Skill-Hinweis: mehrsprachige Keyword-Sets gleichen den Prompt ab und weisen deinen Agenten auf die passenden Skills hin („run a security audit“ holt `oma-qa` hinzu). Der Hinweis ist unverbindlich, und Keywords in Codeblöcken werden ignoriert.

@@ -200,40 +200,38 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Ce qui se passe (5 phases, 17 étapes, 12 étapes de revue isolées) :**
+**Ce qui se passe (5 phases, 15 étapes, 10 étapes de revue isolées) :**
 
-**Phase 1, PLAN (étapes 1–4, agent PM inline) :**
+**Phase 1, PLAN (étape 1 dans cette session, étapes 2–3 par de nouveaux reviewers QA) :**
 - Step 1 : créer le plan avec découpage des tâches, contrats d’API et dépendances ;
 - Step 2 : revue du plan (exhaustivité : toutes les exigences sont-elles couvertes ?) ;
-- Step 3 : méta-revue (vérifier que la revue était suffisante) ;
-- Step 4 : revue de sur-ingénierie (MVP, sans complexité inutile) ;
+- Step 3 : revue de sur-ingénierie (MVP, sans complexité inutile) ;
 - PLAN_GATE : plan documenté, hypothèses listées, périmètre autorisé.
 
-**Phase 2, IMPL (étape 5, agents de développement lancés) :**
+**Phase 2, IMPL (étape 4, agents de développement lancés) :**
 - l’agent backend implémente l’intégration Stripe (webhooks, idempotence, gestion des erreurs) ;
 - l’agent frontend construit le parcours de paiement et l’interface de statut ;
-- Step 5.2 : enregistrer un baseline uniquement lorsqu’une comparaison de mesure définie est nécessaire ;
+- Enregistrer un baseline uniquement lorsqu’une comparaison de mesure définie est nécessaire ;
 - IMPL_GATE : contrôles et tests applicables qui n’émettent pas d’artefact passent, seuls les fichiers planifiés sont modifiés ; les contrôles de build ne sont lancés que sur demande explicite.
 
-**Phase 3, VERIFY (étapes 6–8, agent QA lancé) :**
-- Step 6 : revue d’alignement (l’implémentation correspond-elle au plan ?) ;
-- Step 7 : revue sécurité/bugs (OWASP, npm audit, bonnes pratiques Stripe) ;
-- Step 8 : revue amélioration/régression (aucune régression introduite) ;
+**Phase 3, VERIFY (étapes 5–7, un nouveau reviewer QA pour chacune) :**
+- Step 5 : revue d’alignement (l’implémentation correspond-elle au plan ?) ;
+- Step 6 : revue sécurité/bugs (OWASP, npm audit, bonnes pratiques Stripe) ;
+- Step 7 : revue amélioration/régression (aucune régression introduite) ;
 - VERIFY_GATE : zéro CRITICAL, zéro HIGH, objectifs de mesure du projet applicables atteints.
 
-**Phase 4, REFINE (étapes 9–13, agent de refactoring lancé) :**
-- Step 9 : découper les fichiers (> 500 lignes) et fonctions (> 50 lignes) volumineux ;
-- Step 10 : revue intégration/réutilisation (éliminer la logique dupliquée) ;
-- Step 11 : revue des effets de bord (tracer l’impact en cascade avec `s.lsp.find_referencing_symbols`) ;
-- Step 12 : revue complète du changement (cohérence des noms et du style) ;
-- Step 13 : supprimer le code mort ;
+**Phase 4, REFINE (étapes 8–12, reviewers QA pour les étapes 9 et 11, puis l’agent de refactoring) :**
+- Step 8 : découper les fichiers (> 500 lignes) et fonctions (> 50 lignes) volumineux ;
+- Step 9 : revue intégration/réutilisation (éliminer la logique dupliquée) ;
+- Step 10 : revue des effets de bord (tracer l’impact en cascade avec `s.lsp.find_referencing_symbols`) ;
+- Step 11 : revue complète du changement (cohérence des noms et du style) ;
+- Step 12 : supprimer le code mort ;
 - REFINE_GATE : aucune régression mesurée non résolue, code propre.
 
-**Phase 5, SHIP (étapes 14–17, agent QA lancé) :**
-- Step 14 : revue qualité du code (lint, types, coverage) ;
-- Step 15 : vérification du parcours UX (parcours utilisateur de paiement de bout en bout) ;
-- Step 16 : revue des problèmes liés (dernier contrôle d’impact en cascade) ;
-- Step 17 : préparation au déploiement (gestion des secrets, scripts de migration, plan de rollback) ;
+**Phase 5, SHIP (étapes 13–15, un nouveau reviewer QA pour chacune) :**
+- Step 13 : revue qualité du code (lint, types, coverage) ;
+- Step 14 : vérification du parcours UX (parcours utilisateur de paiement de bout en bout) ;
+- Step 15 : préparation au déploiement (dernier contrôle d’impact en cascade, gestion des secrets, scripts de migration, plan de rollback) ;
 - SHIP_GATE : tous les contrôles passent ; réutiliser l’autorisation existante. Publication ou déploiement exigent une autorisation pour cette action.
 
 ---
@@ -244,7 +242,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 |----------|------|----------|------------------|
 | `/oma-mode` | Persistant | Prend un objectif, sélectionne la route, l’exécute et continue jusqu’à ce que la condition de fin soit remplie ou qu’une limite soit atteinte | Lorsque vous voulez confier un objectif au lieu de choisir un workflow |
 | `/work` | Persistant | Workflow d’équipe multi-agents canonique : charge un `plan-*.json` existant ou en fait créer un par le PM, dispatche des spécialistes en parallèle, vérifie les tâches et lance la revue QA | Fonctionnalités couvrant plusieurs domaines, ou exécution d’un plan issu de `/plan` |
-| `/ultrawork` | Persistant | Workflow qualité en 5 phases et 17 étapes avec 12 points de contrôle isolés | Livraison de qualité maximale, code critique pour la production |
+| `/ultrawork` | Persistant | Workflow qualité en 5 phases et 15 étapes avec 10 points de contrôle isolés | Livraison de qualité maximale, code critique pour la production |
 | `/plan` | Non persistant | Découpage PM, contrats API et artefacts suivis dans `docs/plans/work/` (`NNN-name.md` séquentiels, champ Status) | Avant tout travail multi-agents complexe ; fonctionnalités complexes avec suivi et journal de décisions |
 | `/brainstorm` | Non persistant | Idéation centrée sur le design avec 2 ou 3 propositions | Avant de choisir une approche d’implémentation |
 | `/deepinit` | Non persistant | Écrit dans AGENTS.md ce que le code ne dit pas ; les autres documents sur demande | Installer oh-my-agent dans un code existant |
@@ -391,7 +389,7 @@ Le flag `-w` de `agent spawn` isole un agent dans un répertoire précis. Cette 
 
 9. **Configurez `model_preset`.** Commencez avec `auto`, choisissez un preset fixe comme `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` ou `mixed`, ou utilisez `free` avec sa passerelle locale. Ajoutez des surcharges `agents:` pour un contrôle fin. Voir [Modèles par agent](./per-agent-models.md).
 
-10. **Utilisez `/ultrawork` lorsque son processus complet de revue est explicitement souhaité.** Le workflow en 5 phases exécute 12 étapes de revue isolées ; le simple chargement d’une compétence ne lance pas ces contrôles.
+10. **Utilisez `/ultrawork` lorsque son processus complet de revue est explicitement souhaité.** Le workflow en 5 phases exécute 10 étapes de revue isolées ; le simple chargement d’une compétence ne lance pas ces contrôles.
 
 ---
 

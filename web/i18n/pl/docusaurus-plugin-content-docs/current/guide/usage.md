@@ -200,40 +200,38 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Co się dzieje (5 faz, 17 kroków, 12 odizolowanych kroków przeglądu):**
+**Co się dzieje (5 faz, 15 kroków, 10 odizolowanych kroków przeglądu):**
 
-**Faza 1, PLAN (kroki 1–4, agent PM inline):**
+**Faza 1, PLAN (krok 1 w tej sesji, kroki 2–3 przez nowych recenzentów QA):**
 - Krok 1: Utwórz plan z podziałem zadań, kontraktami API i zależnościami
 - Krok 2: przegląd planu (kontrola kompletności: czy wszystkie wymagania są zmapowane?)
-- Krok 3: przegląd meta (samodzielnie zweryfikuj, czy przegląd był wystarczający)
-- Krok 4: przegląd przeinżynierowania (MVP, bez niepotrzebnej złożoności)
+- Krok 3: przegląd przeinżynierowania (MVP, bez niepotrzebnej złożoności)
 - PLAN_GATE: Plan udokumentowany, założenia wypisane, zakres autoryzowany
 
-**Faza 2, IMPL (krok 5, uruchomieni agenci deweloperscy):**
+**Faza 2, IMPL (krok 4, uruchomieni agenci deweloperscy):**
 - Agent backendu implementuje integrację Stripe (webhooki, idempotencja, obsługa błędów)
 - Agent frontendu buduje przepływ checkoutu i interfejs statusu płatności
-- Krok 5.2: Zapisz baseline tylko wtedy, gdy potrzebne jest zdefiniowane porównanie pomiarów
+- Zapisz baseline tylko wtedy, gdy potrzebne jest zdefiniowane porównanie pomiarów
 - IMPL_GATE: Odpowiednie kontrole i testy niewytwarzające artefaktów przechodzą, zmieniono tylko zaplanowane pliki; kontrole builda są uruchamiane tylko na wyraźne żądanie
 
-**Faza 3, VERIFY (kroki 6–8, uruchomiony agent QA):**
-- Krok 6: przegląd zgodności (czy implementacja odpowiada planowi?)
-- Krok 7: przegląd bezpieczeństwa/błędów (OWASP, npm audit, praktyki bezpieczeństwa Stripe)
-- Krok 8: przegląd ulepszeń/regresji (czy nie wprowadzono regresji?)
+**Faza 3, VERIFY (kroki 5–7, każdy przez nowego recenzenta QA):**
+- Krok 5: przegląd zgodności (czy implementacja odpowiada planowi?)
+- Krok 6: przegląd bezpieczeństwa/błędów (OWASP, npm audit, praktyki bezpieczeństwa Stripe)
+- Krok 7: przegląd ulepszeń/regresji (czy nie wprowadzono regresji?)
 - VERIFY_GATE: zero CRITICAL, zero HIGH, spełnione odpowiednie cele pomiarowe projektu
 
-**Faza 4, REFINE (kroki 9–13, uruchomiony agent refaktoryzacji):**
-- Krok 9: Podziel duże pliki (> 500 linii) i funkcje (> 50 linii)
-- Krok 10: przegląd integracji/ponownego użycia (usuń zduplikowaną logikę)
-- Krok 11: przegląd efektów ubocznych (prześledź wpływ kaskadowy przez `s.lsp.find_referencing_symbols`)
-- Krok 12: pełny przegląd zmian (spójność nazewnictwa, zgodność stylu)
-- Krok 13: usuń martwy kod
+**Faza 4, REFINE (kroki 8–12, recenzenci QA dla kroków 9 i 11, potem agent refaktoryzacji):**
+- Krok 8: Podziel duże pliki (> 500 linii) i funkcje (> 50 linii)
+- Krok 9: przegląd integracji/ponownego użycia (usuń zduplikowaną logikę)
+- Krok 10: przegląd efektów ubocznych (prześledź wpływ kaskadowy przez `s.lsp.find_referencing_symbols`)
+- Krok 11: pełny przegląd zmian (spójność nazewnictwa, zgodność stylu)
+- Krok 12: usuń martwy kod
 - REFINE_GATE: brak nierozwiązanej zmierzonej regresji, kod uporządkowany
 
-**Faza 5, SHIP (kroki 14–17, uruchomiony agent QA):**
-- Krok 14: przegląd jakości kodu (lint, typy, pokrycie)
-- Krok 15: weryfikacja przepływu UX (end-to-end ścieżka użytkownika płatności)
-- Krok 16: przegląd powiązanych problemów (końcowa kontrola wpływu kaskadowego)
-- Krok 17: gotowość do wdrożenia (zarządzanie sekretami, skrypty migracji, plan wycofania)
+**Faza 5, SHIP (kroki 13–15, każdy przez nowego recenzenta QA):**
+- Krok 13: przegląd jakości kodu (lint, typy, pokrycie)
+- Krok 14: weryfikacja przepływu UX (end-to-end ścieżka użytkownika płatności)
+- Krok 15: gotowość do wdrożenia (końcowa kontrola wpływu kaskadowego, zarządzanie sekretami, skrypty migracji, plan wycofania)
 - SHIP_GATE: Wszystkie kontrole przechodzą; użyj istniejącej autoryzacji. Publikacja lub wdrożenie wymaga autoryzacji dla tej czynności.
 
 ---
@@ -244,7 +242,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 |---------|------|---------|-------------|
 | `/oma-mode` | Trwały | Przyjmuje cel, wybiera trasę, wykonuje ją i kontynuuje, aż warunek zakończenia zostanie spełniony albo zostanie osiągnięty limit | Gdy chcesz przekazać cel, zamiast wybierać workflow |
 | `/work` | Trwały | Kanoniczny zespołowy workflow wieloagentowy: wczytuje istniejący `plan-*.json` albo tworzy go przez PM, równolegle dispatchuje specjalistów, weryfikuje zadania i uruchamia przegląd QA | Funkcje obejmujące wiele domen albo wykonanie planu z `/plan` |
-| `/ultrawork` | Trwały | 5-fazowy, 17-krokowy workflow jakości z 12 odizolowanymi punktami przeglądu | Dostarczenie o maksymalnej jakości, kod krytyczny dla produkcji |
+| `/ultrawork` | Trwały | 5-fazowy, 15-krokowy workflow jakości z 10 odizolowanymi punktami przeglądu | Dostarczenie o maksymalnej jakości, kod krytyczny dla produkcji |
 | `/plan` | Nietrwały | Podział zadań prowadzony przez PM, kontrakty API i śledzone artefakty planu w `docs/plans/work/` (sekwencyjne `NNN-name.md`, pole Status dla cyklu życia) | Przed złożoną pracą wieloagentową; złożone funkcje wymagające śledzonego postępu i logów decyzji |
 | `/brainstorm` | Nietrwały | Eksploracja podejść z 2–3 propozycjami i szkicem w `docs/decisions/` | Przed wyborem podejścia implementacyjnego |
 | `/deepinit` | Nietrwały | Zapisuje w AGENTS.md to, czego kod nie mówi; inne dokumenty na życzenie | Konfiguracja oh-my-agent w istniejącej bazie kodu |
@@ -391,7 +389,7 @@ Flaga `-w` przy `agent spawn` izoluje agenta w konkretnym katalogu. Jest to kluc
 
 9. **Skonfiguruj `model_preset`.** Zacznij od `auto`, wybierz stały preset, taki jak `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` lub `mixed`, albo użyj `free` z lokalną bramką. Dodaj nadpisania `agents:` dla szczegółowej kontroli. Zobacz [Modele per agent](./per-agent-models.md).
 
-10. **Użyj `/ultrawork`, gdy jawnie chcesz jego pełnego procesu przeglądu.** Workflow 5 faz uruchamia 12 odizolowanych kroków przeglądu; samo ładowanie umiejętności tych kontroli nie uruchamia.
+10. **Użyj `/ultrawork`, gdy jawnie chcesz jego pełnego procesu przeglądu.** Workflow 5 faz uruchamia 10 odizolowanych kroków przeglądu; samo ładowanie umiejętności tych kontroli nie uruchamia.
 
 ---
 

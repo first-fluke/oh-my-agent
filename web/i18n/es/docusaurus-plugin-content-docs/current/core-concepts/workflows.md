@@ -15,7 +15,7 @@ Algunos flujos de trabajo son [persistentes](../getting-started/glossary.md#pers
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Modo autónomo: planteas un objetivo y él elige la ruta, la ejecuta y continúa hasta que se cumple el objetivo | Sí |
 | [`/work`](#work) | Una construcción multidominio en una sola ejecución: carga un plan o hace que el PM escriba uno, implementación en paralelo con comprobaciones por tarea, revisión de QA y bucle de corrección | Sí |
-| [`/ultrawork`](#ultrawork) | El flujo de calidad de 5 fases con 12 pasos de revisión aislados | Sí |
+| [`/ultrawork`](#ultrawork) | El flujo de calidad de 5 fases con 10 pasos de revisión aislados | Sí |
 | [`/plan`](#plan) | Desglose de tareas del PM con dependencias y contratos de API | No |
 | [`/brainstorm`](#brainstorm) | Ideación centrada en el diseño antes de planificar | No |
 | [`/architecture`](#architecture) | Decisiones de arquitectura, revisiones y ADRs | No |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Descripción:** Flujo centrado en la calidad. Tiene 5 fases, 17 pasos en total y 12 pasos de revisión aislados. Cada fase tiene una puerta que debe pasar antes de continuar.
+**Descripción:** Flujo centrado en la calidad: `/work` más diez revisiones aisladas. Tiene 5 fases con 15 pasos. Cada fase tiene una puerta que debe pasar antes de continuar.
 
 **Persistente:** Sí. Archivo de estado: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -150,13 +150,13 @@ flowchart TD
 
 | Fase | Pasos | Agente | Perspectiva de revisión |
 |------|-------|--------|-------------------------|
-| **PLAN** | 1-4 | Agente PM (autor, paso 1) + revisores CCR (pasos 2-4) | Integridad, meta-revisión, sobreingeniería/simplicidad |
-| **IMPL** | 5 | Agentes de desarrollo (generados) | Implementación |
-| **VERIFY** | 6-8 | Revisores CCR | Alineación, seguridad (OWASP), prevención de regresiones |
-| **REFINE** | 9-13 | Agente de refactorización (pasos 9, 11 y 13) + revisores CCR (pasos 10 y 12) | División de archivos, reutilización, impacto en cascada, consistencia, código muerto |
-| **SHIP** | 14-17 | Revisores CCR | Calidad de código (lint/cobertura), flujo UX, problemas relacionados, preparación para el despliegue |
+| **PLAN** | 1-3 | Agente PM (autor, paso 1) + revisores CCR (pasos 2-3) | Integridad, sobreingeniería/simplicidad |
+| **IMPL** | 4 | Agentes de desarrollo (generados) | Implementación |
+| **VERIFY** | 5-7 | Revisores CCR | Alineación, seguridad (OWASP), prevención de regresiones |
+| **REFINE** | 8-12 | Agente de refactorización (pasos 8, 10 y 12) + revisores CCR (pasos 9 y 11) | División de archivos, reutilización, impacto en cascada, consistencia, código muerto |
+| **SHIP** | 13-15 | Revisores CCR | Calidad de código (lint/cobertura), flujo UX, preparación para el despliegue |
 
-Cada paso de revisión se ejecuta en su propio subagente revisor con contexto nuevo ([revisión entre contextos](../getting-started/glossary.md#cross-context-review-ccr)). El agente PM no revisa su propio plan inline.
+Cada paso de revisión se ejecuta en su propio subagente revisor con contexto nuevo ([revisión entre contextos](../getting-started/glossary.md#cross-context-review-ccr)). El agente PM no revisa su propio plan inline. Los revisores no ejecutan comprobaciones. Antes de cada fase, la sesión ejecuta una vez lo que necesitan (pruebas y auditoría; después, lint, tipos y cobertura) y les entrega la salida.
 
 **Definiciones de las puertas:**
 - **PLAN_GATE:** Plan documentado, suposiciones enumeradas, alternativas consideradas, revisión de sobreingeniería completada y alcance autorizado.
@@ -166,32 +166,28 @@ Cada paso de revisión se ejecuta en su propio subagente revisor con contexto nu
 - **SHIP_GATE:** Pasan las comprobaciones de calidad, se verifica UX, se resuelven los problemas relacionados, se completa la lista de preparación para el despliegue y se cumplen los objetivos de medición aplicables del proyecto con evidencia actual. Reutiliza la autorización existente; publicar o desplegar requiere autorización para esa acción.
 
 **Comportamiento ante el fallo de una puerta:**
-- Primer fallo: vuelve al paso relevante, corrige y reintenta.
-- Segundo fallo del mismo problema: reevalúa la causa; si hay alternativas que merezcan probarse dentro del presupuesto restante, compara experimentos aislados con el comportamiento requerido y las métricas definidas.
-- Límites: un fallo de PLAN vuelve al paso 1 solo antes del primer despacho de tareas (después, el plan es inmutable). Los reintentos de VERIFY y REFINE se detienen cuando el número de fallos de puerta alcanza el máximo configurado (5 ciclos de VERIFY + REFINE por defecto) o cuando se supera el límite de coste de la sesión.
+- Vuelve al paso correspondiente y corrige la causa: un reintento con los hallazgos si la causa se conoce, o dos hipótesis distintas en paralelo si no se conoce.
+- Límites: un fallo de PLAN vuelve al paso 1 solo antes del primer despacho de tareas (después, el plan es inmutable). En cada fase, una tarea tiene 3 intentos en total (o `max_attempts`) y un cambio, 2 rondas de revisión. `session.quota_cap` cuenta solo las ejecuciones de `oma agent spawn`. Al llegar a un límite, el flujo se detiene, conserva los resultados e informa `partial` con las comprobaciones que siguen fallando.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **Mejoras condicionales:** comparaciones de métricas definidas, decisiones y evidencia de experimentos, exploración de hipótesis con presupuesto y lecciones respaldadas por causas reutilizables.
@@ -548,7 +544,7 @@ No bloquea ni cuenta mientras la sesión espera: sus subagentes o comandos en se
 
 `oma goal set` asocia un contrato mecánico de finalización con un flujo persistente activo:
 
-- `--gate typecheck|test|lint`: el hook Stop solo permite terminar la sesión cuando pasa el script de `package.json` indicado (se ejecuta como un array de argumentos, sin shell; los comandos libres se rechazan por diseño). Si falla, bloquea con la cola de salida; los fallos y los timeouts cuentan para el límite de refuerzo, de modo que una puerta roja no puede bloquear para siempre.
+- `--gate typecheck|test|lint`: el hook Stop solo permite terminar la sesión cuando pasa el script de `package.json` indicado (se ejecuta como un array de argumentos, sin shell; los comandos libres se rechazan por diseño). Si falla, bloquea con la cola de salida; los fallos y los timeouts cuentan para el límite de refuerzo, de modo que una puerta roja no puede bloquear para siempre. Una puerta que pasa termina el flujo esté donde esté, así que fíjala cerca del final. `/work` y `/ultrawork` lo hacen en su último paso, con `typecheck` o `lint`, si el proyecto tiene ese script y pasa.
 - `--budget-minutes <n>`: presupuesto de tiempo de pared desde la activación. Al superarlo, se desactiva el flujo y permite una parada parcial honesta, registrada en el historial de eventos de la sesión.
 
 Sin contrato, el modo persistente se comporta como se describió arriba: el contrato es opcional. Consulta `goal set` en la [referencia de comandos CLI](../cli-interfaces/commands.md#goal-set).
@@ -572,7 +568,7 @@ El flujo también puede terminar de forma natural cuando se completan todos los 
 | Un objetivo entregado de principio a fin | `/oma-mode` → seleccionar la ruta → continuar hasta que se cumple la condición de finalización → informe |
 | Proyecto multidominio complejo | `/work` → el PM planifica → revisión dentro del alcance autorizado → se generan los agentes → QA revisa → corrección de problemas → informe |
 | Ejecutar un plan cerrado | `/plan` → desglose de tareas → `/work` → resolver dependencias → generar tareas independientes → verificar cada tarea → informe |
-| Entrega de máxima calidad | `/ultrawork` → PLAN (plan + 3 revisiones) → IMPL → VERIFY (3 revisiones) → REFINE (2 revisiones + 3 acciones de refactorización) → SHIP (4 revisiones) |
+| Entrega de máxima calidad | `/ultrawork` → PLAN (plan + 2 revisiones) → IMPL → VERIFY (3 revisiones) → REFINE (2 revisiones + 3 acciones de refactorización) → SHIP (3 revisiones) |
 | Investigación de bugs | `/debug` → reproducir → causa raíz → corrección mínima → prueba de regresión → búsqueda de patrones similares |
 | Pipeline de diseño a implementación | `/brainstorm` → documento de diseño → `/plan` → desglose de tareas → `/work` → implementación en paralelo → `/review` → `/scm` |
 | Configuración de un código base nuevo | `/deepinit` → AGENTS.md |

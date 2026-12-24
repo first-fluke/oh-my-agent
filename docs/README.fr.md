@@ -179,7 +179,7 @@ Ton propre agent dirige l'équipe. Dans `/work` et `/ultrawork`, il confie chaqu
 
 | Ton spécialiste | Porte | Pour l'appeler | Ce qu'il laisse |
 |---|---|---|---|
-| **Refactoriseur** (`refactor-engineer`) | oma-refactor | la phase REFINE de `/ultrawork` | Des changements par petites étapes qui préservent le comportement et un rapport `result-refactor-<session>.md` |
+| **Refactoriseur** (`refactor-engineer`) | oma-refactor | la phase REFINE de `/ultrawork` | Des changements par petites étapes qui préservent le comportement et un fichier `result-<agent>` par tâche |
 | **Curateur de docs** (`docs-curator`) | oma-docs | `/docs`, ou « verify docs » | `docs/generated/doc-refs.json` et les patchs de doc que tu approuves |
 | **Chercheur** (`research-explorer`) | oma-search, oma-market, oma-scholar | une demande de recherche | Des sources citées avec leur provenance ; des briefs de marché dans `.agents/results/market/` |
 
@@ -208,7 +208,7 @@ Chaque étape passe un fichier à la suivante. `/brainstorm` enregistre une conc
 | Énoncer un objectif et laisser oma piloter | `/oma-mode` | Choisit la route, l'exécute sans te demander laquelle utiliser, et continue jusqu'à ce qu'un juge en contexte neuf valide chaque critère de fin ; s'arrête avec un rapport partiel quand des critères sont bloqués ou après 5 itérations |
 | Juste un plan | `/plan` | Un fichier de plan pour un travail multi-domaines, ou une recommandation directe pour un petit travail |
 | Une fonctionnalité qui couvre plusieurs domaines, ou exécuter un fichier `/plan` existant | `/work` | Charge un `plan-*.json` existant ou en fait créer un par le PM, lance les ingénieurs en parallèle niveau par niveau, vérifie les contrôles de chaque tâche (jusqu'à 3 tentatives) et enchaîne les boucles de revue et de correction QA (constats CRITICAL et HIGH, jusqu'à 2 tours de revue) |
-| Le même build, avec une revue à chaque étape | `/ultrawork` | Cinq phases à gates (PLAN, IMPL, VERIFY, REFINE, SHIP) avec 12 revues ; chaque revue s'exécute dans une session de relecteur neuve |
+| Le même build, avec une revue à chaque étape | `/ultrawork` | Cinq phases à gates (PLAN, IMPL, VERIFY, REFINE, SHIP) avec 10 revues sur 15 étapes ; chaque revue s'exécute dans une session de relecteur neuve |
 | L'équipe sur minuterie | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Un log Markdown par exécution dans `~/.oma/schedule/runs/<id>/` |
 
 Une slash command lance un workflow. Une simple demande ne le fait pas, mais sur les runtimes dotés d'un prompt hook, elle reçoit quand même une suggestion de skill : des banques de mots-clés multilingues analysent le prompt et orientent ton agent vers les skills correspondants (« run a security audit » fait intervenir `oma-qa`). La suggestion est indicative, et les mots-clés à l'intérieur des blocs de code sont ignorés.
