@@ -104,7 +104,8 @@ pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
     let found = each(context, |path, text| {
         Some(Seen::new(path, text.as_str(), word.as_ref()))
     })?;
-    let (files, open) = parts(found);
+    let (mut files, open) = parts(found);
+    files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
     Ok(Scanned {
         name: name.map(str::to_owned),
         files,
@@ -142,8 +143,11 @@ pub fn is_mixed(path: &ProjectPath) -> bool {
     path.extension().is_some_and(|end| MIXED.contains(&end))
 }
 
-/// Files that seem to import something, and whether they really do.
-type Importers = BTreeMap<ProjectPath, bool>;
+/// Files that seem to import something, by their numbers in the graph, and whether they really do.
+type Importers = BTreeMap<usize, bool>;
+
+/// The same for one file, in a form that only gets read.
+type Near = Rc<[(usize, bool)]>;
 
 /// Some modules, to ask whether an import path can mean one of them.
 #[derive(Debug, Default)]
@@ -165,6 +169,7 @@ pub struct Graph<'q> {
     /// What an import path without a dot in front can mean, by `paths` of any config: patterns, and the
     /// paths from the root that they stand for.
     aliases: BTreeSet<(String, String)>,
+    /// All files. The number of a file is its place here.
     files: Vec<ProjectPath>,
     /// All paths, without their endings, by which files can be imported, and whether one of these files was
     /// written by a person. Those that Git ignores were made from something else.
@@ -175,8 +180,10 @@ pub struct Graph<'q> {
     patterns: BTreeSet<(String, String)>,
     /// The keys that a file has by what it describes.
     described: HashMap<ProjectPath, Vec<String>>,
-    /// Which files import what a key stands for, see [`Graph::keys_of`].
+    /// Which files import what a key stands for, see [`keys_of`].
     importers: HashMap<String, Importers>,
+    /// The same for a file, once somebody has asked for it.
+    near: RefCell<HashMap<ProjectPath, Near>>,
     /// Import paths without a dot in front, without their endings, and the files with them.
     others: BTreeMap<String, Importers>,
     leads: RefCell<HashMap<String, Rc<[String]>>>,
@@ -224,6 +231,7 @@ impl<'q> Graph<'q> {
             patterns: BTreeSet::new(),
             described: HashMap::new(),
             importers: HashMap::new(),
+            near: RefCell::default(),
             others: BTreeMap::new(),
             leads: RefCell::default(),
             name,
@@ -245,6 +253,7 @@ impl<'q> Graph<'q> {
             graph.patterns.extend(patterns);
         }
         for (path, seen) in files {
+            let number = graph.files.len();
             graph.files.push(path.clone());
             if !seen.describes.is_empty() {
                 let keys = seen.describes.iter().flat_map(|name| graph.keys(name));
@@ -255,13 +264,13 @@ impl<'q> Graph<'q> {
                     Written::Relative(_) => {
                         for key in graph.keys(&written) {
                             let importers = graph.importers.entry(key).or_default();
-                            *importers.entry(path.clone()).or_default() |= imported;
+                            *importers.entry(number).or_default() |= imported;
                         }
                     }
                     // Many files have the same.
                     Written::Other(spec) => {
                         let files = graph.others.entry(bare(&spec).to_owned()).or_default();
-                        *files.entry(path.clone()).or_default() |= imported;
+                        *files.entry(number).or_default() |= imported;
                     }
                 }
             }
@@ -279,15 +288,15 @@ impl<'q> Graph<'q> {
             for key in graph.keys(&Written::Other(spec.clone())) {
                 let importers = graph.importers.entry(key).or_default();
                 for (file, imported) in &files {
-                    *importers.entry(file.clone()).or_default() |= imported;
+                    *importers.entry(*file).or_default() |= imported;
                 }
             }
             graph.others.insert(spec, files);
         }
-        for (file, keys) in &graph.unsure {
-            for key in keys {
+        for (number, file) in graph.files.iter().enumerate() {
+            for key in graph.unsure.get(file).into_iter().flatten() {
                 let importers = graph.importers.entry(key.clone()).or_default();
-                importers.insert(file.clone(), true);
+                importers.insert(number, true);
             }
         }
         graph
@@ -370,29 +379,50 @@ impl<'q> Graph<'q> {
     }
 
     /// The files that can import this one directly.
-    pub fn importers(&self, file: &ProjectPath) -> BTreeSet<ProjectPath> {
-        self.with_keys(file, &keys_of(file.as_str()), false)
+    pub fn importers(&self, file: &ProjectPath) -> impl Iterator<Item = &ProjectPath> {
+        self.near(file, false)
     }
 
     /// Only those that really do, so that this one is part of each project that has one of them.
-    pub fn loaders(&self, file: &ProjectPath) -> BTreeSet<ProjectPath> {
-        self.with_keys(file, &keys_of(file.as_str()), true)
+    pub fn loaders(&self, file: &ProjectPath) -> impl Iterator<Item = &ProjectPath> {
+        self.near(file, true)
     }
 
     /// The files that import a module which this one describes with `declare module "./cart"`. It says
     /// something about that module only in projects that have this file.
-    pub fn users(&self, file: &ProjectPath) -> BTreeSet<ProjectPath> {
+    pub fn users(&self, file: &ProjectPath) -> impl Iterator<Item = &ProjectPath> {
         let keys = self.described.get(file);
-        self.with_keys(file, keys.map_or(&[], Vec::as_slice), false)
+        let users = self.with_keys(file, keys.map_or(&[], Vec::as_slice));
+        users.into_keys().map(|file| &self.files[file])
     }
 
-    fn with_keys(&self, own: &ProjectPath, keys: &[String], really: bool) -> BTreeSet<ProjectPath> {
+    fn with_keys(&self, own: &ProjectPath, keys: &[String]) -> Importers {
+        let mut found = Importers::new();
         let files = keys.iter().filter_map(|key| self.importers.get(key));
-        let files = files
-            .flatten()
-            .filter(|(_, imported)| **imported || !really);
-        let files = files.map(|(file, _)| file).filter(|file| *file != own);
-        files.cloned().collect()
+        for (file, imported) in files.flatten() {
+            if self.files[*file] != *own {
+                *found.entry(*file).or_default() |= imported;
+            }
+        }
+        found
+    }
+
+    /// The importers of a file. Many ways lead past the same files, and each has many keys.
+    fn near<'g>(
+        &'g self,
+        file: &ProjectPath,
+        really: bool,
+    ) -> impl Iterator<Item = &'g ProjectPath> + use<'g, 'q> {
+        let known = self.near.borrow().get(file).cloned();
+        let near = known.unwrap_or_else(|| {
+            let near = self.with_keys(file, &keys_of(file.as_str()));
+            let near: Near = near.into_iter().collect();
+            self.near.borrow_mut().insert(file.clone(), near.clone());
+            near
+        });
+        let files = (0..near.len()).map(move |place| near[place]);
+        let files = files.filter(move |(_, imported)| *imported || !really);
+        files.map(|(file, _)| &self.files[file])
     }
 
     /// Adds a file to these modules, with what it describes.
@@ -432,7 +462,7 @@ impl<'q> Graph<'q> {
         &self,
         files: impl IntoIterator<Item = ProjectPath>,
     ) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        self.climb(files, Self::importers)
+        self.climb(files, false)
     }
 
     /// Only those that really have one, so that it is part of each project that has one of these.
@@ -443,25 +473,23 @@ impl<'q> Graph<'q> {
         &self,
         files: impl IntoIterator<Item = ProjectPath>,
     ) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        self.climb(files, Self::loaders)
+        self.climb(files, true)
     }
 
     fn climb(
         &self,
         files: impl IntoIterator<Item = ProjectPath>,
-        next: fn(&Self, &ProjectPath) -> BTreeSet<ProjectPath>,
+        really: bool,
     ) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        let mut seen: BTreeSet<_> = files.into_iter().collect();
-        let mut queue: Vec<_> = seen.iter().cloned().collect();
+        let files: BTreeSet<_> = files.into_iter().collect();
+        let mut queue: Vec<_> = files.iter().collect();
+        let mut seen = HashSet::new();
         while let Some(file) = queue.pop() {
             self.context.check()?;
-            for importer in next(self, &file) {
-                if seen.insert(importer.clone()) {
-                    queue.push(importer);
-                }
-            }
+            let new = self.near(file, really).filter(|file| seen.insert(*file));
+            queue.extend(new);
         }
-        Ok(seen)
+        Ok(seen.into_iter().chain(&files).cloned().collect())
     }
 
     /// Is there still time?
@@ -502,8 +530,11 @@ impl<'q> Graph<'q> {
     pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
         let own = self.others.iter();
         let own = own.filter(|(spec, _)| self.own.folder(package(spec)).is_some());
-        own.map(|(spec, files)| (spec.clone(), files.keys().cloned().collect()))
-            .collect()
+        own.map(|(spec, files)| {
+            let files = files.keys().map(|file| self.files[*file].clone());
+            (spec.clone(), files.collect())
+        })
+        .collect()
     }
 
     /// The import paths that begin with something else, and the files that import them.
@@ -512,7 +543,8 @@ impl<'q> Graph<'q> {
         let others = others.filter(|(spec, _)| self.own.folder(package(spec)).is_none());
         others.map(|(spec, files)| {
             let files = files.iter().filter(|(_, imported)| **imported);
-            (spec.as_str(), files.map(|(file, _)| file).collect())
+            let files = files.map(|(file, _)| &self.files[*file]);
+            (spec.as_str(), files.collect())
         })
     }
 }
@@ -936,10 +968,14 @@ mod tests {
         check(&graph);
     }
 
+    fn all<'g>(files: impl Iterator<Item = &'g ProjectPath>) -> BTreeSet<ProjectPath> {
+        files.cloned().collect()
+    }
+
     fn importers(files: &[(&str, &str)], file: &str) -> Vec<String> {
         let mut out = Vec::new();
         with_graph(&Project::new(files), "", |graph| {
-            let files = graph.importers(&path(file));
+            let files = all(graph.importers(&path(file)));
             out = files.iter().map(ToString::to_string).collect();
         });
         out
@@ -1102,10 +1138,14 @@ mod tests {
         with_graph(&project, "", |graph| {
             let index = path("src/index.ts");
             let [a, b, build, run] = ["src/a.ts", "src/b.ts", "build.js", "run.js"].map(path);
-            assert_eq!(graph.importers(&index), [build.clone(), a.clone()].into());
-            assert_eq!(graph.loaders(&index), [a.clone()].into());
-            let all = [index.clone(), a.clone(), b.clone(), build, run];
-            assert_eq!(graph.reach([index.clone()]).unwrap(), all.into());
+            let importers = [build.clone(), a.clone()];
+            // The second time it is known already.
+            for _ in 0..2 {
+                assert_eq!(all(graph.importers(&index)), importers.clone().into());
+                assert_eq!(all(graph.loaders(&index)), [a.clone()].into());
+            }
+            let reach = [index.clone(), a.clone(), b.clone(), build, run];
+            assert_eq!(graph.reach([index.clone()]).unwrap(), reach.into());
             assert_eq!(
                 graph.loading([index.clone()]).unwrap(),
                 [index, a, b].into()
@@ -1226,14 +1266,11 @@ mod tests {
         ];
         with_graph(&Project::new(&files), "", |graph| {
             let users = ["src/c.ts", "src/d.ts", "src/e.ts", "src/f.ts"].map(path);
-            assert_eq!(graph.users(&path("src/all.d.ts")), BTreeSet::from(users));
-            assert!(graph.importers(&path("src/all.d.ts")).is_empty());
+            assert_eq!(all(graph.users(&path("src/all.d.ts"))), users.into());
+            assert_eq!(graph.importers(&path("src/all.d.ts")).count(), 0);
             // It sees the names of the module, too.
             let importers = ["src/all.d.ts", "src/f.ts"].map(path);
-            assert_eq!(
-                graph.importers(&path("src/b.ts")),
-                BTreeSet::from(importers)
-            );
+            assert_eq!(all(graph.importers(&path("src/b.ts"))), importers.into());
         });
     }
 

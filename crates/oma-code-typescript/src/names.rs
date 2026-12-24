@@ -197,14 +197,15 @@ impl Finder<'_> {
             size = names.size() + defaults.files().len();
             for file in names.through.files() {
                 if asked.insert(file.clone()) {
-                    importers.extend(self.graph.importers(file));
+                    importers.extend(self.graph.importers(file).cloned());
                     if self.graph.speaks_for_everyone(file) {
                         speaking.insert(file.clone());
                     }
                 }
             }
             everyone = Sight::new(self, speaking.clone())?.with_name(names)?;
-            importers.extend(speaking.iter().flat_map(|file| self.graph.users(file)));
+            let users = speaking.iter().flat_map(|file| self.graph.users(file));
+            importers.extend(users.cloned());
             let mut files: BTreeSet<_> = importers.union(&everyone).cloned().collect();
             files.extend(names.through.files().iter().cloned());
             for file in &files {
@@ -336,8 +337,8 @@ struct Sight<'f> {
     around: BTreeSet<ProjectPath>,
     /// The configs of all projects with one of those; nothing stands for the files that have no config.
     projects: OnceCell<BTreeSet<Option<Rc<str>>>>,
-    /// Files that are in no such project.
-    apart: BTreeSet<ProjectPath>,
+    /// Files of which it is known whether they are in such a project.
+    told: HashMap<ProjectPath, bool>,
 }
 
 impl<'f> Sight<'f> {
@@ -351,7 +352,7 @@ impl<'f> Sight<'f> {
             reach,
             around,
             projects: OnceCell::new(),
-            apart: BTreeSet::new(),
+            told: HashMap::new(),
         })
     }
 
@@ -383,22 +384,29 @@ impl<'f> Sight<'f> {
         if !self.is_wide() {
             return Ok(false);
         }
-        let (mut seen, mut queue) = (BTreeSet::from([file.clone()]), vec![file.clone()]);
+        let graph = self.finder.graph;
+        // From where the way came to each of them.
+        let mut seen = HashMap::from([(file, None)]);
+        let mut queue = vec![file];
         while let Some(file) = queue.pop() {
-            self.finder.graph.check()?;
-            if self.apart.contains(&file) {
-                continue;
-            }
-            if self.has(&file) {
+            graph.check()?;
+            let is_told = self.told.get(file).copied();
+            if is_told.unwrap_or_else(|| self.has(file)) {
+                let way = std::iter::successors(Some(file), |file| seen[*file]);
+                self.told.extend(way.map(|file| (file.clone(), true)));
                 return Ok(true);
             }
-            for importer in self.finder.graph.loaders(&file) {
-                if seen.insert(importer.clone()) {
-                    queue.push(importer);
+            if is_told.is_none() {
+                for importer in graph.loaders(file) {
+                    seen.entry(importer).or_insert_with(|| {
+                        queue.push(importer);
+                        Some(file)
+                    });
                 }
             }
         }
-        self.apart.extend(seen);
+        let apart = seen.into_keys().map(|file| (file.clone(), false));
+        self.told.extend(apart);
         Ok(false)
     }
 
@@ -611,6 +619,34 @@ mod tests {
         ];
         assert_eq!(files, expected);
         assert!(names.for_everyone);
+    }
+
+    /// What is found out about one file holds for those behind it, too.
+    #[test]
+    fn a_name_that_everyone_sees_far_from_its_project() {
+        let (files, _) = follow(
+            &[
+                ("app/globals.d.ts", "declare var total: number;"),
+                ("app/tsconfig.json", "{}"),
+                ("app/a.ts", "import '../lib/b'"),
+                ("lib/tsconfig.json", "{}"),
+                ("lib/b.ts", "import './c'; total;"),
+                // These two import each other.
+                ("lib/c.ts", "import './d'; total;"),
+                ("lib/d.ts", "import './c'; import './h'; total;"),
+                // Nobody imports the first of these, so it says nothing about `c.ts`, nor that about it.
+                ("lib/e.ts", "import './c'; import './f'; total;"),
+                ("lib/f.ts", "import './g'; import './h'; total;"),
+                ("lib/g.ts", "export {}; total;"),
+                // This one comes in by `d.ts`.
+                ("lib/h.ts", "export {}; total;"),
+            ],
+            "total",
+            Reach::Importers,
+        );
+        let expected = ["lib/b.ts", "lib/c.ts", "lib/d.ts", "lib/h.ts"];
+        let expected = expected.map(|file| format!("{file}: total"));
+        assert_eq!(files[1..], expected);
     }
 
     /// Each has a project of its own, and the one at the top has both.
