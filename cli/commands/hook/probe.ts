@@ -28,9 +28,8 @@ import {
  * the vendor stdin shape and emit a well-formed injection + L1 events? It does
  * NOT run the real vendor CLI, so a PASS does NOT prove the vendor consumes the
  * injection or executes the hook at runtime. That remains per-vendor live/manual
- * verification. Known gaps: grok ignores passive-hook stdout (no prompt-time
- * injection channel); agy (antigravity) loads hooks from a separate hooks.json
- * and its JSON-hook execution may be feature-flag gated.
+ * verification. Known gap: agy (antigravity) loads hooks from a separate
+ * hooks.json and its JSON-hook execution may be feature-flag gated.
  */
 
 export {
@@ -58,11 +57,12 @@ export async function probeVendor(
 
   try {
     // A host whose prompt chain has no state-boundary runs it at session start.
-    const { promptEvent } = VENDOR_CASES[vendor];
+    const { promptEvent, contextEvent } = VENDOR_CASES[vendor];
     const events =
       fromVariants && !chain.includes("state-boundary.ts")
         ? ["SessionStart", promptEvent]
         : [promptEvent];
+    if (contextEvent) events.push(contextEvent);
     // An explicit invocation: bare "work" is ordinary vocabulary and no
     // longer triggers the work workflow.
     const first = `${vendor}-session-1`;

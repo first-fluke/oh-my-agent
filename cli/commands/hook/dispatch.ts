@@ -29,6 +29,7 @@ import {
 } from "./adapters.js";
 import { deliversPromptContext, takeCliVersionNotice } from "./cli-version.js";
 import * as diagnosticFeedback from "./diagnostic-feedback.js";
+import { passHeldContext } from "./held-context.js";
 import { resolveHookConfig } from "./hook-config.js";
 import { recordLifecycleHook } from "./lifecycle.js";
 import type {
@@ -331,7 +332,12 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
           sid,
         });
   return renderHookResult(
-    withCliNotice(chainResult, cliNotice),
+    passHeldContext(withCliNotice(chainResult, cliNotice), {
+      vendor,
+      kind,
+      projectRoot,
+      sid,
+    }),
     vendor,
     kind,
     kind === "post_tool" ? nativeEvent : promptHookEventName(nativeEvent),

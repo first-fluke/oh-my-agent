@@ -301,6 +301,54 @@ describe("normalizeInput — background work at a Stop", () => {
   });
 });
 
+describe("normalizeInput — grok payloads", () => {
+  const grok = (event: string, payload: object) =>
+    normalizeInput(
+      "grok",
+      event,
+      JSON.stringify({ sessionId: "g1", cwd: "/tmp/p", ...payload }),
+    );
+
+  it.each([
+    ["run_terminal_command", "Bash"],
+    ["run_terminal_cmd", "Bash"],
+    ["read_file", "read_file"],
+  ])("hands %s to the handlers as %s", (toolName, expected) => {
+    const toolInput = { command: "ls" };
+    for (const event of ["PreToolUse", "PostToolUse"]) {
+      expect(grok(event, { toolName, toolInput })).toMatchObject({
+        toolName: expected,
+        toolInput,
+      });
+    }
+  });
+
+  it("takes no order to a subagent for a prompt of the user", () => {
+    const prompt = "ultrawork: add a login page";
+    expect(grok("UserPromptSubmit", { prompt })).toMatchObject({ prompt });
+    expect(
+      grok("UserPromptSubmit", { prompt, subagentType: "qa-reviewer" }),
+    ).toBeNull();
+  });
+
+  it("skips the Stop at the end of the session", () => {
+    expect(grok("Stop", { reason: "shutdown" })).toBeNull();
+    for (const payload of [{ reason: "end_turn" }, {}]) {
+      expect(grok("Stop", payload)).toMatchObject({ kind: "stop" });
+    }
+  });
+
+  it.each([
+    ["a subagent that runs", { backgroundTasks: [{ id: "t1" }] }, true],
+    ["a wake-up", { sessionCrons: [{ id: "c1", recurring: false }] }, true],
+    ["a schedule", { sessionCrons: [{ id: "c1", recurring: true }] }, false],
+  ])("tells whether %s keeps the session waiting", (_, payload, expected) => {
+    expect(
+      grok("Stop", { reason: "end_turn", backgroundTasks: [], ...payload }),
+    ).toMatchObject({ backgroundWork: expected });
+  });
+});
+
 describe("normalizeInput — cursor post_tool cwd", () => {
   it("falls back to workspace_roots[0] when a local tool call omits cwd", () => {
     // Cursor sets top-level cwd only on server-requested tool calls; the base

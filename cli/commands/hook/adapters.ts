@@ -107,6 +107,8 @@ function resolveCwd(vendor: Vendor, payload: Payload): string {
 /**
  * Handlers filter on the Claude tool names. MiniMax names its tools in
  * lowercase, Copilot has names of its own; an unknown tool keeps its name.
+ * Grok matches `Bash` to its shell tool, but its payload says how the tool is
+ * really called.
  */
 const TOOL_NAMES: Partial<Record<Vendor, Readonly<Record<string, string>>>> = {
   copilot: {
@@ -120,6 +122,10 @@ const TOOL_NAMES: Partial<Record<Vendor, Readonly<Record<string, string>>>> = {
     grep: "Grep",
     rg: "Grep",
     glob: "Glob",
+  },
+  grok: {
+    run_terminal_command: "Bash",
+    run_terminal_cmd: "Bash",
   },
   minimax: {
     bash: "Bash",
@@ -189,6 +195,9 @@ export function normalizeInput(
 
   switch (kind) {
     case "prompt": {
+      // Grok reports what an agent tells its subagent like a prompt of the
+      // user, in a session of its own.
+      if (vendor === "grok" && payload.subagentType) return null;
       // agy fires PreInvocation before every model call; only the first one of
       // a user turn counts.
       if (
@@ -229,6 +238,11 @@ export function normalizeInput(
       if (vendor === "antigravity" && isAgyNonBlockingStopReason(payload)) {
         return null;
       }
+      // Grok reports the end of the session as one more Stop, which nothing
+      // can hold back.
+      if (vendor === "grok" && (payload.reason ?? "end_turn") !== "end_turn") {
+        return null;
+      }
       // Assistant text, so persistent-mode can honor "workflow done" on a host
       // without a prompt event.
       const responseText = [
@@ -242,12 +256,13 @@ export function normalizeInput(
       ]
         .filter((v): v is string => typeof v === "string")
         .join(" ");
-      // Claude Code lists what wakes the session: subagents and background
-      // commands that still run, and wake-ups. A recurring one is a timetable,
-      // nothing that the session waits for.
-      const tasks = payload.background_tasks;
-      const wakeUps = Array.isArray(payload.session_crons)
-        ? payload.session_crons.filter((cron) => cron?.recurring === false)
+      // Claude Code and Grok list what wakes the session: subagents and
+      // background commands that still run, and wake-ups. A recurring one is a
+      // timetable, nothing that the session waits for.
+      const tasks = payload.background_tasks ?? payload.backgroundTasks;
+      const crons = payload.session_crons ?? payload.sessionCrons;
+      const wakeUps = Array.isArray(crons)
+        ? crons.filter((cron) => cron?.recurring === false)
         : [];
       return {
         kind,
