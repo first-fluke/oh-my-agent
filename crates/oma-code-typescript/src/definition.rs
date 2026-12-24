@@ -577,52 +577,34 @@ impl<'q> Search<'q> {
             let config = one.project.config.clone();
             groups.entry(config).or_default().push(one);
         }
-        for (config, mut open) in groups {
+        for (config, open) in groups {
             let ambient = graph.ambient().iter();
             let ambient = ambient.filter(|file| self.configs.has(config.as_deref(), file));
             // What a place needs is not always imported: `declare module "./cart"` does not load that file.
             let needed = open.iter().flat_map(|one| &one.project.others);
             let outside = open.iter().flat_map(|one| &one.project.outside);
-            let mut project = Project {
+            let project = Project {
                 files: open.iter().map(|one| one.file.clone()).collect(),
                 others: ambient.chain(needed).cloned().collect(),
                 outside: outside.cloned().collect(),
                 options: self.configs.told(config.as_deref(), paths.clone()),
+                packages: packages::speaking(self.disk, self.configs, &graph, config.as_deref()),
                 config,
                 ..Project::default()
             };
-            let speaking =
-                packages::speaking(self.disk, self.configs, &graph, project.config.as_deref());
-            loop {
-                let is_last = project.packages == speaking;
-                compiler.load(Level::Everything, vec![project.clone()])?;
-                let checker = Checker::new(compiler, &compiler.programs()[0]);
-                let mut again = Vec::new();
-                for mut one in open {
-                    match self.look_wholly(checker, &mut one, is_last)? {
-                        Some(answer) => said[one.number] = answer,
-                        None => again.push(one),
-                    }
-                }
-                if again.is_empty() {
-                    break;
-                }
-                open = again;
-                project.packages.clone_from(&speaking);
+            compiler.load(Level::Everything, vec![project])?;
+            let checker = Checker::new(compiler, &compiler.programs()[0]);
+            for mut one in open {
+                said[one.number] = self.look_wholly(checker, &mut one)?;
             }
         }
         Ok(())
     }
 
-    fn look_wholly(
-        &self,
-        checker: Checker,
-        one: &mut Asked<'q>,
-        is_last: bool,
-    ) -> Result<Option<Said>, Refusal> {
+    fn look_wholly(&self, checker: Checker, one: &mut Asked<'q>) -> Result<Said, Refusal> {
         let file = match checker.find(|| checker.file(&one.file))? {
             Ok(file) => file,
-            Err(why) => return Ok(Some(Said::unknown(Why::Undecided, why))),
+            Err(why) => return Ok(Said::unknown(Why::Undecided, why)),
         };
         let name = one.name(&file.tree);
         let place = Handle::new(&file, name);
@@ -635,22 +617,11 @@ impl<'q> Search<'q> {
             name,
             walk: &one.walk,
         };
-        if !is_last {
-            // The packages that speak for everyone can only add to what is found already.
-            let meanings = checker.find(|| lead.meanings())?;
-            let is_found = meanings.is_ok_and(|meanings| {
-                let mut declared = meanings.iter().map(|meaning| &meaning.declared);
-                declared.all(|declared| !declared.is_empty())
-            });
-            if !is_found || behind.is_chosen {
-                return Ok(None);
-            }
-        }
         let found = checker.find(|| self.say(lead, &behind, true))?;
-        Ok(Some(match found {
+        Ok(match found {
             Ok(said) => said.unwrap_or_default(),
             Err(why) => Said::unknown(Why::Undecided, why),
-        }))
+        })
     }
 }
 

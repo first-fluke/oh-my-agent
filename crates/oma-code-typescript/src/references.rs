@@ -33,14 +33,8 @@ use crate::tree::Node;
 use crate::ways::Ways;
 use crate::{alone, mixed, packages, parts};
 
-/// What is loaded, one step after the other. The last one has also the packages that hold for everyone
-/// although none of the files imports them.
-const STEPS: [(Level, bool); 4] = [
-    (Level::Files, false),
-    (Level::Imports, false),
-    (Level::Everything, false),
-    (Level::Everything, true),
-];
+/// What is loaded, one step after the other.
+const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
 
 /// # Errors
 /// There is no answer at all.
@@ -358,16 +352,21 @@ impl<'q> Search<'q> {
             wanted = found.open;
             first = Level::Everything;
         }
-        for (level, with_packages) in STEPS {
+        for level in STEPS {
             if level < first || wanted.is_empty() {
                 continue;
             }
-            let projects = self.projects(around, level, with_packages, subject, &names, &wanted)?;
-            if with_packages && projects.iter().all(|project| project.packages.is_empty()) {
-                break;
+            let projects = self.projects(around, level, subject, &names, &wanted)?;
+            // One whole project after the other, because each can need nearly all the memory there is.
+            let at_once = match level {
+                Level::Everything => 1,
+                _ => projects.len(),
+            };
+            let mut found = Known::default();
+            for projects in projects.chunks(at_once) {
+                compiler.load(level, projects.to_vec())?;
+                found.join(judge(compiler, Some(around), subject, &names, &wanted)?);
             }
-            compiler.load(level, projects)?;
-            let found = judge(compiler, Some(around), subject, &names, &wanted)?;
             if level == Level::Files && !found.doubts.is_empty() {
                 // Then what the files import is needed, and all places are looked at again with it.
                 continue;
@@ -417,7 +416,6 @@ impl<'q> Search<'q> {
         &self,
         around: Around<'q>,
         level: Level,
-        with_packages: bool,
         subject: &Subject,
         names: &Names,
         wanted: &Places,
@@ -447,10 +445,8 @@ impl<'q> Search<'q> {
                     let ambient = graph.ambient().iter();
                     let ambient = ambient.filter(|file| configs.has(config.as_deref(), file));
                     others.extend(ambient.cloned());
-                    if with_packages {
-                        let config = config.as_deref();
-                        packages = packages::speaking(self.disk, configs, graph, config);
-                    }
+                    // Those that hold for everyone, although none of these files imports them.
+                    packages = packages::speaking(self.disk, configs, graph, config.as_deref());
                 }
             }
             projects.push(Project {
@@ -665,7 +661,10 @@ mod tests {
             assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
             let uses = found.uses.values().map(Vec::len).sum::<usize>();
             let is_read = known.configs.get().is_some();
-            (uses, is_read, compiler.programs()[0].level)
+            let level = compiler.programs()[0].level;
+            // A whole project can need nearly all the memory there is.
+            assert!(level < Level::Everything || compiler.programs().len() == 1);
+            (uses, is_read, level)
         };
         names.iter().map(follow).collect()
     }
@@ -781,6 +780,33 @@ mod tests {
             ];
             assert_eq!(follow(&files, &["total"]), [(1, true, wanted)], "{code}");
         }
+    }
+
+    /// The places can be in several projects. One after the other is loaded as a whole, with the packages that
+    /// hold for everyone in it.
+    #[test]
+    fn a_member_in_two_whole_projects() {
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let inner = "import type { Cart } from \"./cart\"; export interface Inner { cart: Cart }";
+        let uses = "import { get, type Shelf } from \"../shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+        let copy = "import { get, type Shelf } from \"../shelf\";
+            export const sum = (shelf: Shelf) => clone(get(shelf, \"box\")).cart.total;";
+        let kit = "export {}; declare global { function clone<T>(one: T): T }";
+        let files = [
+            ("cart.ts", "export interface Cart { total: number }"),
+            ("shelf.ts", shelf),
+            ("inner.ts", inner),
+            ("app/tsconfig.json", "{}"),
+            ("app/uses.ts", uses),
+            ("web/tsconfig.json", "{}"),
+            ("web/uses.ts", copy),
+            ("web/begin.ts", "import \"kit\";"),
+            ("node_modules/kit/index.d.ts", kit),
+        ];
+        let wanted = [(2, true, Level::Everything)];
+        assert_eq!(follow(&files, &["total"]), wanted);
     }
 
     /// For a name of another package of the repository the files with the name are enough, whether that is
