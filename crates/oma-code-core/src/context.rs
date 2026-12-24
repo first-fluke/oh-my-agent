@@ -2,8 +2,9 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::fs::File;
 use std::hash::Hash;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -441,13 +442,28 @@ fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
         }
         _ => Refusal::new(Reason::Unreadable, format!("cannot read {name}: {error}")),
     };
+    let mut file = File::open(file).map_err(failed)?;
     let size = file.metadata().map_err(failed)?.len();
     if size > LARGEST_FILE {
         let megabytes = size / 1024 / 1024;
         let message = format!("{name} has {megabytes} MB and is not read");
         return Err(Refusal::new(Reason::Unreadable, message));
     }
-    std::fs::read(file).map_err(failed)
+    read_all(&mut file, size).map_err(failed)
+}
+
+/// Reads to the end. The size is only what is expected, because somebody can write just now.
+fn read_all(file: &mut impl Read, size: u64) -> std::io::Result<Vec<u8>> {
+    let size = usize::try_from(size).unwrap_or_default();
+    // With room for one byte more the end shows at once, without another call of the system.
+    let mut bytes = vec![0; size + 1];
+    let length = file.read(&mut bytes);
+    bytes.truncate(*length.as_ref().unwrap_or(&0));
+    if !length.is_ok_and(|length| length == size) {
+        // An error that lasts comes again.
+        file.read_to_end(&mut bytes)?;
+    }
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -509,6 +525,18 @@ mod tests {
         assert!(told.try_recv().is_err());
         context.finish();
         assert_eq!(told.recv(), Ok(Ok(())));
+    }
+
+    #[test]
+    fn a_file_can_have_another_size_than_expected() {
+        let text = b"one two three".as_slice();
+        for expected in [0, 5, text.len(), 100] {
+            let expected = expected as u64;
+            assert_eq!(read_all(&mut { text }, expected).unwrap(), text);
+            let mut parts = text[..4].chain(&text[4..]);
+            assert_eq!(read_all(&mut parts, expected).unwrap(), text);
+        }
+        assert_eq!(read_all(&mut std::io::empty(), 0).unwrap(), b"");
     }
 
     #[test]
