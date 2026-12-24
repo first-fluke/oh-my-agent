@@ -23,9 +23,11 @@ Rules:
   key during the attempt (Amendment 15).
 - The runner stops when the runtime reports such a limit or a refused key, when a set-up fails, when the runtime is
   not the pinned one or carries a configuration of the machine, and after two harness failures in a row.
+- With `--stop-at-usd N` it also stops before an attempt that could bring the runtime's records above N USD at list
+  prices. It looks at tokens and at no result (Amendment 25).
 - Credentials are removed from every record, and a finished attempt leaves no raw output in the work directory.
 
-Exit status: 0 if nothing is missing in the chosen part, 1 after a problem, 3 after a limit or a refused key.
+Exit status: 0 if nothing is missing in the chosen part, 1 after a problem, 3 after a limit, a refused key or --stop-at-usd.
 """
 from __future__ import annotations
 
@@ -63,6 +65,9 @@ RAW_OUTPUT = ("agents", "snapshots", "cache-records.jsonl", "final.patch", "inst
 RAW_STATE = ("state-home", "project/.agents")
 # Copies of the project for the oracle, with the held-out tests in them, and for the baselines. A cut-off run leaves them.
 COPIES = ("oracle", "scratch")
+# USD per million new prompt tokens, cached ones and output tokens: OpenAI's list prices of 2026-12-24 for GPT-6 Luna. New
+# tokens have the price of a cache write, which is the highest, because OpenHands does not record these writes (Amendment 16).
+PRICES = {"R2": (0.125, 0.01, 0.50)}
 
 
 # -- records ----------------------------------------------------------------------------------
@@ -101,6 +106,15 @@ def open_repetitions(history: list[dict], repetitions=REPETITIONS) -> list[int]:
             found.append(repetition)
             left -= 1
     return found
+
+
+def cost(result: dict, prices: tuple[float, float, float]) -> float:
+    """USD at these prices for the model calls of one attempt, those of its subagents included."""
+    total = 0.0
+    for agent in result["agents"].values():
+        prompt, cached, output = (agent["metrics"].get(key) or 0 for key in ("prompt_tokens", "cache_read_tokens", "completion_tokens"))
+        total += (prompt - cached) * prices[0] + cached * prices[1] + output * prices[2]
+    return total / 1e6
 
 
 def raw_files(harness: Harness):
@@ -163,9 +177,10 @@ class Study:
     """What is missing under `evidence`, and how to run it. The self-test passes its own tasks and agents."""
 
     def __init__(self, evidence: Path, work: Path | None, *, load=load_by_id, heldout=seal.heldout_for, driver=load_driver,
-                 about: dict | None = None, log=print):
+                 about: dict | None = None, log=print, stop_at: float | None = None):
         self.evidence, self.work = Path(evidence).resolve(), Path(work).resolve() if work else None
         self.load, self.heldout, self.driver, self.about, self.log = load, heldout, driver, about or {}, log
+        self.stop_at = stop_at  # USD at list prices, for all records of a runtime
 
     def series(self, runtime: str, task: str) -> Path:
         return self.evidence / runtime / task
@@ -178,6 +193,21 @@ class Study:
         return [kind for kind in (resolution.kinds(attempt["result"]) if attempt["result"] else [])
                 if open_repetitions(attempts(attempt["directory"] / "resolution" / kind, resolution.Resolution.result_name),
                                     (attempt["repetition"],))]
+
+    def spent(self, runtime: str) -> list[float]:
+        """USD at list prices of each finished record of a runtime, also of those that do not count. An attempt that was cut
+        off has no tokens in its record."""
+        return [cost(read_json(file), PRICES[runtime]) for name in (Harness.result_name, resolution.Resolution.result_name)
+                for file in (self.evidence / runtime).rglob(name)]
+
+    def bill(self, runtime: str) -> str:
+        spent = self.spent(runtime)
+        return f"{sum(spent):.2f} USD at list prices so far, {max(spent, default=0):.2f} for the dearest attempt"
+
+    def too_dear(self, runtime: str) -> bool:
+        """Whether one more attempt could pass the chosen amount, if it costs as much as the dearest one so far."""
+        spent = self.spent(runtime)
+        return self.stop_at is not None and sum(spent) + max(spent, default=0) > self.stop_at
 
     # Each attempt works in a directory of its own, and OMA gets a session of its own (§5.4).
     def spec(self, runtime: str, task: str, number: int) -> dict:
@@ -280,12 +310,18 @@ class Study:
         self.tidy(runtime, tasks)  # no agent may find the work of an attempt that was cut off
         failures = 0
         while step := self.next(runtime, tasks, repetitions):
+            if runtime in PRICES and self.too_dear(runtime):
+                self.log(f"stopped, no attempt was started: {self.bill(runtime)}. One more like it could pass the {self.stop_at:.2f} USD of "
+                         "--stop-at-usd")
+                return LIMIT
             problem = self.driver(runtime).problem(self.work)
             if problem:
                 self.log(f"stopped, no attempt was started: {problem}")
                 return PROBLEM
             task, attempt = step
             result = attempt()
+            if runtime in PRICES:
+                self.log(f"{runtime}: {self.bill(runtime)}")
             self.tidy(runtime, [task])
             if result["limit"]:
                 self.log(f"stopped: the runtime reports a limit or a refused key: {result['limit']}. Start the same command again "
@@ -380,7 +416,8 @@ def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETI
                       f"({total['agent_runs'] - probes} on the 16 tasks, {probes} on the probes), {total['resolution_runs']} resolution runs "
                       f"with an agent, and {total['scripted']} scripted repairs without one. That is {runs} agent runs.",
                   f"On top: up to {REPLACEMENTS * total['agents']} agent runs for replacements (at most {REPLACEMENTS} per task), "
-                  "and every attempt that a limit or a refused key stops."]
+                  "and every attempt that a limit or a refused key stops.",
+                  *([f"Spent: {study.bill(runtime)}."] if runtime in PRICES else [])]
         if runs:
             lines += ["", f"Estimate for these {runs} agent runs, agent time only.", *estimate(runtime, runs)]
     return "\n".join(lines[1:])
@@ -440,9 +477,13 @@ def main() -> int:
     parser.add_argument("--task", nargs="+", choices=TASK_IDS, default=TASK_IDS)
     parser.add_argument("--repetition", nargs="+", type=int, choices=REPETITIONS, default=list(REPETITIONS))
     parser.add_argument("--work", type=Path, help="where the agents work: outside of any Git checkout, with a short path on Windows")
+    parser.add_argument("--stop-at-usd", type=float, metavar="N", help="R2 only: stop before an attempt that could bring its records "
+                                                                       "above N USD at list prices")
     args = parser.parse_args()
     runtimes = [r for r in RUNTIMES if r in args.runtime]
     tasks, repetitions = [t for t in TASK_IDS if t in args.task], sorted(set(args.repetition))
+    if args.stop_at_usd is not None and set(runtimes) - set(PRICES):
+        parser.error("--stop-at-usd knows the prices of R2 only, so it needs --runtime R2")
     if args.plan:
         print(plan(Study(EVIDENCE, args.work), runtimes, tasks, repetitions))
         return DONE
@@ -457,7 +498,7 @@ def main() -> int:
     try:
         with only_runner(EVIDENCE):
             for runtime in runtimes:
-                study = Study(EVIDENCE, args.work, about={**about, "pins": RUNTIMES[runtime]})
+                study = Study(EVIDENCE, args.work, about={**about, "pins": RUNTIMES[runtime]}, stop_at=args.stop_at_usd)
                 status = study.run(runtime, tasks, repetitions)
                 if status != DONE:
                     return status
