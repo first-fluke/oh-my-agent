@@ -54,7 +54,7 @@ outputs:
 Standalone runs write plan / before-after reports under `.agents/results/refactor/`; orchestrated runs (via the `refactor-engineer` agent) write the result report at the path defined by the agent result contract (`../_shared/runtime/result-contract.md`).
 
 ### Dependencies
-- `resources/definition.md` (invariant definition: 5 properties, boundaries, destination principle, naming roles, inline evidence)
+- `resources/definition.md` (what must stay the same, when not to refactor, subtraction, provenance, naming, execution contexts)
 - `resources/measurement.md` (4-layer measurement + git forensics commands)
 - Configured code-intelligence symbol/reference tools; existing project test runners for the target language
 - Git history for churn/ownership/hotspot analysis
@@ -124,7 +124,7 @@ Reads target source, tests, the coding guide, lint configs, and git history. Mut
 - Local code tools: `../_shared/core/code-intelligence.md` (code search/navigation)
 - Authorization and contract ambiguity: `../_shared/core/execution-policy.md` and `../_shared/core/clarification-protocol.md` (when clarification or authorization is needed)
 
-- Invariant definition (5 properties, boundaries, destination, naming roles, contexts, D&C, inline evidence): `resources/definition.md`
+- Rules in detail (what must stay the same, when not to refactor, subtraction, provenance, naming, execution contexts): `resources/definition.md`
 - Measurement: 4 layers + git forensics commands: `resources/measurement.md`
 - Context loading: `../_shared/core/context-loading.md`
 - Quality principles: `../_shared/core/quality-principles.md`
