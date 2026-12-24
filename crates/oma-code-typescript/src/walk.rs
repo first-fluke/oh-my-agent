@@ -54,6 +54,7 @@ use crate::ways::{Import, Ways};
 use behind::{Numbered, Sums};
 use branch::Branches;
 use compare::{Compared, Shape};
+use guards::By;
 
 /// So many steps are cheaper than a whole project.
 const MOST_STEPS: usize = 9000;
@@ -120,6 +121,9 @@ enum Step {
     Called(Handle),
     /// The variable in `{ total }`.
     Shorthand(Handle),
+    /// A value of which more matters than the member that is named behind it, like `carts[0]` in `load(carts[0])`:
+    /// what do tests say about it?
+    Whole(Handle),
     /// The path in `import("./cart")`.
     Module(Handle),
     Declared(Handle),
@@ -138,10 +142,8 @@ enum Step {
     Told(Handle),
     /// All names in an object that is given away: one of its keys can decide the type of another one.
     Inside(Handle),
-    /// `shape instanceof Derived`, `isText(node)`: a test that can say more about a value.
-    Test(Handle),
-    /// `node.isText()`: the same for what has the function. Somebody has to write `this is Text` for that.
-    Asked(Handle),
+    /// A test that can say more about a value.
+    Test(Handle, By),
     /// `cart` behind `cart.kind === "full"` or `cart = load()`: which part of a union is it there?
     Picked(Handle),
     /// What a type extends. Without that it lacks members.
@@ -168,6 +170,7 @@ impl Step {
             | Self::Name(at)
             | Self::Called(at)
             | Self::Shorthand(at)
+            | Self::Whole(at)
             | Self::Module(at)
             | Self::Declared(at)
             | Self::Parameters(at)
@@ -177,8 +180,7 @@ impl Step {
             | Self::Around(at)
             | Self::Told(at)
             | Self::Inside(at)
-            | Self::Test(at)
-            | Self::Asked(at)
+            | Self::Test(at, _)
             | Self::Picked(at)
             | Self::Based(at)
             | Self::Element(at)

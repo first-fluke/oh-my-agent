@@ -11,6 +11,7 @@ use std::ops::Range;
 
 use super::look::{FUNCTIONS, called, plain};
 use crate::pinned::{Kind, Part};
+use crate::role::Role;
 use crate::tree::{Node, Tree};
 
 #[derive(Debug, Default)]
@@ -44,14 +45,24 @@ enum Says {
     Whole,
 }
 
+/// How does a test say something about a value?
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum By {
+    /// The value stands in it: `shape instanceof Derived`, `isText(node)`.
+    Given,
+    /// It is a call of a function that the value has itself: `node.isText()`.
+    Itself,
+    /// `stop();` behind another test. That test holds when this call never comes back.
+    End,
+}
+
 #[derive(Debug, Clone)]
 pub struct Test {
     /// The way to what is tested.
     pub way: String,
     /// The number of the variable at its beginning. Another function can have one with the same name.
     pub root: u32,
-    /// Is it a call of a function that the value has itself, as in `node.isText()`?
-    pub is_own: bool,
+    pub by: By,
     /// The number of the node of the test, or of a call that depends on it. For `for (cart of carts)` it is that
     /// of the carts.
     pub node: u32,
@@ -66,6 +77,7 @@ pub struct Test {
 impl Test {
     /// `place`: what it says nothing about. There is no way to what a call returns.
     fn new(tested: Node, by: Node, place: Node) -> Option<Self> {
+        let tested = handed(tested);
         let (mut inside, mut around) = (0..u32::MAX, 0..0);
         for node in by.above() {
             let place = node.begin()..node.end();
@@ -80,12 +92,30 @@ impl Test {
         Some(Self {
             way: way(tested)?,
             root: root(tested).index(),
-            is_own: false,
+            by: By::Given,
             node: by.index(),
             place: place.begin()..place.end(),
             inside,
             around,
         })
+    }
+
+    /// What is left of the way to a value behind that which is tested. Nothing when this is about another value.
+    pub fn rest<'v>(&self, value: &'v str) -> Option<&'v str> {
+        let mut rest = Some(value);
+        for own in self.way.split('.') {
+            let (part, behind) = match rest?.split_once('.') {
+                Some((part, behind)) => (part, Some(behind)),
+                None => (rest?, None),
+            };
+            // Nobody knows which one `cart[KEY]` is.
+            let can_be = own.starts_with('[') != part.starts_with('[');
+            if own != part && !can_be {
+                return None;
+            }
+            rest = behind;
+        }
+        Some(rest.unwrap_or_default())
     }
 
     /// Can it say something about a value with a sign at this place?
@@ -122,6 +152,10 @@ impl Guards {
                     let sides = [Part::Left, Part::Right].map(|side| plain(node.child(side)));
                     match node.child(Part::OperatorToken).kind() {
                         Kind::INSTANCE_OF_KEYWORD => tests.push((sides[0], node, Says::Type)),
+                        // `#total in cart` says of which class it is.
+                        Kind::IN_KEYWORD if sides[0].kind() == Kind::PRIVATE_IDENTIFIER => {
+                            tests.push((sides[1], node, Says::Type));
+                        }
                         // `"price" in cart`
                         Kind::IN_KEYWORD => tests.push((sides[1], node, Says::Part)),
                         kind if ASSIGNING.contains(&kind) => {
@@ -222,25 +256,31 @@ impl Guards {
                 later.extend(inside.map(|(tested, _, says)| (*tested, call, *says)));
             }
         }
-        tests.extend(later);
-        for (tested, test, says) in tests {
+        let tests = tests.into_iter().map(|test| (test, false));
+        let later = later.into_iter().map(|test| (test, true));
+        for ((tested, test, says), is_end) in tests.chain(later) {
             // `const is = isText(node)`: it says something where `is` is a condition.
             let holder = holder(test);
             if !holder.is_missing() && !conditions.contains(&holder.child(Part::Name).text()) {
                 continue;
             }
             let whole = tested.child(Part::Expression);
+            let by = match says {
+                _ if is_end => By::End,
+                Says::Own => By::Itself,
+                _ => By::Given,
+            };
+            let new = |tested| {
+                Some(Test {
+                    by,
+                    ..Test::new(tested, test, test)?
+                })
+            };
             match says {
-                Says::Type | Says::Own => {
-                    let is_own = matches!(says, Says::Own);
-                    let test = Test::new(tested, test, test);
-                    out.tests.extend(test.map(|test| Test { is_own, ..test }));
-                }
-                Says::Part => keep(&mut out.picking, Test::new(tested, test, test)),
-                Says::Whole if tested.is_word() => {
-                    keep(&mut out.members, Test::new(tested, test, test));
-                }
-                Says::Whole => keep(&mut out.picking, Test::new(whole, test, test)),
+                Says::Type | Says::Own => out.tests.extend(new(tested)),
+                Says::Part => keep(&mut out.picking, new(tested)),
+                Says::Whole if tested.is_word() => keep(&mut out.members, new(tested)),
+                Says::Whole => keep(&mut out.picking, new(whole)),
             }
         }
         // `cart = next(cart)` in a loop also says something about the second cart.
@@ -287,13 +327,9 @@ impl Guards {
 
     /// The tests that can say something about a value with a sign at this place.
     pub fn about(&self, value: &str, at: u32) -> impl Iterator<Item = &Test> {
-        self.tests.iter().filter(move |test| {
-            // Files can have thousands of tests, and only a few are about this place.
-            test.holds_at(at) && {
-                let rest = value.strip_prefix(&test.way);
-                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-            }
-        })
+        // Files can have thousands of tests, and only a few are about this place.
+        let tests = self.tests.iter().filter(move |test| test.holds_at(at));
+        tests.filter(move |test| test.rest(value).is_some())
     }
 
     /// Those that only say which part of a union it is, and what is assigned to it. None is about a part of it.
@@ -329,8 +365,19 @@ fn keep(tests: &mut HashMap<String, Vec<Test>>, test: Option<Test>) {
     }
 }
 
+/// What gets or hands on a value: `cart` for `(cart = load())`.
+fn handed(value: Node) -> Node {
+    let value = plain(value);
+    match value.child(Part::OperatorToken).kind() {
+        Kind::COMMA_TOKEN => handed(value.child(Part::Right)),
+        operator if ASSIGNING.contains(&operator) => handed(value.child(Part::Left)),
+        _ => value,
+    }
+}
+
 /// What a comparison is about: `cart.kind` in `typeof cart.kind === "string"`.
 fn compared(side: Node) -> Node {
+    let side = handed(side);
     let is_value = side.is_word() || last(side).is_some();
     let inner = plain(side.child(Part::Expression));
     if is_value || inner.is_missing() {
@@ -390,10 +437,12 @@ const COMING_BACK: [Kind; 6] = [
 ];
 
 /// What hands on the meaning of a condition.
-pub const WHOLE: [Kind; 3] = [
+pub const WHOLE: [Kind; 5] = [
     Kind::BINARY_EXPRESSION,
+    Kind::NON_NULL_EXPRESSION,
     Kind::PARENTHESIZED_EXPRESSION,
     Kind::PREFIX_UNARY_EXPRESSION,
+    Kind::SATISFIES_EXPRESSION,
 ];
 
 /// `shape.constructor`
@@ -492,8 +541,8 @@ pub fn asserting(test: Node) -> Option<Node> {
     (outer.kind() == Kind::CALL_EXPRESSION && is_statement(outer)).then_some(outer)
 }
 
-/// How a value is reached from a variable: `cart.items.0` for `cart!.items[0]`. Nothing for what a call
-/// returns.
+/// How a value is reached from a variable: `cart.items.0` for `cart!.items[0]`, `carts.[Kind:Full]` for
+/// `carts[Kind.Full]`. Nothing for what a call returns.
 pub fn way(value: Node) -> Option<String> {
     let value = plain(value);
     match value.kind() {
@@ -501,7 +550,7 @@ pub fn way(value: Node) -> Option<String> {
         Kind::THIS_KEYWORD => Some("this".to_owned()),
         _ => {
             let last = last(value)?;
-            Some(format!("{}.{last}", way(value.child(Part::Expression))?))
+            Some(format!("{}.{last}", way(owner(value))?))
         }
     }
 }
@@ -509,20 +558,39 @@ pub fn way(value: Node) -> Option<String> {
 /// The variable at the beginning of a way.
 pub fn root(value: Node) -> Node {
     let mut root = plain(value);
-    while !root.child(Part::Expression).is_missing() {
-        root = plain(root.child(Part::Expression));
+    while !owner(root).is_missing() {
+        root = plain(owner(root));
     }
     root
 }
 
-/// `total` for `cart.total` and `cart["total"]`.
+/// `cart` for `cart.total`, also for that in `typeof cart.total`.
+pub fn owner(value: Node) -> Node {
+    value.child(match value.kind() {
+        Kind::QUALIFIED_NAME => Part::Left,
+        _ => Part::Expression,
+    })
+}
+
+/// `total` for `cart.total` and `cart["total"]`, and `[KEY]` for `cart[KEY]`.
 fn last(value: Node) -> Option<String> {
-    let name = match value.kind() {
+    let name = member(value);
+    match Role::of(name) {
+        _ if name.is_missing() => None,
+        Role::Property(_) => Some(name.text().into_owned()),
+        _ => Some(format!("[{}]", way(name)?.replace('.', ":"))),
+    }
+}
+
+/// What stands behind the point or in the brackets of `cart.total` and `cart["total"]`.
+pub fn member(value: Node) -> Node {
+    match value.kind() {
         Kind::PROPERTY_ACCESS_EXPRESSION => value.child(Part::Name),
         Kind::ELEMENT_ACCESS_EXPRESSION => value.child(Part::ArgumentExpression),
-        _ => return None,
-    };
-    (name.is_word() || name.is_quoted()).then(|| name.text().into_owned())
+        // `typeof cart.total`
+        Kind::QUALIFIED_NAME => value.child(Part::Right),
+        _ => value.missing(),
+    }
 }
 
 /// The longest such way that begins with this variable.
@@ -531,7 +599,7 @@ pub fn reference(variable: Node) -> String {
     let mut inner = variable;
     loop {
         let outer = inner.parent();
-        if outer.child(Part::Expression) != inner {
+        if owner(outer) != inner {
             return whole;
         }
         match (outer.kind(), last(outer)) {
@@ -587,10 +655,23 @@ mod tests {
             ),
             ("if (B == a.constructor) a|.total;", &["B == a.constructor"]),
             ("if (isB(a)) a|.total;", &["isB(a)"]),
+            ("if ((isB(a) satisfies C)!) a|.total;", &["isB(a)"]),
+            ("if (#b in a) a|.total;", &["#b in a"]),
+            ("if (\"b\" in a) a|.total;", &[]),
+            ("if (isB(a[B.c])) a|[B.c].total;", &["isB(a[B.c])"]),
+            ("if (isB(a[B.c])) a|[B.d].total;", &[]),
+            ("if (isB(a[B.c])) a|.d.total;", &["isB(a[B.c])"]),
+            ("if (isB(a[b].c)) a|.d.total;", &[]),
+            ("if (isB(a.b)) a|[c].total;", &["isB(a.b)"]),
+            ("if (isB(a[b()])) a|[b()].total;", &[]),
+            ("if (isB(a.b)) { let c: typeof a|.b; }", &["isB(a.b)"]),
             ("if (c && !is.b(1, a)) a|.total;", &["is.b(1, a)"]),
             ("if (a.isB()) a|.total;", &["a.isB()"]),
             ("while (isB(a)) a|.total;", &["isB(a)"]),
             ("isB(a) ? a|.total : 0;", &["isB(a)"]),
+            ("while (isB(a = b)) a|.total;", &["isB(a = b)"]),
+            ("while (isB(a = b)) b|.total;", &[]),
+            ("(c, a = b).isB() && a|.total;", &["(c, a = b).isB()"]),
             ("isB(a) && a|.total;", &["isB(a)"]),
             ("switch (true) { case isB(a): a|.total }", &["isB(a)"]),
             ("const is = isB(a); if (is) a|.total;", &["isB(a)"]),
@@ -648,6 +729,8 @@ mod tests {
             ("if (\"b\" !== a.kind) a|.total;", "\"b\" !== a.kind"),
             ("if (typeof a.b == \"c\") a|.total;", "typeof a.b == \"c\""),
             ("if (a === b) a|.total;", "a === b"),
+            ("if ((a = b) === c) a|.total;", "(a = b) === c"),
+            ("if ((a = b).c === 1) a|.total;", "(a = b).c === 1"),
             ("if (\"b\" in a) a|.total;", "\"b\" in a"),
             ("if (a.b) a|.total;", "a.b"),
             ("a.b && a|.total;", "a.b"),

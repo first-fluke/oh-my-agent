@@ -26,6 +26,13 @@ pub enum Proposed {
 impl Checker<'_> {
     /// The properties with this name in a type or in the parts of a union, as far as anything declares them.
     pub fn declared_in(&self, of: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
+        let mut found = self.named_in(of, name)?;
+        found.retain(|property| !property.declarations.is_empty());
+        Ok(found)
+    }
+
+    /// The same with those that nobody declares, like `first` in `Record<"first", Cart>`.
+    pub fn named_in(&self, of: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
         let Some(of) = of else {
             return Ok(Vec::new());
         };
@@ -34,9 +41,7 @@ impl Checker<'_> {
             true => Ok(None),
             false => self.property(part, name),
         };
-        let mut found = self.each(&of, property)?;
-        found.retain(|property| !property.declarations.is_empty());
-        Ok(found)
+        self.each(&of, property)
     }
 
     /// Has a type this name, although nobody declares it? A mapped type makes some, like `Record<Kind, Cart>`.

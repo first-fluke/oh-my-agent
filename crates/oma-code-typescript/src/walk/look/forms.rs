@@ -6,10 +6,11 @@ use std::rc::Rc;
 use super::{FUNCTIONS, plain};
 use crate::class::is_class;
 use crate::pinned::{Kind, Part};
-use crate::program::{File, Handle};
+use crate::program::{Checker, File, Handle, Reply};
 use crate::tree::Node;
 use crate::walk::Choice;
-use crate::walk::guards::{WHOLE, is_constructor};
+use crate::walk::compare::is_known;
+use crate::walk::guards::{By, WHOLE, is_constructor};
 
 /// A function, or a class: `new Cart(…)` is a cart, whichever constructor makes it.
 pub struct Form {
@@ -125,14 +126,16 @@ impl Form {
         is_clear && self.file.key == other.file.key && says_same(type_, there)
     }
 
-    /// It can say something about what it is given, like `node is Text`, or with `is_own` about what has it, like
-    /// `this is Text`. When nobody has written that, the compiler finds out only the first.
-    fn can_test(&self, is_own: bool) -> bool {
+    /// It can say something about what it is given, like `node is Text`, or about what has it, like `this is Text`.
+    /// When nobody has written that, the compiler finds out only the first.
+    fn can_test(&self, by: By) -> bool {
         let result = self.result();
         let is_about_itself = result.child(Part::ParameterName).kind() == Kind::THIS_TYPE;
-        match result.is_missing() {
-            true => !is_own && !findings(self.node()).is_empty(),
-            false => result.kind() == Kind::TYPE_PREDICATE && is_about_itself == is_own,
+        match by {
+            By::Given if result.is_missing() => !findings(self.node()).is_empty(),
+            By::Given => result.kind() == Kind::TYPE_PREDICATE && !is_about_itself,
+            By::Itself => is_about_itself,
+            By::End => false,
         }
     }
 }
@@ -195,8 +198,19 @@ impl Forms {
         depths.max().unwrap_or(0)
     }
 
-    pub fn can_test(&self, is_own: bool) -> bool {
-        self.has_more || self.all.iter().any(|form| form.can_test(is_own))
+    pub fn can_test(&self, by: By) -> bool {
+        self.has_more || self.all.iter().any(|form| form.can_test(by))
+    }
+
+    /// `halt(): Ends`: as long as nobody knows this type, it can be another name for `never`.
+    pub fn can_end(&self, checker: Checker) -> Reply<bool> {
+        let named = self.all.iter();
+        let named = named.filter(|form| form.result().kind() == Kind::TYPE_REFERENCE);
+        // All of them are asked at once.
+        let types = named.map(|form| checker.type_at(&form.file, form.result()));
+        let types: Vec<_> = types.collect();
+        let types: Reply<Vec<_>> = types.into_iter().collect();
+        Ok(self.has_more || types?.iter().any(|type_| !is_known(type_.as_ref())))
     }
 
     /// Does the same come back from all of them, whatever they are given?

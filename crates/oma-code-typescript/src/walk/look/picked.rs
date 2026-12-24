@@ -9,7 +9,7 @@ use crate::pinned::{Kind, Part};
 use crate::program::{Reply, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{ASSIGNING, asserting, root, way};
+use crate::walk::guards::{ASSIGNING, By, Test, asserting, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 impl<'l> Look<'l, '_> {
@@ -34,25 +34,25 @@ impl<'l> Look<'l, '_> {
             None => self.checker.type_at(self.file, value)?,
         };
         let parts = self.checker.with_members(whole.as_slice())?;
-        let (Some(whole), 2..) = (whole, parts.len()) else {
+        let Some(whole) = whole.filter(|_| parts.len() > 1) else {
             return Ok(());
         };
         let tests = self.file.guards().picking(&way, value.end() - 1);
         let tests: Vec<_> = tests.collect();
         let tests = self.same(tests.iter().collect(), self.variable(root(value))?.as_ref())?;
-        let union = Union { way, whole, parts };
+        let union = Union { way, whole };
         // All of them are asked at once.
-        let tests = tests.into_iter().map(|test| self.file.tree.node(test.node));
-        let looks = tests.map(|by| self.picked_by(by, &union));
+        let looks = tests.into_iter().map(|test| self.picked_by(test, &union));
         let looks: Vec<_> = looks.collect();
         looks.into_iter().collect()
     }
 
     /// Goes on at what decides which parts go with a test, or with what is assigned.
-    fn picked_by(&mut self, by: Node<'l>, union: &Union) -> Reply<()> {
+    fn picked_by(&mut self, test: &Test, union: &Union) -> Reply<()> {
+        let by = self.file.tree.node(test.node);
         if let Some(call) = asserting(by) {
             // `ok(cart.kind === FULL);`
-            self.go(Step::Test, call);
+            self.by(call, By::Given);
         }
         let (outer, left) = (by.parent(), by.child(Part::Left));
         let is_whole = |side: Node| way(side).as_ref() == Some(&union.way);
@@ -71,9 +71,9 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::Unknown);
                 return Ok(());
             }
-            // `if (cart.kind !== FULL) { fail(); }`: does it come back?
+            // `check(cart.kind);`, or `if (cart.kind !== FULL) { fail(); }`: does it come back?
             Kind::CALL_EXPRESSION => {
-                self.go(Step::Test, by);
+                self.by(by, test.by);
                 return Ok(());
             }
             Kind::VARIABLE_DECLARATION => vec![by.child(Part::Initializer), by.child(Part::Name)],
@@ -91,7 +91,7 @@ impl<'l> Look<'l, '_> {
             // `cart.id === other.id` says nothing about the cart when both parts have the same.
             let name = member.child(Part::Name).text();
             let found = self.checker.declared_in(Some(union.whole.clone()), &name)?;
-            if is_single(&found) && !self.is_filled(&union.parts)? {
+            if is_single(&found) && self.is_shared_in(&union.whole, &name)? {
                 return Ok(());
             }
         }
@@ -120,18 +120,6 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    /// Is something put into one of these types, as into `Box<Cart>`? Then two of them can be the same one.
-    fn is_filled(&self, all: &[Type]) -> Reply<bool> {
-        // All of them are asked at once.
-        let inner: Vec<_> = all.iter().map(|one| self.checker.arguments(one)).collect();
-        for inner in inner {
-            if !inner?.is_empty() {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
     /// Goes on at what these types extend.
     fn based(&mut self, all: &[Type]) -> Reply<()> {
         let all = self.checker.with_members(all)?;
@@ -157,5 +145,4 @@ impl<'l> Look<'l, '_> {
 struct Union {
     way: String,
     whole: Type,
-    parts: Vec<Type>,
 }
