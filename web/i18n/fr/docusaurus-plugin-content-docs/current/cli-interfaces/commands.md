@@ -557,7 +557,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Relie une nouvelle tentative à l’ID de l’exécution précédente. |
 | `--task-id <id>` | ID de tâche issu du plan de session. Par défaut, l’ID de l’agent. |
 | `--isolation <mode>` | Mode d’isolation par lancement. Prend actuellement en charge `worktree` : crée un worktree git à `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` sur la branche `oma/{sessionId}/{agentId}` et y exécute l’agent. Le worktree est conservé après la fin, avec les changements non commités de l’agent ; les commandes pour les relire, les commiter, les fusionner ou les supprimer sont affichées (aucune fusion automatique). |
-| `--read-only` | Limite l’agent lancé aux outils non destructifs et supprime les options d’auto-approbation. Utilisé en interne par `oma skill eval --live` pour les deux bras d’évaluation. |
+| `--read-only` | Limite l’agent lancé aux outils non destructifs et supprime les options d’auto-approbation. Utilisé en interne par `oma skill eval --live`. |
 | `--fallback-vendors <vendors>` | Active une chaîne ordonnée, séparée par des virgules, d’au plus trois fournisseurs CLI configurés. La continuation exige un échec reconnu lié au quota, à la limitation de débit ou à une panne transitoire, ainsi qu’un nouveau point de contrôle de transmission sûre. |
 
 **Ordre de résolution du fournisseur :** option `--vendor` > surcharge `agents:` dans `oma-config.yaml` > valeurs par défaut des agents du `model_preset` actif.
@@ -1885,6 +1885,7 @@ Mesure l’utilité d’une compétence : son chargement améliore-t-il réellem
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1897,6 +1898,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | Identifiant de compétence à évaluer (nom simple, sans séparateurs de chemin). Par défaut : `_all`. |
 | `--mock` | Rejoue les exécutions enregistrées depuis `_rollouts/` (par défaut ; déterministe, sans délégation LLM). Sûr pour la CI. |
 | `--live` | Délégation d’agent en direct — lance deux bras (référence et traitement) par tâche via la délégation interne. Affiche un aperçu du coût et demande confirmation sans `--yes`. |
+| `--against <path>` | Exécute aussi un autre `SKILL.md`, ou un dossier qui en contient un, et compare les textes. Exige `--live` et `--skill`. |
 | `--record` | Écrit les exécutions directes capturées (y compris les verdicts du juge) dans `_rollouts/` pour un futur rejeu `--mock`. Pertinent uniquement avec `--live`. |
 | `--yes` | Ignore la confirmation de l’aperçu du coût. Pertinent uniquement avec `--live`. |
 | `--task-dir <path>` | Remplace le répertoire des fixtures de tâches (il doit se trouver dans la racine du workspace). Par défaut : `.agents/eval/<skill>/`. |
@@ -1912,8 +1914,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 Pour chaque fixture de tâche dans `.agents/eval/<skill>/` :
 1. **Bras de référence** — le prompt de tâche est délégué sans charger la compétence.
-2. **Bras de traitement** — `SKILL.md` est ajouté au début du prompt, puis celui-ci est délégué.
-3. Chaque bras est noté par son vérificateur (juge par défaut ; assert ou regex pour les activations déterministes).
+2. **Bras de traitement** — `SKILL.md` est ajouté au début du prompt, puis celui-ci est délégué. Les fichiers de la compétence se trouvent dans un dossier que l’invite nomme.
+3. Chaque bras est noté par son vérificateur (juge par défaut ; assert ou regex pour les activations déterministes ; command pour les tâches qui modifient un projet).
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`.
 
 **Décisions :**
@@ -1947,6 +1949,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

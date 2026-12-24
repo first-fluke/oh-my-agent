@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { isRecord } from "../../../utils/type-guards.js";
+import { PROJECT_REPO } from "./project.js";
 import {
   type LoadTaskFixturesResult,
   type RolloutEntry,
@@ -84,10 +85,26 @@ export function assessRolloutStaleness(
   return null;
 }
 
+/** The folder of a task's project; it has to lie beside the task files. */
+function resolveProject(project: string, taskDir: string): string {
+  const root = resolve(taskDir);
+  const folder = resolve(root, project);
+  if (
+    !folder.startsWith(root + sep) ||
+    !existsSync(join(folder, PROJECT_REPO))
+  ) {
+    throw new Error(
+      `project ${project} needs a folder ${PROJECT_REPO}/ beside the task`,
+    );
+  }
+  return folder;
+}
+
 const STALE_REASON_TEXT: Record<RolloutStaleReason, string> = {
   "missing-provenance":
     "recorded before provenance tracking, so it cannot be verified",
-  "skill-body-changed": "recorded against a different SKILL.md body",
+  "skill-body-changed":
+    "recorded against a different SKILL.md or other files beside it",
   "prompt-changed": "recorded against a different fixture prompt",
   "task-changed":
     "recorded against a different task/checker contract or evaluator protocol",
@@ -118,15 +135,15 @@ export function loadTaskFixtures(taskDir: string): LoadTaskFixturesResult {
     try {
       const raw = readFileSync(filePath, "utf-8");
       const parsed = applyCheckerDefaults(parseYaml(raw));
-      if (taskFixtureSchema.safeParse(parsed).success) {
-        // The file's own object: its hash depends on the order of its keys.
-        fixtures.push(parsed as TaskFixture);
-      } else {
-        console.warn(
-          `[oma skill eval] skipped ${entry}: does not match TaskFixture schema`,
+      const { error } = taskFixtureSchema.safeParse(parsed);
+      if (error)
+        throw new Error(
+          `does not match TaskFixture schema (${error.issues[0]?.message})`,
         );
-        skippedFiles.push(entry);
-      }
+      // The file's own object: its hash depends on the order of its keys.
+      const task = parsed as TaskFixture;
+      if (task.project) task.project = resolveProject(task.project, taskDir);
+      fixtures.push(task);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.warn(`[oma skill eval] skipped ${entry}: ${reason}`);

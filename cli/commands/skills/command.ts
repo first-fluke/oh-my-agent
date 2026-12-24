@@ -58,7 +58,11 @@ export function registerSkillsCommand(program: Command): void {
       .option("--mock", "Replay recorded rollouts (default; deterministic)")
       .option(
         "--live",
-        "Live agent dispatch — runs two arms per task via internal dispatch",
+        "Live agent dispatch — runs every task with and without the skill",
+      )
+      .option(
+        "--against <path>",
+        "Also run another SKILL.md, or a folder with one, and compare the texts (only with --live)",
       )
       .option(
         "--record",

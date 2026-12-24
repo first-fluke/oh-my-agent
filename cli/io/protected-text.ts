@@ -18,6 +18,45 @@ export function getProtectedTextCapability(
   };
 }
 
+/** Change files and run commands in `dir`. */
+export interface WorkAccess {
+  dir: string;
+  /** Folders that the commands must not read; `dir` may lie in one of them. */
+  closed: string[];
+}
+
+/**
+ * What a protected process may do besides answering: nothing, open the files of
+ * its working directory, or work there. Its file tools reach nothing outside.
+ */
+export type ProtectedAccess = "none" | "read" | WorkAccess;
+
+function claudeToolArgs(access: ProtectedAccess): string[] {
+  if (access === "none") return ["--tools", ""];
+  if (access === "read") return ["--tools", "Read,Grep,Glob"];
+  const settings = {
+    // Nobody can answer a prompt, and the sandbox holds every command.
+    permissions: { allow: ["Bash"] },
+    sandbox: {
+      enabled: true,
+      failIfUnavailable: true,
+      allowUnsandboxedCommands: false,
+      filesystem: { denyRead: access.closed, allowRead: [access.dir] },
+      network: { allowLocalBinding: true },
+    },
+  };
+  return [
+    "--tools",
+    "Read,Grep,Glob,Edit,Write,Bash",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--settings",
+    JSON.stringify(settings),
+  ];
+}
+
 export interface ProtectedTextInvocation extends Invocation {
   input: string;
   outputKind: "vendor-envelope";
@@ -40,6 +79,7 @@ export function protectTextInvocation(
   invocation: Invocation,
   vendor: string,
   prompt: string,
+  access: ProtectedAccess = "none",
 ): ProtectedTextInvocation {
   const capability = getProtectedTextCapability(vendor);
   if (!capability.supported || !capability.profile)
@@ -59,8 +99,7 @@ export function protectTextInvocation(
       "--mcp-config",
       '{"mcpServers":{}}',
       "--disable-slash-commands",
-      "--tools",
-      "",
+      ...claudeToolArgs(access),
       "--no-session-persistence",
       "--output-format",
       "json",

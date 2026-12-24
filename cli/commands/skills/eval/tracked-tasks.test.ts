@@ -2,8 +2,10 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadTaskFixtures } from "./fixtures.js";
+import { loadSkill, skillMentions } from "./skill-version.js";
 
-const evalRoot = join(import.meta.dirname, "../../../../.agents/eval");
+const root = join(import.meta.dirname, "../../../..");
+const evalRoot = join(root, ".agents/eval");
 const skills = readdirSync(evalRoot, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
@@ -45,5 +47,17 @@ describe.each(skills)("evaluation tasks of %s", (skill) => {
         !REPEATS_THE_PROMPT.includes(id),
     );
     expect(givenAway.map((task) => task.id)).toEqual([]);
+  });
+
+  it("replace words that the skill says, and ask for the made-up ones", () => {
+    const installed = loadSkill(skill, root);
+    const pointless = fixtures.filter(({ replace_in_skill = {}, checker }) =>
+      Object.entries(replace_in_skill).some(
+        ([word, name]) =>
+          !skillMentions(installed, word) ||
+          !JSON.stringify(checker).includes(name),
+      ),
+    );
+    expect(pointless.map((task) => task.id)).toEqual([]);
   });
 });

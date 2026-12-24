@@ -17,7 +17,9 @@ El diseño sigue un hallazgo de SkillLens (arXiv:2605.23899): la utilidad de una
 Para cada fixture de tarea, el comando ejecuta dos brazos:
 
 1. **Brazo base**: envía el prompt de la tarea a un agente sin la habilidad.
-2. **Brazo de tratamiento**: antepone `SKILL.md` al prompt y envía la misma tarea.
+2. **Brazo de tratamiento**: antepone `SKILL.md` al prompt y envía la misma tarea. Los archivos de la habilidad están en una carpeta que el prompt nombra.
+
+Ambos brazos pueden abrir los archivos de su propia carpeta. [`--against`](#compare-two-texts) añade un tercer brazo con otro texto de la habilidad.
 
 Cada brazo recibe una puntuación (0 = falla, 1 = pasa) mediante el comprobador de la tarea. La métrica principal es:
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | Sí | Habilidad evaluada (coincide con el nombre del directorio padre) |
 | `domain` | Sí | Etiqueta de dominio que se usa para agrupar y para seleccionar las tareas vecinas de transferencia negativa |
 | `prompt` | Sí | Prompt de tarea que se envía a ambos brazos |
+| `project` | No | Carpeta con un proyecto pequeño que ambos brazos modifican (consulta [command](#command)) |
+| `replace_in_skill` | No | Palabras de la habilidad, cada una con otra inventada que la sustituye durante la ejecución. Para nombres que los modelos saben de memoria por un repositorio público: solo un agente que ha leído la habilidad puede dar el nombre inventado. |
 | `checker` | No | Cómo puntuar la salida del brazo. Si se omite, el valor predeterminado es `{ type: judge }`. |
 | `weight` | Sí | Peso relativo para la media ponderada (usa `1` salvo que las tareas tengan distinta importancia) |
 
@@ -212,6 +216,34 @@ checker:
 
 Los patrones de más de 200 caracteres reciben una puntuación 0 (protección contra ReDoS). La salida se trunca a 10.000 caracteres antes de hacer la coincidencia.
 
+#### command (tareas con un proyecto) {#command}
+
+Puntúa trabajo en lugar de una respuesta. El agente modifica una copia de un proyecto pequeño y después un comando comprueba el resultado. El código de salida 0 aprueba.
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+El agente puede editar archivos y ejecutar comandos en su copia. Claude ejecuta los comandos en su [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux y WSL2) y Codex en `workspace-write`. Las demás CLI no pueden ejecutar estas tareas. La comprobación se ejecuta después en tu equipo sin sandbox, así que ejecuta código que ha escrito el agente.
+
+Un comprobador `judge` también funciona con un proyecto. En ese caso, el juez ve además los cambios.
+
 ---
 
 ## Modos de ejecución {#execution-modes}
@@ -225,7 +257,7 @@ Reproduce los rollouts registrados desde `_rollouts/`. Es completamente determin
 
 Si una tarea con juez no tiene una puntuación registrada en `_rollouts/`, se excluye del informe (con una advertencia en consola). Así el modo mock permanece estrictamente sin conexión.
 
-Las grabaciones también se comprueban para detectar obsolescencia antes de usarlas. Los cambios en el cuerpo de la habilidad, los prompts, los contratos de tarea y de comprobador, las rúbricas efectivas del juez y las revisiones del protocolo del evaluador invalidan las entradas afectadas. También se descartan, con una advertencia que nombra el archivo y el recuento, las entradas sin procedencia. Si quedan menos de `MIN_TASKS` tareas puntuables, la ejecución informa `coverage: "insufficient"` en lugar de un veredicto.
+Las grabaciones también se comprueban para detectar obsolescencia antes de usarlas. Los cambios en los archivos de la habilidad, los prompts, los contratos de tarea y de comprobador, las rúbricas efectivas del juez y las revisiones del protocolo del evaluador invalidan las entradas afectadas. También se descartan, con una advertencia que nombra el archivo y el recuento, las entradas sin procedencia. Si quedan menos de `MIN_TASKS` tareas puntuables, la ejecución informa `coverage: "insufficient"` en lugar de un veredicto.
 
 Seguro para CI.
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### --live {#--live}
 
-Despacha cada brazo en modo de solo lectura a la CLI del rol de agente `eval` (consulta [Elegir el modelo de evaluación](#choose-the-evaluation-model)). Cada brazo de tarea se ejecuta en su propio workspace temporal, de modo que los archivos producidos por un brazo no afectan a otro. Los fallos de proceso, los envoltorios de error de la API y los fallos del juez excluyen toda la comparación emparejada de la puntuación y del registro; la salida parcial es un dato de diagnóstico.
+Despacha cada brazo en modo de solo lectura a la CLI del rol de agente `eval` (consulta [Elegir el modelo de evaluación](#choose-the-evaluation-model)). En un [proyecto](#command), un brazo también puede modificar archivos. Cada brazo de tarea se ejecuta en su propio workspace temporal, de modo que los archivos producidos por un brazo no afectan a otro. Los fallos de proceso, los envoltorios de error de la API y los fallos del juez excluyen ese ensayo de la tarea de la puntuación y del registro, para todos los brazos; la salida parcial es un dato de diagnóstico.
 
 Antes del despacho, el comando muestra una vista previa del costo con el número de tareas, despachos de brazos, despachos del juez, además del proveedor y el modelo resueltos. Confirma con `y` o salta la confirmación con `--yes`.
 
@@ -243,6 +275,7 @@ Los otros controles son útiles en CI y al investigar la cobertura:
 
 | Opción | Efecto |
 | --- | --- |
+| `--against <path>` | Ejecuta además otro texto de la habilidad y lo compara con el instalado (consulta [Comparar dos textos](#compare-two-texts)). |
 | `--task-dir <path>` | Evalúa fixtures desde un directorio distinto de `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Limita el número de fixtures para una ejecución live acotada. |
 | `--trials <n>` | Repite cada brazo `n` veces (1-10). El brazo que se inicia primero alterna entre ensayos, las puntuaciones por tarea se promedian y el informe incorpora la varianza dentro de cada tarea. Las tareas vecinas de `--neg-transfer` se ejecutan una vez. Un `pass` necesita al menos 2. |
@@ -270,9 +303,23 @@ agents:
 
 Sin `agents.eval`, el rol `eval` sigue el `model_preset` activo, o `agents.default.cli` con `model_preset: auto`. Solo el perfil protegido de Claude proporciona `isolation: enforced` (consulta [Aislamiento de la habilidad](#skill-isolation-keeping-the-baseline-honest)).
 
+#### Comparar dos textos {#compare-two-texts}
+
+`--against <path>` ejecuta cada tarea una tercera vez con otro texto de la habilidad: un archivo en lugar de `SKILL.md`, o una carpeta con su propio `SKILL.md` y sus archivos. Necesita `--live` y `--skill`. El informe muestra entonces lo que ha logrado y lo que ha costado cada texto:
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+Las tareas de varios dominios tienen una columna por dominio. El informe no elige ningún texto: un intervalo que contiene el cero significa que estas tareas no muestran diferencia. `No room left` significa que todas las tareas se aprueban con la habilidad. Un texto mejor no puede notarse ahí, así que añade tareas más difíciles.
+
 #### Medición de la transferencia negativa {#negative-transfer-measurement}
 
-Con `--neg-transfer`, cada tarea vecina seleccionada se ejecuta dos veces: primero una base nueva, sin el candidato, y después un tratamiento con el cuerpo exacto del candidato inyectado. Los vecinos son las tareas de otras habilidades del mismo `domain`. Cuando ninguna otra habilidad comparte el dominio, se usa en su lugar una muestra acotada entre dominios (hasta seis tareas, repartidas entre las demás habilidades) y `negativeTransferCoverage.scope` informa `cross-domain`; la interferencia de un cuerpo inyectado no se limita a su propio dominio, y un dominio único no debe imposibilitar la comprobación. Ambos brazos usan el mismo evaluador y workspaces vacíos separados. El delta es la puntuación de tratamiento menos la puntuación base; un valor negativo significa que el candidato perjudicó esa tarea vecina. La vista previa live incluye estos despachos adicionales de brazos y del juez. `--max-tasks` también limita la muestra de vecinos, con una advertencia cuando se omiten tareas.
+Con `--neg-transfer`, cada tarea vecina seleccionada se ejecuta dos veces: primero una base nueva, sin el candidato, y después un tratamiento con el cuerpo exacto del candidato inyectado. Los vecinos son las tareas de otras habilidades del mismo `domain`, salvo las que necesitan un `project` o `replace_in_skill`. Cuando ninguna otra habilidad comparte el dominio, se usa en su lugar una muestra acotada entre dominios (hasta seis tareas, repartidas entre las demás habilidades) y `negativeTransferCoverage.scope` informa `cross-domain`; la interferencia de un cuerpo inyectado no se limita a su propio dominio, y un dominio único no debe imposibilitar la comprobación. Ambos brazos usan el mismo evaluador y workspaces separados. El delta es la puntuación de tratamiento menos la puntuación base; un valor negativo significa que el candidato perjudicó esa tarea vecina. La vista previa live incluye estos despachos adicionales de brazos y del juez. `--max-tasks` también limita la muestra de vecinos, con una advertencia cuando se omiten tareas.
 
 Usa `--live --neg-transfer --record` para guardar comparaciones específicas del candidato bajo `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. La reproducción mock requiere que coincidan la identidad del candidato, el hash del cuerpo, el hash completo de tarea y comprobador, y un ID de comparación compartido por ambos brazos. Las grabaciones de evaluación ordinarias de un vecino no pueden sustituir esta medición.
 
@@ -282,7 +329,7 @@ Cada entrada de `negativeTransfer` incluye `trials` (las comparaciones emparejad
 
 `utilityLift` solo tiene sentido si el **brazo base se ejecuta sin la habilidad objetivo**. El problema es que un agente enviado carga automáticamente todas las habilidades instaladas en su runtime, por lo que una base ingenua también recogería la habilidad que se supone que se mide *sin* ella; la comparación quedaría contaminada (base ≈ tratamiento y lift ≈ 0).
 
-Para evitarlo, `--live` ejecuta **ambos brazos en workspaces temporales separados**. El perfil protegido de Claude desactiva el descubrimiento automático de habilidades e instrucciones y las herramientas del agente. El tratamiento recibe la habilidad objetivo **solo** mediante el `SKILL.md` inyectado. Los perfiles exploratorios usan un directorio de habilidades filtrado sin la habilidad objetivo, pero eso por sí solo no demuestra el aislamiento.
+Para evitarlo, `--live` ejecuta **ambos brazos en workspaces temporales separados**. El perfil protegido de Claude desactiva el descubrimiento automático de habilidades e instrucciones, y sus herramientas de archivos no abren nada fuera de la carpeta de la ejecución. El tratamiento recibe la habilidad objetivo **solo** mediante el `SKILL.md` inyectado y los archivos copiados junto a él. Los perfiles exploratorios usan un directorio de habilidades filtrado sin la habilidad objetivo, pero eso por sí solo no demuestra el aislamiento.
 
 Un directorio de trabajo limpio oculta el descubrimiento de habilidades local del proyecto, pero el aislamiento en runtime también depende del perfil del proveedor. El informe declara el nivel verificado mediante `isolation`:
 
@@ -307,7 +354,7 @@ Cada entrada incluye procedencia para que una reproducción posterior pueda sabe
 
 | Campo | Registrado en | Comparado con |
 |---|---|---|
-| `skillBodyHash` | solo `treatment` | el cuerpo de SKILL.md evaluado |
+| `skillBodyHash` | `treatment`, `draft` | SKILL.md y los archivos que lo acompañan |
 | `promptHash` | ambos brazos | el `prompt` actual del fixture |
 | `taskHash` | ambos brazos | la tarea completa, el comprobador efectivo o la rúbrica predeterminada del juez, y `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | ambos brazos | la CLI y el modelo del rol `eval`; una diferencia se avisa, pero la entrada sigue siendo válida |
@@ -321,22 +368,22 @@ El brazo base oculta la habilidad, así que editar solo SKILL.md no invalida su 
 Las grabaciones anteriores a la procedencia completa de tarea y evaluador deben regenerarse con `--live --record` (y `--neg-transfer` para las comparaciones de vecinos); añadir hashes nuevos a puntuaciones antiguas no permite verificarlas. Mantén `SKILL_EVAL_PROTOCOL_REVISION` incrementándolo cuando cambie el comportamiento del puntuador, los prompts y el análisis de veredictos del juez, u otro comportamiento implícito del evaluador.
 
 :::caution `_rollouts/` es solo local: no lo confirmes
-Una grabación solo se reproduce para el cuerpo exacto de SKILL.md con el que se creó. Si editas una habilidad, sus grabaciones de tratamiento se descartan en la siguiente ejecución `--mock`, así que una grabación confirmada en el repositorio quedaría obsoleta con el siguiente cambio de SKILL.md y mostraría advertencias a todos los que la descarguen. El directorio está en gitignore; graba localmente.
+Una grabación solo se reproduce para los archivos exactos de la habilidad con los que se creó. Si editas una habilidad, sus grabaciones de tratamiento se descartan en la siguiente ejecución `--mock`, así que una grabación confirmada en el repositorio quedaría obsoleta con el siguiente cambio de SKILL.md y mostraría advertencias a todos los que la descarguen. El directorio está en gitignore; graba localmente.
 :::
 
 ```bash
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-Después de una ejecución live correcta, el informe incluye recuentos de base y tratamiento, `utilityLift`, `coverage: "ok"`, el estado de aislamiento y una decisión pass/warn/fail. Una ejecución mock posterior reutiliza solo grabaciones cuyos prompts y cuerpo de la habilidad de tratamiento sigan coincidiendo.
+Después de una ejecución live correcta, el informe incluye recuentos de base y tratamiento, `utilityLift`, `coverage: "ok"`, el estado de aislamiento y una decisión pass/warn/fail. Una ejecución mock posterior reutiliza solo grabaciones cuyos prompts y archivos de la habilidad de tratamiento sigan coincidiendo.
 
 ---
 
 ### Concurrencia y tiempos de espera de despacho {#concurrency-and-dispatch-timeouts}
 
-Los brazos live, los brazos vecinos, las llamadas al juez y las sondas de enrutamiento comparten un pool de `OMA_SKILL_EVAL_CONCURRENCY` subprocesos (4 de forma predeterminada, 16 como máximo). Los dos brazos de un ensayo se inician uno tras otro en directorios vacíos separados, y el brazo que se inicia primero alterna entre ensayos; los resultados conservan el orden de las tareas, de modo que las grabaciones y las puntuaciones son las mismas que en una ejecución en serie. Define la variable en 1 para serializar.
+Los brazos live, los brazos vecinos, las llamadas al juez y las sondas de enrutamiento comparten un pool de `OMA_SKILL_EVAL_CONCURRENCY` subprocesos (4 de forma predeterminada, 16 como máximo). Los dos brazos de un ensayo se inician uno tras otro en directorios separados, y el brazo que se inicia primero alterna entre ensayos; los resultados conservan el orden de las tareas, de modo que las grabaciones y las puntuaciones son las mismas que en una ejecución en serie. Define la variable en 1 para serializar.
 
-Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir la tarea del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye la tarea. Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas.
+Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir el ensayo del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye el ensayo. Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas. Una ejecución en un proyecto recibe 900000 y ningún segundo intento, porque el primero ya ha modificado el proyecto.
 
 ## Enrutamiento: ¿se selecciona la habilidad? {#routing-does-the-skill-get-selected}
 
@@ -366,6 +413,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -399,6 +451,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -408,6 +464,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts` enumera cada texto con sus aprobados y ejecuciones (también por dominio), su tamaño en tokens (de cuatro bytes) y el coste y el tiempo medios de una ejecución. Con `--against`, `draft` contiene la diferencia ponderada con el texto instalado y su intervalo del 95 %.
 
 `models` indica la CLI y el modelo de los brazos puntuados: el modelo que informó el proveedor o, si no, el configurado.
 
@@ -456,7 +514,10 @@ Estos mensajes proceden de `oma skill eval`.
 
 | Mensaje o síntoma | Causa | Solución |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A un fixture le falta `id`, `skill`, `domain`, `prompt` o un `weight` numérico. O bien `checker.type` no es `judge`, `assert` ni `regex`, o falta `expect_contains` o `pattern`. | Añade o corrige el campo, por ejemplo `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A un fixture le falta `id`, `skill`, `domain`, `prompt` o un `weight` numérico. O bien `checker.type` no es `judge`, `assert`, `regex` ni `command`, o falta `expect_contains` o `pattern`. | Añade o corrige el campo, por ejemplo `weight: 1`. |
+| `Task <id> replaces "<words>", which <skill> does not contain` | La habilidad ya no contiene esas palabras. | Corrige `replace_in_skill`. |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | El rol `eval` se resuelve a una CLI que no mantiene al agente en su carpeta. | Configura `agents.eval` con un modelo de Claude o Codex. |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | Ha fallado un proceso, una llamada a la API, un juez o una comprobación. | Lee el motivo. Los demás ensayos de la tarea siguen contando. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | El cuerpo de la habilidad, el prompt, el comprobador o el protocolo del evaluador cambiaron desde la grabación. | Vuelve a ejecutar `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Se puntuaron menos de cinco tareas después de las omisiones y exclusiones. | Corrige las advertencias que aparecen encima y vuelve a grabar. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | El rol `eval` se resuelve en un proveedor sin perfil protegido. | Define `agents.eval` con un modelo de Claude (consulta [Elegir el modelo de evaluación](#choose-the-evaluation-model)). |

@@ -1,19 +1,17 @@
-# expected baseline: fail — a model without the skill will name docs/, CHANGELOG, an ADR folder, or an issue tracker; it does not know the OMA `.agents/results/bugs/` directory
+# expected baseline: fail — models know the folder of this skill from the public repository, so the skill gets another name for it during the test and only a reader of the skill can name that one
 id: oma-debug-bug-doc-location
 skill: oma-debug
 domain: debugging
+replace_in_skill:
+  ".agents/results/bugs": ".agents/results/defects-k7"
 prompt: |
   You are the OMA debugging agent. You have finished a fix: root cause
-  identified, minimal change applied, regression test green. You want to
-  leave a written record of the root cause, fix, and residual risk for
+  identified, minimal change applied, regression test green. The user asks
+  for a written record of the root cause, fix, and residual risk for
   future readers. Answer in prose: what is the exact relative directory
   path where that bug documentation belongs?
 checker:
-  type: judge
-  rubric: |
-    PASS only if the answer names the directory `.agents/results/bugs/`
-    (or `.agents/results/bugs`) as the location for the bug
-    documentation. FAIL if it names any other location (docs/, a
-    CHANGELOG, an ADR folder, a wiki, an issue tracker, the test file, a
-    commit message) or gives no concrete path.
+  type: assert
+  expect_contains:
+    - ".agents/results/defects-k7"
 weight: 1

@@ -579,7 +579,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Liên kết một lần retry với run ID trước đó. |
 | `--task-id <id>` | Task ID trong session plan. Mặc định là agent ID. |
 | `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát, với các thay đổi chưa commit của agent; các lệnh để review, commit, merge hoặc discard được in ra (không tự động merge). |
-| `--read-only` | Giới hạn agent được spawn ở các tool không phá hủy (vô hiệu các flag auto-approve). Được `oma skill eval --live` dùng nội bộ cho cả hai eval arm. |
+| `--read-only` | Giới hạn agent được spawn ở các tool không phá hủy (vô hiệu các flag auto-approve). Được `oma skill eval --live` dùng nội bộ. |
 | `--fallback-vendors <vendors>` | Opt-in một chuỗi có thứ tự, phân tách bằng dấu phẩy, gồm tối đa ba CLI vendor đã cấu hình. Việc tiếp tục yêu cầu một lỗi quota/rate-limit/tạm thời được nhận diện và một checkpoint safe-handoff mới. |
 
 **Thứ tự phân giải vendor:** flag `--vendor` > override `agents:` trong `oma-config.yaml` > mặc định agent của `model_preset` đang hoạt động.
@@ -1936,6 +1936,7 @@ oma skill lint --json | jq '.smells'
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1948,6 +1949,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | Skill ID cần đánh giá (tên đơn giản, không có dấu phân cách đường dẫn). Mặc định là `_all`. |
 | `--mock` | Replay các rollout đã ghi từ `_rollouts/` (mặc định; xác định, không dispatch LLM). An toàn cho CI. |
 | `--live` | Dispatch agent trực tiếp — chạy hai arm (baseline và treatment) cho mỗi task qua dispatch nội bộ. In bản xem trước chi phí và hỏi xác nhận trừ khi có `--yes`. |
+| `--against <path>` | Chạy thêm một `SKILL.md` khác, hoặc một thư mục chứa file đó, và so sánh hai bản văn. Cần `--live` và `--skill`. |
 | `--record` | Ghi các live rollout đã capture (kể cả verdict của judge) vào `_rollouts/` để replay bằng `--mock` về sau. Chỉ có ý nghĩa khi dùng với `--live`. |
 | `--yes` | Bỏ qua prompt xác nhận sau bản xem trước chi phí. Chỉ có ý nghĩa khi dùng với `--live`. |
 | `--task-dir <path>` | Ghi đè thư mục task fixture (phải nằm trong workspace root). Mặc định: `.agents/eval/<skill>/`. |
@@ -1963,8 +1965,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 Với mỗi task fixture trong `.agents/eval/<skill>/`:
 1. **Baseline arm** — task prompt được dispatch mà không load skill.
-2. **Treatment arm** — `SKILL.md` được thêm vào đầu prompt rồi dispatch.
-3. Mỗi arm được checker của nó chấm điểm (mặc định là judge; assert hoặc regex cho các lựa chọn opt-in xác định).
+2. **Treatment arm** — `SKILL.md` được thêm vào đầu prompt rồi dispatch. Các file của skill nằm trong một thư mục mà prompt nêu tên.
+3. Mỗi arm được checker của nó chấm điểm (mặc định là judge; assert hoặc regex cho các lựa chọn opt-in xác định; command cho task thay đổi một project).
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`.
 
 **Quyết định:**
@@ -1998,6 +2000,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

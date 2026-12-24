@@ -9,11 +9,12 @@ import {
   taskFixtureHash,
   writeRolloutRecord,
 } from "./rollouts.js";
+import { skillVersion } from "./skill-version.js";
 import { JUDGE_DEFAULT_RUBRIC, type TaskFixture } from "./types.js";
 
 describe("task and evaluator provenance", () => {
   let dir: string;
-  const body = "candidate body";
+  const skill = skillVersion("skill-x", "candidate body");
   const task: TaskFixture = {
     id: "held-out",
     skill: "skill-x",
@@ -36,13 +37,14 @@ describe("task and evaluator provenance", () => {
   });
 
   async function record() {
-    const capture = await collectLiveRollouts(
-      [task],
-      body,
-      (arm) => (arm === "baseline" ? "incorrect" : "correct answer"),
-      dir,
-      (prompt) => (prompt.includes("\ncorrect answer\n") ? "PASS" : "FAIL"),
-    );
+    const capture = await collectLiveRollouts({
+      tasks: [task],
+      skill,
+      dispatchFn: (arm) =>
+        arm === "baseline" ? "incorrect" : "correct answer",
+      judgeFn: (prompt) =>
+        prompt.includes("\ncorrect answer\n") ? "PASS" : "FAIL",
+    });
     try {
       writeRolloutRecord(dir, capture.rollouts);
       return capture.rollouts;
@@ -58,7 +60,7 @@ describe("task and evaluator provenance", () => {
       taskFixtureHash(task),
     ]);
     expect(
-      loadRolloutEntries(dir, buildRolloutExpectation([task], body)),
+      loadRolloutEntries(dir, buildRolloutExpectation([task], skill.hash)),
     ).toMatchObject([
       { arm: "baseline", score: 0 },
       { arm: "treatment", score: 1 },
@@ -76,7 +78,7 @@ describe("task and evaluator provenance", () => {
     async (change) => {
       const entries = await record();
       const updated: TaskFixture = { ...task, ...change };
-      const expected = buildRolloutExpectation([updated], body);
+      const expected = buildRolloutExpectation([updated], skill.hash);
       expect(entries).toHaveLength(2);
       for (const entry of entries) {
         expect(assessRolloutStaleness(entry, expected)).toBe("task-changed");
@@ -92,7 +94,7 @@ describe("task and evaluator provenance", () => {
     }));
     writeRolloutRecord(dir, entries);
     expect(
-      loadRolloutEntries(dir, buildRolloutExpectation([task], body)),
+      loadRolloutEntries(dir, buildRolloutExpectation([task], skill.hash)),
     ).toEqual([]);
   });
 
@@ -126,7 +128,10 @@ describe("task and evaluator provenance", () => {
       const revised = await import("./rollouts.js");
       expect(revised.taskFixtureHash(task)).not.toBe(taskFixtureHash(task));
       expect(
-        loadRolloutEntries(dir, revised.buildRolloutExpectation([task], body)),
+        loadRolloutEntries(
+          dir,
+          revised.buildRolloutExpectation([task], skill.hash),
+        ),
       ).toEqual([]);
     },
   );

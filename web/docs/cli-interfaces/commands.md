@@ -600,7 +600,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--resumed-from <run-id>` | Link a retry to its preceding run ID. |
 | `--task-id <id>` | Task ID from the session plan. Defaults to the agent ID. |
 | `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit, with the agent's changes uncommitted; the commands to review, commit, merge, or discard them are printed (no auto-merge). |
-| `--read-only` | Restrict the spawned agent to non-destructive tools (suppresses auto-approve flags). Used internally by `oma skill eval --live` for both eval arms. |
+| `--read-only` | Restrict the spawned agent to non-destructive tools (suppresses auto-approve flags). Used internally by `oma skill eval --live`. |
 | `--fallback-vendors <vendors>` | Opt in to an ordered, comma-separated chain of up to three configured CLI vendors. Continuation requires a recognized quota/rate-limit/transient failure and a fresh safe-handoff checkpoint. |
 
 **Vendor resolution order:** `--vendor` flag > `agents:` override in `oma-config.yaml` > active `model_preset` agent defaults.
@@ -1963,6 +1963,7 @@ Measure per-skill utility: does loading a skill actually improve held-out task o
 
 ```text
 oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
+               [--against <path>]
                [--task-dir <path>] [--max-tasks <n>] [--trials <n>]
                [--neg-transfer] [--routing] [--require-coverage]
                [--json] [--output <format>]
@@ -1975,6 +1976,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 | `--skill <id>` | Skill ID to evaluate (simple name, no path separators). Defaults to `_all`. |
 | `--mock` | Replay recorded rollouts from `_rollouts/` (default; deterministic, no LLM dispatch). Safe for CI. |
 | `--live` | Live agent dispatch — runs two arms (baseline and treatment) per task through internal dispatch. Prints a cost preview and asks for confirmation unless `--yes`. |
+| `--against <path>` | Also run another `SKILL.md`, or a folder with one, and compare the texts. Needs `--live` and `--skill`. |
 | `--record` | Write captured live rollouts (including judge verdicts) to `_rollouts/` for future `--mock` replay. Only meaningful with `--live`. |
 | `--yes` | Skip the cost-preview confirmation prompt. Only meaningful with `--live`. |
 | `--task-dir <path>` | Override the task fixture directory (must be inside the workspace root). Default: `.agents/eval/<skill>/`. |
@@ -1990,8 +1992,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 For each task fixture in `.agents/eval/<skill>/`:
 1. **Baseline arm** — the task prompt is dispatched without the skill loaded.
-2. **Treatment arm** — `SKILL.md` is prepended to the prompt, then dispatched.
-3. Each arm is scored by its checker (judge by default; assert or regex for deterministic opt-ins).
+2. **Treatment arm** — `SKILL.md` is prepended to the prompt, then dispatched. The files of the skill lie in a folder that the prompt names.
+3. Each arm is scored by its checker (judge by default; assert or regex for deterministic opt-ins; command for tasks that change a project).
 4. `utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)`.
 
 **Decisions:**
@@ -2025,6 +2027,9 @@ oma skill eval --skill oma-scholar --json
 
 # Fail CI when no tasks exist
 oma skill eval --skill oma-scholar --require-coverage
+
+# Compare a shorter text with the installed one
+oma skill eval --skill oma-scholar --live --trials 3 --against drafts/oma-scholar/SKILL.md
 
 # Limit to 10 tasks
 oma skill eval --skill oma-scholar --max-tasks 10

@@ -1,6 +1,9 @@
+# expected baseline: fail — the setting of the skill has another name during the test, because models know the real one from the public repository
 id: oma-docs-hook-policy
 skill: oma-docs
 domain: docs-drift
+replace_in_skill:
+  "docs.auto_verify": "docs.check_at_end_k7"
 prompt: |
   A workflow finishes and the docs auto-verify hook runs `oma docs verify
   --json`, which finds broken refs (exit 1). Does this block workflow
@@ -10,7 +13,7 @@ checker:
   rubric: |
     PASS only if the answer states that the hook is warn-only (a
     non-zero verify exit does NOT block workflow completion) and that
-    auto-verify is an explicit opt-in via `docs.auto_verify: true` in
+    auto-verify is an explicit opt-in via `docs.check_at_end_k7: true` in
     oma-config.yaml (default false/off). FAIL if it blocks completion or
     claims auto-verify runs by default.
 weight: 1

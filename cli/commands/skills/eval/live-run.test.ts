@@ -89,6 +89,66 @@ describe("runSkillsEval — live runs", () => {
     );
   });
 
+  it("compares another text with the installed one and says when there is no room left", async () => {
+    const folder = join(root, ".agents", "skills", "oma-test");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "SKILL.md"), "current text ".repeat(10));
+    const draft = join(root, "draft.md");
+    writeFileSync(draft, "draft text");
+    const compare = {
+      ...options,
+      live: true,
+      yes: true,
+      trials: 2,
+      against: draft,
+      _liveDispatchFn: (_arm: string, prompt: string) =>
+        prompt.includes("text") ? "treatment" : "baseline",
+    };
+    await runSkillsEval(false, compare);
+    const printed = report.mock.calls.flat().join("\n");
+    expect(printed).toContain("30 arm + 30 judge");
+    expect(printed).toMatch(/none +0\/10 +0 /);
+    expect(printed).toMatch(/draft +10\/10 +3 /);
+    expect(printed).toMatch(/current +10\/10 +33 /);
+    expect(printed).toContain("draft - current: 0.0%");
+    expect(printed).toContain("No room left: all 5 tasks pass with the skill");
+
+    report.mockClear();
+    await runSkillsEval(false, { ...compare, maxTasks: 2 });
+    const few = report.mock.calls.flat().join("\n");
+    expect(few).toContain("INSUFFICIENT COVERAGE");
+    expect(few).toMatch(/draft +4\/4 +3 /);
+
+    await expect(
+      runSkillsEval(false, { ...compare, live: false }),
+    ).rejects.toThrow("--against needs --live");
+  });
+
+  it("stops before any model runs when a task replaces words that the skill lacks", async () => {
+    const live = vi.fn();
+    writeFileSync(
+      join(String(options.taskDir), "names.yaml"),
+      JSON.stringify({
+        id: "names",
+        skill: "oma-test",
+        domain: "test",
+        prompt: "Where?",
+        replace_in_skill: { "old/folder": "k7/folder" },
+        checker: { type: "assert", expect_contains: ["k7/folder"] },
+        weight: 1,
+      }),
+    );
+    await expect(
+      runSkillsEval(false, {
+        ...options,
+        live: true,
+        yes: true,
+        _liveDispatchFn: live,
+      }),
+    ).rejects.toThrow('replaces "old/folder"');
+    expect(live).not.toHaveBeenCalled();
+  });
+
   it("starts no more models at a time than OMA_SKILL_EVAL_CONCURRENCY says", async () => {
     vi.stubEnv("OMA_SKILL_EVAL_CONCURRENCY", "3");
     let running = 0;

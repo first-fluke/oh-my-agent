@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runEvalDispatch, warnOnErrorEnvelope } from "./dispatch.js";
 import { collectLiveRollouts } from "./rollouts.js";
+import { skillVersion } from "./skill-version.js";
 import type { LiveDispatchFn, TaskFixture } from "./types.js";
 
 describe("warnOnErrorEnvelope", () => {
@@ -105,26 +106,25 @@ describe("warnOnErrorEnvelope", () => {
       if (arm === "treatment") throw new Error("runtime unavailable");
       return "EXPECTED";
     };
-    const collected = await collectLiveRollouts(
-      [task],
-      "body",
-      dispatch,
-      tmpdir(),
-    );
+    const skill = skillVersion("skill-x", "body");
+    const collected = await collectLiveRollouts({
+      tasks: [task],
+      skill,
+      dispatchFn: dispatch,
+    });
     try {
       expect(collected.rollouts).toEqual([]);
     } finally {
       collected.cleanupTmp();
     }
-    const judged = await collectLiveRollouts(
-      [{ ...task, checker: { type: "judge" } }],
-      "body",
-      () => "EXPECTED",
-      tmpdir(),
-      () => {
+    const judged = await collectLiveRollouts({
+      tasks: [{ ...task, checker: { type: "judge" } }],
+      skill,
+      dispatchFn: () => "EXPECTED",
+      judgeFn: () => {
         throw new Error("judge unavailable");
       },
-    );
+    });
     try {
       expect(judged.rollouts).toEqual([]);
     } finally {

@@ -17,7 +17,9 @@ description: oma skill eval용 평가 태스크 픽스처를 작성하는 방법
 태스크 픽스처마다 두 갈래를 실행합니다.
 
 1. **baseline 갈래**: 스킬을 뺀 상태로 에이전트에 태스크 프롬프트를 디스패치합니다.
-2. **treatment 갈래**: 프롬프트 앞에 `SKILL.md`를 붙인 뒤 같은 태스크를 디스패치합니다.
+2. **treatment 갈래**: 프롬프트 앞에 `SKILL.md`를 붙인 뒤 같은 태스크를 디스패치합니다. 스킬의 파일은 프롬프트가 알려 주는 폴더에 놓입니다.
+
+두 갈래 모두 자기 폴더의 파일을 열 수 있습니다. [`--against`](#compare-two-texts)를 쓰면 스킬의 다른 글을 쓰는 세 번째 갈래가 추가됩니다.
 
 각 갈래는 태스크의 체커가 채점합니다(0은 실패, 1은 통과). 주요 지표는 다음과 같습니다.
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | 예 | 평가 대상 스킬(상위 디렉토리 이름과 일치해야 합니다) |
 | `domain` | 예 | 도메인 라벨(묶기와 음의 전이 이웃 태스크 선택에 씁니다) |
 | `prompt` | 예 | 두 갈래에 모두 디스패치할 태스크 프롬프트 |
+| `project` | 아니요 | 두 갈래가 고치는 작은 프로젝트의 폴더([command](#command) 참고) |
+| `replace_in_skill` | 아니요 | 스킬에 나오는 말과, 실행하는 동안 그 자리에 들어갈 지어낸 말. 모델이 공개 저장소에서 배워 외우고 있는 이름에 씁니다. 지어낸 이름은 스킬을 읽은 에이전트만 답할 수 있습니다. |
 | `checker` | 아니오 | 갈래 출력을 채점하는 방식입니다. 생략하면 `{ type: judge }`가 기본값입니다. |
 | `weight` | 예 | 가중 평균에 쓰는 상대 가중치(태스크 중요도가 다르지 않다면 `1`을 쓰세요) |
 
@@ -212,6 +216,34 @@ checker:
 
 200자를 넘는 패턴은 0점 처리합니다(ReDoS 임시 방어). 출력은 매칭 전에 10,000자로 잘립니다.
 
+#### command (프로젝트가 있는 태스크) {#command}
+
+답변이 아니라 한 일을 채점합니다. 에이전트가 작은 프로젝트의 사본을 고치고, 그다음 명령이 결과를 검사합니다. 종료 코드 0이면 통과입니다.
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+에이전트는 자기 사본 안에서 파일을 고치고 명령을 실행할 수 있습니다. Claude는 자체 [샌드박스](https://code.claude.com/docs/en/sandboxing)(macOS, Linux, WSL2)에서, Codex는 `workspace-write`로 명령을 실행합니다. 다른 CLI로는 이 태스크를 실행할 수 없습니다. 검사는 그 뒤에 샌드박스 없이 사용자 컴퓨터에서 돌기 때문에, 에이전트가 쓴 코드를 실행하게 됩니다.
+
+`judge` 체커도 프로젝트와 함께 쓸 수 있습니다. 이때 judge는 바뀐 내용도 함께 봅니다.
+
 ---
 
 ## 실행 모드 {#execution-modes}
@@ -225,7 +257,7 @@ checker:
 
 judge 태스크에 `_rollouts/`의 기록 점수가 없으면 콘솔 경고와 함께 보고서에서 제외합니다. 덕분에 mock 모드가 철저히 오프라인으로 유지됩니다.
 
-기록은 쓰기 전에 낡았는지도 확인합니다. 스킬 본문, 프롬프트, 태스크/체커 계약, 실제 적용되는 judge 루브릭, 평가자 프로토콜 리비전이 바뀌면 영향받는 항목이 무효가 됩니다. 출처 정보가 없는 항목도 파일명과 개수를 밝히는 경고와 함께 버립니다. 그 결과 채점 가능한 태스크가 `MIN_TASKS`보다 적어지면 판정 대신 `coverage: "insufficient"`를 보고합니다.
+기록은 쓰기 전에 낡았는지도 확인합니다. 스킬 파일, 프롬프트, 태스크/체커 계약, 실제 적용되는 judge 루브릭, 평가자 프로토콜 리비전이 바뀌면 영향받는 항목이 무효가 됩니다. 출처 정보가 없는 항목도 파일명과 개수를 밝히는 경고와 함께 버립니다. 그 결과 채점 가능한 태스크가 `MIN_TASKS`보다 적어지면 판정 대신 `coverage: "insufficient"`를 보고합니다.
 
 CI에서 안전합니다.
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-각 갈래를 `eval` 에이전트 역할의 CLI로 읽기 전용 디스패치합니다([평가 모델 선택](#choose-the-evaluation-model) 참고). 태스크의 각 갈래는 자기만의 임시 워크스페이스에서 돌기 때문에, 한 갈래가 만든 파일이 다른 갈래에 영향을 주지 않습니다. 프로세스 실패, API 오류 엔벨로프(envelope), judge 실패가 생기면 짝지은 비교 전체를 채점과 기록에서 제외하며, 부분 출력은 진단용 데이터입니다.
+각 갈래를 `eval` 에이전트 역할의 CLI로 읽기 전용 디스패치합니다([평가 모델 선택](#choose-the-evaluation-model) 참고). [프로젝트](#command)가 있는 태스크에서는 파일도 고칠 수 있습니다. 태스크의 각 갈래는 자기만의 임시 워크스페이스에서 돌기 때문에, 한 갈래가 만든 파일이 다른 갈래에 영향을 주지 않습니다. 프로세스 실패, API 오류 엔벨로프(envelope), judge 실패가 생기면 그 태스크의 해당 시행을 모든 갈래에서 채점과 기록 대상에서 빼며, 부분 출력은 진단용 데이터입니다.
 
 디스패치 전에 태스크 수, 갈래 디스패치 수, judge 디스패치 수, 해석된 벤더와 모델을 나열한 비용 미리보기를 출력합니다. `y`로 확인하거나 `--yes`로 건너뛰세요.
 
@@ -243,6 +275,7 @@ oma skill eval --skill oma-scholar
 
 | 옵션 | 효과 |
 | --- | --- |
+| `--against <path>` | 스킬의 다른 글도 실행해 설치된 글과 비교합니다([두 글 비교하기](#compare-two-texts) 참고). |
 | `--task-dir <path>` | `.agents/eval/<skill>`이 아닌 지정한 디렉토리의 픽스처를 평가합니다. |
 | `--max-tasks <n>` | 제한된 live 실행에서 평가할 픽스처 수의 상한을 둡니다. |
 | `--trials <n>` | 모든 갈래를 `n`회(1~10) 반복합니다. 먼저 시작하는 갈래는 시행마다 번갈아 바뀌고, 태스크별 점수는 평균을 내며, 보고서에 태스크 내 분산이 추가됩니다. `--neg-transfer`의 이웃 태스크는 한 번만 실행합니다. `pass`를 받으려면 2회 이상이어야 합니다. |
@@ -270,9 +303,23 @@ agents:
 
 `agents.eval`이 없으면 `eval` 역할은 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `isolation: enforced`는 보호된 Claude 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).
 
+#### 두 글 비교하기 {#compare-two-texts}
+
+`--against <path>`는 모든 태스크를 스킬의 다른 글로 한 번 더 실행합니다. `SKILL.md`를 대신할 파일이나, 자기 `SKILL.md`와 파일을 담은 폴더를 받습니다. `--live`와 `--skill`이 필요합니다. 보고서에는 글마다 결과와 비용이 나란히 나옵니다.
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+태스크의 도메인이 여러 개면 도메인마다 열이 하나씩 생깁니다. 보고서가 글을 골라 주지는 않습니다. 구간에 0이 들어 있으면 이 태스크들로는 차이가 보이지 않는다는 뜻입니다. `No room left`는 스킬이 있을 때 모든 태스크가 통과한다는 뜻입니다. 거기서는 더 나은 글도 드러날 수 없으니 더 어려운 태스크를 추가하세요.
+
 #### 음의 전이 측정 {#negative-transfer-measurement}
 
-`--neg-transfer`를 쓰면 선택한 이웃 태스크마다 두 번 실행합니다. 먼저 후보 없이 새 baseline을 돌리고, 이어서 후보 본문을 그대로 주입한 treatment를 돌립니다. 이웃은 같은 `domain`에 속한 다른 스킬의 태스크입니다. 같은 도메인을 공유하는 다른 스킬이 없으면 대신 범위가 제한된 교차 도메인 샘플(최대 6개 태스크, 다른 스킬들에 고르게 분산)을 쓰며, 이때 `negativeTransferCoverage.scope`는 `cross-domain`을 보고합니다. 이는 주입된 본문의 간섭이 자기 도메인 안에만 머무르지 않고, 도메인이 하나뿐이라는 이유로 검사가 불가능해져서는 안 되기 때문입니다. 두 갈래는 같은 평가자와 서로 분리된 빈 워크스페이스를 씁니다. 델타는 treatment 점수에서 baseline 점수를 뺀 값이며, 음수는 후보가 그 이웃 태스크를 해쳤다는 뜻입니다. live 미리보기에는 이런 추가 갈래와 judge 디스패치도 포함됩니다. `--max-tasks`는 이웃 샘플에도 상한을 두며, 태스크가 빠지면 경고합니다.
+`--neg-transfer`를 쓰면 선택한 이웃 태스크마다 두 번 실행합니다. 먼저 후보 없이 새 baseline을 돌리고, 이어서 후보 본문을 그대로 주입한 treatment를 돌립니다. 이웃은 같은 `domain`에 속한 다른 스킬의 태스크이며, `project`나 `replace_in_skill`이 필요한 태스크는 빠집니다. 같은 도메인을 공유하는 다른 스킬이 없으면 대신 범위가 제한된 교차 도메인 샘플(최대 6개 태스크, 다른 스킬들에 고르게 분산)을 쓰며, 이때 `negativeTransferCoverage.scope`는 `cross-domain`을 보고합니다. 이는 주입된 본문의 간섭이 자기 도메인 안에만 머무르지 않고, 도메인이 하나뿐이라는 이유로 검사가 불가능해져서는 안 되기 때문입니다. 두 갈래는 같은 평가자와 서로 분리된 워크스페이스를 씁니다. 델타는 treatment 점수에서 baseline 점수를 뺀 값이며, 음수는 후보가 그 이웃 태스크를 해쳤다는 뜻입니다. live 미리보기에는 이런 추가 갈래와 judge 디스패치도 포함됩니다. `--max-tasks`는 이웃 샘플에도 상한을 두며, 태스크가 빠지면 경고합니다.
 
 후보별 비교를 `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` 아래에 저장하려면 `--live --neg-transfer --record`를 쓰세요. mock 재생에는 후보 식별 정보, 본문 해시, 전체 태스크/체커 해시가 일치해야 하고 두 갈래가 비교 ID를 공유해야 합니다. 이웃 태스크의 일반 평가 기록으로는 이 측정을 대신할 수 없습니다.
 
@@ -282,7 +329,7 @@ agents:
 
 `utilityLift`는 **baseline 갈래가 대상 스킬 없이 돌아갈 때만** 의미가 있습니다. 문제는 디스패치된 에이전트가 자기 런타임에 설치된 모든 스킬을 자동으로 로딩한다는 점입니다. 순진하게 만든 baseline은 *없어야 할* 그 스킬을 그대로 물고 들어가 비교를 오염시킵니다(baseline ≈ treatment, 향상 ≈ 0).
 
-이를 막기 위해 `--live`는 **두 갈래를 각각 별도의 임시 워크스페이스**에서 돌립니다. 보호된 Claude 프로필은 스킬/지시 파일의 자동 탐색과 에이전트 도구를 끕니다. treatment는 주입된 `SKILL.md`로**만** 대상 스킬을 받습니다. 탐색용(exploratory) 프로필은 대상 스킬을 뺀 필터링된 스킬 디렉토리를 쓰지만, 그것만으로는 격리가 입증되지 않습니다.
+이를 막기 위해 `--live`는 **두 갈래를 각각 별도의 임시 워크스페이스**에서 돌립니다. 보호된 Claude 프로필은 스킬/지시 파일의 자동 탐색을 끄고, 파일 도구는 실행 폴더 밖을 열지 못합니다. treatment는 주입된 `SKILL.md`와 그 옆에 복사된 파일로**만** 대상 스킬을 받습니다. 탐색용(exploratory) 프로필은 대상 스킬을 뺀 필터링된 스킬 디렉토리를 쓰지만, 그것만으로는 격리가 입증되지 않습니다.
 
 깨끗한 작업 디렉토리는 프로젝트 로컬의 스킬 탐색을 감추지만, 런타임 격리는 벤더 프로필에도 좌우됩니다. 보고서는 `isolation` 필드로 검증된 수준을 밝힙니다.
 
@@ -307,7 +354,7 @@ judge는 새 임시 디렉토리에서 AgentMemory를 끈 채 실행됩니다. j
 
 | 필드 | 기록 대상 | 비교 대상 |
 |---|---|---|
-| `skillBodyHash` | `treatment`만 | 평가 중인 SKILL.md 본문 |
+| `skillBodyHash` | `treatment`, `draft` | SKILL.md와 그 옆의 파일 |
 | `promptHash` | 두 갈래 모두 | 픽스처의 현재 `prompt` |
 | `taskHash` | 두 갈래 모두 | 전체 태스크, 실제 적용되는 체커/기본 judge 루브릭, `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | 두 갈래 모두 | `eval` 역할의 CLI와 모델. 달라졌으면 알려 주지만 항목은 유효합니다 |
@@ -321,22 +368,22 @@ baseline 갈래는 스킬을 빼고 돌리므로 SKILL.md만 고쳐서는 그 �
 전체 태스크/평가자 출처 정보가 도입되기 전의 기록은 `--live --record`(이웃 비교는 `--neg-transfer`도 함께)로 다시 만들어야 합니다. 옛 점수에 새 해시를 붙여도 그 점수를 검증할 수는 없습니다. 채점기 동작, judge 프롬프트/판정 파싱, 그 밖의 암묵적인 평가자 동작이 바뀌면 `SKILL_EVAL_PROTOCOL_REVISION`을 올려 두세요.
 
 :::caution `_rollouts/`는 로컬 전용입니다. 커밋하지 마세요
-기록은 그것이 만들어진 정확한 SKILL.md 본문에만 재생됩니다. 스킬을 고치면 다음 `--mock` 실행에서 treatment 기록이 버려지므로, 커밋해 둔 기록은 SKILL.md가 바뀔 때마다 낡아지고 받아 가는 모두에게 경고를 띄웁니다. 이 디렉토리는 gitignore 대상이니 로컬에서만 기록하세요.
+기록은 그것이 만들어진 정확한 스킬 파일에만 재생됩니다. 스킬을 고치면 다음 `--mock` 실행에서 treatment 기록이 버려지므로, 커밋해 둔 기록은 SKILL.md가 바뀔 때마다 낡아지고 받아 가는 모두에게 경고를 띄웁니다. 이 디렉토리는 gitignore 대상이니 로컬에서만 기록하세요.
 :::
 
 ```bash
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-성공한 live 실행의 보고서에는 baseline 및 treatment 수, `utilityLift`, `coverage: "ok"`, 격리 상태, pass/warn/fail 판정이 포함됩니다. 이후 mock 실행은 태스크 프롬프트와 treatment 스킬 본문이 여전히 일치하는 기록만 재사용합니다.
+성공한 live 실행의 보고서에는 baseline 및 treatment 수, `utilityLift`, `coverage: "ok"`, 격리 상태, pass/warn/fail 판정이 포함됩니다. 이후 mock 실행은 태스크 프롬프트와 treatment 스킬 파일이 여전히 일치하는 기록만 재사용합니다.
 
 ---
 
 ### 동시성과 디스패치 타임아웃 {#concurrency-and-dispatch-timeouts}
 
-live 갈래, 이웃 갈래, judge 호출, 라우팅 프로브는 `OMA_SKILL_EVAL_CONCURRENCY`가 정하는 크기(기본 4, 최대 16)의 서브프로세스 풀 하나를 함께 씁니다. 한 시행의 두 갈래는 서로 분리된 빈 디렉토리에서 잇달아 시작되고, 먼저 시작하는 갈래는 시행마다 번갈아 바뀌며, 결과는 태스크 순서를 유지하므로 기록과 점수는 직렬 실행과 같습니다. 직렬로 실행하려면 이 변수를 1로 설정하세요.
+live 갈래, 이웃 갈래, judge 호출, 라우팅 프로브는 `OMA_SKILL_EVAL_CONCURRENCY`가 정하는 크기(기본 4, 최대 16)의 서브프로세스 풀 하나를 함께 씁니다. 한 시행의 두 갈래는 서로 분리된 디렉토리에서 잇달아 시작되고, 먼저 시작하는 갈래는 시행마다 번갈아 바뀌며, 결과는 태스크 순서를 유지하므로 기록과 점수는 직렬 실행과 같습니다. 직렬로 실행하려면 이 변수를 1로 설정하세요.
 
-각 live 갈래와 judge 호출은 `OMA_SKILL_EVAL_TIMEOUT_MS`(기본 180000)가 지나면 강제 종료됩니다. 한 번의 느린 응답은 답이 아니라 전송 실패이므로, 시간 초과된 디스패치는 태스크를 보고서에서 제외하기 전에 한 번 재시도합니다. 두 번째 시간 초과는 그 태스크를 제외합니다. 정당하게 긴 답이 필요한 픽스처에는 한도를 높이세요.
+각 live 갈래와 judge 호출은 `OMA_SKILL_EVAL_TIMEOUT_MS`(기본 180000)가 지나면 강제 종료됩니다. 한 번의 느린 응답은 답이 아니라 전송 실패이므로, 시간 초과된 디스패치는 그 시행을 보고서에서 제외하기 전에 한 번 재시도합니다. 두 번째 시간 초과는 그 시행을 제외합니다. 정당하게 긴 답이 필요한 픽스처에는 한도를 높이세요. 프로젝트에서 도는 실행은 900000이 주어지고 재시도가 없습니다. 첫 실행이 이미 프로젝트를 바꿔 놓았기 때문입니다.
 
 ## 라우팅: 스킬이 선택되는가? {#routing-does-the-skill-get-selected}
 
@@ -366,6 +413,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -399,6 +451,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -408,6 +464,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts`에는 글마다 통과 수와 실행 수(도메인별로도), 토큰으로 센 크기(4바이트당 1토큰), 실행 한 번의 평균 비용과 시간이 나옵니다. `--against`를 쓰면 `draft`에 설치된 글과의 가중 차이와 그 95% 구간이 들어갑니다.
 
 `models`는 채점된 갈래를 실행한 CLI와 모델입니다. 벤더가 보고한 모델을 쓰고, 보고가 없으면 설정된 모델을 씁니다.
 
@@ -456,7 +514,10 @@ mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 
 
 | 메시지 또는 증상 | 원인 | 해결 |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. 또는 `checker.type`이 `judge`, `assert`, `regex`가 아니거나 `expect_contains`나 `pattern`이 없음. | 필드를 추가하거나 고치세요(예: `weight: 1`). |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. 또는 `checker.type`이 `judge`, `assert`, `regex`, `command`가 아니거나 `expect_contains`나 `pattern`이 없음. | 필드를 추가하거나 고치세요(예: `weight: 1`). |
+| `Task <id> replaces "<words>", which <skill> does not contain` | 스킬에 그 말이 더는 없음. | `replace_in_skill`을 고치세요. |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | `eval` 역할이 에이전트를 자기 폴더에 가두지 못하는 CLI로 해석됨. | `agents.eval`을 Claude나 Codex 모델로 설정하세요. |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | 프로세스, API 호출, judge, 검사 가운데 하나가 실패함. | 이유를 읽어 보세요. 그 태스크의 다른 시행은 그대로 집계됩니다. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 기록 이후 스킬 본문, 프롬프트, 체커, 평가자 프로토콜이 바뀜. | `--live --record`를 다시 실행하세요. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 건너뛰기와 제외 후 채점된 태스크가 5개 미만임. | 그 위에 출력된 경고를 해결한 뒤 다시 기록하세요. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 모델로 설정하세요([평가 모델 선택](#choose-the-evaluation-model) 참고). |

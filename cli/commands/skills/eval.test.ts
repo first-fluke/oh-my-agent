@@ -53,6 +53,7 @@ import {
   pairedLiftInterval,
   scoreChecker,
 } from "./eval/scoring.js";
+import { skillVersion } from "./eval/skill-version.js";
 import {
   type IsolationStatus,
   JUDGE_DEFAULT_RUBRIC,
@@ -622,7 +623,7 @@ describe("loadRolloutEntries — staleness validation", () => {
 
     const loaded = loadRolloutEntries(
       dir,
-      buildRolloutExpectation([task], "# body v2"),
+      buildRolloutExpectation([task], contentHash("# body v2")),
     );
 
     expect(loaded).toHaveLength(1);
@@ -661,7 +662,7 @@ describe("loadRolloutEntries — staleness validation", () => {
 
     const loaded = loadRolloutEntries(
       dir,
-      buildRolloutExpectation(tasks, "# new"),
+      buildRolloutExpectation(tasks, contentHash("# new")),
     );
 
     expect(loaded).toHaveLength(2); // both baselines survive
@@ -669,7 +670,7 @@ describe("loadRolloutEntries — staleness validation", () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("discarded 2 stale rollout entries");
     expect(warnings[0]).toContain("batch.json");
-    expect(warnings[0]).toContain("different SKILL.md body");
+    expect(warnings[0]).toContain("different SKILL.md or other files");
     expect(warnings[0]).toContain("--live --record");
   });
 
@@ -690,7 +691,7 @@ describe("loadRolloutEntries — staleness validation", () => {
 
     const loaded = loadRolloutEntries(
       dir,
-      buildRolloutExpectation([task], "# body"),
+      buildRolloutExpectation([task], contentHash("# body")),
     );
 
     expect(loaded).toHaveLength(0);
@@ -718,12 +719,11 @@ describe("loadRolloutEntries — staleness validation", () => {
     for (const t of tasks) writeTask(dir, t);
     const body = "# SKILL\nrecorded body";
 
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
       tasks,
-      body,
-      (arm) => (arm === "treatment" ? "EXPECTED" : "no match"),
-      dir,
-    );
+      skill: skillVersion("oma-test", body),
+      dispatchFn: (arm) => (arm === "treatment" ? "EXPECTED" : "no match"),
+    });
     try {
       writeRolloutRecord(dir, rollouts);
     } finally {
@@ -732,13 +732,16 @@ describe("loadRolloutEntries — staleness validation", () => {
 
     // Same body → every arm survives replay.
     expect(
-      loadRolloutEntries(dir, buildRolloutExpectation(tasks, body)),
+      loadRolloutEntries(
+        dir,
+        buildRolloutExpectation(tasks, contentHash(body)),
+      ),
     ).toHaveLength(4);
 
     // Edited body → treatment arms are dropped, baselines remain.
     const afterEdit = loadRolloutEntries(
       dir,
-      buildRolloutExpectation(tasks, `${body}\n\nnew section`),
+      buildRolloutExpectation(tasks, contentHash(`${body}\n\nnew section`)),
     );
     expect(afterEdit).toHaveLength(2);
     expect(afterEdit.every((e) => e.arm === "baseline")).toBe(true);
@@ -762,7 +765,7 @@ describe("runSkillsEval — mock replay refuses a stale SKILL.md body", () => {
     rmSync(rootDir, { recursive: true, force: true });
   });
 
-  /** Install a SKILL.md where loadSkillMdBody looks for it. */
+  /** Install a SKILL.md where loadSkill looks for it. */
   function writeInstalledSkill(skillId: string, body: string): void {
     const skillDir = join(rootDir, ".agents", "skills", skillId);
     mkdirSync(skillDir, { recursive: true });
@@ -807,7 +810,7 @@ describe("runSkillsEval — mock replay refuses a stale SKILL.md body", () => {
     expect(
       warnSpy.mock.calls
         .map((c: unknown[]) => String(c[0]))
-        .some((w: string) => w.includes("different SKILL.md body")),
+        .some((w: string) => w.includes("different SKILL.md or other files")),
     ).toBe(true);
   });
 });
@@ -1622,13 +1625,12 @@ describe("collectLiveRollouts — judge tasks get score field", () => {
       return judgeCallCount === 1 ? "FAIL" : "PASS";
     });
 
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
       tasks,
-      "",
-      liveFn as unknown as LiveDispatchFn,
-      "/tmp",
+      skill: skillVersion("oma-test", ""),
+      dispatchFn: liveFn as unknown as LiveDispatchFn,
       judgeFn,
-    );
+    });
     cleanupTmp();
 
     expect(rollouts).toHaveLength(2);
@@ -1653,13 +1655,12 @@ describe("collectLiveRollouts — judge tasks get score field", () => {
     const liveFn = vi.fn(() => "ok");
     const judgeFn = vi.fn(() => "PASS");
 
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
       tasks,
-      "",
-      liveFn as unknown as LiveDispatchFn,
-      "/tmp",
+      skill: skillVersion("oma-test", ""),
+      dispatchFn: liveFn as unknown as LiveDispatchFn,
       judgeFn,
-    );
+    });
     cleanupTmp();
 
     expect(judgeFn).not.toHaveBeenCalled();
@@ -1994,6 +1995,24 @@ describe("discoverNeighborTasks", () => {
     expect(skills).toEqual(["skill-a", "skill-b"]);
   });
 
+  it("leaves out tasks that need a project or a made-up name", async () => {
+    const evalRoot = buildEvalRoot(rootDir, [
+      { skillId: "skill-x", tasks: [makeTaskFixture("tx")] },
+      { skillId: "skill-y", tasks: [makeTaskFixture("answer")] },
+    ]);
+    const other = join(evalRoot, "skill-y");
+    mkdirSync(join(other, "projects", "small", "repo"), { recursive: true });
+    // JSON is YAML.
+    for (const task of [
+      makeTaskFixture("project", { project: "projects/small" }),
+      makeTaskFixture("name", { replace_in_skill: { old: "k7" } }),
+    ])
+      writeFileSync(join(other, `${task.id}.yaml`), JSON.stringify(task));
+    expect(loadTaskFixtures(other).fixtures).toHaveLength(3);
+    const found = discoverNeighborTasks("skill-x", new Set(["test"]), evalRoot);
+    expect(found.map(({ task }) => task.id)).toEqual(["answer"]);
+  });
+
   it("returns neighbors in deterministic (sorted) order", async () => {
     const evalRoot = buildEvalRoot(rootDir, [
       {
@@ -2024,6 +2043,7 @@ describe("candidate-specific negative transfer", () => {
   let evalRoot: string;
   let task: TaskFixture;
   const body = "SKILL_X_BODY";
+  const skill = skillVersion("skill-x", body);
 
   beforeEach(() => {
     rootDir = mkdtempSync(join(tmpdir(), "oma-eval-candidate-transfer-"));
@@ -2043,11 +2063,10 @@ describe("candidate-specific negative transfer", () => {
     overrides: Partial<Parameters<typeof measureNegativeTransfer>[0]> = {},
   ) {
     return measureNegativeTransfer({
-      skill: "skill-x",
+      skill,
       domains: new Set(["test"]),
       evalRoot,
       mode,
-      body,
       dispatchFn: (arm) => (arm === "baseline" ? "EXPECTED" : "wrong"),
       ...overrides,
     });
@@ -2135,19 +2154,18 @@ describe("candidate-specific negative transfer", () => {
     expect(mock).toEqual(live);
     expect(await measure("mock")).toEqual(mock);
     expect(
-      (await measure("mock", { body: "different candidate" })).coverage.status,
+      (
+        await measure("mock", {
+          skill: skillVersion("skill-x", "different candidate"),
+        })
+      ).coverage.status,
     ).toBe("insufficient");
-    const recordDir = negativeTransferRecordDir(
-      evalRoot,
-      "skill-x",
-      "skill-y",
-      body,
-    );
+    const recordDir = negativeTransferRecordDir(evalRoot, skill, "skill-y");
     expect(
       scoreNeighborInMock(
         task,
         recordDir,
-        buildRolloutExpectation([task], body),
+        buildRolloutExpectation([task], contentHash(body)),
         "another-skill",
       ),
     ).toBeNull();
@@ -2157,12 +2175,7 @@ describe("candidate-specific negative transfer", () => {
     "rejects %s drift in a candidate recording",
     async (drift) => {
       await measure("live", { record: true });
-      const recordDir = negativeTransferRecordDir(
-        evalRoot,
-        "skill-x",
-        "skill-y",
-        body,
-      );
+      const recordDir = negativeTransferRecordDir(evalRoot, skill, "skill-y");
       const entries = loadRolloutEntries(recordDir);
       const recordedTreatment = entries.find(
         (entry) => entry.arm === "treatment",
@@ -2456,11 +2469,10 @@ describe("runSkillsEval — neg-transfer flag (mock mode, no LLM)", () => {
       { taskId: "ny-t1", arm: "treatment", output: "EXPECTED content" },
     ]);
     await measureNegativeTransfer({
-      skill: "skill-x",
+      skill: skillVersion("skill-x", ""),
       domains: new Set(["test"]),
       evalRoot,
       mode: "live",
-      body: "",
       record: true,
       dispatchFn: (arm) =>
         arm === "baseline" ? "no match" : "EXPECTED content",
@@ -2989,6 +3001,8 @@ describe("computeUtility — repeated trials and paired interval", () => {
 });
 
 describe("collectLiveRollouts — repeated trials", () => {
+  const skill = skillVersion("oma-test", "body");
+
   it("runs each arm per trial with alternating order and grades every trial", async () => {
     const task = makeTaskFixture("t1", {
       checker: { type: "judge", rubric: "r" },
@@ -3001,14 +3015,13 @@ describe("collectLiveRollouts — repeated trials", () => {
       return `${arm} answer`;
     };
     const judge = vi.fn(() => "PASS");
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
-      [task],
-      "body",
-      dispatch,
-      tmpdir(),
-      judge,
-      2,
-    );
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
+      tasks: [task],
+      skill,
+      dispatchFn: dispatch,
+      judgeFn: judge,
+      trials: 2,
+    });
     cleanupTmp();
     expect(calls).toEqual(["baseline", "treatment", "treatment", "baseline"]);
     // The model can read its working folder: it must not learn what is compared.
@@ -3029,20 +3042,14 @@ describe("collectLiveRollouts — repeated trials", () => {
 
   it("omits the trial field for a single trial and rejects out-of-range counts", async () => {
     const task = makeTaskFixture("t1");
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
-      [task],
-      "body",
-      () => "EXPECTED",
-      tmpdir(),
-    );
+    const options = { tasks: [task], skill, dispatchFn: () => "EXPECTED" };
+    const { rollouts, cleanupTmp } = await collectLiveRollouts(options);
     cleanupTmp();
     expect(rollouts.every((r) => r.trial === undefined)).toBe(true);
-    await expect(
-      collectLiveRollouts([task], "body", () => "x", tmpdir(), undefined, 0),
-    ).rejects.toThrow(/trials/);
-    await expect(
-      collectLiveRollouts([task], "body", () => "x", tmpdir(), undefined, 11),
-    ).rejects.toThrow(/trials/);
+    for (const trials of [0, 11])
+      await expect(collectLiveRollouts({ ...options, trials })).rejects.toThrow(
+        /trials/,
+      );
   });
 });
 
@@ -3280,12 +3287,11 @@ describe("usage accounting", () => {
         model: "m",
       },
     });
-    const { rollouts, cleanupTmp } = await collectLiveRollouts(
-      [task],
-      "body",
-      dispatch,
-      tmpdir(),
-    );
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
+      tasks: [task],
+      skill: skillVersion("oma-test", "body"),
+      dispatchFn: dispatch,
+    });
     cleanupTmp();
     expect(rollouts.map((r) => r.usage?.costUsd)).toEqual([0.002, 0.002]);
     expect(rollouts[1]?.output).toBe("EXPECTED");

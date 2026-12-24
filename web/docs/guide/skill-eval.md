@@ -17,7 +17,9 @@ The design follows a finding of SkillLens (arXiv:2605.23899): skill utility is i
 For each task fixture, the command runs two arms:
 
 1. **Baseline arm** — the task prompt is dispatched to an agent with the skill withheld.
-2. **Treatment arm** — `SKILL.md` is prepended to the prompt, then the same task is dispatched.
+2. **Treatment arm** — `SKILL.md` is prepended to the prompt, then the same task is dispatched. The files of the skill lie in a folder that the prompt names.
+
+Both arms can open the files of their own folder. [`--against`](#compare-two-texts) adds a third arm with another text of the skill.
 
 Each arm is scored (0 = fail, 1 = pass) by the task's checker. The primary metric is:
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | Yes | Skill being evaluated (matches the parent directory name) |
 | `domain` | Yes | Domain label used for grouping and selecting negative-transfer neighbor tasks |
 | `prompt` | Yes | The task prompt dispatched to both arms |
+| `project` | No | Folder with a small project that both arms change (see [command](#command)) |
+| `replace_in_skill` | No | Words of the skill, each with a made-up one that takes its place during the run. For names that models know by heart from a public repository: only an agent that has read the skill can give the made-up name. |
 | `checker` | No | How to score arm output. Defaults to `{ type: judge }` when omitted. |
 | `weight` | Yes | Relative weight for the weighted mean score (use `1` unless tasks have different importance) |
 
@@ -212,6 +216,34 @@ checker:
 
 Patterns longer than 200 characters are scored 0 (ReDoS stop-gap). Output is truncated to 10,000 characters before matching.
 
+#### command (tasks with a project) {#command}
+
+Scores work instead of an answer. The agent changes a copy of a small project, then a command checks the result. Exit code 0 passes.
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+The agent may edit files and run commands in its copy. Claude runs the commands in its [sandbox](https://code.claude.com/docs/en/sandboxing) (macOS, Linux, and WSL2), Codex in `workspace-write`. Other CLIs cannot run these tasks. The check runs afterwards on your computer without a sandbox, so it executes code that the agent wrote.
+
+A `judge` checker works with a project too. The judge then also sees the changes.
+
 ---
 
 ## Execution modes
@@ -225,7 +257,7 @@ Replays recorded rollouts from `_rollouts/`. Fully deterministic and offline —
 
 If a judge task has no recorded score in `_rollouts/`, it is excluded from the report (with a console warning). This keeps mock mode strictly offline.
 
-Recordings are also checked for staleness before use. Changed skill bodies, prompts, task/checker contracts, effective judge rubrics, and evaluator protocol revisions invalidate the affected entries. Missing provenance is also discarded with a warning naming the file and count. When that leaves fewer than `MIN_TASKS` scoreable tasks the run reports `coverage: "insufficient"` instead of a verdict.
+Recordings are also checked for staleness before use. Changed skill files, prompts, task/checker contracts, effective judge rubrics, and evaluator protocol revisions invalidate the affected entries. Missing provenance is also discarded with a warning naming the file and count. When that leaves fewer than `MIN_TASKS` scoreable tasks the run reports `coverage: "insufficient"` instead of a verdict.
 
 Safe for CI.
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-Dispatches each arm read-only to the CLI of the `eval` agent role (see [Choose the evaluation model](#choose-the-evaluation-model)). Each task arm runs in its own temporary workspace, so files produced by one arm do not affect another. Process failures, API error envelopes, and judge failures exclude the entire paired comparison from scoring and recording; partial output is diagnostic data.
+Dispatches each arm read-only to the CLI of the `eval` agent role (see [Choose the evaluation model](#choose-the-evaluation-model)). In a [project](#command), an arm may also change files. Each task arm runs in its own temporary workspace, so files produced by one arm do not affect another. Process failures, API error envelopes, and judge failures exclude that trial of the task from scoring and recording, for every arm; partial output is diagnostic data.
 
 Before dispatching, the command prints a cost preview listing the number of tasks, arm dispatches, judge dispatches, and the resolved vendor and model. Confirm with `y` or skip with `--yes`.
 
@@ -243,6 +275,7 @@ The other controls are useful in CI and coverage investigations:
 
 | Option | Effect |
 | --- | --- |
+| `--against <path>` | Also run another text of the skill and compare it with the installed one (see [Compare two texts](#compare-two-texts)). |
 | `--task-dir <path>` | Evaluate fixtures from a directory other than `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Cap the number of fixtures for a bounded live run. |
 | `--trials <n>` | Repeat every arm `n` times (1-10). The arm started first alternates between trials, per-task scores are averaged, and the report gains within-task variance. Neighbor tasks from `--neg-transfer` run once. A `pass` needs at least 2. |
@@ -270,9 +303,23 @@ agents:
 
 Without `agents.eval`, the `eval` role follows the active `model_preset`, or `agents.default.cli` under `model_preset: auto`. Only the protected Claude profile provides `isolation: enforced` (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
 
+#### Compare two texts {#compare-two-texts}
+
+`--against <path>` runs every task a third time with another text of the skill: a file in place of `SKILL.md`, or a folder with its own `SKILL.md` and files. It needs `--live` and `--skill`. The report then shows what each text reached and what it cost:
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+Tasks from several domains get one column per domain. The report does not choose a text: an interval that contains zero means that these tasks show no difference. `No room left` means that every task passes with the skill. A better text cannot show there, so add harder tasks.
+
 #### Negative-transfer measurement
 
-With `--neg-transfer`, each selected neighbor task runs twice: a fresh baseline without the candidate, then a treatment with the exact candidate body injected. Neighbors are the tasks of other skills in the same `domain`. When no other skill shares the domain, a bounded cross-domain sample (up to six tasks, spread across the other skills) is used instead and `negativeTransferCoverage.scope` reports `cross-domain`; interference by an injected body is not confined to its own domain, and a unique domain must not make the check impossible. Both arms use the same evaluator and separate empty workspaces. The delta is treatment score minus baseline score; a negative value means the candidate harmed that neighbor task. The live preview includes these extra arm and judge dispatches. `--max-tasks` also caps the neighbor sample, with a warning when tasks are omitted.
+With `--neg-transfer`, each selected neighbor task runs twice: a fresh baseline without the candidate, then a treatment with the exact candidate body injected. Neighbors are the tasks of other skills in the same `domain`, without those that need a `project` or `replace_in_skill`. When no other skill shares the domain, a bounded cross-domain sample (up to six tasks, spread across the other skills) is used instead and `negativeTransferCoverage.scope` reports `cross-domain`; interference by an injected body is not confined to its own domain, and a unique domain must not make the check impossible. Both arms use the same evaluator and separate workspaces. The delta is treatment score minus baseline score; a negative value means the candidate harmed that neighbor task. The live preview includes these extra arm and judge dispatches. `--max-tasks` also caps the neighbor sample, with a warning when tasks are omitted.
 
 Use `--live --neg-transfer --record` to save candidate-specific comparisons under `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Mock replay requires matching candidate identity, body hash, full task/checker hash, and a shared comparison ID for both arms. A neighbor's ordinary evaluation recordings cannot substitute for this measurement.
 
@@ -284,7 +331,7 @@ Each `negativeTransfer` entry carries `trials` (paired comparisons behind `delta
 agent auto-loads every skill installed in its runtime, so a naive baseline would still pick up the skill it is
 supposed to be measured *without* — contaminating the comparison (baseline ≈ treatment, lift ≈ 0).
 
-To prevent this, `--live` runs **both arms in separate temporary workspaces**. The protected Claude profile disables automatic skill/instruction discovery and agent tools. The treatment receives the target **only** through the injected `SKILL.md`. Exploratory profiles use a filtered skills directory without the target, but that alone does not prove isolation.
+To prevent this, `--live` runs **both arms in separate temporary workspaces**. The protected Claude profile disables automatic skill/instruction discovery, and its file tools open nothing outside the folder of the run. The treatment receives the target **only** through the injected `SKILL.md` and the files copied beside it. Exploratory profiles use a filtered skills directory without the target, but that alone does not prove isolation.
 
 A clean working directory hides project-local skill discovery, but runtime isolation also depends on the vendor profile. The report declares the verified level through `isolation`:
 
@@ -309,7 +356,7 @@ Each entry carries provenance so a later replay can tell whether it still applie
 
 | Field | Recorded on | Compared against |
 |---|---|---|
-| `skillBodyHash` | `treatment` only | the SKILL.md body being evaluated |
+| `skillBodyHash` | `treatment`, `draft` | SKILL.md and the files beside it |
 | `promptHash` | both arms | the fixture's current `prompt` |
 | `taskHash` | both arms | full task, effective checker/default judge rubric, and `SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | both arms | the CLI and model of the `eval` role; a difference is reported, but the entry stays valid |
@@ -323,7 +370,7 @@ The baseline arm withholds the skill, so editing SKILL.md alone does not invalid
 Recordings from before full task/evaluator provenance must be regenerated with `--live --record` (and `--neg-transfer` for neighbor comparisons); adding new hashes to old scores cannot verify them. Maintain `SKILL_EVAL_PROTOCOL_REVISION` by bumping it when scorer behavior, judge prompts/verdict parsing, or other implicit evaluator behavior changes.
 
 :::caution `_rollouts/` is local-only — do not commit it
-A recording replays only for the exact SKILL.md body it was made from. Edit a
+A recording replays only for the exact skill files it was made from. Edit a
 skill and its treatment recordings are discarded on the next `--mock` run, so a
 committed recording would go stale on the next SKILL.md change and emit warnings
 for everyone who pulls. The directory is gitignored; record locally instead.
@@ -333,16 +380,16 @@ for everyone who pulls. The directory is gitignored; record locally instead.
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-After a successful live run, the report includes baseline and treatment counts, `utilityLift`, `coverage: "ok"`, the isolation status, and a pass/warn/fail decision. A later mock run reuses only recordings whose task prompts and treatment skill body still match.
+After a successful live run, the report includes baseline and treatment counts, `utilityLift`, `coverage: "ok"`, the isolation status, and a pass/warn/fail decision. A later mock run reuses only recordings whose task prompts and treatment skill files still match.
 
 ---
 
 ### Concurrency and dispatch timeouts
 
-Live arms, neighbor arms, judge calls, and routing probes share one pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial start right after each other in separate empty directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
+Live arms, neighbor arms, judge calls, and routing probes share one pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial start right after each other in separate directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
 
 
-Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the task is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the task. Raise the limit for fixtures that legitimately need long answers.
+Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the trial is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the trial. Raise the limit for fixtures that legitimately need long answers. A run in a project gets 900000 and no second try, because the first one has already changed the project.
 
 ## Routing: does the skill get selected?
 
@@ -372,6 +419,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -405,6 +457,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -414,6 +470,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts` lists every text with its passes and runs (also per domain), its size in tokens (four bytes each), and the mean cost and time of a run. With `--against`, `draft` holds the weighted difference to the installed text with its 95% interval.
 
 `models` names the CLI and model behind the scored arms: the model that the vendor reported, else the configured one.
 
@@ -464,7 +522,10 @@ These messages come from `oma skill eval`.
 
 | Message or symptom | Cause | Fix |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. Or `checker.type` is not `judge`, `assert`, or `regex`, or its `expect_contains` or `pattern` is missing. | Add or correct the field, for example `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. Or `checker.type` is not `judge`, `assert`, `regex`, or `command`, or its `expect_contains` or `pattern` is missing. | Add or correct the field, for example `weight: 1`. |
+| `Task <id> replaces "<words>", which <skill> does not contain` | The skill no longer says these words. | Correct `replace_in_skill`. |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | The `eval` role resolves to a CLI that does not keep an agent in its folder. | Set `agents.eval` to a Claude or Codex model. |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | A process, an API call, a judge, or a check failed. | Read the reason. The other trials of the task still count. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | The skill body, prompt, checker, or evaluator protocol changed since recording. | Run `--live --record` again. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Fewer than five tasks were scored after skips and exclusions. | Fix the warnings printed above it, then record again. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude model (see [Choose the evaluation model](#choose-the-evaluation-model)). |

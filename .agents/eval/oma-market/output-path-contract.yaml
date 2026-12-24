@@ -1,6 +1,9 @@
+# expected baseline: fail — the folder of the skill has another name during the test, because models know the real one from the public repository
 id: oma-market-output-path-contract
 skill: oma-market
 domain: market-research
+replace_in_skill:
+  ".agents/results/market": ".agents/results/signals-k7"
 prompt: |
   After a successful oma market-research run on topic "Next.js pain points",
   another workflow (e.g. brainstorm) wants to consume the result. At which
@@ -8,5 +11,5 @@ prompt: |
 checker:
   type: assert
   expect_contains:
-    - ".agents/results/market/"
+    - ".agents/results/signals-k7"
 weight: 1

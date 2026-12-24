@@ -17,7 +17,9 @@ description: oma skill eval の評価タスク用フィクスチャ、.agents/ev
 各タスクフィクスチャで、コマンドは 2 つの実験群を実行します。
 
 1. **ベースライン実験群** では、スキルを外したエージェントにタスクプロンプトをディスパッチします。
-2. **処置実験群** では、`SKILL.md` をプロンプトの先頭に追加してから、同じタスクをディスパッチします。
+2. **処置実験群** では、`SKILL.md` をプロンプトの先頭に追加してから、同じタスクをディスパッチします。スキルのファイルは、プロンプトが示すフォルダーに置かれます。
+
+どちらの実験群も、自分のフォルダーのファイルを開けます。[`--against`](#compare-two-texts) を指定すると、スキルの別の本文を使う 3 つ目の実験群が加わります。
 
 各実験群をタスクのチェッカーで採点します。0 は失敗、1 は合格です。主な指標は次のとおりです。
 
@@ -154,6 +156,8 @@ weight: 1
 | `skill` | はい | 評価するスキル。親ディレクトリ名と一致します。 |
 | `domain` | はい | ドメインのラベル。グループ化と、負の転移の近隣タスクの選択に使います。 |
 | `prompt` | はい | 両方の実験群へディスパッチするタスクプロンプト。 |
+| `project` | いいえ | 両方の実験群が変更する小さなプロジェクトのフォルダー（[command](#command) を参照） |
+| `replace_in_skill` | いいえ | スキル内の語と、実行中だけそれに置き換わる架空の語の組。公開リポジトリからモデルが暗記している名前に使います。架空の名前を答えられるのは、スキルを読んだエージェントだけです。 |
 | `checker` | いいえ | 実験群の出力を採点する方法。省略時は `{ type: judge }`。 |
 | `weight` | はい | 加重平均スコアでの相対的な重み。タスクの重要度が同じなら `1` を使います。 |
 
@@ -212,6 +216,34 @@ checker:
 
 200 文字を超えるパターンは 0 点です（ReDoS 対策）。照合前に出力を 10,000 文字へ切り詰めます。
 
+#### command（プロジェクトを使うタスク） {#command}
+
+回答ではなく作業を採点します。エージェントが小さなプロジェクトのコピーを変更し、その後コマンドが結果を確認します。終了コード 0 が合格です。
+
+```yaml
+# .agents/eval/oma-scholar/export-claims.yaml
+id: export-claims
+skill: oma-scholar
+domain: research
+project: projects/export-claims
+prompt: "The export drops claims without evidence. Fix it."
+checker:
+  type: command
+  run: node --test hidden/
+weight: 1
+```
+
+```text
+.agents/eval/oma-scholar/projects/export-claims/
+├── repo/       ← copied for every run and committed once
+├── hidden/     ← added to the copy for the check, after the agent has finished
+└── setup.sh    ← optional, runs in the copy before the agent starts
+```
+
+エージェントは自分のコピーの中でファイルを編集し、コマンドを実行できます。Claude は自身の[サンドボックス](https://code.claude.com/docs/en/sandboxing)（macOS、Linux、WSL2）で、Codex は `workspace-write` でコマンドを実行します。他の CLI ではこれらのタスクを実行できません。確認はその後、サンドボックスなしであなたのコンピューター上で行われるため、エージェントが書いたコードが実行されます。
+
+`judge` チェッカーもプロジェクトと組み合わせられます。その場合、judge は変更内容も見ます。
+
 ---
 
 ## 実行モード
@@ -225,7 +257,7 @@ checker:
 
 judge タスクに `_rollouts/` の記録済みスコアがなければ、コンソール警告を出してレポートから除外します。これにより mock モードは厳密にオフラインになります。
 
-使用前に記録が古くないかも確認します。スキル本文、プロンプト、タスク／チェッカーの契約、適用される judge ルーブリック、評価器プロトコルのリビジョンのいずれかが変わると、影響を受けるエントリは無効になります。出所情報がないエントリも、ファイル名と件数を示す警告とともに破棄されます。採点可能なタスクが `MIN_TASKS` 未満になった場合、判定ではなく `coverage: "insufficient"` を報告します。
+使用前に記録が古くないかも確認します。スキルのファイル、プロンプト、タスク／チェッカーの契約、適用される judge ルーブリック、評価器プロトコルのリビジョンのいずれかが変わると、影響を受けるエントリは無効になります。出所情報がないエントリも、ファイル名と件数を示す警告とともに破棄されます。採点可能なタスクが `MIN_TASKS` 未満になった場合、判定ではなく `coverage: "insufficient"` を報告します。
 
 CI でも安全に使えます。
 
@@ -235,7 +267,7 @@ oma skill eval --skill oma-scholar
 
 ### `--live`
 
-各実験群を、`eval` エージェントロールの CLI へ読み取り専用でディスパッチします（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。各タスクの実験群はそれぞれ専用の一時ワークスペースで実行されるため、一方の実験群が生成したファイルが他方に影響することはありません。プロセスの失敗、API のエラーエンベロープ、judge の失敗があると、そのペア比較全体が採点と記録の対象から除外されます。部分的な出力は診断データとして扱われます。
+各実験群を、`eval` エージェントロールの CLI へ読み取り専用でディスパッチします（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。[プロジェクト](#command)を使うタスクでは、実験群はファイルの変更もできます。各タスクの実験群はそれぞれ専用の一時ワークスペースで実行されるため、一方の実験群が生成したファイルが他方に影響することはありません。プロセスの失敗、API のエラーエンベロープ、judge の失敗があると、そのタスクの該当する試行が、すべての実験群で採点と記録の対象から除外されます。部分的な出力は診断データとして扱われます。
 
 ディスパッチ前に、タスク数、実験群のディスパッチ数、judge のディスパッチ数、判定されたベンダーとモデルを含むコストプレビューを表示します。`y` で確認するか、`--yes` で省略します。
 
@@ -243,6 +275,7 @@ oma skill eval --skill oma-scholar
 
 | オプション | 効果 |
 | --- | --- |
+| `--against <path>` | スキルの別の本文も実行し、インストール済みの本文と比較します（[2 つの本文を比較する](#compare-two-texts)を参照）。 |
 | `--task-dir <path>` | `.agents/eval/<skill>` 以外のディレクトリからフィクスチャを評価します。 |
 | `--max-tasks <n>` | ライブ実行で評価するフィクスチャ数に上限を設けます。 |
 | `--trials <n>` | すべての実験群を `n` 回繰り返します（1〜10）。先に開始する実験群は試行ごとに交互に入れ替わり、タスクごとのスコアは平均され、レポートにはタスク内分散が加わります。`--neg-transfer` の近隣タスクは 1 回だけ実行されます。`pass` には 2 回以上が必要です。 |
@@ -270,9 +303,23 @@ agents:
 
 `agents.eval` がない場合、`eval` ロールはアクティブな `model_preset` に従い、`model_preset: auto` では `agents.default.cli` に従います。`isolation: enforced` を提供するのは、保護された Claude のプロファイルだけです（[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照）。
 
+#### 2 つの本文を比較する {#compare-two-texts}
+
+`--against <path>` を指定すると、各タスクがスキルの別の本文でもう 1 回実行されます。`SKILL.md` の代わりになるファイル、または独自の `SKILL.md` とファイルを持つフォルダーを渡します。`--live` と `--skill` が必要です。レポートには、各本文の結果とコストが並びます。
+
+```text
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  draft     15/21     512   $0.0557      30 s
+  current   16/21   2,104   $0.0609      34 s
+  draft - current: -4.8%  95% CI: [-16.4%, 6.9%]  text 75.7% shorter  (drafts/oma-scholar/SKILL.md)
+```
+
+複数のドメインにまたがるタスクでは、ドメインごとに列が付きます。レポートは本文を選びません。区間がゼロを含む場合、これらのタスクでは差が見えないという意味です。`No room left` は、スキルがあればすべてのタスクが合格するという意味です。そこではより良い本文でも差が出ないため、より難しいタスクを追加してください。
+
 #### 負の転移の測定
 
-`--neg-transfer` を指定すると、選択した各近隣タスクが 2 回実行されます。まず候補を含まない新しいベースライン、次に候補本文をそのまま注入した処置群です。近隣タスクとは、同じ `domain` にある他のスキルのタスクを指します。同じドメインを共有する他のスキルがない場合は、代わりに、他のスキルに分散させた上限付きのドメイン横断サンプル（最大 6 タスク）を使い、`negativeTransferCoverage.scope` は `cross-domain` を報告します。この代替は、注入された本文による干渉が自身のドメインに限られず、ドメインが一意だからといってチェックが不可能になってはならないためです。どちらの実験群も、同じ評価器と、別々の空のワークスペースを使います。差分（delta）は処置群のスコアからベースラインのスコアを引いた値で、負の値は候補がその近隣タスクに悪影響を与えたことを意味します。ライブのプレビューには、これらの追加の実験群と judge のディスパッチが含まれます。`--max-tasks` は近隣サンプルにも上限を設け、タスクが省かれる場合は警告を表示します。
+`--neg-transfer` を指定すると、選択した各近隣タスクが 2 回実行されます。まず候補を含まない新しいベースライン、次に候補本文をそのまま注入した処置群です。近隣タスクとは、同じ `domain` にある他のスキルのタスクのうち、`project` や `replace_in_skill` を必要としないものを指します。同じドメインを共有する他のスキルがない場合は、代わりに、他のスキルに分散させた上限付きのドメイン横断サンプル（最大 6 タスク）を使い、`negativeTransferCoverage.scope` は `cross-domain` を報告します。この代替は、注入された本文による干渉が自身のドメインに限られず、ドメインが一意だからといってチェックが不可能になってはならないためです。どちらの実験群も、同じ評価器と、別々のワークスペースを使います。差分（delta）は処置群のスコアからベースラインのスコアを引いた値で、負の値は候補がその近隣タスクに悪影響を与えたことを意味します。ライブのプレビューには、これらの追加の実験群と judge のディスパッチが含まれます。`--max-tasks` は近隣サンプルにも上限を設け、タスクが省かれる場合は警告を表示します。
 
 候補固有の比較を `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` に保存するには、`--live --neg-transfer --record` を使います。モック再生には、候補の識別情報、本文のハッシュ、タスク／チェッカー全体のハッシュ、両方の実験群で共通の比較 ID が一致している必要があります。近隣タスクの通常の評価記録で、この測定を代用することはできません。
 
@@ -282,7 +329,7 @@ agents:
 
 `utilityLift` は、**ベースライン実験群が対象スキルなしで実行される場合だけ**意味があります。ディスパッチされたエージェントはランタイムにインストールされた全スキルを自動ロードするため、単純なベースラインでも測定対象のスキルを読み込むことがあります。これでは比較が汚染され、ベースラインと処置群がほぼ同じになり、改善幅がほぼ 0 になります。
 
-これを防ぐため、`--live` は**両方の実験群を別々の一時ワークスペース**で実行します。保護された Claude のプロファイルは、スキルと指示の自動検出、およびエージェントツールを無効にします。処置群は、注入された `SKILL.md` **だけ**を通じて対象スキルを受け取ります。探索用のプロファイルは、対象を除いたフィルター済みの skills ディレクトリを使いますが、それだけでは隔離が保たれた証明にはなりません。
+これを防ぐため、`--live` は**両方の実験群を別々の一時ワークスペース**で実行します。保護された Claude のプロファイルは、スキルと指示の自動検出を無効にし、そのファイルツールは実行用フォルダーの外を開けません。処置群は、注入された `SKILL.md` と、その隣にコピーされたファイル**だけ**を通じて対象スキルを受け取ります。探索用のプロファイルは、対象を除いたフィルター済みの skills ディレクトリを使いますが、それだけでは隔離が保たれた証明にはなりません。
 
 クリーンな作業ディレクトリは、プロジェクトローカルのスキル検出を隠せます。ただし、ランタイムの隔離はベンダーのプロファイルにも左右されます。レポートの `isolation` フィールドには、検証された隔離の水準が示されます。
 
@@ -307,7 +354,7 @@ judge は、AgentMemory を無効にした新しい一時ディレクトリで�
 
 | フィールド | 記録する場所 | 比較対象 |
 |---|---|---|
-| `skillBodyHash` | `treatment` のみ（処置群） | 評価対象の SKILL.md 本文 |
+| `skillBodyHash` | `treatment`、`draft` | SKILL.md とその隣のファイル |
 | `promptHash` | 両方の実験群 | フィクスチャの現在の `prompt` |
 | `taskHash` | 両方の実験群 | タスク全体、適用されるチェッカーまたはデフォルトの judge ルーブリック、`SKILL_EVAL_PROTOCOL_REVISION` |
 | `runner` | 両方の実験群 | `eval` ロールの CLI とモデル。違いがあれば知らせるが、エントリは有効なまま |
@@ -321,22 +368,22 @@ judge は、AgentMemory を無効にした新しい一時ディレクトリで�
 タスクと評価器の出所情報が完全に揃う前の記録は、`--live --record`（近隣の比較には `--neg-transfer` も）で再生成する必要があります。古いスコアに新しいハッシュを追加しても、検証はできません。採点器の動作、judge のプロンプトや判定のパース、その他の暗黙の評価器の動作が変わったときは、`SKILL_EVAL_PROTOCOL_REVISION` を上げて維持してください。
 
 :::caution `_rollouts/` はローカル専用。コミットしないでください
-記録が再生されるのは、作成時と完全に同じ `SKILL.md` 本文に対してだけです。スキルを編集すると処置群の記録は次の `--mock` 実行で破棄され、リポジトリを取得した人に警告が出ます。ディレクトリは gitignore 済みなので、ローカルで記録してください。
+記録が再生されるのは、作成時と完全に同じスキルのファイルに対してだけです。スキルを編集すると処置群の記録は次の `--mock` 実行で破棄され、リポジトリを取得した人に警告が出ます。ディレクトリは gitignore 済みなので、ローカルで記録してください。
 :::
 
 ```bash
 oma skill eval --skill oma-scholar --live --record --yes
 ```
 
-ライブ実行が成功すると、レポートにはベースラインと処置群の件数、`utilityLift`、`coverage: "ok"`、隔離状態、`pass`／`warn`／`fail` の判定が含まれます。後のモック実行は、タスクプロンプトと処置群のスキル本文が一致する記録だけを再利用します。
+ライブ実行が成功すると、レポートにはベースラインと処置群の件数、`utilityLift`、`coverage: "ok"`、隔離状態、`pass`／`warn`／`fail` の判定が含まれます。後のモック実行は、タスクプロンプトと処置群のスキルのファイルが一致する記録だけを再利用します。
 
 ---
 
 ### 並行実行とディスパッチのタイムアウト
 
-ライブの実験群、近隣の実験群、judge の呼び出し、ルーティングのプローブは、`OMA_SKILL_EVAL_CONCURRENCY` 個のサブプロセスからなる 1 つのプール（デフォルト 4、最大 16）を共有します。1 回の試行の 2 つの実験群は、別々の空のディレクトリで続けて開始され、先に開始する実験群は試行ごとに交互に入れ替わります。結果はタスクの順序を保つため、記録とスコアは直列実行と同じになります。直列化するには、この変数を 1 に設定します。
+ライブの実験群、近隣の実験群、judge の呼び出し、ルーティングのプローブは、`OMA_SKILL_EVAL_CONCURRENCY` 個のサブプロセスからなる 1 つのプール（デフォルト 4、最大 16）を共有します。1 回の試行の 2 つの実験群は、別々のディレクトリで続けて開始され、先に開始する実験群は試行ごとに交互に入れ替わります。結果はタスクの順序を保つため、記録とスコアは直列実行と同じになります。直列化するには、この変数を 1 に設定します。
 
-ライブの各実験群と judge の呼び出しは、`OMA_SKILL_EVAL_TIMEOUT_MS`（デフォルト 180000）が経過すると強制終了されます。タイムアウトしたディスパッチは、タスクがレポートから除外される前に 1 回だけ再試行されます。1 回の遅い応答は回答ではなく、トランスポートの失敗だからです。2 回続けてタイムアウトすると、そのタスクは除外されます。長い回答が正当に必要なフィクスチャでは、この上限を引き上げてください。
+ライブの各実験群と judge の呼び出しは、`OMA_SKILL_EVAL_TIMEOUT_MS`（デフォルト 180000）が経過すると強制終了されます。タイムアウトしたディスパッチは、その試行がレポートから除外される前に 1 回だけ再試行されます。1 回の遅い応答は回答ではなく、トランスポートの失敗だからです。2 回続けてタイムアウトすると、その試行は除外されます。長い回答が正当に必要なフィクスチャでは、この上限を引き上げてください。プロジェクトでの実行は上限が 900000 で、再試行はありません。1 回目の実行がすでにプロジェクトを変更しているためです。
 
 ## ルーティング：スキルは選択されるか
 
@@ -366,6 +413,11 @@ Skill utility eval  (skill: oma-scholar)
   utilityLift: 28.6%  (stddev: 21.3%)
   repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
   usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
+
+  text     passed  tokens  cost/run  time/run
+  none      10/21       0   $0.0551      31 s
+  current   16/21   2,104   $0.0609      34 s
+
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
@@ -399,6 +451,10 @@ Skill utility eval  (skill: oma-scholar)
   "findings": [
     { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
+  "texts": [
+    { "text": "none", "tokens": 0, "passed": 10, "runs": 21, "domains": { "research": { "passed": 10, "runs": 21 } }, "costUsd": 0.0551, "seconds": 31 },
+    { "text": "current", "tokens": 2104, "passed": 16, "runs": 21, "domains": { "research": { "passed": 16, "runs": 21 } }, "costUsd": 0.0609, "seconds": 34 }
+  ],
   "models": ["claude / claude-sonnet-5-6"],
   "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
@@ -408,6 +464,8 @@ Skill utility eval  (skill: oma-scholar)
   "isolationVendor": "claude"
 }
 ```
+
+`texts` は、本文ごとに合格数と実行数（ドメイン別も含む）、トークン数で表したサイズ（1 トークン 4 バイト）、1 回の実行の平均コストと平均時間を示します。`--against` を指定すると、`draft` にインストール済みの本文との重み付きの差と、その 95% 区間が入ります。
 
 `models` は、採点した実験群の CLI とモデルを示します。ベンダーが報告したモデルを使い、報告がなければ設定上のモデルを使います。
 
@@ -456,7 +514,10 @@ oma skill eval --skill oma-scholar --json --require-coverage
 
 | メッセージまたは症状 | 原因 | 対処法 |
 |---|---|---|
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。または `checker.type` が `judge`、`assert`、`regex` のいずれでもないか、`expect_contains` や `pattern` がない。 | フィールドを追加または修正する（例: `weight: 1`）。 |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。または `checker.type` が `judge`、`assert`、`regex`、`command` のいずれでもないか、`expect_contains` や `pattern` がない。 | フィールドを追加または修正する（例: `weight: 1`）。 |
+| `Task <id> replaces "<words>", which <skill> does not contain` | スキルにその語がもう含まれていない。 | `replace_in_skill` を修正する。 |
+| `Task <id> changes a project. Set agents.eval to a Claude or Codex model; <vendor> is not kept in its folder.` | `eval` ロールが、エージェントをそのフォルダー内にとどめない CLI に解決される。 | `agents.eval` に Claude または Codex のモデルを設定する。 |
+| `[oma skill eval] trial <n> of task <id> could not be measured: <reason>. Excluding it for every arm.` | プロセス、API 呼び出し、judge、確認のいずれかが失敗した。 | 理由を読む。そのタスクの他の試行は引き続き集計される。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 記録後にスキル本文、プロンプト、チェッカー、評価器プロトコルのいずれかが変わった。 | `--live --record` を再実行する。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | スキップと除外の後に採点されたタスクが 5 つ未満。 | その上に表示された警告を修正してから、再度記録する。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude のモデルを設定する（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。 |
