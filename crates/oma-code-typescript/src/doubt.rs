@@ -9,6 +9,7 @@ use oma_code_core::Why;
 use crate::judge::Judge;
 use crate::pinned::{Kind, Part, types};
 use crate::program::{File, Reply, Type};
+use crate::role::key;
 use crate::tree::Node;
 
 /// Functions that are written where somebody takes them.
@@ -16,6 +17,15 @@ const INLINE: [Kind; 3] = [
     Kind::FUNCTION_EXPRESSION,
     Kind::ARROW_FUNCTION,
     Kind::METHOD_DECLARATION,
+];
+
+/// What is expected of one of these is expected of what stands in it.
+const SAME: [Kind; 5] = [
+    Kind::PROPERTY_ASSIGNMENT,
+    Kind::SPREAD_ASSIGNMENT,
+    Kind::PARENTHESIZED_EXPRESSION,
+    Kind::CONDITIONAL_EXPRESSION,
+    Kind::JSX_EXPRESSION,
 ];
 
 /// Expressions and their parts that hand on what is inside of them.
@@ -64,31 +74,77 @@ impl Judge<'_> {
         Ok(type_.as_ref().and_then(unknown))
     }
 
-    /// Why a type can have something with this name that nobody sees: it is not known, or it takes every
-    /// name and what it has there is not known.
-    pub(crate) fn vague(&self, type_: &Type, name: &str) -> Reply<Option<Why>> {
-        if let Some(why) = unknown(type_) {
-            return Ok(Some(why));
+    /// Why a type can have something with this name that nobody sees. It is not known. Or it takes every name,
+    /// and what it has there is not known. Or it has nothing with this name: correct code asks for nothing
+    /// that is not there, so something is missing. The compiler says it nowhere: when `Model` is not known,
+    /// `interface Cart extends Model<Priced>` just has nothing of `Priced`.
+    fn vague(&self, type_: &Type, name: &str, is_key: bool) -> Reply<Option<Why>> {
+        let (mut has, mut lacks) = (false, false);
+        let mut parts = vec![type_.clone()];
+        while let Some(part) = parts.pop() {
+            if let Some(why) = unknown(&part) {
+                return Ok(Some(why));
+            }
+            let is_nothing = part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL);
+            if is_nothing {
+                continue;
+            }
+            if part.flags.has(types::UNKNOWN) || self.checker.property(&part, name)?.is_some() {
+                has = true;
+                continue;
+            }
+            if part.flags.has(types::UNION) {
+                parts.extend(self.checker.parts(&part)?);
+                continue;
+            }
+            let indexes = self.checker.indexes(&part)?;
+            if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
+                return Ok(Some(why));
+            }
+            match !indexes.is_empty() || is_key && self.takes_every_key(&part)? {
+                true => has = true,
+                false => lacks = true,
+            }
         }
-        if type_.flags.has(types::UNKNOWN) || self.checker.property(type_, name)?.is_some() {
-            return Ok(None);
-        }
-        let indexes = self.checker.indexes(type_)?;
-        Ok(indexes.iter().find_map(|index| unknown(&index.value_type)))
+        // `pet.name` needs it in both parts of `Cat | Dog`, `{ name: "" }` only in one.
+        let is_missing = lacks && !(is_key && has);
+        Ok(is_missing.then_some(Why::Missing))
     }
 
-    /// The same for a value out of which the name is taken. Nobody can take one out of `unknown`: there the
+    /// `{}` and `object` take every key. An interface without properties can have lost them.
+    fn takes_every_key(&self, type_: &Type) -> Reply<bool> {
+        if self.checker.has_properties(type_)? {
+            return Ok(false);
+        }
+        let symbol = self.checker.symbol_of(type_)?;
+        let is_declared = symbol.is_some_and(|symbol| {
+            let mut declarations = symbol.declarations.iter();
+            declarations.any(|one| one.kind() == Kind::INTERFACE_DECLARATION)
+        });
+        Ok(!is_declared)
+    }
+
+    /// Why is it not known what this name is in a value? Nobody can take one out of `unknown`: there the
     /// compiler has not found the type, because something is missing.
     pub(crate) fn vague_value(&self, type_: &Type, name: &str) -> Reply<Option<Why>> {
         match type_.flags.has(types::UNKNOWN) {
             true => Ok(Some(Why::Undecided)),
-            false => self.vague(type_, name),
+            false => self.vague(type_, name, false),
         }
     }
 
-    /// An object or a function gets its type from what stands around it. Why is that not known?
-    pub(crate) fn vague_context(&self, file: &File, node: Node, name: &str) -> Reply<Option<Why>> {
+    /// An object or a function gets its type from what stands around it. Why is that not known? `name` is the
+    /// key of the object that it is about.
+    pub(crate) fn vague_context(
+        &self,
+        file: &File,
+        node: Node,
+        name: Option<&str>,
+    ) -> Reply<Option<Why>> {
         let mut inner = node;
+        // What the type around must have, so that something is expected here: further out this is the key
+        // that leads to the object.
+        let mut name = name.map(str::to_owned);
         loop {
             let can_be_expected = is_expression(inner) || inner.kind() == Kind::JSX_ATTRIBUTES;
             if can_be_expected && let Some(expected) = self.checker.expected_at(file, inner)? {
@@ -96,9 +152,9 @@ impl Judge<'_> {
                 if why == Some(Why::Untyped) && self.is_written(file, inner)? {
                     return Ok(None);
                 }
-                return match inner == node {
-                    true => self.vague(&expected, name),
-                    false => Ok(why),
+                return match name {
+                    Some(name) => self.vague(&expected, &name, true),
+                    None => Ok(why),
                 };
             }
             let mut outer = inner.parent();
@@ -117,7 +173,8 @@ impl Judge<'_> {
                     return self.unknown_at(file, outer.child(Part::Right));
                 }
                 Kind::JSX_ATTRIBUTE => {
-                    return self.vague_attribute(file, outer.parent(), name, true);
+                    let name = outer.child(Part::Name).text();
+                    return self.vague_attribute(file, outer.parent(), &name);
                 }
                 // `<Load from={load}>{({ total }) => total}</Load>`: only the component knows it.
                 Kind::JSX_ELEMENT => {
@@ -132,6 +189,13 @@ impl Judge<'_> {
                 _ if is_expression(outer) => {}
                 _ => return Ok(None),
             }
+            name = match outer.kind() {
+                Kind::OBJECT_LITERAL_EXPRESSION if inner.kind() != Kind::SPREAD_ASSIGNMENT => {
+                    Some(key(inner).text().into_owned())
+                }
+                kind if SAME.contains(&kind) => name,
+                _ => None,
+            };
             inner = outer;
         }
     }
@@ -166,27 +230,26 @@ impl Judge<'_> {
         }
     }
 
-    /// `<Cart total={1} />`: why is it not known what the tag takes? `inside`: it is about something in the
-    /// value of an attribute, not about its name.
+    /// `<Cart total={1} />`: why is it not known whether the tag takes something with this name?
     pub(crate) fn vague_attribute(
         &self,
         file: &File,
         attributes: Node,
         name: &str,
-        inside: bool,
     ) -> Reply<Option<Why>> {
         let tag = attributes.parent().child(Part::TagName);
         if tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase) {
-            // What an element of HTML takes is declared by a package.
-            return Ok(None);
-        }
-        if let Some(why) = self.unknown_at(file, tag)? {
+            // What an element like `<div>` takes is declared by a package. Only what holds for everyone can
+            // add to it.
+            if !self.names.for_everyone {
+                return Ok(None);
+            }
+        } else if let Some(why) = self.unknown_at(file, tag)? {
             return Ok(Some(why));
         }
         match self.checker.expected_at(file, attributes)? {
             None => Ok(Some(Why::Undecided)),
-            Some(expected) if inside => Ok(unknown(&expected)),
-            Some(expected) => self.vague(&expected, name),
+            Some(expected) => self.vague(&expected, name, true),
         }
     }
 
@@ -224,7 +287,7 @@ impl Judge<'_> {
         if is_made_up && is_given(function) {
             return Ok(Some(Why::Undecided));
         }
-        self.vague_context(file, function, name)
+        self.vague_context(file, function, None)
     }
 }
 

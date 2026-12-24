@@ -104,6 +104,7 @@ const KINDS = [
   "VariableDeclaration",
   "FunctionDeclaration",
   "ClassDeclaration",
+  "InterfaceDeclaration",
   "ModuleDeclaration",
   "ModuleBlock",
   "ImportEqualsDeclaration",
@@ -147,7 +148,14 @@ const PARTS = [
   "openingElement",
   "tagName",
 ];
-const TYPE_FLAGS = ["Any", "Unknown", "TypeParameter", "Union"];
+const TYPE_FLAGS = [
+  "Any",
+  "Unknown",
+  "Undefined",
+  "Null",
+  "TypeParameter",
+  "Union",
+];
 const SYMBOL_FLAGS = ["Alias"];
 
 const PINNED = join(import.meta.dir, "..", "src", "pinned");

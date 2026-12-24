@@ -6,7 +6,7 @@
 //! that, no type there can have the member. And what a file declares for everyone, all files of a project use
 //! that has the file.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -328,8 +328,8 @@ struct Sight<'f> {
     reach: BTreeSet<ProjectPath>,
     /// Those that declare something for everyone, and who imports them: a project with one of these knows it.
     around: BTreeSet<ProjectPath>,
-    /// By config: has the project one of those?
-    projects: HashMap<Option<Rc<str>>, bool>,
+    /// The configs of all projects with one of those; nothing stands for the files that have no config.
+    projects: OnceCell<BTreeSet<Option<Rc<str>>>>,
     /// Files that are in no such project.
     apart: BTreeSet<ProjectPath>,
 }
@@ -344,7 +344,7 @@ impl<'f> Sight<'f> {
             finder,
             reach,
             around,
-            projects: HashMap::new(),
+            projects: OnceCell::new(),
             apart: BTreeSet::new(),
         })
     }
@@ -396,21 +396,35 @@ impl<'f> Sight<'f> {
         Ok(false)
     }
 
-    /// Has the project of this file one of those which speak for everyone?
-    fn has(&mut self, file: &ProjectPath) -> bool {
+    /// Has a project of this file one of those which speak for everyone? A file can be in several, like one
+    /// that a config at the root lists together with those of all packages.
+    fn has(&self, file: &ProjectPath) -> bool {
         let Finder { configs, disk, .. } = self.finder;
-        let config = configs.of(file);
-        *self.projects.entry(config.clone()).or_insert_with(|| {
-            let own = |file: &ProjectPath| configs.of(file) == config;
-            let listed = |file: &ProjectPath| {
-                let config = config.as_ref();
-                config.is_some_and(|config| configs.contains(config, &disk.full(file)))
-            };
-            let config = config.as_ref();
-            // Nobody can say it of a config that cannot be read.
-            config.is_some_and(|config| configs.read(config).is_vague())
-                || self.around.iter().any(|file| own(file) || listed(file))
-        })
+        let own = configs.of(file);
+        let projects = self.projects.get_or_init(|| self.projects());
+        // Nobody can say it of a config that cannot be read.
+        let is_vague = |config: &Rc<str>| configs.read(config).is_vague();
+        if projects.contains(&own) || own.as_ref().is_some_and(is_vague) {
+            return true;
+        }
+        let file = disk.full(file);
+        let mut others = projects.iter().flatten();
+        others.any(|config| configs.contains(config, &file))
+    }
+
+    fn projects(&self) -> BTreeSet<Option<Rc<str>>> {
+        let Finder { configs, disk, .. } = self.finder;
+        let around = self.around.iter();
+        let mut projects: BTreeSet<_> = around.clone().map(|file| configs.of(file)).collect();
+        let around: Vec<_> = around.map(|file| disk.full(file)).collect();
+        for config in configs.projects() {
+            let has = |file: &String| configs.contains(&config, file);
+            let config = Some(Rc::from(config.as_str()));
+            if !projects.contains(&config) && around.iter().any(has) {
+                projects.insert(config);
+            }
+        }
+        projects
     }
 }
 
@@ -601,6 +615,30 @@ mod tests {
         ];
         assert_eq!(files, expected);
         assert!(names.for_everyone);
+    }
+
+    /// Each has a project of its own, and the one at the top has both.
+    #[test]
+    fn a_name_that_everyone_sees_in_a_wider_project() {
+        let (files, _) = follow(
+            &[
+                ("app/globals.d.ts", "declare var total: number;"),
+                ("app/tsconfig.json", "{}"),
+                ("lib/tsconfig.json", "{}"),
+                ("lib/a.ts", "export {}; total;"),
+                (
+                    "tsconfig.json",
+                    r#"{"files": [], "references": [{"path": "tsconfig.all.json"}]}"#,
+                ),
+                ("tsconfig.all.json", r#"{"include": ["app", "lib"]}"#),
+                ("tsconfig.eslint.json", r#"{"include": ["**/*"]}"#),
+                ("other/tsconfig.json", "{}"),
+                ("other/a.ts", "export {}; total;"),
+            ],
+            "total",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["app/globals.d.ts: total", "lib/a.ts: total"]);
     }
 
     #[test]

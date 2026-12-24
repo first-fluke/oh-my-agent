@@ -76,7 +76,7 @@ fn references_to_random_declarations() {
         let more = have.difference(&truth.uses);
         let more = more.filter(|place| {
             let is_known = truth.related.contains(place) || complete.leads(place, &symbol.place);
-            complete.has(&place.path) && !is_known
+            !is_known && complete.has(&place.path) && complete.sees_all(&place.path)
         });
         let lost = lost.into_iter().map(|place| ("not a word about", place));
         for (what, place) in lost.chain(more.map(|place| ("the judge does not have", place))) {

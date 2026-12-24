@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Tool};
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -577,6 +577,12 @@ impl<'c> Checker<'c> {
         self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
     }
 
+    /// Has it any property of its own? `{}` and `object` have none.
+    pub fn has_properties(&self, of: &Type) -> Reply<bool> {
+        let found = self.ask::<Option<_>>("getPropertiesOfType", json!({ "type": of.id }));
+        Ok(found?.is_some_and(|found: Vec<IgnoredAny>| !found.is_empty()))
+    }
+
     pub fn indexes(&self, of: &Type) -> Reply<Vec<Index>> {
         let found = self.ask::<Option<_>>("getIndexInfosOfType", json!({ "type": of.id }));
         Ok(found?.unwrap_or_default())
@@ -590,6 +596,11 @@ impl<'c> Checker<'c> {
 
     pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
         self.ask("getTypeOfSymbol", json!({ "symbol": symbol.id }))
+    }
+
+    /// The class, the interface or the object that a type comes from.
+    pub fn symbol_of(&self, of: &Type) -> Reply<Option<Symbol>> {
+        self.ask("getSymbolOfType", json!({ "objectId": of.id }))
     }
 
     /// What `T extends Action` says about `T`.

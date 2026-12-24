@@ -52,7 +52,7 @@ pub enum Verdict {
 pub struct Judge<'q> {
     pub(crate) checker: Checker<'q>,
     subject: &'q Subject,
-    names: &'q Names,
+    pub(crate) names: &'q Names,
     /// Nothing for a symbol that no import can lead to.
     imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
     /// Everything is loaded, so what is missing is not there at all.
@@ -371,7 +371,11 @@ impl<'q> Judge<'q> {
                     return Ok(verdict);
                 }
                 let message = "the type that is expected of this object is not known";
-                (None, self.vague_context(file, object, &text)?, message)
+                (
+                    None,
+                    self.vague_context(file, object, Some(&text))?,
+                    message,
+                )
             }
             Role::Attribute(attributes) => {
                 let verdict = self.expected(file, name, attributes)?;
@@ -381,7 +385,7 @@ impl<'q> Judge<'q> {
                 let message = "the attributes that this tag takes are not known";
                 (
                     None,
-                    self.vague_attribute(file, attributes, &text, false)?,
+                    self.vague_attribute(file, attributes, &text)?,
                     message,
                 )
             }
