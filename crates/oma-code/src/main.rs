@@ -22,6 +22,12 @@ use oma_code_core::{
 use crate::answer::{Experts, Results};
 use crate::respond::{Options, print, respond};
 
+/// The allocator of musl serves one thread at a time, and a question about symbols takes two to six times as
+/// long with it. This one takes its place, also for the C code of the parsers.
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const HELP: &str = r#"Answers questions about the code of a project and leaves nothing running.
