@@ -233,10 +233,10 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: 1.17.3 # the default is `latest`
         
@@ -249,9 +249,9 @@ jobs:
           terraform validate
           
       - name: Run TFLint
-        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
         with:
-          tflint_version: v0.52.0 # pin a release; `latest` drifts
+          tflint_version: v0.66.0 # pin a release; `latest` drifts
       - run: tflint --init && tflint
         
       - name: Run Checkov
@@ -261,9 +261,9 @@ jobs:
           framework: terraform
           
       - name: Setup OPA
-        uses: open-policy-agent/setup-opa@34a30e8a924d1b03ce2cf7abe97250bbb1f332b5 # v2
+        uses: open-policy-agent/setup-opa@b2b258e089860efaadaaf71bf6e3aecb4a3eeff1 # v2.4.0
         with:
-          version: v1.0.1
+          version: v1.23.3
 
       # Configure project-specific workload identity and backend credentials
       # before this planning step. Never put secrets in the plan artifact.
