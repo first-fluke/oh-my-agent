@@ -3,7 +3,7 @@
 //! A program ends with its [`Process`], and also when oma-code itself ends in whatever way; so does
 //! everything that it starts. A thread watches each program and ends it at a limit of the question.
 
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::Path;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::limits::Bounds;
 use crate::memory::{Budget, Share};
-use crate::system::Group;
+use crate::system::{self, Group};
 use crate::{MemoryStatus, Reason, Refusal};
 
 /// So long lies between two looks at a program.
@@ -24,6 +24,16 @@ const PATIENCE: Duration = Duration::from_millis(500);
 
 /// So many bytes are kept from the beginning of what a program complains, and as many from the end.
 const KEPT: usize = 1000;
+
+/// Starts a program that belongs to no question, like `oma-code` itself for one question of its server.
+/// [`Context::start`](crate::Context::start) is for all others. This does not wait and does not look after
+/// the program; it only takes care that no other program gets the pipes of this one.
+///
+/// # Errors
+/// The system cannot start it.
+pub fn spawn(command: &mut Command) -> io::Result<Child> {
+    system::spawn(command)
+}
 
 /// A program that runs for a question, and the two pipes to it.
 ///

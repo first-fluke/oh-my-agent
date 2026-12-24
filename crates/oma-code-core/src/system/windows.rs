@@ -56,7 +56,7 @@ impl Group {
         if set == 0 {
             return Err(io::Error::last_os_error());
         }
-        let mut child = command.creation_flags(CREATE_NO_WINDOW).spawn()?;
+        let mut child = spawn(command)?;
         // What the program starts before the next step would not belong to the job. Ours start nothing that
         // early.
         // SAFETY: both handles are open.
@@ -97,6 +97,11 @@ impl Group {
             found.PeakJobMemoryUsed as u64
         }
     }
+}
+
+/// Without a window. A host that has none itself would get one for each program.
+pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
+    command.creation_flags(CREATE_NO_WINDOW).spawn()
 }
 
 /// How much memory this process uses, in bytes.

@@ -38,7 +38,7 @@ pub use item::{
 };
 pub use limits::{Cancel, Limits};
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
-pub use process::{Process, Started};
+pub use process::{Process, Started, spawn};
 pub use question::{Operation, Question};
 pub use reply::Reply;
 pub use root::Root;

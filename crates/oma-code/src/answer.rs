@@ -560,7 +560,7 @@ impl<'a> Desk<'a> {
     fn status(&self) -> Status {
         let engines = Language::ALL.into_iter();
         Status {
-            version: env!("CARGO_PKG_VERSION").to_owned(),
+            version: crate::VERSION.to_owned(),
             project: self.context.root().path().to_path_buf(),
             engines: engines
                 .map(|language| self.engine(language).status(self.context))

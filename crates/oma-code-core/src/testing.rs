@@ -1,8 +1,11 @@
 //! A small project on the disk, for tests of all crates (feature `testing`).
 
-use std::path::PathBuf;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
 
@@ -88,6 +91,23 @@ pub fn work() -> Option<String> {
 }
 
 const WORK: &str = "OMA_CODE_TEST_HELPER";
+
+/// Has some program locked this file? The system opens a lock when its holder is gone, so this tells whether a
+/// program still runs.
+pub fn is_locked(file: impl AsRef<Path>) -> bool {
+    File::open(file).is_ok_and(|file| file.try_lock().is_err())
+}
+
+/// # Panics
+/// It is not so after 20 seconds.
+pub fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+    let begin = Instant::now();
+    while !done() {
+        let in_time = begin.elapsed() < Duration::from_secs(20);
+        assert!(in_time, "not in time: {what}");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
 
 impl Drop for Project {
     fn drop(&mut self) {

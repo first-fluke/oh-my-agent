@@ -30,24 +30,20 @@ pub(crate) struct Group {
 
 impl Group {
     pub fn start(command: &mut Command) -> io::Result<(Self, Child)> {
-        // On macOS a new pipe is open for a moment to every program that starts just then. Such a program
-        // would hold the end of somebody else's pipe, and that shell would wait for ever.
-        static ONE_BY_ONE: Mutex<()> = Mutex::new(());
-        let _alone = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let guardian = Command::new(SHELL)
+        let mut guardian = Command::new(SHELL);
+        guardian
             .args(["-c", "read _; kill -KILL 0"])
             .env_clear()
             .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
         let group = Self {
-            guardian,
+            guardian: spawn(&mut guardian)?,
             #[cfg(target_os = "linux")]
             members: Mutex::default(),
         };
-        let child = command.process_group(group.id()).spawn()?;
+        let child = spawn(command.process_group(group.id()))?;
         Ok((group, child))
     }
 
@@ -61,6 +57,14 @@ impl Group {
         // value is dropped.
         unsafe { libc::killpg(self.id(), libc::SIGKILL) };
     }
+}
+
+/// One start after the other. On macOS a new pipe is open for a moment to every program that starts just then.
+/// Such a program would hold the end of somebody else's pipe, and who waits for this end would wait for ever.
+pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
+    static ONE_BY_ONE: Mutex<()> = Mutex::new(());
+    let _alone = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    command.spawn()
 }
 
 impl Drop for Group {

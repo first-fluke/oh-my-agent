@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use crate::files::{self, Listed};
 use crate::guard;
@@ -151,6 +151,11 @@ impl Context {
     /// Other limits from here on. The time still counts from the question.
     pub fn set_limits(&self, limits: Limits) {
         self.bounds.set_limits(limits);
+    }
+
+    /// The question has waited for so long before this process got it. That is part of its time.
+    pub fn has_waited(&self, before: Duration) {
+        self.bounds.add_time(before);
     }
 
     /// Looks after this process itself, as after the programs that it starts. For a process that answers
@@ -410,8 +415,6 @@ fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
     use crate::testing::Project;
 

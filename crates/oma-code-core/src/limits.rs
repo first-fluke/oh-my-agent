@@ -45,7 +45,7 @@ pub(crate) struct Bounds(Arc<Shared>);
 #[derive(Debug)]
 struct Shared {
     limits: Mutex<Limits>,
-    begin: Instant,
+    begin: Mutex<Instant>,
     cancel: Cancel,
     over: OnceLock<Refusal>,
 }
@@ -54,7 +54,7 @@ impl Bounds {
     pub fn new(limits: Limits, cancel: Cancel) -> Self {
         Self(Arc::new(Shared {
             limits: Mutex::new(limits),
-            begin: Instant::now(),
+            begin: Mutex::new(Instant::now()),
             cancel,
             over: OnceLock::new(),
         }))
@@ -68,6 +68,12 @@ impl Bounds {
         *self.0.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
     }
 
+    /// The question began earlier by so much.
+    pub fn add_time(&self, before: Duration) {
+        let mut begin = self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
+        *begin = begin.checked_sub(before).unwrap_or(*begin);
+    }
+
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
@@ -79,7 +85,8 @@ impl Bounds {
             ));
         }
         let time = self.limits().time;
-        if self.0.begin.elapsed() > time {
+        let begin = *self.0.begin.lock().unwrap_or_else(PoisonError::into_inner);
+        if begin.elapsed() > time {
             let seconds = time.as_secs();
             return Err(Refusal::new(
                 Reason::TimeLimit,
@@ -129,5 +136,9 @@ mod tests {
             refusal,
             Refusal::new(Reason::TimeLimit, "it takes longer than 0 s")
         );
+        // Time counts that a question has waited before.
+        let bounds = Bounds::new(Limits::default(), Cancel::default());
+        bounds.add_time(Duration::from_secs(61));
+        assert_eq!(bounds.check().unwrap_err().reason, Reason::TimeLimit);
     }
 }
