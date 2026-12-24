@@ -110,6 +110,6 @@ Reads the input HWP-family files and does not modify the source document. Create
 ## References
 - Execution protocol: `resources/execution-protocol.md`
 - Troubleshooting: `resources/troubleshooting.md`
-- Configuration: read the `hwp:` section of `.agents/oma-config.yaml` first, then fall back to `config/hwp-config.yaml` for any key it does not set (`supported_formats` lives only in the skill config). User overrides belong in `.agents/oma-config.yaml`, since `oma update` overwrites the skill config.
+- Configuration: section `hwp:`, defaults in `config/hwp-config.yaml`, read as `references/_shared/core/skill-config.md` says (`supported_formats` lives only in the skill config)
 - Upstream: https://github.com/chrisryugj/kordoc
 - Related: `../oma-pdf/SKILL.md` (use for `.pdf` inputs)

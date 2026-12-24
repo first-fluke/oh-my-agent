@@ -2,7 +2,7 @@
 
 ## Step 0: Validate Input
 
-1. Read the `pdf:` section of `.agents/oma-config.yaml` first; use `config/pdf-config.yaml` only for unset keys. Explicit user options override both. Each key maps to the commands below as follows:
+1. Read the `pdf:` settings (defaults in `config/pdf-config.yaml`) as `../../_shared/core/skill-config.md` says. Each key maps to the commands below as follows:
 
    | Config key | Applied as |
    |------------|------------|

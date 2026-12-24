@@ -79,7 +79,7 @@ Convert PDF files into structured Markdown or another requested extraction forma
 ## Logical Operations
 
 ### Canonical command path
-1. Confirm that the input path exists and is a readable PDF file, PDF folder, or supported batch input, and that the output location is writable or can be created. Resolve `output_dir` and the expected output filename. Defaults come from the `pdf:` section of `.agents/oma-config.yaml`, falling back to `config/pdf-config.yaml` for unset keys; explicit user options override both, and `output.overwrite: false` requires confirmation before replacing an existing output file. Check file size and warn when the input is large enough to risk slow conversion or memory pressure.
+1. Confirm that the input path exists and is a readable PDF file, PDF folder, or supported batch input, and that the output location is writable or can be created. Resolve `output_dir` and the expected output filename from the configuration (see References); `output.overwrite: false` requires confirmation before replacing an existing output file. Check file size and warn when the input is large enough to risk slow conversion or memory pressure.
 2. Assess whether the PDF has a readable text layer by extracting a text preview:
    ```bash
    uvx opendataloader-pdf "{input_path}" -f text --pages 1-3 --to-stdout -q   # text-layer probe (no temp files)
@@ -110,6 +110,6 @@ Reads the input PDFs and does not modify the source PDF. Creates or overwrites e
 
 ## References
 - Execution protocol: `resources/execution-protocol.md`
-- Configuration: read the `pdf:` section of `.agents/oma-config.yaml` first, then fall back to `config/pdf-config.yaml` for any key it does not set. User overrides belong in `.agents/oma-config.yaml`, since `oma update` overwrites the skill config.
+- Configuration: section `pdf:`, defaults in `config/pdf-config.yaml`, read as `../_shared/core/skill-config.md` says
 - Context loading: `../_shared/core/context-loading.md`
 - Quality principles: `../_shared/core/quality-principles.md`

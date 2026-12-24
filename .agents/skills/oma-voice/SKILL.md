@@ -188,7 +188,7 @@ Other skills can request audio output by invoking `/oma-voice` with their text, 
 - VoiceStudio backend: `resources/voicestudio.md` (backend resolution, upstream skill routing, consent)
 - Existing audio and timed narration: `resources/audio-processing.md` (processing, duration fitting, or requested loudness conversion)
 - Pre-flight checklist: `resources/checklist.md` (Voicebox calls)
-- Configuration: read the `voice:` section of `.agents/oma-config.yaml` first, then fall back to `config/voice-config.yaml` for any key it does not set. `voice.backend` (`auto` | `voicebox` | `voicestudio`, default `auto`) lives only in oma-config. Both profiles ship as `null` and must be set per machine — write them to `.agents/oma-config.yaml`, since `oma update` overwrites the skill config.
+- Configuration: section `voice:`, defaults in `config/voice-config.yaml`, read as `../_shared/core/skill-config.md` says. `voice.backend` (`auto` | `voicebox` | `voicestudio`, default `auto`) lives only in oma-config. Both profiles ship as `null` and must be set per machine.
 - Context loading: `../_shared/core/context-loading.md`
 - Quality principles: `../_shared/core/quality-principles.md`
 - Design reference: `../../../docs/decisions/012-oma-voice.md` (source repo only; absent in global-mode installs)
