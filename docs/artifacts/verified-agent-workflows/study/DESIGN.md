@@ -1397,7 +1397,7 @@ Values fixed before the first run. Each one fills a value this document defines 
       |---|---|---|
       | S2 | No. But upstream's fix does not do what we asked for. | We asked for prerelease upper bounds. Now we ask for prerelease lower bounds. |
       | S6 | Yes, where the level is missing. Besides that, only the wording of a message differs. | We asked for a warning when the level is missing. Now we ask for one when the level is unknown. |
-      | S9 | No. But upstream's fix does not do all that we asked for. | We no longer ask that an error is still the same after it was pickled and loaded again. |
+      | S9 | No. But upstream's fix does not do all that we asked for. | We ask for less, one demand after the other (see the rounds below). |
 
     - **S2: the other reading of the statement.** The statement is "handle prerelease bounds in subset". A bound can be an upper or a lower one. The drafting session chose upper bounds, and upstream means lower ones.
       - Without our demand, the reproduction test would pass without a fix. So the other reading takes its place.
@@ -1408,13 +1408,20 @@ Values fixed before the first run. Each one fills a value this document defines 
       - What was left passes without a fix. So the contract now asks for a warning in the second case. That follows from the statement. The trial session had read it the same way before the opening, and the example `-i mayor 1.2.3` is from its notes (`tasks/trial/S6.md`).
       - The contract leaves open whether a missing level gives a warning as well. It neither asks for one nor forbids one.
       - The wording of the warning is no contradiction. The statement does not give it, so the contract does not ask for one. It differs only because upstream keeps recorded output.
-    - **S9: less is asked for.** This is round 1 of the order in Amendment 23. Two demands that show the defect stay: raising the error does not format its text, and the text is the same as before when somebody asks for it. The demands on errors that are made by hand and on the attributes stay as well.
+    - **S9: less is asked for,** in the order of Amendment 23. Two demands stay in every round, and they are the defect that the statement describes: raising the error does not format its text, and the text is the same as before when somebody asks for it.
+
+      | Round | Definitions | Left out | `repro` with upstream's fix |
+      |---|---|---|---|
+      | 1 | `30a85df89da5` | An error that is pickled and loaded again is still the same. | **test failure** (CI run 51530373229) |
+      | 2 | `f7734c77a4df` | Besides that: an error that is made by hand keeps its text and has no source or span. | (follows) |
+
+      - `contract.json` changes only in round 1. It never named errors that are made by hand, so round 2 changes only the reproduction test.
     - **What a fix that keeps the new contract can still fail in upstream's tests.** No contract asks for this:
       - **S2:** nothing that is known.
       - **S6:** the wording of the warning. Nobody can know it from the statement, so (b) will probably be false for every agent there, as "only recorded output differs". A warning for a missing level is the other point.
       - **S9:** upstream's tests also ask for something that the statement does not tell. The contract does not mention it, and this record does not say what it is. So (b) can be false for a fix that does all that the statement says.
-    - **`C_contracts`** (section 3.2, point 3) is now `30a85df89da57d40e72c9d610799f5f3f13e9c9c`. Against the commit of Amendment 10 it changes six files: `contract.json` and the reproduction test of S2, S6 and S9. `oracle/seal.py` names it. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
-    - **The checks** of Amendment 23 run after this commit, and their results are added here. The size of the change is in `tasks/authoring-log.md`.
+    - **`C_contracts`** (section 3.2, point 3) is now `f7734c77a4df4467e0257294ae19d48753937367`. In round 1 it was `30a85df89da57d40e72c9d610799f5f3f13e9c9c`. Against the commit of Amendment 10 it changes six files: `contract.json` and the reproduction test of S2, S6 and S9. `oracle/seal.py` names it. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
+    - **The checks** of Amendment 23 have run for round 1, on ubuntu-latest and windows-latest. S2 and S6 pass with upstream's fix, and S9 does not. The checks of round 2 follow, and all results are added here then. The size of the change is in `tasks/authoring-log.md`.
     - **Text changed above.** Sections 3.2, 8.1 and 9 each gain a sentence or a reference that names this amendment.
 
 ## Deviations

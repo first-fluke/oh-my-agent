@@ -40,10 +40,10 @@ DESIGN.md section 8.1 and Amendments 9 and 10. One row per task and probe, in RE
 
 ## The later repair of S2, S6 and S9 (Amendments 23 and 24)
 
-The owner decided on 2026-12-24 (AEDT) that these three contracts are repaired. Amendment 23 has the rules. An agent session (Claude Opus 5.6) opened upstream's held-out tests of these tasks, worded the changes and typed them, as commit `30a85df89da5`, the new `C_contracts`. Nobody was shown the wording before it was committed. The changes are not counted as the author's own.
+The owner decided on 2026-12-24 (AEDT) that these three contracts are repaired. Amendment 23 has the rules. An agent session (Claude Opus 5.6) opened upstream's held-out tests of these tasks, worded the changes and typed them, as commits `30a85df89da5` and `f7734c77a4df`. The last one is the new `C_contracts`. Nobody was shown the wording before it was committed. The changes are not counted as the author's own.
 
 | Task | Changed | Why |
 |---|---|---|
 | S2 | `AC1` and the reproduction test ask for prerelease lower bounds. The demand on upper bounds is gone. | Upstream's fix does not meet our demand on upper bounds. The rest passes without a fix, so the other reading of the statement takes its place. |
 | S6 | `AC1` and the reproduction test ask for a warning when the level is unknown. The demand for one when it is missing is gone. | The demand for a missing level contradicts upstream's tests. The rest passes without a fix, so the other case in which the CLI falls back to patch takes its place. |
-| S9 | `AC1` and the reproduction test no longer ask that an error survives pickling. | Upstream's fix does not meet all of our demands. This one is the first in the order of Amendment 23, because the statement says nothing about it. |
+| S9 | `AC1` and the reproduction test no longer ask that an error survives pickling (round 1). The reproduction test no longer asks anything about errors that are made by hand (round 2). | Upstream's fix does not meet all of our demands. They are left out in the order of Amendment 23, what the statement says nothing about first. |

@@ -5,7 +5,7 @@
 1. An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts, the reproduction tests and the drafters' notes, and gave the owner a list with one recommendation per task and the wording of each proposed edit.
 2. The owner decided from that list on 2026-12-23 (AEDT): 8 contracts are kept as drafted, and 8 are edited as proposed. The same agent session typed the edits, as commit `ea96810b8db6` on top of the drafts.
 3. `review-log.md` has the decision for each task. No review time is recorded.
-4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commit `30a85df89da5`. Their blocks below show the contracts as they are now.
+4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commits `30a85df89da5` and `f7734c77a4df`. Their blocks below show the contracts as they are now.
 
 This replaces the steps first planned here, in which the owner opens each contract and its test, edits it, and logs a start and a stop time.
 

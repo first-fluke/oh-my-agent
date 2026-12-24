@@ -136,7 +136,7 @@ Size of the edits. The edit distance is the Levenshtein distance in characters b
 ## Round 4 (Amendments 23 and 24), 2026-12-24 AEDT
 
 - **Decision.** The owner decided to repair the contracts of S2, S6 and S9, because contract and upstream disagree there (Amendments 20 and 22).
-- **Who.** One agent session (Claude Opus 5.6), the one that built the checks of Amendments 19 to 22. It opened upstream's held-out tests of these three tasks, worded the changes and typed them, as commit `30a85df89da5` (the new `C_contracts`).
+- **Who.** One agent session (Claude Opus 5.6), the one that built the checks of Amendments 19 to 22. It opened upstream's held-out tests of these three tasks, worded the changes and typed them, as commit `30a85df89da5` for all three tasks and as commit `f7734c77a4df` for the second round of S9 (the new `C_contracts`).
 - **Exposure.**
   - Before the opening, it knew the results of Amendments 20 and 22 and had read the five trial fixes.
   - In the opened files it read the lines that upstream's fixes add, and what fails on the trial fixes. In S6, that output also names the older cases of the same test file.
@@ -151,7 +151,7 @@ Size of the change. The edit distance is the Levenshtein distance in characters.
 |---|---|---|---|---|
 | S2 | +1 -1 | 274 / 263 | 45 to 35 | 966 / 779 |
 | S6 | +1 -1 | 101 / 101 | 44 to 38 | 303 / 303 |
-| S9 | +1 -1 | 13 / 13 | 113 to 104 | 238 / 238 |
+| S9 | +1 -1 | 13 / 13 | 113 to 95 | 633 / 633 |
 
 ## Spec problems found and fixed while drafting
 
@@ -312,7 +312,7 @@ current files, so it now prints the sizes after rounds 3 and 4.
 
 #### Repair (Amendment 24)
 
-- What changed: `AC1` and the reproduction test no longer ask for anything about pickling. Agent-worded, agent-typed.
+- What changed: `AC1` and the reproduction test no longer ask for anything about pickling. The reproduction test no longer asks for anything about errors that are made by hand. Agent-worded, agent-typed.
 
 ### S10
 
