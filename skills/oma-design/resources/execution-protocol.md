@@ -64,8 +64,8 @@ audit or design handoff. Reuse findings already recorded for the same draft.
 ## 4. Produce the project contract
 
 For an authorized design-system change, create or update `DESIGN.md` using
-[design-md-spec.md](design-md-spec.md). Preserve all nine sections, including
-Section 9, Agent Prompt Guide. Capture accepted project decisions and the
+[design-md-spec.md](design-md-spec.md): tokens in the front matter, its section
+order, and always the Agent Prompt Guide. Capture accepted project decisions and the
 constraints that downstream implementation must retain.
 
 For token work, follow [design-tokens.md](design-tokens.md): map semantic roles
@@ -79,7 +79,7 @@ and recommendation. Keep proposed changes separate from applied changes.
 
 Use [oma-frontend](../../oma-frontend/SKILL.md) for web implementation or
 [oma-mobile](../../oma-mobile/SKILL.md) for native implementation.
-Provide the affected screens/components, accepted design decisions, Section 9,
+Provide the affected screens/components, accepted design decisions, the Agent Prompt Guide,
 semantic token mapping, preserved behavior, and acceptance criteria. The
 implementation owner retains the project's framework, component primitives, state,
 styling, i18n, and dependency conventions.

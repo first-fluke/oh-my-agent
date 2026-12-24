@@ -26,14 +26,14 @@ fonts. Vendor typography, copy, defaults, and animation choices do not override
 those constraints. Do not invent claims or metrics from a seed.
 
 Write accepted decisions using [design-md-spec.md](design-md-spec.md). Rewrite
-Section 9 for the actual project. When several supplied references are relevant,
+the Agent Prompt Guide for the actual project. When several supplied references are relevant,
 use the task's chosen direction; clarify only a material unresolved conflict.
 There is no mandatory multi-vendor questionnaire or fixed variation count.
 
 Record the upstream source, getdesign version, chosen brand, adopted
 material, and applicable license/attribution with the deliverable. Retain required
 source notices when reusing licensed material. A concise `Design Inspiration
-Credits` footer may hold that record without changing the nine-section contract.
+Credits` footer may hold that record without changing the section order.
 
 After reading and recording provenance, delete the temporary file. On retrieval
 failure, report the seed as unavailable and continue from

@@ -47,7 +47,7 @@ coverage when typography tokens change.
 
 ## Verify the result
 
-Compare the implemented mapping with `DESIGN.md` and Section 9. Check affected
+Compare the implemented mapping with `DESIGN.md`, its tokens and Agent Prompt Guide. Check affected
 consumers and themes using the project's relevant static checks and rendered
 inspection. Record actual values, affected states, and results. A mapping table
 or generated token file alone is not evidence of browser rendering or contrast.

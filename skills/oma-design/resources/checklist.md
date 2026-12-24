@@ -21,7 +21,7 @@ a checked item without supporting evidence is not a passed verification.
   [redesign-protocol.md](redesign-protocol.md).
 - [ ] Supported languages are recorded. CJK text uses fonts with suitable
   coverage and fallback; supplied Latin references have not replaced that policy.
-- [ ] A changed `DESIGN.md` contains the nine sections and a usable Section 9
+- [ ] A changed `DESIGN.md` passes `bunx @google/design.md@0.5.0 lint` without errors and has a usable Agent Prompt Guide
   defined in [design-md-spec.md](design-md-spec.md).
 - [ ] Token changes map semantic roles to the existing project format and theme
   source under [design-tokens.md](design-tokens.md).
