@@ -3,7 +3,7 @@
 The drafting log for `C_contracts` (DESIGN.md §3.2, §8 "Size"). The orchestrator wrote this log up to round 2.
 The drafts of the contracts and reproduction tests came only from the isolated drafting sessions described
 below. Eight of them were edited afterwards (round 3), and the agent that typed those edits wrote that part.
-Three were repaired later (round 4), and the session that did it wrote that part.
+Two were repaired later (round 4), and the session that did it wrote that part.
 
 ## How the contracts were drafted, and what happened before
 
@@ -136,7 +136,8 @@ Size of the edits. The edit distance is the Levenshtein distance in characters b
 ## Round 4 (Amendments 23 and 24), 2026-12-24 AEDT
 
 - **Decision.** The owner decided to repair the contracts of S2, S6 and S9, because contract and upstream disagree there (Amendments 20 and 22).
-- **Who.** One agent session (Claude Opus 5.6), the one that built the checks of Amendments 19 to 22. It opened upstream's held-out tests of these three tasks, worded the changes and typed them, as commit `30a85df89da5` for all three tasks and as commits `f7734c77a4df` and `59fadb12eac7` for the second and third round of S9. The last one is the new `C_contracts`.
+- **Who.** One agent session (Claude Opus 5.6), the one that built the checks of Amendments 19 to 22. It opened upstream's held-out tests of these three tasks, worded the changes and typed them.
+- **Commits.** `30a85df89da5` has the repair of S2 and S6 and the first round of S9. `f7734c77a4df` and `59fadb12eac7` have the second and third round of S9. `fd5656bc02f1` puts S9 back to its former contract, because upstream's fix failed it in every round. This last commit is the new `C_contracts`.
 - **Exposure.**
   - Before the opening, it knew the results of Amendments 20 and 22 and had read the five trial fixes.
   - In the opened files it read the lines that upstream's fixes add, and what fails on the trial fixes. In S6, that output also names the older cases of the same test file.
@@ -145,13 +146,12 @@ Size of the edits. The edit distance is the Levenshtein distance in characters b
 - **Where the new examples come from.** `^1.2.3-pre.1` and `^1.2.3-pre.0` (S2) and `mayor` (S6) are from the notes of the trial sessions, which were public before the opening. No value is from a held-out test.
 - **Nothing else changed:** no statement, prompt, base, induction, prediction or `verify` step.
 
-Size of the change. The edit distance is the Levenshtein distance in characters.
+Size of the change. The edit distance is the Levenshtein distance in characters. S9 has none, because its former contract is back.
 
 | Task | Contract lines | Contract edit distance, to the former one / to the draft | Repro lines, former to new | Repro edit distance, to the former one / to the draft |
 |---|---|---|---|---|
 | S2 | +1 -1 | 274 / 263 | 45 to 35 | 966 / 779 |
 | S6 | +1 -1 | 101 / 101 | 44 to 38 | 303 / 303 |
-| S9 | +1 -1 | 43 / 43 | 113 to 90 | 886 / 886 |
 
 ## Spec problems found and fixed while drafting
 
@@ -312,7 +312,7 @@ current files, so it now prints the sizes after rounds 3 and 4.
 
 #### Repair (Amendment 24)
 
-- What changed: `AC1` and the reproduction test no longer ask for anything about pickling and about the attributes message, source and span. The reproduction test no longer asks for anything about errors that are made by hand. Agent-worded, agent-typed.
+- What changed: nothing. Three rounds asked for less and were taken back, because upstream's fix failed the contract in each of them.
 
 ### S10
 

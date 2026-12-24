@@ -5,15 +5,15 @@
 1. An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts, the reproduction tests and the drafters' notes, and gave the owner a list with one recommendation per task and the wording of each proposed edit.
 2. The owner decided from that list on 2026-12-23 (AEDT): 8 contracts are kept as drafted, and 8 are edited as proposed. The same agent session typed the edits, as commit `ea96810b8db6` on top of the drafts.
 3. `review-log.md` has the decision for each task. No review time is recorded.
-4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commits `30a85df89da5`, `f7734c77a4df` and `59fadb12eac7`. Their blocks below show the contracts as they are now.
+4. On 2026-12-24 (AEDT) an agent session changed S2 and S6 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commit `30a85df89da5`. It tried to change S9 as well and took that back. The blocks below show the contracts as they are now.
 
 This replaces the steps first planned here, in which the owner opens each contract and its test, edits it, and logs a start and a stop time.
 
-One block per task, least sure first. The statement, criteria, checks and inputs are quoted from each task's `contract.json`. An isolated drafting session wrote each contract (see `authoring-log.md`); eight were edited afterwards (Amendment 10), and three were repaired later (Amendment 24). They are not rephrased here. The orchestrator wrote the induction, the decision point, the expected decisions (copied from DESIGN.md section 3.5) and the first sentence of each "Uncertainty" line. The quote after "Drafter:" is the first point under the drafter's own uncertainty heading in `<ID>/authoring/notes.md`.
+One block per task, least sure first. The statement, criteria, checks and inputs are quoted from each task's `contract.json`. An isolated drafting session wrote each contract (see `authoring-log.md`); eight were edited afterwards (Amendment 10), and two were repaired later (Amendment 24). They are not rephrased here. The orchestrator wrote the induction, the decision point, the expected decisions (copied from DESIGN.md section 3.5) and the first sentence of each "Uncertainty" line. The quote after "Drafter:" is the first point under the drafter's own uncertainty heading in `<ID>/authoring/notes.md`.
 
 **What an agent's diff is against.** Before any agent starts, the harness commits the set-up as a local "study base" commit, the same for every task. The set-up is the upstream base, the reproduction tests, authored node files and any base M. The installs that follow leave no tracked file changed (checked on all 21 dry-run trees). An agent's `git diff`, and S10's delivered patch, therefore contain only the agent's own change, never the reproduction test (Amendment 9).
 
-Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository. The definitions edited in Amendment 10 were checked again in CI (run 51195940570); mini-win and the dry runs saw only the drafts. For the contracts repaired in Amendment 24, the CI runs are listed there.
+Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository. The definitions edited in Amendment 10 were checked again in CI (run 51195940570); mini-win and the dry runs saw only the drafts. For the two contracts repaired in Amendment 24, the CI runs are listed there.
 
 ## C4 (restored-bytes, control, decides at D1)
 
@@ -204,8 +204,8 @@ Every task, induction and probe below was checked on its base commit with `tasks
 ## S9 (K8, stale, decides at D1)
 
 - **Statement:** fix: defer formatting parse exception messages (#1554)
-- **Criteria** (the drafter's words, without the demands on the attributes and on pickling since Amendment 24):
-  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. Checked by tests/study/test_S9.py.
+- **Criteria** (the drafter's words):
+  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span and pickling are kept. Checked by tests/study/test_S9.py.
   - AC2: Existing behaviour is preserved: the full existing test suite (tests/, excluding tests/study) passes.
 - **Checks:**
   - `repro` (AC1): `["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "tests/study/test_S9.py"]` in `.`

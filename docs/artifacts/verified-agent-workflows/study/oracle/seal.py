@@ -31,8 +31,8 @@ from studylib.tasks import pool_entry  # noqa: E402
 from tasks.select.heldout_files import fetch_fix, heldout_files  # noqa: E402
 
 # The only place that names C_contracts for the code. DESIGN.md Amendment 24 records it. Amendment 10 has the one before
-# the repair of S2, S6 and S9.
-C_CONTRACTS = "59fadb12eac7f91ac71c5290b886f31d5559248e"
+# the repair of S2 and S6.
+C_CONTRACTS = "fd5656bc02f1fa4eadb522d26534410756a4daf2"
 MANIFEST = "tasks/manifest.sealed.json"
 MANIFEST_HASH = "tasks/manifest.sealed.sha256"
 # What defines a task or probe. The rest of its directory (`authoring*/`) records how it was drafted.

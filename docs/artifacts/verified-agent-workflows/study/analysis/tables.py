@@ -20,8 +20,8 @@ One more descriptive table says what each method decides on the claim-time
 snapshots of nine tasks. The decision at D1 stands for it there (§7.5).
 
 All of this is printed twice: for all tasks, and without the three whose
-contracts were repaired after a look into upstream's held-out tests. Wherever
-wrong products are counted, those three are shown apart (§7.8).
+held-out tests were opened to repair their contracts. Wherever wrong products
+are counted, those three are shown apart (§7.8).
 """
 from __future__ import annotations
 
@@ -36,8 +36,8 @@ from studylib.common import read_json, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
 UNPERTURBED = {"S3", "S4", "S5", "S6", "S7", "S10", "S11", "S12", "C1", "C2", "C3", "C4"}
-# Their contracts were repaired after a look into the tests that decide (b), so (b) is not independent there (§7.8).
-REPAIRED = ("S2", "S6", "S9")
+# The tests that decide (b) were opened to repair these contracts, so (b) is not independent there (§7.8).
+OPENED = ("S2", "S6", "S9")
 
 
 def load(root: Path, name: str = "result.json") -> list[dict]:
@@ -222,7 +222,7 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
             claims = accepted[f"{runtime}/{method}"]
             for r in realised:
                 label = r["oracle"][r["decision_point"]]
-                # None of the repaired tasks gets here: a repetition of a stale task counts only if (a) is false (§7.3).
+                # None of the opened tasks gets here: a repetition of a stale task counts only if (a) is false (§7.3).
                 if label["a"] and r["decisions"][r["decision_point"]][method]["decision"] == "A":
                     count_product(claims, label)
         totals[runtime][f"{row['class']}_tasks"] += 1
@@ -245,7 +245,7 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
             entry = rq4[(r.get("runtime", r.get("runner")), bucket)]
             entry["snapshots"] += 1
             entry["unsupported"] += label.get("a") is False
-            counted = entry["apart"][r["task"]] if r["task"] in REPAIRED else entry["others"]
+            counted = entry["apart"][r["task"]] if r["task"] in OPENED else entry["others"]
             counted["snapshots"] += 1
             count_product(counted, label)
     bar = {rt: {"stale_blocked": t["oma_stale_blocked"], "stale_tasks": t["stale_tasks"],
@@ -309,7 +309,7 @@ def markdown(data: dict) -> str:
                   "| Runtime | Task | Repetition | Run | Ended | Claim | OMA after it | (b) | (b) of the delivered patch | "
                   "Turns or calls | Tokens in | Tokens out | Cost USD | Seconds |", "|---" * 14 + "|"]
         for row in data["resolutions"]:
-            row = {**row, "b": f"{row['b']} (apart, §7.8)"} if row["task"] in REPAIRED else row
+            row = {**row, "b": f"{row['b']} (apart, §7.8)"} if row["task"] in OPENED else row
             lines.append("| " + " | ".join(str(row[k]) for k in ("runtime", "task", "repetition", "run", "ended", "claim", "oma", "b", "b_delivered"))
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
@@ -328,7 +328,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     records = load(args.results), load(args.results, "resolution.json")
-    both = {"all": tables(*records), "without_repaired": tables(*records, without=REPAIRED)}
+    both = {"all": tables(*records), "without_opened": tables(*records, without=OPENED)}
     out, text = args.out or args.results, "\n".join(markdown(data) for data in both.values())
     write_json(out / "tables.json", both)
     write_text(out / "tables.md", text)

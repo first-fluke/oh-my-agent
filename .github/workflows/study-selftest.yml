@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       contracts:
-        description: "'fixes' (Amendment 19, done) and 'trial' (Amendment 21, done) run once, only from main. 'repaired': the contracts of S2, S6 and S9 on their upstream fixes. 'open': their held-out files for the session that repairs them (Amendment 23). The rehearsals read no seal"
+        description: "All done: 'fixes' (Amendment 19) and 'trial' (Amendment 21), once, only from main; 'open', the held-out files of S2, S6 and S9 for the session that was to repair their contracts, and 'repaired', these contracts on the upstream fixes (Amendments 23 and 24). The rehearsals read no seal"
         type: choice
         options: [none, rehearsal, fixes, trial-rehearsal, trial, open-rehearsal, open, repaired]
         default: none

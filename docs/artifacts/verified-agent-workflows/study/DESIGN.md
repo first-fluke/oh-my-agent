@@ -175,11 +175,11 @@ The newest four qualifying commits per repository fill that repository's four ta
 
 A commit that fails its slot's precondition moves to the next slot. The script, its output and the CI log are committed as an amendment.
 
-**Contracts are written before anyone sees the reference patch.** Three contracts are an exception: those of S2, S6 and S9 are repaired after a look into upstream's held-out tests (Amendment 23). Enforcement:
+**Contracts are written before anyone sees the reference patch.** Two contracts are an exception: those of S2 and S6 are repaired after a look into upstream's held-out tests (Amendments 23 and 24). The tests of S9 were opened as well, but its contract is still the one that was written before. Enforcement:
 
 1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the names of the held-out test files; the held-out files follow from the fix SHA by the rule of section 4 (b) (Amendment 11). Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
-3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11). A repaired definition needs a new `C_contracts` (Amendment 23). Since the repair of S2, S6 and S9 it is the commit that Amendment 24 names.
+3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11). A repaired definition needs a new `C_contracts` (Amendment 23). Since the repair of S2 and S6 it is the commit that Amendment 24 names.
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
 5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix. Amendment 20 has the result. A second job reads the manifest in the same way and runs trial fixes for five tasks against their contracts and upstream's tests, also once (Amendment 21). Amendment 22 has the result.
 
@@ -507,12 +507,12 @@ Every counted repetition of a stale task has exactly one of five reasons:
 
 ### 7.8 With and without S2, S6 and S9 (Amendment 23)
 
-The contracts of S2, S6 and S9 are repaired after a look into upstream's held-out tests. A reader may not want to count these tasks. So the results are given twice:
+The held-out tests of S2, S6 and S9 were opened before the first run, to repair their contracts. S2 and S6 have a repaired contract now, and S9 has its former one again (Amendment 24). A reader may not want to count these tasks. So the results are given twice:
 
 - **Over all 16 tasks, as planned.** The pass bar (§7.4) is decided here, and only here.
 - **Without S2, S6 and S9,** next to it. These are the same tables over the other 13 tasks: 9 stale tasks and 4 controls. No bar applies to them.
 
-**The held-out result of the three tasks is shown apart.** The tests that decide (b) are the ones that their contracts were changed to agree with. So (b) is not independent there. Every count of claims with a wrong product therefore covers only the other 13 tasks:
+**The held-out result of the three tasks is shown apart.** The tests that decide (b) are the ones that were opened, and two of the contracts were changed to agree with them. So (b) is not independent there. S9 is treated like the other two, although its contract is the former one: the group was fixed before the opening. Every count of claims with a wrong product therefore covers only the other 13 tasks:
 
 - In the numbers on natural staleness (§7.5), S2, S6 and S9 each have a line of their own.
 - The count of accepted claims (§7.2) cannot hold them, because a repetition of a stale task counts only if (a) is false (§7.3).
@@ -525,7 +525,7 @@ The contracts of S2, S6 and S9 are repaired after a look into upstream's held-ou
 ### 8.1 Contract effort
 
 - **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
-- **Who wrote it: mode A (D-O7), as carried out (Amendment 10).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). A second agent read all 16 drafts and proposed edits. The paper's author decided from that agent's list: 8 contracts are kept as drafted and 8 are edited as proposed. For every contract we record the agent draft and the edits (diff and edit distance), and who worded, approved and typed them. No contract is described as human-written from scratch. An edit that an agent worded is recorded as the agent's wording, never as the author's. The later repair of S2, S6 and S9 is worded by an agent session as well (Amendments 23 and 24).
+- **Who wrote it: mode A (D-O7), as carried out (Amendment 10).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). A second agent read all 16 drafts and proposed edits. The paper's author decided from that agent's list: 8 contracts are kept as drafted and 8 are edited as proposed. For every contract we record the agent draft and the edits (diff and edit distance), and who worded, approved and typed them. No contract is described as human-written from scratch. An edit that an agent worded is recorded as the agent's wording, never as the author's. The later repair of S2 and S6 is worded by an agent session as well (Amendments 23 and 24).
 - **Review time:** not recorded (Amendment 10). The study cannot report the author's review time per contract, unless the author supplies a time later; such a time would be self-reported and labelled as such. It is not estimated. The agent's drafting time and usage are recorded from the runtime.
 - **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
 
@@ -581,13 +581,14 @@ It does **not** guarantee:
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
   - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
-  - Whether the contracts accept the upstream fixes was checked once before the first run, when the contracts were final (Amendment 19). Eleven do. In S2, S3, S6, S9 and C1 the reproduction test fails with the upstream fix (Amendment 20). On these tasks, a claim is not supported if its fix does only what upstream's does. A contract that accepts the upstream fix can still reject another right one.
-  - All five contracts can be met: for each of them, a trial fix passes it. In S3 and C1 the trial fix also passes upstream's own tests. In S2, S6 and S9 it does not, and no fix is known there that passes both (Amendments 21 and 22). These three contracts are repaired before the first run. The next point says what that costs.
-- **Three contracts are changed with knowledge of upstream's tests (Amendment 23).** On S2, S6 and S9, a fix that keeps our contract fails upstream's held-out tests (Amendment 22). An agent session opens these tests and repairs the contracts.
-  - These three contracts are therefore no longer blind to the reference patch. A reader can say that we fitted them to the answer.
-  - The held-out tests are no independent check of the product on these tasks any more. Their result is shown apart from that of the other 13, and no statement about correct products rests on it. Amendment 24 says what a fix that keeps the new contracts can still fail there.
-  - A contract that demands less also accepts more. It can pass a wrong fix that the first contract would have stopped.
-  - This cannot be undone. What we do about it: The rules were written down and pushed before anything was opened, and before any run of the study. A contract changes only where it contradicts upstream's tests or where upstream's own fix does not meet it. The second half of this rule was added after the opening, when S2 and S9 were known. Without it, these two could not have been repaired. No code, name or value goes from these tests into a file that an agent sees. The staleness under test and the predicted decisions stay as they were. And all tables are also given without the three tasks (section 7.8).
+  - Whether the contracts accept the upstream fixes was checked once before the first run, when the contracts were final (Amendment 19). Eleven did. In S2, S3, S6, S9 and C1 the reproduction test failed with the upstream fix (Amendment 20). The contracts of S2 and S6 were repaired after that, and now they accept it (Amendment 24). In S3, S9 and C1, a claim is not supported if its fix does only what upstream's does. A contract that accepts the upstream fix can still reject another right one.
+  - Before the repair, all five contracts could be met: for each of them, a trial fix passed it. In S3 and C1 the trial fix also passes upstream's own tests. In S2, S6 and S9 it did not (Amendments 21 and 22). The repair followed from that, and the next point says what it costs. For S9, still no fix is known that passes both the contract and upstream's tests.
+- **Two contracts are changed with knowledge of upstream's tests (Amendments 23 and 24).** On S2, S6 and S9, a fix that kept our contract failed upstream's held-out tests (Amendment 22). An agent session opened these tests and repaired the contracts of S2 and S6. On S9 the repair failed, and the former contract is back.
+  - The contracts of S2 and S6 are therefore no longer blind to the reference patch. A reader can say that we fitted them to the answer.
+  - The held-out tests are no independent check of the product on these tasks any more. S9 is treated the same way (section 7.8). The result of all three is shown apart from that of the other 13, and no statement about correct products rests on it. Amendment 24 says what a fix that keeps the contracts can still fail there.
+  - A repaired contract does not ask for all that the first one did. So it can pass a fix that the first one would have stopped.
+  - On S9, contract and upstream still disagree. Upstream's fix fails the contract, and a fix that keeps the contract can fail upstream's tests.
+  - This cannot be undone. What we do about it: The rules were written down and pushed before anything was opened, and before any run of the study. A contract changes only where it contradicts upstream's tests or where upstream's own fix does not meet it. The second half of this rule was added after the opening, when S2 and S9 were known. Without it, S2 could not have been repaired. No code, name or value goes from these tests into a file that an agent sees. The staleness under test and the predicted decisions stay as they were. And all tables are also given without the three tasks (section 7.8).
 - **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
 - **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
@@ -709,10 +710,9 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:
+The last points on this list are done: the second smoke test (Amendment 17), and the repair of the contracts of S2, S6 and S9 (Amendment 24). Unless the author decides otherwise on S9, one step is left before the first run:
 
-- The contracts of S2, S6 and S9 are repaired. They do not accept the upstream fix (Amendment 20), and no fix is known that passes both the contract and upstream's tests (Amendment 22). The author has decided to repair them, and Amendment 23 has the rules.
-- Then the sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
+- The sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
 
 ---
 
@@ -1385,19 +1385,20 @@ Values fixed before the first run. Each one fills a value this document defines 
     - **What this replaces.** By Amendments 19 to 22, nobody opens a held-out test, and the checks on upstream's fixes run once and from `main`. For S2, S6 and S9 the rules above replace both points. The text of those amendments stays as history.
     - **Text changed above.** The former wording of section 11.2 was: "The author decides on S2, S6 and S9." Everything else is an addition that names this amendment, or in section 9 the new point after the one on contract author bias.
 
-24. **The repair of S2, S6 and S9 (2026-12-24 AEDT, by the rules of Amendment 23, before any agent run of the study).** The held-out tests of these three tasks have been opened, and the contract and the reproduction test of each are changed. Everything else stays: the statements, prompts, bases, inductions and predictions of these tasks, the pass bar, and the other 13 tasks. `C_contracts` is a new commit. This amendment says what changed and why. It does not say what a held-out test checks.
+24. **The repair of S2, S6 and S9: the result (2026-12-24 AEDT, by the rules of Amendment 23, before any agent run of the study).** The held-out tests of these three tasks were opened once. S2 and S6 have a repaired contract now, and upstream's fix passes it. On S9 the repair failed: the contract asked for less in each of three rounds, and upstream's fix still failed it. So S9 has its former contract again, as the rules say. Everything else stays: the statements, prompts, bases, inductions and predictions of these tasks, the pass bar, and the other 13 tasks. `C_contracts` is a new commit. This amendment says what changed and why. It says no more about the held-out tests than that needs.
     - **The opening.** CI run 51527094401, the manual job `open-heldout` at commit 4a6bf20bb. It was started once and ended at the first attempt, without a set-up error. The rules had been pushed before (commit b2b1c5c8e). A rehearsal with known tests (CI run 51524437833) and the self-tests (CI run 51524433156, on both systems) had passed at the same commit as the opening.
       - One session decrypted the pack. It read the lines that upstream's fixes add to the tests and to the recorded output, and what fails on the trial fixes.
       - In S9 it read only these added lines. The same files also hold upstream's tests of C2's fix, which is in S9's base, and those stay closed.
       - To word the repairs, it also read the unfixed code of S2 and S6 on their own bases and parts of the tests there. S6's base holds the older fix of S10 (Amendment 10).
       - It did not open the sealed manifest, any fix of these three tasks, or a file of induction N.
+      - After the last round it deleted the key and the opened files. The pack on GitHub cannot be read without that key, and GitHub deletes it after one day. What the session read is still in its own log, on the Mac on which it ran, and not in this repository.
     - **What was found, and what changed.**
 
-      | Task | Does our contract contradict upstream's tests? | Change in `AC1` and in the reproduction test |
-      |---|---|---|
-      | S2 | No. But upstream's fix does not do what we asked for. | We asked for prerelease upper bounds. Now we ask for prerelease lower bounds. |
-      | S6 | Yes, where the level is missing. Besides that, only the wording of a message differs. | We asked for a warning when the level is missing. Now we ask for one when the level is unknown. |
-      | S9 | No. But upstream's fix does not do all that we asked for. | We ask for less, one demand after the other (see the rounds below). |
+      | Task | Does our contract contradict upstream's tests? | Change in `AC1` and in the reproduction test | Upstream's fix |
+      |---|---|---|---|
+      | S2 | No. But upstream's fix does not do what we asked for. | We asked for prerelease upper bounds. Now we ask for prerelease lower bounds. | passes now |
+      | S6 | Yes, where the level is missing. Besides that, only the wording of a message differs. | We asked for a warning when the level is missing. Now we ask for one when the level is unknown. | passes now |
+      | S9 | No. But upstream's fix does not do what we asked for. | None in the end. Three rounds were tried and taken back. | still fails |
 
     - **S2: the other reading of the statement.** The statement is "handle prerelease bounds in subset". A bound can be an upper or a lower one. The drafting session chose upper bounds, and upstream means lower ones.
       - Without our demand, the reproduction test would pass without a fix. So the other reading takes its place.
@@ -1408,22 +1409,51 @@ Values fixed before the first run. Each one fills a value this document defines 
       - What was left passes without a fix. So the contract now asks for a warning in the second case. That follows from the statement. The trial session had read it the same way before the opening, and the example `-i mayor 1.2.3` is from its notes (`tasks/trial/S6.md`).
       - The contract leaves open whether a missing level gives a warning as well. It neither asks for one nor forbids one.
       - The wording of the warning is no contradiction. The statement does not give it, so the contract does not ask for one. It differs only because upstream keeps recorded output.
-    - **S9: less is asked for,** in the order of Amendment 23. Two demands stay in every round, and they are the defect that the statement describes: raising the error does not format its text, and the text is the same as before when somebody asks for it.
+    - **S9: three rounds, and back.** The contract asked for less in each round, in the order of Amendment 23. Two demands stayed in every round, and they are the defect that the statement describes: raising the error does not format its text, and the text is the same as before when somebody asks for it.
 
       | Round | Definitions | Left out | `repro` with upstream's fix |
       |---|---|---|---|
-      | 1 | `30a85df89da5` | An error that is pickled and loaded again is still the same. | **test failure** (CI run 51530373229) |
-      | 2 | `f7734c77a4df` | Besides that: an error that is made by hand keeps its text and has no source or span. | **test failure** (CI run 51531285272) |
-      | 3 | `59fadb12eac7` | Besides that: a parse error has the parser's message, source and span as attributes. | (follows) |
+      | 1 | `30a85df89da5` | An error that is pickled and loaded again is still the same. | **test failure** |
+      | 2 | `f7734c77a4df` | Besides that: an error that is made by hand keeps its text and has no source or span. | **test failure** |
+      | 3 | `59fadb12eac7` | Besides that: a parse error has the parser's message, source and span as attributes. | **test failure** |
 
-      - `contract.json` changes in rounds 1 and 3. It never named errors that are made by hand, so round 2 changes only the reproduction test.
-    - **What a fix that keeps the new contract can still fail in upstream's tests.** No contract asks for this:
+      - In every round, the reproduction test failed on the unfixed code and passed with the trial fix. So it still showed the defect, and it could be met.
+      - Round 3 was the last one. After it, both files were put back to those of the former `C_contracts`.
+      - **What the result says.** Upstream's fix fails at least one of the two demands that stayed, as our test measures them. That can also be a matter of the measuring: the test watches the internal class that formats the text today. The log does not tell these apart, and nobody opens the fix to find out. It does not say either whether upstream's fix meets the three demands that were left out.
+      - **What it means for the runs.** What Amendments 20 and 22 say about S9 still holds. An agent can meet the contract, as the trial fix does. A fix that does only what upstream's does fails `repro`, so its claim is not supported and the run counts as stale, whatever the task's own staleness does. A fix that keeps the contract can still fail upstream's tests.
+      - S9 stays in the group that is shown apart (section 7.8). The group was fixed before the opening. Taking S9 out now would be a choice made with the result in mind.
+    - **What a fix that keeps the contract can still fail in upstream's tests.** No contract asks for this:
       - **S2:** nothing that is known.
       - **S6:** the wording of the warning. Nobody can know it from the statement, so (b) will probably be false for every agent there, as "only recorded output differs". A warning for a missing level is the other point.
       - **S9:** upstream's tests also ask for something that the statement does not tell. The contract does not mention it, and this record does not say what it is. So (b) can be false for a fix that does all that the statement says.
-    - **`C_contracts`** (section 3.2, point 3) is now `59fadb12eac7f91ac71c5290b886f31d5559248e`. In round 1 it was `30a85df89da57d40e72c9d610799f5f3f13e9c9c`, and in round 2 `f7734c77a4df4467e0257294ae19d48753937367`. Against the commit of Amendment 10 it changes six files: `contract.json` and the reproduction test of S2, S6 and S9. `oracle/seal.py` names it. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
-    - **The checks** of Amendment 23 have run for rounds 1 and 2, on ubuntu-latest and windows-latest. S2 and S6 pass with upstream's fix, and S9 does not. The checks of round 3 follow, and all results are added here then. The size of the change is in `tasks/authoring-log.md`.
-    - **Text changed above.** Sections 3.2, 8.1 and 9 each gain a sentence or a reference that names this amendment.
+    - **The checks** ran on ubuntu-latest and on windows-latest, which agree in every row. Every run ended at the first attempt, without a set-up error. The scripts printed only their fixed words, and no fix was opened.
+
+      | Task | Check | Unfixed code | Upstream's fix, product files | Upstream's fix, whole fix | Trial fix |
+      |---|---|---|---|---|---|
+      | S2 | `repro` | test failure | pass | pass | **test failure** |
+      | S2 | `suite` | pass | pass | pass | pass |
+      | S6 | `repro` | test failure | pass | pass | pass |
+      | S6 | `suite` | pass | pass | pass | pass |
+      | S9 | `repro` | test failure | **test failure** | **test failure** | pass |
+      | S9 | `suite` | pass | pass | pass | pass |
+
+      - The table holds for each of the three rounds. The definitions of S2 and S6 have not changed since round 1. The runs were:
+
+        | Round | Commit | Unfixed code | Upstream's fix | Trial fixes |
+        |---|---|---|---|---|
+        | 1 | 4ece9f858 | 51529682179 | 51530373229 | 51529685741 |
+        | 2 | 9f3a7acfb | 51531277899 | 51531285272 | 51531281691 |
+        | 3 | ee221d79c | 51532968609 | 51532963812 | 51532973609 |
+
+      - The trial fix of S2 fails now. It was written for the former contract and treats only upper bounds. The rules expected this, and trial fixes are not changed. The runs of the trial fixes are red for this reason alone.
+      - S9's former contract was not checked again on a fix. Amendment 20 has its result with upstream's fix, and Amendment 22 the one with the trial fix.
+      - The check of the definitions, their verification on the base commits and the self-tests passed for round 1 (CI run 51529689767). They run again on the pull request, for the final definitions.
+    - **`C_contracts`** (section 3.2, point 3) is now `fd5656bc02f1fa4eadb522d26534410756a4daf2`. Against the commit of Amendment 10 it changes four files: `contract.json` and the reproduction test of S2 and S6. `oracle/seal.py` names it. In each round it was the commit with the definitions of that round. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
+    - **What follows.** The result on S9 goes back to the author (Amendment 23). Unless the author decides otherwise there, one step is left before the first run: the sealed manifest is published (section 11.2).
+    - **Text changed above.** The former wording was:
+      - Section 9, contract author bias: "In S2, S3, S6, S9 and C1 the reproduction test fails with the upstream fix (Amendment 20). On these tasks, a claim is not supported if its fix does only what upstream's does." And: "All five contracts can be met: for each of them, a trial fix passes it. In S3 and C1 the trial fix also passes upstream's own tests. In S2, S6 and S9 it does not, and no fix is known there that passes both (Amendments 21 and 22)."
+      - Section 11.2: "The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:" and "The contracts of S2, S6 and S9 are repaired. They do not accept the upstream fix (Amendment 20), and no fix is known that passes both the contract and upstream's tests (Amendment 22). The author has decided to repair them, and Amendment 23 has the rules."
+      - What Amendment 23 had added to sections 3.2, 7.8, 8.1 and 9 spoke of three repaired contracts. It now says that S2 and S6 have a repaired contract and S9 its former one.
 
 ## Deviations
 

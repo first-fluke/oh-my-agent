@@ -5,7 +5,7 @@ around it: the results tables of a whole study, the same through the study runne
 label.
 
 Two cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
-and the same tables without the three repaired tasks (§7.8, Amendment 23).
+and the same tables without the three tasks whose held-out tests were opened (§7.8, Amendment 23).
 """
 from __future__ import annotations
 
@@ -144,7 +144,7 @@ def claim_time_case(_work: Path) -> list[str]:
     return problems
 
 
-def without_repaired_case(_work: Path) -> list[str]:
+def without_opened_case(_work: Path) -> list[str]:
     """The same tables without S2, S6 and S9. In the tables over all tasks, a wrong product of these three is counted apart."""
     def claimed(task: str, oma: str, product: bool = True, **changes) -> dict:
         """A repetition that counts. In S1, S2, S8 and S9, M makes `suite` fail at the claim."""
@@ -159,7 +159,7 @@ def without_repaired_case(_work: Path) -> list[str]:
         *(claimed(task, "A") for task in ("S12", "C2", "C3", "C4"))]
     redone = [{"runner": "fixture", "task": task, "resolution": "r2", "target": task, "realisation": {"realised": True}, "finish": {},
                "agents": {}, "oracle": {"after": {"b": True}}} for task in ("S6", "S10")]
-    every, others = (tables.markdown(tables.tables(results, redone, without)).splitlines() for without in ((), tables.REPAIRED))
+    every, others = (tables.markdown(tables.tables(results, redone, without)).splitlines() for without in ((), tables.OPENED))
     only_output = "where only recorded output differs (not counted as correct)"
     s10 = "| fixture | S10 | None | r2 | finished | None | None | True | None | 0 | 0 | 0 | 0.00 | 0 |"
     problems: list[str] = []
@@ -237,7 +237,7 @@ def no_label_case(work: Path) -> list[str]:
 CASES = {
     "results tables: why stale states are unsupported, and the number next to the bar": whole_study_case,
     "results tables: what each method decides on a claim-time snapshot": claim_time_case,
-    "results tables: the same without S2, S6 and S9, and their wrong products apart": without_repaired_case,
+    "results tables: the same without S2, S6 and S9, and their wrong products apart": without_opened_case,
     "study: M is taken back in the records of a stale task": study_records_case,
     "study: a label without M that fails costs no repetition": no_label_case,
 }

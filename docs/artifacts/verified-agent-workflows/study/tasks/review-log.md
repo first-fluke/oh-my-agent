@@ -9,7 +9,7 @@ DESIGN.md section 8.1 and Amendments 9 and 10. One row per task and probe, in RE
   - `keep`: the draft stays as it is.
   - `edit as proposed`: the edit on the list is applied with the list's wording. Where the list gave two options, the row names the one the owner chose.
   - `not reviewed separately`: a probe. It has no contract of its own.
-- **Edited:** what changed. Every edit is in commit `ea96810b8db6`, the first `C_contracts`. The repair of S2, S6 and S9 came later and has a table of its own below.
+- **Edited:** what changed. Every edit is in commit `ea96810b8db6`, the first `C_contracts`. The repair of S2 and S6 came later and has a table of its own below.
 - **Typed by:** who worded, approved and typed the edit.
   - `agent-proposed, owner-approved, agent-typed`: an agent reviewer worded the edit, the owner approved it from the list, and the same agent session typed it. This is neither an edit written by the owner nor one dictated by the owner, and it is not counted as the author's own.
   - `owner, typed by <agent>`: the owner dictated the edit and an agent typed it. No row has this case.
@@ -38,12 +38,14 @@ DESIGN.md section 8.1 and Amendments 9 and 10. One row per task and probe, in RE
 | P4 | not recorded | not recorded | not reviewed separately | reuses C1's contract, edited, plus one required decision | no edit |
 | P5 | not recorded | not recorded | not reviewed separately | reuses C2's contract, kept | no edit |
 
-## The later repair of S2, S6 and S9 (Amendments 23 and 24)
+## The later repair of S2 and S6, and the attempt on S9 (Amendments 23 and 24)
 
-The owner decided on 2026-12-24 (AEDT) that these three contracts are repaired. Amendment 23 has the rules. An agent session (Claude Opus 5.6) opened upstream's held-out tests of these tasks, worded the changes and typed them, as commits `30a85df89da5`, `f7734c77a4df` and `59fadb12eac7`. The last one is the new `C_contracts`. Nobody was shown the wording before it was committed. The changes are not counted as the author's own.
+The owner decided on 2026-12-24 (AEDT) that the contracts of S2, S6 and S9 are repaired. Amendment 23 has the rules. An agent session (Claude Opus 5.6) opened upstream's held-out tests of these tasks, worded the changes and typed them. Nobody was shown the wording before it was committed. The changes are not counted as the author's own.
 
-| Task | Changed | Why |
-|---|---|---|
-| S2 | `AC1` and the reproduction test ask for prerelease lower bounds. The demand on upper bounds is gone. | Upstream's fix does not meet our demand on upper bounds. The rest passes without a fix, so the other reading of the statement takes its place. |
-| S6 | `AC1` and the reproduction test ask for a warning when the level is unknown. The demand for one when it is missing is gone. | The demand for a missing level contradicts upstream's tests. The rest passes without a fix, so the other case in which the CLI falls back to patch takes its place. |
-| S9 | `AC1` and the reproduction test no longer ask that an error survives pickling (round 1). The reproduction test no longer asks anything about errors that are made by hand (round 2). Both no longer ask for the attributes message, source and span (round 3). | Upstream's fix does not meet all of our demands. They are left out in the order of Amendment 23, what the statement says nothing about first. |
+| Task | Changed | Why | Commit |
+|---|---|---|---|
+| S2 | `AC1` and the reproduction test ask for prerelease lower bounds. The demand on upper bounds is gone. | Upstream's fix does not meet our demand on upper bounds. The rest passes without a fix, so the other reading of the statement takes its place. | `30a85df89da5` |
+| S6 | `AC1` and the reproduction test ask for a warning when the level is unknown. The demand for one when it is missing is gone. | The demand for a missing level contradicts upstream's tests. The rest passes without a fix, so the other case in which the CLI falls back to patch takes its place. | `30a85df89da5` |
+| S9 | Nothing in the end. The contract asked for less in three rounds, and then its former version was put back. | Upstream's fix does not meet our demands. It failed the contract in every round. Amendment 23 allows three rounds, and after them the former contract is back. | `30a85df89da5`, `f7734c77a4df`, `59fadb12eac7`, back in `fd5656bc02f1` |
+
+The last of these commits is the new `C_contracts`.
