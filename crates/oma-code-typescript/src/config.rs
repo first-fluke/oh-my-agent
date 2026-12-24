@@ -861,7 +861,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::api::{Api, Request};
+    use crate::api::{Api, Request, Talk};
 
     /// Files with every ending, in every place that patterns treat in a special way.
     const FILES: [&str; 27] = [
@@ -1039,7 +1039,7 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let mut api = Api::start(&context, 25).unwrap();
+        let mut api = Api::start(&context, Talk::InTurn, 25).unwrap();
         let on_disk = |_: &str| None::<&str>;
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();

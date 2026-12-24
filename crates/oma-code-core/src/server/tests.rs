@@ -57,6 +57,16 @@ fn serves() {
                 assert!(receive(&mut input, protocol).unwrap().result.is_none());
                 say(json!({ "id": id, "result": settings.result }));
             }
+            "ask for texts" => {
+                let files: Vec<String> = read(parameters.as_deref()).unwrap();
+                for (number, file) in files.iter().enumerate() {
+                    say(json!({ "id": number, "method": "text", "params": file }));
+                }
+                let texts = files
+                    .iter()
+                    .map(|_| receive(&mut input, protocol).unwrap().result);
+                say(json!({ "id": id, "result": texts.collect::<Vec<_>>() }));
+            }
             "say" => {
                 event("shown", json!({ "text": "one" }));
                 event("shown", json!({ "text": "two" }));
@@ -134,6 +144,24 @@ fn a_server_asks_back() {
     let mut server = started(&context, Protocol::LanguageServer);
     let asked = server.ask("ask back", json!({})).unwrap();
     assert_eq!(server.answer(asked).unwrap(), Ok(json!([null, null])));
+}
+
+/// Whoever waits for an answer can know what the server wants to know first. All of its questions can be on
+/// their way at a time.
+#[test]
+fn a_server_gets_what_it_asks_for() {
+    let project = Project::new(&[]);
+    let context = project.context();
+    let mut server = started(&context, Protocol::LanguageServer);
+    let asked = server.ask("ask for texts", ["a.ts", "b.ts"]).unwrap();
+    let mut wanted = Vec::new();
+    let answer = server.answer_after(asked, &mut |method, file| {
+        let file = file.map(RawValue::get).unwrap_or_default();
+        wanted.push(format!("{method} {file}"));
+        file.contains('a').then(|| br#"{"content":"one"}"#.to_vec())
+    });
+    assert_eq!(answer.unwrap(), Ok(json!([{ "content": "one" }, null])));
+    assert_eq!(wanted, [r#"text "a.ts""#, r#"text "b.ts""#]);
 }
 
 #[test]

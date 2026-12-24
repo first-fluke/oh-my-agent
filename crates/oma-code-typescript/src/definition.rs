@@ -29,7 +29,7 @@ use oma_code_core::{
     Refusal, Why, name_at,
 };
 
-use crate::api::Failure;
+use crate::api::{Failure, Talk};
 use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::graph::{
@@ -59,7 +59,7 @@ const MOST_FILES: usize = 60;
 /// The question is over.
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
-    let mut compiler = Compiler::start(context, &disk)?;
+    let mut compiler = Compiler::start(context, &disk, Talk::InTurn)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);

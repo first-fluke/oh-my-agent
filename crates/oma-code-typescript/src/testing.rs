@@ -4,7 +4,7 @@ use oma_code_core::testing::Project;
 use oma_code_core::{Context, Language, ProjectPath};
 use serde_json::{Value, json};
 
-use crate::api::{Api, Request};
+use crate::api::{Api, Request, Talk};
 use crate::parts;
 use crate::tree::Tree;
 
@@ -21,7 +21,7 @@ pub fn tree(name: &str, text: &str) -> Tree {
     let config = r#"{"compilerOptions": {"allowJs": true, "noLib": true, "types": []}}"#;
     let project = Project::new(&[("tsconfig.json", config), (name, text)]);
     let context = project.context();
-    let mut api = Api::start(&context, 25).unwrap();
+    let mut api = Api::start(&context, Talk::InTurn, 25).unwrap();
     let full =
         |path: &str| format!("{}/{path}", context.root().path().display()).replace('\\', "/");
     let open = json!({ "openProjects": [full("tsconfig.json")] });

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
 
+use crate::api::Talk;
 use crate::class::is_made;
 use crate::disk::Disk;
 use crate::parts;
@@ -42,7 +43,7 @@ impl<'q> Complete<'q> {
             memory_mb: 8000,
             time: Duration::from_secs(3600),
         });
-        let mut compiler = Compiler::start(context, disk).unwrap();
+        let mut compiler = Compiler::start(context, disk, Talk::InTurn).unwrap();
         let (files, _) = parts(context.files().unwrap());
         compiler.know(&files);
         let configs = ["tsconfig.json", "jsconfig.json"];
