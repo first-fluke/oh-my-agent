@@ -200,7 +200,7 @@ Deze resources worden uitgesteld totdat hun afzonderlijke triggers van toepassin
 
 Drie paden brengen een skill in de context. Geen van die paden start op zichzelf een workflow of geeft toestemming voor delegatie.
 
-1. **Host-native discovery.** Runtimes met skillondersteuning tonen de geïnstalleerde skills, en het model leest de SKILL.md die bij het gevraagde resultaat past. De meeste tonen de `name` en `description` van elke skill. Codex CLI (0.176.0 en later) laat de beschrijvingen standaard weg; `omit_skill_descriptions = false` onder `[features]` in `~/.codex/config.toml` haalt ze terug.
+1. **Host-native discovery.** Runtimes met skillondersteuning tonen de geïnstalleerde skills, en het model leest de SKILL.md die bij het gevraagde resultaat past. De meeste tonen de `name` en `description` van elke skill. Codex CLI (0.176.0 en later) laat de beschrijvingen standaard weg. OMA zet dat uit (`omit_skill_descriptions = false` onder `[features]`) in de Codex-configuratie die het inricht: de `.codex/config.toml` van het project, of die van jou bij een globale installatie. Een waarde die je zelf hebt gezet blijft staan.
 2. **OMA-keywordhint.** Waar OMA zijn prompthook installeert, matcht `skill-injector` de prompt met meertalige keywords in `.agents/hooks/core/triggers.json` en voegt een adviserende `[OMA SKILLS DETECTED: ...]`-notitie toe met maximaal drie SKILL.md-paden. Bij "Build a login form with Tailwind CSS" matchen de keywords `login form`, `with tailwind` en `css`, dus de notitie stelt `oma-frontend` voor.
 3. **Expliciete invocatie.** Een slash-workflow zoals `/plan`, `/review` of `/debug`, of de skill bij naam noemen in de prompt.
 
