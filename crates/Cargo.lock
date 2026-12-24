@@ -156,6 +156,8 @@ dependencies = [
  "memchr",
  "oma-code-core",
  "rustc-hash",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

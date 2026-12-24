@@ -832,33 +832,73 @@ fn one_declaration_alone() {
     assert_eq!(at("here }"), "a name");
 }
 
-/// As deep as it goes, and then a mistake: never a crash. Questions run with a stack like this one.
+/// Which bodies are stepped over is decided before anybody reads them. If that is ever wrong, the count finds it.
+#[test]
+fn a_place_in_a_body_that_was_stepped_over_is_lost() {
+    let arena = Arena::default();
+    let text = "f() { x; } g() { /* x */ }";
+    let need = Need::Names {
+        names: &["x"],
+        places: &[6, 20],
+    };
+    let mut parser = Parser::new(&arena, 0, text, 0, need);
+    while !parser.eat(T::LBrace) {
+        parser.at += 1;
+    }
+    parser.lexer.step_over(parser.at - 1, 10);
+    while !parser.is(T::End) {
+        parser.at += 1;
+    }
+    let lost: Vec<u32> = parser.account().iter().map(|&(place, _)| place).collect();
+    assert_eq!(lost, [6]);
+}
+
+/// As deep as it goes, and then a mistake: never a crash. Questions have a stack like this one, and where several threads
+/// read the shapes of files, each has at least twice as much as here.
 #[test]
 fn nesting_has_a_limit() {
-    let deep = |open: &str, close: &str, times: usize| {
-        let text = format!("f() => {}x{};", open.repeat(times), close.repeat(times));
+    /// What stands in front and behind; what is repeated in between, around the middle.
+    const FORMS: [(&str, &str, &str, &str, &str); 22] = [
+        ("f([d = ", "]) {}", "(", "x", ")"),
+        ("f([d = ", "]) {}", "[", "x", "]"),
+        ("f([d = ", "]) {}", "[if (1) for (;;) ", "x", "]"),
+        ("f([d = ", "]) {}", "{1: ", "x", "}"),
+        ("f([d = ", "]) {}", "g(a: ", "x", ")"),
+        ("f([d = ", "]) {}", "a..b[", "x", "]"),
+        ("f([d = ", "]) {}", "a = ", "x", ""),
+        ("f([d = ", "]) {}", "!", "x", ""),
+        ("f([d = ", "]) {}", "() => ", "x", ""),
+        ("f([d = ", "]) {}", "'${", "x", "}'"),
+        ("f([d = ", "]) {}", "a is b ? c : ", "x", ""),
+        ("f([d = ", "]) {}", "switch (1) { _ => ", "x", "}"),
+        ("@A(", ") f() {}", "const A(", "x", ")"),
+        ("f(", ") {}", "int g(", "int x", ")"),
+        ("f(", ") {}", "int g([int h(", "int x", ")])"),
+        ("class C<T extends ", "> {}", "A<", "x", ">"),
+        ("class C extends A<", "> {}", "A<", "x", ">"),
+        ("", " f() {}", "(", "x", ",)"),
+        ("", " f() {}", "Function(", "x", ")"),
+        ("f() ", "", "{ if (1) ", "x;", "}"),
+        ("f() { switch (1) { case ", ": } }", "A(b: ", "x", ")"),
+        ("f() { switch (1) { case ", ": } }", "[1, ", "x", "]"),
+    ];
+    let understands = |form: usize, times: usize, need: Need| {
+        let (before, behind, open, middle, close) = FORMS[form];
+        let (open, close) = (open.repeat(times), close.repeat(times));
+        let text = format!("{before}{open}{middle}{close}{behind}");
         let arena = Arena::default();
-        let parsed = read(&arena, &text, &["x"]);
-        (parsed.hits.len(), parsed.lost.len())
+        file(&arena, 0, &text, need).mistakes.is_empty()
     };
-    let check = move || {
-        for (open, close) in [
-            ("(", ")"),
-            ("[", "]"),
-            ("g(", ")"),
-            ("!", ""),
-            ("() => ", ""),
-        ] {
-            assert_eq!(deep(open, close, 200), (1, 0), "{open}");
-            assert_eq!(deep(open, close, 20_000), (0, 1), "{open}");
-        }
-        assert_eq!(deep("a<", ">", 20_000), (0, 1));
-        assert_eq!(deep("a is b ? ", "", 20_000), (0, 1));
-    };
-    std::thread::Builder::new()
-        .stack_size(crate::STACK)
-        .spawn(check)
-        .expect("a thread")
-        .join()
-        .expect("no crash");
+    for (stack, need, fits) in [(1 << 20, Need::Shape, 20), (crate::STACK, Need::All, 90)] {
+        let check = move || {
+            for (form, (before, _, open, ..)) in FORMS.iter().enumerate() {
+                assert!(understands(form, fits, need), "{before}{open}");
+                let is_stepped_over = matches!(need, Need::Shape) && before.starts_with("f() ");
+                let deeper = understands(form, 5_000, need);
+                assert_eq!(deeper, is_stepped_over, "{before}{open}");
+            }
+        };
+        let thread = std::thread::Builder::new().stack_size(stack).spawn(check);
+        thread.expect("a thread").join().expect("no crash");
+    }
 }
