@@ -23,7 +23,7 @@ Example (shorts): `30s vertical short for a dev audience: how oma-video turns a 
 
 ### explainer (16:9 / 9:16)
 - Source is a README / code / data — point the brief at the file and the *one* thing to teach.
-- Choose one visual source per run: oma-image diagrams and stills (`--visual generate`), or oma-slide frames (`--visual slide`, each scene's `visual.ref` pointing at a deck built beforehand). A run cannot mix the two; under `--visual auto` a scene without a deck gets a placeholder.
+- Slides and stills mix in one video: a scene whose `visual.ref` points at a deck built beforehand shows that slide, every other scene an oma-image diagram or still.
 - Code frames use one fixed deterministic theme (v1). Keep snippets short and legible at 1920×1080.
 - Narration should explain *why*, not read the code line-by-line.
 - One diagram per scene, about 15–20s each; see `motion-principles.md` for the scene cast and diagram steps.
@@ -65,7 +65,7 @@ Scene/backdrop → Subject → Details → Constraints
 
 ## Localization
 
-- Narration + on-screen text are authored in `--locale`. For a non-source locale, oma-translation translates the script text before TTS/captions (key-free). If the translator is absent, the source text is kept and a warning is recorded.
+- Narration, on-screen text and captions use the text of `script.json` as it is; the CLI translates nothing. For another language, translate the script with `oma-translation` first, set its `locale`, and pass it with `--script`.
 - oma-image prompts are sent in **English** regardless of `--locale`; translate the user's subject and show the translated prompt in the stated plan.
 
 ## Determinism

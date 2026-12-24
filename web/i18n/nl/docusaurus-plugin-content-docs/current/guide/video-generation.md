@@ -1,7 +1,7 @@
 ---
 title: "Gids: Video genereren"
 sidebar_label: Video genereren
-description: Complete gids voor oh-my-agent-videogeneratie — een router met drie tiers zonder verplichte keys die script, vertelling, visuals, captions en een beheerde HyperFrames-compositor samenstelt in reproduceerbare runmappen voor shorts-, explainer- en demomodi.
+description: Complete gids voor oh-my-agent-videogeneratie — een router zonder verplichte keys die script, vertelling, visuals, captions en een beheerde HyperFrames-compositor samenstelt in reproduceerbare runmappen voor shorts-, explainer- en demomodi.
 ---
 
 # Video genereren {#video-generation}
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Selecteert de providervolgorde voor visuals; zie [Visualketen](#visual-chain). |
 | `--voice <profile>` | Stem voor vertelling, of `none` (de standaard; laat je deze weg, dan rendert de video zonder geluid met geschatte captiontiming). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` of `none`. |
-| `--compositor <c>` | `hyperframes` (standaard) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (standaard) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Je opname voor demomodus: `.mp4`, `.mov`, `.webm` of `.mkv`, opgeslagen binnen het project. |
 | `--source <k>` | Capturebron voor demo's: `file` of `web` (standaard: `file`). |
 | `--url <url>` | Context-URL voor `--source web`, gemaskeerd opgeslagen in `manifest.json`. Verplicht bij `--source web`; start nooit een capture en vervangt `--capture` niet. |
@@ -163,7 +163,7 @@ Providerfasen lossen op naar een **echte branch** en, waar de fase dat ondersteu
 | script | door de agent geschreven `script.json`, doorgegeven met `--script <path>` (de `/video`-workflow schrijft die) | deterministisch skelet van drie scènes uit de tekst van de briefing |
 | voice | `oma-voice` (Voicebox of VoiceStudio, lokaal; gekozen via `voice.backend`) met `--voice <profile>` | stille video met geschatte timing (`--voice none`, de standaard) |
 | visual | standaard `oma-image`-stills; een `oma-slide`-frame voor een scène waarvan `visual.ref` een bestaande deckmap is; Pexels-stockclips met `--visual stock` wanneer `PEXELS_API_KEY` is ingesteld | placeholder-asset |
-| caption | `.srt` en `.vtt`, uitgelijnd op `timing.json`, in de taal van het script | hetzelfde; vertaling naar `--locale` is nog niet aangesloten |
+| caption | `.srt` en `.vtt`, uitgelijnd op `timing.json`, in de taal van `script.json`; er wordt niets vertaald | hetzelfde |
 | music | Strudel-achtergrondmuziek na `oma video doctor --install-strudel` | geen muziektrack |
 | capture | een opname die je aanlevert met `--capture <file>` | geen: zonder `--capture` print de demomodus opname-instructies en sluit af met exitcode 3 |
 | compositor | HyperFrames (beheerd) of MoneyPrinterTurbo | geen compositor-fallback; de run faalt met diagnostics |
@@ -180,9 +180,15 @@ Providerfasen lossen op naar een **echte branch** en, waar de fase dat ondersteu
 | `slide` | elke | `oma-slide`, `oma-image` |
 | `stock` | elke | `pexels`, `oma-image` |
 
-- De keten gaat alleen verder voorbij een provider die niet beschikbaar is of een fout gooit. `oma-image` en `oma-slide` zijn altijd beschikbaar en schrijven een placeholder in plaats van een fout te gooien, waardoor niets na hen wordt bereikt. Met de standaardvolgorde neemt `oma-image` daarom elke scène voor zijn rekening: Pexels vereist `--visual stock` plus `PEXELS_API_KEY`.
-- `oma-slide` exporteert alleen een frame voor een scène waarvan `visual.ref` in `script.json` het pad van een bestaande deckmap is; het genereert geen deck. Het eerste geëxporteerde frame wordt de scène-visual, dus geef elke slidescène zijn eigen deck van één slide. Elke andere scène die het verwerkt krijgt een placeholder, waaronder elke explainerscène zonder deck onder `--visual auto`. Bouw eerst de decks met `oma-slide`, of geef `--visual generate` mee voor `oma-image`-stills.
+- De keten gaat alleen verder voorbij een provider die niet beschikbaar is of een fout gooit. `oma-image` is altijd beschikbaar en schrijft een placeholder in plaats van een fout te gooien, waardoor niets erna wordt bereikt. Met de standaardvolgorde neemt `oma-image` daarom elke scène voor zijn rekening: Pexels vereist `--visual stock` plus `PEXELS_API_KEY`.
+- `oma-slide` exporteert alleen een frame voor een scène waarvan `visual.ref` in `script.json` het pad van een bestaande deckmap is; het genereert geen deck, dus bouw de decks eerst met `oma-slide`. Het eerste geëxporteerde frame wordt de scène-visual, dus geef elke slidescène zijn eigen deck van één slide. Elke andere scène krijgt een `oma-image`-still: één video kan slides en stills combineren.
 - Een placeholder wordt in `warnings` vastgelegd als fallbackpad voor die scène.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` geeft de run aan [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). `oma video generate` rendert de MP4 dan zelf; er is geen compositie om te schrijven. De video toont het beeld of de clip van elke scène terwijl de vertelling ervan te horen is, met captions en achtergrondmuziek. Een scène zonder beeld is een effen kaart, een scène zonder vertelling valt weg en tekst op het scherm wordt niet getekend.
+
+Zonder opgenomen vertelling (`--voice none`) spreekt een gratis stem van Microsoft Edge in de taal van het script; de tekst van de vertelling gaat dan naar Microsoft. Heeft geen enkele scène een beeld en is `PEXELS_API_KEY` ingesteld, dan zoekt MoneyPrinterTurbo naar Pexels-clips.
 
 ### Demo-opname en maskering {#demo-capture-and-masking}
 
@@ -207,7 +213,7 @@ Gebruik de installvlaggen om de toolchain in te richten:
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ De `render-spec.json` plus assets vormen de determinismegrens.
 | Symptoom | Oorzaak / oplossing |
 |---------|-------------|
 | Er wordt geen MP4 geproduceerd | Een controle van compositor, compositie of toolchain is mislukt. Voer `oma video doctor` uit, daarna `oma video compose <runDir>`, herstel de gemelde compositie en voer opnieuw `oma video render <runDir>` uit. |
-| De vertelling is stil (`source: estimated`) | `--voice` staat standaard op `none`, of geen spraakbackend is bereikbaar. Geef `--voice <profile>` mee met een profiel van de gekozen backend (de Voicebox-app, of een VoiceStudio-profiel-ID bij `voice.backend: voicestudio` of `auto`) en start die app, of accepteer geschatte timing. |
+| De vertelling is stil (`source: estimated`) | `--voice` staat standaard op `none`, geen spraakbackend is bereikbaar, of de backend kon de tekst niet uitspreken; de `warnings` in `manifest.json` noemen de reden. Geef `--voice <profile>` mee met een profiel van de gekozen backend (de Voicebox-app, of een VoiceStudio-profiel-ID bij `voice.backend: voicestudio` of `auto`) en start die app, of accepteer geschatte timing. |
 | Een demorun sluit af met exitcode 3 en opname-instructies | Er is geen `--capture`-bestand opgegeven (ook bij `--source web`); oma neemt het scherm niet op. Neem de flow op met Cap, QuickTime of OBS, sla de opname op binnen het project en voer opnieuw uit met `--capture ./walkthrough.mp4`. |
 | `--capture` geweigerd (exitcode 4) | Het bestand bestaat niet, staat buiten de projectmap of is geen `.mp4` / `.mov` / `.webm` / `.mkv`. Kopieer de opname naar het project, bijvoorbeeld `./captures/demo.mp4`. |
 | De run stopt bij het kostenplafond (exitcode 1) | De lopende schatting heeft `--max-usd` bereikt. Voer opnieuw uit met `-y` of een hogere `--max-usd`. |

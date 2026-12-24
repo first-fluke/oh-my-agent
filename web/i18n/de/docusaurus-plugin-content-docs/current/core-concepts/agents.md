@@ -855,7 +855,7 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 **Kernregeln:**
 - Arbeit an vorhandenen Clips zuerst an die Referenz zur Medienverarbeitung leiten, bevor Erstellungsmodus oder Provider gewählt werden; diese Vorgänge nutzen installierte Werkzeuge, keinen neuen CLI-Generierungsmodus
 - Die Provider-Konfiguration kommt für unterstützte Asset-Fallbacks ohne Schlüssel aus. Der Stock-Provider (Pexels) wird nur mit `--visual stock` und seinem Env-Key erreicht; andernfalls sind die Visuals schlüsselfreie Standbilder von `oma-image`. Ein Fehler des Compositors wird nie durch ein Fallback-Video ersetzt
-- Ein `oma-slide`-Frame wird nur für eine Szene verwendet, deren `visual.ref` ein vorhandenes Deck-Verzeichnis ist; der Provider erzeugt kein Deck, und eine Slide-Szene ohne eines rendert einen Platzhalter
+- Ein `oma-slide`-Frame wird nur für eine Szene verwendet, deren `visual.ref` ein vorhandenes Deck-Verzeichnis ist; der Provider erzeugt kein Deck, und eine Szene ohne eines bekommt ein `oma-image`-Standbild
 - Die Erstellung nutzt die Kostengrenze ab ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` für bereits autorisierte kostenpflichtige Arbeit) und Grenzen von 180 s Dauer / 40 Szenen; diese Einstellungen stehen unter `video:` in `.agents/oma-config.yaml`
 - Rendereingaben werden in `render-spec.json`, Assets, Seed und eingebettetem Pretendard festgehalten; `OMA_VIDEO_MOCK=1` ist ein Test-Harness für Golden Fixtures, kein auslieferbares Benutzerergebnis
 - Die Demo-Aufnahme macht ein Mensch; `--source web --url` liefert Kontext und startet weder eine Aufnahme noch eine automatisierte Anmeldung. URL-Tokens in Logs und im Manifest maskieren

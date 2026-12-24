@@ -1,7 +1,7 @@
 ---
 title: "Guide: Video Generation"
 sidebar_label: Video Generation
-description: Complete guide to oh-my-agent video generation — a key-optional, three-tier router that composes script, narration, visuals, captions, and a managed HyperFrames compositor into reproducible run directories across shorts, explainer, and demo modes.
+description: Complete guide to oh-my-agent video generation — a key-optional router that composes script, narration, visuals, captions, and a managed HyperFrames compositor into reproducible run directories across shorts, explainer, and demo modes.
 ---
 
 # Video Generation
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Selects the visual provider order; see [Visual chain](#visual-chain). |
 | `--voice <profile>` | Narration voice, or `none` (the default; omit it and the video renders silent with estimated caption timing). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano`, or `none`. |
-| `--compositor <c>` | `hyperframes` (default) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (default) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Your recording for demo mode: `.mp4`, `.mov`, `.webm`, or `.mkv`, stored inside the project. |
 | `--source <k>` | Demo capture source: `file` or `web` (default: `file`). |
 | `--url <url>` | Context URL for `--source web`, stored masked in `manifest.json`. Required with `--source web`; it never starts a capture and does not replace `--capture`. |
@@ -163,7 +163,7 @@ Provider stages resolve to a **real branch** and, where the stage supports it, a
 | script | agent-authored `script.json` passed with `--script <path>` (the `/video` workflow writes it) | deterministic three-scene skeleton from the brief text |
 | voice | `oma-voice` (Voicebox or VoiceStudio, local; chosen by `voice.backend`) with `--voice <profile>` | silent video with estimated timing (`--voice none`, the default) |
 | visual | `oma-image` stills by default; an `oma-slide` frame for a scene whose `visual.ref` is an existing deck directory; Pexels stock clips with `--visual stock` when `PEXELS_API_KEY` is set | placeholder asset |
-| caption | `.srt` and `.vtt` aligned to `timing.json`, in the script's language | same; translation to `--locale` is not wired yet |
+| caption | `.srt` and `.vtt` aligned to `timing.json`, in the language of `script.json`; nothing is translated | same |
 | music | Strudel bed after `oma video doctor --install-strudel` | no music track |
 | capture | a recording you supply with `--capture <file>` | none: without `--capture`, demo mode prints recording instructions and exits 3 |
 | compositor | HyperFrames (managed) or MoneyPrinterTurbo | no compositor fallback; the run fails with diagnostics |
@@ -180,9 +180,15 @@ Provider stages resolve to a **real branch** and, where the stage supports it, a
 | `slide` | any | `oma-slide`, `oma-image` |
 | `stock` | any | `pexels`, `oma-image` |
 
-- The chain advances only past a provider that is unavailable or throws. `oma-image` and `oma-slide` are always available and write a placeholder instead of throwing, so nothing listed after them is reached. With the default order, `oma-image` therefore takes every scene: Pexels needs `--visual stock` plus `PEXELS_API_KEY`.
-- `oma-slide` exports a frame only for a scene whose `visual.ref` in `script.json` is the path of an existing deck directory; it does not generate a deck. The first exported frame becomes the scene visual, so give each slide scene its own single-slide deck. Every other scene it handles gets a placeholder, which includes each explainer scene without a deck under `--visual auto`. Build the decks with `oma-slide` first, or pass `--visual generate` for `oma-image` stills.
+- The chain advances only past a provider that is unavailable or throws. `oma-image` is always available and writes a placeholder instead of throwing, so nothing listed after it is reached. With the default order, `oma-image` therefore takes every scene: Pexels needs `--visual stock` plus `PEXELS_API_KEY`.
+- `oma-slide` exports a frame only for a scene whose `visual.ref` in `script.json` is the path of an existing deck directory; it does not generate a deck, so build the decks with `oma-slide` first. The first exported frame becomes the scene visual, so give each slide scene its own single-slide deck. Every other scene gets an `oma-image` still: one video can mix slides and stills.
 - A placeholder is recorded in `warnings` as a fallback path for that scene.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` hands the run to [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). `oma video generate` then renders the MP4 itself; there is no composition to author. The video shows the picture or clip of each scene while its narration is heard, with captions and the music bed. A scene without a picture is a plain card, a scene without narration is left out, and on-screen text is not drawn.
+
+Without a recorded narration (`--voice none`), a free Microsoft Edge voice speaks in the language of the script, so the narration text goes to Microsoft. If no scene has a picture and `PEXELS_API_KEY` is set, MoneyPrinterTurbo looks for Pexels clips.
 
 ### Demo capture and masking
 
@@ -207,7 +213,7 @@ Use the install flags to provision the toolchain:
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ The `render-spec.json` + assets are the determinism boundary.
 | Symptom | Cause / fix |
 |---------|-------------|
 | No MP4 is produced | A compositor, composition, or toolchain check failed. Run `oma video doctor`, then `oma video compose <runDir>` and fix the reported composition before rerunning `oma video render <runDir>`. |
-| Narration is silent (`source: estimated`) | `--voice` defaults to `none`, or no speech backend is reachable. Pass `--voice <profile>` with a profile from the selected backend (Voicebox app, or a VoiceStudio profile ID with `voice.backend: voicestudio` or `auto`) and start that app, or accept estimated timing. |
+| Narration is silent (`source: estimated`) | `--voice` defaults to `none`, no speech backend is reachable, or the backend could not speak the text; the `warnings` in `manifest.json` name the reason. Pass `--voice <profile>` with a profile from the selected backend (Voicebox app, or a VoiceStudio profile ID with `voice.backend: voicestudio` or `auto`) and start that app, or accept estimated timing. |
 | Demo run exits 3 with recording instructions | No `--capture` file was given (also with `--source web`); oma does not record the screen. Record the flow with Cap, QuickTime, or OBS, save it inside the project, and rerun with `--capture ./walkthrough.mp4`. |
 | `--capture` rejected (exit 4) | The file does not exist, is outside the project directory, or is not `.mp4` / `.mov` / `.webm` / `.mkv`. Copy the recording into the project, for example `./captures/demo.mp4`. |
 | Run stops at the cost ceiling (exit 1) | The running estimate reached `--max-usd`. Rerun with `-y` or a higher `--max-usd`. |

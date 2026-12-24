@@ -46,8 +46,17 @@ export interface ScriptOpts {
 export interface VoiceOpts {
   runDir: string;
   voice: string;
+  /** Language of the narration text. */
   locale: string;
   dryRun?: boolean;
+}
+
+export interface Narration {
+  /** `path` is "" when no audio was made. */
+  audio: AudioRef;
+  timing: Timing;
+  /** Why there is no audio, or why its caption times are only estimated. */
+  reason?: string;
 }
 
 export interface VisualOpts {
@@ -61,9 +70,8 @@ export interface VisualOpts {
 export interface CaptionOpts {
   runDir: string;
   style: "tiktok" | "lower-third" | "none";
+  /** Language of the caption text. */
   locale: string;
-  sourceLocale: string;
-  dryRun?: boolean;
 }
 
 export interface ScriptProvider extends ProviderMeta {
@@ -71,10 +79,7 @@ export interface ScriptProvider extends ProviderMeta {
 }
 
 export interface VoiceProvider extends ProviderMeta {
-  synthesize(
-    lines: NarrationLine[],
-    opts: VoiceOpts,
-  ): Promise<{ audio: AudioRef; timing: Timing }>;
+  synthesize(lines: NarrationLine[], opts: VoiceOpts): Promise<Narration>;
 }
 
 export interface VisualProvider extends ProviderMeta {

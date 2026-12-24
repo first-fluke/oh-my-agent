@@ -11,7 +11,7 @@ vi.mock("@cli/io/http", () => ({
 }));
 
 import { http } from "@cli/io/http";
-import { VoiceStudioClient } from "../internal/voicestudio-api.js";
+import { VoiceStudioClient } from "../internal/speech-api.js";
 import { VoiceboxVoiceProvider } from "./voice.js";
 
 const VOICEBOX = "http://127.0.0.1:17493";
@@ -115,8 +115,10 @@ describe("VoiceboxVoiceProvider VoiceStudio backend", () => {
       { t: "one", startSec: 0, endSec: 1 },
       { t: "two", startSec: 1, endSec: 2 },
     ]);
-    const postedUrls = httpPost.mock.calls.map((call) => call[0]);
-    expect(postedUrls).not.toContain(`${VOICEBOX}/mcp`);
+    expect(httpPost.mock.calls.map(([url]) => url)).toEqual([
+      SPEECH_URL,
+      TRANSCRIBE_URL,
+    ]);
     const speechBodies = httpPost.mock.calls
       .filter(([url]) => url === SPEECH_URL)
       .map(([, body]) => body);

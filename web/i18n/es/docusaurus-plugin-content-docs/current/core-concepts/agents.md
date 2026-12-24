@@ -855,7 +855,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 **Reglas principales:**
 - Enruta el trabajo sobre clips existentes a la referencia de procesamiento multimedia antes de seleccionar el modo de creación o el proveedor; estas operaciones usan herramientas instaladas, no un nuevo modo de generación de la CLI
 - La configuración de proveedores no exige claves para los fallbacks de recursos compatibles. Al proveedor de stock (Pexels) solo se llega con `--visual stock` y su clave de entorno; en caso contrario, los visuales son imágenes fijas de `oma-image` que no requieren clave. Un fallo del compositor nunca se sustituye con un vídeo fallback
-- Un frame de `oma-slide` solo se usa para una escena cuyo `visual.ref` es un directorio de deck existente; el proveedor no genera un deck, y una escena de diapositiva sin él renderiza un placeholder
+- Un frame de `oma-slide` solo se usa para una escena cuyo `visual.ref` es un directorio de deck existente; el proveedor no genera un deck, y una escena sin él recibe una imagen fija de `oma-image`
 - La creación usa el guardarraíl de costo en ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` para trabajo de pago ya autorizado) y límites de 180 s de duración / 40 escenas; estos ajustes están en `video:` dentro de `.agents/oma-config.yaml`
 - Las entradas del render se registran en `render-spec.json`, recursos, seed y Pretendard embebido; `OMA_VIDEO_MOCK=1` es un harness de pruebas para fixtures dorados, no un entregable de usuario
 - La captura de la demo la realiza una persona; `--source web --url` aporta contexto y no inicia la grabación ni automatiza el inicio de sesión. Enmascara los tokens de URL en logs/manifiesto

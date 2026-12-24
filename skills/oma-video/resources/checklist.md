@@ -1,26 +1,12 @@
-# Checklist: before you run `oma video generate`
+# Checklist: before you hand the video over
 
-- [ ] Mode is set or inferable (shorts / explainer / demo) and the topic/source is clear (see `prompt-tips.md`).
-- [ ] `--aspect` matches the mode (9:16 shorts, 16:9 explainer/demo) or is `auto`.
-- [ ] Duration ≤ 180s and the script stays ≤ 40 scenes.
-- [ ] `--output-dir` is inside the project, or `--allow-external-output` is set.
-- [ ] For `demo`: `--capture <path>` exists, is absolute + inside `$PWD`, and is a valid video format — or you accept the guided protocol. `--polish` is set unless the raw capture itself is the intended output.
-- [ ] Provider readiness checked with `oma video doctor` (Node/Chromium/FFmpeg · Voicebox MCP or VoiceStudio · oma-image vendors · Cap).
-- [ ] Stock visuals (Pexels) are selected with `--visual stock` and have `PEXELS_API_KEY` set, OR you accept the key-free oma-image fallback.
-- [ ] Slide visuals: every slide scene's `visual.ref` points at an existing deck directory; otherwise that scene renders a placeholder.
-- [ ] Estimated cost is acceptable. Run `--dry-run` first for unfamiliar combinations.
-- [ ] Secrets are not in the brief, or `--no-brief-in-manifest` is set.
+A command or a file in the run directory proves each point.
 
-# Checklist: after the run
-
-- [ ] The run directory contains `script.json`, `timing.json`, `render-spec.json`, `captions.srt`/`.vtt`, the `<mode>-<slug>.mp4`, and `manifest.json`.
-- [ ] Every asset-bus schema validates (`schemaVersion: "1.0"`).
-- [ ] `manifest.json` records each provider, asset `sha256` hashes, cost breakdown, and the exit code.
-- [ ] `warnings[]` annotates any fallback taken (e.g. Pexels key absent -> oma-image stills, translator absent -> source locale).
-- [ ] External assets were copied into the run dir and hashed (no URL refs).
-- [ ] The mp4 has a video stream and positive duration (the CLI ffprobe check passed). A deterministic placeholder is valid only under `OMA_VIDEO_MOCK=1` tests and is never a deliverable.
-- [ ] For a demo capture: sampled frames were inspected, every personal detail is cropped out or covered with an opaque layer, and the masked regions are listed in the report (see `hyperframes-authoring/demo.md`). An MP4 from a run without `--polish` is the raw capture and is delivered only when that inspection found nothing to mask.
+- [ ] `manifest.json` has `exitCode` 0, and the MP4 that `outputs.video` names exists.
+- [ ] The report names every fallback in the `warnings` of `manifest.json`: a voice, slide, picture, clip or music bed that is missing.
+- [ ] `locale` in `script.json` is the language that the user asked for.
+- [ ] If a voice was asked for, `audio` in `timing.json` is not empty.
+- [ ] For HyperFrames, `grep -nE '(src|href)=.?https?:|url\(.?https?:' <runDir>/hyperframes/index.html` prints nothing.
+- [ ] For `--visual stock`, a frame of each `visuals/*-pexels.mp4` shows what its scene is about. If not, change the `visual.prompt` of that scene and generate again.
+- [ ] For a demo, frames sampled across the MP4 show no personal detail, and the report lists the masked regions (see `hyperframes-authoring/demo.md`). Without `--polish` the MP4 is the raw capture.
 - [ ] If sound effects were placed: the upstream kit check is clean, each `<audio>` start comes from `kit.lock.json`, and the report quotes earshot `timeline` sync and loudness readings (see `sound-design.md`).
-- [ ] Re-rendering with `oma video render <runDir>` reproduces the same output from `render-spec.json`.
-- [ ] If results are consumed downstream, the consumer parses the `--output json` stdout envelope `{exitCode, runDir, manifestPath, scriptPath, renderSpecPath, warnings, error}` (there is no `outputs` key) and reads output/asset paths from the manifest at `manifestPath`.
-- [ ] Old run directories under `.agents/results/videos/` are pruned **manually** when no longer needed — every run adds a new dir and the CLI never auto-deletes them.

@@ -188,31 +188,17 @@ describe("TimedCaptionProvider", () => {
   });
   afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
-  it("writes srt + vtt key-free and keeps source locale by default", async () => {
+  it("writes srt + vtt key-free", async () => {
     const provider = new TimedCaptionProvider();
     const captions = await provider.align(
       ["Hello world"],
       TIMING,
       { path: "" },
-      { runDir: tmp, style: "tiktok", locale: "en", sourceLocale: "en" },
+      { runDir: tmp, style: "tiktok", locale: "en" },
     );
     expect(captions.locale).toBe("en");
-    expect(captions.pathTaken).toBe("fallback");
     expect(existsSync(path.join(tmp, "captions.srt"))).toBe(true);
     expect(existsSync(path.join(tmp, "captions.vtt"))).toBe(true);
-  });
-
-  it("falls back to source locale when translation is deferred", async () => {
-    const provider = new TimedCaptionProvider();
-    const captions = await provider.align(
-      ["Hello world"],
-      TIMING,
-      { path: "" },
-      { runDir: tmp, style: "lower-third", locale: "ko", sourceLocale: "en" },
-    );
-    // oma-translation is deferred, so the caption stays in the source locale.
-    expect(captions.locale).toBe("en");
-    expect(captions.pathTaken).toBe("fallback");
   });
 
   it("buildSrt and buildVtt encode timestamps correctly", () => {
@@ -221,6 +207,30 @@ describe("TimedCaptionProvider", () => {
     expect(srt).toContain("00:00:00,000 --> 00:00:01,500");
     expect(vtt.startsWith("WEBVTT")).toBe(true);
     expect(vtt).toContain("00:00:00.000 --> 00:00:01.500");
+  });
+
+  it("carries a rounded millisecond over to the next second", () => {
+    const timing: Timing = {
+      ...TIMING,
+      segments: [
+        { sceneId: "scene-01", startSec: 0, endSec: 59.9996, words: [] },
+      ],
+    };
+    expect(buildSrt(timing, ["Hello"])).toContain("--> 00:01:00,000");
+  });
+
+  it("writes no cue for a silent scene", () => {
+    const scene = { startSec: 0, endSec: 1, words: [] };
+    const timing: Timing = {
+      ...TIMING,
+      segments: [
+        { ...scene, sceneId: "scene-01" },
+        { ...scene, sceneId: "scene-02", startSec: 1, endSec: 2 },
+      ],
+    };
+    expect(buildSrt(timing, ["", "Hello"])).toBe(
+      "1\n00:00:01,000 --> 00:00:02,000\nHello\n",
+    );
   });
 });
 

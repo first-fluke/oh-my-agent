@@ -121,6 +121,11 @@ export class VideoOrchestrator {
       ctx.providers.script = scriptProvider.id;
       const scriptPath = path.join(runDir, "script.json");
       await writeValidatedJson("script.json", ScriptSchema, scriptPath, script);
+      if (normalized.locale !== script.locale) {
+        ctx.warnings.push(
+          `narration and captions are in ${script.locale}, the language of script.json, not in ${normalized.locale}: translate script.json for a ${normalized.locale} video`,
+        );
+      }
 
       // Demo mode validates an existing recording or provides guided capture.
       if (normalized.mode === "demo") {
@@ -133,7 +138,7 @@ export class VideoOrchestrator {
         script,
         ctx,
       );
-      const { audio, timing } = await voiceProvider.synthesize(
+      const { audio, timing, reason } = await voiceProvider.synthesize(
         script.scenes.map((scene) => ({
           sceneId: scene.id,
           text: scene.narration,
@@ -142,17 +147,32 @@ export class VideoOrchestrator {
         {
           runDir,
           voice: normalized.voice,
-          locale: normalized.locale,
+          locale: script.locale,
           dryRun: normalized.dryRun,
         },
       );
       ctx.providers.voice = voiceProvider.id;
       // Record which voice path was taken (real wav vs estimated/silent).
+      const voicePath = audio.path
+        ? "real path"
+        : "fallback path: estimated timing, no audio";
       ctx.warnings.push(
-        timing.source === "estimated"
-          ? `voice provider ${voiceProvider.id} used fallback path: estimated timing, no audio (source: estimated)`
-          : `voice provider ${voiceProvider.id} used real path (source: ${timing.source})`,
+        `voice provider ${voiceProvider.id} used ${voicePath} (source: ${timing.source})${reason ? `: ${reason}` : ""}`,
       );
+      const plannedSec = script.scenes.reduce(
+        (total, scene) => total + scene.durationSec,
+        0,
+      );
+      // MoneyPrinterTurbo makes the video as long as its narration.
+      if (
+        audio.path &&
+        normalized.compositor === "hyperframes" &&
+        timing.totalSec > plannedSec
+      ) {
+        ctx.warnings.push(
+          `the narration lasts ${timing.totalSec.toFixed(1)} s but the scenes only ${plannedSec} s, so its end is cut off: raise durationSec in script.json to the times in timing.json and generate again`,
+        );
+      }
       const timingPath = path.join(runDir, "timing.json");
       await writeValidatedJson("timing.json", TimingSchema, timingPath, timing);
 
@@ -173,7 +193,7 @@ export class VideoOrchestrator {
             provider.produce(scene, {
               runDir,
               seed: normalized.seed,
-              aspect: normalized.aspect,
+              aspect: script.aspect,
               timeoutMs: visualTimeoutMs,
               dryRun: normalized.dryRun,
             }),
@@ -200,23 +220,9 @@ export class VideoOrchestrator {
           script.scenes.map((scene) => scene.narration),
           timing,
           audio,
-          {
-            runDir,
-            style: normalized.captions,
-            locale: normalized.locale,
-            sourceLocale: script.locale,
-            dryRun: normalized.dryRun,
-          },
+          { runDir, style: normalized.captions, locale: script.locale },
         );
         ctx.providers.caption = captionProvider.id;
-        if (
-          normalized.locale !== script.locale &&
-          captions.pathTaken === "fallback"
-        ) {
-          ctx.warnings.push(
-            `caption provider ${captionProvider.id} kept source locale ${script.locale} (oma-translation unavailable for ${normalized.locale})`,
-          );
-        }
       }
 
       // Demo + a captured recording: the footage is the video background. With
@@ -227,11 +233,11 @@ export class VideoOrchestrator {
         normalized.mode === "demo" && ctx.capturedFootage
           ? ctx.capturedFootage
           : undefined;
-      // The bed must cover the whole timeline; scene durations are the same
-      // source the frame math below uses, so summing them needs no render-spec.
+      // The bed must cover the whole timeline; its frames come from the same
+      // scene durations.
       const music = await this.composeMusic(
         script.music !== "none" ? script.music : normalized.music,
-        script.scenes.reduce((total, scene) => total + scene.durationSec, 0),
+        plannedSec,
         { runDir, seed: normalized.seed, timeoutSec: normalized.timeoutSec },
         normalized.dryRun,
         ctx,

@@ -3,7 +3,13 @@
 //   HIGH path-traversal – writePlaceholder writes outside run dir (visual-shared.ts L21)
 //   HIGH path-traversal – ingestVisual copies outside run dir  (visual-shared.ts L50)
 //   HIGH path-traversal – Pexels download writes outside run dir (via sanitizeSceneId)
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -72,7 +78,7 @@ describe("writePlaceholder — path traversal containment", () => {
   it("does NOT write outside runDir when scene.id contains path traversal", async () => {
     const traversalId = "../../evil";
     const scene = makeScene(traversalId);
-    const opts = { runDir, seed: 1 };
+    const opts = { runDir, seed: 1, aspect: "9:16" as const };
 
     const asset = await writePlaceholder(scene, opts, "test-provider");
 
@@ -91,7 +97,7 @@ describe("writePlaceholder — path traversal containment", () => {
 
   it("writes correctly for a normal safe id", async () => {
     const scene = makeScene("scene-01");
-    const opts = { runDir, seed: 42 };
+    const opts = { runDir, seed: 42, aspect: "9:16" as const };
 
     const asset = await writePlaceholder(scene, opts, "oma-image");
 
@@ -100,6 +106,27 @@ describe("writePlaceholder — path traversal containment", () => {
     expect(existsSync(absWritten)).toBe(true);
     expect(asset.path).toBe(path.join("visuals", "scene-01-placeholder.svg"));
   });
+
+  it.each([
+    ["9:16", 1088, 1920],
+    ["16:9", 1920, 1088],
+    ["1:1", 1088, 1088],
+  ] as const)(
+    "draws a %s card in the shape of the video",
+    async (aspect, width, height) => {
+      const asset = await writePlaceholder(
+        makeScene("scene-01"),
+        { runDir, seed: 1, aspect },
+        "oma-image",
+      );
+
+      const svg = readFileSync(path.join(runDir, asset.path), "utf8");
+      expect(svg).toContain(
+        `width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"`,
+      );
+      expect(svg).toContain(`<text x="${width / 2}" y="${height / 2}"`);
+    },
+  );
 });
 
 describe("ingestVisual — path traversal containment", () => {

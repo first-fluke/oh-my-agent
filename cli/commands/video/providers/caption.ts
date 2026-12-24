@@ -1,20 +1,13 @@
 // CaptionProvider — key-free captions built from script text + timing.json
 // (design 013 §1.6, §4.5: captions are a first-class, key-free track).
 //
-// Key-optional, two-branch contract (oma-backend core rule 11):
-//   real     : when the requested locale differs from the source locale and an
-//              oma-translation path is available, translate the caption text
-//              first (still key-free — agent-as-key). The live translator call
-//              is deferred (agent-runtime concern); the gating + fallback are
-//              real.
-//   fallback : keep the source-locale text. Either way we always emit
-//              captions.srt + captions.vtt deterministically from the timing.
+// captions.srt + captions.vtt carry the text of script.json as it is. Nothing
+// is translated here: the agent translates script.json before the run.
 //
 // Styles (tiktok / lower-third) only affect render-spec styling downstream;
 // the .srt/.vtt content itself is style-independent.
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { isMockMode } from "../internal/mock.js";
 import type {
   Availability,
   CaptionOpts,
@@ -41,23 +34,8 @@ export class TimedCaptionProvider implements CaptionProvider {
     opts: CaptionOpts,
   ): Promise<Captions> {
     void _audio;
-    const wantsTranslation =
-      !isMockMode() && !opts.dryRun && opts.locale !== opts.sourceLocale;
-    let lines = text;
-    let locale = opts.sourceLocale;
-    let pathTaken: "real" | "fallback" = "fallback";
-    if (wantsTranslation) {
-      const translated = await this.translate(text, opts);
-      if (translated) {
-        lines = translated;
-        locale = opts.locale;
-        pathTaken = "real";
-      }
-      // else: translator absent → keep source locale (warned by orchestrator).
-    }
-
-    const srt = buildSrt(timing, lines);
-    const vtt = buildVtt(timing, lines);
+    const srt = buildSrt(timing, text);
+    const vtt = buildVtt(timing, text);
     const srtRel = "captions.srt";
     const vttRel = "captions.vtt";
     await writeFile(path.join(opts.runDir, srtRel), srt, "utf8");
@@ -66,44 +44,29 @@ export class TimedCaptionProvider implements CaptionProvider {
       path: srtRel,
       vttPath: vttRel,
       style: opts.style,
-      locale,
-      pathTaken,
+      locale: opts.locale,
     };
-  }
-
-  /**
-   * Translate caption lines for a non-source locale. The actual oma-translation
-   * invocation is an agent-runtime concern that cannot be exercised here, so it
-   * is deferred; returning null triggers the source-locale fallback.
-   */
-  private async translate(
-    _text: string[],
-    _opts: CaptionOpts,
-  ): Promise<string[] | null> {
-    void _text;
-    void _opts;
-    // The oma-translation surface is not wired into this process, so caption
-    // lines are never translated to opts.locale here: null selects the
-    // source-locale fallback for srt/vtt.
-    return null;
   }
 }
 
-/** Per-segment caption text: prefer the (possibly translated) script line. */
-function captionFor(timing: Timing, lines: string[], index: number): string {
-  const fromScript = lines[index];
-  if (fromScript && fromScript.trim().length > 0) return fromScript.trim();
-  const segment = timing.segments[index];
-  return segment ? segment.words.map((w) => w.t).join(" ") : "";
+/** One cue per scene; a silent scene has none. */
+function cues(timing: Timing, lines: string[]) {
+  return timing.segments
+    .map(({ startSec, endSec }, idx) => ({
+      startSec,
+      endSec,
+      text: lines[idx]?.trim() ?? "",
+    }))
+    .filter(({ text }) => text.length > 0);
 }
 
 export function buildSrt(timing: Timing, lines: string[]): string {
-  return timing.segments
-    .map((segment, idx) =>
+  return cues(timing, lines)
+    .map(({ startSec, endSec, text }, idx) =>
       [
         String(idx + 1),
-        `${srtTime(segment.startSec)} --> ${srtTime(segment.endSec)}`,
-        captionFor(timing, lines, idx),
+        `${srtTime(startSec)} --> ${srtTime(endSec)}`,
+        text,
         "",
       ].join("\n"),
     )
@@ -111,16 +74,12 @@ export function buildSrt(timing: Timing, lines: string[]): string {
 }
 
 export function buildVtt(timing: Timing, lines: string[]): string {
-  const cues = timing.segments
-    .map((segment, idx) =>
-      [
-        `${vttTime(segment.startSec)} --> ${vttTime(segment.endSec)}`,
-        captionFor(timing, lines, idx),
-        "",
-      ].join("\n"),
+  const body = cues(timing, lines)
+    .map(({ startSec, endSec, text }) =>
+      [`${vttTime(startSec)} --> ${vttTime(endSec)}`, text, ""].join("\n"),
     )
     .join("\n");
-  return `WEBVTT\n\n${cues}`;
+  return `WEBVTT\n\n${body}`;
 }
 
 function srtTime(sec: number): string {
@@ -139,12 +98,13 @@ function splitTime(sec: number): {
   s: number;
   ms: number;
 } {
-  const whole = Math.floor(sec);
+  const ms = Math.round(sec * 1000);
+  const whole = Math.floor(ms / 1000);
   return {
     h: Math.floor(whole / 3600),
     m: Math.floor((whole % 3600) / 60),
     s: whole % 60,
-    ms: Math.round((sec - whole) * 1000),
+    ms: ms % 1000,
   };
 }
 

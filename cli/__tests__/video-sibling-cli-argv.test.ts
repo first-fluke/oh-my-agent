@@ -44,8 +44,6 @@ describe("oma video sibling CLI argv", () => {
       "image",
       "generate",
       "a prompt",
-      "--vendor",
-      "auto",
       "--size",
       "1024x576",
       "--format",

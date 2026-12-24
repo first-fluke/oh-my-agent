@@ -1,7 +1,7 @@
 ---
 title: "Hướng dẫn: Tạo video"
 sidebar_label: Tạo video
-description: Hướng dẫn đầy đủ về tạo video oh-my-agent — router ba tầng không bắt buộc key, kết hợp script, narration, visual, caption và HyperFrames compositor được quản lý vào các run directory có thể tái lập cho shorts, explainer và demo.
+description: Hướng dẫn đầy đủ về tạo video oh-my-agent — router không bắt buộc key, kết hợp script, narration, visual, caption và HyperFrames compositor được quản lý vào các run directory có thể tái lập cho shorts, explainer và demo.
 ---
 
 # Tạo video {#video-generation}
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Chọn thứ tự visual provider; xem [Visual chain](#visual-chain). |
 | `--voice <profile>` | Narration voice hoặc `none` (mặc định; bỏ qua để video silent với caption timing ước tính). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` hoặc `none`. |
-| `--compositor <c>` | `hyperframes` (mặc định) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (mặc định) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Recording của bạn cho demo mode: `.mp4`, `.mov`, `.webm` hoặc `.mkv`, lưu bên trong project. |
 | `--source <k>` | Demo capture source: `file` hoặc `web` (mặc định: `file`). |
 | `--url <url>` | Context URL cho `--source web`, được lưu dạng mask trong `manifest.json`. Bắt buộc khi dùng `--source web`; nó không bao giờ bắt đầu capture và không thay thế `--capture`. |
@@ -163,7 +163,7 @@ Provider stage resolve tới **real branch** và, khi stage hỗ trợ, **determ
 | script | `script.json` do agent author, truyền bằng `--script <path>` (workflow `/video` ghi file này) | skeleton ba scene deterministic từ nội dung brief |
 | voice | `oma-voice` (Voicebox hoặc VoiceStudio, local; chọn bằng `voice.backend`) với `--voice <profile>` | video silent với timing ước tính (`--voice none`, mặc định) |
 | visual | mặc định dùng ảnh tĩnh `oma-image`; frame `oma-slide` cho scene có `visual.ref` là thư mục deck sẵn có; stock clip Pexels với `--visual stock` khi đặt `PEXELS_API_KEY` | placeholder asset |
-| caption | `.srt` và `.vtt` căn theo `timing.json`, bằng ngôn ngữ của script | như cũ; việc dịch sang `--locale` chưa được nối |
+| caption | `.srt` và `.vtt` căn theo `timing.json`, bằng ngôn ngữ của `script.json`; không dịch gì cả | như cũ |
 | music | nhạc nền Strudel sau `oma video doctor --install-strudel` | không có music track |
 | capture | recording bạn cung cấp bằng `--capture <file>` | không có: thiếu `--capture`, demo mode in hướng dẫn ghi hình và thoát với code 3 |
 | compositor | HyperFrames (được quản lý) hoặc MoneyPrinterTurbo | không có compositor fallback; run thất bại kèm diagnostics |
@@ -180,9 +180,15 @@ Provider stage resolve tới **real branch** và, khi stage hỗ trợ, **determ
 | `slide` | bất kỳ | `oma-slide`, `oma-image` |
 | `stock` | bất kỳ | `pexels`, `oma-image` |
 
-- Chuỗi chỉ đi tiếp qua một provider khi provider đó không khả dụng hoặc báo lỗi. `oma-image` và `oma-slide` luôn khả dụng và ghi placeholder thay vì ném lỗi, nên không provider nào đứng sau chúng được chạm tới. Với thứ tự mặc định, `oma-image` do đó đảm nhận mọi scene: Pexels cần `--visual stock` kèm `PEXELS_API_KEY`.
-- `oma-slide` chỉ xuất một frame cho scene có `visual.ref` trong `script.json` trỏ tới đường dẫn của thư mục deck sẵn có; nó không tạo deck mới. Frame đầu tiên được xuất trở thành visual của scene, vì vậy hãy cấp cho mỗi scene slide một deck một slide riêng. Mọi scene khác mà nó xử lý sẽ nhận placeholder, bao gồm từng scene explainer không có deck dưới `--visual auto`. Hãy dựng deck bằng `oma-slide` trước, hoặc truyền `--visual generate` để dùng ảnh tĩnh `oma-image`.
+- Chuỗi chỉ đi tiếp qua một provider khi provider đó không khả dụng hoặc báo lỗi. `oma-image` luôn khả dụng và ghi placeholder thay vì ném lỗi, nên không provider nào đứng sau nó được chạm tới. Với thứ tự mặc định, `oma-image` do đó đảm nhận mọi scene: Pexels cần `--visual stock` kèm `PEXELS_API_KEY`.
+- `oma-slide` chỉ xuất một frame cho scene có `visual.ref` trong `script.json` trỏ tới đường dẫn của thư mục deck sẵn có; nó không tạo deck mới, vì vậy hãy dựng deck bằng `oma-slide` trước. Frame đầu tiên được xuất trở thành visual của scene, vì vậy hãy cấp cho mỗi scene slide một deck một slide riêng. Mọi scene khác nhận ảnh tĩnh `oma-image`: một video có thể kết hợp slide và ảnh tĩnh.
 - Placeholder được ghi vào `warnings` như một đường dẫn fallback cho scene đó.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` giao run cho [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). Khi đó `oma video generate` tự render MP4; không có composition nào cần viết. Video hiển thị ảnh hoặc clip của từng scene trong lúc narration của scene đó đang phát, kèm caption và nhạc nền. Scene không có ảnh là một thẻ trơn, scene không có narration bị bỏ qua, và on-screen text không được vẽ.
+
+Khi không có narration đã ghi âm (`--voice none`), một giọng đọc miễn phí của Microsoft Edge sẽ đọc bằng ngôn ngữ của script, nên văn bản narration được gửi tới Microsoft. Nếu không scene nào có ảnh và `PEXELS_API_KEY` đã được đặt, MoneyPrinterTurbo sẽ tìm clip trên Pexels.
 
 ### Capture demo và che thông tin {#demo-capture-and-masking}
 
@@ -207,7 +213,7 @@ Dùng install flag để provision toolchain:
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | Triệu chứng | Nguyên nhân / cách sửa |
 |---------|-------------|
 | Không tạo MP4 | Compositor, composition hoặc toolchain check thất bại. Chạy `oma video doctor`, sau đó `oma video compose <runDir>` và sửa composition được báo trước khi chạy lại `oma video render <runDir>`. |
-| Narration im lặng (`source: estimated`) | `--voice` mặc định là `none`, hoặc không truy cập được speech backend nào. Truyền `--voice <profile>` với một profile từ backend đã chọn (ứng dụng Voicebox, hoặc profile ID của VoiceStudio khi `voice.backend: voicestudio` hoặc `auto`) và khởi động ứng dụng đó, hoặc chấp nhận timing ước tính. |
+| Narration im lặng (`source: estimated`) | `--voice` mặc định là `none`, không truy cập được speech backend nào, hoặc backend không đọc được văn bản; `warnings` trong `manifest.json` nêu lý do. Truyền `--voice <profile>` với một profile từ backend đã chọn (ứng dụng Voicebox, hoặc profile ID của VoiceStudio khi `voice.backend: voicestudio` hoặc `auto`) và khởi động ứng dụng đó, hoặc chấp nhận timing ước tính. |
 | Demo run thoát với code 3 kèm hướng dẫn ghi hình | Không có file `--capture` nào được truyền (kể cả với `--source web`); oma không ghi màn hình. Ghi lại flow bằng Cap, QuickTime hoặc OBS, lưu bên trong project và chạy lại với `--capture ./walkthrough.mp4`. |
 | `--capture` bị từ chối (exit 4) | File không tồn tại, nằm ngoài project directory, hoặc không phải `.mp4` / `.mov` / `.webm` / `.mkv`. Copy recording vào project, ví dụ `./captures/demo.mp4`. |
 | Run dừng ở trần chi phí (exit 1) | Chi phí ước tính lũy kế đã chạm `--max-usd`. Chạy lại với `-y` hoặc `--max-usd` cao hơn. |

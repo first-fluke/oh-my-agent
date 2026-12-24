@@ -2,9 +2,9 @@
 // Strudel BGM renderer — boundary-safe subprocess entrypoint.
 //
 // oma-video NEVER imports Strudel. @strudel/* is AGPL-3.0-or-later while the
-// oma CLI is MIT, so the TypeScript provider (`providers/music-strudel.ts` +
-// `internal/strudel-project.ts`) only ever LOCATES this project on disk and
-// spawns *this* script.
+// oma CLI is MITNC-1.0, so the TypeScript provider
+// (`providers/music-strudel.ts` + `internal/strudel-project.ts`) only ever
+// LOCATES this project on disk and spawns *this* script.
 //
 // MECHANISM: `@strudel/webaudio.renderPatternAudio()` renders a pattern through
 // an OfflineAudioContext — faster than realtime, no audio device, no autoplay

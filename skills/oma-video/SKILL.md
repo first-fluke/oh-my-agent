@@ -156,8 +156,9 @@ provides context only; it never automates login or starts a recorder. Without
 
 ```bash
 # Plan or create the asset bus. Supply --script whenever an agent authored it.
+# Narration is off by default: --voice takes a Voicebox or VoiceStudio voice.
 oma video generate "Jeju coffee" --mode shorts --aspect 9:16 \
-  --captions tiktok --script ./script.json --output json
+  --captions tiktok --voice "<profile>" --script ./script.json --output json
 
 # Deterministic planning only; no real render or provider work.
 oma video generate "explain this project" --mode explainer --seed 42 --dry-run
@@ -191,10 +192,10 @@ the generated `AUTHORING.md`, then invoke `oma video render <runDir>`. The
 command lints, renders, and ffprobes the output. Fix a reported composition
 or toolchain failure and re-run; return a failure report when it cannot render.
 
-- Missing MPT toolchain: `--compositor mpt` requires the installed checkout, its virtual environment,
-and ffmpeg. Use `oma video doctor --install-mpt` when setup is authorized and
-available. MPT setup failures, driver failures, and non-video output fail with
-the diagnostic; they do not write a placeholder MP4.
+- Missing MPT toolchain: `--compositor mpt` requires ffmpeg and MoneyPrinterTurbo
+in the version that oma uses. Run `oma video doctor --install-mpt` when setup is
+authorized and available. MPT setup failures, driver failures, and non-video
+output fail with the diagnostic; they do not write a placeholder MP4.
 
 For creation, success means all asset schemas and manifest hashes validate and a
 real MP4 passes video-stream and duration validation. A partial success may use a
@@ -221,4 +222,5 @@ Load only what the task needs:
   composition: scene cast, motion, text, narration sync and diagram rules.
 - `resources/hyperframes-authoring/README.md` and the selected mode guide before
   writing `index.html`.
-- `resources/checklist.md` before handing a newly generated video to a user.
+- `resources/checklist.md` for the checks to run before handing a newly
+  generated video to a user.

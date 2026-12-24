@@ -1,7 +1,7 @@
 // Resolve the vendored Strudel BGM renderer + report its install status.
 //
 // LICENSE BOUNDARY (the reason this file exists): `@strudel/*` is
-// AGPL-3.0-or-later, the oma CLI is MIT. The CLI therefore NEVER imports
+// AGPL-3.0-or-later, the oma CLI is MITNC-1.0. The CLI therefore NEVER imports
 // Strudel and never ships it — it locates `resources/strudel/` on disk, whose
 // deps are installed on demand, and spawns `render.mjs` as a SUBPROCESS. Same
 // boundary `mpt-project.ts` uses.

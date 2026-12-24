@@ -2,8 +2,8 @@
 //
 // Key-optional, two-branch contract (oma-backend core rule 11):
 //   real     : `oma slide export png --workspace <deck> --output-dir
-//              <runDir>/visuals/slides` → ingest the exported 1920×1080 frame
-//              for the scene.
+//              <runDir>/visuals/slides/<scene>` → ingest the exported 1920×1080
+//              frame for the scene.
 //   fallback : deterministic placeholder asset.
 //
 // A deck is only available when the scene carries a slide ref. Mock and dry-run
@@ -25,7 +25,11 @@ import type {
   VisualProvider,
 } from "../providers.js";
 import type { Scene, VisualAsset } from "../types.js";
-import { ingestVisual, writePlaceholder } from "./visual-shared.js";
+import {
+  ingestVisual,
+  sanitizeSceneId,
+  writePlaceholder,
+} from "./visual-shared.js";
 
 export class OmaSlideVisualProvider implements VisualProvider {
   readonly id = "oma-slide";
@@ -53,7 +57,7 @@ export class OmaSlideVisualProvider implements VisualProvider {
     if (!findChromeExecutable()) {
       throw new Error("no Chrome/Chromium for the slide png export");
     }
-    const frame = await this.exportFrame(deckDir, opts);
+    const frame = await this.exportFrame(scene, deckDir, opts);
     if (!frame) {
       throw new Error(`slide png export produced no frame for ${scene.id}`);
     }
@@ -62,10 +66,18 @@ export class OmaSlideVisualProvider implements VisualProvider {
 
   /** Run the headless png export and return the first frame path, or null. */
   private async exportFrame(
+    scene: Scene,
     deckDir: string,
     opts: VisualOpts,
   ): Promise<string | null> {
-    const outDir = path.join(opts.runDir, "visuals", "slides");
+    // One folder per scene: a frame is named like its slide file, so the frames
+    // of two decks would mix.
+    const outDir = path.join(
+      opts.runDir,
+      "visuals",
+      "slides",
+      sanitizeSceneId(scene.id),
+    );
     const { bin, prefixArgs } = resolveOmaInvocation();
     const res = await runCapture(
       bin,

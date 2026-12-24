@@ -1,25 +1,30 @@
 // Resolve the cloned MoneyPrinterTurbo (MPT) checkout + report its install
-// status, and drive its one-time install. Mirrors the toolchain cache for the
+// status, and drive its install. Mirrors the toolchain cache for the
 // alternative shorts compositor (design 013 §5).
 //
 // Boundary: the compositor invokes MPT as a SUBPROCESS — the MPT venv's python
 // running `resources/mpt/driver.py` — and NEVER imports it. Locating the clone
 // on disk + its venv is the whole boundary.
 //
-// The MPT checkout is ~1GB
-// (repo + venv) and MUST NOT be vendored into git. It is cloned to a cache dir
-// OUTSIDE the repo. Resolution order:
-//   1. OMA_VIDEO_MPT_DIR  — explicit override wins
-//   2. $HOME/.cache/oma-video/MoneyPrinterTurbo — the default cache clone
-import { existsSync } from "node:fs";
+// The MPT checkout is ~1GB (repo + venv) and MUST NOT be vendored into git. It
+// is fetched into a cache dir OUTSIDE the repo. Resolution order:
+//   1. OMA_VIDEO_MPT_DIR  — explicit override wins; its version is the user's
+//   2. $HOME/.cache/oma-video/MoneyPrinterTurbo — the default, at MPT_COMMIT
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCapture } from "./exec.js";
 
-/** Upstream repo cloned by `oma video doctor --install-mpt`. */
+/** Upstream repo that `oma video doctor --install-mpt` fetches from. */
 export const MPT_REPO_URL =
   "https://github.com/harry0703/MoneyPrinterTurbo.git";
+
+/**
+ * The only version OMA installs (2026-12-23, after v1.3.13). The driver calls
+ * internal functions of MPT: read them again before moving this.
+ */
+export const MPT_COMMIT = "22fff65cd23c05393e3a54438e20b2499518ff4d";
 
 /** Default cache location for the MPT clone — OUTSIDE the oma git repo. */
 export function defaultMptCacheDir(): string {
@@ -30,6 +35,10 @@ export function defaultMptCacheDir(): string {
 // never match an empty/partial directory.
 const SENTINEL = join("app", "services", "task.py");
 
+// Names the commit whose dependencies the venv holds. Written last, so an
+// interrupted install or an older version does not count as installed.
+const INSTALLED_COMMIT = join(".venv", "oma-installed-commit");
+
 /** Run-relative path of the in-repo MPT driver shipped with the oma-video skill. */
 export const MPT_DRIVER_RELATIVE =
   ".agents/skills/oma-video/resources/mpt/driver.py";
@@ -37,7 +46,7 @@ export const MPT_DRIVER_RELATIVE =
 export interface MptProjectStatus {
   /** Absolute path of the resolved MPT checkout, or null when not found. */
   dir: string | null;
-  /** Whether the checkout's venv python + MPT package are present. */
+  /** Whether its venv is ready and, in the cache, holds MPT_COMMIT. */
   installed: boolean;
   /** Absolute path of the venv python interpreter, or null when absent. */
   venvPython: string | null;
@@ -50,34 +59,31 @@ export function mptVenvPython(dir: string): string {
     : join(dir, ".venv", "bin", "python");
 }
 
+/** A checkout of the user. OMA leaves its version alone. */
+function ownMptDir(): string | undefined {
+  return process.env.OMA_VIDEO_MPT_DIR?.trim() || undefined;
+}
+
 /**
  * Resolve the MPT checkout directory, or null when it cannot be found on disk.
  * Only directories that contain the MPT sentinel are accepted.
  */
 export function resolveMptProjectDir(): string | null {
-  const override = process.env.OMA_VIDEO_MPT_DIR;
-  if (override && override.trim().length > 0) {
-    const dir = override.trim();
-    return existsSync(join(dir, SENTINEL)) ? dir : null;
-  }
-  const cache = defaultMptCacheDir();
-  return existsSync(join(cache, SENTINEL)) ? cache : null;
-}
-
-/** True when the checkout's venv python + MPT package are present (installed). */
-export function isMptProjectInstalled(dir: string): boolean {
-  return existsSync(mptVenvPython(dir)) && existsSync(join(dir, SENTINEL));
+  const dir = ownMptDir() ?? defaultMptCacheDir();
+  return existsSync(join(dir, SENTINEL)) ? dir : null;
 }
 
 /** Resolve the checkout dir + whether it is installed + venv python, in one call. */
 export function getMptProjectStatus(): MptProjectStatus {
   const dir = resolveMptProjectDir();
-  const installed = dir ? isMptProjectInstalled(dir) : false;
-  return {
-    dir,
-    installed,
-    venvPython: dir && installed ? mptVenvPython(dir) : null,
-  };
+  if (!dir) return { dir, installed: false, venvPython: null };
+  const python = mptVenvPython(dir);
+  const mark = join(dir, INSTALLED_COMMIT);
+  const installed =
+    existsSync(python) &&
+    (ownMptDir() !== undefined ||
+      (existsSync(mark) && readFileSync(mark, "utf8") === MPT_COMMIT));
+  return { dir, installed, venvPython: installed ? python : null };
 }
 
 /**
@@ -119,79 +125,52 @@ export interface MptInstallResult {
 }
 
 /**
- * One-time, opt-in install of the MPT checkout into the cache dir OUTSIDE the
- * repo: clone the repo, create a python 3.13 venv with `uv`, `uv pip install`
- * the requirements, and copy `config.example.toml` -> `config.toml`. Boundary-
- * safe: runs git/uv/cp as subprocesses, never imports MPT. Idempotent: the
- * clone is skipped when the checkout exists; the venv + deps are skipped when
- * the venv python already resolves.
+ * Opt-in install of MPT_COMMIT into the cache dir OUTSIDE the repo, with the
+ * exact dependencies of MPT's own lock file (~1GB) in a python 3.13 venv; an
+ * older version there is moved to it. Boundary-safe: runs git/uv as
+ * subprocesses, never imports MPT.
  *
- * Requires `git` and `uv` on PATH. The install downloads ~1GB of python deps;
- * the timeout is generous.
+ * Requires `git` and `uv` on PATH; the timeouts are generous.
  */
 export async function installMptProject(): Promise<MptInstallResult> {
-  const dir = resolveMptProjectDir() ?? defaultMptCacheDir();
-
-  // 1. Clone the repo into the cache dir if the checkout is absent.
-  if (!existsSync(join(dir, SENTINEL))) {
-    const clone = await runCapture(
-      "git",
-      ["clone", "--depth", "1", MPT_REPO_URL, dir],
-      { timeoutMs: 300_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+  const own = ownMptDir();
+  const dir = own ?? defaultMptCacheDir();
+  const steps: Array<[bin: string, args: string[], timeoutMs: number]> = [];
+  if (!own || !existsSync(join(dir, SENTINEL))) {
+    steps.push(
+      ["git", ["init", "--quiet"], 10_000],
+      ["git", ["fetch", "--depth", "1", MPT_REPO_URL, MPT_COMMIT], 300_000],
+      ["git", ["checkout", "--quiet", "--detach", "FETCH_HEAD"], 60_000],
     );
-    if (clone.timedOut) {
-      return { ok: false, dir, detail: "git clone timed out (300s)" };
-    }
-    if (clone.code !== 0 || !existsSync(join(dir, SENTINEL))) {
-      const tail = (clone.stderr || clone.stdout).trim().split("\n").slice(-3);
-      return {
-        ok: false,
-        dir,
-        detail: `git clone exit ${clone.code}: ${tail.join(" | ") || "no output"}`,
-      };
-    }
+  }
+  if (!own || !existsSync(mptVenvPython(dir))) {
+    const sync = ["sync", "--frozen", "--no-dev", "--python", "3.13"];
+    steps.push(["uv", sync, 600_000]);
   }
 
-  // 2. Create the venv + install deps if the venv python is absent.
-  const python = mptVenvPython(dir);
-  if (!existsSync(python)) {
-    const venv = await runCapture("uv", ["venv", "--python", "3.13", ".venv"], {
+  mkdirSync(dir, { recursive: true });
+  for (const [bin, args, timeoutMs] of steps) {
+    const run = await runCapture(bin, args, {
       cwd: dir,
-      timeoutMs: 180_000,
+      timeoutMs,
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
+        UV_PROJECT_ENVIRONMENT: ".venv",
+      },
     });
-    if (venv.code !== 0 || !existsSync(python)) {
-      const tail = (venv.stderr || venv.stdout).trim().split("\n").slice(-3);
-      return {
-        ok: false,
-        dir,
-        detail: `uv venv exit ${venv.code}: ${tail.join(" | ") || "no output"}`,
-      };
-    }
-    const pip = await runCapture(
-      "uv",
-      ["pip", "install", "-r", "requirements.txt", "--python", python],
-      { cwd: dir, timeoutMs: 600_000 },
-    );
-    if (pip.timedOut) {
-      return { ok: false, dir, detail: "uv pip install timed out (600s)" };
-    }
-    if (pip.code !== 0 || !isMptProjectInstalled(dir)) {
-      const tail = (pip.stderr || pip.stdout).trim().split("\n").slice(-3);
-      return {
-        ok: false,
-        dir,
-        detail: `uv pip install exit ${pip.code}: ${tail.join(" | ") || "no output"}`,
-      };
+    if (run.code !== 0) {
+      const tail = (run.stderr || run.stdout).trim().split("\n").slice(-3);
+      const reason = run.timedOut
+        ? `timed out (${timeoutMs / 1000}s)`
+        : `exit ${run.code}: ${tail.join(" | ") || "no output"}`;
+      return { ok: false, dir, detail: `${bin} ${args[0]} ${reason}` };
     }
   }
-
-  // 3. Seed config.toml (key-free defaults: subtitle_provider=edge) if absent.
-  if (!existsSync(join(dir, "config.toml"))) {
-    await runCapture("cp", ["config.example.toml", "config.toml"], {
-      cwd: dir,
-      timeoutMs: 10_000,
-    });
-  }
-
-  return { ok: true, dir, detail: "installed (clone + venv + deps)" };
+  if (!own) writeFileSync(join(dir, INSTALLED_COMMIT), MPT_COMMIT);
+  return {
+    ok: true,
+    dir,
+    detail: own ? "ready (your own checkout)" : `installed ${MPT_COMMIT}`,
+  };
 }

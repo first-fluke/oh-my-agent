@@ -231,9 +231,8 @@ export interface Captions {
   path: string;
   vttPath?: string;
   style: z.infer<typeof CaptionStyleSchema>;
-  /** Locale actually used; may differ from requested when translation absent. */
+  /** Language of the caption text. */
   locale: string;
-  pathTaken: "real" | "fallback";
 }
 
 /**

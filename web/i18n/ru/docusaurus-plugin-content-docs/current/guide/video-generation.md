@@ -1,7 +1,7 @@
 ---
 title: "Руководство: генерация видео"
 sidebar_label: Генерация видео
-description: Полное руководство по генерации видео в oh-my-agent — маршрутизатор с необязательными ключами и тремя уровнями, который собирает script, narration, visuals, captions и managed HyperFrames compositor в воспроизводимые каталоги run для режимов shorts, explainer и demo.
+description: Полное руководство по генерации видео в oh-my-agent — маршрутизатор с необязательными ключами, который собирает script, narration, visuals, captions и managed HyperFrames compositor в воспроизводимые каталоги run для режимов shorts, explainer и demo.
 ---
 
 # Генерация видео
@@ -133,7 +133,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Выбирает порядок visual-провайдеров; см. [Визуальная цепочка](#visual-chain). |
 | `--voice <profile>` | Голос narration или `none` (default); если не задавать, видео будет без звука с оценочным timing captions. |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` или `none`. |
-| `--compositor <c>` | `hyperframes` (default) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (default) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Ваша запись для demo mode: `.mp4`, `.mov`, `.webm` или `.mkv`, хранящаяся внутри проекта. |
 | `--source <k>` | Источник demo capture: `file` или `web` (default: `file`). |
 | `--url <url>` | Context URL для `--source web`, сохраняется в `manifest.json` в замаскированном виде. Обязателен с `--source web`; никогда не запускает capture и не заменяет `--capture`. |
@@ -162,7 +162,7 @@ oma video provider list         # provider availability + key/fallback status
 | script | созданный agent `script.json`, переданный через `--script <path>` (его пишет workflow `/video`) | детерминированный skeleton из трёх сцен по тексту brief |
 | voice | `oma-voice` (Voicebox или VoiceStudio, local; выбирается через `voice.backend`) с `--voice <profile>` | видео без звука с estimated timing (`--voice none`, default) |
 | visual | Кадры `oma-image` по умолчанию; кадр `oma-slide` для сцены, у которой `visual.ref` — существующий каталог колоды; stock clips Pexels с `--visual stock` при заданном `PEXELS_API_KEY` | placeholder asset |
-| caption | `.srt` и `.vtt`, выровненные по `timing.json`, на языке script | то же; перевод на `--locale` ещё не подключён |
+| caption | `.srt` и `.vtt`, выровненные по `timing.json`, на языке `script.json`; ничего не переводится | то же |
 | music | фоновая музыка Strudel после `oma video doctor --install-strudel` | без музыкальной дорожки |
 | capture | запись, которую вы передаёте через `--capture <file>` | нет: без `--capture` demo mode печатает инструкции по записи и завершается с exit 3 |
 | compositor | HyperFrames (managed) или MoneyPrinterTurbo | compositor fallback отсутствует; run завершается с diagnostics |
@@ -179,9 +179,15 @@ oma video provider list         # provider availability + key/fallback status
 | `slide` | любой | `oma-slide`, `oma-image` |
 | `stock` | любой | `pexels`, `oma-image` |
 
-- Цепочка продвигается дальше, только если провайдер недоступен или выбрасывает ошибку. `oma-image` и `oma-slide` доступны всегда и записывают placeholder вместо исключения, поэтому до провайдеров после них дело не доходит. При порядке по умолчанию `oma-image` забирает каждую сцену: для Pexels нужны `--visual stock` и `PEXELS_API_KEY`.
-- `oma-slide` экспортирует кадр только для сцены, у которой `visual.ref` в `script.json` указывает на существующий каталог колоды; он не генерирует колоду. Визуалом сцены становится первый экспортированный кадр, поэтому выделяйте каждой слайд-сцене отдельную однослайдовую колоду. Каждая другая обрабатываемая им сцена получает placeholder, включая каждую сцену explainer без колоды при `--visual auto`. Сначала соберите колоды через `oma-slide` либо передайте `--visual generate` для кадров `oma-image`.
+- Цепочка продвигается дальше, только если провайдер недоступен или выбрасывает ошибку. `oma-image` доступен всегда и записывает placeholder вместо исключения, поэтому до провайдеров после него дело не доходит. При порядке по умолчанию `oma-image` забирает каждую сцену: для Pexels нужны `--visual stock` и `PEXELS_API_KEY`.
+- `oma-slide` экспортирует кадр только для сцены, у которой `visual.ref` в `script.json` указывает на существующий каталог колоды; он не генерирует колоду, поэтому сначала соберите колоды через `oma-slide`. Визуалом сцены становится первый экспортированный кадр, поэтому выделяйте каждой слайд-сцене отдельную однослайдовую колоду. Каждая другая сцена получает статичный кадр `oma-image`: в одном видео можно сочетать слайды и статичные кадры.
 - Placeholder фиксируется в `warnings` как запасной путь для этой сцены.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` передаёт run в [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). Тогда `oma video generate` сам рендерит MP4, и писать composition не нужно. Видео показывает изображение или клип каждой сцены, пока звучит её narration, с captions и фоновой музыкой. Сцена без изображения — однотонная карточка, сцена без narration пропускается, а on-screen text не выводится.
+
+Без записанного narration (`--voice none`) говорит бесплатный голос Microsoft Edge на языке script, поэтому текст narration отправляется в Microsoft. Если ни у одной сцены нет изображения и задан `PEXELS_API_KEY`, MoneyPrinterTurbo ищет клипы в Pexels.
 
 ### Захват demo и маскирование {#demo-capture-and-masking}
 
@@ -206,7 +212,7 @@ oma video doctor
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -241,7 +247,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | Симптом | Причина / исправление |
 |---------|-------------|
 | MP4 не создан | Compositor, composition или toolchain check завершился ошибкой. Запустите `oma video doctor`, затем `oma video compose <runDir>` и исправьте указанную composition перед повтором `oma video render <runDir>`. |
-| Narration без звука (`source: estimated`) | `--voice` по умолчанию равен `none`, или ни один речевой backend недоступен. Передайте `--voice <profile>` с профилем выбранного backend (из приложения Voicebox или ID профиля VoiceStudio при `voice.backend: voicestudio` или `auto`) и запустите это приложение или примите estimated timing. |
+| Narration без звука (`source: estimated`) | `--voice` по умолчанию равен `none`, не доступен ни один речевой backend или backend не смог озвучить текст; причину называют `warnings` в `manifest.json`. Передайте `--voice <profile>` с профилем выбранного backend (из приложения Voicebox или ID профиля VoiceStudio при `voice.backend: voicestudio` или `auto`) и запустите это приложение или примите estimated timing. |
 | Demo run завершается с exit 3 и инструкциями по записи | Файл `--capture` не передан (в том числе с `--source web`); oma не записывает экран. Запишите сценарий в Cap, QuickTime или OBS, сохраните запись внутри проекта и перезапустите с `--capture ./walkthrough.mp4`. |
 | `--capture` отклонён (exit 4) | Файл не существует, находится вне каталога проекта или не является `.mp4` / `.mov` / `.webm` / `.mkv`. Скопируйте запись в проект, например в `./captures/demo.mp4`. |
 | Run останавливается на потолке стоимости (exit 1) | Текущая оценка достигла `--max-usd`. Перезапустите с `-y` или большим `--max-usd`. |

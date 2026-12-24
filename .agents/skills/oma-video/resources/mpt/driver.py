@@ -7,37 +7,35 @@
 # expected — it is not a suppression of any first-party issue.
 """Headless MoneyPrinterTurbo (MPT) driver — boundary-safe subprocess entrypoint.
 
-oma-video never imports MPT. The TypeScript compositor (`internal/mpt-project.ts`
+oma-video never imports MPT. The TypeScript compositor (`internal/mpt-spec.ts`
 + `providers/compositor.ts`) spawns *this* script with the MPT venv's python and
 a single JSON argument describing the run. The driver loads MPT in-process here
-(inside MPT's own venv, never inside oma's runtime) and drives the full pipeline
-via `app.services.task.start(...)`, then copies the produced mp4 to the caller's
-output path.
+(inside MPT's own venv, never inside oma's runtime), hands it the narration, the
+music and one clip per scene, runs `app.services.task.start(...)`, then copies
+the produced mp4 to the caller's output path.
 
-Key-free by construction (design 013 §5, oma-backend core rule 11):
-  * video_script is injected directly -> MPT's custom-script mode, NO LLM key.
-  * voice defaults to an edge-tts voice -> NO TTS key.
-  * subtitle_provider="edge" (MPT config) reuses the edge sub_maker -> no
-    faster-whisper model download.
-  * video_source defaults to "local": the driver synthesizes a few ffmpeg
-    test-pattern clips into MPT's storage/local_videos so composition needs NO
-    Pexels key. video_source="pexels" is used only when a key is provided.
+Key-free by construction (design 013 §5, oma-backend core rule 11): MPT asks an
+LLM only for a missing script or missing search words, and it gets both. Without
+a recorded narration it speaks with a free Edge voice. Only
+video_source="pexels" needs a key, from PEXELS_API_KEY.
 
 Contract — stdin/argv is one JSON object, stdout's LAST line is one JSON result:
   IN  {
-        "mpt_dir":     "<abs path to MPT repo>",      # required
-        "script":      "<narration text, one line per scene>",  # required
-        "subject":     "<short subject>",             # optional, default "video"
-        "out_path":    "<abs output mp4 path>",       # required
-        "aspect":      "9:16" | "16:9" | "1:1",       # optional, default 9:16
-        "voice_name":  "<edge voice>",                # optional, default en-US
-        "video_source":"local" | "pexels",            # optional, default local
-        "pexels_api_key": "<key>",                    # optional (pexels source)
-        "materials":   ["<abs clip path>", ...],      # optional, local source
-        "clip_duration": 5,                            # optional
-        "subtitle":    true | false                    # optional, default true
+        "mpt_dir":   "<abs path to MPT repo>",
+        "out_path":  "<abs output mp4 path>",
+        "subject":   "<title>",
+        "aspect":    "9:16" | "16:9" | "1:1",
+        "locale":    "ko-KR",                    # language-region of the texts
+        "scenes":    [{"text":   "<spoken text>",
+                       "search": "<what the picture shows>",
+                       "file":   "<abs picture or clip path>" | null}, ...],
+        "narration": {"file": "<abs wav path>", "seconds": 9.5,   # optional
+                      "words": [{"t": "Hi", "startSec": 0.0, "endSec": 0.4}, ...]},
+        "music":     {"file": "<abs wav path>", "volume": 0.13},  # optional
+        "video_source": "local" | "pexels",      # pexels finds clips by "search"
+        "subtitle":  true | false
       }
-  OUT {"ok": true,  "output": "<abs mp4>", "duration": <float>, "source": "..."}
+  OUT {"ok": true,  "output": "<abs mp4>", "warnings": ["<message>", ...]}
    |  {"ok": false, "error": "<message>"}
 
 Exit code is 0 on success, 1 on failure; the JSON result line is authoritative.
@@ -45,26 +43,24 @@ Exit code is 0 on success, 1 on failure; the JSON result line is authoritative.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import math
 import os
 import shutil
 import subprocess
 import sys
 import traceback
 import uuid
+from datetime import timedelta
+from types import SimpleNamespace
 
-# Default key-free edge-tts voice. parse_voice_name() strips the gender suffix.
-DEFAULT_VOICE = "en-US-AvaNeural-Female"
-# MPT's preprocess_video rejects materials below 480x480; portrait shorts need
-# height >= width, so 1080x1920 is both safe and matches the design's frame.
-RESOLUTIONS = {
-    "9:16": (1080, 1920),
-    "16:9": (1920, 1080),
-    "1:1": (1080, 1080),
-}
-# A small palette of solid colors so synthesized local clips are visually
-# distinct (deterministic order — same input yields the same clips).
-COLORS = ["0x1a2332", "0x2d3a4f", "0x3f5168", "0x52687f", "0x6a7f96"]
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+# MPT brings no font with Korean letters.
+SYSTEM_FONTS = (
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    r"C:\Windows\Fonts\malgun.ttf",
+)
 
 
 def _emit(result: dict) -> None:
@@ -73,170 +69,239 @@ def _emit(result: dict) -> None:
     sys.stdout.flush()
 
 
-def _ffmpeg_bin() -> str:
-    return os.environ.get("IMAGEIO_FFMPEG_EXE") or shutil.which("ffmpeg") or "ffmpeg"
+def _voice_for(locale: str) -> str:
+    """A free Edge voice for the language, from the service's list of today."""
+    if locale == "en-US":
+        return "en-US-AvaNeural"
+    import edge_tts
+
+    language = locale.split("-")[0]
+    voices = [
+        voice for voice in asyncio.run(edge_tts.list_voices())
+        if voice["Locale"].split("-")[0] == language
+    ]
+    voices.sort(key=lambda voice: (voice["Locale"] != locale, voice["Gender"] != "Female"))
+    # This one speaks the languages that have no voice of their own.
+    return voices[0]["ShortName"] if voices else "en-US-AvaMultilingualNeural"
 
 
-def _make_test_clip(out_path: str, width: int, height: int, seconds: int,
-                    color: str, label: str) -> None:
-    """Synthesize a solid-color test clip with ffmpeg (key-free local material).
+def _narration(spec: dict, script: str, voice_name: str, task_dir: str) -> tuple:
+    """(audio file, its seconds, the times of its words): recorded, or spoken by MPT."""
+    recorded = spec.get("narration")
+    if recorded:
+        audio = os.path.join(task_dir, "narration.wav")
+        shutil.copyfile(recorded["file"], audio)
+        cues = [
+            SimpleNamespace(
+                content=word["t"],
+                start=timedelta(seconds=word["startSec"]),
+                end=timedelta(seconds=word["endSec"]),
+            )
+            for word in recorded["words"]
+        ]
+        return audio, recorded["seconds"], SimpleNamespace(cues=cues)
 
-    Drawn at the target resolution so MPT's >=480x480 check passes and no
-    upscaling/letterboxing is required. libx264 + yuv420p keeps the clip a
-    standard, broadly decodable mp4.
+    from app.services import voice
+
+    audio = os.path.join(task_dir, "narration.mp3")
+    spoken = voice.tts(text=script, voice_name=voice_name, voice_rate=1.0, voice_file=audio)
+    if spoken is None:
+        raise RuntimeError(f"the voice {voice_name} did not speak the script")
+    return audio, voice.get_audio_duration(audio), spoken
+
+
+def _scene_seconds(texts: list[str], cues: list, total: float) -> list[float]:
+    """How long each text is heard: from its first word to that of the next text.
+
+    Words are matched by the letters before them, because the voice splits a text
+    into words in its own way. Tenths of a second are whole frames at 30 fps, so
+    the times stay exact when MPT cuts the clips again.
     """
-    ffmpeg = _ffmpeg_bin()
-    cmd = [
-        ffmpeg, "-y",
-        "-f", "lavfi",
-        "-i", f"color=c={color}:s={width}x{height}:d={seconds}:r=30",
+
+    def letters(text: str) -> int:
+        return sum(char.isalnum() for char in text)
+
+    heard, count = [], 0
+    for cue in cues:
+        heard.append((count, cue.start.total_seconds()))
+        count += letters(cue.content)
+    starts, count = [], 0
+    for text in texts:
+        starts.append(next((at for before, at in heard if before >= count), total))
+        count += letters(text)
+    # The first clip starts with the video. The last one is longer than needed:
+    # MPT cuts at the end of the narration, and repeats clips when they are short.
+    edges = [0.0, *(round(start, 1) for start in starts[1:]), math.ceil(total) + 1]
+    return [round(end - start, 1) for start, end in zip(edges, edges[1:])]
+
+
+def _scene_clip(source: str | None, seconds: float, size: tuple, out_path: str) -> None:
+    """Show a picture, a clip, or a plain card for `seconds`, filling the frame."""
+    width, height = size
+    if source is None:
+        shown = ["-f", "lavfi", "-i", f"color=c=0x0f1117:s={width}x{height}"]
+    elif source.lower().endswith(PICTURES):
+        shown = ["-loop", "1", "-i", source]
+    else:
+        shown = ["-stream_loop", "-1", "-i", source]
+    command = [
+        os.environ.get("IMAGEIO_FFMPEG_EXE") or shutil.which("ffmpeg") or "ffmpeg",
+        "-y", "-nostdin", "-loglevel", "error",
+        *shown,
+        "-t", str(seconds), "-an",
         "-vf", (
-            f"drawtext=text='{label}':fontcolor=white:fontsize={max(width, height)//22}"
-            ":x=(w-text_w)/2:y=(h-text_h)/2"
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},setsar=1,fps=30,format=yuv420p"
         ),
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-t", str(seconds),
+        # MPT encodes the clip twice more, so this copy keeps its quality.
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
         out_path,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0 or not os.path.isfile(out_path):
-        # Fallback without drawtext (some ffmpeg builds lack the freetype filter).
-        cmd_plain = [
-            ffmpeg, "-y",
-            "-f", "lavfi",
-            "-i", f"color=c={color}:s={width}x{height}:d={seconds}:r=30",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-t", str(seconds),
-            out_path,
-        ]
-        proc2 = subprocess.run(cmd_plain, capture_output=True, text=True)
-        if proc2.returncode != 0 or not os.path.isfile(out_path):
-            raise RuntimeError(
-                f"ffmpeg failed to synthesize local material: "
-                f"{(proc2.stderr or proc.stderr or '').strip()[-400:]}"
-            )
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"ffmpeg cannot read {source}: {done.stderr.strip()[-400:]}")
 
 
-def _prepare_local_materials(spec: dict, width: int, height: int,
-                             clip_duration: int, local_dir: str):
-    """Resolve local material clips into a run-owned subdirectory of storage/local_videos.
+def _subtitle_font(text: str, locale: str, run_id: str) -> str | None:
+    """The name of a font that has the letters of `text`, in MPT's font folder.
 
-    MPT's preprocess_video resolves each material.url *within* storage/local_videos
-    (file_security.resolve_path_within_directory). So provided clips are copied in
-    and synthesized clips are written there. Returns a list of MaterialInfo.
+    MPT takes no font from elsewhere, so a font of the system is copied into that
+    folder under the id of the run, which removes it at the end.
     """
-    from app.models.schema import MaterialInfo  # noqa: E402  (MPT import)
-    os.makedirs(local_dir, exist_ok=True)
-    materials = []
+    from app.services.video import subtitle_font_supports_text
+    from app.utils import utils
 
-    # MaterialInfo.url must be an ABSOLUTE path inside storage/local_videos.
-    # preprocess_video only rewrites .url for *image* materials; for video clips
-    # it returns the original url unchanged, and combine_videos then opens that
-    # url directly. A bare filename would be opened relative to cwd and fail
-    # ("'oma-synth-00.mp4' not found"). Absolute paths still pass MPT's
-    # resolve_path_within_directory guard because they live under local_videos.
-    provided = spec.get("materials") or []
-    if provided:
-        for idx, src in enumerate(provided):
-            if not os.path.isfile(src):
-                continue
-            ext = os.path.splitext(src)[1] or ".mp4"
-            dst = os.path.join(local_dir, f"oma-material-{idx:02d}{ext}")
-            shutil.copyfile(src, dst)
-            materials.append(MaterialInfo(provider="local", url=dst, duration=0))
-    if not materials:
-        # Synthesize a few deterministic test-pattern clips (key-free path).
-        count = 3
-        for idx in range(count):
-            dst = os.path.join(local_dir, f"oma-synth-{idx:02d}.mp4")
-            _make_test_clip(
-                dst, width, height, clip_duration,
-                COLORS[idx % len(COLORS)], f"scene {idx + 1}",
-            )
-            materials.append(MaterialInfo(provider="local", url=dst, duration=0))
-    return materials
+    folder = utils.font_dir()
+    own = [
+        name for name in sorted(os.listdir(folder))
+        if name.lower().endswith((".ttf", ".ttc", ".otf")) and not name.startswith("oma-")
+    ]
+    own.sort(key=lambda name: name != "STHeitiMedium.ttc")  # MPT's default
+    for name in own:
+        if subtitle_font_supports_text(os.path.join(folder, name), text):
+            return name
+
+    system = list(SYSTEM_FONTS)
+    if shutil.which("fc-match"):
+        query = ["fc-match", "--format=%{file}", f":lang={locale.split('-')[0]}"]
+        system.append(subprocess.run(query, capture_output=True, text=True).stdout)
+    for font in system:
+        if os.path.isfile(font) and subtitle_font_supports_text(font, text):
+            name = run_id + os.path.splitext(font)[1]
+            shutil.copyfile(font, os.path.join(folder, name))
+            return name
+    return None
 
 
 def run(spec: dict) -> dict:
     mpt_dir = spec.get("mpt_dir")
     if not mpt_dir or not os.path.isdir(mpt_dir):
         return {"ok": False, "error": f"mpt_dir not found: {mpt_dir!r}"}
-    script = (spec.get("script") or "").strip()
-    if not script:
-        return {"ok": False, "error": "script is required and must be non-empty"}
     out_path = spec.get("out_path")
     if not out_path:
         return {"ok": False, "error": "out_path is required"}
-
-    aspect = spec.get("aspect") or "9:16"
-    if aspect not in RESOLUTIONS:
-        aspect = "9:16"
-    width, height = RESOLUTIONS[aspect]
-    voice_name = spec.get("voice_name") or DEFAULT_VOICE
-    video_source = spec.get("video_source") or "local"
-    clip_duration = int(spec.get("clip_duration") or 5)
-    subtitle = bool(spec.get("subtitle", True))
-    subject = spec.get("subject") or "video"
+    scenes = spec.get("scenes") or []
+    texts = [scene["text"] for scene in scenes]
+    script = "\n".join(texts).strip()
+    if not script:
+        return {"ok": False, "error": "no scene has a text to speak"}
+    video_source = spec["video_source"]
 
     # Make MPT importable. This driver runs under MPT's OWN venv python, so its
     # third-party deps resolve; we only need MPT's package root on sys.path.
     if mpt_dir not in sys.path:
         sys.path.insert(0, mpt_dir)
 
-    # Pexels key (only when the pexels source is selected) — env-only, never
-    # logged. MPT reads pexels keys from its config; set it on config in-memory.
     from app.config import config  # noqa: E402
+    from app.models.schema import MaterialInfo, VideoAspect, VideoParams  # noqa: E402
+    from app.services import task  # noqa: E402
+    from app.utils import utils  # noqa: E402
 
     if video_source == "pexels":
-        key = spec.get("pexels_api_key") or os.environ.get("PEXELS_API_KEY")
+        # Env-only and never logged. MPT reads its keys from its config, so the
+        # key is set there in memory.
+        key = os.environ.get("PEXELS_API_KEY")
         if not key:
             return {"ok": False, "error": "video_source=pexels but no PEXELS_API_KEY"}
         config.app["pexels_api_keys"] = [key]
 
-    from app.models.schema import VideoConcatMode, VideoParams  # noqa: E402
-    from app.services import task  # noqa: E402
-    from app.utils import utils  # noqa: E402
-
-    task_id = "oma-" + uuid.uuid4().hex[:12]
-    material_dir = None
+    run_id = "oma-" + uuid.uuid4().hex[:12]
+    # MPT reads each kind of file only from its own folder.
+    clips_dir = os.path.join(utils.storage_dir("local_videos", create=True), run_id)
+    music_file = os.path.join(utils.storage_dir("bgm", create=True), f"{run_id}.wav")
+    font = None
+    warnings = []
     try:
-        video_materials = None
-        if video_source == "local":
-            material_dir = os.path.join(
-                utils.storage_dir("local_videos", create=True), task_id
-            )
-            video_materials = _prepare_local_materials(
-                spec, width, height, clip_duration, material_dir
-            )
-            if not video_materials:
-                return {"ok": False, "error": "no local materials available"}
-
+        task_dir = utils.task_dir(run_id)
         params = VideoParams(
-            video_subject=subject,
-            # Injecting video_script puts MPT in custom-script mode: generate_script
-            # returns it verbatim, no LLM call (oma-backend core rule 11 key-free path).
+            video_subject=spec["subject"],
+            # A given script and given search words keep MPT from asking its LLM.
             video_script=script,
-            # Empty terms + local source avoids generate_terms' LLM call too.
-            video_terms=[] if video_source == "local" else None,
-            video_aspect=aspect,
-            video_concat_mode=VideoConcatMode.sequential.value,
-            video_clip_duration=clip_duration,
+            video_terms=[scene["search"] for scene in scenes],
+            video_aspect=spec["aspect"],
+            match_materials_to_script=True,
+            video_clip_duration=5,
             video_count=1,
             video_source=video_source,
-            video_materials=video_materials,
-            voice_name=voice_name,
+            voice_name="recorded" if spec.get("narration") else _voice_for(spec["locale"]),
             voice_rate=1.0,
-            bgm_type="",  # no background music (key-free, deterministic)
-            bgm_volume=0.0,
-            subtitle_enabled=subtitle,
+            voice_volume=1.0,
+            bgm_type="",
+            subtitle_enabled=spec["subtitle"],
             n_threads=2,
             paragraph_number=1,
         )
+        audio, seconds, spoken = _narration(spec, script, params.voice_name, task_dir)
 
-        result = task.start(task_id=task_id, params=params, stop_at="video")
-        if not result or not result.get("videos"):
-            return {
-                "ok": False,
-                "error": "MPT task.start produced no videos (see stderr for the MPT log)",
-            }
+        if video_source == "local":
+            os.makedirs(clips_dir)
+            lengths = _scene_seconds(texts, spoken.cues, seconds)
+            params.video_clip_duration = math.ceil(max(lengths))
+            params.video_materials = []
+            for index, (scene, length) in enumerate(zip(scenes, lengths)):
+                if length <= 0:
+                    continue
+                clip = os.path.join(clips_dir, f"scene-{index:02d}.mp4")
+                size = VideoAspect(spec["aspect"]).to_resolution()
+                _scene_clip(scene["file"], length, size, clip)
+                params.video_materials.append(MaterialInfo(provider="local", url=clip))
+
+        if spec.get("music"):
+            shutil.copyfile(spec["music"]["file"], music_file)
+            params.bgm_type = "custom"
+            params.bgm_file = music_file
+            params.bgm_volume = spec["music"]["volume"]
+
+        if params.subtitle_enabled:
+            font = _subtitle_font(script, spec["locale"], run_id)
+            if font:
+                params.font_name = font
+            else:
+                params.subtitle_enabled = False
+                warnings.append("no captions: no font on this computer has the letters of the script")
+
+        result = task.start(
+            task_id=run_id,
+            params=params,
+            stop_at="video",
+            # How MPT takes a finished narration together with the times of its
+            # words. All values have to equal those in `params`.
+            voice_preview={
+                "script": script,
+                "voice_name": params.voice_name,
+                "voice_rate": params.voice_rate,
+                "voice_volume": params.voice_volume,
+                "audio_file": audio,
+                "duration": seconds,
+                "sub_maker": spoken,
+            },
+        ) or {}
+        if not result.get("videos"):
+            stage = result.get("failed_stage", "task")
+            error = result.get("error", "no video was made (see stderr for the MPT log)")
+            return {"ok": False, "error": f"MPT {stage}: {error}"}
+        if params.subtitle_enabled and not result.get("subtitle_path"):
+            warnings.append("no captions: the words of the narration do not follow the script")
 
         final = result["videos"][0]
         if not os.path.isfile(final):
@@ -244,27 +309,17 @@ def run(spec: dict) -> dict:
 
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         shutil.copyfile(final, out_path)
-
-        duration = 0.0
-        try:
-            duration = float(result.get("audio_duration") or 0.0)
-        except (TypeError, ValueError):
-            duration = 0.0
-
-        return {
-            "ok": True,
-            "output": os.path.abspath(out_path),
-            "duration": duration,
-            "source": video_source,
-        }
+        return {"ok": True, "output": os.path.abspath(out_path), "warnings": warnings}
     finally:
-        # Each run owns its materials and task storage, including failed runs.
-        if material_dir is not None:
-            shutil.rmtree(material_dir, ignore_errors=True)
-        try:
-            shutil.rmtree(utils.task_dir(task_id), ignore_errors=True)
-        except Exception:  # noqa: BLE001  (cleanup is best-effort)
-            pass
+        # Each run owns its files in the MPT checkout, including failed runs.
+        shutil.rmtree(clips_dir, ignore_errors=True)
+        shutil.rmtree(utils.task_dir(run_id), ignore_errors=True)
+        owned = [music_file]
+        if font and font.startswith(run_id):
+            owned.append(os.path.join(utils.font_dir(), font))
+        for file in owned:
+            if os.path.exists(file):
+                os.remove(file)
 
 
 def main() -> int:

@@ -1,7 +1,7 @@
 ---
 title: "Guide : Génération vidéo"
 sidebar_label: Génération vidéo
-description: Guide complet de la génération vidéo oh-my-agent — un routeur à trois niveaux, avec ou sans clé, qui compose script, narration, visuels, sous-titres et compositeur HyperFrames géré dans des répertoires d’exécution reproductibles pour les modes shorts, explainer et demo.
+description: Guide complet de la génération vidéo oh-my-agent — un routeur, avec ou sans clé, qui compose script, narration, visuels, sous-titres et compositeur HyperFrames géré dans des répertoires d’exécution reproductibles pour les modes shorts, explainer et demo.
 ---
 
 # Génération vidéo
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Sélectionne l’ordre des fournisseurs visuels ; voir [Chaîne visuelle](#visual-chain). |
 | `--voice <profile>` | Voix de narration, ou `none` (valeur par défaut ; omettez-la et la vidéo sera rendue silencieuse avec un minutage estimé des sous-titres). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` ou `none`. |
-| `--compositor <c>` | `hyperframes` (par défaut) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (par défaut) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Votre enregistrement pour le mode demo : `.mp4`, `.mov`, `.webm` ou `.mkv`, stocké dans le projet. |
 | `--source <k>` | Source de capture demo : `file` ou `web` (par défaut : `file`). |
 | `--url <url>` | URL de contexte pour `--source web`, stockée masquée dans `manifest.json`. Obligatoire avec `--source web` ; elle ne démarre jamais de capture et ne remplace pas `--capture`. |
@@ -163,7 +163,7 @@ Les étapes de fournisseur se résolvent vers une **branche réelle** et, lorsqu
 | script | `script.json` écrit par l’agent et transmis avec `--script <path>` (le workflow `/video` l’écrit) | squelette déterministe de trois scènes à partir du texte du brief |
 | voix | `oma-voice` (Voicebox ou VoiceStudio, local ; choisi par `voice.backend`) avec `--voice <profile>` | vidéo silencieuse avec minutage estimé (`--voice none`, la valeur par défaut) |
 | visuel | images fixes `oma-image` par défaut ; une image `oma-slide` pour une scène dont `visual.ref` désigne un répertoire de deck existant ; clips stock Pexels avec `--visual stock` lorsque `PEXELS_API_KEY` est défini | élément placeholder |
-| sous-titre | `.srt` et `.vtt` alignés sur `timing.json`, dans la langue du script | identique ; la traduction vers `--locale` n’est pas encore branchée |
+| sous-titre | `.srt` et `.vtt` alignés sur `timing.json`, dans la langue de `script.json` ; rien n’est traduit | identique |
 | musique | fond Strudel après `oma video doctor --install-strudel` | aucune piste musicale |
 | capture | un enregistrement que vous fournissez avec `--capture <file>` | aucun : sans `--capture`, le mode demo affiche des instructions d’enregistrement et se termine avec le code 3 |
 | compositeur | HyperFrames (géré) ou MoneyPrinterTurbo | aucun repli de compositeur ; l’exécution échoue avec des diagnostics |
@@ -180,9 +180,15 @@ Les étapes de fournisseur se résolvent vers une **branche réelle** et, lorsqu
 | `slide` | tout | `oma-slide`, `oma-image` |
 | `stock` | tout | `pexels`, `oma-image` |
 
-- La chaîne n’avance qu’en présence d’un fournisseur indisponible ou qui lève une erreur. `oma-image` et `oma-slide` sont toujours disponibles et écrivent un placeholder au lieu de lever une erreur : rien de ce qui suit n’est donc atteint. Avec l’ordre par défaut, `oma-image` prend donc en charge chaque scène : Pexels exige `--visual stock` plus `PEXELS_API_KEY`.
-- `oma-slide` exporte une image uniquement pour une scène dont `visual.ref` dans `script.json` est le chemin d’un répertoire de deck existant ; il ne génère pas de deck. La première image exportée devient le visuel de la scène : donnez donc à chaque scène slide son propre deck d’une seule diapositive. Toute autre scène qu’il traite reçoit un placeholder, y compris chaque scène explainer sans deck avec `--visual auto`. Construisez d’abord les decks avec `oma-slide`, ou passez `--visual generate` pour des images fixes `oma-image`.
+- La chaîne n’avance qu’en présence d’un fournisseur indisponible ou qui lève une erreur. `oma-image` est toujours disponible et écrit un placeholder au lieu de lever une erreur : rien de ce qui suit n’est donc atteint. Avec l’ordre par défaut, `oma-image` prend donc en charge chaque scène : Pexels exige `--visual stock` plus `PEXELS_API_KEY`.
+- `oma-slide` exporte une image uniquement pour une scène dont `visual.ref` dans `script.json` est le chemin d’un répertoire de deck existant ; il ne génère pas de deck, construisez donc d’abord les decks avec `oma-slide`. La première image exportée devient le visuel de la scène : donnez donc à chaque scène slide son propre deck d’une seule diapositive. Toute autre scène reçoit une image fixe `oma-image` : une même vidéo peut mêler diapositives et images fixes.
 - Un placeholder est enregistré dans `warnings` comme chemin de repli pour cette scène.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` confie l’exécution à [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). `oma video generate` rend alors lui-même le MP4 ; il n’y a aucune composition à écrire. La vidéo montre l’image ou le clip de chaque scène pendant que sa narration est lue, avec les sous-titres et le fond musical. Une scène sans image est une carte unie, une scène sans narration est omise, et le texte à l’écran n’est pas affiché.
+
+Sans narration enregistrée (`--voice none`), une voix gratuite de Microsoft Edge parle dans la langue du script : le texte de la narration est donc envoyé à Microsoft. Si aucune scène n’a d’image et que `PEXELS_API_KEY` est définie, MoneyPrinterTurbo cherche des clips Pexels.
 
 ### Capture de démo et masquage
 
@@ -207,7 +213,7 @@ Utilisez les flags d’installation pour provisionner la chaîne d’outils :
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ Le `render-spec.json` et les éléments constituent la limite de déterminisme.
 | Symptôme | Cause / correctif |
 |---------|-------------|
 | Aucun MP4 n’est produit | Un contrôle du compositeur, de la composition ou de la chaîne d’outils a échoué. Lancez `oma video doctor`, puis `oma video compose <runDir>` et corrigez la composition signalée avant de relancer `oma video render <runDir>`. |
-| La narration est silencieuse (`source: estimated`) | `--voice` vaut `none` par défaut, ou aucun backend vocal n’est accessible. Passez `--voice <profile>` avec un profil du backend choisi (application Voicebox, ou identifiant de profil VoiceStudio avec `voice.backend: voicestudio` ou `auto`) et démarrez cette application, ou acceptez le minutage estimé. |
+| La narration est silencieuse (`source: estimated`) | `--voice` vaut `none` par défaut, aucun backend vocal n’est accessible, ou le backend n’a pas pu lire le texte ; les `warnings` de `manifest.json` en donnent la raison. Passez `--voice <profile>` avec un profil du backend choisi (application Voicebox, ou identifiant de profil VoiceStudio avec `voice.backend: voicestudio` ou `auto`) et démarrez cette application, ou acceptez le minutage estimé. |
 | L’exécution demo se termine avec le code 3 et des instructions d’enregistrement | Aucun fichier `--capture` n’a été fourni (y compris avec `--source web`) ; oma n’enregistre pas l’écran. Enregistrez le parcours avec Cap, QuickTime ou OBS, sauvegardez-le dans le projet et relancez avec `--capture ./walkthrough.mp4`. |
 | `--capture` refusé (code 4) | Le fichier n’existe pas, se trouve hors du répertoire du projet ou n’est pas un `.mp4` / `.mov` / `.webm` / `.mkv`. Copiez l’enregistrement dans le projet, par exemple `./captures/demo.mp4`. |
 | L’exécution s’arrête au plafond de coût (code 1) | L’estimation courante a atteint `--max-usd`. Relancez avec `-y` ou un `--max-usd` plus élevé. |

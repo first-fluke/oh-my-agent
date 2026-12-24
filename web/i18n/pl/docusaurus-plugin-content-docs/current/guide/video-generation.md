@@ -1,7 +1,7 @@
 ---
 title: "Przewodnik: generowanie wideo"
 sidebar_label: Generowanie wideo
-description: Pełny przewodnik po generowaniu wideo oh-my-agent — routerze z trzema poziomami, opcjonalnym kluczem, który składa skrypt, narrację, wizualizacje, napisy i zarządzany kompozytor HyperFrames w odtwarzalne katalogi uruchomień dla trybów shorts, explainer i demo.
+description: Pełny przewodnik po generowaniu wideo oh-my-agent — routerze z opcjonalnym kluczem, który składa skrypt, narrację, wizualizacje, napisy i zarządzany kompozytor HyperFrames w odtwarzalne katalogi uruchomień dla trybów shorts, explainer i demo.
 ---
 
 # Generowanie wideo
@@ -134,7 +134,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Wybiera kolejność dostawców wizualizacji; zobacz [Łańcuch wizualny](#visual-chain). |
 | `--voice <profile>` | Głos narracji albo `none` (domyślnie; pomiń, a wideo wyrenderuje się bez dźwięku z szacowanym czasem napisów). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` albo `none`. |
-| `--compositor <c>` | `hyperframes` (domyślnie) \| `mpt`. |
+| `--compositor <c>` | `hyperframes` (domyślnie) \| `mpt` ([MoneyPrinterTurbo](#moneyprinterturbo)). |
 | `--capture <path>` | Twoje nagranie dla trybu demo: `.mp4`, `.mov`, `.webm` albo `.mkv`, przechowywane wewnątrz projektu. |
 | `--source <k>` | Źródło przechwytywania demo: `file` albo `web` (domyślnie: `file`). |
 | `--url <url>` | URL kontekstu dla `--source web`, zapisywany w zamaskowanej postaci w `manifest.json`. Wymagany z `--source web`; nigdy nie rozpoczyna przechwytywania i nie zastępuje `--capture`. |
@@ -163,7 +163,7 @@ Etapy dostawców rozstrzygają się do **rzeczywistej gałęzi** oraz, gdy etap 
 | script | napisany przez agenta `script.json` przekazany przez `--script <path>` (zapisuje go workflow `/video`) | deterministyczny szkielet z trzema scenami na podstawie tekstu krótkiego opisu |
 | voice | `oma-voice` (Voicebox lub VoiceStudio, lokalnie; wybierany przez `voice.backend`) z `--voice <profile>` | wideo bez dźwięku z szacowanym czasem (`--voice none`, domyślnie) |
 | visual | domyślnie nieruchome obrazy `oma-image`; klatka `oma-slide` dla sceny, której `visual.ref` wskazuje istniejący katalog prezentacji; klipy stockowe Pexels z `--visual stock`, gdy ustawiono `PEXELS_API_KEY` | zasób placeholdera |
-| caption | `.srt` i `.vtt` wyrównane do `timing.json`, w języku skryptu | to samo; tłumaczenie na `--locale` nie jest jeszcze podłączone |
+| caption | `.srt` i `.vtt` wyrównane do `timing.json`, w języku `script.json`; nic nie jest tłumaczone | to samo |
 | music | podkład Strudel po `oma video doctor --install-strudel` | brak ścieżki muzycznej |
 | capture | nagranie dostarczone przez Ciebie przez `--capture <file>` | brak: bez `--capture` tryb demo wypisuje instrukcje nagrywania i kończy się kodem 3 |
 | compositor | HyperFrames (zarządzany) albo MoneyPrinterTurbo | brak fallbacku kompozytora; uruchomienie kończy się diagnostyką |
@@ -180,9 +180,15 @@ Etapy dostawców rozstrzygają się do **rzeczywistej gałęzi** oraz, gdy etap 
 | `slide` | dowolny | `oma-slide`, `oma-image` |
 | `stock` | dowolny | `pexels`, `oma-image` |
 
-- Łańcuch przechodzi dalej tylko wtedy, gdy dostawca jest niedostępny albo rzuca wyjątek. `oma-image` i `oma-slide` są zawsze dostępne i zapisują placeholder zamiast rzucać wyjątek, więc żaden dostawca wymieniony po nich nie zostanie osiągnięty. Przy domyślnej kolejności `oma-image` przejmuje więc każdą scenę: Pexels wymaga `--visual stock` oraz `PEXELS_API_KEY`.
-- `oma-slide` eksportuje klatkę tylko dla sceny, której `visual.ref` w `script.json` jest ścieżką do istniejącego katalogu prezentacji; nie generuje prezentacji. Pierwsza wyeksportowana klatka staje się wizualizacją sceny, więc każdej scenie slajdowej daj własną jednostronicową prezentację. Każda inna obsługiwana przez niego scena dostaje placeholder, w tym każda scena typu explainer bez prezentacji przy `--visual auto`. Najpierw zbuduj prezentacje za pomocą `oma-slide` albo przekaż `--visual generate`, aby uzyskać nieruchome obrazy `oma-image`.
+- Łańcuch przechodzi dalej tylko wtedy, gdy dostawca jest niedostępny albo rzuca wyjątek. `oma-image` jest zawsze dostępny i zapisuje placeholder zamiast rzucać wyjątek, więc żaden dostawca wymieniony po nim nie zostanie osiągnięty. Przy domyślnej kolejności `oma-image` przejmuje więc każdą scenę: Pexels wymaga `--visual stock` oraz `PEXELS_API_KEY`.
+- `oma-slide` eksportuje klatkę tylko dla sceny, której `visual.ref` w `script.json` jest ścieżką do istniejącego katalogu prezentacji; nie generuje prezentacji, więc najpierw zbuduj je za pomocą `oma-slide`. Pierwsza wyeksportowana klatka staje się wizualizacją sceny, więc każdej scenie slajdowej daj własną jednostronicową prezentację. Każda inna scena dostaje nieruchomy obraz `oma-image`: jedno wideo może łączyć slajdy i nieruchome obrazy.
 - Placeholder jest zapisywany w `warnings` jako ścieżka fallbacku dla tej sceny.
+
+### MoneyPrinterTurbo
+
+`--compositor mpt` przekazuje uruchomienie do [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo). Wtedy `oma video generate` sam renderuje MP4; nie trzeba pisać żadnej kompozycji. Wideo pokazuje obraz lub klip każdej sceny, gdy słychać jej narrację, razem z napisami i podkładem muzycznym. Scena bez obrazu jest jednolitą kartą, scena bez narracji zostaje pominięta, a tekst na ekranie nie jest rysowany.
+
+Bez nagranej narracji (`--voice none`) mówi bezpłatny głos Microsoft Edge w języku skryptu, więc tekst narracji trafia do Microsoftu. Jeśli żadna scena nie ma obrazu, a `PEXELS_API_KEY` jest ustawiony, MoneyPrinterTurbo szuka klipów w Pexels.
 
 ### Przechwytywanie demo i maskowanie {#demo-capture-and-masking}
 
@@ -207,7 +213,7 @@ Użyj flag instalacji, aby dostarczyć toolchain:
 ```bash
 oma video doctor --install             # warm the latest HyperFrames toolchain + Chrome Headless Shell + Pretendard + heygen-com/hyperframes
 oma video doctor --upgrade             # force a latest-version check now
-oma video doctor --install-mpt         # MoneyPrinterTurbo checkout (clone + venv + deps) for --compositor mpt
+oma video doctor --install-mpt         # MoneyPrinterTurbo in the version oma uses (checkout + venv + deps) for --compositor mpt
 oma video doctor --install-strudel     # Strudel music renderer for --music (installs AGPL-3.0-or-later packages locally)
 ```
 
@@ -242,7 +248,7 @@ oma video doctor --install-strudel     # Strudel music renderer for --music (ins
 | Objaw | Przyczyna / poprawka |
 |---------|-------------|
 | Nie powstaje MP4 | Kontrola kompozytora, kompozycji albo toolchainu nie powiodła się. Uruchom `oma video doctor`, następnie `oma video compose <runDir>` i popraw zgłoszoną kompozycję przed ponownym `oma video render <runDir>`. |
-| Narracja jest cicha (`source: estimated`) | `--voice` ma domyślnie wartość `none` albo żaden backend mowy nie jest dostępny. Przekaż `--voice <profile>` z profilem z wybranego backendu (z aplikacji Voicebox albo identyfikatorem profilu VoiceStudio przy `voice.backend: voicestudio` lub `auto`) i uruchom tę aplikację albo zaakceptuj szacowany czas. |
+| Narracja jest cicha (`source: estimated`) | `--voice` ma domyślnie wartość `none`, żaden backend mowy nie jest dostępny albo backend nie mógł odczytać tekstu; powód podają `warnings` w `manifest.json`. Przekaż `--voice <profile>` z profilem z wybranego backendu (z aplikacji Voicebox albo identyfikatorem profilu VoiceStudio przy `voice.backend: voicestudio` lub `auto`) i uruchom tę aplikację albo zaakceptuj szacowany czas. |
 | Uruchomienie demo kończy się kodem 3 z instrukcjami nagrywania | Nie podano pliku `--capture` (także przy `--source web`); oma nie nagrywa ekranu. Nagraj przebieg w Cap, QuickTime albo OBS, zapisz go wewnątrz projektu i uruchom ponownie z `--capture ./walkthrough.mp4`. |
 | `--capture` zostaje odrzucone (kod 4) | Plik nie istnieje, znajduje się poza katalogiem projektu albo nie jest plikiem `.mp4` / `.mov` / `.webm` / `.mkv`. Skopiuj nagranie do projektu, na przykład do `./captures/demo.mp4`. |
 | Uruchomienie zatrzymuje się na pułapie kosztu (kod 1) | Bieżące oszacowanie osiągnęło `--max-usd`. Uruchom ponownie z `-y` albo wyższym `--max-usd`. |

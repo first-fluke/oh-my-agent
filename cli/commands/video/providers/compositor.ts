@@ -15,10 +15,14 @@ import {
   type MptProjectStatus,
   resolveMptDriverPath,
 } from "../internal/mpt-project.js";
+import { buildMptSpec } from "../internal/mpt-spec.js";
 import type { Availability, Compositor, CostEstimate } from "../providers.js";
 import {
   outputFileName,
+  parseVideoSchema,
   type RenderSpec,
+  ScriptSchema,
+  TimingSchema,
   type VideoArtifact,
 } from "../types.js";
 
@@ -180,7 +184,10 @@ export class VideoCompositor implements Compositor {
     const project: MptProjectStatus = getMptProjectStatus();
     if (!project.dir) return { ok: false, reason: "mpt checkout not found" };
     if (!project.installed || !project.venvPython) {
-      return { ok: false, reason: "mpt checkout not installed" };
+      return {
+        ok: false,
+        reason: `mpt checkout has no venv, or another version than oma uses (${project.dir})`,
+      };
     }
     const driverPath = resolveMptDriverPath();
     if (!driverPath) return { ok: false, reason: "mpt driver not found" };
@@ -194,12 +201,9 @@ export class VideoCompositor implements Compositor {
 
   /**
    * Spawn `<MPT venv python> driver.py <spec.json>` as a SUBPROCESS (never an
-   * import). The driver builds MPT VideoParams from our injected narration +
-   * voice + aspect, synthesizes key-free local material clips, runs MPT's
-   * headless pipeline, and copies the produced mp4 to <runDir>/<file>. The
-   * narration is read from the run dir's `script.json` (the human-readable
-   * scene text); aspect is derived from the render-spec dimensions. The driver's
-   * last stdout line is one JSON result.
+   * import). The driver runs MPT's headless pipeline with the run's narration,
+   * music and scene visuals, and copies the produced mp4 to <runDir>/<file>.
+   * Its last stdout line is one JSON result.
    */
   private async renderWithMpt(args: {
     spec: RenderSpec;
@@ -211,22 +215,31 @@ export class VideoCompositor implements Compositor {
   }): Promise<VideoArtifact> {
     const { spec, file, runDir, venvPython, projectDir, driverPath } = args;
     const outPath = path.join(runDir, file);
-    const narration = await this.readNarration(runDir, spec);
-    const aspect = this.aspectForDimensions(spec.dimensions);
-    const driverSpec: Record<string, unknown> = {
-      mpt_dir: projectDir,
-      script: narration,
-      subject: spec.composition,
-      out_path: outPath,
-      aspect,
-      video_source: process.env.PEXELS_API_KEY ? "pexels" : "local",
-      clip_duration: 5,
-      subtitle: spec.captions.style !== "none",
-    };
+    const readJson = async (name: string) =>
+      JSON.parse(await readFile(path.join(runDir, name), "utf8"));
+    const { spec: driverSpec, warnings } = buildMptSpec({
+      spec,
+      script: parseVideoSchema(
+        "script.json",
+        ScriptSchema,
+        await readJson("script.json"),
+      ),
+      timing: parseVideoSchema(
+        "timing.json",
+        TimingSchema,
+        await readJson("timing.json"),
+      ),
+      runDir,
+      hasPexelsKey: Boolean(process.env.PEXELS_API_KEY),
+    });
     // Pass the spec as a file in the run dir so it is inspectable + avoids argv
     // length limits. The driver accepts a path or inline JSON.
     const specPath = path.join(runDir, "mpt-driver-spec.json");
-    await writeFile(specPath, JSON.stringify(driverSpec), "utf8");
+    await writeFile(
+      specPath,
+      JSON.stringify({ mpt_dir: projectDir, out_path: outPath, ...driverSpec }),
+      "utf8",
+    );
 
     // MPT resolves ffmpeg via IMAGEIO_FFMPEG_EXE or `shutil.which("ffmpeg")`.
     // Only pin an explicit binary when OMA_FFMPEG is set; otherwise let MPT find
@@ -255,55 +268,14 @@ export class VideoCompositor implements Compositor {
       path: file,
       durationSec,
       pathTaken: "real",
+      warnings: [...warnings, ...(parsed.warnings ?? [])],
     };
-  }
-
-  /**
-   * Read the joined narration for the MPT script. Prefers the run dir's
-   * `script.json` (one line per scene's narration); falls back to the render-
-   * spec on-screen text, then the composition name, so the driver always has a
-   * non-empty script.
-   */
-  private async readNarration(
-    runDir: string,
-    spec: RenderSpec,
-  ): Promise<string> {
-    try {
-      const raw = await readFile(path.join(runDir, "script.json"), "utf8");
-      const script = JSON.parse(raw) as {
-        scenes?: Array<{ narration?: string }>;
-      };
-      const lines = (script.scenes ?? [])
-        .map((scene) => (scene.narration ?? "").trim())
-        .filter((line) => line.length > 0);
-      if (lines.length > 0) return lines.join("\n");
-    } catch {
-      // No script.json or unparseable — fall through to the spec-derived text.
-    }
-    const fromText = spec.scenes
-      .flatMap((scene) => scene.onScreenText)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    if (fromText.length > 0) return fromText.join("\n");
-    return spec.composition;
-  }
-
-  /** Map render-spec dimensions to an MPT aspect ratio token. */
-  private aspectForDimensions(d: {
-    width: number;
-    height: number;
-  }): "9:16" | "16:9" | "1:1" {
-    if (d.height > d.width) return "9:16";
-    if (d.width > d.height) return "16:9";
-    return "1:1";
   }
 
   /** Parse the driver's last stdout JSON line into a typed result. */
   private parseDriverResult(stdout: string): {
     ok: boolean;
-    output?: string;
-    duration?: number;
-    source?: string;
+    warnings?: string[];
     error?: string;
   } | null {
     const lines = stdout

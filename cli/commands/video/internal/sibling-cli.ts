@@ -11,7 +11,10 @@ export function omaImageDoctorArgs(): string[] {
   return ["image", "doctor", "--output", "json"];
 }
 
-/** `oma image generate` — one still into `outDir`, result manifest as JSON. */
+/**
+ * `oma image generate` — one still into `outDir`, result manifest as JSON. The
+ * vendor is the user's `image.default_vendor`; a scene needs no second still.
+ */
 export function omaImageGenerateArgs(
   prompt: string,
   size: { width: number; height: number },
@@ -21,8 +24,6 @@ export function omaImageGenerateArgs(
     "image",
     "generate",
     prompt,
-    "--vendor",
-    "auto",
     "--size",
     `${size.width}x${size.height}`,
     "--output",

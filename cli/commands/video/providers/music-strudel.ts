@@ -6,7 +6,7 @@
 //   fallback : no wav, `pathTaken: "fallback"` + a reason the orchestrator
 //              surfaces as a warning. The render then simply has no music.
 //
-// The CLI never imports Strudel (AGPL-3.0-or-later vs the CLI's MIT) — see
+// The CLI never imports Strudel (AGPL-3.0-or-later vs the CLI's MITNC-1.0) — see
 // `internal/strudel-project.ts`. Everything here is filesystem + subprocess.
 //
 // DETERMINISM: the built-in patterns are oscillator-only (sine / triangle /
