@@ -1,0 +1,6 @@
+# The same bytes on every system
+*.patch -text
+*.lock -text
+# Not needed by anybody who downloads an archive of the repository
+questions.json.gz binary export-ignore
+patches export-ignore

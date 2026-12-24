@@ -128,3 +128,7 @@ Tests of a language that need its compiler find it in the folder that `OMA_CODE_
 bun oma-code-typescript/scripts/typescript.ts --compiler target/tools/tsc/lib
 OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
 ```
+
+[`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
+that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
+`check/expected.json` says what is not right yet.

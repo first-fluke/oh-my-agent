@@ -1,0 +1,68 @@
+"""The compilers that `oma-code` starts, in the folder that OMA_CODE_TOOLS names: `tsc/lib/tsc` from npm and `ty/ty` from PyPI, checked against pinned hashes."""
+import base64
+import hashlib
+import io
+import json
+import pathlib
+import platform
+import shutil
+import sys
+import tarfile
+import urllib.request
+import zipfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+
+
+def here():
+    system = {"linux": "linux", "win32": "win32", "darwin": "darwin"}[sys.platform]
+    return f"{system}-{'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x64'}"
+
+
+def dart():
+    """The Dart of the Flutter on the PATH, for a program that is not told by OMA_CODE_DART"""
+    flutter = shutil.which("flutter")
+    sdk = pathlib.Path(flutter).resolve().parent / "cache" / "dart-sdk" / "bin" if flutter else None
+    return next((str(file) for file in (sdk / "dart.exe", sdk / "dart") if file.is_file()), None) if sdk else None
+
+
+def download(pin):
+    with urllib.request.urlopen(pin["url"], timeout=120) as reply:
+        data = reply.read()
+    wanted = pin.get("sha256") or base64.b64decode(pin["sha512"]).hex()
+    found = hashlib.new("sha256" if "sha256" in pin else "sha512", data).hexdigest()
+    if found != wanted:
+        raise SystemExit(f"{pin['url']} has the hash {found}, not {wanted}")
+    return data
+
+
+def fetch(folder):
+    """Does nothing for a tool that is there in this version."""
+    pins, folder = json.loads((HERE / "tools.json").read_text(encoding="utf-8")), pathlib.Path(folder)
+    for tool, pin in pins["platforms"][here()].items():
+        home, version = folder / tool, pins["versions"][tool]
+        stamp = home / ".version"
+        if stamp.is_file() and stamp.read_text(encoding="utf-8") == version:
+            continue
+        shutil.rmtree(home, ignore_errors=True)
+        home.mkdir(parents=True)
+        data = download(pin)
+        if tool == "tsc":  # package/lib/tsc and the lib.*.d.ts beside it
+            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                for member in archive.getmembers():
+                    path = pathlib.PurePosixPath(member.name)
+                    if member.isfile() and path.parts[0] == "package" and ".." not in path.parts:
+                        write(home.joinpath(*path.parts[1:]), archive.extractfile(member).read(), member.mode & 0o111)
+        else:  # ty-1.5.0.data/scripts/ty
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                name = next(n for n in archive.namelist() if n.endswith(("/scripts/ty", "/scripts/ty.exe")))
+                write(home / name.rpartition("/")[2], archive.read(name), True)
+        stamp.write_text(version, encoding="utf-8")
+        print(f"{tool} {version} in {home}")
+
+
+def write(path, data, runs):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    if runs:
+        path.chmod(0o755)

@@ -1,0 +1,515 @@
+diff --git a/app/analysis_options.yaml b/app/analysis_options.yaml
+index 4198dbd..b566368 100644
+--- a/app/analysis_options.yaml
++++ b/app/analysis_options.yaml
+@@ -17,6 +17,12 @@ analyzer:
+     - lib/**.g.dart
+     - lib/**.freezed.dart
+     - submodules/**
++    - android/**
++    - ios/**
++    - web/**
++    - windows/**
++    - macos/**
++    - linux/**
+ 
+ formatter:
+   trailing_commas: preserve
+diff --git a/app/pubspec.yaml b/app/pubspec.yaml
+index 489cfd5..7b71b6a 100644
+--- a/app/pubspec.yaml
++++ b/app/pubspec.yaml
+@@ -74,16 +74,11 @@ dependencies:
+   yaru: 10.2.0
+ 
+ dev_dependencies:
+-  build_runner: 2.15.1
+-  dart_mappable_builder: 4.8.0
+-  flutter_gen_runner: 5.15.0
+   flutter_lints: 6.0.0
+   flutter_test:
+     sdk: flutter
+-  freezed: 3.2.5
+   mockito: any
+   refena_inspector: 2.1.1
+-  slang_build_runner: 4.19.0
+   test: ^1.30.0
+ 
+ dependency_overrides:
+diff --git a/packages/localsend_isolates/analysis_options.yaml b/packages/localsend_isolates/analysis_options.yaml
+index 63f6854..52a017a 100644
+--- a/packages/localsend_isolates/analysis_options.yaml
++++ b/packages/localsend_isolates/analysis_options.yaml
+@@ -4,6 +4,7 @@ analyzer:
+   exclude:
+     - lib/**.g.dart
+     - lib/**.freezed.dart
++    - build/**
+ 
+ formatter:
+   trailing_commas: preserve
+diff --git a/packages/localsend_isolates/pubspec.yaml b/packages/localsend_isolates/pubspec.yaml
+index 22d01e3..7373c3e 100644
+--- a/packages/localsend_isolates/pubspec.yaml
++++ b/packages/localsend_isolates/pubspec.yaml
+@@ -30,9 +30,6 @@ dependencies:
+   uuid: ^4.5.3
+ 
+ dev_dependencies:
+-  build_runner: ^2.15.1
+-  dart_mappable_builder: ^4.8.0
+   flutter_lints: ^6.0.0
+   flutter_test:
+     sdk: flutter
+-  freezed: ^3.2.5
+diff --git a/pubspec.lock b/pubspec.lock
+index 3fe94d8..c01e16e 100644
+--- a/pubspec.lock
++++ b/pubspec.lock
+@@ -5,18 +5,18 @@ packages:
+     dependency: transitive
+     description:
+       name: _fe_analyzer_shared
+-      sha256: "8d7ff3948166b8ec5da0fbb5962000926b8e02f2ed9b3e51d1738905fbd4c98d"
++      sha256: "382eb47d696a0c17fe583f2542aa5492e0d52573c817d9e3ad626a02844e5a4e"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "93.0.0"
++    version: "112.0.0"
+   analyzer:
+     dependency: transitive
+     description:
+       name: analyzer
+-      sha256: de7148ed2fcec579b19f122c1800933dfa028f6d9fd38a152b04b1516cec120b
++      sha256: "6efeb296e805e7e4b67d1685193ffb6a34eb39486b16bdfc8e38b31e59ccb946"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "10.0.1"
++    version: "14.8.0"
+   animated_vector:
+     dependency: transitive
+     description:
+@@ -33,14 +33,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "0.2.2"
+-  ansicolor:
+-    dependency: transitive
+-    description:
+-      name: ansicolor
+-      sha256: "50e982d500bc863e1d703448afdbf9e5a72eb48840a4f766fa361ffd6877055f"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.0.3"
+   archive:
+     dependency: transitive
+     description:
+@@ -85,10 +77,10 @@ packages:
+     dependency: transitive
+     description:
+       name: build
+-      sha256: "45d14a0fb23e018d8287c32fc98d726ce466b231928ed9b9200f29bd3ccd39ae"
++      sha256: "8a5c5761af8e31748bba3c82f68925ace40f3225c3eea25be9beb57eca7cd7a8"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "4.0.7"
++    version: "4.0.11"
+   build_cli_annotations:
+     dependency: transitive
+     description:
+@@ -97,30 +89,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.1.1"
+-  build_config:
+-    dependency: transitive
+-    description:
+-      name: build_config
+-      sha256: "94eaf6708fe64408c632ef2689ca3777b112f9421306ccf4f8c84d7c5c9f83f8"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "1.3.2"
+-  build_daemon:
+-    dependency: transitive
+-    description:
+-      name: build_daemon
+-      sha256: "79e05eaf15a48d7230b053a4363b8eaac0cc234bbd0134c3229455481f55cbc6"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "4.1.5"
+-  build_runner:
+-    dependency: transitive
+-    description:
+-      name: build_runner
+-      sha256: "5367e521935b102bdf1e735d2aab461e36b2edca6517662d088dd04cc39f8d16"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.15.1"
+   built_collection:
+     dependency: transitive
+     description:
+@@ -145,14 +113,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.4.1"
+-  checked_yaml:
+-    dependency: transitive
+-    description:
+-      name: checked_yaml
+-      sha256: "959525d3162f249993882720d52b7e0c833978df229be20702b33d48d91de70f"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.0.4"
+   cli_config:
+     dependency: transitive
+     description:
+@@ -165,10 +125,10 @@ packages:
+     dependency: transitive
+     description:
+       name: clock
+-      sha256: fddb70d9b5277016c77a80201021d40a2247104d9f4aa7bab7157b7e3f05b84b
++      sha256: e51d50bca3217c9a9fa2b41a30e4a38971133f5f9ec7a3d57bae095007f1d28e
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.1.2"
++    version: "1.1.3"
+   code_assets:
+     dependency: transitive
+     description:
+@@ -193,14 +153,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.19.1"
+-  color:
+-    dependency: transitive
+-    description:
+-      name: color
+-      sha256: ddcdf1b3badd7008233f5acffaf20ca9f5dc2cd0172b75f68f24526a5f5725cb
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "3.0.0"
+   connectivity_plus:
+     dependency: transitive
+     description:
+@@ -265,30 +217,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.8.0"
+-  dart_mappable_builder:
+-    dependency: transitive
+-    description:
+-      name: dart_mappable_builder
+-      sha256: eb89efebad96bae52333ae4bd6b8fdcfb44c921f8a38f44893f2c72ed15c860c
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "4.8.0"
+   dart_style:
+     dependency: transitive
+     description:
+       name: dart_style
+-      sha256: "29f7ecc274a86d32920b1d9cfc7502fa87220da41ec60b55f329559d5732e2b2"
++      sha256: a0e4f65339b31eb6a9e6a12e14b4682a48d46fbc54a82f4a702396fbdbac63a7
+       url: "https://pub.dev"
+     source: hosted
+-    version: "3.1.7"
+-  dartx:
+-    dependency: transitive
+-    description:
+-      name: dartx
+-      sha256: "8b25435617027257d43e6508b5fe061012880ddfdaa75a71d607c3de2a13d244"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "1.2.0"
++    version: "3.1.14"
+   dbus:
+     dependency: transitive
+     description:
+@@ -496,22 +432,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "9.2.2"
+-  flutter_gen_core:
+-    dependency: transitive
+-    description:
+-      name: flutter_gen_core
+-      sha256: "8ccb1f809642b34eb4857d8d7c4e5b41430a8cba8206177aae2ffe9d72b5eef3"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "5.15.0"
+-  flutter_gen_runner:
+-    dependency: transitive
+-    description:
+-      name: flutter_gen_runner
+-      sha256: "2b0fff517a75a14ed2eff749c1da2d6b8b568e542ad2b1c967356669a4c29bb2"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "5.15.0"
+   flutter_lints:
+     dependency: transitive
+     description:
+@@ -551,14 +471,6 @@ packages:
+     description: flutter
+     source: sdk
+     version: "0.0.0"
+-  freezed:
+-    dependency: transitive
+-    description:
+-      name: freezed
+-      sha256: f23ea33b3863f119b58ed1b586e881a46bd28715ddcc4dbc33104524e3434131
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "3.2.5"
+   freezed_annotation:
+     dependency: transitive
+     description:
+@@ -591,14 +503,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.1.3"
+-  graphs:
+-    dependency: transitive
+-    description:
+-      name: graphs
+-      sha256: "741bbf84165310a68ff28fe9e727332eef1407342fca52759cb21ad8177bb8d0"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.3.2"
+   gsettings:
+     dependency: transitive
+     description:
+@@ -615,14 +519,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.2.0"
+-  hashcodes:
+-    dependency: transitive
+-    description:
+-      name: hashcodes
+-      sha256: "80f9410a5b3c8e110c4b7604546034749259f5d6dcca63e0d3c17c9258f1a651"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.0.0"
+   hooks:
+     dependency: transitive
+     description:
+@@ -743,14 +639,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "0.2.2"
+-  image_size_getter:
+-    dependency: transitive
+-    description:
+-      name: image_size_getter
+-      sha256: "7c26937e0ae341ca558b7556591fd0cc456fcc454583b7cb665d2f03e93e590f"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.4.1"
+   in_app_purchase:
+     dependency: transitive
+     description:
+@@ -787,10 +675,10 @@ packages:
+     dependency: transitive
+     description:
+       name: intl
+-      sha256: "3df61194eb431efc39c4ceba583b95633a403f46c9fd341e550ce0bfa50e9aa5"
++      sha256: "1ca20c894b1717686a2319b8548763d812bc0aabdac580420a44c5178c57a867"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.20.2"
++    version: "0.20.3"
+   io:
+     dependency: transitive
+     description:
+@@ -871,6 +759,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "6.1.0"
++  listen:
++    dependency: transitive
++    description:
++      name: listen
++      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.0.1"
+   local_hero:
+     dependency: transitive
+     description:
+@@ -899,10 +795,10 @@ packages:
+     dependency: transitive
+     description:
+       name: matcher
+-      sha256: dc0b7dc7651697ea4ff3e69ef44b0407ea32c487a39fff6a4004fa585e901861
++      sha256: "31bd099b47c10cd1aeb55146a2d46ce0277630ecef3f7dae54ad7873f36696cd"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.12.19"
++    version: "0.12.20"
+   material_color_utilities:
+     dependency: transitive
+     description:
+@@ -931,10 +827,10 @@ packages:
+     dependency: transitive
+     description:
+       name: meta
+-      sha256: "23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394"
++      sha256: "307249ce4ff29d58a18e97f6345f539382eb9c9c29ecda628900f31de0443dd9"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.17.0"
++    version: "1.19.0"
+   mime:
+     dependency: transitive
+     description:
+@@ -947,10 +843,10 @@ packages:
+     dependency: transitive
+     description:
+       name: mockito
+-      sha256: eff30d002f0c8bf073b6f929df4483b543133fcafce056870163587b03f1d422
++      sha256: ed189b76368e6e7a4eab540a06451b4406fe9eade4c2bfe07c3db327eac67b3f
+       url: "https://pub.dev"
+     source: hosted
+-    version: "5.6.4"
++    version: "5.9.1"
+   moform:
+     dependency: transitive
+     description:
+@@ -1313,14 +1209,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.2.0"
+-  pubspec_parse:
+-    dependency: transitive
+-    description:
+-      name: pubspec_parse
+-      sha256: "0560ba233314abbed0a48a2956f7f022cce7c3e1e73df540277da7544cad4082"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "1.5.0"
+   qr:
+     dependency: transitive
+     description:
+@@ -1573,14 +1461,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.19.0"
+-  slang_build_runner:
+-    dependency: transitive
+-    description:
+-      name: slang_build_runner
+-      sha256: f2b6c5fc1f5bc41de80b05e95e7d5d03b5c3041082877ce931fc7ba61cd08afe
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "4.19.0"
+   slang_flutter:
+     dependency: transitive
+     description:
+@@ -1625,10 +1505,10 @@ packages:
+     dependency: transitive
+     description:
+       name: stack_trace
+-      sha256: "8b27215b45d22309b5cddda1aa2b19bdfec9df0e765f2de506401c071d38d1b1"
++      sha256: "277654b3034d17ac6f9f1cb5595db011b1d5d41e8806866db28e0abaa101c490"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.12.1"
++    version: "1.12.2"
+   stream_channel:
+     dependency: transitive
+     description:
+@@ -1637,14 +1517,6 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.1.4"
+-  stream_transform:
+-    dependency: transitive
+-    description:
+-      name: stream_transform
+-      sha256: ad47125e588cfd37a9a7f86c7d6356dde8dfe89d071d293f80ca9e9273a33871
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.1.1"
+   string_scanner:
+     dependency: transitive
+     description:
+@@ -1681,34 +1553,26 @@ packages:
+     dependency: transitive
+     description:
+       name: test
+-      sha256: "280d6d890011ca966ad08df7e8a4ddfab0fb3aa49f96ed6de56e3521347a9ae7"
++      sha256: de5d145b0afff7921e5e788a880f52d7e5f3ae24068a202f6fd3b58e4ba26323
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.30.0"
++    version: "1.32.0"
+   test_api:
+     dependency: transitive
+     description:
+       name: test_api
+-      sha256: "8161c84903fd860b26bfdefb7963b3f0b68fee7adea0f59ef805ecca346f0c7a"
++      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.7.10"
++    version: "0.7.14"
+   test_core:
+     dependency: transitive
+     description:
+       name: test_core
+-      sha256: "0381bd1585d1a924763c308100f2138205252fb90c9d4eeaf28489ee65ccde51"
++      sha256: "80f3fb49087454e07e7e07c67578cfdd156c8c3a5227d8b3f47c7b2d019c2e93"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.6.16"
+-  time:
+-    dependency: transitive
+-    description:
+-      name: time
+-      sha256: "46187cf30bffdab28c56be9a63861b36e4ab7347bf403297595d6a97e10c789f"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "2.1.6"
++    version: "0.6.20"
+   tray_manager:
+     dependency: transitive
+     description:
+@@ -1821,30 +1685,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.6.0"
+-  vector_graphics_codec:
+-    dependency: transitive
+-    description:
+-      name: vector_graphics_codec
+-      sha256: "99fd9fbd34d9f9a32efd7b6a6aae14125d8237b10403b422a6a6dfeac2806146"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "1.1.13"
+-  vector_graphics_compiler:
+-    dependency: transitive
+-    description:
+-      name: vector_graphics_compiler
+-      sha256: "4dca4feb77dc3ec7f6e27e49c53241eb8217f55e4f9b12599a27f8903bca5682"
+-      url: "https://pub.dev"
+-    source: hosted
+-    version: "1.3.0"
+   vector_math:
+     dependency: transitive
+     description:
+       name: vector_math
+-      sha256: d530bd74fea330e6e364cda7a85019c434070188383e1cd8d9777ee586914c5b
++      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.2.0"
++    version: "2.4.4"
+   video_player:
+     dependency: transitive
+     description:
+@@ -2078,5 +1926,5 @@ packages:
+     source: hosted
+     version: "0.0.4"
+ sdks:
+-  dart: ">=3.11.0 <4.0.0"
++  dart: ">=3.13.0 <4.0.0"
+   flutter: ">=3.41.0 <4.0.0"
