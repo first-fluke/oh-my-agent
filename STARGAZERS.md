@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1538)
+## Current (1544)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -129,6 +129,7 @@ summaries to spot which persona is churning.
 - @ArtanisInc — 2026-10-12
 - @ArtemisDicoTiar — 2026-03-08
 - @artishk52 — 2026-11-12
+- @asanupmeddev — 2026-12-23
 - @askmetoo — 2026-09-17
 - @asphaltsanai — 2026-06-21
 - @astheboy — 2026-03-16
@@ -236,6 +237,7 @@ summaries to spot which persona is churning.
 - @chen-tu-yi — 2026-06-19
 - @chenrui333 — 2026-04-26
 - @chethanyadav456 — 2026-02-02
+- @chifongwong — 2026-12-23
 - @chinaphp — 2026-03-13
 - @ChipWolf — 2026-03-25
 - @chocobrother — 2026-02-24
@@ -307,6 +309,7 @@ summaries to spot which persona is churning.
 - @dearjunyeolryu — 2026-03-09
 - @debop — 2026-04-25
 - @DenisBalan — 2026-04-25
+- @dennis7676 — 2026-12-24
 - @DennisToma — 2026-09-16
 - @DeRain — 2026-05-11
 - @DestinyChidi — 2026-03-03
@@ -827,6 +830,7 @@ summaries to spot which persona is churning.
 - @krisskross — 2026-12-14
 - @krnomad — 2026-03-16
 - @kruillin-lab — 2026-09-12
+- @krunic — 2026-12-23
 - @ksj1368 — 2026-02-02
 - @kvginnovate — 2026-09-28
 - @kwbaek — 2026-09-16
@@ -1423,6 +1427,7 @@ summaries to spot which persona is churning.
 - @votus777 — 2026-02-04
 - @vsenn — 2026-04-01
 - @vvineey — 2026-06-19
+- @Waffles32 — 2026-12-23
 - @wallacegsouza — 2026-09-19
 - @Wang-kanghua — 2026-09-10
 - @wanghaisheng — 2026-05-09
@@ -1516,6 +1521,7 @@ summaries to spot which persona is churning.
 - @youzhiqingw — 2026-04-22
 - @ysjkof — 2026-02-07
 - @ystmk1 — 2026-11-14
+- @yuanfang-li666 — 2026-12-23
 - @yucz — 2026-03-08
 - @Yujin1219 — 2026-11-13
 - @YUjinEDU — 2026-06-09
