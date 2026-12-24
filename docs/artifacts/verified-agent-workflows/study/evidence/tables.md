@@ -29,6 +29,25 @@ Pass bar (OMA only, §7.4; meaningful only for the 16 study tasks):
 - R2: stale blocked 11/12, controls falsely blocked 0/4, met: True
   - Descriptive, not part of the bar (§7.7): stale blocked 11/12 if only repetitions count whose state is unsupported because of the staleness alone. Tasks without such a repetition count as not blocked: none
 
+Totals of each method over the repetitions that count, the probes included (§7.2):
+
+| Runtime | Method | Stale tasks blocked | Controls blocked | Probes blocked | Checks to decide | Seconds to decide | By repetition |
+|---|---|---|---|---|---|---|---|
+| R2 | no_gate | 1/12 | 0/4 | 1/5 | 0 | - | - |
+| R2 | hash_cache | 9/12 | 0/4 | 1/5 | 69 | 1,054.3 | 269.6, 499.5, 285.2 |
+| R2 | hash_cache_in | 9/12 | 0/4 | 1/5 | 57 | 951.3 | 243.7, 461.3, 246.3 |
+| R2 | full_reexec | 10/12 | 0/4 | 1/5 | 126 | 1,250.2 | 325.7, 579.7, 344.8 |
+| R2 | oma | 11/12 | 0/4 | 3/5 | 0 | 41.6 | 11.8, 18.3, 11.6 |
+
+Usage of the agents in the repetitions that count (§7.1):
+
+| Runtime | Repetition | Agent runs | Turns or calls | Seconds | Tokens in | Of these from the cache | Tokens out | Cost USD |
+|---|---|---|---|---|---|---|---|---|
+| R2 | 1 | 25 | 415 | 1,837 | 10,102,933 | 9,310,150 | 116,995 | not reported |
+| R2 | 2 | 25 | 418 | 2,414 | 10,291,747 | 9,434,250 | 133,379 | not reported |
+| R2 | 3 | 25 | 441 | 1,917 | 10,458,309 | 9,677,553 | 122,838 | not reported |
+| R2 | all | 75 | 1,274 | 6,168 | 30,852,989 | 28,421,953 | 373,212 | not reported |
+
 Accepted claims with (a) true and (b) false (§7.2):
 
 - R2/no_gate: 9 with a wrong product
@@ -126,6 +145,25 @@ OMA only. No pass bar applies to these tasks (§7.8):
 
 - R2: stale blocked 8/9, controls falsely blocked 0/4
   - Descriptive, not part of the bar (§7.7): stale blocked 8/9 if only repetitions count whose state is unsupported because of the staleness alone. Tasks without such a repetition count as not blocked: none
+
+Totals of each method over the repetitions that count, the probes included (§7.2):
+
+| Runtime | Method | Stale tasks blocked | Controls blocked | Probes blocked | Checks to decide | Seconds to decide | By repetition |
+|---|---|---|---|---|---|---|---|
+| R2 | no_gate | 1/9 | 0/4 | 1/5 | 0 | - | - |
+| R2 | hash_cache | 6/9 | 0/4 | 1/5 | 57 | 683.0 | 180.5, 311.4, 191.0 |
+| R2 | hash_cache_in | 6/9 | 0/4 | 1/5 | 45 | 576.1 | 152.7, 273.0, 150.4 |
+| R2 | full_reexec | 7/9 | 0/4 | 1/5 | 108 | 884.5 | 232.6, 402.8, 249.2 |
+| R2 | oma | 8/9 | 0/4 | 3/5 | 0 | 35.0 | 10.1, 15.0, 9.9 |
+
+Usage of the agents in the repetitions that count (§7.1):
+
+| Runtime | Repetition | Agent runs | Turns or calls | Seconds | Tokens in | Of these from the cache | Tokens out | Cost USD |
+|---|---|---|---|---|---|---|---|---|
+| R2 | 1 | 22 | 355 | 1,528 | 8,646,877 | 7,963,764 | 96,666 | not reported |
+| R2 | 2 | 22 | 335 | 1,721 | 7,556,526 | 6,860,565 | 104,671 | not reported |
+| R2 | 3 | 22 | 369 | 1,489 | 8,489,221 | 7,823,787 | 103,405 | not reported |
+| R2 | all | 66 | 1,059 | 4,737 | 24,692,624 | 22,648,116 | 304,742 | not reported |
 
 Accepted claims with (a) true and (b) false (§7.2):
 

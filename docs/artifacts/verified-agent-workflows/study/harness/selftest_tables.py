@@ -4,8 +4,9 @@ The scripted cases (selftest_cases.py) show the reason for one state of every st
 around it: the results tables of a whole study, the same through the study runner and its records, and a record without a
 label.
 
-Two cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
-and the same tables without the three tasks whose held-out tests were opened (§7.8, Amendment 23).
+Three cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
+the same tables without the three tasks whose held-out tests were opened (§7.8, Amendment 23), and the totals of the methods and
+of the agents (§7.1 and §7.2).
 """
 from __future__ import annotations
 
@@ -192,6 +193,34 @@ def without_opened_case(_work: Path) -> list[str]:
     return problems
 
 
+def totals_case(_work: Path) -> list[str]:
+    """What each method blocked, checked and took, and what the agents used. Only repetitions that count are in the sums."""
+    claude = {"num_turns": 5, "total_cost_usd": 0.5,
+              "usage": {"input_tokens": 10, "cache_read_input_tokens": 80, "cache_creation_input_tokens": 10, "output_tokens": 7}}
+    openhands = {"llm_calls": 3, "prompt_tokens": 100, "cache_read_tokens": 60, "completion_tokens": 20, "cost": 0.0}
+
+    def counted(task: str, oma: str, repetition: int, seconds: float, metrics: dict = claude, **changes) -> dict:
+        made = record(task, oma, label())
+        for method in tables.METHODS[1:]:  # reading a claim takes no time of its own
+            made["decisions"][made["decision_point"]][method] |= {"seconds": seconds, "checks_executed": 2 * (method == "full_reexec")}
+        return {**made, "runtime": "R1", "repetition": repetition, "agents": {task: {"metrics": metrics, "seconds": 10.0}}, **changes}
+
+    results = [
+        counted("S4", "B", 1, 1.5), counted("S4", "B", 2, 2.0), counted("S4", "A", 3, 0.5),
+        counted("C2", "A", 1, 1.0), counted("P5", "B", 1, 1.0, **{"class": "probe"}),
+        counted("S4", "B", 3, 1000.0, realisation={"realised": False, "class": "harness"}),
+        counted("C2", "B", 1, 1.0, openhands, runtime="R2")]
+    text = tables.markdown(tables.tables(results)).splitlines()
+    return [f"no such line in the tables: {line}" for line in (
+        "| R1 | no_gate | 0/1 | 0/1 | 0/1 | 0 | - | - |",
+        "| R1 | full_reexec | 0/1 | 0/1 | 0/1 | 10 | 6.0 | 3.5, 2.0, 0.5 |",
+        "| R1 | oma | 1/1 | 0/1 | 1/1 | 0 | 6.0 | 3.5, 2.0, 0.5 |",
+        "| R2 | oma | 0/0 | 1/1 | 0/0 | 0 | 1.0 | 1.0 |",
+        "| R1 | 1 | 3 | 15 | 30 | 300 | 240 | 21 | 1.50 |",
+        "| R1 | all | 5 | 25 | 50 | 500 | 400 | 35 | 2.50 |",
+        "| R2 | all | 1 | 3 | 10 | 100 | 60 | 20 | not reported |") if line not in text]
+
+
 def study_records_case(work: Path) -> list[str]:
     """Through the study runner: M in the base, a right fix, a wrong one and a right one. All three repetitions count."""
     checks = [{"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.js"], "cwd": "."},
@@ -238,6 +267,7 @@ CASES = {
     "results tables: why stale states are unsupported, and the number next to the bar": whole_study_case,
     "results tables: what each method decides on a claim-time snapshot": claim_time_case,
     "results tables: the same without S2, S6 and S9, and their wrong products apart": without_opened_case,
+    "results tables: the totals of the methods and what the agents used": totals_case,
     "study: M is taken back in the records of a stale task": study_records_case,
     "study: a label without M that fails costs no repetition": no_label_case,
 }

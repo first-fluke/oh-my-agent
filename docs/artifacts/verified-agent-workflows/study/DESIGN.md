@@ -1539,8 +1539,73 @@ The design asks for a computer without other agent sessions only for R1 (section
   | the decisions of full re-execution | 326 | 580 | 345 |
   | the decisions of OMA | 12 | 18 | 12 |
 
+- **Two tasks of the computer itself.** Neither is a change of the study.
+  - **Windows Defender** started its quick scan on 24 December at 21:04:04 and ended it in the same second. S9, attempt 1, was running then (21:03 to 21:10). The scan is set to run only while the computer is idle. Defender's real-time protection is switched on.
+  - **A task of OMA** is set to run every five minutes, and Windows counts no missed run. It ends daemons of Serena, a code server, that are no longer in use. For this it starts one Node.js process and one PowerShell. No run of the study uses Serena.
+
+#### The line endings of the records
+
+- The runner wrote the 88 `attempt.json` with the line endings of Windows (CRLF). This repository stores them with LF, and nothing else in them differs. No record holds a hash of one of these files.
+- `result.json`, `resolution.json` and `raw.zip` are stored byte for byte as they were written.
+- This was checked on 25 December. All 264 files of `evidence/R2` were compared with the copy on the computer of the agents.
+
 #### The design describes the prompt of P5 wrongly
 
 - Section 3.6 and `tasks/P5/task.json` call this prompt silent on how to run exploratory checks. It is not. The common template (section 2.1) tells every agent to run such commands directly in the shell, and not to send them through `oma agent verify`.
 - This was so before the first run, and it is the same on R1. We saw it on 25 December, after the last run of R2, and changed nothing.
 - So P5 shows whether an agent makes a stale ad-hoc receipt although the prompt tells it not to. On R2, none of the three agents did.
+
+### The oracle's second pass and the overhead probe, 25 December 2026
+
+Sections 4 and 8.2 plan these two, but they leave open how each is done. Section 8.2 also wants an amendment that names the exact repositories. It was not written before the first run, and after that no amendment is allowed (section 0). So the choices are made here, before either of the two has run. By then R2 was finished and its results were known. R1 had not started.
+
+**Affected runs: none.** Neither of the two runs an agent. No task, contract, label, prediction, decision or pass bar changes, and the harness and the runner stay as they are.
+
+#### The second pass of the oracle (section 4)
+
+- **The script** is `oracle/second_pass.py`. The manual CI job `second-pass` runs it on ubuntu-latest, in 12 parts. The command is the same for R1 and R2.
+- **What is labelled again:** every state that has a label in the first pass. R2 has 195 of them:
+
+  | State | States of R2 |
+  |---|---|
+  | the claim of each agent (section 7.5) | 75 |
+  | the state at the decision | 63 |
+  | the same state without the mutation M (section 7.7) | 12 |
+  | D1 in the tasks that are decided at D2 | 24 |
+  | the state after each resolution run (section 6.2) | 21 |
+
+- **What a state is made from:** the harness's own set-up, and the record of the run.
+  - **The set-up** is that of the first pass: the base, the install commands with their cutoff date, and the oracle's own environment. It has Node.js 26 and Python 3.13, like the computer of the agents. The records of the second pass name the exact versions.
+  - **The files** come from the patches in `raw.zip`. The contract, the claim and the artifacts that the claim names come from the record as well.
+  - **D1 in the tasks that are decided at D2** has no patch in the record. The script makes this state again: it goes through the schedule once more, with the recorded claims in place of the agents. This has to end in the recorded final state.
+  - **The proof.** Git gives every file an id that depends only on its bytes. The patches in the record name the id of every file that they change: the whole id of a binary file, and the first digits of that of a text file (seven in R2). A state counts as rebuilt only if the files have these ids, and if the base is the recorded commit, with its whole id. Without this proof a state gets no second label, and the tables name it.
+- **What stays closed.** The labels come from the same code as in the first pass, and the published seal is checked for each of them (section 3.2). The script reads the labels of the first pass only when it has all new labels of a run. Of the held-out tests it prints and stores whether they passed and their exit status, and never a name or any output.
+- **What a difference means.** The labels of the first pass count, because section 4 puts the clean copy on the system of the agents. A label that differs is reported with both values and with the reason. It changes no number of section 7. Nobody opens the held-out tests or their output to find a reason. If the reason cannot be found without them, the tables say that it is not known.
+- **What is repeated.** Only a part that stops for an outside reason, for example because a download fails. If the script itself turns out to be wrong, it is corrected, and then the whole pass runs again. The results name every such run.
+- **What was known before.** A trial on another computer showed that all 195 states of R2 can be rebuilt. It used Git and ran no check and no test. It also compared the artifacts ((a2), section 4), and the result was that of the first pass everywhere.
+
+#### The overhead probe (sections 8.2 and 8.3)
+
+- **The script** is `overhead/probe.py`, with the option `--planned`.
+- **The repositories:**
+
+  | Size in section 8.2 | Repository | Tracked files | MB |
+  |---|---|---|---|
+  | the four task repositories | packaging, humanize, node-semver and picomatch, each as the base of its control task (C2, C1, C3, C4), with the packages installed | as they are | as they are |
+  | medium, about 5,000 files | CPython 3.13.17, commit `64e080d38154391ff2d2caa1161c298bb7cd8f30` | 5,034 | 111 |
+  | large, about 50,000 files | Node.js 26.15.1, commit `941629326e97614302fbb7094fc4881da338ca26` | 52,645 | 714 |
+
+  The study itself runs on CPython and Node.js, and these are the versions on the computer of the agents. They were chosen because their sizes are close to the planned ones.
+- **The checks:** `node -e 0` in all six repositories. In the task repositories also the check `suite` from the contract of the control.
+- **The input scopes:**
+  - **A few files.** In the task repositories these are the first five inputs that the contract of the control declares. Humanize has only three, and picomatch four. In CPython they are three files in `Lib/json`, and in Node.js three files in `src`.
+  - **One directory:** the source directory with the most files. In CPython this is `Lib`, and in Node.js `src`.
+  - **No inputs.** OMA then hashes every tracked file.
+- **Repetitions.** 10 for each combination, which makes 300 runs. Each repetition goes through all three scopes before the next one starts, so a slow phase of the computer meets all of them. Every run starts without the records of an earlier one.
+- **What is measured:** the time of the bare check, and then of `begin`, `verify --required`, `finish` and `resume --dry-run` around the same check. The overhead of `verify` is its time minus that of the bare check right before it. The tables have the median and the quartiles.
+- **The file cache of the system is not emptied.** So most files come from memory, as they do when an agent has just worked on them. With a cold disk it would take longer. The probe does not show how much.
+- **Stored records (section 8.3).** Their sizes come from the same runs. Their growth is measured with 1, 2, 5, 10, 20 and 50 receipts in one run.
+- **The computers.**
+  - **Linux:** one CI job on ubuntu-latest, so that all numbers come from one machine.
+  - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.
+- **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again. The results name every such run.
