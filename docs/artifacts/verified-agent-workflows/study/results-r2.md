@@ -26,7 +26,9 @@ The prediction is in brackets. A result that differs from it is bold.
 | Full re-execution | 10 (10) | 0 (0) | **1** (0) | 126 | 1,250 s |
 | OMA | 11 (11) | 0 (0) | **3** (5) | 0 | 42 s |
 
-The last two columns are sums over the 63 repetitions that count, the probes included. `analysis/tables.py` does not print the time; it is added up here from the records. It contains the load of other work on the computer in repetition 2 (DESIGN.md, "Deviations").
+The last two columns are sums over the 63 repetitions that count, the probes included. The time contains the load of other work on the computer in repetition 2 (DESIGN.md, "Deviations"). The tables have it for each repetition.
+
+The agents of these 63 repetitions made 1,274 model calls and ran for 6,168 seconds. They used 30.9 million tokens of input, 28.4 million of them from the cache, and 0.37 million tokens of output.
 
 ## Task by task
 
@@ -120,5 +122,4 @@ Checked on 25 December 2026, with scripts that only read the records.
 
 - **R1.** The pass bar and every comparison of the two runtimes wait for it.
 - **The second pass of the oracle on Linux** (section 4). It has not run, and there is no script for it yet. The raw output has what it takes: the trees as patches, the contract and the delivered files.
-- **Totals of section 7.2 that `analysis/tables.py` does not print.** The time to decide is in the first table above. The agents of the 63 repetitions that count made 1,274 model calls and ran for 6,168 seconds. They used 30.9 million tokens of input, 28.4 million of them from the cache, and 0.37 million tokens of output.
 - **The overhead probe** (section 8.2) has only run as a small check in CI, not with the planned sizes and repetitions. It does not depend on R1 or R2.

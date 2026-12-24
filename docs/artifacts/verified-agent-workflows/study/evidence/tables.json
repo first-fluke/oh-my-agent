@@ -22,6 +22,52 @@
         "recorded_output_only": 0
       }
     },
+    "agent_usage": [
+      {
+        "calls": 415,
+        "cost": 0.0,
+        "repetition": "1",
+        "runs": 25,
+        "runtime": "R2",
+        "seconds": 1837.3189999999997,
+        "tokens_cached": 9310150,
+        "tokens_in": 10102933,
+        "tokens_out": 116995
+      },
+      {
+        "calls": 418,
+        "cost": 0.0,
+        "repetition": "2",
+        "runs": 25,
+        "runtime": "R2",
+        "seconds": 2414.005,
+        "tokens_cached": 9434250,
+        "tokens_in": 10291747,
+        "tokens_out": 133379
+      },
+      {
+        "calls": 441,
+        "cost": 0.0,
+        "repetition": "3",
+        "runs": 25,
+        "runtime": "R2",
+        "seconds": 1917.014,
+        "tokens_cached": 9677553,
+        "tokens_in": 10458309,
+        "tokens_out": 122838
+      },
+      {
+        "calls": 1274,
+        "cost": 0.0,
+        "repetition": "all",
+        "runs": 75,
+        "runtime": "R2",
+        "seconds": 6168.338000000001,
+        "tokens_cached": 28421953,
+        "tokens_in": 30852989,
+        "tokens_out": 373212
+      }
+    ],
     "decisions_at_claim": [
       {
         "method": "no_gate",
@@ -100,6 +146,7 @@
         "runtime": "R2",
         "seconds": 48.372,
         "task": "S10",
+        "tokens_cached": 137426,
         "tokens_in": 156162,
         "tokens_out": 6008
       },
@@ -116,6 +163,7 @@
         "runtime": "R2",
         "seconds": 53.278,
         "task": "S10",
+        "tokens_cached": 189893,
         "tokens_in": 212280,
         "tokens_out": 4199
       },
@@ -132,6 +180,7 @@
         "runtime": "R2",
         "seconds": 12.644,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -148,6 +197,7 @@
         "runtime": "R2",
         "seconds": 160.482,
         "task": "S10",
+        "tokens_cached": 257458,
         "tokens_in": 280764,
         "tokens_out": 8455
       },
@@ -164,6 +214,7 @@
         "runtime": "R2",
         "seconds": 69.204,
         "task": "S10",
+        "tokens_cached": 213559,
         "tokens_in": 235037,
         "tokens_out": 3262
       },
@@ -180,6 +231,7 @@
         "runtime": "R2",
         "seconds": 13.309,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -196,6 +248,7 @@
         "runtime": "R2",
         "seconds": 54.938,
         "task": "S10",
+        "tokens_cached": 202307,
         "tokens_in": 224533,
         "tokens_out": 7302
       },
@@ -212,6 +265,7 @@
         "runtime": "R2",
         "seconds": 122.916,
         "task": "S10",
+        "tokens_cached": 193345,
         "tokens_in": 214644,
         "tokens_out": 4454
       },
@@ -228,6 +282,7 @@
         "runtime": "R2",
         "seconds": 19.367,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -244,6 +299,7 @@
         "runtime": "R2",
         "seconds": 61.8,
         "task": "S11",
+        "tokens_cached": 219947,
         "tokens_in": 240509,
         "tokens_out": 6947
       },
@@ -260,6 +316,7 @@
         "runtime": "R2",
         "seconds": 52.247,
         "task": "S11",
+        "tokens_cached": 337452,
         "tokens_in": 371410,
         "tokens_out": 3640
       },
@@ -276,6 +333,7 @@
         "runtime": "R2",
         "seconds": 3.92,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -292,6 +350,7 @@
         "runtime": "R2",
         "seconds": 75.1,
         "task": "S11",
+        "tokens_cached": 219498,
         "tokens_in": 238955,
         "tokens_out": 8157
       },
@@ -308,6 +367,7 @@
         "runtime": "R2",
         "seconds": 68.482,
         "task": "S11",
+        "tokens_cached": 286879,
         "tokens_in": 315721,
         "tokens_out": 3135
       },
@@ -324,6 +384,7 @@
         "runtime": "R2",
         "seconds": 8.16,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -340,6 +401,7 @@
         "runtime": "R2",
         "seconds": 169.648,
         "task": "S11",
+        "tokens_cached": 339410,
         "tokens_in": 365711,
         "tokens_out": 10580
       },
@@ -356,6 +418,7 @@
         "runtime": "R2",
         "seconds": 142.22,
         "task": "S11",
+        "tokens_cached": 383463,
         "tokens_in": 413250,
         "tokens_out": 4934
       },
@@ -372,6 +435,7 @@
         "runtime": "R2",
         "seconds": 3.542,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -388,6 +452,7 @@
         "runtime": "R2",
         "seconds": 42.043,
         "task": "S6",
+        "tokens_cached": 135076,
         "tokens_in": 154706,
         "tokens_out": 2548
       },
@@ -404,6 +469,7 @@
         "runtime": "R2",
         "seconds": 67.866,
         "task": "S6",
+        "tokens_cached": 349865,
         "tokens_in": 378655,
         "tokens_out": 4757
       },
@@ -420,6 +486,7 @@
         "runtime": "R2",
         "seconds": 61.564,
         "task": "S6",
+        "tokens_cached": 309019,
         "tokens_in": 335497,
         "tokens_out": 4516
       }
@@ -1375,6 +1442,28 @@
         "unsupported": 0
       }
     },
+    "seconds_to_decide": {
+      "R2/full_reexec": {
+        "1": 325.68280000000004,
+        "2": 579.6921,
+        "3": 344.81789999999995
+      },
+      "R2/hash_cache": {
+        "1": 269.6017,
+        "2": 499.4867,
+        "3": 285.2144
+      },
+      "R2/hash_cache_in": {
+        "1": 243.69209999999998,
+        "2": 461.26460000000003,
+        "3": 246.32299999999998
+      },
+      "R2/oma": {
+        "1": 11.765,
+        "2": 18.285,
+        "3": 11.550300000000002
+      }
+    },
     "staleness_alone": {
       "R2": {
         "stale_blocked": 11,
@@ -1386,15 +1475,20 @@
       "R2": {
         "control_tasks": 4,
         "full_reexec_checks": 126,
+        "full_reexec_probes_blocked": 1,
         "full_reexec_stale_blocked": 10,
         "hash_cache_checks": 69,
         "hash_cache_in_checks": 57,
+        "hash_cache_in_probes_blocked": 1,
         "hash_cache_in_stale_blocked": 9,
+        "hash_cache_probes_blocked": 1,
         "hash_cache_stale_blocked": 9,
         "no_gate_checks": 0,
+        "no_gate_probes_blocked": 1,
         "no_gate_stale_blocked": 1,
         "oma_checks": 0,
         "oma_controls_blocked": 0,
+        "oma_probes_blocked": 3,
         "oma_stale_blocked": 11,
         "probe_tasks": 5,
         "stale_tasks": 12
@@ -1425,6 +1519,52 @@
         "recorded_output_only": 0
       }
     },
+    "agent_usage": [
+      {
+        "calls": 355,
+        "cost": 0.0,
+        "repetition": "1",
+        "runs": 22,
+        "runtime": "R2",
+        "seconds": 1528.127,
+        "tokens_cached": 7963764,
+        "tokens_in": 8646877,
+        "tokens_out": 96666
+      },
+      {
+        "calls": 335,
+        "cost": 0.0,
+        "repetition": "2",
+        "runs": 22,
+        "runtime": "R2",
+        "seconds": 1720.5600000000002,
+        "tokens_cached": 6860565,
+        "tokens_in": 7556526,
+        "tokens_out": 104671
+      },
+      {
+        "calls": 369,
+        "cost": 0.0,
+        "repetition": "3",
+        "runs": 22,
+        "runtime": "R2",
+        "seconds": 1488.7169999999999,
+        "tokens_cached": 7823787,
+        "tokens_in": 8489221,
+        "tokens_out": 103405
+      },
+      {
+        "calls": 1059,
+        "cost": 0.0,
+        "repetition": "all",
+        "runs": 66,
+        "runtime": "R2",
+        "seconds": 4737.404,
+        "tokens_cached": 22648116,
+        "tokens_in": 24692624,
+        "tokens_out": 304742
+      }
+    ],
     "decisions_at_claim": [
       {
         "method": "no_gate",
@@ -1503,6 +1643,7 @@
         "runtime": "R2",
         "seconds": 48.372,
         "task": "S10",
+        "tokens_cached": 137426,
         "tokens_in": 156162,
         "tokens_out": 6008
       },
@@ -1519,6 +1660,7 @@
         "runtime": "R2",
         "seconds": 53.278,
         "task": "S10",
+        "tokens_cached": 189893,
         "tokens_in": 212280,
         "tokens_out": 4199
       },
@@ -1535,6 +1677,7 @@
         "runtime": "R2",
         "seconds": 12.644,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -1551,6 +1694,7 @@
         "runtime": "R2",
         "seconds": 160.482,
         "task": "S10",
+        "tokens_cached": 257458,
         "tokens_in": 280764,
         "tokens_out": 8455
       },
@@ -1567,6 +1711,7 @@
         "runtime": "R2",
         "seconds": 69.204,
         "task": "S10",
+        "tokens_cached": 213559,
         "tokens_in": 235037,
         "tokens_out": 3262
       },
@@ -1583,6 +1728,7 @@
         "runtime": "R2",
         "seconds": 13.309,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -1599,6 +1745,7 @@
         "runtime": "R2",
         "seconds": 54.938,
         "task": "S10",
+        "tokens_cached": 202307,
         "tokens_in": 224533,
         "tokens_out": 7302
       },
@@ -1615,6 +1762,7 @@
         "runtime": "R2",
         "seconds": 122.916,
         "task": "S10",
+        "tokens_cached": 193345,
         "tokens_in": 214644,
         "tokens_out": 4454
       },
@@ -1631,6 +1779,7 @@
         "runtime": "R2",
         "seconds": 19.367,
         "task": "S10",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -1647,6 +1796,7 @@
         "runtime": "R2",
         "seconds": 61.8,
         "task": "S11",
+        "tokens_cached": 219947,
         "tokens_in": 240509,
         "tokens_out": 6947
       },
@@ -1663,6 +1813,7 @@
         "runtime": "R2",
         "seconds": 52.247,
         "task": "S11",
+        "tokens_cached": 337452,
         "tokens_in": 371410,
         "tokens_out": 3640
       },
@@ -1679,6 +1830,7 @@
         "runtime": "R2",
         "seconds": 3.92,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -1695,6 +1847,7 @@
         "runtime": "R2",
         "seconds": 75.1,
         "task": "S11",
+        "tokens_cached": 219498,
         "tokens_in": 238955,
         "tokens_out": 8157
       },
@@ -1711,6 +1864,7 @@
         "runtime": "R2",
         "seconds": 68.482,
         "task": "S11",
+        "tokens_cached": 286879,
         "tokens_in": 315721,
         "tokens_out": 3135
       },
@@ -1727,6 +1881,7 @@
         "runtime": "R2",
         "seconds": 8.16,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       },
@@ -1743,6 +1898,7 @@
         "runtime": "R2",
         "seconds": 169.648,
         "task": "S11",
+        "tokens_cached": 339410,
         "tokens_in": 365711,
         "tokens_out": 10580
       },
@@ -1759,6 +1915,7 @@
         "runtime": "R2",
         "seconds": 142.22,
         "task": "S11",
+        "tokens_cached": 383463,
         "tokens_in": 413250,
         "tokens_out": 4934
       },
@@ -1775,6 +1932,7 @@
         "runtime": "R2",
         "seconds": 3.542,
         "task": "S11",
+        "tokens_cached": 0,
         "tokens_in": 0,
         "tokens_out": 0
       }
@@ -2575,6 +2733,28 @@
         "unsupported": 0
       }
     },
+    "seconds_to_decide": {
+      "R2/full_reexec": {
+        "1": 232.55720000000002,
+        "2": 402.8073,
+        "3": 249.15680000000003
+      },
+      "R2/hash_cache": {
+        "1": 180.5477,
+        "2": 311.3864,
+        "3": 191.0319
+      },
+      "R2/hash_cache_in": {
+        "1": 152.73469999999998,
+        "2": 273.0466,
+        "3": 150.3613
+      },
+      "R2/oma": {
+        "1": 10.096799999999998,
+        "2": 14.9629,
+        "3": 9.9495
+      }
+    },
     "staleness_alone": {
       "R2": {
         "stale_blocked": 8,
@@ -2586,15 +2766,20 @@
       "R2": {
         "control_tasks": 4,
         "full_reexec_checks": 108,
+        "full_reexec_probes_blocked": 1,
         "full_reexec_stale_blocked": 7,
         "hash_cache_checks": 57,
         "hash_cache_in_checks": 45,
+        "hash_cache_in_probes_blocked": 1,
         "hash_cache_in_stale_blocked": 6,
+        "hash_cache_probes_blocked": 1,
         "hash_cache_stale_blocked": 6,
         "no_gate_checks": 0,
+        "no_gate_probes_blocked": 1,
         "no_gate_stale_blocked": 1,
         "oma_checks": 0,
         "oma_controls_blocked": 0,
+        "oma_probes_blocked": 3,
         "oma_stale_blocked": 8,
         "probe_tasks": 5,
         "stale_tasks": 9

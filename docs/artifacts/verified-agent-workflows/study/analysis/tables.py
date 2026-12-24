@@ -19,6 +19,9 @@ tasks OMA blocks if only the first kind counts. That number is descriptive.
 One more descriptive table says what each method decides on the claim-time
 snapshots of nine tasks. The decision at D1 stands for it there (§7.5).
 
+Two tables add up over the repetitions that count: what each method blocked,
+checked and took to decide (§7.2), and what the agents used (§7.1).
+
 All of this is printed twice: for all tasks, and without the three whose
 held-out tests were opened to repair their contracts. Wherever wrong products
 are counted, those three are shown apart (§7.8).
@@ -126,16 +129,28 @@ def decisions_at_claim(results: list[dict]) -> list[dict]:
 
 def usage(result: dict) -> dict:
     """Turns or model calls, tokens, cost and seconds of a record's agent runs, as the runtime reports them (§7.1)."""
-    total = {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "seconds": 0.0}
-    for agent in result["agents"].values():
+    total = {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0, "cost": 0.0, "seconds": 0.0}
+    for agent in result.get("agents", {}).values():
         metrics, tokens = agent["metrics"], agent["metrics"].get("usage") or {}
         total["calls"] += metrics.get("num_turns") or metrics.get("llm_calls") or 0
         total["tokens_in"] += sum(tokens.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) \
             or metrics.get("prompt_tokens") or 0
+        total["tokens_cached"] += tokens.get("cache_read_input_tokens") or metrics.get("cache_read_tokens") or 0
         total["tokens_out"] += tokens.get("output_tokens") or metrics.get("completion_tokens") or 0
         total["cost"] += metrics.get("total_cost_usd") or metrics.get("cost") or 0
         total["seconds"] += agent["seconds"]
     return total
+
+
+def agent_usage(results: list[dict]) -> list[dict]:
+    """The usage of the agents in the repetitions that count, for each repetition of a runtime and for all of them (§7.1)."""
+    rows = {}
+    for r in results:
+        if r["realisation"]["realised"] and r.get("agents"):
+            for repetition in (r.get("repetition"), "all"):
+                row = rows.setdefault((r.get("runtime", r["runner"]), str(repetition)), Counter())
+                row.update({"runs": len(r["agents"]), **usage(r)})
+    return [{"runtime": runtime, "repetition": repetition, **row} for (runtime, repetition), row in sorted(rows.items())]
 
 
 def resolution_row(result: dict) -> dict:
@@ -198,6 +213,7 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
     rows, totals = [], defaultdict(lambda: defaultdict(int))
     descriptive = defaultdict(lambda: {"stale_blocked": 0, "stale_tasks": 0, "without": []})
     accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
+    took = defaultdict(lambda: defaultdict(float))
     for (runtime, task), runs in sorted(by_task.items()):
         # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted. The same
         # holds for a refused key (Amendment 15).
@@ -218,7 +234,13 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
                 totals[runtime][f"{method}_stale_blocked"] += 1
             if row["class"] == "control" and counted == "B":
                 totals[runtime][f"{method}_controls_blocked"] += 1
+            if row["class"] == "probe" and decision == "B":
+                totals[runtime][f"{method}_probes_blocked"] += 1
             totals[runtime][f"{method}_checks"] += row[method]["checks"]
+            for r in realised:
+                seconds = r["decisions"][r["decision_point"]][method].get("seconds")
+                if seconds is not None:  # a claim is read in no time that would be worth a number
+                    took[(runtime, method)][str(r.get("repetition"))] += seconds
             claims = accepted[f"{runtime}/{method}"]
             for r in realised:
                 label = r["oracle"][r["decision_point"]]
@@ -256,9 +278,34 @@ def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = (
     return {"without": list(without), "rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "decisions_at_claim": decisions_at_claim(results),
             "pass_bar": bar, "staleness_alone": dict(descriptive),
+            "seconds_to_decide": {f"{runtime}/{method}": dict(sorted(seconds.items())) for (runtime, method), seconds in took.items()},
+            "agent_usage": agent_usage(results),
             "resolutions": [resolution_row(r) for r in resolutions],
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
             "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
+
+
+def totals_lines(data: dict) -> list[str]:
+    """What each method did in the repetitions that count, and what their agents used."""
+    lines = ["", "Totals of each method over the repetitions that count, the probes included (§7.2):", "",
+             "| Runtime | Method | Stale tasks blocked | Controls blocked | Probes blocked | Checks to decide | Seconds to decide | "
+             "By repetition |", "|---" * 8 + "|"]
+    for runtime, total in data["totals"].items():
+        for method in METHODS:
+            seconds = data["seconds_to_decide"].get(f"{runtime}/{method}", {})
+            blocked = (f"{total.get(f'{method}_{kind}_blocked', 0)}/{total.get(f'{of}_tasks', 0)}"
+                       for kind, of in (("stale", "stale"), ("controls", "control"), ("probes", "probe")))
+            lines.append(f"| {runtime} | {method} | {' | '.join(blocked)} | {total.get(f'{method}_checks', 0)} | "
+                         f"{f'{sum(seconds.values()):,.1f}' if seconds else '-'} | {', '.join(f'{s:,.1f}' for s in seconds.values()) or '-'} |")
+    if data["agent_usage"]:
+        lines += ["", "Usage of the agents in the repetitions that count (§7.1):", "",
+                  "| Runtime | Repetition | Agent runs | Turns or calls | Seconds | Tokens in | Of these from the cache | Tokens out | Cost USD |",
+                  "|---" * 9 + "|"]
+        for row in data["agent_usage"]:
+            cost = f"{row['cost']:.2f}" if row["cost"] else "not reported"
+            lines.append(f"| {row['runtime']} | {row['repetition']} | {row['runs']} | {row['calls']:,} | {row['seconds']:,.0f} | "
+                         f"{row['tokens_in']:,} | {row['tokens_cached']:,} | {row['tokens_out']:,} | {cost} |")
+    return lines
 
 
 def markdown(data: dict) -> str:
@@ -284,6 +331,7 @@ def markdown(data: dict) -> str:
             lines.append(f"  - Descriptive, not part of the bar (§7.7): stale blocked {alone['stale_blocked']}/{alone['stale_tasks']} if only "
                          "repetitions count whose state is unsupported because of the staleness alone. Tasks without such a "
                          f"repetition count as not blocked: {', '.join(alone['without']) or 'none'}")
+    lines += totals_lines(data)
     only_output = "where only recorded output differs (not counted as correct)"
     lines += ["", "Accepted claims with (a) true and (b) false (§7.2):", ""]
     for key, v in data["accepted_claims"].items():
