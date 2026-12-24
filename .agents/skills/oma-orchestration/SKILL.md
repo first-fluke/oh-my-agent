@@ -301,6 +301,5 @@ For material corrections or review findings, retain the cause, impact, and evide
 - Context loading: `../_shared/core/context-loading.md`
 - Task decomposition: `../_shared/core/difficulty-guide.md` (unresolved scope or dependencies)
 - Clarification protocol: `../_shared/core/clarification-protocol.md`
-- Context budget: `../_shared/core/context-budget.md`
 - Code intelligence: `../_shared/core/code-intelligence.md`
 - Runtime lessons: `../_shared/core/lessons-learned.md` (recurring failure or requested retrospective)

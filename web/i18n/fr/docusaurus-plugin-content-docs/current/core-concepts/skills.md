@@ -162,12 +162,10 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 |-----------|------|------------------------|
 | **`execution-policy.md`** | Règles d’autorisation, de clarification, de vérification et d’achèvement pour chaque compétence et chaque workflow. | Injectée dans chaque prompt `oma agent spawn` ; les agents natifs la lisent si elle n’est pas fournie |
 | **`skill-routing.md`** | Route selon le résultat de la tâche, la responsabilité et les dépendances réelles ; aucune chaîne d’agents obligatoire ni quota de tours. | Référencée par les compétences d’orchestration et de coordination |
-| **`context-loading.md`** | Entrée de la compétence responsable, références conditionnelles et limites de chargement du runtime. | Lors de la composition du contexte |
-| **`prompt-structure.md`** | Guide les transmissions de tâches peu familières avec un objectif, un contexte, des contraintes réelles et des preuves d’acceptation ; aucun modèle obligatoire pour les tâches directes. | Lors de la composition d’une transmission peu familière ; pas un préchargement obligatoire |
+| **`context-loading.md`** | Quoi lire, quoi transmettre à un autre agent et quoi enregistrer avant que le contexte soit plein. | Pour composer un contexte ou un passage de relais, et lors des tâches longues |
 | **`clarification-protocol.md`** | Résout les détails courants à partir du contexte et ne demande que les informations manquantes importantes ou une autorisation. | Lorsque les exigences sont ambiguës |
 | **`code-intelligence.md`** | Utiliser la capacité d’intelligence du code configurée pour la recherche, la navigation et l’analyse d’impact dans le code. | Recherche ou navigation dans le code |
 | **`test-approach.md`** | `test_approach` par tâche issu du plan PM et bloc `TDD_EVIDENCE` pour les tâches `tdd`. | Tâches dont le plan définit `test_approach` |
-| **`context-budget.md`** | Estimations de taille des fichiers, mesure réelle des prompts, lectures ciblées et checkpoints. | Tâches longues ou diagnostic de la surcharge de contexte |
 | **`difficulty-guide.md`** | Choisit la profondeur de planification et les livrables selon les dépendances et les besoins de vérification. | Lorsque la décomposition nécessite une estimation de difficulté |
 | **`quality-principles.md`** | Indications sur le périmètre, la maintenabilité, les preuves et une vérification proportionnée. | Au début des workflows axés qualité (ultrawork) |
 | **`vendor-detection.md`** | Résout le fournisseur cible de chaque agent depuis la configuration et choisit entre le dispatch natif et `oma agent spawn`. | Lorsque les détails du dispatch ne sont pas résolus |

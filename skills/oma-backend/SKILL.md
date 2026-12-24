@@ -135,6 +135,5 @@ File names are relative to the stack reference directory selected above.
 - Error recovery: `resources/error-playbook.md`
 - Context loading: `references/_shared/core/context-loading.md`
 - Clarification: `references/_shared/core/clarification-protocol.md`
-- Context budget: `references/_shared/core/context-budget.md`
 - Lessons learned: `references/_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — propagators/baggage, span conventions, log correlation, PII redaction

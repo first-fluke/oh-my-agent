@@ -93,6 +93,5 @@ Use the configured provider to locate the failing function, find callers, and se
 - Bug report template (Complex or CRITICAL/HIGH bugs): `resources/bug-report-template.md`
 - Condensed bug report, tools reference, and handoff routing: `resources/debugging-checklist.md`
 - Context loading: `../_shared/core/context-loading.md`
-- Context budget: `../_shared/core/context-budget.md`
 - Lessons learned: `../_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — traces/logs by `trace_id`, 6-dim forensics

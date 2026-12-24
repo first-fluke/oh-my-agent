@@ -162,12 +162,10 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 |----------|------|-------------|
 | **`execution-policy.md`** | Regels voor autorisatie, verduidelijking, verificatie en voltooiing voor elke skill en workflow. | Geïnjecteerd in elke `oma agent spawn`-prompt; native agenten lezen het als het niet is aangeleverd |
 | **`skill-routing.md`** | Routeert op basis van taakresultaat, eigenaarschap en daadwerkelijke afhankelijkheden; geen verplichte agentketen of beurtquotum. | Door orchestratie- en coördinatieskills geraadpleegd |
-| **`context-loading.md`** | Entry van de verantwoordelijke skill, conditionele referenties en laadgrenzen van de runtime. | Bij het samenstellen van context |
-| **`prompt-structure.md`** | Geeft richtlijnen voor overdrachten van onbekende taken met doel, context, echte beperkingen en acceptatiebewijs; geen verplicht sjabloon voor directe taken. | Bij het samenstellen van een onbekende overdracht; niet verplicht vooraf geladen |
+| **`context-loading.md`** | Wat je leest, wat je aan een andere agent overdraagt en wat je bewaart voordat de context vol is. | Bij het samenstellen van context of een overdracht en bij lange taken |
 | **`clarification-protocol.md`** | Lost routinedetails op uit de context en vraagt alleen om wezenlijke ontbrekende informatie of toestemming. | Bij ambigue requirements |
 | **`code-intelligence.md`** | Gebruik de geconfigureerde code-intelligentie voor zoeken in code, navigatie en impactanalyse. | Zoeken of navigeren in code |
 | **`test-approach.md`** | `test_approach` per taak uit het PM-plan en het `TDD_EVIDENCE`-blok voor `tdd`-taken. | Taken waarvan het plan `test_approach` instelt |
-| **`context-budget.md`** | Schattingen van bestandsgrootte, daadwerkelijke promptmeting, afgebakende leesacties en checkpoints. | Lange taken of diagnose van contextoverhead |
 | **`difficulty-guide.md`** | Kiest planningsdiepte en deliverables op basis van afhankelijkheden en verificatiebehoeften. | Wanneer decompositie een moeilijkheidsinschatting nodig heeft |
 | **`quality-principles.md`** | Richtlijnen voor scope, onderhoudbaarheid, bewijs en evenredige verificatie. | Aan het begin van kwaliteitsworkflows (ultrawork) |
 | **`vendor-detection.md`** | Bepaalt de doelvendor van elke agent uit de configuratie en kiest native dispatch of `oma agent spawn`. | Wanneer dispatchdetails nog niet vaststaan |

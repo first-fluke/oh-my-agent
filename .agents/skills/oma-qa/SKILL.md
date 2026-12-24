@@ -92,7 +92,6 @@ Reads the reviewed source, tests, configs, and diff. Runs read-heavy or diagnost
 - Error recovery: `resources/error-playbook.md` (a tool, source access, or quota failure during review)
 - Ultrawork VERIFY/SHIP gates and review guides: `.agents/workflows/ultrawork/resources/phase-gates.md`, `.agents/workflows/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
 - Context loading: `../_shared/core/context-loading.md`
-- Context budget: `../_shared/core/context-budget.md`
 - Session evidence: `../_shared/core/session-metrics.md` (requested retrospective, or a correction or review finding worth preserving)
 - Code intelligence: `../_shared/core/code-intelligence.md`
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — Core Web Vitals targets, backend performance span evidence

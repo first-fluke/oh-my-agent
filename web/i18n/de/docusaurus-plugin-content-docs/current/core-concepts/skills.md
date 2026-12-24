@@ -162,12 +162,10 @@ Alle Agenten teilen gemeinsame Grundlagen aus `.agents/skills/_shared/`. Diese s
 |----------|---------|-------------|
 | **`execution-policy.md`** | Regeln zu Autorisierung, Klärung, Verifikation und Abschluss für jeden Skill und Workflow. | In jeden `oma agent spawn`-Prompt injiziert; native Agenten lesen sie, wenn sie nicht bereitgestellt wird |
 | **`skill-routing.md`** | Routet nach Aufgabenergebnis, Zuständigkeit und tatsächlichen Abhängigkeiten; keine zwingende Agentenkette und kein Zugkontingent. | Von Orchestrator- und Koordinations-Skills referenziert |
-| **`context-loading.md`** | Zuständige Einstiegsdatei, bedingte Referenzen und Grenzen des Ladens zur Laufzeit. | Beim Zusammenstellen des Kontexts |
-| **`prompt-structure.md`** | Gibt Orientierung für ungewohnte Aufgabenübergaben mit Ziel, Kontext, echten Einschränkungen und Akzeptanznachweis; keine verpflichtende Vorlage für direkte Aufgaben. | Beim Zusammenstellen einer ungewohnten Übergabe; kein verpflichtendes Vorladen |
+| **`context-loading.md`** | Was zu lesen ist, was einem anderen Agenten übergeben wird und was vor vollem Kontext gespeichert wird. | Beim Zusammenstellen von Kontext oder Übergaben und bei langen Aufgaben |
 | **`clarification-protocol.md`** | Klärt Routinedetails anhand des Kontexts und fragt nur nach wesentlichen fehlenden Informationen oder einer Autorisierung. | Bei unklaren Anforderungen |
 | **`code-intelligence.md`** | Die konfigurierte Code-Intelligence-Fähigkeit für Codesuche, Navigation und Impact-Analyse verwenden. | Codesuche oder Navigation |
 | **`test-approach.md`** | Aufgabenspezifischer `test_approach` aus dem PM-Plan und der `TDD_EVIDENCE`-Block für `tdd`-Aufgaben. | Aufgaben, deren Plan `test_approach` festlegt |
-| **`context-budget.md`** | Dateigrößenschätzungen, Messung des tatsächlichen Prompts, eingegrenzte Lesezugriffe und Checkpoints. | Lange Aufgaben oder Diagnose von Kontext-Overhead |
 | **`difficulty-guide.md`** | Wählt Planungstiefe und Liefergegenstände anhand von Abhängigkeiten und Verifikationsbedarf. | Wenn die Zerlegung eine Schwierigkeitsschätzung benötigt |
 | **`quality-principles.md`** | Leitlinien zu Umfang, Wartbarkeit, Nachweisen und verhältnismäßiger Verifikation. | Beim Workflow-Start qualitätsorientierter Workflows (ultrawork) |
 | **`vendor-detection.md`** | Ermittelt den Ziel-Vendor jedes Agenten aus der Konfiguration und wählt nativen Dispatch oder `oma agent spawn`. | Wenn Dispatch-Details ungeklärt sind |

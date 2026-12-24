@@ -110,7 +110,7 @@ wait
 - **Other paths**: prefer host completion notifications. If polling is needed, one coordinator checks `oma agent status {sessionId} {agent_id}` and changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
 - Update `task-board-{sessionId}.md` with status changes (outside Orca) and verify API contract alignment between agents.
 - **Silent misdirected write (`no-artifact` / exit code 3)**: a vendor exiting 0 without writing a result artifact under the workspace is a failed spawn. Never collect it as completed; re-dispatch (natively if the external vendor is unreliable) and check the session trail for `blocker.raised`.
-- **Stalled progress**: diagnose from observed failures, missing artifacts, and unmet acceptance criteria rather than fixed turn ratios. Before resuming or re-dispatching, save completed work, remaining criteria, verification, and artifact paths, preserving partial results and avoiding duplicate live attempts (follow `.agents/skills/_shared/core/context-budget.md`).
+- **Stalled progress**: diagnose from observed failures, missing artifacts, and unmet acceptance criteria rather than fixed turn ratios. Before resuming or re-dispatching, save completed work, remaining criteria, verification, and artifact paths, preserving partial results and avoiding duplicate live attempts (follow `.agents/skills/_shared/core/context-loading.md`).
 
 > **Claude Code note**: agents dispatched with `run_in_background=true` report via background completion notifications, not synchronous return values — wait for each notification before proceeding to verification (foreground calls return inline). `oma agent status` and `progress-*` polling remain the monitoring path for CLI-fallback spawns.
 

@@ -254,5 +254,4 @@ Load each on its trigger:
 - Editable PPTX via upstream ppt-master: `resources/native-pptx.md` — `native-pptx` route
 - Error recovery: §Failure and recovery above
 - Context loading: `../_shared/core/context-loading.md`
-- Context budget: `../_shared/core/context-budget.md`
 - Imagery delegation: `../oma-image/SKILL.md` — oma-slide delegates all image generation here

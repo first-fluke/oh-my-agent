@@ -162,12 +162,10 @@ Todos os agentes compartilham fundamentos comuns de `.agents/skills/_shared/`. E
 |---------|---------|------------------------|
 | **`execution-policy.md`** | Regras de autorização, clarificação, verificação e conclusão para todas as skills e workflows. | Injetado em todo prompt de `oma agent spawn`; agentes nativos o leem se ele não tiver sido fornecido |
 | **`skill-routing.md`** | Roteia por resultado da tarefa, responsabilidade e dependências reais; sem cadeia obrigatória de agentes nem cota de turnos. | Referenciado por skills de orquestração e coordenação |
-| **`context-loading.md`** | Entrada da skill responsável, referências condicionais e limites de carregamento em runtime. | Ao compor o contexto |
-| **`prompt-structure.md`** | Orienta handoffs de tarefas pouco familiares com objetivo, contexto, restrições reais e evidências de aceitação; sem template obrigatório para tarefas diretas. | Ao compor um handoff pouco familiar; não é um pré-carregamento obrigatório |
+| **`context-loading.md`** | O que ler, o que passar a outro agente e o que salvar antes de o contexto encher. | Ao montar contexto ou uma passagem, e em tarefas longas |
 | **`clarification-protocol.md`** | Resolve detalhes rotineiros a partir do contexto e pede apenas informações relevantes ausentes ou autorização. | Quando os requisitos são ambíguos |
 | **`code-intelligence.md`** | Usar a capacidade de inteligência de código configurada para busca, navegação e análise de impacto no código. | Busca ou navegação no código |
 | **`test-approach.md`** | `test_approach` por tarefa, vindo do plano do PM, e o bloco `TDD_EVIDENCE` para tarefas `tdd`. | Tarefas cujo plano define `test_approach` |
-| **`context-budget.md`** | Estimativas de tamanho de arquivo, medição do prompt real, leituras delimitadas e checkpoints. | Tarefas longas ou diagnóstico de sobrecarga de contexto |
 | **`difficulty-guide.md`** | Escolhe a profundidade do planejamento e os entregáveis com base nas dependências e nas necessidades de verificação. | Quando a decomposição precisa de uma estimativa de dificuldade |
 | **`quality-principles.md`** | Orientações sobre escopo, manutenibilidade, evidências e verificação proporcional. | No início de workflows orientados à qualidade (ultrawork) |
 | **`vendor-detection.md`** | Resolve o vendor de destino de cada agente a partir da configuração e escolhe entre dispatch nativo e `oma agent spawn`. | Quando os detalhes do dispatch não estão resolvidos |

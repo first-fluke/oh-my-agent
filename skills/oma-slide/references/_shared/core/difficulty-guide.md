@@ -21,6 +21,6 @@ File counts and estimated turns are hints, not gates. Many repetitive file edits
 
 ## Adjust during execution
 
-If new dependencies emerge, update the remaining work and continue within the authorized scope. If the task is simpler than expected, finish without preserving unnecessary phases. For long tasks, checkpoint completed work and remaining evidence as described in `context-budget.md`.
+If new dependencies emerge, update the remaining work and continue within the authorized scope. If the task is simpler than expected, finish without preserving unnecessary phases. For long tasks, checkpoint completed work and remaining evidence as described in `context-loading.md`.
 
 Completion and authorization follow `execution-policy.md`. A turn estimate does not end the task or require renewed approval.

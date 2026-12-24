@@ -162,12 +162,10 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 |----------|---------|-------------|
 | **`execution-policy.md`** | Quy tắc ủy quyền, làm rõ, xác minh và hoàn tất cho mọi skill và workflow. | Được inject vào mọi prompt `oma agent spawn`; agent native đọc nếu chưa được cung cấp |
 | **`skill-routing.md`** | Định tuyến theo kết quả task, quyền sở hữu và phụ thuộc thực tế; không có chuỗi agent bắt buộc hay hạn mức lượt. | Orchestrator và skill coordination tham chiếu |
-| **`context-loading.md`** | Entry sở hữu, các tham chiếu có điều kiện và ranh giới tải ở runtime. | Khi soạn ngữ cảnh |
-| **`prompt-structure.md`** | Hướng dẫn bàn giao task chưa quen thuộc bằng mục tiêu, ngữ cảnh, ràng buộc thực sự và bằng chứng nghiệm thu; không có template bắt buộc cho task trực tiếp. | Khi soạn một lần bàn giao chưa quen thuộc; không phải preload bắt buộc |
+| **`context-loading.md`** | Cần đọc gì, bàn giao gì cho agent khác và lưu gì trước khi context đầy. | Khi soạn context hoặc bàn giao, và trong tác vụ dài |
 | **`clarification-protocol.md`** | Giải quyết các chi tiết thường lệ từ ngữ cảnh và chỉ hỏi khi thiếu thông tin quan trọng hoặc cần được ủy quyền. | Khi yêu cầu chưa rõ |
 | **`code-intelligence.md`** | Dùng năng lực code-intelligence đã cấu hình để tìm kiếm mã, điều hướng và phân tích tác động. | Tìm kiếm hoặc điều hướng mã |
 | **`test-approach.md`** | `test_approach` theo từng task từ plan của PM và khối `TDD_EVIDENCE` cho các task `tdd`. | Task có plan đặt `test_approach` |
-| **`context-budget.md`** | Ước lượng kích thước file, đo prompt thực tế, đọc có phạm vi và checkpoint. | Task dài hoặc chẩn đoán overhead ngữ cảnh |
 | **`difficulty-guide.md`** | Chọn độ sâu lập kế hoạch và sản phẩm bàn giao dựa trên phụ thuộc và nhu cầu xác minh. | Khi việc phân rã cần ước lượng độ khó |
 | **`quality-principles.md`** | Hướng dẫn về phạm vi, khả năng bảo trì, bằng chứng và mức xác minh tương xứng. | Khi workflow tập trung chất lượng (ultrawork) bắt đầu |
 | **`vendor-detection.md`** | Phân giải vendor đích của mỗi agent từ cấu hình và chọn điều phối native hoặc `oma agent spawn`. | Khi chi tiết điều phối chưa được giải quyết |
