@@ -51,6 +51,16 @@ def changed_files(repo: Path, base: str, fix: str) -> dict:
             for status, path in zip(fields[::2], fields[1::2])}
 
 
+def write_changes(root: Path, changes: dict) -> None:
+    """Write what `changed_files` returns, or a part of it, over the tree at `root`."""
+    for path, data in changes.items():
+        if data is None:
+            (root / path).unlink()
+        else:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(data)
+
+
 def heldout_files(repo: Path, base: str, fix: str, pool: dict) -> dict:
     """The rule: the `files` to copy, the `tests` among them, the `command` that runs these tests, and the
     environment with which the runner rewrites its recorded output (`regenerate`, None if it keeps none)."""
@@ -76,12 +86,7 @@ def step(name: str, action, *args):
 def heldout_pass(project: Path, base: str, sources: dict, heldout: dict, environment: dict, dest: Path) -> bool:
     """Oracle (b), normal run, on a clean copy of the base with `sources` written over it."""
     copy = oracle.clean_copy(project, base, None, None, dest, environment)
-    for path, data in sources.items():
-        if data is None:
-            (copy / path).unlink()
-        else:
-            (copy / path).parent.mkdir(parents=True, exist_ok=True)
-            (copy / path).write_bytes(data)
+    write_changes(copy, sources)
     outcome = oracle.check_b(copy, heldout, environment, regenerate=False)
     remove_tree(copy)
     if outcome["exit"] is None:

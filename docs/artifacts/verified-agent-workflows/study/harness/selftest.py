@@ -21,6 +21,7 @@ from analysis import tables  # noqa: E402
 from harness.run_task import EVIDENCE, SEAL_NOT_CHECKED, Harness  # noqa: E402
 from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from harness.selftest_cases import cases  # noqa: E402
+from harness.selftest_contracts import CASES as CONTRACT_CASES  # noqa: E402
 from harness.selftest_files import CASES as FILE_CASES  # noqa: E402
 from harness.selftest_heldout import CASES as HELDOUT_CASES  # noqa: E402
 from harness.selftest_oracle import CASES as ORACLE_CASES, run_cases  # noqa: E402
@@ -77,7 +78,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "study-selftest")
     parser.add_argument("--only", nargs="*", help="run only these cases: IDs of the scripted ones, names of the others")
     args = parser.parse_args()
-    others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **FILE_CASES, **STUDY_CASES, **TABLES_CASES}
+    others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **CONTRACT_CASES, **FILE_CASES, **STUDY_CASES, **TABLES_CASES}
     unknown = set(args.only or ()) - set(others) - {spec["id"] for spec in cases()}
     if unknown:
         parser.error(f"no such case: {', '.join(sorted(unknown))}")
