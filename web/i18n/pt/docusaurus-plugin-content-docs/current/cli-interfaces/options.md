@@ -414,13 +414,13 @@ O formato de saída é controlado por cada subcomando via `--output <text|json>`
 
 | Opção | Curto | Descrição | Valor padrão |
 |:-----|:------|:-----------|:--------|
-| `--vendor <name>` | | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all`. `auto` resolve a configuração `image:` ativa e a autenticação disponível. | `auto` |
+| `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` usa o primeiro vendor pronto; `all` compara todos. | `image.default_vendor` ou, na falta dele, `auto` |
 | `--size <size>` | | `WxH` com as duas bordas divisíveis por 16, de 16 a 3840, proporção de 1:3 a 3:1, ou `auto`. | valor padrão do vendor |
 | `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | valor padrão do vendor |
 | `--count <n>` | `-n` | Número de imagens, de 1 a 5. | `1` |
 | `--output-dir <dir>` | | Diretório de saída. Deve ficar dentro de `$PWD`, exceto se `--allow-external-output` estiver definido. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Autoriza os caminhos `--output-dir` fora de `$PWD`. | `false` |
-| `--model <name>` | | Substituição de modelo específica do vendor. O modelo antigravity é selecionado por `agy`. | valor padrão do vendor |
+| `--model <name>` | | Modelo do vendor `pollinations`; `codex` e `antigravity` escolhem o próprio modelo. | `flux` |
 | `--timeout <duration>` | | Tempo limite por imagem, expresso como duração. | valor padrão do vendor |
 | `--reference <path>` | `-r` | Imagem de referência para transferência de estilo/tema. Repetível (`-r a.png -r b.png`) ou separada por vírgulas. Validada quanto ao tamanho (≤5 MB), ao formato (PNG/JPEG/GIF/WebP via magic bytes) e à quantidade (≤10). Compatível com `codex` e `antigravity`; recusada com o código de saída 4 por `pollinations`. | |
 | `--yes` | `-y` | Ignora o prompt de confirmação do custo. | `false` |
@@ -632,7 +632,7 @@ Esta tabela é gerada a partir de `oma describe`. Não a edite manualmente: exec
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
 | `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
-| `image generate` | `<prompt...>` | `--vendor <name>` (default: `auto`), `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via pollinations (flux/zimage, free), codex (gpt-image-2, ChatGPT OAuth), or antigravity (gemini nano-banana via `agy` CLI, free with Gemini Code Assist sign-in) |
+| `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |
 | `intel suggest` | — | `--config <path>`, `--topic <topic>`, `--target <target>`, `--repos <repos>`, `--since <window>`, `--last-commits <n>`, `--output-dir <path>`, `--dry-run`, `--fixture <path>`, `--create-issue`, `--base-repo <owner/name>`, `--yes`, `--json`, `--output <format>` | Suggest high-value product work from market/code intelligence |

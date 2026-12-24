@@ -10,7 +10,7 @@ description: Hướng dẫn đầy đủ về sinh ảnh trong oh-my-agent, gồ
 
 Skill kích hoạt với các cụm như "generate an image", "create an image", "make a picture", "draw me …" hoặc "image of …", với tên vendor (`gpt-image`, `nano-banana`, `pollinations`), hoặc khi skill khác cần ảnh như một side effect, chẳng hạn hero shot, thumbnail hay product photo.
 
-> **TL;DR** Bạn cần một trong các điều kiện: `POLLINATIONS_API_KEY` (`flux` / `zimage` miễn phí), `codex login` (gpt-image-2 theo gói ChatGPT của bạn), hoặc `agy` đã đăng nhập. Chạy `oma image doctor`, rồi `oma image generate "<prompt>" --vendor pollinations`. Ảnh và `manifest.json` được ghi vào `.agents/results/images/{timestamp}-{shortid}/`.
+> **TL;DR** Bạn cần một trong các điều kiện: `POLLINATIONS_API_KEY` (ảnh được trả từ số dư pollen của bạn), `codex login` (theo gói ChatGPT của bạn), hoặc `agy` đã đăng nhập. Chạy `oma image doctor`, rồi `oma image generate "<prompt>"`. Ảnh và `manifest.json` được ghi vào `.agents/results/images/{timestamp}-{shortid}/`.
 
 ---
 
@@ -36,19 +36,19 @@ Skill ưu tiên CLI: khi CLI native của vendor có thể trả raw image bytes
 
 | Vendor | Strategy | Models | Trigger | Chi phí |
 |---|---|---|---|---|
-| `pollinations` | Direct HTTP | Miễn phí: `flux`, `zimage`. Cần credit: `qwen-image`, `wan-image`, `gpt-image-2`, `klein`, `kontext`, `gptimage`, `gptimage-large` | Đã đặt `POLLINATIONS_API_KEY` (đăng ký miễn phí tại [enter.pollinations.ai](https://enter.pollinations.ai)) | Miễn phí với `flux` / `zimage` |
-| `codex` | CLI-first qua `codex exec` (ChatGPT OAuth) | `gpt-image-2` | `codex login`, không cần API key | Tính vào gói ChatGPT |
+| `pollinations` | Direct HTTP | `flux` (mặc định), `zimage`, `klein`, `kontext`. Chỉ dùng pollen đã mua: `gptimage`, `gptimage-large`, `qwen-image`, `wan-image`, `gpt-image-2` | Đã đặt `POLLINATIONS_API_KEY` (đăng ký miễn phí tại [enter.pollinations.ai](https://enter.pollinations.ai)) | Trừ vào số dư pollen (1 pollen = 1 USD). Mỗi ảnh: `flux` 0.002, `zimage` 0.004, các model khác khoảng 0.005 đến 0.04 |
+| `codex` | CLI-first qua `codex exec` (ChatGPT OAuth) | Model do Codex chọn nội bộ | `codex login`, không cần API key | Tính vào giới hạn sử dụng của gói ChatGPT; gói Free không có tính năng sinh ảnh trong Codex |
 | `antigravity` | CLI `agy` qua thuê bao Gemini Code Assist | Model do `agy` chọn nội bộ | Đã cài và đăng nhập `agy` | Không tính phí từng ảnh qua Code Assist |
 
 Cách `--vendor` chọn vendor cho một run:
 
 | `--vendor` | Vendor được chạy | Thư mục output | Exit 5 khi |
 |---|---|---|---|
-| `auto` (mặc định) | mọi vendor vượt health check | `{timestamp}-{shortid}-compare/` khi có từ hai vendor trở lên chạy | không vendor nào healthy |
+| `auto` (mặc định) | vendor sẵn sàng đầu tiên theo thứ tự `codex`, `antigravity`, `pollinations`; vendor tiếp theo chỉ khi vendor đó lỗi | `{timestamp}-{shortid}/` | không vendor nào healthy |
 | `all` | mọi vendor được bật | `{timestamp}-{shortid}-compare/` khi có từ hai vendor trở lên chạy | bất kỳ vendor được yêu cầu nào không healthy |
 | `codex`, `pollinations` hoặc `antigravity` | vendor đó | `{timestamp}-{shortid}/` | vendor đó không healthy |
 
-Mode vendor tích hợp sẵn là `auto`: nó chạy song song **mọi** provider vượt health check. Truyền `--vendor pollinations` để chỉ dùng đường miễn phí. Model `flux` và `zimage` của Pollinations miễn phí theo ảnh nhưng vẫn cần `POLLINATIONS_API_KEY`; Codex và Antigravity cần đăng nhập riêng. Ước tính có phí vẫn dùng guardrail xác nhận chi phí.
+Mode vendor tích hợp sẵn là `auto`: một vendor tạo ảnh, và vendor tiếp theo chỉ được dùng khi vendor đầu lỗi, ví dụ vì `agy` chưa đăng nhập. Dùng `--vendor all` để so sánh các vendor, hoặc đặt `image.default_vendor` trong `.agents/oma-config.yaml` để luôn dùng cùng một vendor. Key của Pollinations miễn phí, nhưng mỗi ảnh được trả từ số dư pollen của bạn; Codex và Antigravity cần đăng nhập riêng. Ước tính có phí vẫn dùng guardrail xác nhận chi phí.
 
 ---
 
@@ -68,10 +68,10 @@ codex login
 ```
 
 ```bash
-# Runs every vendor whose health check passes; cost and auth depend on those vendors.
+# Uses the first ready vendor: codex, antigravity, then pollinations.
 oma image generate "minimalist sunrise over mountains"
 
-# Stay on the free Pollinations path.
+# Choose the vendor yourself.
 oma image generate "minimalist sunrise over mountains" --vendor pollinations
 
 # Run all configured vendors; every selected vendor must be healthy or the command stops.
@@ -110,7 +110,7 @@ Không cần nhớ CLI flag. Nói bằng ngôn ngữ tự nhiên, skill sẽ án
 
 | Bạn nói | Skill suy luận |
 |---|---|
-| “use codex” / “with gpt-image-2” / “free flux” | `--vendor codex` / `--vendor pollinations` |
+| “use codex” / “with flux” | `--vendor codex` / `--vendor pollinations` |
 | “compare across vendors” / “side by side” | `--vendor all` |
 | “portrait” / “landscape” / “1024×1536” | `--size 1024x1536` / `--size 1536x1024` |
 | “high quality” / “draft” | `--quality high` / `--quality low` |
@@ -170,13 +170,13 @@ oma image vendor list
 
 | Flag | Mục đích |
 |---|---|
-| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity` hoặc `all`. Với `all`, mọi vendor được yêu cầu phải healthy, tức strict. |
+| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity` hoặc `all`. Với `all`, mọi vendor được yêu cầu phải healthy, tức strict. Mặc định: `image.default_vendor`, nếu không đặt thì `auto`. |
 | `-n, --count <n>` | Số ảnh mỗi vendor, 1 đến 5, bị giới hạn theo wall-time. Mặc định 1. |
 | `--size <size>` | `WxH` với mỗi cạnh là bội số của 16 trong khoảng 16 đến 3840 và tỷ lệ khung hình từ 1:3 đến 3:1 (ví dụ `512x512`, `1024x1024`, `1024x1536`, `1536x1024`), hoặc `auto`. Mặc định `1024x1024`. |
 | `--quality <level>` | `low`, `medium`, `high` hoặc `auto` (mặc định). |
 | `--output-dir <dir>` | Thư mục output; file được ghi thẳng vào đó. Mặc định `.agents/results/images/{timestamp}-{shortid}/`. Path ngoài `$PWD` cần `--allow-external-output`. |
 | `--allow-external-output` | Cho phép output directory nằm ngoài `$PWD`. |
-| `--model <name>` | Ghi đè model cho **mọi** vendor trong run, nên hãy kết hợp với một `--vendor` (ví dụ `--vendor pollinations --model zimage`). `antigravity` bỏ qua flag này vì `agy` chọn model. |
+| `--model <name>` | Model của vendor `pollinations`, ví dụ `--vendor pollinations --model zimage`. `codex` và `antigravity` tự chọn model nên bỏ qua flag này. |
 | `-r, --reference <path>` | Tối đa 10 ảnh tham chiếu (PNG/JPEG/GIF/WebP, ≤ 5 MB mỗi ảnh). Có thể lặp hoặc phân tách bằng comma. Hỗ trợ Codex và Antigravity; Pollinations từ chối. |
 | `-y, --yes` | Bỏ qua prompt xác nhận cho run ước tính ≥ `$0.20`. Cũng có thể dùng `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Lưu SHA-256 của prompt thay vì raw text trong `manifest.json`. |
@@ -198,7 +198,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Hỗ trợ tham chiếu | Cách thực hiện |
 |---|---|---|
-| `codex` (`gpt-image-2`) | Có | Truyền `-i <path>` vào `codex exec` |
+| `codex` | Có | Truyền `-i <path>` vào `codex exec`; Codex dùng tối đa năm ảnh |
 | `antigravity` | Có | Copy reference vào thư mục theo run và cấp quyền cho `agy` |
 | `pollinations` | Không | Từ chối với exit code 4, cần URL hosting |
 
@@ -221,8 +221,8 @@ Mặc định mỗi run ghi vào một thư mục có timestamp và hash suffix 
 ├── 20260424-143052-ab12cd/                 # one vendor ran
 │   ├── pollinations-flux-ab12cd.jpg        # -1, -2, ... suffixes when -n > 1
 │   └── manifest.json
-└── 20260424-143122-7z9kqw-compare/         # two or more vendors ran
-    ├── codex-gpt-image-2-7z9kqw.png
+└── 20260424-143122-7z9kqw-compare/         # --vendor all
+    ├── codex-7z9kqw.png                    # no model segment: Codex picks the model
     ├── pollinations-flux-7z9kqw.jpg
     ├── antigravity-7z9kqw.jpg              # no model segment: agy picks the model
     └── manifest.json
@@ -234,7 +234,7 @@ Mặc định mỗi run ghi vào một thư mục có timestamp và hash suffix 
 
 ## Chi phí, an toàn và hủy
 
-1. **Guardrail chi phí:** run ước tính ≥ `$0.20` sẽ hỏi xác nhận; nếu không có terminal tương tác, run thoát với code 1 kèm thông báo nêu `--yes`. Bypass bằng `-y` hoặc `OMA_IMAGE_YES=1`. Chỉ `--vendor pollinations` với `flux` / `zimage` chắc chắn miễn phí; `auto` cũng có thể bao gồm Codex đã đăng nhập.
+1. **Guardrail chi phí:** run ước tính ≥ `$0.20` sẽ hỏi xác nhận; nếu không có terminal tương tác, run thoát với code 1 kèm thông báo nêu `--yes`. Bypass bằng `-y` hoặc `OMA_IMAGE_YES=1`. Với `auto`, chi phí được tính theo vendor sẵn sàng đắt nhất, vì bất kỳ vendor nào cũng có thể là vendor tạo ảnh.
 2. **An toàn path:** output path ngoài `$PWD` cần `--allow-external-output` để tránh ghi ngoài ý muốn.
 3. **Có thể hủy:** `Ctrl+C` (SIGINT/SIGTERM) hủy mọi provider call đang chạy và orchestrator.
 4. **Run record ổn định:** `manifest.json` luôn được ghi cạnh ảnh.
@@ -261,7 +261,7 @@ Agent dùng những gì bạn nói và lấp chỗ trống bằng giá trị sá
 
 - **Project config:** section `image:` của `.agents/oma-config.yaml`. Các giá trị mặc định đi kèm nằm trong CLI, nên chỉ cần ghi những key bạn thay đổi.
 - **Biến môi trường:**
-  - `OMA_IMAGE_DEFAULT_VENDOR`: ghi đè vendor mặc định đã cấu hình (`auto`). Bản thân flag `--vendor` mặc định là `auto`, nên hãy truyền `--vendor` cho từng lệnh khi cần một vendor cụ thể.
+  - `OMA_IMAGE_DEFAULT_VENDOR`: ghi đè `image.default_vendor` trong cấu hình project; `--vendor` ghi đè cả hai.
   - `OMA_IMAGE_DEFAULT_OUT`: ghi đè output directory mặc định.
   - `OMA_IMAGE_YES`: `1` để bypass xác nhận chi phí.
   - `POLLINATIONS_API_KEY`: bắt buộc cho vendor Pollinations, đăng ký miễn phí.
@@ -275,11 +275,11 @@ Agent dùng những gì bạn nói và lấp chỗ trống bằng giá trị sá
 | Exit code `5` (auth-required) | Vendor đã chọn chưa được xác thực | Chạy `oma image doctor` để xem vendor cần đăng nhập, rồi `codex login`, đăng nhập `agy` hoặc đặt `POLLINATIONS_API_KEY`. |
 | Exit code `4` ở `--reference` | Pollinations từ chối reference, hoặc file quá lớn/sai format | Chuyển sang `--vendor codex` hoặc `--vendor antigravity`. Mỗi reference tối đa 5 MB và phải là PNG/JPEG/GIF/WebP. |
 | Không nhận diện `--reference` | Local CLI đã cũ | Chạy `oma update` rồi retry, không fallback về mô tả prose. |
-| Xác nhận chi phí chặn automation | Run ước tính ≥ `$0.20` | Truyền `-y` hoặc đặt `OMA_IMAGE_YES=1`; có thể chuyển sang Pollinations miễn phí. |
+| Xác nhận chi phí chặn automation | Run ước tính ≥ `$0.20` | Truyền `-y` hoặc đặt `OMA_IMAGE_YES=1`. Hoặc dùng vendor rẻ hơn: `flux` trên `pollinations` tốn 0.002 pollen mỗi ảnh. |
 | `--vendor all` abort ngay | Một vendor yêu cầu chưa healthy, do strict mode | Cài/đăng nhập vendor thiếu hoặc chọn `--vendor` cụ thể. |
 | Output ghi nhầm thư mục | Mặc định là `.agents/results/images/{timestamp}-{shortid}/` | Truyền `--output-dir <dir>`. Path ngoài `$PWD` cần `--allow-external-output`. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (exit 1) | `--output-dir` trỏ ra ngoài project | Chạy lại với `--allow-external-output` (thông báo vẫn hiển thị tên flag cũ), hoặc chọn thư mục bên trong project. |
-| Nhiều vendor cùng chạy và thư mục kết thúc bằng `-compare` | `--vendor auto` chạy mọi vendor healthy | Truyền một `--vendor` để chỉ chạy một vendor. |
+| Nhiều vendor cùng chạy và thư mục kết thúc bằng `-compare` | Dùng `--vendor all`, hoặc `all` được đặt làm vendor mặc định | Truyền một `--vendor` để chỉ chạy một vendor. |
 | Antigravity fail dù health pass | `agy --version` chỉ chứng minh đã cài, không chứng minh đã đăng nhập | Đăng nhập Gemini Code Assist, rồi thử lại với `oma image doctor` và `--vendor antigravity`. |
 
 ---

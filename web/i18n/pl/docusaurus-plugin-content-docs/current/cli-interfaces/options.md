@@ -405,13 +405,13 @@ Format wyjścia jest kontrolowany osobno dla każdego podpolecenia przez `--outp
 
 | Flaga | Skrót | Opis | Domyślnie |
 |:-----|:------|:-----------|:--------|
-| `--vendor <name>` | | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all`. `auto` rozpoznaje dostawcę na podstawie aktywnej konfiguracji `image:` i dostępnego uwierzytelnienia. | `auto` |
+| `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`. `auto` używa pierwszego gotowego dostawcy, `all` porównuje wszystkich. | `image.default_vendor`, w przeciwnym razie `auto` |
 | `--size <size>` | | `WxH` z obiema krawędziami podzielnymi przez 16, w zakresie 16–3840 i proporcją 1:3–3:1, albo `auto`. | domyślne dostawcy |
 | `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`. | domyślne dostawcy |
 | `--count <n>` | `-n` | Liczba obrazów, 1..5. | `1` |
 | `--output-dir <dir>` | | Katalog wyjściowy. Musi znajdować się w `$PWD`, chyba że ustawiono `--allow-external-output`. | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | Zezwala na ścieżki `--output-dir` poza `$PWD`. | `false` |
-| `--model <name>` | | Nadpisanie modelu dostawcy. Model antigravity wybiera `agy`. | domyślne dostawcy |
+| `--model <name>` | | Model dostawcy `pollinations`; `codex` i `antigravity` same wybierają swój model. | `flux` |
 | `--timeout <duration>` | | Timeout obrazu podany jako czas trwania. | domyślne dostawcy |
 | `--reference <path>` | `-r` | Obraz referencyjny do przeniesienia stylu/tematu. Można powtarzać (`-r a.png -r b.png`) lub podać listę rozdzielaną przecinkami. Sprawdzany jest rozmiar (≤5 MB), format (PNG/JPEG/GIF/WebP przez magic bytes) i liczba (≤10). Obsługiwane przez `codex` i `antigravity`; przez `pollinations` odrzucane z kodem 4. | |
 | `--yes` | `-y` | Pomija pytanie o potwierdzenie kosztu. | `false` |
@@ -623,7 +623,7 @@ Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `no
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
 | `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
-| `image generate` | `<prompt...>` | `--vendor <name>` (default: `auto`), `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via pollinations (flux/zimage, free), codex (gpt-image-2, ChatGPT OAuth), or antigravity (gemini nano-banana via `agy` CLI, free with Gemini Code Assist sign-in) |
+| `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |
 | `intel suggest` | — | `--config <path>`, `--topic <topic>`, `--target <target>`, `--repos <repos>`, `--since <window>`, `--last-commits <n>`, `--output-dir <path>`, `--dry-run`, `--fixture <path>`, `--create-issue`, `--base-repo <owner/name>`, `--yes`, `--json`, `--output <format>` | Suggest high-value product work from market/code intelligence |

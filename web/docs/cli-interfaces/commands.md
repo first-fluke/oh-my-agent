@@ -1578,7 +1578,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Multi-vendor AI image generation with authentication-aware parallel dispatch.
+AI image generation with the vendor you are signed in to, or with several vendors for a comparison.
 
 ```text
 oma image <subcommand> ...
@@ -1588,7 +1588,7 @@ oma image <subcommand> ...
 
 | Subcommand | Purpose |
 |:-----------|:--------|
-| `generate <prompt...>` | Generate images via `pollinations` (flux/zimage, free), `codex` (gpt-image-2 via ChatGPT OAuth), or `antigravity` (nano-banana via Gemini Code Assist subscription, keyless) |
+| `generate <prompt...>` | Generate images via `codex` (your ChatGPT plan), `antigravity` (`agy` CLI, free with Gemini Code Assist sign-in), or `pollinations` (API key, paid from its pollen balance) |
 | `doctor` | Check authentication and install status per vendor |
 | `vendor list` | List registered vendors and supported models |
 
@@ -1596,13 +1596,13 @@ oma image <subcommand> ...
 
 | Flag | Description | Default |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (first ready vendor) \| `codex` \| `antigravity` \| `pollinations` \| `all` (compare) | `image.default_vendor`, else `auto` |
 | `--size <size>` | Any `WxH` with edges divisible by 16, 16–3840, and aspect ratio 1:3–3:1; `auto` is also accepted. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Number of images (1..5) | `1` |
-| `--output-dir <path>` | Output directory | `.agents/results/images/{timestamp}-{shortid}/` (`-compare` suffix when several vendors run) |
+| `--output-dir <path>` | Output directory | `.agents/results/images/{timestamp}-{shortid}/` (`-compare` suffix with `--vendor all`) |
 | `--allow-external-output` | Allow output paths outside `$PWD` | `false` |
-| `--model <name>` | Vendor-specific model override; ignored by `antigravity`, whose model is opaque. | vendor default |
+| `--model <name>` | Model of the `pollinations` vendor; `codex` and `antigravity` choose theirs themselves. | `flux` |
 | `--timeout <duration>` | Per-image timeout | `180s` |
 | `-r, --reference <path>` | Reference image(s); repeatable or comma-separated. Supported on `codex` and `antigravity`; rejected on `pollinations`. Each ≤5MB PNG/JPEG/GIF/WebP (magic-byte validated), max 10. | |
 | `-y, --yes` | Skip cost confirmation | `false` |

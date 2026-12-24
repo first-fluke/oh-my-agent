@@ -719,7 +719,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 ### oma-image
 
-**Domein:** Multi-vendor AI-afbeeldingen genereren met auth-bewuste parallelle dispatch (Codex `gpt-image-2`, Antigravity Gemini-familie “nano-banana” via `agy` met intern geselecteerd model, Pollinations flux/zimage).
+**Domein:** AI-afbeeldingen genereren met de eerste beschikbare vendor, of met allemaal om ze te vergelijken: Codex en Antigravity (`agy`), die zelf het model kiezen, en Pollinations.
 
 **Wanneer gebruiken:** Afbeeldingen, visuele assets, illustraties, productfoto's, concept art of mockups genereren; dezelfde prompt met meerdere beeldmodellen vergelijken; afbeeldingen uit prompts in editorworkflows maken.
 
@@ -727,8 +727,8 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 **Kernregels:**
 - Werk de briefing uit: gebruik aangeleverde details en redelijke creatieve standaarden, en vraag alleen wanneer een ontbrekende keuze het resultaat wezenlijk verandert. Een uitgebreide prompt heeft geen aparte goedkeuring nodig wanneer generatie al is geautoriseerd
-- Auth-bewuste dispatch: voer alleen geauthenticeerde vendors uit; met `--vendor all` moet elke gevraagde vendor beschikbaar zijn
-- Kostengate: bevestig runs waarvan de geschatte kosten ≥ $0.20 zijn (`--yes`/`OMA_IMAGE_YES=1` omzeilt dit); `pollinations` en `antigravity` zijn standaard gratis
+- Eén vendor per verzoek: `auto` neemt de eerste beschikbare en gaat alleen bij een mislukking naar de volgende; `--vendor all` vergelijkt, en dan moet elke vendor beschikbaar zijn
+- Kostengate: bevestig runs waarvan de geschatte kosten ≥ $0.20 zijn (`--yes`/`OMA_IMAGE_YES=1` omzeilt dit); `antigravity` rekent niets per afbeelding, `pollinations` wordt betaald uit het pollen-tegoed
 - Padveiligheid: output buiten `$PWD` vereist `--allow-external-output`; maximaal `n` = 5
 - Geregistreerde output: elke run schrijft naast de afbeeldingen een `manifest.json` met prompt, vendor/model, inputs en artefactmetadata. Dit legt reproduceerbaarheidsgegevens vast, maar belooft geen pixelidentieke output.
 - Stuur bijgevoegde referentieafbeeldingen automatisch door via `--reference <path>` (codex/antigravity)

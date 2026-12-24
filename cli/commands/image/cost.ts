@@ -11,6 +11,27 @@ export interface EstimateArgs {
   referenceCount?: number;
 }
 
+/**
+ * Price of one image in US dollars. A model without a price of its own counts
+ * like the dearest one of its vendor. That covers Codex too, which chooses the
+ * model itself.
+ */
+export function imagePrice(
+  config: ImageConfig,
+  vendor: string,
+  model: string,
+  quality: string,
+): number {
+  const models = config.costGuardrail.perImageUsd[vendor] ?? {};
+  const own = models[model];
+  return Math.max(
+    0,
+    ...(own ? [own] : Object.values(models)).map(
+      (prices) => prices[quality] ?? prices.auto ?? 0,
+    ),
+  );
+}
+
 export function estimateCost({
   config,
   providers,
@@ -19,14 +40,9 @@ export function estimateCost({
   count,
 }: EstimateArgs): number {
   let total = 0;
-  for (const p of providers) {
-    const model = modelByVendor[p.name] ?? config.vendors[p.name]?.model;
-    if (!model) continue;
-    const perImage =
-      config.costGuardrail.perImageUsd[p.name]?.[model]?.[quality] ??
-      config.costGuardrail.perImageUsd[p.name]?.[model]?.auto ??
-      0;
-    total += perImage * count;
+  for (const { name } of providers) {
+    const model = modelByVendor[name] ?? config.vendors[name]?.model ?? "";
+    total += imagePrice(config, name, model, quality) * count;
   }
   return total;
 }

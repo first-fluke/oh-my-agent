@@ -1,7 +1,7 @@
 ---
 title: "指南：图像生成"
 sidebar_label: 图像生成
-description: oh-my-agent 图像生成完整指南，涵盖通过 Codex（gpt-image-2）、Pollinations（flux/zimage，免费）和 Gemini Code Assist 上的 Antigravity 进行多供应商分发，以及参考图像、成本护栏、输出布局、故障排查和共享调用模式。
+description: oh-my-agent 图像生成完整指南，涵盖通过 Codex、Pollinations 和 Gemini Code Assist 上的 Antigravity 进行多供应商分发，以及参考图像、成本护栏、输出布局、故障排查和共享调用模式。
 ---
 
 # 图像生成
@@ -10,7 +10,7 @@ description: oh-my-agent 图像生成完整指南，涵盖通过 Codex（gpt-ima
 
 当出现“generate an image”“create an image”“make a picture”“draw me …”或“image of …”等说法，提到供应商名称（`gpt-image`、`nano-banana`、`pollinations`），或其他技能需要图像作为副产物（hero 图、缩略图、产品照片）时，该技能会激活。
 
-> **TL;DR** 你需要以下之一：`POLLINATIONS_API_KEY`（免费的 `flux` / `zimage`）、`codex login`（使用 ChatGPT 套餐中的 gpt-image-2），或已登录的 `agy`。先运行 `oma image doctor`，再运行 `oma image generate "<prompt>" --vendor pollinations`。图像和 `manifest.json` 会写入 `.agents/results/images/{timestamp}-{shortid}/`。
+> **TL;DR** 你需要以下之一：`POLLINATIONS_API_KEY`（图像从你的 pollen 余额中扣费）、`codex login`（使用 ChatGPT 套餐），或已登录的 `agy`。先运行 `oma image doctor`，再运行 `oma image generate "<prompt>"`。图像和 `manifest.json` 会写入 `.agents/results/images/{timestamp}-{shortid}/`。
 
 ---
 
@@ -36,19 +36,19 @@ description: oh-my-agent 图像生成完整指南，涵盖通过 Codex（gpt-ima
 
 | 供应商 | 策略 | 模型 | 触发条件 | 成本 |
 |---|---|---|---|---|
-| `pollinations` | 直接 HTTP | 免费：`flux`、`zimage`。需积分：`qwen-image`、`wan-image`、`gpt-image-2`、`klein`、`kontext`、`gptimage`、`gptimage-large` | 设置 `POLLINATIONS_API_KEY`（可在 [enter.pollinations.ai](https://enter.pollinations.ai) 免费注册） | `flux` / `zimage` 免费 |
-| `codex` | 通过 `codex exec` 以 CLI 为先（ChatGPT OAuth） | `gpt-image-2` | `codex login`（不需要 API key） | 计入 ChatGPT 套餐 |
+| `pollinations` | 直接 HTTP | `flux`（默认）、`zimage`、`klein`、`kontext`。仅限购买的 pollen：`gptimage`、`gptimage-large`、`qwen-image`、`wan-image`、`gpt-image-2` | 设置 `POLLINATIONS_API_KEY`（可在 [enter.pollinations.ai](https://enter.pollinations.ai) 免费注册） | 从 pollen 余额中扣费（1 pollen = 1 美元）。每张图：`flux` 0.002，`zimage` 0.004，其他约 0.005 至 0.04 |
+| `codex` | 通过 `codex exec` 以 CLI 为先（ChatGPT OAuth） | 模型由 Codex 内部选择 | `codex login`（不需要 API key） | 计入 ChatGPT 套餐的用量限额；Free 套餐在 Codex 中没有图像生成 |
 | `antigravity` | 通过 Gemini Code Assist 订阅使用 `agy` CLI | 模型由 `agy` 内部选择 | 已安装并登录 `agy` | 通过 Code Assist 不收取单图费用 |
 
 `--vendor` 如何为一次运行选择供应商：
 
 | `--vendor` | 实际运行的供应商 | 输出目录 | 何时以退出码 5 结束 |
 |---|---|---|---|
-| `auto`（默认） | 所有通过健康检查的供应商 | 运行两个及以上时为 `{timestamp}-{shortid}-compare/` | 没有健康的供应商 |
+| `auto`（默认） | 按 `codex`、`antigravity`、`pollinations` 顺序的第一个可用供应商；仅当它失败时才用下一个 | `{timestamp}-{shortid}/` | 没有健康的供应商 |
 | `all` | 所有已启用的供应商 | 运行两个及以上时为 `{timestamp}-{shortid}-compare/` | 任一请求的供应商不健康 |
 | `codex`、`pollinations` 或 `antigravity` | 该供应商 | `{timestamp}-{shortid}/` | 该供应商不健康 |
 
-内置供应商模式为 `auto`：它会并行运行**所有**通过健康检查的供应商。传入 `--vendor pollinations` 可以只走免费路径。Pollinations 的 `flux` 和 `zimage` 模型每张图免费，但仍需要 `POLLINATIONS_API_KEY`；Codex 和 Antigravity 需要各自登录。付费估算仍受成本确认护栏约束。
+内置供应商模式为 `auto`：由一个供应商生成图像，只有当它失败时（例如 `agy` 未登录）才改用下一个。使用 `--vendor all` 比较各供应商，或在 `.agents/oma-config.yaml` 中设置 `image.default_vendor`，始终使用同一个。Pollinations 的密钥免费，但每张图都从你的 pollen 余额中扣费；Codex 和 Antigravity 需要各自登录。付费估算仍受成本确认护栏约束。
 
 ---
 
@@ -68,10 +68,10 @@ codex login
 ```
 
 ```bash
-# Runs every vendor whose health check passes; cost and auth depend on those vendors.
+# Uses the first ready vendor: codex, antigravity, then pollinations.
 oma image generate "minimalist sunrise over mountains"
 
-# Stay on the free Pollinations path.
+# Choose the vendor yourself.
 oma image generate "minimalist sunrise over mountains" --vendor pollinations
 
 # Run all configured vendors; every selected vendor must be healthy or the command stops.
@@ -110,7 +110,7 @@ oma image vendor list
 
 | 你说 | 技能推断 |
 |---|---|
-| “使用 codex”/“使用 gpt-image-2”/“免费 flux” | `--vendor codex` / `--vendor pollinations` |
+| “使用 codex”/“使用 flux” | `--vendor codex` / `--vendor pollinations` |
 | “跨供应商比较”/“并排比较” | `--vendor all` |
 | “竖版”/“横版”/“1024×1536” | `--size 1024x1536` / `--size 1536x1024` |
 | “高质量”/“草稿” | `--quality high` / `--quality low` |
@@ -170,13 +170,13 @@ oma image vendor list
 
 | 标志 | 用途 |
 |---|---|
-| `--vendor <name>` | `auto`、`pollinations`、`codex`、`antigravity` 或 `all`。使用 `all` 时，每个请求的供应商都必须健康（严格模式）。 |
+| `--vendor <name>` | `auto`、`pollinations`、`codex`、`antigravity` 或 `all`。使用 `all` 时，每个请求的供应商都必须健康（严格模式）。默认值为 `image.default_vendor`，未设置时为 `auto`。 |
 | `-n, --count <n>` | 每个供应商的图像数量，1–5（受墙钟时间限制）。默认 1。 |
 | `--size <size>` | `WxH`，每条边为 16 的倍数且介于 16 到 3840 之间，宽高比介于 1:3 到 3:1 之间（例如 `512x512`、`1024x1024`、`1024x1536`、`1536x1024`），或 `auto`。默认 `1024x1024`。 |
 | `--quality <level>` | `low`、`medium`、`high` 或 `auto`（默认）。 |
 | `--output-dir <dir>` | 输出目录；文件直接写入其中。默认为 `.agents/results/images/{timestamp}-{shortid}/`。`$PWD` 之外的路径需要 `--allow-external-output`。 |
 | `--allow-external-output` | 允许输出目录位于 `$PWD` 之外。 |
-| `--model <name>` | 覆盖本次运行中**每个**供应商的模型，因此应与单个 `--vendor` 搭配使用（例如 `--vendor pollinations --model zimage`）。`antigravity` 会忽略此项，因为模型由 `agy` 选择。 |
+| `--model <name>` | `pollinations` 供应商的模型，例如 `--vendor pollinations --model zimage`。`codex` 和 `antigravity` 自行选择模型，会忽略此项。 |
 | `-r, --reference <path>` | 最多 10 张参考图像（PNG/JPEG/GIF/WebP，每张不超过 5 MB）。可重复指定或用逗号分隔。`codex` 和 `antigravity` 支持，`pollinations` 拒绝。 |
 | `-y, --yes` | 对估算至少为 `$0.20` 的运行跳过成本确认提示。也可通过 `OMA_IMAGE_YES=1` 设置。 |
 | `--no-prompt-in-manifest` | 在 `manifest.json` 中存储提示的 SHA-256，而不是原始文本。 |
@@ -198,7 +198,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | 供应商 | 参考支持 | 方式 |
 |---|---|---|
-| `codex`（gpt-image-2） | 是 | 向 `codex exec` 传递 `-i <path>` |
+| `codex` | 是 | 向 `codex exec` 传递 `-i <path>`；Codex 最多使用其中五张 |
 | `antigravity` | 是 | 将参考图复制到每次运行的目录，并允许 `agy` 访问 |
 | `pollinations` | 否 | 以退出码 4 拒绝（需要托管 URL） |
 
@@ -221,8 +221,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 ├── 20260424-143052-ab12cd/                 # one vendor ran
 │   ├── pollinations-flux-ab12cd.jpg        # -1, -2, ... suffixes when -n > 1
 │   └── manifest.json
-└── 20260424-143122-7z9kqw-compare/         # two or more vendors ran
-    ├── codex-gpt-image-2-7z9kqw.png
+└── 20260424-143122-7z9kqw-compare/         # --vendor all
+    ├── codex-7z9kqw.png                    # no model segment: Codex picks the model
     ├── pollinations-flux-7z9kqw.jpg
     ├── antigravity-7z9kqw.jpg              # no model segment: agy picks the model
     └── manifest.json
@@ -234,7 +234,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 ## 成本、安全与取消 {#cost-safety-and-cancellation}
 
-1. **成本护栏**：估算至少为 `$0.20` 的运行会请求确认；没有交互式终端时，运行以退出码 1 结束，并在消息中提示 `--yes`。使用 `-y` 或 `OMA_IMAGE_YES=1` 绕过。只有使用 `flux` / `zimage` 的 `--vendor pollinations` 保证免费；`auto` 也可能包含已登录的 Codex。
+1. **成本护栏**：估算至少为 `$0.20` 的运行会请求确认；没有交互式终端时，运行以退出码 1 结束，并在消息中提示 `--yes`。使用 `-y` 或 `OMA_IMAGE_YES=1` 绕过。使用 `auto` 时按最贵的可用供应商估算，因为最终可能由其中任何一个生成图像。
 2. **路径安全**：`$PWD` 之外的输出路径需要 `--allow-external-output`，避免意外写入。
 3. **可取消**：`Ctrl+C`（SIGINT/SIGTERM）会同时中止所有进行中的供应商调用和编排器。
 4. **稳定运行记录**：每次都在图像旁写入 `manifest.json`。
@@ -261,7 +261,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 - **项目配置**：`.agents/oma-config.yaml` 中的 `image:` 部分。内置默认值保存在 CLI 中，因此只写需要修改的键即可。
 - **环境变量：**
-  - `OMA_IMAGE_DEFAULT_VENDOR`：覆盖配置的默认供应商（`auto`）。`--vendor` 标志本身默认为 `auto`，因此需要特定供应商时，请在每条命令中传入 `--vendor`。
+  - `OMA_IMAGE_DEFAULT_VENDOR`：覆盖项目配置中的 `image.default_vendor`；`--vendor` 优先于两者
   - `OMA_IMAGE_DEFAULT_OUT`：覆盖默认输出目录
   - `OMA_IMAGE_YES`：设为 `1` 可跳过成本确认
   - `POLLINATIONS_API_KEY`：pollinations 供应商所需（免费注册）
@@ -275,11 +275,11 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 | 退出码 `5`（需要认证） | 所选供应商未认证 | 运行 `oma image doctor` 查看哪个供应商需要登录，然后执行 `codex login`、登录 `agy`，或设置 `POLLINATIONS_API_KEY`。 |
 | 使用 `--reference` 时退出码 `4` | `pollinations` 拒绝参考图，或文件过大、格式错误 | 切换到 `--vendor codex` 或 `--vendor antigravity`。每张参考图不得超过 5 MB，格式为 PNG/JPEG/GIF/WebP。 |
 | 无法识别 `--reference` | 本地 CLI 过旧 | 运行 `oma update` 后重试。不要退回到文字描述。 |
-| 成本确认阻塞自动化 | 运行估算至少为 `$0.20` | 传入 `-y` 或设置 `OMA_IMAGE_YES=1`。更好的做法：切换到免费的 `pollinations`。 |
+| 成本确认阻塞自动化 | 运行估算至少为 `$0.20` | 传入 `-y` 或设置 `OMA_IMAGE_YES=1`。也可以改用更便宜的供应商：`pollinations` 的 `flux` 每张图 0.002 pollen。 |
 | `--vendor all` 立即中止 | 某个请求的供应商不健康（严格模式） | 安装或登录缺失的供应商，或选择具体的 `--vendor`。 |
 | 输出写入意外目录 | 默认目录为 `.agents/results/images/{timestamp}-{shortid}/` | 传入 `--output-dir <dir>`。`$PWD` 之外的路径需要 `--allow-external-output`。 |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.`（退出码 1） | `--output-dir` 指向项目之外 | 加上 `--allow-external-output` 重新运行（消息中仍显示旧标志名），或选择项目内的目录。 |
-| 运行了多个供应商，目录名以 `-compare` 结尾 | `--vendor auto` 会运行所有健康的供应商 | 传入单个 `--vendor`，只运行一个供应商。 |
+| 运行了多个供应商，目录名以 `-compare` 结尾 | 使用了 `--vendor all`，或默认供应商设为 `all` | 传入单个 `--vendor`，只运行一个供应商。 |
 | Antigravity 健康检查通过后失败 | `agy --version` 只证明已安装，不证明已登录 | 登录 Gemini Code Assist，然后用 `oma image doctor` 和 `--vendor antigravity` 重试。 |
 
 ---

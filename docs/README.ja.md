@@ -325,7 +325,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | `/video` | ショート動画、解説動画、デモを完成した MP4 として作成。キーが必要なプロバイダーにはキー不要のフォールバックがあります | manifest 付きの `.agents/results/videos/<run>/` |
 | oma-slide | 1920×1080 の HTML デッキ。PDF、PNG、PPTX にエクスポート | `.agents/results/slides/<session>/` |
-| oma-image | サインイン済みのベンダー CLI で画像を生成し、並べて比較 | `.agents/results/images/<run>/` |
+| oma-image | サインイン済みのベンダー CLI で画像を生成。並べて比較することも可能 | `.agents/results/images/<run>/` |
 | oma-voice | Voicebox アプリによるローカルの音声合成と文字起こし | `.agents/results/voice/<run>/` |
 | `/convert` | PDF、HWP、Office から Markdown への変換。ffmpeg による画像・動画・音声の変換 | 入力ファイルの隣 |
 

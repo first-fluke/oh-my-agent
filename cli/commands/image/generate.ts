@@ -97,7 +97,7 @@ export async function runGenerate({
 
   // For explicit vendor modes (all / <name>), reject early if any requested
   // vendor lacks reference support. `auto` defers to the health filter below
-  // and silently drops unsupported vendors from the run set.
+  // and silently leaves unsupported vendors out.
   if (references.length > 0 && vendorFlag !== "auto") {
     const unsupported = requested.filter((p) => !supportsReference(p.name));
     if (unsupported.length > 0) {
@@ -186,8 +186,13 @@ export async function runGenerate({
       return 5;
     }
   }
+  // `all` runs its vendors together, to compare them. `auto` makes the image
+  // with the first one and goes on to the next one only when that fails.
+  const rounds =
+    vendorFlag === "auto" ? runProviders.map((p) => [p]) : [runProviders];
+  let running = (rounds[0] ?? []).map((p) => p.name);
   const runId = makeRunId();
-  const compare = runProviders.length > 1;
+  const compare = running.length > 1;
   const outDir = resolveOutDir({
     outFlag: opts.out as string | undefined,
     allowExternal: Boolean(opts.allowExternalOut),
@@ -205,18 +210,23 @@ export async function runGenerate({
       (config.vendors[p.name]?.model as string | undefined);
   }
 
-  const costEstimate = estimateCost({
-    config,
-    providers: runProviders,
-    modelByVendor,
-    quality,
-    count,
-    referenceCount: references.length,
-  });
+  // Any round can be the one that delivers, so the dearest one counts.
+  const costEstimate = Math.max(
+    ...rounds.map((providers) =>
+      estimateCost({
+        config,
+        providers,
+        modelByVendor,
+        quality,
+        count,
+        referenceCount: references.length,
+      }),
+    ),
+  );
 
   const plan = {
     prompt,
-    vendors: runProviders.map((p) => p.name),
+    vendors: running,
     compare,
     size,
     quality,
@@ -255,10 +265,6 @@ export async function runGenerate({
     }
   }
 
-  console.error(
-    color.cyan(msgs.using(runProviders.map((p) => p.name).join(", "))),
-  );
-
   const controller = new AbortController();
   const onSig = () => controller.abort();
   process.on("SIGINT", onSig);
@@ -266,8 +272,7 @@ export async function runGenerate({
 
   const startedAt = Date.now();
   const hb = startHeartbeat({
-    message: (elapsed) =>
-      msgs.heartbeat(runProviders.map((p) => p.name).join("+"), elapsed),
+    message: (elapsed) => msgs.heartbeat(running.join("+"), elapsed),
   });
 
   const referenceImages =
@@ -276,43 +281,40 @@ export async function runGenerate({
       : undefined;
   const referenceImagePaths = referenceImages?.map((r) => r.path);
 
-  const outcomes = await Promise.allSettled(
-    runProviders.map((p) =>
-      runSingleProvider({
-        provider: p,
-        input: {
-          prompt,
-          size,
-          quality: quality as GenerateInput["quality"],
-          n: count,
-          model: modelByVendor[p.name],
-          outDir,
-          signal: controller.signal,
-          timeoutSec,
-          referenceImages,
-          runShortid: runId.shortid,
-        },
-      }),
-    ),
-  );
+  const runs: ManifestRun[] = [];
+  for (const round of rounds) {
+    running = round.map((p) => p.name);
+    console.error(color.cyan(msgs.using(running.join(", "))));
+    const outcomes = await Promise.all(
+      round.map((p) =>
+        runSingleProvider({
+          provider: p,
+          input: {
+            prompt,
+            size,
+            quality: quality as GenerateInput["quality"],
+            n: count,
+            model: modelByVendor[p.name],
+            outDir,
+            signal: controller.signal,
+            timeoutSec,
+            referenceImages,
+            runShortid: runId.shortid,
+          },
+        }),
+      ),
+    );
+    runs.push(...outcomes);
+    // A prompt that one vendor refuses is not taken to the next one.
+    const done = outcomes.some(
+      ({ status }) => status === "ok" || status === "safety-refused",
+    );
+    if (done || controller.signal.aborted) break;
+  }
 
   hb.stop();
   process.off("SIGINT", onSig);
   process.off("SIGTERM", onSig);
-
-  const runs: ManifestRun[] = outcomes.map((o) => {
-    if (o.status === "fulfilled") return o.value;
-    return {
-      vendor: "unknown",
-      model: "unknown",
-      strategy: "unknown",
-      strategy_attempts: [],
-      files: [],
-      duration_ms: 0,
-      status: "failed",
-      error: { kind: "other", message: (o.reason as Error).message },
-    };
-  });
 
   const manifestPath = await writeManifest({
     outDir,

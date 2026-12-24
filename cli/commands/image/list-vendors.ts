@@ -28,7 +28,7 @@ export async function runListVendors({
       ? ` strategies=${r.strategies.join(",")}`
       : "";
     console.log(
-      `${r.name} (enabled=${r.enabled}) default=${r.defaultModel}${strategyPart}`,
+      `${r.name} (enabled=${r.enabled}) default=${r.defaultModel || "chosen by the vendor"}${strategyPart}`,
     );
   }
 }

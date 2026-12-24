@@ -719,7 +719,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 
 ### oma-image
 
-**Domena:** Wielodostawcowe generowanie obrazów AI z równoległym dispatchem uwzględniającym uwierzytelnianie (Codex `gpt-image-2`, modele rodziny Antigravity Gemini „nano-banana” przez `agy` z dokładnym modelem wybieranym wewnętrznie, Pollinations flux/zimage).
+**Domena:** Generowanie obrazów AI u pierwszego gotowego dostawcy albo u wszystkich w celu porównania: Codex i Antigravity (`agy`), które same wybierają model, oraz Pollinations.
 
 **Kiedy używać:** Generowanie obrazów, zasobów wizualnych, ilustracji, zdjęć produktu, concept artu lub makiet; porównywanie wyników wielu modeli obrazu dla tego samego promptu; generowanie obrazów z promptów w workflowach edytora.
 
@@ -727,8 +727,8 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 
 **Podstawowe reguły:**
 - Rozstrzygnij brief: użyj podanych szczegółów i rozsądnych kreatywnych ustawień domyślnych, a pytaj tylko wtedy, gdy brakujący wybór istotnie zmienia wynik. Rozszerzony prompt nie wymaga osobnego zatwierdzenia, gdy generowanie jest już autoryzowane
-- Dispatch uwzględniający uwierzytelnianie: uruchamiaj tylko uwierzytelnionych dostawców; przy `--vendor all` każdy żądany dostawca musi być dostępny
-- Bramka kosztów: potwierdź przed przebiegami o szacowanym koszcie ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` omija); domyślne `pollinations` i `antigravity` są darmowe
+- Jeden dostawca na zlecenie: `auto` bierze pierwszego gotowego i przechodzi do następnego tylko po niepowodzeniu; `--vendor all` porównuje, a wtedy każdy dostawca musi być dostępny
+- Bramka kosztów: potwierdź przed przebiegami o szacowanym koszcie ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` omija); `antigravity` nie pobiera opłaty za obraz, `pollinations` jest opłacane z salda pollen
 - Bezpieczeństwo ścieżki: wynik poza `$PWD` wymaga `--allow-external-output`; maksymalne `n` = 5
 - Rejestrowane wyniki: każdy przebieg zapisuje obok obrazów `manifest.json` z promptem, dostawcą/modelem, wejściami i metadanymi artefaktów. Zapisuje dane odtwarzalności, ale nie obiecuje identyczności pikseli.
 - Dołączone obrazy referencyjne automatycznie przekaż przez `--reference <path>` (codex/antigravity)

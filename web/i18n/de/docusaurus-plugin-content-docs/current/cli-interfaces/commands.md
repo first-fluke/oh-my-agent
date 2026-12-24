@@ -1534,7 +1534,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Mehrere Vendors für KI-Bildgenerierung mit authentifizierungsbewusstem parallelem Dispatch.
+KI-Bildgenerierung mit dem Vendor, bei dem du angemeldet bist, oder mit mehreren zum Vergleich.
 
 ```text
 oma image <subcommand> ...
@@ -1544,7 +1544,7 @@ oma image <subcommand> ...
 
 | Unterbefehl | Zweck |
 |:-----------|:--------|
-| `generate <prompt...>` | Bilder über `pollinations` (flux/zimage, kostenlos), `codex` (gpt-image-2 über ChatGPT OAuth) oder `antigravity` (nano-banana über Gemini-Code-Assist-Abonnement, ohne Schlüssel) erzeugen |
+| `generate <prompt...>` | Bilder über `codex` (dein ChatGPT-Plan), `antigravity` (`agy`-CLI, kostenlos mit Gemini-Code-Assist-Anmeldung) oder `pollinations` (API-Schlüssel, bezahlt aus dem Pollen-Guthaben) erzeugen |
 | `doctor` | Authentifizierungs- und Installationsstatus pro Vendor prüfen |
 | `vendor list` | Registrierte Vendors und unterstützte Modelle auflisten |
 
@@ -1552,13 +1552,13 @@ oma image <subcommand> ...
 
 | Flag | Beschreibung | Standard |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (erster bereiter Vendor) \| `codex` \| `antigravity` \| `pollinations` \| `all` (Vergleich) | `image.default_vendor`, sonst `auto` |
 | `--size <size>` | Beliebiges `WxH` mit durch 16 teilbaren Kanten, 16–3840 und Seitenverhältnis 1:3–3:1; `auto` ist ebenfalls zulässig. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Anzahl der Bilder (1..5) | `1` |
-| `--output-dir <path>` | Ausgabeverzeichnis | `.agents/results/images/{timestamp}-{shortid}/` (Suffix `-compare`, wenn mehrere Vendors laufen) |
+| `--output-dir <path>` | Ausgabeverzeichnis | `.agents/results/images/{timestamp}-{shortid}/` (Suffix `-compare` bei `--vendor all`) |
 | `--allow-external-output` | Ausgabepfade außerhalb von `$PWD` erlauben | `false` |
-| `--model <name>` | Vendor-spezifische Modellüberschreibung; wird von `antigravity`, dessen Modell undurchsichtig ist, ignoriert. | Vendor-Standard |
+| `--model <name>` | Modell des Vendors `pollinations`; `codex` und `antigravity` wählen ihr Modell selbst. | `flux` |
 | `--timeout <duration>` | Zeitüberschreitung pro Bild | `180s` |
 | `-r, --reference <path>` | Referenzbild(er); wiederholbar oder durch Kommas getrennt. Unterstützt von `codex` und `antigravity`, bei `pollinations` abgelehnt. Jeweils ≤5 MB PNG/JPEG/GIF/WebP (Magic-Byte-Validierung), maximal 10. | |
 | `-y, --yes` | Kostenbestätigung überspringen | `false` |

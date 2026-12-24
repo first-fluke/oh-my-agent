@@ -488,7 +488,7 @@ scm:
 # Image generation across codex / antigravity / pollinations.
 # image:
 #   default_output_dir: .agents/results/images
-#   default_vendor: auto            # auto | codex | antigravity | pollinations
+#   default_vendor: auto            # auto = the first that works | codex | antigravity | pollinations | all
 #   default_size: 1024x1024
 #   default_quality: auto
 #   default_count: 1

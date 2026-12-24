@@ -13,7 +13,7 @@ Apply **Creative brief** in `SKILL.md` before shelling out.
    - `size` is `auto` or any `WxH` passing `size-guard.ts` (each edge ∈ [16, 3840], multiples of 16, aspect ratio 1:3..3:1).
    - `quality` ∈ {`low`, `medium`, `high`, `auto`}
    - `vendor` ∈ {`auto`, `codex`, `pollinations`, `antigravity`, `all`} or a concrete registered name.
-   - `model` (optional): vendor-specific override passed through as-is; applies to every vendor in the run set. `antigravity` ignores it.
+   - `model` (optional): passed as-is to `pollinations`; `codex` and `antigravity` ignore it.
    - `reference` (if any): each path exists, is a regular file ≤ 5MB, magic-byte-matches PNG/JPEG/GIF/WebP, ≤ 10 total, and duplicate paths are rejected with exit 4.
 4. If invalid: exit code 4 and a message identifying the offending field.
 
@@ -42,15 +42,15 @@ A host-attached image is forwarded through `--reference` automatically. The rule
    - `healthy`: `ok: true`
    - `unhealthy`: `ok: false` with a hint
 3. Decide based on `--vendor`:
-   - `auto`: continue with every `healthy` provider. If zero → exit 5.
+   - `auto`: use the `healthy` providers one after the other, in the order `codex`, `antigravity`, `pollinations`, until one succeeds. If zero → exit 5.
    - `all`: every provider must be healthy. Any missing → exit 5 naming the specific vendor.
    - `<name>`: resolve the named provider. If unhealthy → exit 5 with its hint.
 4. Log `using: <vendor(s)>` to stderr before generation.
 
 ## Step 2: Cost Guardrail
 
-1. Estimate cost as `sum(per_image_usd[vendor][model][quality] × count)` over all selected vendors.
-2. If `--dry-run`: print the plan (vendors, counts, outDir, cost) and exit 0.
+1. Estimate cost as `per_image_usd[vendor][model][quality] × count`: the sum over all vendors for `all`, the dearest healthy vendor for `auto`. A model without a price counts like the dearest one of its vendor.
+2. If `--dry-run`: print the plan (vendors, counts, outDir, cost) and exit 0. For `auto` it names the vendor that comes first.
 3. If estimate ≥ `cost_guardrail.estimate_threshold_usd` and not `--yes`/`OMA_IMAGE_YES=1`:
    - Interactive terminal (stdin is a TTY): prompt user on stderr: `Estimated cost $X.XX. Proceed? (y/N)`. Decline → exit 1.
    - Non-interactive (no TTY — agents, CI): no prompt is possible; exit 1 with a message naming `--yes`/`OMA_IMAGE_YES=1`. **Calling agents**: confirm the cost with the user in-conversation (`--dry-run` prints the estimate), then re-run with `-y`. Pass `-y` only when the run fits an existing budget authorization or newly approved spend.
@@ -62,14 +62,14 @@ A host-attached image is forwarded through `--reference` automatically. The rule
 
 ## Step 4: Dispatch
 
-- **Single vendor**: run `provider.generate(input)` sequentially.
-- **Multi-vendor (`all` or `auto` with 2+ healthy)**: `Promise.allSettled` across providers.
+- **`all`**: every provider at the same time.
+- **`auto`**: one provider; the next one only when it fails. A safety refusal or a cancellation ends the run.
 - Providers with sub-strategies escalate internally and record every strategy attempt (ok/skipped/failed with reason).
 - Non-retryable errors (safety-refused, invalid-input) short-circuit the escalation chain.
 
 ## Step 5: Write Artifacts
 
-1. Save each image to `outDir/<vendor>[-<model>]-<runShortid>[-<n>].<ext>` — the model segment is omitted when the vendor has no caller-visible model (`antigravity`), and `<ext>` reflects the magic-byte-sniffed format (`png`/`jpg`/`webp`/`gif`), not a fixed `.png`.
+1. Save each image to `outDir/<vendor>[-<model>]-<runShortid>[-<n>].<ext>` — the model segment is omitted when the vendor has no caller-visible model (`codex`, `antigravity`), and `<ext>` reflects the magic-byte-sniffed format (`png`/`jpg`/`webp`/`gif`), not a fixed `.png`.
 2. Build `manifest.json` with schema version 1 (see `vendor-matrix.md` for fields).
 3. If `--no-prompt-in-manifest` is set, replace `prompt` with `prompt_sha256`.
 
@@ -83,7 +83,7 @@ A host-attached image is forwarded through `--reference` automatically. The rule
 
 ## Step 7: Exit Code Aggregation
 
-- Any successful run in parallel mode → exit 0 (failures still in manifest).
+- Any successful run → exit 0 (failures still in manifest).
 - All failures → pick the most specific exit code:
   - `safety-refused` → 2
   - `invalid-input` → 4

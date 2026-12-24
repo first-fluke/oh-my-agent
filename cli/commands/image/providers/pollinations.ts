@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ImageConfig } from "../config.js";
+import { imagePrice } from "../cost.js";
 import { buildOutputFilename, shortId } from "../naming.js";
 import type {
   GenerateInput,
@@ -16,18 +17,19 @@ import type {
 const API_URL = "https://gen.pollinations.ai/v1/images/generations";
 const DEFAULT_MODEL = "flux";
 
-// Freely-usable models (no pollen credit required as of 2026-04 probing).
-const FREE_MODELS = ["flux", "zimage"] as const;
-// Pollen-gated models — require positive balance on the Pollinations account.
-const CREDIT_MODELS = [
+const MODELS = [
+  "flux",
+  "zimage",
+  "klein",
+  "kontext",
   "qwen-image",
   "wan-image",
   "gptimage",
   "gptimage-large",
   "gpt-image-2",
-  "klein",
-  "kontext",
-] as const;
+];
+// Every image is paid from the account's pollen balance; none is free.
+const CHEAPEST = "flux 0.002, zimage 0.004 pollen per image";
 
 export class PollinationsProvider implements VendorProvider {
   readonly name = "pollinations";
@@ -48,16 +50,16 @@ export class PollinationsProvider implements VendorProvider {
             "Sign in with Google/GitHub (free).",
             "Open 'API Keys' → 'Create secret key' → copy `sk_...`.",
             'export POLLINATIONS_API_KEY="sk_..."',
-            "Free models without pollen credits: flux, zimage.",
+            `Images are paid from your pollen balance (1 pollen = $1): ${CHEAPEST}.`,
           ],
         },
       };
     }
     return {
       ok: true,
-      supportedModels: [...FREE_MODELS, ...CREDIT_MODELS],
-      estimatedCostPerImage: { low: 0, medium: 0, high: 0, auto: 0 },
-      detail: `free tier (${FREE_MODELS.join(", ")} no-credit; others need pollen balance)`,
+      supportedModels: MODELS,
+      estimatedCostPerImage: { auto: 0.002 },
+      detail: `paid from your pollen balance: ${CHEAPEST}`,
     };
   }
 
@@ -110,7 +112,9 @@ export class PollinationsProvider implements VendorProvider {
         filePath,
         mime: ext === "png" ? "image/png" : ("image/jpeg" as "image/png"),
         durationMs: Date.now() - started,
-        costUsd: 0,
+        costUsd:
+          this.config &&
+          imagePrice(this.config, this.name, model, input.quality),
       });
     }
     return results;
@@ -166,11 +170,11 @@ async function generateOne(args: GenerateOneArgs): Promise<Buffer> {
           return body;
         }
       })();
-      if (/insufficient balance|pollen/i.test(msg)) {
+      if (res.status === 402) {
         throw {
           kind: "invalid-input",
           field: "model",
-          reason: `${args.model} requires Pollinations pollen credits. Try model=flux or model=zimage (free).`,
+          reason: `your pollen balance does not pay for ${args.model}: ${msg} Cheapest models: ${CHEAPEST}.`,
         } as VendorError;
       }
       throw {

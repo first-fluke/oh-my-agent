@@ -1,7 +1,7 @@
 ---
 title: "Anleitung: Bildgenerierung"
 sidebar_label: Bildgenerierung
-description: Vollständige Anleitung zur Bildgenerierung in oh-my-agent mit Multi-Vendor-Dispatch über Codex (gpt-image-2), Pollinations (flux/zimage, kostenlos) und Antigravity über Gemini Code Assist, Referenzbildern, Kosten-Guardrails, Output-Layout, Troubleshooting und gemeinsamen Aufrufmustern.
+description: Vollständige Anleitung zur Bildgenerierung in oh-my-agent mit Multi-Vendor-Dispatch über Codex, Pollinations und Antigravity über Gemini Code Assist, Referenzbildern, Kosten-Guardrails, Output-Layout, Troubleshooting und gemeinsamen Aufrufmustern.
 ---
 
 # Bildgenerierung
@@ -10,7 +10,7 @@ description: Vollständige Anleitung zur Bildgenerierung in oh-my-agent mit Mult
 
 Der Skill aktiviert sich bei Formulierungen wie „generate an image“, „create an image“, „make a picture“, „draw me …“ oder „image of …“, bei einem Vendor-Namen (`gpt-image`, `nano-banana`, `pollinations`) oder wenn ein anderer Skill ein Bild als Nebeneffekt benötigt (Hero-Shot, Thumbnail, Produktfoto).
 
-> **TL;DR** Sie benötigen eines davon: `POLLINATIONS_API_KEY` (kostenloses `flux` / `zimage`), `codex login` (gpt-image-2 über Ihren ChatGPT-Plan) oder ein angemeldetes `agy`. Führen Sie `oma image doctor` aus, dann `oma image generate "<prompt>" --vendor pollinations`. Bilder und `manifest.json` landen in `.agents/results/images/{timestamp}-{shortid}/`.
+> **TL;DR** Sie benötigen eines davon: `POLLINATIONS_API_KEY` (Bilder werden aus Ihrem Pollen-Guthaben bezahlt), `codex login` (über Ihren ChatGPT-Plan) oder ein angemeldetes `agy`. Führen Sie `oma image doctor` aus, dann `oma image generate "<prompt>"`. Bilder und `manifest.json` landen in `.agents/results/images/{timestamp}-{shortid}/`.
 
 ---
 
@@ -36,19 +36,19 @@ Der Skill ist CLI-first: Wenn die native CLI eines Vendors rohe Bild-Bytes zurü
 
 | Vendor | Strategie | Modelle | Trigger | Kosten |
 |---|---|---|---|---|
-| `pollinations` | Direktes HTTP | Kostenlos: `flux`, `zimage`. Credit-pflichtig: `qwen-image`, `wan-image`, `gpt-image-2`, `klein`, `kontext`, `gptimage`, `gptimage-large` | `POLLINATIONS_API_KEY` gesetzt (kostenlose Anmeldung unter https://enter.pollinations.ai) | Kostenlos für `flux` / `zimage` |
-| `codex` | CLI-first über `codex exec` (ChatGPT OAuth) | `gpt-image-2` | `codex login` (kein API-Key erforderlich) | Wird Ihrem ChatGPT-Plan in Rechnung gestellt |
+| `pollinations` | Direktes HTTP | `flux` (Standard), `zimage`, `klein`, `kontext`. Nur mit gekauftem Pollen: `gptimage`, `gptimage-large`, `qwen-image`, `wan-image`, `gpt-image-2` | `POLLINATIONS_API_KEY` gesetzt (kostenlose Anmeldung unter https://enter.pollinations.ai) | Aus Ihrem Pollen-Guthaben (1 Pollen = 1 $). Pro Bild: `flux` 0.002, `zimage` 0.004, die anderen etwa 0.005 bis 0.04 |
+| `codex` | CLI-first über `codex exec` (ChatGPT OAuth) | Das Modell wird intern von Codex ausgewählt | `codex login` (kein API-Key erforderlich) | Zählt zu den Nutzungslimits Ihres ChatGPT-Plans; der Free-Plan enthält keine Bildgenerierung in Codex |
 | `antigravity` | `agy`-CLI über das Gemini-Code-Assist-Abonnement | Das Modell wird intern von `agy` ausgewählt | `agy` installiert und angemeldet | Keine Kosten pro Bild über Code Assist |
 
 So wählt `--vendor` die Vendors für einen Lauf aus:
 
 | `--vendor` | Laufende Vendors | Output-Ordner | Exit 5, wenn |
 |---|---|---|---|
-| `auto` (Standard) | jeder Vendor, dessen Gesundheitsprüfung besteht | `{timestamp}-{shortid}-compare/`, wenn zwei oder mehr laufen | kein Vendor gesund ist |
+| `auto` (Standard) | der erste bereite Vendor in der Reihenfolge `codex`, `antigravity`, `pollinations`; der nächste nur, wenn er fehlschlägt | `{timestamp}-{shortid}/` | kein Vendor gesund ist |
 | `all` | jeder aktivierte Vendor | `{timestamp}-{shortid}-compare/`, wenn zwei oder mehr laufen | ein angeforderter Vendor nicht gesund ist |
 | `codex`, `pollinations` oder `antigravity` | dieser Vendor | `{timestamp}-{shortid}/` | dieser Vendor nicht gesund ist |
 
-Der integrierte Vendor-Modus ist `auto`: Er führt **jeden** Anbieter, der seine Gesundheitsprüfung besteht, parallel aus. Übergeben Sie `--vendor pollinations`, um auf dem kostenlosen Pfad zu bleiben. Die Pollinations-Modelle `flux` und `zimage` sind pro Bild kostenlos, benötigen aber weiterhin einen `POLLINATIONS_API_KEY`; Codex und Antigravity erfordern jeweils eine eigene Anmeldung. Kostenschätzungen für kostenpflichtige Läufe verwenden weiterhin das Kostenbestätigungs-Gate.
+Der integrierte Vendor-Modus ist `auto`: Ein Vendor erstellt das Bild, und der nächste springt nur ein, wenn der erste fehlschlägt, zum Beispiel weil `agy` nicht angemeldet ist. Verwenden Sie `--vendor all`, um Vendors zu vergleichen, oder setzen Sie `image.default_vendor` in `.agents/oma-config.yaml`, um immer denselben zu verwenden. Der Pollinations-Schlüssel ist kostenlos, aber jedes Bild wird aus Ihrem Pollen-Guthaben bezahlt; Codex und Antigravity erfordern jeweils eine eigene Anmeldung. Kostenschätzungen für kostenpflichtige Läufe verwenden weiterhin das Kostenbestätigungs-Gate.
 
 ---
 
@@ -68,10 +68,10 @@ codex login
 ```
 
 ```bash
-# Runs every vendor whose health check passes; cost and auth depend on those vendors.
+# Uses the first ready vendor: codex, antigravity, then pollinations.
 oma image generate "minimalist sunrise over mountains"
 
-# Stay on the free Pollinations path.
+# Choose the vendor yourself.
 oma image generate "minimalist sunrise over mountains" --vendor pollinations
 
 # Run all configured vendors; every selected vendor must be healthy or the command stops.
@@ -110,7 +110,7 @@ Sie müssen sich keine CLI-Flags merken. Formulieren Sie es in Alltagssprache, u
 
 | Sie sagen | Skill leitet ab |
 |---|---|
-| "mit codex" / "mit gpt-image-2" / "kostenloses flux" | `--vendor codex` / `--vendor pollinations` |
+| "mit codex" / "mit flux" | `--vendor codex` / `--vendor pollinations` |
 | "über Vendors vergleichen" / "nebeneinander" | `--vendor all` |
 | "Hochformat" / "Querformat" / "1024×1536" | `--size 1024x1536` / `--size 1536x1024` |
 | "hohe Qualität" / "Entwurf" | `--quality high` / `--quality low` |
@@ -170,13 +170,13 @@ oma image vendor list
 
 | Flag | Zweck |
 |---|---|
-| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity` oder `all`. Bei `all` muss jeder angeforderte Vendor gesund sein (strict). |
+| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity` oder `all`. Bei `all` muss jeder angeforderte Vendor gesund sein (strict). Standard: `image.default_vendor`, sonst `auto`. |
 | `-n, --count <n>` | Anzahl der Bilder pro Vendor, 1–5 (durch Wall-Time begrenzt). Standard 1. |
 | `--size <size>` | `WxH`, wobei jede Kante ein Vielfaches von 16 zwischen 16 und 3840 ist und das Seitenverhältnis zwischen 1:3 und 3:1 liegt (zum Beispiel `512x512`, `1024x1024`, `1024x1536`, `1536x1024`), oder `auto`. Standard `1024x1024`. |
 | `--quality <level>` | `low`, `medium`, `high` oder `auto` (Standard). |
 | `--output-dir <dir>` | Output-Verzeichnis; Dateien werden direkt darin abgelegt. Standard ist `.agents/results/images/{timestamp}-{shortid}/`. Pfade außerhalb von `$PWD` erfordern `--allow-external-output`. |
 | `--allow-external-output` | Erlaubt ein Output-Verzeichnis außerhalb von `$PWD`. |
-| `--model <name>` | Überschreibt das Modell für **jeden** Vendor des Laufs; kombinieren Sie es daher mit genau einem `--vendor` (zum Beispiel `--vendor pollinations --model zimage`). `antigravity` ignoriert dies, weil `agy` sein Modell auswählt. |
+| `--model <name>` | Modell des Vendors `pollinations`, zum Beispiel `--vendor pollinations --model zimage`. `codex` und `antigravity` wählen ihr Modell selbst und ignorieren die Angabe. |
 | `-r, --reference <path>` | Bis zu 10 Referenzbilder (PNG/JPEG/GIF/WebP, je ≤ 5 MB). Wiederholbar oder kommagetrennt. Unterstützt von `codex` und `antigravity`; bei `pollinations` abgelehnt. |
 | `-y, --yes` | Überspringt die Kostenbestätigungsabfrage für Läufe mit geschätzten Kosten ≥ `$0.20`. Auch via `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Speichert den SHA-256 des Prompts statt des Klartexts in `manifest.json`. |
@@ -198,7 +198,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Referenz-Unterstützung | Wie |
 |---|---|---|
-| `codex` (gpt-image-2) | Ja | Übergibt `-i <path>` an `codex exec` |
+| `codex` | Ja | Übergibt `-i <path>` an `codex exec`; Codex verwendet höchstens fünf davon |
 | `antigravity` | Ja | Kopiert Referenzen in ein laufbezogenes Verzeichnis und gewährt `agy` Zugriff darauf |
 | `pollinations` | Nein | Abgelehnt mit Exit-Code 4 (erfordert URL-Hosting) |
 
@@ -221,8 +221,8 @@ Standardmäßig schreibt jeder Lauf unter `.agents/results/images/` in einen Ord
 ├── 20260424-143052-ab12cd/                 # one vendor ran
 │   ├── pollinations-flux-ab12cd.jpg        # -1, -2, ... suffixes when -n > 1
 │   └── manifest.json
-└── 20260424-143122-7z9kqw-compare/         # two or more vendors ran
-    ├── codex-gpt-image-2-7z9kqw.png
+└── 20260424-143122-7z9kqw-compare/         # --vendor all
+    ├── codex-7z9kqw.png                    # no model segment: Codex picks the model
     ├── pollinations-flux-7z9kqw.jpg
     ├── antigravity-7z9kqw.jpg              # no model segment: agy picks the model
     └── manifest.json
@@ -234,7 +234,7 @@ Standardmäßig schreibt jeder Lauf unter `.agents/results/images/` in einen Ord
 
 ## Kosten, Sicherheit und Abbruch
 
-1. **Kosten-Guardrail**: Läufe mit geschätzten Kosten ≥ `$0.20` fragen nach Bestätigung; ohne interaktives Terminal endet der Lauf mit Exit-Code 1 und einer Meldung, die `--yes` nennt. Umgehung mit `-y` oder `OMA_IMAGE_YES=1`. Nur `--vendor pollinations` mit `flux` / `zimage` ist garantiert kostenlos; `auto` kann auch ein angemeldetes Codex einschließen.
+1. **Kosten-Guardrail**: Läufe mit geschätzten Kosten ≥ `$0.20` fragen nach Bestätigung; ohne interaktives Terminal endet der Lauf mit Exit-Code 1 und einer Meldung, die `--yes` nennt. Umgehung mit `-y` oder `OMA_IMAGE_YES=1`. Bei `auto` zählt der teuerste bereite Vendor, weil am Ende jeder von ihnen das Bild erstellen kann.
 2. **Pfadsicherheit**: Output-Pfade außerhalb von `$PWD` erfordern `--allow-external-output`, um unerwartete Schreibvorgänge zu vermeiden.
 3. **Abbrechbar**: `Ctrl+C` (SIGINT/SIGTERM) bricht jeden laufenden Provider-Aufruf und den Orchestrator gemeinsam ab.
 4. **Stabiler Laufdatensatz**: `manifest.json` wird stets neben den Bildern geschrieben.
@@ -261,7 +261,7 @@ Was genau an den Anbieter gesendet wurde, sehen Sie im Feld `prompt` in `manifes
 
 - **Projektkonfiguration:** der Abschnitt `image:` in `.agents/oma-config.yaml`. Die mitgelieferten Standardwerte stecken in der CLI; tragen Sie daher nur die Schlüssel ein, die Sie ändern.
 - **Umgebungsvariablen:**
-  - `OMA_IMAGE_DEFAULT_VENDOR`: überschreibt den konfigurierten Standard-Vendor (`auto`). Das Flag `--vendor` selbst ist standardmäßig `auto`; übergeben Sie `--vendor` daher pro Befehl, wenn Sie einen bestimmten Vendor benötigen.
+  - `OMA_IMAGE_DEFAULT_VENDOR`: überschreibt `image.default_vendor` der Projektkonfiguration; `--vendor` überschreibt beides
   - `OMA_IMAGE_DEFAULT_OUT`: überschreibt das Standard-Output-Verzeichnis
   - `OMA_IMAGE_YES`: `1` zum Überspringen der Kostenbestätigung
   - `POLLINATIONS_API_KEY`: erforderlich für den pollinations-Vendor (kostenlose Anmeldung)
@@ -275,11 +275,11 @@ Was genau an den Anbieter gesendet wurde, sehen Sie im Feld `prompt` in `manifes
 | Exit-Code `5` (auth-required) | Ausgewählter Vendor ist nicht authentifiziert | `oma image doctor` ausführen, um zu sehen, welcher Vendor sich anmelden muss. Anschließend `codex login`, bei `agy` anmelden oder `POLLINATIONS_API_KEY` setzen. |
 | Exit-Code `4` bei `--reference` | `pollinations` lehnt Referenzen ab oder Datei zu groß / falsches Format | Auf `--vendor codex` oder `--vendor antigravity` wechseln. Jede Referenz muss ≤ 5 MB und im Format PNG/JPEG/GIF/WebP sein. |
 | `--reference` wird nicht erkannt | Lokale CLI ist veraltet | `oma update` ausführen und erneut versuchen. Nicht auf eine Beschreibung in Prosa zurückfallen. |
-| Kostenbestätigung blockiert Automatisierung | Lauf ist auf ≥ `$0.20` geschätzt | `-y` übergeben oder `OMA_IMAGE_YES=1` setzen. Besser: auf das kostenlose `pollinations` umsteigen. |
+| Kostenbestätigung blockiert Automatisierung | Lauf ist auf ≥ `$0.20` geschätzt | `-y` übergeben oder `OMA_IMAGE_YES=1` setzen. Oder einen günstigeren Vendor verwenden: `flux` bei `pollinations` kostet 0.002 Pollen pro Bild. |
 | `--vendor all` bricht sofort ab | Einer der angeforderten Vendors ist nicht gesund (Strict-Modus) | Den fehlenden Vendor installieren/anmelden oder einen spezifischen `--vendor` wählen. |
 | Output wird in unerwartetes Verzeichnis geschrieben | Standard ist `.agents/results/images/{timestamp}-{shortid}/` | `--output-dir <dir>` übergeben. Pfade außerhalb von `$PWD` benötigen `--allow-external-output`. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (Exit 1) | `--output-dir` zeigt aus dem Projekt heraus | Mit `--allow-external-output` erneut ausführen (die Meldung nennt noch den alten Flag-Namen) oder ein Verzeichnis innerhalb des Projekts wählen. |
-| Mehrere Vendors liefen und der Ordner endet auf `-compare` | `--vendor auto` führt jeden gesunden Vendor aus | Genau einen `--vendor` übergeben, um nur einen Vendor auszuführen. |
+| Mehrere Vendors liefen und der Ordner endet auf `-compare` | `--vendor all`, oder `all` ist als Standard-Vendor gesetzt | Genau einen `--vendor` übergeben, um nur einen Vendor auszuführen. |
 | Antigravity schlägt trotz bestandener Gesundheitsprüfung fehl | `agy --version` bestätigt die Installation, nicht die Anmeldung | Bei Gemini Code Assist anmelden, dann mit `oma image doctor` und `--vendor antigravity` erneut versuchen. |
 
 ---

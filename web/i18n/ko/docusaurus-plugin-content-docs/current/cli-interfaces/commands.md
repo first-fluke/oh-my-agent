@@ -1483,7 +1483,7 @@ oma search rss google "browser automation"
 
 ### image
 
-인증 상태를 고려해 병렬로 디스패치하는 멀티 벤더 AI 이미지 생성입니다.
+로그인된 벤더로 AI 이미지를 생성하며, 여러 벤더로 만들어 비교할 수도 있습니다.
 
 ```text
 oma image <subcommand> ...
@@ -1493,7 +1493,7 @@ oma image <subcommand> ...
 
 | 서브커맨드 | 용도 |
 |:-----------|:--------|
-| `generate <prompt...>` | `pollinations`(flux/zimage, 무료), `codex`(ChatGPT OAuth 기반 gpt-image-2), `antigravity`(Gemini Code Assist 구독 기반 nano-banana, 키 불필요)로 이미지를 생성합니다 |
+| `generate <prompt...>` | `codex`(ChatGPT 플랜), `antigravity`(`agy` CLI, Gemini Code Assist 로그인 시 무료), `pollinations`(API 키, pollen 잔액에서 차감)로 이미지를 생성합니다 |
 | `doctor` | 벤더별 인증과 설치 상태를 확인합니다 |
 | `vendor list` | 등록된 벤더와 지원 모델을 나열합니다 |
 
@@ -1501,13 +1501,13 @@ oma image <subcommand> ...
 
 | 플래그 | 설명 | 기본값 |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto`(처음 준비된 벤더) \| `codex` \| `antigravity` \| `pollinations` \| `all`(비교) | `image.default_vendor`, 없으면 `auto` |
 | `--size <size>` | 양쪽 변이 16으로 나누어지고 16~3840 범위이며 종횡비가 1:3~3:1인 모든 `WxH`. `auto`도 받습니다. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | 이미지 개수 (1~5) | `1` |
-| `--output-dir <path>` | 출력 디렉토리 | `.agents/results/images/{timestamp}-{shortid}/` (여러 벤더를 실행하면 `-compare` 접미사) |
+| `--output-dir <path>` | 출력 디렉토리 | `.agents/results/images/{timestamp}-{shortid}/` (`--vendor all`이면 `-compare` 접미사) |
 | `--allow-external-output` | `$PWD` 밖의 출력 경로 허용 | `false` |
-| `--model <name>` | 벤더별 모델 오버라이드입니다. 모델이 불투명한 `antigravity`는 무시합니다. | 벤더 기본값 |
+| `--model <name>` | `pollinations` 벤더의 모델입니다. `codex`와 `antigravity`는 모델을 스스로 선택합니다. | `flux` |
 | `--timeout <duration>` | 이미지당 타임아웃 | `180s` |
 | `-r, --reference <path>` | 참조 이미지입니다. 반복하거나 쉼표로 구분합니다. `codex`와 `antigravity`에서 지원하고 `pollinations`에서는 거부합니다. 각각 5MB 이하의 PNG/JPEG/GIF/WebP(매직 바이트로 검증)이며 최대 10개입니다. | |
 | `-y, --yes` | 비용 확인 생략 | `false` |

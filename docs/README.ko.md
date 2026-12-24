@@ -330,7 +330,7 @@ oma install --preset marketing --yes
 |---|---|---|
 | `/video` | 숏폼, 설명 영상, 데모를 완성된 MP4로. 키가 필요한 프로바이더에는 키 없이 쓰는 대체 경로가 있습니다 | manifest가 포함된 `.agents/results/videos/<run>/` |
 | oma-slide | 1920×1080 HTML 덱. PDF, PNG, PPTX로 내보내기 | `.agents/results/slides/<session>/` |
-| oma-image | 로그인되어 있는 벤더 CLI로 만든 이미지를 나란히 비교 | `.agents/results/images/<run>/` |
+| oma-image | 로그인되어 있는 벤더 CLI로 만든 이미지. 원하면 나란히 비교 | `.agents/results/images/<run>/` |
 | oma-voice | Voicebox 앱을 통한 로컬 TTS와 음성 인식 | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP, Office 파일을 Markdown으로 변환. ffmpeg로 이미지, 영상, 오디오 변환 | 입력 파일 옆 |
 

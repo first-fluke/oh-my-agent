@@ -325,7 +325,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 |---|---|---|
 | `/video` | Video ngắn, video giải thích hoặc demo dưới dạng file MP4 hoàn chỉnh; các provider cần key đều có phương án dự phòng không cần key | `.agents/results/videos/<run>/` kèm manifest |
 | oma-slide | Deck HTML 1920×1080, xuất sang PDF, PNG hoặc PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Tạo ảnh qua các CLI của vendor mà bạn đã đăng nhập, so sánh song song | `.agents/results/images/<run>/` |
+| oma-image | Tạo ảnh qua các CLI của vendor mà bạn đã đăng nhập, đặt cạnh nhau nếu bạn muốn so sánh | `.agents/results/images/<run>/` |
 | oma-voice | Chuyển văn bản thành giọng nói và gỡ băng cục bộ qua ứng dụng Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP hoặc Office sang Markdown; chuyển đổi ảnh, video và âm thanh qua ffmpeg | Cạnh file đầu vào |
 

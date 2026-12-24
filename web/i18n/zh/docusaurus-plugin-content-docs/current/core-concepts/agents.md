@@ -719,7 +719,7 @@ flowchart TD
 
 ### oma-image
 
-**领域：** 多供应商 AI 图像生成，按认证状态并行调度（Codex `gpt-image-2`；Antigravity 的 Gemini 系列 “nano-banana” 模型，经由 `agy` 调用并在内部选定具体模型；Pollinations flux/zimage）。
+**领域：** 使用第一个可用供应商生成 AI 图像，比较时使用全部供应商：自行选择模型的 Codex 和 Antigravity（`agy`），以及 Pollinations。
 
 **何时使用：** 生成图像、视觉素材、插画、产品照片、概念艺术或样机；针对同一提示词比较多个图像模型的输出；在编辑器工作流中根据提示词生成图像。
 
@@ -727,8 +727,8 @@ flowchart TD
 
 **核心规则：**
 - 确定简报：使用已提供的细节和合理的创意默认值，只有缺失的选择会实质性改变结果时才询问。生成已获授权时，扩展后的提示词无需另行批准
-- 按认证状态调度：只运行已认证的供应商；使用 `--vendor all` 时，每个请求的供应商都必须可用
-- 成本护栏：预估成本 ≥ $0.20 的运行需先确认（`--yes`/`OMA_IMAGE_YES=1` 可绕过）；默认的 `pollinations` 和 `antigravity` 免费
+- 每个请求使用一个供应商：`auto` 使用第一个可用的，仅在失败时才换下一个；`--vendor all` 用于比较，此时每个供应商都必须可用
+- 成本护栏：预估成本 ≥ $0.20 的运行需先确认（`--yes`/`OMA_IMAGE_YES=1` 可绕过）；`antigravity` 不按图收费，`pollinations` 从 pollen 余额中扣费
 - 路径安全：输出到 `$PWD` 之外需要 `--allow-external-output`；`n` 最大为 5
 - 记录输出：每次运行都会在图像旁写入 `manifest.json`，包含提示词、供应商/模型、输入和产物元数据。它记录的是可复现性数据，不保证生成像素完全相同的图像。
 - 通过 `--reference <path>` 自动转发附带的参考图像（codex/antigravity）

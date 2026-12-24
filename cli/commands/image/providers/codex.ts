@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { safeParseJson } from "../../../utils/safe-json.js";
 import type { ImageConfig } from "../config.js";
+import { imagePrice } from "../cost.js";
 import { buildOutputFilename, shortId } from "../naming.js";
 import type {
   GenerateInput,
@@ -65,18 +66,16 @@ export class CodexProvider implements VendorProvider {
     }
     return {
       ok: true,
-      supportedModels: ["gpt-image-2"],
+      supportedModels: [],
       estimatedCostPerImage: { low: 0.02, medium: 0.03, high: 0.04 },
-      detail: "Codex CLI OAuth",
+      detail: "Codex CLI OAuth (model selected by Codex)",
     };
   }
 
   async generate(input: GenerateInput): Promise<GenerateResult[]> {
-    const model =
-      input.model ?? this.config?.vendors.codex?.model ?? "gpt-image-2";
     const generatedDir = codexGeneratedImagesDir();
     const existingBefore = await listGenerated(generatedDir);
-    const instruction = buildInstruction({ ...input, model });
+    const instruction = buildInstruction(input);
 
     const start = Date.now();
     const res = await runCapture(
@@ -119,7 +118,6 @@ export class CodexProvider implements VendorProvider {
       if (!src) continue;
       const dstName = buildOutputFilename({
         vendor: this.name,
-        model,
         runShortid,
         index: i,
         total: files.length,
@@ -129,7 +127,7 @@ export class CodexProvider implements VendorProvider {
       await copyFile(src, dst);
       results.push({
         vendor: this.name,
-        model,
+        model: "codex-internal",
         strategy: "codex-exec-oauth",
         strategyAttempts: [
           {
@@ -142,9 +140,7 @@ export class CodexProvider implements VendorProvider {
         mime: "image/png",
         durationMs,
         costUsd:
-          this.config?.costGuardrail.perImageUsd.codex?.[model]?.[
-            input.quality
-          ] ?? undefined,
+          this.config && imagePrice(this.config, this.name, "", input.quality),
       });
     }
     return results;
@@ -226,9 +222,9 @@ export function parseCodexExecOutput(stdout: string): CodexExecOutput {
   return output;
 }
 
-export function buildInstruction(
-  input: GenerateInput & { model: string },
-): string {
+// Codex's image tool takes no size, quality or model. Size and quality are only
+// words here that Codex may work into the prompt of the tool.
+export function buildInstruction(input: GenerateInput): string {
   const sizeHint = input.size === "auto" ? "" : ` Size: ${input.size}.`;
   const qualityHint =
     input.quality === "auto" ? "" : ` Quality: ${input.quality}.`;
@@ -239,7 +235,7 @@ export function buildInstruction(
       ? `\nReference images are attached (${refs.length}). Use them as visual references — match their style, subject identity, or composition as described in the prompt.`
       : "";
   return (
-    `Generate ${n} with the image_gen tool using model ${input.model}.${sizeHint}${qualityHint}${refHint}\n` +
+    `Generate ${n} with the image_gen tool.${sizeHint}${qualityHint}${refHint}\n` +
     `Prompt: ${input.prompt}\n` +
     "Do not create, modify, or save any files in the working directory. Do not attempt to write text files, scripts, or notes. Only invoke the image_gen tool and return."
   );

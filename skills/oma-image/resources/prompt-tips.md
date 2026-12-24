@@ -1,6 +1,6 @@
 # Prompt Tips
 
-Good prompts are specific about scene, subject, lighting, and style. `gpt-image-2` (codex), the model agy picks internally (antigravity), and flux/zimage (pollinations) all respond well to the same structural cues.
+Good prompts are specific about scene, subject, lighting, and style. The models of all three vendors respond well to the same structural cues.
 
 ## Structure
 
@@ -22,7 +22,7 @@ Example: `minimalist product photography: single white ceramic coffee cup on dar
 
 - Avoid vague prompts like "a nice picture"; every routed model produces generic output.
 - Don't stack contradicting styles ("photorealistic cel-shaded 3D").
-- Skip negative prompts; none of the routed models treats them as first-class.
+- Don't look for a negative-prompt field; there is none. For Codex, say in the prompt what must stay out: "no text, no logo, no extra people". For Antigravity and Pollinations, describe the scene without it: "an empty street", not "no cars".
 
 ## Examples
 
@@ -38,7 +38,7 @@ Example: `minimalist product photography: single white ceramic coffee cup on dar
 
 ## Vendor Nuances
 
-- **Codex (`gpt-image-2`)**: prefers slightly longer, descriptive prompts. Quality flag `high` noticeably sharpens fine detail but doubles generation time.
+- **Codex (chooses its own model)**: prefers slightly longer, descriptive prompts. Its image tool has no option for size or quality, so name a format that matters in the prompt: "a wide 16:9 banner".
 - **Antigravity (model chosen internally by agy)**: robust on CJK-composed scenes ("hanok", "cherry blossom"); slightly stronger on illustrated/painterly styles. Driven via the `agy` CLI's agentic loop — output is JPEG by default even if `.png` is requested (the provider sniffs magic bytes and renames the extension accordingly).
 
 ## Comparing Output
@@ -51,7 +51,7 @@ When the **Creative brief** (see `SKILL.md`) covers an unfamiliar image category
 
 | Source | Vendor match | Prompts | Categories |
 |--------|--------------|---------|-----------|
-| [awesome-gpt-image-2](https://github.com/YouMind-OpenLab/awesome-gpt-image-2) | `codex` (gpt-image-2) | ~100 | Profile/Avatar · Social Post · Infographic · YouTube Thumbnail · Comic/Storyboard · Poster/Flyer · App/Web Design |
+| [awesome-gpt-image-2](https://github.com/YouMind-OpenLab/awesome-gpt-image-2) | `codex` | ~100 | Profile/Avatar · Social Post · Infographic · YouTube Thumbnail · Comic/Storyboard · Poster/Flyer · App/Web Design |
 | [awesome-nano-banana-pro-prompts](https://github.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts) | `antigravity` | 10,000+ | Same taxonomy; 16 localized READMEs (en, ko-KR, ja-JP, zh-TW, de-DE, …) |
 
 For `pollinations` (flux / zimage), patterns from either library transfer; use the subject framing, lighting cues, and style-keyword structure, not the literal wording.

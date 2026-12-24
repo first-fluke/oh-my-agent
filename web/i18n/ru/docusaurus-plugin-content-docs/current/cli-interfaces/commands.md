@@ -1537,7 +1537,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Генерация изображений через AI нескольких вендоров с параллельной диспетчеризацией и учётом аутентификации.
+Генерация изображений через AI у вендора, в который выполнен вход, или у нескольких для сравнения.
 
 ```text
 oma image <subcommand> ...
@@ -1547,7 +1547,7 @@ oma image <subcommand> ...
 
 | Подкоманда | Назначение |
 |:-----------|:--------|
-| `generate <prompt...>` | Генерирует изображения через `pollinations` (flux/zimage, бесплатно), `codex` (gpt-image-2 через ChatGPT OAuth) или `antigravity` (nano-banana по подписке Gemini Code Assist, без ключа) |
+| `generate <prompt...>` | Генерирует изображения через `codex` (ваш тариф ChatGPT), `antigravity` (CLI `agy`, бесплатно при входе в Gemini Code Assist) или `pollinations` (API-ключ, оплата с баланса pollen) |
 | `doctor` | Проверяет аутентификацию и состояние установки для каждого вендора |
 | `vendor list` | Перечисляет зарегистрированных вендоров и поддерживаемые модели |
 
@@ -1555,13 +1555,13 @@ oma image <subcommand> ...
 
 | Флаг | Описание | По умолчанию |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (первый готовый вендор) \| `codex` \| `antigravity` \| `pollinations` \| `all` (сравнение) | `image.default_vendor`, иначе `auto` |
 | `--size <size>` | Любой `WxH` со сторонами, кратными 16, в диапазоне 16–3840 и с соотношением сторон от 1:3 до 3:1; также допускается `auto`. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Количество изображений (1..5) | `1` |
-| `--output-dir <path>` | Каталог вывода | `.agents/results/images/{timestamp}-{shortid}/` (суффикс `-compare`, если запускаются несколько вендоров) |
+| `--output-dir <path>` | Каталог вывода | `.agents/results/images/{timestamp}-{shortid}/` (суффикс `-compare` при `--vendor all`) |
 | `--allow-external-output` | Разрешает пути вывода вне `$PWD` | `false` |
-| `--model <name>` | Переопределение модели для конкретного вендора; игнорируется `antigravity`, модель которого скрыта. | значение вендора по умолчанию |
+| `--model <name>` | Модель вендора `pollinations`; `codex` и `antigravity` выбирают свою модель сами. | `flux` |
 | `--timeout <duration>` | Таймаут на одно изображение | `180s` |
 | `-r, --reference <path>` | Референсные изображения; флаг можно повторять или перечислять значения через запятую. Поддерживается в `codex` и `antigravity`; отклоняется в `pollinations`. Каждое — PNG/JPEG/GIF/WebP не более 5 МБ (проверка по magic bytes), максимум 10. | |
 | `-y, --yes` | Пропускает подтверждение стоимости | `false` |

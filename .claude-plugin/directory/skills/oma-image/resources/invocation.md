@@ -6,8 +6,8 @@ This skill follows oh-my-agent's CLI-first concept: whenever a vendor's native C
 
 | Vendor | Strategy | Models | Trigger |
 |--------|----------|--------|---------|
-| `codex` | CLI-first via `codex exec` over ChatGPT OAuth (`codex login`), built-in `image_gen` | `gpt-image-2` | Logged in via Codex CLI (no API key) |
-| `pollinations` | Direct HTTP via `gen.pollinations.ai/v1/images/generations` (free signup for key) | Free: `flux`, `zimage`. Credit-gated: `qwen-image`, `wan-image`, `gpt-image-2`, `klein`, `kontext`, `gptimage`, `gptimage-large` | `POLLINATIONS_API_KEY` set (free at https://enter.pollinations.ai). No native CLI exists. |
+| `codex` | CLI-first via `codex exec` over ChatGPT OAuth (`codex login`), built-in `image_gen` | (opaque — chosen by Codex) | Logged in via Codex CLI (no API key). Images count toward the usage limits of the ChatGPT plan; the Free plan has none. |
+| `pollinations` | Direct HTTP via `gen.pollinations.ai/v1/images/generations` | `flux` (default) and others, see `vendor-matrix.md` | `POLLINATIONS_API_KEY` set (free at https://enter.pollinations.ai); each image is paid from the pollen balance. No native CLI exists. |
 | `antigravity` | `agy acp` via `oma agent:acp agy --dangerously-skip-permissions --add-dir <outDir> -p …` — Antigravity's agentic CLI runs over the user's Gemini Code Assist subscription. agy writes raw bytes to absolute target paths we embed in the prompt; the provider sniffs format via magic bytes and renames the file extension to match. Model selection is opaque — agy picks internally, we never name a model. | (opaque — chosen by agy) | `agy` CLI installed + signed in. No API key, no per-image charge. |
 
 Since `agy` 1.2.16, native image requests use the built-in `image-generator` subagent. OMA asks agy to use that route when available, with `generate_image` as the fallback for older sessions, and to wait for completion before copying the generated image bytes to the requested paths.
@@ -37,7 +37,7 @@ oma image doctor
 oma image vendor list
 ```
 
-`--model <name>` overrides the vendor's default model for this run — e.g. `--vendor pollinations --model zimage`, or a credit-gated Pollinations model like `gpt-image-2`. It applies to every vendor in the run set, so combine it with an explicit `--vendor`; `antigravity` ignores it (agy picks its model internally).
+`--model <name>` picks the Pollinations model for this run: `--vendor pollinations --model zimage`. `codex` and `antigravity` choose their model themselves and ignore it.
 
 #### Reference-guided regeneration (`-r`, `--reference`)
 
@@ -52,9 +52,9 @@ Supported vendors:
 
 | Vendor | Support | How |
 |--------|---------|-----|
-| `codex` (gpt-image-2) | PASS | Passes `-i <path>` to `codex exec` (repeatable); the Codex CLI also enforces the 5MB-per-file cap |
+| `codex` | PASS | Passes `-i <path>` to `codex exec` (repeatable); the Codex CLI also enforces the 5MB-per-file cap, and its image tool uses at most five references |
 | `antigravity` | PASS | Refs copied to a per-run temp dir so agy's sandbox needs no access to the originals' parent directory; `agy --add-dir <tmpdir>` grants access, paths inlined into the prompt |
-| `pollinations` | N/A | Rejected with exit code 4 when explicitly selected (requires URL hosting). Under `--vendor auto`, reference-unsupported vendors are silently dropped from the run set instead. |
+| `pollinations` | N/A | Rejected with exit code 4 when explicitly selected (requires URL hosting). Under `--vendor auto` it is silently left out instead. |
 
 All paths are validated in `reference-guard.ts` (magic-byte MIME check + size + count + duplicate rejection) before dispatch. The detected MIME is passed to the vendor as-is; the file extension is never trusted for MIME type.
 
@@ -71,9 +71,9 @@ When ALL of the following are true, the calling agent MUST pass the attached ima
 
 1. The user asks for a new generated variation (for example, "same subject in dramatic lighting", "make a new illustration in this style", or "regenerate this at a different angle").
 2. A host-surfaced attached image is visible to the agent (e.g. a Claude Code system message with `[Image: source: <path>]`, or an Antigravity workspace upload path, or an explicit filesystem path in the user's message).
-3. The selected vendor supports references (`codex` or `antigravity`).
+3. The selected vendor supports references (`codex` or `antigravity`; `auto` takes one that does).
 
-**Required action**: invoke `oma image generate --reference <absolute-path> --vendor <codex|antigravity> "<prompt>"`. If the user didn't specify a vendor, default to `codex` (CLI-first, widest availability). Do NOT:
+**Required action**: invoke `oma image generate --reference <absolute-path> "<prompt>"`, with `--vendor` only if the user named one. Do NOT:
 
 - Fall back to prose description ("I'll describe the otter's appearance...").
 - Ask the user to re-type or re-attach the path.
@@ -91,16 +91,16 @@ Other skills call `oma image generate --output json` and parse the JSON manifest
 
 ### Output Layout
 
-Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segment is omitted for `antigravity` (opaque model), the extension reflects the sniffed format (JPEG is common), and `-<n>` appears only when `-n` > 1.
+Filenames follow `<vendor>[-<model>]-<shortid>[-<n>].<ext>` — the model segment is omitted for `codex` and `antigravity` (opaque model), the extension reflects the sniffed format (JPEG is common), and `-<n>` appears only when `-n` > 1.
 
 ```
 .agents/results/images/
 ├── 20260424-143052-ab12cd/                    # single-vendor run
 │   ├── pollinations-flux-ab12cd.jpg
-│   │   (or codex-gpt-image-2-ab12cd.png, antigravity-ab12cd.jpg)
+│   │   (or codex-ab12cd.png, antigravity-ab12cd.jpg)
 │   └── manifest.json
 └── 20260424-143122-7z9kqw-compare/            # --vendor all run
-    ├── codex-gpt-image-2-7z9kqw.png
+    ├── codex-7z9kqw.png
     ├── pollinations-flux-7z9kqw.jpg
     ├── antigravity-7z9kqw.jpg
     └── manifest.json

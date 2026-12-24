@@ -720,7 +720,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 ### oma-image
 
-**Domain:** Multi-vendor AI image generation with authentication-aware parallel dispatch (Codex `gpt-image-2`, Antigravity Gemini-family “nano-banana” models via `agy` with the exact model selected internally, Pollinations flux/zimage).
+**Domain:** AI image generation with the first ready vendor, or with all of them for a comparison: Codex and Antigravity (`agy`), which choose the model themselves, and Pollinations.
 
 **When to use:** Generating images, visual assets, illustrations, product photos, concept art, or mockups; comparing output across multiple image models for the same prompt; producing images from prompts inside editor workflows.
 
@@ -728,8 +728,8 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 **Core rules:**
 - Resolve the brief: use supplied details and reasonable creative defaults, and ask only when a missing choice materially changes the result. An expanded prompt needs no separate approval when generation is already authorized
-- Authentication-aware dispatch: run only authenticated vendors; with `--vendor all`, every requested vendor must be available
-- Cost guardrail: confirm before runs whose estimated cost is ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` bypass); default `pollinations` and `antigravity` are free
+- One vendor per request: `auto` takes the first ready one and goes on to the next only when it fails; `--vendor all` compares, and every vendor must be available
+- Cost guardrail: confirm before runs whose estimated cost is ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` bypass); `antigravity` has no charge per image, `pollinations` is paid from its pollen balance
 - Path safety: output outside `$PWD` requires `--allow-external-output`; max `n` = 5
 - Recorded outputs: every run writes `manifest.json` next to the images with prompt, vendor/model, inputs, and artifact metadata. It records reproducibility data; it does not promise pixel-identical images.
 - Auto-forward attached reference images via `--reference <path>` (codex/antigravity)

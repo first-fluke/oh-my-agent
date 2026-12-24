@@ -322,7 +322,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | `/video` | วิดีโอสั้น วิดีโออธิบาย หรือเดโมเป็นไฟล์ MP4 ที่เสร็จสมบูรณ์ ผู้ให้บริการที่ต้องใช้คีย์มีทางเลือกสำรองที่ไม่ต้องใช้คีย์ | `.agents/results/videos/<run>/` พร้อม manifest |
 | oma-slide | เด็ค HTML ขนาด 1920×1080 ส่งออกเป็น PDF, PNG หรือ PPTX | `.agents/results/slides/<session>/` |
-| oma-image | สร้างภาพผ่าน CLI ของผู้ให้บริการที่คุณล็อกอินไว้ แล้วเทียบกันแบบเคียงข้าง | `.agents/results/images/<run>/` |
+| oma-image | สร้างภาพผ่าน CLI ของผู้ให้บริการที่คุณล็อกอินไว้ และเทียบกันแบบเคียงข้างได้ถ้าต้องการ | `.agents/results/images/<run>/` |
 | oma-voice | แปลงข้อความเป็นเสียงและถอดเสียงบนเครื่องผ่านแอป Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | แปลง PDF, HWP หรือไฟล์ Office เป็น Markdown และแปลงภาพ วิดีโอ และเสียงผ่าน ffmpeg | วางไว้ข้างไฟล์อินพุต |
 

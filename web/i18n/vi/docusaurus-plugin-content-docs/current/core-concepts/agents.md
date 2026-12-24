@@ -719,7 +719,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 ### oma-image
 
-**Lĩnh vực:** Tạo ảnh AI đa vendor với điều phối song song nhận biết authentication (Codex `gpt-image-2`, model Gemini-family “nano-banana” của Antigravity qua `agy` với model cụ thể được chọn bên trong, Pollinations flux/zimage).
+**Lĩnh vực:** Tạo ảnh AI bằng vendor sẵn sàng đầu tiên, hoặc bằng tất cả để so sánh: Codex và Antigravity (`agy`), hai vendor tự chọn model, và Pollinations.
 
 **Khi nào sử dụng:** Tạo ảnh, asset trực quan, minh họa, ảnh sản phẩm, concept art hoặc mockup; so sánh output giữa nhiều model ảnh cho cùng prompt; tạo ảnh từ prompt trong workflow editor.
 
@@ -727,8 +727,8 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 **Quy tắc cốt lõi:**
 - Xác định brief: dùng các chi tiết được cung cấp và các mặc định sáng tạo hợp lý, và chỉ hỏi khi một lựa chọn còn thiếu làm thay đổi đáng kể kết quả. Prompt mở rộng không cần phê duyệt riêng khi việc tạo ảnh đã được ủy quyền
-- Điều phối theo authentication: chỉ chạy vendor đã xác thực; với `--vendor all`, mọi vendor được yêu cầu phải khả dụng
-- Chốt chi phí: xác nhận trước run có chi phí ước tính ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` bỏ qua); `pollinations` và `antigravity` mặc định miễn phí
+- Một vendor cho mỗi yêu cầu: `auto` dùng vendor sẵn sàng đầu tiên và chỉ chuyển sang vendor tiếp theo khi lỗi; `--vendor all` để so sánh, khi đó mọi vendor phải khả dụng
+- Chốt chi phí: xác nhận trước run có chi phí ước tính ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` bỏ qua); `antigravity` không tính phí từng ảnh, `pollinations` trả từ số dư pollen
 - An toàn path: output ngoài `$PWD` cần `--allow-external-output`; `n` tối đa = 5
 - Output có ghi nhận: mọi run ghi `manifest.json` cạnh ảnh với prompt, vendor/model, input và metadata artifact. Đây là dữ liệu tái lập, không hứa hẹn ảnh giống hệt từng pixel.
 - Tự chuyển tiếp ảnh tham chiếu đính kèm qua `--reference <path>` (codex/antigravity)
