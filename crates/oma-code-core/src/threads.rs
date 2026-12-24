@@ -1,8 +1,10 @@
 //! Work on many files at once.
 
+use std::collections::HashMap;
 use std::num::NonZero;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::thread;
 
 /// More threads than this cost more than they save: they wait for the same disk and memory.
@@ -69,8 +71,42 @@ pub fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &T) -> R + S
     done.into_iter().map(|(_, result)| result).collect()
 }
 
+/// The same for somebody who can go on with the first results while the others are still worked out: `take`
+/// gets each with its item, in the order of the items.
+pub fn parallel_while<T: Sync, R: Send>(
+    items: &[T],
+    work: impl Fn(&T) -> R + Send + Sync,
+    mut take: impl FnMut(&T, R),
+) {
+    if items.len() <= STEP {
+        // So few are not worth another thread.
+        items.iter().for_each(|item| take(item, work(item)));
+        return;
+    }
+    let (tell, told) = mpsc::channel();
+    thread::scope(|scope| {
+        let others = thread::Builder::new().stack_size(STACK);
+        let others = others.spawn_scoped(scope, move || {
+            parallel(items, |number, item| tell.send((number, work(item))).ok());
+        });
+        others.expect("the system starts a thread");
+        let (mut early, mut next) = (HashMap::new(), 0);
+        // This ends with the work. When a thread panics, so does the scope.
+        for (number, result) in told {
+            early.insert(number, result);
+            while let Some(result) = early.remove(&next) {
+                take(&items[next], result);
+                next += 1;
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -92,6 +128,29 @@ mod tests {
             let items: Vec<usize> = (0..count).collect();
             let doubled = parallel(&items, |number, item| number + item);
             assert!(doubled.iter().copied().eq((0..count).map(|item| item * 2)));
+            let mut taken = Vec::new();
+            parallel_while(
+                &items,
+                |item| item + 1,
+                |item, next| taken.push(item + next),
+            );
+            assert!(taken.into_iter().eq((0..count).map(|item| item * 2 + 1)));
         }
+    }
+
+    #[test]
+    fn nobody_waits_for_the_last_result() {
+        let (tell, told) = mpsc::channel();
+        let told = Mutex::new(told);
+        let hears = || told.lock().unwrap().recv_timeout(Duration::from_secs(30));
+        let items: Vec<usize> = (0..100).collect();
+        // The last item needs to hear that somebody has the first one.
+        let work = |item: &usize| *item != 99 || hears().is_ok();
+        parallel_while(&items, work, |item, is_done| {
+            assert!(is_done);
+            if *item == 0 {
+                tell.send(()).unwrap();
+            }
+        });
     }
 }

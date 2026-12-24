@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
-use oma_code_core::{Context, Refusal, parallel};
+use oma_code_core::{Context, Refusal, parallel_while};
 use serde_json::Value;
 
 use crate::config::Config;
@@ -29,8 +29,8 @@ pub struct Reach<'q> {
     asked: HashSet<(Rc<str>, String, bool)>,
     /// That place, for the files in a folder: what holds the nearest `node_modules`.
     places: HashMap<String, Rc<str>>,
-    /// Files of packages that nobody has read yet.
-    edge: Vec<String>,
+    /// Files of packages that were read, and nobody has looked yet where they lead.
+    edge: Vec<(String, Part)>,
     /// Those that declare something for everyone.
     speaking: Vec<String>,
 }
@@ -61,14 +61,18 @@ impl<'q> Reach<'q> {
         for file in &files {
             reach.is_new(file);
         }
-        let mut queue = files;
+        let (mut queue, mut packed) = (files, Vec::new());
         while !queue.is_empty() {
-            let found = reach.follow(&queue)?.into_iter();
-            let (own, packed): (_, Vec<_>) = found.partition(|file| ways.is_own(file));
-            reach.edge.extend(packed);
+            let mut own = Vec::new();
+            reach.read(&queue, |reach, file, part| {
+                let found = reach.follow(file, &part).into_iter();
+                let (inside, outside): (Vec<_>, Vec<_>) = found.partition(|file| ways.is_own(file));
+                own.extend(inside);
+                packed.extend(outside);
+            })?;
             queue = own;
         }
-        reach.step()?;
+        reach.step(&packed)?;
         Ok(reach)
     }
 
@@ -83,37 +87,55 @@ impl<'q> Reach<'q> {
     /// The question is over.
     pub fn finish(&mut self) -> Result<(), Refusal> {
         while !self.edge.is_empty() {
-            self.step()?;
+            let edge = std::mem::take(&mut self.edge);
+            let follow = |(file, part): &(String, Part)| self.follow(file, part);
+            let files: Vec<_> = edge.iter().flat_map(follow).collect();
+            self.step(&files)?;
         }
         Ok(())
     }
 
-    fn step(&mut self) -> Result<(), Refusal> {
-        let edge = std::mem::take(&mut self.edge);
-        self.edge = self.follow(&edge)?;
-        Ok(())
+    /// Reads some files of packages. Hardly anybody needs to know where they lead.
+    fn step(&mut self, files: &[String]) -> Result<(), Refusal> {
+        self.read(files, |reach, file, part| {
+            reach.edge.push((file.to_owned(), part));
+        })
     }
 
-    /// Reads some files. Returns those that they bring with them and that nobody has seen yet.
-    fn follow(&mut self, files: &[String]) -> Result<Vec<String>, Refusal> {
+    /// Reads some files, and remembers those that declare something for everyone. `take` gets one after the
+    /// other, while the next ones are read.
+    fn read(
+        &mut self,
+        files: &[String],
+        mut take: impl FnMut(&mut Self, &str, Part),
+    ) -> Result<(), Refusal> {
         let context = self.context;
-        let parts = parallel(files, |_, file| -> Result<_, Refusal> {
+        let read = |file: &String| {
             context.check()?;
-            let text = context.read_outside(Path::new(file)).ok();
-            Ok(text.map(|text| Part::new(file, text.as_str())))
-        });
-        let mut found = Vec::new();
-        for (file, part) in files.iter().zip(parts) {
             // Whoever needs a file that nobody can read says so.
-            let part = part?.unwrap_or_default();
-            if part.for_everyone {
-                self.speaking.push(file.clone());
+            let text = context.read_outside(Path::new(file)).ok();
+            Ok(text.map_or_else(Part::default, |text| Part::new(file, text.as_str())))
+        };
+        let mut over = Ok(());
+        parallel_while(files, read, |file, part| match part {
+            Ok(part) => {
+                if part.for_everyone {
+                    self.speaking.push(file.clone());
+                }
+                take(self, file, part);
             }
-            let home = folder(file).unwrap_or_default();
-            found.extend(part.leads.iter().filter_map(|path| self.lead(home, path)));
-            found.extend(part.types.iter().filter_map(|name| self.types(home, name)));
-        }
-        Ok(found)
+            Err(refusal) => over = Err(refusal),
+        });
+        over
+    }
+
+    /// The files that this one brings with it and that nobody has seen yet.
+    fn follow(&mut self, file: &str, part: &Part) -> Vec<String> {
+        let home = folder(file).unwrap_or_default();
+        let leads = part.leads.iter();
+        let mut found: Vec<_> = leads.filter_map(|path| self.lead(home, path)).collect();
+        found.extend(part.types.iter().filter_map(|name| self.types(home, name)));
+        found
     }
 
     /// The file that an import path means in a folder, when nobody has seen it yet. It has to be one that the
