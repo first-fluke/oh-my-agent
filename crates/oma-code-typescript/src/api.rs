@@ -137,16 +137,19 @@ impl Api {
     /// `usual_mb` is the memory that it normally needs for what it will load.
     pub fn start(context: &Context, talk: Talk, usual_mb: u32) -> Result<Self, Refusal> {
         let mut command = Command::new(context.tool(Tool::Tsc)?);
+        // Whoever gets past the limit of the question is ended, so it stays a little below.
+        let most_mb = context.limits().memory_mb / 10 * 9;
         command
             .args(["--api", "--callbacks", "readFile", "--cwd"])
             .arg(context.root().path())
             .current_dir(context.root().path())
-            // It lives for one question, so it collects no garbage before it gets large.
-            .envs([
-                ("GOMAXPROCS", "8"),
-                ("GOGC", "off"),
-                ("GOMEMLIMIT", "600MiB"),
-            ]);
+            .env("GOMAXPROCS", "8")
+            // It lives for one question, so it collects no garbage before it gets large: for the first time
+            // with 520 MB, which is this percentage of 4 MB, and from then on as late as the limit lets it. A
+            // question about thousands of places needs 700 MB at once. With a limit below that it would
+            // collect garbage all the time.
+            .env("GOGC", "13000")
+            .env("GOMEMLIMIT", format!("{most_mb}MiB"));
         if talk == Talk::Overlapping {
             command.arg("--async");
             let server = Server::start(context, command, usual_mb, Protocol::LanguageServer)?;
