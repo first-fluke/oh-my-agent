@@ -593,7 +593,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 **Proces:**
 1. Los datum of tijdvenster op uit natuurlijke taal (today, yesterday, last Monday of een expliciete datum)
-2. Haal conversatiegegevens op met `oma recap --date YYYY-MM-DD --json` voor een kalenderdag, met één zo'n aanroep voor elke dag van een kalenderperiode zoals deze week, of `oma recap --window 7d --json` voor een rollend venster (`1d`, `3d`, `7d`, `2w`, `30d`); verfijn met `--tool`
+2. Haal conversatiegegevens op met `oma recap --date YYYY-MM-DD --json` voor een kalenderdag, met `--since YYYY-MM-DD --until YYYY-MM-DD` in plaats van `--date` voor een kalenderperiode zoals deze week of een datumbereik, of `oma recap --window 7d --json` voor een rollend venster (`1d`, `3d`, `7d`, `2w`, `30d`); verfijn met `--tool`
 3. Groepeer op inhoud (projecten en thema's), niet op tool; een venster van 3 dagen of meer groepeert per project in plaats van per dag
 4. Extraheer thema's (features waaraan is gewerkt, bugs die zijn opgelost, tools die zijn verkend)
 5. Render een thematische dag- of periodesamenvatting

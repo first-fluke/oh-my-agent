@@ -390,7 +390,7 @@ Cloudflares Audit-Methodik dient als Grundlage für die unabhängige Prüfung un
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/recap`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Modus erkennen und Fenster auflösen (`daily` standardmäßig mit heute; `period` für einen Kalenderzeitraum wie "this week" oder einen gleitenden wie "지난 7일") -> einen `--tool`-Filter nur bei ausdrücklich genannten Tools extrahieren (`grok, claude, codex, qwen, cursor, antigravity`) -> `oma recap --json` ausführen (daily: `--date YYYY-MM-DD`; Kalenderzeitraum: ein `--date`-Aufruf je Tag; gleitender Zeitraum: `--window 7d` / `30d`) -> nach dem Skill-Vertrag synthetisieren und speichern (15-Minuten-Themenschwelle, Vorlage für Tag oder mehrere Tage) -> ein TL;DR mit 3 Punkten und den Speicherpfad melden.
+**Schritte:** Modus erkennen und Fenster auflösen (`daily` standardmäßig mit heute; `period` für einen Kalenderzeitraum wie "this week" oder einen gleitenden wie "지난 7일") -> einen `--tool`-Filter nur bei ausdrücklich genannten Tools extrahieren (`grok, claude, codex, qwen, cursor, antigravity`) -> `oma recap --json` ausführen (daily: `--date YYYY-MM-DD`; Kalenderzeitraum oder Datumsbereich: `--since` / `--until`; gleitender Zeitraum: `--window 7d` / `30d`) -> nach dem Skill-Vertrag synthetisieren und speichern (15-Minuten-Themenschwelle, Vorlage für Tag oder mehrere Tage) -> ein TL;DR mit 3 Punkten und den Speicherpfad melden.
 
 **Regeln:** `.agents/` (SSOT) nie ändern. Technische Begriffe (Projekt- und Toolnamen, CLI-Flags) in der gespeicherten Zusammenfassung nie automatisch übersetzen. Ohne Quellen keine Zusammenfassung erfinden.
 

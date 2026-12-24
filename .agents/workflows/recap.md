@@ -17,8 +17,8 @@ disable-model-invocation: true
 
 1. Turn the request into one of these and run it:
    - a day (without a date: today): `oma recap --date YYYY-MM-DD --json` (always pass the date: the bare command is a rolling 24 hours, not today)
-   - a calendar period (this week, last month): that command once for each of its days up to today; a week starts on Monday
-   - a rolling period (last 3 days, past 2 weeks): `oma recap --window <N>d --json`, at most 30 days
+   - a calendar period (this week, last month) or a date range: `oma recap --since YYYY-MM-DD --until YYYY-MM-DD --json`, both days included; a week starts on Monday
+   - a rolling period (last 3 days, past 2 weeks): `oma recap --window <N>d --json`; over 30 days, use `--since` the first day instead
    - add `--tool <names>` only when the user names tools (`grok`, `claude`, `codex`, `qwen`, `cursor`, `antigravity`)
 
    Without `oma`, follow `.agents/skills/oma-recap/resources/without-cli.md`. With neither, name the requested range and the missing sources instead of writing a recap.

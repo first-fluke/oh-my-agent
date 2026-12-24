@@ -593,7 +593,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 **Processus :**
 1. résoudre la date ou la fenêtre de temps à partir d’une entrée en langage naturel (today, yesterday, last Monday, date explicite) ;
-2. récupérer les données de conversation avec `oma recap --date YYYY-MM-DD --json` pour un jour calendaire, un tel appel pour chaque jour d’une période calendaire comme cette semaine, ou `oma recap --window 7d --json` pour une fenêtre glissante (`1d`, `3d`, `7d`, `2w`, `30d`) ; affiner avec `--tool` ;
+2. récupérer les données de conversation avec `oma recap --date YYYY-MM-DD --json` pour un jour calendaire, avec `--since YYYY-MM-DD --until YYYY-MM-DD` au lieu de `--date` pour une période calendaire comme cette semaine ou une plage de dates, ou `oma recap --window 7d --json` pour une fenêtre glissante (`1d`, `3d`, `7d`, `2w`, `30d`) ; affiner avec `--tool` ;
 3. regrouper par contenu (projets et thèmes), et non par outil ; une fenêtre de 3 jours ou plus regroupe par projet plutôt que par jour ;
 4. extraire les thèmes (fonctionnalités travaillées, bugs corrigés, outils explorés) ;
 5. produire le résumé quotidien/périodique thématique.

@@ -594,7 +594,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 **Process:**
 1. Resolve date or time window from natural-language input (today, yesterday, last Monday, explicit date)
-2. Fetch conversation data with `oma recap --date YYYY-MM-DD --json` for a calendar day, one such call for each day of a calendar period such as this week, or `oma recap --window 7d --json` for a rolling window (`1d`, `3d`, `7d`, `2w`, `30d`); narrow it with `--tool`
+2. Fetch conversation data with `oma recap --date YYYY-MM-DD --json` for a calendar day, `--since YYYY-MM-DD --until YYYY-MM-DD` in place of `--date` for a calendar period such as this week or a range of days, or `oma recap --window 7d --json` for a rolling window (`1d`, `3d`, `7d`, `2w`, `30d`); narrow it with `--tool`
 3. Group by content (projects and themes), not by tool; a window of 3 days or more groups by project instead of by day
 4. Extract themes (features worked on, bugs fixed, tools explored)
 5. Render themed daily/period summary

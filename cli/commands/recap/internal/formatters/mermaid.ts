@@ -85,7 +85,8 @@ export function formatMermaid(output: RecapOutput): string {
   }
 
   const startDate = fmtDate(win.start);
-  const endDate = fmtDate(win.end);
+  // `end` is the first moment after the period.
+  const endDate = fmtDate(win.end - 1);
   const title = startDate === endDate ? startDate : `${startDate} ~ ${endDate}`;
 
   const sessions = groupSessions(entries);

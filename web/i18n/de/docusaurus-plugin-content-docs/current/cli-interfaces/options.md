@@ -355,13 +355,15 @@ Wie Läufe erfasst werden, beschreibt [Agentenergebnisse und Fortsetzen](../guid
 ### recap
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 | Flag | Beschreibung | Standard |
 |:-----|:-----------|:--------|
 | `--window <period>` | Zeitfenster als `<n>h`, `<n>d` oder `<n>w` (zum Beispiel `1d`, `3d`, `7d`, `2w`, `30d`). Werte über 30 Tage werden mit einer Warnung auf 30 Tage begrenzt. Wird ignoriert, wenn `--date` gesetzt ist. | `1d` |
 | `--date <date>` | Bestimmtes Datum (`YYYY-MM-DD`). Hat Vorrang vor `--window`. | |
+| `--since <date>` | Erster Tag eines Zeitraums (`YYYY-MM-DD`); nicht mit `--window` oder `--date` kombinierbar | |
+| `--until <date>` | Letzter Tag des Zeitraums, einschließlich (`YYYY-MM-DD`); braucht `--since` | heute |
 | `--tool <tools>` | Filtert Sitzungen nach Tool. Durch Kommas getrennt: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | alle Tools |
 | `--top <n>` | Zeigt nur die N wichtigsten Projekte oder Themen in der Zusammenfassung. | unbegrenzt |
 | `--sort <metric>` | Sortiert Sitzungen nach `count` oder `duration`. | `count` |
@@ -655,7 +657,7 @@ Diese Tabelle wird aus `oma describe` erzeugt. Bearbeite sie nicht von Hand: Fü
 | `profile run` | `<slot> <command> [args...]` | — | Run one command with OMA_PROFILE set for the child process |
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
-| `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
+| `recap` | — | `--window <period>`, `--date <date>`, `--since <date>`, `--until <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
 | `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |

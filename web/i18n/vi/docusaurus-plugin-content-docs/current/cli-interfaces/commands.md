@@ -362,7 +362,7 @@ oma stats reset
 Tóm tắt lịch sử hội thoại với các công cụ AI qua các session Claude, Codex, Antigravity, Qwen, Cursor và Grok.
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 **Tùy chọn:**
@@ -371,6 +371,8 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Khoảng thời gian: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Ngày cụ thể (`YYYY-MM-DD`); được ưu tiên hơn `--window` | |
+| `--since <date>` | Ngày đầu của kỳ (`YYYY-MM-DD`); không dùng cùng `--window` hay `--date` | |
+| `--until <date>` | Ngày cuối của kỳ, tính cả ngày đó (`YYYY-MM-DD`); cần `--since` | hôm nay |
 | `--tool <tools>` | Bộ lọc phân tách bằng dấu phẩy: `grok,claude,codex,qwen,cursor,antigravity` | tất cả |
 | `--top <n>` | Hiển thị N project/chủ đề hàng đầu | |
 | `--sort <metric>` | Sắp xếp theo `count` hoặc `duration` | `count` |
@@ -386,6 +388,7 @@ oma recap --window 7d                         # 7 ngày gần nhất
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph
+oma recap --since 2026-04-13 --until 2026-04-19  # One week, both days included
 ```
 
 ### retro

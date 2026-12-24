@@ -593,7 +593,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 **Prozess:**
 1. Datum oder Zeitfenster aus natürlichsprachiger Eingabe auflösen (today, yesterday, last Monday, explizites Datum)
-2. Konversationsdaten mit `oma recap --date YYYY-MM-DD --json` für einen Kalendertag, mit je einem solchen Aufruf für jeden Tag eines Kalenderzeitraums wie dieser Woche, oder mit `oma recap --window 7d --json` für ein gleitendes Zeitfenster (`1d`, `3d`, `7d`, `2w`, `30d`) abrufen; mit `--tool` eingrenzen
+2. Konversationsdaten mit `oma recap --date YYYY-MM-DD --json` für einen Kalendertag, mit `--since YYYY-MM-DD --until YYYY-MM-DD` statt `--date` für einen Kalenderzeitraum wie diese Woche oder einen Datumsbereich, oder mit `oma recap --window 7d --json` für ein gleitendes Zeitfenster (`1d`, `3d`, `7d`, `2w`, `30d`) abrufen; mit `--tool` eingrenzen
 3. Nach Inhalt (Projekten und Themen) gruppieren, nicht nach Tool; ein Zeitfenster von 3 Tagen oder mehr wird nach Projekt statt nach Tag gruppiert
 4. Themen extrahieren (bearbeitete Features, behobene Bugs, erkundete Tools)
 5. Themenbezogene Tages-/Zeitraumzusammenfassung rendern

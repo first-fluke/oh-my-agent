@@ -593,7 +593,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 **Processo:**
 1. Resolver data ou janela de tempo a partir de entrada em linguagem natural (today, yesterday, last Monday, data explícita)
-2. Obter os dados da conversa com `oma recap --date YYYY-MM-DD --json` para um dia do calendário, uma chamada assim para cada dia de um período de calendário como esta semana, ou `oma recap --window 7d --json` para uma janela móvel (`1d`, `3d`, `7d`, `2w`, `30d`); restrinja com `--tool`
+2. Obter os dados da conversa com `oma recap --date YYYY-MM-DD --json` para um dia do calendário, com `--since YYYY-MM-DD --until YYYY-MM-DD` em vez de `--date` para um período de calendário como esta semana ou um intervalo de datas, ou `oma recap --window 7d --json` para uma janela móvel (`1d`, `3d`, `7d`, `2w`, `30d`); restrinja com `--tool`
 3. Agrupar por conteúdo (projetos e temas), não por ferramenta; uma janela de 3 dias ou mais agrupa por projeto em vez de por dia
 4. Extrair temas (funcionalidades trabalhadas, bugs corrigidos, ferramentas exploradas)
 5. Renderizar resumo temático diário/periódico

@@ -4,11 +4,16 @@ import {
   type ToolName,
   toolNames,
 } from "../../../io/conversation-parsers/index.js";
-import { resolveWindowBounds } from "../../../utils/time-window.js";
+import {
+  resolveRangeBounds,
+  resolveWindowBounds,
+} from "../../../utils/time-window.js";
 
 export interface RecapOptions {
   window?: string;
   date?: string;
+  since?: string;
+  until?: string;
   tool?: string;
   top?: number;
   sort?: "count" | "duration";
@@ -16,11 +21,18 @@ export interface RecapOptions {
 
 export type RecapOutput = Awaited<ReturnType<typeof collectRecap>>;
 
+function resolvePeriod({ window, date, since, until }: RecapOptions) {
+  if (!since && !until) return resolveWindowBounds(window, date);
+  if (window || date)
+    throw new Error(
+      "--since and --until cannot be combined with --window or --date.",
+    );
+  if (!since) throw new Error("--until needs --since.");
+  return resolveRangeBounds(since, until);
+}
+
 export async function collectRecap(options: RecapOptions) {
-  const { start, end, timezone } = resolveWindowBounds(
-    options.window,
-    options.date,
-  );
+  const { start, end, timezone } = resolvePeriod(options);
   const tools = options.tool?.split(",").map((tool) => tool.trim());
   for (const tool of tools ?? [])
     if (!(toolNames as readonly string[]).includes(tool))

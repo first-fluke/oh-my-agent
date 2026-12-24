@@ -357,13 +357,15 @@ flowchart TD
 ### recap
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 | 플래그 | 설명 | 기본값 |
 |:-------|:-----|:-------|
 | `--window <period>` | `<n>h`, `<n>d`, `<n>w` 형식의 시간 범위입니다 (예: `1d`, `3d`, `7d`, `2w`, `30d`). 30일을 넘는 값은 경고와 함께 30일로 제한됩니다. `--date`가 설정되면 무시됩니다. | `1d` |
 | `--date <date>` | 특정 날짜 (`YYYY-MM-DD`). `--window`보다 우선합니다. | |
+| `--since <date>` | 기간의 첫날(`YYYY-MM-DD`). `--window`, `--date`와 함께 쓸 수 없습니다 | |
+| `--until <date>` | 기간의 마지막 날, 그날 포함(`YYYY-MM-DD`). `--since`가 필요합니다 | 오늘 |
 | `--tool <tools>` | 도구별로 세션을 필터링합니다. 쉼표로 구분: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | 모든 도구 |
 | `--top <n>` | 요약에서 상위 N개의 프로젝트/주제만 표시합니다. | 무제한 |
 | `--sort <metric>` | 세션을 `count` 또는 `duration` 기준으로 정렬합니다. | `count` |
@@ -657,7 +659,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `profile run` | `<slot> <command> [args...]` | — | Run one command with OMA_PROFILE set for the child process |
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
-| `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
+| `recap` | — | `--window <period>`, `--date <date>`, `--since <date>`, `--until <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
 | `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |

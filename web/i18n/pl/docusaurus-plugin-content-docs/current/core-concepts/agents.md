@@ -593,7 +593,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 **Proces:**
 1. Rozstrzygnij datę lub okno czasowe z języka naturalnego (dzisiaj, wczoraj, ostatni poniedziałek, jawna data)
-2. Pobierz dane rozmów przez `oma recap --date YYYY-MM-DD --json` dla dnia kalendarzowego, po jednym takim wywołaniu na każdy dzień okresu kalendarzowego, np. tego tygodnia, albo `oma recap --window 7d --json` dla przesuwanego okna (`1d`, `3d`, `7d`, `2w`, `30d`); zawęź je przez `--tool`
+2. Pobierz dane rozmów przez `oma recap --date YYYY-MM-DD --json` dla dnia kalendarzowego, z `--since YYYY-MM-DD --until YYYY-MM-DD` zamiast `--date` dla okresu kalendarzowego, np. tego tygodnia, lub zakresu dat, albo `oma recap --window 7d --json` dla przesuwanego okna (`1d`, `3d`, `7d`, `2w`, `30d`); zawęź je przez `--tool`
 3. Grupuj według treści (projektów i tematów), a nie według narzędzia; okno 3-dniowe lub dłuższe grupuje według projektu zamiast według dnia
 4. Wyodrębnij tematy (funkcje, nad którymi pracowano, naprawione błędy, poznane narzędzia)
 5. Wygeneruj tematyczne podsumowanie dnia/okresu

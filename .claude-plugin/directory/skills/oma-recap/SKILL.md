@@ -68,6 +68,7 @@ Collect AI tool conversation history for a date or window and synthesize it into
 2. Collect normalized conversation history with the matching command. Collect Data covers the tool filter and the fallback when the CLI is not installed.
    ```bash
    oma recap --date YYYY-MM-DD --json
+   oma recap --since YYYY-MM-DD --until YYYY-MM-DD --json  # both days included
    oma recap --window 7d --json
    oma recap --json  # rolling last 24h, not "today"
    ```
@@ -101,11 +102,10 @@ Determine the target date or window from the user's natural language input. Defa
 - Relative day references (today, yesterday, day before yesterday, etc.) → calculate `--date YYYY-MM-DD`
 - Specific date mentions (month + day, or full date) → convert to `--date YYYY-MM-DD`
 - Relative weekday references (last Monday, this Friday, etc.) → calculate the date
-- Calendar periods (this week, last week, this month, etc.) → one `--date YYYY-MM-DD` call for each day of the period up to today, merged into one recap; a week starts on Monday
-- Rolling periods (last 3 days, past 2 weeks, etc.) → convert to `--window Nd`
+- Calendar periods (this week, last week, this month, etc.) and date ranges → `--since` the first day and `--until` the last; a week starts on Monday
+- Rolling periods (last 3 days, past 2 weeks, etc.) → convert to `--window Nd`; over 30 days, `--since` the first day instead (`--window` stops at 30)
 - No date specified → today, resolved to `--date YYYY-MM-DD`
 - Conflicting signals ("지난주 어제") → take the more specific one and say which you assumed
-- The CLI caps windows at 30 days (longer values are trimmed with a warning) — when a requested period gets capped, say so in the recap
 
 ### 2. Collect Data
 

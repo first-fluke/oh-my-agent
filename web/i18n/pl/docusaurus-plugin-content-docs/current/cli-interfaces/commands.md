@@ -362,7 +362,7 @@ oma stats reset
 Tworzy podsumowanie historii rozmów narzędzi AI z sesji Claude, Codex, Antigravity, Qwen, Cursor i Grok.
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 **Opcje:**
@@ -371,6 +371,8 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Okno czasowe: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Konkretna data (`YYYY-MM-DD`); ma pierwszeństwo przed `--window` | |
+| `--since <date>` | Pierwszy dzień okresu (`YYYY-MM-DD`); nie łączy się z `--window` ani `--date` | |
+| `--until <date>` | Ostatni dzień okresu, włącznie (`YYYY-MM-DD`); wymaga `--since` | dzisiaj |
 | `--tool <tools>` | Filtr rozdzielany przecinkami: `grok,claude,codex,qwen,cursor,antigravity` | wszystkie |
 | `--top <n>` | Pokazuje N najważniejszych projektów/tematów | |
 | `--sort <metric>` | Sortuje według `count` lub `duration` | `count` |
@@ -386,6 +388,7 @@ oma recap --window 7d                         # Ostatnie 7 dni
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph
+oma recap --since 2026-04-13 --until 2026-04-19  # One week, both days included
 ```
 
 ### retro

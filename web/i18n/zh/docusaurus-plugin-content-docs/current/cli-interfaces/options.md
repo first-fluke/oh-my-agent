@@ -356,13 +356,15 @@ flowchart TD
 ### recap（回顾） {#recap}
 
 ```text
-oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
+oma recap [--window <period>] [--date <date>] [--since <date>] [--until <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
 ```
 
 | 标志 | 说明 | 默认值 |
 |:-----|:-----------|:--------|
 | `--window <period>` | 时间窗口，格式为 `<n>h`、`<n>d` 或 `<n>w`（例如 `1d`、`3d`、`7d`、`2w`、`30d`）。超过 30 天的值会被限制为 30 天并给出警告。设置了 `--date` 时忽略。 | `1d` |
 | `--date <date>` | 指定日期（`YYYY-MM-DD`），优先于 `--window`。 | |
+| `--since <date>` | 时间段的第一天（`YYYY-MM-DD`）；不能与 `--window` 或 `--date` 同时使用 | |
+| `--until <date>` | 时间段的最后一天（包含当天，`YYYY-MM-DD`）；需要 `--since` | 今天 |
 | `--tool <tools>` | 按工具筛选会话，多个值以逗号分隔：`antigravity`、`claude`、`codex`、`cursor`、`grok`、`qwen`。 | 所有工具 |
 | `--top <n>` | 摘要中只显示前 N 个项目/主题。 | 不限 |
 | `--sort <metric>` | 按 `count` 或 `duration` 对会话排序。 | `count` |
@@ -656,7 +658,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `profile run` | `<slot> <command> [args...]` | — | Run one command with OMA_PROFILE set for the child process |
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
-| `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
+| `recap` | — | `--window <period>`, `--date <date>`, `--since <date>`, `--until <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
 | `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |
