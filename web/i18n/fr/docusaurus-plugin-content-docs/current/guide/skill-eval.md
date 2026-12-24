@@ -8,7 +8,7 @@ description: Comment écrire des fixtures de tâches d’évaluation pour oma sk
 
 `oma skill eval` mesure si le chargement d’une compétence améliore réellement les résultats des tâches d’un agent. Il répond à une question différente de `oma skill audit` (qui demande « deux compétences sont-elles redondantes ? ») : il demande « cette compétence aide-t-elle ? ».
 
-La conception suit deux résultats de recherche : WikiSkill (arXiv:2608.27454) sépare l’expérience brute, les connaissances persistantes et les compétences exécutables tout en conservant des portes sur des données retenues pour l’évolution ; SkillLens (arXiv:2605.23899) montre que l’utilité d’une compétence est indépendante de la singularité de sa description — une compétence distincte peut rester inutile et une compétence qui se chevauche peut rester utile.
+La conception suit un résultat de SkillLens (arXiv:2605.23899) : l’utilité d’une compétence est indépendante de la singularité de sa description. Une compétence distincte peut rester inutile et une compétence qui se chevauche peut rester utile.
 
 ---
 

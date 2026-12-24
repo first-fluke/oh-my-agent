@@ -330,7 +330,7 @@ export function setupIsolatedSkillsDir(
 /**
  * Evaluation arms must not receive persistent optimization knowledge. The OMA
  * boundary hook honors this environment variable and degrades to local L1-only
- * context, preserving WikiSkill's compiler/runtime separation.
+ * context, so no AgentMemory recall reaches an arm.
  */
 export function isolateEvalMemory(invocation: Invocation): Invocation {
   return {

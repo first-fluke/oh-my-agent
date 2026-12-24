@@ -8,7 +8,7 @@ description: Jak pisać fixture’y zadań ewaluacyjnych dla oma skill eval, kon
 
 `oma skill eval` porównuje wyniki zadań z jedną umiejętnością i bez niej. `oma skill audit` sprawdza, czy dwa opisy umiejętności są redundantne.
 
-Projekt opiera się na dwóch wynikach badań: WikiSkill (arXiv:2608.27454) rozdziela surowe doświadczenie, trwałą wiedzę i wykonywalne umiejętności, zachowując bramki holdout dla ewolucji; SkillLens (arXiv:2605.23899) pokazuje, że użyteczność umiejętności jest niezależna od odrębności opisu — odrębna umiejętność może być bezużyteczna, a nakładająca się umiejętność może nadal pomagać.
+Projekt opiera się na wyniku badań SkillLens (arXiv:2605.23899): użyteczność umiejętności jest niezależna od odrębności opisu. Odrębna umiejętność może być bezużyteczna, a nakładająca się umiejętność może nadal pomagać.
 
 ---
 

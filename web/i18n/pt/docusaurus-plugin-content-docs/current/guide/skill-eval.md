@@ -8,7 +8,7 @@ description: Como escrever fixtures de tarefas de avaliação para oma skill eva
 
 `oma skill eval` mede como carregar uma skill altera os resultados das tarefas do agente; `oma skill audit` verifica se as descrições de duas skills são redundantes.
 
-O design segue duas descobertas de pesquisa: o WikiSkill (arXiv:2608.27454) separa experiência bruta, conhecimento persistente e skills executáveis, mantendo gates reservados para a evolução; o SkillLens (arXiv:2605.23899) mostra que a utilidade de uma skill é independente da distinção da descrição: uma skill distinta ainda pode ser inútil, e uma skill sobreposta ainda pode ajudar.
+O design segue uma descoberta do SkillLens (arXiv:2605.23899): a utilidade de uma skill é independente da distinção da descrição. Uma skill distinta ainda pode ser inútil, e uma skill sobreposta ainda pode ajudar.
 
 ---
 
