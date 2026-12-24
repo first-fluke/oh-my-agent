@@ -31,7 +31,7 @@ matching variant, and `oma verify agent mobile` reads its `stack.yaml`. Without
 | Language | Swift 6+ | Kotlin 2.2.10+ | Dart 3.13+ | TypeScript (strict) |
 | UI | SwiftUI | Jetpack Compose / Material 3 | Flutter / Material 3 | React Native |
 | State | Observation (`@MainActor @Observable`) | `ViewModel` + `StateFlow` (Hilt) | Riverpod 3 | Zustand 5 (client) + TanStack Query 5 (server) |
-| Navigation | NavigationStack | Navigation Compose (type-safe routes) | GoRouter 17 | React Navigation v7 |
+| Navigation | NavigationStack | Navigation Compose (type-safe routes) | GoRouter 18 | React Navigation v7 |
 | HTTP transport | URLSession | Ktor Client (OkHttp engine; MockEngine in tests) | Dio | Axios |
 | API/data layer | swift-openapi-generator | openapi-generator `kotlin`/`jvm-ktor` | Repository (Dio) | TanStack Query + `api/` |
 | Response cache (when required) | hyperoslo/Cache | Room repository | Drift offline-first repo | TanStack Query |

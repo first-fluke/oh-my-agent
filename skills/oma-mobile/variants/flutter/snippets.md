@@ -25,8 +25,9 @@ dependencies:
   flutter_riverpod: ^3.3.0
   riverpod_annotation: ^4.0.0
 
-  # Navigation
-  go_router: ^17.3.0
+  # Navigation. go_router 18 knows the app and page types of material_ui only.
+  go_router: ^18.2.0
+  material_ui: ^1.14.0
 
   # HTTP client
   dio: ^5.4.3+1
@@ -79,7 +80,7 @@ dart run build_runner build
 
 ```dart
 // lib/core/router/app_router.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -744,7 +745,7 @@ class RetryInterceptor extends Interceptor {
 
 ```dart
 // lib/features/todos/presentation/screens/todos_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/todo.dart';
 import '../providers/todos_provider.dart';
