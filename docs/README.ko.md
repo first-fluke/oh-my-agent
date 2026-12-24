@@ -349,6 +349,7 @@ oma install --preset marketing --yes
 | 스킬 인젝터 | 프롬프트에 맞는 스킬을 에이전트에 알려 줍니다 | persistent workflow가 활성 상태인 동안 일시 중지 |
 | Stop 게이트 | persistent workflow를 다시 작업으로 돌려보냅니다(Orca 안이거나 서브에이전트가 아직 일하는 동안은 제외). `oma goal set --gate test`를 설정하면 그 스크립트가 25초 안에 0으로 종료될 때 종료를 허용합니다 | "workflow done"이라고 말하기. 메시지 없이 5번 차단돼도 풀림 |
 | 리팩터 가드 | 종료 시점에 500줄이 넘는 수정 파일을 `refactor-engineer`용으로 표시합니다 | 옵트인: `refactor_guard.enabled` |
+| 역할 가드 | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다 | `role_guard.enabled: false`. 셸로 고치는 것은 잡지 못합니다 |
 | 시크릿 가드 | `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` 같은 파일의 `git add`를 막습니다 | 그 커맨드 하나 앞에 `OMA_SCM_ALLOW_SECRETS=1`을 붙이기 |
 | 코드 검색 가드 | 프로젝트 안에서 네이티브 재귀 검색을 막아 에이전트가 Serena나 Gortex를 쓰게 합니다 | `providers.code_intelligence_guard: off` |
 | 테스트 필터 | 테스트 출력에서 실패와 요약만 남겨 토큰을 덜 씁니다 | `OMA_TEST_FILTER=0` |

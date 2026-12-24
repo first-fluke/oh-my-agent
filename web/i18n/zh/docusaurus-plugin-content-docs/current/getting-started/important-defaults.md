@@ -19,6 +19,7 @@ sidebar_label: 重要默认值
 | 技能内容（[技能预设](./glossary.md#skill-preset)） | 交互式选择；无人值守安装时为 `all`，除非指定了 `--preset` | 预设选择技能。共享文件、全部工作流和智能体定义、钩子以及提供方设置仍属于运行时安装；其他已有技能会保留。 | `oma install --preset <name>`；参见[预设限制](./installation.md#presets) |
 | 代码智能（[能力提供商](./glossary.md#capability-provider)） | `serena` | 新安装会尝试安装 Serena，并接入其 MCP 配置。 | `providers.code_intelligence: gortex` 或 `serena` |
 | 代码搜索保护 | `block` | 只要配置了代码智能提供方，PreToolUse 钩子就会拒绝原生 `Grep`/`Glob` 和递归 shell 搜索（`rg`、`grep -r`、`find -name`），并引导智能体改用提供方的工具。仅限已确认排除项或项目之外路径的搜索会被放行。该钩子不会提示针对项目源代码的绕过方式。 | `providers.code_intelligence_guard: off` |
+| 角色守卫 | 开启 | 在 Claude Code 和 Codex 中，PreToolUse 钩子会拒绝只做审查或调研的角色编辑项目，也会拒绝任何角色编辑 `.agents/`。允许写入结果文件。无法发现通过 shell 命令进行的编辑。 | `role_guard.enabled: false` |
 | 语义内存 | `agentmemory` | 安装和更新会复用健康的 AgentMemory 端点，或安装并启动托管的本地服务。如果 AgentMemory 的安装、启动或健康检查失败，`oma install` 和 `oma update` 会发出警告但仍会完成；请运行 `oma memory status` 和 `oma memory setup --start` 进行修复。显式的自定义端点只会被检查，不会被替换。 | `providers.semantic_memory: honcho` 或 `none`；`OMA_NO_AGENTMEMORY=1` 会跳过 AgentMemory 设置。 |
 | 网页搜索 | `native` | 除非选择了提供方，否则搜索使用运行时的原生网页通道。 | `providers.web` |
 | 文档提供方 | `context7` | 技能请求文档查找时使用 Context7 提供方。 | `providers.docs` |

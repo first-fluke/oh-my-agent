@@ -97,6 +97,16 @@ describe("hook config inheritance", () => {
     expect(resolveHookConfig(project)).toEqual({ memory: "agentmemory" });
   });
 
+  it("retains a global opt-out of the role guard", () => {
+    writeFileSync(
+      join(globalDefinitions, "oma-config.yaml"),
+      "role_guard:\n  enabled: false\n",
+    );
+    expect(resolveHookConfig(project).config).toEqual({
+      role_guard: { enabled: false },
+    });
+  });
+
   it("retains global diagnostic opt-outs alongside the global provider", () => {
     writeFileSync(
       join(globalDefinitions, "oma-config.yaml"),

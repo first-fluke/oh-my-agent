@@ -341,6 +341,7 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 | Skill-injector | Wijst je agent op de juiste skills voor de prompt | Gepauzeerd zolang een persistente workflow actief is |
 | Stop-gate | Zet een persistente workflow weer aan het werk, behalve binnen Orca of zolang de subagents nog lopen; met `oma goal set --gate test` is stoppen toegestaan zodra dat script binnen 25 s met 0 eindigt | Zeg "workflow done"; hij stopt ook met blokkeren na 5 blokkades zonder bericht van jou |
 | Refactor-guard | Markeert bij het stoppen bewerkte bestanden van meer dan 500 regels voor `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
+| Rol-guard | Voorkomt in Claude Code en Codex dat rollen die alleen reviewen of onderzoek doen het project bewerken, en dat welke rol dan ook `.agents/` bewerkt | `role_guard.enabled: false`; een wijziging via de shell wordt niet gezien |
 | Secret-guard | Blokkeert `git add` van `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` en vergelijkbare bestanden | Zet `OMA_SCM_ALLOW_SECRETS=1` vóór dat ene commando |
 | Code-search-guard | Blokkeert native recursief zoeken in het project, zodat de agent Serena of Gortex gebruikt | `providers.code_intelligence_guard: off` |
 | Testfilter | Houdt alleen fouten en samenvattingen uit de testuitvoer over, zodat er minder tokens worden verbruikt | `OMA_TEST_FILTER=0` |

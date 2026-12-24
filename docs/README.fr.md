@@ -343,6 +343,7 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 | Injecteur de skills | Oriente ton agent vers les bons skills pour le prompt | En pause tant qu'un workflow persistant est actif |
 | Stop gate | Renvoie un workflow persistant au travail, sauf dans Orca ou tant que ses sous-agents tournent ; avec `oma goal set --gate test`, l'arrêt est autorisé quand ce script sort avec le code 0 en moins de 25 s | Dis « workflow done » ; le blocage se lève aussi après 5 blocages sans message de ta part |
 | Garde refactor | À l'arrêt, signale à `refactor-engineer` les fichiers modifiés de plus de 500 lignes | Opt-in : `refactor_guard.enabled` |
+| Garde des rôles | Dans Claude Code et Codex, empêche les rôles qui ne font que relire ou rechercher de modifier le projet, et tous les rôles de modifier `.agents/` | `role_guard.enabled: false` ; une modification faite par le shell n'est pas vue |
 | Garde secrets | Bloque `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` et fichiers similaires | Préfixe cette seule commande par `OMA_SCM_ALLOW_SECRETS=1` |
 | Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise Serena ou Gortex | `providers.code_intelligence_guard: off` |
 | Filtre de tests | Ne garde que les échecs et les résumés de la sortie des tests, pour dépenser moins de tokens | `OMA_TEST_FILTER=0` |

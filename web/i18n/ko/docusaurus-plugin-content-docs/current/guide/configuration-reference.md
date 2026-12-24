@@ -79,6 +79,7 @@ oma doctor --profile
 | `memory.gc` | `keep_sessions`, `max_age_days` | 세션 100개 유지; 50일보다 오래된 Serena 산출물 정리; `0`이면 경과 일수에 따른 정리 비활성화 | `oma memory gc`의 기본값입니다. 명령 옵션이 이 값보다 우선합니다. |
 | `serena_reaper` | `enabled`, `policy: lru\|idle`, `keep_warm`, `idle_minutes`, `grace_seconds` | `false`, `lru`, `2`, `10`, `90` | 예약된 Serena 언어 서버 정리를 제어합니다. `oma serena reap`을 직접 실행하는 경우와 별개이며, 예약된 조용한 실행은 명시적으로 켜야 동작합니다. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | 종료 훅에서 코드 줄 수를 제한하는 검사를 켜고 파일별 상한을 설정합니다. |
+| `role_guard` | `enabled` | `true` | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할(`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`)은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다. 에이전트가 `.agents/` 안의 내용을 개발하는 프로젝트에서는 끕니다. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | 배포 템플릿은 Conventional Commits와 PR 보호를 켜고 템플릿의 공동 작성자·파일명 목록을 사용 | SCM 스킬, 커밋 훅, 비밀정보 패턴 검사를 제어합니다. 공동 작성자 표시를 켜기 전에 템플릿의 신원 정보를 자신의 값으로 바꿉니다. |
 
 이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. `serena_reaper` 파서는 위에 나온 snake_case 키만 읽고 camelCase는 무시합니다. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.

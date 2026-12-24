@@ -74,6 +74,7 @@ oma doctor --profile
 | `memory.gc` | `keep_sessions`、`max_age_days` | 保留 100 个会话；清理早于 50 天的 Serena 产物；`0` 禁用按年龄清理 | `oma memory gc` 的默认值；命令标志会覆盖它们。 |
 | `serena_reaper` | `enabled`、`policy: lru\|idle`、`keep_warm`、`idle_minutes`、`grace_seconds` | `false`、`lru`、`2`、`10`、`90` | 控制定时 Serena LSP 清理路径。交互式 `oma serena reap` 仍需显式运行；计划的 quiet 运行需要选择启用。 |
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | 选择启用停止钩子的行数预算，并设置每个文件的代码预算。 |
+| `role_guard` | `enabled` | `true` | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色（`qa-reviewer`、`design-reviewer`、`judge`、`research-explorer`）编辑项目，并阻止任何角色编辑 `.agents/`。如果由智能体开发 `.agents/` 中的内容，请将其关闭。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 随附模板启用约定式提交和 PR 保护，并提供模板的共同作者及文件名列表 | 管理 SCM 技能、提交钩子和密钥模式保护。在启用共同作者尾注前，用你自己的值替换模板身份值。 |
 
 这些区块通过配置透传接受，并由相应功能或工作流解释。`serena_reaper` 解析器只读取上面所示的 snake_case 键，并忽略 camelCase。添加嵌套键前请阅读对应功能指南；此页不会凭空添加所列消费者之外的键。

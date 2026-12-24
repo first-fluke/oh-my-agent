@@ -344,6 +344,7 @@ oma install --preset frontend --yes
 | スキルインジェクター | プロンプトに合ったスキルをエージェントに示します | persistent workflow が動いている間は一時停止 |
 | Stop ゲート | persistent workflow を作業に戻します（Orca の中と、サブエージェントの実行中を除く）。`oma goal set --gate test` を設定すると、そのスクリプトが 25 秒以内に 0 で終了したときに終了を許可します | 「workflow done」と言う。あなたのメッセージがないまま 5 回ブロックした場合も解除 |
 | リファクタガード | 終了時に、500 行を超える編集済みファイルを `refactor-engineer` 向けにフラグ付けします | オプトイン: `refactor_guard.enabled` |
+| ロールガード | Claude Code と Codex で、レビューや調査だけを行うロールによるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます | `role_guard.enabled: false`。シェル経由の編集は検出できません |
 | シークレットガード | `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` などのファイルの `git add` をブロックします | そのコマンドにだけ `OMA_SCM_ALLOW_SECRETS=1` を前置 |
 | コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに Serena か Gortex を使わせます | `providers.code_intelligence_guard: off` |
 | テストフィルター | テスト出力から失敗とサマリーだけを残し、消費トークンを減らします | `OMA_TEST_FILTER=0` |

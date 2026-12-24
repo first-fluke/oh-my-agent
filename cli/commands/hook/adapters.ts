@@ -221,8 +221,15 @@ export function normalizeInput(
           : {}),
       };
     }
-    case "pre_tool":
-      return { kind, ...resolveTool(vendor, payload), cwd };
+    case "pre_tool": {
+      const agentType = payload.agent_type ?? payload.agentType;
+      return {
+        kind,
+        ...resolveTool(vendor, payload),
+        cwd,
+        ...(typeof agentType === "string" && agentType ? { agentType } : {}),
+      };
+    }
     case "post_tool": {
       const toolResponse = (payload.tool_response ?? payload.toolResponse) as
         | Payload

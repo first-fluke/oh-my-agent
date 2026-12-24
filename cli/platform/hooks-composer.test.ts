@@ -156,14 +156,17 @@ describe("Claude hook variant contract — PreToolUse matcher union", () => {
       );
       const entry = settings.hooks.PreToolUse[0];
       // scm-guard / test-filter filter on Bash; code-intelligence-guard also
-      // needs native search tools; diagnostic feedback needs native edits.
-      expect(entry.matcher).toBe("Bash|Grep|Glob|Edit|Write|MultiEdit");
+      // needs native search tools; role-guard and diagnostic feedback need
+      // native edits.
+      expect(entry.matcher).toBe(
+        "Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit",
+      );
       expect(entry.hooks).toHaveLength(1);
       expect(entry.hooks[0].command).toContain(
-        "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|MultiEdit'",
+        "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit'",
       );
-      // Existing handlers (10) + diagnostic feedback (11) + startup margin (5).
-      expect(entry.hooks[0].timeout).toBe(26);
+      // The guards (12) + diagnostic feedback (11) + startup margin (5).
+      expect(entry.hooks[0].timeout).toBe(28);
     } finally {
       rmSync(targetDir, { recursive: true, force: true });
     }

@@ -8,6 +8,7 @@ import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
 import * as keywordDetector from "../../../.agents/hooks/core/keyword-detector.js";
 import * as persistentMode from "../../../.agents/hooks/core/persistent-mode.js";
 import * as refactorGuard from "../../../.agents/hooks/core/refactor-guard.js";
+import * as roleGuard from "../../../.agents/hooks/core/role-guard.js";
 import * as scmGuard from "../../../.agents/hooks/core/scm-guard.js";
 import * as skillInjector from "../../../.agents/hooks/core/skill-injector.js";
 import * as skillRoute from "../../../.agents/hooks/core/skill-route.js";
@@ -58,6 +59,7 @@ export const HANDLER_REGISTRY: Readonly<Record<string, RunFn>> = {
   "state-boundary": stateBoundary.run,
   "scm-guard": scmGuard.run,
   "code-intelligence-guard": codeIntelligenceGuard.run,
+  "role-guard": roleGuard.run,
   "refactor-guard": refactorGuard.run,
   "test-filter": testFilter.run,
   "persistent-mode": persistentMode.run,
