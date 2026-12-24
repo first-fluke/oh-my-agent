@@ -263,7 +263,7 @@ Arm задач, judge и зондирующие запросы маршрути�
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Без `agents.eval` роль `eval` следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Только защищённый профиль Claude обеспечивает `isolation: enforced` (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).

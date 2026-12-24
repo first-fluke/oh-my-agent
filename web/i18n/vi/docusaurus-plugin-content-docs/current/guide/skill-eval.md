@@ -261,7 +261,7 @@ Task arm, judge và routing probe resolve agent role `eval`. Pin nó trong `.age
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Khi không có `agents.eval`, role `eval` theo `model_preset` đang hoạt động, hoặc `agents.default.cli` khi dùng `model_preset: auto`. Chỉ protected profile của Claude cung cấp `isolation: enforced` (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).

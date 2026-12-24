@@ -8,9 +8,9 @@
  *  1.  agents override takes precedence over preset default
  *  2.  thinking flag from agents override preserved
  *  3.  an agentId the preset does not list follows the runtime
- *  4.  Claude cli-session model → effort dropped + WARN
+ *  4.  Claude effort → --effort
  *  5.  api_only slug → throws ConfigError
- *  6.  Unknown slug → throws ConfigError with actionable message
+ *  6.  Unknown slug → a Claude or Codex one is passed on, others throw UnknownModelError
  *  7.  vendorOverride matches native_dispatch_from → cli overridden
  *  8.  vendorOverride not in native_dispatch_from → WARN, cli NOT overridden
  * 10.  Qwen effort="high" → --thinking flag
@@ -24,7 +24,10 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { ConfigError } from "./runtime-dispatch/config-error.js";
+import {
+  ConfigError,
+  UnknownModelError,
+} from "./runtime-dispatch/config-error.js";
 import { planModel, planThinkingArgs } from "./runtime-dispatch/plan-args.js";
 import { resolveAgentPlanFromConfig } from "./runtime-dispatch/resolve-plan.js";
 
@@ -135,59 +138,86 @@ describe("resolveAgentPlanFromConfig — Case 3: unlisted agentId follows the ru
 });
 
 // ---------------------------------------------------------------------------
-// Case 4: Claude cli-session model → effort dropped + WARN
+// Case 4: Claude effort → --effort
 // ---------------------------------------------------------------------------
 
-describe("resolveAgentPlanFromConfig — Case 4: Claude effort drop (R14)", () => {
-  it("drops effort and emits WARN for Claude cli-session model", () => {
+describe("resolveAgentPlanFromConfig — Case 4: Claude effort", () => {
+  it.each([
+    ["xhigh", "xhigh"],
+    ["medium", "medium"],
+    // Claude Code has no `none`.
+    ["none", "low"],
+  ] as const)("passes effort %s as --effort %s", (effort, level) => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const config = {
+    const plan = resolveAgentPlanFromConfig("qa", {
       ...CLAUDE_ONLY_CONFIG,
-      agents: {
-        backend: {
-          model: "anthropic/claude-opus-4-7",
-          effort: "high" as const,
-        },
-      },
-    };
-    const plan = resolveAgentPlanFromConfig("backend", config);
-    expect(plan.effort).toBeUndefined();
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("effort field is ignored for Claude CLI"),
-    );
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("cli-session"),
-    );
+      agents: { qa: { model: "anthropic/claude-opus-5-6", effort } },
+    });
+    expect(planModel(plan)).toBe("claude-opus-5-6");
+    expect(planThinkingArgs(plan)).toEqual(["--effort", level]);
+    expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 
-  it("does not emit WARN when effort not set for Claude model", () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    // claude qa preset has no effort
-    const plan = resolveAgentPlanFromConfig("qa", CLAUDE_ONLY_CONFIG);
-    expect(plan.effort).toBeUndefined();
-    expect(warnSpy).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
+  it("keeps the effort of a models: entry that calls the model cli-session", () => {
+    const slug = "anthropic/claude-custom";
+    const plan = resolveAgentPlanFromConfig("qa", {
+      ...CLAUDE_ONLY_CONFIG,
+      agents: { qa: { model: slug, effort: "high" } },
+      models: {
+        [slug]: {
+          cli: "claude",
+          cli_model: "claude-custom",
+          supports: {
+            effort: { type: "cli-session", auto_default: "high" },
+            native_dispatch_from: ["claude"],
+          },
+        },
+      },
+    });
+    expect(planThinkingArgs(plan)).toEqual(["--effort", "high"]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// Case 5: Unknown slug → throws ConfigError
+// Case 6: Unknown slug → passed on for Claude and Codex, an error for the rest
 // ---------------------------------------------------------------------------
 
-describe("resolveAgentPlanFromConfig — Case 5: unknown slug throws ConfigError", () => {
-  it("throws ConfigError with actionable message for unregistered slug", () => {
-    const config = {
-      ...CODEX_ONLY_CONFIG,
-      agents: {
-        frontend: { model: "openai/gpt-6-future" },
-      },
-    };
-    expect(() => resolveAgentPlanFromConfig("frontend", config)).toThrow(
-      ConfigError,
+describe("resolveAgentPlanFromConfig — Case 6: unknown slug", () => {
+  it.each([
+    ["anthropic/claude-opus-9-9", "claude", "claude-opus-9-9"],
+    ["openai/gpt-99-future", "codex", "gpt-99-future"],
+  ])("passes %s to its own CLI as written", (model, cli, cliModel) => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const plan = resolveAgentPlanFromConfig("frontend", {
+      language: "en",
+      model_preset: "auto",
+      agents: { frontend: { model, effort: "high" } },
+    });
+    expect(plan).toMatchObject({ cli, cliModel, effort: "high" });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(`"${model}" is not in OMA's model list`),
     );
-    expect(() => resolveAgentPlanFromConfig("frontend", config)).toThrow(
-      /Unknown model slug/,
+    warnSpy.mockRestore();
+  });
+
+  it.each([
+    ["cursor/composer-99", "cursor"],
+    ["antigravity/gemini-99", "antigravity"],
+    ["bogus/model", undefined],
+  ])("rejects %s and names its CLI", (model, vendor) => {
+    const resolve = () =>
+      resolveAgentPlanFromConfig("frontend", {
+        ...CODEX_ONLY_CONFIG,
+        agents: { frontend: { model } },
+      });
+    expect(resolve).toThrow(UnknownModelError);
+    expect(resolve).toThrow(
+      expect.objectContaining({
+        name: "ConfigError",
+        vendor,
+        message: expect.stringContaining(`Unknown model slug "${model}"`),
+      }),
     );
   });
 });
@@ -210,9 +240,7 @@ describe("resolveAgentPlanFromConfig — Case 8c: pi vendorOverride", () => {
     expect(planThinkingArgs(plan)).toEqual(["--thinking", "high"]);
   });
 
-  it("claude model via pi keeps effort (not dropped as cli-session)", () => {
-    // anthropic/claude-* is cli-session on the claude CLI (effort dropped), but
-    // pi supports --thinking, so a thinking override must survive.
+  it("claude model via pi turns the thinking override into a level", () => {
     const plan = resolveAgentPlanFromConfig(
       "qa",
       {
@@ -369,10 +397,10 @@ describe("resolveAgentPlanFromConfig — Case 13: preset defaults (no override)"
     expect(plan.cli).toBe("codex");
   });
 
-  it("claude qa uses claude-sonnet-5-5 from preset", () => {
+  it("claude qa uses claude-sonnet-5-6 from preset", () => {
     const plan = resolveAgentPlanFromConfig("qa", CLAUDE_ONLY_CONFIG);
     expect(plan.cli).toBe("claude");
-    expect(plan.cliModel).toBe("claude-sonnet-5-5");
+    expect(plan.cliModel).toBe("claude-sonnet-5-6");
   });
 });
 
@@ -462,7 +490,7 @@ describe("resolveAgentPlanFromConfig — Case 16: custom_presets is no longer re
     };
     const plan = resolveAgentPlanFromConfig("backend", config);
     expect(plan.cli).toBe("claude");
-    expect(plan.cliModel).toBe("claude-sonnet-5-5");
+    expect(plan.cliModel).toBe("claude-sonnet-5-6");
   });
 });
 
@@ -481,9 +509,9 @@ describe("planThinkingArgs — presets", () => {
     ]);
   });
 
-  it("adds nothing for Claude, which has no effort flag", () => {
+  it("adds nothing for the claude preset, which sets no effort", () => {
     const plan = resolveAgentPlanFromConfig("qa", CLAUDE_ONLY_CONFIG);
-    expect(planModel(plan)).toBe("claude-sonnet-5-5");
+    expect(planModel(plan)).toBe("claude-sonnet-5-6");
     expect(planThinkingArgs(plan)).toEqual([]);
   });
 

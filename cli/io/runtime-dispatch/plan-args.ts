@@ -39,6 +39,10 @@ export function planThinkingArgs(plan: AgentPlan): string[] {
   // Never written to .codex/config.toml: the user's own sessions read that file.
   if (plan.cli === "codex" && plan.effort)
     return ["-c", `model_reasoning_effort="${plan.effort}"`];
+  // Claude Code's lowest level is `low`. A level that the model lacks runs as
+  // the next lower one: https://code.claude.com/docs/en/model-config
+  if (plan.cli === "claude" && plan.effort)
+    return ["--effort", plan.effort === "none" ? "low" : plan.effort];
   if (plan.cli === "pi" && plan.cliModel) {
     const level = toPiThinking(plan);
     return level ? ["--thinking", level] : [];

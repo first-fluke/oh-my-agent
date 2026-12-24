@@ -58,10 +58,10 @@ model_preset: auto
 
 | 角色 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 括号中的值是预设的 `effort`（Codex）或 `thinking: true`（Qwen）。预设未列出的角色（例如 `eval`）跟随运行时，与 `auto` 相同。
@@ -85,9 +85,9 @@ model_preset: auto
 其余部分的作用如下：
 
 - **预设查找。** OMA 先检查内置名称，再检查别名（`gemini` 会带警告重定向到 `antigravity`）。未知名称会以 `Unknown model_preset "..."` 停止，并列出有效名称。`custom_presets` 已不再读取；参见[自定义预设（已移除）](#custom-presets)。
-- **模型查找。** slug 先在 `models:` 中查找，再在内置注册表中查找。未知 slug 或带有 `api_only: true` 的规范会停止调度。
+- **模型查找。** slug 先在 `models:` 中查找，再在内置注册表中查找。两处都没有的 Claude 或 Codex slug（`anthropic/…`、`openai/…`）会原样传给 CLI，并发出警告；名称有误时由该 CLI 报错。其他未知 slug 或带有 `api_only: true` 的规范会停止调度。
 - **供应商覆盖规则。** 当 `--vendor` 或 `OMA_RUNTIME_VENDOR` 为基于模型的行指定供应商时，`pi` 总是接管（仅限真实供应商模型；参见[通过 pi 调度](#dispatching-through-pi-transport-runtime)）。其他供应商只有在列于模型的 `supports.native_dispatch_from` 中时才会接管。否则 OMA 会发出警告，并保留模型自身的 `cli`。
-- **推理强度。** 对于 CLI 没有推理强度标志的模型（Claude Code），`effort` 会被丢弃并发出警告。pi 会保留它，并映射为 `--thinking`。
+- **推理强度。** `effort` 以 `--effort` 传给 Claude Code。其中 `none` 变为最低级别 `low`，模型没有的级别按其支持的下一个较低级别运行。`.claude/agents/` 中的文件不写推理强度：Claude Code 自行启动的智能体由 Claude Code 决定级别。pi 通过 `--thinking` 接收 `effort`。
 - **默认值。** `agents.default` 为上面每一行中未自行设置这些字段的角色提供 `effort`、`thinking` 和 `memory`，它的 `cli` 就是各行所称的供应商回退 `agents.default.cli`（仍会读取旧的顶层 `default_cli`）。这个 `cli` 仅由 `oma agent spawn` 读取。它从不提供模型。
 
 ## 自动调度 {#auto-dispatch}
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 每个条目都是一个 `AgentSpec` 对象：
@@ -210,7 +210,7 @@ agents:
 
 ## 内联模型 slug {#inlining-model-slugs}
 
-在 `models:` 下注册尚未进入内置注册表的模型 slug。注册后，可从 `agents:` 引用该 slug。`cli_model` 和 `supports.native_dispatch_from` 仅由 `oma agent spawn` 读取。
+在 `models:` 下注册尚未进入内置注册表的模型 slug。Claude 和 Codex 模型无需注册。注册后，可从 `agents:` 引用该 slug。`cli_model` 和 `supports.native_dispatch_from` 仅由 `oma agent spawn` 读取。
 
 ```yaml
 # .agents/oma-config.yaml
@@ -228,7 +228,7 @@ models:
 在 `agents:` 中引用已注册 slug 时需要遵守两条规则：
 
 1. **键必须使用 `owner/model` 形式。** `agents.<id>.model` 会针对 `owner/model` 模式进行校验，因此 `my-fast-model` 这样的裸键会被拒绝。请使用带斜杠的键，例如 `antigravity/gemini-4-argon-low`（或供应商自己的 `provider/model` slug）。
-2. **规范必须完整且有效。** 解析时必须提供 `cli`、`cli_model`、`auth_hint` 以及 `supports` 中的每个字段。`cli` 必须是 `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` 或 `opencode` 之一；`native_dispatch_from` 的条目必须是 `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode` 或 `qwen`。`gemini` 对两者都不是有效值。无效的规范会记录 `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`；如果核心注册表中也没有该 slug，调度会以未知 slug 错误停止。
+2. **规范必须完整且有效。** 解析时必须提供 `cli`、`cli_model`、`auth_hint` 以及 `supports` 中的每个字段。`cli` 必须是 `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` 或 `opencode` 之一；`native_dispatch_from` 的条目必须是 `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode` 或 `qwen`。`gemini` 对两者都不是有效值。无效的规范会记录 `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`；如果核心注册表中也没有该 slug，则按未知 slug 处理（参见**模型查找**）。
 
 > 如果用户定义的 slug 与内置 slug 冲突，用户定义会优先，并发出警告。
 
@@ -275,8 +275,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -348,7 +348,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

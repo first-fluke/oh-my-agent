@@ -1,7 +1,10 @@
 import { isOpencodeFamily } from "../constants/opencode-family.js";
 import type { VendorConfig } from "../platform/agent-config.js";
 import { wrapAgyInvocationForAcp } from "./runtime-dispatch/agy-acp.js";
-import { ConfigError } from "./runtime-dispatch/config-error.js";
+import {
+  ConfigError,
+  UnknownModelError,
+} from "./runtime-dispatch/config-error.js";
 import {
   detectRuntimeVendor,
   resolveAutoVendor,
@@ -46,6 +49,8 @@ const MODEL_FLAG: Record<string, string> = {
 /**
  * The per-agent plan from oma-config and the built-in presets, or null when it
  * is missing or names another CLI: the vendor config's own defaults apply then.
+ * An unknown model of this very CLI is an error: another model would do the
+ * work and nobody would notice.
  */
 function resolveConfiguredPlan(
   agentId: string,
@@ -72,6 +77,8 @@ function resolveConfiguredPlan(
     );
   } catch (err) {
     if (!(err instanceof ConfigError)) throw err;
+    if (err instanceof UnknownModelError && err.vendor === targetVendor)
+      throw err;
     console.warn(
       `[runtime-dispatch] ${agentId}: ${err.message} — falling back to vendor config defaults`,
     );

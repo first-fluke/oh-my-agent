@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installVendorAgents } from "./agent-composer.js";
 
 describe("native agent configuration with auto", () => {
@@ -185,7 +185,24 @@ describe("native agent configuration with a pinned preset", () => {
       "architecture-reviewer.md",
     );
     expect(installed).toBe(2);
-    expect(output).toMatch(/^model: claude-opus-5-5$/m);
+    expect(output).toMatch(/^model: claude-opus-5-6$/m);
+  });
+
+  it("leaves the effort of a role out of its Claude file and says who reads it", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { output } = generate(
+      "model_preset: auto\nagents:\n  default:\n    effort: low\n  backend:\n    model: anthropic/claude-opus-5-6\n    effort: xhigh\n",
+      "claude",
+      "backend-engineer.md",
+    );
+    expect(output).toMatch(/^model: claude-opus-5-6$/m);
+    expect(output).not.toMatch(/^effort:/m);
+    expect(
+      warn.mock.calls.map(String).filter((line) => line.includes("effort")),
+    ).toEqual([
+      expect.stringContaining("backend-engineer: `effort` is not written"),
+    ]);
+    warn.mockRestore();
   });
 
   describe("with the shipped claude.json", () => {
@@ -223,7 +240,7 @@ describe("native agent configuration with a pinned preset", () => {
         "claude",
         "backend-engineer.md",
       );
-      expect(output).toMatch(/^model: claude-sonnet-5-5$/m);
+      expect(output).toMatch(/^model: claude-sonnet-5-6$/m);
     });
 
     it("still applies an agents override with auto", () => {

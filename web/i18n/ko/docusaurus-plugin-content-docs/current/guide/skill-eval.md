@@ -263,7 +263,7 @@ oma skill eval --skill oma-scholar --live --yes
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 `agents.eval`이 없으면 `eval` 역할은 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `isolation: enforced`는 보호된 Claude 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).

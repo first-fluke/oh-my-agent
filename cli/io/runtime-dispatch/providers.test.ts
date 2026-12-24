@@ -232,21 +232,19 @@ describe("providers.<name> LLM providers", () => {
     );
     expect(auto).toMatchObject({ cli: "codex", thinking: false });
     expect(auto.cliModel).toBeUndefined();
-    // A cli-session model (Claude Code) never receives a default effort.
     const claude = resolveAgentPlanFromConfig(
       "backend",
       {
         model_preset: "auto",
         agents: {
           default: { effort: "high" },
-          backend: { model: "anthropic/claude-sonnet-5-5" },
+          backend: { model: "anthropic/claude-sonnet-5-6" },
         },
       },
       undefined,
       {},
     );
-    expect(claude.cli).toBe("claude");
-    expect(claude.effort).toBeUndefined();
+    expect(claude).toMatchObject({ cli: "claude", effort: "high" });
   });
 });
 

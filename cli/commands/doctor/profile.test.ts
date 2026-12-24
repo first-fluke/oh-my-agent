@@ -303,7 +303,7 @@ describe("collectProfileReport — model and CLI mapping", () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
     const architecture = report.rows.find((r) => r.role === "architecture");
     expect(architecture?.cli).toBe("claude");
-    expect(architecture?.model).toBe("anthropic/claude-opus-5-5");
+    expect(architecture?.model).toBe("anthropic/claude-opus-5-6");
   });
 
   it("correctly maps openai/ models to codex CLI", async () => {

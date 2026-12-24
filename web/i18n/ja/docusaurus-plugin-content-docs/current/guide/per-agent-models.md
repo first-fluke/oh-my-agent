@@ -58,10 +58,10 @@ model_preset: auto
 
 | ロール | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 括弧内の値は、プリセットの `effort`（Codex）または `thinking: true`（Qwen）です。プリセットに記載されていないロール（`eval` など）は、`auto` と同じくランタイムに従います。
@@ -85,9 +85,9 @@ model_preset: auto
 残りの要素は次のように組み合わさります。
 
 - **プリセットの検索。** OMA はまず組み込みの名前、次にエイリアス（`gemini` は警告付きで `antigravity` にリダイレクト）を確認します。未知の名前は `Unknown model_preset "..."` で停止し、有効な名前の一覧を表示します。`custom_presets` は読み取られなくなりました。[カスタムプリセット（削除済み）](#custom-presets)を参照してください。
-- **モデルの検索。** スラッグはまず `models:`、次に組み込みレジストリで検索されます。未知のスラッグ、または `api_only: true` の仕様では、ディスパッチが停止します。
+- **モデルの検索。** スラッグはまず `models:`、次に組み込みレジストリで検索されます。どちらにもない Claude または Codex のスラッグ（`anthropic/…`、`openai/…`）は、警告を出したうえでそのまま CLI に渡されます。名前が間違っていれば、その CLI がエラーを出します。それ以外の未知のスラッグ、または `api_only: true` の仕様では、ディスパッチが停止します。
 - **ベンダー上書き規則。** モデルに基づく行で `--vendor` または `OMA_RUNTIME_VENDOR` がベンダーを指定した場合、`pi` は常に優先されます（実プロバイダーのモデルのみ。[pi を介したディスパッチ](#dispatching-through-pi-transport-runtime)を参照）。それ以外のベンダーが優先されるのは、モデルの `supports.native_dispatch_from` に記載されている場合だけです。そうでなければ OMA は警告し、モデル自身の `cli` を維持します。
-- **Effort。** CLI に effort フラグがないモデル（Claude Code）では、`effort` は警告付きで破棄されます。pi では維持され、`--thinking` に対応付けられます。
+- **Effort。** `effort` は Claude Code に `--effort` として渡されます。`none` は最も低いレベルの `low` になり、モデルが対応していないレベルは、対応している直近の下のレベルで実行されます。`.claude/agents/` のファイルには effort を書きません。Claude Code が自分で起動するエージェントのレベルは Claude Code が決めます。pi には `--thinking` として渡されます。
 - **デフォルト。** `agents.default` は、自分で何も設定していないすべてのロールに、上のどの行でも `effort`、`thinking`、`memory` を渡します。その `cli` は、各行が `agents.default.cli` と呼ぶベンダーのフォールバックです（古いトップレベルの `default_cli` も引き続き読みます）。この `cli` を読み取るのは `oma agent spawn` だけです。モデルを渡すことはありません。
 
 ## 自動ディスパッチ
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 各エントリは `AgentSpec` オブジェクトです。
@@ -210,7 +210,7 @@ agents:
 
 ## モデルスラッグをインライン定義する {#inlining-model-slugs}
 
-組み込みレジストリにまだないモデルスラッグは、`models:` の下に登録します。登録したスラッグは `agents:` から参照できます。`cli_model` と `supports.native_dispatch_from` を読み取るのは `oma agent spawn` だけです。
+組み込みレジストリにまだないモデルスラッグは、`models:` の下に登録します。Claude と Codex のモデルは登録不要です。登録したスラッグは `agents:` から参照できます。`cli_model` と `supports.native_dispatch_from` を読み取るのは `oma agent spawn` だけです。
 
 ```yaml
 # .agents/oma-config.yaml
@@ -228,7 +228,7 @@ models:
 `agents:` から登録済みスラッグを参照するときは、次の 2 つの規則があります。
 
 1. **キーは `owner/model` 形式でなければなりません。** `agents.<id>.model` は `owner/model` パターンで検証されるため、`my-fast-model` のような裸のキーは拒否されます。`antigravity/gemini-4-argon-low` のようにスラッシュを含むキー、またはベンダー固有の `provider/model` スラッグを使ってください。
-2. **仕様は完全かつ有効でなければなりません。** 解決時には `cli`、`cli_model`、`auth_hint`、すべての `supports` フィールドが必要です。`cli` は `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen`、`opencode` のいずれか、`native_dispatch_from` のエントリは `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode`、`qwen` のいずれかでなければなりません。`gemini` はどちらにも有効な値ではありません。無効な仕様では `[model-registry] User inline model "<slug>" failed validation — falling back to core registry` がログに出力されます。コアレジストリにそのスラッグがない場合、ディスパッチは未知のスラッグのエラーで停止します。
+2. **仕様は完全かつ有効でなければなりません。** 解決時には `cli`、`cli_model`、`auth_hint`、すべての `supports` フィールドが必要です。`cli` は `antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen`、`opencode` のいずれか、`native_dispatch_from` のエントリは `antigravity`、`claude`、`codex`、`cursor`、`kimi`、`kiro`、`opencode`、`qwen` のいずれかでなければなりません。`gemini` はどちらにも有効な値ではありません。無効な仕様では `[model-registry] User inline model "<slug>" failed validation — falling back to core registry` がログに出力されます。コアレジストリにそのスラッグがない場合は、未知のスラッグとして扱われます（**モデルの検索**を参照）。
 
 > ユーザー定義のスラッグが組み込みスラッグと衝突すると、ユーザー定義が優先され、警告が出ます。
 
@@ -275,8 +275,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -348,7 +348,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

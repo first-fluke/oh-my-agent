@@ -263,7 +263,7 @@ Os braços de tarefa, os juízes e as sondagens de roteamento resolvem o papel d
 ```yaml
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
+    model: anthropic/claude-sonnet-5-6   # task arms, judges, routing probes
 ```
 
 Sem `agents.eval`, o papel `eval` segue o `model_preset` ativo, ou `agents.default.cli` com `model_preset: auto`. Somente o perfil protegido do Claude oferece `isolation: enforced` (consulte [Isolamento da skill](#skill-isolation-keeping-the-baseline-honest)).

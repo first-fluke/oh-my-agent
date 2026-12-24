@@ -56,7 +56,7 @@ OMA читает общую конфигурацию из `.agents/oma-config.ya
 model_preset: claude
 agents:
   backend:
-    model: anthropic/claude-sonnet-5-5
+    model: anthropic/claude-sonnet-5-6
 ```
 
 Запускайте команду из проекта, чтобы выбрать ближайший каталог `.agents/`. Некорректный локальный файл вызывает явную ошибку; перед повторной попыткой исправьте или удалите его.

@@ -9,12 +9,17 @@ import { parse as parseYaml } from "yaml";
 
 describe("BUILT_IN_MODELS", () => {
   const EXPECTED_SLUGS = [
+    "anthropic/claude-opus-5-6",
+    "anthropic/claude-sonnet-5-6",
     "anthropic/claude-opus-5-5",
     "anthropic/claude-sonnet-5-5",
     "anthropic/claude-haiku-5-5",
     "anthropic/claude-opus-4-7",
     "anthropic/claude-sonnet-4-6",
     "anthropic/claude-haiku-4-5",
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-astra",
     "openai/gpt-6.1-terra",
     "openai/gpt-6.1-sol",
     "openai/gpt-6-astra",
@@ -114,8 +119,8 @@ describe("getModelSpec", () => {
     expect(spec?.cli).toBe("claude");
     expect(spec?.cli_model).toBe("claude-opus-4-7");
     expect(spec?.supports.effort).toMatchObject({
-      type: "cli-session",
-      auto_default: "high",
+      type: "granular",
+      levels: ["low", "medium", "high", "xhigh"],
     });
   });
 
@@ -126,10 +131,44 @@ describe("getModelSpec", () => {
   });
 });
 
+describe("unlistedModelSpec", () => {
+  it.each([
+    ["anthropic/claude-opus-9-9", "claude", "claude-opus-9-9"],
+    ["openai/gpt-99-future", "codex", "gpt-99-future"],
+  ])("hands %s to its own CLI as written", async (slug, cli, cliModel) => {
+    const { getModelSpec, unlistedModelSpec } = await import(
+      "./model-registry.js"
+    );
+    expect(getModelSpec(slug)).toBeUndefined();
+    expect(unlistedModelSpec(slug)).toMatchObject({
+      cli,
+      cli_model: cliModel,
+      supports: { native_dispatch_from: [cli] },
+    });
+  });
+
+  // Their CLIs take other names than the slug, or start a default model.
+  it.each([
+    "cursor/composer-99",
+    "antigravity/gemini-99",
+    "qwen/qwen99-plus",
+    "kiro/claude-99",
+    "bogus/model",
+    "constructor/model",
+    "claude-opus-9-9",
+    "anthropic/",
+  ])("knows nothing about %s", async (slug) => {
+    const { unlistedModelSpec } = await import("./model-registry.js");
+    expect(unlistedModelSpec(slug)).toBeUndefined();
+  });
+});
+
 describe("ModelSpec shape validation", () => {
-  it("Anthropic slugs use cli-session effort type", async () => {
+  it("Anthropic slugs publish the levels of Claude Code's --effort", async () => {
     const { getModelSpec } = await import("./model-registry.js");
     for (const slug of [
+      "anthropic/claude-opus-5-6",
+      "anthropic/claude-sonnet-5-6",
       "anthropic/claude-opus-5-5",
       "anthropic/claude-sonnet-5-5",
       "anthropic/claude-haiku-5-5",
@@ -138,7 +177,10 @@ describe("ModelSpec shape validation", () => {
       "anthropic/claude-haiku-4-5",
     ]) {
       const spec = getModelSpec(slug);
-      expect(spec?.supports.effort).toMatchObject({ type: "cli-session" });
+      expect(spec?.supports.effort).toEqual({
+        type: "granular",
+        levels: ["low", "medium", "high", "xhigh"],
+      });
     }
   });
 
@@ -162,6 +204,9 @@ describe("ModelSpec shape validation", () => {
   it("GPT-6 Codex slugs publish low through xhigh effort", async () => {
     const { getModelSpec } = await import("./model-registry.js");
     for (const slug of [
+      "openai/gpt-6.3-astra",
+      "openai/gpt-6.2-sol",
+      "openai/gpt-6.2-astra",
       "openai/gpt-6.1-terra",
       "openai/gpt-6.1-sol",
       "openai/gpt-6-astra",

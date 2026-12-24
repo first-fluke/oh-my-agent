@@ -145,10 +145,13 @@ model_preset: auto
 #   model:    "<owner>/<slug>"  required.  Slugs follow OpenRouter convention
 #             (https://openrouter.ai/models). Only models whose owning vendor
 #             ships a forkable CLI (antigravity, claude, codex, qwen) are usable —
-#             API-only entries (api_only: true) are skipped. Custom slugs go
-#             in `models:` below. "<provider>/<model-id>" routes the role
-#             through a `providers.<name>` LLM provider instead (see section 1).
-#   effort:   none | low | medium | high | xhigh   (ignored for cli-session models like Claude)
+#             API-only entries (api_only: true) are skipped. A Claude or Codex
+#             name that OMA does not know goes to the CLI as written; other
+#             custom slugs go in `models:` below. "<provider>/<model-id>" routes
+#             the role through a `providers.<name>` LLM provider instead (see
+#             section 1).
+#   effort:   none | low | medium | high | xhigh   (for Claude Code read by
+#             `oma agent spawn` and `oma agent review` only)
 #   thinking: true | false                          (vendor-dependent)
 #   memory:   user | project | local                (per-agent memory tier)
 #
@@ -159,16 +162,17 @@ model_preset: auto
 #   default: { effort: medium, cli: codex }
 #
 # `eval` below pins skill-eval dispatch (`oma skill eval --live`) to
-# `anthropic/claude-sonnet-5-5` for consistent benchmark/eval grading
+# `anthropic/claude-sonnet-5-6` for consistent benchmark/eval grading
 # (antigravity external dispatch runs over `agy acp`). Add your own entries
 # alongside it, e.g.
 #   backend: { model: openai/gpt-6.1-terra, effort: high }
 agents:
   eval:
-    model: anthropic/claude-sonnet-5-5
+    model: anthropic/claude-sonnet-5-6
 
 # Inline custom model slugs (optional) — the home for any slug not in the
-# built-in registry. `cli_model` must be the exact id the CLI itself accepts:
+# built-in registry, except Claude and Codex ones, which need no entry.
+# `cli_model` must be the exact id the CLI itself accepts:
 # for antigravity that is an `agy models` display name, not a slug
 # (`gemini-3.8-flash` is rejected). `cli_model` and
 # `supports.native_dispatch_from` are read by `oma agent spawn` only.

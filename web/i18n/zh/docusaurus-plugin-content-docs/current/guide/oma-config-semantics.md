@@ -55,7 +55,7 @@ OMA 从 `.agents/oma-config.yaml` 读取共享配置。 在各个范围内，`om
 model_preset: claude
 agents:
   backend:
-    model: anthropic/claude-sonnet-5-5
+    model: anthropic/claude-sonnet-5-6
 ```
 
 请从项目目录运行命令，这样才能选择最近的 `.agents/` 目录。本地文件格式错误会明确失败；修复或移除它后再重试。

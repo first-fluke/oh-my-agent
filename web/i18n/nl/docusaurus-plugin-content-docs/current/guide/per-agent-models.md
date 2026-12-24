@@ -58,10 +58,10 @@ De vaste presets wijzen deze registerslugs toe. Ownerprefixen zijn weggelaten: `
 
 | Rol | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
-| qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
-| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-6 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| architecture | gemini-4-argon | claude-opus-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-6 |
+| qa | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-6 |
+| backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-6 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
 Waarden tussen haakjes zijn de `effort` van de preset (Codex) of `thinking: true` (Qwen). Een rol die een preset niet opsomt, zoals `eval`, volgt de runtime, net als bij `auto`.
@@ -85,9 +85,9 @@ Als `OMA_MODEL_PRESET` is ingesteld, vervangt die eerst `model_preset` (zie [Con
 Zo passen de overige onderdelen erin:
 
 - **Preset opzoeken.** OMA controleert eerst ingebouwde namen, daarna aliassen (`gemini` verwijst met een waarschuwing naar `antigravity`). Een onbekende naam stopt met `Unknown model_preset "..."`, met daarin de geldige namen. `custom_presets` wordt niet meer gelezen; zie [Aangepaste presets (verwijderd)](#custom-presets).
-- **Model opzoeken.** Een slug wordt eerst in `models:` opgezocht en daarna in het ingebouwde register. Een onbekende slug, of een spec met `api_only: true`, stopt de dispatch.
+- **Model opzoeken.** Een slug wordt eerst in `models:` opgezocht en daarna in het ingebouwde register. Een Claude- of Codex-slug (`anthropic/…`, `openai/…`) die in geen van beide staat, gaat met een waarschuwing ongewijzigd naar de CLI; een verkeerde naam is dan een fout van die CLI. Elke andere onbekende slug, of een spec met `api_only: true`, stopt de dispatch.
 - **Vendor-overrideregel.** Wanneer `--vendor` of `OMA_RUNTIME_VENDOR` een vendor noemt voor een rij met een model, neemt `pi` het altijd over (alleen modellen van echte providers; zie [Dispatch via pi](#dispatching-through-pi-transport-runtime)). Elke andere vendor neemt het alleen over als die in `supports.native_dispatch_from` van het model staat. Anders geeft OMA een waarschuwing en behoudt het de eigen `cli` van het model.
-- **Effort.** `effort` wordt met een waarschuwing weggelaten voor modellen waarvan de CLI geen effort-vlag heeft (Claude Code). Voor pi blijft het behouden; pi zet het om naar `--thinking`.
+- **Effort.** `effort` gaat als `--effort` naar Claude Code. Daar wordt `none` het laagste niveau, `low`, en een niveau dat het model niet heeft, draait als het eerstvolgende lagere. De bestanden in `.claude/agents/` bevatten geen effort: Claude Code kiest het niveau van de agenten die het zelf start. pi krijgt `effort` als `--thinking`.
 - **Standaarden.** `agents.default` levert `effort`, `thinking` en `memory` aan elke rol die er zelf geen instelt, in elke rij hierboven, en de `cli` daarvan is de vendorfallback die de rijen `agents.default.cli` noemen (de oudere top-level `default_cli` wordt nog gelezen). Die `cli` wordt alleen gelezen door `oma agent spawn`. Die levert nooit een model.
 
 ## Automatische dispatch {#auto-dispatch}
@@ -190,7 +190,7 @@ model_preset: auto
 
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
-  qa:      { model: anthropic/claude-sonnet-5-5 }
+  qa:      { model: anthropic/claude-sonnet-5-6 }
 ```
 
 Elke entry is een `AgentSpec`-object:
@@ -210,7 +210,7 @@ De merge is oppervlakkig: elk veld in je override vervangt de presetwaarde voor 
 
 ## Model-slugs inline definiëren {#inlining-model-slugs}
 
-Registreer model-slugs die nog niet in het ingebouwde register staan onder `models:`. Verwijs daarna vanuit `agents:` naar de slug. `cli_model` en `supports.native_dispatch_from` worden alleen gelezen door `oma agent spawn`.
+Registreer model-slugs die nog niet in het ingebouwde register staan onder `models:`. Claude- en Codex-modellen hebben geen vermelding nodig. Verwijs daarna vanuit `agents:` naar de slug. `cli_model` en `supports.native_dispatch_from` worden alleen gelezen door `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -228,7 +228,7 @@ models:
 Voor een geregistreerde slug waarnaar je vanuit `agents:` verwijst, gelden twee regels:
 
 1. **De sleutel moet de vorm `owner/model` hebben.** `agents.<id>.model` wordt gevalideerd tegen een patroon met `owner/model`. Een kale sleutel zoals `my-fast-model` wordt afgewezen; gebruik een sleutel met slash, zoals `antigravity/gemini-4-argon-low` (of de eigen slug `provider/model` van de vendor).
-2. **De spec moet volledig en geldig zijn.** `cli`, `cli_model`, `auth_hint` en elk veld onder `supports` zijn tijdens het oplossen verplicht. `cli` moet een van `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` of `opencode` zijn; entries in `native_dispatch_from` moeten `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` of `qwen` zijn. `gemini` is voor geen van beide een geldige waarde. Een ongeldige spec logt `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; als het core-register zo’n slug niet heeft, stopt de dispatch met een fout over een onbekende slug.
+2. **De spec moet volledig en geldig zijn.** `cli`, `cli_model`, `auth_hint` en elk veld onder `supports` zijn tijdens het oplossen verplicht. `cli` moet een van `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` of `opencode` zijn; entries in `native_dispatch_from` moeten `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode` of `qwen` zijn. `gemini` is voor geen van beide een geldige waarde. Een ongeldige spec logt `[model-registry] User inline model "<slug>" failed validation — falling back to core registry`; als het core-register zo’n slug niet heeft, geldt hij als onbekend (zie **Model opzoeken**).
 
 > Als een door de gebruiker gedefinieerde slug botst met een ingebouwde slug, wint de gebruikersdefinitie en wordt een waarschuwing gegeven.
 
@@ -275,8 +275,8 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
-│ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
+│ architecture │ anthropic/claude-opus-5-6          │ claude       │ ✓ logged in    │
+│ qa (preset)  │ anthropic/claude-sonnet-5-6        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
 │ explore (pres│ openai/gpt-6-luna                  │ codex        │ ✓ logged in    │
 └──────────────┴────────────────────────────────────┴──────────────┴────────────────┘
@@ -348,7 +348,7 @@ language: en
 model_preset: my-team
 
 agents:
-  frontend: { model: anthropic/claude-sonnet-5-5 }
+  frontend: { model: anthropic/claude-sonnet-5-6 }
 
 models:
   antigravity/gemini-4-argon-low:

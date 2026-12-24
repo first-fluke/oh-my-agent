@@ -376,7 +376,11 @@ function modelRouter(
         );
         if (plan.cli === vendor && plan.cliModel) {
           config.model = plan.cliModel;
-          if (plan.effort) config.effort = plan.effort;
+          if (plan.effort && vendor !== "claude") config.effort = plan.effort;
+          if (vendor === "claude" && userConfig.agents?.[agentId]?.effort)
+            console.warn(
+              `[agent-composer] ${agentKey}: \`effort\` is not written to .claude/agents/; \`oma agent spawn\` passes it to Claude Code.`,
+            );
         }
       }
     } catch {
