@@ -36,7 +36,9 @@ program
     ).hideHelp(),
   )
   .showSuggestionAfterError()
-  .showHelpAfterError()
+  // The parser still has the names from before the option standard, so its own
+  // help would show options that are refused. `--help` shows the valid ones.
+  .showHelpAfterError("Run the same command with --help to see its options.")
   .addHelpText(
     "after",
     "\nAliases:\n  oma  Alias for oh-my-agent after global installation.\n",

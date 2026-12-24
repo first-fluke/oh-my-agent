@@ -20,11 +20,108 @@ function writeFile(root: string, rel: string, content: string): void {
 }
 
 describe("detectI18nDrift", () => {
-  it("returns empty when no docs exist", () => {
+  it("refuses to answer when there is nothing to compare", () => {
     const root = mkrepo();
     try {
+      // Docs in a layout that is not the default one.
+      writeFile(root, "docs/en/guide.md", "# A\n\n## B\n");
+      writeFile(root, "docs/ko/guide.md", "# A\n");
+      expect(() => detectI18nDrift({ repoRoot: root })).toThrow(
+        /Nothing compared.*web\/docs.*web\/i18n\/\{lang\}.*docs\.i18n/,
+      );
+
+      // Source docs, but no language.
+      writeFile(root, "web/docs/guide.md", "# A\n");
+      expect(() => detectI18nDrift({ repoRoot: root })).toThrow(
+        "languages: none",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("compares the folders and files that docs.i18n names", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        ".agents/oma-config.yaml",
+        [
+          "docs:",
+          "  i18n:",
+          "    locales: [ko]",
+          "    paths:",
+          '      docs/en/: "docs/{lang}/"',
+          '      README.md: "README.{lang}.md"',
+        ].join("\n"),
+      );
+      writeFile(root, "docs/en/guide.md", "# A\n\n## B\n");
+      writeFile(root, "docs/ko/guide.md", "# A\n\n## B\n");
+      writeFile(root, "docs/en/new.md", "# N\n");
+      writeFile(root, "README.md", "# R\n");
+      writeFile(root, "README.ko.md", "# R\n");
+
       const pairs = detectI18nDrift({ repoRoot: root });
-      expect(pairs).toEqual([]);
+      expect(pairs.map(({ target, severity }) => [target, severity])).toEqual([
+        ["docs/ko/new.md", "CRITICAL"],
+        ["docs/ko/guide.md", "LOW"],
+        ["README.ko.md", "LOW"],
+      ]);
+
+      rmSync(join(root, "README.md"));
+      expect(() => detectI18nDrift({ repoRoot: root })).toThrow(
+        "README.md -> README.{lang}.md",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not take a translation inside the source folder for a source", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        ".agents/oma-config.yaml",
+        'docs: { i18n: { locales: [ko], paths: { docs: "docs/{lang}" } } }\n',
+      );
+      writeFile(root, "docs/guide.md", "# A\n");
+      writeFile(root, "docs/ko/guide.md", "# A\n");
+      const pairs = detectI18nDrift({ repoRoot: root });
+      expect(pairs.map(({ source }) => source)).toEqual(["docs/guide.md"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not compare a source folder with itself", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        ".agents/oma-config.yaml",
+        'docs: { i18n: { locales: [en, ko], paths: { docs/en: "docs/{lang}" } } }\n',
+      );
+      writeFile(root, "docs/en/guide.md", "# A\n");
+      writeFile(root, "docs/ko/guide.md", "# A\n");
+      const pairs = detectI18nDrift({ repoRoot: root });
+      expect(pairs.map(({ lang }) => lang)).toEqual(["ko"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("explains a docs.i18n that it cannot read", () => {
+    const root = mkrepo();
+    try {
+      writeFile(
+        root,
+        ".agents/oma-config.yaml",
+        "docs: { i18n: { locales: [ko], paths: { docs/en: docs/ko } } }\n",
+      );
+      expect(() => detectI18nDrift({ repoRoot: root })).toThrow(
+        "docs.i18n in oma-config.yaml needs",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

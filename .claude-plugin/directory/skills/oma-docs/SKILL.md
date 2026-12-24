@@ -45,6 +45,7 @@ The `oma docs` CLI, Git for diff-based work, and repository docs. `lychee` is op
 |---|---|
 | Missing CLI | State up front that the automated check is unavailable, then inspect manually anyway: list the target markdown files, extract `[text](path)`, `![alt](path)`, and `href`/`src` targets, resolve each relative to its containing file, and report which resolved paths are missing. Skip http(s) URLs and note them as unverified scope. Label the result "manual inspection — `oma docs verify` did not run"; never present it as CLI output and never make installing the CLI a prerequisite |
 | Missing lychee or incomplete URL scan | Report core results and the unverified URL scope |
+| `Nothing compared` or `Nothing checked` | No doc was read, so report no result. Correct the path, or for i18n and lint set `docs.i18n` (`resources/commands.md`), then run again |
 | One document cannot be parsed | Record the skipped file and continue other documents |
 | Patch does not apply | Re-read the affected current content and make the equivalent authorized correction |
 | Index write fails | Report the failure; do not claim the index or check is complete |
@@ -62,7 +63,7 @@ Report verified findings, edits made, and remaining gaps. A clean reference scan
 5. Re-run affected checks after edits and record remaining failures. Regenerate the reference index once after a patch batch when needed.
 
 ### Resource scope and effects
-Verification regenerates `docs/generated/doc-refs.json`; optional URL results go to `docs/generated/url-drift.json`. Sync's CLI emits candidate data; the host drafts and applies patches. i18n/lint commands report only. A workflow hook runs only when `docs.auto_verify` is enabled and is warn-only.
+Verification regenerates `docs/generated/doc-refs.json`; optional URL results go to `docs/generated/url-drift.json`. Git ignores both. Sync's CLI emits candidate data; the host drafts and applies patches. i18n/lint commands report only. A workflow hook runs only when `docs.auto_verify` is enabled and is warn-only.
 
 ### Guardrails
 - Follow `../_shared/core/execution-policy.md` for authorization and completion.

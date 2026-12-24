@@ -14,7 +14,7 @@ import type { Root } from "mdast";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { ensureGitignored, listGitIgnoredPaths } from "../../io/gitignore.js";
+import { listGitIgnoredPaths } from "../../io/gitignore.js";
 import type { DocEntry, DocRef, DocRefsIndex } from "../../types/docs.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
 import { extractRefsFromAst } from "./extract/ast-refs.js";
@@ -159,19 +159,22 @@ export async function extractDocRefs(
   };
 }
 
+/** The files that `oma docs` writes into docs/generated/. */
+const GENERATED_GITIGNORE = "/.gitignore\n/doc-refs.json\n/url-drift.json\n";
+
 /**
  * Write the DocRefsIndex to docs/generated/doc-refs.json.
  *
- * Also ensures `docs/generated/` is in the project .gitignore so the
- * generated artifact is not accidentally committed. No-op outside a git
- * repo.
+ * A .gitignore inside that folder keeps the generated files out of commits, so
+ * a check leaves the project's own .gitignore as it is.
  */
 export function writeDocRefsIndex(index: DocRefsIndex, repoRoot: string): void {
-  ensureGitignored(repoRoot, ["docs/generated/"], {
-    header: "# oma docs generated artifacts",
-  });
   const outDir = path.join(repoRoot, "docs", "generated");
   fs.mkdirSync(outDir, { recursive: true });
+  const ignoreFile = path.join(outDir, ".gitignore");
+  if (!fs.existsSync(ignoreFile)) {
+    fs.writeFileSync(ignoreFile, GENERATED_GITIGNORE, "utf-8");
+  }
   const outPath = path.join(outDir, "doc-refs.json");
   fs.writeFileSync(outPath, `${JSON.stringify(index, null, 2)}\n`, "utf-8");
 }

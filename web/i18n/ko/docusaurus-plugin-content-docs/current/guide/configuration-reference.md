@@ -60,7 +60,7 @@ oma doctor --profile
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 `oma agent spawn` 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. 네이티브 서브에이전트와 Orca 워커는 세지 않습니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 Serena 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
-| `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | `oma docs verify`의 동작과 검사 제외 항목입니다. |
+| `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, `web/`의 Docusaurus 폴더 | `oma docs verify`의 동작과 검사 제외 항목입니다. `i18n`은 `oma docs i18n`과 `oma docs lint`가 읽을 원문과 번역의 위치를 정합니다. 예: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `serena` | `mode: bridge\|stdio`, `auto_update`, `language_server_idle_minutes`, `idle_minutes` | `bridge`, `true`, `5`, `15` | Serena v2 REPL. 두 제한은 쓰지 않는 언어 서버와 공유 Serena를 멈춥니다. `0`이면 제한을 끕니다. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` 또는 `[]` | 지정하지 않으면 기존 설정 유지 | 연동 설정을 갱신할 때 사용할 브라우저 DevTools MCP를 선택합니다. 명시적인 빈 목록은 선택된 브라우저 항목을 제거합니다. |
 | `video` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [영상 생성](/docs/guide/video-generation) 참고 | 영상 생성 경로, 프로바이더 순서, 출력, 비용, 제한, HyperFrames 갱신 설정입니다. |

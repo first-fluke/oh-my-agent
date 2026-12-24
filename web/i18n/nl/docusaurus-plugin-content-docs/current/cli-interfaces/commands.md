@@ -1644,7 +1644,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` controleert lokale verwijzingen en genereert `docs/generated/doc-refs.json` opnieuw; `--urls-sync` wacht op de optionele `lychee`-URL-pass. `sync` gebruikt standaard eerst gestagede wijzigingen en daarna `HEAD~1..HEAD`, en geeft kandidaten `{doc, changedFiles, matchedRefs}` uit. `i18n` rapporteert structurele drift tussen Engels en vertaling, terwijl `lint` stijlproblemen in vertaalde documenten meldt. Geen van deze subcommando's bewerkt docs automatisch.
+`verify` controleert lokale verwijzingen en genereert `docs/generated/doc-refs.json` opnieuw; `--urls-sync` wacht op de optionele `lychee`-URL-pass. `sync` gebruikt standaard eerst gestagede wijzigingen en daarna `HEAD~1..HEAD`, en geeft kandidaten `{doc, changedFiles, matchedRefs}` uit. `i18n` rapporteert structurele drift tussen brondocumenten en vertalingen, terwijl `lint` stijlproblemen in vertaalde documenten meldt. Beide lezen `web/docs` en de Docusaurus-mappen in `web/i18n`; andere plaatsen geef je op met [`docs.i18n` in `oma-config.yaml`](../guide/configuration-reference.md). Een controle die geen document vindt, eindigt met een fout. Geen van deze subcommando's bewerkt docs automatisch.
 
 ### slide
 

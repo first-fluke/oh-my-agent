@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
-import { ensureGitignored } from "../../io/gitignore.js";
 import { migrateArtifactLayout } from "../../platform/artifact-layout.js";
 import { runAction } from "../../utils/cli-framework.js";
 import {
@@ -14,11 +13,14 @@ import {
   urlReportPath,
 } from "./command/url-check.js";
 import { extractDocRefs, writeDocRefsIndex } from "./extract.js";
-import { detectI18nDrift, summarizeDrift } from "./i18n-drift.js";
+import { detectI18nDrift, isSeverity, summarizeDrift } from "./i18n-drift.js";
 import { lintI18nStyle, summarizeStyleIssues } from "./lint-i18n.js";
 import { renderJson, renderMarkdown } from "./reporter.js";
 import { resolveRefs } from "./resolve.js";
 import { proposeSyncPatches } from "./sync-propose.js";
+
+/** With `--json`, a failed check answers with `{ "error": … }` on stdout. */
+const JSON_ERRORS = { supportsJsonOutput: true };
 
 /**
  * Register the `oma docs` command group with two subcommands:
@@ -69,7 +71,7 @@ export function registerDocsCommands(program: Command): void {
     .description(
       "Extract file, link, and script references from docs and report broken targets. " +
         "Regenerates docs/generated/doc-refs.json as a side effect. " +
-        "Exit code: 0 = clean, 1 = broken refs found. " +
+        "Exit code: 0 = clean, 1 = broken refs found or nothing to check. " +
         "URL link checking is delegated to `lychee` (install: brew install lychee).",
     )
     .option(
@@ -110,6 +112,11 @@ export function registerDocsCommands(program: Command): void {
         // contain unresolvable refs.
         const excludeGlobs = readDocsExcludeConfig(repoRoot);
         const index = await extractDocRefs(repoRoot, pathArg, excludeGlobs);
+        if (index.docs.length === 0) {
+          throw new Error(
+            `Nothing checked: no Markdown file ${pathArg ? `matches ${pathArg}` : "found"}, or all of them are excluded.`,
+          );
+        }
 
         // Write doc-refs.json (URL refs are recorded for downstream tools
         // even when we delegate the actual checking to lychee).
@@ -160,9 +167,6 @@ export function registerDocsCommands(program: Command): void {
             }
           } else {
             const out = urlReportPath(repoRoot);
-            ensureGitignored(repoRoot, ["docs/generated/"], {
-              header: "# oma docs generated artifacts",
-            });
             if (urlsSync) {
               runLycheeSync(repoRoot, pathArg, out);
               if (!opts.json) {
@@ -180,7 +184,7 @@ export function registerDocsCommands(program: Command): void {
             }
           }
         }
-      }),
+      }, JSON_ERRORS),
     );
 
   docs
@@ -254,11 +258,13 @@ export function registerDocsCommands(program: Command): void {
   docs
     .command("i18n")
     .description(
-      "Detect drift between English source docs (web/docs) and i18n " +
-        "translations (web/i18n/{lang}/...). Emits structural signals " +
+      "Detect drift between source docs and their translations (web/docs and " +
+        "web/i18n/{lang}/... unless docs.i18n in oma-config.yaml names other " +
+        "places). Emits structural signals " +
         "(line count, heading count, last-commit timestamp) per pair so " +
         "the host LLM can decide which translations need a diff-sync patch. " +
-        "The CLI never edits translations.",
+        "The CLI never edits translations. " +
+        "Exit code: 1 when there was nothing to compare.",
     )
     .option(
       "--json",
@@ -276,11 +282,12 @@ export function registerDocsCommands(program: Command): void {
           minSeverity?: string;
         };
         const repoRoot = process.cwd();
-        const minSeverity = (opts.minSeverity ?? "MEDIUM").toUpperCase() as
-          | "CRITICAL"
-          | "HIGH"
-          | "MEDIUM"
-          | "LOW";
+        const minSeverity = (opts.minSeverity ?? "MEDIUM").toUpperCase();
+        if (!isSeverity(minSeverity)) {
+          throw new Error(
+            `Unknown severity ${opts.minSeverity}. Use CRITICAL, HIGH, MEDIUM, or LOW.`,
+          );
+        }
 
         const pairs = detectI18nDrift({ repoRoot, minSeverity });
 
@@ -320,7 +327,7 @@ export function registerDocsCommands(program: Command): void {
         console.log(
           "Pass each pair to `oma-translation` in diff-sync mode (see SKILL.md § Batch and diff-sync work).",
         );
-      }),
+      }, JSON_ERRORS),
     );
 
   docs
@@ -330,7 +337,8 @@ export function registerDocsCommands(program: Command): void {
         "CJK targets, etc.). Complements `oma docs i18n` (structural drift) " +
         "with style/anti-pattern checks per the oma-translation language profiles. " +
         "The CLI never auto-fixes — it only reports issues for the host LLM " +
-        "to restructure.",
+        "to restructure. Reads the same translations as `oma docs i18n`. " +
+        "Exit code: 1 when there was nothing to check.",
     )
     .option(
       "--json",
@@ -388,6 +396,6 @@ export function registerDocsCommands(program: Command): void {
         console.log(
           "Pass each issue to `oma-translation` for restructuring (see the em-dash rule in its language profile).",
         );
-      }),
+      }, JSON_ERRORS),
     );
 }

@@ -3,9 +3,9 @@
  *  1. `docs.exclude` glob filtering in the file walker (extractDocRefs).
  *  2. gitignored generated-output targets classified as `skipped`, not
  *     `broken`, by the resolver (rule-based `git check-ignore`).
+ *  3. The index is written without a change in the project's work tree.
  *
- * Both use a real temp git repo because gitignore resolution shells out to
- * `git check-ignore`.
+ * All use a real temp git repo because gitignore resolution shells out to git.
  */
 
 import { execFileSync } from "node:child_process";
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { extractDocRefs } from "./extract.js";
+import { extractDocRefs, writeDocRefsIndex } from "./extract.js";
 import { _clearDirListingCache, resolveRefs } from "./resolve.js";
 
 let repo: string;
@@ -32,6 +32,33 @@ beforeEach(() => {
 afterEach(() => {
   _clearDirListingCache();
   fs.rmSync(repo, { recursive: true, force: true });
+});
+
+describe("writing the index", () => {
+  const status = () =>
+    execFileSync("git", ["status", "--porcelain", "-uall"], {
+      cwd: repo,
+      encoding: "utf-8",
+    });
+
+  it("leaves the work tree clean and the project's .gitignore alone", async () => {
+    write(".gitignore", "node_modules/\n");
+    write("a.md", "ok\n");
+    execFileSync("git", ["add", "."], { cwd: repo });
+    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.test"];
+    execFileSync("git", [...identity, "commit", "-qm", "x"], { cwd: repo });
+
+    writeDocRefsIndex(await extractDocRefs(repo), repo);
+
+    expect(fs.existsSync(path.join(repo, "docs/generated/doc-refs.json"))).toBe(
+      true,
+    );
+    expect(status()).toBe("");
+
+    // Other generated docs in the folder can still be committed.
+    write("docs/generated/db-schema.md", "ok\n");
+    expect(status()).toBe("?? docs/generated/db-schema.md\n");
+  });
 });
 
 describe("docs.exclude glob filtering", () => {

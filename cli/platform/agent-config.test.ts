@@ -234,6 +234,19 @@ describe("OmaConfigSchema — docs.auto_verify field", () => {
     expect(result?.docs?.auto_verify).toBeUndefined();
   });
 
+  it("accepts docs.i18n only with languages and a {lang} in every path", () => {
+    const parse = (i18n: string) =>
+      parseOmaConfig(
+        `language: en\nmodel_preset: claude\ndocs: { i18n: ${i18n} }\n`,
+      );
+    expect(
+      parse('{ locales: [ko], paths: { docs/en: "docs/{lang}" } }')?.docs?.i18n,
+    ).toEqual({ locales: ["ko"], paths: { "docs/en": "docs/{lang}" } });
+    expect(parse("{ locales: [ko], paths: { docs/en: docs/ko } }")).toBeNull();
+    expect(parse('{ locales: [], paths: { a: "{lang}" } }')).toBeNull();
+    expect(parse("{ locales: [ko], paths: {} }")).toBeNull();
+  });
+
   it("OmaDocsConfig TypeScript interface accepts auto_verify boolean", () => {
     const docsConfig: OmaDocsConfig = { auto_verify: true };
     expect(docsConfig.auto_verify).toBe(true);

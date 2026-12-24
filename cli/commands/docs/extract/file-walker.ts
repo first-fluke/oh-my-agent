@@ -124,6 +124,6 @@ export function globToMdFiles(
     excludeGlobs,
   );
   return allFiles.filter((abs) =>
-    minimatch(path.relative(repoRoot, abs), trimmed),
+    minimatch(toPosixPath(path.relative(repoRoot, abs)), trimmed),
   );
 }

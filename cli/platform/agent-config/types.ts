@@ -73,6 +73,19 @@ export interface OmaDocsConfig {
    * Default: [] when absent.
    */
   exclude?: string[];
+  /**
+   * Where `oma docs i18n` and `oma docs lint` find the docs and their
+   * translations. Default when absent: `web/docs` and the Docusaurus folders
+   * under `web/i18n`.
+   */
+  i18n?: DocsI18nConfig;
+}
+
+export interface DocsI18nConfig {
+  /** Languages of the translations, as they are spelled in the paths. */
+  locales: string[];
+  /** Source folder or file → the same in another language, with `{lang}`. */
+  paths: Record<string, string>;
 }
 
 /**

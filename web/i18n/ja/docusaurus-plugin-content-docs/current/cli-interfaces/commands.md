@@ -1638,7 +1638,7 @@ oma docs i18n --json --min-severity HIGH
 oma docs lint --json --locales ko,ja
 ```
 
-`verify` はローカル参照を確認し `docs/generated/doc-refs.json` を再生成します。`--urls-sync` は任意の `lychee` URL パスを待ちます。`sync` のデフォルトはステージ済み変更、次に `HEAD~1..HEAD` で、`{doc, changedFiles, matchedRefs}` 候補を出力します。`i18n` は英語/翻訳の構造的なずれ、`lint` は翻訳文書のスタイル問題を報告します。これらのサブコマンドは docs を自動編集しません。
+`verify` はローカル参照を確認し `docs/generated/doc-refs.json` を再生成します。`--urls-sync` は任意の `lychee` URL パスを待ちます。`sync` のデフォルトはステージ済み変更、次に `HEAD~1..HEAD` で、`{doc, changedFiles, matchedRefs}` 候補を出力します。`i18n` は原文と翻訳の構造的なずれ、`lint` は翻訳文書のスタイル問題を報告します。どちらも `web/docs` と `web/i18n` の Docusaurus フォルダーを読みます。別の場所は [`oma-config.yaml` の `docs.i18n`](../guide/configuration-reference.md) で指定します。読む文書が見つからない検査はエラーで終了します。これらのサブコマンドは docs を自動編集しません。
 
 ### slide {#slide}
 
