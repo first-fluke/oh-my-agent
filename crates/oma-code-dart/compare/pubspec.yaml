@@ -1,0 +1,6 @@
+name: oma_code_dart_compare
+publish_to: none
+environment:
+  sdk: ^3.13.0
+dependencies:
+  analyzer: 14.8.0

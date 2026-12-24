@@ -203,6 +203,13 @@ impl<'a> Packages<'a> {
             .or_else(|| world.found_sdk())
     }
 
+    /// The path of a file in the SDK, the same for every copy of it. Flutter brings one with its engine.
+    pub fn in_sdk(&self, world: &World<'a>, file: F<'a>) -> Option<&'a str> {
+        let copies = [self.has("sky_engine"), self.sdk(world)];
+        let inside = |folder: &str| file.path.strip_prefix(folder)?.strip_prefix('/');
+        copies.into_iter().flatten().find_map(inside)
+    }
+
     /// The file of `dart:name`.
     pub fn sdk_library(&mut self, world: &World<'a>, name: &str) -> Option<F<'a>> {
         if let Some(&known) = self.sdk.get(name) {

@@ -429,7 +429,11 @@ pub enum Kind<'a> {
         label: Option<N<'a>>,
     },
     Assert(Ns<'a>),
-    Yield(N<'a>),
+    /// `yield value;` or, with `all`, `yield* value;`
+    Yield {
+        value: N<'a>,
+        all: bool,
+    },
     Labeled {
         label: N<'a>,
         statement: N<'a>,
@@ -676,6 +680,18 @@ impl<'a> Node<'a> {
         list.iter().any(|n| n.id == self.id)
     }
 
+    /// Looks at this node and all below it in the order of the text. `look` says whether to go further down.
+    pub fn walk(&'a self, mut look: impl FnMut(N<'a>) -> bool) {
+        let mut open = vec![self];
+        while let Some(node) = open.pop() {
+            if look(node) {
+                let first = open.len();
+                node.each_child(|child| open.push(child));
+                open[first..].reverse();
+            }
+        }
+    }
+
     /// The nodes directly below this one, in the order of the text. What nobody has read yet is left out.
     pub fn each_child(&self, mut f: impl FnMut(N<'a>)) {
         let f = &mut f;
@@ -809,7 +825,7 @@ impl<'a> Node<'a> {
                 f(value);
             }
             Kind::Expression(n)
-            | Kind::Yield(n)
+            | Kind::Yield { value: n, .. }
             | Kind::Await(n)
             | Kind::Throw(n)
             | Kind::Spread(n)

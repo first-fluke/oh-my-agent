@@ -80,6 +80,7 @@ struct Top<'a> {
 
 struct Declaration<'a> {
     whole: Stretch,
+    is_extension: bool,
     /// Its tree, as soon as somebody needed it.
     node: OnceCell<Option<N<'a>>>,
 }
@@ -94,7 +95,7 @@ fn cut(text: &str, (start, end): Stretch) -> &str {
 /// The same as [`Top`], as any thread can find it out.
 #[derive(Default)]
 struct Facts {
-    declarations: Vec<Stretch>,
+    declarations: Vec<(Stretch, bool)>,
     names: Vec<(Stretch, u32)>,
     broken: Vec<Stretch>,
 }
@@ -115,7 +116,11 @@ impl Facts {
                 }
                 _ => declares(node.name_node()),
             }
-            facts.declarations.push((node.start, node.end));
+            let is_extension =
+                matches!(node.kind, Kind::Class(class) if class.kind == ClassKind::Extension);
+            facts
+                .declarations
+                .push(((node.start, node.end), is_extension));
         }
         facts.broken = parsed.mistakes.iter().map(|m| (m.start, m.end)).collect();
         facts
@@ -306,10 +311,15 @@ impl<'a> World<'a> {
             .map(|&(name, number)| (cut(text, name), number));
         let mut names: Vec<_> = names.collect();
         names.sort_unstable();
-        let declarations = facts.declarations.into_iter().map(|whole| Declaration {
-            whole,
-            node: OnceCell::new(),
-        });
+        let declarations =
+            facts
+                .declarations
+                .into_iter()
+                .map(|(whole, is_extension)| Declaration {
+                    whole,
+                    is_extension,
+                    node: OnceCell::new(),
+                });
         self.arena.alloc(Top {
             declarations: self.arena.row(declarations),
             names: self.arena.list(&names),
@@ -366,6 +376,25 @@ impl<'a> World<'a> {
         !self.top(file).broken.is_empty()
     }
 
+    pub fn has_extensions(&self, file: F<'a>) -> bool {
+        let all = self.top(file).declarations;
+        all.iter().any(|declaration| declaration.is_extension)
+    }
+
+    /// The extensions of a file that have a member with this name.
+    pub fn extensions_with(&self, file: F<'a>, member: &str) -> impl Iterator<Item = N<'a>> {
+        let text = self.text(file);
+        let extensions = self
+            .top(file)
+            .declarations
+            .iter()
+            .filter(|one| one.is_extension);
+        extensions
+            .filter(move |one| has_name(cut(text, one.whole), member))
+            .filter_map(move |one| self.node(file, one))
+            .filter(move |node| !self.member(node, member).is_empty())
+    }
+
     /// Can the name be declared in a part of the file that was not understood?
     pub fn may_declare(&self, file: F<'a>, name: &str) -> bool {
         let text = self.text(file);
@@ -400,6 +429,33 @@ impl<'a> World<'a> {
         }
         let field = primary_fields(class).find(|field| field.name() == name);
         field.map_or(&[], |field| self.arena.list(&[field]))
+    }
+
+    /// Can the class have a member with this name in a part that was not understood?
+    pub fn may_have(&self, node: N<'a>, name: &str) -> bool {
+        let Kind::Class(class) = node.kind else {
+            return false;
+        };
+        let text = self.text(self.file_of(node));
+        self.mentions(node, class, name)
+            && self
+                .members(node)
+                .broken
+                .iter()
+                .any(|&part| has_name(cut(text, part), name))
+    }
+
+    /// The constructors of a class, also the primary one.
+    pub fn constructors(&self, node: N<'a>) -> impl Iterator<Item = N<'a>> {
+        let is_one = |member: &N| {
+            matches!(member.kind, Kind::Constructor(_)) && !member.has(Flags::PRIMARY_BODY)
+        };
+        let primary = match node.kind {
+            Kind::Class(class) => class.primary,
+            _ => None,
+        };
+        let members = self.members(node).list.iter().copied();
+        members.filter(is_one).chain(primary)
     }
 
     /// Does the name stand between the braces of the class? Also yes when they were read already.
@@ -447,6 +503,12 @@ fn primary_fields<'a, 'c>(class: &'c Class<'a>) -> impl Iterator<Item = N<'a>> +
 /// Does this parameter of the primary constructor also declare a field?
 pub fn is_field(class: &Class, param: N) -> bool {
     class.kind == ClassKind::ExtensionType || param.has(Flags::DECLARING)
+}
+
+/// Can nobody give this variable or field another value?
+pub fn is_final(node: N) -> bool {
+    let is_primary = matches!(node.parent().map(|node| node.kind), Some(Kind::Primary(_)));
+    node.has(Flags::FINAL) || node.has(Flags::CONST) || is_primary && !node.has(Flags::VAR)
 }
 
 /// Does the text have this name, between characters that belong to no name? Signs count wherever they stand.

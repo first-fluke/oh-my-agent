@@ -75,7 +75,8 @@ fn name_of(node: N) -> String {
         Kind::Return(_) => "return",
         Kind::Jump { .. } => "jump",
         Kind::Assert(_) => "assert",
-        Kind::Yield(_) => "yield",
+        Kind::Yield { all: true, .. } => "yield*",
+        Kind::Yield { .. } => "yield",
         Kind::Labeled { .. } => "label",
         Kind::Empty => "empty",
         Kind::Member {
@@ -694,7 +695,7 @@ fn await_and_yield_can_be_names() {
             ),
             (
                 "f() async* { yield (a); yield* b; await for (a in b) {} }",
-                "(fn f (block (yield a) (yield b) (awaitfor a b (block))))",
+                "(fn f (block (yield a) (yield* b) (awaitfor a b (block))))",
             ),
             ("g() { yield(a); }", "(fn g (block (do (call yield a))))"),
         ],

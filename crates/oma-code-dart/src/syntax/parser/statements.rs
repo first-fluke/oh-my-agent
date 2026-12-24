@@ -176,10 +176,10 @@ impl<'a> Parser<'a, '_> {
             && (self.context.generator || !matches!(next, T::LParen | T::LBracket));
         if word == "yield" && yields {
             self.keyword();
-            self.eat(T::Star);
+            let all = self.eat(T::Star);
             let value = self.expression()?;
             self.need(T::Semicolon)?;
-            return Ok(Some(self.node(start, Kind::Yield(value))));
+            return Ok(Some(self.node(start, Kind::Yield { value, all })));
         }
         if next == T::Colon {
             let label = self.name()?;

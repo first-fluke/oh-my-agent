@@ -50,12 +50,13 @@ impl<'a> World<'a> {
         found: &mut Vec<N<'a>>,
     ) {
         named(class.type_params, name, found);
-        // Initializers see the parameters of the primary constructor, and so does its body.
+        // The values of fields see the parameters of the primary constructor when they are set together with it, and so
+        // does its body.
         let Some(Kind::Primary(primary)) = class.primary.map(|primary| primary.kind) else {
             return;
         };
         let sees = match child.kind {
-            Kind::Fields(_) => true,
+            Kind::Fields(_) => !child.has(Flags::LATE | Flags::STATIC),
             Kind::Constructor(_) => child.has(Flags::PRIMARY_BODY),
             _ => false,
         };
@@ -186,6 +187,23 @@ fn all_variables<'a>(pattern: N<'a>, found: &mut Vec<N<'a>>) {
         Kind::ConstantPattern(_) | Kind::RelationalPattern(_) => {}
         _ => pattern.each_child(|child| all_variables(child, found)),
     }
+}
+
+/// The class that a declaration is a member of.
+pub fn class_of<'a>(member: N<'a>) -> Option<N<'a>> {
+    let mut parent = member.parent()?;
+    if matches!(parent.kind, Kind::Fields(_) | Kind::Primary(_)) {
+        parent = parent.parent()?;
+    }
+    let Kind::Class(class) = parent.kind else {
+        return None;
+    };
+    let is_one = match member.kind {
+        Kind::Parameter(_) => is_field(class, member),
+        Kind::TypeParameter { .. } => false,
+        _ => true,
+    };
+    is_one.then_some(parent)
 }
 
 /// The class that a node stands in.

@@ -18,6 +18,11 @@ impl<'a> Doubt<'a> {
         Doubt { why, text, name }
     }
 
+    /// Something that this crate does not find out.
+    pub fn undecided(text: &'static str, name: &'a str) -> Self {
+        Doubt::new(Why::Undecided, text, name)
+    }
+
     /// Something that is not there, so that nobody can know.
     pub fn missing(text: &'static str, name: &'a str) -> Self {
         Doubt::new(Why::Missing, text, name)

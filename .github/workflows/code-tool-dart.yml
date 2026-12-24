@@ -1,0 +1,119 @@
+name: Code tool, Dart against the analyzer
+
+# Asks crates/oma-code-dart what every name of some repositories means, and
+# compares the answers with the index that the Dart analyzer writes for its own
+# search.
+# It loads their packages and takes long, so it is started by hand: after a
+# change in the resolver, and when a new version of Dart comes out.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compare:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: base
+            address: first-fluke/fullstack-starter
+            commit: 808226a6388caf4966dd3d5722c2e3852cb43092
+          - name: localsend
+            address: localsend/localsend
+            commit: c9c3e3fc01fbf96a835838b067a30f51787344bc
+          - name: bloc
+            address: felangel/bloc
+            commit: 57a02264a155b6146deffbce7c0f19a4d8b2bbb5
+          - name: shelf
+            address: dart-lang/shelf
+            commit: ec6c15dcad7bedbde00d6c356bded07608834bd6
+          - name: flame
+            address: flame-engine/flame
+            commit: 2b87e60d8c012ebaa06b4fd1c8eced79eb5adbef
+          - name: http
+            address: dart-lang/http
+            commit: 3dff6d3baae03f091b9ca615fc281d12fd4efbfd
+          - name: dio
+            address: cfug/dio
+            commit: 4158b919231ecf4c4df305d5a07ced417385f2e0
+          - name: riverpod
+            address: rrousselGit/riverpod
+            commit: 5096fa38473a9d51a7bc62ece6955f5e8ce59294
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TREE: ${{ github.workspace }}/.compare/tree
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+
+      - name: Load the repository
+        env:
+          ADDRESS: https://github.com/${{ matrix.address }}
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          git init --quiet "$TREE"
+          git -C "$TREE" fetch --quiet --depth 1 "$ADDRESS" "$COMMIT"
+          git -C "$TREE" checkout --quiet FETCH_HEAD
+          patch=crates/check/patches/${{ matrix.name }}.patch
+          if [ -f "$patch" ]; then git -C "$TREE" apply "$PWD/$patch"; fi
+
+      # A template or an example for another version can fail. The analyzer has
+      # the same packages as our crate, so both see the same.
+      - name: Load the packages
+        run: |
+          cd "$TREE"
+          git ls-files -co -- pubspec.yaml '*/pubspec.yaml' | while read -r file; do
+            if ! grep -q '^resolution: *workspace' "$file"; then
+              (cd "$(dirname "$file")" && flutter pub get < /dev/null > /dev/null 2>&1) \
+                || echo "no packages for $file"
+            fi
+          done
+
+      - name: Read every file
+        working-directory: crates
+        run: cargo run --release --locked -p oma-code-dart --example parse -- "$TREE" || true
+
+      - name: Ask the analyzer
+        working-directory: crates/oma-code-dart/compare
+        run: |
+          dart pub get --enforce-lockfile
+          dart run bin/index.dart "$FLUTTER_ROOT/bin/cache/dart-sdk" "$RUNNER_TEMP/index.jsonl" "$TREE"
+
+      - name: Compare
+        working-directory: crates
+        run: |
+          export OMA_CODE_DART="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
+          cargo run --release --locked -p oma-code-dart --example compare -- \
+            "$TREE" "$RUNNER_TEMP/index.jsonl" 2000 | tee "$RUNNER_TEMP/differences.txt"
+          exit "${PIPESTATUS[0]}"
+
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dart-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/differences.txt
+            ${{ runner.temp }}/index.jsonl
+          if-no-files-found: ignore
+          retention-days: 7

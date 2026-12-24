@@ -3,7 +3,7 @@
 //! A test writes into its sources what it expects. `/*1*/` in front of the name of a declaration gives it a label, and
 //! `/*=1*/` in front of a name says that it has to mean this declaration; `/*=1,2*/` are several, and `/*=*/` none.
 //! `/*=<String>*/` is the declaration of the SDK with this name. `/*?1*/` stands in front of a name of which nobody can
-//! know whether it means the first.
+//! know whether it means the first. Several marks can stand in front of one name.
 
 use std::collections::BTreeSet;
 
@@ -12,12 +12,14 @@ use oma_code_core::{
     SymbolKind, Use, testing,
 };
 
+use crate::definition::place_of;
 use crate::packages::Choices;
 use crate::paths;
 use crate::project::Project;
 use crate::refs;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::N;
+use crate::types::Types;
 use crate::world::{F, World};
 
 /// A small SDK of our own: the declarations that the tests need.
@@ -49,6 +51,16 @@ enum Says {
     Declares,
     Means,
     MayMean,
+}
+
+impl Mark {
+    fn declares(&self) -> bool {
+        self.says == Says::Declares
+    }
+
+    fn has(&self, label: &str) -> bool {
+        self.labels.split(',').any(|one| one == label)
+    }
 }
 
 impl<'t> Sources<'t> {
@@ -83,9 +95,13 @@ impl<'t> Sources<'t> {
             while let Some(begin) = text[from..].find("/*").map(|at| from + at + 2) {
                 let end = begin + text[begin..].find("*/").expect("the end of a comment");
                 let words = &text[begin..end];
+                let mut at = end + 2;
+                while text[at..].starts_with("/*") {
+                    at += text[at..].find("*/").expect("the end of a comment") + 2;
+                }
                 marks.push(Mark {
                     path: path.clone(),
-                    at: end + 2,
+                    at,
                     labels: words.trim_start_matches(['=', '?']).to_owned(),
                     says: match words.as_bytes().first() {
                         Some(b'=') => Says::Means,
@@ -99,14 +115,15 @@ impl<'t> Sources<'t> {
         marks
     }
 
-    /// Asks `meaning` about every name that has to mean something, and compares.
-    pub fn check(&self, meaning: impl for<'a> Fn(&mut Project<'_, 'a>, N<'a>) -> Vec<N<'a>>) {
+    /// Asks `meaning` about every name that has to mean something, and compares. Nothing: it does not know it, which only
+    /// `/*?*/` may expect.
+    pub fn check(&self, meaning: impl for<'a> Fn(&mut Types<'_, 'a>, N<'a>) -> Option<Vec<N<'a>>>) {
         let context = self.context();
         let arena = Arena::default();
         let sdk = self.absolute("sdk");
         let world = World::new(&arena, &context, None, Some(&sdk));
         let marks = self.marks();
-        let uses = || marks.iter().filter(|mark| mark.says == Says::Means);
+        let uses = || marks.iter().filter(|mark| !mark.declares());
         assert!(uses().next().is_some(), "nothing is asked");
         let mut asked: Vec<F> = Vec::new();
         for mark in uses() {
@@ -120,12 +137,12 @@ impl<'t> Sources<'t> {
         let (choices, packages) = Choices::new(&world, &asked);
         let projects = packages
             .into_iter()
-            .map(|packages| Project::new(&world, packages));
-        let mut projects: Vec<Project> = projects.collect();
+            .map(|packages| Types::new(Project::new(&world, packages)));
+        let mut projects: Vec<Types> = projects.collect();
         let label = |node: N| {
             let file = world.file_of(node);
-            let at = node.name_node().unwrap_or(node).start as usize;
-            let mut own = marks.iter().filter(|mark| mark.says == Says::Declares);
+            let at = place_of(node) as usize;
+            let mut own = marks.iter().filter(|mark| mark.declares());
             match own.find(|mark| mark.path == file.path && mark.at == at) {
                 Some(mark) => mark.labels.clone(),
                 None if file.path.starts_with(&sdk) => format!("<{}>", node.name()),
@@ -141,12 +158,22 @@ impl<'t> Sources<'t> {
                 wrong.push(format!("{place}\n  is no name in the tree"));
                 continue;
             };
-            let project = &mut projects[choices.of(&world, file).expect("a project")];
-            let found: BTreeSet<String> = meaning(project, name).into_iter().map(label).collect();
+            let types = &mut projects[choices.of(&world, file).expect("a project")];
+            let found = meaning(types, name);
+            let found: Option<BTreeSet<String>> =
+                found.map(|all| all.into_iter().map(label).collect());
             let expected = mark.labels.split(',').filter(|label| !label.is_empty());
-            let expected: BTreeSet<String> = expected.map(str::to_owned).collect();
+            let expected =
+                (mark.says == Says::Means).then(|| expected.map(str::to_owned).collect());
             if found != expected {
-                wrong.push(format!("{place}\n  is {found:?} and not {expected:?}"));
+                let text = |all: Option<BTreeSet<String>>| {
+                    all.map_or("unknown".to_owned(), |all| format!("{all:?}"))
+                };
+                let (found, expected) = (text(found), text(expected));
+                wrong.push(format!(
+                    "{place}\n  {} is {found} and not {expected}",
+                    name.word()
+                ));
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -158,18 +185,19 @@ impl<'t> Sources<'t> {
         let marks = self.marks();
         let app = self.absolute("app/");
         let mut wrong = Vec::new();
-        for target in marks.iter().filter(|mark| mark.says == Says::Declares) {
+        for target in marks.iter().filter(|mark| mark.declares()) {
             let Some(path) = target.path.strip_prefix(&app).map(|path| &path[1..]) else {
                 continue;
             };
             let marked = |says: Says| -> Vec<String> {
-                let same = marks.iter().filter(|mark| {
-                    mark.says == says && mark.labels.split(',').any(|label| label == target.labels)
-                });
+                let same = marks
+                    .iter()
+                    .filter(|mark| mark.says == says && mark.has(&target.labels));
                 let mut places: Vec<Place> = same
                     .map(|mark| self.place(&mark.path[app.len() + 1..], mark.at))
                     .collect();
                 places.sort();
+                places.dedup();
                 places.iter().map(Place::to_string).collect()
             };
             let (uses, open) = self.references(path, target.at);
@@ -218,12 +246,12 @@ impl<'t> Sources<'t> {
         refs::references(&self.context(), &symbol, Some(&sdk))
     }
 
-    fn text(&self, path: &str) -> &'t str {
+    pub fn text(&self, path: &str) -> &'t str {
         let file = self.files.iter().find(|(name, _)| *name == path);
         file.expect("a file of the test").1
     }
 
-    fn place(&self, path: &str, at: usize) -> Place {
+    pub fn place(&self, path: &str, at: usize) -> Place {
         let at = SourceText::new(self.text(path)).position(at);
         Place {
             path: ProjectPath::new(path).expect("a path"),
