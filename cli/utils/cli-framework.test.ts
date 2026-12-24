@@ -205,6 +205,11 @@ describe("runAction input validation", () => {
     expect((await run("spawn <prompt>", ["spawn", prompt])).ran).toBe(true);
   });
 
+  it("accepts text to be spoken with paragraphs", async () => {
+    const argv = ["say", "First paragraph.\n\nSecond one."];
+    expect((await run("say <text...>", argv)).ran).toBe(true);
+  });
+
   it.each([
     ["other control characters in a prompt", ["spawn", "a\u001bb"]],
     ["a line break in a path", ["spawn", "ok", "--workspace", "a\nb"]],

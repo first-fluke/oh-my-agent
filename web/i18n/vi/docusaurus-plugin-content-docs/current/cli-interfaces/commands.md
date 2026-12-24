@@ -21,6 +21,7 @@ Chọn lệnh nhỏ nhất đủ để trả lời câu hỏi của bạn. Mỗi
 | Tìm một lệnh hoặc tùy chọn từ agent | `oma describe` hoặc `oma describe "image generate"` | JSON mô tả đối số, tùy chọn và các lệnh lồng nhau. |
 | Tạo ảnh | `oma image generate "<prompt>" --output json` | Đường dẫn ảnh và một manifest trong `.agents/results/images/`. |
 | Lập kế hoạch hoặc render video | `oma video generate "<brief>" --dry-run` | Một run directory chứa các artifact lập kế hoạch; chỉ compose và render sau khi composition đã được author. |
+| Tạo speech hoặc transcribe audio | `oma voice say "<text>" --profile <name>` hoặc `oma voice transcribe <file>` | File WAV hoặc transcript Markdown, mỗi loại kèm manifest, trong `.agents/results/voice/`. |
 | Tạo một code explainer tương tác | `/explain` | Một artifact HTML tự chứa (self-contained) đã được validate trong `.agents/results/explain/`. |
 | Resolve một diagram engine | `oma diagram resolve --output json` | Engine Mermaid hoặc archify được chọn kèm lý do. |
 | Nghiên cứu tín hiệu cộng đồng | `oma market detect-trap "<topic>"` | Một kết quả preflight; chỉ tiếp tục với `oma market resolve --output json` và lần chạy upstream khi preflight pass. |
@@ -1632,6 +1633,17 @@ oma video render <runDir> --output json
 `doctor` kiểm tra toolchain HyperFrames/MPT đã cache và nhận `--install`, `--upgrade`, `--install-mpt` và `--install-strudel`. `provider list` báo availability và trạng thái key của provider. `compose` scaffold hoặc làm mới composition của run và báo authoring contract; `render` chạy lint, render và probe output. Thiếu compositor, composition hoặc dependency của toolchain đều là lỗi. Đường `OMA_VIDEO_MOCK=1` chỉ dành cho test là chế độ placeholder duy nhất; một lần chạy bình thường không bao giờ thay thế bằng MP4 là file text hay file rất nhỏ.
 
 Output JSON thành công chứa `runDir`, `manifestPath`, `scriptPath` và `renderSpecPath`; manifest ghi lại các provider đã chọn, input và asset đã tạo. Sau `compose`, hãy author composition đã sinh theo `AUTHORING.md` của nó, rồi chạy lại `render`. Nếu thiếu provider key, chạy `oma video doctor`; nếu một lần chạy demo dừng lại kèm hướng dẫn ghi hình, hãy cung cấp bản ghi bằng `--capture`; nếu render thất bại, sửa các diagnostics của composition trước khi thử lại.
+
+### voice
+
+Biến văn bản thành file WAV, hoặc file audio thành transcript, bằng ứng dụng Voicebox cục bộ hoặc backend VoiceStudio (`voice.backend`).
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` nhận `--profile`, `--output-file`, `--language`, `--engine`, `--force` và `--no-manifest`. Không có `--profile` thì lấy `voice.asset_profile`; `--language` và `--engine` chỉ có tác dụng với Voicebox, và lệnh không phát gì. `transcribe` nhận `--output-file`, `--language`, `--model` và `--force`. Không có `--output-file` thì kết quả vào một thư mục mới trong `.agents/results/voice/`. Cả hai ghi `manifest.json` và giữ file có sẵn trừ khi có `--force`. Voicebox từ chối khi thiếu model; VoiceStudio có thể tải trọng số của engine speech trong lần dùng đầu tiên.
 
 ### star
 

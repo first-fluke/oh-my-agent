@@ -872,7 +872,7 @@ Existing clips use source stream/PTS inspection, explicit frame-selection or cut
 
 ### oma-voice
 
-**Domain:** Local speech generation/transcription through Voicebox, plus existing-audio conversion, duration fitting, and loudness processing with FFmpeg.
+**Domain:** Local speech generation/transcription through Voicebox or VoiceStudio, plus existing-audio conversion, duration fitting, and loudness processing with FFmpeg.
 
 **When to use:** Generating short notification audio for agent task completion or blockers, producing voiceover/narration/audio assets (mp3 or wav), transcribing local audio files (mp3, wav, m4a, webm, flac) to Markdown, comparing voice profiles by re-running the same text against different profile ids.
 
@@ -881,16 +881,16 @@ Also use for fitting existing speech to a requested window, resampling, channel 
 **When NOT to use:** Cloud TTS or high-fidelity multilingual cloud voices, real-time terminal microphone dictation (use Voicebox's hotkey dictation), cloning a voice without its owner's permission, video/music/sound design.
 
 **Core rules:**
-- Voicebox is required for generation/transcription; existing-audio processing bypasses its health, profile, and model checks
+- Speech files and transcripts come from `oma voice say` and `oma voice transcribe` over Voicebox or VoiceStudio (`voice.backend`); existing-audio processing needs no backend, profile, or model
 - A profile is required only for TTS; transcription and local file processing do not require one
-- Length limits: Voicebox splits long TTS text (10,000 characters per call, 50,000 through `POST /generate`); STT inputs cap at 30 minutes
+- Length limits: a spoken notification is cut at 240 characters; a speech file takes up to 50,000 characters on Voicebox, which splits long text itself, and 4,096 a call on VoiceStudio; STT inputs cap at 30 minutes
 - Auto-invocation transparency: notifications fire only when the task exceeds `auto_notify_after_sec` (default 60s); always announce intent in one line
 - An explicitly requested output path authorizes that destination; clarify ambiguous replacement of unrelated files. An interrupted call writes no partial output
 - Persisted audio/transcripts include a manifest; processing records real source/operation data without invented generation ids
 
-**Workflow:** PREPARE (validate text/audio/language/path/profile) → ACQUIRE (clarify once if a signal is missing) → ACT (an audio file over Voicebox's REST routes, a spoken notification with MCP `voicebox_speak`, a transcript with `voicebox_transcribe`) → VERIFY (audio/transcript presence + manifest fields) → FINALIZE (write `manifest.json`, report path).
+**Workflow:** PREPARE (validate text/audio/language/path/profile) → ACQUIRE (clarify once if a signal is missing) → ACT (a file with `oma voice say` or `oma voice transcribe`, a spoken notification with MCP `voicebox_speak`) → VERIFY (audio/transcript presence) → FINALIZE (report path).
 
-Existing-file requests dispatch to local processing before this Voicebox sequence. Preserve the raw audio, derive tempo and loudness targets from the requested delivery, and keep technical measurements separate from unassessed speech naturalness.
+Existing-file requests dispatch to local processing before this sequence. Preserve the raw audio, derive tempo and loudness targets from the requested delivery, and keep technical measurements separate from unassessed speech naturalness.
 
 ---
 

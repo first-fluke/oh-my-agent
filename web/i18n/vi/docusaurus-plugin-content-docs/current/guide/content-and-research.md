@@ -12,7 +12,7 @@ Hướng dẫn này định tuyến công việc về tài liệu, âm thanh, ng
 |---|---|---|---|---|
 | Trích xuất PDF | Skill `oma-pdf` hoặc command `uvx opendataloader-pdf` bên dưới | `uv` (cho `uvx`), Java 11+; Bun cho bản scan tiếng Hàn và tiếng Anh | Markdown, text, JSON hoặc extraction report ngắn | [bên dưới](#extract-pdf-content) |
 | Trích xuất file HWP, Word, Excel hoặc PowerPoint | Skill `oma-hwp` và `bunx kordoc@latest` | Bun | Markdown hoặc JSON/chunk có cấu trúc | [bên dưới](#extract-hwp-family-documents) |
-| Phát hoặc transcript audio | `/oma-voice` | Ứng dụng Voicebox tại `127.0.0.1:17493`, hoặc VoiceStudio tại `127.0.0.1:3900` | Audio kèm manifest, hoặc `transcript.md` kèm manifest | [bên dưới](#generate-speech-or-transcribe-audio) |
+| Phát hoặc transcript audio | `/oma-voice`, `oma voice` | Ứng dụng Voicebox tại `127.0.0.1:17493`, hoặc VoiceStudio tại `127.0.0.1:3900` | Audio kèm manifest, hoặc `transcript.md` kèm manifest | [bên dưới](#generate-speech-or-transcribe-audio) |
 | Tìm và xác minh paper | `oma scholar` | không có; tùy chọn `S2_API_KEY`, `OPENALEX_API_KEY` | Search result, sidecar đã fetch hoặc lint report | [bên dưới](#search-and-validate-scholarly-material) |
 | Tìm kiếm web hoặc fetch một trang | Skill `oma-search`, `oma search` | tùy chọn Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (kiểm tra bằng `oma search doctor`) | JSON trên stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
 | Tạo presentation | Skill `oma-slide` và `oma slide` | Chrome, hoặc `OMA_CHROME_PATH` | HTML slide đã validate và export tùy chọn | [bên dưới](#slides-and-presentations) |
@@ -26,7 +26,7 @@ Hướng dẫn này định tuyến công việc về tài liệu, âm thanh, ng
 | Dịch hoặc review prose đã localize | Skill `oma-translation` | không có | Text ngôn ngữ đích hoặc review có evidence | [bên dưới](#translate-or-review-localized-content) |
 | Soạn hoặc audit prose học thuật | Skill `oma-academic-writing` | không có | Draft, revision hoặc compliance report kèm Claim-Evidence Map | [bên dưới](#draft-or-audit-academic-writing) |
 
-Tên command `oma` trong trang này là public command đã đăng ký. `uvx`, `bunx` và `bun` là external conversion tool được skill sở hữu ghi nhận. Các [skill](../getting-started/glossary.md#skill) còn lại là natural-language hoặc slash-command entry point; không có command standalone `oma pdf`, `oma hwp`, `oma voice`, `oma translation` hoặc `oma academic-writing`.
+Tên command `oma` trong trang này là public command đã đăng ký. `uvx`, `bunx` và `bun` là external conversion tool được skill sở hữu ghi nhận. Các [skill](../getting-started/glossary.md#skill) còn lại là natural-language hoặc slash-command entry point; không có command standalone `oma pdf`, `oma hwp`, `oma translation` hoặc `oma academic-writing`.
 
 ## Trích xuất nội dung PDF {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ Output mặc định là Markdown. Để có AST có cấu trúc, dùng `bunx ko
 
 ## Tạo speech hoặc transcript audio {#generate-speech-or-transcribe-audio}
 
-`oma-voice` dùng local Voicebox server, qua MCP và REST API của nó. Gọi trong agent bằng slash command:
+`oma voice` biến văn bản thành file WAV và file audio thành transcript, bằng ứng dụng Voicebox cục bộ hoặc backend VoiceStudio:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+Trong agent, `/oma-voice` chọn giọng, hỏi những gì cần hỏi và chạy các lệnh này:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ Output mặc định là Markdown. Để có AST có cấu trúc, dùng `bunx ko
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS cần Voicebox voice profile. Voicebox tự chia văn bản dài, nên có thể gửi nguyên tối đa 50.000 ký tự. File audio được tạo mà không phát ra loa; chỉ thông báo mới được đọc thành tiếng. Transcription không cần TTS profile và nhận audio tối đa 30 phút. Công việc TTS và STT được lưu dưới `.agents/results/voice/`; transcription tạo `transcript.md` và `manifest.json`. Notification mode thường nằm trong Voicebox Captures và không ghi audio file cục bộ.
+Tạo speech cần voice profile; transcribe thì không. Voicebox tự chia văn bản dài, nên có thể gửi nguyên văn tối đa 50.000 ký tự. File audio được tạo mà không phát; chỉ thông báo mới được đọc thành tiếng. Transcription nhận audio tối đa 30 phút. Cả hai lệnh đều ghi manifest và, nếu không có `--output-file`, đặt kết quả trong `.agents/results/voice/`; các tùy chọn nằm ở [`oma voice`](../cli-interfaces/commands.md#voice). Chế độ notification thường nằm trong Voicebox Captures và không ghi file audio cục bộ.
 
-Local MCP endpoint là `http://127.0.0.1:17493/mcp`. Setup lần đầu đăng ký Voicebox với agent, còn Voicebox desktop app cung cấp voice profile. Skill discover tên MCP tool thực tế bằng `tools/list`, rồi dùng `voicebox_speak`, `voicebox_transcribe` và `voicebox_list_profiles`; file audio được tạo qua các route REST của Voicebox. Nếu TTS không có profile, hãy tạo một profile trong Voicebox hoặc để agent thiết kế (clone giọng nói cần được chủ giọng cho phép). Nếu server không khả dụng, kiểm tra local health endpoint và restart Voicebox trước khi thử lại.
+Thông báo và giọng mới dùng endpoint MCP cục bộ của Voicebox, `http://127.0.0.1:17493/mcp`. Lần cấu hình đầu tiên đăng ký Voicebox với agent, và ứng dụng desktop Voicebox cung cấp voice profile. Skill phát hiện tên công cụ MCP thực tế bằng `tools/list`, rồi dùng `voicebox_speak` và `voicebox_list_profiles`. Nếu chưa có profile, hãy tạo trong Voicebox hoặc để agent thiết kế một cái (clone giọng cần sự cho phép của chủ giọng). Nếu server không sẵn sàng, hãy kiểm tra endpoint health cục bộ và khởi động lại Voicebox trước khi thử lại.
 
 Để dùng [VoiceStudio](https://github.com/debpalash/VoiceStudio) thay thế, đặt `voice.backend` trong `.agents/oma-config.yaml` thành `voicestudio`, hoặc giữ `auto` để dùng VoiceStudio mỗi khi Voicebox không chạy. Skill tải upstream skill `voicestudio`, dùng profile ID của VoiceStudio và hỏi trước khi clone hoặc thiết kế giọng nói hay tải model. Narration của `oma video` cũng theo cùng thiết lập.
 

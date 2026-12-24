@@ -21,6 +21,7 @@ Wybierz najmniejsze polecenie, które odpowiada na Twoje pytanie. Każde z poni�
 | Znalezienie polecenia lub opcji agenta | `oma describe` lub `oma describe "image generate"` | JSON opisujący argumenty, opcje i zagnieżdżone polecenia. |
 | Generowanie obrazu | `oma image generate "<prompt>" --output json` | Ścieżki obrazów i manifest w `.agents/results/images/`. |
 | Planowanie lub renderowanie wideo | `oma video generate "<brief>" --dry-run` | Katalog uruchomienia z artefaktami planowania; compose i render uruchamiaj dopiero po utworzeniu kompozycji. |
+| Generowanie mowy lub transkrypcja audio | `oma voice say "<text>" --profile <name>` lub `oma voice transcribe <file>` | Plik WAV lub transkrypt Markdown, każdy z manifestem, w `.agents/results/voice/`. |
 | Utworzenie interaktywnego objaśnienia kodu | `/explain` | Zweryfikowany, samowystarczalny artefakt HTML w `.agents/results/explain/`. |
 | Wybór silnika diagramów | `oma diagram resolve --output json` | Wybrany silnik Mermaid lub archify oraz uzasadnienie wyboru. |
 | Badanie sygnałów społeczności | `oma market detect-trap "<topic>"` | Wynik preflight; kontynuuj przez `oma market resolve --output json` i uruchomienie upstream dopiero po pomyślnym przejściu. |
@@ -1632,6 +1633,17 @@ oma video render <runDir> --output json
 `doctor` sprawdza buforowany toolchain HyperFrames/MPT i przyjmuje `--install`, `--upgrade`, `--install-mpt` oraz `--install-strudel`. `provider list` raportuje dostępność dostawców i status kluczy. `compose` tworzy szkielet lub odświeża kompozycję uruchomienia i raportuje kontrakt autorstwa; `render` lintuje, renderuje i bada wynik. Brak kompozytora, kompozycji lub zależności toolchainu jest błędem. Jedynym trybem placeholdera jest ścieżka testowa `OMA_VIDEO_MOCK=1`; zwykłe uruchomienie nigdy nie zastępuje MP4 tekstem ani małym plikiem.
 
 Pomyślne wyjście JSON zawiera `runDir`, `manifestPath`, `scriptPath` i `renderSpecPath`; manifest zapisuje wybranych dostawców, dane wejściowe i wygenerowane zasoby. Po `compose` opracuj wygenerowaną kompozycję zgodnie z jej `AUTHORING.md`, a następnie ponownie uruchom `render`. Jeśli klucz dostawcy jest niedostępny, uruchom `oma video doctor`; jeśli uruchomienie demo zatrzyma się z instrukcjami nagrywania, dostarcz nagranie przez `--capture`; jeśli renderowanie się nie powiedzie, przed ponowieniem napraw diagnostykę kompozycji.
+
+### voice
+
+Zamienia tekst w plik WAV albo plik audio w transkrypt z lokalną aplikacją Voicebox lub backendem VoiceStudio (`voice.backend`).
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` przyjmuje `--profile`, `--output-file`, `--language`, `--engine`, `--force` i `--no-manifest`. Bez `--profile` bierze `voice.asset_profile`; `--language` i `--engine` działają tylko z Voicebox i nic nie jest odtwarzane. `transcribe` przyjmuje `--output-file`, `--language`, `--model` i `--force`. Bez `--output-file` wynik trafia do nowego folderu w `.agents/results/voice/`. Oba zapisują `manifest.json` i zostawiają istniejący plik, dopóki nie podasz `--force`. Voicebox odmawia, gdy brakuje modelu; VoiceStudio może pobrać wagi silnika mowy przy pierwszym użyciu.
 
 ### star
 

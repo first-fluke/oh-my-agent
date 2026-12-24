@@ -12,7 +12,7 @@ description: Выберите правильный путь oh-my-agent и ег�
 |---|---|---|---|---|
 | Извлечь PDF | skill `oma-pdf` или команды `uvx opendataloader-pdf` ниже | `uv` (для `uvx`), Java 11+; Bun для сканов на корейском и английском | Markdown, text, JSON или краткий отчёт об извлечении | [ниже](#extract-pdf-content) |
 | Извлечь файлы HWP, Word, Excel или PowerPoint | skill `oma-hwp` и `bunx kordoc@latest` | Bun | Markdown или структурированный JSON/chunks | [ниже](#extract-hwp-family-documents) |
-| Озвучить или транскрибировать аудио | `/oma-voice` | приложение Voicebox на `127.0.0.1:17493` или VoiceStudio на `127.0.0.1:3900` | Аудио с manifest или `transcript.md` с manifest | [ниже](#generate-speech-or-transcribe-audio) |
+| Озвучить или транскрибировать аудио | `/oma-voice`, `oma voice` | приложение Voicebox на `127.0.0.1:17493` или VoiceStudio на `127.0.0.1:3900` | Аудио с manifest или `transcript.md` с manifest | [ниже](#generate-speech-or-transcribe-audio) |
 | Найти и проверить статьи | `oma scholar` | нет; необязательно `S2_API_KEY`, `OPENALEX_API_KEY` | Результаты поиска, полученный sidecar или lint report | [ниже](#search-and-validate-scholarly-material) |
 | Искать в web или получить страницу | skill `oma-search`, `oma search` | необязательно Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (проверка — `oma search doctor`) | JSON в stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
 | Создать презентацию | skill `oma-slide` и `oma slide` | Chrome или `OMA_CHROME_PATH` | Проверенные HTML-слайды и необязательный экспорт | [ниже](#slides-and-presentations) |
@@ -26,7 +26,7 @@ description: Выберите правильный путь oh-my-agent и ег�
 | Перевести или проверить локализованный текст | skill `oma-translation` | нет | Текст на целевом языке или review с evidence | [ниже](#translate-or-review-localized-content) |
 | Создать или проверить академическую прозу | skill `oma-academic-writing` | нет | Draft, revision или compliance report с Claim-Evidence Map | [ниже](#draft-or-audit-academic-writing) |
 
-Имена команд `oma` на этой странице — зарегистрированные публичные команды. `uvx`, `bunx` и `bun` — внешние инструменты конвертации, описанные в соответствующих skills. Остальные [навыки](../getting-started/glossary.md#skill) вызываются естественным языком или slash-командами; отдельных команд `oma pdf`, `oma hwp`, `oma voice`, `oma translation` или `oma academic-writing` нет.
+Имена команд `oma` на этой странице — зарегистрированные публичные команды. `uvx`, `bunx` и `bun` — внешние инструменты конвертации, описанные в соответствующих skills. Остальные [навыки](../getting-started/glossary.md#skill) вызываются естественным языком или slash-командами; отдельных команд `oma pdf`, `oma hwp`, `oma translation` или `oma academic-writing` нет.
 
 ## Извлечение PDF {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## Генерация речи и транскрибация audio {#generate-speech-or-transcribe-audio}
 
-`oma-voice` использует локальный сервер Voicebox через MCP и его REST API. Вызывайте его в агенте через slash-команду:
+`oma voice` превращает текст в WAV-файл, а аудиофайл — в транскрипт с помощью локального приложения Voicebox или backend VoiceStudio:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+В агенте `/oma-voice` выбирает голос, спрашивает то, что нужно спросить, и запускает эти команды:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-Для TTS нужен голосовой профиль Voicebox. Длинный текст Voicebox разбивает сам, поэтому до 50 000 символов можно отправить как есть. Аудиофайл создаётся без воспроизведения; вслух произносится только уведомление. Для transcription профиль TTS не нужен; принимается аудио длительностью до 30 минут. Сохранённые операции TTS и STT записываются в `.agents/results/voice/`; transcription создаёт `transcript.md` и `manifest.json`. В режиме уведомлений результат обычно остаётся в Voicebox Captures и локальный аудиофайл не записывается.
+Для речи нужен голосовой профиль, для транскрипции — нет. Длинный текст Voicebox разбивает сам, поэтому до 50 000 символов можно отправлять как есть. Аудиофайл создаётся без воспроизведения; вслух произносится только уведомление. Транскрипция принимает аудио до 30 минут. Обе команды записывают manifest и без `--output-file` кладут результат в `.agents/results/voice/`; параметры описаны в разделе [`oma voice`](../cli-interfaces/commands.md#voice). Режим уведомлений обычно остаётся в Voicebox Captures и не записывает локальный аудиофайл.
 
-Локальная конечная точка MCP — `http://127.0.0.1:17493/mcp`. Первый setup регистрирует Voicebox в агенте, а desktop app Voicebox предоставляет голосовые профили. Skill узнаёт настоящие имена MCP-инструментов через `tools/list`, затем использует `voicebox_speak`, `voicebox_transcribe` и `voicebox_list_profiles`; аудиофайлы создаются через REST-маршруты Voicebox. Если у TTS нет профиля, создайте его в Voicebox или поручите агенту спроектировать его (для клонирования голоса нужно разрешение владельца). Если сервер недоступен, проверьте локальную health endpoint и перезапустите Voicebox перед повтором.
+Уведомления и новые голоса используют локальную точку MCP приложения Voicebox, `http://127.0.0.1:17493/mcp`. При первом использовании Voicebox регистрируется в агенте, а настольное приложение Voicebox предоставляет голосовые профили. Skill узнаёт фактические имена инструментов MCP через `tools/list`, затем использует `voicebox_speak` и `voicebox_list_profiles`. Если профиля нет, создайте его в Voicebox или поручите агенту спроектировать (для клонирования голоса нужно разрешение его владельца). Если сервер недоступен, проверьте локальный health и перезапустите Voicebox перед повтором.
 
 Чтобы использовать [VoiceStudio](https://github.com/debpalash/VoiceStudio), задайте `voice.backend: voicestudio` в `.agents/oma-config.yaml` или оставьте `auto`, чтобы VoiceStudio использовался всякий раз, когда Voicebox не запущен. Skill загружает upstream-skill `voicestudio`, использует ID профилей VoiceStudio и спрашивает подтверждение перед клонированием или созданием голоса и перед загрузкой модели. Narration в `oma video` следует той же настройке.
 

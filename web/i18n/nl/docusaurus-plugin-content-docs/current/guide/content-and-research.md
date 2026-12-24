@@ -12,7 +12,7 @@ Kies op basis van het artefact dat je nodig hebt en gebruik daarna het kleinste 
 |---|---|---|---|---|
 | Een PDF extraheren | Skill `oma-pdf` of de onderstaande commando's van `uvx opendataloader-pdf` | `uv` (voor `uvx`), Java 11+; Bun voor Koreaanse en Engelse scans | Markdown, tekst, JSON of een kort extractierapport | [hieronder](#extract-pdf-content) |
 | HWP-, Word-, Excel- of PowerPoint-bestanden extraheren | Skill `oma-hwp` en `bunx kordoc@latest` | Bun | Markdown of gestructureerde JSON/chunks | [hieronder](#extract-hwp-family-documents) |
-| Audio inspreken of transcriberen | `/oma-voice` | Voicebox-app op `127.0.0.1:17493`, of VoiceStudio op `127.0.0.1:3900` | Audio plus een manifest, of `transcript.md` plus een manifest | [hieronder](#generate-speech-or-transcribe-audio) |
+| Audio inspreken of transcriberen | `/oma-voice`, `oma voice` | Voicebox-app op `127.0.0.1:17493`, of VoiceStudio op `127.0.0.1:3900` | Audio plus een manifest, of `transcript.md` plus een manifest | [hieronder](#generate-speech-or-transcribe-audio) |
 | Papers vinden en valideren | `oma scholar` | geen; optioneel `S2_API_KEY`, `OPENALEX_API_KEY` | Zoekresultaten, een opgehaald sidecar-bestand of een lint-rapport | [hieronder](#search-and-validate-scholarly-material) |
 | Het web doorzoeken of een pagina ophalen | Skill `oma-search`, `oma search` | optioneel Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (controleer met `oma search doctor`) | JSON op stdout | [CLI-commando's: search](../cli-interfaces/commands.md#search) |
 | Een presentatie bouwen | Skill `oma-slide` en `oma slide` | Chrome, of `OMA_CHROME_PATH` | Gevalideerde HTML-dia's en optionele exports | [hieronder](#slides-and-presentations) |
@@ -26,7 +26,7 @@ Kies op basis van het artefact dat je nodig hebt en gebruik daarna het kleinste 
 | Gelokaliseerde tekst vertalen of reviewen | Skill `oma-translation` | geen | Tekst in de doeltaal of een review met onderbouwd bewijs | [hieronder](#translate-or-review-localized-content) |
 | Academische tekst opstellen of auditen | Skill `oma-academic-writing` | geen | Concept, revisie of compliance-rapport met een Claim-Evidence Map | [hieronder](#draft-or-audit-academic-writing) |
 
-De `oma`-commandonamen op deze pagina zijn geregistreerde publieke commando's. `uvx`, `bunx` en `bun` zijn externe conversietools die door hun eigen skills worden gedocumenteerd. De overige [skills](../getting-started/glossary.md#skill) zijn entrypoints in natuurlijke taal of slash-commando's; er is geen zelfstandig commando `oma pdf`, `oma hwp`, `oma voice`, `oma translation` of `oma academic-writing`.
+De `oma`-commandonamen op deze pagina zijn geregistreerde publieke commando's. `uvx`, `bunx` en `bun` zijn externe conversietools die door hun eigen skills worden gedocumenteerd. De overige [skills](../getting-started/glossary.md#skill) zijn entrypoints in natuurlijke taal of slash-commando's; er is geen zelfstandig commando `oma pdf`, `oma hwp`, `oma translation` of `oma academic-writing`.
 
 ## PDF-inhoud extraheren {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ De standaarduitvoer is Markdown. Gebruik voor een gestructureerde AST `bunx kord
 
 ## Spraak genereren of audio transcriberen {#generate-speech-or-transcribe-audio}
 
-`oma-voice` gebruikt een lokale Voicebox-server, via MCP en de REST-API ervan. Roep de skill in een agent aan met een slash-commando:
+`oma voice` maakt van tekst een WAV-bestand en van een audiobestand een transcript, met een lokale Voicebox-app of een VoiceStudio-backend:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+In een agent kiest `/oma-voice` de stem, vraagt wat er gevraagd moet worden en voert deze commando's uit:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ De standaarduitvoer is Markdown. Gebruik voor een gestructureerde AST `bunx kord
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS heeft een Voicebox-voiceprofiel nodig. Voicebox splitst lange teksten zelf, dus tot 50.000 tekens kunnen ongewijzigd worden verstuurd. Een audiobestand wordt gemaakt zonder het af te spelen; alleen een notificatie wordt hardop uitgesproken. Voor transcriptie is geen TTS-profiel nodig; audio mag maximaal 30 minuten duren. Bewaarde TTS- en STT-runs worden opgeslagen onder `.agents/results/voice/`; transcriptie produceert `transcript.md` en `manifest.json`. De notificatiemodus blijft normaal in Voicebox Captures en schrijft geen lokaal audiobestand.
+Voor spraak is een stemprofiel nodig; voor transcriptie niet. Voicebox splitst lange teksten zelf, dus tot 50.000 tekens kunnen ongewijzigd worden verstuurd. Een audiobestand wordt gemaakt zonder het af te spelen; alleen een notificatie wordt hardop uitgesproken. Transcriptie accepteert audio tot 30 minuten. Beide commando's schrijven een manifest en zetten het resultaat zonder `--output-file` onder `.agents/results/voice/`; de opties staan bij [`oma voice`](../cli-interfaces/commands.md#voice). De notificatiemodus blijft normaal in Voicebox Captures en schrijft geen lokaal audiobestand.
 
-Het lokale MCP-endpoint is `http://127.0.0.1:17493/mcp`. Bij het eerste gebruik registreert de agent Voicebox; de Voicebox-desktopapp levert voiceprofielen. De skill ontdekt de werkelijke MCP-toolnamen met `tools/list` en gebruikt daarna `voicebox_speak`, `voicebox_transcribe` en `voicebox_list_profiles`; audiobestanden worden via de REST-routes van Voicebox gemaakt. Als TTS geen profiel heeft, maak je er een in Voicebox of laat je de agent er een ontwerpen (een stem klonen vraagt toestemming van de eigenaar). Als de server niet beschikbaar is, controleer dan het lokale health-endpoint en start Voicebox opnieuw voordat je het probeert.
+Notificaties en nieuwe stemmen gebruiken het lokale MCP-endpoint van Voicebox, `http://127.0.0.1:17493/mcp`. Bij het eerste gebruik wordt Voicebox bij de agent geregistreerd; de Voicebox-desktopapp levert de stemprofielen. De skill ontdekt de werkelijke MCP-toolnamen met `tools/list` en gebruikt daarna `voicebox_speak` en `voicebox_list_profiles`. Is er geen profiel, maak er dan een in Voicebox of laat de agent er een ontwerpen (een stem klonen vraagt toestemming van de eigenaar). Is de server niet beschikbaar, controleer dan het lokale health-endpoint en herstart Voicebox voordat je het opnieuw probeert.
 
 Wil je in plaats daarvan [VoiceStudio](https://github.com/debpalash/VoiceStudio) gebruiken, zet dan `voice.backend` in `.agents/oma-config.yaml` op `voicestudio`, of laat het op `auto` staan om VoiceStudio te gebruiken wanneer Voicebox niet draait. De skill laadt de upstream-skill `voicestudio`, gebruikt VoiceStudio-profiel-ID's en vraagt toestemming voordat hij een stem kloont of ontwerpt of een model downloadt. De vertelling van `oma video` volgt dezelfde instelling.
 

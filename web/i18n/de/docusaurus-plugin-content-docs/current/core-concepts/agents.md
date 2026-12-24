@@ -871,7 +871,7 @@ Vorhandene Clips nutzen die Prüfung von Quellstream und PTS, explizite Kriterie
 
 ### oma-voice
 
-**Domäne:** Lokale Spracherzeugung und -transkription über Voicebox sowie Umwandlung vorhandener Audiodateien, Daueranpassung und Lautheitsverarbeitung mit FFmpeg.
+**Domäne:** Lokale Spracherzeugung und -transkription über Voicebox oder VoiceStudio sowie Umwandlung vorhandener Audiodateien, Daueranpassung und Lautheitsverarbeitung mit FFmpeg.
 
 **Einsatzbereich:** Kurze Benachrichtigungsaudios für den Abschluss einer Agentenaufgabe oder für Blocker erzeugen, Voiceover, Narration und Audio-Assets (mp3 oder wav) erstellen, lokale Audiodateien (mp3, wav, m4a, webm, flac) nach Markdown transkribieren und Sprachprofile vergleichen, indem derselbe Text mit verschiedenen Profil-IDs erneut ausgeführt wird.
 
@@ -880,16 +880,16 @@ Auch zum Einpassen vorhandener Sprache in ein angefordertes Zeitfenster, zum Res
 **Nicht verwenden bei:** Cloud-TTS oder hochauflösenden mehrsprachigen Cloud-Stimmen, Echtzeitdiktat über das Terminalmikrofon (Hotkey-Diktat von Voicebox verwenden), Klonen einer Stimme ohne Erlaubnis der Person, der sie gehört, sowie Video, Musik oder Sounddesign.
 
 **Kernregeln:**
-- Voicebox ist für Erzeugung und Transkription erforderlich; die Verarbeitung vorhandener Audiodateien umgeht die Prüfungen von Health, Profil und Modell
+- Sprachdateien und Transkripte entstehen mit `oma voice say` und `oma voice transcribe` über Voicebox oder VoiceStudio (`voice.backend`); die Verarbeitung vorhandener Audiodateien braucht weder Backend noch Profil oder Modell
 - Ein Profil ist nur für TTS erforderlich; Transkription und lokale Dateiverarbeitung brauchen keines
-- Längengrenzen: Voicebox teilt lange TTS-Texte selbst (10.000 Zeichen pro Aufruf, 50.000 über `POST /generate`); STT höchstens 30 Minuten
+- Längengrenzen: eine gesprochene Benachrichtigung wird nach 240 Zeichen gekürzt; eine Sprachdatei fasst bei Voicebox, das lange Texte selbst teilt, bis zu 50.000 Zeichen, bei VoiceStudio 4.096 pro Aufruf; STT höchstens 30 Minuten
 - Transparenz bei automatischem Aufruf: Benachrichtigungen nur, wenn die Aufgabe `auto_notify_after_sec` überschreitet (Standard 60 s); die Absicht immer in einer Zeile ankündigen
 - Ein ausdrücklich angeforderter Ausgabepfad autorisiert dieses Ziel; mehrdeutiges Ersetzen unbeteiligter Dateien klären. Ein unterbrochener Aufruf schreibt keine Teilausgabe
 - Persistierte Audioaufnahmen und Transkripte enthalten ein Manifest; die Verarbeitung zeichnet echte Quell- und Operationsdaten auf, ohne erfundene Generierungs-IDs
 
-**Workflow:** PREPARE (Text/Audio/Sprache/Pfad/Profil validieren) → ACQUIRE (einmal klären, wenn ein Signal fehlt) → ACT (Audiodatei über die REST-Routen von Voicebox, gesprochene Benachrichtigung mit MCP `voicebox_speak`, Transkript mit `voicebox_transcribe`) → VERIFY (Vorhandensein von Audio/Transkript + Manifestfelder) → FINALIZE (`manifest.json` schreiben, Pfad melden).
+**Workflow:** PREPARE (Text/Audio/Sprache/Pfad/Profil validieren) → ACQUIRE (einmal klären, wenn ein Signal fehlt) → ACT (Datei mit `oma voice say` oder `oma voice transcribe`, gesprochene Benachrichtigung mit MCP `voicebox_speak`) → VERIFY (Vorhandensein von Audio/Transkript) → FINALIZE (Pfad melden).
 
-Anfragen zu vorhandenen Dateien gehen vor dieser Voicebox-Folge an die lokale Verarbeitung. Das Rohaudio behalten, Tempo- und Lautheitsziele aus der angeforderten Auslieferung ableiten und technische Messungen von der nicht bewerteten Natürlichkeit der Sprache trennen.
+Anfragen zu vorhandenen Dateien gehen vor dieser Folge an die lokale Verarbeitung. Das Rohaudio behalten, Tempo- und Lautheitsziele aus der angeforderten Auslieferung ableiten und technische Messungen von der nicht bewerteten Natürlichkeit der Sprache trennen.
 
 ---
 

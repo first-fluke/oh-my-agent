@@ -21,6 +21,7 @@ Choose the smallest command that answers the question you have. Each command bel
 | Find a command or option from an agent | `oma describe` or `oma describe "image generate"` | JSON describing arguments, options, and nested commands. |
 | Generate an image | `oma image generate "<prompt>" --output json` | Image paths and a manifest under `.agents/results/images/`. |
 | Plan or render video | `oma video generate "<brief>" --dry-run` | A run directory with planning artifacts; compose and render only after the composition is authored. |
+| Speak or transcribe audio | `oma voice say "<text>" --profile <name>` or `oma voice transcribe <file>` | A WAV file or a Markdown transcript, each with a manifest, under `.agents/results/voice/`. |
 | Make an interactive code explainer | `/explain` | A validated self-contained HTML artifact under `.agents/results/explain/`. |
 | Validate an HTML explainer | `oma explain validate <file>` | Deterministic self-contained HTML check. |
 | Research community signals | `oma market detect-trap "<topic>"` | A preflight result; continue with `oma market resolve --output json` and the upstream run only when it passes. |
@@ -1673,6 +1674,17 @@ oma video render <runDir> --output json
 `doctor` checks the cached HyperFrames/MPT toolchain and accepts `--install`, `--upgrade`, `--install-mpt`, and `--install-strudel`. `provider list` reports provider availability and key status. `compose` scaffolds or refreshes the run composition and reports the authoring contract; `render` lints, renders, and probes the output. Missing compositor, composition, or toolchain dependencies are errors. The test-only `OMA_VIDEO_MOCK=1` path is the sole placeholder mode; a normal run never substitutes a text or tiny-file MP4.
 
 Successful JSON output contains `runDir`, `manifestPath`, `scriptPath`, and `renderSpecPath`; the manifest records selected providers, inputs, and generated assets. After `compose`, author the generated composition according to its `AUTHORING.md`, then rerun `render`. If a provider key is unavailable, run `oma video doctor`; if a demo run stops with recording instructions, supply the recording with `--capture`; if rendering fails, fix the composition diagnostics before retrying.
+
+### voice
+
+Turn text into a WAV file, or an audio file into a transcript, with the local Voicebox app or a VoiceStudio backend (`voice.backend`).
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` accepts `--profile`, `--output-file`, `--language`, `--engine`, `--force`, and `--no-manifest`. Without `--profile` it takes `voice.asset_profile`; `--language` and `--engine` work with Voicebox only, and it plays nothing. `transcribe` accepts `--output-file`, `--language`, `--model`, and `--force`. Without `--output-file` the result goes into a new folder under `.agents/results/voice/`. Both write a `manifest.json` and keep an existing file unless `--force` is passed. Voicebox refuses when a model is missing; VoiceStudio may download the weights of a speech engine at its first use.
 
 ### star
 

@@ -12,7 +12,7 @@ Wybierz według artefaktu, którego potrzebujesz, a następnie użyj najmniejsze
 |---|---|---|---|---|
 | Wyodrębnij PDF | umiejętność `oma-pdf` albo pokazane niżej polecenia `uvx opendataloader-pdf` | `uv` (dla `uvx`), Java 11+; Bun dla skanów po koreańsku i angielsku | Markdown, tekst, JSON albo krótki raport ekstrakcji | [niżej](#extract-pdf-content) |
 | Wyodrębnij pliki HWP, Word, Excel lub PowerPoint | umiejętność `oma-hwp` i `bunx kordoc@latest` | Bun | Markdown albo ustrukturyzowany JSON/chunki | [niżej](#extract-hwp-family-documents) |
-| Mów albo transkrybuj dźwięk | `/oma-voice` | Aplikacja Voicebox na `127.0.0.1:17493` lub VoiceStudio na `127.0.0.1:3900` | Dźwięk z manifestem albo `transcript.md` z manifestem | [niżej](#generate-speech-or-transcribe-audio) |
+| Mów albo transkrybuj dźwięk | `/oma-voice`, `oma voice` | Aplikacja Voicebox na `127.0.0.1:17493` lub VoiceStudio na `127.0.0.1:3900` | Dźwięk z manifestem albo `transcript.md` z manifestem | [niżej](#generate-speech-or-transcribe-audio) |
 | Znajdź i zweryfikuj artykuły | `oma scholar` | brak; opcjonalnie `S2_API_KEY`, `OPENALEX_API_KEY` | Wyniki wyszukiwania, pobrany sidecar albo raport lint | [niżej](#search-and-validate-scholarly-material) |
 | Przeszukaj sieć albo pobierz stronę | umiejętność `oma-search`, `oma search` | opcjonalnie Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (sprawdź przez `oma search doctor`) | JSON na stdout | [Polecenia CLI: search](../cli-interfaces/commands.md#search) |
 | Zbuduj prezentację | umiejętność `oma-slide` i `oma slide` | Chrome albo `OMA_CHROME_PATH` | Zweryfikowane slajdy HTML i opcjonalne eksporty | [niżej](#slides-and-presentations) |
@@ -26,7 +26,7 @@ Wybierz według artefaktu, którego potrzebujesz, a następnie użyj najmniejsze
 | Przetłumacz albo przejrzyj lokalizowaną prozę | umiejętność `oma-translation` | brak | Tekst w języku docelowym albo przegląd oparty na dowodach | [niżej](#translate-or-review-localized-content) |
 | Napisz albo skontroluj prozę akademicką | umiejętność `oma-academic-writing` | brak | Draft, poprawiona wersja albo raport zgodności z Claim-Evidence Map | [niżej](#draft-or-audit-academic-writing) |
 
-Każde polecenie `oma` wymienione niżej jest zarejestrowanym poleceniem publicznym. `uvx`, `bunx` i `bun` to zewnętrzne narzędzia konwersji opisane przez ich właścicielskie umiejętności. Pozostałe [umiejętności](../getting-started/glossary.md#skill) są punktami wejścia w języku naturalnym albo poleceniami slash; nie ma samodzielnych poleceń `oma pdf`, `oma hwp`, `oma voice`, `oma translation` ani `oma academic-writing`.
+Każde polecenie `oma` wymienione niżej jest zarejestrowanym poleceniem publicznym. `uvx`, `bunx` i `bun` to zewnętrzne narzędzia konwersji opisane przez ich właścicielskie umiejętności. Pozostałe [umiejętności](../getting-started/glossary.md#skill) są punktami wejścia w języku naturalnym albo poleceniami slash; nie ma samodzielnych poleceń `oma pdf`, `oma hwp`, `oma translation` ani `oma academic-writing`.
 
 ## Wyodrębnij treść PDF {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ Domyślny wynik to Markdown. Dla ustrukturyzowanego AST użyj `bunx kordoc@lates
 
 ## Generuj mowę lub transkrybuj audio {#generate-speech-or-transcribe-audio}
 
-`oma-voice` używa lokalnego serwera Voicebox przez MCP i jego API REST. Wywołaj je w agencie poleceniem slash:
+`oma voice` zamienia tekst w plik WAV, a plik audio w transkrypt, z lokalną aplikacją Voicebox lub backendem VoiceStudio:
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+W agencie `/oma-voice` wybiera głos, pyta o to, o co trzeba, i uruchamia te polecenia:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ Domyślny wynik to Markdown. Dla ustrukturyzowanego AST użyj `bunx kordoc@lates
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS wymaga profilu głosu Voicebox. Długie teksty Voicebox dzieli sam, więc do 50 000 znaków można wysłać bez zmian. Plik audio powstaje bez odtwarzania; na głos czytane jest tylko powiadomienie. Transkrypcja nie wymaga profilu TTS i przyjmuje dźwięk do 30 minut. Trwałe zadania TTS i STT zapisują się pod `.agents/results/voice/`; transkrypcja tworzy `transcript.md` i `manifest.json`. Tryb powiadomień zwykle pozostaje w Voicebox Captures i nie zapisuje lokalnego pliku audio.
+Mowa wymaga profilu głosowego, transkrypcja nie. Voicebox sam dzieli długie teksty, więc do 50 000 znaków można wysłać bez zmian. Plik audio powstaje bez odtwarzania; na głos wypowiadane jest tylko powiadomienie. Transkrypcja przyjmuje audio do 30 minut. Oba polecenia zapisują manifest, a bez `--output-file` umieszczają wynik w `.agents/results/voice/`; opcje opisuje [`oma voice`](../cli-interfaces/commands.md#voice). Tryb powiadomień zwykle pozostaje w Voicebox Captures i nie zapisuje lokalnego pliku audio.
 
-Lokalny endpoint MCP to `http://127.0.0.1:17493/mcp`. Konfiguracja pierwszego użycia rejestruje Voicebox w agencie, a aplikacja desktopowa Voicebox dostarcza profile głosu. Umiejętność odkrywa rzeczywiste nazwy narzędzi MCP za pomocą `tools/list`, a następnie używa `voicebox_speak`, `voicebox_transcribe` i `voicebox_list_profiles`; pliki audio powstają przez trasy REST Voicebox. Jeśli TTS nie ma profilu, utwórz go w Voicebox albo poproś agenta o jego zaprojektowanie (klonowanie głosu wymaga zgody jego właściciela). Jeśli serwer jest niedostępny, sprawdź lokalny endpoint zdrowia i uruchom ponownie Voicebox przed ponowieniem próby.
+Powiadomienia i nowe głosy korzystają z lokalnego endpointu MCP Voicebox, `http://127.0.0.1:17493/mcp`. Pierwsza konfiguracja rejestruje Voicebox u agenta, a aplikacja desktopowa Voicebox udostępnia profile głosowe. Skill wykrywa rzeczywiste nazwy narzędzi MCP przez `tools/list`, a następnie używa `voicebox_speak` i `voicebox_list_profiles`. Jeśli nie ma profilu, utwórz go w Voicebox lub poproś agenta o zaprojektowanie (klonowanie głosu wymaga zgody jego właściciela). Jeśli serwer jest niedostępny, sprawdź lokalny endpoint health i uruchom ponownie Voicebox przed kolejną próbą.
 
 Aby zamiast tego używać [VoiceStudio](https://github.com/debpalash/VoiceStudio), ustaw `voice.backend` w `.agents/oma-config.yaml` na `voicestudio` albo pozostaw `auto`, aby VoiceStudio był używany zawsze, gdy Voicebox nie działa. Umiejętność ładuje nadrzędną umiejętność `voicestudio`, używa identyfikatorów profili VoiceStudio i pyta przed sklonowaniem lub zaprojektowaniem głosu albo pobraniem modelu. Narracja `oma video` korzysta z tego samego ustawienia.
 

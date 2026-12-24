@@ -198,7 +198,10 @@ function validationModeForName(name: string): ValidationMode {
     .split("-");
   if (words.at(-1) === "url") return "url";
   if (words.some((word) => IDENTIFIER_WORD.test(word))) return "identifier";
-  return words[0] === "prompt" || words[0] === "brief" ? "prompt" : "text";
+  // Prompts, briefs and text to be spoken have paragraphs.
+  return ["prompt", "brief", "text"].includes(words[0] ?? "")
+    ? "prompt"
+    : "text";
 }
 
 function validateKnownOptionValues(options: Record<string, unknown>): void {

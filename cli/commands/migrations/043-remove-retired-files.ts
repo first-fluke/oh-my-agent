@@ -340,6 +340,18 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     shipped: /lizard is not installed; report that measurement is unavailable/,
     note: "retired script; use `oma code hotspots`",
   },
+  {
+    path: ".agents/skills/oma-voice/resources/execution-protocol.md",
+    shipped:
+      /^This file lays out the (?:Voicebox generation\/transcription sequence|runtime sequence for every oma-voice call)\./m,
+    note: "retired document; `oma voice` does these steps",
+  },
+  {
+    path: ".agents/skills/oma-voice/resources/checklist.md",
+    shipped:
+      /^(?:This checklist applies to Voicebox TTS\/STT calls|Run this check before every TTS or STT call)\./m,
+    note: "retired checklist; `oma voice` does these checks",
+  },
   // kordoc writes GFM tables itself, so oma-hwp ships no script any more.
   ...(
     [

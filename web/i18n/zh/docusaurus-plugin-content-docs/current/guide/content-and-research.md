@@ -12,7 +12,7 @@ description: 为 PDF、HWP 和 Office 提取、语音、学术与 Web 研究、�
 |---|---|---|---|---|
 | 提取 PDF | `oma-pdf` 技能，或下方的 `uvx opendataloader-pdf` 命令 | `uv`（用于 `uvx`）、Java 11+；韩语和英语扫描件需要 Bun | Markdown、文本、JSON 或简短提取报告 | [见下文](#extract-pdf-content) |
 | 提取 HWP、Word、Excel 或 PowerPoint 文件 | `oma-hwp` 技能和 `bunx kordoc@latest` | Bun | Markdown 或结构化 JSON/分块 | [见下文](#extract-hwp-family-documents) |
-| 播放语音或转录音频 | `/oma-voice` | 运行在 `127.0.0.1:17493` 上的 Voicebox 应用，或 `127.0.0.1:3900` 上的 VoiceStudio | 音频和清单，或 `transcript.md` 与清单 | [见下文](#generate-speech-or-transcribe-audio) |
+| 播放语音或转录音频 | `/oma-voice`, `oma voice` | 运行在 `127.0.0.1:17493` 上的 Voicebox 应用，或 `127.0.0.1:3900` 上的 VoiceStudio | 音频和清单，或 `transcript.md` 与清单 | [见下文](#generate-speech-or-transcribe-audio) |
 | 查找并验证论文 | `oma scholar` | 无；可选 `S2_API_KEY`、`OPENALEX_API_KEY` | 搜索结果、获取的 sidecar 或 lint 报告 | [见下文](#search-and-validate-scholarly-material) |
 | 搜索 Web 或获取页面 | `oma-search` 技能、`oma search` | 可选 Chrome、Python `curl_cffi`、`yt-dlp`、`gh`（用 `oma search doctor` 检查） | stdout 上的 JSON | [CLI 命令：search](../cli-interfaces/commands.md#search) |
 | 制作演示文稿 | `oma-slide` 技能和 `oma slide` | Chrome，或 `OMA_CHROME_PATH` | 已验证的 HTML 幻灯片和可选导出文件 | [见下文](#slides-and-presentations) |
@@ -26,7 +26,7 @@ description: 为 PDF、HWP 和 Office 提取、语音、学术与 Web 研究、�
 | 翻译或审阅本地化文本 | `oma-translation` 技能 | 无 | 目标语言文本或有证据支持的审阅结果 | [见下文](#translate-or-review-localized-content) |
 | 起草或审计学术文本 | `oma-academic-writing` 技能 | 无 | 草稿、修订稿或带 Claim-Evidence Map 的合规报告 | [见下文](#draft-or-audit-academic-writing) |
 
-本页的 `oma` 命令名称都是已注册的公共命令。`uvx`、`bunx` 和 `bun` 是由所属技能记录的外部转换工具。其余[技能](../getting-started/glossary.md#skill)通过自然语言或斜杠命令进入，没有单独的 `oma pdf`、`oma hwp`、`oma voice`、`oma translation` 或 `oma academic-writing` 命令。
+本页的 `oma` 命令名称都是已注册的公共命令。`uvx`、`bunx` 和 `bun` 是由所属技能记录的外部转换工具。其余[技能](../getting-started/glossary.md#skill)通过自然语言或斜杠命令进入，没有单独的 `oma pdf`、`oma hwp`、`oma translation` 或 `oma academic-writing` 命令。
 
 ## 提取 PDF 内容 {#extract-pdf-content}
 
@@ -98,7 +98,14 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## 生成语音或转录音频 {#generate-speech-or-transcribe-audio}
 
-`oma-voice` 通过 MCP 和 REST API 连接本地 Voicebox 服务器。在智能体中用斜杠命令调用：
+`oma voice` 通过本地 Voicebox 应用或 VoiceStudio 后端，把文本变成 WAV 文件，把音频文件变成转录稿：
+
+```bash
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe ~/Downloads/standup.m4a --output-file standup.md
+```
+
+在智能体中，`/oma-voice` 负责选择声音、询问必须询问的事项，并运行这些命令：
 
 ```text
 /oma-voice "The build is ready for review."
@@ -106,9 +113,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS 需要 Voicebox 语音配置。长文本由 Voicebox 自行切分，因此最多 50,000 个字符可以原样发送。音频文件在生成时不会播放，只有通知才会出声朗读。转录不需要 TTS 配置，但音频时长最多 30 分钟。持久化的 TTS 和 STT 工作写入 `.agents/results/voice/`；转录会生成 `transcript.md` 和 `manifest.json`。通知模式通常保留在 Voicebox Captures 中，不会写入本地音频文件。
+生成语音需要语音配置文件，转录则不需要。长文本由 Voicebox 自行切分，因此最多 50,000 个字符可以原样发送。生成音频文件时不会播放；只有通知会朗读出来。转录接受不超过 30 分钟的音频。两个命令都会写入清单，未指定 `--output-file` 时结果放在 `.agents/results/voice/` 下；选项见 [`oma voice`](../cli-interfaces/commands.md#voice)。通知模式通常留在 Voicebox Captures 中，不会写入本地音频文件。
 
-本地 MCP 端点是 `http://127.0.0.1:17493/mcp`。首次使用时会向智能体注册 Voicebox，Voicebox 桌面应用提供语音配置。技能通过 `tools/list` 发现实际的 MCP 工具名称，然后使用 `voicebox_speak`、`voicebox_transcribe` 和 `voicebox_list_profiles`；音频文件通过 Voicebox 的 REST 接口生成。如果 TTS 没有配置，请在 Voicebox 中创建一个，或让智能体设计一个（克隆声音需要声音主人的许可）。如果服务器不可用，先检查本地健康端点并重启 Voicebox，再重试。
+通知和新声音使用 Voicebox 的本地 MCP 端点 `http://127.0.0.1:17493/mcp`。首次使用时会将 Voicebox 注册到智能体，Voicebox 桌面应用提供语音配置文件。该技能通过 `tools/list` 发现实际的 MCP 工具名称，然后使用 `voicebox_speak` 和 `voicebox_list_profiles`。如果没有配置文件，请在 Voicebox 中创建一个，或让智能体设计一个（克隆声音需要声音所有者的许可）。如果服务器不可用，请检查本地健康端点，并在重试前重启 Voicebox。
 
 如需改用 [VoiceStudio](https://github.com/debpalash/VoiceStudio)，请在 `.agents/oma-config.yaml` 中将 `voice.backend` 设为 `voicestudio`；保留 `auto` 时，Voicebox 未运行就会使用 VoiceStudio。技能会加载上游 `voicestudio` 技能，使用 VoiceStudio 配置档 ID，并在克隆或设计声音、下载模型之前先征得确认。`oma video` 旁白也遵循同一设置。
 

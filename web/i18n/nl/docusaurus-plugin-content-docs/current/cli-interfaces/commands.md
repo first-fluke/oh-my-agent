@@ -21,6 +21,7 @@ Kies het kleinste commando dat je vraag beantwoordt. Elk commando hieronder prin
 | Een commando of optie van een agent vinden | `oma describe` of `oma describe "image generate"` | JSON met argumenten, opties en geneste commando's. |
 | Een afbeelding genereren | `oma image generate "<prompt>" --output json` | Afbeeldingspaden en een manifest onder `.agents/results/images/`. |
 | Video plannen of renderen | `oma video generate "<brief>" --dry-run` | Een runmap met planningsartefacten; compose en render pas nadat de compositie is geschreven. |
+| Spraak genereren of audio transcriberen | `oma voice say "<text>" --profile <name>` of `oma voice transcribe <file>` | Een WAV-bestand of een Markdown-transcript, elk met een manifest, onder `.agents/results/voice/`. |
 | Een interactieve code-uitleg maken | `/explain` | Een gevalideerd zelfstandig HTML-artefact onder `.agents/results/explain/`. |
 | Een diagramengine bepalen | `oma diagram resolve --output json` | De geselecteerde Mermaid- of archify-engine en de reden daarvoor. |
 | Communitysignalen onderzoeken | `oma market detect-trap "<topic>"` | Een preflightresultaat; ga alleen verder met `oma market resolve --output json` en de upstream-run wanneer de controle slaagt. |
@@ -1628,6 +1629,17 @@ oma video render <runDir> --output json
 `doctor` controleert de gecachete HyperFrames/MPT-toolchain en accepteert `--install`, `--upgrade`, `--install-mpt` en `--install-strudel`. `provider list` rapporteert providerbeschikbaarheid en sleutelstatus. `compose` zet de runcompositie op of vernieuwt die en rapporteert het authoringcontract; `render` voert lint uit, rendert en controleert de uitvoer. Ontbrekende compositor-, compositie- of toolchaindependency's zijn fouten. Het alleen voor tests bedoelde pad `OMA_VIDEO_MOCK=1` is de enige placeholdermodus; een normale run vervangt een MP4 nooit door een tekst- of klein bestand.
 
 Geslaagde JSON-uitvoer bevat `runDir`, `manifestPath`, `scriptPath` en `renderSpecPath`; het manifest legt geselecteerde providers, invoer en gegenereerde assets vast. Schrijf na `compose` de gegenereerde compositie volgens `AUTHORING.md` en voer daarna `render` opnieuw uit. Als een providersleutel niet beschikbaar is, voer `oma video doctor` uit; als een demo-run stopt met opname-instructies, lever de opname aan met `--capture`; als renderen mislukt, herstel eerst de compositiediagnostiek.
+
+### voice
+
+Zet tekst om in een WAV-bestand, of een audiobestand in een transcript, met de lokale Voicebox-app of een VoiceStudio-backend (`voice.backend`).
+
+```text
+oma voice say "The build is ready for review." --profile narrator --output-file done.wav
+oma voice transcribe standup.m4a --output-file standup.md --language en
+```
+
+`say` accepteert `--profile`, `--output-file`, `--language`, `--engine`, `--force` en `--no-manifest`. Zonder `--profile` geldt `voice.asset_profile`; `--language` en `--engine` werken alleen met Voicebox, en er wordt niets afgespeeld. `transcribe` accepteert `--output-file`, `--language`, `--model` en `--force`. Zonder `--output-file` komt het resultaat in een nieuwe map onder `.agents/results/voice/`. Beide schrijven een `manifest.json` en laten een bestaand bestand staan zolang `--force` ontbreekt. Voicebox weigert als een model ontbreekt; VoiceStudio kan de gewichten van een spraakengine bij het eerste gebruik downloaden.
 
 ### star
 

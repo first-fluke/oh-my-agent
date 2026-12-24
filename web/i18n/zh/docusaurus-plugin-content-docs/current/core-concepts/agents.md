@@ -871,7 +871,7 @@ flowchart TD
 
 ### oma-voice
 
-**领域：** 通过 Voicebox 在本地生成和转录语音，并用 FFmpeg 对现有音频做转换、时长适配和响度处理。
+**领域：** 通过 Voicebox 或 VoiceStudio 在本地生成和转录语音，并用 FFmpeg 对现有音频做转换、时长适配和响度处理。
 
 **何时使用：** 生成智能体任务完成或阻塞时的短通知音频，制作旁白或音频素材（mp3 或 wav），将本地音频文件（mp3、wav、m4a、webm、flac）转录为 Markdown，对不同 profile id 重新运行相同文本以比较语音配置档。
 
@@ -880,16 +880,16 @@ flowchart TD
 **何时不使用：** 云端 TTS 或高保真多语言云端语音，实时终端麦克风听写（使用 Voicebox 的热键听写），未经声音主人许可克隆其声音，视频、音乐或声音设计。
 
 **核心规则：**
-- 生成和转录必须使用 Voicebox；处理现有音频时会绕过它的健康检查、profile 检查和模型检查
+- 语音文件和转录由 `oma voice say` 和 `oma voice transcribe` 通过 Voicebox 或 VoiceStudio（`voice.backend`）生成；处理现有音频不需要后端、profile 或模型
 - 只有 TTS 需要 profile；转录和本地文件处理不需要
-- 长度限制：长 TTS 文本由 Voicebox 自行切分（每次调用 10,000 个字符，经 `POST /generate` 为 50,000）；STT 最长 30 分钟
+- 长度限制：语音通知超过 240 个字符会截断；语音文件在 Voicebox 上最多 50,000 个字符（长文本由 Voicebox 自行切分），在 VoiceStudio 上每次调用 4,096 个字符；STT 最长 30 分钟
 - 自动调用透明度：只有任务超过 `auto_notify_after_sec`（默认 60 秒）时才发送通知；始终用一行说明意图
 - 明确请求的输出路径即授权写入该位置；可能替换无关文件且意图不明时先澄清。被中断的调用不写入部分输出
 - 持久化的音频和转录带有清单；处理操作记录真实的来源和操作数据，不编造生成 ID
 
-**工作流：** PREPARE（验证文本、音频、语言、路径和 profile）→ ACQUIRE（缺少信号时仅澄清一次）→ ACT（音频文件走 Voicebox 的 REST 接口，语音通知用 MCP `voicebox_speak`，转录用 `voicebox_transcribe`）→ VERIFY（音频或转录存在且清单字段完整）→ FINALIZE（写入 `manifest.json`，报告路径）。
+**工作流：** PREPARE（验证文本、音频、语言、路径和 profile）→ ACQUIRE（缺少信号时仅澄清一次）→ ACT（文件用 `oma voice say` 或 `oma voice transcribe`，语音通知用 MCP `voicebox_speak`）→ VERIFY（音频或转录存在）→ FINALIZE（报告路径）。
 
-针对现有文件的请求会先分派到本地处理，而不是进入上述 Voicebox 流程。保留原始音频，根据所请求的交付要求推导速度和响度目标，并将技术测量与未经评估的语音自然度分开。
+针对现有文件的请求会先分派到本地处理，而不是进入上述流程。保留原始音频，根据所请求的交付要求推导速度和响度目标，并将技术测量与未经评估的语音自然度分开。
 
 ---
 
