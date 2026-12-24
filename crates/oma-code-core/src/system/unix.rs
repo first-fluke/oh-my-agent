@@ -30,24 +30,20 @@ pub(crate) struct Group {
 
 impl Group {
     pub fn start(command: &mut Command) -> io::Result<(Self, Child)> {
-        // On macOS a new pipe is open for a moment to every program that starts just then. Such a program
-        // would hold the end of somebody else's pipe, and that shell would wait for ever.
-        static ONE_BY_ONE: Mutex<()> = Mutex::new(());
-        let _alone = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        let guardian = Command::new(SHELL)
+        let mut guardian = Command::new(SHELL);
+        guardian
             .args(["-c", "read _; kill -KILL 0"])
             .env_clear()
             .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
         let group = Self {
-            guardian,
+            guardian: spawn(&mut guardian)?,
             #[cfg(target_os = "linux")]
             members: Mutex::default(),
         };
-        let child = command.process_group(group.id()).spawn()?;
+        let child = spawn(command.process_group(group.id()))?;
         Ok((group, child))
     }
 
@@ -61,6 +57,14 @@ impl Group {
         // value is dropped.
         unsafe { libc::killpg(self.id(), libc::SIGKILL) };
     }
+}
+
+/// One start after the other. On macOS a new pipe is open for a moment to every program that starts just then.
+/// Such a program would hold the end of somebody else's pipe, and who waits for this end would wait for ever.
+pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
+    static ONE_BY_ONE: Mutex<()> = Mutex::new(());
+    let _alone = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    command.spawn()
 }
 
 impl Drop for Group {
@@ -89,15 +93,11 @@ mod memory {
                     size_of_val(&members) as c_int,
                 )
             };
-            members
-                .into_iter()
-                .filter(|id| *id != 0)
-                .map(footprint)
-                .sum()
+            members.into_iter().filter(|id| *id != 0).map(of).sum()
         }
     }
 
-    fn footprint(id: c_int) -> u64 {
+    pub fn of(id: c_int) -> u64 {
         // SAFETY: this is plain data, for which zeros are a value.
         let mut usage: libc::rusage_info_v0 = unsafe { mem::zeroed() };
         // SAFETY: the buffer has the form that belongs to this version.
@@ -137,7 +137,7 @@ mod memory {
                 members.seen = Some(Instant::now());
             }
             let ids = members.ids.iter().copied();
-            ids.filter(ours).map(own_memory).sum()
+            ids.filter(ours).map(of).sum()
         }
     }
 
@@ -159,7 +159,7 @@ mod memory {
         rest.split_whitespace().nth(2)?.parse().ok()
     }
 
-    fn own_memory(id: u32) -> u64 {
+    pub fn of(id: u32) -> u64 {
         let status = fs::read_to_string(format!("/proc/{id}/status")).unwrap_or_default();
         let field = |name: &str| {
             let line = status.lines().find_map(|line| line.strip_prefix(name))?;
@@ -170,6 +170,15 @@ mod memory {
         let parts = [anonymous, field("RssShmem:"), field("VmSwap:")];
         parts.into_iter().flatten().sum::<u64>() * 1024
     }
+}
+
+/// How much memory this process uses, in bytes.
+pub(crate) fn own_memory() -> u64 {
+    #[cfg(target_os = "macos")]
+    let id = std::process::id().cast_signed();
+    #[cfg(target_os = "linux")]
+    let id = std::process::id();
+    memory::of(id)
 }
 
 /// The memory of the computer in bytes, or of the container when that has less.

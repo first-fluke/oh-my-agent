@@ -1,0 +1,389 @@
+use std::path::PathBuf;
+
+use oma_code_core::{
+    EngineStatus, Language, MemoryStatus, Place, Reason, Refusal, Span, SymbolKind, UseKind, Why,
+};
+use serde_json::json;
+
+use super::*;
+
+fn path(text: &str) -> ProjectPath {
+    ProjectPath::new(text).unwrap()
+}
+
+fn at(line: u32, column: u32) -> Position {
+    Position::new(line, column).unwrap()
+}
+
+fn place(file: &str, line: u32, column: u32) -> Place {
+    Place {
+        path: path(file),
+        at: at(line, column),
+    }
+}
+
+fn complete(result: Results) -> String {
+    let reply = Reply::Complete {
+        result,
+        excluded: vec![],
+    };
+    text(None, &reply)
+}
+
+fn incomplete(partial: Results, open: Vec<Shown<Open>>, omitted: usize) -> String {
+    let reply = Reply::Incomplete {
+        partial,
+        open,
+        omitted,
+        excluded: vec![],
+    };
+    text(None, &reply)
+}
+
+fn used(file: &str, line: u32, column: u32, text: &str) -> Shown<Use> {
+    Shown {
+        item: Use {
+            place: place(file, line, column),
+            kind: UseKind::Use,
+        },
+        text: Some(text.to_owned()),
+    }
+}
+
+fn hit(line: u32, text: &str, before: &[&str], after: &[&str]) -> Match {
+    let lines = |lines: &[&str]| lines.iter().map(|line| (*line).to_owned()).collect();
+    Match {
+        place: place("src/a.ts", line, 3),
+        text: text.to_owned(),
+        before: lines(before),
+        after: lines(after),
+    }
+}
+
+fn symbol(name: &str, kind: SymbolKind, lines: (u32, u32), flags: &[Flag]) -> Symbol {
+    Symbol {
+        name: name.to_owned(),
+        own_name: name.to_owned(),
+        kind,
+        place: place("src/cart.ts", lines.0, 1),
+        start_line: lines.0,
+        end_line: lines.1,
+        flags: flags.iter().copied().collect(),
+    }
+}
+
+#[test]
+fn uses_file_by_file() {
+    let uses = vec![
+        used("src/a.ts", 3, 10, "import { Cart } from \"./cart\";"),
+        used("src/a.ts", 9, 5, "\tnew Cart()"),
+        used("src/b.ts", 1, 1, "Cart"),
+    ];
+    let expected = r#"Complete: 3 uses in 2 files.
+
+src/a.ts
+3:10: import { Cart } from "./cart";
+9:5: 	new Cart()
+
+src/b.ts
+1:1: Cart
+"#;
+    assert_eq!(complete(Results::Uses(uses)), expected);
+    assert_eq!(complete(Results::Uses(vec![])), "Complete: no uses.\n");
+}
+
+#[test]
+fn what_is_open_comes_first() {
+    let open = |item: Open, text: Option<&str>| Shown {
+        item,
+        text: text.map(str::to_owned),
+    };
+    let untyped = Open::at(
+        path("b.py"),
+        at(9, 18),
+        Why::Untyped,
+        "the type of `x` is not known",
+    );
+    let unread = Open::file(
+        path("c.py"),
+        Why::Unread,
+        "cannot read c.py: Permission denied",
+    );
+    let both = vec![
+        open(untyped, Some("    return x.total()")),
+        open(unread, None),
+    ];
+    let some = Results::Uses(vec![used("b.py", 5, 18, "    return order.total()")]);
+    let expected =
+        "INCOMPLETE: 1 use in 1 file. 2 places could not be decided and can belong to the answer. \
+        Look at them:
+
+b.py
+9:18:     return x.total() (the type of `x` is not known)
+
+c.py
+cannot read c.py: Permission denied
+
+Found:
+
+b.py
+5:18:     return order.total()
+";
+    assert_eq!(incomplete(some, both.clone(), 0), expected);
+    let none = incomplete(Results::Uses(vec![]), both[1..].to_vec(), 0);
+    let first = "INCOMPLETE: no uses. 1 place could not be decided and can belong to the answer. Look at it:";
+    assert_eq!(none.lines().next(), Some(first));
+    assert!(!none.contains("Found:"));
+
+    let cut = Results::Files(vec![path("a.ts"), path("b.ts")]);
+    let expected = "INCOMPLETE: 2 files, and 40 more that `limit` left out.\n\na.ts\nb.ts\n";
+    assert_eq!(incomplete(cut, vec![], 40), expected);
+}
+
+#[test]
+fn matches_with_the_lines_around_them() {
+    let hits = vec![
+        hit(4, "  total", &["b", "c"], &["  total", "f"]),
+        hit(5, "  total", &["c", "  total"], &["f", "g"]),
+        // It goes over two lines, and the lines in front of it were shown.
+        hit(8, "  total\nend", &["f", "g"], &[]),
+    ];
+    let expected = "Complete: 3 matching lines in 1 file.
+
+src/a.ts
+2- b
+3- c
+4:3:   total
+5:3:   total
+6- f
+7- g
+8:3:   total
+9: end
+";
+    assert_eq!(complete(Results::Matches(hits)), expected);
+}
+
+#[test]
+fn declarations_and_their_text() {
+    let cart = symbol(
+        "Cart",
+        SymbolKind::Class,
+        (3, 9),
+        &[Flag::Exported, Flag::Heritage],
+    );
+    let total = symbol("Cart/total", SymbolKind::Method, (6, 6), &[]);
+    let expected = "Complete: 2 declarations in 1 file.
+
+src/cart.ts
+3-9: exported class Cart
+6: method Cart/total
+";
+    assert_eq!(
+        complete(Results::Symbols(vec![cart.clone(), total])),
+        expected
+    );
+
+    let body = Body {
+        symbol: cart.clone(),
+        text: "export class Cart extends Base {\n}".to_owned(),
+    };
+    let expected = "Complete: 1 declaration in 1 file.
+
+src/cart.ts
+3-9: exported class Cart
+export class Cart extends Base {
+}
+";
+    assert_eq!(complete(Results::Bodies(vec![body])), expected);
+
+    let found = Shown {
+        item: Declaration {
+            path: Location::Outside(PathBuf::from("/sdk/core.dart")),
+            at: at(7, 5),
+        },
+        text: None,
+    };
+    let expected = "Complete: 1 declaration in 1 file.\n\n/sdk/core.dart\n7:5\n";
+    assert_eq!(
+        complete(Results::Declarations(vec![found.clone()])),
+        expected
+    );
+    let lists = complete(Results::Lists(vec![vec![found], vec![]]));
+    assert_eq!(
+        lists,
+        "Complete: 2 places.\n\nplace 1: 1\n/sdk/core.dart:7:5\nplace 2: 0\n"
+    );
+}
+
+#[test]
+fn what_a_compiler_says() {
+    let found = |severity, code: Option<&str>, message: &str| Diagnostic {
+        path: path("a.ts"),
+        span: Span {
+            from: at(4, 3),
+            to: at(4, 9),
+        },
+        severity,
+        code: code.map(str::to_owned),
+        message: message.to_owned(),
+    };
+    let all = vec![
+        found(
+            Severity::Error,
+            Some("2322"),
+            "Type 'string' is wrong.\n  Because of that.",
+        ),
+        found(Severity::Hint, None, &"long ".repeat(300)),
+    ];
+    let question = |severity: Option<&str>| {
+        let question = json!({ "operation": "diagnostics", "paths": ["."], "severity": severity });
+        serde_json::from_value::<Question>(question).unwrap()
+    };
+    let reply = |result| Reply::Complete {
+        result: Results::Diagnostics(result),
+        excluded: vec![path("b.ts"), path("c.ts")],
+    };
+    let said = text(Some(&question(Some("hint"))), &reply(all));
+    let expected = "Complete: 2 messages in 1 file.
+The settings of the project exclude these, so nobody looked at them: b.ts, c.ts
+
+a.ts
+4:3: error 2322: Type 'string' is wrong.
+  Because of that.
+4:3: hint: long long ";
+    assert!(said.starts_with(expected), "{said}");
+    assert!(said.ends_with("long …\n") && said.len() < expected.len() + MESSAGE);
+    let none = text(Some(&question(None)), &reply(vec![]));
+    assert!(none.starts_with("Complete: no errors.\n"), "{none}");
+    let none = text(Some(&question(Some("warning"))), &reply(vec![]));
+    assert!(none.starts_with("Complete: no messages.\n"), "{none}");
+}
+
+#[test]
+fn the_state() {
+    let engine = |language, version: Option<&str>, message: Option<&str>| EngineStatus {
+        language,
+        engine: "tool".to_owned(),
+        version: version.map(str::to_owned),
+        ready: message.is_none(),
+        message: message.map(str::to_owned),
+    };
+    let status = Status {
+        version: "1.2.3".to_owned(),
+        project: PathBuf::from("/work/shop"),
+        engines: vec![
+            engine(Language::TypeScript, Some("7.0.2"), None),
+            engine(
+                Language::Python,
+                None,
+                Some("`tool` is not installed at /opt"),
+            ),
+        ],
+        memory: MemoryStatus {
+            total_mb: 1500,
+            used_mb: 300,
+        },
+    };
+    let expected = "Complete: the state of oma-code.
+
+oma-code 1.2.3
+project: /work/shop
+TypeScript: tool 7.0.2 is ready
+Python: tool is not ready: `tool` is not installed at /opt
+memory: all questions together use 300 of 1500 MB
+";
+    assert_eq!(complete(Results::Status(status)), expected);
+}
+
+#[test]
+fn no_answer() {
+    let places = vec![place("a.ts", 2, 9), place("a.ts", 7, 9)];
+    let refusal = Refusal::new(
+        Reason::AmbiguousSymbol,
+        "a.ts declares several `x`: A/x, B/x",
+    );
+    let expected =
+        "No answer (ambiguousSymbol): a.ts declares several `x`: A/x, B/x\na.ts:2:9\na.ts:7:9\n";
+    assert_eq!(text(None, &refusal.with_places(places).into()), expected);
+}
+
+/// The numbers in the first line of a text: how many there are, and how many are shown.
+fn numbers(text: &str) -> Vec<usize> {
+    let first = text.lines().next().unwrap();
+    let words = first.split(|c: char| !c.is_ascii_digit());
+    words.filter_map(|word| word.parse().ok()).collect()
+}
+
+#[test]
+fn more_than_fits() {
+    let line = "x".repeat(60);
+    let hits: Vec<_> = (1..=2000)
+        .map(|number| hit(number, &line, &[], &[]))
+        .collect();
+    let text = complete(Results::Matches(hits));
+    let shown = text.lines().filter(|text| text.ends_with(&line)).count();
+    assert!(
+        text.starts_with("INCOMPLETE: 2000 matching lines in 1 file. Only the first "),
+        "{text}"
+    );
+    assert_eq!(numbers(&text), [2000, 1, shown]);
+    assert!((MOST - 100..MOST + 500).contains(&text.len()));
+
+    // The places of all uses are worth more than the lines of some.
+    let uses = |count| {
+        (1..=count)
+            .map(|number| used("a.ts", number, 1, &line))
+            .collect()
+    };
+    let text = complete(Results::Uses(uses(2000)));
+    assert!(
+        text.starts_with("Complete: 2000 uses in 1 file. These are the places without"),
+        "{text}"
+    );
+    assert_eq!(text.split(", ").count(), 2001);
+    assert!(text.ends_with(", 1999:1, 2000:1\n"));
+    let text = complete(Results::Uses(uses(9000)));
+    assert!(
+        text.starts_with("INCOMPLETE: 9000 uses in 1 file. Only the first "),
+        "{text}"
+    );
+
+    // What could not be decided leaves room for what was found.
+    let open = |number| Shown {
+        item: Open::at(path("b.ts"), at(number, 1), Why::Untyped, "nobody knows"),
+        text: Some(line.clone()),
+    };
+    let open: Vec<_> = (1..=1000).map(open).collect();
+    let text = incomplete(Results::Uses(vec![used("a.ts", 1, 1, "here")]), open, 0);
+    assert!(text.contains(" 1000 places could not be decided"), "{text}");
+    assert!(
+        text.contains(" more\n\nFound:\n\na.ts\n1:1: here\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn long_lines_and_long_texts() {
+    let line = format!("{}here{}", "ä".repeat(1000), "ö".repeat(1000));
+    let short = around(&line, 1001);
+    assert_eq!(short.chars().count(), LINE + 4);
+    assert!(short.starts_with("… ä") && short.contains("here") && short.ends_with("ö …"));
+    assert!(around(&line, 1).starts_with('ä') && around(&line, 2004).ends_with('ö'));
+
+    let body = |text: String| Body {
+        symbol: symbol("Big", SymbolKind::Class, (1, 5000), &[]),
+        text,
+    };
+    let text = complete(Results::Bodies(vec![body("  some line\n".repeat(5000))]));
+    let first = "INCOMPLETE: 1 declaration in 1 file. The text is too long and stops in the middle, the file \
+        has the rest.";
+    assert_eq!(text.lines().next(), Some(first));
+    assert!(text.ends_with("\n  some line\n") && text.len() < MOST);
+
+    let whole = hit(1, &["  row"; 5000].join("\n"), &[], &[]);
+    let text = complete(Results::Matches(vec![whole]));
+    assert!(
+        text.ends_with("\n40:   row\n… and 4960 more lines\n"),
+        "{text}"
+    );
+}

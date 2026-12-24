@@ -1,28 +1,23 @@
-//! The server of these tests is this same test program, started again.
-
 use std::time::Duration;
 
 use super::*;
-use crate::testing::Project;
+use crate::testing::{Project, helper, work};
 use crate::{Cancel, Limits};
 
-const SPEAKS: &str = "OMA_CODE_TEST_SERVER";
 const BOTH: [Protocol; 2] = [Protocol::LanguageServer, Protocol::Dart];
 
 fn started(context: &Context, protocol: Protocol) -> Server {
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command.args(["--exact", "server::tests::serves", "--nocapture"]);
-    command.env(SPEAKS, format!("{protocol:?}"));
-    Server::start(context, command, 1, protocol).unwrap()
+    let program = helper("server::tests::serves", &format!("{protocol:?}"));
+    Server::start(context, program, 1, protocol).unwrap()
 }
 
 /// Around what is written here the test program says how the test goes, so there is always something on the
 /// output that is no message.
 #[test]
 fn serves() {
-    let protocol = match std::env::var(SPEAKS).as_deref() {
-        Ok("LanguageServer") => Protocol::LanguageServer,
-        Ok("Dart") => Protocol::Dart,
+    let protocol = match work().as_deref() {
+        Some("LanguageServer") => Protocol::LanguageServer,
+        Some("Dart") => Protocol::Dart,
         _ => return,
     };
     let mut input = std::io::stdin().lock();

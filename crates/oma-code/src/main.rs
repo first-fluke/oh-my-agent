@@ -1,30 +1,40 @@
-//! `oma-code ask` answers one question about the code of a project and leaves nothing running. The question
-//! is JSON on the standard input, the reply is JSON on the standard output.
+//! Answers questions about the code of a project and leaves nothing running: one question with `ask`, or many
+//! of a coding agent with `mcp`.
 
 mod answer;
+mod mcp;
+mod offers;
 mod project;
+mod respond;
+mod text;
 
 use std::ffi::OsString;
-use std::io::{IsTerminal, Read, Write};
-use std::path::{Path, PathBuf};
+use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
+use std::thread;
 use std::time::Duration;
 
 use oma_code_core::{
-    Answer, Body, Cancel, Context, Engine, Language, Limits, ProjectPath, Question, Reason,
-    Refusal, Reply, Symbol, Tools,
+    Answer, Body, Context, Engine, Language, Limits, ProjectPath, Question, Reason, Refusal, Reply,
+    Symbol, with_room,
 };
 
-use crate::answer::{Experts, Results, answer};
+use crate::answer::{Experts, Results};
+use crate::respond::{Options, print, respond};
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const HELP: &str = r#"Answers questions about the code of a project and leaves nothing running.
 
   oma-code ask [--project <folder>] [--timeout <seconds>]
       Reads one question as JSON from the standard input and writes the reply as JSON, like
       {"operation": "references", "path": "src/cart.ts", "name": "Cart/total"}
-      The project is the repository around the current folder, or the folder that is named here.
-      Without --timeout a question gets as much time as its language needs, usually 60 seconds.
+  oma-code mcp [--project <folder>] [--timeout <seconds>]
+      Answers a coding agent over the Model Context Protocol, on standard input and output.
   oma-code --version
+
+The project is the repository around the current folder, or the folder that is named here. Without
+--timeout a question gets as much time as its language needs, usually 60 seconds.
 "#;
 
 /// More is no question. The longest part of one is the earlier text of a file.
@@ -72,23 +82,20 @@ impl Experts for Crates {
 #[derive(Debug, PartialEq, Eq)]
 enum Command {
     Ask(Options),
+    Mcp(Options),
+    /// What `mcp` starts for each question, and nobody else. With the version of the server.
+    Call(String, Options),
     Help,
     Version,
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
-struct Options {
-    project: Option<PathBuf>,
-    time: Option<Duration>,
-}
-
 fn main() -> ExitCode {
     let written = match command(std::env::args_os().skip(1)) {
-        Ok(Command::Ask(options)) => ask(&options),
-        Ok(Command::Help) => print(HELP.as_bytes()),
-        Ok(Command::Version) => {
-            print(concat!("oma-code ", env!("CARGO_PKG_VERSION"), "\n").as_bytes())
-        }
+        Ok(Command::Ask(options)) => with_room(|| ask(&options)),
+        Ok(Command::Mcp(options)) => serve(options),
+        Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
+        Ok(Command::Help) => print(HELP.trim_end()),
+        Ok(Command::Version) => print(&format!("oma-code {VERSION}")),
         Err(message) => Err(format!("{message}\n\n{HELP}")),
     };
     match written {
@@ -103,31 +110,42 @@ fn main() -> ExitCode {
 fn command(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, String> {
     let mut arguments = arguments.into_iter();
     let first = arguments.next().unwrap_or_default();
-    match first.to_str() {
-        Some("ask") => {}
+    let server = match first.to_str() {
+        Some("ask" | "mcp") => String::new(),
+        Some("call") => arguments
+            .next()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into(),
         Some("--version" | "-V") => return Ok(Command::Version),
         Some("--help" | "-h" | "help") => return Ok(Command::Help),
         Some("") => return Err("say what to do".to_owned()),
         _ => return Err(format!("`{}` is no command", first.display())),
-    }
+    };
     let mut options = Options::default();
     while let Some(name) = arguments.next() {
+        let name = name.to_string_lossy();
+        if !["--project", "--timeout", "--waited"].contains(&&*name) {
+            return Err(format!("`{name}` is no option"));
+        }
         let value = arguments.next();
-        match (name.to_str(), value) {
-            (Some("--project"), Some(folder)) => options.project = Some(folder.into()),
-            (Some("--timeout"), Some(seconds)) => {
-                let seconds = seconds.to_str().and_then(|seconds| seconds.parse().ok());
-                let seconds = seconds.filter(|seconds| (1..=LONGEST_TIME).contains(seconds));
-                let wrong = || format!("`--timeout` needs seconds, from 1 to {LONGEST_TIME}");
+        let value = value.ok_or_else(|| format!("`{name}` needs a value"))?;
+        let number = value.to_str().and_then(|number| number.parse().ok());
+        match &*name {
+            "--project" => options.project = Some(value.into()),
+            "--timeout" => {
+                let seconds = number.filter(|seconds| (1..=LONGEST_TIME).contains(seconds));
+                let wrong = || format!("`{name}` needs seconds, from 1 to {LONGEST_TIME}");
                 options.time = Some(Duration::from_secs(seconds.ok_or_else(wrong)?));
             }
-            (Some("--project" | "--timeout"), None) => {
-                return Err(format!("`{}` needs a value", name.display()));
-            }
-            _ => return Err(format!("`{}` is no option of `ask`", name.display())),
+            _ => options.waited = Duration::from_millis(number.unwrap_or_default()),
         }
     }
-    Ok(Command::Ask(options))
+    Ok(match first.to_str() {
+        Some("call") => Command::Call(server, options),
+        Some("mcp") => Command::Mcp(options),
+        _ => Command::Ask(options),
+    })
 }
 
 /// One question and its reply. It counts as done when there is a reply, whatever that says.
@@ -138,23 +156,36 @@ fn ask(options: &Options) -> Result<(), String> {
             "`ask` reads the question from the standard input\n\n{HELP}"
         ));
     }
-    let project = options.project.as_deref();
-    let asked = read(input.lock()).and_then(|question| Ok((question, project::root(project)?)));
-    match asked {
-        Ok((question, root)) => {
-            let mut context = Context::new(root, tools(), Limits::default(), Cancel::default());
-            write(&answer(&question, &mut context, &Crates, options.time))?;
-            context.finish();
-            Ok(())
-        }
-        Err(refusal) => write(&refusal.into()),
+    let json = |reply: &Reply<Results>| serde_json::json!(reply).to_string();
+    match read(input.lock()) {
+        Ok(question) => respond(&question, options, &Crates, json),
+        Err(refusal) => print(&json(&refusal.into())),
     }
 }
 
-fn write(reply: &Reply<Results>) -> Result<(), String> {
-    let mut line = serde_json::to_vec(reply).map_err(|error| error.to_string())?;
-    line.push(b'\n');
-    print(&line)
+/// Every question gets a process of this same program.
+fn serve(options: Options) -> Result<(), String> {
+    // Where it lies now. An update can change what the system says about it later.
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    let processors = thread::available_parallelism().map_or(1, usize::from);
+    let processes = mcp::Processes {
+        most: processors.clamp(2, 8),
+        patience: options.time.unwrap_or(Limits::default().time),
+        start: move |waited: Duration| {
+            let mut command = std::process::Command::new(&program);
+            command.args(["call", VERSION, "--waited"]);
+            command.arg(waited.as_millis().to_string());
+            if let Some(folder) = &options.project {
+                command.arg("--project").arg(folder);
+            }
+            if let Some(time) = options.time {
+                command.arg("--timeout").arg(time.as_secs().to_string());
+            }
+            command
+        },
+    };
+    let served = mcp::serve(std::io::stdin().lock(), std::io::stdout(), processes);
+    served.map_err(|error| format!("cannot read: {error}"))
 }
 
 fn read(mut input: impl Read) -> Result<Question, Refusal> {
@@ -175,23 +206,10 @@ fn read(mut input: impl Read) -> Result<Question, Refusal> {
     serde_json::from_slice(text).map_err(|error| invalid(format!("this is no question: {error}")))
 }
 
-/// Where `tsc` and `ty` lie: in the folder that `OMA_CODE_TOOLS` names, or beside this program.
-fn tools() -> Tools {
-    let named = std::env::var_os("OMA_CODE_TOOLS").map(PathBuf::from);
-    Tools::in_folder(named.unwrap_or_else(|| {
-        let program = std::env::current_exe().unwrap_or_default();
-        program.parent().map(Path::to_path_buf).unwrap_or_default()
-    }))
-}
-
-fn print(text: &[u8]) -> Result<(), String> {
-    let mut output = std::io::stdout().lock();
-    let written = output.write_all(text).and_then(|()| output.flush());
-    written.map_err(|error| format!("cannot write: {error}"))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     fn read_command(arguments: &[&str]) -> Result<Command, String> {
@@ -200,15 +218,23 @@ mod tests {
 
     #[test]
     fn what_to_do() {
-        let ask = |project: Option<&str>, seconds: Option<u64>| {
-            Ok(Command::Ask(Options {
-                project: project.map(PathBuf::from),
-                time: seconds.map(Duration::from_secs),
-            }))
+        let none = Options::default();
+        assert_eq!(read_command(&["ask"]), Ok(Command::Ask(none.clone())));
+        assert_eq!(read_command(&["mcp"]), Ok(Command::Mcp(none.clone())));
+        let options = Options {
+            project: Some(PathBuf::from("a")),
+            time: Some(Duration::from_secs(90)),
+            ..none
         };
-        assert_eq!(read_command(&["ask"]), ask(None, None));
         let both = ["ask", "--timeout", "90", "--project", "a"];
-        assert_eq!(read_command(&both), ask(Some("a"), Some(90)));
+        assert_eq!(read_command(&both), Ok(Command::Ask(options.clone())));
+        let call = [&["call", "1.2.3", "--waited", "1500"], &both[1..]].concat();
+        let options = Options {
+            waited: Duration::from_millis(1500),
+            ..options
+        };
+        let expected = Command::Call("1.2.3".to_owned(), options);
+        assert_eq!(read_command(&call), Ok(expected));
         assert_eq!(read_command(&["--version"]), Ok(Command::Version));
         assert_eq!(read_command(&["-h"]), Ok(Command::Help));
         for wrong in [

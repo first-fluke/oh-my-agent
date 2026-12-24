@@ -14,8 +14,11 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
     TerminateJobObject,
 };
+use windows_sys::Win32::System::ProcessStatus::{
+    K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
+};
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, GetCurrentProcess};
 
 /// A program with everything that it starts. All of it ends with this value, and also when our process ends
 /// in whatever way: the system ends what is in a job when nobody has the job open any more, and only we
@@ -53,7 +56,7 @@ impl Group {
         if set == 0 {
             return Err(io::Error::last_os_error());
         }
-        let mut child = command.creation_flags(CREATE_NO_WINDOW).spawn()?;
+        let mut child = spawn(command)?;
         // What the program starts before the next step would not belong to the job. Ours start nothing that
         // early.
         // SAFETY: both handles are open.
@@ -93,6 +96,25 @@ impl Group {
         } else {
             found.PeakJobMemoryUsed as u64
         }
+    }
+}
+
+/// Without a window. A host that has none itself would get one for each program.
+pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
+    command.creation_flags(CREATE_NO_WINDOW).spawn()
+}
+
+/// How much memory this process uses, in bytes.
+pub(crate) fn own_memory() -> u64 {
+    let mut found = PROCESS_MEMORY_COUNTERS_EX::default();
+    let size = size_of_val(&found) as u32;
+    // SAFETY: the pointer leads to one of the structures that belong here, and `size` says which.
+    let told =
+        unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut found).cast(), size) };
+    if told == 0 {
+        0
+    } else {
+        found.PrivateUsage as u64
     }
 }
 

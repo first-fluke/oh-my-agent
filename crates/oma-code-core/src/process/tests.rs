@@ -1,29 +1,17 @@
-//! These tests start this same test program again as a helper that does what its environment says. So they
-//! need no other program and are the same on every system.
-
 use std::fs::File;
 use std::io::{Read, Write};
 
 use super::*;
-use crate::testing::Project;
+use crate::testing::{self, Project, is_locked, wait_until};
 use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
 
-const WORK: &str = "OMA_CODE_TEST_HELPER";
-
 fn helper(work: &str) -> Command {
-    let mut command = Command::new(std::env::current_exe().unwrap());
-    command.args([
-        "--exact",
-        "process::tests::does_what_a_test_wants",
-        "--nocapture",
-    ]);
-    command.env(WORK, work);
-    command
+    testing::helper("process::tests::does_what_a_test_wants", work)
 }
 
 #[test]
 fn does_what_a_test_wants() {
-    let Ok(work) = std::env::var(WORK) else {
+    let Some(work) = testing::work() else {
         return;
     };
     let (work, with) = work.split_once(' ').unwrap_or((&work, ""));
@@ -81,22 +69,6 @@ fn does_what_a_test_wants() {
     }
 }
 
-/// Is there somebody who has it?
-fn is_locked(file: &str) -> bool {
-    File::open(file).is_ok_and(|file| file.try_lock().is_err())
-}
-
-fn wait_until(what: &str, done: impl Fn() -> bool) {
-    let begin = Instant::now();
-    while !done() {
-        assert!(
-            begin.elapsed() < Duration::from_secs(20),
-            "not in time: {what}"
-        );
-        thread::sleep(Duration::from_millis(5));
-    }
-}
-
 fn file_in(project: &Project) -> String {
     let file = project.root().absolute(&ProjectPath::new("lock").unwrap());
     file.to_str().unwrap().to_owned()
@@ -145,7 +117,7 @@ fn a_program_ends_with_its_owner() {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let mut owner = owner.spawn().unwrap();
+    let mut owner = spawn(&mut owner).unwrap();
     wait_until("the lock is taken", || is_locked(&file));
     // On every system this is the end that nobody can prepare for.
     owner.kill().unwrap();
