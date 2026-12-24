@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 
 use super::*;
 use crate::testing::{self, Project, is_locked, wait_until};
-use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
+use crate::{Context, Limits, ProjectPath, Root, Tools};
 
 fn helper(work: &str) -> Command {
     testing::helper("process::tests::does_what_a_test_wants", work)
@@ -41,12 +41,7 @@ fn does_what_a_test_wants() {
             // The project of the test, because nobody would remove one of our own.
             let folder = Path::new(with).parent().unwrap();
             let tools = Tools::in_folder(folder);
-            let context = Context::new(
-                Root::open(folder).unwrap(),
-                tools,
-                Limits::default(),
-                Cancel::default(),
-            );
+            let context = Context::new(Root::open(folder).unwrap(), tools, Limits::default());
             let _started = context
                 .start(helper(&format!("start-lock {with}")), 1)
                 .unwrap();
@@ -138,7 +133,7 @@ fn what_a_program_leaves_behind_ends_with_it() {
 }
 
 fn limited(project: &Project, memory_mb: u32, time: Duration) -> Context {
-    project.context_with(Limits { memory_mb, time }, Cancel::default())
+    project.context_with(Limits { memory_mb, time })
 }
 
 #[test]
@@ -174,12 +169,12 @@ fn a_program_that_takes_too_long() {
 #[test]
 fn a_question_that_nobody_wants_any_more() {
     let project = Project::new(&[]);
-    let cancel = Cancel::default();
-    let context = project.context_with(Limits::default(), cancel.clone());
+    let context = project.context();
     let mut started = context.start(helper("copy"), 1).unwrap();
-    cancel.cancel();
+    let why = Refusal::new(Reason::Cancelled, "nobody reads the answer");
+    started.process.bounds.end(why.clone());
     read_all(&mut started);
-    assert_eq!(started.process.failure().reason, Reason::Cancelled);
+    assert_eq!(started.process.failure(), why);
 }
 
 #[test]

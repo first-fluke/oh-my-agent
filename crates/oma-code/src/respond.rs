@@ -6,7 +6,7 @@ use std::process;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use oma_code_core::{Cancel, Context, Limits, Question, Reply, Tools};
+use oma_code_core::{Context, Limits, Question, Reply, Tools};
 
 use crate::answer::{Experts, Results, answer};
 use crate::project;
@@ -40,7 +40,7 @@ pub fn respond(
         Ok(root) => root,
         Err(refusal) => return first.print(&refusal.into()),
     };
-    let mut context = Context::new(root, tools(), Limits::default(), Cancel::default());
+    let mut context = Context::new(root, tools(), Limits::default());
     context.has_waited(options.waited);
     let guard = first.clone();
     context.guard(move |refusal| {

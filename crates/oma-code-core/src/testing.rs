@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{Cancel, Context, Limits, ProjectPath, Root, Tools};
+use crate::{Context, Limits, ProjectPath, Root, Tools};
 
 /// A project in a folder of its own, which is removed with this value.
 #[derive(Debug)]
@@ -54,16 +54,16 @@ impl Project {
 
     /// A question to this project, with the usual limits.
     pub fn context(&self) -> Context {
-        self.context_with(Limits::default(), Cancel::default())
+        self.context_with(Limits::default())
     }
 
-    pub fn context_with(&self, limits: Limits, cancel: Cancel) -> Context {
-        Context::new(self.root.clone(), tools(), limits, cancel)
+    pub fn context_with(&self, limits: Limits) -> Context {
+        Context::new(self.root.clone(), tools(), limits)
     }
 
     /// A question to a project that is only a folder of this one.
     pub fn context_in(&self, root: Root) -> Context {
-        Context::new(root, tools(), Limits::default(), Cancel::default())
+        Context::new(root, tools(), Limits::default())
     }
 }
 

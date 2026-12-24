@@ -71,7 +71,7 @@ project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, 
 A program ends when its `Process` is dropped, together with everything that it started. It ends as well when
 `oma-code` is killed: on macOS and Linux a small shell waits at a pipe and then ends the process group, on
 Windows the system ends the job. A thread looks at each program every 50 ms and ends it when it has too much
-memory or takes too long, or when the question was cancelled. When a pipe to a program closes, ask
+memory or takes too long, or when nobody reads the answer any more. When a pipe to a program closes, ask
 `process.failure()`: it knows the limit, or what the program said before it ended.
 
 `Server` is a program that answers questions in JSON: a language server, or the analysis server of Dart in

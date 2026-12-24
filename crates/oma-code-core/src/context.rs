@@ -14,8 +14,8 @@ use crate::guard;
 use crate::limits::Bounds;
 use crate::process::Programs;
 use crate::{
-    Answer, Cancel, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason,
-    Refusal, Root, SourceText, Started, Why, Word, parallel,
+    Answer, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason, Refusal,
+    Root, SourceText, Started, Why, Word, parallel,
 };
 
 /// Larger files are not read. No source file is near it, and offsets in a text have 32 bits.
@@ -133,11 +133,11 @@ impl From<Unread> for Refusal {
 }
 
 impl Context {
-    pub fn new(root: Root, tools: Tools, limits: Limits, cancel: Cancel) -> Self {
+    pub fn new(root: Root, tools: Tools, limits: Limits) -> Self {
         Self {
             root,
             tools,
-            bounds: Bounds::new(limits, cancel),
+            bounds: Bounds::new(limits),
             began: SystemTime::now(),
             programs: Programs::default(),
             later: Later::default(),
@@ -192,7 +192,7 @@ impl Context {
     /// May the question go on? Work that takes long inside of oma-code asks this now and then.
     ///
     /// # Errors
-    /// The question was cancelled, its time is over, or a program of it was ended at a limit.
+    /// Its time is over, a program of it was ended at a limit, or nobody reads the answer any more.
     pub fn check(&self) -> Result<(), Refusal> {
         self.bounds.check()
     }
@@ -625,17 +625,11 @@ mod tests {
     #[test]
     fn a_question_can_be_over() {
         let project = Project::new(&[]);
-        let cancel = Cancel::default();
-        let limits = Limits::default();
-        let context = project.context_with(limits, cancel.clone());
-        assert_eq!(context.check(), Ok(()));
-        cancel.cancel();
-        assert_eq!(context.check().unwrap_err().reason, Reason::Cancelled);
-        let limits = Limits {
+        assert_eq!(project.context().check(), Ok(()));
+        let late = project.context_with(Limits {
             time: Duration::ZERO,
-            ..limits
-        };
-        let late = project.context_with(limits, Cancel::default());
+            ..Limits::default()
+        });
         assert_eq!(late.check().unwrap_err().reason, Reason::TimeLimit);
         let refusal = late.start(Command::new("nothing"), 1).err().unwrap();
         assert_eq!(refusal.reason, Reason::TimeLimit);
