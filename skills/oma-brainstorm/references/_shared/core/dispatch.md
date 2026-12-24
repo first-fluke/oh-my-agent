@@ -90,8 +90,10 @@ These numbers stand only here.
 |---|---|---|
 | Agents at the same time | 3, unless the user names another number | you |
 | Attempts of one task: the first, retries and exploration together | 3, or `max_attempts` of the plan | `oma agent begin` and `spawn` refuse the next one |
-| Review rounds of one change | 2, then report to the user | you |
+| Review rounds of one change | 2, then report to the user | `oma goal cycle` says when none is left |
 | Cost and time of a session | `session.quota_cap`, `session.execution` | `oma agent spawn`, for its own runs only |
+
+Before you have a finding repaired, ask whether the repair can still be reviewed: `oma goal cycle --session-id {session} --task-id {task}`, with the session and the task of the review. It counts the runs of that review. Exit code 3 means that no round is left. When the user allows more rounds, add `--max {n}`.
 
 A new session or task id does not start the count again. After a failed attempt take one of two ways and say which: one retry with the findings when the cause is known, or two different hypotheses side by side (`../conditional/experiments.md`) when it is not. At a limit, stop, keep the results and report `partial` or `failed` with the checks that still fail.
 

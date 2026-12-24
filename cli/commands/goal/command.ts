@@ -18,6 +18,7 @@ import {
   runAction,
 } from "../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
+import { registerGoalCycle } from "./cycle.js";
 
 /**
  * Gate keywords the persistent-mode Stop hook is allowed to execute
@@ -205,6 +206,7 @@ function registerGoalStatus(program: Command): void {
 
 export function registerGoal(program: Command): void {
   registerGoalStatus(program);
+  registerGoalCycle(program);
   addOutputOptions(
     program
       .command("goal:set")

@@ -972,7 +972,7 @@ When running a multi-agent workflow (`/work`):
 
 Each finished task is checked first: its receipt with the required checks of the plan, then `oma verify agent` for scope, secrets, and role checks. These checks are mechanical. Design quality and acceptance criteria are judged in one QA review of the merged result, because agents tend to overrate their own output. CRITICAL and HIGH findings go back to the owner of the code; MEDIUM findings go into the report.
 
-The limits stand in `.agents/skills/_shared/core/dispatch.md`. A task gets 3 attempts, and retries and exploration hypotheses count: `oma agent begin` and `oma agent spawn` refuse the next one. A change gets 2 review rounds; then the run reports to you. At a limit it keeps the results and the failed checks and reports `partial` or `failed`. [`/work`](./workflows.md#work) shows the steps as a diagram.
+The limits stand in `.agents/skills/_shared/core/dispatch.md`. A task gets 3 attempts, and retries and exploration hypotheses count: `oma agent begin` and `oma agent spawn` refuse the next one. A change gets 2 review rounds, counted by [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle); then the run reports to you. At a limit it keeps the results and the failed checks and reports `partial` or `failed`. [`/work`](./workflows.md#work) shows the steps as a diagram.
 
 ---
 

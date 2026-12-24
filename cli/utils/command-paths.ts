@@ -164,7 +164,7 @@ export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
 export const GROUP_DESCRIPTIONS: Readonly<Record<string, string>> = {
   agent: "Spawn, verify, review, and inspect agent runs",
   auth: "Check vendor CLI authentication",
-  goal: "Attach a goal contract to a persistent workflow",
+  goal: "Set the goal contract and check the limits of a workflow",
   hook: "Run and probe vendor hook integration",
   memory: "Set up and maintain OMA memory",
   "memory retry": "Retry queued semantic-memory deliveries",

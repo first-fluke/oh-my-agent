@@ -971,7 +971,7 @@ Bij een multi-agentworkflow (`/work`):
 
 Elke voltooide taak wordt eerst gecontroleerd: de receipt met de verplichte controles van het plan, daarna `oma verify agent` voor scope, geheimen en rolspecifieke controles. Deze controles zijn mechanisch. Ontwerpkwaliteit en acceptatiecriteria worden beoordeeld in één QA-review van het samengevoegde resultaat, omdat agenten hun eigen werk vaak te hoog inschatten. CRITICAL- en HIGH-bevindingen gaan terug naar de eigenaar van de code; MEDIUM-bevindingen komen in het rapport.
 
-De limieten staan in `.agents/skills/_shared/core/dispatch.md`. Een taak krijgt 3 pogingen, en herpogingen en verkenningshypothesen tellen mee: `oma agent begin` en `oma agent spawn` weigeren de volgende. Een wijziging krijgt 2 reviewrondes; daarna rapporteert de run aan de gebruiker. Bij een limiet bewaart hij de resultaten en de mislukte controles en meldt hij `partial` of `failed`. [`/work`](./workflows.md#work) toont de stappen als diagram.
+De limieten staan in `.agents/skills/_shared/core/dispatch.md`. Een taak krijgt 3 pogingen, en herpogingen en verkenningshypothesen tellen mee: `oma agent begin` en `oma agent spawn` weigeren de volgende. Een wijziging krijgt 2 reviewrondes, geteld door [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle); daarna rapporteert de run aan de gebruiker. Bij een limiet bewaart hij de resultaten en de mislukte controles en meldt hij `partial` of `failed`. [`/work`](./workflows.md#work) toont de stappen als diagram.
 
 ---
 

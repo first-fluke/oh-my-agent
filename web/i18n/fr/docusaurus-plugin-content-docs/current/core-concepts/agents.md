@@ -971,7 +971,7 @@ Lors d’un workflow multi-agents (`/work`) :
 
 Chaque tâche terminée est d’abord contrôlée : son reçu avec les vérifications obligatoires du plan, puis `oma verify agent` pour le périmètre, les secrets et les vérifications du rôle. Ces contrôles sont mécaniques. La qualité de conception et les critères d’acceptation sont jugés dans une seule revue QA du résultat fusionné, car les agents ont tendance à surestimer leur propre travail. Les constats CRITICAL et HIGH reviennent au responsable du code ; les constats MEDIUM figurent dans le rapport.
 
-Les limites se trouvent dans `.agents/skills/_shared/core/dispatch.md`. Une tâche a 3 tentatives, relances et hypothèses d’exploration comprises : `oma agent begin` et `oma agent spawn` refusent la suivante. Un changement a 2 tours de revue ; ensuite, l’exécution vous rend compte. À une limite, elle conserve les résultats et les vérifications en échec et signale `partial` ou `failed`. [`/work`](./workflows.md#work) montre les étapes sous forme de diagramme.
+Les limites se trouvent dans `.agents/skills/_shared/core/dispatch.md`. Une tâche a 3 tentatives, relances et hypothèses d’exploration comprises : `oma agent begin` et `oma agent spawn` refusent la suivante. Un changement a 2 tours de revue, comptés par [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle) ; ensuite, l’exécution vous rend compte. À une limite, elle conserve les résultats et les vérifications en échec et signale `partial` ou `failed`. [`/work`](./workflows.md#work) montre les étapes sous forme de diagramme.
 
 ---
 

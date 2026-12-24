@@ -73,7 +73,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -764,6 +764,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle {#goal-cycle}
+
+Sagt, ob ein Review noch einmal stattfinden darf. Eine Änderung hat zwei Review-Runden, und eine Korrektur braucht die zweite. Die Antwort kommt aus den Run-Belegen dieses Reviews: Niemand muss mitzählen, und die Frage ändert nichts. `/work`, `/ultrawork` und `/review` fragen, bevor sie einen Befund beheben lassen.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Optionen:**
+
+| Flag | Beschreibung |
+|:-----|:-----------|
+| `--session-id <id>` | Sitzung, in der das Review läuft; bei `/ultrawork` und `/review` ist das `{sessionId}-reviews`. Erforderlich. |
+| `--task-id <id>` | Task-ID des Reviews. Erforderlich. |
+| `--max <n>` | Review-Runden, die die Änderung haben darf. Standard: `2`. |
+
+**Hinweise zum Verhalten:**
+- Jeder abgeschlossene Lauf des Reviews ist eine Runde. Ein abgebrochener Lauf ist keine, aber nach 3 Versuchen (oder `max_attempts` des Plans) ist ebenfalls keine Runde mehr übrig.
+- Eine neue Sitzung, die den Plan fortsetzt (`lineage_id`), zählt nicht wieder von vorn.
+
+**Exit-Codes:** `0`, wenn eine weitere Runde beginnen darf; `3`, wenn keine Runde mehr übrig ist; `1`, wenn es keine Antwort gibt, zum Beispiel weil der Plan diese Aufgabe nicht enthält.
+
+**Beispiel:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

@@ -971,7 +971,7 @@ Beim Ausführen eines Multi-Agenten-Workflows (`/work`):
 
 Jede fertige Aufgabe wird zuerst geprüft: ihr Beleg mit den Pflichtprüfungen des Plans, dann `oma verify agent` für Umfang, Geheimnisse und rollenspezifische Prüfungen. Diese Prüfungen sind rein mechanisch. Designqualität und Akzeptanzkriterien werden in einem QA-Review des zusammengeführten Ergebnisses beurteilt, weil Agenten ihre eigene Ausgabe tendenziell überschätzen. CRITICAL- und HIGH-Befunde gehen an den Zuständigen für den Code zurück; MEDIUM-Befunde stehen im Bericht.
 
-Die Limits stehen in `.agents/skills/_shared/core/dispatch.md`. Eine Aufgabe hat 3 Versuche, wobei Wiederholungen und Explorationshypothesen mitzählen: `oma agent begin` und `oma agent spawn` lehnen den nächsten ab. Eine Änderung hat 2 Review-Runden; danach berichtet der Lauf an Sie. An einem Limit behält er die Ergebnisse und die fehlgeschlagenen Prüfungen und meldet `partial` oder `failed`. [`/work`](./workflows.md#work) zeigt die Schritte als Diagramm.
+Die Limits stehen in `.agents/skills/_shared/core/dispatch.md`. Eine Aufgabe hat 3 Versuche, wobei Wiederholungen und Explorationshypothesen mitzählen: `oma agent begin` und `oma agent spawn` lehnen den nächsten ab. Eine Änderung hat 2 Review-Runden, gezählt von [`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle); danach berichtet der Lauf an Sie. An einem Limit behält er die Ergebnisse und die fehlgeschlagenen Prüfungen und meldet `partial` oder `failed`. [`/work`](./workflows.md#work) zeigt die Schritte als Diagramm.
 
 ---
 

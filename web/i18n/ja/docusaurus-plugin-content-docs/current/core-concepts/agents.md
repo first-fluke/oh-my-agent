@@ -971,7 +971,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 終わったタスクはまず確認します。プランの必須チェックを含むレシートを見て、次に `oma verify agent` でスコープ、シークレット、ロール固有の項目を確認します。これらは機械的な確認です。設計の品質と受入基準は、マージした結果に対する 1 回の QA レビューで判断します。エージェントは自分の成果を高く評価しがちだからです。CRITICAL と HIGH の指摘はコードの担当に戻り、MEDIUM の指摘はレポートに載ります。
 
-上限は `.agents/skills/_shared/core/dispatch.md` に書かれています。試行はタスクごとに 3 回で、再試行と探索仮説も数えます。その次の試行は `oma agent begin` と `oma agent spawn` が拒否します。レビューは変更ごとに 2 ラウンドで、その後はユーザーに報告します。上限に達すると、結果と失敗したチェックを残し、`partial` または `failed` と報告します。手順の図は [`/work`](./workflows.md#work) にあります。
+上限は `.agents/skills/_shared/core/dispatch.md` に書かれています。試行はタスクごとに 3 回で、再試行と探索仮説も数えます。その次の試行は `oma agent begin` と `oma agent spawn` が拒否します。レビューは変更ごとに 2 ラウンドで（[`oma goal cycle`](../cli-interfaces/commands.md#goal-cycle) が数えます）、その後はユーザーに報告します。上限に達すると、結果と失敗したチェックを残し、`partial` または `failed` と報告します。手順の図は [`/work`](./workflows.md#work) にあります。
 
 ---
 

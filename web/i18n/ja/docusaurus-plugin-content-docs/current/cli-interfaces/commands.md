@@ -73,7 +73,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -757,6 +757,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle {#goal-cycle}
+
+レビューをもう一度行えるかどうかを答えます。1 つの変更に対するレビューは 2 ラウンドまでで、修正には 2 ラウンド目が必要です。答えはそのレビューの実行レシートから求めるため、誰かが数えておく必要はなく、尋ねても何も変わりません。`/work`、`/ultrawork`、`/review` は、指摘の修正を任せる前にこのコマンドで確認します。
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**オプション:**
+
+| フラグ | 説明 |
+|:-----|:-----------|
+| `--session-id <id>` | レビューを実行するセッション。`/ultrawork` と `/review` では `{sessionId}-reviews` です。必須です。 |
+| `--task-id <id>` | レビューのタスク ID。必須です。 |
+| `--max <n>` | 1 つの変更に許すレビューのラウンド数。デフォルトは `2` です。 |
+
+**動作メモ:**
+- 完了した実行 1 件を 1 ラウンドと数えます。途中で終わった実行は数えませんが、試行が 3 回（またはプランの `max_attempts`）に達した場合も、残りのラウンドはありません。
+- プランを引き継ぐ新しいセッション（`lineage_id`）でも、最初から数え直すことはありません。
+
+**終了コード:** `0` は次のラウンドを始められる場合、`3` はラウンドが残っていない場合、`1` は答えられない場合（プランにそのタスクがない場合など）です。
+
+**例:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---

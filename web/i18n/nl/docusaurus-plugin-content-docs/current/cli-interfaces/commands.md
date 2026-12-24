@@ -73,7 +73,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
-| `goal` | `goal`, `goal set` |
+| `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
@@ -763,6 +763,34 @@ oma goal set --gate typecheck
 
 # Bound an autonomous run: stop honestly after 2 hours even if incomplete
 oma goal set --workflow ultrawork --budget-minutes 120
+```
+
+### goal cycle
+
+Zegt of een review nog een keer mag plaatsvinden. Een wijziging krijgt twee reviewrondes, en een reparatie heeft de tweede nodig. Het antwoord komt uit de run-receipts van die review: niemand hoeft te tellen, en vragen verandert niets. `/work`, `/ultrawork` en `/review` vragen het voordat ze een bevinding laten herstellen.
+
+```text
+oma goal cycle --session-id <id> --task-id <id> [--max <n>]
+```
+
+**Opties:**
+
+| Vlag | Beschrijving |
+|:-----|:-----------|
+| `--session-id <id>` | Sessie waarin de review draait; bij `/ultrawork` en `/review` is dat `{sessionId}-reviews`. Verplicht. |
+| `--task-id <id>` | Taak-ID van de review. Verplicht. |
+| `--max <n>` | Reviewrondes die de wijziging mag hebben. Standaard: `2`. |
+
+**Gedragsnotities:**
+- Elke afgeronde run van de review is een ronde. Een afgebroken run is dat niet, maar na 3 pogingen (of `max_attempts` van het plan) is er evenmin nog een ronde over.
+- Een nieuwe sessie die het plan voortzet (`lineage_id`) begint niet opnieuw te tellen.
+
+**Exitcodes:** `0` er mag nog een ronde beginnen; `3` er is geen ronde meer over; `1` er is geen antwoord, bijvoorbeeld omdat het plan die taak niet heeft.
+
+**Voorbeeld:**
+```bash
+oma goal cycle --session-id 20261225-101500-reviews --task-id verify
+# Review round 2/2 may start: 1 finished, 1 of 3 attempts used.
 ```
 
 ---
