@@ -1,0 +1,1105 @@
+//! Where the name of a question stands, as far as the text alone tells: in which files, under which other names,
+//! and at which places it could mean what was asked. What it does mean there is for `ty`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use oma_code_core::{
+    Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word, parallel,
+};
+
+use crate::files::Files;
+use crate::fixtures::{can_ask, fixture_name};
+use crate::tokens::{Import, Kind, Role, Tokens, in_name};
+use crate::ty::{Spot, Target};
+
+/// What a question is about.
+#[derive(Debug)]
+pub struct Asked {
+    pub name: String,
+    /// Every place that declares it, the asked one first: the forms of an overload, a getter with its setter,
+    /// and the same in the stub of the module.
+    pub declared: Vec<Spot>,
+    pub scope: Scope,
+    is_class: bool,
+    /// pytest gives it to every test that has a parameter with this name.
+    pub fixture: Option<String>,
+    /// Why uses can be somewhere else.
+    pub open: Vec<Open>,
+}
+
+/// How other places reach what was asked.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Scope {
+    /// By an import, or through the module.
+    Module,
+    /// Through a value of its class.
+    Member(Owner),
+    /// By name only in a call: `f(total=1)`.
+    Parameter,
+    /// Not at all: it is known only in its function.
+    Local,
+}
+
+/// The class of a member.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Owner {
+    pub name: String,
+    declared: Vec<Spot>,
+    lines: std::ops::RangeInclusive<u32>,
+    /// A `TypedDict`: its members are the keys of a dictionary.
+    pub is_dictionary: bool,
+}
+
+impl Owner {
+    pub fn is(&self, class: &Target) -> bool {
+        matches!(class, Target::Inside(spot) if self.declared.contains(spot))
+    }
+
+    /// Does this token of its file stand in the class?
+    fn is_around(&self, tokens: &Tokens, token: usize) -> bool {
+        let line = tokens.source().position(tokens.range(token).start).line();
+        self.lines.contains(&line)
+    }
+}
+
+impl Asked {
+    pub fn new(files: &Files, symbol: &Symbol) -> Result<Self, Refusal> {
+        let path = &symbol.place.path;
+        let outline = files.outline(path)?;
+        let tokens = files.tokens(path)?;
+        let offset = tokens.source().offset(symbol.place.at).ok_or_else(|| {
+            let message = format!("{path} has no place {}", symbol.place.at);
+            Refusal::new(Reason::NoSymbol, message)
+        })?;
+        // The parameters of a function are in no outline, and no variable of a loop is. About these and about
+        // all that stands in a function the question knows nothing but the place.
+        let mut all = outline.all().iter();
+        let known = all.find(|one| one.place == symbol.place);
+        let (owner, _) = known
+            .and_then(|known| known.name.rsplit_once('/'))
+            .unwrap_or_default();
+        let is_around = |one: &&Symbol| {
+            one.place != symbol.place
+                && (one.start_line..=one.end_line).contains(&symbol.place.at.line())
+        };
+        let mut around = outline.all().iter().filter(is_around);
+        let mut spots = vec![Spot::new(path, offset)];
+        let scope = if let Some(class) = around
+            .clone()
+            .find(|one| one.kind == SymbolKind::Class && one.name == owner)
+        {
+            Scope::Member(Owner {
+                name: class.own_name.clone(),
+                declared: declared(files, path, &class.name),
+                lines: class.start_line..=class.end_line,
+                is_dictionary: is_dictionary(&tokens, &class.own_name, &mut vec![]),
+            })
+        } else if tokens.role(offset) == Role::Parameter {
+            spots.extend(other_parameters(files, &spots[0])?);
+            Scope::Parameter
+        } else if around.any(|one| matches!(one.kind, SymbolKind::Function | SymbolKind::Method)) {
+            Scope::Local
+        } else {
+            Scope::Module
+        };
+        if let Some(known) = known
+            && scope != Scope::Local
+        {
+            spots.extend(declared(files, path, &known.name));
+        }
+        let (mut fixture, mut open) = (None, Vec::new());
+        if let Some(asked) = tokens.at(offset)
+            && let Some(name) = fixture_name(&tokens, asked)
+        {
+            if tokens.kind(name) == Some(Kind::Text) {
+                let content = tokens.content(name);
+                spots.push(Spot::new(path, content.start));
+                fixture = Some(tokens.source().as_str()[content].to_owned());
+            } else {
+                fixture = Some(tokens.text(name).to_owned());
+            }
+            if name != asked && tokens.kind(name) != Some(Kind::Text) {
+                let at = tokens.source().position(tokens.range(name).start);
+                let message = "nobody knows here by which name the tests ask for it".to_owned();
+                open.push(Open::at(path.clone(), at, Why::Text, message));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        spots.retain(|spot| seen.insert(spot.clone()));
+        Ok(Self {
+            name: symbol.own_name.clone(),
+            declared: spots,
+            scope,
+            is_class: symbol.kind == SymbolKind::Class,
+            fixture,
+            open,
+        })
+    }
+
+    pub fn is_member(&self) -> bool {
+        matches!(self.scope, Scope::Member(_))
+    }
+}
+
+/// Every place where a file or its other half, `cart.py` or `cart.pyi`, declares this name.
+fn declared(files: &Files, path: &ProjectPath, name: &str) -> Vec<Spot> {
+    let twin = match path.as_str().strip_suffix(".pyi") {
+        Some(stem) => format!("{stem}.py"),
+        None => format!("{path}i"),
+    };
+    let twin = ProjectPath::new(&twin).ok();
+    let mut spots = Vec::new();
+    for path in [Some(path), twin.as_ref()].into_iter().flatten() {
+        // Most files have no other half.
+        if let (Ok(outline), Ok(tokens)) = (files.outline(path), files.tokens(path)) {
+            let same = outline.all().iter().filter(|one| one.name == name);
+            let offsets = same.filter_map(|one| tokens.source().offset(one.place.at));
+            spots.extend(offsets.map(|offset| Spot::new(path, offset)));
+        }
+    }
+    spots
+}
+
+/// The same parameter in the other forms of its function: those of an overload, and that in the stub.
+fn other_parameters(files: &Files, parameter: &Spot) -> Result<Vec<Spot>, Refusal> {
+    let path = &parameter.path;
+    let tokens = files.tokens(path)?;
+    let function = tokens.at(parameter.offset).and_then(|token| {
+        let function = tokens.function(tokens.bracket(token)?)?;
+        let at = tokens.source().position(tokens.range(function).start);
+        Some((tokens.text(token), at))
+    });
+    let Some((name, at)) = function else {
+        return Ok(vec![]);
+    };
+    let outline = files.outline(path)?;
+    let function = outline.all().iter().find(|one| one.place.at == at);
+    let mut others = Vec::new();
+    for form in function.map_or(vec![], |function| declared(files, path, &function.name)) {
+        let tokens = files.tokens(&form.path)?;
+        let function = tokens.at(form.offset);
+        let mut inside = (function.unwrap_or_default()..tokens.len())
+            .take_while(|token| tokens.kind(*token) != Some(Kind::End));
+        let same = inside.find(|token| {
+            let bracket = tokens.bracket(*token);
+            tokens.is(*token, name)
+                && tokens.role_of(*token) == Role::Parameter
+                && bracket.and_then(|bracket| tokens.function(bracket)) == function
+        });
+        others.extend(same.map(|token| Spot::new(&form.path, tokens.range(token).start)));
+    }
+    Ok(others)
+}
+
+/// Is this class a `TypedDict`, also through another one in its file?
+fn is_dictionary(tokens: &Tokens, class: &str, seen: &mut Vec<String>) -> bool {
+    if seen.iter().any(|known| known == class) {
+        return false;
+    }
+    seen.push(class.to_owned());
+    let mut declared = (0..tokens.len())
+        .filter(|token| tokens.is(*token, class) && tokens.role_of(*token) == Role::Declared);
+    let Some(mut open) = declared.next().map(|token| token + 1) else {
+        return false;
+    };
+    if tokens.is(open, "[") {
+        // `class Page[T](TypedDict):`
+        open = (open + 1..tokens.len())
+            .find(|token| tokens.is(*token, "]") && tokens.bracket(*token) == Some(open))
+            .map_or(open, |close| close + 1);
+    }
+    if !tokens.is(open, "(") {
+        return false;
+    }
+    let inside = (open + 1..tokens.len()).take_while(|token| !tokens.is(*token, ")"));
+    let bases: Vec<_> = inside
+        .filter(|token| tokens.bracket(*token) == Some(open))
+        .map(|token| tokens.text(token))
+        .collect();
+    bases.contains(&"TypedDict") || bases.iter().any(|base| is_dictionary(tokens, base, seen))
+}
+
+/// A place with the name that can mean what was asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mention {
+    pub spot: Spot,
+    pub token: usize,
+    pub look: Look,
+}
+
+/// What a place looks like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// A name in the code.
+    Name,
+    /// Between quotes in square brackets, where a type can stand: `Mapped["list[Cart]"]`.
+    Type,
+    /// Between quotes in square brackets, as the key of a dictionary or an `Enum`: `Colour["RED"]`.
+    Key,
+    /// In `__all__`, or in `__slots__` or `__match_args__` of the class.
+    Listed,
+    /// The text says which member of a value is meant: `getattr(cart, "total")`, or `cart.get("total")` where the
+    /// class is a `TypedDict`.
+    Member,
+    /// In a decorator in a class, which can mean a field of it: `@field_validator("total")`.
+    Decorator,
+    /// The text asks pytest for a fixture: `usefixtures("cart")`.
+    Request,
+    /// A test can get it and ask for the fixture with this name: `@pytest.fixture(params=["cart"])`.
+    Value,
+    /// The text says where it is, and something looks for it when the program runs: `patch("shop.cart.total")`.
+    Text,
+}
+
+/// Everything that a search finds before `ty` is asked.
+#[derive(Debug, Default)]
+pub struct Mentions {
+    /// The files in which a use can stand, the asked one first.
+    pub files: Vec<ProjectPath>,
+    pub all: Vec<Mention>,
+    /// Where an import gives another name: `go` in `from shop import start as go`.
+    pub renamed: Vec<Spot>,
+    pub open: Vec<Open>,
+}
+
+/// Functions that find an attribute by its name.
+const BY_NAME: [&str; 12] = [
+    "getattr",
+    "setattr",
+    "hasattr",
+    "delattr",
+    "attrgetter",
+    "methodcaller",
+    "getattr_static",
+    "__getattribute__",
+    "__getattr__",
+    "__setattr__",
+    "__delattr__",
+    // Of `pytest-mock`.
+    "spy",
+];
+/// Methods of a dictionary whose first argument is a key.
+const BY_KEY: [&str; 3] = ["get", "pop", "setdefault"];
+/// Functions that take the names of fixtures: two of pytest, and two that packages add.
+const BY_FIXTURE: [&str; 4] = ["usefixtures", "getfixturevalue", "lazy_fixture", "lf"];
+/// Functions that take the name of a class where it can not be imported, most of them of SQLAlchemy and Django.
+const BY_CLASS: [&str; 6] = [
+    "ForwardRef",
+    "relationship",
+    "ForeignKey",
+    "OneToOneField",
+    "ManyToManyField",
+    "get_model",
+];
+
+impl Mentions {
+    pub fn find(files: &Files, asked: &Asked) -> Result<Self, Refusal> {
+        let mut out = Self::default();
+        for spot in &asked.declared {
+            if !out.files.contains(&spot.path) {
+                out.files.push(spot.path.clone());
+            }
+        }
+        if asked.scope == Scope::Local {
+            return Ok(out);
+        }
+        let mut search = Search {
+            files,
+            asked,
+            names: BTreeSet::new(),
+            seen: BTreeMap::new(),
+            renamed: BTreeSet::new(),
+        };
+        out.open = search.run()?;
+        out.open.extend_from_slice(&asked.open);
+        let modules = search.modules();
+        for (path, tokens) in &search.seen {
+            let before = out.all.len();
+            let is_in_type = search.look(path, tokens, &modules, &mut out.all);
+            if (out.all.len() > before || is_in_type) && !out.files.contains(path) {
+                out.files.push(path.clone());
+            }
+            if !tokens.is_sound() {
+                let message = format!(
+                    "{path} has a bracket or a text without an end, so a use in it can be missing"
+                );
+                out.open
+                    .push(Open::file(path.clone(), Why::Syntax, message));
+            }
+        }
+        out.renamed = search.renamed.into_iter().collect();
+        Ok(out)
+    }
+}
+
+struct Search<'f> {
+    files: &'f Files<'f>,
+    asked: &'f Asked,
+    /// The name of the question, and all that imports give it.
+    names: BTreeSet<String>,
+    seen: BTreeMap<ProjectPath, std::rc::Rc<Tokens>>,
+    renamed: BTreeSet<Spot>,
+}
+
+impl Search<'_> {
+    /// Reads every file with the name. An import can give it another one, and then other files know it only by that.
+    fn run(&mut self) -> Result<Vec<Open>, Refusal> {
+        let context = self.files.context;
+        let mut open = Vec::new();
+        let mut fresh = BTreeSet::from([self.asked.name.clone()]);
+        fresh.extend(self.asked.fixture.clone());
+        while !fresh.is_empty() {
+            let words: Vec<_> = fresh.iter().map(String::as_str).collect();
+            let found = match context.files_with(Language::Python, &words)? {
+                Found::Complete(all) => all.into_items(),
+                Found::Incomplete(some) => {
+                    open.extend_from_slice(some.open());
+                    some.into_items()
+                }
+            };
+            let paths = found.into_iter().map(|(path, _)| path);
+            let paths: Vec<_> = paths.filter(|path| !self.seen.contains_key(path)).collect();
+            let read = parallel(&paths, |_, path| context.read(path).map(Tokens::new));
+            for (path, tokens) in paths.into_iter().zip(read) {
+                let tokens = self.files.keep(&path, tokens?);
+                self.seen.insert(path, tokens);
+            }
+            self.names.extend(fresh);
+            fresh = self.new_names()?;
+        }
+        open.sort_by(|a, b| a.path.cmp(&b.path));
+        open.dedup();
+        Ok(open)
+    }
+
+    /// The names that imports give to one of ours.
+    fn new_names(&mut self) -> Result<BTreeSet<String>, Refusal> {
+        let mut fresh = BTreeSet::new();
+        if self.asked.scope != Scope::Module {
+            return Ok(fresh);
+        }
+        for (path, tokens) in &self.seen {
+            for import in tokens.imports().iter().filter(|import| import.is_from()) {
+                for (parts, alias) in &import.names {
+                    let Some(alias) = *alias else { continue };
+                    if self.names.contains(tokens.text(parts[0]))
+                        && !self.files.is_foreign(tokens, alias)?
+                    {
+                        self.renamed
+                            .insert(Spot::new(path, tokens.range(alias).start));
+                        let name = tokens.text(alias);
+                        if !self.names.contains(name) {
+                            fresh.insert(name.to_owned());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(fresh)
+    }
+
+    /// The modules that have one of the names, each as the parts of its path.
+    fn modules(&self) -> Vec<Vec<&str>> {
+        let has_name = |path: &ProjectPath, tokens: &Tokens| {
+            self.asked.declared.iter().any(|spot| spot.path == *path)
+                || self.names.iter().any(|name| imports(tokens, name))
+        };
+        let seen = self.seen.iter();
+        let paths = seen.filter(|(path, tokens)| has_name(path, tokens));
+        let parts = paths.map(|(path, _)| {
+            let (stem, _) = path.as_str().rsplit_once('.').unwrap_or_default();
+            let module = stem.strip_suffix("/__init__").unwrap_or(stem);
+            module.split('/').collect()
+        });
+        parts.collect()
+    }
+
+    /// Finds the places in one file. Gives back whether one of the names can stand in a type between quotes: `ty`
+    /// reads those by itself, if it gets the file.
+    fn look(
+        &self,
+        path: &ProjectPath,
+        tokens: &Tokens,
+        modules: &[Vec<&str>],
+        all: &mut Vec<Mention>,
+    ) -> bool {
+        let declared = self.asked.declared.iter();
+        let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
+        let is_declaring = !declared.is_empty();
+        let decorators: Vec<_> = if self.asked.scope == Scope::Parameter {
+            let functions = declared.iter().filter_map(|spot| {
+                let bracket = tokens.bracket(tokens.at(spot.offset)?)?;
+                tokens.function(bracket)
+            });
+            functions.map(|name| tokens.decorators(name)).collect()
+        } else {
+            vec![]
+        };
+        let mut in_type = false;
+        let mut known = BTreeMap::new();
+        for token in 0..tokens.len() {
+            let mention = |offset, look| Mention {
+                spot: Spot::new(path, offset),
+                token,
+                look,
+            };
+            match tokens.kind(token) {
+                Some(Kind::Name) => {
+                    let name = tokens.text(token);
+                    if self.names.contains(name) && self.can_mean(tokens, token, name, is_declaring)
+                    {
+                        all.push(mention(tokens.range(token).start, Look::Name));
+                    }
+                }
+                Some(Kind::Text) => {
+                    let content = tokens.content(token);
+                    let text = &tokens.source().as_str()[content.clone()];
+                    for name in self
+                        .names
+                        .iter()
+                        .filter(|name| text.contains(name.as_str()))
+                    {
+                        let word = Word::new(name, Language::Python);
+                        for at in word.places(text) {
+                            // Behind a dot, a type begins with something that the file knows.
+                            let first = first_before(text, at);
+                            let can_be_type =
+                                self.can_be_type(tokens, token, text, at, is_declaring);
+                            let is_known = can_be_type && {
+                                let first = first.unwrap_or(name);
+                                *known.entry(first).or_insert_with(|| knows(tokens, first))
+                            };
+                            in_type |= is_known;
+                            let mut decorators = decorators.iter();
+                            let look = if decorators.any(|all| all.contains(&token))
+                                && can_be_parameter(text, at)
+                            {
+                                Look::Text
+                            } else if let Some(look) =
+                                self.look_of(tokens, token, name, text, is_declaring)
+                            {
+                                look
+                            } else if self.is_way_to_it(modules, text, at) {
+                                Look::Text
+                            } else if (is_known || can_be_type && first.is_none())
+                                // `Mapped["Cart"]`, but not `carts()["Cart"]`
+                                && let Some(of) = subscripted(tokens, token)
+                                && tokens.kind(of) == Some(Kind::Name)
+                            {
+                                Look::Type
+                            } else {
+                                continue;
+                            };
+                            all.push(mention(content.start + at, look));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        in_type
+    }
+
+    /// Can a name in the code mean what was asked?
+    fn can_mean(&self, tokens: &Tokens, token: usize, name: &str, is_declaring: bool) -> bool {
+        let role = tokens.role_of(token);
+        if role == Role::Parameter {
+            // An import can give a fixture another name.
+            let mut fixture = self.asked.fixture.iter();
+            return fixture.any(|asked| name == asked || name != self.asked.name);
+        }
+        match &self.asked.scope {
+            Scope::Module => match role {
+                // `total` in `import total.a` is a module.
+                Role::Import => tokens.import_at(token).is_some_and(|import| {
+                    import.is_from() && import.names.iter().any(|(parts, _)| parts[0] == token)
+                }),
+                Role::Name => is_declaring || imports(tokens, name),
+                Role::Attribute => true,
+                _ => false,
+            },
+            Scope::Member(owner) => match role {
+                // `total` in `class Film(Movie, total=False)` is for whatever makes the class.
+                Role::Argument => {
+                    let bracket = tokens.bracket(token);
+                    bracket.is_some_and(|bracket| !tokens.has_bases(bracket))
+                }
+                Role::Attribute => !owner.is_dictionary,
+                _ => false,
+            },
+            Scope::Parameter => role == Role::Argument && !tokens.in_pattern(token),
+            Scope::Local => false,
+        }
+    }
+
+    /// What a text is that has a name in it. Nothing for one that needs more to tell, or that means nothing.
+    fn look_of(
+        &self,
+        tokens: &Tokens,
+        token: usize,
+        name: &str,
+        text: &str,
+        is_declaring: bool,
+    ) -> Option<Look> {
+        let is_name = text == name;
+        let bracket = tokens.bracket(token);
+        let called = bracket
+            .filter(|bracket| tokens.is(*bracket, "("))
+            .map(|bracket| tokens.before(bracket));
+        let list = tokens.text(tokens.statement(token));
+        if self.asked.fixture.is_some() {
+            if is_name && called.is_some_and(|called| BY_FIXTURE.contains(&called)) {
+                return Some(Look::Request);
+            }
+            if text.split(',').any(|one| one.trim() == name) && can_ask(tokens, token) {
+                return Some(Look::Value);
+            }
+        }
+        match &self.asked.scope {
+            Scope::Module if is_name && list == "__all__" => return Some(Look::Listed),
+            Scope::Module
+                if is_name
+                    && self.asked.is_class
+                    && called.is_some_and(|called| BY_CLASS.contains(&called)) =>
+            {
+                return Some(Look::Text);
+            }
+            Scope::Member(owner)
+                if is_name && is_declaring && matches!(list, "__slots__" | "__match_args__") =>
+            {
+                return owner.is_around(tokens, token).then_some(Look::Listed);
+            }
+            Scope::Member(owner) if owner.is_dictionary => {
+                return key(tokens, token, called).filter(|_| is_name);
+            }
+            // `Colour["RED"]`
+            Scope::Member(owner)
+                if is_name
+                    && subscripted(tokens, token).is_some_and(|of| tokens.is(of, &owner.name)) =>
+            {
+                return Some(Look::Key);
+            }
+            _ => {}
+        }
+        if is_name && subscripted(tokens, token).is_some_and(|of| tokens.is(of, "__dict__")) {
+            return Some(Look::Member);
+        }
+        let is_found_by_name = called.is_some_and(|called| {
+            // `patch.object(cart, "total")`, `cart.__dict__.pop("total")`
+            let of = tokens.text(bracket.unwrap_or_default().saturating_sub(3));
+            BY_NAME.contains(&called)
+                || of == "patch" && called == "object"
+                || of == "__dict__" && BY_KEY.contains(&called)
+        });
+        if self.asked.scope == Scope::Parameter {
+            return None;
+        }
+        if !is_found_by_name {
+            let is_decorator = tokens.is(tokens.statement(token), "@");
+            let can_be_field = self.asked.is_member() && self.asked.fixture.is_none();
+            return (is_name && is_decorator && can_be_field).then_some(Look::Decorator);
+        }
+        // `attrgetter("cart.total")`
+        let is_last = self.asked.is_member() && is_dotted(text);
+        is_name
+            .then_some(Look::Member)
+            .or(is_last.then_some(Look::Text))
+    }
+
+    /// Does `shop.engine.ignite` lead to what was asked? A module that has it stands in front of the name, or its
+    /// class. Django knows `Order` in `shop/models.py` as `shop.Order`.
+    fn is_way_to_it(&self, modules: &[Vec<&str>], text: &str, at: usize) -> bool {
+        way_before(text, at).is_some_and(|way| match &self.asked.scope {
+            Scope::Module => modules.iter().any(|module| {
+                module.ends_with(&way)
+                    || self.asked.is_class && way.len() == 1 && module.contains(&way[0])
+            }),
+            Scope::Member(owner) => way.last() == Some(&&*owner.name),
+            Scope::Parameter | Scope::Local => false,
+        })
+    }
+
+    /// If this text is a type, can it mean what was asked? A member stands behind its class, as in `list[Cart.Status]`.
+    /// Only in the body of the class it can do without.
+    fn can_be_type(
+        &self,
+        tokens: &Tokens,
+        token: usize,
+        text: &str,
+        at: usize,
+        is_declaring: bool,
+    ) -> bool {
+        let is_reached = match &self.asked.scope {
+            Scope::Module => true,
+            Scope::Member(owner) => {
+                let is_inside = || is_declaring && owner.is_around(tokens, token);
+                text[..at].ends_with('.') || self.asked.is_class && is_inside()
+            }
+            Scope::Parameter | Scope::Local => false,
+        };
+        is_reached && is_type(text)
+    }
+}
+
+/// Does a file get this name from another one?
+fn imports(tokens: &Tokens, name: &str) -> bool {
+    let has = |import: &Import| {
+        import.star
+            || import.names.iter().any(|(parts, alias)| {
+                let bound = alias.unwrap_or(parts[0]);
+                tokens.is(bound, name)
+            })
+    };
+    tokens.imports().iter().any(has)
+}
+
+/// Does this name stand for something in a file?
+fn knows(tokens: &Tokens, name: &str) -> bool {
+    let stands = |token| matches!(tokens.role_of(token), Role::Name | Role::Declared);
+    imports(tokens, name) || (0..tokens.len()).any(|token| tokens.is(token, name) && stands(token))
+}
+
+/// The key of a `TypedDict`, or of any other dictionary.
+fn key(tokens: &Tokens, token: usize, called: Option<&str>) -> Option<Look> {
+    let (before, behind) = (tokens.before(token), tokens.text(token + 1));
+    let bracket = tokens.bracket(token);
+    match before {
+        "[" if behind == "]" && subscripted(tokens, token).is_some() => return Some(Look::Key),
+        "(" if called.is_some_and(|called| BY_KEY.contains(&called)) => return Some(Look::Member),
+        _ => {}
+    }
+    let is_literal = behind == ":" && bracket.is_some_and(|bracket| tokens.is(bracket, "{"));
+    let is_searched = behind == "in" || behind == "not" && tokens.is(token + 2, "in");
+    (is_literal || is_searched).then_some(Look::Text)
+}
+
+/// What stands in front of the brackets of `carts["total"]`. Nothing for those of a list.
+fn subscripted(tokens: &Tokens, token: usize) -> Option<usize> {
+    let bracket = tokens.bracket(token)?;
+    let of = bracket.checked_sub(1)?;
+    let has_value = match tokens.kind(of)? {
+        Kind::Name => !matches!(
+            tokens.text(of),
+            "in" | "return" | "and" | "or" | "not" | "is" | "else" | "if" | "yield"
+        ),
+        _ => matches!(tokens.text(of), ")" | "]"),
+    };
+    (tokens.is(bracket, "[") && has_value).then_some(of)
+}
+
+/// Can the decorator of a function mean its parameter: `@get("/carts/{total}")`, `@parametrize("size, total", [])`,
+/// `@option("--total")`?
+fn can_be_parameter(text: &str, at: usize) -> bool {
+    let before = text[..at].trim_end();
+    before.is_empty() || before.ends_with(['{', '<', ':', '-', ','])
+}
+
+fn is_dotted(text: &str) -> bool {
+    text.split(['.', ':'])
+        .all(|part| !part.is_empty() && part.chars().all(in_name))
+}
+
+/// What stands before a name in `shop.engine.ignite` or `shop.engine:ignite`. Nothing for a text of another form.
+fn way_before(text: &str, at: usize) -> Option<Vec<&str>> {
+    let before = text[..at].strip_suffix(['.', ':'])?;
+    is_dotted(text).then(|| before.split(['.', ':']).collect())
+}
+
+/// The first name of the ones that dots join with the one at this place: `shop` in `list[shop.cart.Cart]`.
+fn first_before(text: &str, at: usize) -> Option<&str> {
+    let before = text[..at].rsplit(|c| !in_name(c) && c != '.').next()?;
+    before.split_once('.').map(|(first, _)| first)
+}
+
+/// Could this be a type between quotes? In a sentence two words follow each other with nothing but a space between them.
+fn is_type(text: &str) -> bool {
+    let words = text.split_whitespace().collect::<Vec<_>>();
+    words.windows(2).all(|pair| {
+        !(pair[0].ends_with(in_name) && pair[1].starts_with(in_name))
+            || pair.iter().any(|word| {
+                matches!(
+                    *word,
+                    "if" | "else" | "or" | "and" | "not" | "in" | "is" | "for" | "lambda"
+                )
+            })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+    use oma_code_core::{Flag, Place, Position};
+
+    use super::*;
+    use crate::testing::path;
+
+    /// What `# |` says about a line has to be what a search finds there: `cart.total  # |Name`. `|` in the code marks
+    /// what the question is about.
+    fn check(files: &[(&str, &str)]) {
+        let mut symbol = None;
+        let mut expected = Vec::new();
+        let plain = files.iter().map(|(file, text)| {
+            let mut code = String::new();
+            for (line, number) in text.lines().zip(1..) {
+                let (line, looks) = line.split_once("  # |").unwrap_or((line, ""));
+                let looks = looks.split_whitespace();
+                expected.extend(looks.map(|look| format!("{file}:{number} {look}")));
+                if let Some((before, behind)) = line.split_once('|') {
+                    symbol = Some((path(file), code.len() + before.len()));
+                    code += before;
+                    code += behind;
+                } else {
+                    code += line;
+                }
+                code.push('\n');
+            }
+            (*file, code)
+        });
+        let plain: Vec<_> = plain.collect();
+        let plain: Vec<_> = plain.iter().map(|(file, code)| (*file, &**code)).collect();
+        let project = Project::new(&plain);
+        let context = project.context();
+        let read = Files::new(&context);
+        let (path, offset) = symbol.expect("a mark");
+        let asked = Asked::new(&read, &symbol_at(&read, path, offset)).unwrap();
+        let mentions = Mentions::find(&read, &asked).unwrap();
+        assert_eq!(mentions.open, []);
+        let mut found: Vec<_> = mentions
+            .all
+            .iter()
+            .map(|mention| {
+                let tokens = read.tokens(&mention.spot.path).unwrap();
+                let line = tokens.source().position(mention.spot.offset).line();
+                format!("{}:{line} {:?}", mention.spot.path, mention.look)
+            })
+            .collect();
+        found.sort();
+        expected.sort();
+        assert_eq!(found, expected);
+        for mention in &mentions.all {
+            assert!(mentions.files.contains(&mention.spot.path), "{mention:?}");
+        }
+    }
+
+    fn symbol_at(files: &Files, path: ProjectPath, offset: usize) -> Symbol {
+        let tokens = files.tokens(&path).unwrap();
+        let at = tokens.source().position(offset);
+        let outline = files.outline(&path).unwrap();
+        let known = outline.all().iter().find(|one| one.place.at == at);
+        known.cloned().unwrap_or_else(|| {
+            let name = tokens.text(tokens.at(offset).unwrap()).to_owned();
+            Symbol {
+                own_name: name.clone(),
+                name,
+                kind: SymbolKind::Variable,
+                start_line: at.line(),
+                end_line: at.line(),
+                place: Place { path, at },
+                flags: [Flag::Local].into(),
+            }
+        })
+    }
+
+    #[test]
+    fn a_name_of_a_module() {
+        check(&[
+            (
+                "shop.py",
+                "def |total(): ...\n__all__ = ['total']  # |Listed\ntotal()  # |Name\n",
+            ),
+            (
+                "app.py",
+                r"
+from shop import total  # |Name
+import total.a
+total  # |Name
+cart.total  # |Name
+make(total=1)
+def f(total): ...
+one: 'dict[str, total]'
+Mapped['total']  # |Type
+Mapped['dict[str, cart.total]']  # |Type
+Mapped['a total of 3']
+carts()['total']
+['total', 'a total of 3', 'totals']
+getattr(shop, 'total')  # |Member
+patch('shop.total')  # |Text
+patch('app:total')  # |Text
+patch('other.total')
+patch('.total')
+Mapped['shop.total'], Mapped['cart.total'], Mapped['other.total']  # |Text Type
+",
+            ),
+            // Here it is something else, as far as it is no attribute. What `__all__` means is for `ty`.
+            (
+                "far.py",
+                "from away import more\ntotal, more.total  # |Name\n__all__ = ['total']  # |Listed\n",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_class_that_a_library_looks_for() {
+        check(&[
+            ("shop/models.py", "class |Order: ...\n"),
+            (
+                "app.py",
+                r"
+relationship('Order', back_populates='cart')  # |Text
+ForeignKey(to='shop.Order')  # |Text
+USED = 'shop.Order'  # |Text
+ForeignKey('order.id'), ForeignKey('away.Order')
+get('Order')
+",
+            ),
+        ]);
+        check(&[
+            ("shop/models.py", "def |total(): ...\n"),
+            ("app.py", "relationship('total')\nUSED = 'shop.total'\n"),
+        ]);
+    }
+
+    #[test]
+    fn a_member() {
+        check(&[
+            (
+                "shop.py",
+                r"
+class Cart:
+    __slots__ = 'size', 'total'  # |Listed
+    __match_args__ = ('total',)  # |Listed
+    |total = 1
+
+__slots__ = ['total']
+",
+            ),
+            (
+                "app.py",
+                r"
+cart.total  # |Name
+total
+make(total=1)  # |Name
+class Film(Movie, total=False): ...
+getattr(cart, 'total')  # |Member
+get(cart, 'total')
+patch.object(cart, 'total')  # |Member
+other.object(cart, 'total')
+attrgetter('total')  # |Member
+attrgetter('cart.total')  # |Text
+attrgetter('the total')
+object.__setattr__(cart, 'total', 1)  # |Member
+mocker.spy(cart, 'total')  # |Member
+cart.__dict__['total'], cart.__dict__.pop('total')  # |Member Member
+cart.pop('total')
+class Small(Cart):
+    @check('total')  # |Decorator
+    @check('the total')
+    @patch.object(Cart, 'total')  # |Member
+    def f(self): ...
+patch('shop.Cart.total')  # |Text
+patch('shop.total')
+Cart['total']  # |Key
+carts['total']
+Mapped['total'], Mapped['list[total]']
+Mapped['list[Cart.total]'], Mapped['cart.total']  # |Type Type
+Mapped['Big.total']
+Mapped['Cart.total']  # |Text
+",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_key() {
+        check(&[
+            (
+                "shop.py",
+                r"
+class Page[T](TypedDict):
+    items: list[T]
+
+class Row(Page[int]):
+    |total: int
+",
+            ),
+            (
+                "app.py",
+                r"
+row['total']  # |Key
+rows()['total'], rows[0]['total']  # |Key Key
+['total'], row.total
+x in ['total']
+row.get('total')  # |Member
+row.find('total')
+{'total': 1}  # |Text
+{'total', 1}
+'total' in row, 'total' not in row  # |Text Text
+Row(total=1)  # |Name
+",
+            ),
+        ]);
+    }
+
+    /// In its own body a class needs no dot, and only a class can be a type.
+    #[test]
+    fn a_class_in_a_class() {
+        let other = "Mapped['Status']\nMapped['Status']\nMapped['Cart.Status']  # |Text\n";
+        check(&[
+            (
+                "shop.py",
+                "class Cart:\n    class |Status: ...\n    one: Mapped['Status']  # |Type\nMapped['Status']\n",
+            ),
+            ("app.py", other),
+        ]);
+        check(&[(
+            "shop.py",
+            "class Cart:\n    |total = 1\n    one: Mapped['total']\n",
+        )]);
+    }
+
+    /// `ty` finds a name in a type by itself, if it gets the file.
+    #[test]
+    fn files_for_ty() {
+        for (code, has_class, has_member) in [
+            ("from shop import Cart\none: 'Cart'", true, false),
+            ("from shop import *\none: 'Cart'", true, false),
+            ("import shop as s\none: 's.Cart'", true, false),
+            ("import shop as s\none: 'list[s.Cart.Status]'", true, true),
+            ("from away import C\none: 'C.Status'", false, true),
+            // Nothing here has these names. But the way to a member can stand in any text.
+            ("one: 'Cart'", false, false),
+            ("one: 's.C.Status'", false, false),
+            ("one: 's.Cart.Status'", false, true),
+            (
+                "import shop as s\nprint('a s.Cart.Status here')",
+                false,
+                false,
+            ),
+            ("import shop as s\n# s.Cart.Status", false, false),
+        ] {
+            let project = Project::new(&[
+                ("shop.py", "class Cart:\n    class Status: ...\n"),
+                ("app.py", code),
+            ]);
+            let context = project.context();
+            let files = Files::new(&context);
+            for (offset, is_there) in [(6, has_class), (22, has_member)] {
+                let symbol = symbol_at(&files, path("shop.py"), offset);
+                let asked = Asked::new(&files, &symbol).unwrap();
+                let found = Mentions::find(&files, &asked).unwrap();
+                assert_eq!(found.files.contains(&path("app.py")), is_there, "{code}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_parameter() {
+        check(&[
+            (
+                "shop.py",
+                r"
+@get('/total/{total:int}')  # |Text
+@parametrize('size, total', [1])  # |Text
+@option('--total', help='the total')  # |Text
+def make(size, |total): return total
+
+@get('/{total}')
+def other(total): ...
+",
+            ),
+            (
+                "app.py",
+                r"
+make(total=1)  # |Name
+total, cart.total
+def f(total): ...
+partial(make, 'total')
+match cart:
+    case Cart(total=1): ...
+",
+            ),
+        ]);
+        check(&[
+            ("shop.py", "def make():\n    |total = 1\n    total\n"),
+            ("app.py", "make(total=1)\n"),
+        ]);
+    }
+
+    /// Every file is read that knows it by another name, however many times it gets one.
+    #[test]
+    fn names_that_imports_give() {
+        check(&[
+            ("shop.py", "def |total(): ...\n"),
+            ("a.py", "from shop import total as sum  # |Name\n"),
+            ("b.py", "import a\na.sum  # |Name\n"),
+            ("c.py", "from a import sum as all  # |Name\n"),
+            ("d.py", "from c import all  # |Name\nall()  # |Name\n"),
+            ("e.py", "from away import total as other  # |Name\n"),
+            ("f.py", "import e\ne.other\n"),
+        ]);
+    }
+
+    /// The setter of a property and the stub declare the same.
+    #[test]
+    fn several_declarations() {
+        let code = r"
+class Cart:
+    @property
+    def size(self): ...
+    @size.setter
+    def size(self, size): ...
+";
+        let stub = "class Cart:\n    size: int\n";
+        let project = Project::new(&[("a.py", code), ("a.pyi", stub)]);
+        let context = project.context();
+        let files = Files::new(&context);
+        let (first, last) = (code.find("size(").unwrap(), code.rfind("size(").unwrap());
+        let mut symbol = symbol_at(&files, path("a.py"), first);
+        let asked = Asked::new(&files, &symbol).unwrap();
+        assert!(asked.is_member());
+        let declared = asked.declared.iter();
+        let declared: Vec<_> = declared
+            .map(|spot| (spot.path.as_str(), spot.offset))
+            .collect();
+        let in_stub = stub.find("size").unwrap();
+        assert_eq!(
+            declared,
+            [("a.py", first), ("a.py", last), ("a.pyi", in_stub)]
+        );
+        symbol.place.at = Position::new(9, 1).unwrap();
+        let refusal = Asked::new(&files, &symbol).unwrap_err();
+        assert_eq!(refusal.reason, Reason::NoSymbol);
+    }
+
+    #[test]
+    fn what_stands_in_a_text() {
+        for (text, is) in [
+            ("Cart", true),
+            ("dict[str, Cart]", true),
+            ("list [ Cart ] | None", true),
+            ("Cart if x else None", true),
+            ("a Cart here", false),
+            ("The Cart, it", false),
+        ] {
+            assert_eq!(is_type(text), is, "{text}");
+        }
+        for (text, way, first) in [
+            (
+                "shop.engine.ignite",
+                Some(vec!["shop", "engine"]),
+                Some("shop"),
+            ),
+            ("shop.engine:ignite", Some(vec!["shop", "engine"]), None),
+            ("shop.ignite.size", Some(vec!["shop"]), Some("shop")),
+            ("ignite", None, None),
+            (".ignite", None, Some("")),
+            ("Then shop.ignite", None, Some("shop")),
+            ("dict[str, shop.engine.ignite]", None, Some("shop")),
+            ("dict[shop.a, ignite]", None, None),
+        ] {
+            let at = text.find("ignite").unwrap();
+            assert_eq!(way_before(text, at), way, "{text}");
+            assert_eq!(first_before(text, at), first, "{text}");
+        }
+    }
+}

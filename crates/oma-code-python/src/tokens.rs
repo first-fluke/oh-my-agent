@@ -74,6 +74,7 @@ pub struct Tokens {
     source: Arc<SourceText>,
     all: Vec<Token>,
     imports: Vec<Import>,
+    sound: bool,
 }
 
 /// What encloses the place that is read.
@@ -94,9 +95,11 @@ impl Tokens {
             all: Vec::new(),
             brackets: Vec::new(),
             frames: Vec::new(),
+            sound: true,
         };
         reader.read();
         let mut tokens = Self {
+            sound: reader.sound && reader.brackets.is_empty(),
             all: reader.all,
             imports: Vec::new(),
             source,
@@ -114,6 +117,12 @@ impl Tokens {
     /// The text that the tokens were read from.
     pub fn source(&self) -> &SourceText {
         &self.source
+    }
+
+    /// Is every text and every bracket closed? If not, a place in the file can be something else than it
+    /// seems here.
+    pub fn is_sound(&self) -> bool {
+        self.sound
     }
 
     pub fn len(&self) -> usize {
@@ -247,12 +256,47 @@ impl Tokens {
 
     /// The name behind `def` whose parameters stand in this bracket.
     pub fn function(&self, bracket: usize) -> Option<usize> {
+        self.declared("def", bracket)
+    }
+
+    /// Does this bracket hold the bases of a class?
+    pub fn has_bases(&self, bracket: usize) -> bool {
+        self.declared("class", bracket).is_some()
+    }
+
+    fn declared(&self, keyword: &str, bracket: usize) -> Option<usize> {
+        let name = self.named(bracket)?;
+        (self.before(name) == keyword).then_some(name)
+    }
+
+    /// The name in front of a bracket, also when types stand between them: `first` in `def first[T](items)`.
+    fn named(&self, bracket: usize) -> Option<usize> {
         let mut name = bracket.checked_sub(1)?;
         if self.is(name, "]") {
-            // `def first[T](items)`
             name = self.bracket(name)?.checked_sub(1)?;
         }
-        (self.is_name(name) && self.before(name) == "def").then_some(name)
+        self.is_name(name).then_some(name)
+    }
+
+    /// What gets the argument with this name: `submit` in `pool.submit(total=1)`.
+    pub fn called(&self, argument: usize) -> Option<usize> {
+        self.named(self.bracket(argument)?)
+    }
+
+    /// Is this the name of an attribute that a pattern looks at: `case Cart(total=1)`?
+    pub fn in_pattern(&self, argument: usize) -> bool {
+        let start = self.statement(argument);
+        // It can be a variable or a function as well: `case = Cart(total=1)`.
+        let next = self.text(start + 1);
+        if !self.is(start, "case") || next.ends_with('=') || matches!(next, "." | ",") {
+            return false;
+        }
+        let header = (start..self.len()).take_while(|at| self.kind(*at) != Some(Kind::End));
+        let is_sign =
+            |at: &usize| self.bracket(*at).is_none() && ["if", ":"].contains(&self.text(*at));
+        let signs: Vec<_> = header.filter(is_sign).collect();
+        // `case(total=1) if a else b` has no colon.
+        signs.iter().any(|at| self.is(*at, ":")) && argument < signs[0]
     }
 
     /// Does this bracket hold arguments, or the bases of a class?
@@ -265,6 +309,110 @@ impl Tokens {
             Kind::Sign => matches!(self.text(called), ")" | "]" | "}"),
             Kind::Text | Kind::End => false,
         }
+    }
+
+    /// The names of `module.a.b` in front of a token, from the last to the first, where nothing else than
+    /// dots stands between them. Empty when there is something else, like a call.
+    pub fn chain(&self, before: usize) -> Vec<usize> {
+        let mut chain = Vec::new();
+        let mut end = before;
+        while let Some(name) = end.checked_sub(1)
+            && self.is_name(name)
+        {
+            chain.push(name);
+            if self.before(name) != "." {
+                return chain;
+            }
+            end = name - 1;
+        }
+        Vec::new()
+    }
+
+    /// The value that something is taken from by this name: `cart` in `cart.total`, `cart["total"]`,
+    /// `cart.get("total")`, `getattr(cart, "total")` and `replace(cart, total=1)`. Of `shop.cart` it is the last
+    /// name, and there is none when more than names and dots stand there.
+    pub fn subject(&self, token: usize) -> Option<usize> {
+        if self.before(token) == "." {
+            return self.chain(token - 1).first().copied();
+        }
+        let bracket = self.bracket(token)?;
+        if self.is(bracket, "[") {
+            return self.chain(bracket).first().copied();
+        }
+        if !self.is(bracket, "(") {
+            return None;
+        }
+        if self.before(token) == "(" {
+            let dot = bracket.checked_sub(2).filter(|dot| self.is(*dot, "."))?;
+            return self.chain(dot).first().copied();
+        }
+        let mut inside = bracket + 1..token;
+        let comma = inside.find(|at| self.is(*at, ",") && self.bracket(*at) == Some(bracket))?;
+        let first = self.chain(comma);
+        (first.last() == Some(&(bracket + 1))).then(|| first[0])
+    }
+
+    /// The first token of the statement that a token belongs to.
+    pub fn statement(&self, token: usize) -> usize {
+        let mut before = (0..token).rev();
+        let end = before.find(|at| self.kind(*at) == Some(Kind::End));
+        end.map_or(0, |end| end + 1)
+    }
+
+    /// The name of the class in whose methods a token stands. What is around a line starts further left than it.
+    pub fn class_around(&self, token: usize) -> Option<usize> {
+        let column = |token: usize| self.source.position(self.range(token).start).column();
+        let mut at = self.statement(token);
+        let mut limit = column(at);
+        while let Some(end) = at.checked_sub(1) {
+            at = self.statement(end);
+            if column(at) < limit {
+                limit = column(at);
+                if self.is(at, "class") {
+                    return Some(at + 1);
+                }
+            }
+        }
+        None
+    }
+
+    /// The decorators above a `def`, from the name behind it.
+    pub fn decorators(&self, name: usize) -> Range<usize> {
+        let end = self.statement(name);
+        let mut start = end;
+        while let Some(before) = start.checked_sub(1).map(|end| self.statement(end))
+            && self.is(before, "@")
+        {
+            start = before;
+        }
+        start..end
+    }
+
+    /// The text of the file as if every function ran to its end: `return`, `raise`, `assert` and `continue` let
+    /// it go on. Every name stays where it is.
+    pub fn without_exits(&self) -> String {
+        let mut text = self.source.as_str().to_owned();
+        let mut raises = false;
+        for token in 0..self.len() {
+            let is_alone = matches!(self.kind(token + 1), None | Some(Kind::End));
+            let instead = match self.text(token) {
+                "return" | "assert" if !is_alone => "__ =  ",
+                "return" => "pass  ",
+                "raise" if !is_alone => "__ = ",
+                "raise" => "pass ",
+                // `raise Lost from error`
+                "from" if raises => "or  ",
+                "continue" => "pass    ",
+                other => {
+                    // The end of a statement has no text.
+                    raises &= !other.is_empty();
+                    continue;
+                }
+            };
+            raises |= self.is(token, "raise");
+            text.replace_range(self.range(token), instead);
+        }
+        text
     }
 
     fn import(&self, keyword: usize) -> Import {
@@ -322,6 +470,7 @@ struct Reader<'t> {
     all: Vec<Token>,
     brackets: Vec<u32>,
     frames: Vec<Frame>,
+    sound: bool,
 }
 
 /// `$` and the like belong to no name in Python.
@@ -341,6 +490,7 @@ impl Reader<'_> {
                 Some(Frame::Field { format: false, .. }) | None => self.code(),
             }
         }
+        self.sound &= self.frames.is_empty();
     }
 
     fn peek(&self, ahead: usize) -> u8 {
@@ -467,6 +617,7 @@ impl Reader<'_> {
         let lowest = field.and_then(|field| self.brackets.iter().position(|b| *b == field));
         match matching.filter(|matching| lowest.is_none_or(|lowest| *matching >= lowest)) {
             Some(matching) => {
+                self.sound &= matching + 1 == self.brackets.len();
                 let bracket = self.brackets[matching];
                 self.brackets.truncate(matching + 1);
                 // The closing one knows its counterpart.
@@ -476,7 +627,10 @@ impl Reader<'_> {
                     self.frames.pop();
                 }
             }
-            None => self.push(Kind::Sign, 1),
+            None => {
+                self.sound = false;
+                self.push(Kind::Sign, 1);
+            }
         }
     }
 
@@ -499,7 +653,10 @@ impl Reader<'_> {
                     let two = self.peek(length + 1) == b'\r' && self.peek(length + 2) == b'\n';
                     length += if two { 3 } else { 2 };
                 }
-                Some(b'\n' | b'\r') if !long => break,
+                Some(b'\n' | b'\r') if !long => {
+                    self.sound = false;
+                    break;
+                }
                 Some(byte) if *byte == quote && !long => {
                     length += 1;
                     break;
@@ -513,7 +670,10 @@ impl Reader<'_> {
                     break;
                 }
                 Some(_) => length += 1,
-                None => break,
+                None => {
+                    self.sound = false;
+                    break;
+                }
             }
         }
         let mut length = length.min(self.bytes.len() - self.at);
@@ -535,7 +695,10 @@ impl Reader<'_> {
                 self.at += if long { 3 } else { 1 };
                 self.frames.pop();
             }
-            (b'\n' | b'\r', _) if !long => drop(self.frames.pop()),
+            (b'\n' | b'\r', _) if !long => {
+                self.sound = false;
+                self.frames.pop();
+            }
             (b'{', b'{') | (b'}', b'}') => self.at += 2,
             (b'{', _) => self.field(),
             (b'\\', b'N') if !raw && self.peek(2) == b'{' => {
@@ -583,6 +746,7 @@ impl Reader<'_> {
 
     /// The template ends although a brace in it is open.
     fn abandon(&mut self) {
+        self.sound = false;
         while let Some(Frame::Field { bracket, .. }) = self.frames.last() {
             let bracket = *bracket;
             let opened = self.brackets.iter().position(|b| *b == bracket);
@@ -659,7 +823,11 @@ mod tests {
         assert_eq!(tokens("a = 'b\nc"), ["a", "=", "'b", "|", "c"]);
         assert_eq!(tokens("'''a\n"), ["'''a\n"]);
         assert_eq!(tokens("'\\"), ["'\\"]);
+        for text in ["a = 'b\nc", "'''a\n", "'\\"] {
+            assert!(!Tokens::of(text).is_sound(), "{text}");
+        }
         assert_eq!(tokens("'\\\n' \"\\é\""), ["'\\\n'", "\"\\é\""]);
+        assert!(Tokens::of("'\\\n' \"\\é\"").is_sound());
         assert_eq!(tokens("'\\\r\n' + a"), ["'\\\r\n'", "+", "a"]);
         let content = |text: &'static str| &text[Tokens::of(text).content(0)];
         assert_eq!(content("rb'ab'"), "ab");
@@ -694,15 +862,21 @@ mod tests {
         );
         assert_eq!(tokens("f'''\n{\na\n}\n''' + b").join(" "), "{ a } + b");
         assert_eq!(tokens("f'{a=}' F'''{b}'''").join(" "), "{ a = } { b }");
+        for text in [r#"f"{a}""#, "f'{a=}'", "f'{a:{b}}'", "F'''{a}'''"] {
+            assert!(Tokens::of(text).is_sound(), "{text}");
+        }
     }
 
     #[test]
     fn a_template_that_is_not_closed() {
         for text in ["f'{a:x'\nb", "f'{a:x\nb", "f'a\nb"] {
             let tokens = Tokens::of(text);
+            assert!(!tokens.is_sound(), "{text}");
             assert_eq!(tokens.text(tokens.len() - 1), "b", "{text}");
             assert_eq!(tokens.bracket(tokens.len() - 1), None, "{text}");
         }
+        assert!(!Tokens::of("f'{a'").is_sound());
+        assert!(!Tokens::of("f'{(a}' + b").is_sound());
         assert_eq!(tokens("f'{(a}' + b").join(" "), "{ ( a } + b");
     }
 
@@ -710,8 +884,11 @@ mod tests {
     fn brackets_that_do_not_match() {
         for text in ["([a) b", "a) b", "(a]) b"] {
             let tokens = Tokens::of(text);
+            assert!(!tokens.is_sound(), "{text}");
             assert_eq!(tokens.bracket(tokens.len() - 1), None, "{text}");
         }
+        assert!(!Tokens::of("f(a").is_sound());
+        assert!(Tokens::of("f(a)[b]").is_sound());
     }
 
     #[test]
@@ -790,6 +967,141 @@ mod tests {
         assert_eq!(ends, [0, 0, 1]);
     }
 
+    #[test]
+    fn the_names_in_front_of_a_name() {
+        let chain = |text: &str| {
+            let tokens = Tokens::of(text);
+            let chain = tokens.chain(tokens.len() - 2);
+            let chain: Vec<_> = chain.iter().map(|name| tokens.text(*name)).collect();
+            chain.join(" ")
+        };
+        assert_eq!(chain("x = a.b.c.total"), "c b a");
+        assert_eq!(chain("a.total"), "a");
+        assert_eq!(chain("a().b.total"), "");
+        assert_eq!(chain("'a'.total"), "");
+        assert_eq!(chain("a[0].total"), "");
+    }
+
+    /// The token that the first text `total` in this code belongs to.
+    fn total(tokens: &Tokens) -> usize {
+        let offset = tokens.source().as_str().find("total").unwrap();
+        tokens.at(offset).unwrap()
+    }
+
+    #[test]
+    fn what_gets_an_argument() {
+        for (text, called, in_pattern) in [
+            ("pool.submit(make, total=1)", "submit", false),
+            ("Box[int](total=1)", "Box", false),
+            ("make()(total=1)", "", false),
+            ("case Cart(total=1): ...", "Cart", true),
+            ("case [a.Cart(total=1), *_] if b: ...", "Cart", true),
+            ("case _ if make(total=1): ...", "make", false),
+            ("case Cart(): make(total=1)", "make", false),
+            ("case(total=1)", "case", false),
+            ("case(total=1) if a else b", "case", false),
+            ("case = Cart(total=1)", "Cart", false),
+            ("case = Cart(total=1) if a else b", "Cart", false),
+            ("case: Cart = Cart(total=1)", "Cart", false),
+            ("case.run(total=1)", "run", false),
+        ] {
+            let tokens = Tokens::of(text);
+            let token = total(&tokens);
+            let name = tokens.called(token).map_or("", |name| tokens.text(name));
+            assert_eq!(
+                (name, tokens.in_pattern(token)),
+                (called, in_pattern),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_value_that_something_is_taken_from() {
+        for (text, value) in [
+            ("a.cart.total", "cart"),
+            ("cart().total", ""),
+            ("a.cart['total']", "cart"),
+            ("cart()['total']", ""),
+            ("a, ['total']", ""),
+            ("a.cart.get('total')", "cart"),
+            ("cart().get('total')", ""),
+            ("getattr(a.cart, 'total', None)", "cart"),
+            ("getattr(cart(), 'total')", ""),
+            ("replace(cart, size=2, total=1)", "cart"),
+            ("replace(a + cart, total=1)", ""),
+            ("attrgetter('total')", ""),
+            ("{'total': 1}", ""),
+        ] {
+            let tokens = Tokens::of(text);
+            let subject = tokens.subject(total(&tokens));
+            assert_eq!(
+                subject.map_or("", |name| tokens.text(name)),
+                value,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_around_a_place() {
+        let text = "@first(1)\n@second\nasync def a(\n  one,\n): ...\n\
+                    class B[T](Base, two=2):\n  if x:\n    @third\n    def c(self):\n      three\n\
+                    \x20   four\n  class D:\n    def e(self): five\n  six\nseven(eight=8)\n";
+        let tokens = Tokens::of(text);
+        let at = |name: &str| tokens.at(text.find(name).unwrap()).unwrap();
+        let class = |name| {
+            let class = tokens.class_around(at(name));
+            class.map_or("", |class| tokens.text(class))
+        };
+        assert_eq!(
+            ["one", "B[", "three", "four", "five", "six", "seven"].map(class),
+            ["", "", "B", "B", "D", "B", ""]
+        );
+        let decorators = |name| {
+            let all = tokens.decorators(at(name)).filter(|at| tokens.is_name(*at));
+            all.map(|at| tokens.text(at)).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(
+            ["a(", "c(", "D:"].map(decorators),
+            ["first second", "third", ""]
+        );
+        let has_bases = |name| tokens.has_bases(tokens.bracket(at(name)).unwrap());
+        assert_eq!(
+            ["one", "two", "self", "eight"].map(has_bases),
+            [false, true, false, false]
+        );
+        assert_eq!(tokens.text(tokens.statement(at("one"))), "async");
+    }
+
+    #[test]
+    fn the_modules_of_an_import() {
+        let tokens = Tokens::of("from ..a.b import c as d, e\nimport f.g as h, i\nfrom . import j");
+        let all = tokens.imports().iter().flat_map(|one| tokens.modules(one));
+        let all: Vec<_> = all
+            .map(|(module, names)| (module.join("."), names))
+            .collect();
+        let named = |module: &str, names: &[&'static str]| (module.to_owned(), names.to_vec());
+        assert_eq!(
+            all,
+            [
+                named("a.b", &["c", "e"]),
+                named("f.g", &[]),
+                named("i", &[]),
+                named("", &["j"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn code_that_runs_to_its_end() {
+        let text = "def f(a):\n  if a: return\n  assert a, 'b'\n  raise A(a) from a\n  raise\n\
+                    \x20 for b in a: continue; return a\n  from a import returned\n  yield from a\n";
+        let expected = "def f(a):\n  if a: pass  \n  __ =   a, 'b'\n  __ =  A(a) or   a\n  pass \n\
+                        \x20 for b in a: pass    ; __ =   a\n  from a import returned\n  yield from a\n";
+        assert_eq!(Tokens::of(text).without_exits(), expected);
+    }
+
     /// Whatever a file holds, reading it comes to an end and every token lies in the text.
     #[test]
     fn broken_texts_of_every_kind() {
@@ -815,24 +1127,5 @@ mod tests {
                 tokens.content(token);
             }
         }
-    }
-
-    #[test]
-    fn the_modules_of_an_import() {
-        let tokens = Tokens::of("from ..a.b import c as d, e\nimport f.g as h, i\nfrom . import j");
-        let all = tokens.imports().iter().flat_map(|one| tokens.modules(one));
-        let all: Vec<_> = all
-            .map(|(module, names)| (module.join("."), names))
-            .collect();
-        let named = |module: &str, names: &[&'static str]| (module.to_owned(), names.to_vec());
-        assert_eq!(
-            all,
-            [
-                named("a.b", &["c", "e"]),
-                named("f.g", &[]),
-                named("i", &[]),
-                named("", &["j"]),
-            ]
-        );
     }
 }

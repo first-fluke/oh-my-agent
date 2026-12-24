@@ -142,10 +142,16 @@ fn nothing(tokens: &Tokens, spot: &Spot) -> Result<State, Refusal> {
             open: Some((Why::Missing, message)),
         });
     }
-    let name = tokens
-        .at(spot.offset)
-        .map_or("", |token| tokens.text(token));
-    let why = match tokens.role(spot.offset) {
+    Ok(State {
+        targets: vec![],
+        open: Some(unknown(tokens, spot.offset)),
+    })
+}
+
+/// Why nobody can say what the name at this place means.
+pub fn unknown(tokens: &Tokens, offset: usize) -> (Why, String) {
+    let name = tokens.at(offset).map_or("", |token| tokens.text(token));
+    match tokens.role(offset) {
         Role::Attribute | Role::Argument => {
             let message = format!("nothing says what `{name}` belongs to here");
             (Why::Untyped, message)
@@ -155,15 +161,11 @@ fn nothing(tokens: &Tokens, spot: &Spot) -> Result<State, Refusal> {
             (Why::Undecided, message)
         }
         _ => (Why::Undecided, format!("`ty` does not know `{name}`")),
-    };
-    Ok(State {
-        targets: vec![],
-        open: Some(why),
-    })
+    }
 }
 
 /// What an import that `ty` cannot follow says about the name at this place. Nothing for another place.
-fn nowhere(tokens: &Tokens, offset: usize) -> Option<String> {
+pub fn nowhere(tokens: &Tokens, offset: usize) -> Option<String> {
     let token = tokens.at(offset)?;
     let import = tokens.import_at(token)?;
     Some(if import.is_from() {

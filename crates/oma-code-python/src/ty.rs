@@ -17,7 +17,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::setup::{Empty, Setup};
+use crate::setup::{Setup, Temporary};
 use crate::tokens::in_name;
 
 /// The memory that `ty` needs for a question as a rule.
@@ -59,6 +59,20 @@ pub enum Target {
     Outside(PathBuf, Position),
 }
 
+/// What is known about a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Type {
+    /// It is made from the class at this place, or is the class itself.
+    Class(Target),
+    /// It can have what was asked, whatever that is: nobody knows its type, or it is some module, a mock, or a
+    /// `Mapping`, and every `TypedDict` is one.
+    Any,
+    /// `ty` thinks that the program never comes here.
+    Never,
+    /// A function, or a type that stands for others.
+    Other,
+}
+
 /// What `ty` says about a stretch of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
@@ -78,8 +92,8 @@ pub struct Ty<'c> {
     opened: HashMap<ProjectPath, (Arc<SourceText>, u32)>,
     /// The files that `ty` has named, by their addresses.
     named: HashMap<String, Named>,
-    /// It goes when `ty` is gone.
-    _empty: Option<Empty>,
+    /// They go when `ty` is gone.
+    _temporary: Vec<Temporary>,
 }
 
 enum Named {
@@ -102,6 +116,14 @@ struct Stretch {
 #[derive(Debug, Deserialize)]
 struct Located {
     uri: String,
+    range: Stretch,
+}
+
+/// A class above another one.
+#[derive(Deserialize)]
+struct Above {
+    uri: String,
+    #[serde(rename = "selectionRange")]
     range: Stretch,
 }
 
@@ -160,7 +182,7 @@ impl<'c> Ty<'c> {
             waiting,
             opened: HashMap::new(),
             named: HashMap::new(),
-            _empty: None,
+            _temporary: vec![],
         })
     }
 
@@ -169,7 +191,7 @@ impl<'c> Ty<'c> {
     pub fn begin(&mut self, folder: &ProjectPath, setup: Setup) -> Result<(), Refusal> {
         let root = self.uri(folder);
         let mut options = setup.options;
-        self._empty = setup.empty;
+        self._temporary = setup.temporary;
         // Without this the settings of a project could start `uv`, and that could want the network.
         options["untrustedWorkspace"] = true.into();
         options["diagnosticMode"] = "openFilesOnly".into();
@@ -256,6 +278,78 @@ impl<'c> Ty<'c> {
                     && (method.start_line..=method.end_line).contains(&line)
             })
         })
+    }
+
+    /// Every place that means what the name at each of these places means, its declarations as well.
+    pub fn references(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+        let context = json!({ "includeDeclaration": true });
+        self.about_places("textDocument/references", spots, &context)
+    }
+
+    /// What the values at these places are: several where it can be one or the other, and nothing for what is
+    /// written nowhere, like the method `get` of a `TypedDict`.
+    pub fn types(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Type>>>, Refusal> {
+        let all = self.about_places("textDocument/typeDefinition", spots, &json!({}))?;
+        let all = all.into_iter().map(|targets| {
+            let targets = targets?.into_iter();
+            Ok(targets.map(|target| self.type_at(target)).collect())
+        });
+        Ok(all.collect())
+    }
+
+    /// What the declaration of a type says about its values.
+    fn type_at(&self, target: Target) -> Type {
+        let (text, offset, file) = match &target {
+            Target::Module(_) => return Type::Any,
+            Target::Inside(spot) => {
+                let text = self.text(&spot.path).ok();
+                (text, Some(spot.offset), None)
+            }
+            Target::Outside(path, at) => {
+                let text = self.context.read_outside(path).ok();
+                let offset = text.as_ref().and_then(|text| text.offset(*at));
+                (
+                    text,
+                    offset,
+                    path.file_stem().and_then(|name| name.to_str()),
+                )
+            }
+        };
+        let (Some(text), Some(offset)) = (text, offset) else {
+            return Type::Other;
+        };
+        let (before, name) = text.as_str().split_at(offset);
+        let end = name.find(|c| !in_name(c));
+        match (file.unwrap_or_default(), &name[..end.unwrap_or(name.len())]) {
+            ("typing" | "typing_extensions", "Never" | "NoReturn") => Type::Never,
+            ("typing", "Any" | "Mapping")
+            // `Unknown` is there, and only `ty` has it.
+            | ("_internal", _)
+            | ("builtins", "object" | "type")
+            | ("types", "ModuleType")
+            | ("mock", _) => Type::Any,
+            _ if before.trim_end().ends_with("class") => Type::Class(target),
+            _ => Type::Other,
+        }
+    }
+
+    /// The classes in the brackets behind a class of the project.
+    pub fn bases(&mut self, class: &Spot) -> Result<Said<Vec<Target>>, Refusal> {
+        let (line, character) = self.context.read(&class.path)?.to_lsp(class.offset);
+        let at = json!({ "line": line, "character": character });
+        let range = json!({ "start": at, "end": at });
+        let uri = self.uri(&class.path);
+        let item = json!({
+            "name": "", "kind": 5, "uri": uri, "range": range, "selectionRange": range,
+        });
+        let asked = vec![json!({ "item": item })];
+        let mut said = self.ask_all::<Option<Vec<Above>>>("typeHierarchy/supertypes", asked)?;
+        let said = said.pop().expect("one answer for each question");
+        Ok(said.and_then(|above| {
+            let above = above.unwrap_or_default().into_iter();
+            let places = above.map(|Above { uri, range }| Located { uri, range });
+            places.map(|place| self.target(place)).collect()
+        }))
     }
 
     /// What is wrong in these files, each in the text that was opened last.
@@ -468,7 +562,7 @@ mod tests {
         Setup {
             options,
             environment: None,
-            empty: None,
+            temporary: vec![],
         }
     }
 
@@ -492,6 +586,59 @@ mod tests {
         assert!(file.ends_with("builtins.pyi"), "{file:?}");
         assert_eq!(found[3], Ok(vec![]));
         assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
+        let uses = ty.references(&[Spot::new(&path("model.py"), 4)]).unwrap();
+        let from = shop.find("total as").unwrap();
+        assert_eq!(
+            inside(&uses[0]),
+            [("model.py", 4), ("the shop/größe.py", from)]
+        );
+    }
+
+    #[test]
+    fn what_is_known_about_values() {
+        let text = "from typing import Any\nfrom unittest.mock import Mock\n\
+                    class Base: ...\nclass Cart(Base, dict): ...\nclass Item(Cart): ...\n\
+                    class Far: ...\n\
+                    def f(any: Any, no, mock: Mock, all: object, one: Cart, two: Item | Far, new: type[Cart]):\n    \
+                    [any, no, mock, all, one, two, new, Cart, f]\n    return\n    one\n";
+        let project = Project::new(&[("a.py", text)]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        let spot = |offset| Spot::new(&path("a.py"), offset);
+        let class = |name: &str| {
+            let at = text.find(&format!("class {name}")).unwrap() + "class ".len();
+            Type::Class(Target::Inside(spot(at)))
+        };
+        let list = text.find("[any").unwrap();
+        let mut say = |name: &str| {
+            let at = match name {
+                "" => text.rfind("one").unwrap(),
+                _ => list + text[list..].find(name).unwrap(),
+            };
+            ty.types(&[spot(at)]).unwrap().remove(0).unwrap()
+        };
+        for name in ["any", "no", "mock", "all"] {
+            assert_eq!(say(name), [Type::Any], "{name}");
+        }
+        for name in ["one", "new", "Cart"] {
+            assert_eq!(say(name), [class("Cart")], "{name}");
+        }
+        assert_eq!(say("two"), [class("Item"), class("Far")]);
+        assert_eq!(say("f]"), [Type::Other]);
+        assert_eq!(say(""), [Type::Never]);
+
+        let mut bases = |name| {
+            let Type::Class(Target::Inside(class)) = class(name) else {
+                panic!("it is in the project");
+            };
+            ty.bases(&class).unwrap().unwrap()
+        };
+        let [Target::Inside(base), Target::Outside(dict, _)] = &bases("Cart")[..] else {
+            panic!("there are two");
+        };
+        assert_eq!(class("Base"), Type::Class(Target::Inside(base.clone())));
+        assert!(dict.ends_with("builtins.pyi"), "{dict:?}");
+        assert_eq!(bases("Item").len(), 1);
     }
 
     #[test]

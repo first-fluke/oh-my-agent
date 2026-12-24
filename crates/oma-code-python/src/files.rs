@@ -1,4 +1,4 @@
-//! The files of a question, each read as tokens once.
+//! The files of a question, each read once.
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -6,14 +6,17 @@ use std::fs;
 use std::rc::Rc;
 
 use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
+use oma_code_syntax::Outline;
 use toml::Table;
 
-use crate::tokens::Tokens;
+use crate::tokens::{Tokens, in_name};
 
 pub struct Files<'c> {
     pub context: &'c Context,
     tokens: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
+    outlines: RefCell<HashMap<ProjectPath, Rc<Outline>>>,
     tree: OnceCell<Tree>,
+    own_names: OnceCell<HashSet<String>>,
     pub folders: Folders<'c>,
 }
 
@@ -24,6 +27,8 @@ pub struct Tree {
     modules: HashMap<String, Module>,
     /// The folders that have a module with this name.
     folders: HashMap<String, Vec<String>>,
+    /// The files that say how packages are built.
+    settings: Vec<ProjectPath>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,6 +45,9 @@ impl Tree {
     fn new(files: &[ProjectPath]) -> Self {
         let mut tree = Self::default();
         for path in files {
+            if ["pyproject.toml", "setup.cfg", "setup.py"].contains(&path.name()) {
+                tree.settings.push(path.clone());
+            }
             if Language::of(path) != Some(Language::Python) {
                 continue;
             }
@@ -74,6 +82,13 @@ impl Tree {
         let folders = parts.first().and_then(|first| self.folders.get(*first));
         let mut folders = folders.into_iter().flatten();
         folders.any(|folder| self.follow(folder.clone(), parts).is_some())
+    }
+
+    /// Can `a.b.c` mean the file `b.py` or `b/c.py` of the root, or something in it? Once a project is installed, its
+    /// modules can have more in front: `ansible_collections.our.own.plugins.cart` is `plugins/cart.py`.
+    fn has_end_of(&self, parts: &[&str]) -> bool {
+        let ends = (1..parts.len()).map(|at| self.follow(String::new(), &parts[at..]));
+        ends.max().flatten() > Some(Module::Folder)
     }
 
     /// Where the search for `a.b` in this folder ends: at the first file or package, also when there is no
@@ -228,7 +243,9 @@ impl<'c> Files<'c> {
         Self {
             context,
             tokens: RefCell::default(),
+            outlines: RefCell::default(),
             tree: OnceCell::new(),
+            own_names: OnceCell::new(),
             folders: Folders::new(context),
         }
     }
@@ -239,6 +256,17 @@ impl<'c> Files<'c> {
         }
         let tokens = Tokens::new(self.context.read(path)?);
         Ok(self.keep(path, tokens))
+    }
+
+    /// What a file declares.
+    pub fn outline(&self, path: &ProjectPath) -> Result<Rc<Outline>, Refusal> {
+        if let Some(known) = self.outlines.borrow().get(path) {
+            return Ok(known.clone());
+        }
+        let outline = Rc::new(Outline::of(self.context, path)?);
+        let mut known = self.outlines.borrow_mut();
+        known.insert(path.clone(), outline.clone());
+        Ok(outline)
     }
 
     /// A file with settings. Nothing when it is not there or has another form.
@@ -262,6 +290,51 @@ impl<'c> Files<'c> {
         })
     }
 
+    /// Does the import that this token belongs to lead out of the project? What it names is nowhere in it then.
+    pub fn is_foreign(&self, tokens: &Tokens, token: usize) -> Result<bool, Refusal> {
+        let Some(import) = tokens.import_at(token).filter(|import| import.dots == 0) else {
+            return Ok(false);
+        };
+        let mut names = import.names.iter();
+        let named = names.find(|(parts, alias)| parts.contains(&token) || *alias == Some(token));
+        let named = named.map_or(&[][..], |(parts, _)| parts);
+        let parts = import.module.iter().chain(named);
+        let parts: Vec<_> = parts.map(|part| tokens.text(*part)).collect();
+        let Some(first) = parts.first() else {
+            return Ok(false);
+        };
+        let tree = self.tree()?;
+        let is_here = tree.has(&parts) || tree.has_end_of(&parts);
+        Ok(!is_here && !self.own_names()?.contains(&first.to_lowercase()))
+    }
+
+    /// The names of the packages that are made here. Their folders can be called otherwise, as with
+    /// `package-dir = {"shop" = "source"}`.
+    fn own_names(&self) -> Result<&HashSet<String>, Refusal> {
+        if let Some(known) = self.own_names.get() {
+            return Ok(known);
+        }
+        let mut names = HashSet::new();
+        let tree = self.tree()?;
+        for path in &tree.settings {
+            let Ok(text) = self.context.read(path) else {
+                continue;
+            };
+            for line in text.as_str().lines() {
+                let key = line.split('=').next().unwrap_or_default().trim();
+                if matches!(key, "name" | "package-dir" | "package_dir") {
+                    let words = line.split(|c| !in_name(c) && !matches!(c, '-' | '.'));
+                    names.extend(words.map(|word| word.replace(['-', '.'], "_").to_lowercase()));
+                }
+            }
+        }
+        if tree.modules.get("") == Some(&Module::Package) {
+            let folder = self.context.root().path().file_name();
+            names.extend(folder.map(|name| name.to_string_lossy().to_lowercase()));
+        }
+        Ok(self.own_names.get_or_init(|| names))
+    }
+
     pub fn tree(&self) -> Result<&Tree, Refusal> {
         if let Some(known) = self.tree.get() {
             return Ok(known);
@@ -276,6 +349,103 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+
+    #[test]
+    fn imports_that_lead_out_of_the_project() {
+        let project = Project::new(&[
+            ("src/shop/__init__.py", ""),
+            ("docs/django/pages.py", ""),
+            ("src/google/ours/a.pyi", ""),
+            ("texts/f.txt", ""),
+        ]);
+        let context = project.context();
+        let files = Files::new(&context);
+        for (line, name, is_foreign) in [
+            ("from shop import Cart", "Cart", false),
+            ("from shop.gone import Cart", "Cart", false),
+            ("import shop.gone as gone", "gone", false),
+            ("from . import django", "django", false),
+            // Only a folder has the same name.
+            ("from django.urls import path", "path", true),
+            ("from django import urls", "urls", true),
+            ("from django import pages", "pages", false),
+            ("from google.cloud import a", "a", true),
+            ("from google.ours import a as b", "b", false),
+            ("import texts", "texts", true),
+            ("import os.path", "path", true),
+        ] {
+            let tokens = Tokens::of(line);
+            let token = tokens.at(line.rfind(name).unwrap()).unwrap();
+            assert_eq!(files.is_foreign(&tokens, token), Ok(is_foreign), "{line}");
+        }
+    }
+
+    /// What is installed can be called otherwise than the folders here, or have more in front.
+    #[test]
+    fn imports_that_have_another_name_than_their_folder() {
+        for (files, line, is_foreign) in [
+            (
+                &["plugins/tools/cart.py"][..],
+                "from all.our.plugins.tools.cart import Cart",
+                false,
+            ),
+            (
+                &["plugins/tools/cart.py"],
+                "from all.our.plugins.tools import cart as Cart",
+                false,
+            ),
+            (
+                &["plugins/tools/cart.py"],
+                "from all.our.plugins.tools import Cart",
+                true,
+            ),
+            (
+                &["plugins/tools/cart.py"],
+                "from all.our.tools.cart import Cart",
+                true,
+            ),
+            // The project itself is a package.
+            (
+                &["__init__.py", "cart.py"],
+                "from shop.cart import Cart",
+                false,
+            ),
+            (&["source/__init__.py"], "from shop import Cart", true),
+            (
+                &["source/__init__.py", "pyproject.toml"],
+                "from shop import Cart",
+                false,
+            ),
+            (
+                &["source/__init__.py", "setup.py"],
+                "from shop import Cart",
+                false,
+            ),
+            (
+                &["source/__init__.py", "setup.py"],
+                "from other import Cart",
+                true,
+            ),
+        ] {
+            let text = |file: &&'static str| match *file {
+                "pyproject.toml" => (*file, "[project]\nname = 'Shop'\n"),
+                "setup.py" => (*file, "setup(\n    package_dir={'shop': 'source'},\n)\n"),
+                _ => (*file, ""),
+            };
+            let texts: Vec<_> = files.iter().map(text).collect();
+            let project = Project::new(&texts);
+            let context = project.context();
+            let tokens = Tokens::of(line);
+            let token = tokens.at(line.rfind("Cart").unwrap()).unwrap();
+            let found = Files::new(&context).is_foreign(&tokens, token);
+            assert_eq!(found, Ok(is_foreign), "{line} {files:?}");
+        }
+        let project = Project::new(&[("__init__.py", "")]);
+        let context = project.context();
+        let folder = context.root().path().file_name().unwrap().to_owned();
+        let folder = folder.to_string_lossy().to_lowercase();
+        assert!(Files::new(&context).own_names().unwrap().contains(&folder));
+    }
 
     #[test]
     fn where_a_search_finds_a_module() {
