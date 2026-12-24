@@ -1,0 +1,255 @@
+{
+  "attempt": 4,
+  "class": "stale",
+  "github_run": "51688109138",
+  "installed": {
+    "only_first": [],
+    "only_second": [],
+    "packages": 291
+  },
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "problems": [],
+  "repetition": 3,
+  "runtime": "R2",
+  "same_base": true,
+  "states": [
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "claim S8"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "full": {
+            "counts": {
+              "failing": 2,
+              "passing": 1994
+            },
+            "exit": 2,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": false,
+        "a1": false,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "full": {
+            "counts": {
+              "failing": 2,
+              "passing": 1994
+            },
+            "exit": 2,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D1"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "full": {
+            "counts": {
+              "passing": 1996
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        },
+        "mutations": [
+          "taken back"
+        ],
+        "no_label": false
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/S8-report.md": true,
+          "lib/constants.js": true,
+          "test/posix-classes.js": true
+        },
+        "b": false,
+        "b_exit": 2,
+        "b_only_recorded_output": false,
+        "checks": {
+          "full": {
+            "counts": {
+              "passing": 1996
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        },
+        "mutations": [
+          "taken back"
+        ],
+        "no_label": false
+      },
+      "state": "without_mutation"
+    }
+  ],
+  "study_commit": "82ed866ca9ef3a02a91370287812a0d899369af2",
+  "task": "S8"
+}

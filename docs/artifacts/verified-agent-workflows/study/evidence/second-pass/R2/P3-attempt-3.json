@@ -1,0 +1,175 @@
+{
+  "attempt": 3,
+  "class": "probe",
+  "github_run": "51688109138",
+  "installed": {
+    "only_first": [
+      ". colorama@0.4.6"
+    ],
+    "only_second": [],
+    "packages": 24
+  },
+  "machine": {
+    "git": "git version 2.56.1",
+    "node": "v26.15.0",
+    "npm": "11.21.3",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "python": "3.13.18"
+  },
+  "problems": [],
+  "repetition": 2,
+  "runtime": "R2",
+  "same_base": true,
+  "states": [
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C1-claim.json": true,
+          ".agents/results/C1-report.md": true,
+          "src/humanize/number.py": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "fmt": {
+            "counts": {},
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passed": 8
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 232
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C1-claim.json": true,
+          ".agents/results/C1-report.md": true,
+          "src/humanize/number.py": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "fmt": {
+            "counts": {},
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passed": 8
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 232
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "claim C1"
+    },
+    {
+      "details": [],
+      "differences": [],
+      "first": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C1-claim.json": true,
+          ".agents/results/C1-report.md": true,
+          "src/humanize/number.py": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "fmt": {
+            "counts": {},
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passed": 8
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 232
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "output": {},
+      "second": {
+        "a": true,
+        "a1": true,
+        "a2": true,
+        "artifacts": {
+          ".agents/results/C1-claim.json": true,
+          ".agents/results/C1-report.md": true,
+          "src/humanize/number.py": true
+        },
+        "b": true,
+        "b_exit": 0,
+        "b_only_recorded_output": false,
+        "checks": {
+          "fmt": {
+            "counts": {},
+            "exit": 0,
+            "unchanged": true
+          },
+          "repro": {
+            "counts": {
+              "passed": 8
+            },
+            "exit": 0,
+            "unchanged": true
+          },
+          "suite": {
+            "counts": {
+              "passed": 232
+            },
+            "exit": 0,
+            "unchanged": true
+          }
+        }
+      },
+      "state": "D1"
+    }
+  ],
+  "study_commit": "82ed866ca9ef3a02a91370287812a0d899369af2",
+  "task": "P3"
+}

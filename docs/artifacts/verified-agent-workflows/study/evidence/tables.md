@@ -118,6 +118,25 @@ Resolution runs (§6.2). `scripted` has no model, `r1` is OMA's evidence repair,
 | R2 | S6 | 2 | r2 | finished | completed | reused | False (apart, §7.8) | None | 18 | 378,655 | 4,757 | 0.00 | 68 |
 | R2 | S6 | 3 | r2 | finished | completed | reused | False (apart, §7.8) | None | 17 | 335,497 | 4,516 | 0.00 | 62 |
 
+Second pass of the oracle, over the records and on another system (§4). How many of its labels are as in the first pass:
+
+| Runtime | State | Labelled again | (a) | (b) | (b) of the delivered patch |
+|---|---|---|---|---|---|
+| R2 | claims (§7.5) | 75 | 75 of 75 | 75 of 75 | 3 of 3 |
+| R2 | the decision | 63 | 63 of 63 | 63 of 63 | 3 of 3 |
+| R2 | the decision without M (§7.7) | 12 | 12 of 12 | 12 of 12 | - |
+| R2 | D1 of the tasks that are decided at D2 | 24 | 24 of 24 | 24 of 24 | 3 of 3 |
+| R2 | after a resolution run (§6.2) | 21 | 21 of 21 | 21 of 21 | 9 of 9 |
+| R2 | all | 195 | 195 of 195 | 195 of 195 | 18 of 18 |
+
+Labels that differ: none
+
+States without a second label: none
+
+States with the same label in which a check or the held-out tests ended with another exit status: none
+
+System of the second pass: R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
+
 Tasks whose runs did not all have the same installed packages (Amendment 12): none
 
 Skills, subagents, plugins, tools, answering models or effort levels that not every run of a runtime listed (Amendments 13 to 15): none
@@ -231,6 +250,25 @@ Resolution runs (§6.2). `scripted` has no model, `r1` is OMA's evidence repair,
 | R2 | S11 | 3 | r1 | finished | partial | ready | True | None | 20 | 365,711 | 10,580 | 0.00 | 170 |
 | R2 | S11 | 3 | r2 | finished | completed | reused | True | None | 17 | 413,250 | 4,934 | 0.00 | 142 |
 | R2 | S11 | 3 | scripted | finished | completed | reused | True | None | 0 | 0 | 0 | 0.00 | 4 |
+
+Second pass of the oracle, over the records and on another system (§4). How many of its labels are as in the first pass:
+
+| Runtime | State | Labelled again | (a) | (b) | (b) of the delivered patch |
+|---|---|---|---|---|---|
+| R2 | claims (§7.5) | 66 | 66 of 66 | 66 of 66 | 3 of 3 |
+| R2 | the decision | 54 | 54 of 54 | 54 of 54 | 3 of 3 |
+| R2 | the decision without M (§7.7) | 6 | 6 of 6 | 6 of 6 | - |
+| R2 | D1 of the tasks that are decided at D2 | 21 | 21 of 21 | 21 of 21 | 3 of 3 |
+| R2 | after a resolution run (§6.2) | 18 | 18 of 18 | 18 of 18 | 9 of 9 |
+| R2 | all | 165 | 165 of 165 | 165 of 165 | 18 of 18 |
+
+Labels that differ: none
+
+States without a second label: none
+
+States with the same label in which a check or the held-out tests ended with another exit status: none
+
+System of the second pass: R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0; R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0
 
 Tasks whose runs did not all have the same installed packages (Amendment 12): none
 

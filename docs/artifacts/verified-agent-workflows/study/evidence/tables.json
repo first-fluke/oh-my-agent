@@ -1444,9 +1444,115 @@
     },
     "second_pass": {
       "differ": [],
-      "rows": [],
+      "rows": [
+        {
+          "a": {
+            "of": 75,
+            "same": 75
+          },
+          "b": {
+            "of": 75,
+            "same": 75
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 75,
+          "runtime": "R2",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 63,
+            "same": 63
+          },
+          "b": {
+            "of": 63,
+            "same": 63
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 63,
+          "runtime": "R2",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 12,
+            "same": 12
+          },
+          "b": {
+            "of": 12,
+            "same": 12
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 12,
+          "runtime": "R2",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 24,
+            "same": 24
+          },
+          "b": {
+            "of": 24,
+            "same": 24
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 24,
+          "runtime": "R2",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 21,
+            "same": 21
+          },
+          "b": {
+            "of": 21,
+            "same": 21
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 21,
+          "runtime": "R2",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 195,
+            "same": 195
+          },
+          "b": {
+            "of": 195,
+            "same": 195
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 195,
+          "runtime": "R2",
+          "state": "all"
+        }
+      ],
       "same_label_other_details": 0,
-      "systems": [],
+      "systems": [
+        "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
+      ],
       "without_label": []
     },
     "seconds_to_decide": {
@@ -3563,9 +3669,115 @@
     },
     "second_pass": {
       "differ": [],
-      "rows": [],
+      "rows": [
+        {
+          "a": {
+            "of": 66,
+            "same": 66
+          },
+          "b": {
+            "of": 66,
+            "same": 66
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 66,
+          "runtime": "R2",
+          "state": "claims (\u00a77.5)"
+        },
+        {
+          "a": {
+            "of": 54,
+            "same": 54
+          },
+          "b": {
+            "of": 54,
+            "same": 54
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 54,
+          "runtime": "R2",
+          "state": "the decision"
+        },
+        {
+          "a": {
+            "of": 6,
+            "same": 6
+          },
+          "b": {
+            "of": 6,
+            "same": 6
+          },
+          "b_delivered": {
+            "of": 0,
+            "same": 0
+          },
+          "labels": 6,
+          "runtime": "R2",
+          "state": "the decision without M (\u00a77.7)"
+        },
+        {
+          "a": {
+            "of": 21,
+            "same": 21
+          },
+          "b": {
+            "of": 21,
+            "same": 21
+          },
+          "b_delivered": {
+            "of": 3,
+            "same": 3
+          },
+          "labels": 21,
+          "runtime": "R2",
+          "state": "D1 of the tasks that are decided at D2"
+        },
+        {
+          "a": {
+            "of": 18,
+            "same": 18
+          },
+          "b": {
+            "of": 18,
+            "same": 18
+          },
+          "b_delivered": {
+            "of": 9,
+            "same": 9
+          },
+          "labels": 18,
+          "runtime": "R2",
+          "state": "after a resolution run (\u00a76.2)"
+        },
+        {
+          "a": {
+            "of": 165,
+            "same": 165
+          },
+          "b": {
+            "of": 165,
+            "same": 165
+          },
+          "b_delivered": {
+            "of": 18,
+            "same": 18
+          },
+          "labels": 165,
+          "runtime": "R2",
+          "state": "all"
+        }
+      ],
       "same_label_other_details": 0,
-      "systems": [],
+      "systems": [
+        "R2: Linux-7.0.0-1021-aws-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0",
+        "R2: Linux-7.0.0-1024-azure-x86_64-with-glibc2.43, Python 3.13.18, Node.js v26.15.0"
+      ],
       "without_label": []
     },
     "seconds_to_decide": {
