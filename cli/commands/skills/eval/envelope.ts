@@ -1,3 +1,5 @@
+import type { EvalRunner } from "./types.js";
+
 /**
  * Vendor result envelopes.
  *
@@ -92,6 +94,20 @@ export function parseVendorUsage(text: string): DispatchUsage {
   } catch {
     return UNKNOWN_USAGE;
   }
+}
+
+/**
+ * How a report names the model of an arm: what the vendor `reported`, else what
+ * the configuration asked for. Null when neither is known.
+ */
+export function modelLabel(
+  runner: EvalRunner | undefined,
+  reported?: string | null,
+): string | null {
+  const model = reported ?? runner?.model;
+  return runner
+    ? `${runner.vendor} / ${model ?? "default of the CLI"}`
+    : (model ?? null);
 }
 
 /** A dispatch may return plain text or text with its usage. */

@@ -25,7 +25,7 @@ Mỗi arm được checker của task chấm điểm (0 = fail, 1 = pass). Metri
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Skill pass khi `utilityLift ≥ 5%`. Dưới ngưỡng đó sẽ cảnh báo (lift biên) hoặc fail (không có lift). Cần ít nhất 5 task có thể chấm để đưa ra verdict.
+Skill pass khi `utilityLift ≥ 5%`, mỗi arm đã chạy ít nhất hai lần (`--trials`) và khoảng 95% của lift nằm trên 0. Thiếu một trong các điều kiện này thì cảnh báo; không có lift thì fail. Cần ít nhất 5 task có thể chấm để đưa ra verdict.
 
 ## Bắt đầu nhanh {#a-minimal-working-fixture-set}
 
@@ -100,10 +100,12 @@ Live run in một preview trước khi dispatch. Với năm fixture này, previe
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Mỗi task chỉ chạy một lần thì tối đa là `[WARN]`. Thêm `--trials 3` để verdict có thể pass.
 
 Tiếp theo, đọc kết quả như mô tả trong [Đọc report](#reading-the-report). Các phần sau phần này là tài liệu tham khảo.
 
@@ -233,7 +235,7 @@ oma skill eval --skill oma-scholar
 
 Dispatch mỗi arm ở chế độ read-only tới CLI của agent role `eval` (xem [Chọn model cho evaluation](#choose-the-evaluation-model)). Mỗi task arm chạy trong workspace tạm riêng của nó, nên file do một arm tạo ra không ảnh hưởng arm khác. Process failure, API error envelope và judge failure loại toàn bộ so sánh ghép cặp khỏi việc chấm và ghi; partial output là dữ liệu diagnostic.
 
-Trước khi dispatch, command in cost preview gồm số task, số arm dispatch, số judge dispatch và vendor đã resolve. Xác nhận bằng `y` hoặc bỏ qua bằng `--yes`.
+Trước khi dispatch, command in cost preview gồm số task, số arm dispatch, số judge dispatch, cùng vendor và model đã resolve. Xác nhận bằng `y` hoặc bỏ qua bằng `--yes`.
 
 Các control khác hữu ích trong CI và điều tra coverage:
 
@@ -241,7 +243,7 @@ Các control khác hữu ích trong CI và điều tra coverage:
 | --- | --- |
 | `--task-dir <path>` | Đánh giá fixture từ directory khác `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Giới hạn số fixture cho live run có phạm vi. |
-| `--trials <n>` | Lặp lại mỗi arm `n` lần (1-10). Arm được khởi động trước luân phiên giữa các trial, score theo task được lấy trung bình, và report có thêm within-task variance. Neighbor task từ `--neg-transfer` chỉ chạy một lần. |
+| `--trials <n>` | Lặp lại mỗi arm `n` lần (1-10). Arm được khởi động trước luân phiên giữa các trial, score theo task được lấy trung bình, và report có thêm within-task variance. Neighbor task từ `--neg-transfer` chỉ chạy một lần. `pass` cần ít nhất 2. |
 | `--neg-transfer` | Đo candidate skill trên các task cùng domain thuộc skill khác; mặc định tắt. |
 | `--routing` | Đo activation: với mỗi task, hỏi skill đã cài nào sẽ được load dựa trên `description` của mọi skill. Live đo trực tiếp (thêm một dispatch cho mỗi task); mock replay một routing recording được tạo dưới cùng catalog. |
 | `--require-coverage` | Thoát non-zero khi còn dưới năm paired task có thể chấm, hoặc một negative-transfer check được yêu cầu chưa hoàn tất. |
@@ -306,6 +308,7 @@ Mỗi entry có provenance để replay sau này biết nó còn áp dụng khô
 | `skillBodyHash` | chỉ `treatment` | body `SKILL.md` đang được đánh giá |
 | `promptHash` | cả hai arm | `prompt` hiện tại của fixture |
 | `taskHash` | cả hai arm | toàn bộ task, checker hiệu lực/default judge rubric, và `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | cả hai arm | CLI và model của role `eval`; nếu khác thì có thông báo, nhưng entry vẫn hợp lệ |
 | `trial` | cả hai arm (`--trials` > 1) | ghép baseline và treatment của một lần lặp; không có khi chỉ một trial |
 | `judgeResponse` | judge task | văn bản verdict đã unwrap của judge (có giới hạn), được giữ để score đã lưu có thể được audit |
 
@@ -329,7 +332,7 @@ Sau live run thành công, report gồm baseline và treatment count, `utilityLi
 
 ### Concurrency và dispatch timeout {#concurrency-and-dispatch-timeouts}
 
-Live arm, neighbor arm, judge call và routing probe chạy qua một pool có giới hạn gồm `OMA_SKILL_EVAL_CONCURRENCY` subprocess (mặc định 4, tối đa 16). Hai arm của một trial luôn chạy cùng nhau trong các directory rỗng riêng biệt, với arm được khởi động trước luân phiên giữa các trial, và kết quả giữ nguyên thứ tự task, nên recording và score giống hệt một lần chạy tuần tự. Đặt biến này bằng 1 để chạy tuần tự.
+Live arm, neighbor arm, judge call và routing probe dùng chung một pool gồm `OMA_SKILL_EVAL_CONCURRENCY` subprocess (mặc định 4, tối đa 16). Hai arm của một trial khởi động liền nhau trong các directory rỗng riêng biệt, với arm được khởi động trước luân phiên giữa các trial, và kết quả giữ nguyên thứ tự task, nên recording và score giống hệt một lần chạy tuần tự. Đặt biến này bằng 1 để chạy tuần tự.
 
 Mỗi live arm và judge call bị kill sau `OMA_SKILL_EVAL_TIMEOUT_MS` (mặc định 180000). Một dispatch bị timeout được retry một lần trước khi task bị loại khỏi report, vì một phản hồi chậm là lỗi transport chứ không phải một câu trả lời; lần timeout thứ hai sẽ loại task. Hãy nâng giới hạn cho những fixture thực sự cần câu trả lời dài.
 
@@ -354,16 +357,18 @@ Phép đo này đánh giá description so với catalog qua protected transport.
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -379,20 +384,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -401,9 +407,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` nêu CLI và model của các scored arm: model mà vendor báo cáo, nếu không có thì model trong cấu hình.
+
 `usage` cộng những gì vendor báo cáo cho các scored arm và, tách riêng, cho các judge call của chúng: số dispatch, input và output token (kể cả cache read và write), và chi phí USD. `status` là `actual` khi mọi dispatch đều báo usage, `partial` khi một số không báo, và `unknown` khi không dispatch nào báo (một text-only transport như Codex không báo gì). Rollout đã ghi mang `usage` và `judgeUsage` cho mỗi entry, nên một mock replay báo chi phí của recording mà nó tái sử dụng thay vì bằng không.
 
-`repeatability` tách biến thiên ở mức task khỏi biến thiên giữa các lần chạy lại. `liftCi95` là t-interval 95% ghép cặp trên các lift theo task (null khi dưới hai task được chấm). Với `--trials` từ hai trở lên, `withinTaskStdDev` là độ lệch chuẩn trung bình theo task của lift theo trial, và `status` là `stable` chỉ khi khoảng loại trừ số 0 ở phía của lift; nếu không thì nó là `unstable` và một `pass` bị hạ xuống `warn`. Một run một trial báo `single-trial`: nó có thể cho thấy lift, nhưng không thể cho thấy lift đó lặp lại.
+`repeatability` tách biến thiên ở mức task khỏi biến thiên giữa các lần chạy lại. `liftCi95` là t-interval 95% ghép cặp trên các lift theo task, có trọng số như chính lift (null khi dưới hai task được chấm). Với `--trials` từ hai trở lên, `withinTaskStdDev` là độ lệch chuẩn trung bình theo task của lift theo trial, và `status` là `stable` chỉ khi khoảng loại trừ số 0 ở phía của lift; nếu không thì nó là `unstable`. Một run một trial báo `single-trial`: nó có thể cho thấy lift, nhưng không thể cho thấy lift đó lặp lại. Chỉ lift `stable` mới có thể `pass`; các trường hợp khác tối đa là `warn`.
 
 `ok` là `true` chỉ khi `coverage === "ok"`, `decision === "pass"` và mọi negative-transfer check được yêu cầu đều có coverage đủ. Trường `isolation` báo baseline arm có thực sự chạy không có target skill hay không (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)); `isolation` là `"n/a"` trong `--mock` mode.
 
@@ -451,4 +459,5 @@ Các thông báo này đến từ `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Có ít hơn năm task được chấm sau khi bỏ qua và loại trừ. | Sửa các cảnh báo được in phía trên thông báo này, rồi ghi lại. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude (xem [Chọn model cho evaluation](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Một arm hoặc judge call vượt quá `OMA_SKILL_EVAL_TIMEOUT_MS`. | Nâng `OMA_SKILL_EVAL_TIMEOUT_MS` cho các fixture cần câu trả lời dài. |
+| `[oma skill eval] recorded with <model>; the eval role now runs <model>.` | `agents.eval` hoặc preset đã đổi sau khi ghi. | Chạy lại `--live --record` trước khi so sánh score. |
 | `Choose either --live or --mock` | Đã truyền cả hai flag. | Chỉ truyền một trong hai. |

@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   afterEach,
   assert,
@@ -173,7 +173,10 @@ function writeRollout(
       ...entry,
     };
     writeFileSync(
-      join(rolloutsDir, `${entry.taskId}-${entry.arm}.json`),
+      join(
+        rolloutsDir,
+        `${entry.taskId}-${entry.arm}-${entry.trial ?? 0}.json`,
+      ),
       JSON.stringify(stamped),
       "utf-8",
     );
@@ -195,27 +198,32 @@ function makeTaskFixture(
   };
 }
 
+/** Both arms of a task, each with the same answer in every trial. */
 function makeRolloutPair(
   taskId: string,
   baselineOutput: string,
   treatmentOutput: string,
+  trials = 1,
 ): RolloutEntry[] {
-  return [
-    { taskId, arm: "baseline", output: baselineOutput },
-    { taskId, arm: "treatment", output: treatmentOutput },
-  ];
+  return Array.from({ length: trials }, (_, index): RolloutEntry[] => {
+    const trial = trials > 1 ? { trial: index } : {};
+    return [
+      { taskId, arm: "baseline", output: baselineOutput, ...trial },
+      { taskId, arm: "treatment", output: treatmentOutput, ...trial },
+    ];
+  }).flat();
 }
 
-/** Make MIN_TASKS fixtures all passing treatment / failing baseline. */
-function makePassingScenario(n = MIN_TASKS): {
+/** MIN_TASKS fixtures that fail without the skill and pass with it, each trial. */
+function makePassingScenario(trials = 2): {
   tasks: TaskFixture[];
   rollouts: RolloutEntry[];
 } {
-  const tasks = Array.from({ length: n }, (_, i) =>
+  const tasks = Array.from({ length: MIN_TASKS }, (_, i) =>
     makeTaskFixture(`task-${i}`),
   );
   const rollouts = tasks.flatMap((t) =>
-    makeRolloutPair(t.id, "NO MATCH", "EXPECTED"),
+    makeRolloutPair(t.id, "NO MATCH", "EXPECTED", trials),
   );
   return { tasks, rollouts };
 }
@@ -888,7 +896,7 @@ describe("computeUtility", () => {
       makeTaskFixture(`task-${String(i).padStart(2, "0")}`),
     );
     const rollouts: RolloutEntry[] = tasks.flatMap((t) =>
-      makeRolloutPair(t.id, "NO MATCH", "EXPECTED"),
+      makeRolloutPair(t.id, "NO MATCH", "EXPECTED", 2),
     );
     const reportFull = computeUtility("oma-test", { tasks, rollouts });
     const reportCapped = computeUtility("oma-test", {
@@ -948,7 +956,7 @@ describe("computeUtility", () => {
     );
     // Empty string is a real recorded output, distinct from an absent arm.
     const rollouts: RolloutEntry[] = tasks.flatMap((t) =>
-      makeRolloutPair(t.id, "", "EXPECTED"),
+      makeRolloutPair(t.id, "", "EXPECTED", 2),
     );
     const report = computeUtility("oma-test", { tasks, rollouts });
     expect(report.coverage).toBe("ok");
@@ -1012,14 +1020,19 @@ describe("computeUtility", () => {
       ),
     ];
     const rollouts: RolloutEntry[] = tasks.flatMap((t, i) => {
-      if (i === 0) return makeRolloutPair(t.id, "NO MATCH", "EXPECTED");
-      return makeRolloutPair(t.id, "NO MATCH", "NO MATCH");
+      if (i === 0) return makeRolloutPair(t.id, "NO MATCH", "EXPECTED", 2);
+      return makeRolloutPair(t.id, "NO MATCH", "NO MATCH", 2);
     });
     const report = computeUtility("oma-test", { tasks, rollouts });
     // Weighted: 10/(10+4) ≈ 0.7143
     expect(report.utilityLift).toBeCloseTo(10 / 14, 4);
     // Unweighted would give 0.2 — ensure they differ
     expect(report.utilityLift).not.toBeCloseTo(0.2, 4);
+    // The interval has the same center. Unweighted it would include zero.
+    const interval = report.repeatability?.liftCi95;
+    assert(interval);
+    expect((interval.lower + interval.upper) / 2).toBeCloseTo(10 / 14, 4);
+    expect(interval.lower).toBeGreaterThan(0);
     expect(report.decision).toBe("pass");
   });
 
@@ -1199,7 +1212,7 @@ describe("loadTaskFixtures + loadRolloutEntries + computeUtility integration", (
       writeTask(dir, t);
     }
     const rollouts = tasks.flatMap((t) =>
-      makeRolloutPair(t.id, "nothing here", "EXPECTED content"),
+      makeRolloutPair(t.id, "nothing here", "EXPECTED content", 2),
     );
     writeRollout(dir, rollouts);
 
@@ -1287,7 +1300,7 @@ describe("loadTaskFixtures + loadRolloutEntries + computeUtility integration", (
       writeTask(dir, t);
     }
     const rollouts = tasks.flatMap((t) =>
-      makeRolloutPair(t.id, "no section here", "result: section=claims"),
+      makeRolloutPair(t.id, "no section here", "result: section=claims", 2),
     );
     writeRollout(dir, rollouts);
 
@@ -1849,8 +1862,8 @@ describe("scoreChecker — existing assert/regex tests still pass (regression gu
  *     <skillId>/
  *       <taskId>.yaml
  *       _rollouts/
- *         <taskId>-baseline.json
- *         <taskId>-treatment.json
+ *         <taskId>-baseline-0.json
+ *         <taskId>-treatment-0.json
  */
 function buildEvalRoot(
   rootDir: string,
@@ -2925,9 +2938,17 @@ describe("computeUtility — repeated trials and paired interval", () => {
     expect(report.decision).toBe("warn");
   });
 
-  it("reports single-trial status with a task-level interval when nothing was repeated", async () => {
-    const { tasks, rollouts } = makePassingScenario();
+  it("reports single-trial status and at most a warning when nothing was repeated", async () => {
+    const { tasks, rollouts } = makePassingScenario(1);
     const report = computeUtility("oma-test", { tasks, rollouts });
+    expect(report.utilityLift).toBe(1);
+    expect(report.decision).toBe("warn");
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    renderSkillUtilityReport(report);
+    const text = logSpy.mock.calls.flat().join("\n");
+    logSpy.mockRestore();
+    expect(text).toContain("[WARN]");
+    expect(text).toContain("Use --trials 3 or more.");
     expect(report.repeatability).toEqual({
       trials: 1,
       liftCi95: { lower: 1, upper: 1 },
@@ -2959,6 +2980,11 @@ describe("computeUtility — repeated trials and paired interval", () => {
     const wide = pairedLiftInterval([1, 0, 1, 0]);
     expect(wide?.lower).toBeLessThan(0);
     expect(wide?.upper).toBeGreaterThan(1);
+    // Equal weights change nothing, and no weight at all gives no interval.
+    const weighted = pairedLiftInterval([1, 0, 1, 0], [3, 3, 3, 3]);
+    expect(weighted?.lower).toBeCloseTo(wide?.lower ?? Number.NaN);
+    expect(weighted?.upper).toBeCloseTo(wide?.upper ?? Number.NaN);
+    expect(pairedLiftInterval([1, 0], [0, 0])).toBeNull();
   });
 });
 
@@ -2968,8 +2994,10 @@ describe("collectLiveRollouts — repeated trials", () => {
       checker: { type: "judge", rubric: "r" },
     });
     const calls: string[] = [];
-    const dispatch: LiveDispatchFn = (arm) => {
+    const folders: string[] = [];
+    const dispatch: LiveDispatchFn = (arm, _prompt, workspace) => {
       calls.push(arm);
+      folders.push(relative(tmpdir(), workspace));
       return `${arm} answer`;
     };
     const judge = vi.fn(() => "PASS");
@@ -2983,6 +3011,9 @@ describe("collectLiveRollouts — repeated trials", () => {
     );
     cleanupTmp();
     expect(calls).toEqual(["baseline", "treatment", "treatment", "baseline"]);
+    // The model can read its working folder: it must not learn what is compared.
+    expect(new Set(folders).size).toBe(4);
+    expect(folders.join()).not.toMatch(/eval|baseline|treatment/);
     expect(rollouts).toHaveLength(4);
     expect(rollouts.map((r) => [r.arm, r.trial])).toEqual([
       ["baseline", 0],

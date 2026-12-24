@@ -25,7 +25,7 @@ description: oma skill eval の評価タスク用フィクスチャ、.agents/ev
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-`utilityLift ≥ 5%` のとき、スキルは合格します。しきい値未満では、改善幅が小さい場合は警告、改善がない場合は失敗になります。判定には、採点可能なタスクが少なくとも 5 つ必要です。
+`utilityLift ≥ 5%` で、すべての実験群を 2 回以上実行し（`--trials`）、改善幅の 95% 区間がゼロを上回るとき、スキルは合格します。いずれかを満たさない改善は警告、改善がない場合は失敗になります。判定には、採点可能なタスクが少なくとも 5 つ必要です。
 
 ---
 
@@ -102,10 +102,12 @@ oma skill eval --skill oma-scholar --json
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+タスクごとに 1 回だけの実行では、最高でも `[WARN]` です。合格の判定を得るには `--trials 3` を付けます。
 
 次に、[レポートを読む](#reading-the-report)の説明に従って結果を読みます。
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 各実験群を、`eval` エージェントロールの CLI へ読み取り専用でディスパッチします（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。各タスクの実験群はそれぞれ専用の一時ワークスペースで実行されるため、一方の実験群が生成したファイルが他方に影響することはありません。プロセスの失敗、API のエラーエンベロープ、judge の失敗があると、そのペア比較全体が採点と記録の対象から除外されます。部分的な出力は診断データとして扱われます。
 
-ディスパッチ前に、タスク数、実験群のディスパッチ数、judge のディスパッチ数、判定されたベンダーを含むコストプレビューを表示します。`y` で確認するか、`--yes` で省略します。
+ディスパッチ前に、タスク数、実験群のディスパッチ数、judge のディスパッチ数、判定されたベンダーとモデルを含むコストプレビューを表示します。`y` で確認するか、`--yes` で省略します。
 
 以下の制御は CI とカバレッジ調査に便利です。
 
@@ -243,7 +245,7 @@ oma skill eval --skill oma-scholar
 | --- | --- |
 | `--task-dir <path>` | `.agents/eval/<skill>` 以外のディレクトリからフィクスチャを評価します。 |
 | `--max-tasks <n>` | ライブ実行で評価するフィクスチャ数に上限を設けます。 |
-| `--trials <n>` | すべての実験群を `n` 回繰り返します（1〜10）。先に開始する実験群は試行ごとに交互に入れ替わり、タスクごとのスコアは平均され、レポートにはタスク内分散が加わります。`--neg-transfer` の近隣タスクは 1 回だけ実行されます。 |
+| `--trials <n>` | すべての実験群を `n` 回繰り返します（1〜10）。先に開始する実験群は試行ごとに交互に入れ替わり、タスクごとのスコアは平均され、レポートにはタスク内分散が加わります。`--neg-transfer` の近隣タスクは 1 回だけ実行されます。`pass` には 2 回以上が必要です。 |
 | `--neg-transfer` | 同じドメインにある他のスキルのタスクで、候補スキルを測定します。デフォルトは無効です。 |
 | `--routing` | 起動（activation）を測定します。各タスクについて、すべてのスキルの `description` を前提に、どのインストール済みスキルが読み込まれるかを尋ねます。ライブでは実測し（タスクごとに追加のディスパッチが 1 回）、モックでは同じカタログで作成したルーティングの記録を再生します。 |
 | `--require-coverage` | 採点可能なペアタスクが 5 未満になった場合、または要求した負の転移チェックが不完全な場合に、終了コードを 0 以外にします。 |
@@ -308,6 +310,7 @@ judge は、AgentMemory を無効にした新しい一時ディレクトリで�
 | `skillBodyHash` | `treatment` のみ（処置群） | 評価対象の SKILL.md 本文 |
 | `promptHash` | 両方の実験群 | フィクスチャの現在の `prompt` |
 | `taskHash` | 両方の実験群 | タスク全体、適用されるチェッカーまたはデフォルトの judge ルーブリック、`SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | 両方の実験群 | `eval` ロールの CLI とモデル。違いがあれば知らせるが、エントリは有効なまま |
 | `trial` | 両方の実験群（`--trials` が 1 より大きい場合） | 1 回の繰り返しのベースラインと処置群を対応付ける。単一の試行では存在しない |
 | `judgeResponse` | judge タスク | judge の判定テキスト（エンベロープを展開済み、長さに上限あり）。保存された `score` を監査できるように残す |
 
@@ -331,7 +334,7 @@ oma skill eval --skill oma-scholar --live --record --yes
 
 ### 並行実行とディスパッチのタイムアウト
 
-ライブの実験群、近隣の実験群、judge の呼び出し、ルーティングのプローブは、`OMA_SKILL_EVAL_CONCURRENCY` 個のサブプロセスからなる上限付きプール（デフォルト 4、最大 16）で実行されます。1 回の試行の 2 つの実験群は、常に別々の空のディレクトリで一緒に実行され、先に開始する実験群は試行ごとに交互に入れ替わります。結果はタスクの順序を保つため、記録とスコアは直列実行と同じになります。直列化するには、この変数を 1 に設定します。
+ライブの実験群、近隣の実験群、judge の呼び出し、ルーティングのプローブは、`OMA_SKILL_EVAL_CONCURRENCY` 個のサブプロセスからなる 1 つのプール（デフォルト 4、最大 16）を共有します。1 回の試行の 2 つの実験群は、別々の空のディレクトリで続けて開始され、先に開始する実験群は試行ごとに交互に入れ替わります。結果はタスクの順序を保つため、記録とスコアは直列実行と同じになります。直列化するには、この変数を 1 に設定します。
 
 ライブの各実験群と judge の呼び出しは、`OMA_SKILL_EVAL_TIMEOUT_MS`（デフォルト 180000）が経過すると強制終了されます。タイムアウトしたディスパッチは、タスクがレポートから除外される前に 1 回だけ再試行されます。1 回の遅い応答は回答ではなく、トランスポートの失敗だからです。2 回続けてタイムアウトすると、そのタスクは除外されます。長い回答が正当に必要なフィクスチャでは、この上限を引き上げてください。
 
@@ -356,16 +359,18 @@ JSON レポートには、`status`、件数、`activationRate`、`misroutedTo`�
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -381,20 +386,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -403,9 +409,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` は、採点した実験群の CLI とモデルを示します。ベンダーが報告したモデルを使い、報告がなければ設定上のモデルを使います。
+
 `usage` は、採点した実験群についてベンダーが報告した内容と、それとは別に judge 呼び出しについて報告した内容を合計します。ディスパッチ数、入力トークンと出力トークン（キャッシュの読み取りと書き込みを含む）、USD のコストです。`status` は、すべてのディスパッチが使用量を報告した場合は `actual`、一部が報告しなかった場合は `partial`、どれも報告しなかった場合は `unknown` になります（Codex のようなテキストのみのトランスポートは、何も報告しません）。記録済みのロールアウトはエントリごとに `usage` と `judgeUsage` を持つため、モック再生では、ゼロではなく、再利用する記録のコストが報告されます。
 
-`repeatability` は、タスク間のばらつきと、再実行によるばらつきを分けます。`liftCi95` は、タスクごとの改善幅に対する、対応のある 95% t 区間です（採点されたタスクが 2 つ未満の場合は null）。`--trials` が 2 以上のとき、`withinTaskStdDev` は、試行ごとの改善幅について、タスクごとの標準偏差を平均した値です。`status` が `stable` になるのは、区間が改善幅と同じ符号の側でゼロを含まない場合だけで、そうでなければ `unstable` になり、`pass` は `warn` に格下げされます。単一試行の実行は `single-trial` を報告します。改善幅は示せても、その改善幅が繰り返し得られることは示せません。
+`repeatability` は、タスク間のばらつきと、再実行によるばらつきを分けます。`liftCi95` は、タスクごとの改善幅に対する、対応のある 95% t 区間で、改善幅と同じ重みを使います（採点されたタスクが 2 つ未満の場合は null）。`--trials` が 2 以上のとき、`withinTaskStdDev` は、試行ごとの改善幅について、タスクごとの標準偏差を平均した値です。`status` が `stable` になるのは、区間が改善幅と同じ符号の側でゼロを含まない場合だけで、そうでなければ `unstable` になります。単一試行の実行は `single-trial` を報告します。改善幅は示せても、その改善幅が繰り返し得られることは示せません。`pass` になり得るのは `stable` の改善幅だけで、それ以外は最高でも `warn` です。
 
 `ok` が `true` になるのは、`coverage === "ok"` かつ `decision === "pass"` で、要求した負の転移チェックがあればそのカバレッジが十分な場合だけです。`isolation` フィールドは、ベースライン実験群が対象スキルなしで実際に実行されたかを示します。[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照してください。`--mock` モードでは `isolation` は `"n/a"` です。
 
@@ -453,4 +461,5 @@ oma skill eval --skill oma-scholar --json --require-coverage
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | スキップと除外の後に採点されたタスクが 5 つ未満。 | その上に表示された警告を修正してから、再度記録する。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude のモデルを設定する（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。 |
 | `[oma skill eval] dispatch timed out after <N>s.` | 実験群または judge の呼び出しが `OMA_SKILL_EVAL_TIMEOUT_MS` を超えた。 | 長い回答が必要なフィクスチャでは `OMA_SKILL_EVAL_TIMEOUT_MS` を引き上げる。 |
+| `[oma skill eval] recorded with <モデル>; the eval role now runs <モデル>.` | 記録後に `agents.eval` またはプリセットが変わった。 | スコアを比べる前に `--live --record` を再実行する。 |
 | `Choose either --live or --mock` | 両方のフラグを渡した。 | どちらか一方を渡す。 |

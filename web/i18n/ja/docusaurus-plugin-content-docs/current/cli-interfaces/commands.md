@@ -1914,8 +1914,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | 判定 | 条件 |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | 2 回以上の試行で `utilityLift ≥ 5%`、かつ 95% 区間がゼロを上回る |
+| `warn` | `utilityLift > 0%` だが、`pass` には足りない |
 | `fail` | `utilityLift ≤ 0%`（終了コード 1） |
 | `insufficient` | 採点可能なタスクが 5 未満（`--require-coverage` 時だけ終了コード 1） |
 

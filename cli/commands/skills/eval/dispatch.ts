@@ -20,7 +20,11 @@ import {
   protectTextInvocation,
   selectedArgs,
 } from "../../../io/protected-text.js";
-import { type Invocation, planDispatch } from "../../../io/runtime-dispatch.js";
+import {
+  type Invocation,
+  planDispatch,
+  plannedModel,
+} from "../../../io/runtime-dispatch.js";
 import {
   resolvePromptFlag,
   resolveVendor,
@@ -33,6 +37,7 @@ import {
   unwrapVendorEnvelope,
 } from "./envelope.js";
 import type {
+  EvalRunner,
   IsolationStatus,
   JudgeDispatchFn,
   LiveDispatchFn,
@@ -362,6 +367,17 @@ function codexEvalInvocation(
     input: prompt,
     outputKind: "text",
   };
+}
+
+/** The CLI and model that the `eval` role resolves to right now. */
+export function resolveEvalRunner(): EvalRunner {
+  const { vendor, config } = resolveVendor("eval-agent");
+  const model = plannedModel(
+    "eval-agent",
+    vendor,
+    config?.vendors?.[vendor] ?? {},
+  );
+  return { vendor, ...(model ? { model } : {}) };
 }
 
 function planEvalInvocation(

@@ -1951,8 +1951,8 @@ For each task fixture in `.agents/eval/<skill>/`:
 
 | Decision | Condition |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` with at least 2 trials, and a 95% interval above zero |
+| `warn` | `utilityLift > 0%`, but not enough for a `pass` |
 | `fail` | `utilityLift ≤ 0%` (exit code 1) |
 | `insufficient` | Fewer than 5 scoreable tasks (exit code 1 only with `--require-coverage`) |
 

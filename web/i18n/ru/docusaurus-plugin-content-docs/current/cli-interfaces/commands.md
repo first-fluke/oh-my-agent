@@ -1924,8 +1924,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Решение | Условие |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` не менее чем при 2 trial, и 95%-й интервал выше нуля |
+| `warn` | `utilityLift > 0%`, но недостаточно для `pass` |
 | `fail` | `utilityLift ≤ 0%` (код выхода 1) |
 | `insufficient` | Меньше 5 задач, пригодных для оценки (код выхода 1 только с `--require-coverage`) |
 

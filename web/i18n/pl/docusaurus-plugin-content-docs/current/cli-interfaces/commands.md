@@ -1924,8 +1924,8 @@ Dla każdego fixture zadania w `.agents/eval/<skill>/`:
 
 | Decyzja | Warunek |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` przy co najmniej 2 próbach i 95% przedziale powyżej zera |
+| `warn` | `utilityLift > 0%`, ale za mało na `pass` |
 | `fail` | `utilityLift ≤ 0%` (kod wyjścia 1) |
 | `insufficient` | Mniej niż 5 zadań możliwych do oceny (kod wyjścia 1 tylko z `--require-coverage`) |
 

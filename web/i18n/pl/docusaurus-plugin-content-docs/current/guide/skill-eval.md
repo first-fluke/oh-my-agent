@@ -25,7 +25,7 @@ Każdy wariant jest oceniany przez checker zadania (0 = porażka, 1 = sukces). G
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Umiejętność przechodzi, gdy `utilityLift ≥ 5%`. Poniżej tego progu pojawia się ostrzeżenie (marginalny przyrost) albo porażka (brak przyrostu). Do wydania werdyktu wymaganych jest co najmniej 5 zadań z możliwym wynikiem.
+Umiejętność przechodzi, gdy `utilityLift ≥ 5%`, każdy wariant uruchomiono co najmniej dwa razy (`--trials`), a 95% przedział przyrostu leży powyżej zera. Jeśli brakuje któregoś z tych warunków, pojawia się ostrzeżenie; brak przyrostu oznacza porażkę. Do wydania werdyktu wymaganych jest co najmniej 5 zadań z możliwym wynikiem.
 
 ---
 
@@ -102,10 +102,12 @@ Uruchomienie live wyświetla podgląd przed dispatchem. Przy tych pięciu fixtur
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Jedno uruchomienie na zadanie daje co najwyżej `[WARN]`. Dodaj `--trials 3`, aby werdykt mógł być pozytywny.
 
 Następnie odczytaj wynik zgodnie z opisem w sekcji [Odczytywanie raportu](#reading-the-report).
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 Wysyła każdy wariant w trybie tylko do odczytu do CLI roli agenta `eval` (zobacz [Wybór modelu ewaluacji](#choose-the-evaluation-model)). Każdy wariant zadania działa we własnym tymczasowym workspace’ie, więc pliki utworzone przez jeden wariant nie wpływają na drugi. Błędy procesu, opakowania błędów API i błędy sędziego wyłączają całe sparowane porównanie z oceny i zapisu; wynik częściowy to dane diagnostyczne.
 
-Przed dispatch’em polecenie wyświetla podgląd kosztu z liczbą zadań, dispatchów wariantów, dispatchów sędziów i rozstrzygniętym dostawcą. Potwierdź przez `y` albo pomiń pytanie, używając `--yes`.
+Przed dispatch’em polecenie wyświetla podgląd kosztu z liczbą zadań, dispatchów wariantów, dispatchów sędziów oraz rozstrzygniętym dostawcą i modelem. Potwierdź przez `y` albo pomiń pytanie, używając `--yes`.
 
 Pozostałe opcje są przydatne w CI i przy analizie pokrycia:
 
@@ -243,7 +245,7 @@ Pozostałe opcje są przydatne w CI i przy analizie pokrycia:
 | --- | --- |
 | `--task-dir <path>` | Oceniaj fixture’y z katalogu innego niż `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Ogranicz liczbę fixture’ów w ograniczonym uruchomieniu live. |
-| `--trials <n>` | Powtórz każdy wariant `n` razy (1-10). Wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, wyniki poszczególnych zadań są uśredniane, a raport zyskuje wariancję wewnątrz zadania. Zadania sąsiednie z `--neg-transfer` są uruchamiane raz. |
+| `--trials <n>` | Powtórz każdy wariant `n` razy (1-10). Wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, wyniki poszczególnych zadań są uśredniane, a raport zyskuje wariancję wewnątrz zadania. Zadania sąsiednie z `--neg-transfer` są uruchamiane raz. `pass` wymaga co najmniej 2. |
 | `--neg-transfer` | Zmierz umiejętność kandydata na zadaniach z tej samej domeny należących do innych umiejętności; domyślnie wyłączone. |
 | `--routing` | Zmierz aktywację: dla każdego zadania zapytaj, która zainstalowana umiejętność zostałaby załadowana na podstawie `description` każdej umiejętności. Tryb live wykonuje pomiar (jeden dodatkowy dispatch na zadanie); tryb mock odtwarza nagranie kierowania wykonane dla tego samego katalogu. |
 | `--require-coverage` | Zakończ kodem niezerowym, gdy pozostanie mniej niż pięć ocenionych sparowanych zadań albo żądana kontrola negative transfer jest niekompletna. |
@@ -310,6 +312,7 @@ Każdy wpis zawiera pochodzenie, dzięki czemu późniejsze odtworzenie może sp
 | `skillBodyHash` | tylko `treatment` | treść SKILL.md poddawana ewaluacji |
 | `promptHash` | oba warianty | bieżący `prompt` fixture’a |
 | `taskHash` | oba warianty | pełne zadanie, efektywny checker/domyślna rubryka sędziego oraz `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | oba warianty | CLI i model roli `eval`; różnica jest zgłaszana, ale wpis pozostaje ważny |
 | `trial` | oba warianty (`--trials` > 1) | łączy w parę wariant bazowy i badany jednego powtórzenia; nieobecne przy pojedynczej próbie |
 | `judgeResponse` | zadania typu judge | rozpakowany tekst werdyktu sędziego (ograniczony), zachowany, aby zapisany `score` można było zweryfikować |
 
@@ -336,7 +339,7 @@ Po udanym uruchomieniu live raport zawiera liczbę wyników bazowych i badanych,
 
 ### Współbieżność i limity czasu dispatchu
 
-Warianty live, warianty sąsiadów, wywołania sędziów i sondy kierowania działają w ograniczonej puli podprocesów, której rozmiar określa `OMA_SKILL_EVAL_CONCURRENCY` (domyślnie 4, maksymalnie 16). Dwa warianty jednej próby zawsze działają razem w oddzielnych pustych katalogach, przy czym wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, a wyniki zachowują kolejność zadań, więc nagrania i wyniki są takie same jak przy uruchomieniu szeregowym. Ustaw zmienną na 1, aby wymusić wykonanie szeregowe.
+Warianty live, warianty sąsiadów, wywołania sędziów i sondy kierowania korzystają z jednej wspólnej puli podprocesów, której rozmiar określa `OMA_SKILL_EVAL_CONCURRENCY` (domyślnie 4, maksymalnie 16). Dwa warianty jednej próby startują jeden po drugim w oddzielnych pustych katalogach, przy czym wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, a wyniki zachowują kolejność zadań, więc nagrania i wyniki są takie same jak przy uruchomieniu szeregowym. Ustaw zmienną na 1, aby wymusić wykonanie szeregowe.
 
 Każde uruchomienie wariantu live i każde wywołanie sędziego jest przerywane po `OMA_SKILL_EVAL_TIMEOUT_MS` (domyślnie 180000). Dispatch, który przekroczył limit czasu, jest ponawiany raz, zanim zadanie zostanie wyłączone z raportu, ponieważ jedna wolna odpowiedź jest awarią transportu, a nie odpowiedzią; drugie przekroczenie limitu wyłącza zadanie. Zwiększ limit dla fixture’ów, które zasadnie wymagają długich odpowiedzi.
 
@@ -361,16 +364,18 @@ Mierzy to opis względem katalogu przez chroniony transport. Nie sprawdza własn
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -386,20 +391,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -408,9 +414,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` podaje CLI i model ocenianych wariantów: model zgłoszony przez dostawcę, a w razie jego braku skonfigurowany.
+
 `usage` sumuje to, co dostawca zgłosił dla ocenianych wariantów oraz osobno dla ich wywołań sędziów: liczbę dispatchów, tokeny wejściowe i wyjściowe (w tym odczyty i zapisy cache) oraz koszt w USD. `status` ma wartość `actual`, gdy każdy dispatch zgłosił zużycie, `partial`, gdy część go nie zgłosiła, oraz `unknown`, gdy nie zgłosił żaden (transport wyłącznie tekstowy, taki jak Codex, nic nie zgłasza). Zapisane rollouty zawierają `usage` i `judgeUsage` w każdym wpisie, więc odtworzenie mock raportuje koszt ponownie używanego nagrania, a nie zero.
 
-`repeatability` oddziela zmienność na poziomie zadań od zmienności między powtórzeniami. `liftCi95` to sparowany 95% przedział ufności oparty na rozkładzie t dla przyrostów poszczególnych zadań (null, gdy ocenione są mniej niż dwa zadania). Przy `--trials` równym dwa lub więcej `withinTaskStdDev` to średnie, liczone po zadaniach, odchylenie standardowe przyrostu między próbami, a `status` ma wartość `stable` tylko wtedy, gdy przedział wyklucza zero po stronie, na której leży przyrost; w przeciwnym razie ma wartość `unstable`, a `pass` jest obniżany do `warn`. Uruchomienie z jedną próbą raportuje `single-trial`: może pokazać przyrost, ale nie może pokazać, że przyrost się powtarza.
+`repeatability` oddziela zmienność na poziomie zadań od zmienności między powtórzeniami. `liftCi95` to sparowany 95% przedział ufności oparty na rozkładzie t dla przyrostów poszczególnych zadań, ważony tak samo jak sam przyrost (null, gdy ocenione są mniej niż dwa zadania). Przy `--trials` równym dwa lub więcej `withinTaskStdDev` to średnie, liczone po zadaniach, odchylenie standardowe przyrostu między próbami, a `status` ma wartość `stable` tylko wtedy, gdy przedział wyklucza zero po stronie, na której leży przyrost; w przeciwnym razie ma wartość `unstable`. Uruchomienie z jedną próbą raportuje `single-trial`: może pokazać przyrost, ale nie może pokazać, że przyrost się powtarza. Tylko przyrost o statusie `stable` może dać `pass`; każdy inny co najwyżej `warn`.
 
 `ok` ma wartość `true` tylko wtedy, gdy `coverage === "ok"`, `decision === "pass"` i każda żądana kontrola negative transfer ma wystarczające pokrycie. Pole `isolation` informuje, czy
 wariant bazowy rzeczywiście działał bez docelowej umiejętności (zobacz [Izolacja umiejętności](#skill-isolation-keeping-the-baseline-honest));
@@ -460,4 +468,5 @@ Te komunikaty pochodzą z `oma skill eval`.
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Po pominięciach i wykluczeniach ocenionych zostało mniej niż pięć zadań. | Napraw ostrzeżenia wypisane nad tym komunikatem, a następnie nagraj ponownie. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Rola `eval` rozstrzyga się na dostawcę bez chronionego profilu. | Ustaw `agents.eval` na model Claude (zobacz [Wybór modelu ewaluacji](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Wywołanie wariantu albo sędziego przekroczyło `OMA_SKILL_EVAL_TIMEOUT_MS`. | Zwiększ `OMA_SKILL_EVAL_TIMEOUT_MS` dla fixture’ów wymagających długich odpowiedzi. |
+| `[oma skill eval] recorded with <model>; the eval role now runs <model>.` | `agents.eval` albo preset zmienił się po nagraniu. | Uruchom ponownie `--live --record`, zanim porównasz wyniki. |
 | `Choose either --live or --mock` | Przekazano obie flagi. | Przekaż tylko jedną z nich. |

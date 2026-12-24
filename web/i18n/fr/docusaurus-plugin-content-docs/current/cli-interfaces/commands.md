@@ -1873,8 +1873,8 @@ Pour chaque fixture de tâche dans `.agents/eval/<skill>/` :
 
 | Décision | Condition |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` avec au moins 2 essais et un intervalle à 95 % au-dessus de zéro |
+| `warn` | `utilityLift > 0%`, mais pas assez pour un `pass` |
 | `fail` | `utilityLift ≤ 0%` (code de sortie 1) |
 | `insufficient` | Moins de 5 tâches notables (code de sortie 1 uniquement avec `--require-coverage`) |
 

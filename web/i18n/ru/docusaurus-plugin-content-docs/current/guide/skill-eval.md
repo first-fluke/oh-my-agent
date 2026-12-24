@@ -25,7 +25,7 @@ description: Как создавать fixture задач evaluation для oma 
 utilityLift = weighted_mean(treatment scores) − weighted_mean(baseline scores)
 ```
 
-Skill проходит, когда `utilityLift ≥ 5%`. Ниже этого порога появляется warning (marginal lift) или fail (нет lift). Для verdict требуется как минимум 5 оцениваемых task.
+Skill проходит, когда `utilityLift ≥ 5%`, каждая arm выполнена не менее двух раз (`--trials`), а 95%-й интервал lift лежит выше нуля. Если чего-то из этого не хватает, появляется warning; без lift — fail. Для verdict требуется как минимум 5 оцениваемых task.
 
 ---
 
@@ -102,10 +102,12 @@ oma skill eval --skill oma-scholar --json
 Skill eval live run preview:
   skill: oma-scholar
   tasks: 5  trials: 1  spawns: 10 arm + 8 judge = 18 dispatches
-  vendor/model: claude
+  vendor/model: claude / claude-sonnet-5-6
   read-only: enforced (all spawns use readOnly: true)
   record: rollouts will be written to <project>/.agents/eval/oma-scholar/_rollouts/
 ```
+
+Один запуск на task даёт не более чем `[WARN]`. Добавьте `--trials 3`, чтобы verdict мог быть положительным.
 
 Далее прочитайте результат, как описано в разделе [Чтение report](#reading-the-report).
 
@@ -235,7 +237,7 @@ oma skill eval --skill oma-scholar
 
 Отправляет каждую arm в режиме read-only в CLI роли агента `eval` (см. [Выбор модели для оценки](#choose-the-evaluation-model)). Каждая arm задачи работает в собственном временном workspace, поэтому файлы, созданные одной arm, не влияют на другую. Сбои процесса, конверты ошибок API и сбои judge исключают всё парное сравнение из оценки и записи; частичный output — это диагностические данные.
 
-Перед dispatch команда печатает предварительную оценку стоимости: количество задач, dispatch arm, dispatch judge и разрешённый вендор. Подтвердите `y` или пропустите с `--yes`.
+Перед dispatch команда печатает предварительную оценку стоимости: количество задач, dispatch arm, dispatch judge, а также разрешённые вендор и модель. Подтвердите `y` или пропустите с `--yes`.
 
 Другие control полезны для CI и исследования coverage:
 
@@ -243,7 +245,7 @@ oma skill eval --skill oma-scholar
 | --- | --- |
 | `--task-dir <path>` | Оценивает fixture из каталога, отличного от `.agents/eval/<skill>`. |
 | `--max-tasks <n>` | Ограничивает число fixture для bounded live run. |
-| `--trials <n>` | Повторяет каждую arm `n` раз (1-10). Arm, запущенная первой, чередуется между trial, оценки по task усредняются, а report получает внутризадачную дисперсию. Соседние task из `--neg-transfer` выполняются один раз. |
+| `--trials <n>` | Повторяет каждую arm `n` раз (1-10). Arm, запущенная первой, чередуется между trial, оценки по task усредняются, а report получает внутризадачную дисперсию. Соседние task из `--neg-transfer` выполняются один раз. Для `pass` нужно не менее 2. |
 | `--neg-transfer` | Измеряет candidate skill на task того же домена, принадлежащих другим skill; по умолчанию выключено. |
 | `--routing` | Измеряет активацию: для каждой task спрашивает, какой установленный skill был бы загружен с учётом `description` каждого skill. Live-режим выполняет измерение (один дополнительный dispatch на task); mock воспроизводит запись маршрутизации, сделанную при том же каталоге. |
 | `--require-coverage` | Завершает процесс ненулевым кодом, если осталось меньше пяти оцениваемых парных task или запрошенная проверка negative transfer неполна. |
@@ -308,6 +310,7 @@ Judge запускаются в свежих временных каталога
 | `skillBodyHash` | только `treatment` | body SKILL.md, который оценивается |
 | `promptHash` | обе arm | текущий `prompt` fixture |
 | `taskHash` | обе arm | полная task, эффективный checker/default judge rubric и `SKILL_EVAL_PROTOCOL_REVISION` |
+| `runner` | обе arm | CLI и модель роли `eval`; о различии сообщается, но запись остаётся действительной |
 | `trial` | обе arm (`--trials` > 1) | связывает baseline и treatment одного повтора; отсутствует при одном trial |
 | `judgeResponse` | task с judge | распакованный из конверта текст verdict judge (ограниченного размера), сохраняемый, чтобы сохранённый `score` можно было проверить |
 
@@ -331,7 +334,7 @@ oma skill eval --skill oma-scholar --live --record --yes
 
 ### Параллелизм и timeout dispatch
 
-Live arm, arm соседей, вызовы judge и зондирующие запросы маршрутизации выполняются через ограниченный пул из `OMA_SKILL_EVAL_CONCURRENCY` подпроцессов (по умолчанию 4, не более 16). Две arm одного trial всегда выполняются вместе в отдельных пустых каталогах, причём arm, запущенная первой, чередуется между trial, а результаты сохраняют порядок task, поэтому записи и score такие же, как при последовательном запуске. Задайте для переменной значение 1, чтобы выполнять последовательно.
+Live arm, arm соседей, вызовы judge и зондирующие запросы маршрутизации используют один общий пул из `OMA_SKILL_EVAL_CONCURRENCY` подпроцессов (по умолчанию 4, не более 16). Две arm одного trial запускаются одна за другой в отдельных пустых каталогах, причём arm, запущенная первой, чередуется между trial, а результаты сохраняют порядок task, поэтому записи и score такие же, как при последовательном запуске. Задайте для переменной значение 1, чтобы выполнять последовательно.
 
 Каждая live arm и каждый вызов judge принудительно завершаются по истечении `OMA_SKILL_EVAL_TIMEOUT_MS` (по умолчанию 180000). Dispatch, завершившийся по timeout, повторяется один раз, прежде чем task исключается из report, потому что один медленный ответ — это сбой transport, а не ответ; второй timeout исключает task. Увеличьте лимит для fixture, которым действительно нужны длинные ответы.
 
@@ -356,16 +359,18 @@ JSON-report содержит `routing` с полями `status`, счётчик�
 ```text
 Skill utility eval  (skill: oma-scholar)
   tasks: 7
+  model: claude / claude-sonnet-5-6
   isolation: enforced [claude]
 
-  baseline: 42.9%  treatment: 71.4%
-  utilityLift: 28.6%  (stddev: 14.3%)
-  repeatability: single-trial  trials: 1  lift 95% CI: [9.2%, 48.0%]  within-task stddev: n/a
+  baseline: 47.6%  treatment: 76.2%
+  utilityLift: 28.6%  (stddev: 21.3%)
+  repeatability: stable  trials: 3  lift 95% CI: [7.3%, 49.8%]  within-task stddev: 41.2%
+  usage: arms 42 dispatches, 183708 in / 29610 out, $2.4360; judge 18 dispatches, $0.4194
   [PASS]
   Skill shows positive utility lift ≥ 5%.
 
   Per-task findings:
-    claims-only: baseline=0 treatment=1 lift=+1.000
+    claims-only: baseline=0 treatment=0.667 lift=+0.667
     entity-lookup: baseline=1 treatment=1 lift=+0.000
     ...
 
@@ -381,20 +386,21 @@ Skill utility eval  (skill: oma-scholar)
   "taskCount": 7,
   "coverage": "ok",
   "decision": "pass",
-  "baselineScore": 0.4286,
-  "treatmentScore": 0.7143,
+  "baselineScore": 0.4762,
+  "treatmentScore": 0.7619,
   "utilityLift": 0.2857,
-  "utilityStdDev": 0.1429,
+  "utilityStdDev": 0.213,
   "repeatability": {
-    "trials": 1,
-    "liftCi95": { "lower": 0.0918, "upper": 0.4796 },
-    "withinTaskStdDev": null,
-    "status": "single-trial"
+    "trials": 3,
+    "liftCi95": { "lower": 0.073, "upper": 0.4985 },
+    "withinTaskStdDev": 0.4124,
+    "status": "stable"
   },
   "findings": [
-    { "taskId": "claims-only", "baseline": 0, "treatment": 1, "lift": 1.0, "trials": 1, "liftStdDev": 0, "routing": "target" }
+    { "taskId": "claims-only", "baseline": 0, "treatment": 0.6667, "lift": 0.6667, "trials": 3, "liftStdDev": 0.5774, "routing": "target" }
   ],
-  "usage": { "status": "actual", "dispatches": 14, "inputTokens": 61234, "outputTokens": 9876, "costUsd": 0.8123, "judge": { "status": "actual", "dispatches": 6, "inputTokens": 12000, "outputTokens": 30, "costUsd": 0.1401 } },
+  "models": ["claude / claude-sonnet-5-6"],
+  "usage": { "status": "actual", "dispatches": 42, "inputTokens": 183708, "outputTokens": 29610, "costUsd": 2.436, "judge": { "status": "actual", "dispatches": 18, "inputTokens": 36000, "outputTokens": 90, "costUsd": 0.4194 } },
   "routing": { "status": "measured", "measured": 7, "activated": 6, "misrouted": 1, "none": 0, "unparsed": 0, "activationRate": 0.8571, "misroutedTo": { "oma-search": 1 }, "catalogSize": 33 },
   "negativeTransfer": [],
   "negativeTransferCoverage": { "status": "not-requested", "expected": 0, "scored": 0 },
@@ -403,9 +409,11 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
+`models` называет CLI и модель оцениваемых arm: модель, о которой сообщил vendor, а если он не сообщил — настроенную.
+
 `usage` суммирует то, что vendor сообщил для оцениваемых arm и, отдельно, для их вызовов judge: число dispatch, входные и выходные token (включая чтение и запись кэша) и стоимость в USD. `status` равен `actual`, когда usage сообщил каждый dispatch, `partial` — когда не все, и `unknown` — когда ни один (текстовый transport вроде Codex ничего не сообщает). Записанные rollout содержат `usage` и `judgeUsage` для каждой entry, поэтому mock replay сообщает стоимость записи, которую использует повторно, а не ноль.
 
-`repeatability` отделяет вариативность между task от вариативности между повторными запусками. `liftCi95` — парный 95%-й t-интервал по lift отдельных task (null при менее чем двух оценённых task). При `--trials` не менее двух `withinTaskStdDev` — это среднее по task стандартное отклонение lift по trial, а `status` равен `stable` только когда интервал исключает ноль со стороны lift; иначе он равен `unstable`, и `pass` понижается до `warn`. Запуск с одним trial сообщает `single-trial`: он может показать lift, но не может показать, что lift воспроизводится.
+`repeatability` отделяет вариативность между task от вариативности между повторными запусками. `liftCi95` — парный 95%-й t-интервал по lift отдельных task, взвешенный так же, как сам lift (null при менее чем двух оценённых task). При `--trials` не менее двух `withinTaskStdDev` — это среднее по task стандартное отклонение lift по trial, а `status` равен `stable` только когда интервал исключает ноль со стороны lift; иначе он равен `unstable`. Запуск с одним trial сообщает `single-trial`: он может показать lift, но не может показать, что lift воспроизводится. Только `stable` lift может дать `pass`; любой другой — не более чем `warn`.
 
 `ok` равно `true` только при `coverage === "ok"`, `decision === "pass"` и достаточном coverage для любой запрошенной проверки negative transfer. Поле `isolation` показывает, действительно ли baseline arm работал без target skill (см. [изоляцию skill](#skill-isolation-keeping-the-baseline-honest)); `isolation` в режиме `--mock` равно `"n/a"`.
 
@@ -453,4 +461,5 @@ Skill может содержать набор eval task, если fixture ра�
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | После пропусков и исключений оценено меньше пяти task. | Исправьте warning, напечатанные выше этого сообщения, затем снова сделайте запись. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude (см. [Выбор модели для оценки](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Вызов arm или judge превысил `OMA_SKILL_EVAL_TIMEOUT_MS`. | Увеличьте `OMA_SKILL_EVAL_TIMEOUT_MS` для fixture, которым нужны длинные ответы. |
+| `[oma skill eval] recorded with <модель>; the eval role now runs <модель>.` | `agents.eval` или preset изменились после записи. | Снова запустите `--live --record`, прежде чем сравнивать score. |
 | `Choose either --live or --mock` | Переданы оба флага. | Передайте только один из них. |

@@ -192,8 +192,9 @@ export async function collectLiveRollouts(
 ): Promise<{ rollouts: RolloutEntry[]; cleanupTmp: () => void }> {
   if (!Number.isInteger(trials) || trials < 1 || trials > MAX_TRIALS)
     throw new Error(`trials must be an integer between 1 and ${MAX_TRIALS}`);
-  // Create a throwaway temp workspace so arms cannot modify project files
-  const tmpBase = mkdtempSync(join(tmpdir(), "oma-eval-live-"));
+  // A throwaway workspace keeps arms away from project files. The model can see
+  // its path, so no name says that this is an evaluation or which arm runs.
+  const tmpBase = mkdtempSync(join(tmpdir(), "oma-run-"));
   const cleanupTmp = () => {
     try {
       rmSync(tmpBase, { recursive: true, force: true });
@@ -223,7 +224,7 @@ export async function collectLiveRollouts(
         arm: "baseline" | "treatment",
         trial: number,
       ): Promise<RolloutEntry> => {
-        const armDir = mkdtempSync(join(tmpBase, `${arm}-`));
+        const armDir = mkdtempSync(join(tmpBase, "work-"));
         const { output, usage } = await awaitDispatchResult(
           dispatchFn(
             arm,
@@ -259,7 +260,7 @@ export async function collectLiveRollouts(
       };
 
       for (let trial = 0; trial < trials; trial += 1) {
-        // Both arms of a trial run together in separate directories; the
+        // Both arms of a trial start together in separate directories; the
         // arm started first alternates so position cannot favor one arm.
         const order: Array<"baseline" | "treatment"> =
           trial % 2 === 0

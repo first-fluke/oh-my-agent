@@ -15,3 +15,23 @@ export function evalConcurrency(): number {
   if (!Number.isFinite(configured)) return DEFAULT_EVAL_CONCURRENCY;
   return Math.min(MAX_EVAL_CONCURRENCY, Math.max(1, configured));
 }
+
+/**
+ * A pool that every model process of an evaluation goes through. Tasks may
+ * overlap as they like: at most `limit` processes run at any time.
+ */
+export function createDispatchPool(limit = evalConcurrency()) {
+  let free = limit;
+  const waiting: Array<() => void> = [];
+  return async <T>(dispatch: () => T | Promise<T>): Promise<T> => {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await dispatch();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free += 1;
+    }
+  };
+}

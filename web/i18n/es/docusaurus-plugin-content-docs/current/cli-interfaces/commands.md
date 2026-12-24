@@ -1924,8 +1924,8 @@ Para cada fixture de tarea en `.agents/eval/<skill>/`:
 
 | Decisión | Condición |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` con al menos 2 ensayos y un intervalo del 95 % por encima de cero |
+| `warn` | `utilityLift > 0%`, pero no lo suficiente para un `pass` |
 | `fail` | `utilityLift ≤ 0%` (código de salida 1) |
 | `insufficient` | Menos de 5 tareas puntuables (código de salida 1 solo con `--require-coverage`) |
 

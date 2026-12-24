@@ -1921,8 +1921,8 @@ Für jede Aufgaben-Fixture in `.agents/eval/<skill>/`:
 
 | Entscheidung | Bedingung |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | `utilityLift ≥ 5%` bei mindestens 2 Durchläufen und einem 95-%-Intervall über null |
+| `warn` | `utilityLift > 0%`, aber nicht genug für ein `pass` |
 | `fail` | `utilityLift ≤ 0%` (Exit-Code 1) |
 | `insufficient` | Weniger als 5 bewertbare Aufgaben (Exit-Code 1 nur mit `--require-coverage`) |
 

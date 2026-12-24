@@ -1872,8 +1872,8 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | 决策 | 条件 |
 |:---------|:---------|
-| `pass` | `utilityLift ≥ 5%` |
-| `warn` | `0% < utilityLift < 5%` |
+| `pass` | 至少 2 次试验时 `utilityLift ≥ 5%`，且 95% 区间高于零 |
+| `warn` | `utilityLift > 0%`，但不足以 `pass` |
 | `fail` | `utilityLift ≤ 0%`（退出码 1） |
 | `insufficient` | 可评分任务少于 5 个（仅在使用 `--require-coverage` 时退出码为 1） |
 
