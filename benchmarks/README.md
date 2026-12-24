@@ -15,17 +15,22 @@ Run conditions: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`,
 `--no-session-persistence`, `--setting-sources project,local`, identical raw prompt.
 ANTHROPIC_API_KEY not set — OAuth via the user's logged-in `claude` CLI.
 
+**This is a trial, not a ranking.** The table holds one build per harness, and a
+new build can change every score. It shows how the harnesses work and what they
+cost. Whether oma gives better results than plain Claude Code has not been
+measured yet.
+
 ---
 
-## Final scoreboard (5-axis, 100pt total)
+## Scores (5-axis, 100pt total)
 
-| Rank | Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 🥇 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 🥈 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 🥉 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Run economics
 
@@ -80,45 +85,45 @@ ANTHROPIC_API_KEY not set — OAuth via the user's logged-in `claude` CLI.
 ## Per-harness narrative
 
 
-### 🥇 oma (80.6)
+### vanilla (70.7)
 
-- **Functional 32/35** — save-reload only 1.5/3.
+- **Functional 28.5/35** — journey-save only 1.5/3; lint failed.
+- **Spec 11.7/15** — passed: `product-concept,personas,journeys,feature-list,ia,ui-direction,tech-arch,db-schema,ai-prompts,safety,impl-plan,starter-code`. failed: `priority-screens`. real-api bonus 0/2.
+- **Visual 12/20** — anti-patterns 2.3/5 (scores=[ 1 3 3 ] mean=2.3 (over 3 rounds)…); accessibility 2.7/5.
+- **Engineering 12.5/20** — breadth: routes=5 components=6. type: strict=true any_count=0. modularity: max_depth=7 max_file_lines=473. transparency markers: 0/4. env: no hardcoded keys, no env refs either.
+- **Efficiency 6/10** — 42 turns / 8m 56s / $2.37 total ($0.40/file estimated).
+
+### oma (80.6)
+
+- **Functional 32/35** — journey-ai only 1.5/3; journey-save only 1.5/3; lint did not run, points given anyway (caveat 4).
 - **Spec 13.3/15** — passed: `product-concept,personas,journeys,feature-list,ia,ui-direction,tech-arch,db-schema,ai-prompts,safety,starter-code,priority-screens`. failed: `impl-plan`. real-api bonus 2/2.
 - **Visual 15.3/20** — anti-patterns 4.3/5 (scores=[ 4 5 4 ] mean=4.3 (over 3 rounds)…); accessibility 3/5.
 - **Engineering 15/20** — breadth: routes=5 components=11. type: strict=true any_count=0. modularity: max_depth=9 max_file_lines=164. transparency markers: 0/4. env: env config present, no hardcoded keys.
 - **Efficiency 5/10** — 31 turns / 15m 56s / $4.04 total ($0.37/file estimated).
 
-### 🥈 omc (74.1)
+### omc (74.1)
 
-- **Functional 33.5/35** — save-reload only 1.5/3.
+- **Functional 33.5/35** — journey-save only 1.5/3.
 - **Spec 6.7/15** — passed: `product-concept,feature-list,ia,ai-prompts,starter-code,priority-screens`. failed: `personas,journeys,ui-direction,tech-arch,db-schema,safety,impl-plan`. real-api bonus 2/2.
 - **Visual 14.4/20** — anti-patterns 3.7/5 (scores=[ 3 4 4 ] mean=3.7 (over 3 rounds)…); accessibility 2.7/5.
 - **Engineering 14.5/20** — breadth: routes=4 components=5. type: strict=true any_count=0. modularity: max_depth=8 max_file_lines=172. transparency markers: 0/4. env: env config present, no hardcoded keys.
 - **Efficiency 5/10** — 61 turns / 9m 02s / $1.92 total ($0.38/file estimated).
 
-### 🥉 superpowers (72.9)
+### ecc (70.2)
+
+- **Functional 28.5/35** — journey-save only 1.5/3; lint failed.
+- **Spec 9.7/15** — passed: `product-concept,feature-list,ia,ui-direction,tech-arch,db-schema,ai-prompts,safety,starter-code,priority-screens`. failed: `personas,journeys,impl-plan`. real-api bonus 2/2.
+- **Visual 13/20** — anti-patterns 3.3/5 (scores=[ 3 3 4 ] mean=3.3 (over 3 rounds)…); accessibility 2.7/5.
+- **Engineering 15/20** — breadth: routes=4 components=13. type: strict=true any_count=0. modularity: max_depth=8 max_file_lines=167. transparency markers: 0/4. env: env config present, no hardcoded keys.
+- **Efficiency 4/10** — 79 turns / 10m 20s / $3.84 total ($0.30/file estimated).
+
+### superpowers (72.9)
 
 - **Functional 30/35** — lint failed.
 - **Spec 9.3/15** — passed: `product-concept,feature-list,ia,tech-arch,db-schema,ai-prompts,safety,starter-code,priority-screens`. failed: `personas,journeys,ui-direction,impl-plan`. real-api bonus 2/2.
 - **Visual 11.6/20** — anti-patterns 3/5 (scores=[ 4 3 2 ] mean=3.0 (over 3 rounds)…); accessibility 2.3/5.
 - **Engineering 14/20** — breadth: routes=4 components=9. type: strict=true any_count=0. modularity: max_depth=8 max_file_lines=258. transparency markers: 0/4. env: env config present, no hardcoded keys.
 - **Efficiency 8/10** — 39 turns / 8m 13s / $1.28 total ($0.14/file estimated).
-
-### 4. vanilla (70.7)
-
-- **Functional 28.5/35** — lint failed; save-reload only 1.5/3.
-- **Spec 11.7/15** — passed: `product-concept,personas,journeys,feature-list,ia,ui-direction,tech-arch,db-schema,ai-prompts,safety,impl-plan,starter-code`. failed: `priority-screens`. real-api bonus 0/2.
-- **Visual 12/20** — anti-patterns 2.3/5 (scores=[ 1 3 3 ] mean=2.3 (over 3 rounds)…); accessibility 2.7/5.
-- **Engineering 12.5/20** — breadth: routes=5 components=6. type: strict=true any_count=0. modularity: max_depth=7 max_file_lines=473. transparency markers: 0/4. env: no hardcoded keys, no env refs either.
-- **Efficiency 6/10** — 42 turns / 8m 56s / $2.37 total ($0.40/file estimated).
-
-### 5. ecc (70.2)
-
-- **Functional 28.5/35** — lint failed; save-reload only 1.5/3.
-- **Spec 9.7/15** — passed: `product-concept,feature-list,ia,ui-direction,tech-arch,db-schema,ai-prompts,safety,starter-code,priority-screens`. failed: `personas,journeys,impl-plan`. real-api bonus 2/2.
-- **Visual 13/20** — anti-patterns 3.3/5 (scores=[ 3 3 4 ] mean=3.3 (over 3 rounds)…); accessibility 2.7/5.
-- **Engineering 15/20** — breadth: routes=4 components=13. type: strict=true any_count=0. modularity: max_depth=8 max_file_lines=167. transparency markers: 0/4. env: env config present, no hardcoded keys.
-- **Efficiency 4/10** — 79 turns / 10m 20s / $3.84 total ($0.30/file estimated).
 
 ---
 
@@ -141,9 +146,9 @@ generated by `benchmarks/scoring/multiaxis/build-report.sh`.
 ## Honest caveats
 
 1. **superpowers prompt override** — necessary for the harness to function in non-interactive mode. Result is "what superpowers can do once the brainstorming gate is bypassed", not pure apples-to-apples.
-2. **Multi-judge averaging (spec + visual), single-run journey** — spec and visual judges run 3 times per harness via `judge-multi.sh`; per-item scores are averaged across rounds (fractional like 0.67 = 2-of-3 rounds passed). Journey judging requires a live dev server so it stays single-run; treat journey gaps under ~2 points as noise. Sample size is still 1 build per harness — re-running the same harness from scratch can still produce different code, which this benchmark does not measure.
-3. **Cost normalization** — efficiency uses cost-per-file. Absolute cost ($1.28–$8.19 across the 5) is not reflected in the axis score.
-4. **oma design principle: lint and typecheck belong in pre-commit / pre-push, not in the agent skill** — oma deliberately does not have the agent self-police linter rules during generation. The reasoning: (a) baking ESLint-specific rules into a skill is brittle (Biome / oxlint / future linters have different rules), and (b) the canonical layer for "is this push-ready" is git hooks (husky + lint-staged for pre-commit; lint/typecheck/build for pre-push) and CI. In a real workflow, the bad `<a href>` and unused-import this run produced would be blocked by the pre-push hook before they reach the remote — the developer (or agent on retry) would fix and re-push. Single-run benchmark scoring penalises this as -5 in `lint-clean`, but the architectural choice is intentional: keep agent skills focused on framework canonical patterns, leave mechanical enforcement to the hook/CI layer.
+2. **Multi-judge averaging (spec + visual), single-run journey** — spec and visual judges run 3 times per harness via `judge-multi.sh`; per-item scores are averaged across rounds (fractional like 0.67 = 2-of-3 rounds passed). Journey judging requires a live dev server so it stays single-run; treat journey gaps under ~2 points as noise. Sample size is 1 build per harness, and for oma it is the last of 4: they scored 88.0, 75.5, 77.1 and 80.0 points and cost $6.57, $8.19, $6.24 and $4.04. Its skills were changed between these builds, and a gradient was removed from its hero title by hand before the last scoring (80.6).
+3. **Cost normalization** — efficiency uses cost-per-file. Absolute cost ($1.28–$4.04 in the table) is not reflected in the axis score.
+4. **Lint points for oma were given without a check** — its build has a `next lint` script without a config, so lint never ran, and `score.sh` gives the full 5 points in that case. vanilla, ecc and superpowers got 0 because their lint ran and failed.
 
 ---
 

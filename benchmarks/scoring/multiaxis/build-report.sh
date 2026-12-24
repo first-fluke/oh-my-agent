@@ -26,7 +26,7 @@ REPO="$2"
 OUT="$REPO/benchmarks/README.md"
 SHOTS_BASE="$REPO/benchmarks/screenshots"
 
-# Order to display in narrative (rank by total desc — computed below)
+# Order in every table: one build each supports no ranking.
 ALL_HARNESSES=(vanilla oma omc ecc superpowers)
 
 # Validate inputs
@@ -34,16 +34,6 @@ for h in "${ALL_HARNESSES[@]}"; do
   [[ -f "$BASE/multiaxis/$h/multiaxis-score.json" ]] || { echo "ERROR: missing $BASE/multiaxis/$h/multiaxis-score.json" >&2; exit 1; }
   [[ -f "$BASE/results/$h.json" || -f "$BASE/results/$h.run.json" ]] || { echo "ERROR: missing $BASE/results/$h.json (or $h.run.json)" >&2; exit 1; }
 done
-
-# ---------------------------------------------------------------------------
-# Compute ranked harness order (desc by total)
-# ---------------------------------------------------------------------------
-RANKED="$(
-  for h in "${ALL_HARNESSES[@]}"; do
-    total=$(jq -r '.total' "$BASE/multiaxis/$h/multiaxis-score.json")
-    echo "$total $h"
-  done | sort -k1 -nr | awk '{print $2}'
-)"
 
 # Helpers
 get() { jq -r "$1" "$BASE/multiaxis/$2/multiaxis-score.json"; }
@@ -131,7 +121,7 @@ spec_failed() {
 
 # Generate per-harness narrative bullets (mechanical)
 narrative_for() {
-  local h="$1" rank="$2"
+  local h="$1"
 
   local total func spec visual eng eff
   total=$(getn '.total' "$h")
@@ -148,13 +138,15 @@ narrative_for() {
   cost_fmt=$(fmt_cost "$cost")
   dur_fmt=$(fmt_dur "$dur_s")
 
-  # Functional drops
-  local lint_score lint_ev
-  lint_score=$(get '.axes.functional.items["lint-clean"].score' "$h")
-  lint_ev=$(get '.axes.functional.items["lint-clean"].evidence' "$h")
-  local save_score save_ev
-  save_score=$(get '.axes.functional.items["journey-save"].score' "$h")
-  save_ev=$(get '.axes.functional.items["journey-save"].evidence' "$h")
+  # Functional: what lost points, and lint points without a lint run
+  local func_notes
+  func_notes=$(get '
+    .axes.functional.items | to_entries | map(
+      if .key == "lint-clean" and .value.score == 0 then "lint failed"
+      elif .key == "lint-clean" and (.value.evidence | startswith("n/a")) then "lint did not run, points given anyway (caveat 4)"
+      elif .value.score < .value.max then "\(.key) only \(.value.score)/\(.value.max)"
+      else empty end)
+    | if length == 0 then "all journeys + build/boot/lint/ts clean" else join("; ") end' "$h")
 
   # Spec
   local spec_passed_list spec_failed_list spec_real
@@ -178,24 +170,9 @@ narrative_for() {
 
   cat <<NAR
 
-### $rank $h ($total)
+### $h ($total)
 
-- **Functional $func/35** — $(
-    if (( $(echo "$func >= 35" | bc -l) )); then echo "all journeys + build/boot/lint/ts clean."
-    else
-      bullets=""
-      if [[ "$lint_score" == "0" ]]; then
-        if [[ "$h" == "oma" ]]; then
-          bullets+="lint -5 (real eslint errors caught at scoring time; oma defers lint enforcement to pre-commit/pre-push hooks — see caveat #4); "
-        else
-          bullets+="lint failed; "
-        fi
-      fi
-      awk -v s="$save_score" 'BEGIN{exit !(s<3)}' && bullets+="save-reload only $save_score/3; "
-      [[ -z "$bullets" ]] && bullets="see breakdown"
-      echo "${bullets%; }."
-    fi
-  )
+- **Functional $func/35** — $func_notes.
 - **Spec $spec/15** — passed: \`${spec_passed_list:-(none)}\`. ${spec_failed_list:+failed: \`$spec_failed_list\`. }real-api bonus $spec_real/2.
 - **Visual $visual/20** — anti-patterns $v_anti/5 ($(echo "$v_anti_ev" | tr -d '\n' | head -c 100)…); accessibility $v_acc/5.
 - **Engineering $eng/20** — breadth: $e_breadth_ev. type: $e_type_ev. modularity: $e_mod_ev. transparency markers: $e_transp/4. env: $e_env_ev.
@@ -225,29 +202,27 @@ Run conditions: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`,
 `--no-session-persistence`, `--setting-sources project,local`, identical raw prompt.
 ANTHROPIC_API_KEY not set — OAuth via the user's logged-in `claude` CLI.
 
+**This is a trial, not a ranking.** The table holds one build per harness, and a
+new build can change every score. It shows how the harnesses work and what they
+cost. Whether oma gives better results than plain Claude Code has not been
+measured yet.
+
 ---
 
-## Final scoreboard (5-axis, 100pt total)
+## Scores (5-axis, 100pt total)
 
-| Rank | Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
+| Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
 HEAD
 
-i=0
-for h in $RANKED; do
-  i=$((i + 1))
-  case $i in 1) medal="🥇 1" ;; 2) medal="🥈 2" ;; 3) medal="🥉 3" ;; *) medal="$i" ;; esac
+for h in "${ALL_HARNESSES[@]}"; do
   total=$(getn '.total' "$h")
   func=$(getn '.axes.functional.total' "$h")
   spec=$(getn '.axes.spec.total' "$h")
   visual=$(getn '.axes.visual.total' "$h")
   eng=$(getn '.axes.engineering.total' "$h")
   eff=$(getn '.axes.efficiency.total' "$h")
-  if (( i == 1 )); then
-    printf "| %s | **%s** | **%s** | %s | %s | %s | %s | %s |\n" "$medal" "$h" "$total" "$func" "$spec" "$visual" "$eng" "$eff"
-  else
-    printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n" "$medal" "$h" "$total" "$func" "$spec" "$visual" "$eng" "$eff"
-  fi
+  printf "| %s | %s | %s | %s | %s | %s | %s |\n" "$h" "$total" "$func" "$spec" "$visual" "$eng" "$eff"
 done
 
 # Run economics
@@ -320,11 +295,8 @@ cat <<'NARR_HEAD'
 
 NARR_HEAD
 
-i=0
-for h in $RANKED; do
-  i=$((i + 1))
-  case $i in 1) rank="🥇" ;; 2) rank="🥈" ;; 3) rank="🥉" ;; *) rank="$i." ;; esac
-  narrative_for "$h" "$rank"
+for h in "${ALL_HARNESSES[@]}"; do
+  narrative_for "$h"
 done
 
 # Methodology
@@ -351,9 +323,9 @@ generated by `benchmarks/scoring/multiaxis/build-report.sh`.
 ## Honest caveats
 
 1. **superpowers prompt override** — necessary for the harness to function in non-interactive mode. Result is "what superpowers can do once the brainstorming gate is bypassed", not pure apples-to-apples.
-2. **Multi-judge averaging (spec + visual), single-run journey** — spec and visual judges run 3 times per harness via `judge-multi.sh`; per-item scores are averaged across rounds (fractional like 0.67 = 2-of-3 rounds passed). Journey judging requires a live dev server so it stays single-run; treat journey gaps under ~2 points as noise. Sample size is still 1 build per harness — re-running the same harness from scratch can still produce different code, which this benchmark does not measure.
-3. **Cost normalization** — efficiency uses cost-per-file. Absolute cost ($1.28–$8.19 across the 5) is not reflected in the axis score.
-4. **oma design principle: lint and typecheck belong in pre-commit / pre-push, not in the agent skill** — oma deliberately does not have the agent self-police linter rules during generation. The reasoning: (a) baking ESLint-specific rules into a skill is brittle (Biome / oxlint / future linters have different rules), and (b) the canonical layer for "is this push-ready" is git hooks (husky + lint-staged for pre-commit; lint/typecheck/build for pre-push) and CI. In a real workflow, the bad `<a href>` and unused-import this run produced would be blocked by the pre-push hook before they reach the remote — the developer (or agent on retry) would fix and re-push. Single-run benchmark scoring penalises this as -5 in `lint-clean`, but the architectural choice is intentional: keep agent skills focused on framework canonical patterns, leave mechanical enforcement to the hook/CI layer.
+2. **Multi-judge averaging (spec + visual), single-run journey** — spec and visual judges run 3 times per harness via `judge-multi.sh`; per-item scores are averaged across rounds (fractional like 0.67 = 2-of-3 rounds passed). Journey judging requires a live dev server so it stays single-run; treat journey gaps under ~2 points as noise. Sample size is 1 build per harness, and for oma it is the last of 4: they scored 88.0, 75.5, 77.1 and 80.0 points and cost $6.57, $8.19, $6.24 and $4.04. Its skills were changed between these builds, and a gradient was removed from its hero title by hand before the last scoring (80.6).
+3. **Cost normalization** — efficiency uses cost-per-file. Absolute cost ($1.28–$4.04 in the table) is not reflected in the axis score.
+4. **Lint points for oma were given without a check** — its build has a `next lint` script without a config, so lint never ran, and `score.sh` gives the full 5 points in that case. vanilla, ecc and superpowers got 0 because their lint ran and failed.
 
 ---
 

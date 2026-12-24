@@ -21,7 +21,8 @@ for each task's score and evidence hashes.
 | Graded tasks | 200/200 | 0.7190 |
 
 The remaining 60 tasks were not executed because of the provider access block.
-The 200-task mean is not a score for the full 260-task benchmark. Runtime
+The 200-task mean is not a score for the full 260-task benchmark. No run without
+OMA exists, so no gain from OMA can be read from these scores. Runtime
 metadata confirms `gpt-6.1-sol/high` and OMA definitions 20.10.3 for 194 tasks;
 the six initial Code grades predate that metadata capture. Their scores are
 preserved with this limitation recorded. OMA hook execution remains unverified.

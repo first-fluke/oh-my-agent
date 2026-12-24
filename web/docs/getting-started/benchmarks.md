@@ -1,11 +1,13 @@
 ---
 title: Benchmarks
-description: Five Claude Code harnesses built the same children's 3D learning platform MVP from an identical prompt. oh-my-agent ranked first at 80.6/100 across functional, spec, visual, engineering, and efficiency axes.
+description: Five Claude Code harnesses built the same children's 3D learning platform MVP from an identical prompt. The trial shows how they work and what they cost, not which one is better.
 ---
 
 # Benchmarks
 
-Five Claude Code harnesses built the same children's 3D creative learning platform MVP from an identical raw prompt. **oh-my-agent placed first at 80.6/100** on a 5-axis rubric (functional, spec, visual, engineering, efficiency).
+Five Claude Code harnesses built the same children's 3D creative learning platform MVP from an identical raw prompt. A 5-axis rubric scores the results (functional, spec, visual, engineering, efficiency).
+
+**This is a trial, not a ranking.** The table holds one build per harness, and a new build can change every score. Whether oh-my-agent gives better results than plain Claude Code has not been measured yet.
 
 > Run conditions: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth via the user's logged-in `claude` CLI (no `ANTHROPIC_API_KEY`).
 
@@ -23,15 +25,15 @@ Five Claude Code harnesses built the same children's 3D creative learning platfo
 
 ---
 
-## Final scoreboard
+## Scores
 
-| Rank | Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Run economics
 
@@ -72,9 +74,9 @@ Spec and visual judges run 3 times per harness via `judge-multi.sh` and per-item
 ## Caveats
 
 1. **superpowers prompt override**: necessary for the harness to function in non-interactive mode (its `<HARD-GATE>` brainstorming skill blocks single-shot runs). Result reflects "what superpowers can do once the gate is bypassed", not pure apples-to-apples.
-2. **Multi-judge averaging on spec + visual, single-run journey**: journey judging requires a live dev server, so it stays single-run. Treat journey gaps under ~2 points as noise. Sample size is 1 build per harness.
-3. **Cost normalization**: the efficiency axis uses cost-per-file; absolute cost ($1.28–$8.19 across the 5) is not reflected in the score.
-4. **oma's `lint-clean` penalty is intentional**: oma deliberately leaves lint/typecheck enforcement to git hooks (hk) and CI rather than baking ESLint-specific rules into agent skills. The single-run benchmark penalises this as -5 in `lint-clean`, but in a real workflow the same issues would be blocked by pre-push before reaching the remote.
+2. **Multi-judge averaging on spec + visual, single-run journey**: journey judging requires a live dev server, so it stays single-run. Treat journey gaps under ~2 points as noise. Sample size is 1 build per harness, and for oma it is the last of 4: they scored 88.0, 75.5, 77.1 and 80.0 points and cost $6.57, $8.19, $6.24 and $4.04. Its skills were changed between these builds, and a gradient was removed from its hero title by hand before the last scoring (80.6).
+3. **Cost normalization**: the efficiency axis uses cost-per-file; absolute cost ($1.28–$4.04 in the table) is not reflected in the score.
+4. **Lint points for oma were given without a check**: its build has a `next lint` script without a config, so lint never ran, and the scorer gives the full 5 points in that case. vanilla, ecc and superpowers got 0 because their lint ran and failed.
 
 ---
 

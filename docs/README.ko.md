@@ -220,7 +220,7 @@ oma install --preset marketing --yes
 
 `/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이라고 말할 때까지 다시 작업으로 돌려보냅니다(메시지를 보낼 때마다 최대 5회). 평범한 문장으로 시작할 수 있는 워크플로우는 이들뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
 
-**측정 결과와 유의사항.** [벤치마크](../benchmarks/README.md)(프롬프트 하나, 아무것도 더하지 않은 구성을 포함해 애드온 구성이 서로 다른 Claude Code 다섯 개, `claude-opus-4-6`, 구성당 빌드 1회)에서 oma는 80.6점으로 순수 Claude Code의 70.7점보다 높았지만, 비용은 1.7배($4.04 대 $2.37), 시간은 1.8배가 들었습니다.
+**아직 재지 않았습니다.** oma가 순수 Claude Code보다 나은 결과를 내는지는 아직 알 수 없습니다. [프롬프트 하나로 돌려 본 시험](../benchmarks/README.md)은 oma가 어떻게 작동하고 비용이 얼마나 드는지를 보여 줍니다. oma로 만든 빌드 네 번은 각각 $4.04~$8.19, 순수 Claude Code로 만든 한 번은 $2.37이 들었습니다. 이 정도 횟수로는 도구의 순위를 매길 수 없습니다.
 
 <details>
 <summary>워크플로우 전체</summary>
@@ -586,7 +586,7 @@ agents:
 <details>
 <summary><strong>토큰이 더 드나요?</strong></summary>
 
-대체로 그렇습니다. 스킬은 태스크에 필요할 때만 불러오지만, 멀티 에이전트 워크플로우와 새 컨텍스트 리뷰에는 더 많이 듭니다. [단일 프롬프트 벤치마크](../benchmarks/README.md)에서 oma의 비용은 순수 Claude Code의 1.7배였습니다.
+대체로 그렇습니다. 스킬은 태스크에 필요할 때만 불러오지만, 멀티 에이전트 워크플로우와 새 컨텍스트 리뷰에는 더 많이 듭니다. [프롬프트 하나로 돌려 본 시험](../benchmarks/README.md)에서 oma 빌드의 비용은 순수 Claude Code의 1.7~3.5배였습니다.
 
 </details>
 
@@ -615,7 +615,7 @@ agents:
 
 - **[문서 사이트](https://first-fluke.github.io/oh-my-agent/)**: 가이드, 튜토리얼, CLI 레퍼런스. [Quick Start](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/)와 [Installation](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/)부터 시작하세요.
 - **[왜 oh-my-agent인가](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: 언제 선택하면 좋은지와 트레이드오프
-- **[벤치마크 리포트](../benchmarks/README.md)**: 프롬프트 하나로 superpowers, ECC, oh-my-claudecode와 비교한 결과. 방법론, 점수, 스크린샷, 유의사항 포함
+- **[벤치마크 리포트](../benchmarks/README.md)**: 프롬프트 하나로 oma, 순수 Claude Code, superpowers, ECC, oh-my-claudecode를 시험한 결과. 방법론, 점수, 스크린샷, 유의사항 포함
 - **[지원 에이전트](./SUPPORTED_AGENTS.md)**: 런타임별 지원 현황
 - **[상세 문서](./AGENTS_SPEC.md)**: 기술 스펙과 아키텍처
 - **[기능 프로바이더](./capability-providers.md)**: 실험적 Gortex와 Honcho의 설정, 라우팅, 제약

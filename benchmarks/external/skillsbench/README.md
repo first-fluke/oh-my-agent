@@ -39,7 +39,7 @@ Replay 환경 준비의 각 `RUN`은 원래 과제의 `environment.build_timeout
 
 ## 공개 결과와의 과제별 대조
 
-이 실행에는 bare 대조군이 없다. `compare_public.py`는 모델 호출 없이 채점된 84개 과제를 SkillsBench 공개 결과 registry([고정 commit](https://github.com/benchflow-ai/skillsbench-trajectories/blob/cb640f73cdea8c67422cae3cc37b913a7c080871/website-data/results-registry.json))의 Codex 행과 과제 단위로 맞춘다. [결과](results/public-reference-20261126/receipt.json)는 참고치이며 통제된 비교가 아니다. 공개 행은 이전 세대 모델(GPT-5.5)과 공식 러너를 쓰고 과제당 3회이며, 이 실행은 과제당 1회다.
+이 실행에는 bare 대조군이 없어서 OMA가 점수를 올리는지는 알 수 없다. `compare_public.py`는 모델 호출 없이 채점된 84개 과제를 SkillsBench 공개 결과 registry([고정 commit](https://github.com/benchflow-ai/skillsbench-trajectories/blob/cb640f73cdea8c67422cae3cc37b913a7c080871/website-data/results-registry.json))의 Codex 행과 과제 단위로 맞춘다. [결과](results/public-reference-20261126/receipt.json)는 참고치이며 통제된 비교가 아니다. 공개 행은 이전 세대 모델(GPT-5.5)과 공식 러너를 쓰고 과제당 3회이며, 이 실행은 과제당 1회다.
 
 | 조건 | 통과율 (84개) |
 |---|---:|
@@ -51,7 +51,7 @@ Replay 환경 준비의 각 `RUN`은 원래 과제의 `environment.build_timeout
 - 범주별로는 software-engineering(33.3% vs bare 37.8%), finance-economics(22.2% vs 29.6%), media-content-production(20.0% vs 26.7%)이 공개 bare보다 낮다.
 - 84개 중 37개에서 agent가 호스트 전역 플러그인의 스킬(`spreadsheets`, `pdf` 등)을 읽었다. 따라서 이 실행은 순수 OMA 조건이 아니다.
 
-통제된 bare 대 OMA 비교는 [`harbor-paired`](../harbor-paired/README.md) 트랙에서 한다.
+통제된 bare 대 OMA 비교는 [`harbor-paired`](../harbor-paired/README.md) 트랙에 있으나, 네 쌍에서 멈춰 결론이 없다.
 
 ## 기존 단일 과제 smoke
 

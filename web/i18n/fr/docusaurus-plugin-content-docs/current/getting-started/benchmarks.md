@@ -1,12 +1,14 @@
 ---
 title: Benchmarks
 sidebar_label: Benchmarks
-description: Cinq harnais Claude Code ont construit le même MVP de plateforme d'apprentissage 3D pour enfants à partir d'un prompt identique. oh-my-agent est arrivé en tête avec 80.6/100 sur les axes fonctionnel, spec, visuel, ingénierie et efficacité.
+description: Cinq harnais Claude Code ont construit le même MVP de plateforme d'apprentissage 3D pour enfants à partir d'un prompt identique. L'essai montre comment ils travaillent et ce qu'ils coûtent, pas lequel est le meilleur.
 ---
 
 # Benchmarks
 
-Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'apprentissage 3D pour enfants à partir d'un prompt brut identique. **oh-my-agent est arrivé en tête avec 80.6/100** selon une grille à 5 axes (fonctionnel, spec, visuel, ingénierie et efficacité).
+Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'apprentissage 3D pour enfants à partir d'un prompt brut identique. Une grille à 5 axes note les résultats (fonctionnel, spec, visuel, ingénierie et efficacité).
+
+**C'est un essai, pas un classement.** Le tableau contient un build par harnais, et un nouveau build peut changer chaque score. On n'a pas encore mesuré si oh-my-agent donne de meilleurs résultats que Claude Code seul.
 
 > Conditions d'exécution : `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth via le CLI `claude` connecté de l'utilisateur (sans `ANTHROPIC_API_KEY`).
 
@@ -24,15 +26,15 @@ Cinq harnais Claude Code ont construit le même MVP de plateforme créative d'ap
 
 ---
 
-## Tableau final des scores {#final-scoreboard}
+## Scores {#scores}
 
-| Rang | Harnais | **Total** | Func/35 | Spec/15 | Visuel/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harnais | **Total** | Func/35 | Spec/15 | Visuel/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Économie d'exécution {#run-economics}
 
@@ -73,9 +75,9 @@ Les juges spec et visuel s'exécutent 3 fois par harnais via `judge-multi.sh` et
 ## Réserves {#caveats}
 
 1. **Surcharge du prompt de superpowers** : elle était nécessaire pour que le harnais fonctionne en mode non interactif (sa compétence de brainstorming `<HARD-GATE>` bloque les exécutions en une seule passe). Le résultat indique donc ce que superpowers peut faire une fois cette barrière contournée, et non une comparaison parfaitement équivalente.
-2. **Moyenne de plusieurs juges pour spec et visuel, parcours évalué une seule fois** : l'évaluation du parcours nécessite un serveur de développement actif et reste donc unique. Considérez comme du bruit les écarts de parcours inférieurs à environ 2 points. L'échantillon est d'un build par harnais.
-3. **Normalisation du coût** : l'axe d'efficacité utilise le coût par fichier ; le coût absolu ($1.28–$8.19 sur les 5) n'entre pas dans le score.
-4. **La pénalité `lint-clean` d'oma est intentionnelle** : oma laisse délibérément l'application du lint et du typecheck aux git hooks (hk) et à la CI, au lieu d'intégrer des règles propres à ESLint dans les compétences d'agents. Le benchmark en une seule passe pénalise ce choix de -5 pour `lint-clean`, mais dans un workflow réel les mêmes problèmes seraient bloqués par pre-push avant d'atteindre le dépôt distant.
+2. **Moyenne de plusieurs juges pour spec et visuel, parcours évalué une seule fois** : l'évaluation du parcours nécessite un serveur de développement actif et reste donc unique. Considérez comme du bruit les écarts de parcours inférieurs à environ 2 points. L'échantillon est d'un build par harnais et, pour oma, c'est le dernier de 4 : ils ont obtenu 88.0, 75.5, 77.1 et 80.0 points et coûté $6.57, $8.19, $6.24 et $4.04. Les compétences d'oma ont été modifiées entre ces builds, et un dégradé a été retiré à la main du titre principal avant la dernière notation (80.6).
+3. **Normalisation du coût** : l'axe d'efficacité utilise le coût par fichier ; le coût absolu ($1.28–$4.04 dans le tableau) n'entre pas dans le score.
+4. **Les points de lint d'oma ont été donnés sans contrôle** : son build contient un script `next lint` sans configuration, le lint n'a donc jamais tourné, et la notation accorde dans ce cas les 5 points. vanilla, ecc et superpowers ont reçu 0 parce que leur lint a tourné et échoué.
 
 ---
 

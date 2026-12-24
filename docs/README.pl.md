@@ -213,7 +213,7 @@ Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środo
 
 `/oma-mode`, `/work` i `/ultrawork` są **persystentne**, gdy wywołujesz je po nazwie, jako slash command albo zwykłym tekstem („ultrawork: add rate limiting”). Agent jest wtedy odsyłany do pracy, gdy próbuje zatrzymać się zbyt wcześnie (najwyżej 5 razy po każdej Twojej wiadomości), dopóki nie powiesz **„workflow done”**. Tylko te workflowy można uruchomić zwykłym zdaniem, i to wyłącznie po nazwie.
 
-**Zmierzono, z zastrzeżeniami.** W [benchmarku](../benchmarks/README.md) (jeden prompt, Claude Code w pięciu różnych konfiguracjach dodatków, w tym bez dodatków, `claude-opus-4-6`, po jednym buildzie) oma uzyskało 80.6 wobec 70.7 dla czystego Claude Code, przy 1.7x koszcie ($4.04 vs $2.37) i 1.8x czasie.
+**Jeszcze nie zmierzono.** Nie wiadomo jeszcze, czy oma daje lepsze wyniki niż czysty Claude Code. [Próba na jednym prompcie](../benchmarks/README.md) pokazuje, jak działa i ile kosztuje: od $4.04 do $8.19 za każdy z czterech buildów z oma, $2.37 za jedyny build z czystym Claude Code. Tak mała liczba buildów nie pozwala ułożyć rankingu narzędzi.
 
 <details>
 <summary>Wszystkie workflowy</summary>
@@ -578,7 +578,7 @@ Nie. Zobacz [Presety umiejętności](#install); `All` to bezpieczny wybór domy�
 <details>
 <summary><strong>Czy to zużywa więcej tokenów?</strong></summary>
 
-Zwykle tak. Umiejętności ładują się tylko wtedy, gdy zadanie ich potrzebuje, ale workflowy wieloagentowe i przeglądy w świeżym kontekście kosztują więcej. W [benchmarku z jednym promptem](../benchmarks/README.md) oma kosztowało 1.7x tyle co czysty Claude Code.
+Zwykle tak. Umiejętności ładują się tylko wtedy, gdy zadanie ich potrzebuje, ale workflowy wieloagentowe i przeglądy w świeżym kontekście kosztują więcej. W [próbie na jednym prompcie](../benchmarks/README.md) build z oma kosztował od 1.7x do 3.5x tyle co czysty Claude Code.
 
 </details>
 
@@ -607,7 +607,7 @@ Planowanie i wybór kolejnego kroku należą do modelu Twojego agenta; oma nie m
 
 - **[Strona dokumentacji](https://first-fluke.github.io/oh-my-agent/)**: przewodniki, samouczki i dokumentacja CLI. Zacznij od [Szybkiego startu](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) i [Instalacji](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/).
 - **[Dlaczego oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: kiedy go wybrać i jakie są kompromisy
-- **[Raport z benchmarku](../benchmarks/README.md)**: porównanie z superpowers, ECC i oh-my-claudecode na jednym prompcie, z metodą, wynikami, zrzutami ekranu i zastrzeżeniami
+- **[Raport z benchmarku](../benchmarks/README.md)**: próbne buildy z oma, czystym Claude Code, superpowers, ECC i oh-my-claudecode na jednym prompcie, z metodą, wynikami, zrzutami ekranu i zastrzeżeniami
 - **[Obsługiwani agenci](./SUPPORTED_AGENTS.md)**: macierz wsparcia dla różnych środowisk
 - **[Szczegółowa dokumentacja](./AGENTS_SPEC.md)**: specyfikacja techniczna i architektura
 - **[Dostawcy możliwości](./capability-providers.md)**: eksperymentalna konfiguracja, routing i ograniczenia Gortex i Honcho

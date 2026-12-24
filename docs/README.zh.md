@@ -215,7 +215,7 @@ oma install --preset frontend --yes
 
 `/oma-mode`、`/work` 和 `/ultrawork` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（你每发一条消息后最多 5 次），直到你说 **“workflow done”**。只有这些工作流能由一句普通的话启动，而且必须点名。
 
-**实测数据，附带说明。** 在[基准测试](../benchmarks/README.md)中（一个 prompt；Claude Code 搭配五种不同的附加配置，含纯 Claude Code；`claude-opus-4-6`；每种各构建一次），oma 得分 80.6，纯 Claude Code 为 70.7；成本是后者的 1.7 倍（$4.04 对 $2.37），耗时是后者的 1.8 倍。
+**尚未测量。** oma 的结果是否优于纯 Claude Code，目前还不清楚。[用一个 prompt 做的试跑](../benchmarks/README.md)只说明它如何工作、花费多少：用 oma 构建四次，每次 $4.04 到 $8.19；用纯 Claude Code 构建一次，$2.37。构建次数这么少，无法给工具排名。
 
 <details>
 <summary>全部工作流</summary>
@@ -581,7 +581,7 @@ agents:
 <details>
 <summary><strong>会多花 token 吗？</strong></summary>
 
-通常会。技能只在任务需要时加载，但多 agent 工作流和全新上下文审查会花得更多。在[单 prompt 基准测试](../benchmarks/README.md)中，oma 的成本是纯 Claude Code 的 1.7 倍。
+通常会。技能只在任务需要时加载，但多 agent 工作流和全新上下文审查会花得更多。在[用一个 prompt 做的试跑](../benchmarks/README.md)中，oma 每次构建的成本是纯 Claude Code 的 1.7 到 3.5 倍。
 
 </details>
 
@@ -610,7 +610,7 @@ agents:
 
 - **[文档站点](https://first-fluke.github.io/oh-my-agent/)**：指南、教程和 CLI 参考。建议从[快速开始](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/)和[安装](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/)看起。
 - **[为什么选 oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**：什么时候该选它，以及其中的取舍
-- **[基准测试报告](../benchmarks/README.md)**：在同一个 prompt 上与 superpowers、ECC 和 oh-my-claudecode 的对比，含方法、分数、截图与注意事项
+- **[基准测试报告](../benchmarks/README.md)**：用同一个 prompt 试跑 oma、纯 Claude Code、superpowers、ECC 和 oh-my-claudecode 的结果，含方法、分数、截图与注意事项
 - **[支持的 Agent](./SUPPORTED_AGENTS.md)**：各运行时的支持矩阵
 - **[详细文档](./AGENTS_SPEC.md)**：技术规格和架构
 - **[能力提供商](./capability-providers.md)**：实验性 Gortex 与 Honcho 的配置、路由和限制

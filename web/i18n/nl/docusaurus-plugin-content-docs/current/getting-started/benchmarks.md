@@ -1,11 +1,13 @@
 ---
 title: Benchmarks
-description: Vijf Claude Code-harnessen bouwden hetzelfde MVP voor een creatief 3D-leerplatform voor kinderen vanuit een identieke prompt. oh-my-agent eindigde als eerste met 80.6/100 op de assen functionaliteit, specificatie, visualisatie, engineering en efficiëntie.
+description: Vijf Claude Code-harnessen bouwden hetzelfde MVP voor een creatief 3D-leerplatform voor kinderen vanuit een identieke prompt. De proef laat zien hoe ze werken en wat ze kosten, niet welke beter is.
 ---
 
 # Benchmarks
 
-Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor een creatief 3D-leerplatform voor kinderen. **oh-my-agent scoorde 80.6/100 en eindigde als eerste**, met scores voor functionaliteit, specificatie, visualisatie, engineering en efficiëntie.
+Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor een creatief 3D-leerplatform voor kinderen. Een rubriek met 5 assen beoordeelt de resultaten (functionaliteit, specificatie, visualisatie, engineering en efficiëntie).
+
+**Dit is een proef, geen ranglijst.** De tabel bevat één build per harness, en een nieuwe build kan elke score veranderen. Of oh-my-agent betere resultaten geeft dan kale Claude Code is nog niet gemeten.
 
 > Uitvoeringscondities: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth via de ingelogde `claude` CLI van de gebruiker (zonder `ANTHROPIC_API_KEY`).
 
@@ -23,15 +25,15 @@ Vijf Claude Code-harnessen bouwden op basis van één ruwe prompt een MVP voor e
 
 ---
 
-## Eindstand
+## Scores
 
-| Rang | Harness | **Totaal** | Func/35 | Spec/15 | Visueel/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harness | **Totaal** | Func/35 | Spec/15 | Visueel/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Uitvoeringseconomie
 
@@ -72,9 +74,9 @@ Spec- en visuele judges draaien 3 keer per harness via `judge-multi.sh` en de sc
 ## Kanttekeningen
 
 1. **superpowers prompt-override** — noodzakelijk om de harness in niet-interactieve modus te laten functioneren (de `<HARD-GATE>` brainstorming-skill blokkeert single-shot-runs). Het resultaat weerspiegelt "wat superpowers kan zodra de gate is omzeild", en is dus geen zuivere appels-met-appels-vergelijking.
-2. **Multi-judge averaging op spec + visueel, single-run journey** — journey-judging vereist een live dev-server en blijft daarom single-run. Behandel journey-verschillen onder ~2 punten als ruis. De steekproefomvang is 1 build per harness.
-3. **Kostennormalisatie** — de efficiëntie-as gebruikt kosten per bestand; de absolute kosten ($1.28–$8.19 over de 5) zijn niet in de score verwerkt.
-4. **De `lint-clean`-aftrek van oma is opzettelijk** — oma laat lint- en typecheckhandhaving bewust over aan git hooks (hk) en CI, in plaats van ESLint-specifieke regels in agent-skills op te nemen. De single-run-benchmark bestraft dit met -5 in `lint-clean`, maar in een echte workflow zouden dezelfde problemen door pre-push worden geblokkeerd voordat ze de remote bereiken.
+2. **Multi-judge averaging op spec + visueel, single-run journey** — journey-judging vereist een live dev-server en blijft daarom single-run. Behandel journey-verschillen onder ~2 punten als ruis. De steekproefomvang is 1 build per harness, en bij oma is dat de laatste van 4: ze scoorden 88.0, 75.5, 77.1 en 80.0 punten en kostten $6.57, $8.19, $6.24 en $4.04. Tussen die builds zijn de skills van oma aangepast, en vóór de laatste beoordeling (80.6) is met de hand een kleurverloop uit de herotitel gehaald.
+3. **Kostennormalisatie** — de efficiëntie-as gebruikt kosten per bestand; de absolute kosten ($1.28–$4.04 in de tabel) zijn niet in de score verwerkt.
+4. **De lint-punten van oma zijn zonder controle gegeven** — de build heeft een `next lint`-script zonder configuratie, dus lint heeft nooit gedraaid, en de beoordeling geeft dan de volle 5 punten. vanilla, ecc en superpowers kregen 0 omdat hun lint wel draaide en faalde.
 
 ---
 
