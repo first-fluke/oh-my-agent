@@ -34,6 +34,7 @@ import bisect
 import io
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -110,6 +111,15 @@ class AuditError(ValueError):
 
 class _Unresolved(Exception):
     """The language server was needed and gave no usable answer."""
+
+
+class _Open(_Unresolved):
+    """A place that `oma-code` cannot decide, with its reason."""
+
+    def __init__(self, left_open):
+        self.place = tuple(left_open.get(key) for key in ("path", "line", "column"))
+        self.why = left_open["why"]
+        super().__init__("%s (%s)" % (left_open["message"], ":".join(str(part) for part in self.place[:2] if part)))
 
 
 class _ParseError(Exception):
@@ -243,8 +253,8 @@ class OmaCode:
         self.program = program
         self._texts = {}
         self._missed = {}  # places in the order in which the audit asked for them
-        self._places = {}  # (path, line, column) -> where that name is declared, or the error
-        self._outlines = {}  # path -> what the file declares, or the error
+        self._places = {}  # (path, line, column) -> where that name is declared, or why nobody knows
+        self._outlines = {}  # path -> what the file declares and what is open in it, or the error
 
     def read(self, path):
         inside = os.path.normpath(path)
@@ -292,12 +302,15 @@ class OmaCode:
         return reply
 
     def _ask_items(self, question):
-        """What the reply has, or the error. What it leaves open is not there: no declaration is known."""
+        """What the reply has and what it leaves open, or the error."""
         try:
             reply = self._ask(question)
         except RuntimeError as error:
             return error
-        return reply["result"] if reply["status"] == "complete" else reply["partial"]
+        if reply["status"] == "complete":
+            return reply["result"], []
+        # Where no name stands nothing is declared, and that is an answer.
+        return reply["partial"], [_Open(place) for place in reply["open"] if place["why"] != "noName"]
 
     def ask_missed(self):
         """Ask for everything the last run of the audit missed; False when it missed nothing."""
@@ -312,13 +325,15 @@ class OmaCode:
 
     def _ask_places(self, places):
         asked = [{"path": path, "line": line, "column": column} for path, line, column in places]
-        answers = self._ask_items({"operation": "definitions", "places": asked})
-        if isinstance(answers, RuntimeError):
-            self._places.update(dict.fromkeys(places, answers))
+        answer = self._ask_items({"operation": "definitions", "places": asked})
+        if isinstance(answer, RuntimeError):
+            self._places.update(dict.fromkeys(places, answer))
             return
-        for number, place in enumerate(places):
-            self._places[place] = answers[number]
-            for path in sorted(set(item["path"] for item in answers[number])):
+        reasons = {left_open.place: left_open for left_open in answer[1]}
+        for place, found in zip(places, answer[0]):
+            # Without a line the whole file is open.
+            self._places[place] = found or reasons.get(place) or reasons.get((place[0], None, None)) or []
+            for path in sorted(set(item["path"] for item in found)):
                 if path not in self._outlines and not os.path.isabs(path) and not SKIPPED_DIR.search(path):
                     self._outlines[path] = self._ask_items({"operation": "symbols", "path": path})
 
@@ -337,18 +352,20 @@ class OmaCode:
 
     @staticmethod
     def _known(answer):
-        if isinstance(answer, RuntimeError):
+        if isinstance(answer, Exception):
             raise answer
         return answer
 
     def _symbol(self, item, name):
         path, line, column = item["path"], item["line"], item["column"]
-        outline = self._known(self._outlines.get(path, []))
+        outline, left_open = self._known(self._outlines.get(path, ([], [])))
         found = {"path": path, "line": line - 1, "column": column - 1}
         for symbol in outline:
             if (symbol["line"], symbol["column"]) == (line, column):
                 kind = symbol["kind"]
                 return dict(found, name_path=symbol["name"], kind=_CODE_KINDS.get(kind, kind[:1].upper() + kind[1:]))
+        if left_open:
+            raise left_open[0]
         # What a function declares inside is in no outline.
         around = [symbol["name"] for symbol in outline if symbol["startLine"] <= line <= symbol["endLine"]]
         return dict(found, name_path="/".join(around[-1:] + [name]), kind="Variable")
@@ -368,7 +385,8 @@ class OmaCode:
         """In the file that declares it, a variable is used where its name stands and means it."""
         path, name = declaration["path"], declaration["name_path"].rsplit("/", 1)[-1]
         own = (path, declaration["line"] + 1, declaration["column"] + 1)
-        word = re.compile(r"(?<!\w)%s(?!\w)" % re.escape(name))
+        # After a dot stands a member, and after three dots a variable that is spread.
+        word = re.compile(r"(?:(?<![\w.])|(?<=\.\.\.))%s(?!\w)" % re.escape(name))
         lines = set()
         for line, text in enumerate(self._lines(path)):
             for match in word.finditer(text):
@@ -378,10 +396,19 @@ class OmaCode:
         return sorted(lines)
 
     def resolves_imports(self, path, line, col, name):
-        return self._declared(path, line, col, name) != []
+        try:
+            return self._declared(path, line, col, name) != []
+        except _Open as left_open:
+            if left_open.why == "missing":  # the package is not installed
+                return False
+            raise
 
     def has_symbol(self, name_path, path):
-        return any(symbol["name"] == name_path for symbol in self._known(self._outlines.get(path, [])))
+        outline, left_open = self._known(self._outlines.get(path, ([], [])))
+        found = any(symbol["name"] == name_path for symbol in outline)
+        if left_open and not found:
+            raise left_open[0]
+        return found
 
 
 class _Lsp:
@@ -395,22 +422,25 @@ class _Lsp:
         self._cache = {}
 
     def _request(self, key, run):
-        if key in self._cache:
-            return self._cache[key]
-        if self.calls >= self.limit:
-            raise _Unresolved("language-server budget (max_lsp_calls=%d) is used up" % self.limit)
-        self.calls += 1
-        try:
-            value = run()
-        except (ValueError, KeyError, LookupError):
-            # Serena raises ValueError when the server has no declaration in the workspace.
-            value = None
-        except Exception as error:  # server down, timeout: the answer is unknown, not "no"
-            message = "%s: %s" % (type(error).__name__, str(error)[:200])
-            if message not in self.failures:
-                self.failures.append(message)
-            raise _Unresolved("language server failed: " + message)
-        self._cache[key] = value
+        if key not in self._cache:
+            if self.calls >= self.limit:
+                raise _Unresolved("language-server budget (max_lsp_calls=%d) is used up" % self.limit)
+            self.calls += 1
+            try:
+                self._cache[key] = run()
+            except (ValueError, KeyError, LookupError):
+                # Serena raises ValueError when the server has no declaration in the workspace.
+                self._cache[key] = None
+            except _Open as left_open:
+                self._cache[key] = left_open
+            except Exception as error:  # server down, timeout: the answer is unknown, not "no"
+                message = "%s: %s" % (type(error).__name__, str(error)[:200])
+                if message not in self.failures:
+                    self.failures.append(message)
+                raise _Unresolved("language server failed: " + message)
+        value = self._cache[key]
+        if isinstance(value, _Open):
+            raise value
         return value
 
     def declaration(self, path, line, col, name):
@@ -577,23 +607,55 @@ def _snapshot_check(ctx, framework, path, test, kind, lines, depth, extra):
     ctx.add("complex-snapshot", framework, path, test, "%s snapshot has %s" % (kind, " and ".join(over)), evidence)
 
 
-def _call_checks(ctx, framework, path, tests, facts_of):
+def _open_ones(callables):
+    return [name for name in callables if isinstance(name, _Open)]
+
+
+def _without(resolve, left_open):
+    """The same answers, as if this callable were not production code."""
+
+    def answer(*call):
+        found = resolve(*call)
+        return None if found is left_open else found
+
+    return answer
+
+
+def _call_checks(ctx, framework, path, tests, resolve, facts_of):
     """eager-test and lazy-test from per-test call facts.
 
-    `facts_of(test)` returns {"checked": {callable: [lines]}, "all": {...},
-    "fingerprint": hashable, "scope": hashable} and may raise _Unresolved.
+    `facts_of(test, resolve)` returns {"checked": {callable: [lines]}, "all": {...},
+    "fingerprint": hashable, "scope": hashable} and may raise _Unresolved. A callable
+    that `oma-code` leaves open is there as its _Open.
     """
     options = ctx.options
+    kind = "all" if options["eager_count_unasserted_calls"] else "checked"
+    limit = options["eager_max_checked_calls"]
+
+    def may_be_eager(test):
+        """An open callable counts, or what stands behind it counts instead. Of several
+        nobody tries every combination."""
+        answers = resolve
+        while True:
+            counted = facts_of(test, answers)[kind]
+            left_open = _open_ones(counted)
+            if len(counted) > limit or len(left_open) > 1:
+                return True
+            if not left_open:
+                return False
+            answers = _without(answers, left_open[0])
+
     groups = {}
     for test in tests:
         try:
-            facts = facts_of(test)
+            facts = facts_of(test, resolve)
         except _Unresolved as error:
             ctx.unresolve("eager-test", path, test["symbol"], str(error))
             ctx.unresolve("lazy-test", path, test["symbol"], str(error))
             continue
-        counted = facts["all"] if options["eager_count_unasserted_calls"] else facts["checked"]
-        if len(counted) > options["eager_max_checked_calls"]:
+        left_open = _open_ones(facts[kind])
+        counted = dict((name, lines) for name, lines in facts[kind].items() if name not in left_open)
+        if len(counted) > limit:
             ctx.add(
                 "eager-test",
                 framework,
@@ -603,20 +665,28 @@ def _call_checks(ctx, framework, path, tests, facts_of):
                 % (
                     "calls" if options["eager_count_unasserted_calls"] else "checks",
                     len(counted),
-                    options["eager_max_checked_calls"],
+                    limit,
                 ),
                 {
                     "callables": [{"callable": name, "lines": sorted(set(lines))} for name, lines in sorted(counted.items())],
-                    "limit": options["eager_max_checked_calls"],
+                    "limit": limit,
                     "counted": "all production calls" if options["eager_count_unasserted_calls"] else "asserted production calls",
                 },
             )
-        if len(facts["checked"]) == 1:
-            callable_name = next(iter(facts["checked"]))
-            groups.setdefault((facts["scope"], callable_name, facts["fingerprint"]), []).append(test)
-    for (_scope, callable_name, _fingerprint), members in groups.items():
+        elif left_open and may_be_eager(test):
+            ctx.unresolve("eager-test", path, test["symbol"], str(left_open[0]))
+        checked = tuple(facts["checked"])
+        if checked and len(checked) - len(_open_ones(checked)) <= 1:
+            groups.setdefault((facts["scope"], checked, facts["fingerprint"]), []).append(test)
+    for (_scope, checked, _fingerprint), members in groups.items():
         if len(members) < options["lazy_min_tests"]:
             continue
+        left_open = _open_ones(checked)
+        if left_open:
+            for member in members:
+                ctx.unresolve("lazy-test", path, member["symbol"], str(left_open[0]))
+            continue
+        callable_name = checked[0]
         ctx.add(
             "lazy-test",
             framework,
@@ -1460,7 +1530,7 @@ class _Js(object):
 
     def facts(self, rng, suite, resolve, stack=()):
         """Production-call facts for the code in token range `rng`."""
-        key = (rng[0], rng[1])
+        key = (rng[0], rng[1], resolve)
         if key in self._facts:
             return self._facts[key]
         a, b = rng
@@ -1590,12 +1660,15 @@ class _Js(object):
 
 
 def _js_resolver(ctx, js):
-    cache = {}
+    cache, left_open = {}, {}
 
     def resolve(key, site):
         if key not in cache:
             tok = js.toks[site["i"]]
-            declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
+            try:
+                declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
+            except _Open as error:
+                return left_open.setdefault(key, error)  # another call of it may be decided
             if declaration and declaration["kind"] in js.NON_CALLABLE_KINDS:
                 declaration = None
             cache[key] = ctx.production(declaration)
@@ -1948,7 +2021,7 @@ def _audit_js(ctx, path, text):
     _size_checks(ctx, "vitest", path, js.tests)
     _js_snapshots(ctx, js)
     resolve = _js_resolver(ctx, js)
-    _call_checks(ctx, "vitest", path, js.tests, lambda test: js.facts(test["body"], test["suite"], resolve))
+    _call_checks(ctx, "vitest", path, js.tests, resolve, lambda test, resolve: js.facts(test["body"], test["suite"], resolve))
     _js_general_fixture(ctx, js)
     _js_factory_fixture(ctx, js)
     _js_dependent(ctx, js)
@@ -2265,25 +2338,35 @@ def _py_position(call):
 
 
 def _py_resolver(ctx, py):
-    cache = {}
+    cache, left_open = {}, {}
 
-    def resolve(key, call, fallback):
-        if key in cache:
-            return cache[key]
-        line, col, name = _py_position(call)
-        declaration = ctx.lsp.declaration(py.path, line, col, name)
-        result = ctx.production(declaration)
+    def production(call, fallback):
+        reason = None
+        try:
+            declaration = ctx.lsp.declaration(py.path, *_py_position(call))
+        except _Open as error:
+            declaration, reason = None, error
         if declaration is None and fallback is not None and isinstance(call.func, ast.Attribute):
             # An untyped fixture or attribute hides the receiver's type from the server;
             # the constructor that produced it is still resolvable.
-            producer_line, producer_col, producer_name = _py_position(fallback)
-            owner = ctx.lsp.declaration(py.path, producer_line, producer_col, producer_name)
-            if owner and owner["kind"] == "Class" and ctx.role(owner["path"]) == "production":
+            owner = ctx.lsp.declaration(py.path, *_py_position(fallback))
+            if owner and owner["kind"] == "Class":
+                if ctx.role(owner["path"]) != "production":
+                    return None
                 member = owner["name_path"] + "/" + call.func.attr
                 if ctx.lsp.has_symbol(member, owner["path"]):
-                    result = "%s::%s" % (owner["path"], member)
-        cache[key] = result
-        return result
+                    return "%s::%s" % (owner["path"], member)
+        if reason:
+            raise reason
+        return ctx.production(declaration)
+
+    def resolve(key, call, fallback):
+        if key not in cache:
+            try:
+                cache[key] = production(call, fallback)
+            except _Open as error:
+                return left_open.setdefault(key, error)  # another call of it may be decided
+        return cache[key]
 
     return resolve
 
@@ -2705,13 +2788,13 @@ def _audit_python(ctx, path, text):
     resolve = _py_resolver(ctx, py)
     memo = {}
 
-    def facts_of(test):
-        facts = dict(_py_facts(py, test["node"], test["cls"], resolve, memo))
+    def facts_of(test, resolve):
+        facts = dict(_py_facts(py, test["node"], test["cls"], resolve, memo.setdefault(resolve, {})))
         decorators = tuple(ast.dump(decorator) for decorator in test["node"].decorator_list)
         facts["scope"] = (test["cls"].name if test["cls"] else "", tuple(sorted(test["fixtures"])), decorators)
         return facts
 
-    _call_checks(ctx, "pytest", path, py.tests, facts_of)
+    _call_checks(ctx, "pytest", path, py.tests, resolve, facts_of)
     _py_general_fixture(ctx, py)
     _py_dependent(ctx, py)
 
@@ -4114,7 +4197,7 @@ def _audit_dart(ctx, path, text):
             ctx.unresolve(smell, path, "(every test)", dart.unresolved_imports)
     else:
         resolve = _js_resolver(ctx, dart)
-        _call_checks(ctx, framework, path, dart.tests, lambda test: dart.facts(test["body"], test["suite"], resolve))
+        _call_checks(ctx, framework, path, dart.tests, resolve, lambda test, resolve: dart.facts(test["body"], test["suite"], resolve))
     _js_general_fixture(ctx, dart)
     _dart_factory_fixture(ctx, dart)
     _js_dependent(ctx, dart)
@@ -4203,10 +4286,10 @@ def audit(s, files=None, base=None, root=".", options=None):
     if files is not None and base is not None:
         raise AuditError("pass files or base, not both")
     code = s if isinstance(s, OmaCode) else _Serena(s)
-    root = (root or ".").replace("\\", "/").strip("/") or "."
+    root = posixpath.normpath((root or ".").replace("\\", "/").strip("/"))
     prefix = "" if root == "." else root + "/"
     if files is not None:
-        mode, selected = "files", sorted(set(path.replace("\\", "/") for path in files))
+        mode, selected = "files", sorted(set(posixpath.normpath(path.replace("\\", "/")) for path in files))
     elif base is not None:
         mode, selected = "changed", changed_test_files(code, base, root)
     else:
