@@ -1,9 +1,10 @@
-// HTTP clients for knows.academy, OpenAlex, and Semantic Scholar with
-// abstract reconstruction.
+// HTTP clients for knows.academy, OpenAlex, Semantic Scholar (with abstract
+// reconstruction), and the DOI registries.
 
 const KNOWS_BASE = "https://knows.academy";
 const OPENALEX_BASE = "https://api.openalex.org";
 const S2_BASE = "https://api.semanticscholar.org/graph/v1";
+const DOI_BASE = "https://doi.org";
 const TIMEOUT_MS = 30_000;
 const S2_RETRY_DELAY_MS = 1_200;
 
@@ -292,4 +293,14 @@ export async function fetchOpenAlexWork(
   const qs = params.toString();
   if (qs) url += (url.includes("?") ? "&" : "?") + qs;
   return normalizeOpenAlexWork((await getJson(url)) as Record<string, unknown>);
+}
+
+/** The citation record the DOI's registry holds, as CSL JSON. */
+export async function fetchDoiRecord(
+  doi: string,
+): Promise<Record<string, unknown>> {
+  const url = `${DOI_BASE}/${encodeURIComponent(doi).replaceAll("%2F", "/")}`;
+  return (await getJson(url, {
+    Accept: "application/vnd.citationstyles.csl+json",
+  })) as Record<string, unknown>;
 }

@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` fragt Knows und OpenAlex gleichzeitig ab, und Semantic Scholar, wenn OpenAlex nichts findet. Mit `--section` können `statements`, `evidence`, `relations`, `artifacts` oder `citation` angefordert werden. Verwenden Sie `--lenient`, wenn bei der lokalen Zusammenstellung verwaiste Querverweise auf Datensätze zu erwarten sind; verwenden Sie `--fail-on-warning` als striktes CI-Gate. Ein Suchergebnis oder ein abgerufenes Sidecar ist Evidenz für die Entdeckung, nicht die Behauptung, dass das Paper jede Schlussfolgerung unterstützt. Erzeugen oder überarbeiten Sie ein Sidecar im Agenten und führen Sie vor dem Teilen `oma scholar lint` aus.
+`search` fragt Knows und OpenAlex gleichzeitig ab, und Semantic Scholar, wenn OpenAlex nichts findet. Mit `--section` können `statements`, `evidence`, `relations`, `artifacts` oder `citation` angefordert werden. Verwenden Sie `--lenient`, wenn bei der lokalen Zusammenstellung verwaiste Querverweise auf Datensätze zu erwarten sind; verwenden Sie `--fail-on-warning` als striktes CI-Gate. Ein Suchergebnis oder ein abgerufenes Sidecar ist Evidenz für die Entdeckung, nicht die Behauptung, dass das Paper jede Schlussfolgerung unterstützt. Erzeugen oder überarbeiten Sie ein Sidecar im Agenten und führen Sie vor dem Teilen `oma scholar lint` aus. `cite` gibt für eine DOI oder `arXiv:<id>` eine BibTeX-, APA- oder IEEE-Referenz (`--style`) aus dem Datensatz ihrer DOI-Registrierungsstelle aus; ein Feld, das dort fehlt, bleibt weg.
 
 Bei einem Timeout eines Remote-Service versuchen Sie eine allgemeinere Abfrage oder lassen Sie den Fallback der CLI zu; `--always-fallback` fragt Semantic Scholar auch dann ab, wenn OpenAlex Treffer liefert. Ein 429 von Semantic Scholar kann eine Begrenzung des anonymen Pools sein; versuchen Sie es später erneut oder setzen Sie `S2_API_KEY`. Ohne Schlüssel erlaubt OpenAlex etwa 100 Suchen pro Tag, die sich alle hinter Ihrer IP-Adresse teilen; ein kostenloser `OPENALEX_API_KEY` gibt Ihnen eigene 1.000. Wenn ein Sidecar einen Provenance-Enum-Fehler enthält, verwenden Sie `tool`, `person` oder `org`. Bleiben Warnungen zur Beziehungsdichte bestehen, fügen Sie unterstützte Evidenzbeziehungen nur dort hinzu, wo die Quelle sie belegt.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` gibt Prosa, Writing Notes und eine Claim-Evidence-Map zurück. `revise` gibt Original- und überarbeitete Blöcke mit konkreten Änderungen zurück. `review` gibt PASS/FAIL-Befunde zu Satzstruktur, Verben, Hedging, Spezifität, Anti-AI-Mustern, Absatzklarheit, Rhythmus und Claim-Evidence-Ausrichtung zurück. Der Skill liest für revise/review den bestehenden Entwurf vollständig, schwächt unbelegte Behauptungen ab oder entfernt sie und übergibt nicht englische Ausgaben nach dem englischen Durchgang an `oma-translation`.
+`draft` gibt Prosa, Writing Notes und eine Claim-Evidence-Map zurück. `revise` gibt Original- und überarbeitete Blöcke mit konkreten Änderungen zurück. `review` gibt PASS/FAIL-Befunde zu Satzstruktur, Verben, Hedging, Spezifität, Anti-AI-Mustern, Absatzklarheit, Rhythmus und Claim-Evidence-Ausrichtung zurück. Der Skill liest für revise/review den bestehenden Entwurf vollständig, schwächt unbelegte Behauptungen ab oder entfernt sie und schreibt in der Sprache, in der die Arbeit eingereicht wird.
 
 Verwenden Sie `oma scholar` zur Quellenentdeckung und Sidecar-Evidenz vor dem Entwurf. Fehlt ein Zitat oder eine Rubrik, markieren Sie die Behauptung als ausstehend oder fragen Sie nach der fehlenden Bedingung; füllen Sie die Lücke nicht mit einer erfundenen Quelle. Geben Sie die Prosa mit ihrer Evidenzkarte oder dem Audit-Bericht zurück, damit Leser die Behauptungen nachvollziehen können.
 

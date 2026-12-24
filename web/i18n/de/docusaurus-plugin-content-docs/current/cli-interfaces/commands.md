@@ -1683,10 +1683,11 @@ oma scholar search "vision language action" --limit 10
 oma scholar resolve "Attention Is All You Need"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
 oma scholar get "10.48550/arXiv.1706.03762"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 ```
 
-`search` kann OpenAlex-Ergebnisse mit `--year-min` begrenzen und mit `--always-fallback` Semantic Scholar hinzunehmen. `get --section` akzeptiert `statements`, `evidence`, `relations`, `artifacts` oder `citation`. `lint --lenient` stuft verwaiste Querverweise zwischen Records zu Warnungen herab; `--fail-on-warning` lässt Warnungen in CI fehlschlagen. Die CLI sucht gleichzeitig in Knows und OpenAlex, nutzt Semantic Scholar, wenn OpenAlex nichts findet, und führt ein Paper mit gleichem Titel nur einmal auf; sie übermittelt keine Sidecars an Upstream.
+`search` kann OpenAlex-Ergebnisse mit `--year-min` begrenzen und mit `--always-fallback` Semantic Scholar hinzunehmen. `get --section` akzeptiert `statements`, `evidence`, `relations`, `artifacts` oder `citation`. `lint --lenient` stuft verwaiste Querverweise zwischen Records zu Warnungen herab; `--fail-on-warning` lässt Warnungen in CI fehlschlagen. Die CLI sucht gleichzeitig in Knows und OpenAlex, nutzt Semantic Scholar, wenn OpenAlex nichts findet, und führt ein Paper mit gleichem Titel nur einmal auf; sie übermittelt keine Sidecars an Upstream. `cite` gibt für eine DOI oder `arXiv:<id>` eine BibTeX-, APA- oder IEEE-Referenz (`--style`) aus dem Datensatz ihrer DOI-Registrierungsstelle aus; ein Feld, das dort fehlt, bleibt weg.
 
 ### explain
 

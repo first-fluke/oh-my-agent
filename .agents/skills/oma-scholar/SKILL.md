@@ -23,6 +23,7 @@ Search, fetch, generate, validate, analyze, review, and compare scholarly paper 
 - Querying or summarizing existing sidecars
 - Structurally comparing two papers (claims, methods, evidence)
 - Searching/fetching sidecars from `knows.academy` (2026 papers only; current counts via `/api/proxy/jobs/stats`)
+- Finding sources for the claims of a draft, and their BibTeX, APA or IEEE entries
 
 ### When NOT to use
 
@@ -38,7 +39,7 @@ Search, fetch, generate, validate, analyze, review, and compare scholarly paper 
 - Optional strictness, section filter, or CI behavior
 
 ### Expected outputs
-- `.knows.yaml` sidecar, review sidecar, lint report, search/fetch result, natural-language analysis, or structural comparison
+- `.knows.yaml` sidecar, review sidecar, lint report, search/fetch result, natural-language analysis, structural comparison, source rows, or reference entries
 - Sidecars conforming to v0.9.0 / `paper@1` profile
 - Validation status and warnings before sharing generated sidecars
 
@@ -75,7 +76,7 @@ Search, fetch, generate, validate, analyze, review, and compare scholarly paper 
 6. Return the sidecar, report, summary, or comparison with caveats.
 
 ### Resource scope and effects
-May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}.review.knows.yaml`) from user-provided paper content and research notes. The `oma scholar` CLI queries the public knows.academy, OpenAlex, and Semantic Scholar APIs. Does not submit sidecars back to knows.academy.
+May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}.review.knows.yaml`) from user-provided paper content and research notes. The `oma scholar` CLI queries the public knows.academy, OpenAlex, and Semantic Scholar APIs, and `cite` asks doi.org. Does not submit sidecars back to knows.academy.
 
 ### Guardrails
 
@@ -89,7 +90,8 @@ May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}
 8. **Partial fetch param is `section` (singular)**: fixed enum `statements|evidence|relations|artifacts|citation`
 9. **API keys are optional**: `OPENALEX_API_KEY` (its own daily search budget) and `S2_API_KEY` (a dedicated Semantic Scholar rate limit). Without them requests share the anonymous limits
 10. **Sidecar content stays English**: schema fields, IDs, statement text follow upstream convention; user-facing responses follow `oma-config.yaml` `language`
-11. **Contract scope**: local generation rules and lint track production compatibility, not the complete canonical v0.9 schema. Preserve canonical imported shapes and report local-lint incompatibilities. Do not claim full schema compliance or add `$schema` without validation against that exact schema; see `resources/canonical-delta.md`.
+11. **Reference entries**: take them from `oma scholar cite`, never from memory. A field its record lacks stays missing
+12. **Contract scope**: local generation rules and lint track production compatibility, not the complete canonical v0.9 schema. Preserve canonical imported shapes and report local-lint incompatibilities. Do not claim full schema compliance or add `$schema` without validation against that exact schema; see `resources/canonical-delta.md`.
 
 ### Modes
 
@@ -101,6 +103,17 @@ May create local sidecar or review sidecar files (`{paper}.knows.yaml`, `{paper}
 | **Analyze** | "summarize this sidecar", "what claims does it make?" | Natural-language answer |
 | **Compare** | "compare paper A and paper B structurally" | Diff table (claims/methods/evidence) |
 | **Remote** | "find papers on X", "fetch sidecar :id", "get claims only for :id" | Search results / sidecar payload |
+| **Cite** | "BibTeX / APA / IEEE for this paper", "reference list" | `oma scholar cite` entries |
+
+### Sources for claims
+
+When `oma-academic-writing`, or a draft of the user's, needs sources, answer with one row per claim:
+
+| Claim | Source (authors, year, title) | DOI | Sentence that supports it |
+|-------|-------------------------------|-----|---------------------------|
+
+Authors, year, title and DOI come from a search or record result. Quote the sentence from an abstract,
+sidecar or paper you read. A claim without support keeps its row and says so.
 
 ### Providers (knows.academy and OpenAlex, then Semantic Scholar)
 
@@ -154,6 +167,13 @@ When knows.academy is unreachable, `get knows:...` automatically falls back
 to OpenAlex by extracting the slug from the record_id. The result is marked
 with `fallback: "openalex"` and contains metadata + abstract, useful for
 running Mode 1 Generate locally.
+
+#### Cite a paper
+```bash
+# From the record the DOI's registry holds; --style bibtex (default), apa or ieee
+oma scholar cite "10.1109/CVPR.2016.90"
+oma scholar cite "arXiv:1706.03762" --style apa
+```
 
 #### Validate
 ```bash
@@ -210,7 +230,7 @@ The `oma scholar` CLI always uses `https://knows.academy` and reads no config fi
 - Providers and trust notes (a paper missing from knows.academy): `resources/fallback-providers.md`
 - OpenAlex setup (OpenAlex 403/429 or the user asks for a key): `resources/setup-openalex.md`
 - Post-generation checklist (after Generate or Review): `resources/checklist.md`
-- CLI subcommands: `oma scholar search|resolve|get|lint` (implementation under `cli/commands/scholar/`)
+- CLI subcommands: `oma scholar search|resolve|get|cite|lint` (implementation under `cli/commands/scholar/`)
 - Context loading: `../_shared/core/context-loading.md`
 - Quality principles: `../_shared/core/quality-principles.md`
 - i18n rules: `../../rules/i18n-guide.md`

@@ -61,7 +61,7 @@ Produce, revise, and audit publication-grade academic prose in the language the 
 
 ### Transitions
 - If a rubric line is ambiguous → quote it back to the user and ask for interpretation; do not infer combined rules.
-- If a claim cannot be supported by available evidence → weaken with hedging or remove; if a citation gap is structural, NOTIFY `oma-scholar`.
+- If a claim cannot be supported by available evidence → weaken with hedging or remove; if a citation gap is structural, NOTIFY `oma-scholar` and ask for one row per claim: Claim | Source (authors, year, title) | DOI | Sentence that supports it.
 - If the submission language is not English → draft, audit, and revise in it (Guardrail 11). Hand off to `oma-translation` only when an English draft already exists or both languages are needed.
 - If the same anti-AI flag survives one fix attempt → restructure the surrounding two sentences instead of word-substitution alone.
 - If an output mode mismatch is detected (e.g., user asked for review but supplied a fresh prompt) → confirm the mode before producing output.
@@ -89,14 +89,14 @@ Produce, revise, and audit publication-grade academic prose in the language the 
 2. **PLAN** each paragraph as Topic-Support-Conclude (the paragraph cohesion model in `resources/sentence-structure-reference.md`); identify where evidence strength or a vague claim calls for a more precise verb or hedge. Read `resources/sentence-structure-reference.md`, `resources/academic-verb-guide.md`, and `resources/hedging-guide.md` only for the patterns relevant to the current section. For research abstracts, use `resources/abstract-guide.md` to select motivation, approach, measured results, and a supported contribution within the venue's format.
 3. **DRAFT** prose with sentence variety, clear verb choice, hedging, and Topic-Support-Conclude structure.
 4. **AUDIT** with `references/_shared/core/anti-ai-prose.md` and `resources/anti-ai-checklist.md`. Fix supported defects in draft/revise mode; in review mode, quote the passage, identify the defect, and recommend a local fix without a full rewrite or AI-authorship estimate.
-5. **REVERSE-OUTLINE** the section and build the Claim-Evidence Map, a three-column table (Claim / Evidence / Status) with one row per major claim; weaken or remove any unsupported claim.
+5. **REVERSE-OUTLINE** the section and build the Claim-Evidence Map, a three-column table (Claim / Evidence / Status) with one row per major claim; weaken or remove any unsupported claim. A row from `oma-scholar` puts its source, DOI and quoted sentence under Evidence.
 6. **POLISH** with cohesion, specificity, word-count, rhythm, and paragraph-length-variation checks; emit in the mode's output format.
 
 ### Resource scope and effects
-Writes drafted, revised, or reviewed prose to the user's working location (file or inline). Does not modify `resources/` reference files. Does not fetch external citations; defers to `oma-scholar` when discovery is required. A handoff to `oma-scholar` or `oma-translation` is a notification only: the user or workflow drives the actual handoff, and this skill does not auto-spawn either.
+Writes drafted, revised, or reviewed prose to the user's working location (file or inline). Does not modify `resources/` reference files. Does not search for sources; defers to `oma-scholar` when discovery is required. A handoff to `oma-scholar` or `oma-translation` is a notification only: the user or workflow drives the actual handoff, and this skill does not auto-spawn either.
 
 ### Guardrails
-1. Every sentence must be verifiable; never fabricate data, statistics, or citations.
+1. Every sentence must be verifiable; never fabricate data, statistics, or citations. Build a reference entry from its record (`oma scholar cite <doi> --style apa|ieee|bibtex`), not from memory.
 2. Quote supplied rubric constraints before judging compliance. Without a rubric, explain prose/evidence findings against the requested scope rather than inventing assignment criteria.
 3. Never combine distinct rules to invent a new constraint; apply rules exactly as written.
 4. Choose verbs for their exact meaning and support. Keep common verbs when they are accurate and natural; replace a vague verb only when the new wording states a relevant distinction without inflating the claim.

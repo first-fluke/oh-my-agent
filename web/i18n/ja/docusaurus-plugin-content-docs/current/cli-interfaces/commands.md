@@ -1676,10 +1676,11 @@ oma scholar search "vision language action" --limit 10
 oma scholar resolve "Attention Is All You Need"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
 oma scholar get "10.48550/arXiv.1706.03762"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 ```
 
-`search` は `--year-min` で OpenAlex の結果を絞り、`--always-fallback` で Semantic Scholar を加えられます。`get --section` は `statements`、`evidence`、`relations`、`artifacts`、`citation` を受け付けます。`lint --lenient` はレコード間参照切れを警告に下げ、`--fail-on-warning` は CI で警告を失敗にします。CLI は Knows と OpenAlex を同時に検索し、OpenAlex に結果がなければ Semantic Scholar を使い、同じタイトルの論文は一度だけ表示します。sidecar は上流へ送信しません。
+`search` は `--year-min` で OpenAlex の結果を絞り、`--always-fallback` で Semantic Scholar を加えられます。`get --section` は `statements`、`evidence`、`relations`、`artifacts`、`citation` を受け付けます。`lint --lenient` はレコード間参照切れを警告に下げ、`--fail-on-warning` は CI で警告を失敗にします。CLI は Knows と OpenAlex を同時に検索し、OpenAlex に結果がなければ Semantic Scholar を使い、同じタイトルの論文は一度だけ表示します。sidecar は上流へ送信しません。`cite` は DOI または `arXiv:<id>` の参考文献を、その DOI 登録機関のレコードから BibTeX、APA、IEEE（`--style`）で出力します。レコードにない項目は省きます。
 
 ### explain {#explain}
 

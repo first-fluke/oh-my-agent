@@ -1634,10 +1634,11 @@ oma scholar search "vision language action" --limit 10
 oma scholar resolve "Attention Is All You Need"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
 oma scholar get "10.48550/arXiv.1706.03762"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 ```
 
-`search` 可以用 `--year-min` 限制 OpenAlex 结果，用 `--always-fallback` 加上 Semantic Scholar。`get --section` 接受 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。`lint --lenient` 会把悬空的跨记录引用降级为警告；`--fail-on-warning` 让警告在 CI 中也算失败。CLI 同时搜索 Knows 和 OpenAlex，OpenAlex 没有结果时改用 Semantic Scholar，标题相同的论文只列一次；它不会向上游提交 sidecar。
+`search` 可以用 `--year-min` 限制 OpenAlex 结果，用 `--always-fallback` 加上 Semantic Scholar。`get --section` 接受 `statements`、`evidence`、`relations`、`artifacts` 或 `citation`。`lint --lenient` 会把悬空的跨记录引用降级为警告；`--fail-on-warning` 让警告在 CI 中也算失败。CLI 同时搜索 Knows 和 OpenAlex，OpenAlex 没有结果时改用 Semantic Scholar，标题相同的论文只列一次；它不会向上游提交 sidecar。`cite` 根据 DOI 注册机构的记录，为 DOI 或 `arXiv:<id>` 输出 BibTeX、APA 或 IEEE 格式（`--style`）的参考文献；记录中没有的字段会省略。
 
 ### explain（解释） {#explain}
 

@@ -1686,10 +1686,11 @@ oma scholar search "vision language action" --limit 10
 oma scholar resolve "Attention Is All You Need"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
 oma scholar get "10.48550/arXiv.1706.03762"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 ```
 
-`search` может ограничить результаты OpenAlex через `--year-min` и добавить Semantic Scholar через `--always-fallback`. `get --section` принимает `statements`, `evidence`, `relations`, `artifacts` или `citation`. `lint --lenient` понижает висячие ссылки между записями до предупреждений; `--fail-on-warning` превращает предупреждения в ошибки для CI. CLI ищет в Knows и OpenAlex одновременно, обращается к Semantic Scholar, когда в OpenAlex ничего не найдено, и показывает статью с тем же названием один раз; sidecar в upstream он не отправляет.
+`search` может ограничить результаты OpenAlex через `--year-min` и добавить Semantic Scholar через `--always-fallback`. `get --section` принимает `statements`, `evidence`, `relations`, `artifacts` или `citation`. `lint --lenient` понижает висячие ссылки между записями до предупреждений; `--fail-on-warning` превращает предупреждения в ошибки для CI. CLI ищет в Knows и OpenAlex одновременно, обращается к Semantic Scholar, когда в OpenAlex ничего не найдено, и показывает статью с тем же названием один раз; sidecar в upstream он не отправляет. `cite` выводит ссылку BibTeX, APA или IEEE (`--style`) для DOI или `arXiv:<id>` по записи регистратора DOI; поле, которого в записи нет, пропускается.
 
 ### explain
 

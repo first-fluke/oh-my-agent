@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` hỏi Knows và OpenAlex cùng lúc, và hỏi Semantic Scholar khi OpenAlex không có kết quả. `--section` có thể yêu cầu `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. Dùng `--lenient` khi dangling cross-record reference được mong đợi trong local assembly; dùng `--fail-on-warning` cho strict CI gate. Search result hoặc sidecar đã fetch là evidence cho discovery, không phải claim rằng paper hỗ trợ mọi kết luận. Tạo hoặc sửa sidecar trong agent, sau đó chạy `oma scholar lint` trước khi chia sẻ.
+`search` hỏi Knows và OpenAlex cùng lúc, và hỏi Semantic Scholar khi OpenAlex không có kết quả. `--section` có thể yêu cầu `statements`, `evidence`, `relations`, `artifacts` hoặc `citation`. Dùng `--lenient` khi dangling cross-record reference được mong đợi trong local assembly; dùng `--fail-on-warning` cho strict CI gate. Search result hoặc sidecar đã fetch là evidence cho discovery, không phải claim rằng paper hỗ trợ mọi kết luận. Tạo hoặc sửa sidecar trong agent, sau đó chạy `oma scholar lint` trước khi chia sẻ. `cite` in tài liệu tham khảo BibTeX, APA hoặc IEEE (`--style`) cho một DOI hoặc `arXiv:<id>` từ bản ghi của cơ quan đăng ký DOI; trường không có trong bản ghi sẽ được bỏ qua.
 
 Nếu remote service timeout, thử lại query rộng hơn hoặc cho phép fallback của CLI; `--always-fallback` truy vấn thêm Semantic Scholar ngay cả khi OpenAlex có kết quả. HTTP 429 từ Semantic Scholar có thể là anonymous-pool limit; thử lại sau, hoặc đặt `S2_API_KEY`. Không có key, OpenAlex cho khoảng 100 lượt tìm mỗi ngày, dùng chung cho mọi người cùng địa chỉ IP; `OPENALEX_API_KEY` miễn phí cho bạn 1.000 lượt riêng. Nếu sidecar có lỗi provenance enum, dùng `tool`, `person` hoặc `org`; nếu relation-density warning còn, chỉ thêm evidence relation được source hỗ trợ.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` trả prose, Writing Notes và Claim-Evidence Map. `revise` trả các block gốc và đã sửa cùng thay đổi cụ thể. `review` trả finding PASS/FAIL cho sentence structure, verb, hedging, specificity, anti-AI pattern, paragraph clarity, rhythm và claim-evidence alignment. Skill đọc toàn bộ draft hiện có cho revise/review, làm yếu hoặc xóa claim không được hỗ trợ và chuyển output không phải tiếng Anh cho `oma-translation` sau English pass.
+`draft` trả prose, Writing Notes và Claim-Evidence Map. `revise` trả các block gốc và đã sửa cùng thay đổi cụ thể. `review` trả finding PASS/FAIL cho sentence structure, verb, hedging, specificity, anti-AI pattern, paragraph clarity, rhythm và claim-evidence alignment. Skill đọc toàn bộ draft hiện có cho revise/review, làm yếu hoặc xóa claim không được hỗ trợ và viết bằng ngôn ngữ mà bài sẽ được nộp.
 
 Dùng `oma scholar` để discovery source và sidecar evidence trước khi soạn. Nếu thiếu citation hoặc rubric, đánh dấu claim là pending hoặc hỏi constraint còn thiếu; không lấp khoảng trống bằng source bịa. Trả prose kèm evidence map hoặc audit report để người đọc truy được các claim.
 

@@ -110,12 +110,13 @@ oma scholar search --year-min 2024 "vision language action"
 oma scholar resolve "Attention Is All You Need"
 oma scholar get "10.48550/arXiv.1706.03762"
 oma scholar get --section statements "knows:generated/reconvla/1.0.0"
+oma scholar cite "10.1109/CVPR.2016.90" --style apa
 oma scholar lint paper.knows.yaml
 oma scholar lint --lenient paper.knows.yaml
 oma scholar lint --fail-on-warning paper.knows.yaml
 ```
 
-`search` bevraagt Knows en OpenAlex tegelijk, en Semantic Scholar wanneer OpenAlex niets vindt. Met `--section` kun je `statements`, `evidence`, `relations`, `artifacts` of `citation` opvragen. Gebruik `--lenient` wanneer tijdens lokale samenstelling dangling cross-record-references worden verwacht; gebruik `--fail-on-warning` voor een strikte CI-gate. Een zoekresultaat of opgehaald sidecar is bewijs voor discovery, geen claim dat de paper elke conclusie ondersteunt. Genereer of herzie een sidecar in de agent en voer daarna `oma scholar lint` uit voordat je het deelt.
+`search` bevraagt Knows en OpenAlex tegelijk, en Semantic Scholar wanneer OpenAlex niets vindt. Met `--section` kun je `statements`, `evidence`, `relations`, `artifacts` of `citation` opvragen. Gebruik `--lenient` wanneer tijdens lokale samenstelling dangling cross-record-references worden verwacht; gebruik `--fail-on-warning` voor een strikte CI-gate. Een zoekresultaat of opgehaald sidecar is bewijs voor discovery, geen claim dat de paper elke conclusie ondersteunt. Genereer of herzie een sidecar in de agent en voer daarna `oma scholar lint` uit voordat je het deelt. `cite` drukt voor een DOI of `arXiv:<id>` een BibTeX-, APA- of IEEE-referentie (`--style`) af uit het record van de DOI-registratie; een veld dat daar ontbreekt, wordt weggelaten.
 
 Als een remote service een time-out geeft, probeer dan een bredere query of laat de fallback van de CLI zijn werk doen; `--always-fallback` bevraagt Semantic Scholar ook wanneer OpenAlex resultaten heeft. Een 429 van Semantic Scholar kan een limiet van de anonieme pool zijn; probeer later opnieuw, of stel `S2_API_KEY` in. Zonder sleutel staat OpenAlex ongeveer 100 zoekopdrachten per dag toe, gedeeld met iedereen op je IP-adres; een gratis `OPENALEX_API_KEY` geeft je er 1.000 voor jezelf. Als een sidecar een fout in de provenance-enum heeft, gebruik je `tool`, `person` of `org`; als er waarschuwingen over relation density overblijven, voeg je alleen ondersteunde bewijsrelaties toe waar de bron die ondersteunt.
 
@@ -194,7 +195,7 @@ Revise this section in revise mode against the quoted rubric below.
 Review this draft in review mode and return the compliance report with recommended fixes.
 ```
 
-`draft` levert proza, Writing Notes en een Claim-Evidence Map op. `revise` levert oorspronkelijke en herziene blokken plus concrete wijzigingen op. `review` retourneert PASS/FAIL-bevindingen over zinsstructuur, werkwoorden, hedging, specificiteit, anti-AI-patronen, alineaduidelijkheid, ritme en claim-evidence-alignment. De skill leest een bestaande draft volledig tijdens revise/review, verzwakt of verwijdert onbewezen claims en geeft niet-Engelse uitvoer na de Engelse stap door aan `oma-translation`.
+`draft` levert proza, Writing Notes en een Claim-Evidence Map op. `revise` levert oorspronkelijke en herziene blokken plus concrete wijzigingen op. `review` retourneert PASS/FAIL-bevindingen over zinsstructuur, werkwoorden, hedging, specificiteit, anti-AI-patronen, alineaduidelijkheid, ritme en claim-evidence-alignment. De skill leest een bestaande draft volledig tijdens revise/review, verzwakt of verwijdert onbewezen claims en schrijft in de taal waarin het werk wordt ingeleverd.
 
 Gebruik `oma scholar` voor bronontdekking en sidecar-bewijs voordat je schrijft. Als een citaat of rubric ontbreekt, markeer de claim als pending of vraag naar de ontbrekende beperking; vul het gat niet met een verzonnen bron. Geef de tekst terug met de evidence map of het auditrapport, zodat lezers de claims kunnen nagaan.
 
