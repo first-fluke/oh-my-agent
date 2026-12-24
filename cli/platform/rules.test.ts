@@ -333,6 +333,10 @@ describe("mergeRulesIndexForVendor", () => {
       "Ask only when a user decision is genuinely required",
     );
     expect(content).toContain("unless the user explicitly requests a build");
+    expect(content).toContain(
+      "only when the user or the active workflow asks for them",
+    );
+    expect(content).toContain("even when the user names none.");
     expect(content).toContain("Do not modify `.agents/` definitions");
     expect(content).toContain("`.agents/results/` and `.agents/state/`");
     expect(content).not.toContain("max_answer_chars");
@@ -364,6 +368,32 @@ describe("mergeRulesIndexForVendor", () => {
     expect(writeCall?.content).toContain(
       "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
     );
+    expect(writeCall?.content).toContain("--vendor codex --read-only`");
+  });
+
+  it("says which installed skill to open for which request", () => {
+    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (p: string) => p.endsWith(".agents/skills"),
+    );
+    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+      ["_shared", "oma-scm", "oma-debug"].map((name) => ({
+        name,
+        isDirectory: () => true,
+      })),
+    );
+
+    mergeRulesIndexForVendor(mockTargetDir, "codex");
+
+    const content = findAtomicWrite("AGENTS.md")?.content;
+    expect(content).toContain(
+      [
+        "even when the user names none:",
+        "  - a crash or wrong behavior: `oma-debug`",
+        "  - commit, push, merge, branches: `oma-scm`",
+        "  - other work: the table in",
+      ].join("\n"),
+    );
+    expect(content).not.toContain("oma-backend");
   });
 
   it("should write AGENTS.md for qwen vendor (shared with codex)", () => {
@@ -469,9 +499,11 @@ describe("mergeRulesIndexForVendor", () => {
     (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (file: string) => !String(file).includes("oma-config"),
     );
-    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue([
-      "frontend.md",
-    ]);
+    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      // The block also lists the installed skills, as directory entries.
+      (_path: string, options?: { withFileTypes?: boolean }) =>
+        options?.withFileTypes ? [] : ["frontend.md"],
+    );
     (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (p: string) => {
         if (typeof p === "string" && p.endsWith("AGENTS.md")) {
