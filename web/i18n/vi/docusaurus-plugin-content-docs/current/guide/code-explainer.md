@@ -133,7 +133,7 @@ File được tạo phải mở đúng offline qua `file://` với **zero extern
 - Responsive từ 375px, WCAG AA contrast ở cả light và dark theme, hỗ trợ `prefers-color-scheme: dark` và tôn trọng `prefers-reduced-motion`.
 - Quiz là vanilla JS: option là element `<button>`, feedback đúng/sai tức thời được announce qua vùng `aria-live="polite"`, đáp án đúng phân bố ngẫu nhiên, có final score summary và keyboard navigation đầy đủ.
 
-Behavioral spec đầy đủ: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Behavioral spec đầy đủ: `.agents/skills/oma-explanation/resources/html-by-hand.md`; các kiểm tra cho mọi trang nằm trong `html-contract.md`.
 
 ---
 

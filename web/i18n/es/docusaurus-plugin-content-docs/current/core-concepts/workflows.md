@@ -390,7 +390,7 @@ La metodología de auditoría de Cloudflare guía la verificación independiente
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/recap`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Detectar el modo y resolver la ventana (`daily` por defecto con hoy; `period` para un periodo natural como "this week" o uno móvil como "지난 7일") -> Extraer un filtro `--tool` solo cuando el usuario nombre herramientas explícitamente (`grok, claude, codex, qwen, cursor, antigravity`) -> Preflight (`command -v oma`) -> Ejecutar `oma recap --json` (daily: `--date YYYY-MM-DD`; periodo natural: una llamada `--date` por día; periodo móvil: `--window 7d` / `30d`) -> Sintetizar y guardar según el contrato de la habilidad (umbral temático de 15 minutos, plantilla diaria o de varios días) -> Informar un TL;DR de 3 viñetas y la ruta de guardado.
+**Pasos:** Detectar el modo y resolver la ventana (`daily` por defecto con hoy; `period` para un periodo natural como "this week" o uno móvil como "지난 7일") -> Extraer un filtro `--tool` solo cuando el usuario nombre herramientas explícitamente (`grok, claude, codex, qwen, cursor, antigravity`) -> Ejecutar `oma recap --json` (daily: `--date YYYY-MM-DD`; periodo natural: una llamada `--date` por día; periodo móvil: `--window 7d` / `30d`) -> Sintetizar y guardar según el contrato de la habilidad (umbral temático de 15 minutos, plantilla diaria o de varios días) -> Informar un TL;DR de 3 viñetas y la ruta de guardado.
 
 **Reglas:** Nunca modifiques `.agents/` (protección SSOT). Nunca traduzcas automáticamente términos técnicos (nombres de proyecto, nombres de herramientas, flags CLI) en el recap guardado. No inventes un recap si no hay fuentes.
 

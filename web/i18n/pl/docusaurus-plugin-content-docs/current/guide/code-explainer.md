@@ -133,7 +133,7 @@ Wygenerowany plik musi poprawnie otwierać się offline przez `file://` przy **z
 - Responsywność od 375px, kontrast WCAG AA w jasnym i ciemnym motywie, obsługa `prefers-color-scheme: dark` oraz respektowanie `prefers-reduced-motion`.
 - Quiz to vanilla JS: opcje jako elementy `<button>`, natychmiastowa informacja o poprawności ogłaszana przez region `aria-live="polite"`, losowe rozłożenie poprawnych odpowiedzi na pozycjach, podsumowanie końcowego wyniku i pełna obsługa klawiatury.
 
-Pełna specyfikacja zachowania: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Pełna specyfikacja zachowania: `.agents/skills/oma-explanation/resources/html-by-hand.md`; kontrole każdej strony są w `html-contract.md`.
 
 ---
 

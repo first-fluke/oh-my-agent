@@ -133,7 +133,7 @@ Le fichier généré doit s’ouvrir correctement hors ligne via `file://` avec 
 - Adaptatif à partir de 375 px, contraste WCAG AA dans les thèmes clair et sombre, prise en charge de `prefers-color-scheme: dark` et respect de `prefers-reduced-motion`.
 - Le quiz est en JavaScript vanilla : options comme éléments `<button>`, retour instantané correct/incorrect annoncé dans une région `aria-live="polite"`, réponses correctes réparties aléatoirement entre les positions, résumé du score final et navigation complète au clavier.
 
-Spécification comportementale complète : `.agents/skills/oma-explanation/resources/html-contract.md`.
+Spécification comportementale complète : `.agents/skills/oma-explanation/resources/html-by-hand.md` ; les contrôles de chaque page sont dans `html-contract.md`.
 
 ---
 

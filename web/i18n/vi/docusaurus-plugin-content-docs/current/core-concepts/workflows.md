@@ -390,7 +390,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/recap`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Xác định chế độ và khoảng thời gian (mặc định `daily` với hôm nay; `period` cho kỳ theo lịch như "this week" hoặc kỳ trượt như "지난 7일") -> chỉ trích bộ lọc `--tool` khi người dùng nêu rõ tên tool (`grok, claude, codex, qwen, cursor, antigravity`) -> preflight (`command -v oma`) -> chạy `oma recap --json` (daily: `--date YYYY-MM-DD`; kỳ theo lịch: mỗi ngày một lệnh `--date`; kỳ trượt: `--window 7d` / `30d`) -> tổng hợp và lưu theo contract của skill (ngưỡng chủ đề 15 phút, template theo ngày hoặc nhiều ngày) -> báo cáo TL;DR 3 gạch đầu dòng và path đã lưu.
+**Các bước:** Xác định chế độ và khoảng thời gian (mặc định `daily` với hôm nay; `period` cho kỳ theo lịch như "this week" hoặc kỳ trượt như "지난 7일") -> chỉ trích bộ lọc `--tool` khi người dùng nêu rõ tên tool (`grok, claude, codex, qwen, cursor, antigravity`) -> chạy `oma recap --json` (daily: `--date YYYY-MM-DD`; kỳ theo lịch: mỗi ngày một lệnh `--date`; kỳ trượt: `--window 7d` / `30d`) -> tổng hợp và lưu theo contract của skill (ngưỡng chủ đề 15 phút, template theo ngày hoặc nhiều ngày) -> báo cáo TL;DR 3 gạch đầu dòng và path đã lưu.
 
 **Quy tắc:** Không bao giờ sửa `.agents/` (SSOT). Không bao giờ tự dịch thuật ngữ kỹ thuật (tên project, tên tool, CLI flag) trong recap đã lưu. Không bịa recap khi không có nguồn nào.
 

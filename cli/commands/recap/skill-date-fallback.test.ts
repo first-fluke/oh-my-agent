@@ -2,8 +2,11 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-const skill = readFileSync(
-  new URL("../../../skills/oma-recap/SKILL.md", import.meta.url),
+const fallback = readFileSync(
+  new URL(
+    "../../../skills/oma-recap/resources/without-cli.md",
+    import.meta.url,
+  ),
   "utf8",
 );
 
@@ -16,7 +19,7 @@ for (const [date, hours] of [
   test(`recap fallback respects the ${hours}-hour Sydney calendar day ${date}`, {
     skip: process.platform === "win32",
   }, () => {
-    const commands = skill
+    const commands = fallback
       .split("\n")
       .map((line) =>
         process.platform === "darwin" ? line : line.replace(/^# /, ""),

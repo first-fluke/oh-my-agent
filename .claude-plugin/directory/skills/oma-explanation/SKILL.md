@@ -63,7 +63,8 @@ Deliver clear, educational explanations through two routes:
   `.ua/knowledge-graph.json` (or `.understand-anything/knowledge-graph.json`) is present and
   no offline HTML document or quiz is requested; otherwise **HTML route** (default).
 - **Mode** (HTML route): `topic` when the request names a subject and no ref resolves from it;
-  otherwise `change`. An explicit ref always means change mode.
+  otherwise `change`. An explicit ref always means change mode. When the text could be a
+  branch name or a subject, check `git rev-parse --verify` first; a ref wins.
 - **Topic** (topic mode): the question or subject, plus the code or docs it is about. Explore
   them first; a topic page states facts from the repository, not from memory.
 - **Target ref** (change mode), resolved in this order:
@@ -110,7 +111,7 @@ outputs:
 - `resources/draft-format.md` — the draft you write and the `oma explain render` commands (HTML route)
 - `resources/document-structure.md` — WHAT a change explainer contains (sections, diagrams, style)
 - `resources/html-contract.md` — HOW the HTML is validated (`oma explain validate`, secret gates)
-  and, for hand-written HTML only, how it must behave (self-contained rules, quiz JS)
+- `resources/html-by-hand.md` — how hand-written HTML must behave (self-contained rules, quiz JS)
 - `resources/understand-anything.md` — upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)
   (MIT) skill routing, `PLUGIN_ROOT` / MCP resolution, consent gates, and delivery (`understand-anything` route)
 - `../_shared/runtime/route-selection.md` — record route choices with subject `explain.route-selection`
@@ -128,7 +129,8 @@ outputs:
 - `reviewer` level → condense Background tier A; keep Intuition/Code full.
 - Validation failure ×3 → stop and present the failing items; do not deliver silently.
 - Oversized diff → lockfiles and generated files are excluded automatically and the remaining
-  diff is grouped per file; list the exclusions in the provenance footer (never silent).
+  diff is grouped per file; propose narrowing and list the exclusions in the provenance
+  footer (never silent).
 - Archify sidecar reaches 2 attempts or 5 minutes total, or repeats a diagnosis with no new
   corrective action → stop the sidecar; primary HTML delivery continues and reports the
   sidecar as incomplete.
@@ -140,9 +142,11 @@ outputs:
   no `$UA_DIR/knowledge-graph.json` → offer running `understand` first (with scope/token notice)
   or falling back to the HTML route.
 - Render error → it names the draft line and prints the failing component's syntax; fix that
-  line and re-render.
+  line and re-render. After 3 failed renders, stop and show the error.
+- Topic too broad for one page (more than about 9 panels) → narrow it with the user or split it
+  into two pages; do not shrink text to fit.
 - Prose warning → fix by rewriting, not by `style: off`.
-- Change mode, empty diff / unresolvable ref → stop; offer recent commits as candidates.
+- Change mode, empty diff / unresolvable ref → stop; offer recent explainable commits as candidates, never guess.
 - Change mode, binary- or generated-only diff → stop; nothing explainable.
 - Change mode, PR ref with `gh` missing or unauthenticated → give install/auth guidance + local branch-diff alternative.
 - Change mode, merge/rebase in progress → stop; worktree unstable.
@@ -173,14 +177,14 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
    requiring a git repository or a diff.
 2. Read `resources/draft-format.md` before generating. In change mode also read
    `resources/document-structure.md` (its §1 and §6 markup rules bind only hand-written HTML)
-   and `resources/html-contract.md` §6–§7 (validation, secret gates). Read `html-contract.md`
-   §1–§5 only when the hand-written HTML fallback is taken.
+   and `resources/html-contract.md` (validation, secret gates). Read `resources/html-by-hand.md`
+   only when the hand-written HTML fallback is taken.
 3. Gather the diff or topic sources and explore relevant code through the configured
    `code_intelligence` capability. If it is unavailable or times out, use native search only
    for paths outside this project or ignored paths and record that limit. A change-mode diff
-   must be explainable: non-empty, not binary-only, not generated-only or version-bump-only
-   (see the predicate in `.agents/workflows/explain.md` Step 1); otherwise stop per Failure
-   and recovery.
+   must be explainable: at least one non-binary, non-generated change. Lockfiles,
+   `generated/**`, and version-bump-only diffs do not count; config or data changes that alter
+   runtime behavior (e.g. trigger keywords) do. Otherwise stop per Failure and recovery.
 4. Run the pre-generation secret scan on the collected material. On hit: stop, report masked
    locations only, and await explicit user confirmation for redacted continuation.
 5. Write the draft per `draft-format.md` and run `oma explain render`.
@@ -192,9 +196,8 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
    Hand-written HTML is a fallback only for content no component can express; say so in
    the report.
 6. Run `oma explain validate <file>` and the final-HTML secret scan from
-   `html-contract.md` §6–§7; its grep commands are supplemental spot checks, not a
-   substitute. A secret hit is handled as in step 4. Fix → re-validate, max 3 iterations;
-   then surface failures and stop.
+   `html-contract.md` §2. A secret hit is handled as in step 4. Fix → re-validate, max 3
+   iterations; then surface failures and stop.
 7. The render saved `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`. Open it
    by rendering the validated draft with `--open` (a failed open is not a failure), then
    report TL;DR + path. If the user also asked for an archify sidecar, follow
@@ -231,6 +234,7 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
 ## References
 - `resources/draft-format.md` — draft syntax, components, writing rules, sidecar (HTML route)
 - `resources/document-structure.md` — change-explainer content contract (HTML change mode)
-- `resources/html-contract.md` — validation and secret gates (§6–§7); hand-written HTML rules (§1–§5)
+- `resources/html-contract.md` — validation and secret gates
+- `resources/html-by-hand.md` — hand-written HTML rules
 - `resources/understand-anything.md` — upstream `Understand-Anything` routing, resolution, consent gates, and delivery (`understand-anything` route)
 - `../_shared/runtime/route-selection.md` — runtime route-selection decision recording (`explain.route-selection`)

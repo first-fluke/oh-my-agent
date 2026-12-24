@@ -1,8 +1,7 @@
 # Selected prose-style skills
 
 Use this resource when the canonical workflow in the translation skill selects
-an external style pass. Product UI and landing-page copy use the shared copy
-review selected in that workflow. For other substantive prose, select from the
+an external style pass: long prose, or a user who asks for one. Select from the
 **target** BCP 47 primary language subtag, case-insensitively. Source language
 and English code snippets do not select this route.
 

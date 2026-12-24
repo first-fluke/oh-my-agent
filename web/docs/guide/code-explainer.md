@@ -134,7 +134,7 @@ The generated file must open correctly offline via `file://` with **zero externa
 - Responsive from 375px up, WCAG AA contrast in both light and dark themes, `prefers-color-scheme: dark` support, and `prefers-reduced-motion` respected.
 - The quiz is vanilla JS: options as `<button>` elements, instant right/wrong feedback announced via an `aria-live="polite"` region, correct answers randomly distributed across positions, a final score summary, and full keyboard navigability.
 
-Full behavioral spec: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Full behavioral spec: `.agents/skills/oma-explanation/resources/html-by-hand.md`; the checks every page goes through are in `html-contract.md`.
 
 ---
 

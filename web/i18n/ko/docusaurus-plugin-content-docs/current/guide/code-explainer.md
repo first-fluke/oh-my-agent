@@ -133,7 +133,7 @@ Change 모드의 설명서는 탭이나 여러 페이지 내비게이션 없이 
 - 375px부터 반응형이고, 라이트와 다크 테마 모두에서 WCAG AA 대비를 지키며, `prefers-color-scheme: dark`를 지원하고 `prefers-reduced-motion`을 존중합니다.
 - 퀴즈는 바닐라 JS입니다. 선택지는 `<button>` 요소로 만들고, 정답과 오답 피드백을 `aria-live="polite"` 영역으로 즉시 알리며, 정답 위치를 무작위로 분산하고, 마지막에 점수 요약을 보여주며, 키보드로 전부 조작할 수 있어야 합니다.
 
-전체 동작 명세는 `.agents/skills/oma-explanation/resources/html-contract.md`에 있습니다.
+전체 동작 명세는 `.agents/skills/oma-explanation/resources/html-by-hand.md`에, 모든 페이지가 거치는 검사는 `html-contract.md`에 있습니다.
 
 ---
 

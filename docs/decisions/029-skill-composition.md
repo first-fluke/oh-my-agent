@@ -356,7 +356,8 @@ oma-explanation
 ├── OMA-owned specs
 │   ├── draft-format.md: Markdown input language
 │   ├── document-structure.md: explanation content
-│   ├── html-contract.md: standalone output and validation
+│   ├── html-contract.md: validation and secret gates
+│   ├── html-by-hand.md: standalone output rules for hand-written HTML
 │   ├── understand-anything.md: route selection, PLUGIN_ROOT/MCP resolution, consent gates, delivery
 │   └── shared diagram-engine.md: optional archify sidecar skill protocol
 └── Upstream-owned specs (understand-anything / archify)
@@ -385,6 +386,7 @@ oma-recap
 │   └── none declared
 └── OMA-owned specs
     ├── date / timezone / window resolution in SKILL.md
+    ├── without-cli.md: Claude-history fallback
     ├── output-formats.md: daily and multi-day summaries
     └── requested / in-progress / completed evidence rules
 ```
@@ -441,7 +443,7 @@ oma-translation
     └── shared anti-ai-prose.md for remaining targets; translation_voice configuration
 ```
 
-영어 문체 교정에는 [blader/humanizer](https://github.com/blader/humanizer), 한국어 문체 교정에는 [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai)를 선택했다. 대상 언어의 primary subtag로 선택하며 짧은 독립 UI 문자열은 기존 경량 경로를 유지한다. OMA는 번역 의미·용어·placeholder·구조·수정 범위를 검증한다. 다른 언어는 기존 프로필과 공유 진단을 사용한다.
+영어 문체 교정에는 [blader/humanizer](https://github.com/blader/humanizer), 한국어 문체 교정에는 [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai)를 선택했다. 외부 skill은 긴 글이거나 사용자가 요청할 때만 대상 언어의 primary subtag로 선택한다. 짧은 글은 OMA의 공유 진단과 대상 언어 프로필만 쓰고, 짧은 독립 UI 문자열은 기존 경량 경로를 유지한다. OMA는 번역 의미·용어·placeholder·구조·수정 범위를 검증한다. 다른 언어는 기존 프로필과 공유 진단을 사용한다.
 
 영어 지침은 `bunx skills use`로 로딩한다. 한국어 runtime package는 모두 자기 폴더 밖의 스크립트나 참조를 읽으므로 저장소 전체를 한 번 clone하고 거기에서 runtime별 항목을 읽는다. 선택과 로딩 기록이 실제 윤문·게이트 통과를 뜻하지 않는다.
 

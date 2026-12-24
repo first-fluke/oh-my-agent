@@ -390,7 +390,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 
 **触发关键词**：无。请用 `/recap` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤**：检测模式并解析窗口（默认 `daily`，使用今天；“this week”这类日历周期或“지난 7일”这类滚动周期为 `period`）-> 只有用户明确指定工具时才提取 `--tool` 过滤器（`grok, claude, codex, qwen, cursor, antigravity`）-> 预检（`command -v oma`）-> 运行 `oma recap --json`（daily：`--date YYYY-MM-DD`；日历周期：每天调用一次 `--date`；滚动周期：`--window 7d` / `30d`）-> 按技能契约综合（15 分钟主题阈值，使用 daily 或多日模板）-> 报告 3 条 TL;DR 和保存路径。
+**步骤**：检测模式并解析窗口（默认 `daily`，使用今天；“this week”这类日历周期或“지난 7일”这类滚动周期为 `period`）-> 只有用户明确指定工具时才提取 `--tool` 过滤器（`grok, claude, codex, qwen, cursor, antigravity`）-> 运行 `oma recap --json`（daily：`--date YYYY-MM-DD`；日历周期：每天调用一次 `--date`；滚动周期：`--window 7d` / `30d`）-> 按技能契约综合（15 分钟主题阈值，使用 daily 或多日模板）-> 报告 3 条 TL;DR 和保存路径。
 
 **规则**：绝不修改 `.agents/`（SSOT）。保存的回顾中绝不自动翻译技术术语（项目名、工具名、CLI 标志）。没有来源时不要编造回顾。
 

@@ -102,6 +102,5 @@ except for the project-specific instructions needed in Section 9.
 
 When extracting from an existing design, identify the inspected source and map
 its observed values to the nine sections. For a requested vendor seed, use
-[getdesign-fetcher.md](getdesign-fetcher.md) for retrieval, consistency checking,
-and attribution. Synthesize project decisions, preserve CJK/brand constraints,
+[getdesign-fetcher.md](getdesign-fetcher.md) for retrieval and attribution. Synthesize project decisions, preserve CJK/brand constraints,
 and rewrite Section 9 for the actual project.

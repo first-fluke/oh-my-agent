@@ -133,7 +133,7 @@ Het gegenereerde bestand moet offline correct openen via `file://` met **nul ext
 - Responsive vanaf 375px, WCAG AA-contrast in lichte en donkere thema's, ondersteuning voor `prefers-color-scheme: dark` en respect voor `prefers-reduced-motion`.
 - De quiz is vanilla JS: opties als `<button>`-elementen, directe feedback goed/fout aangekondigd via een `aria-live="polite"`-regio, correcte antwoorden willekeurig verdeeld over posities, een uiteindelijke score-samenvatting en volledige toetsenbordnavigatie.
 
-Volledige gedragsspecificatie: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Volledige gedragsspecificatie: `.agents/skills/oma-explanation/resources/html-by-hand.md`; de controles van elke pagina staan in `html-contract.md`.
 
 ---
 
