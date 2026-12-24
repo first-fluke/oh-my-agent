@@ -401,7 +401,7 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 **Trigger-keywords:** Geen (uitgesloten van autodetectie).
 
 <!-- oma-docs:ignore-start -->
-**Stappen:** Detecteren (manifesten scannen: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> Bevestigen (gedetecteerde stack tonen en gebruikersbevestiging krijgen) -> Genereren (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` met 8 verplichte patronen, en voor backend `stack/api-template.*`; een mobile stack bewaart het snippet voor de API-service of repository in `stack/snippets.md`) -> Verifiëren.
+**Stappen:** Detecteren (`oma stack detect --json` leest de manifesten van elke map) -> Tonen (elk onderdeel tonen en alleen naar onduidelijkheden vragen) -> Genereren (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` met 8 verplichte patronen, en voor backend `stack/api-template.*`; een mobile stack bewaart het snippet voor de API-service of repository in `stack/snippets.md`) -> Verifiëren.
 <!-- oma-docs:ignore-end -->
 
 **Uitvoer:** Bestanden in de `stack/`-map van de opgeloste domeinskill (bijvoorbeeld `.agents/skills/oma-backend/stack/` of `.agents/skills/oma-mobile/stack/`). Wijzigt SKILL.md of `resources/` niet.

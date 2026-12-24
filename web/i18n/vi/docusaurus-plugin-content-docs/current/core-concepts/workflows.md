@@ -401,7 +401,7 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 **Từ khóa trigger:** Không có (bị loại khỏi phát hiện tự động).
 
 <!-- oma-docs:ignore-start -->
-**Các bước:** Phát hiện (quét manifest: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> xác nhận (hiển thị stack phát hiện được, lấy xác nhận của người dùng) -> tạo (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` với 8 pattern bắt buộc, và với backend là `stack/api-template.*`; stack mobile giữ snippet API service hoặc repository trong `stack/snippets.md`) -> xác minh.
+**Các bước:** Phát hiện (`oma stack detect --json` đọc manifest của mọi thư mục) -> trình bày (hiển thị từng phần và chỉ hỏi về chỗ chưa chắc) -> tạo (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` với 8 pattern bắt buộc, và với backend là `stack/api-template.*`; stack mobile giữ snippet API service hoặc repository trong `stack/snippets.md`) -> xác minh.
 <!-- oma-docs:ignore-end -->
 
 **Đầu ra:** Các file trong thư mục `stack/` của skill lĩnh vực được xác định (ví dụ `.agents/skills/oma-backend/stack/` hoặc `.agents/skills/oma-mobile/stack/`). Không sửa SKILL.md hoặc `resources/`.

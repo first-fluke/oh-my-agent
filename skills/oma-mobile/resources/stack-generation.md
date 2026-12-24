@@ -4,7 +4,7 @@ The generation and verification spec `/stack-set` follows for a mobile project. 
 
 ## Swift / iOS native
 
-**Adapt, not copy (amendment E):** Seed from `variants/swift-ios/` as the baseline, then adapt every value to match the detected project. Specifically:
+**Adapt, not copy:** Seed from `variants/swift-ios/` as the baseline, then adapt every value to match the detected project. Specifically:
 
 - Replace placeholder `Features/` module names with the actual feature module names found in the project (e.g., `Features/Auth`, `Features/Home`).
 <!-- oma-docs:ignore-start -->
@@ -65,7 +65,7 @@ Include in `snippets.md` a CRUD service built on the generated `Client` (using `
 
 ## Kotlin / Android native
 
-**Adapt, not copy (amendment E):** Seed from `variants/kotlin-android/` as the baseline, then adapt every value to match the detected project. Specifically:
+**Adapt, not copy:** Seed from `variants/kotlin-android/` as the baseline, then adapt every value to match the detected project. Specifically:
 
 - Replace the `com.example.*` placeholder packages with the project's `namespace` / `applicationId` and the generated `apiPackage` / `modelPackage` / `invokerPackage` read from `openApiGenerate {}`.
 - Set `api_spec` to the actual `inputSpec` path; set `http_client` to the detected client and note the detected Ktor engine artifact in a comment (`ktor-client-okhttp` / `ktor-client-android` / `ktor-client-cio`). If the project uses Retrofit or bare OkHttp instead of Ktor, record that and skip the Ktor snippets rather than inventing a migration.
@@ -131,7 +131,7 @@ Include in `snippets.md` a CRUD repository built on the generated `*Api`. This i
 
 ## Flutter / React Native
 
-Seed from `variants/flutter/` or `variants/react-native/` respectively (same **adapt, not copy** rule as amendment E): generate `stack.yaml` (with a runnable `verify:` block, e.g. `flutter analyze` / `flutter test`, or `bunx tsc --noEmit` / `jest`), `tech-stack.md`, and `snippets.md` (including the API service or repository snippet in the detected idiom), replacing variant placeholders with the project's actual module names, SDK versions, and state-management library.
+Seed from `variants/flutter/` or `variants/react-native/` respectively (adapt, not copy, as above): generate `stack.yaml` (with a runnable `verify:` block, e.g. `flutter analyze` / `flutter test`, or `bunx tsc --noEmit` / `jest`), `tech-stack.md`, and `snippets.md` (including the API service or repository snippet in the detected idiom), replacing variant placeholders with the project's actual module names, SDK versions, and state-management library.
 
 ## Verify
 

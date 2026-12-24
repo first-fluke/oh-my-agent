@@ -402,7 +402,7 @@ Cloudflare's `security-audit` skill is an opt-in engine, used at one reviewed co
 **Trigger keywords:** None (excluded from auto-detection).
 
 <!-- oma-docs:ignore-start -->
-**Steps:** Detect (scan manifests: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> Confirm (display detected stack, get user confirmation) -> Generate (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` with 8 mandatory patterns, and for backend `stack/api-template.*`; a mobile stack keeps its API service or repository snippet in `stack/snippets.md`) -> Verify.
+**Steps:** Detect (`oma stack detect --json` reads the manifests of every folder) -> Present (show each part and ask only about what is unsure) -> Generate (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` with 8 mandatory patterns, and for backend `stack/api-template.*`; a mobile stack keeps its API service or repository snippet in `stack/snippets.md`) -> Verify.
 <!-- oma-docs:ignore-end -->
 
 **Output:** Files in the resolved domain skill's `stack/` directory (e.g. `.agents/skills/oma-backend/stack/` or `.agents/skills/oma-mobile/stack/`). Does not modify SKILL.md or `resources/`.

@@ -73,6 +73,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1023,6 +1024,21 @@ flowchart LR
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+매니페스트를 바탕으로 프로젝트의 backend, frontend, mobile 부분을 나열합니다. 읽기만 하며, Git이 추적하거나 무시하지 않는 파일이 대상이고 의존성 폴더와 빌드 폴더는 제외합니다. `/stack-set`은 이 명령으로 시작합니다.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+`dir`이 없으면 프로젝트 루트를 읽습니다. 각 부분에는 `path`, `language`, `framework`, `skill`(그 부분을 `stack/`에 기술하는 스킬), `from`(판단의 근거가 된 파일), `details`(버전과 라이브러리)가 있습니다. 답이 하나로 정해지지 않는 폴더는 이유와 함께 `unsure`에 표시됩니다. 예를 들어 `package.json`과 `pyproject.toml`이 나란히 있는 경우입니다.
+
+**예시:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

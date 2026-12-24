@@ -74,6 +74,7 @@ sidebar_label: CLI 命令
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1023,6 +1024,21 @@ flowchart LR
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+根据清单列出项目的 backend、frontend 和 mobile 部分。该命令只读取：Git 跟踪或未忽略的文件，不包括依赖目录和构建目录。`/stack-set` 从它开始。
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+不带 `dir` 时读取项目根目录。每个部分包含 `path`、`language`、`framework`、`skill`（其 `stack/` 描述该部分的技能）、`from`（得出结论所依据的文件）和 `details`（版本和库）。无法给出唯一答案的文件夹会连同原因列在 `unsure` 下，例如 `package.json` 和 `pyproject.toml` 并存时。
+
+**示例：**
+```bash
+oma stack detect --json
 ```
 
 ### verify（验证） {#verify}

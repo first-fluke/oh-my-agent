@@ -68,7 +68,7 @@ export const LANGUAGE_MARKER_FILES: Record<string, string[]> = {
 };
 
 /** Directories never worth scanning — build output, caches, vendored deps. */
-const IGNORED_DIRS = new Set([
+export const IGNORED_DIRS: ReadonlySet<string> = new Set([
   ".git",
   ".serena",
   ".agents",

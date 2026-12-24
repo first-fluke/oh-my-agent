@@ -401,7 +401,7 @@ flowchart TD
 **Триггеры:** Нет (исключён из автодетекции).
 
 <!-- oma-docs:ignore-start -->
-**Шаги:** Detect (сканировать manifests: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> Confirm (показать найденный стек и получить подтверждение пользователя) -> Generate (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` с 8 обязательными patterns, а для backend — `stack/api-template.*`; мобильный стек хранит сниппет API-сервиса или репозитория в `stack/snippets.md`) -> Verify.
+**Шаги:** Detect (`oma stack detect --json` читает manifests во всех папках) -> Present (показать каждую часть и спрашивать только о неясном) -> Generate (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` с 8 обязательными patterns, а для backend — `stack/api-template.*`; мобильный стек хранит сниппет API-сервиса или репозитория в `stack/snippets.md`) -> Verify.
 <!-- oma-docs:ignore-end -->
 
 **Вывод:** файлы в каталоге `stack/` разрешённого доменного навыка (например, `.agents/skills/oma-backend/stack/` или `.agents/skills/oma-mobile/stack/`). SKILL.md и `resources/` не изменяются.

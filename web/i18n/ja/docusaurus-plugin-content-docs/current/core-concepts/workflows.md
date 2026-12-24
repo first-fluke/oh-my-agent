@@ -407,7 +407,7 @@ Cloudflare の `security-audit` スキルは、確認済みの 1 つのコミッ
 **トリガーキーワード：** なし（自動検出から除外）。
 
 <!-- oma-docs:ignore-start -->
-**ステップ：** マニフェストを検出（pyproject.toml、package.json、Cargo.toml、pom.xml、go.mod、mix.exs、Gemfile、*.csproj、Package.swift、*.xcodeproj、pubspec.yaml） -> 確認（検出したスタックを表示してユーザーの確認を得る） -> 生成（`stack/stack.yaml`、`stack/tech-stack.md`、8 つの必須パターンを含む `stack/snippets.md`、backend では `stack/api-template.*`。モバイルのスタックは API サービスまたはリポジトリのスニペットを `stack/snippets.md` に置く） -> 検証。
+**ステップ：** 検出（`oma stack detect --json` がすべてのフォルダーのマニフェストを読み取る） -> 提示（各パートを表示し、不明な点だけを確認する） -> 生成（`stack/stack.yaml`、`stack/tech-stack.md`、8 つの必須パターンを含む `stack/snippets.md`、backend では `stack/api-template.*`。モバイルのスタックは API サービスまたはリポジトリのスニペットを `stack/snippets.md` に置く） -> 検証。
 <!-- oma-docs:ignore-end -->
 
 **出力：** 解決したドメインスキルの `stack/` ディレクトリ（例：`.agents/skills/oma-backend/stack/` または `.agents/skills/oma-mobile/stack/`）。`SKILL.md` や `resources/` は変更しません。

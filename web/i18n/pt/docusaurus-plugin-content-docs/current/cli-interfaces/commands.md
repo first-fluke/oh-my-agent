@@ -73,6 +73,7 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
+| `stack` | `stack`, `stack detect` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
@@ -1034,6 +1035,21 @@ Desative esse comportamento com `serena.mode: stdio` em `.agents/oma-config.yaml
 ```bash
 # Connect to a server you manage yourself
 oma bridge http://localhost:12341/mcp
+```
+
+### stack detect
+
+Lista, a partir dos manifestos, as partes backend, frontend e mobile de um projeto. Ele apenas lê: os arquivos que o Git rastreia ou não ignora, sem as pastas de dependências e de build. O `/stack-set` começa por ele.
+
+```text
+oma stack detect [dir] [--json] [--output <format>]
+```
+
+Sem `dir`, lê a raiz do projeto. Cada parte tem `path`, `language`, `framework`, `skill` (cujo `stack/` a descreve), `from` (os arquivos que deram a resposta) e `details` (versões e bibliotecas). Uma pasta sem uma resposta clara aparece em `unsure` com o motivo, por exemplo quando `package.json` e `pyproject.toml` estão lado a lado.
+
+**Exemplo:**
+```bash
+oma stack detect --json
 ```
 
 ### verify

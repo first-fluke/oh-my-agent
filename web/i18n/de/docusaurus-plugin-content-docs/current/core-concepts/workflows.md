@@ -401,7 +401,7 @@ Cloudflares Skill `security-audit` ist eine Opt-in-Engine in genau einem geprüf
 **Trigger-Keywords:** Keine (von der Auto-Erkennung ausgeschlossen).
 
 <!-- oma-docs:ignore-start -->
-**Schritte:** Erkennen (Manifeste scannen: pyproject.toml, package.json, Cargo.toml, pom.xml, go.mod, mix.exs, Gemfile, *.csproj, Package.swift, *.xcodeproj, pubspec.yaml) -> Bestätigen (erkannten Stack anzeigen, Benutzerbestätigung einholen) -> Generieren (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` mit 8 Pflichtmustern und beim Backend `stack/api-template.*`; ein Mobile-Stack hält sein API-Service- oder Repository-Snippet in `stack/snippets.md`) -> Verifizieren.
+**Schritte:** Erkennen (`oma stack detect --json` liest die Manifeste aller Ordner) -> Vorlegen (jeden Teil anzeigen und nur nach Unklarem fragen) -> Generieren (`stack/stack.yaml`, `stack/tech-stack.md`, `stack/snippets.md` mit 8 Pflichtmustern und beim Backend `stack/api-template.*`; ein Mobile-Stack hält sein API-Service- oder Repository-Snippet in `stack/snippets.md`) -> Verifizieren.
 <!-- oma-docs:ignore-end -->
 
 **Ausgabe:** Dateien im `stack/`-Verzeichnis des aufgelösten Domänen-Skills (z. B. `.agents/skills/oma-backend/stack/` oder `.agents/skills/oma-mobile/stack/`). Modifiziert weder SKILL.md noch `resources/`.
