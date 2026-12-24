@@ -82,10 +82,14 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
             out.declarations.insert("library".to_owned());
             continue;
         }
-        let short = one.file().rsplit('/').next().unwrap();
-        out.declarations.insert(format!("{short}:{}", one.index()));
+        out.declarations.insert(short(&one));
     }
     Ok(out)
+}
+
+fn short(one: &Handle) -> String {
+    let file = one.file().rsplit('/').next().unwrap();
+    format!("{file}:{}", one.index())
 }
 
 /// The compiler with only a part of a repository.
@@ -245,7 +249,9 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     if truth.iter().all(|truth| truth.declarations.is_empty()) {
         return Outcome::Unknown;
     }
-    match behind.is_certain() {
+    let mut alike = behind.alike.iter().flatten();
+    let is_alike = alike.any(|one| found.declarations.contains(&short(one)));
+    match behind.is_certain() && !is_alike {
         false => Outcome::Doubted,
         true if found.is_small => Outcome::Later,
         true if is_found => {
@@ -493,6 +499,19 @@ fn tags() {
 fn compared_types() {
     check(include_str!("../../traps/compared.txt"), Level::Library);
     check(include_str!("../../traps/joined.txt"), Level::Library);
+}
+
+/// The traps for types that are alike in two files.
+#[test]
+fn types_that_are_alike() {
+    let (folder, _) = write(include_str!("../../traps/alike.txt"));
+    let files = sources(&folder.context());
+    let asked = truth(folder.context(), &files, |names| names);
+    let all = outcomes(|| folder.context(), &asked, Level::Library);
+    let (counts, bad) = say(&all, |_, outcome, _| outcome == Outcome::Wrong);
+    assert!(bad.is_empty(), "{counts}{bad}");
+    let (_, doubted) = say(&all, |_, outcome, _| outcome == Outcome::Doubted);
+    println!("{counts}{doubted}");
 }
 
 /// The traps for values that are one part of a union.

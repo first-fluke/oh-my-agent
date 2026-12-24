@@ -1,0 +1,40 @@
+=== package.json
+{ "name": "alike", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== src/a-first.ts
+import { close } from "./close";
+export const closed = close();
+=== src/open.ts
+import { close } from "./close";
+// The compiler gets two types here that are the same for it, and keeps the one from the file that it has read first.
+// That is this file: the first one of the project imports the other one, and that one needs this one.
+export function open(ok: boolean) {
+  return ok ? close() : {
+    door: 1, // is:Open/door
+    locks: [{ key: 1 }], // is:Open/key
+    by: () => ({ hand: 1 }), // is:Open/hand
+  };
+}
+export const openBoxes = [{ lid: 1 }]; // is:OpenBox/lid
+=== src/close.ts
+import { open } from "./open";
+export function close(): {
+  door: number; // is:Close/door
+  locks: Array<{ key: number }>; // is:Close/key
+  by: () => { hand: number }; // is:Close/hand
+} { return open(false); }
+export declare const closeBoxes: Array<{ lid: number }>; // is:CloseBox/lid
+=== src/uses.ts
+import { closeBoxes } from "./close";
+import { open, openBoxes } from "./open";
+declare const ok: boolean;
+export const first = open(true).door; // use:Open/door
+export const second = open(true).locks[0].key; // use:Open/key
+export const third = open(true).by().hand; // use:Open/hand
+export const fourth = (ok ? closeBoxes : openBoxes)[0].lid; // use:OpenBox/lid
+export const fifth = [closeBoxes[0], openBoxes[0]][1].lid; // use:OpenBox/lid
+// These two stand in one file, so it is always the first one that stays.
+export interface First { size: number; } // is:First/size
+export interface Second { size: number; } // is:Second/size
+export const sixth = (one: First, two: Second) => (ok ? two : one).size; // use:First/size

@@ -8,7 +8,7 @@ use crate::pinned::{Kind, Part, types};
 use crate::program::{Reply, Type};
 use crate::role::{Role, key};
 use crate::tree::Node;
-use crate::walk::Step;
+use crate::walk::{Lack, Step};
 
 impl<'l> Look<'l, '_> {
     /// Several values can make the type of this node. Has the compiler to compare them?
@@ -109,8 +109,18 @@ impl<'l> Look<'l, '_> {
             self.checker.with_members(whole),
         );
         let (mut all, whole) = (all?, whole?);
-        if all.iter().all(|one| whole.contains(one)) {
+        let gone: Vec<_> = all
+            .iter()
+            .filter(|one| !whole.contains(one))
+            .cloned()
+            .collect();
+        if gone.is_empty() {
             return Ok(());
+        }
+        let kept = if whole.is_empty() { &all } else { &whole };
+        match self.checker.alike(&gone, kept)? {
+            Some(alike) => self.seen.alike.extend(alike),
+            None => self.seen.lacks.push(Lack::Unknown),
         }
         all.extend(whole);
         self.compare(vec![[all.clone(), all]], values);

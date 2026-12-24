@@ -111,6 +111,9 @@ pub struct Behind {
     pub can_grow: bool,
     /// The files on the way, as in a [`Handle`].
     pub files: BTreeSet<String>,
+    /// Members from two files that the compiler can take for each other. Which one it finds depends on the order in
+    /// which it reads all files of a project.
+    pub alike: Vec<[Handle; 2]>,
 }
 
 impl Behind {
@@ -241,6 +244,8 @@ struct Seen {
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
+    /// See [`Behind::alike`].
+    alike: Vec<[Handle; 2]>,
 }
 
 pub struct Walk<'q> {
@@ -427,6 +432,7 @@ impl<'q> Walk<'q> {
                 continue;
             };
             out.lacks.extend(seen.lacks.iter().cloned());
+            out.alike.extend(seen.alike.iter().cloned());
             out.is_given |= seen.is_given;
             out.has_own_types |= seen.is_own_type;
             out.can_grow |= seen.can_grow;

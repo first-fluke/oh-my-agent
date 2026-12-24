@@ -3,6 +3,8 @@
 //! Often it chooses by asking whether one type goes with another. It compares them member by member, and one whose
 //! type is missing goes with everything. So it has to be known what the members are that both types have.
 
+mod alike;
+
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ptr;
