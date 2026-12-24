@@ -67,6 +67,8 @@ pub enum Type {
     /// It can have what was asked, whatever that is: nobody knows its type, or it is some module, a mock, or a
     /// `Mapping`, and every `TypedDict` is one.
     Any,
+    /// A value that is declared as an `object` can be anything as well, but a class has nothing from it.
+    Object,
     /// `ty` thinks that the program never comes here.
     Never,
     /// A function, or a type that stands for others.
@@ -325,15 +327,17 @@ impl<'c> Ty<'c> {
             ("typing", "Any" | "Mapping")
             // `Unknown` is there, and only `ty` has it.
             | ("_internal", _)
-            | ("builtins", "object" | "type")
+            | ("builtins", "type")
             | ("types", "ModuleType")
             | ("mock", _) => Type::Any,
+            ("builtins", "object") => Type::Object,
             _ if before.trim_end().ends_with("class") => Type::Class(target),
             _ => Type::Other,
         }
     }
 
-    /// The classes in the brackets behind a class of the project.
+    /// The classes in the brackets behind a class of the project. Of several that one can be it is the first, and
+    /// those that `ty` is not sure about are missing.
     pub fn bases(&mut self, class: &Spot) -> Result<Said<Vec<Target>>, Refusal> {
         let (line, character) = self.context.read(&class.path)?.to_lsp(class.offset);
         let at = json!({ "line": line, "character": character });
@@ -617,9 +621,10 @@ mod tests {
             };
             ty.types(&[spot(at)]).unwrap().remove(0).unwrap()
         };
-        for name in ["any", "no", "mock", "all"] {
+        for name in ["any", "no", "mock"] {
             assert_eq!(say(name), [Type::Any], "{name}");
         }
+        assert_eq!(say("all"), [Type::Object]);
         for name in ["one", "new", "Cart"] {
             assert_eq!(say(name), [class("Cart")], "{name}");
         }

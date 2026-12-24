@@ -9,7 +9,7 @@ mod doubt;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use oma_code_core::{
     Answer, Context, Found, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
@@ -45,6 +45,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         uses: BTreeSet::new(),
         open: mentions.open,
         classes: Classes::default(),
+        unclear: BTreeMap::new(),
     };
     let (mut left, mut still) = (Vec::new(), Vec::new());
     for (modules, numbers) in environments.groups(&mentions.files, Step::Hidden)? {
@@ -82,6 +83,8 @@ struct Search<'q> {
     uses: BTreeSet<Spot>,
     open: Vec<Open>,
     classes: Classes,
+    /// Attributes that a method sets, and why nobody knows whether its class has them from another one.
+    unclear: BTreeMap<Spot, String>,
 }
 
 /// A place that nobody has explained yet.
@@ -185,6 +188,8 @@ impl Search<'_> {
         mentions: Vec<Mention>,
         is_last: bool,
     ) -> Result<Vec<Left>, Refusal> {
+        self.classes.forget_open();
+        self.unclear.clear();
         let mut left = Vec::new();
         let others = mentions.into_iter();
         let others = others.filter(|mention| !self.uses.contains(&mention.spot));
@@ -206,8 +211,8 @@ impl Search<'_> {
                     self.uses.insert(mention.spot);
                 }
                 Ok(led) => {
-                    if let Some(message) = self.lost(&led)? {
-                        left.push(Left::new(mention, Why::Missing, message));
+                    if let Some((why, message)) = self.lost(&led)? {
+                        left.push(Left::new(mention, why, message));
                     } else if self.can_be_request(&mention, &led)? {
                         requests.push(mention.spot);
                     }
@@ -231,16 +236,19 @@ impl Search<'_> {
     }
 
     /// Why it is not known what these targets are: one of them is an import that nobody can follow, and it does
-    /// not lead out of the project.
-    fn lost(&self, led: &[Target]) -> Result<Option<String>, Refusal> {
+    /// not lead out of the project, or an attribute that its class can have from another one.
+    fn lost(&self, led: &[Target]) -> Result<Option<(Why, String)>, Refusal> {
         for target in led {
             if let Target::Inside(spot) = target {
+                if let Some(message) = self.unclear.get(spot) {
+                    return Ok(Some((Why::Untyped, message.clone())));
+                }
                 let tokens = self.files.tokens(&spot.path)?;
                 if let Some(token) = tokens.at(spot.offset)
                     && !self.files.is_foreign(&tokens, token)?
                     && let Some(message) = nowhere(&tokens, spot.offset)
                 {
-                    return Ok(Some(message));
+                    return Ok(Some((Why::Missing, message)));
                 }
             }
         }

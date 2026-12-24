@@ -157,13 +157,23 @@ def make() -> Cart: ...
         (
             "app.py",
             r"
-from metrics import Session
-from shop import make
+from metrics import Session, traced
+from shop import Cart, make
 
 cart = Session().get(object)
 make().total  # use:Cart/total
 make().size  # use:Cart/size
-Session().total
+Session().total  #open:Cart/total
+
+Near = traced(Cart)
+class Order(Near):
+    def close(self):
+        self.total = 0  # use:Cart/total
+
+Far = traced(Session)
+class Next(Far):
+    def close(self):
+        self.total = 0  #open:Cart/total
 ",
         ),
     ];
@@ -174,8 +184,7 @@ Session().total
     // Without the package nobody knows.
     let without = files.map(|(file, text)| {
         let text = text.replace("  # use:", "  # open:");
-        let text = text.replace("Session().total", "Session().total  # open:Cart/total");
-        (file, text)
+        (file, text.replace("  #open:", "  # open:"))
     });
     let without: Vec<_> = without
         .iter()
@@ -410,6 +419,100 @@ def f(sub: Sub, third: Third, own: Own, far: Far, both: Base | Far):
     own.total
     far.total
     both.total  # use:Base/total
+",
+        ),
+    ]);
+}
+
+/// `ty` does not say what such a class is made from, or names one of several.
+#[test]
+fn a_class_with_unclear_bases() {
+    check(&[
+        (
+            "a.py",
+            r"
+class Base:
+    def __init__(self):
+        self.total = 1  # is:Base/total
+
+class Own(Base):
+    total = 5
+
+class Far:
+    total = 2
+",
+        ),
+        (
+            "b.py",
+            r"
+from a import Base, Far, Own
+from strange import Strange
+try:
+    from strange import Other
+except ImportError:
+    Other = object
+try:
+    from strange import Same
+except ImportError:
+    from a import Base as Same
+
+def new() -> bool: ...
+
+if Base:
+    class Checked(Base):
+        def reset(self):
+            self.total = 0  # use:Base/total
+else:
+    class Checked(Far):
+        def reset(self):
+            self.total = 0
+
+Both = Own if new() else Base
+class One(Both, metaclass=new(Base)):
+    def reset(self):
+        self.total = 0  # use:Base/total
+
+class Two(Same):
+    def reset(self):
+        self.total = 0  # use:Base/total
+
+def make(base: type):
+    class Made(base):
+        def reset(self):
+            self.total = 0  # open:Base/total
+    return Made
+
+BASES = {'one': Base}
+class Listed(BASES['one']):
+    def reset(self):
+        self.total = 0  # use:Base/total
+
+class Three(make(Base)):
+    @checks('total')  # open:Base/total
+    def reset(self):
+        self.total = 0  # open:Base/total
+
+class Under(Three):
+    def reset(self):
+        self.total = 0  # open:Base/total
+
+class Hidden(make(Base)):
+    total = 3
+    def reset(self):
+        self.total = 0
+
+class Outside(Strange, Other, object):
+    @checks('total')
+    def reset(self):
+        self.total = 0
+
+def f(one: One, two: Two, three: Three, under: Under, hidden: Hidden, outside: Outside):
+    one.total  # use:Base/total
+    two.total  # use:Base/total
+    three.total  # open:Base/total
+    under.total  # open:Base/total
+    hidden.total
+    outside.total
 ",
         ),
     ]);

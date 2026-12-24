@@ -164,11 +164,13 @@ impl Search<'_> {
         let [Target::Inside(spot)] = led else {
             return Ok(None);
         };
+        Ok(self.is_class(spot)?.then(|| spot.clone()))
+    }
+
+    pub(super) fn is_class(&self, spot: &Spot) -> Result<bool, Refusal> {
         let tokens = self.files.tokens(&spot.path)?;
-        let is_class = tokens
-            .at(spot.offset)
-            .is_some_and(|token| tokens.before(token) == "class");
-        Ok(is_class.then(|| spot.clone()))
+        let token = tokens.at(spot.offset);
+        Ok(token.is_some_and(|token| tokens.before(token) == "class"))
     }
 
     /// Is one of these the class that has the asked member?
@@ -197,7 +199,8 @@ impl Search<'_> {
                 Look::Decorator => {
                     let class = class_around(&tokens, &mention.spot.path, mention.token);
                     if let Some(class) = class
-                        && self.whose(ty, &class, Way::Attribute)? == Whose::Ours
+                        && let Whose::Ours | Whose::Unclear =
+                            self.whose(ty, &class, Way::Attribute)?
                     {
                         doubts.push((Left::text(mention), None));
                     }
@@ -275,8 +278,8 @@ impl Search<'_> {
                         continue;
                     }
                     Whose::Other => continue,
-                    Whose::Unknown if asked.scope == Scope::Module => continue,
-                    Whose::Unknown | Whose::Any => {}
+                    Whose::Unknown | Whose::Unclear if asked.scope == Scope::Module => continue,
+                    Whose::Unknown | Whose::Unclear | Whose::Any => {}
                 }
             }
             if [&values, &own]
@@ -288,7 +291,7 @@ impl Search<'_> {
             }
             let classes = values.iter().map(|one| match one {
                 Type::Class(class) => Some(class),
-                Type::Any | Type::Never | Type::Other => None,
+                Type::Any | Type::Object | Type::Never | Type::Other => None,
             });
             let classes = classes.collect::<Option<Vec<_>>>().unwrap_or_default();
             if classes.is_empty() {
@@ -313,8 +316,10 @@ impl Search<'_> {
                 // `getattr(base, "total")` asks for what only some classes below have. And an attribute without
                 // a type can come from a class that nobody knows.
                 Scope::Member(_) => {
-                    let is_unsure = left.why == Why::Text || own.contains(&Type::Any);
-                    can_be(Whose::Any) || can_be(Whose::Unknown) && is_unsure
+                    let is_untyped = own.contains(&Type::Any) || own.contains(&Type::Object);
+                    let is_unsure = left.why == Why::Text || is_untyped;
+                    let is_open = can_be(Whose::Any) || can_be(Whose::Unclear);
+                    is_open || can_be(Whose::Unknown) && is_unsure
                 }
                 // It belongs to a module, and this is none. But it can stand for one.
                 Scope::Module => can_be(Whose::Any),
@@ -407,10 +412,21 @@ impl Search<'_> {
                 let tokens = self.files.tokens(&spot.path)?;
                 if let Some(token) = tokens.at(spot.offset)
                     && tokens.role_of(token) == Role::Attribute
-                    && let Some(class) = class_around(&tokens, &spot.path, token)
-                    && self.whose(ty, &class, Way::Attribute)? == Whose::Ours
+                    && let Some(class) = tokens.class_around(token)
                 {
-                    self.uses.insert(spot.clone());
+                    let name = tokens.text(class);
+                    let class = Spot::new(&spot.path, tokens.range(class).start);
+                    match self.whose(ty, &class, Way::Attribute)? {
+                        Whose::Ours => {
+                            self.uses.insert(spot.clone());
+                        }
+                        Whose::Unclear => {
+                            let why =
+                                format!("nobody knows all classes that `{name}` is made from");
+                            self.unclear.insert(spot.clone(), why);
+                        }
+                        Whose::Other | Whose::Unknown | Whose::Any => {}
+                    }
                 }
             }
         }
@@ -436,19 +452,20 @@ impl Search<'_> {
             let is_outside = match target {
                 Target::Outside(..) => true,
                 Target::Module(_) => false,
-                Target::Inside(spot) => {
-                    let tokens = self.files.tokens(&spot.path)?;
-                    match tokens.at(spot.offset) {
-                        Some(token) => self.files.is_foreign(&tokens, token)?,
-                        None => false,
-                    }
-                }
+                Target::Inside(spot) => self.is_foreign(spot)?,
             };
             if !is_outside {
                 return Ok(false);
             }
         }
         Ok(!led.is_empty())
+    }
+
+    /// Does the import at this place lead out of the project?
+    pub(super) fn is_foreign(&self, spot: &Spot) -> Result<bool, Refusal> {
+        let tokens = self.files.tokens(&spot.path)?;
+        let token = tokens.at(spot.offset);
+        token.map_or(Ok(false), |token| self.files.is_foreign(&tokens, token))
     }
 }
 
