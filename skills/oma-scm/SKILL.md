@@ -102,6 +102,7 @@ Git operations change the index, local commits/refs, worktrees, and possibly rem
 - Commit syntax, types, co-author policy, and branch naming: `resources/conventional-commits.md` (commit requests)
 - Configuration-management operations: `resources/cm-operations.md` (governance/history/worktree tasks)
 - Merge risk and rollback: `resources/merge-risk.md` (large merges)
+- Merge invariants: `resources/merge-invariants.md` (declaring `scm.merge_invariants`, or finding out why the check blocks)
 - Ownership detail: `resources/codeowners-playbook.md` (CODEOWNERS work)
 - Onboarding indicators: `resources/onboarding-risk-signals.md` (repository-risk assessment)
 - Release observability: `../oma-observability/SKILL.md` §Integrations (release markers and baseline comparisons)
