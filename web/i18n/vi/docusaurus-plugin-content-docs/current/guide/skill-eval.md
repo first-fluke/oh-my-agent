@@ -272,7 +272,7 @@ Với `--neg-transfer`, mỗi neighbor task được chọn chạy hai lần: m�
 
 Dùng `--live --neg-transfer --record` để lưu các so sánh riêng cho candidate dưới `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Mock replay yêu cầu candidate identity, body hash và full task/checker hash khớp, cùng một comparison ID chung cho cả hai arm. Các recording đánh giá thông thường của một neighbor không thể thay thế cho phép đo này.
 
-Mỗi entry `negativeTransfer` mang `trials` (số so sánh ghép cặp đằng sau `delta`). Optimization đo lại một neighbor bị regress một lần trước khi từ chối candidate và thêm `confirmed` (`true` khi lần lặp lại cũng regress, `false` khi không); `oma skill eval --neg-transfer` báo so sánh đơn lẻ. Report gồm `negativeTransferCoverage` với `status`, `expected` và `scored`. Status là `not-requested` khi không có flag, `measured` khi mọi neighbor được chọn đều có kết quả ghép cặp hợp lệ và mẫu không rỗng, và `insufficient` khi không có neighbor nào hoặc thiếu bất kỳ so sánh nào. Vì vậy, một mảng `negativeTransfer` rỗng không xác lập rằng không có regression. JSON `ok` là false khi negative-transfer coverage được yêu cầu không đủ.
+Mỗi entry `negativeTransfer` mang `trials` (số so sánh ghép cặp đằng sau `delta`). `oma skill eval --neg-transfer` báo so sánh đơn lẻ. Report gồm `negativeTransferCoverage` với `status`, `expected` và `scored`. Status là `not-requested` khi không có flag, `measured` khi mọi neighbor được chọn đều có kết quả ghép cặp hợp lệ và mẫu không rỗng, và `insufficient` khi không có neighbor nào hoặc thiếu bất kỳ so sánh nào. Vì vậy, một mảng `negativeTransfer` rỗng không xác lập rằng không có regression. JSON `ok` là false khi negative-transfer coverage được yêu cầu không đủ.
 
 #### Skill isolation (giữ baseline trung thực) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -291,7 +291,7 @@ Working directory sạch che việc tìm skill cục bộ của project, nhưng 
 
 Các runtime profile khác vẫn dùng được cho exploratory evaluation. Eval vendor theo agent role `eval`. Codex chạy dưới dạng `codex exec` trong sandbox chỉ đọc với login, model và provider của bạn. Nó vẫn nạp instruction và skill từ HOME, nên trạng thái là `best-effort`.
 
-Judge chạy trong các thư mục tạm mới với optimization memory bị tắt. Chúng dùng cùng transport với các evaluation arm. Cấu hình judge vendor được cố định trong suốt run.
+Judge chạy trong các thư mục tạm mới với AgentMemory bị tắt. Chúng dùng cùng transport với các evaluation arm. Cấu hình judge vendor được cố định trong suốt run.
 
 ### `--live --record` {#live-record}
 
@@ -313,7 +313,7 @@ Arm output được ghi dưới dạng văn bản câu trả lời. Khi một ve
 
 Baseline arm giữ skill lại, nên chỉ sửa `SKILL.md` không làm recording của nó mất hiệu lực. Thay đổi task hoặc evaluator contract làm cả hai arm mất hiệu lực. Live recording chạy lại cả hai arm.
 
-Recording có từ trước khi có full task/evaluator provenance phải được tạo lại bằng `--live --record` (và `--neg-transfer` cho so sánh neighbor); thêm hash mới vào score cũ không thể xác minh chúng. Cùng contract đó tham gia vào optimization suite identity, nên suite-scoped knowledge trước đây không được dùng lại dưới contract đã cập nhật. Hãy duy trì `SKILL_EVAL_PROTOCOL_REVISION` bằng cách tăng nó khi hành vi của scorer, judge prompt/verdict parsing hoặc hành vi evaluator ngầm khác thay đổi.
+Recording có từ trước khi có full task/evaluator provenance phải được tạo lại bằng `--live --record` (và `--neg-transfer` cho so sánh neighbor); thêm hash mới vào score cũ không thể xác minh chúng. Hãy duy trì `SKILL_EVAL_PROTOCOL_REVISION` bằng cách tăng nó khi hành vi của scorer, judge prompt/verdict parsing hoặc hành vi evaluator ngầm khác thay đổi.
 
 :::caution `_rollouts/` chỉ local — không commit
 Recording chỉ replay được với đúng body `SKILL.md` đã tạo ra nó. Sửa skill sẽ loại treatment recording trong lần `--mock` tiếp theo, nên recording đã commit sẽ cũ sau thay đổi `SKILL.md` và phát cảnh báo cho mọi người pull về. Directory này được gitignore; chỉ record local.
@@ -331,7 +331,7 @@ Sau live run thành công, report gồm baseline và treatment count, `utilityLi
 
 Live arm, neighbor arm, judge call và routing probe chạy qua một pool có giới hạn gồm `OMA_SKILL_EVAL_CONCURRENCY` subprocess (mặc định 4, tối đa 16). Hai arm của một trial luôn chạy cùng nhau trong các directory rỗng riêng biệt, với arm được khởi động trước luân phiên giữa các trial, và kết quả giữ nguyên thứ tự task, nên recording và score giống hệt một lần chạy tuần tự. Đặt biến này bằng 1 để chạy tuần tự.
 
-Mỗi live arm và judge call bị kill sau `OMA_SKILL_EVAL_TIMEOUT_MS` (mặc định 180000). Một dispatch bị timeout được retry một lần trước khi task bị loại khỏi report, vì một phản hồi chậm là lỗi transport chứ không phải một câu trả lời; lần timeout thứ hai sẽ loại task (và, trong optimization, làm coverage của split thất bại). Hãy nâng giới hạn cho những fixture thực sự cần câu trả lời dài.
+Mỗi live arm và judge call bị kill sau `OMA_SKILL_EVAL_TIMEOUT_MS` (mặc định 180000). Một dispatch bị timeout được retry một lần trước khi task bị loại khỏi report, vì một phản hồi chậm là lỗi transport chứ không phải một câu trả lời; lần timeout thứ hai sẽ loại task. Hãy nâng giới hạn cho những fixture thực sự cần câu trả lời dài.
 
 ## Routing: skill có được chọn không? {#routing-does-the-skill-get-selected}
 

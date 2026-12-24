@@ -39,7 +39,7 @@ export interface NeighborTask {
  * skills come first. When a skill's domain has no neighbor at all, a bounded
  * cross-domain sample (round-robin over the other skills) is used instead:
  * interference by an injected body is not limited to its own domain, and a
- * unique domain must not make promotion impossible. The scope is reported so
+ * unique domain must not make the check impossible. The scope is reported so
  * the two samples are never mistaken for each other.
  */
 export function discoverNeighborTasks(

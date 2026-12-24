@@ -272,7 +272,7 @@ Met `--neg-transfer` draait elke geselecteerde buurtaak twee keer: eerst een ver
 
 Gebruik `--live --neg-transfer --record` om kandidaatspecifieke vergelijkingen op te slaan onder `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Mock-replay vereist een overeenkomende kandidaatidentiteit, bodyhash, volledige taak-/checkerhash en een gedeelde vergelijkings-ID voor beide armen. De gewone evaluatieopnames van een buurtaak kunnen deze meting niet vervangen.
 
-Elke `negativeTransfer`-invoer bevat `trials` (de gepaarde vergelijkingen achter `delta`). Optimalisatie meet een teruggevallen buurtaak één keer opnieuw voordat een kandidaat wordt afgewezen en voegt `confirmed` toe (`true` wanneer de herhaling ook terugviel, `false` wanneer dat niet zo was); `oma skill eval --neg-transfer` rapporteert de enkele vergelijking. Het rapport bevat `negativeTransferCoverage` met `status`, `expected` en `scored`. `status` is `not-requested` wanneer de vlag ontbreekt, `measured` wanneer elke geselecteerde buurtaak een geldig gepaard resultaat heeft en de steekproef niet leeg is, en `insufficient` bij nul buurtaken of een ontbrekende vergelijking. Een lege array `negativeTransfer` stelt dus niet vast dat er geen regressies zijn. De JSON-waarde `ok` is `false` wanneer de gevraagde negative-transferdekking onvoldoende is.
+Elke `negativeTransfer`-invoer bevat `trials` (de gepaarde vergelijkingen achter `delta`). `oma skill eval --neg-transfer` rapporteert de enkele vergelijking. Het rapport bevat `negativeTransferCoverage` met `status`, `expected` en `scored`. `status` is `not-requested` wanneer de vlag ontbreekt, `measured` wanneer elke geselecteerde buurtaak een geldig gepaard resultaat heeft en de steekproef niet leeg is, en `insufficient` bij nul buurtaken of een ontbrekende vergelijking. Een lege array `negativeTransfer` stelt dus niet vast dat er geen regressies zijn. De JSON-waarde `ok` is `false` wanneer de gevraagde negative-transferdekking onvoldoende is.
 
 #### Skillisolatie (de baseline eerlijk houden) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -291,7 +291,7 @@ Een schone werkmap verbergt de ontdekking van projectlokale skills, maar de runt
 
 Andere runtimeprofielen blijven beschikbaar voor exploratieve evaluatie. De eval-vendor volgt de agentrol `eval`. Codex draait als `codex exec` in zijn alleen-lezen sandbox met je eigen login, model en provider. Het laadt nog steeds instructies en skills uit HOME, dus de status is `best-effort`.
 
-Judges draaien in verse tijdelijke mappen met uitgeschakeld optimalisatiegeheugen. Ze gebruiken hetzelfde transport als de evaluatiearmen. De vendorconfiguratie van de judge ligt vast voor de duur van de run.
+Judges draaien in verse tijdelijke mappen met uitgeschakelde AgentMemory. Ze gebruiken hetzelfde transport als de evaluatiearmen. De vendorconfiguratie van de judge ligt vast voor de duur van de run.
 
 ### --live --record {#live-record}
 
@@ -313,7 +313,7 @@ Armuitvoer wordt vastgelegd als antwoordtekst. Wanneer een vendor-CLI een JSON-r
 
 De baseline-arm houdt de skill achter, dus het bewerken van alleen SKILL.md maakt de opname ervan niet ongeldig. Wijzigingen aan het taak- of evaluatorcontract maken beide armen ongeldig. Live opnemen voert beide armen opnieuw uit.
 
-Opnames van vóór de volledige provenance van taak en evaluator moeten opnieuw worden gegenereerd met `--live --record` (en `--neg-transfer` voor vergelijkingen met buurtaken); het toevoegen van nieuwe hashes aan oude scores kan ze niet verifiëren. Hetzelfde contract maakt deel uit van de identiteit van de optimalisatiesuite, zodat eerdere suitegebonden kennis niet onder het bijgewerkte contract wordt hergebruikt. Onderhoud `SKILL_EVAL_PROTOCOL_REVISION` door de waarde te verhogen wanneer het scorergedrag, de judge-prompts/oordeelparsing of ander impliciet evaluatorgedrag verandert.
+Opnames van vóór de volledige provenance van taak en evaluator moeten opnieuw worden gegenereerd met `--live --record` (en `--neg-transfer` voor vergelijkingen met buurtaken); het toevoegen van nieuwe hashes aan oude scores kan ze niet verifiëren. Onderhoud `SKILL_EVAL_PROTOCOL_REVISION` door de waarde te verhogen wanneer het scorergedrag, de judge-prompts/oordeelparsing of ander impliciet evaluatorgedrag verandert.
 
 :::caution `_rollouts/` is alleen lokaal — commit dit niet
 Een opname wordt alleen opnieuw afgespeeld voor exact de SKILL.md-body waarvoor die is gemaakt. Bewerk je een skill, dan worden de behandelingsopnames bij de volgende `--mock`-run weggegooid, zodat een gecommitte opname verouderd zou worden zodra iemand de skill wijzigt en voor iedereen waarschuwingen zou opleveren. De map is gegitignoreerd; neem lokaal op.
@@ -331,7 +331,7 @@ Na een geslaagde live run bevat het rapport baseline- en behandelingsaantallen, 
 
 Live-armen, buurarmen, judge-aanroepen en routingprobes draaien via een begrensde pool van `OMA_SKILL_EVAL_CONCURRENCY` subprocessen (standaard 4, maximaal 16). De twee armen van een proef draaien altijd samen in aparte lege mappen, waarbij de arm die als eerste start per proef afwisselt, en de resultaten behouden de taakvolgorde, zodat opnames en scores gelijk zijn aan die van een seriële run. Stel de variabele in op 1 om te serialiseren.
 
-Elke live-arm en judge-aanroep wordt afgebroken na `OMA_SKILL_EVAL_TIMEOUT_MS` (standaard 180000). Een dispatch met een time-out wordt één keer opnieuw geprobeerd voordat de taak uit het rapport wordt uitgesloten, omdat één trage reactie een transportfout is en geen antwoord; een tweede time-out sluit de taak uit (en laat bij optimalisatie de dekking van de splitsing falen). Verhoog de limiet voor fixtures die legitiem lange antwoorden nodig hebben.
+Elke live-arm en judge-aanroep wordt afgebroken na `OMA_SKILL_EVAL_TIMEOUT_MS` (standaard 180000). Een dispatch met een time-out wordt één keer opnieuw geprobeerd voordat de taak uit het rapport wordt uitgesloten, omdat één trage reactie een transportfout is en geen antwoord; een tweede time-out sluit de taak uit. Verhoog de limiet voor fixtures die legitiem lange antwoorden nodig hebben.
 
 ## Routing: wordt de skill geselecteerd? {#routing-does-the-skill-get-selected}
 

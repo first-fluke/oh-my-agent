@@ -1,8 +1,8 @@
 /**
  * Live evaluation issues one subprocess per arm, neighbor arm, and judge
- * call. Running them strictly one after another made a single optimization
- * epoch take forty minutes; a small bounded pool keeps the same recordings
- * and scores while overlapping the waits.
+ * call. Running them strictly one after another makes a run last as long as
+ * all of those waits together; a small bounded pool keeps the same recordings
+ * and scores while overlapping them.
  */
 export const DEFAULT_EVAL_CONCURRENCY = 4;
 export const MAX_EVAL_CONCURRENCY = 16;

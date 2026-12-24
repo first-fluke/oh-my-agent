@@ -274,7 +274,7 @@ agents:
 
 使用 `--live --neg-transfer --record`，可将针对候选的比较保存到 `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` 下。mock 重放要求候选标识、正文哈希、完整的任务/检查器哈希，以及两个分支共用的比较 ID 全部匹配。邻居任务的普通评估记录不能代替这项测量。
 
-每个 `negativeTransfer` 条目都带有 `trials`（`delta` 背后的成对比较次数）。优化运行会在拒绝候选之前，对发生回归的邻居重新测量一次，并加入 `confirmed`（重复测量也回归时为 `true`，否则为 `false`）；`oma skill eval --neg-transfer` 只报告单次比较。报告包含 `negativeTransferCoverage`，其中有 `status`、`expected` 和 `scored`。未使用该标志时，状态为 `not-requested`；每个被选中的邻居都有有效的成对结果且样本非空时，状态为 `measured`；邻居数为零或任何比较缺失时，状态为 `insufficient`。空的 `negativeTransfer` 数组因此并不能证明不存在回归。当所请求的负迁移覆盖不足时，JSON 的 `ok` 为 false。
+每个 `negativeTransfer` 条目都带有 `trials`（`delta` 背后的成对比较次数）。`oma skill eval --neg-transfer` 只报告单次比较。报告包含 `negativeTransferCoverage`，其中有 `status`、`expected` 和 `scored`。未使用该标志时，状态为 `not-requested`；每个被选中的邻居都有有效的成对结果且样本非空时，状态为 `measured`；邻居数为零或任何比较缺失时，状态为 `insufficient`。空的 `negativeTransfer` 数组因此并不能证明不存在回归。当所请求的负迁移覆盖不足时，JSON 的 `ok` 为 false。
 
 #### 技能隔离（保持基线诚实） {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ agents:
 
 其他运行时配置档仍可用于探索性评估。评估供应商遵循 `eval` 智能体角色。Codex 以 `codex exec` 在只读沙箱中运行，使用你自己的登录、模型和提供方。它仍会加载 HOME 中的指令和技能，因此其状态为 `best-effort`。
 
-judge 在全新的临时目录中运行，并禁用优化内存。judge 使用与评估分支相同的传输。judge 的供应商配置在本次运行期间保持固定。
+judge 在全新的临时目录中运行，并禁用 AgentMemory。judge 使用与评估分支相同的传输。judge 的供应商配置在本次运行期间保持固定。
 
 ### --live --record {#--live---record}
 
@@ -315,7 +315,7 @@ judge 在全新的临时目录中运行，并禁用优化内存。judge 使用�
 
 基线分支不提供技能，因此仅编辑 SKILL.md 不会使其记录失效。对任务或评估器契约的改动会使两个分支都失效。实时记录会重新运行两个分支。
 
-早于完整任务/评估器来源信息的记录，必须用 `--live --record` 重新生成（邻居比较还要加上 `--neg-transfer`）；给旧分数补上新哈希无法验证它们。同一份契约也参与优化套件的标识，因此在更新后的契约下不会复用此前套件范围内的知识。当评分器行为、judge 提示/判定解析或其他隐含的评估器行为发生变化时，请通过递增来维护 `SKILL_EVAL_PROTOCOL_REVISION`。
+早于完整任务/评估器来源信息的记录，必须用 `--live --record` 重新生成（邻居比较还要加上 `--neg-transfer`）；给旧分数补上新哈希无法验证它们。当评分器行为、judge 提示/判定解析或其他隐含的评估器行为发生变化时，请通过递增来维护 `SKILL_EVAL_PROTOCOL_REVISION`。
 
 :::caution `_rollouts/` 仅限本地使用，请勿提交
 记录只对创建它时的确切 SKILL.md 正文重放。编辑技能后，处理记录会在下一次 `--mock` 运行中被丢弃，因此已提交的记录会在下一次 SKILL.md 更改时过期，并为所有拉取该仓库的人产生警告。该目录已加入 gitignore，请在本地记录。
@@ -333,7 +333,7 @@ oma skill eval --skill oma-scholar --live --record --yes
 
 实时分支、邻居分支、judge 调用和路由探测通过一个最多包含 `OMA_SKILL_EVAL_CONCURRENCY` 个子进程的有界池运行（默认 4，最多 16）。一次试验的两个分支总是一起在各自独立的空目录中运行，先启动的分支在各次试验之间交替，结果保持任务顺序，因此记录和分数与串行运行相同。将该变量设为 1 即可串行执行。
 
-每个实时分支和 judge 调用会在 `OMA_SKILL_EVAL_TIMEOUT_MS`（默认 180000）到期后被终止。超时的调度会先重试一次，之后才把任务排除出报告，因为一次缓慢的响应是传输失败，而不是答案；第二次超时会排除该任务（在优化中还会使该拆分的覆盖检查失败）。如果 fixture 确实需要长答案，请调高该限制。
+每个实时分支和 judge 调用会在 `OMA_SKILL_EVAL_TIMEOUT_MS`（默认 180000）到期后被终止。超时的调度会先重试一次，之后才把任务排除出报告，因为一次缓慢的响应是传输失败，而不是答案；第二次超时会排除该任务。如果 fixture 确实需要长答案，请调高该限制。
 
 ## 路由：技能会被选中吗？ {#routing-does-the-skill-get-selected}
 
