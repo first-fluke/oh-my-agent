@@ -5,6 +5,7 @@ import {
   migrateGlobalHome,
 } from "../io/global-home-migration.js";
 import { ensureGortexProject } from "../io/gortex.js";
+import { installOmaCode } from "../io/oma-code-install.js";
 import {
   acquireLock,
   bindInstallLockRelease,
@@ -12,6 +13,7 @@ import {
   lockPath,
 } from "../utils/install-lock.js";
 import { loadProviders } from "../utils/providers.js";
+import { startOmaDetached } from "./oma-invocation.js";
 
 /** Steps that `oma install` and `oma update` share. */
 
@@ -64,16 +66,33 @@ interface CodeProviderSetup {
   notes: string[];
 }
 
-/** Check that oma-code is installed; it needs nothing in the project. */
-export function setUpOmaCode(): CodeProviderSetup {
-  return findOmaCode()
-    ? { ready: true, notes: [] }
-    : {
-        ready: false,
-        notes: [
-          "oma-code is selected but not installed, so agents use their own search. This release does not bring the program yet; set OMA_CODE_BIN to one you built.",
-        ],
-      };
+/** Install oma-code when it is missing; it needs nothing in the project. */
+export async function setUpOmaCode(
+  onProgress: (message: string) => void,
+): Promise<CodeProviderSetup> {
+  const own = process.env.OMA_CODE_BIN;
+  try {
+    if (!own) await installOmaCode(onProgress);
+    else if (!findOmaCode())
+      throw new Error(`OMA_CODE_BIN names ${own}, which does not exist.`);
+    return { ready: true, notes: [] };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return {
+      ready: false,
+      notes: [reason, "Without oma-code, agents use their own search."],
+    };
+  }
+}
+
+/**
+ * Install the oma-code of an OMA that was updated just now. It goes on after
+ * this process, and when it fails the next `oma update` says why.
+ */
+export function installOmaCodeDetached(root: string): void {
+  const child = startOmaDetached(["code", "install"], root);
+  child.once("error", () => {});
+  child.unref();
 }
 
 /** Register the project in Gortex. */

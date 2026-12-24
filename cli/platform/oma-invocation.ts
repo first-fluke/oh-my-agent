@@ -1,3 +1,4 @@
+import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { resolveOmaInvocation } from "../utils/oma-invocation.js";
 import { stabilizeLaunch, stablePathEntries } from "../utils/stable-node.js";
@@ -23,6 +24,23 @@ export function currentOmaInvocation(
     resolveOmaInvocation(execPath, script),
   );
   return [command, ...prefixArgs.map((arg) => resolve(arg))];
+}
+
+/**
+ * Start `oma <args>` in a process that can outlive this one. It runs the
+ * installed oma, which can be newer than this process after an update.
+ */
+export function startOmaDetached(
+  args: readonly string[],
+  cwd: string,
+): ChildProcess {
+  const [command = "oma", ...prefix] = currentOmaInvocation();
+  return spawn(command, [...prefix, ...args], {
+    cwd,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
 }
 
 /** Service PATH with the pinned runtime's directory first. */

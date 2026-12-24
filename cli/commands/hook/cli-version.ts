@@ -422,14 +422,19 @@ export async function runBackgroundCliUpdate(
         return { at, cliVersion, reason: "up-to-date", latest: result.latest };
       }
       const { loadProviders } = await import("../../utils/providers.js");
-      if (
-        !result.reason &&
-        loadProviders(projectRoot).code_intelligence === "serena"
-      ) {
+      const provider = result.reason
+        ? undefined
+        : loadProviders(projectRoot).code_intelligence;
+      if (provider === "serena") {
         const { storeSerenaHandshakeDetached } = await import(
           "../../platform/serena-handshake.js"
         );
         await storeSerenaHandshakeDetached(projectRoot, { wait: false });
+      } else if (provider === "oma-code") {
+        const { installOmaCodeDetached } = await import(
+          "../../platform/install-lifecycle.js"
+        );
+        installOmaCodeDetached(projectRoot);
       }
       const info = result.reason
         ? getInstallationInfo(process.argv[1], result.latest ?? "latest")

@@ -31,6 +31,11 @@ const mocks = vi.hoisted(() => ({
   getInstallationInfo: vi.fn(),
   resolveAutoUpdateCli: vi.fn((_root: string) => true),
   storeSerenaHandshakeDetached: vi.fn(async () => {}),
+  installOmaCodeDetached: vi.fn(),
+}));
+
+vi.mock("../../platform/install-lifecycle.js", () => ({
+  installOmaCodeDetached: mocks.installOmaCodeDetached,
 }));
 
 vi.mock("../../platform/serena-handshake.js", () => ({
@@ -427,5 +432,20 @@ describe("runBackgroundCliUpdate", () => {
     const stamp = JSON.parse(readFileSync(stampPath, "utf-8"));
     expect(stamp.attemptedAt).toBe("2026-12-19T00:00:00.000Z");
     expect(stamp.outcome.latest).toBe("2.0.0");
+  });
+
+  it("lets a new CLI get its oma-code when that is the provider", async () => {
+    mkdirSync(join(root, ".agents"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: oma-code\n",
+    );
+    mocks.maybeSelfUpdate.mockResolvedValue({
+      triggered: true,
+      latest: "2.0.0",
+    });
+    await runBackgroundCliUpdate(root, "1.0.0");
+    expect(mocks.installOmaCodeDetached).toHaveBeenCalledWith(root);
+    expect(mocks.storeSerenaHandshakeDetached).not.toHaveBeenCalled();
   });
 });

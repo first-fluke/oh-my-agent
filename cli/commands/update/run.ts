@@ -42,6 +42,7 @@ import {
   isProjectModeInHome,
 } from "../../platform/install-context.js";
 import {
+  installOmaCodeDetached,
   lockInstall,
   migrateInstallHome,
   prepareSharedMemory,
@@ -126,15 +127,19 @@ async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
     onSpawnStart: (msg) => ui.note(msg, "CLI update"),
     onNotice: (msg) => ui.note(msg, "CLI update"),
   });
-  // A new CLI or Serena needs new answers. Get them now, not in a session.
-  if (loadProviders(cwd).code_intelligence === "serena")
+  const isNewCli = cli.triggered && cli.reason === undefined;
+  // A new CLI or Serena needs new answers, and a new CLI can need another
+  // oma-code. Get them now, not in a session.
+  const provider = loadProviders(cwd).code_intelligence;
+  if (provider === "serena")
     await storeSerenaHandshakeDetached(cwd, { wait: false });
+  else if (provider === "oma-code" && isNewCli) installOmaCodeDetached(cwd);
   const needsAttention =
     cli.reason !== undefined &&
     !["disabled", "skipped-env", "up-to-date"].includes(cli.reason);
   // Assets follow the CLI that installs them, so a CLI upgraded just now has
   // newer assets that this run did not install.
-  if (cli.triggered && cli.reason === undefined && cli.latest) {
+  if (isNewCli && cli.latest) {
     ui.note(
       `Run \`oma update\` again to install the ${cli.latest} assets.`,
       "CLI update",
@@ -192,8 +197,10 @@ function refreshGortexProject(cwd: string, ui: UpdateUI): boolean {
   return ready;
 }
 
-function refreshOmaCode(ui: UpdateUI): boolean {
-  const { ready, notes } = setUpOmaCode();
+async function refreshOmaCode(ui: UpdateUI): Promise<boolean> {
+  const { ready, notes } = await setUpOmaCode((message) =>
+    ui.note(message, "oma-code"),
+  );
   if (notes.length > 0) ui.note(notes.join("\n"), "oma-code");
   return ready;
 }
@@ -531,7 +538,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           refreshGortexProject(cwd, ui);
         const serenaReady =
           provider !== "serena" || refreshSerenaBinary(cwd, ui, false);
-        const omaCodeReady = provider !== "oma-code" || refreshOmaCode(ui);
+        const omaCodeReady =
+          provider !== "oma-code" || (await refreshOmaCode(ui));
         await refreshSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
         spinner.stop(
@@ -759,7 +767,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
             );
           }
         } else if (provider === "oma-code") {
-          refreshOmaCode(ui);
+          await refreshOmaCode(ui);
         } else if (mode !== "global") {
           // --- Gortex Project Setup ---
           // Reconciled on every update like Serena's project.yml: re-adds the

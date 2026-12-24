@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
@@ -21,6 +20,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireOwnedDirectoryLock } from "../utils/owned-directory-lock.js";
 import { isProcessAlive } from "../utils/process-alive.js";
+import { listProcesses } from "./process-list.js";
 import { isSerenaLockActive } from "./serena-lock.js";
 import { writeVaultIndex } from "./vault.js";
 
@@ -49,24 +49,6 @@ export interface GlobalServiceMigrationOptions {
   /** Test seams: inspection never signals or mutates a running process. */
   isProcessAlive?: (pid: number) => boolean;
   listProcesses?: () => string;
-}
-
-function processes(): string {
-  if (process.platform === "win32")
-    return execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        'Get-CimInstance Win32_Process | ForEach-Object { "{0} {1}" -f $_.ProcessId, $_.CommandLine }',
-      ],
-      { encoding: "utf8", timeout: 5000 },
-    );
-  return execFileSync("ps", ["-axo", "pid=,command="], {
-    encoding: "utf8",
-    timeout: 5000,
-  });
 }
 
 function within(root: string, file: string): boolean {
@@ -114,7 +96,7 @@ export async function migrateGlobalServices(
   let release: (() => void) | undefined;
   let processTable: string | undefined;
   function hasProcess(pattern: RegExp): boolean {
-    processTable ??= (options.listProcesses ?? processes)();
+    processTable ??= (options.listProcesses ?? listProcesses)();
     return processTable.split("\n").some((line) => {
       const match = /^\s*(\d+)\s+(.+)$/.exec(line);
       return (
