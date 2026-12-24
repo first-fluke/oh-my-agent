@@ -157,6 +157,47 @@ describe("verify backend — stack.yaml dispatch", () => {
     expect(findCheck(result, "Rust Syntax")?.status).toBe("pass");
   });
 
+  it("uses the project's stack.yaml for a part in a subfolder, from the root", async () => {
+    writeFileSync(join(workspace, ".agents", "oma-config.yaml"), "");
+    writeFileSync(join(workspace, "at-the-root.txt"), "only here\n");
+    writeStack(
+      workspace,
+      [
+        "language: rust",
+        "verify:",
+        "  syntax:",
+        '    cmd: "git hash-object at-the-root.txt"',
+        "",
+      ].join("\n"),
+    );
+    const part = join(workspace, "apps", "api");
+    mkdirSync(part, { recursive: true });
+    const result = await collectVerifyReport("backend", part);
+    expect(findCheck(result, "Rust Syntax")?.status).toBe("pass");
+  });
+
+  it("runs the commands in verify.cwd, for the root and for the part", async () => {
+    writeFileSync(join(workspace, ".agents", "oma-config.yaml"), "");
+    const part = join(workspace, "apps", "api");
+    mkdirSync(part, { recursive: true });
+    writeFileSync(join(part, "in-the-part.txt"), "only here\n");
+    writeStack(
+      workspace,
+      [
+        "language: rust",
+        "verify:",
+        "  cwd: apps/api",
+        "  syntax:",
+        '    cmd: "git hash-object in-the-part.txt"',
+        "",
+      ].join("\n"),
+    );
+    for (const from of [workspace, part]) {
+      const result = await collectVerifyReport("backend", from);
+      expect(findCheck(result, "Rust Syntax")?.status, from).toBe("pass");
+    }
+  });
+
   it("returns skip for raw_sql when no stack.verify.raw_sql present", async () => {
     writeStack(workspace, "language: python\n");
     const result = await collectVerifyReport("backend", workspace);

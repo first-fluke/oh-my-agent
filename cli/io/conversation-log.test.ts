@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   extractUserPrompt,
   parseTimestampMs,
@@ -23,6 +23,22 @@ describe("readJsonlSync", () => {
 
   it("returns [] for a missing file", () => {
     expect(readJsonlSync(join(tmp, "missing.jsonl"))).toEqual([]);
+  });
+
+  it("reads in pieces that end inside a row or inside a character", () => {
+    const file = join(tmp, "pieces.jsonl");
+    writeFileSync(file, '{"a":"héllo"}\n{"a":"한글"}');
+    expect(readJsonlSync(file, 3)).toEqual([{ a: "héllo" }, { a: "한글" }]);
+  });
+
+  it("names a file that it cannot read", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(readJsonlSync(tmp)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(tmp));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

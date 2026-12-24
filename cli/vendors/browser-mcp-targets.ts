@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
@@ -204,16 +204,16 @@ export function browserMcpTargets(
             join(home, ".gemini/config/mcp_config.json"),
           ]
         : [project(".agents/mcp_config.json")];
-      // agy also loads the shared file once its folder exists.
-      return paths
-        .filter((path, index) => index === 0 || existsSync(dirname(path)))
-        .map((path) => ({
-          path,
-          keys: ["mcpServers"],
-          format: "json",
-          entry: "antigravity",
-          seed: { serena: {}, catalog: "all" },
-        }));
+      // Globally agy reads ~/.gemini/config (its built-in guide, 1.6.3), so
+      // that file is written before agy has made the folder. Older releases
+      // read the one in antigravity-cli.
+      return paths.map((path) => ({
+        path,
+        keys: ["mcpServers"],
+        format: "json",
+        entry: "antigravity",
+        seed: { serena: {}, catalog: "all" },
+      }));
     },
     commandcode: () => json(scoped(".mcp.json", ".commandcode/mcp.json")),
     // MiniMax Code's MCP configuration lives in its own runtime config; the

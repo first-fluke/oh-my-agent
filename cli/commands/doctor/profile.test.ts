@@ -251,6 +251,8 @@ describe("collectProfileReport — Antigravity runtime detection", () => {
     expect(report.antigravityFallbackRoles).toContain("db");
     expect(report.antigravityFallbackRoles).toContain("debug");
     expect(report.antigravityFallbackRoles).toContain("tf-infra");
+    expect(report.antigravityFallbackRoles).toContain("refactor");
+    expect(report.antigravityFallbackRoles).toContain("docs");
   });
 
   it("sets isAntigravity: false for non-Antigravity runtimes", async () => {

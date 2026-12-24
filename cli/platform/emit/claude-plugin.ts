@@ -4,11 +4,7 @@ import { parseFrontmatter } from "../../utils/frontmatter.js";
 import { bindPackagedAgent } from "../agent-composer.js";
 import { DOMAIN_PRESETS } from "../domain-presets.js";
 import { buildPluginManifest, PORTABLE_DESCRIPTION } from "./agent-plugin.js";
-import {
-  discoverSkillDirs,
-  emitAgentSkills,
-  SKILLS_DIR,
-} from "./agent-skills.js";
+import { emitAgentSkills, SKILLS_DIR } from "./agent-skills.js";
 import { copyIfPresent, writeJson, writePackageFile } from "./files.js";
 import {
   AGENTS_DIR,
@@ -214,11 +210,10 @@ export function emitClaudePlugin(repoRoot: string, outDir: string) {
   // repository root is also the package of other hosts.
   rmSync(join(outDir, "commands"), { recursive: true, force: true });
   const commands = emitClaudeCommands(repoRoot, join(outDir, "commands"));
+  // No `skills`: Claude Code scans `skills/` of a plugin on its own, and a
+  // listed folder is added to that, so every skill would load twice.
   writeJson(join(outDir, "plugin.json"), {
     ...pluginIdentity(readPackageMetadata(repoRoot, FULL_DESCRIPTION)),
-    skills: discoverSkillDirs(repoRoot).map(
-      (name) => `./${SKILLS_DIR}/${name}`,
-    ),
     agents: listAgentFiles(repoRoot).map((name) => `./${AGENTS_DIR}/${name}`),
     commands: commands.map((name) => `./.claude-plugin/commands/${name}.md`),
     hooks: "./hooks/hooks.json",

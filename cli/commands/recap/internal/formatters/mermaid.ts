@@ -8,10 +8,6 @@ import type { RecapOutput } from "../index.js";
 
 let _tz: string;
 
-function fmtHHMM(ts: number): string {
-  return format(new TZDate(ts, _tz), "HH:mm");
-}
-
 function fmtDate(ts: number): string {
   return format(new TZDate(ts, _tz), "yyyy-MM-dd");
 }
@@ -90,6 +86,9 @@ export function formatMermaid(output: RecapOutput): string {
   const title = startDate === endDate ? startDate : `${startDate} ~ ${endDate}`;
 
   const sessions = groupSessions(entries);
+  // A time of day alone puts the bars of several days on one day.
+  const severalDays = startDate !== endDate;
+  const barStart = severalDays ? "yyyy-MM-dd HH:mm" : "HH:mm";
 
   // Group sessions by tool
   const byTool = new Map<ToolName, typeof sessions>();
@@ -102,15 +101,15 @@ export function formatMermaid(output: RecapOutput): string {
   const lines: string[] = [
     "gantt",
     `    title ${title} AI Tool Activity`,
-    "    dateFormat HH:mm",
-    "    axisFormat %H:%M",
+    `    dateFormat ${severalDays ? "YYYY-MM-DD HH:mm" : "HH:mm"}`,
+    `    axisFormat ${severalDays ? "%m-%d %H:%M" : "%H:%M"}`,
   ];
 
   for (const [tool, toolSessions] of byTool) {
     lines.push(`    section ${tool}`);
     for (const session of toolSessions) {
       const label = escapeLabel(session.project);
-      const startTime = fmtHHMM(session.start);
+      const startTime = format(new TZDate(session.start, _tz), barStart);
       const durationMin = Math.max(
         5,
         Math.round((session.end - session.start) / 60_000),

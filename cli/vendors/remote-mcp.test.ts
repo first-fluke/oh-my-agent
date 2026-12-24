@@ -131,11 +131,25 @@ describe.each(Object.entries(FORMS))(
         if (vendor === "zcode")
           write(targetOf(vendor, global).path, { mcp: { servers: own } });
 
-        expect(sync([vendor], { global })).toEqual([
-          targetOf(vendor, global).path,
-        ]);
+        // Globally agy has two user files; every other case has one.
+        const targets = browserMcpTargets(root, [vendor], {
+          home,
+          global,
+        }).filter((target) => target.vendor === vendor);
+        expect(targets).toHaveLength(
+          vendor === "antigravity" && global ? 2 : 1,
+        );
 
-        expect(servers(vendor, global)).toEqual({ ...own, http, sse });
+        expect(sync([vendor], { global })).toEqual(
+          targets.map((target) => target.path),
+        );
+
+        for (const target of targets)
+          expect(browserMcpDocument(target).get(target.keys)).toEqual({
+            ...own,
+            http,
+            sse,
+          });
         expect(sync([vendor], { global })).toEqual([]);
       },
     );

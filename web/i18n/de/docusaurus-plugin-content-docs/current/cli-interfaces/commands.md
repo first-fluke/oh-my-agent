@@ -1175,6 +1175,8 @@ Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebe
 | `architecture` | Warnt vor geänderten Dateien außerhalb von `docs/decisions/` und `.agents/results/` |
 | andere Rollen | Nur die gemeinsamen Checks |
 
+`stack.yaml` wird aus dem Workspace gelesen, sonst aus dem Projektstamm. Die Befehle darin laufen in dem Ordner, der dieses `.agents/` enthält, oder darunter in `verify.cwd`, etwa in einem Teil eines Monorepos.
+
 Die Checks für `refactor`, `db`, `docs`, `tf-infra` und `architecture` betrachten, was diese Rolle seit dem Schreiben des Plans geändert hat, Commits eingeschlossen, ohne Plan das, was nicht committet ist. Dateien im Scope eines anderen Tasks bleiben diesem Task überlassen.
 
 **Ausgabeformat:**

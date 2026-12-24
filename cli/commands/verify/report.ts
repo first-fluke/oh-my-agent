@@ -37,7 +37,7 @@ import {
   checkBackendRawSql,
   checkBackendSyntax,
   checkBackendTests,
-  loadStackManifest,
+  findStackManifest,
 } from "./stack-checks.js";
 import { checkTestSmells } from "./test-smells.js";
 
@@ -61,8 +61,8 @@ async function runAgentChecks(
   const changes = () => taskChanges(workspace, agentType, selection);
   switch (agentType) {
     case "backend": {
-      const manifest = loadStackManifest(workspace, "oma-backend");
-      if (!manifest) {
+      const stack = findStackManifest(workspace, "oma-backend");
+      if (!stack) {
         checks.push(
           createCheck(
             "Backend Stack",
@@ -72,9 +72,9 @@ async function runAgentChecks(
         );
         break;
       }
-      checks.push(checkBackendSyntax(manifest, workspace));
-      checks.push(checkBackendRawSql(manifest, workspace));
-      checks.push(checkBackendTests(manifest, workspace));
+      checks.push(checkBackendSyntax(stack.manifest, stack.dir));
+      checks.push(checkBackendRawSql(stack.manifest, workspace, stack.dir));
+      checks.push(checkBackendTests(stack.manifest, stack.dir));
       break;
     }
     case "frontend": {
@@ -83,14 +83,14 @@ async function runAgentChecks(
       // fall back to the built-in tsc + Vitest checks. /stack-set writes the
       // Angular manifest under the optional external angular-developer skill
       // when it is installed, so that location is read as a fallback.
-      const manifest =
-        loadStackManifest(workspace, "oma-frontend") ??
-        loadStackManifest(workspace, "angular-developer");
-      if (manifest) {
-        checks.push(checkBackendSyntax(manifest, workspace));
+      const stack =
+        findStackManifest(workspace, "oma-frontend") ??
+        findStackManifest(workspace, "angular-developer");
+      if (stack) {
+        checks.push(checkBackendSyntax(stack.manifest, stack.dir));
         checks.push(checkInlineStyles(workspace));
         checks.push(checkAnyTypes(workspace));
-        checks.push(checkBackendTests(manifest, workspace));
+        checks.push(checkBackendTests(stack.manifest, stack.dir));
       } else {
         checks.push(checkTypeScript(workspace));
         checks.push(checkInlineStyles(workspace));
@@ -100,10 +100,10 @@ async function runAgentChecks(
       break;
     }
     case "mobile": {
-      const manifest = loadStackManifest(workspace, "oma-mobile");
-      if (manifest) {
-        checks.push(checkBackendSyntax(manifest, workspace));
-        checks.push(checkBackendTests(manifest, workspace));
+      const stack = findStackManifest(workspace, "oma-mobile");
+      if (stack) {
+        checks.push(checkBackendSyntax(stack.manifest, stack.dir));
+        checks.push(checkBackendTests(stack.manifest, stack.dir));
       } else {
         checks.push(checkFlutterAnalysis(workspace));
         checks.push(checkFlutterTests(workspace));

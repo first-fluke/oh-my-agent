@@ -835,7 +835,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Umiejętność tworzy HTML, a CLI wykonuje resztę (scaffold, validate, bundle, export)
 - Tylko lokalne zasoby: żadnych zdalnych URL-i w `<img src>`/`<video src>`, wyłącznie `./assets/<file>`
 - CJK → na slajdzie wymagany jest font jego języka: Pretendard dla koreańskiego, Pretendard JP lub Noto Sans JP dla japońskiego, Noto Sans SC lub TC dla chińskiego
-- Opakowanie `prefers-reduced-motion`, widoczne stany focus i kanoniczna struktura slajdu na każdym slajdzie: `oma slide validate` mierzy każdy `.slide` wewnątrz `.deck-stage` jako ramkę 1920×1080, bez możliwości wyłączenia dla pojedynczego slajdu lub elementu
+- Widoczne stany focus i kanoniczna struktura slajdu na każdym slajdzie: `oma slide validate` mierzy każdy `.slide` wewnątrz `.deck-stage` jako ramkę 1920×1080, bez możliwości wyłączenia dla pojedynczego slajdu lub elementu
 - Maksymalnie 3 iteracje automatycznej poprawki podczas walidacji, potem pokaż użytkownikowi diff
 - Generowanie obrazów przekazuj do oma-image; Canva MCP jest opcjonalny i dostarczany automatycznie wyłącznie po jawnym potwierdzeniu użytkownika
 - `native-pptx`: ładuje ppt-master z katalogu umiejętności runtime'u albo przez `bunx skills use hugohe3/ppt-master@ppt-master`, nigdy go nie modyfikuje, instaluje jego pakiety Pythona tylko za zgodą i stosuje jego własne bramki

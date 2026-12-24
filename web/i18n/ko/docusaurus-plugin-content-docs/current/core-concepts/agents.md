@@ -835,7 +835,7 @@ flowchart TD
 - 스킬은 HTML만 작성하고, 나머지(스캐폴드, 검증, 번들, 내보내기)는 전부 CLI가 담당
 - 로컬 에셋만 사용: `<img src>`와 `<video src>`에 원격 URL을 쓰지 않고 `./assets/<file>`만 씀
 - 한국어·일본어·중국어 슬라이드에는 그 언어의 폰트 필수: 한국어는 Pretendard, 일본어는 Pretendard JP 또는 Noto Sans JP, 중국어는 Noto Sans SC 또는 TC
-- 모든 슬라이드에 `prefers-reduced-motion` 래퍼, 눈에 보이는 포커스 상태, 정규 슬라이드 구조 필수: `oma slide validate`는 `.deck-stage` 안의 각 `.slide`를 1920×1080 프레임으로 측정하며, 슬라이드별·요소별 예외는 없음
+- 모든 슬라이드에 눈에 보이는 포커스 상태와 정규 슬라이드 구조 필수: `oma slide validate`는 `.deck-stage` 안의 각 `.slide`를 1920×1080 프레임으로 측정하며, 슬라이드별·요소별 예외는 없음
 - 검증 자동 수정은 최대 3회까지 돌리고, 그 뒤에는 diff를 사용자에게 보여줌
 - 이미지 생성은 oma-image에 위임하며, Canva MCP는 선택 사항이고 사용자가 명시적으로 동의할 때만 자동 프로비저닝
 - `native-pptx`: 런타임 스킬 카탈로그 또는 `bunx skills use hugohe3/ppt-master@ppt-master`로 ppt-master를 로드하고, 이를 절대 수정하지 않으며, Python 패키지는 동의를 받았을 때만 설치하고, ppt-master 자체의 게이트를 따름

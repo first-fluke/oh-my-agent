@@ -238,11 +238,9 @@ describe("global installs", () => {
     expect(seed("kimi")).toEqual([join(home, ".kimi-code", "mcp.json")]);
   });
 
-  it("also writes the file agy shares, once its folder exists", () => {
-    const own = join(home, ".gemini", "antigravity-cli", "mcp_config.json");
-    expect(seed("antigravity")).toEqual([own]);
-    mkdirSync(join(home, ".gemini", "config"));
+  it("writes the file agy reads before agy has made its folder", () => {
     expect(seed("antigravity")).toEqual([
+      join(home, ".gemini", "antigravity-cli", "mcp_config.json"),
       join(home, ".gemini", "config", "mcp_config.json"),
     ]);
   });

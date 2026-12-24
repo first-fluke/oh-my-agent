@@ -9,6 +9,7 @@ import { join, relative, sep } from "node:path";
 import { minimatch } from "minimatch";
 import { parse as parseYaml } from "yaml";
 import type { VerifyCheck } from "../../types/index.js";
+import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import {
   type CommandResult,
   checkCommandResult,
@@ -38,6 +39,7 @@ export type StackManifest = {
   source?: string;
   verify?: {
     detect?: string;
+    cwd?: string;
     syntax?: CommandCheck;
     tests?: CommandCheck;
     raw_sql?: RawSqlCheck;
@@ -70,6 +72,23 @@ export function loadStackManifest(
   } catch {
     return null;
   }
+}
+
+/**
+ * The stack.yaml for a workspace, and the folder its commands run in. A part of
+ * a monorepo has no `.agents` of its own and uses the one of the project; its
+ * `verify.cwd` names the part.
+ */
+export function findStackManifest(
+  workspace: string,
+  skill: string,
+): { manifest: StackManifest; dir: string } | null {
+  for (const root of [workspace, resolveProjectRoot(workspace)]) {
+    const manifest = loadStackManifest(root, skill);
+    if (manifest)
+      return { manifest, dir: join(root, String(manifest.verify?.cwd ?? "")) };
+  }
+  return null;
 }
 
 /**
@@ -242,13 +261,14 @@ function firstRawSqlFile(
 export function checkBackendRawSql(
   manifest: StackManifest,
   workspace: string,
+  commandDir = workspace,
 ): VerifyCheck {
   const name = "SQL Injection";
   const cfg = manifest.verify?.raw_sql;
   if (!cfg || cfg.patterns.length === 0) {
     return createCheck(name, "skip", "No raw_sql check configured");
   }
-  const linted = cfg.linter ? lintRawSql(name, cfg.linter, workspace) : null;
+  const linted = cfg.linter ? lintRawSql(name, cfg.linter, commandDir) : null;
   if (linted) return linted;
   let patterns: RegExp[];
   try {

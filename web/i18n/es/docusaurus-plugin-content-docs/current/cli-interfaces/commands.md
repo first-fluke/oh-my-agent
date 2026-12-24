@@ -1178,6 +1178,8 @@ La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma ve
 | otros roles | Solo los chequeos comunes |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` se lee del workspace o, si no está, de la raíz del proyecto. Sus comandos se ejecutan en la carpeta que contiene ese `.agents/`, o en `verify.cwd` dentro de ella, por ejemplo una parte de un monorepo.
+
 Los chequeos de `refactor`, `db`, `docs`, `tf-infra` y `architecture` miran lo que ese rol cambió desde que se escribió el plan, commits incluidos; sin plan, lo que no está en un commit. Los archivos del alcance de otra tarea se dejan a esa tarea.
 
 **Formato de salida:**

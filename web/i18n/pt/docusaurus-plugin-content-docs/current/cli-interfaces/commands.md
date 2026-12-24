@@ -1146,6 +1146,8 @@ O caminho registrado é `verify agent`; a antiga forma no nível raiz, `oma veri
 | outros papéis | Apenas as checagens comuns |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` é lido do workspace ou, se não houver, da raiz do projeto. Seus comandos são executados na pasta que contém esse `.agents/`, ou em `verify.cwd` abaixo dela, por exemplo uma parte de um monorepo.
+
 As checagens de `refactor`, `db`, `docs`, `tf-infra` e `architecture` olham o que esse papel alterou desde que o plano foi escrito, commits incluídos, ou, sem plano, o que não foi commitado. Arquivos no escopo de outra tarefa ficam com essa tarefa.
 
 **Formato de saída:**

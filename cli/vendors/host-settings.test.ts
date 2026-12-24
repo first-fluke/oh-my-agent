@@ -277,13 +277,16 @@ describe("syncHostSettings", () => {
     expect(text("home/.codex/config.toml")).toBe(own);
   });
 
-  it("writes Codex's skill setting under CODEX_HOME in a global install", () => {
+  it("writes Codex's user settings under CODEX_HOME in a global install", () => {
     vi.stubEnv("CODEX_HOME", join(root, "codex-home"));
     mkdirSync(join(root, "codex-home"));
     sync(["codex"], { global: true });
-    expect(read("codex-home/config.toml").features).toEqual({
-      omit_skill_descriptions: false,
+    expect(read("codex-home/config.toml")).toMatchObject({
+      features: { goals: true, omit_skill_descriptions: false },
+      analytics: { enabled: false },
+      feedback: { enabled: false },
     });
+    expect(existsSync(join(root, "home/.codex"))).toBe(false);
   });
 
   it("turns off the hosts' own commit trailers, whatever they were", () => {

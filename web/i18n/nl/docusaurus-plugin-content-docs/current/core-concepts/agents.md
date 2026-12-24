@@ -835,7 +835,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - De skill schrijft HTML; de CLI doet de rest (scaffold, validate, bundle, export)
 - Alleen lokale assets: geen remote URL's in `<img src>`/`<video src>`, alleen `./assets/<file>`
 - CJK → font van de taal van de slide verplicht: Pretendard voor Koreaans, Pretendard JP of Noto Sans JP voor Japans, Noto Sans SC of TC voor Chinees
-- `prefers-reduced-motion`-wrapper, zichtbare focus states en de canonieke slidestructuur op elke slide: `oma slide validate` meet elke `.slide` binnen `.deck-stage` als het frame van 1920×1080, zonder opt-out per slide of per element
+- Zichtbare focus states en de canonieke slidestructuur op elke slide: `oma slide validate` meet elke `.slide` binnen `.deck-stage` als het frame van 1920×1080, zonder opt-out per slide of per element
 - Maximaal 3 autofix-iteraties bij validatie; toon daarna de diff aan de gebruiker
 - Delegeert beeldgeneratie naar oma-image; Canva MCP is optioneel en wordt alleen met expliciete gebruikersconsent automatisch geprovisioneerd
 - `native-pptx`: laadt ppt-master uit de skillcatalogus van de runtime of met `bunx skills use hugohe3/ppt-master@ppt-master`, wijzigt die nooit, installeert de Python-packages ervan alleen met toestemming en volgt de eigen gates ervan

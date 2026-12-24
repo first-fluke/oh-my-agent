@@ -835,7 +835,7 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 - la compétence rédige le HTML ; le CLI fait tout le reste (scaffold, validate, bundle, export) ;
 - assets locaux uniquement : aucune URL distante dans `<img src>`/`<video src>`, seulement `./assets/<file>` ;
 - CJK → police de la langue de la slide requise : Pretendard pour le coréen, Pretendard JP ou Noto Sans JP pour le japonais, Noto Sans SC ou TC pour le chinois ;
-- wrapper `prefers-reduced-motion`, états de focus visibles et structure de slide canonique sur chaque slide : `oma slide validate` mesure chaque `.slide` dans `.deck-stage` comme le cadre 1920×1080, sans dérogation par slide ni par élément ;
+- états de focus visibles et structure de slide canonique sur chaque slide : `oma slide validate` mesure chaque `.slide` dans `.deck-stage` comme le cadre 1920×1080, sans dérogation par slide ni par élément ;
 - 3 itérations d’auto-correction au maximum lors de la validation, puis présenter le diff à l’utilisateur ;
 - déléguer la génération d’images à oma-image ; Canva MCP est facultatif et n’est provisionné automatiquement qu’avec le consentement explicite de l’utilisateur ;
 - `native-pptx` : charge ppt-master depuis le catalogue de compétences du runtime ou via `bunx skills use hugohe3/ppt-master@ppt-master`, ne le modifie jamais, n’installe ses packages Python qu’avec consentement et suit ses propres gates.

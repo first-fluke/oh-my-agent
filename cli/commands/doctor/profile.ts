@@ -56,6 +56,8 @@ const IMPL_ROLES: readonly string[] = [
   "mobile",
   "db",
   "debug",
+  "refactor",
+  "docs",
   "tf-infra",
 ];
 

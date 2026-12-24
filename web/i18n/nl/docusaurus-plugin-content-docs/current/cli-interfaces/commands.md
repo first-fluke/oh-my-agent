@@ -1175,6 +1175,8 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 | overige rollen | Alleen de gemeenschappelijke checks |
 <!-- oma-docs:ignore-end -->
 
+`stack.yaml` wordt uit de workspace gelezen, anders uit de projectroot. De commando's erin draaien in de map die dat `.agents/` bevat, of daaronder in `verify.cwd`, zoals een onderdeel van een monorepo.
+
 De checks voor `refactor`, `db`, `docs`, `tf-infra` en `architecture` kijken naar wat die rol heeft gewijzigd sinds het plan is geschreven, commits inbegrepen, of zonder plan naar wat niet is gecommit. Bestanden in de scope van een andere taak blijven aan die taak.
 
 **Uitvoerformaat:**
