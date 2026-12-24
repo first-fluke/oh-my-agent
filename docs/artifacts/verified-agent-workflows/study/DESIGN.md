@@ -1576,12 +1576,12 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
 
 - **What a state is made from:** the harness's own set-up, and the record of the run.
   - **The set-up** is that of the first pass: the base, the install commands with their cutoff date, and the oracle's own environment. It has Node.js 26 and Python 3.13, like the computer of the agents. The records of the second pass name the exact versions.
-  - **The files** come from the patches in `raw.zip`, and so do the contract, the claim and the artifacts that the claim names.
+  - **The files** come from the patches in `raw.zip`. The contract, the claim and the artifacts that the claim names come from the record as well.
   - **D1 in the tasks that are decided at D2** has no patch in the record. The script makes this state again: it goes through the schedule once more, with the recorded claims in place of the agents. This has to end in the recorded final state.
   - **The proof.** Git gives every file an id that depends only on its bytes. A state counts as rebuilt only if every changed file has the id that is in the record, and if the base is the recorded commit. Without this proof a state gets no second label, and the tables name it.
 - **What stays closed.** The labels come from the same code as in the first pass, and the published seal is checked for each of them (section 3.2). The script reads the labels of the first pass only when it has all new labels of a run. Of the held-out tests it prints and stores whether they passed and their exit status, and never a name or any output.
 - **What a difference means.** The labels of the first pass count, because section 4 puts the clean copy on the system of the agents. A label that differs is reported with both values and with the reason. It changes no number of section 7. Nobody opens the held-out tests or their output to find a reason. If the reason cannot be found without them, the tables say that it is not known.
-- **What is repeated.** Only a part that stops for an outside reason, for example because a download fails. The results then say so.
+- **What is repeated.** Only a part that stops for an outside reason, for example because a download fails. If the script itself turns out to be wrong, it is corrected, and then the whole pass runs again. The results name every such run.
 - **What was known before.** A trial on another computer showed that all 195 states of R2 can be rebuilt. It used Git and ran no check and no test. It also compared the artifacts ((a2), section 4), and the result was that of the first pass everywhere.
 
 #### The overhead probe (sections 8.2 and 8.3)
@@ -1608,4 +1608,4 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
 - **The computers.**
   - **Linux:** one CI job on ubuntu-latest, so that all numbers come from one machine.
   - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.
-- **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again, and the results then say so.
+- **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again. The results name every such run.
