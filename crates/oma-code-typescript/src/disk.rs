@@ -130,6 +130,15 @@ enum Kind {
     Nothing,
 }
 
+/// The file below a folder with this absolute path.
+pub fn inside(root: &str, full: &str) -> Option<ProjectPath> {
+    if full == root {
+        return Some(ProjectPath::root());
+    }
+    let inside = is_below(full, root).then(|| &full[root.len()..])?;
+    ProjectPath::new(inside.trim_start_matches('/')).ok()
+}
+
 impl<'c> Disk<'c> {
     pub fn new(context: &'c Context) -> Self {
         Self {
@@ -166,11 +175,7 @@ impl<'c> Disk<'c> {
 
     /// The file of the project with this absolute path; nothing for one that lies elsewhere.
     pub fn inside(&self, full: &str) -> Option<ProjectPath> {
-        if full == self.root {
-            return Some(ProjectPath::root());
-        }
-        let inside = is_below(full, &self.root).then(|| &full[self.root.len()..])?;
-        ProjectPath::new(inside.trim_start_matches('/')).ok()
+        inside(&self.root, full)
     }
 
     fn kind(&self, full: &str) -> Kind {

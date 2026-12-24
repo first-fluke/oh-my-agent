@@ -4,10 +4,14 @@
 //! So such a question goes out alone, and only questions that load nothing are sent many at a time. There are
 //! two ways to talk with it, see [`Talk`].
 
+use std::collections::HashMap;
 use std::io::{self, BufReader, ErrorKind, Read, Write};
+use std::panic::resume_unwind;
 use std::process::{ChildStdin, ChildStdout, Command};
+use std::sync::mpsc;
+use std::thread;
 
-use oma_code_core::{Context, Process, Protocol, Reason, Refusal, Server, Tool};
+use oma_code_core::{Context, Process, Protocol, Reason, Refusal, Say, Server, Tool, Waiting};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::value::RawValue;
@@ -200,12 +204,60 @@ impl Api {
         };
         let answer = match self {
             Self::InTurn(turns) => turns.ask(&request.message, text)?,
-            Self::Overlapping(server) => ask_overlapping(server, &request.message, text)?,
+            Self::Overlapping(server) => {
+                let mut text = text;
+                ask_overlapping(server, &request.message, |path, _| {
+                    text(path).map_or(Say::Usual, Say::Now)
+                })?
+            }
             Self::Ended => {
                 let nobody = "the compiler was ended before its time";
                 return Err(Refusal::new(Reason::Internal, nobody).into());
             }
         };
+        request.read(answer).map_err(Failure::Unexpected)
+    }
+
+    /// Asks one question while `rest` finds out the texts of the files that are `late`.
+    pub fn ask_while<T, S: AsRef<str>>(
+        &mut self,
+        request: &Request<T>,
+        mut text: impl FnMut(&str) -> Option<S> + Send,
+        is_late: impl Fn(&str) -> bool + Send,
+        rest: impl FnOnce() -> Result<HashMap<String, String>, Refusal>,
+    ) -> Result<T, Failure> {
+        let Self::Overlapping(server) = self else {
+            panic!("only one that overlaps");
+        };
+        let (tell, wanted) = mpsc::channel::<(String, Waiting)>();
+        let question = &*request.message;
+        let answer = thread::scope(|scope| {
+            let loads = scope.spawn(move || {
+                ask_overlapping(server, question, |path, later| {
+                    let Ok(path) = serde_json::from_slice::<String>(path) else {
+                        return Say::Usual;
+                    };
+                    if is_late(&path) {
+                        let _ = tell.send((path, later()));
+                        return Say::Later;
+                    }
+                    let content = |text: S| {
+                        let content = text.as_ref();
+                        serde_json::to_vec(&Content { content }).expect("a text is plain data")
+                    };
+                    text(&path).map_or(Say::Usual, |text| Say::Now(content(text)))
+                })
+            });
+            let rest = rest();
+            // This ends with the conversation.
+            for (path, waiting) in wanted {
+                let content = rest.as_ref().ok().and_then(|rest| rest.get(&path));
+                let content = content.map_or("", String::as_str);
+                waiting.answer(&serde_json::to_vec(&Content { content }).expect("plain data"));
+            }
+            let answer = loads.join().unwrap_or_else(|panic| resume_unwind(panic));
+            rest.and(answer)
+        })?;
         request.read(answer).map_err(Failure::Unexpected)
     }
 
@@ -229,7 +281,7 @@ impl Api {
 fn ask_overlapping(
     server: &mut Server,
     question: &[u8],
-    mut text: impl FnMut(&[u8]) -> Option<Vec<u8>>,
+    mut text: impl FnMut(&[u8], &dyn Fn() -> Waiting) -> Say,
 ) -> Result<Message, Refusal> {
     let mut message = receive(&mut &*question).expect("we have written it");
     let method = String::from_utf8_lossy(&message.method);
@@ -237,8 +289,8 @@ fn ask_overlapping(
         serde_json::from_slice(&message.payload).expect("parameters are JSON");
     let asked = server.ask(&method, parameters)?;
     // It asks back for nothing but texts.
-    let answer = server.answer_after::<Box<RawValue>>(asked, &mut |_, path| {
-        text(path.map_or("null", RawValue::get).as_bytes())
+    let answer = server.answer_after::<Box<RawValue>>(asked, &mut |_, path, later| {
+        text(path.map_or("null", RawValue::get).as_bytes(), later)
     })?;
     (message.kind, message.payload) = match answer {
         Ok(answer) => (ANSWER, answer.get().into()),

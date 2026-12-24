@@ -42,7 +42,7 @@ pub use process::{Process, Started, spawn};
 pub use question::{Operation, Question};
 pub use reply::Reply;
 pub use root::Root;
-pub use server::{Asked, Notice, Protocol, Server};
+pub use server::{Asked, Notice, Protocol, Server, Waiting, Word as Say};
 pub use text::SourceText;
 pub use threads::{parallel, parallel_while, with_room};
 pub use word::{Word, name_at};

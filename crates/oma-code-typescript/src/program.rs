@@ -561,6 +561,130 @@ impl<'q> Compiler<'q> {
         Ok(())
     }
 
+    /// The same for one project of which `rest` finds the last files while the compiler loads the others.
+    pub fn load_while(
+        &mut self,
+        level: Level,
+        mut project: Project,
+        rest: impl FnOnce() -> Result<(BTreeSet<ProjectPath>, BTreeSet<String>), Refusal>,
+    ) -> Result<(), Failure> {
+        let api = self.api.get_mut();
+        if self.snapshot.is_none() {
+            // As long as it has loaded nothing it needs hardly any memory.
+            api.wait_for_memory(level.usual_mb())?;
+        } else if !api.reserve(level.usual_mb()) {
+            self.restart(level)?;
+        }
+        let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
+        let mut written = HashMap::new();
+        let (path, text) = self.config(level, &project, &mut written);
+        // One file in front of each that is known, and one behind them, name the others at their places.
+        let home = folder(&path).unwrap_or_default().to_owned();
+        let known: Vec<_> = project.files.union(&project.others).cloned().collect();
+        let late: Vec<_> = (0..=known.len())
+            .map(|gap| join(&home, &format!("oma-rest{}-{gap}.d.ts", self.count)))
+            .collect();
+        let mut config: Value = serde_json::from_str(&text).expect("it is written above");
+        let files = config["files"].as_array_mut().expect("it is written above");
+        let mut all: Vec<Value> = Vec::new();
+        for (number, file) in std::mem::take(files).into_iter().enumerate() {
+            if number <= known.len() {
+                all.push(json!(late[number]));
+            }
+            all.push(file);
+        }
+        if all.len() == 2 * known.len() {
+            all.push(json!(late[known.len()]));
+        }
+        *files = all;
+        self.count += 1;
+        written.insert(path.clone(), config.to_string());
+        let mut asked = json!({ "openProjects": [path] });
+        if !gone.is_empty() {
+            asked["closeProjects"] = json!(gone);
+        }
+        let hidden = std::mem::take(&mut self.hidden);
+        if !hidden.is_empty() {
+            asked["fileChanges"] = json!({ "changed": hidden });
+        }
+        let (exact, library, texts) = (self.exact, &self.library, &self.texts);
+        let (context, root) = (self.context, self.disk.root());
+        let text = |path: &str| {
+            let other = || texts.get(&key_of(path, exact));
+            if let Some(text) = written.get(path).or_else(other) {
+                return Some(text.clone());
+            }
+            if path.contains("/node_modules/") && !is_below(&key_of(path, exact), library) {
+                return None;
+            }
+            // Everybody works with the same texts, so an edit in the meantime moves no place.
+            let text = context.read(&crate::disk::inside(root, path)?);
+            text.ok().map(|text| text.as_str().to_owned())
+        };
+        let mut found = None;
+        let disk = self.disk;
+        let answer = Request::<Snapshot>::new("updateSnapshot", &asked);
+        let answer = self.api.get_mut().ask_while(
+            &answer,
+            text,
+            |path| late.iter().any(|one| one == path),
+            || {
+                let (others, outside) = rest()?;
+                let mut texts: Vec<String> = vec![String::new(); late.len()];
+                let line = |path: &str| format!("/// <reference path=\"{path}\" />\n");
+                for other in &others {
+                    if let Err(gap) = known.binary_search(other) {
+                        texts[gap] += &line(&disk.full(other));
+                    }
+                }
+                for other in &outside {
+                    texts[known.len()] += &line(other);
+                }
+                found = Some((others, outside));
+                Ok(late.iter().cloned().zip(texts).collect())
+            },
+        )?;
+        let (others, outside) = found.expect("the compiler has asked for it");
+        project.others.extend(
+            others
+                .into_iter()
+                .filter(|one| !project.files.contains(one)),
+        );
+        project.outside.extend(outside);
+        for path in project.files.union(&project.others) {
+            let key = self.key(path);
+            self.paths.entry(key).or_insert_with(|| path.clone());
+        }
+        for path in &project.outside {
+            self.outside.insert(self.key_of(path), path.clone());
+        }
+        let opened = answer.projects.into_iter();
+        let id = opened
+            .into_iter()
+            .find(|one| one.config_file_name == path)
+            .map(|one| one.id);
+        let id = id.ok_or_else(|| Failure::Unexpected(format!("tsc has no {path}")))?;
+        self.programs.push(Program {
+            id,
+            path,
+            level,
+            project,
+            files: OnceCell::new(),
+        });
+        let snapshot = self.snapshot.replace(answer.snapshot);
+        if let Some(snapshot) = snapshot {
+            let release = Request::<Value>::new("release", &json!({ "snapshot": snapshot }));
+            self.api.get_mut().ask(&release, |_| None::<&str>)?;
+        }
+        self.known.get_mut().clear();
+        self.wanted.get_mut().clear();
+        for path in &hidden {
+            let key = self.key_of(path);
+            self.files.get_mut().remove(&key);
+        }
+        Ok(())
+    }
+
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
     /// keeps others from ending.
     fn restart(&mut self, level: Level) -> Result<(), Failure> {

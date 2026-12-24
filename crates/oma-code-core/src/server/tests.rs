@@ -155,10 +155,13 @@ fn a_server_gets_what_it_asks_for() {
     let mut server = started(&context, Protocol::LanguageServer);
     let asked = server.ask("ask for texts", ["a.ts", "b.ts"]).unwrap();
     let mut wanted = Vec::new();
-    let answer = server.answer_after(asked, &mut |method, file| {
+    let answer = server.answer_after(asked, &mut |method, file, _| {
         let file = file.map(RawValue::get).unwrap_or_default();
         wanted.push(format!("{method} {file}"));
-        file.contains('a').then(|| br#"{"content":"one"}"#.to_vec())
+        match file.contains('a') {
+            true => Word::Now(br#"{"content":"one"}"#.to_vec()),
+            false => Word::Usual,
+        }
     });
     assert_eq!(answer.unwrap(), Ok(json!([{ "content": "one" }, null])));
     assert_eq!(wanted, [r#"text "a.ts""#, r#"text "b.ts""#]);

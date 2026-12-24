@@ -8,6 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::process::{ChildStdin, Command};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use serde::de::DeserializeOwned;
@@ -34,7 +35,7 @@ pub enum Protocol {
 #[derive(Debug)]
 pub struct Server {
     process: Process,
-    input: ChildStdin,
+    input: Input,
     messages: Receiver<io::Result<Message>>,
     protocol: Protocol,
     asked: u32,
@@ -43,6 +44,55 @@ pub struct Server {
     notices: VecDeque<Notice>,
     /// Why the conversation is over.
     over: Option<Refusal>,
+}
+
+/// The way to a server.
+#[derive(Debug, Clone)]
+struct Input {
+    pipe: Arc<Mutex<ChildStdin>>,
+    protocol: Protocol,
+}
+
+impl Input {
+    fn write(&self, mut body: Vec<u8>) -> io::Result<()> {
+        let bytes = match self.protocol {
+            Protocol::LanguageServer => {
+                let mut bytes = format!("Content-Length: {}\r\n\r\n", body.len()).into_bytes();
+                bytes.append(&mut body);
+                bytes
+            }
+            Protocol::Dart => {
+                body.push(b'\n');
+                body
+            }
+        };
+        let mut pipe = self.pipe.lock().unwrap_or_else(PoisonError::into_inner);
+        pipe.write_all(&bytes)
+    }
+}
+
+/// A question of the server. It waits until somebody answers it, in whatever thread.
+#[derive(Debug)]
+pub struct Waiting {
+    id: Box<RawValue>,
+    input: Input,
+}
+
+impl Waiting {
+    /// Nobody hears about it when the server is gone: whoever waits for an answer from there finds out.
+    pub fn answer(self, result: &[u8]) {
+        let _ = self.input.write(answer(&self.id, result));
+    }
+}
+
+/// What we say to a question of the server.
+pub enum Word {
+    /// JSON.
+    Now(Vec<u8>),
+    /// Somebody has taken it over.
+    Later,
+    /// Without an answer of ours it gets the usual one.
+    Usual,
 }
 
 /// A question that is on its way.
@@ -68,9 +118,8 @@ impl Notice {
 /// What a server answers, or why it does not.
 type Said = Result<Option<Box<RawValue>>, String>;
 
-/// Our answer to a question of the server, as JSON, given its method and its parameters. Without one it gets
-/// the usual answer.
-type Reply<'a> = dyn FnMut(&str, Option<&RawValue>) -> Option<Vec<u8>> + 'a;
+/// Our answer to a question of the server, given its method and its parameters.
+type Reply<'a> = dyn FnMut(&str, Option<&RawValue>, &dyn Fn() -> Waiting) -> Word + 'a;
 
 /// Any message of a server. Dart calls the method of a notice `event`.
 #[derive(Debug, Deserialize)]
@@ -115,7 +164,10 @@ impl Server {
         });
         Ok(Self {
             process: started.process,
-            input: started.input,
+            input: Input {
+                pipe: Arc::new(Mutex::new(started.input)),
+                protocol,
+            },
             messages,
             protocol,
             asked: 0,
@@ -169,7 +221,7 @@ impl Server {
         &mut self,
         asked: Asked,
     ) -> Result<Result<T, String>, Refusal> {
-        self.answer_after(asked, &mut |_, _| None)
+        self.answer_after(asked, &mut |_, _, _| Word::Usual)
     }
 
     /// The same when the server has questions of its own first, and `reply` knows the answers to them.
@@ -201,7 +253,7 @@ impl Server {
         loop {
             match self.notices.pop_front() {
                 Some(notice) => return Ok(notice),
-                None => self.receive(&mut |_, _| None)?,
+                None => self.receive(&mut |_, _, _| Word::Usual)?,
             }
         }
     }
@@ -227,9 +279,14 @@ impl Server {
         match (message.method, message.id) {
             (Some(method), Some(id)) => {
                 let parameters = message.params.as_deref();
-                return match reply(&method, parameters) {
-                    Some(result) => self.write(answer(&id, &result)),
-                    None => self.reply(&method, &id, parameters),
+                let later = || Waiting {
+                    id: id.clone(),
+                    input: self.input.clone(),
+                };
+                return match reply(&method, parameters, &later) {
+                    Word::Now(result) => self.write(answer(&id, &result)),
+                    Word::Later => Ok(()),
+                    Word::Usual => self.reply(&method, &id, parameters),
                 };
             }
             (Some(method), None) => self.notices.push_back(Notice {
@@ -284,19 +341,8 @@ impl Server {
         self.write(body)
     }
 
-    fn write(&mut self, mut body: Vec<u8>) -> Result<(), Refusal> {
-        let bytes = match self.protocol {
-            Protocol::LanguageServer => {
-                let mut bytes = format!("Content-Length: {}\r\n\r\n", body.len()).into_bytes();
-                bytes.append(&mut body);
-                bytes
-            }
-            Protocol::Dart => {
-                body.push(b'\n');
-                body
-            }
-        };
-        let sent = self.input.write_all(&bytes);
+    fn write(&mut self, body: Vec<u8>) -> Result<(), Refusal> {
+        let sent = self.input.write(body);
         sent.map_err(|_| self.gone())
     }
 

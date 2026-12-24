@@ -179,10 +179,7 @@ impl<'q> Check<'q> {
         let paths: Vec<_> = paths.collect();
         let is_part = alone.is_none();
         let key = config.clone().map(|config| (config, is_part));
-        let mut reach = match key.as_ref().and_then(|key| self.reaches.remove(key)) {
-            Some(known) => known,
-            None => self.reach(config.as_deref(), is_part)?,
-        };
+        let mut reach = key.as_ref().and_then(|key| self.reaches.remove(key));
         let others = others.iter();
         let others = others.filter(|file| self.configs.has(config.as_deref(), file));
         let mut project = Project {
@@ -193,14 +190,26 @@ impl<'q> Check<'q> {
             options,
             ..Project::default()
         };
-        self.add(&mut project, reach.speaking());
         for (number, path) in numbers.iter().zip(&paths) {
             // The compiler complains about a wrong spelling only when it has the file with the right one, too.
             let leads = Part::new(path.as_str(), self.sources[number].as_str()).leads;
             let right = self.ways.misspelled(&self.disk.full(path), &leads);
             project.others.extend(right);
         }
-        let mut said = ask(compiler, &project, &paths, is_declared)?;
+        compiler.load_while(Level::Errors, project.clone(), || {
+            let known = match reach.take() {
+                Some(known) => known,
+                None => self.reach(config.as_deref(), is_part)?,
+            };
+            let mut rest = Project::default();
+            self.add(&mut rest, known.speaking());
+            reach = Some(known);
+            Ok((rest.others, rest.outside))
+        })?;
+        let mut reach = reach.expect("it is found while the compiler loads");
+        self.add(&mut project, reach.speaking());
+        let checker = Checker::new(compiler, &compiler.programs()[0]);
+        let mut said = checker.decide(&paths, |file| checker.findings(file, is_declared))?;
         let more = explaining(self.context, compiler, &said, &mut reach)?;
         if !more.is_empty() {
             self.add(&mut project, &more);
