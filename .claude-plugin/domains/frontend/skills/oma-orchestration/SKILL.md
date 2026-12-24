@@ -81,6 +81,7 @@ Phase names refer to Workflow Phases below.
    - **Orca session**: start one worker per ready Task with `orca orchestration worker-start --task <id> --agent <vendor>`, adding `--model` and `--effort` as `../_shared/core/vendor-detection.md` (Orca session) allows. Each Task's spec stands alone and names:
      - the oma role and its definition (`.agents/agents/{role}.md`) and the skill that role uses;
      - the plan task ID, session ID, scope, and acceptance criteria;
+     - in a worktree of its own, the plan as the first step, because Git ignores it: `mkdir -p .agents/results && cp {project root}/.agents/results/plan-{sessionId}.json .agents/results/`;
      - the receipt commands the worker runs itself: `oma agent begin {role} {task.id} {sessionId}`, then `oma agent verify <runId> --required` (a task with pinned checks) or a `verificationSkipped` reason (a review), then the claim file at the printed `claimPath` and `oma agent finish <runId> <claimPath>`;
      - for a QA, review, or judge worker: "do not edit files".
    - **Otherwise**: spawn through the exposed native role-subagent tool or the fallback. When native runtime dispatch is available, prefer the runtime-specific native path listed in this skill before falling back to `oma agent spawn`.
@@ -89,7 +90,7 @@ Phase names refer to Workflow Phases below.
    ```
    Spawn options: `--vendor <vendor>` (CLI vendor override), `--model-id <id>` (model for this spawn), `--isolation worktree` (git worktree per spawn), `--read-only` (non-destructive tools only, for review and QA passes), `--edit-only` (file edits approved, nothing else).
 6. Run PHASE 4: wait for results.
-   - **Orca session**: end the turn. Orca wakes this session when a worker sends `worker_done` or asks a question; on each wake, read the report, answer questions, and start the Tasks that became ready. Do not poll `oma agent status` or progress files.
+   - **Orca session**: end the turn. Orca wakes this session when a worker sends `worker_done` or asks a question; on each wake, read the report and the receipt (`oma agent status {sessionId} {agent-id} --project-root {worktree}`), answer questions, and start the Tasks that became ready. Do not poll `oma agent status` or progress files.
    - **Otherwise**: monitor each run through completion notifications, or through its progress and result files when polling is the fallback.
 7. Run PHASE 4.5 for every completed agent: mechanical self-check, automated verify, then QA cross-review (Agent-to-Agent Review Loop).
    ```bash

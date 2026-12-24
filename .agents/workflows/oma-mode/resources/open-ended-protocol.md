@@ -28,7 +28,7 @@ Design a minimal, auditable sequence tailored to this goal rather than forcing a
    - a single clear outcome and bounded file scope;
    - a non-emitting check that leaves the repository green when the unit finishes;
    - an execution mode: **Skill** (one specialist owner) by default, or `work` only when units sit across verified independent seams.
-4. **Keep a decision audit trail.** Record each sequence decision, tested hypothesis, and pivot reason in `session-oma-mode-{sessionId}.md`. For material boundary or architecture pivots, emit a decision event with `oma state emit "decision.made"` (a failed emit never blocks the work).
+4. **Keep a decision audit trail.** Record each sequence decision, tested hypothesis, and pivot reason in `session-oma-mode-{sessionId}.md`. For material boundary or architecture pivots, emit a decision event with `oma state emit "decision.made" '<json>' --session-id {sid}`; `Emitting Decisions` in `.agents/skills/_shared/runtime/event-spec.md` says what `{sid}` is. A failed emit never blocks the work.
 
 Copy the designed units into the host task list in execution order (per `oma-mode.md` Step 4), ending with the Step 5 judgment item.
 

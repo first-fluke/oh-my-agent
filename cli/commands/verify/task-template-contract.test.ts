@@ -22,6 +22,10 @@ describe("PM task-template.json contract", () => {
     expect(task).toHaveProperty("alternative_verification");
   });
 
+  it("asks for the inputs, which tasks need to run side by side", () => {
+    expect(task.inputs).toEqual([expect.stringContaining("same time")]);
+  });
+
   it("keeps the template's enum placeholder in sync with the validator", () => {
     expect(task.test_approach).toBe(TEST_APPROACHES.join("|"));
   });

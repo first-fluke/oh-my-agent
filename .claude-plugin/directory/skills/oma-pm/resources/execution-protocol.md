@@ -31,7 +31,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 - Each task has: agent, title, description, acceptance criteria, priority, dependencies, **scope**
 - For executable acceptance gates, `acceptance_criteria` contains `{id, description}` objects; `required_checks` contains unique `{id, criteria, command, cwd}` objects. Cover every criterion with relevant exact argv and a project-relative cwd. See `task-template.json` and `../../_shared/runtime/result-contract.md`.
 - Preserve canonical `dependencies` task IDs and a self-contained `task` prompt for replay. `retry_policy` defaults to `manual`; use `safe` only when repetition cannot duplicate external effects.
-- Optional `inputs` declares a complete set of concrete source, test, configuration and dependency inputs for reusable evidence. Omit it for whole-tree verification. `scope` remains the allowed edit boundary and is not an evidence-input list.
+- `inputs` lists the source, test, configuration and dependency files or directories that the task's checks read. Every task that can run at the same time as another one declares it; without it, a file that the other agent saves makes the evidence stale. Only a task that runs alone may omit it. `scope` remains the allowed edit boundary and is not an evidence-input list.
 - `agent`: one of the orchestrator-dispatchable domains — `backend`, `frontend`, `mobile`, `db`, `qa`, `debug`, `pm`, `architecture`, `refactor`, `tf-infra`, `docs` (see the role table in `../../_shared/core/vendor-detection.md`)
 - `scope`: array of directory prefixes this agent is allowed to modify (e.g., `["src/api/", "migrations/"]`). `oma verify agent` checks changed files against it for `backend`, `frontend`, `mobile`, `qa`, `debug`, and `pm` tasks; for the other agents it is the stated edit boundary that review checks by reading the diff.
 - **Test approach (opt-in, per task)**: set `test_approach` where a test strategy matters
@@ -47,12 +47,12 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
   - Human-readable trackers (`docs/plans/work/{NNN}-{name}.md`) use the same numeric tier in their Priority column. Do not use a separate P0/P1-style scale.
 - Complexity: Low / Medium / High / Very High
 - Save to `.agents/results/plan-{sessionId}.json` using the injected session ID; record that same ID in the plan JSON `session_id` field. Do not replace an active workflow's ID with a timestamp.
-- Keep injected task/run IDs and the claim path. Write the human-readable `result-{agentId}-{taskId}-{runId}-{sessionId}.md` under the configured memory base per `../../_shared/runtime/memory-protocol.md`. An independent manual run may create local session/task/run IDs once and reuse them throughout its artifacts.
+- Keep injected task/run IDs and the claim path. Write the human-readable `result-{agentId}-{taskId}-{runId}-{sessionId}.md` to `.agents/results/` per `../../_shared/runtime/memory-protocol.md`. An independent manual run may create local session/task/run IDs once and reuse them throughout its artifacts.
 
 ## Step 4: Validate Plan
 - Check: Can each task be done independently given its dependencies?
 - Check: Are acceptance criteria measurable and testable, each with a stable ID covered by a `required_checks` entry (exact argv and cwd)?
-- Check: Are dependencies, replay prompts, and retry policy explicit, and does any narrowed `inputs` set cover all behavioral dependencies?
+- Check: Are dependencies, replay prompts, and retry policy explicit? Does every task that can run beside another one declare `inputs`, and does the list name everything its checks read?
 - Check: Is `test_approach` valid where set (`tdd|test_after|not_applicable`), with rationale + alternative verification for every `not_applicable`? (`oma verify agent pm` enforces this contract)
 - Check: Is security considered from the start (not deferred)?
 - Check: Are affected API boundaries settled by an existing or updated contract before dependent frontend/mobile work?

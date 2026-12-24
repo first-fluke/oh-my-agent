@@ -54,7 +54,7 @@ export const REQUIRED_DECISIONS: RequiredDecisionTable = {
       {
         subject: "work.remediation-choice",
         description:
-          "QA remediation decision captured before ignored or fixed findings are accepted.",
+          "Fix, defer or ignore for every QA finding, captured once per review round before the first fix.",
       },
     ],
   },
@@ -99,7 +99,7 @@ export const REQUIRED_DECISIONS: RequiredDecisionTable = {
       {
         subject: "review.severity-classification",
         description:
-          "Per-finding severity assignment rationale captured after review classification.",
+          "Severity of every finding and the reasons, captured once per review round.",
       },
     ],
   },

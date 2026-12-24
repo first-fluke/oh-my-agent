@@ -41,7 +41,7 @@ Revise plan, do not proceed to IMPL
 ### Criteria
 - [ ] Applicable non-emitting checks pass; build/compile/package checks run only when the user explicitly requests a build
 - [ ] Tests pass
-- [ ] Tasks marked `test_approach: tdd` have a `TDD_EVIDENCE` block (focused test command, RED failure, GREEN pass) in the result — checked **only** for `tdd` tasks; `oma verify <agent>` automates this
+- [ ] Tasks marked `test_approach: tdd` have a `TDD_EVIDENCE` block (focused test command, RED failure, GREEN pass) in the result — checked **only** for `tdd` tasks; `oma verify agent <agent-type> --session-id {sessionId}` automates this
 - [ ] Only planned files modified
 - [ ] No unrequested features added
 - [ ] Diff reviewed for scope creep

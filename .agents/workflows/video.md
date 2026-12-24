@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ## L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
 Record **mode-selection** at Step 2. Record **cost-confirmation** at Step 4 only when the estimate reaches the guardrail or a paid-provider choice needs authorization. Emit and verify that decision before a non-dry run, paid rerun, or provider action; an under-guardrail default does not require a confirmation event.
 
@@ -83,8 +83,8 @@ For `demo`, resolve the recording path first. Use `--source file --capture <path
 3. Apply `.agents/skills/_shared/core/execution-policy.md`: proceed when the requested work or decision is already authorized; ask only for a material missing decision or new authorization.
 4. Once the mode is resolved under the execution policy, emit and verify the mode-selection decision with its actual authorization source:
    ```bash
-   oma state emit "decision.made" '{"subject":"video.mode-selection","instanceId":"<brief/script revision>","decision":"<resolved mode, aspect, source, and visual/compositor choices>","rationale":"<brief constraints and existing instruction or delegated choice>","evidence":["<brief or script artifact path>"]}'
-   oma state verify --workflow video --checkpoint mode-selection --instance "<brief/script revision>"
+   oma state emit "decision.made" '{"subject":"video.mode-selection","instanceId":"<brief/script revision>","decision":"<resolved mode, aspect, source, and visual/compositor choices>","rationale":"<brief constraints and existing instruction or delegated choice>","evidence":["<brief or script artifact path>"]}' --session-id {sessionId}
+   oma state verify --workflow video --checkpoint mode-selection --instance "<brief/script revision>" --session-id {sessionId}
    ```
 
 ---
@@ -117,8 +117,8 @@ The agent writes the script — this is the start of the determinism boundary. D
 Before the non-dry run, inspect the planning manifest from Step 3 for `cost.usd`, its provider breakdown, and the selected scope. If the estimate reaches the guardrail, present it and reuse existing spend authorization covering those providers and that amount. Resolve only any missing authorization, then record the actual paid, limited, fallback, or declined action before any provider call:
 
 ```bash
-oma state emit "decision.made" '{"subject":"video.cost-confirmation","instanceId":"<script revision and provider plan>","decision":"<paid|limited|fallback|declined>: <providers, amount, and selected output scope>","rationale":"<estimate and existing authorization or actual decline/limitation>","evidence":["<planning manifest path>"]}'
-oma state verify --workflow video --checkpoint cost-confirmation --instance "<script revision and provider plan>"
+oma state emit "decision.made" '{"subject":"video.cost-confirmation","instanceId":"<script revision and provider plan>","decision":"<paid|limited|fallback|declined>: <providers, amount, and selected output scope>","rationale":"<estimate and existing authorization or actual decline/limitation>","evidence":["<planning manifest path>"]}' --session-id {sessionId}
+oma state verify --workflow video --checkpoint cost-confirmation --instance "<script revision and provider plan>" --session-id {sessionId}
 ```
 
 If spend is declined, use an authorized key-free provider plan or stop. Re-plan changed providers with `--dry-run`; do not invoke the declined paid path. If the estimate is under the guardrail, note the estimate and continue without a confirmation prompt. A changed estimate/provider/scope needs a current decision only when it changes the authorization required.

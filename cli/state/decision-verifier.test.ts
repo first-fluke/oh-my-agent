@@ -1,6 +1,13 @@
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   listRequiredDecisionCheckpoints,
@@ -270,6 +277,35 @@ describe("required decision verifier", () => {
         }
       }
     }
+  });
+
+  // Without the option both commands use the active session of the project: they
+  // fail when a workflow opened none, and they can reach another chat's.
+  it("names the session in every decision command that the shipped texts show", () => {
+    const commands = ["skills", "workflows"].flatMap((folder) => {
+      const dir = fileURLToPath(
+        new URL(`../../.agents/${folder}/`, import.meta.url),
+      );
+      return readdirSync(dir, { recursive: true, encoding: "utf-8" })
+        .filter((file) => file.endsWith(".md"))
+        .flatMap((file) =>
+          readFileSync(join(dir, file), "utf-8")
+            .split("\n")
+            .filter((line) =>
+              /oma state (?:emit "decision\.made" '|verify --workflow )/.test(
+                line,
+              ),
+            )
+            // A route selection finds or opens its own session.
+            .filter((line) => !line.includes("--category routing"))
+            .map((line) => `${file}: ${line.trim()}`),
+        );
+    });
+
+    expect(commands.length).toBeGreaterThan(20);
+    expect(commands.filter((line) => !line.includes("--session-id {"))).toEqual(
+      [],
+    );
   });
 
   it.each(["execution-scope", "triage-outcome"])(
