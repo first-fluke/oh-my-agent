@@ -11,13 +11,12 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import type { CodeIntelligenceProvider } from "./code-provider.ts";
 import { findOmaCode } from "./oma-code.ts";
 import { omaHome } from "./oma-home.ts";
 
 /** A marker older than this no longer fails the guard open. */
 export const UNAVAILABLE_TTL_MS = 15 * 60 * 1000;
-
-export type CodeIntelligenceProvider = "serena" | "gortex" | "oma-code";
 
 type Markers = Record<string, { at: number; reason: string }>;
 

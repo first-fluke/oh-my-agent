@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { atomicWriteFileSync } from "../utils/safe-write.js";
 
 // Source: cli/io -> cli/assets. Bundle: cli/bin -> cli/assets.
 export const SERENA_ASSETS = fileURLToPath(
@@ -120,4 +121,37 @@ export function ensureSerenaAdapter(checkOnly = false): SerenaAdapterStatus {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/** What install.py adds to the package, and the lines from before it had marks. */
+const ADAPTER_LINES =
+  /^# >>> oma adapter [\s\S]*?# <<< oma adapter <<<\r?\n?|^(?:from \.oma_\w+ import .+|_install_symbol_cache\(\))\r?\n?/gm;
+
+/** Take the adapter out of Serena's package. False when it is not there. */
+export function removeSerenaAdapter(): boolean {
+  const python = serenaPython();
+  if (!python) return false;
+  let tools: string;
+  let text: string;
+  try {
+    const where =
+      "import importlib.util, json; print(json.dumps(importlib.util.find_spec('serena').origin))";
+    // -P: a folder `serena` in the current directory is not the package.
+    const origin = execFileSync(python, ["-P", "-c", where], {
+      encoding: "utf8",
+      timeout: 15_000,
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    });
+    tools = join(dirname(JSON.parse(origin)), "tools");
+    text = readFileSync(join(tools, "__init__.py"), "utf8");
+  } catch {
+    return false;
+  }
+  const upstream = text.replace(ADAPTER_LINES, "");
+  if (upstream !== text)
+    atomicWriteFileSync(join(tools, "__init__.py"), `${upstream.trimEnd()}\n`);
+  const files = readdirSync(tools).filter((name) => name.startsWith("oma_"));
+  for (const name of files) rmSync(join(tools, name));
+  return upstream !== text || files.length > 0;
 }

@@ -387,6 +387,8 @@ export function removeSerenaDaemonGcService(
   if (!path || !existsSync(path)) return false;
   if (platform === "darwin") {
     const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+    // First the file: when the timer's own job calls this, bootout ends it.
+    rmSync(path);
     runner("launchctl", ["bootout", `gui/${uid}/${LABEL}`]);
   } else if (platform === "linux") {
     runner("systemctl", [

@@ -10,7 +10,11 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
-import { type CodeProviderName, loadProviders } from "../utils/providers.js";
+import {
+  type CodeProviderName,
+  DEFAULT_CODE_PROVIDER,
+  loadProviders,
+} from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import {
   VENDOR_DESCRIPTORS,
@@ -192,7 +196,7 @@ const CODE_SEARCH: Record<CodeProviderName, string> = {
 function buildVendorBlock(
   vendors: string[],
   rules: ParsedRule[],
-  codeProvider: CodeProviderName = "serena",
+  codeProvider: CodeProviderName = DEFAULT_CODE_PROVIDER,
   webProvider = "native",
 ): string {
   const primary = vendors[0] ?? "";

@@ -23,6 +23,7 @@ import {
   parseProjectYmlLanguages,
   readSerenaTrustedProjectPatterns,
   reconcileSerenaProjectFiles,
+  removeSerenaTrustedProjectPatterns,
   SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS,
 } from "./serena.js";
 import { ensureSerenaAdapter } from "./serena-adapter.js";
@@ -615,6 +616,22 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
       status: "trusted-by-oma",
       patterns: ["**"],
     });
+  });
+
+  it.each([
+    ['["**"]', true],
+    ['["**", "/work/**"]', false],
+    ["[]", false],
+  ])("takes back only the trust that OMA wrote, not %s", (trust, removed) => {
+    const config = (patterns: string) =>
+      `projects: []\ntrusted_project_path_patterns: ${patterns}\n`;
+    mockFs.existsSync.mockReturnValue(true);
+    mockFs.readFileSync.mockReturnValue(config(trust));
+
+    expect(removeSerenaTrustedProjectPatterns()).toBe(removed);
+    expect(mockFs.writeFileSync.mock.calls.map(([, text]) => text)).toEqual(
+      removed ? [config("[]")] : [],
+    );
   });
 });
 

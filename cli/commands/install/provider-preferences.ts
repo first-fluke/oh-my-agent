@@ -8,6 +8,7 @@ import {
   HonchoConfigSchema,
   type ProvidersConfig,
   ProvidersSchema,
+  resolveProviders,
 } from "../../utils/providers.js";
 
 export type ProviderInstallOptions = {
@@ -23,13 +24,6 @@ export type ProviderSelection = {
     Pick<ProvidersConfig, "code_intelligence" | "semantic_memory" | "web">
   >;
   honcho?: HonchoConfig;
-};
-
-/** What the provider readers (loadProviders) resolve an unset choice to. */
-const PROVIDER_DEFAULTS: ProviderSelection["providers"] = {
-  web: "native",
-  code_intelligence: "serena",
-  semantic_memory: "agentmemory",
 };
 
 function readMapping(value: unknown): unknown {
@@ -55,18 +49,13 @@ export async function promptProviders(
     code_intelligence: options.codeIntelligence,
     semantic_memory: options.semanticMemory,
   });
+  const { web, code_intelligence, semantic_memory } = resolveProviders({
+    web: explicit.web ?? existing.web,
+    code_intelligence: explicit.code_intelligence ?? existing.code_intelligence,
+    semantic_memory: explicit.semantic_memory ?? existing.semantic_memory,
+  });
   const chosen: ProviderSelection = {
-    providers: {
-      web: explicit.web ?? existing.web ?? PROVIDER_DEFAULTS.web,
-      code_intelligence:
-        explicit.code_intelligence ??
-        existing.code_intelligence ??
-        PROVIDER_DEFAULTS.code_intelligence,
-      semantic_memory:
-        explicit.semantic_memory ??
-        existing.semantic_memory ??
-        PROVIDER_DEFAULTS.semantic_memory,
-    },
+    providers: { web, code_intelligence, semantic_memory },
   };
   const searchRegistry = createSearchProviderRegistry();
   if (explicit.web) searchRegistry.resolve(explicit.web, "web");

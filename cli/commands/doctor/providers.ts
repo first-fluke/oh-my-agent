@@ -5,7 +5,11 @@ import { createSearchProviderRegistry } from "../../platform/search-providers.js
 import { createMemoryProvider } from "../../state/semantic-memory.js";
 import type { MemoryProviderStatus } from "../../types/memory.js";
 import type { SearchProviderInspection } from "../../types/search-provider.js";
-import { type CodeProviderName, loadProviders } from "../../utils/providers.js";
+import {
+  type CodeProviderName,
+  DEFAULT_CODE_PROVIDER,
+  loadProviders,
+} from "../../utils/providers.js";
 import { checkCLI } from "./environment-checks.js";
 
 export interface ProviderDoctorCheck {
@@ -126,7 +130,7 @@ export async function collectProviderCheck(
     },
     codeIntelligence: {
       provider: providers.code_intelligence,
-      experimental: providers.code_intelligence !== "serena",
+      experimental: providers.code_intelligence !== DEFAULT_CODE_PROVIDER,
       ...(binaryAvailable === undefined ? {} : { binaryAvailable }),
       ...(tracked === null ? {} : { tracked }),
       fallback: "native search/read; no automatic provider switch",

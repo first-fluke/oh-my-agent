@@ -20,10 +20,11 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
 import {
   type CodeIntelligenceProvider,
-  isCodeIntelligenceUnavailable,
-} from "./code-intelligence-unavailable.ts";
+  DEFAULT_CODE_PROVIDER,
+} from "./code-provider.ts";
 import { claimForSession } from "./session-once.ts";
 import type {
   HandlerCtx,
@@ -52,18 +53,18 @@ function readProvidersValue(
 }
 
 /**
- * The selected code-intelligence provider: the config's, else Serena when the
- * project has a .serena/project.yml.
+ * The selected code-intelligence provider: the config's, else the default when
+ * the project has a .serena/project.yml.
  */
 export function detectCodeIntelligenceProvider(
   projectDir: string,
   config?: HookConfig,
 ): CodeIntelligenceProvider | null {
   const selected = readProvidersValue(config, "code_intelligence");
-  if (selected === "gortex" || selected === "serena" || selected === "oma-code")
-    return selected;
-  return existsSync(join(projectDir, ".serena", "project.yml"))
-    ? "serena"
+  if (selected === "gortex" || selected === "oma-code") return selected;
+  return selected === "serena" ||
+    existsSync(join(projectDir, ".serena", "project.yml"))
+    ? DEFAULT_CODE_PROVIDER
     : null;
 }
 
@@ -90,7 +91,7 @@ export function detectCodeIntelligenceGuardMode(
  * injected once per session as advisory guidance, not a per-turn reminder.
  */
 export function primerContext(
-  provider: CodeIntelligenceProvider = "serena",
+  provider: CodeIntelligenceProvider = DEFAULT_CODE_PROVIDER,
 ): string {
   if (provider === "gortex") {
     return [

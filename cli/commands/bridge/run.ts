@@ -7,6 +7,7 @@ import {
   clearBridgeRuntimeListeners,
   runMcpHttpStdioBridge,
 } from "../../io/mcp-bridge.js";
+import { runOmaCode } from "../../io/oma-code-command.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
 import {
   formatDaemonFailure,
@@ -26,6 +27,7 @@ import {
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
+import { DEFAULT_CODE_PROVIDER } from "../../utils/providers.js";
 import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 
 export { validateSerenaConfigs };
@@ -72,6 +74,8 @@ export interface BridgeOptions {
 }
 
 export async function bridge(opts: BridgeOptions = {}) {
+  // Projects from before the switch still start this command.
+  if (DEFAULT_CODE_PROVIDER === "oma-code") return runOmaCode(["mcp"]);
   clearBridgeRuntimeListeners();
   if (process.env.OMA_BRIDGE_URL)
     console.error(

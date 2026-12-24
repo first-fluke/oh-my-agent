@@ -7,6 +7,7 @@ import {
 } from "../../io/serena-daemon.js";
 import { HANDSHAKE_COMMAND } from "../../platform/serena-handshake.js";
 import { runAction } from "../../utils/cli-framework.js";
+import { DEFAULT_CODE_PROVIDER } from "../../utils/providers.js";
 
 /**
  * Register all `oma serena *` commands:
@@ -87,6 +88,13 @@ export function registerSerenaCommands(program: Command): void {
     .description("Internal: store what Serena answers when a host connects")
     .action(
       runAction(async () => {
+        if (DEFAULT_CODE_PROVIDER === "oma-code") {
+          // An OMA from before the switch has updated itself and starts this.
+          const { installOmaCode } = await import(
+            "../../io/oma-code-install.js"
+          );
+          return installOmaCode();
+        }
         const { prepareSerenaRuntime } = await import(
           "../../io/serena-managed-runtime.js"
         );
@@ -132,11 +140,18 @@ export function registerSerenaCommands(program: Command): void {
               ? { intervalMs: parsedInterval }
               : {}),
           });
-          return;
+        } else {
+          const reclaimed = reclaimIdleDaemons();
+          if (!options.quiet) {
+            console.log(`Reclaimed ${reclaimed.length} idle Serena daemon(s).`);
+          }
         }
-        const reclaimed = reclaimIdleDaemons();
-        if (!options.quiet) {
-          console.log(`Reclaimed ${reclaimed.length} idle Serena daemon(s).`);
+        // That can have been the last server of a session from before the switch.
+        if (DEFAULT_CODE_PROVIDER === "oma-code") {
+          const { retireSerena } = await import(
+            "../../platform/serena-retirement.js"
+          );
+          retireSerena();
         }
       }),
     );
