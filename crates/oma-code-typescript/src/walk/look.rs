@@ -277,7 +277,8 @@ impl<'l> Look<'l, '_> {
                 }
             }
             Role::Name if name.kind() == Kind::THIS_KEYWORD => {
-                self.as_whole(name);
+                // Here all of it is asked for, whatever is named behind it.
+                self.with_tests(name);
                 self.this(name);
             }
             Role::Name => {
@@ -455,7 +456,14 @@ impl<'l> Look<'l, '_> {
 
     /// Goes on at a value when more of it matters than the member that is named behind it.
     fn as_whole(&mut self, value: Node<'l>) {
-        if is_whole(value) && !self.about(value).is_empty() {
+        if is_whole(value) {
+            self.with_tests(value);
+        }
+    }
+
+    /// Goes on at all of a value when there are tests about it.
+    fn with_tests(&mut self, value: Node<'l>) {
+        if !self.about(value).is_empty() {
             self.go(Step::Whole, value);
         }
     }
@@ -946,6 +954,18 @@ impl<'l> Look<'l, '_> {
     /// Goes on at a test.
     fn by(&mut self, test: Node<'l>, by: By) {
         self.go(|at| Step::Test(at, by), test);
+    }
+
+    /// Goes on at the calls in the branches around a test about this value that may never come back.
+    fn ends(&mut self, test: &Test, value: Node<'l>, variable: Option<&Symbol>) {
+        let tree = &self.file.tree;
+        let declared = variable.and_then(|variable| variable.declarations.first());
+        let declared = declared.filter(|one| one.file() == self.file.key);
+        let declared = declared.map_or(value.missing(), |one| tree.node(one.index()));
+        let guards = self.file.guards();
+        for call in guards.ends(test, tree, value.end() - 1, declared) {
+            self.by(call, By::End);
+        }
     }
 
     /// Those of these tests that are about this variable.

@@ -220,6 +220,8 @@ impl<'l> Look<'l, '_> {
                 }
             }
         }
+        // Does it come back? What it is given says that only when there are several functions.
+        let is_plain = by == By::End && !asked.iter().any(|(_, forms)| forms.are_many());
         self.choose(Choice::Here);
         match test.child(Part::Left).kind() {
             // `#total in cart`: which class around it has this name?
@@ -232,9 +234,11 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::Unknown);
             }
             self.function(called(call));
-            self.names(call.child(Part::TypeArguments));
-            self.takes(&forms);
-            self.given(call, call.missing());
+            if !is_plain {
+                self.names(call.child(Part::TypeArguments));
+                self.takes(&forms);
+                self.given(call, call.missing());
+            }
         }
         Ok(())
     }
@@ -330,20 +334,28 @@ impl<'l> Look<'l, '_> {
             return Ok(());
         }
         let variable = self.variable(root(value))?;
-        let tests = self.same(tests, variable.as_ref())?;
+        let variable = variable.as_ref();
+        let tests = self.same(tests, variable)?;
+        for test in &tests {
+            self.by(self.file.tree.node(test.node), test.by);
+        }
         let tests = self.saying(tests)?;
         // All of them are asked at once, here and below.
-        let says = tests.into_iter().map(|test| self.says(test));
+        let says = tests
+            .iter()
+            .map(|test| self.says(self.file.tree.node(test.node)));
         let says: Vec<_> = says.collect();
         let says: Reply<Vec<_>> = says.into_iter().collect();
-        let mut says: Vec<_> = says?.into_iter().flatten().collect();
+        let says = tests.into_iter().zip(says?);
+        let says = says.filter_map(|(test, says)| Some((test, says?)));
+        let mut says: Vec<_> = says.collect();
         if says.is_empty() {
             return Ok(());
         }
         let before = self.untested(value, variable)?;
         if let Some((name, found)) = property.filter(|(_, found)| !found.is_empty()) {
             let had = self.checker.named_in(before.clone(), name)?;
-            let is_shared = says.iter().map(|says| {
+            let is_shared = says.iter().map(|(_, says)| {
                 let theirs = self.checker.named_in(Some(says.clone()), name)?;
                 self.is_shared(found.iter().chain(&had).chain(&theirs))
             });
@@ -355,19 +367,23 @@ impl<'l> Look<'l, '_> {
         if says.is_empty() {
             return Ok(());
         }
+        for (test, _) in &says {
+            self.ends(test, value, variable);
+        }
         if before.is_none() {
             // Nobody knows what has fallen away.
             self.seen.guess();
         }
         let now = self.checker.type_at(self.file, value)?;
         let types: Vec<_> = before.into_iter().chain(now).collect();
-        let pairs = says.into_iter().map(|says| [types.clone(), vec![says]]);
+        let pairs = says.into_iter();
+        let pairs = pairs.map(|(_, says)| [types.clone(), vec![says]]);
         self.compare(pairs.collect(), &[value]);
         Ok(())
     }
 
     /// The type that a value has where no test says anything about it.
-    fn untested(&self, value: Node<'l>, variable: Option<Symbol>) -> Reply<Option<Type>> {
+    fn untested(&self, value: Node<'l>, variable: Option<&Symbol>) -> Reply<Option<Type>> {
         let symbol = match plain(value) {
             this if this.kind() == Kind::THIS_KEYWORD => {
                 let class = this.above().find(|outer| is_class(*outer));
@@ -376,7 +392,7 @@ impl<'l> Look<'l, '_> {
                 let class = class.map_or(Ok(None), |class| self.checker.symbol_of(&class))?;
                 return class.map_or(Ok(None), |class| self.checker.declared(&class));
             }
-            _ if value.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT => variable,
+            _ if value.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT => variable.cloned(),
             named => self.symbol(named)?,
         };
         match symbol {
@@ -396,19 +412,14 @@ impl<'l> Look<'l, '_> {
         Ok(index.map(|index| index.value_type))
     }
 
-    /// Without calls that say nothing about a value themselves: `stop();`, and `cart.show();`, which only looks like a
-    /// test of what has the function.
-    fn saying(&mut self, tests: Vec<&Test>) -> Reply<Vec<Node<'l>>> {
+    /// Without calls like `cart.show();`, which only look like a test of what has the function.
+    fn saying<'t>(&mut self, tests: Vec<&'t Test>) -> Reply<Vec<&'t Test>> {
         let is_blind = self.seen.is_blind;
         // All of them are asked at once.
         let tests = tests.into_iter().map(|test| {
             let node = self.file.tree.node(test.node);
-            let says = match test.by {
-                By::Given => true,
-                By::Itself => self.testing(node, test.by)?.is_some(),
-                By::End => false,
-            };
-            Ok(says.then_some(node))
+            let says = test.by != By::Itself || self.testing(node, test.by)?.is_some();
+            Ok(says.then_some(test))
         });
         let tests: Vec<_> = tests.collect();
         self.seen.is_blind = is_blind;

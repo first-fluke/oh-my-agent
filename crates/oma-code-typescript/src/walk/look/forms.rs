@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use super::{FUNCTIONS, plain};
 use crate::class::is_class;
-use crate::pinned::{Kind, Part};
-use crate::program::{Checker, File, Handle, Reply};
+use crate::pinned::{Kind, Part, types};
+use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::tree::Node;
 use crate::walk::Choice;
 use crate::walk::compare::is_known;
@@ -157,7 +157,12 @@ impl Forms {
     /// has written it here, and only some of the functions have one that matters.
     pub fn is_open(&self, written: Node, matters: impl Fn(&Form) -> bool) -> bool {
         let is_generic = || written.is_missing() && self.all.iter().any(matters);
-        self.has_more || self.all.len() > 1 || is_generic()
+        self.are_many() || is_generic()
+    }
+
+    /// Does the compiler have to choose between them?
+    pub fn are_many(&self) -> bool {
+        self.has_more || self.all.len() > 1
     }
 
     /// What the compiler does with them when they are open. A class can have several constructors.
@@ -202,15 +207,21 @@ impl Forms {
         self.has_more || self.all.iter().any(|form| form.can_test(by))
     }
 
-    /// `halt(): Ends`: as long as nobody knows this type, it can be another name for `never`.
+    /// Can something more say that such a call never comes back? `halt(): Ends` can do it as long as nobody knows this
+    /// type, and one of several functions when it is that which is called.
     pub fn can_end(&self, checker: Checker) -> Reply<bool> {
-        let named = self.all.iter();
-        let named = named.filter(|form| form.result().kind() == Kind::TYPE_REFERENCE);
+        let written = self.all.iter().filter(|form| {
+            let result = form.result();
+            !result.is_missing() && result.kind() != Kind::TYPE_PREDICATE
+        });
         // All of them are asked at once.
-        let types = named.map(|form| checker.type_at(&form.file, form.result()));
+        let types = written.map(|form| checker.type_at(&form.file, form.result()));
         let types: Vec<_> = types.collect();
         let types: Reply<Vec<_>> = types.into_iter().collect();
-        Ok(self.has_more || types?.iter().any(|type_| !is_known(type_.as_ref())))
+        let ends = |type_: &Type| self.are_many() && type_.flags.has(types::NEVER);
+        let types = types?;
+        let mut types = types.iter().map(Option::as_ref);
+        Ok(self.has_more || types.any(|type_| !is_known(type_) || type_.is_some_and(ends)))
     }
 
     /// Does the same come back from all of them, whatever they are given?

@@ -158,13 +158,26 @@ export function added(all: Case[], one: Case) { all.push(one); return all[0].lab
 export function byItselfAssigned(all: Case[]) { let one: Case; while ((one = all[0]).isFull()) { return one.label; } }
 === src/ends.ts
 export type Ends = never;
+export type Text = string;
 === src/halts.ts
 import type { Ends } from "./ends";
+import type { Label } from "./labels";
 export declare function halt(): Ends;
+export declare function end(by: Label): never;
+export declare function end(by: string): void;
 === src/halted.ts
 import type { Case } from "./cases";
-import { halt } from "./halts";
+import type { Text } from "./ends";
+import { end, halt } from "./halts";
+import { isFullCase } from "./wholes";
+interface Tagged { label: string; }
 export function byOtherEnd(one: Case) { if (!one.isFull()) { halt(); } return one.label; }
+export function byBranch(all: Case[]) { let one: Case | Tagged; if (all.length) { one = all[0]; } else { halt(); } return one.label; }
+export function byOpen(all: Case[], tagged: Tagged) { let one; if (all.length) { one = all[0]; } else { one = tagged; halt(); } return one.label; }
+export function byVariable(one: Case) { const isFull = isFullCase(one); if (!isFull) { halt(); } return one.label; }
+export function byClause(one: Case) { switch (true) { case isFullCase(one): break; default: halt(); } return one.label; }
+export function byCatch(all: Case[], tagged: Tagged) { let one: Case | Tagged; try { one = all[0]; } catch { one = tagged; halt(); } return one.label; }
+export function byEither(one: Case, text: Text) { if (!isFullCase(one)) { end(text); } return one.label; }
 === src/wholes.ts
 import { Case } from "./cases";
 import { FullCase } from "./full-cases";
@@ -200,7 +213,7 @@ export const byMade = (one: Case) => made.isFull(one) ? one.label : undefined;
 export const byPlace = (all: Case[]) => isFullCase(all[0]) ? [all[0]].map((one) => one.label) : all[0].label;
 export const byEnum = (box: Record<Keys, Case>) => isFullCase(box[Keys.First]) ? [box[Keys.First].label, box.first.label] : undefined;
 export const byTypeOf = (box: { one: Case }) => isFullCase(box.one) ? ({ of: box.one } as { of: typeof box.one }).of.label : undefined;
-export const byItselfAlone = (one: Case) => (isFullCase(one) satisfies boolean)! ? one.label : undefined;
+export const bySure = (one: Case) => (isFullCase(one) satisfies boolean)! ? one.label : undefined;
 export function byAssigned(all: Case[]) { let one: Case; if (isFullCase((one = all[0]))) { return one.label; } }
 export function byItself(all: Case[]) { for (const one of all.every(isFullCase) ? all : []) { one.label; } }
 === src/marks.ts

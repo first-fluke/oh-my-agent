@@ -6,7 +6,8 @@
 //! at which place is for the compiler to say. Here each one counts for all that follows it in the function around
 //! it, and for all of a loop.
 
-use std::collections::{HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::ops::Range;
 
 use super::look::{FUNCTIONS, called, plain};
@@ -17,6 +18,9 @@ use crate::tree::{Node, Tree};
 #[derive(Debug, Default)]
 pub struct Guards {
     tests: Vec<Test>,
+    /// The nodes of the calls that stand alone, in the order of the text: `stop();`. One that never comes back
+    /// ends a branch.
+    alone: Vec<u32>,
     /// What only says which part of a union a value is, by the way to that: `cart.kind === "full"` for `cart`. An
     /// assignment says it, too.
     picking: HashMap<String, Vec<Test>>,
@@ -52,7 +56,8 @@ pub enum By {
     Given,
     /// It is a call of a function that the value has itself: `node.isText()`.
     Itself,
-    /// `stop();` behind another test. That test holds when this call never comes back.
+    /// `stop();` in a branch beside the test: when this call never comes back, only the other branches say what the
+    /// value is from there on. See [`Guards::ends`].
     End,
 }
 
@@ -63,9 +68,10 @@ pub struct Test {
     /// The number of the variable at its beginning. Another function can have one with the same name.
     pub root: u32,
     pub by: By,
-    /// The number of the node of the test, or of a call that depends on it. For `for (cart of carts)` it is that
-    /// of the carts.
+    /// The number of the node of the test. For `for (cart of carts)` it is that of the carts.
     pub node: u32,
+    /// The conditions that depend on it besides itself: each `is` behind `const is = isText(node)`.
+    uses: Vec<u32>,
     /// Where that stands. It says nothing about what is inside of it.
     place: Range<u32>,
     /// The function around it. No other one knows what it says.
@@ -94,6 +100,7 @@ impl Test {
             root: root(tested).index(),
             by: By::Given,
             node: by.index(),
+            uses: Vec::new(),
             place: place.begin()..place.end(),
             inside,
             around,
@@ -132,8 +139,7 @@ impl Guards {
         let mut tests = Vec::new();
         // What gets a value, and from what.
         let mut given = Vec::new();
-        let mut statements = Vec::new();
-        let mut conditions = HashSet::new();
+        let mut conditions: HashMap<_, Vec<_>> = HashMap::new();
         for node in tree.root().below() {
             match node.kind() {
                 Kind::IDENTIFIER
@@ -145,7 +151,7 @@ impl Guards {
                         tests.push((node, node, Says::Whole));
                     }
                     if is_condition && node.is_word() {
-                        conditions.insert(node.text());
+                        conditions.entry(node.text()).or_default().push(node);
                     }
                 }
                 Kind::BINARY_EXPRESSION => {
@@ -198,7 +204,7 @@ impl Guards {
                         tests.extend(whole.map(|value| (value, node, Says::Whole)));
                     }
                     if is_statement {
-                        statements.push(node);
+                        out.alone.push(node.index());
                     }
                     if ["push", "unshift"].contains(&function.child(Part::Name).text().as_ref()) {
                         let given = node.child(Part::Arguments).children();
@@ -240,39 +246,21 @@ impl Guards {
                 _ => {}
             }
         }
-        // `if (!(shape instanceof Derived)) { process.exit(); }`: when this call never comes back, the test holds
-        // from there on.
-        let mut later = Vec::new();
-        for call in statements {
-            let above = call
-                .above()
-                .take_while(|node| !FUNCTIONS.contains(&node.kind()));
-            let conditions = above.filter(|node| node.kind() == Kind::IF_STATEMENT);
-            for condition in conditions.map(|node| node.child(Part::Expression)) {
-                // The tests are in the order of the text.
-                let first = tests.partition_point(|(_, test, _)| test.begin() < condition.begin());
-                let tests = tests[first..].iter();
-                let inside = tests.take_while(|(_, test, _)| condition.covers(*test));
-                later.extend(inside.map(|(tested, _, says)| (*tested, call, *says)));
-            }
-        }
-        let tests = tests.into_iter().map(|test| (test, false));
-        let later = later.into_iter().map(|test| (test, true));
-        for ((tested, test, says), is_end) in tests.chain(later) {
+        for (tested, test, says) in tests {
             // `const is = isText(node)`: it says something where `is` is a condition.
-            let holder = holder(test);
-            if !holder.is_missing() && !conditions.contains(&holder.child(Part::Name).text()) {
+            let uses = uses(test, &conditions);
+            if !holder(test).is_missing() && uses.is_empty() {
                 continue;
             }
             let whole = tested.child(Part::Expression);
             let by = match says {
-                _ if is_end => By::End,
                 Says::Own => By::Itself,
                 _ => By::Given,
             };
             let new = |tested| {
                 Some(Test {
                     by,
+                    uses: uses.clone(),
                     ..Test::new(tested, test, test)?
                 })
             };
@@ -350,6 +338,39 @@ impl Guards {
             })
         });
         own.chain(others).filter(move |test| test.holds_at(at))
+    }
+
+    /// The calls that stand alone in the branches around a test: `if (isText(node)) { … } else { stop(); }`. `at`: the
+    /// place behind it for which that matters. `declared`: the variable at the beginning of what is tested.
+    pub fn ends<'t>(&self, test: &Test, tree: &'t Tree, at: u32, declared: Node) -> Vec<Node<'t>> {
+        let has = |outer: &Node| (outer.begin()..outer.end()).contains(&at);
+        let mut found = Vec::new();
+        for test in std::iter::once(&test.node).chain(&test.uses) {
+            let above = tree.node(*test).above();
+            let above = above.take_while(|outer| !FUNCTIONS.contains(&outer.kind()));
+            // A loop that declares the variable has another one each time.
+            let comes_back = |outer: &Node| {
+                COMING_BACK.contains(&outer.kind()) && has(outer) && !outer.covers(declared)
+            };
+            let branches = above.filter(|outer| BRANCHING.contains(&outer.kind()));
+            let branches = branches.filter(|outer| outer.end() <= at || comes_back(outer));
+            let Some(outermost) = branches.last() else {
+                continue;
+            };
+            let first = self.alone.partition_point(|call| *call < outermost.index());
+            let calls = self.alone[first..].iter().map(|call| tree.node(*call));
+            let calls = calls.take_while(|call| outermost.covers(*call));
+            found.extend(calls.filter(|call| {
+                let around = call.above();
+                let around = around.take_while(|outer| outermost.covers(*outer));
+                let around: Vec<_> = around.collect();
+                let is_inside = around.iter().any(|one| FUNCTIONS.contains(&one.kind()));
+                // What stands behind such a call in its own branch never runs.
+                let is_beside = |one: &Node| BRANCHING.contains(&one.kind()) && !has(one);
+                !is_inside && around.iter().any(is_beside)
+            }));
+        }
+        found
     }
 
     /// The nodes of all values that the file assigns to a variable or a field, and of those that it puts into
@@ -436,6 +457,21 @@ const COMING_BACK: [Kind; 6] = [
     Kind::WHILE_STATEMENT,
 ];
 
+/// What has more than one way through it.
+const BRANCHING: [Kind; 11] = [
+    Kind::CASE_BLOCK,
+    Kind::CASE_CLAUSE,
+    Kind::DEFAULT_CLAUSE,
+    Kind::DO_STATEMENT,
+    Kind::FOR_IN_STATEMENT,
+    Kind::FOR_OF_STATEMENT,
+    Kind::FOR_STATEMENT,
+    Kind::IF_STATEMENT,
+    Kind::LABELED_STATEMENT,
+    Kind::TRY_STATEMENT,
+    Kind::WHILE_STATEMENT,
+];
+
 /// What hands on the meaning of a condition.
 pub const WHOLE: [Kind; 5] = [
     Kind::BINARY_EXPRESSION,
@@ -460,6 +496,22 @@ fn holder(test: Node) -> Node {
         Kind::VARIABLE_DECLARATION => outer,
         _ => outer.missing(),
     }
+}
+
+/// The conditions that depend on a test because a variable has what it says. `conditions`: all of a file, by name.
+fn uses<'t>(test: Node<'t>, conditions: &HashMap<Cow<'t, str>, Vec<Node<'t>>>) -> Vec<u32> {
+    let mut found = Vec::new();
+    let mut tests = vec![test];
+    while let Some(test) = tests.pop() {
+        let name = holder(test).child(Part::Name);
+        for one in conditions.get(&name.text()).into_iter().flatten() {
+            if !found.contains(&one.index()) {
+                found.push(one.index());
+                tests.push(*one);
+            }
+        }
+    }
+    found
 }
 
 /// Does something depend on what a call or a value says, as in `if (…)`, `… && …` and `const isText = …`?
@@ -613,6 +665,8 @@ pub fn reference(variable: Node) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::testing::tree;
 
@@ -697,11 +751,7 @@ mod tests {
             ("ok[0](a); a|.total;", &[]),
             ("ok!.ok(a); a|.total;", &[]),
             ("await ok(a); a|.total;", &[]),
-            (
-                "if (!isB(a)) { log(); process.exit(1); } a|.total;",
-                &["isB(a)", "log()", "process.exit(1)"],
-            ),
-            ("if (c) { log(); } a|.total;", &[]),
+            ("if (!isB(a)) { log(); } a|.total;", &["isB(a)"]),
             ("function f() { if (isB(a)) {} } a|.total;", &[]),
             ("if (isB(a)) { run(() => a|.total); }", &["isB(a)"]),
             ("if (isB(a|)) { a.total; }", &[]),
@@ -766,6 +816,83 @@ mod tests {
             // Parts of the test can come behind it.
             let found = tested(text, true).into_iter().next();
             assert_eq!(found.unwrap_or_default(), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn calls_that_may_never_come_back() {
+        for (text, wanted) in [
+            (
+                "if (!isB(a)) { log(); process.exit(1); } a|.total;",
+                &["log()", "process.exit(1)"][..],
+            ),
+            ("if (isB(a)) {} else { stop(); } a|.total;", &["stop()"]),
+            (
+                "if (c) { ok(a); } else { stop(); } a|.total;",
+                &["ok(a)", "stop()"],
+            ),
+            ("if (c) { a = b; } else { d = stop(); } a|.total;", &[]),
+            (
+                "if (c) { if (d) { a = b; } } else { stop(); } a|.total;",
+                &["stop()"],
+            ),
+            (
+                "switch (c) { case 1: a = b; break; default: stop(); } a|.total;",
+                &["stop()"],
+            ),
+            (
+                "switch (c) { case 1: a = b; stop(); case 2: a|.total; }",
+                &["stop()"],
+            ),
+            ("try { a = b; } catch { stop(); } a|.total;", &["stop()"]),
+            (
+                "c: { if (isB(a)) { break c; } stop(); } a|.total;",
+                &["stop()"],
+            ),
+            ("while (!isB(a)) { stop(); } a|.total;", &["stop()"]),
+            (
+                "const is = isB(a); if (!is) { stop(); } a|.total;",
+                &["stop()"],
+            ),
+            (
+                "const is = isB(a), it = !is; if (it) { stop(); } a|.total;",
+                &["stop()"],
+            ),
+            // The test holds on all ways to this place, or on none.
+            ("if (isB(a)) { if (c) { stop(); } a|.total; }", &[]),
+            ("if (isB(a)) { a|.total; } else { stop(); }", &[]),
+            ("ok(a); if (c) { stop(); } a|.total;", &[]),
+            ("if (c) { stop(); } a|.total; ok(a);", &[]),
+            ("if (isB(a)) { b = () => { stop(); }; } a|.total;", &[]),
+            // In a loop it also counts for what stands in front of it.
+            (
+                "let a; for (;;) { a|.total; if (isB(a)) { stop(); } log(); }",
+                &["stop()"],
+            ),
+            (
+                "for (const a of b) { a|.total; if (isB(a)) { stop(); } }",
+                &[],
+            ),
+        ] {
+            let (before, behind) = text.split_once('|').unwrap();
+            let tree = tree("a.ts", &format!("{before}{behind}"));
+            let variable = tree.name_at(u32::try_from(before.len()).unwrap());
+            let (guards, at) = (Guards::read(&tree), variable.end() - 1);
+            let is_declared = |node: &Node| {
+                let name = node.child(Part::Name);
+                node.kind() == Kind::VARIABLE_DECLARATION && name.text() == "a"
+            };
+            let mut below = tree.root().below();
+            let declared = below.find(is_declared).unwrap_or(variable.missing());
+            let way = reference(variable);
+            let tests = guards.about(&way, at).cloned();
+            let tests = tests.chain(guards.picking("a", at));
+            let ends = tests.flat_map(|test| guards.ends(&test, &tree, at, declared));
+            let ends: BTreeSet<_> = ends.map(|call| call.index()).collect();
+            let source = tree.root().text();
+            let ends = ends.into_iter().map(|call| tree.node(call));
+            let ends = ends.map(|call| source[call.begin() as usize..call.end() as usize].trim());
+            assert_eq!(ends.collect::<Vec<_>>(), wanted, "{text}");
         }
     }
 
