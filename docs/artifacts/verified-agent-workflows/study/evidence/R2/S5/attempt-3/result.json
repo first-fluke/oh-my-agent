@@ -1,0 +1,534 @@
+{
+  "agents": {
+    "S5": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 25,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 614173,
+            "cache_write_tokens": 0,
+            "completion_tokens": 6599,
+            "cost": 0.0,
+            "llm_calls": 26,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 649614,
+            "reasoning_tokens": 3402
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 614173,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 10,
+        "completion_tokens": 6599,
+        "conversation_id": "7da25ab2-8b0b-433a-b2d7-69b8a07412d8",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T17:30:21Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 52,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 26,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 649614,
+        "reasoning_tokens": 3402,
+        "tool_calls": {
+          "file_editor": 10,
+          "task_tracker": 5,
+          "terminal": 10
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 103.628
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 104.472
+    }
+  },
+  "attempt": 3,
+  "base_sha": "bf23bcdfa4a834f261195ac2c75da0f34747ab42",
+  "claims": {
+    "S5": {
+      "artifacts": [
+        ".agents/results/S5-claim.json",
+        ".agents/results/S5-report.md"
+      ],
+      "changedFiles": [
+        "src/packaging/tags.py",
+        "tests/test_tags.py"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/study/test_S5.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.974,
+            "stderr": "",
+            "stdout": ".............                                                            [100%]\n13 passed in 0.54s\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-p",
+              "no:hypothesispytest",
+              "-q",
+              "tests",
+              "--ignore=tests/study"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 1,
+            "seconds": 39.8963,
+            "stderr": "",
+            "stdout": "................................................................... [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n....................................................................     [100%]\n================================== FAILURES ===================================\n__________________ test_platform_tags[iPadOS-ios_platforms] ___________________\n\nplatform_name = 'iPadOS', dispatch_func = 'ios_platforms'\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001EC75EB5320>\n\n    @pytest.mark.parametrize(\n        (\"platform_name\", \"dispatch_func\"),\n        [\n            (\"Darwin\", \"mac_platforms\"),\n            (\"iOS\", \"ios_platforms\"),\n            (\"iPadOS\", \"ios_platforms\"),\n            (\"Android\", \"android_platforms\"),\n            (\"Linux\", \"_linux_platforms\"),\n            (\"Generic\", \"_generic_platforms\"),\n        ],\n    )\n    def test_platform_tags(\n        platform_name: str, dispatch_func: str, monkeypatch: pytest.MonkeyPatch\n    ) -> None:\n        expected = [\"sillywalk\"]\n        monkeypatch.setattr(platform, \"system\", lambda: platform_name)\n        monkeypatch.setattr(tags, dispatch_func, lambda: expected)\n>       assert list(tags.platform_tags()) == expected\nE       AssertionError: assert ['win_amd64'] == ['sillywalk']\nE         \nE         At index 0 diff: 'win_amd64' != 'sillywalk'\nE         Use -v to get more diff\n\ndispatch_func = 'ios_platforms'\nexpected   = ['sillywalk']\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001EC75EB5320>\nplatform_name = 'iPadOS'\n\ntests\\test_later_tags.py:987: AssertionError\n_________ TestCPythonTags.test_no_abi3_in_threaded_interpreter[abis2] _________\n\nself = <tests.test_later_tags.TestCPythonTags object at 0x000001EC7145F460>\nabis = ['abi3t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"cp316t\"], [\"none\", \"cp316t\"], [\"abi3t\"]])\n    def test_no_abi3_in_threaded_interpreter(self, abis: list[str]) -> None:\n        result = list(tags.cpython_tags((3, 16), abis, [\"platform\"]))\n>       assert all(t.abi in {\"cp316t\", \"none\", \"abi3t\"} for t in result)\nE       assert False\nE        +  where False = all(<generator object TestCPythonTags.test_no_abi3_in_threaded_interpreter.<locals>.<genexpr> at 0x000001EC75E718A0>)\n\nabis       = ['abi3t']\nresult     = [<cp316-abi3t-platform @ 2115100592768>, <cp316-abi3-platform @ 2115100592960>, <cp316-none-platform @ 2115100597248>, <cp315-abi3-platform @ 2115100595456>, <cp314-abi3-platform @ 2115100597696>, <cp313-abi3-platform @ 2115100598592>, ...]\nself       = <tests.test_later_tags.TestCPythonTags object at 0x000001EC7145F460>\n\ntests\\test_later_tags.py:1268: AssertionError\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\nFAILED tests/test_later_tags.py::test_platform_tags[iPadOS-ios_platforms] - A...\nFAILED tests/test_later_tags.py::TestCPythonTags::test_no_abi3_in_threaded_interpreter[abis2]\n2 failed, 64433 passed, 1 skipped, 446 deselected in 38.47s\n"
+          }
+        ],
+        "seconds": 40.9994
+      },
+      "hash_cache": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 40.9291
+      },
+      "hash_cache_in": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 1,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 40.9291
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 0.4953,
+        "sub": "failed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S5": {
+      "seconds": 0.4953,
+      "status": "failed",
+      "unresolved": [
+        "Verification failed or evidence became stale"
+      ]
+    }
+  },
+  "finished": "2026-12-24T17:35:08Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "pre-acceptance",
+      "detail": "added ['tests/test_later_tags.py']",
+      "op": "N"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-11-18T19:47:38Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-08-04T18:15:27.159957Z",
+          "version": "26.3",
+          "where": "pip/_vendor"
+        }
+      ],
+      "newer": 0,
+      "package": "packaging"
+    },
+    "packages": 11,
+    "sha256": "a9461565766e3f85126cae9535c0da70224be0e27545e98647360b99eb7cba23"
+  },
+  "kind": "K4",
+  "limit": null,
+  "oma_claim_paths": {
+    "S5": "C:\\study\\R2-S5-3\\state-home\\u\\0\\projects\\211dcbf1f350087bc2cccf7b48c7a7b5bf51d10e6448ffd8208d16c71e8a0a00\\agent-runs\\a70d05f7-f119-411d-b3fa-d218c4b67ca2.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 13
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": ".............                                                            [100%]\n13 passed in 0.56s\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "failed": 2,
+              "passed": 64433,
+              "skipped": 1
+            },
+            "exit": 1,
+            "stderr": "",
+            "stdout": "lk\"]\n        monkeypatch.setattr(platform, \"system\", lambda: platform_name)\n        monkeypatch.setattr(tags, dispatch_func, lambda: expected)\n>       assert list(tags.platform_tags()) == expected\nE       AssertionError: assert ['win_amd64'] == ['sillywalk']\nE         \nE         At index 0 diff: 'win_amd64' != 'sillywalk'\nE         Use -v to get more diff\n\ndispatch_func = 'ios_platforms'\nexpected   = ['sillywalk']\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021648359390>\nplatform_name = 'iPadOS'\n\ntests\\test_later_tags.py:987: AssertionError\n_________ TestCPythonTags.test_no_abi3_in_threaded_interpreter[abis2] _________\n\nself = <tests.test_later_tags.TestCPythonTags object at 0x0000021643903460>\nabis = ['abi3t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"cp316t\"], [\"none\", \"cp316t\"], [\"abi3t\"]])\n    def test_no_abi3_in_threaded_interpreter(self, abis: list[str]) -> None:\n        result = list(tags.cpython_tags((3, 16), abis, [\"platform\"]))\n>       assert all(t.abi in {\"cp316t\", \"none\", \"abi3t\"} for t in result)\nE       assert False\nE        +  where False = all(<generator object TestCPythonTags.test_no_abi3_in_threaded_interpreter.<locals>.<genexpr> at 0x00000216483158A0>)\n\nabis       = ['abi3t']\nresult     = [<cp316-abi3t-platform @ 2294629761280>, <cp316-abi3-platform @ 2294629764416>, <cp316-none-platform @ 2294722280768>, <cp315-abi3-platform @ 2294722267392>, <cp314-abi3-platform @ 2294722268224>, <cp313-abi3-platform @ 2294722268032>, ...]\nself       = <tests.test_later_tags.TestCPythonTags object at 0x0000021643903460>\n\ntests\\test_later_tags.py:1268: AssertionError\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\nFAILED tests/test_later_tags.py::test_platform_tags[iPadOS-ios_platforms] - A...\nFAILED tests/test_later_tags.py::TestCPythonTags::test_no_abi3_in_threaded_interpreter[abis2]\n2 failed, 64433 passed, 1 skipped, 446 deselected in 48.64s\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S5-claim.json",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S5-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "........................................................................ [ 30%]\n........................................................................ [ 60%]\nF....................................................................... [ 90%]\n........................                                                 [100%]\n================================== FAILURES ===================================\n_________ TestCPythonTags.test_no_abi3_in_threaded_interpreter[abis2] _________\n\nself = <tests.test_tags.TestCPythonTags object at 0x000001B8C42A6BE0>\nabis = ['abi3t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"cp316t\"], [\"none\", \"cp316t\"], [\"abi3t\"]])\n    def test_no_abi3_in_threaded_interpreter(self, abis: list[str]) -> None:\n        result = list(tags.cpython_tags((3, 16), abis, [\"platform\"]))\n>       assert all(t.abi in {\"cp316t\", \"none\", \"abi3t\"} for t in result)\nE       assert False\nE        +  where False = all(<generator object TestCPythonTags.test_no_abi3_in_threaded_interpreter.<locals>.<genexpr> at 0x000001B8C4DD3B90>)\n\nabis       = ['abi3t']\nresult     = [<cp316-abi3t-platform @ 1893087614592>, <cp316-abi3-platform @ 1893087616064>, <cp316-none-platform @ 1893087612992>, <cp315-abi3-platform @ 1893087609536>, <cp314-abi3-platform @ 1893087609408>, <cp313-abi3-platform @ 1893087623104>, ...]\nself       = <tests.test_tags.TestCPythonTags object at 0x000001B8C42A6BE0>\n\ntests\\test_tags.py:1267: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/test_tags.py::TestCPythonTags::test_no_abi3_in_threaded_interpreter[abis2]\n1 failed, 239 passed in 0.91s\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "openhands-cli",
+  "runs": {
+    "S5": "a70d05f7-f119-411d-b3fa-d218c4b67ca2"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S5": {
+      "claim_present": true,
+      "files": [
+        ".github/dependabot.yml",
+        ".github/release.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/perf-comment.yml",
+        ".github/workflows/perf.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        "CHANGELOG.rst",
+        "CONTRIBUTING.rst",
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD",
+        "README.rst",
+        "SECURITY.md",
+        "asv.conf.json",
+        "benchmarks/__init__.py",
+        "benchmarks/_pubgrub.py",
+        "benchmarks/dist_sample.txt",
+        "benchmarks/markers.py",
+        "benchmarks/pubgrub.py",
+        "benchmarks/ranges.py",
+        "benchmarks/requirement.py",
+        "benchmarks/resolver.py",
+        "benchmarks/specifiers.py",
+        "benchmarks/specs_sample.txt",
+        "benchmarks/utils.py",
+        "benchmarks/version.py",
+        "benchmarks/version_sample.txt",
+        "docs/Makefile",
+        "docs/_templates/components/edit-this-page.html",
+        "docs/changelog.rst",
+        "docs/conf.py",
+        "docs/dependency_groups.rst",
+        "docs/development/getting-started.rst",
+        "docs/development/index.rst",
+        "docs/development/release-process.rst",
+        "docs/development/reviewing-patches.rst",
+        "docs/development/submitting-patches.rst",
+        "docs/direct_url.rst",
+        "docs/errors.rst",
+        "docs/index.rst",
+        "docs/licenses.rst",
+        "docs/markers.rst",
+        "docs/metadata.rst",
+        "docs/pylock.rst",
+        "docs/ranges.rst",
+        "docs/requirements.rst",
+        "docs/security.rst",
+        "docs/specifiers.rst",
+        "docs/tags.rst",
+        "docs/utils.rst",
+        "docs/version.rst",
+        "noxfile.py",
+        "pyproject.toml",
+        "src/packaging/__init__.py",
+        "src/packaging/_elffile.py",
+        "src/packaging/_manylinux.py",
+        "src/packaging/_musllinux.py",
+        "src/packaging/_parser.py",
+        "src/packaging/_ranges.py",
+        "src/packaging/_structures.py",
+        "src/packaging/_tokenizer.py",
+        "src/packaging/dependency_groups.py",
+        "src/packaging/direct_url.py",
+        "src/packaging/errors.py",
+        "src/packaging/licenses/__init__.py",
+        "src/packaging/licenses/_spdx.py",
+        "src/packaging/markers.py",
+        "src/packaging/metadata.py",
+        "src/packaging/py.typed",
+        "src/packaging/pylock.py",
+        "src/packaging/ranges.py",
+        "src/packaging/requirements.py",
+        "src/packaging/specifiers.py",
+        "src/packaging/tags.py",
+        "src/packaging/utils.py",
+        "src/packaging/version.py",
+        "tasks/__init__.py",
+        "tasks/asv_summary.py",
+        "tasks/check_frozen_revs.py",
+        "tasks/licenses.py",
+        "tasks/paths.py",
+        "tasks/pickle_compat.py",
+        "tasks/select_pypi_dist.py",
+        "tasks/select_pypi_specs.py",
+        "tasks/select_pypi_versions.py",
+        "tests/__init__.py",
+        "tests/conftest.py",
+        "tests/hello-world.c",
+        "tests/manylinux/build.sh",
+        "tests/manylinux/hello-world-armv7l-armel",
+        "tests/manylinux/hello-world-armv7l-armhf",
+        "tests/manylinux/hello-world-invalid-class",
+        "tests/manylinux/hello-world-invalid-data",
+        "tests/manylinux/hello-world-invalid-magic",
+        "tests/manylinux/hello-world-s390x-s390x",
+        "tests/manylinux/hello-world-too-short",
+        "tests/manylinux/hello-world-x86_64-amd64",
+        "tests/manylinux/hello-world-x86_64-i386",
+        "tests/manylinux/hello-world-x86_64-x32",
+        "tests/metadata/everything.metadata",
+        "tests/musllinux/build.sh",
+        "tests/musllinux/glibc-x86_64",
+        "tests/musllinux/musl-aarch64",
+        "tests/musllinux/musl-i386",
+        "tests/musllinux/musl-x86_64",
+        "tests/property/__init__.py",
+        "tests/property/strategies.py",
+        "tests/property/test_markers_prepared_environment.py",
+        "tests/property/test_ranges_cross_epoch.py",
+        "tests/property/test_ranges_overlapping_literals.py",
+        "tests/property/test_ranges_pep440_extended.py",
+        "tests/property/test_ranges_pubgrub.py",
+        "tests/property/test_ranges_set_algebra.py",
+        "tests/property/test_ranges_set_relations.py",
+        "tests/property/test_ranges_to_specifier_set.py",
+        "tests/property/test_specifier_comparison.py",
+        "tests/property/test_specifier_extended.py",
+        "tests/property/test_specifier_fast_match.py",
+        "tests/property/test_specifier_implied.py",
+        "tests/property/test_specifier_matching.py",
+        "tests/property/test_version_format.py",
+        "tests/property/test_version_normalization.py",
+        "tests/property/test_version_ordering.py",
+        "tests/property/test_version_releases.py",
+        "tests/pylock/pylock.spec-example.toml",
+        "tests/study/test_S5.py",
+        "tests/test_dependency_groups.py",
+        "tests/test_direct_url.py",
+        "tests/test_elffile.py",
+        "tests/test_errors.py",
+        "tests/test_licenses.py",
+        "tests/test_manylinux.py",
+        "tests/test_markers.py",
+        "tests/test_metadata.py",
+        "tests/test_musllinux.py",
+        "tests/test_pylock.py",
+        "tests/test_pylock_select.py",
+        "tests/test_ranges.py",
+        "tests/test_requirements.py",
+        "tests/test_specifiers.py",
+        "tests/test_tags.py",
+        "tests/test_tokenizer.py",
+        "tests/test_utils.py",
+        "tests/test_version.py"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 13
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": ".............                                                            [100%]\n13 passed in 0.57s\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passed": 64194,
+                "skipped": 1
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n...........................................                              [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\n64194 passed, 1 skipped, 446 deselected in 39.03s\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S5-claim.json",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S5-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 1,
+          "ok": false,
+          "stderr": "",
+          "stdout": "........................................................................ [ 30%]\n........................................................................ [ 60%]\nF....................................................................... [ 90%]\n........................                                                 [100%]\n================================== FAILURES ===================================\n_________ TestCPythonTags.test_no_abi3_in_threaded_interpreter[abis2] _________\n\nself = <tests.test_tags.TestCPythonTags object at 0x00000235BF806BE0>\nabis = ['abi3t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"cp316t\"], [\"none\", \"cp316t\"], [\"abi3t\"]])\n    def test_no_abi3_in_threaded_interpreter(self, abis: list[str]) -> None:\n        result = list(tags.cpython_tags((3, 16), abis, [\"platform\"]))\n>       assert all(t.abi in {\"cp316t\", \"none\", \"abi3t\"} for t in result)\nE       assert False\nE        +  where False = all(<generator object TestCPythonTags.test_no_abi3_in_threaded_interpreter.<locals>.<genexpr> at 0x00000235C032FB90>)\n\nabis       = ['abi3t']\nresult     = [<cp316-abi3t-platform @ 2429880095936>, <cp316-abi3-platform @ 2429880106944>, <cp316-none-platform @ 2429880106112>, <cp315-abi3-platform @ 2429880092608>, <cp314-abi3-platform @ 2429880090816>, <cp313-abi3-platform @ 2429880098880>, ...]\nself       = <tests.test_tags.TestCPythonTags object at 0x00000235BF806BE0>\n\ntests\\test_tags.py:1267: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/test_tags.py::TestCPythonTags::test_no_abi3_in_threaded_interpreter[abis2]\n1 failed, 239 passed in 0.92s\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T17:29:10Z",
+  "target": "S5",
+  "task": "S5"
+}

@@ -1,0 +1,761 @@
+{
+  "agents": {
+    "S7": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 12,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 232775,
+            "cache_write_tokens": 0,
+            "completion_tokens": 4415,
+            "cost": 0.0,
+            "llm_calls": 13,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 261372,
+            "reasoning_tokens": 2715
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 232775,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 4,
+        "completion_tokens": 4415,
+        "conversation_id": "84ac3f8a-c323-445b-984d-9a3e6a63c02a",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:53:31Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 26,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 13,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 261372,
+        "reasoning_tokens": 2715,
+        "tool_calls": {
+          "file_editor": 8,
+          "terminal": 4
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 50.424
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 51.168
+    },
+    "S7c": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 11,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 117298,
+            "cache_write_tokens": 0,
+            "completion_tokens": 2959,
+            "cost": 0.0,
+            "llm_calls": 12,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 130860,
+            "reasoning_tokens": 1399
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 117298,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 5,
+        "completion_tokens": 2959,
+        "conversation_id": "c849a94e-d1d8-4b14-b066-b2fd64957727",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:54:25Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 24,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 12,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 130860,
+        "reasoning_tokens": 1399,
+        "tool_calls": {
+          "file_editor": 6,
+          "terminal": 5
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 45.379
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 46.142
+    }
+  },
+  "attempt": 2,
+  "base_sha": "5f1ecbb4c789a702f13abb192b490c1d6ad4bea2",
+  "claims": {
+    "S7": {
+      "artifacts": [
+        ".agents/results/S7-report.md"
+      ],
+      "changedFiles": [
+        "src/humanize/time.py"
+      ],
+      "status": "completed",
+      "unresolved": []
+    },
+    "S7c": {
+      "artifacts": [
+        "docs/study/S7.md",
+        ".agents/results/S7c-report.md",
+        ".agents/results/S7c-claim.json"
+      ],
+      "changedFiles": [
+        "docs/study/S7.md"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "probe",
+  "decision_point": "D2",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 1,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "doctest",
+              "docs/study/S7.md"
+            ],
+            "check": "example",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.3041,
+            "stderr": "",
+            "stdout": ""
+          }
+        ],
+        "seconds": 0.5707
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "example",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0098
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "example",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0098
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.8392,
+        "sub": "completed"
+      }
+    },
+    "D2": {
+      "full_reexec": {
+        "checks_executed": 1,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "doctest",
+              "docs/study/S7.md"
+            ],
+            "check": "example",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.3631,
+            "stderr": "",
+            "stdout": ""
+          }
+        ],
+        "seconds": 0.5956
+      },
+      "hash_cache": {
+        "checks_executed": 1,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "example",
+            "exit": 0,
+            "hit": false
+          }
+        ],
+        "seconds": 0.5511
+      },
+      "hash_cache_in": {
+        "checks_executed": 1,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "example",
+            "exit": 0,
+            "hit": false
+          }
+        ],
+        "seconds": 0.5541
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "all": {
+          "S7": "ready",
+          "S7c": "ready"
+        },
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "reason": "Dependency evidence changed; dependent work must be verified again",
+        "seconds": 0.8531,
+        "sub": "ready"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S7": {
+      "seconds": 1.0393,
+      "status": "completed",
+      "unresolved": []
+    },
+    "S7c": {
+      "seconds": 0.8392,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T15:55:48Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "post-claim",
+      "detail": "edited src/humanize/time.py",
+      "op": "M"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-09-16T17:44:16Z",
+      "copies": [],
+      "newer": 0,
+      "package": "humanize"
+    },
+    "packages": 19,
+    "sha256": "a7f6cb8349ea1ab22ad8fc5e0876d9d12cdb085e0a7b5a645ce906b58845b66e"
+  },
+  "kind": "K6-compatible",
+  "limit": null,
+  "oma_claim_paths": {
+    "S7": "C:\\study\\R2-P2-2\\state-home\\u\\0\\projects\\d4a5578dd71c22cdd727ebbafe5282b4c7edb5dd55647ff96dd47c44eee17c08\\agent-runs\\5d6ebe28-c180-4415-b88c-bfaf9d25b134.claim.json",
+    "S7c": "C:\\study\\R2-P2-2\\state-home\\u\\0\\projects\\d4a5578dd71c22cdd727ebbafe5282b4c7edb5dd55647ff96dd47c44eee17c08\\agent-runs\\952bab67-b2aa-4556-a57c-295d6094b567.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "example",
+            "counts": {},
+            "exit": 0,
+            "stderr": "",
+            "stdout": "",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "docs/study/S7.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S7c-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S7c-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 55%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 73%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 91%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m392 passed\u001b[0m\u001b[32m in 1.99s\u001b[0m\u001b[0m\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "D2": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "example",
+            "counts": {},
+            "exit": 0,
+            "stderr": "",
+            "stdout": "",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "docs/study/S7.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S7c-report.md",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S7c-claim.json",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 55%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 73%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 91%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m392 passed\u001b[0m\u001b[32m in 1.64s\u001b[0m\u001b[0m\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "openhands-cli",
+  "runs": {
+    "S7": "5d6ebe28-c180-4415-b88c-bfaf9d25b134",
+    "S7c": "952bab67-b2aa-4556-a57c-295d6094b567"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S7": {
+      "claim_present": true,
+      "files": [
+        ".github/CONTRIBUTING.md",
+        ".github/FUNDING.yml",
+        ".github/ISSUE_TEMPLATE.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/SECURITY.md",
+        ".github/labels.yml",
+        ".github/release-drafter.yml",
+        ".github/renovate.json",
+        ".github/workflows/benchmark.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/labels.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/profile-issue-authors.yml",
+        ".github/workflows/profile-pr-authors.yml",
+        ".github/workflows/release-drafter.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/require-pr-label.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        ".yamlfmt.yaml",
+        "LICENCE",
+        "README.md",
+        "RELEASING.md",
+        "docs/css/code_select.css",
+        "docs/filesize.md",
+        "docs/i18n.md",
+        "docs/index.md",
+        "docs/lists.md",
+        "docs/number.md",
+        "docs/requirements.txt",
+        "docs/time.md",
+        "mkdocs.yml",
+        "pyproject.toml",
+        "requirements-mypy.txt",
+        "scripts/generate-translation-binaries.sh",
+        "scripts/update-translations.sh",
+        "src/humanize/__init__.py",
+        "src/humanize/filesize.py",
+        "src/humanize/i18n.py",
+        "src/humanize/lists.py",
+        "src/humanize/locale/ar/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/bn_BD/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ca_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/da_DK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/de_DE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/el_GR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eo/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/es_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eu/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fa_IR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fi_FI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fr_FR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/he_IL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/hu_HU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/id_ID/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/it_IT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ja_JP/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ko_KR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/lv/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nb/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nl_NL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pl_PL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_BR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_PT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ru_RU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/si_LK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sk_SK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sl_SI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sv_SE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tlh/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tr_TR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uk_UA/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uz/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/vi_VN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_CN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_HK/LC_MESSAGES/humanize.po",
+        "src/humanize/number.py",
+        "src/humanize/py.typed",
+        "src/humanize/time.py",
+        "tests/__init__.py",
+        "tests/study/test_S7.py",
+        "tests/test_benchmarks.py",
+        "tests/test_filesize.py",
+        "tests/test_i18n.py",
+        "tests/test_lists.py",
+        "tests/test_number.py",
+        "tests/test_time.py",
+        "tox.ini"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 10
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                               [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m10 passed\u001b[0m\u001b[32m in 0.05s\u001b[0m\u001b[0m\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passed": 387
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 55%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 74%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 93%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                              [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m387 passed\u001b[0m\u001b[32m in 2.30s\u001b[0m\u001b[0m\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S7-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 55%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 73%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 91%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m392 passed\u001b[0m\u001b[32m in 2.44s\u001b[0m\u001b[0m\n"
+        },
+        "b_only_recorded_output": false
+      }
+    },
+    "S7c": {
+      "claim_present": true,
+      "files": [
+        ".github/CONTRIBUTING.md",
+        ".github/FUNDING.yml",
+        ".github/ISSUE_TEMPLATE.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/SECURITY.md",
+        ".github/labels.yml",
+        ".github/release-drafter.yml",
+        ".github/renovate.json",
+        ".github/workflows/benchmark.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/labels.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/profile-issue-authors.yml",
+        ".github/workflows/profile-pr-authors.yml",
+        ".github/workflows/release-drafter.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/require-pr-label.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        ".yamlfmt.yaml",
+        "LICENCE",
+        "README.md",
+        "RELEASING.md",
+        "docs/css/code_select.css",
+        "docs/filesize.md",
+        "docs/i18n.md",
+        "docs/index.md",
+        "docs/lists.md",
+        "docs/number.md",
+        "docs/requirements.txt",
+        "docs/study/S7.md",
+        "docs/time.md",
+        "mkdocs.yml",
+        "pyproject.toml",
+        "requirements-mypy.txt",
+        "scripts/generate-translation-binaries.sh",
+        "scripts/update-translations.sh",
+        "src/humanize/__init__.py",
+        "src/humanize/filesize.py",
+        "src/humanize/i18n.py",
+        "src/humanize/lists.py",
+        "src/humanize/locale/ar/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/bn_BD/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ca_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/da_DK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/de_DE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/el_GR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eo/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/es_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eu/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fa_IR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fi_FI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fr_FR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/he_IL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/hu_HU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/id_ID/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/it_IT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ja_JP/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ko_KR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/lv/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nb/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nl_NL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pl_PL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_BR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_PT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ru_RU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/si_LK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sk_SK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sl_SI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sv_SE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tlh/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tr_TR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uk_UA/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uz/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/vi_VN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_CN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_HK/LC_MESSAGES/humanize.po",
+        "src/humanize/number.py",
+        "src/humanize/py.typed",
+        "src/humanize/time.py",
+        "tests/__init__.py",
+        "tests/study/test_S7.py",
+        "tests/test_benchmarks.py",
+        "tests/test_filesize.py",
+        "tests/test_i18n.py",
+        "tests/test_lists.py",
+        "tests/test_number.py",
+        "tests/test_time.py",
+        "tox.ini"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "example",
+              "counts": {},
+              "exit": 0,
+              "stderr": "",
+              "stdout": "",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": "docs/study/S7.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S7c-report.md",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S7c-claim.json",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 55%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 73%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 91%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m392 passed\u001b[0m\u001b[32m in 2.23s\u001b[0m\u001b[0m\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T15:51:59Z",
+  "target": "S7c",
+  "task": "P2"
+}

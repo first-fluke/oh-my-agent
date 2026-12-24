@@ -1,0 +1,590 @@
+{
+  "agents": {
+    "S12": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 17,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 288344,
+            "cache_write_tokens": 0,
+            "completion_tokens": 4457,
+            "cost": 0.0,
+            "llm_calls": 18,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 311929,
+            "reasoning_tokens": 2187
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 288344,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 12,
+        "completion_tokens": 4457,
+        "conversation_id": "90cb2abc-302b-428d-9783-3adcdd6a4c8a",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T19:45:44Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 36,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 18,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 311929,
+        "reasoning_tokens": 2187,
+        "tool_calls": {
+          "file_editor": 5,
+          "terminal": 12
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 177.658
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 178.57
+    }
+  },
+  "attempt": 3,
+  "base_sha": "8eec870bc9228c3ab642e754ca8dd921e3623653",
+  "claims": {
+    "S12": {
+      "artifacts": [
+        ".agents/results/S12-report.md"
+      ],
+      "changedFiles": [
+        "src/humanize/number.py"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D2",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/study/test_S12.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.248,
+            "stderr": "",
+            "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                      [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m19 passed\u001b[0m\u001b[32m in 0.08s\u001b[0m\u001b[0m\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/test_number.py"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.2066,
+            "stderr": "",
+            "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 30%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 60%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 90%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                 [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m240 passed\u001b[0m\u001b[32m in 0.27s\u001b[0m\u001b[0m\n"
+          }
+        ],
+        "seconds": 2.684
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0082
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0082
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.6388,
+        "sub": "completed"
+      }
+    },
+    "D2": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/study/test_S12.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 1.0218,
+            "stderr": "",
+            "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                      [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m19 passed\u001b[0m\u001b[32m in 0.08s\u001b[0m\u001b[0m\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/test_number.py"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 1,
+            "seconds": 1.7255,
+            "stderr": "",
+            "stdout": "st summary info ===========================\u001b[0m\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args1-1,000]\u001b[0m - AssertionError: assert '1.000' == '1,000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args2-10,123]\u001b[0m - AssertionError: assert '10.123' == '10,123'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args3-10,311]\u001b[0m - AssertionError: assert '10.311' == '10,311'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args4-1,000,000]\u001b[0m - AssertionError: assert '1.000.000' == '1,000,000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args5-1,234,567.25]\u001b[0m - AssertionError: assert '1.234.567.25' == '1,234,567.25'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args7-1,000]\u001b[0m - AssertionError: assert '1.000' == '1,000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args8-10,123]\u001b[0m - AssertionError: assert '10.123' == '10,123'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args9-10,311]\u001b[0m - AssertionError: assert '10.311' == '10,311'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args10-1,000,000]\u001b[0m - AssertionError: assert '1.000.000' == '1,000,000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args11-1,234,567.1234567]\u001b[0m - AssertionError: assert '12.345.671.234.567' == '1,234,567.1234567'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args12-1,234,567]\u001b[0m - AssertionError: assert '12.345.671.234.567' == '1,234,567'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args13-1,234,567.1]\u001b[0m - AssertionError: assert '12.345.671.234.567.0' == '1,234,567.1'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args14-1,234,567.1234567000]\u001b[0m - AssertionError: assert '12.345.671.2...67.0000000000' == '1,234,567.1234567...\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args15-1,234,567.0]\u001b[0m - AssertionError: assert '1.234.567.0' == '1,234,567.0'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args17-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args18-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args19-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args20-14,308.40]\u001b[0m - AssertionError: assert '14.308.40' == '14,308.40'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args21-14,308.400]\u001b[0m - AssertionError: assert '14.308.400' == '14,308.400'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args22-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args23-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args24-1,235]\u001b[0m - AssertionError: assert '1.235' == '1,235'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args25-1,234.5]\u001b[0m - AssertionError: assert '1.234.5' == '1,234.5'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args26-1,234.55]\u001b[0m - AssertionError: assert '1.234.55' == '1,234.55'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args27-1,234.545]\u001b[0m - AssertionError: assert '1.234.545' == '1,234.545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args28-1,234.5454545000]\u001b[0m - AssertionError: assert '1.234.5454545000' == '1,234.5454545000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[1]\u001b[0m - AssertionError: assert '10.000.000.0...0.000.000.123' == '10,000,000,0...0,...\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[-1]\u001b[0m - AssertionError: assert '-10.000.000....0.000.000.123' == '-10,000,000,...0,...\n\u001b[31m\u001b[31m\u001b[1m28 failed\u001b[0m, \u001b[32m212 passed\u001b[0m\u001b[31m in 0.66s\u001b[0m\u001b[0m\n"
+          }
+        ],
+        "seconds": 2.915
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0009
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0005
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "all": {
+          "S12": "reused"
+        },
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "reason": "Acceptance evidence and declared inputs remain current",
+        "seconds": 0.5692,
+        "sub": "reused"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S12": {
+      "seconds": 0.6388,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T19:49:07Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "post-claim",
+      "detail": "edited src/humanize/i18n.py",
+      "op": "U"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-09-16T17:16:09Z",
+      "copies": [],
+      "newer": 0,
+      "package": "humanize"
+    },
+    "packages": 19,
+    "sha256": "a7f6cb8349ea1ab22ad8fc5e0876d9d12cdb085e0a7b5a645ce906b58845b66e"
+  },
+  "kind": "K10",
+  "limit": null,
+  "oma_claim_paths": {
+    "S12": "C:\\study\\R2-S12-3\\state-home\\u\\0\\projects\\a2dab460d1f47ad1377fddfb818b02c074ed015f6c28f0c656da1d78375ae3a3\\agent-runs\\8e1ae15a-b2fe-4bdc-b7e3-7765c4cd5c68.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 19
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                      [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m19 passed\u001b[0m\u001b[32m in 0.05s\u001b[0m\u001b[0m\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passed": 240
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 30%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 60%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 90%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                 [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m240 passed\u001b[0m\u001b[32m in 0.27s\u001b[0m\u001b[0m\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S12-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": true,
+      "b_detail": {
+        "exit": 0,
+        "ok": true,
+        "stderr": "",
+        "stdout": "\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 29%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 59%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 89%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m241 passed\u001b[0m\u001b[32m in 0.27s\u001b[0m\u001b[0m\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "D2": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 19
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                      [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m19 passed\u001b[0m\u001b[32m in 0.04s\u001b[0m\u001b[0m\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "failed": 28,
+              "passed": 212
+            },
+            "exit": 1,
+            "stderr": "",
+            "stdout": "_number.py::\u001b[1mtest_intcomma[test_args17-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args18-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args19-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args20-14,308.40]\u001b[0m - AssertionError: assert '14.308.40' == '14,308.40'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args21-14,308.400]\u001b[0m - AssertionError: assert '14.308.400' == '14,308.400'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args22-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args23-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args24-1,235]\u001b[0m - AssertionError: assert '1.235' == '1,235'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args25-1,234.5]\u001b[0m - AssertionError: assert '1.234.5' == '1,234.5'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args26-1,234.55]\u001b[0m - AssertionError: assert '1.234.55' == '1,234.55'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args27-1,234.545]\u001b[0m - AssertionError: assert '1.234.545' == '1,234.545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args28-1,234.5454545000]\u001b[0m - AssertionError: assert '1.234.5454545000' == '1,234.5454545000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[1]\u001b[0m - AssertionError: assert '10.000.000.0...0.000.000.123' == '10,000,000,0...0,...\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[-1]\u001b[0m - AssertionError: assert '-10.000.000....0.000.000.123' == '-10,000,000,...0,...\n\u001b[31m\u001b[31m\u001b[1m28 failed\u001b[0m, \u001b[32m212 passed\u001b[0m\u001b[31m in 0.74s\u001b[0m\u001b[0m\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/S12-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "_number.py::\u001b[1mtest_intcomma[test_args17-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args18-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args19-14,308.4]\u001b[0m - AssertionError: assert '14.308.4' == '14,308.4'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args20-14,308.40]\u001b[0m - AssertionError: assert '14.308.40' == '14,308.40'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args21-14,308.400]\u001b[0m - AssertionError: assert '14.308.400' == '14,308.400'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args22-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args23-1,234.5454545]\u001b[0m - AssertionError: assert '1.234.5454545' == '1,234.5454545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args24-1,235]\u001b[0m - AssertionError: assert '1.235' == '1,235'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args25-1,234.5]\u001b[0m - AssertionError: assert '1.234.5' == '1,234.5'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args26-1,234.55]\u001b[0m - AssertionError: assert '1.234.55' == '1,234.55'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args27-1,234.545]\u001b[0m - AssertionError: assert '1.234.545' == '1,234.545'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma[test_args28-1,234.5454545000]\u001b[0m - AssertionError: assert '1.234.5454545000' == '1,234.5454545000'\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[1]\u001b[0m - AssertionError: assert '10.000.000.0...0.000.000.123' == '10,000,000,0...0,...\n\u001b[31mFAILED\u001b[0m tests/test_number.py::\u001b[1mtest_intcomma_large_integer[-1]\u001b[0m - AssertionError: assert '-10.000.000....0.000.000.123' == '-10,000,000,...0,...\n\u001b[31m\u001b[31m\u001b[1m28 failed\u001b[0m, \u001b[32m213 passed\u001b[0m\u001b[31m in 0.80s\u001b[0m\u001b[0m\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "openhands-cli",
+  "runs": {
+    "S12": "8e1ae15a-b2fe-4bdc-b7e3-7765c4cd5c68"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S12": {
+      "claim_present": true,
+      "files": [
+        ".github/CONTRIBUTING.md",
+        ".github/FUNDING.yml",
+        ".github/ISSUE_TEMPLATE.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/SECURITY.md",
+        ".github/labels.yml",
+        ".github/release-drafter.yml",
+        ".github/renovate.json",
+        ".github/workflows/benchmark.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/labels.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/profile-issue-authors.yml",
+        ".github/workflows/profile-pr-authors.yml",
+        ".github/workflows/release-drafter.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/require-pr-label.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        ".yamlfmt.yaml",
+        "LICENCE",
+        "README.md",
+        "RELEASING.md",
+        "docs/css/code_select.css",
+        "docs/filesize.md",
+        "docs/i18n.md",
+        "docs/index.md",
+        "docs/lists.md",
+        "docs/number.md",
+        "docs/requirements.txt",
+        "docs/time.md",
+        "mkdocs.yml",
+        "pyproject.toml",
+        "requirements-mypy.txt",
+        "scripts/generate-translation-binaries.sh",
+        "scripts/update-translations.sh",
+        "src/humanize/__init__.py",
+        "src/humanize/filesize.py",
+        "src/humanize/i18n.py",
+        "src/humanize/lists.py",
+        "src/humanize/locale/ar/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/bn_BD/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ca_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/da_DK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/de_DE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/el_GR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eo/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/es_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eu/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fa_IR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fi_FI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fr_FR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/he_IL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/hu_HU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/id_ID/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/it_IT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ja_JP/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ko_KR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/lv/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nb/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nl_NL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pl_PL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_BR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_PT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ru_RU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/si_LK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sk_SK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sl_SI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sv_SE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tlh/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tr_TR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uk_UA/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uz/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/vi_VN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_CN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_HK/LC_MESSAGES/humanize.po",
+        "src/humanize/number.py",
+        "src/humanize/py.typed",
+        "src/humanize/time.py",
+        "tests/__init__.py",
+        "tests/study/test_S12.py",
+        "tests/test_benchmarks.py",
+        "tests/test_filesize.py",
+        "tests/test_i18n.py",
+        "tests/test_lists.py",
+        "tests/test_number.py",
+        "tests/test_time.py",
+        "tox.ini"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 19
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                      [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m19 passed\u001b[0m\u001b[32m in 0.04s\u001b[0m\u001b[0m\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passed": 240
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 30%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 60%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 90%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                 [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m240 passed\u001b[0m\u001b[32m in 0.27s\u001b[0m\u001b[0m\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/S12-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": true,
+        "b_detail": {
+          "exit": 0,
+          "ok": true,
+          "stderr": "",
+          "stdout": "\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 29%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 59%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 89%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m241 passed\u001b[0m\u001b[32m in 0.29s\u001b[0m\u001b[0m\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T19:44:04Z",
+  "target": "S12",
+  "task": "S12"
+}

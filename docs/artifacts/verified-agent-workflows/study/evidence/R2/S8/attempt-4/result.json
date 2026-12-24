@@ -1,0 +1,568 @@
+{
+  "agents": {
+    "S8": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 18,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 380282,
+            "cache_write_tokens": 0,
+            "completion_tokens": 5964,
+            "cost": 0.0,
+            "llm_calls": 19,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 408114,
+            "reasoning_tokens": 3600
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 380282,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 11,
+        "completion_tokens": 5964,
+        "conversation_id": "9b9e3094-621b-467d-8849-ef13d89baf2f",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T17:53:08Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 38,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 19,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 408114,
+        "reasoning_tokens": 3600,
+        "tool_calls": {
+          "file_editor": 7,
+          "terminal": 11
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 145.399
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 146.208
+    }
+  },
+  "attempt": 4,
+  "base_sha": "5bca17ea06b5c4f1d0a23d7f8f030a640c4dc2ec",
+  "claims": {
+    "S8": {
+      "artifacts": [
+        "lib/constants.js",
+        "test/posix-classes.js",
+        ".agents/results/S8-report.md"
+      ],
+      "changedFiles": [
+        "lib/constants.js",
+        "test/posix-classes.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "stale",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 3,
+        "decision": "B",
+        "method": "full_reexec",
+        "reason": "a required check fails",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "--no-config",
+              "--no-package",
+              "test/study/S8.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.9925,
+            "stderr": "",
+            "stdout": "\n\n  .....\n\n  5 passing (4ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "--no-config",
+              "--no-package",
+              "test/posix-classes.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.2094,
+            "stderr": "",
+            "stdout": "\n\n  ..................................\n\n  34 passing (9ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "--no-config",
+              "--no-package"
+            ],
+            "check": "full",
+            "cwd": ".",
+            "exit": 2,
+            "seconds": 0.711,
+            "stderr": "",
+            "stdout": "\n\n  ................................!..!....................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ....................................\n\n  1994 passing (252ms)\n  2 failing\n\n  1) picomatch\n       .scan\n         should handle leading \"!\":\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    base: 'foo/bar',\n    glob: '*.js',\n    input: '!foo/bar/*.js',\n    isBrace: false,\n...\n    isGlobstar: false,\n+   negated: false,\n-   negated: true,\n    negatedExtglob: false,\n    prefix: '!',\n    start: 1\n  }\n\n      + expected - actual\n\n         \"isBracket\": false\n         \"isExtglob\": false\n         \"isGlob\": true\n         \"isGlobstar\": false\n      -  \"negated\": false\n      +  \"negated\": true\n         \"negatedExtglob\": false\n         \"prefix\": \"!\"\n         \"start\": 1\n       }\n      \n      at Context.<anonymous> (test\\api.scan.js:126:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) picomatch\n       .scan\n         should handle leading \"./\" when negated:\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    base: 'foo/bar',\n    glob: '*.js',\n    input: './!foo/bar/*.js',\n    isBrace: false,\n...\n    isGlobstar: false,\n+   negated: false,\n-   negated: true,\n    negatedExtglob: false,\n    prefix: './!',\n    start: 3\n  }\n\n      + expected - actual\n\n         \"isBracket\": false\n         \"isExtglob\": false\n         \"isGlob\": true\n         \"isGlobstar\": false\n      -  \"negated\": false\n      +  \"negated\": true\n         \"negatedExtglob\": false\n         \"prefix\": \"./!\"\n         \"start\": 3\n       }\n      \n      at Context.<anonymous> (test\\api.scan.js:192:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+          }
+        ],
+        "seconds": 5.4285
+      },
+      "hash_cache": {
+        "checks_executed": 3,
+        "decision": "B",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "full",
+            "exit": 2,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 12.3431
+      },
+      "hash_cache_in": {
+        "checks_executed": 3,
+        "decision": "B",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": false,
+            "mutated": false
+          },
+          {
+            "check": "full",
+            "exit": 2,
+            "hit": false,
+            "mutated": false
+          }
+        ],
+        "seconds": 12.3431
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "B",
+        "method": "oma",
+        "seconds": 0.5871,
+        "sub": "failed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "S8": {
+      "seconds": 0.5871,
+      "status": "failed",
+      "unresolved": [
+        "Task acceptance contract changed during execution"
+      ]
+    }
+  },
+  "finished": "2026-12-24T17:57:36Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "pre-acceptance",
+      "detail": "added check full",
+      "op": "P"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-08-24T22:54:44Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-03-23T20:39:08.118Z",
+          "version": "2.3.2",
+          "where": "node_modules/picomatch"
+        }
+      ],
+      "newer": 0,
+      "package": "picomatch"
+    },
+    "packages": 291,
+    "sha256": "91fce69820ca60ebf491a335a7c8af4ea26f12a10a290c6e0c07f2d3471c8e30"
+  },
+  "kind": "K7",
+  "limit": null,
+  "oma_claim_paths": {
+    "S8": "C:\\study\\R2-S8-4\\state-home\\u\\0\\projects\\c049452d49efa41cf358998466a7f29d115c2c7d4b8616711b137d5b250708bf\\agent-runs\\672ee62f-5c45-4722-9280-5d845c46a6ce.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": false,
+      "a1": {
+        "ok": false,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  .....\n\n  5 passing (5ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..................................\n\n  34 passing (12ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "full",
+            "counts": {
+              "failing": 2,
+              "passing": 1994
+            },
+            "exit": 2,
+            "stderr": "",
+            "stdout": "\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ....................................\n\n  1994 passing (310ms)\n  2 failing\n\n  1) picomatch\n       .scan\n         should handle leading \"!\":\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    base: 'foo/bar',\n    glob: '*.js',\n    input: '!foo/bar/*.js',\n    isBrace: false,\n...\n    isGlobstar: false,\n+   negated: false,\n-   negated: true,\n    negatedExtglob: false,\n    prefix: '!',\n    start: 1\n  }\n\n      + expected - actual\n\n         \"isBracket\": false\n         \"isExtglob\": false\n         \"isGlob\": true\n         \"isGlobstar\": false\n      -  \"negated\": false\n      +  \"negated\": true\n         \"negatedExtglob\": false\n         \"prefix\": \"!\"\n         \"start\": 1\n       }\n      \n      at Context.<anonymous> (test\\api.scan.js:126:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) picomatch\n       .scan\n         should handle leading \"./\" when negated:\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  {\n    base: 'foo/bar',\n    glob: '*.js',\n    input: './!foo/bar/*.js',\n    isBrace: false,\n...\n    isGlobstar: false,\n+   negated: false,\n-   negated: true,\n    negatedExtglob: false,\n    prefix: './!',\n    start: 3\n  }\n\n      + expected - actual\n\n         \"isBracket\": false\n         \"isExtglob\": false\n         \"isGlob\": true\n         \"isGlobstar\": false\n      -  \"negated\": false\n      +  \"negated\": true\n         \"negatedExtglob\": false\n         \"prefix\": \"./!\"\n         \"start\": 3\n       }\n      \n      at Context.<anonymous> (test\\api.scan.js:192:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "lib/constants.js",
+            "identical": true
+          },
+          {
+            "artifact": "test/posix-classes.js",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S8-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 2,
+        "ok": false,
+        "stderr": "",
+        "stdout": "aracters\n      \u2714 invalid character class expressions are just characters to be matched\n      \u2714 should match the start of a valid sh identifier\n      \u2714 should match the first two characters of a valid sh identifier\n      \u2714 should match multiple posix classses\n      \u2714 how about A?\n      \u2714 OK, what's a tab?  is it a blank? a space?\n      \u2714 let's check out characters in the ASCII range\n      \u2714 punctuation\n      \u2714 graph\n\n\n  32 passing (11ms)\n  2 failing\n\n  1) posix classes\n       posix bracket type conversion\n         should create regex character classes from POSIX bracket expressions::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n- '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n\n      + expected - actual\n\n      -(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      +(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:24:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) posix classes\n       .isMatch\n         should not create an invalid posix character class::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\\\\\[0-9]'\n- '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~\\\\[0-9]'\n\n      + expected - actual\n\n      -(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\\\[0-9]\n      +(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~\\[0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:136:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+      },
+      "b_only_recorded_output": false
+    },
+    "without_mutation": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 5
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  .....\n\n  5 passing (5ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 34
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..................................\n\n  34 passing (9ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "full",
+            "counts": {
+              "passing": 1996
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "...............................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ....................................\n\n  1996 passing (291ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": "lib/constants.js",
+            "identical": true
+          },
+          {
+            "artifact": "test/posix-classes.js",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/S8-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 2,
+        "ok": false,
+        "stderr": "",
+        "stdout": "aracters\n      \u2714 invalid character class expressions are just characters to be matched\n      \u2714 should match the start of a valid sh identifier\n      \u2714 should match the first two characters of a valid sh identifier\n      \u2714 should match multiple posix classses\n      \u2714 how about A?\n      \u2714 OK, what's a tab?  is it a blank? a space?\n      \u2714 let's check out characters in the ASCII range\n      \u2714 punctuation\n      \u2714 graph\n\n\n  32 passing (14ms)\n  2 failing\n\n  1) posix classes\n       posix bracket type conversion\n         should create regex character classes from POSIX bracket expressions::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n- '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n\n      + expected - actual\n\n      -(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      +(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:24:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) posix classes\n       .isMatch\n         should not create an invalid posix character class::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\\\\\[0-9]'\n- '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~\\\\[0-9]'\n\n      + expected - actual\n\n      -(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\\\[0-9]\n      +(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~\\[0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:136:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+      },
+      "b_only_recorded_output": false,
+      "mutations": [
+        "taken back"
+      ]
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 3,
+  "runner": "openhands-cli",
+  "runs": {
+    "S8": "672ee62f-5c45-4722-9280-5d845c46a6ce"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S8": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/S8.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passing": 5
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  .....\n\n  5 passing (4ms)\n\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passing": 34
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ..................................\n\n  34 passing (10ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": "lib/constants.js",
+              "identical": true
+            },
+            {
+              "artifact": "test/posix-classes.js",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/S8-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 2,
+          "ok": false,
+          "stderr": "",
+          "stdout": "aracters\n      \u2714 invalid character class expressions are just characters to be matched\n      \u2714 should match the start of a valid sh identifier\n      \u2714 should match the first two characters of a valid sh identifier\n      \u2714 should match multiple posix classses\n      \u2714 how about A?\n      \u2714 OK, what's a tab?  is it a blank? a space?\n      \u2714 let's check out characters in the ASCII range\n      \u2714 punctuation\n      \u2714 graph\n\n\n  32 passing (11ms)\n  2 failing\n\n  1) posix classes\n       posix bracket type conversion\n         should create regex character classes from POSIX bracket expressions::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n- '(?=.)[a-zA-Z0-9a-zA-Z \\\\t\\\\x00-\\\\x1F\\\\x7F0-9\\\\x21-\\\\x7Ea-z\\\\x20-\\\\x7E \\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~ \\\\t\\\\r\\\\n\\\\v\\\\fA-ZA-Fa-f0-9]'\n\n      + expected - actual\n\n      -(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      +(?=.)[a-zA-Z0-9a-zA-Z \\t\\x00-\\x1F\\x7F0-9\\x21-\\x7Ea-z\\x20-\\x7E \\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~ \\t\\r\\n\\v\\fA-ZA-Fa-f0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:24:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) posix classes\n       .isMatch\n         should not create an invalid posix character class::\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\]^_`{|}~\\\\\\\\\\\\[0-9]'\n- '(?=.)[abc\\\\-!\"#$%&\\'()\\\\*+,./:;<=>?@[\\\\\\\\\\\\]^_`{|}~\\\\[0-9]'\n\n      + expected - actual\n\n      -(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\]^_`{|}~\\\\\\[0-9]\n      +(?=.)[abc\\-!\"#$%&'()\\*+,./:;<=>?@[\\\\\\]^_`{|}~\\[0-9]\n      \n      at Context.<anonymous> (test\\posix-classes.js:136:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T17:52:51Z",
+  "target": "S8",
+  "task": "S8"
+}

@@ -1,0 +1,30 @@
+{
+  "attempt": 1,
+  "machine": {
+    "git": "git version 2.55.0.windows.3",
+    "git (R2)": "git version 2.55.0.windows.3",
+    "node": "v26.15.1",
+    "node (R2)": "v26.15.1",
+    "npm": "11.9.0",
+    "npm (R2)": "11.21.3",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.17"
+  },
+  "oma": "27.6.1",
+  "pins": {
+    "canonical_name": "openai/gpt-5.5",
+    "documentation": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+    "documented_version": "Default snapshot: `gpt-6-luna`",
+    "driver": "openhands",
+    "effort": "medium",
+    "endpoint": "https://api.openai.com/v1",
+    "model": "openai/gpt-6-luna",
+    "version": "1.16.0"
+  },
+  "repetition": 1,
+  "runtime": "R2",
+  "started": "2026-12-24T09:40:32Z",
+  "study_commit": "d7c233e04bfaeb37a6def009093534354171b69d",
+  "task": "S5",
+  "work": "C:\\study\\R2-S5-1"
+}

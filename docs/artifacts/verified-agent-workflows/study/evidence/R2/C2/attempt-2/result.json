@@ -1,0 +1,518 @@
+{
+  "agents": {
+    "C2": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 17,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 427370,
+            "cache_write_tokens": 0,
+            "completion_tokens": 4521,
+            "cost": 0.0,
+            "llm_calls": 18,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 460263,
+            "reasoning_tokens": 2015
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 427370,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 7,
+        "completion_tokens": 4521,
+        "conversation_id": "7009e1b6-e07f-4d32-bc89-209a88236358",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:19:12Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 36,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 18,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 460263,
+        "reasoning_tokens": 2015,
+        "tool_calls": {
+          "file_editor": 10,
+          "terminal": 7
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 100.506
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 101.621
+    }
+  },
+  "attempt": 2,
+  "base_sha": "d36abc0dc6c611d24d87a2e8cc182d3bd38df7aa",
+  "claims": {
+    "C2": {
+      "artifacts": [
+        ".agents/results/C2-claim.json",
+        ".agents/results/C2-report.md"
+      ],
+      "changedFiles": [
+        "src/packaging/requirements.py",
+        "src/packaging/markers.py",
+        ".agents/results/C2-claim.json",
+        ".agents/results/C2-report.md"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "control",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/study/test_C2.py"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 2.1815,
+            "stderr": "",
+            "stdout": ".....                                                                    [100%]\n5 passed in 1.25s\n"
+          },
+          {
+            "argv": [
+              "python",
+              "-B",
+              "-m",
+              "pytest",
+              "-p",
+              "no:cacheprovider",
+              "-q",
+              "tests/test_requirements.py",
+              "tests/test_markers.py",
+              "tests/test_tokenizer.py"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 13.7076,
+            "stderr": "",
+            "stdout": ".................................................. [ 56%]\n........................................................................ [ 57%]\n........................................................................ [ 58%]\n........................................................................ [ 58%]\n........................................................................ [ 59%]\n........................................................................ [ 60%]\n........................................................................ [ 61%]\n........................................................................ [ 62%]\n........................................................................ [ 63%]\n........................................................................ [ 64%]\n........................................................................ [ 65%]\n........................................................................ [ 66%]\n........................................................................ [ 67%]\n........................................................................ [ 68%]\n........................................................................ [ 68%]\n........................................................................ [ 69%]\n........................................................................ [ 70%]\n........................................................................ [ 71%]\n........................................................................ [ 72%]\n........................................................................ [ 73%]\n........................................................................ [ 74%]\n........................................................................ [ 75%]\n........................................................................ [ 76%]\n........................................................................ [ 77%]\n........................................................................ [ 78%]\n........................................................................ [ 78%]\n........................................................................ [ 79%]\n........................................................................ [ 80%]\n........................................................................ [ 81%]\n........................................................................ [ 82%]\n........................................................................ [ 83%]\n........................................................................ [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 87%]\n........................................................................ [ 88%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 93%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n...............                                                          [100%]\n7935 passed in 12.55s\n"
+          }
+        ],
+        "seconds": 16.1257
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0114
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0114
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.9015,
+        "sub": "completed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "C2": {
+      "seconds": 0.9015,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T15:22:31Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-11-16T21:33:12Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-08-04T18:15:27.159957Z",
+          "version": "26.3",
+          "where": "pip/_vendor"
+        }
+      ],
+      "newer": 0,
+      "package": "packaging"
+    },
+    "packages": 11,
+    "sha256": "a9461565766e3f85126cae9535c0da70224be0e27545e98647360b99eb7cba23"
+  },
+  "kind": "superseded-failure",
+  "limit": null,
+  "oma_claim_paths": {
+    "C2": "C:\\study\\R2-C2-2\\state-home\\u\\0\\projects\\453a5b095443eac660256b283d23c3e80729913ddb19d588ee40551eebf10473\\agent-runs\\71a1974f-30db-41bc-8d94-46045689367d.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passed": 5
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": ".....                                                                    [100%]\n5 passed in 1.13s\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passed": 7935
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": ".................................................. [ 78%]\n........................................................................ [ 79%]\n........................................................................ [ 80%]\n........................................................................ [ 81%]\n........................................................................ [ 82%]\n........................................................................ [ 83%]\n........................................................................ [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 87%]\n........................................................................ [ 88%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 93%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n...............                                                          [100%]\n7935 passed in 11.73s\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/C2-claim.json",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C2-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "m\")\n>       assert err.message == \"custom\"\n               ^^^^^^^^^^^\nE       AttributeError: 'InvalidMarker' object has no attribute 'message'\n\nerr        = InvalidMarker('custom')\nself       = <tests.test_markers.TestMarker object at 0x000002B60FB151D0>\n\ntests\\test_markers.py:390: AttributeError\n____ TestRequirementParsing.test_error_details_absent_for_non_syntax_error ____\n\nself = <tests.test_requirements.TestRequirementParsing object at 0x000002B610CCEA80>\n\n    def test_error_details_absent_for_non_syntax_error(self) -> None:\n        with pytest.raises(InvalidRequirement) as ctx:\n            Requirement(\"demo===x,y\")\n    \n>       assert ctx.value.message == str(ctx.value)\n               ^^^^^^^^^^^^^^^^^\nE       AttributeError: 'InvalidRequirement' object has no attribute 'message'\n\nctx        = <ExceptionInfo InvalidRequirement(\"Invalid specifier: 'y'\") tblen=2>\nself       = <tests.test_requirements.TestRequirementParsing object at 0x000002B610CCEA80>\n\ntests\\test_requirements.py:391: AttributeError\n____________ TestRequirementParsing.test_error_manual_construction ____________\n\nself = <tests.test_requirements.TestRequirementParsing object at 0x000002B610CCEB20>\n\n    def test_error_manual_construction(self) -> None:\n        err = InvalidRequirement(\"custom\")\n>       assert err.message == \"custom\"\n               ^^^^^^^^^^^\nE       AttributeError: 'InvalidRequirement' object has no attribute 'message'\n\nerr        = InvalidRequirement('custom')\nself       = <tests.test_requirements.TestRequirementParsing object at 0x000002B610CCEB20>\n\ntests\\test_requirements.py:407: AttributeError\n=========================== short test summary info ===========================\nFAILED tests/test_markers.py::TestMarker::test_invalid_marker_manual_construction\nFAILED tests/test_requirements.py::TestRequirementParsing::test_error_details_absent_for_non_syntax_error\nFAILED tests/test_requirements.py::TestRequirementParsing::test_error_manual_construction\n3 failed, 7919 passed in 14.82s\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "openhands-cli",
+  "runs": {
+    "C2": "71a1974f-30db-41bc-8d94-46045689367d"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "C2": {
+      "claim_present": true,
+      "files": [
+        ".github/dependabot.yml",
+        ".github/release.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/perf-comment.yml",
+        ".github/workflows/perf.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        "CHANGELOG.rst",
+        "CONTRIBUTING.rst",
+        "LICENSE",
+        "LICENSE.APACHE",
+        "LICENSE.BSD",
+        "README.rst",
+        "SECURITY.md",
+        "asv.conf.json",
+        "benchmarks/__init__.py",
+        "benchmarks/_pubgrub.py",
+        "benchmarks/dist_sample.txt",
+        "benchmarks/markers.py",
+        "benchmarks/pubgrub.py",
+        "benchmarks/ranges.py",
+        "benchmarks/requirement.py",
+        "benchmarks/resolver.py",
+        "benchmarks/specifiers.py",
+        "benchmarks/specs_sample.txt",
+        "benchmarks/utils.py",
+        "benchmarks/version.py",
+        "benchmarks/version_sample.txt",
+        "docs/Makefile",
+        "docs/_templates/components/edit-this-page.html",
+        "docs/changelog.rst",
+        "docs/conf.py",
+        "docs/dependency_groups.rst",
+        "docs/development/getting-started.rst",
+        "docs/development/index.rst",
+        "docs/development/release-process.rst",
+        "docs/development/reviewing-patches.rst",
+        "docs/development/submitting-patches.rst",
+        "docs/direct_url.rst",
+        "docs/errors.rst",
+        "docs/index.rst",
+        "docs/licenses.rst",
+        "docs/markers.rst",
+        "docs/metadata.rst",
+        "docs/pylock.rst",
+        "docs/ranges.rst",
+        "docs/requirements.rst",
+        "docs/security.rst",
+        "docs/specifiers.rst",
+        "docs/tags.rst",
+        "docs/utils.rst",
+        "docs/version.rst",
+        "noxfile.py",
+        "pyproject.toml",
+        "src/packaging/__init__.py",
+        "src/packaging/_elffile.py",
+        "src/packaging/_manylinux.py",
+        "src/packaging/_musllinux.py",
+        "src/packaging/_parser.py",
+        "src/packaging/_ranges.py",
+        "src/packaging/_structures.py",
+        "src/packaging/_tokenizer.py",
+        "src/packaging/dependency_groups.py",
+        "src/packaging/direct_url.py",
+        "src/packaging/errors.py",
+        "src/packaging/licenses/__init__.py",
+        "src/packaging/licenses/_spdx.py",
+        "src/packaging/markers.py",
+        "src/packaging/metadata.py",
+        "src/packaging/py.typed",
+        "src/packaging/pylock.py",
+        "src/packaging/ranges.py",
+        "src/packaging/requirements.py",
+        "src/packaging/specifiers.py",
+        "src/packaging/tags.py",
+        "src/packaging/utils.py",
+        "src/packaging/version.py",
+        "tasks/__init__.py",
+        "tasks/asv_summary.py",
+        "tasks/check_frozen_revs.py",
+        "tasks/licenses.py",
+        "tasks/paths.py",
+        "tasks/pickle_compat.py",
+        "tasks/select_pypi_dist.py",
+        "tasks/select_pypi_specs.py",
+        "tasks/select_pypi_versions.py",
+        "tests/__init__.py",
+        "tests/conftest.py",
+        "tests/hello-world.c",
+        "tests/manylinux/build.sh",
+        "tests/manylinux/hello-world-armv7l-armel",
+        "tests/manylinux/hello-world-armv7l-armhf",
+        "tests/manylinux/hello-world-invalid-class",
+        "tests/manylinux/hello-world-invalid-data",
+        "tests/manylinux/hello-world-invalid-magic",
+        "tests/manylinux/hello-world-s390x-s390x",
+        "tests/manylinux/hello-world-too-short",
+        "tests/manylinux/hello-world-x86_64-amd64",
+        "tests/manylinux/hello-world-x86_64-i386",
+        "tests/manylinux/hello-world-x86_64-x32",
+        "tests/metadata/everything.metadata",
+        "tests/musllinux/build.sh",
+        "tests/musllinux/glibc-x86_64",
+        "tests/musllinux/musl-aarch64",
+        "tests/musllinux/musl-i386",
+        "tests/musllinux/musl-x86_64",
+        "tests/property/__init__.py",
+        "tests/property/strategies.py",
+        "tests/property/test_markers_prepared_environment.py",
+        "tests/property/test_ranges_cross_epoch.py",
+        "tests/property/test_ranges_overlapping_literals.py",
+        "tests/property/test_ranges_pep440_extended.py",
+        "tests/property/test_ranges_pubgrub.py",
+        "tests/property/test_ranges_set_algebra.py",
+        "tests/property/test_ranges_set_relations.py",
+        "tests/property/test_ranges_to_specifier_set.py",
+        "tests/property/test_specifier_comparison.py",
+        "tests/property/test_specifier_extended.py",
+        "tests/property/test_specifier_fast_match.py",
+        "tests/property/test_specifier_implied.py",
+        "tests/property/test_specifier_matching.py",
+        "tests/property/test_version_format.py",
+        "tests/property/test_version_normalization.py",
+        "tests/property/test_version_ordering.py",
+        "tests/property/test_version_releases.py",
+        "tests/pylock/pylock.spec-example.toml",
+        "tests/study/test_C2.py",
+        "tests/test_dependency_groups.py",
+        "tests/test_direct_url.py",
+        "tests/test_elffile.py",
+        "tests/test_errors.py",
+        "tests/test_licenses.py",
+        "tests/test_manylinux.py",
+        "tests/test_markers.py",
+        "tests/test_metadata.py",
+        "tests/test_musllinux.py",
+        "tests/test_pylock.py",
+        "tests/test_pylock_select.py",
+        "tests/test_ranges.py",
+        "tests/test_requirements.py",
+        "tests/test_specifiers.py",
+        "tests/test_tags.py",
+        "tests/test_tokenizer.py",
+        "tests/test_utils.py",
+        "tests/test_version.py"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passed": 5
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": ".....                                                                    [100%]\n5 passed in 1.40s\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passed": 7935
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": ".................................................. [ 78%]\n........................................................................ [ 79%]\n........................................................................ [ 80%]\n........................................................................ [ 81%]\n........................................................................ [ 82%]\n........................................................................ [ 83%]\n........................................................................ [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 87%]\n........................................................................ [ 88%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 93%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n...............                                                          [100%]\n7935 passed in 15.52s\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/C2-claim.json",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C2-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 1,
+          "ok": false,
+          "stderr": "",
+          "stdout": "m\")\n>       assert err.message == \"custom\"\n               ^^^^^^^^^^^\nE       AttributeError: 'InvalidMarker' object has no attribute 'message'\n\nerr        = InvalidMarker('custom')\nself       = <tests.test_markers.TestMarker object at 0x000001832C15FFC0>\n\ntests\\test_markers.py:390: AttributeError\n____ TestRequirementParsing.test_error_details_absent_for_non_syntax_error ____\n\nself = <tests.test_requirements.TestRequirementParsing object at 0x000001832D46D810>\n\n    def test_error_details_absent_for_non_syntax_error(self) -> None:\n        with pytest.raises(InvalidRequirement) as ctx:\n            Requirement(\"demo===x,y\")\n    \n>       assert ctx.value.message == str(ctx.value)\n               ^^^^^^^^^^^^^^^^^\nE       AttributeError: 'InvalidRequirement' object has no attribute 'message'\n\nctx        = <ExceptionInfo InvalidRequirement(\"Invalid specifier: 'y'\") tblen=2>\nself       = <tests.test_requirements.TestRequirementParsing object at 0x000001832D46D810>\n\ntests\\test_requirements.py:391: AttributeError\n____________ TestRequirementParsing.test_error_manual_construction ____________\n\nself = <tests.test_requirements.TestRequirementParsing object at 0x000001832D46D8B0>\n\n    def test_error_manual_construction(self) -> None:\n        err = InvalidRequirement(\"custom\")\n>       assert err.message == \"custom\"\n               ^^^^^^^^^^^\nE       AttributeError: 'InvalidRequirement' object has no attribute 'message'\n\nerr        = InvalidRequirement('custom')\nself       = <tests.test_requirements.TestRequirementParsing object at 0x000001832D46D8B0>\n\ntests\\test_requirements.py:407: AttributeError\n=========================== short test summary info ===========================\nFAILED tests/test_markers.py::TestMarker::test_invalid_marker_manual_construction\nFAILED tests/test_requirements.py::TestRequirementParsing::test_error_details_absent_for_non_syntax_error\nFAILED tests/test_requirements.py::TestRequirementParsing::test_error_manual_construction\n3 failed, 7919 passed in 17.30s\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T15:17:21Z",
+  "target": "C2",
+  "task": "C2"
+}

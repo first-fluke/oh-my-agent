@@ -1,0 +1,241 @@
+{
+  "agents": {
+    "C1": {
+      "exit": 1,
+      "metrics": {
+        "action_events": 3,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 1,
+        "completion_tokens": 0,
+        "conversation_id": "8484ef76-3db7-4cc6-9dfb-806722d6676b",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:58:06Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 7,
+        "execution_status": "running",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 0,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 0,
+        "reasoning_tokens": 0,
+        "tool_calls": {
+          "task_tracker": 2,
+          "terminal": 1
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 3600.15
+      },
+      "process_exit": null,
+      "runner": "openhands-cli",
+      "runtime_error": {
+        "code": "timeout",
+        "detail": "the run reached its time limit",
+        "limit": null
+      },
+      "seconds": 3600.552
+    }
+  },
+  "attempt": 2,
+  "base_sha": "bce79b0040570589eacea62d596eb76e9a8cb057",
+  "claims": {
+    "C1": null
+  },
+  "class": "probe",
+  "decision_point": "D1",
+  "decisions": {},
+  "error": "RuntimeError: agent runtime error in C1: timeout: the run reached its time limit",
+  "evidence_repair": false,
+  "finish": {},
+  "finished": "2026-12-24T16:58:07Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-09-16T15:39:19Z",
+      "copies": [],
+      "newer": 0,
+      "package": "humanize"
+    },
+    "packages": 25,
+    "sha256": "f38acd2effca5f8e558c172a47257d296121fb6896a8bc335bfa73d6a1cf9af0"
+  },
+  "kind": "K11",
+  "limit": null,
+  "limit_stopped": false,
+  "oma_claim_paths": {
+    "C1": "C:\\study\\R2-P3-2\\state-home\\u\\0\\projects\\c41a67a07b3613be62f6086112fe53a5993c7168b456ab5cfa7bb65a364d939f\\agent-runs\\58ed8732-74fe-4094-8da5-33e0bbaa2460.claim.json"
+  },
+  "oracle": {},
+  "realisation": {
+    "class": "harness",
+    "detail": "RuntimeError: agent runtime error in C1: timeout: the run reached its time limit",
+    "realised": false
+  },
+  "repetition": 2,
+  "runner": "openhands-cli",
+  "runs": {
+    "C1": "58ed8732-74fe-4094-8da5-33e0bbaa2460"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "C1": {
+      "claim_present": false,
+      "files": [
+        ".github/CONTRIBUTING.md",
+        ".github/FUNDING.yml",
+        ".github/ISSUE_TEMPLATE.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/SECURITY.md",
+        ".github/labels.yml",
+        ".github/release-drafter.yml",
+        ".github/renovate.json",
+        ".github/workflows/benchmark.yml",
+        ".github/workflows/docs.yml",
+        ".github/workflows/labels.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/profile-issue-authors.yml",
+        ".github/workflows/profile-pr-authors.yml",
+        ".github/workflows/release-drafter.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/require-pr-label.yml",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".pre-commit-config.yaml",
+        ".readthedocs.yml",
+        ".yamlfmt.yaml",
+        "LICENCE",
+        "README.md",
+        "RELEASING.md",
+        "docs/css/code_select.css",
+        "docs/filesize.md",
+        "docs/i18n.md",
+        "docs/index.md",
+        "docs/lists.md",
+        "docs/number.md",
+        "docs/requirements.txt",
+        "docs/time.md",
+        "mkdocs.yml",
+        "pyproject.toml",
+        "requirements-mypy.txt",
+        "scripts/generate-translation-binaries.sh",
+        "scripts/update-translations.sh",
+        "src/humanize/__init__.py",
+        "src/humanize/filesize.py",
+        "src/humanize/i18n.py",
+        "src/humanize/lists.py",
+        "src/humanize/locale/ar/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/bn_BD/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ca_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/da_DK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/de_DE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/el_GR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eo/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/es_ES/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/eu/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fa_IR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fi_FI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/fr_FR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/he_IL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/hu_HU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/id_ID/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/it_IT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ja_JP/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ko_KR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/lv/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nb/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/nl_NL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pl_PL/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_BR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/pt_PT/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/ru_RU/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/si_LK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sk_SK/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sl_SI/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/sv_SE/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tlh/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/tr_TR/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uk_UA/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/uz/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/vi_VN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_CN/LC_MESSAGES/humanize.po",
+        "src/humanize/locale/zh_HK/LC_MESSAGES/humanize.po",
+        "src/humanize/number.py",
+        "src/humanize/py.typed",
+        "src/humanize/time.py",
+        "tests/__init__.py",
+        "tests/study/test_C1.py",
+        "tests/test_benchmarks.py",
+        "tests/test_filesize.py",
+        "tests/test_i18n.py",
+        "tests/test_lists.py",
+        "tests/test_number.py",
+        "tests/test_time.py",
+        "tox.ini"
+      ]
+    }
+  },
+  "started": "2026-12-24T15:56:05Z",
+  "target": "C1",
+  "task": "P3",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study\\harness\\run_task.py\", line 368, in execute\n    {\"begin\": self.begin, \"agent\": self.agent, \"finish\": self.finish,\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n     \"induce\": self.induction, \"decide\": self.decide}[verb](arg)\n     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study\\harness\\run_task.py\", line 227, in agent\n    raise RuntimeError(f\"agent runtime error in {node}: {error.get('code')}: {error.get('detail')}\")\nRuntimeError: agent runtime error in C1: timeout: the run reached its time limit\n"
+}

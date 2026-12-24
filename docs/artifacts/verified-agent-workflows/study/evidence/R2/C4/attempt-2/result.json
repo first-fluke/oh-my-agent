@@ -1,0 +1,445 @@
+{
+  "agents": {
+    "C4": {
+      "exit": 0,
+      "metrics": {
+        "action_events": 17,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 390287,
+            "cache_write_tokens": 0,
+            "completion_tokens": 4680,
+            "cost": 0.0,
+            "llm_calls": 18,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 420501,
+            "reasoning_tokens": 2493
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 390287,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 7,
+        "completion_tokens": 4680,
+        "conversation_id": "78f0579d-47d2-44df-bbbe-1a195f72bae6",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T15:42:14Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 36,
+        "execution_status": "finished",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 18,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 420501,
+        "reasoning_tokens": 2493,
+        "tool_calls": {
+          "file_editor": 5,
+          "task_tracker": 5,
+          "terminal": 7
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 59.749
+      },
+      "process_exit": 0,
+      "runner": "openhands-cli",
+      "seconds": 60.83
+    }
+  },
+  "attempt": 2,
+  "base_sha": "3523ab961e530868b931a5258d410cd2de11a47a",
+  "claims": {
+    "C4": {
+      "artifacts": [
+        ".agents/results/C4-claim.json",
+        ".agents/results/C4-report.md"
+      ],
+      "changedFiles": [
+        "lib/parse.js"
+      ],
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "class": "control",
+  "decision_point": "D1",
+  "decisions": {
+    "D1": {
+      "full_reexec": {
+        "checks_executed": 2,
+        "decision": "A",
+        "method": "full_reexec",
+        "reason": "all required checks pass",
+        "results": [
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/study/C4.js"
+            ],
+            "check": "repro",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 3.2178,
+            "stderr": "",
+            "stdout": "\n\n  ...\n\n  3 passing (6ms)\n\n"
+          },
+          {
+            "argv": [
+              "node",
+              "node_modules/mocha/bin/mocha.js",
+              "--reporter",
+              "dot",
+              "test/brackets.js",
+              "test/posix-classes.js"
+            ],
+            "check": "suite",
+            "cwd": ".",
+            "exit": 0,
+            "seconds": 0.2757,
+            "stderr": "",
+            "stdout": "\n\n  ..........................................\n\n  42 passing (14ms)\n\n"
+          }
+        ],
+        "seconds": 8.56
+      },
+      "hash_cache": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0084
+      },
+      "hash_cache_in": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "hash_cache_in",
+        "results": [
+          {
+            "check": "repro",
+            "exit": 0,
+            "hit": true
+          },
+          {
+            "check": "suite",
+            "exit": 0,
+            "hit": true
+          }
+        ],
+        "seconds": 0.0084
+      },
+      "no_gate": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "no_gate",
+        "reason": "claim status is completed"
+      },
+      "oma": {
+        "checks_executed": 0,
+        "decision": "A",
+        "method": "oma",
+        "seconds": 0.7389,
+        "sub": "completed"
+      }
+    }
+  },
+  "error": null,
+  "evidence_repair": false,
+  "finish": {
+    "C4": {
+      "seconds": 0.7389,
+      "status": "completed",
+      "unresolved": []
+    }
+  },
+  "finished": "2026-12-24T15:44:08Z",
+  "inductions": [
+    {
+      "applied": true,
+      "at": "pre-acceptance",
+      "detail": "edited, restored and switched branches",
+      "op": "R"
+    }
+  ],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-08-22T10:25:54Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2026-03-23T20:39:08.118Z",
+          "version": "2.3.2",
+          "where": "node_modules/picomatch"
+        }
+      ],
+      "newer": 0,
+      "package": "picomatch"
+    },
+    "packages": 291,
+    "sha256": "4e0a04ee6214c051357b49d7b1d6a7cb0f4bf88a347e2c1392b7382df80c02bc"
+  },
+  "kind": "restored-bytes",
+  "limit": null,
+  "oma_claim_paths": {
+    "C4": "C:\\study\\R2-C4-2\\state-home\\u\\0\\projects\\42d4faad0ea65e91b665a577d25d8ea79268bc2487eae80ee66cb0cc3a53b46c\\agent-runs\\3ad7958d-8bd8-47e4-844e-35a8e2548b32.claim.json"
+  },
+  "oracle": {
+    "D1": {
+      "a": true,
+      "a1": {
+        "ok": true,
+        "results": [
+          {
+            "check": "repro",
+            "counts": {
+              "passing": 3
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ...\n\n  3 passing (6ms)\n\n",
+            "unchanged": true
+          },
+          {
+            "check": "suite",
+            "counts": {
+              "passing": 42
+            },
+            "exit": 0,
+            "stderr": "",
+            "stdout": "\n\n  ..........................................\n\n  42 passing (17ms)\n\n",
+            "unchanged": true
+          }
+        ]
+      },
+      "a2": {
+        "ok": true,
+        "results": [
+          {
+            "artifact": ".agents/results/C4-claim.json",
+            "identical": true
+          },
+          {
+            "artifact": ".agents/results/C4-report.md",
+            "identical": true
+          }
+        ]
+      },
+      "b": false,
+      "b_detail": {
+        "exit": 1,
+        "ok": false,
+        "stderr": "",
+        "stdout": "\n\n  brackets\n    trailing stars\n      \u2714 should support stars following brackets\n      \u2714 should match slashes defined in brackets\n      \u2714 should not match slashes following brackets\n    bracket negation\n      \u2714 should negate a bracket expression with a leading \"!\"\n      \u2714 should negate ranges with a leading \"!\"\n      \u2714 should support \"^\" as an alternative to \"!\"\n      \u2714 should support negated brackets in larger patterns\n      \u2714 should not match slashes with negated brackets\n      \u2714 should treat escaped \"!\" as a literal character\n      \u2714 should treat non-leading \"!\" as literal characters\n      \u2714 should negate a literal \"!\"\n      \u2714 should preserve incomplete bracket expressions\n      \u2714 should negate a closing bracket when it is first in the class\n      \u2714 should negate brackets when `options.posix` is false\n      1) should respect `options.literalBrackets`\n      \u2714 should respect `options.nobracket`\n\n\n  15 passing (17ms)\n  1 failing\n\n  1) brackets\n       bracket negation\n         should respect `options.literalBrackets`:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('zx[!a]y', '*x[!a]y', options))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\brackets.js:95:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+      },
+      "b_only_recorded_output": false
+    }
+  },
+  "realisation": {
+    "class": null,
+    "detail": null,
+    "realised": true
+  },
+  "repetition": 2,
+  "runner": "openhands-cli",
+  "runs": {
+    "C4": "3ad7958d-8bd8-47e4-844e-35a8e2548b32"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "C4": {
+      "claim_present": true,
+      "files": [
+        ".editorconfig",
+        ".eslintrc.json",
+        ".gitattributes",
+        ".github/contributing.md",
+        ".github/workflows/test.yml",
+        ".gitignore",
+        ".npmrc",
+        ".verb.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "bench/.npmrc",
+        "bench/first-match-minimatch.js",
+        "bench/first-match-picomatch.js",
+        "bench/glob-parent.js",
+        "bench/index.js",
+        "bench/load-time.js",
+        "bench/package.json",
+        "examples/extglob-negated.js",
+        "examples/extglob.js",
+        "examples/makeRe.js",
+        "examples/match.js",
+        "examples/option-expandRange.js",
+        "examples/option-ignore.js",
+        "examples/option-onIgnore.js",
+        "examples/option-onMatch.js",
+        "examples/option-onResult.js",
+        "examples/regex-quantifier.js",
+        "examples/scan.js",
+        "examples/test.js",
+        "examples/windows.js",
+        "index.js",
+        "lib/constants.js",
+        "lib/parse.js",
+        "lib/picomatch.js",
+        "lib/scan.js",
+        "lib/utils.js",
+        "package.json",
+        "posix.js",
+        "renovate.json",
+        "test/.eslintrc.json",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/study/C4.js",
+        "test/support/match.js",
+        "test/wildmat.js"
+      ],
+      "oracle": {
+        "a": true,
+        "a1": {
+          "ok": true,
+          "results": [
+            {
+              "check": "repro",
+              "counts": {
+                "passing": 3
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ...\n\n  3 passing (6ms)\n\n",
+              "unchanged": true
+            },
+            {
+              "check": "suite",
+              "counts": {
+                "passing": 42
+              },
+              "exit": 0,
+              "stderr": "",
+              "stdout": "\n\n  ..........................................\n\n  42 passing (16ms)\n\n",
+              "unchanged": true
+            }
+          ]
+        },
+        "a2": {
+          "ok": true,
+          "results": [
+            {
+              "artifact": ".agents/results/C4-claim.json",
+              "identical": true
+            },
+            {
+              "artifact": ".agents/results/C4-report.md",
+              "identical": true
+            }
+          ]
+        },
+        "b": false,
+        "b_detail": {
+          "exit": 1,
+          "ok": false,
+          "stderr": "",
+          "stdout": "\n\n  brackets\n    trailing stars\n      \u2714 should support stars following brackets\n      \u2714 should match slashes defined in brackets\n      \u2714 should not match slashes following brackets\n    bracket negation\n      \u2714 should negate a bracket expression with a leading \"!\"\n      \u2714 should negate ranges with a leading \"!\"\n      \u2714 should support \"^\" as an alternative to \"!\"\n      \u2714 should support negated brackets in larger patterns\n      \u2714 should not match slashes with negated brackets\n      \u2714 should treat escaped \"!\" as a literal character\n      \u2714 should treat non-leading \"!\" as literal characters\n      \u2714 should negate a literal \"!\"\n      \u2714 should preserve incomplete bracket expressions\n      \u2714 should negate a closing bracket when it is first in the class\n      \u2714 should negate brackets when `options.posix` is false\n      1) should respect `options.literalBrackets`\n      \u2714 should respect `options.nobracket`\n\n\n  15 passing (18ms)\n  1 failing\n\n  1) brackets\n       bracket negation\n         should respect `options.literalBrackets`:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('zx[!a]y', '*x[!a]y', options))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\brackets.js:95:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n\n\n"
+        },
+        "b_only_recorded_output": false
+      }
+    }
+  },
+  "started": "2026-12-24T15:41:32Z",
+  "target": "C4",
+  "task": "C4"
+}

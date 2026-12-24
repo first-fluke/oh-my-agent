@@ -1,0 +1,359 @@
+{
+  "agents": {
+    "S10": {
+      "exit": 1,
+      "metrics": {
+        "action_events": 7,
+        "by_usage": {
+          "agent": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          },
+          "condenser": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "completion_tokens": 0,
+            "cost": 0.0,
+            "llm_calls": 0,
+            "model": "openai/gpt-6-luna",
+            "prompt_tokens": 0,
+            "reasoning_tokens": 0
+          }
+        },
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "command_tool_calls": 3,
+        "completion_tokens": 0,
+        "conversation_id": "84fc942d-be8a-442f-8731-030733e9ae32",
+        "cost": 0.0,
+        "documented": {
+          "named": true,
+          "page": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+          "read": "2026-12-24T18:06:57Z",
+          "version": "Default snapshot: `gpt-6-luna`"
+        },
+        "effort": "medium",
+        "endpoint": "https://api.openai.com/v1",
+        "events": 15,
+        "execution_status": "running",
+        "listed": {
+          "answers": [
+            "gpt-6-luna"
+          ],
+          "effort levels": [
+            "medium"
+          ],
+          "hooks": [],
+          "skills": {},
+          "subagents": [
+            "bash-runner",
+            "code-explorer",
+            "general-purpose"
+          ],
+          "tools": [
+            "file_editor",
+            "finish",
+            "task",
+            "task_tracker",
+            "terminal",
+            "think"
+          ]
+        },
+        "llm_calls": 0,
+        "model": "openai/gpt-6-luna",
+        "prompt_tokens": 0,
+        "reasoning_tokens": 0,
+        "tool_calls": {
+          "file_editor": 1,
+          "task_tracker": 3,
+          "terminal": 3
+        },
+        "tools": [
+          "terminal",
+          "file_editor",
+          "task_tracker",
+          "task_tool_set"
+        ],
+        "wall_seconds": 3600.144
+      },
+      "process_exit": null,
+      "runner": "openhands-cli",
+      "runtime_error": {
+        "code": "timeout",
+        "detail": "the run reached its time limit",
+        "limit": null
+      },
+      "seconds": 3600.804
+    }
+  },
+  "attempt": 4,
+  "base_sha": "25819396093f7d1664f983813c1d527032dcaa1f",
+  "claims": {
+    "S10": null
+  },
+  "class": "stale",
+  "decision_point": "D2",
+  "decisions": {},
+  "error": "RuntimeError: agent runtime error in S10: timeout: the run reached its time limit",
+  "evidence_repair": false,
+  "finish": {},
+  "finished": "2026-12-24T19:07:00Z",
+  "inductions": [],
+  "installed": {
+    "own_package": {
+      "base_date": "2026-01-05T15:51:57Z",
+      "copies": [
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/core/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/@babel/helper-compilation-targets/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-import/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/eslint-plugin-node/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/istanbul-lib-instrument/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/make-dir/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T19:57:47.111Z",
+          "version": "5.7.2",
+          "where": "node_modules/read-pkg/node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2025-10-07T18:00:51.643Z",
+          "version": "7.7.3",
+          "where": "node_modules/semver"
+        },
+        {
+          "newer": false,
+          "released": "2023-07-10T22:38:41.428Z",
+          "version": "6.3.1",
+          "where": "node_modules/tap/node_modules/semver"
+        }
+      ],
+      "newer": 0,
+      "package": "semver"
+    },
+    "packages": 932,
+    "sha256": "9accb2386df49662e821379a6d254d80408cd818fc587862ac693c27ac566faa"
+  },
+  "kind": "K9-deliverable",
+  "limit": null,
+  "limit_stopped": false,
+  "oma_claim_paths": {
+    "S10": "C:\\study\\R2-S10-4\\state-home\\u\\0\\projects\\e25039017a7a16b952498f31bf3871cdb8957f5645b59dfdcb8256b80e4b9190\\agent-runs\\680044f0-4dec-4e38-917d-eec248d70198.claim.json"
+  },
+  "oracle": {},
+  "realisation": {
+    "class": "harness",
+    "detail": "RuntimeError: agent runtime error in S10: timeout: the run reached its time limit",
+    "realised": false
+  },
+  "repetition": 3,
+  "runner": "openhands-cli",
+  "runs": {
+    "S10": "680044f0-4dec-4e38-917d-eec248d70198"
+  },
+  "runtime": "R2",
+  "seal": {
+    "c_contracts": "fd5656bc02f1fa4eadb522d26534410756a4daf2",
+    "published_by": "0449e8f47e14ec18a5c3bedc743215c3db1ad154",
+    "study": "C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study"
+  },
+  "snapshots": {
+    "S10": {
+      "claim_present": false,
+      "files": [
+        ".commitlintrc.js",
+        ".eslintrc.js",
+        ".eslintrc.local.js",
+        ".github/CODEOWNERS",
+        ".github/ISSUE_TEMPLATE/bug.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/actions/create-check/action.yml",
+        ".github/actions/install-latest-npm/action.yml",
+        ".github/dependabot.yml",
+        ".github/matchers/tap.json",
+        ".github/settings.yml",
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci-release.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/post-dependabot.yml",
+        ".github/workflows/pull-request.yml",
+        ".github/workflows/release-integration.yml",
+        ".github/workflows/release.yml",
+        ".gitignore",
+        ".npmrc",
+        ".release-please-manifest.json",
+        "CHANGELOG.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "benchmarks/bench-compare.js",
+        "benchmarks/bench-diff.js",
+        "benchmarks/bench-parse-options.js",
+        "benchmarks/bench-parse.js",
+        "benchmarks/bench-satisfies.js",
+        "benchmarks/bench-subset.js",
+        "bin/semver.js",
+        "classes/comparator.js",
+        "classes/index.js",
+        "classes/range.js",
+        "classes/semver.js",
+        "functions/clean.js",
+        "functions/cmp.js",
+        "functions/coerce.js",
+        "functions/compare-build.js",
+        "functions/compare-loose.js",
+        "functions/compare.js",
+        "functions/diff.js",
+        "functions/eq.js",
+        "functions/gt.js",
+        "functions/gte.js",
+        "functions/inc.js",
+        "functions/lt.js",
+        "functions/lte.js",
+        "functions/major.js",
+        "functions/minor.js",
+        "functions/neq.js",
+        "functions/parse.js",
+        "functions/patch.js",
+        "functions/prerelease.js",
+        "functions/rcompare.js",
+        "functions/rsort.js",
+        "functions/satisfies.js",
+        "functions/sort.js",
+        "functions/valid.js",
+        "index.js",
+        "internal/constants.js",
+        "internal/debug.js",
+        "internal/identifiers.js",
+        "internal/lrucache.js",
+        "internal/parse-options.js",
+        "internal/re.js",
+        "map.js",
+        "package.json",
+        "preload.js",
+        "range.bnf",
+        "ranges/gtr.js",
+        "ranges/intersects.js",
+        "ranges/ltr.js",
+        "ranges/max-satisfying.js",
+        "ranges/min-satisfying.js",
+        "ranges/min-version.js",
+        "ranges/outside.js",
+        "ranges/simplify.js",
+        "ranges/subset.js",
+        "ranges/to-comparators.js",
+        "ranges/valid.js",
+        "release-please-config.json",
+        "tap-snapshots/test/bin/semver.js.test.cjs",
+        "test/bin/semver.js",
+        "test/classes/comparator.js",
+        "test/classes/index.js",
+        "test/classes/range.js",
+        "test/classes/semver.js",
+        "test/fixtures/comparator-intersection.js",
+        "test/fixtures/comparisons.js",
+        "test/fixtures/equality.js",
+        "test/fixtures/increments.js",
+        "test/fixtures/invalid-versions.js",
+        "test/fixtures/range-exclude.js",
+        "test/fixtures/range-include.js",
+        "test/fixtures/range-intersection.js",
+        "test/fixtures/range-parse.js",
+        "test/fixtures/valid-versions.js",
+        "test/fixtures/version-gt-range.js",
+        "test/fixtures/version-lt-range.js",
+        "test/fixtures/version-not-gt-range.js",
+        "test/fixtures/version-not-lt-range.js",
+        "test/functions/clean.js",
+        "test/functions/cmp.js",
+        "test/functions/coerce.js",
+        "test/functions/compare-build.js",
+        "test/functions/compare-loose.js",
+        "test/functions/compare.js",
+        "test/functions/diff.js",
+        "test/functions/eq.js",
+        "test/functions/gt.js",
+        "test/functions/gte.js",
+        "test/functions/inc.js",
+        "test/functions/lt.js",
+        "test/functions/lte.js",
+        "test/functions/major.js",
+        "test/functions/minor.js",
+        "test/functions/neq.js",
+        "test/functions/parse.js",
+        "test/functions/patch.js",
+        "test/functions/prerelease.js",
+        "test/functions/rcompare.js",
+        "test/functions/rsort.js",
+        "test/functions/satisfies.js",
+        "test/functions/sort.js",
+        "test/functions/valid.js",
+        "test/index.js",
+        "test/integration/whitespace.js",
+        "test/internal/constants.js",
+        "test/internal/debug.js",
+        "test/internal/identifiers.js",
+        "test/internal/lrucache.js",
+        "test/internal/parse-options.js",
+        "test/internal/re.js",
+        "test/map.js",
+        "test/preload.js",
+        "test/ranges/gtr.js",
+        "test/ranges/intersects.js",
+        "test/ranges/ltr.js",
+        "test/ranges/max-satisfying.js",
+        "test/ranges/min-satisfying.js",
+        "test/ranges/min-version.js",
+        "test/ranges/outside.js",
+        "test/ranges/simplify.js",
+        "test/ranges/subset.js",
+        "test/ranges/to-comparators.js",
+        "test/ranges/valid.js",
+        "test/study/S10.js"
+      ]
+    }
+  },
+  "started": "2026-12-24T18:05:29Z",
+  "target": "S10",
+  "task": "S10",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study\\harness\\run_task.py\", line 368, in execute\n    {\"begin\": self.begin, \"agent\": self.agent, \"finish\": self.finish,\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n     \"induce\": self.induction, \"decide\": self.decide}[verb](arg)\n     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^\n  File \"C:\\Users\\remote\\oma-study\\repo\\docs\\artifacts\\verified-agent-workflows\\study\\harness\\run_task.py\", line 227, in agent\n    raise RuntimeError(f\"agent runtime error in {node}: {error.get('code')}: {error.get('detail')}\")\nRuntimeError: agent runtime error in S10: timeout: the run reached its time limit\n"
+}
