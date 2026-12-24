@@ -24,6 +24,16 @@
         "web_fetch"
       ]
     },
+    "judge": {
+      "tools": [
+        "run_terminal_cmd",
+        "read_file",
+        "list_dir",
+        "grep",
+        "web_search",
+        "web_fetch"
+      ]
+    },
     "design-reviewer": {
       "tools": [
         "run_terminal_cmd",

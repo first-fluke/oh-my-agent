@@ -11,6 +11,11 @@
         "disallowedTools": "Write, Edit, NotebookEdit, Agent"
       }
     },
+    "judge": {
+      "extra": {
+        "disallowedTools": "Write, Edit, NotebookEdit, Agent"
+      }
+    },
     "design-reviewer": {
       "extra": {
         "disallowedTools": "Write, Edit, NotebookEdit, Agent"

@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parameter | Erforderlich | Beschreibung |
 |-----------|----------|-------------|
-| `agent-id` | Ja | Kanonische Dispatch-Rolle: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` oder `explore` |
+| `agent-id` | Ja | Kanonische Dispatch-Rolle: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` oder `explore` |
 | `prompt` | Ja | Aufgabenbeschreibung (Zeichenkette in Anführungszeichen oder Pfad zu einer Prompt-Datei) |
 | `session-id` | Ja | Gruppiert Agenten, die am selben Feature arbeiten. Format: `YYYYMMDD-HHmmss` oder eine beliebige eindeutige Zeichenkette. |
 | `options` | Nein | Siehe Optionstabelle unten |

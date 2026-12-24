@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argument | Erforderlich | Beschreibung |
 |:---------|:---------|:-----------|
-| `agent-id` | Ja | Agententyp. Einer von: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Ja | Agententyp. Einer von: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Ja | Aufgabenbeschreibung. Kann Inline-Text oder ein Dateipfad sein. |
 | `session-id` | Ja | Sitzungskennung (Format: `YYYYMMDD-HHmmss`) |
 
@@ -1081,7 +1081,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Erforderlich | Beschreibung |
 |:---------|:---------|:-----------|
-| `agent-type` | Ja | Eine Rolle: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` oder der vollständige Agentenname (`db-engineer`) |
+| `agent-type` | Ja | Eine Rolle: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` oder der vollständige Agentenname (`db-engineer`) |
 
 **Optionen:**
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 Wenn mehrere Sitzungspläne oder Ausführungsbelege passen, schlägt die Verifikation fehl und verlangt eine explizite Identität, statt eine Datei anhand ihres Namens auszuwählen. Ein neuer Lauf ohne Bericht kann den Bericht eines früheren Laufs nicht wiederverwenden. `--run-id` prüft Agent und Workspace des Ausführungsbelegs, bevor dessen Sitzung/Aufgabe verwendet wird. Ohne lokalen Ausführungsbeleg müssen alle drei IDs angegeben werden. Veraltete TDD-Berichte ohne Scope werden nur zusammen mit dem veralteten Plan `.agents/plan.json` akzeptiert.
 
-`verify judge` ist das Judge-Gate von `/oma-mode`. Es liest nur Artefakte und endet mit `0`, wenn der Judge-Bericht an einen abgeschlossenen `qa-reviewer`-Run-Beleg in der Sitzung `{sessionId}-judge` gebunden ist, dessen Workspace-Fingerabdruck noch übereinstimmt, oder wenn die Sitzungsdatei `judge-inline-fallback at iteration {N}` verzeichnet; andernfalls endet es mit `1` und nennt den Grund. `warning:`-Zeilen blockieren nicht: Eine meldet einen Judge, der Anbieter und Modell mit dem Implementierer teilt.
+`verify judge` ist das Judge-Gate von `/oma-mode`. Es liest nur Artefakte und endet mit `0`, wenn der Judge-Bericht an einen abgeschlossenen `judge`- (oder `qa-reviewer`-)Run-Beleg in der Sitzung `{sessionId}-judge` gebunden ist, dessen Workspace-Fingerabdruck noch übereinstimmt, oder wenn die Sitzungsdatei `judge-inline-fallback at iteration {N}` verzeichnet; andernfalls endet es mit `1` und nennt den Grund. Auch jede Iteration nach der fünften, dem Limit von `/oma-mode`, endet mit `1`. `warning:`-Zeilen blockieren nicht: Eine meldet einen Judge, der Anbieter und Modell mit dem Implementierer teilt.
 
 Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebene `oma verify <agent-type>` wird mit `Unexpected argument` abgelehnt.
 

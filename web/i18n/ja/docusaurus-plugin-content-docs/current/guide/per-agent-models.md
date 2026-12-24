@@ -202,7 +202,7 @@ agents:
 | `thinking` | boolean | いいえ | 拡張 thinking を有効にします。モデルによって異なります。 |
 | `memory` | `user` \| `project` \| `local` | いいえ | エージェントのメモリスコープ |
 
-有効なエージェント ID は `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`、`eval` です。組み込みプリセットは `eval` を定義していないため、上書きしない限り、ランタイムに従います。
+有効なエージェント ID は `architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`、`eval` です。組み込みプリセットは `eval` を定義していないため、上書きしない限り、ランタイムに従います。
 
 マージは浅いマージです。上書きで指定した各フィールドが、同じフィールドのプリセット値を置き換えます。省略したフィールドはプリセット値を保持します。
 

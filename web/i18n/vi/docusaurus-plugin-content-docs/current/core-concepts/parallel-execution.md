@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Tham số | Bắt buộc | Mô tả |
 |-----------|----------|-------------|
-| `agent-id` | Có | Vai trò dispatch chuẩn: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` hoặc `explore` |
+| `agent-id` | Có | Vai trò dispatch chuẩn: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` hoặc `explore` |
 | `prompt` | Có | Mô tả task (chuỗi được quote hoặc đường dẫn tới prompt file) |
 | `session-id` | Có | Nhóm các agent cùng làm một tính năng. Định dạng `YYYYMMDD-HHmmss` hoặc chuỗi duy nhất bất kỳ. |
 | `options` | Không | Xem bảng options bên dưới |

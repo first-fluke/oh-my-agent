@@ -181,6 +181,7 @@ O seu próprio agente lidera o time. No `/work` e no `/ultrawork`, ele entrega c
 | **Refatorador** (`refactor-engineer`) | oma-refactor | a fase REFINE do `/ultrawork` | Mudanças em passos pequenos que preservam o comportamento e um arquivo `result-<agent>` por tarefa |
 | **Curador de docs** (`docs-curator`) | oma-docs | `/docs`, ou "verify docs" | `docs/generated/doc-refs.json` e os patches de documentação que você aprovar |
 | **Pesquisador** (`research-explorer`) | oma-search, oma-market, oma-scholar | um pedido de pesquisa | Fontes citadas com a procedência de cada uma; briefings de mercado em `.agents/results/market/` |
+| **Juiz** (`judge`) | — | `/oma-mode` | Um veredito para cada critério de conclusão, em `.agents/results/` |
 
 O engenheiro de infra (`tf-infra-engineer`) é instruído a perguntar antes de qualquer `apply` ou `destroy` destrutivo ou em produção. As demais skills (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, conteúdo e mídia) não têm um papel dedicado. O seu agente as carrega por conta própria e, para a maioria delas, o skill injector sugere a skill certa a partir do seu prompt.
 

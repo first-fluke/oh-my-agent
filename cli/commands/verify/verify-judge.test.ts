@@ -47,7 +47,7 @@ describe("oma verify judge", () => {
     const started = beginAgentRun({
       root,
       workspace: root,
-      agentId: "qa-reviewer",
+      agentId: "judge",
       taskId: "judge-iter1",
       sessionId: judgeSessionId(SID),
       vendor: "native",
@@ -93,10 +93,10 @@ describe("oma verify judge", () => {
     expect(child.status).toBe(0);
     const lines = child.stdout.trim().split("\n");
     expect(lines[0]).toBe(
-      `Judge gate passed for session ${SID} iteration 1: ${REPORT} (verdict COMPLETED), bound to qa-reviewer run ${runId}.`,
+      `Judge gate passed for session ${SID} iteration 1: ${REPORT} (verdict COMPLETED), bound to judge run ${runId}.`,
     );
     expect(lines.filter((line) => line.startsWith("warning: "))).toEqual([
-      "warning: judge qa-reviewer and implementer this session share vendor claude, with no different model recorded; the verdict is not an independent model's opinion",
+      "warning: the judge and implementer this session share vendor claude, with no different model recorded; the verdict is not an independent model's opinion",
     ]);
   });
 

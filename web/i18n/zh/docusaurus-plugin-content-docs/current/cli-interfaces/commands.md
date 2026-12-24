@@ -546,7 +546,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 是 | 任务说明。可以是内联文本，也可以是文件路径。 |
 | `session-id` | 是 | 会话标识符（格式：`YYYYMMDD-HHmmss`） |
 
@@ -1038,7 +1038,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-type` | 是 | 角色：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`） |
+| `agent-type` | 是 | 角色：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`） |
 
 **选项**：
 
@@ -1055,7 +1055,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 如果匹配到多个会话计划或运行回执，验证会失败，并要求提供明确的标识，而不会按名称挑选文件。没有报告的新运行不能复用之前运行的报告。`--run-id` 会先检查回执中的智能体和工作区，再使用其中的会话和任务。没有本地回执时，请提供全部三个 ID。旧版的、不限定范围的 TDD 报告只在配合旧版 `.agents/plan.json` 计划时才被接受。
 
-`verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 judge 报告绑定到会话 `{sessionId}-judge` 中一条已完成的 `qa-reviewer` 运行回执，且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出；否则以 `1` 退出并给出原因。`warning:` 行不会阻断：其中一行会提示 judge 与实现方使用了相同的供应商和模型。
+`verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 judge 报告绑定到会话 `{sessionId}-judge` 中一条已完成的 `judge`（或 `qa-reviewer`）运行回执，且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出；否则以 `1` 退出并给出原因。超过第五轮（`/oma-mode` 的上限）的迭代同样以 `1` 退出。`warning:` 行不会阻断：其中一行会提示 judge 与实现方使用了相同的供应商和模型。
 
 注册路径是 `verify agent`；旧的顶层写法 `oma verify <agent-type>` 会以 `Unexpected argument` 被拒绝。
 

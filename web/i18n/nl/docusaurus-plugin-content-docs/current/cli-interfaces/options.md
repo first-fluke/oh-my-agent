@@ -292,7 +292,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | Beperk de gespawnde agent tot niet-destructieve tools en onderdruk auto-approve-vlaggen. | `false` |
 
 **Validatie:**
-- `agent-id` en `session-id` mogen geen `..`, `?`, `#`, `%` of control-tekens bevatten. `agent spawn` heeft geen vaste lijst met agent-ID's; model- en vendorroutering herkennen `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` en `explore`, plus aliassen zoals `backend-engineer`, `qa-reviewer` en `research-explorer`.
+- `agent-id` en `session-id` mogen geen `..`, `?`, `#`, `%` of control-tekens bevatten. `agent spawn` heeft geen vaste lijst met agent-ID's; model- en vendorroutering herkennen `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` en `explore`, plus aliassen zoals `backend-engineer`, `qa-reviewer` en `research-explorer`.
 - `--vendor` moet een oma-vendor-ID zijn: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen` of `zcode`. De onderstaande tabel behandelt de acht vendors die `--help` noemt.
 
 **Vendorgedrag:**
@@ -459,9 +459,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | Selecteer het bereik en het rapport van één taak. Vereist `--session-id` of `--run-id`. | |
 | `--run-id <id>` | | Selecteer het exacte runrapport. Sessie en taak worden afgeleid uit de lokale receipt; ontbreekt die, geef dan beide ID's expliciet op. | |
 
-**Agenttypen:** `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`).
+**Agenttypen:** `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`).
 
-`verify judge` controleert of het `/oma-mode`-judge-rapport voor `--session-id` is gebonden aan een onafhankelijke `qa-reviewer`-run-receipt of aan een vastgelegde inline fallback. `--iteration <n>` kiest één judge-iteratie in plaats van de nieuwste, en `--no-emit` onderdrukt het `gate.failed`-event bij een mislukking.
+`verify judge` controleert of het `/oma-mode`-judge-rapport voor `--session-id` is gebonden aan een onafhankelijke `judge`- (of `qa-reviewer`-)run-receipt of aan een vastgelegde inline fallback. Een iteratie na de vijfde faalt. `--iteration <n>` kiest één judge-iteratie in plaats van de nieuwste, en `--no-emit` onderdrukt het `gate.failed`-event bij een mislukking.
 
 De oude schrijfwijze `oma verify <agent-type>` faalt; gebruik `verify agent <agent-type>`.
 
@@ -732,8 +732,8 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
-| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

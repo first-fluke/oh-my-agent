@@ -25,6 +25,7 @@ const EXPECTED_AGENT_IDS = [
   "architecture",
   "design",
   "qa",
+  "judge",
   "pm",
   "backend",
   "frontend",

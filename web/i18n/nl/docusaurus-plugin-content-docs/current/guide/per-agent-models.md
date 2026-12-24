@@ -202,7 +202,7 @@ Elke entry is een `AgentSpec`-object:
 | `thinking` | boolean | Nee | Uitgebreid thinking inschakelen (modelspecifiek) |
 | `memory` | `user` \| `project` \| `local` | Nee | Memoryscope voor de agent |
 
-Geldige agent-ID’s: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` en `eval`. Ingebouwde presets definiëren `eval` niet, dus deze rol volgt de runtime, tenzij je hem overschrijft.
+Geldige agent-ID’s: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` en `eval`. Ingebouwde presets definiëren `eval` niet, dus deze rol volgt de runtime, tenzij je hem overschrijft.
 
 De merge is oppervlakkig: elk veld in je override vervangt de presetwaarde voor dat veld. Velden die je weglaat behouden hun presetwaarde.
 

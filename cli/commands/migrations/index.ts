@@ -79,6 +79,7 @@ import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
 import { migrateRemoveSkillLab } from "./045-remove-skill-lab.js";
 import { migrateSerenaToOmaCode } from "./046-oma-code-replaces-serena.js";
 import { migrateAskBeforeScripts } from "./047-ask-before-scripts.js";
+import { migrateJudgeRole } from "./048-judge-role.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -99,6 +100,7 @@ const migrations: Migration[] = [
   migrateRemoveSkillLab,
   migrateSerenaToOmaCode,
   migrateAskBeforeScripts,
+  migrateJudgeRole,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

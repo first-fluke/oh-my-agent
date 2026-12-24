@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Да | Описание задачи. Может быть текстом или путём к файлу. |
 | `session-id` | Да | Идентификатор сессии (формат: `YYYYMMDD-HHmmss`) |
 
@@ -1081,7 +1081,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-type` | Да | Роль: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` или полное имя агента (`db-engineer`) |
+| `agent-type` | Да | Роль: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` или полное имя агента (`db-engineer`) |
 
 **Параметры:**
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 Если подходят несколько планов сессий или квитанций запусков, проверка завершается ошибкой и просит явно указать идентификатор, а не выбирает файл по имени. Новый запуск без отчёта не может повторно использовать отчёт предыдущего запуска. `--run-id` сверяет агента и рабочее пространство из квитанции, прежде чем использовать её сессию и задачу. Если локальной квитанции нет, укажите все три ID. Устаревшие отчёты TDD без scope принимаются только с устаревшим планом `.agents/plan.json`.
 
-`verify judge` — это гейт judge для `/oma-mode`. Он только читает артефакты и завершается с кодом `0`, когда отчёт judge привязан к завершённой квитанции запуска `qa-reviewer` в сессии `{sessionId}-judge`, отпечаток рабочего дерева которой по-прежнему совпадает, либо когда в файле сессии записано `judge-inline-fallback at iteration {N}`; иначе он завершается с кодом `1` и называет причину. Строки `warning:` ничего не блокируют: одна из них сообщает, что judge работал на том же вендоре и модели, что и исполнитель.
+`verify judge` — это гейт judge для `/oma-mode`. Он только читает артефакты и завершается с кодом `0`, когда отчёт judge привязан к завершённой квитанции запуска `judge` (или `qa-reviewer`) в сессии `{sessionId}-judge`, отпечаток рабочего дерева которой по-прежнему совпадает, либо когда в файле сессии записано `judge-inline-fallback at iteration {N}`; иначе он завершается с кодом `1` и называет причину. Строки Любая итерация после пятой (лимит `/oma-mode`) тоже завершается с кодом `1`. `warning:` ничего не блокируют: одна из них сообщает, что judge работал на том же вендоре и модели, что и исполнитель.
 
 Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
 

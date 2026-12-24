@@ -563,7 +563,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 必須 | タスク説明。インラインテキストまたはファイルパスです。 |
 | `session-id` | 必須 | セッション識別子（形式: `YYYYMMDD-HHmmss`） |
 
@@ -1073,7 +1073,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-type` | 必須 | ロール（`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`）、またはエージェントの正式名（`db-engineer`） |
+| `agent-type` | 必須 | ロール（`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`）、またはエージェントの正式名（`db-engineer`） |
 
 **オプション:**
 
@@ -1090,7 +1090,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 複数のセッションプランまたは実行の受領記録が一致した場合、ファイル名で選ばずに検証を失敗させ、明示的な識別子を求めます。レポートのない新しい実行は、以前の実行のレポートを再利用できません。`--run-id` は、受領記録のセッション/タスクを使う前に、そのエージェントと workspace を確認します。ローカルの受領記録がない場合は、3 つの ID をすべて指定してください。範囲指定のない従来の TDD レポートは、従来の `.agents/plan.json` プランでのみ受け付けます。
 
-`verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、judge レポートがセッション `{sessionId}-judge` の完了済み `qa-reviewer` 実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。それ以外は理由を示して `1` で終了します。`warning:` 行は実行を止めません。judge が実装者と同じベンダー・モデルで動いた場合もこの行で知らせます。
+`verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、judge レポートがセッション `{sessionId}-judge` の完了済み `judge`（または `qa-reviewer`）実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。それ以外は理由を示して `1` で終了します。`/oma-mode` の上限である 5 回を超えるイテレーションも `1` で終了します。`warning:` 行は実行を止めません。judge が実装者と同じベンダー・モデルで動いた場合もこの行で知らせます。
 
 登録パスは `verify agent` で、旧トップレベル表記 `oma verify <agent-type>` は `Unexpected argument` で拒否されます。
 

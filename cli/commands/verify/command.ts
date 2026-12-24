@@ -58,8 +58,8 @@ export interface VerifyJudgeOptions {
 
 /**
  * `/oma-mode` judge gate (oma-mode.md Steps 5 and 6): exit 0 only when the
- * judge report is bound to an independent qa-reviewer run, or the inline
- * fallback is on record. Reads artifacts only.
+ * judge report is bound to an independent judge run, or the inline fallback is
+ * on record, within the limit of judgments. Reads artifacts only.
  */
 export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
   const result = await verifyJudgeArtifacts({
@@ -79,7 +79,7 @@ export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
  *   - `oma verify agent <agent-type>` verifies a subagent's output against
  *     acceptance checks.
  *   - `oma verify judge` checks that the `/oma-mode` judge report is bound to
- *     an independent qa-reviewer run.
+ *     an independent judge run.
  * The old short form `oma verify <agent-type>` was removed when command paths
  * were standardized: the canonical surface (utils/command-surface.ts) rejects
  * it before Commander parses, and the error names `oma verify agent
@@ -126,7 +126,7 @@ export function registerVerify(program: Command): void {
     verifyCmd
       .command("judge")
       .description(
-        "Check that the /oma-mode judge report is bound to an independent qa-reviewer run",
+        "Check that the /oma-mode judge report is bound to an independent judge run",
       )
       .requiredOption(
         "--session-id <id>",

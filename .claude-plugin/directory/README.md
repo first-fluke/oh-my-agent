@@ -4,7 +4,7 @@
 
 oh-my-agent turns Claude into a team. A planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 
-This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
+This plugin adds 33 skills and 14 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
 
 ## Agents
 
@@ -15,6 +15,7 @@ This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only w
 - **design-reviewer** Review an implemented screen or user flow for usability, visual hierarchy, and consistency. Use for an independent UI or UX review of a running interface or supplied screenshots.
 - **docs-curator** Documentation drift detection and sync specialist. Use to update docs/**/*.md after code changes, verify broken refs, and apply patches reflecting recent diffs.
 - **frontend-engineer** React/Next.js/Angular/TypeScript frontend implementation. Use for UI, components, styling work.
+- **judge** Completion judge. Decides for each criterion of a goal whether the project meets it now, without editing the change.
 - **mobile-engineer** Flutter/React Native/Swift native/Kotlin Android native mobile implementation. Use for mobile app, widgets, SwiftUI, Jetpack Compose, platform feature work.
 - **pm-planner** PM requirements analysis, task decomposition, API contract definition agent
 - **qa-reviewer** Correctness, OWASP security, performance, accessibility, code quality review agent

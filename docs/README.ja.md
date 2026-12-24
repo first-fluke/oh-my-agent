@@ -184,6 +184,7 @@ oma install --preset frontend --yes
 | **リファクタラー** (`refactor-engineer`) | oma-refactor | `/ultrawork` の REFINE フェーズ | 挙動を保つ小さなステップの変更と、タスクごとの `result-<agent>` ファイル |
 | **ドキュメントキュレーター** (`docs-curator`) | oma-docs | `/docs`、または "verify docs" | `docs/generated/doc-refs.json` と、承認したドキュメントパッチ |
 | **リサーチャー** (`research-explorer`) | oma-search, oma-market, oma-scholar | リサーチの依頼 | 出所つきの出典。市場ブリーフは `.agents/results/market/` |
+| **ジャッジ** (`judge`) | — | `/oma-mode` | 完了基準ごとの判定を `.agents/results/` に記録 |
 
 インフラエンジニア（`tf-infra-engineer`）は、破壊的な、または本番環境に対する `apply` や `destroy` の前に必ず確認するよう指示されています。残りのスキル（brainstorm、security、scm、dev-workflow、observability、explanation、recap、translation、orchestration、skill-creation、コンテンツとメディア）には専任のロールがありません。エージェントが自分で読み込み、その多くはスキルインジェクターがプロンプトから適切なものを提案します。
 

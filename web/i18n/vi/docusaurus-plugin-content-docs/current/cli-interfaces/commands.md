@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Có | Mô tả task. Có thể là văn bản inline hoặc đường dẫn tới một file. |
 | `session-id` | Có | Định danh session (định dạng: `YYYYMMDD-HHmmss`) |
 
@@ -1081,7 +1081,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-type` | Có | Một vai trò: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`) |
+| `agent-type` | Có | Một vai trò: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`) |
 
 **Tùy chọn:**
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất bại và yêu cầu một định danh tường minh thay vì chọn file theo tên. Một run mới chưa có báo cáo không thể dùng lại báo cáo của run trước đó. `--run-id` kiểm tra agent và workspace của receipt trước khi dùng session/task của nó. Không có receipt cục bộ, hãy cung cấp cả ba ID. Báo cáo TDD legacy không có phạm vi chỉ được chấp nhận với plan legacy `.agents/plan.json`.
 
-`verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `qa-reviewer` đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
+`verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `judge` (hoặc `qa-reviewer`) đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng Mọi vòng sau vòng thứ năm, giới hạn của `/oma-mode`, cũng thoát với `1`. `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
 
 Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
 

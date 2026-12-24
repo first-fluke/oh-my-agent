@@ -72,6 +72,7 @@ describe("oma-mode judge gate", () => {
   /** A finished judge run whose claim binds the report it wrote. */
   const judge = (
     options: {
+      agentId?: string;
       iteration?: number;
       sessionId?: string;
       vendor?: string;
@@ -85,7 +86,7 @@ describe("oma-mode judge gate", () => {
     const run = beginAgentRun({
       root,
       workspace: root,
-      agentId: "qa-reviewer",
+      agentId: options.agentId ?? "judge",
       taskId: `judge-iter${iteration}`,
       sessionId: options.sessionId ?? judgeSessionId(SID),
       vendor: options.vendor ?? "native",
@@ -132,7 +133,7 @@ describe("oma-mode judge gate", () => {
     verifyJudgeArtifacts({ projectDir: root, sessionId: SID, iteration, env });
 
   describe("independent judge run", () => {
-    it("passes when a finished qa-reviewer run binds the report", async () => {
+    it("passes when a finished judge run binds the report", async () => {
       const run = judge();
       const result = await verify();
       expect(result).toMatchObject({
@@ -141,10 +142,21 @@ describe("oma-mode judge gate", () => {
         report: reportPath(),
         verdict: "COMPLETED",
         mode: "independent",
-        judge: { runId: run.runId, agentId: "qa-reviewer", vendor: "claude" },
+        judge: { runId: run.runId, agentId: "judge", vendor: "claude" },
         problems: [],
         remediation: null,
         emitted: false,
+      });
+    });
+
+    it("accepts the receipt of a session in which a qa-reviewer judged", async () => {
+      judge({ agentId: "qa-reviewer" });
+      expect(await verify()).toMatchObject({
+        ok: true,
+        mode: "independent",
+        judge: { agentId: "qa-reviewer" },
+        // The judge is not one of those who did the work.
+        implementers: [{ agentId: "this session" }],
       });
     });
 
@@ -196,7 +208,7 @@ describe("oma-mode judge gate", () => {
       expect(result.problems).toEqual([
         `no judge report for session ${SID}: expected ${reportPath()}`,
       ]);
-      expect(result.remediation).toContain("Dispatch the qa-reviewer judge");
+      expect(result.remediation).toContain("Dispatch the judge again");
     });
 
     it("fails when the named iteration has no report", async () => {
@@ -211,7 +223,7 @@ describe("oma-mode judge gate", () => {
       const result = await verify();
       expect(result).toMatchObject({ ok: false, mode: null, judge: null });
       expect(result.problems[0]).toContain(
-        `no qa-reviewer run receipt exists in session ${SID}-judge`,
+        `no judge run receipt exists in session ${SID}-judge`,
       );
     });
 
@@ -242,6 +254,28 @@ describe("oma-mode judge gate", () => {
 
     it("does not accept another session's judge", async () => {
       judge({ sessionId: "20261207-999999-judge" });
+      expect((await verify()).ok).toBe(false);
+    });
+  });
+
+  describe("limit of judgments", () => {
+    it("passes the fifth and fails the sixth, and says to stop", async () => {
+      judge({ iteration: 5 });
+      expect((await verify()).ok).toBe(true);
+
+      judge({ iteration: 6 });
+      const result = await verify();
+      expect(result).toMatchObject({ ok: false, mode: null, iteration: 6 });
+      expect(result.problems).toEqual([
+        "iteration 6 is past the limit of 5: stop and report the open criteria as partial",
+      ]);
+      expect(result.remediation).toContain("Start no further route");
+      expect(result.remediation).not.toContain("Dispatch");
+    });
+
+    it("holds for the inline fallback too", async () => {
+      writeReport(6);
+      recordFallback(6);
       expect((await verify()).ok).toBe(false);
     });
   });
@@ -278,7 +312,7 @@ describe("oma-mode judge gate", () => {
       const run = beginAgentRun({
         root,
         workspace: root,
-        agentId: "qa-reviewer",
+        agentId: "judge",
         taskId: "judge-iter1",
         sessionId: judgeSessionId(SID),
         vendor: "native",
@@ -357,7 +391,7 @@ describe("oma-mode judge gate", () => {
       const result = await verify();
       expect(result.ok).toBe(true);
       expect(result.warnings).toEqual([
-        "judge qa-reviewer and implementer backend-engineer share vendor claude and model claude-opus; the verdict is not an independent model's opinion",
+        "the judge and implementer backend-engineer share vendor claude and model claude-opus; the verdict is not an independent model's opinion",
       ]);
     });
 
@@ -377,7 +411,7 @@ describe("oma-mode judge gate", () => {
       implementer("backend-engineer", "claude");
       judge({ vendor: "claude" });
       expect((await verify()).warnings).toEqual([
-        "judge qa-reviewer and implementer backend-engineer share vendor claude, with no different model recorded; the verdict is not an independent model's opinion",
+        "the judge and implementer backend-engineer share vendor claude, with no different model recorded; the verdict is not an independent model's opinion",
       ]);
     });
 
@@ -410,7 +444,7 @@ describe("oma-mode judge gate", () => {
       const result = await verify();
       expect(result.judge?.vendor).toBe("codex");
       expect(result.warnings).toEqual([
-        "judge qa-reviewer and implementer backend-engineer share vendor codex, with no different model recorded; the verdict is not an independent model's opinion",
+        "the judge and implementer backend-engineer share vendor codex, with no different model recorded; the verdict is not an independent model's opinion",
       ]);
     });
 

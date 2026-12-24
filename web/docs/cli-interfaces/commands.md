@@ -589,7 +589,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argument | Required | Description |
 |:---------|:---------|:-----------|
-| `agent-id` | Yes | Agent type. One of: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Yes | Agent type. One of: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Yes | Task description. Can be inline text or a path to a file. |
 | `session-id` | Yes | Session identifier (format: `YYYYMMDD-HHmmss`) |
 
@@ -1119,7 +1119,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Required | Description |
 |:---------|:---------|:-----------|
-| `agent-type` | Yes | A role: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, or the full agent name (`db-engineer`) |
+| `agent-type` | Yes | A role: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, or the full agent name (`db-engineer`) |
 
 **Options:**
 
@@ -1136,7 +1136,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 When several session plans or run receipts match, verification fails and asks for an explicit identity instead of selecting a file by name. A new run without a report cannot reuse an earlier run's report. `--run-id` checks the receipt's agent and workspace before using its session/task. Without a local receipt, supply all three IDs. Legacy unscoped TDD reports are accepted only with the legacy `.agents/plan.json` plan.
 
-`verify judge` is the `/oma-mode` judge gate. It reads artifacts only and exits `0` when `.agents/results/result-judge-{sessionId}-iter{N}.md` is bound, by content hash, to a finished `qa-reviewer` run receipt in the session `{sessionId}-judge` whose workspace fingerprint still matches, or when the session file records `judge-inline-fallback at iteration {N}`. It checks the latest iteration unless `--iteration` names one, and exits `1` with the reason and a remediation otherwise, appending a `gate.failed` event to the active session unless `--no-emit` is set. Each `warning:` line is non-blocking: one reports an inline judge, another a judge that shares its vendor and model with the implementer.
+`verify judge` is the `/oma-mode` judge gate. It reads artifacts only and exits `0` when `.agents/results/result-judge-{sessionId}-iter{N}.md` is bound, by content hash, to a finished `judge` (or `qa-reviewer`) run receipt in the session `{sessionId}-judge` whose workspace fingerprint still matches, or when the session file records `judge-inline-fallback at iteration {N}`. It checks the latest iteration unless `--iteration` names one, and exits `1` with the reason and a remediation otherwise, also for any iteration past the fifth, the limit of `/oma-mode`, appending a `gate.failed` event to the active session unless `--no-emit` is set. Each `warning:` line is non-blocking: one reports an inline judge, another a judge that shares its vendor and model with the implementer.
 
 The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
 
@@ -1186,7 +1186,7 @@ oma verify agent backend --json
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
 
-# Check that the /oma-mode judge ran as an independent qa-reviewer run
+# Check that the /oma-mode judge ran as an independent run
 oma verify judge --session-id 20260101-120000
 ```
 

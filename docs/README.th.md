@@ -181,6 +181,7 @@ oma install --preset frontend --yes
 | **ผู้รีแฟกเตอร์** (`refactor-engineer`) | oma-refactor | เฟส REFINE ของ `/ultrawork` | การเปลี่ยนแปลงทีละขั้นเล็ก ๆ ที่คงพฤติกรรมเดิม และไฟล์ `result-<agent>` หนึ่งไฟล์ต่องาน |
 | **ผู้ดูแลเอกสาร** (`docs-curator`) | oma-docs | `/docs` หรือ "verify docs" | `docs/generated/doc-refs.json` และแพตช์เอกสารที่คุณอนุมัติ |
 | **นักวิจัย** (`research-explorer`) | oma-search, oma-market, oma-scholar | คำขอด้านการวิจัย | แหล่งอ้างอิงพร้อมที่มาของแต่ละแหล่ง และสรุปตลาดใน `.agents/results/market/` |
+| **ผู้ตัดสิน** (`judge`) | — | `/oma-mode` | คำตัดสินของเกณฑ์การเสร็จสิ้นแต่ละข้อ ใน `.agents/results/` |
 
 วิศวกร infra (`tf-infra-engineer`) ถูกกำหนดให้ถามก่อน `apply` หรือ `destroy` ใดๆ ที่ทำลายข้อมูลหรือกระทบ production ส่วน skill ที่เหลือ (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation รวมถึงคอนเทนต์และมีเดีย) ไม่มีบทบาทประจำ เอเจนต์ของคุณจะโหลดเอง และสำหรับ skill ส่วนใหญ่ ตัว skill injector จะแนะนำ skill ที่เหมาะสมจาก prompt ของคุณ
 
