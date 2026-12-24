@@ -227,7 +227,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 | `/brainstorm` | Khám phá ý tưởng và ràng buộc, đưa ra một thiết kế đã được duyệt trước khi lập kế hoạch |
 | `/convert` | Chuyển PDF/HWP sang Markdown, hoặc chuyển mã ảnh, video và âm thanh bằng ffmpeg |
 | `/debug` | Tái hiện bug, sửa nguyên nhân gốc, viết regression test và quét các pattern tương tự |
-| `/deepinit` | Phân tích codebase hiện có và ghi lại thành AGENTS.md, ARCHITECTURE.md và một kho kiến thức docs/ |
+| `/deepinit` | Viết AGENTS.md mà codebase hiện có cần; tài liệu khác khi được yêu cầu |
 | `/design` | Xác định phạm vi của một task thiết kế và bàn giao các phát hiện, DESIGN.md hoặc token thông qua oma-design |
 | `/docs` | Tìm tham chiếu tài liệu bị hỏng và đề xuất bản vá cho những tài liệu mà một diff chạm tới |
 | `/explain` | Biến diff, PR, nhánh hoặc một chủ đề thành tài liệu giải thích HTML tương tác độc lập |
@@ -297,7 +297,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 
 | Lệnh hoặc skill | Chức năng | Ghi ra |
 |---|---|---|
-| `/deepinit` | Biến một repo hiện có thành kho kiến thức sẵn sàng cho agent | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Ghi lại những gì code không nói, để agent làm việc đúng trong repo hiện có | `AGENTS.md` |
 | `/docs` | Tìm tham chiếu bị hỏng, vá các tài liệu mà một diff chạm tới (chỉ những bản vá bạn duyệt), và tìm bản dịch đã lỗi thời | `docs/generated/doc-refs.json`, tài liệu đã vá |
 | `/explain` | Biến một PR, nhánh hoặc thay đổi đã staged thành tài liệu hướng dẫn HTML kèm quiz 5 câu hỏi, hoặc biến một chủ đề thành tài liệu giải thích trực quan một trang | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Tóm tắt các cuộc hội thoại AI của bạn trên nhiều công cụ trong một ngày hoặc một khoảng thời gian | `.agents/results/recap/<date>.md` |

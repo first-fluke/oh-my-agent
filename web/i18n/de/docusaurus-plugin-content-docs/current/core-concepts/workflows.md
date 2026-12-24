@@ -19,7 +19,7 @@ Einige Workflows sind [persistent](../getting-started/glossary.md#persistent-wor
 | [`/plan`](#plan) | PM-Aufgabenzerlegung mit Abhängigkeiten und API-Verträgen | Nein |
 | [`/brainstorm`](#brainstorm) | Design-first-Ideenfindung vor der Planung | Nein |
 | [`/architecture`](#architecture) | Architekturentscheidungen, Reviews und ADRs | Nein |
-| [`/deepinit`](#deepinit) | AGENTS.md, ARCHITECTURE.md und `docs/` für eine bestehende Codebasis erzeugen | Nein |
+| [`/deepinit`](#deepinit) | AGENTS.md für eine bestehende Codebasis schreiben; weitere Harness-Dokumente auf Wunsch | Nein |
 | [`/review`](#review) | QA-Review: Sicherheit, Performance, Barrierefreiheit, Code-Qualität | Nein |
 | [`/security`](#security) | Sicherheitsscans von Quellcode, Agenten-Skills und MCP-Komponenten; Validierung von Befunden; CI-Gates | Nein |
 | [`/debug`](#debug) | Bug-Diagnose und -Behebung mit Regressionstest | Nein |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**Beschreibung:** Vollständige Projektinitialisierung. Analysiert eine vorhandene Codebasis, generiert AGENTS.md, ARCHITECTURE.md und eine strukturierte `docs/`-Wissensbasis.
+**Beschreibung:** Schreibt die AGENTS.md, die eine vorhandene Codebasis braucht: Befehle, Entscheidungen mit ihren Gründen und was verboten ist. Weitere Dokumente wie ARCHITECTURE.md oder eine `docs/`-Wissensbasis entstehen, wenn du sie verlangst.
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/deepinit`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Vorbereitung -> Codebasis analysieren (Projekttyp, Architektur, implizite Regeln, Domänen, Grenzen) -> ARCHITECTURE.md generieren (Domänenkarte, unter 200 Zeilen) -> `docs/`-Wissensbasis generieren (decisions/, plans/, generated/, product-specs/, references/, Domänendokumente) -> Root-AGENTS.md generieren (~100 Zeilen, Inhaltsverzeichnis) -> Boundary-AGENTS.md-Dateien generieren (Monorepo-Pakete, unter 50 Zeilen pro Datei) -> Vorhandenes Harness aktualisieren (bei erneuter Ausführung) -> Validieren (keine toten Links, Zeilenlimits).
+**Schritte:** Vorbereitung -> Herausfinden, was der Code nicht sagt (Befehle, Entscheidungen und ihre Gründe, verbotene Muster, Abweichungen von den Framework-Vorgaben) -> AGENTS.md schreiben (unter 100 Zeilen) -> Verlangte weitere Dokumente schreiben (ARCHITECTURE.md, Boundary-AGENTS.md, `docs/`) -> Prüfen und berichten (keine toten Links, Zeilenlimits).
 
-**Ausgabe:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ und domänenspezifische Dokumentation, je nach Befund. docs/PLANS.md nur bei vorhandenem Planungsprozess, docs/QUALITY-SCORE.md nur auf Wunsch, docs/CODE-REVIEW.md nur bei vorhandenen Review-Regeln.
+**Ausgabe:** AGENTS.md. Auf Wunsch: ARCHITECTURE.md, AGENTS.md-Dateien für Monorepo-Pakete und Dokumente unter `docs/` wie Entscheidungen, Pläne und CODE-REVIEW.md.
 
 ---
 
@@ -578,7 +578,7 @@ Der Workflow kann auch natürlich enden, wenn alle Schritte abgeschlossen und da
 | Maximale Lieferqualität | `/ultrawork` → PLAN (Plan + 3 Reviews) → IMPL → VERIFY (3 Reviews) → REFINE (2 Reviews + 3 Refactor-Aktionen) → SHIP (4 Reviews) |
 | Bug-Untersuchung | `/debug` → reproduzieren → Grundursache → minimale Korrektur → Regressionstest → Scan nach ähnlichen Mustern |
 | Design-zu-Implementierung-Pipeline | `/brainstorm` → Designdokument → `/plan` → Aufgabenzerlegung → `/work` → parallele Implementierung → `/review` → `/scm` |
-| Einrichtung einer neuen Codebasis | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| Einrichtung einer neuen Codebasis | `/deepinit` → AGENTS.md |
 
 ---
 

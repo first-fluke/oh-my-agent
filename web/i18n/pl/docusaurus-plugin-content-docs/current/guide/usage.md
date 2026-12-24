@@ -247,7 +247,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 | `/ultrawork` | Trwały | 5-fazowy, 17-krokowy workflow jakości z 12 odizolowanymi punktami przeglądu | Dostarczenie o maksymalnej jakości, kod krytyczny dla produkcji |
 | `/plan` | Nietrwały | Podział zadań prowadzony przez PM, kontrakty API i śledzone artefakty planu w `docs/plans/work/` (sekwencyjne `NNN-name.md`, pole Status dla cyklu życia) | Przed złożoną pracą wieloagentową; złożone funkcje wymagające śledzonego postępu i logów decyzji |
 | `/brainstorm` | Nietrwały | Eksploracja podejść z 2–3 propozycjami i szkicem w `docs/decisions/` | Przed wyborem podejścia implementacyjnego |
-| `/deepinit` | Nietrwały | Pełna inicjalizacja projektu (AGENTS.md, ARCHITECTURE.md, docs/) | Konfiguracja oh-my-agent w istniejącej bazie kodu |
+| `/deepinit` | Nietrwały | Zapisuje w AGENTS.md to, czego kod nie mówi; inne dokumenty na życzenie | Konfiguracja oh-my-agent w istniejącej bazie kodu |
 | `/review` | Nietrwały | Potok QA: bezpieczeństwo OWASP, wydajność, dostępność, jakość kodu. Zakres pochodzi z żądania i domyślnie obejmuje bieżące zmiany | Przed scaleniem kodu, przed wdrożeniem |
 | `/security` | Nietrwały | Skanowanie kodu źródłowego aplikacji, umiejętności agentów albo komponentów MCP, walidacja ustaleń i konfiguracja bramek bezpieczeństwa przez `oma-security`. Testy penetracyjne ograniczonego zakresem testowego wdrożenia webowego działają wyłącznie na dostarczonej przez użytkownika i zweryfikowanej platformie uruchomieniowej | Przed wydaniem albo gdy zmiana wymaga skanu lub bramki bezpieczeństwa |
 | `/debug` | Nietrwały | Ustrukturyzowane debugowanie: odtwórz, zdiagnozuj, napraw, napisz test regresji, przeskanuj | Badanie błędów i awarii |
@@ -386,7 +386,7 @@ Flaga `-w` przy `agent spawn` izoluje agenta w konkretnym katalogu. Jest to kluc
 
 7. **Przy niejasnych pomysłach użyj `/brainstorm` przed `/plan`.** Brainstorm wyjaśnia intencję i podejście, zanim agent PM rozłoży pracę na zadania.
 
-8. **Na nowych bazach kodu uruchom `/deepinit`.** Tworzy AGENTS.md i ARCHITECTURE.md, które pomagają wszystkim agentom zrozumieć strukturę projektu.
+8. **Na nowych bazach kodu uruchom `/deepinit`.** Zapisuje w AGENTS.md to, czego agenci nie wyczytają z kodu: polecenia, decyzje i zakazy.
 
 9. **Skonfiguruj `model_preset`.** Zacznij od `auto`, wybierz stały preset, taki jak `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` lub `mixed`, albo użyj `free` z lokalną bramką. Dodaj nadpisania `agents:` dla szczegółowej kontroli. Zobacz [Modele per agent](./per-agent-models.md).
 

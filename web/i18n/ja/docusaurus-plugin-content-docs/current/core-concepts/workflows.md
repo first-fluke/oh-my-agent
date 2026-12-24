@@ -19,7 +19,7 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 | [`/plan`](#plan) | 依存関係と API コントラクトを含む PM のタスク分解 | いいえ |
 | [`/brainstorm`](#brainstorm) | 計画前のデザインファーストのアイデア出し | いいえ |
 | [`/architecture`](#architecture) | アーキテクチャの意思決定、レビュー、ADR | いいえ |
-| [`/deepinit`](#deepinit) | 既存のコードベース向けに AGENTS.md、ARCHITECTURE.md、`docs/` を生成 | いいえ |
+| [`/deepinit`](#deepinit) | 既存のコードベース向けに AGENTS.md を作成（他のハーネス文書は依頼時） | いいえ |
 | [`/review`](#review) | QA レビュー：セキュリティ、パフォーマンス、アクセシビリティ、コード品質 | いいえ |
 | [`/security`](#security) | ソース、エージェントスキル、MCP コンポーネントのセキュリティスキャン、指摘の検証、CI ゲート | いいえ |
 | [`/debug`](#debug) | 回帰テストを伴うバグの診断と修正 | いいえ |
@@ -255,13 +255,13 @@ flowchart TD
 
 ### /deepinit
 
-**説明：** 既存のコードベースを分析し、AGENTS.md、ARCHITECTURE.md、構造化された `docs/` ナレッジベースを生成してプロジェクトを初期化します。
+**説明：** 既存のコードベースに必要な AGENTS.md を作成します。コマンド、理由のある決定、禁止事項を記します。ARCHITECTURE.md や `docs/` ナレッジベースなどの他の文書は、依頼されたときに作成します。
 
 **トリガーキーワード：** なし。`/deepinit` で開始します。キーワードフックが文からこのワークフローを開くことはありません。
 
-**ステップ：** 準備 -> コードベースの分析（プロジェクト種別、アーキテクチャ、暗黙のルール、ドメイン、境界） -> ARCHITECTURE.md を生成（ドメインマップ、200 行未満） -> `docs/` ナレッジベースを生成（decisions/、plans/、generated/、product-specs/、references/、ドメイン文書） -> ルート AGENTS.md を生成（目次付き、約 100 行） -> 境界 AGENTS.md を生成（モノレポのパッケージごと、各 50 行未満） -> 既存ハーネスを更新（再実行の場合） -> 検証（デッドリンクと行数制限がないこと）。
+**ステップ：** 準備 -> コードからは読み取れないことを調べる（コマンド、決定とその理由、禁止パターン、フレームワークの既定との違い） -> AGENTS.md を作成（100 行未満） -> 依頼された他の文書を作成（ARCHITECTURE.md、境界 AGENTS.md、`docs/`） -> 確認と報告（デッドリンクと行数制限）。
 
-**出力：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/、検出したドメイン固有のドキュメント。docs/PLANS.md は既存の計画プロセスがある場合、docs/QUALITY-SCORE.md はユーザーが求めた場合、docs/CODE-REVIEW.md はレビュールールがある場合だけ作成します。
+**出力：** AGENTS.md。依頼に応じて：ARCHITECTURE.md、モノレポのパッケージごとの AGENTS.md、決定・計画・CODE-REVIEW.md など `docs/` 配下の文書。
 
 ---
 
@@ -585,7 +585,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 | 最高品質のデリバリー | `/ultrawork` → PLAN（プラン + 3 レビュー） → IMPL → VERIFY（3 レビュー） → REFINE（2 レビュー + 3 リファクタリング） → SHIP（4 レビュー） |
 | バグ調査 | `/debug` → 再現 → 根本原因 → 最小限の修正 → 回帰テスト → 類似パターンの調査 |
 | デザインから実装へ | `/brainstorm` → 設計ドキュメント → `/plan` → タスク分解 → `/work` → 並列実装 → `/review` → `/scm` |
-| 新しいコードベースのセットアップ | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| 新しいコードベースのセットアップ | `/deepinit` → AGENTS.md |
 
 ---
 

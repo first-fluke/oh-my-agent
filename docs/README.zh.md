@@ -226,7 +226,7 @@ oma install --preset frontend --yes
 | `/brainstorm` | 探索想法与约束，在规划前产出一份经过确认的设计 |
 | `/convert` | 把 PDF/HWP 转成 Markdown，或用 ffmpeg 转码图像、视频和音频 |
 | `/debug` | 复现 bug、修复根因、编写回归测试，并扫描类似模式 |
-| `/deepinit` | 把现有代码库梳理成 AGENTS.md、ARCHITECTURE.md 和 docs/ 知识库 |
+| `/deepinit` | 为现有代码库编写所需的 AGENTS.md（其他文档按需生成） |
 | `/design` | 界定设计任务的范围，并通过 oma-design 交付发现、DESIGN.md 或设计 token |
 | `/docs` | 找出失效的文档引用，并为 diff 涉及的文档提出补丁 |
 | `/explain` | 把 diff、PR、分支或主题做成自包含的交互式 HTML 讲解文档 |
@@ -296,7 +296,7 @@ oma install --preset frontend --yes
 
 | 命令或技能 | 作用 | 写入 |
 |---|---|---|
-| `/deepinit` | 把现有仓库变成 agent 可直接使用的知识库 | `AGENTS.md`、`ARCHITECTURE.md`、`docs/` |
+| `/deepinit` | 记下代码里读不出的内容，让 agent 在现有仓库里正确工作 | `AGENTS.md` |
 | `/docs` | 找出失效引用，修补 diff 涉及的文档（只应用你批准的补丁），并找出过时的翻译 | `docs/generated/doc-refs.json`、修补后的文档 |
 | `/explain` | 把 PR、分支或暂存的改动做成带 5 道题测验的 HTML 讲解文档，或把一个主题做成单页可视化讲解 | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | 总结你在各个工具中某一天或某段时间的 AI 对话 | `.agents/results/recap/<date>.md` |

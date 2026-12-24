@@ -226,7 +226,7 @@ Une slash command lance un workflow. Une simple demande ne le fait pas, mais sur
 | `/brainstorm` | Explore idées et contraintes, et produit une conception validée avant la planification |
 | `/convert` | Convertit des PDF/HWP en Markdown, ou transcode images, vidéo et audio avec ffmpeg |
 | `/debug` | Reproduit un bug, corrige la cause racine, écrit un test de régression et cherche des motifs similaires |
-| `/deepinit` | Cartographie une base de code existante dans AGENTS.md, ARCHITECTURE.md et une base de connaissances docs/ |
+| `/deepinit` | Rédige l’AGENTS.md dont une base de code existante a besoin ; les autres documents sur demande |
 | `/design` | Cadre une tâche de design et livre des constats, DESIGN.md ou des tokens via oma-design |
 | `/docs` | Trouve les références de doc cassées et propose des patchs pour les docs touchées par un diff |
 | `/explain` | Transforme un diff, une PR, une branche ou un sujet en explicateur HTML interactif autonome |
@@ -296,7 +296,7 @@ Un test évalue la précision du déclenchement sur un corpus annoté de 212 pro
 
 | Commande ou skill | Ce qu'elle fait | Écrit |
 |---|---|---|
-| `/deepinit` | Transforme un repo existant en base de connaissances prête pour les agents | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Note ce que le code ne dit pas, pour que les agents travaillent correctement dans un repo existant | `AGENTS.md` |
 | `/docs` | Trouve les références cassées, patche les docs touchées par un diff (uniquement les patchs que tu approuves) et repère les traductions obsolètes | `docs/generated/doc-refs.json`, docs patchées |
 | `/explain` | Transforme une PR, une branche ou un changement indexé en walkthrough HTML avec un quiz de 5 questions, ou un sujet en explicateur visuel d'une page | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Résume tes conversations IA, tous outils confondus, sur une journée ou une période | `.agents/results/recap/<date>.md` |

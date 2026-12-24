@@ -19,7 +19,7 @@ Một số workflow là [liên tục](../getting-started/glossary.md#persistent-
 | [`/plan`](#plan) | Phân rã task do PM thực hiện, kèm dependency và API contract | Không |
 | [`/brainstorm`](#brainstorm) | Ideation ưu tiên thiết kế trước khi lập plan | Không |
 | [`/architecture`](#architecture) | Quyết định kiến trúc, review kiến trúc và ADR | Không |
-| [`/deepinit`](#deepinit) | Tạo AGENTS.md, ARCHITECTURE.md và `docs/` cho codebase hiện có | Không |
+| [`/deepinit`](#deepinit) | Viết AGENTS.md cho codebase hiện có; tài liệu harness khác khi được yêu cầu | Không |
 | [`/review`](#review) | QA review: bảo mật, hiệu suất, accessibility, chất lượng mã | Không |
 | [`/security`](#security) | Quét bảo mật mã nguồn, skill của agent và thành phần MCP; xác minh phát hiện; cổng CI | Không |
 | [`/debug`](#debug) | Chẩn đoán và sửa bug kèm regression test | Không |
@@ -249,13 +249,13 @@ flowchart TD
 
 ### /deepinit
 
-**Mô tả:** Khởi tạo project đầy đủ. Phân tích codebase hiện có, tạo AGENTS.md, ARCHITECTURE.md và knowledge base `docs/` có cấu trúc.
+**Mô tả:** Viết AGENTS.md mà một codebase hiện có cần: các lệnh, các quyết định kèm lý do và những điều bị cấm. Các tài liệu khác, như ARCHITECTURE.md hay knowledge base `docs/`, được viết khi bạn yêu cầu.
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/deepinit`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Chuẩn bị -> phân tích codebase (loại project, kiến trúc, rule ngầm, domain, boundary) -> tạo ARCHITECTURE.md (domain map, dưới 200 dòng) -> tạo knowledge base `docs/` (decisions/, plans/, generated/, product-specs/, references/, domain docs) -> tạo AGENTS.md gốc (~100 dòng, mục lục) -> tạo các file AGENTS.md theo boundary (package monorepo, mỗi file dưới 50 dòng) -> cập nhật harness hiện có (nếu chạy lại) -> xác minh (không dead link, đúng giới hạn dòng).
+**Các bước:** Chuẩn bị -> tìm những gì code không nói ra (lệnh, quyết định và lý do, mẫu bị cấm, điểm khác với thói quen của framework) -> viết AGENTS.md (dưới 100 dòng) -> viết các tài liệu khác được yêu cầu (ARCHITECTURE.md, AGENTS.md theo boundary, `docs/`) -> kiểm tra và báo cáo (không dead link, đúng giới hạn dòng).
 
-**Đầu ra:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ và tài liệu theo domain được phát hiện. docs/PLANS.md chỉ khi đã có quy trình lập kế hoạch, docs/QUALITY-SCORE.md chỉ khi được yêu cầu, docs/CODE-REVIEW.md chỉ khi có quy tắc review.
+**Đầu ra:** AGENTS.md. Khi được yêu cầu: ARCHITECTURE.md, các file AGENTS.md cho package monorepo và tài liệu trong `docs/` như quyết định, kế hoạch và CODE-REVIEW.md.
 
 ---
 
@@ -578,7 +578,7 @@ Workflow cũng có thể kết thúc tự nhiên khi mọi bước hoàn tất v
 | Phân phối chất lượng tối đa | `/ultrawork` → PLAN (plan + 3 review) → IMPL → VERIFY (3 review) → REFINE (2 review + 3 thao tác refactor) → SHIP (4 review) |
 | Điều tra lỗi | `/debug` → tái hiện → nguyên nhân gốc → sửa tối thiểu → regression test → quét pattern tương tự |
 | Pipeline từ thiết kế đến triển khai | `/brainstorm` → tài liệu design → `/plan` → phân rã task → `/work` → triển khai song song → `/review` → `/scm` |
-| Khởi tạo codebase mới | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| Khởi tạo codebase mới | `/deepinit` → AGENTS.md |
 
 ---
 

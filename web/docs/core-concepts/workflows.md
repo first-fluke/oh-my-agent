@@ -19,7 +19,7 @@ Some workflows are [persistent](../getting-started/glossary.md#persistent-workfl
 | [`/plan`](#plan) | PM task breakdown with dependencies and API contracts | No |
 | [`/brainstorm`](#brainstorm) | Design-first ideation before planning | No |
 | [`/architecture`](#architecture) | Architecture decisions, reviews, and ADRs | No |
-| [`/deepinit`](#deepinit) | Generating AGENTS.md, ARCHITECTURE.md, and `docs/` for an existing codebase | No |
+| [`/deepinit`](#deepinit) | Writing AGENTS.md for an existing codebase; other harness documents on request | No |
 | [`/review`](#review) | QA review: security, performance, accessibility, code quality | No |
 | [`/security`](#security) | Security scans of source, agent skills, and MCP components; finding validation; CI gates | No |
 | [`/debug`](#debug) | Bug diagnosis and fix with a regression test | No |
@@ -250,13 +250,13 @@ flowchart TD
 
 ### /deepinit
 
-**Description:** Full project initialization. Analyzes an existing codebase, generates AGENTS.md, ARCHITECTURE.md, and a structured `docs/` knowledge base.
+**Description:** Writes the AGENTS.md an existing codebase needs: commands, decisions with their reasons and what is forbidden. Other documents, such as ARCHITECTURE.md and a `docs/` knowledge base, are written when you ask.
 
 **Trigger keywords:** None. Start it with `/deepinit`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Preparation -> Analyze codebase (project type, architecture, implicit rules, domains, boundaries) -> Generate ARCHITECTURE.md (domain map, under 200 lines) -> Generate `docs/` knowledge base (decisions/, plans/, generated/, product-specs/, references/, domain docs) -> Generate root AGENTS.md (~100 lines, table of contents) -> Generate boundary AGENTS.md files (monorepo packages, under 50 lines each) -> Update existing harness (if re-running) -> Validate (no dead links, line limits).
+**Steps:** Preparation -> Find what the code does not say (commands, decisions and their reasons, forbidden patterns, differences from framework defaults) -> Write AGENTS.md (under 100 lines) -> Write the other documents you ask for (ARCHITECTURE.md, boundary AGENTS.md, `docs/`) -> Check and report (no dead links, line limits).
 
-**Output:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, and domain-specific docs as discovered. docs/PLANS.md only when the project has a planning process, docs/QUALITY-SCORE.md only when you ask for it, docs/CODE-REVIEW.md only when review rules exist.
+**Output:** AGENTS.md. On request: ARCHITECTURE.md, AGENTS.md files for monorepo packages, and documents under `docs/` such as decisions, plans and CODE-REVIEW.md.
 
 ---
 
@@ -591,7 +591,7 @@ The workflow can also end naturally when all steps are completed and the final g
 | Maximum quality delivery | `/ultrawork` → PLAN (plan + 3 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactor actions) → SHIP (4 reviews) |
 | Bug investigation | `/debug` → reproduce → root cause → minimal fix → regression test → similar pattern scan |
 | Design-to-implementation pipeline | `/brainstorm` → design document → `/plan` → task breakdown → `/work` → parallel implementation → `/review` → `/scm` |
-| New codebase setup | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| New codebase setup | `/deepinit` → AGENTS.md |
 
 ---
 

@@ -247,7 +247,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 | `/ultrawork` | Liên tục | Workflow chất lượng 5 giai đoạn, 17 bước, 12 checkpoint review cô lập | Giao hàng chất lượng tối đa, mã production-critical |
 | `/plan` | Không liên tục | Phân tách task do PM dẫn dắt, API contract và artifact plan trong `docs/plans/work/` (`NNN-name.md` tuần tự, trường Status theo lifecycle) | Trước công việc đa agent phức tạp; tính năng phức tạp cần theo dõi và log quyết định |
 | `/brainstorm` | Không liên tục | Khám phá hướng tiếp cận với 2-3 đề xuất và một bản nháp trong `docs/decisions/` | Trước khi cam kết hướng triển khai |
-| `/deepinit` | Không liên tục | Khởi tạo project đầy đủ (AGENTS.md, ARCHITECTURE.md, docs/) | Thiết lập oh-my-agent trong codebase hiện có |
+| `/deepinit` | Không liên tục | Ghi vào AGENTS.md những gì code không nói; tài liệu khác khi được yêu cầu | Thiết lập oh-my-agent trong codebase hiện có |
 | `/review` | Không liên tục | Pipeline QA: bảo mật OWASP, hiệu suất, accessibility, chất lượng code. Phạm vi lấy từ yêu cầu và mặc định là các thay đổi hiện tại | Trước khi merge code hoặc review trước triển khai |
 | `/security` | Không liên tục | Quét mã nguồn ứng dụng, agent skill hoặc thành phần MCP, xác thực phát hiện và cấu hình security gate qua `oma-security`. Penetration test cho bản triển khai web thử nghiệm có phạm vi chỉ chạy trên nền tảng runtime đã qua rà soát do người dùng cung cấp | Trước release, hoặc khi thay đổi cần security scan hoặc gate |
 | `/debug` | Không liên tục | Debug có cấu trúc: tái hiện, chẩn đoán, sửa, regression test, quét | Điều tra bug và error |
@@ -386,7 +386,7 @@ Flag `-w` của `agent spawn` cô lập agent trong thư mục cụ thể. Đi�
 
 7. **Dùng `/brainstorm` trước `/plan` cho ý tưởng mơ hồ.** Brainstorm làm rõ ý định và hướng trước khi PM agent phân tách task.
 
-8. **Chạy `/deepinit` trên codebase mới.** Nó tạo AGENTS.md và ARCHITECTURE.md giúp mọi agent hiểu cấu trúc project.
+8. **Chạy `/deepinit` trên codebase mới.** Nó ghi vào AGENTS.md những gì agent không đọc được từ code: lệnh, quyết định và điều cấm.
 
 9. **Cấu hình `model_preset`.** Bắt đầu với `auto`, chọn preset cố định như `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` hoặc `mixed`, hay dùng `free` với gateway local. Thêm override `agents:` để điều chỉnh chi tiết. Xem [Cấu hình model theo từng agent](./per-agent-models.md).
 

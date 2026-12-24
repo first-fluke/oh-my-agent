@@ -247,7 +247,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 | `/ultrawork` | Persistant | Workflow qualité en 5 phases et 17 étapes avec 12 points de contrôle isolés | Livraison de qualité maximale, code critique pour la production |
 | `/plan` | Non persistant | Découpage PM, contrats API et artefacts suivis dans `docs/plans/work/` (`NNN-name.md` séquentiels, champ Status) | Avant tout travail multi-agents complexe ; fonctionnalités complexes avec suivi et journal de décisions |
 | `/brainstorm` | Non persistant | Idéation centrée sur le design avec 2 ou 3 propositions | Avant de choisir une approche d’implémentation |
-| `/deepinit` | Non persistant | Initialisation complète du projet (AGENTS.md, ARCHITECTURE.md, docs/) | Installer oh-my-agent dans un code existant |
+| `/deepinit` | Non persistant | Écrit dans AGENTS.md ce que le code ne dit pas ; les autres documents sur demande | Installer oh-my-agent dans un code existant |
 | `/review` | Non persistant | Pipeline QA : sécurité OWASP, performance, accessibilité et qualité du code. Le périmètre provient de la demande et s’applique par défaut aux changements courants | Avant la fusion ou le déploiement |
 | `/security` | Non persistant | Scanner le code source applicatif, les compétences d’agents ou les composants MCP, valider les constats et configurer les gates de sécurité via `oma-security`. Les tests d’intrusion d’un déploiement web de test délimité ne s’exécutent que sur une plateforme d’exécution fournie par l’utilisateur et préalablement vérifiée | Avant une release, ou lorsqu’un changement nécessite un scan ou un gate de sécurité |
 | `/debug` | Non persistant | Débogage structuré : reproduire, diagnostiquer, corriger, tester, rechercher | Enquêter sur des bugs et erreurs |
@@ -386,7 +386,7 @@ Le flag `-w` de `agent spawn` isole un agent dans un répertoire précis. Cette 
 
 7. **Utilisez `/brainstorm` avant `/plan` pour les idées ambiguës.** Brainstorm clarifie l’intention et l’approche avant que le PM ne décompose les tâches.
 
-8. **Exécutez `/deepinit` sur les nouveaux codebases.** Il crée AGENTS.md et ARCHITECTURE.md, qui aident tous les agents à comprendre la structure du projet.
+8. **Exécutez `/deepinit` sur les nouveaux codebases.** Il écrit dans AGENTS.md ce que les agents ne peuvent pas lire dans le code : commandes, décisions et interdits.
 
 9. **Configurez `model_preset`.** Commencez avec `auto`, choisissez un preset fixe comme `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` ou `mixed`, ou utilisez `free` avec sa passerelle locale. Ajoutez des surcharges `agents:` pour un contrôle fin. Voir [Modèles par agent](./per-agent-models.md).
 

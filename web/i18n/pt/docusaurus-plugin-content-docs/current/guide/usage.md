@@ -247,7 +247,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 | `/ultrawork` | Persistente | Workflow de qualidade em 5 fases e 17 etapas com 12 checkpoints de revisão isolados | Entrega de qualidade máxima, código crítico para produção |
 | `/plan` | Não persistente | Breakdown de tarefas conduzido pelo PM, contratos de API e artefatos de plano acompanhados em `docs/plans/work/` (arquivos sequenciais `NNN-name.md`, campo Status para o ciclo de vida) | Antes de qualquer trabalho complexo com vários agentes; funcionalidades complexas que precisam de progresso acompanhado e registros de decisão |
 | `/brainstorm` | Não persistente | Exploração de abordagens com 2-3 propostas e um rascunho em `docs/decisions/` | Antes de se comprometer com uma abordagem de implementação |
-| `/deepinit` | Não persistente | Inicialização completa do projeto (AGENTS.md, ARCHITECTURE.md, docs/) | Configurar o oh-my-agent em um codebase existente |
+| `/deepinit` | Não persistente | Escreve no AGENTS.md o que o código não diz; outros documentos sob pedido | Configurar o oh-my-agent em um codebase existente |
 | `/review` | Não persistente | Pipeline de QA: segurança OWASP, performance, acessibilidade e qualidade do código. O escopo vem da solicitação e, por padrão, são as mudanças atuais | Antes de fazer merge, revisão pré-deploy |
 | `/security` | Não persistente | Faz varreduras no código-fonte da aplicação, em skills de agentes ou em componentes MCP, valida achados e configura gates de segurança por meio de `oma-security`. Testes de penetração em uma implantação web de teste com escopo definido só são executados em uma plataforma de execução fornecida e revisada pelo usuário | Antes de um release, ou quando uma mudança precisa de varredura ou gate de segurança |
 | `/debug` | Não persistente | Debugging estruturado: reproduzir, diagnosticar, corrigir, teste de regressão e varredura | Investigar bugs e erros |
@@ -386,7 +386,7 @@ A flag `-w` em `agent spawn` isola um agente em um diretório específico. Isso 
 
 7. **Use `/brainstorm` antes de `/plan` para ideias ambíguas.** O brainstorm esclarece a intenção e a abordagem antes de o agente PM decompor as tarefas.
 
-8. **Execute `/deepinit` em codebases novos.** Ele cria AGENTS.md e ARCHITECTURE.md, que ajudam todos os agentes a entender a estrutura do projeto.
+8. **Execute `/deepinit` em codebases novos.** Ele escreve no AGENTS.md o que os agentes não conseguem ler no código: comandos, decisões e proibições.
 
 9. **Configure `model_preset`.** Comece com `auto`, escolha um preset fixo como `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` ou `mixed`, ou use `free` com seu gateway local. Adicione substituições `agents:` para controle detalhado. Consulte [Modelos por agente](./per-agent-models.md).
 

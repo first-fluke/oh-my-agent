@@ -227,7 +227,7 @@ oma install --preset frontend --yes
 | `/brainstorm` | アイデアと制約を探り、計画前に承認済みの設計をまとめる |
 | `/convert` | PDF/HWP を Markdown に変換、または ffmpeg で画像・動画・音声をトランスコード |
 | `/debug` | バグを再現して根本原因を修正し、リグレッションテストを書き、類似パターンをスキャン |
-| `/deepinit` | 既存のコードベースを AGENTS.md、ARCHITECTURE.md、docs/ ナレッジベースに整理 |
+| `/deepinit` | 既存のコードベースに必要な AGENTS.md を作成（他の文書は依頼時） |
 | `/design` | デザインタスクのスコープを定め、oma-design を通じて指摘、DESIGN.md、またはトークンを提供 |
 | `/docs` | ドキュメントの壊れた参照を見つけ、diff が触れたドキュメントにパッチを提案 |
 | `/explain` | diff、PR、ブランチ、トピックを自己完結型のインタラクティブ HTML 解説に変換 |
@@ -297,7 +297,7 @@ oma install --preset frontend --yes
 
 | コマンドまたはスキル | 内容 | 書き出すもの |
 |---|---|---|
-| `/deepinit` | 既存のリポジトリを、エージェントがすぐ使えるナレッジベースに変えます | `AGENTS.md`、`ARCHITECTURE.md`、`docs/` |
+| `/deepinit` | コードから読み取れないことを書き残し、エージェントが既存のリポジトリで正しく働けるようにします | `AGENTS.md` |
 | `/docs` | 壊れた参照を見つけ、diff が触れたドキュメントにパッチを当て（承認したパッチのみ）、古くなった翻訳を見つけます | `docs/generated/doc-refs.json`、パッチ済みのドキュメント |
 | `/explain` | PR、ブランチ、ステージ済みの変更を 5 問のクイズ付き HTML ウォークスルーに、トピックを 1 ページのビジュアル解説に変換します | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | 複数のツールにまたがる AI との会話を、1 日または期間単位で要約します | `.agents/results/recap/<date>.md` |

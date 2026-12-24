@@ -19,7 +19,7 @@ description: OMA 워크플로우 레퍼런스입니다. 슬래시 명령, 지속
 | [`/plan`](#plan) | 의존성과 API 컨트랙트를 포함한 PM 태스크 분해 | 아니오 |
 | [`/brainstorm`](#brainstorm) | 기획 전 디자인 우선 아이디어 탐색 | 아니오 |
 | [`/architecture`](#architecture) | 아키텍처 결정, 리뷰, ADR | 아니오 |
-| [`/deepinit`](#deepinit) | 기존 코드베이스용 AGENTS.md, ARCHITECTURE.md, `docs/` 생성 | 아니오 |
+| [`/deepinit`](#deepinit) | 기존 코드베이스용 AGENTS.md 작성 (다른 하네스 문서는 요청할 때) | 아니오 |
 | [`/review`](#review) | 보안, 성능, 접근성, 코드 품질 QA 리뷰 | 아니오 |
 | [`/security`](#security) | 소스, 에이전트 스킬, MCP 구성 요소의 보안 스캔, 발견 사항 검증, CI 게이트 | 아니오 |
 | [`/debug`](#debug) | 회귀 테스트를 포함한 버그 진단과 수정 | 아니오 |
@@ -250,13 +250,13 @@ flowchart TD
 
 ### /deepinit
 
-**설명:** 전체 프로젝트 초기화. 기존 코드베이스를 분석하고, AGENTS.md, ARCHITECTURE.md, 구조화된 `docs/` 지식 베이스를 생성합니다.
+**설명:** 기존 코드베이스에 필요한 AGENTS.md를 작성합니다. 명령, 이유가 있는 결정, 금지 사항을 담습니다. ARCHITECTURE.md나 `docs/` 지식 베이스 같은 다른 문서는 요청할 때 만듭니다.
 
 **트리거 키워드:** 없음. `/deepinit`으로 시작합니다. 키워드 훅은 문장만으로 이 워크플로우를 열지 않습니다.
 
-**단계:** 준비 -> 코드베이스 분석 (프로젝트 유형, 아키텍처, 암묵적 규칙, 도메인, 경계) -> ARCHITECTURE.md 생성 (도메인 맵, 200줄 미만) -> `docs/` 지식 베이스 생성 (decisions/, plans/, generated/, product-specs/, references/, 도메인 문서) -> 루트 AGENTS.md 생성 (약 100줄, 목차) -> 경계 AGENTS.md 파일 생성 (모노레포 패키지, 각 50줄 미만) -> 기존 하네스 업데이트 (재실행 시) -> 검증 (깨진 링크 없음, 줄 수 제한).
+**단계:** 준비 -> 코드만 봐서는 알 수 없는 것 찾기 (명령, 결정과 그 이유, 금지 패턴, 프레임워크 기본값과 다른 점) -> AGENTS.md 작성 (100줄 미만) -> 요청한 다른 문서 작성 (ARCHITECTURE.md, 경계 AGENTS.md, `docs/`) -> 검사와 보고 (깨진 링크 없음, 줄 수 제한).
 
-**출력:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, 그리고 발견된 도메인별 문서. docs/PLANS.md는 계획 절차가 이미 있을 때, docs/QUALITY-SCORE.md는 사용자가 요청할 때, docs/CODE-REVIEW.md는 리뷰 규칙이 있을 때만 만듭니다.
+**출력:** AGENTS.md. 요청할 때: ARCHITECTURE.md, 모노레포 패키지의 AGENTS.md, 결정·계획·CODE-REVIEW.md 같은 `docs/` 아래 문서.
 
 ---
 
@@ -587,7 +587,7 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 | 최대 품질 제공 | `/ultrawork` → PLAN (계획 + 리뷰 3회) → IMPL → VERIFY (리뷰 3회) → REFINE (리뷰 2회 + 리팩터 작업 3회) → SHIP (리뷰 4회) |
 | 버그 조사 | `/debug` → 재현 → 근본 원인 → 최소 수정 → 회귀 테스트 → 유사 패턴 스캔 |
 | 디자인에서 구현까지 | `/brainstorm` → 설계 문서 → `/plan` → 태스크 분해 → `/work` → 병렬 구현 → `/review` → `/scm` |
-| 새 코드베이스 설정 | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
+| 새 코드베이스 설정 | `/deepinit` → AGENTS.md |
 
 ---
 

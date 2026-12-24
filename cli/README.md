@@ -232,7 +232,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/brainstorm` | Explores ideas and constraints and produces an approved design before planning |
 | `/convert` | Converts PDF/HWP to Markdown, or transcodes images, video, and audio with ffmpeg |
 | `/debug` | Reproduces a bug, fixes the root cause, writes a regression test, and scans for similar patterns |
-| `/deepinit` | Maps an existing codebase into AGENTS.md, ARCHITECTURE.md, and a docs/ knowledge base |
+| `/deepinit` | Writes the AGENTS.md an existing codebase needs; other documents on request |
 | `/design` | Scopes a design task and delivers findings, DESIGN.md, or tokens through oma-design |
 | `/docs` | Finds broken doc references and proposes patches for docs a diff touched |
 | `/explain` | Turns a diff, PR, branch, or topic into a self-contained interactive HTML explainer |
@@ -302,7 +302,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 
 | Command or skill | What it does | Writes |
 |---|---|---|
-| `/deepinit` | Turns an existing repo into an agent-ready knowledge base | `AGENTS.md`, `ARCHITECTURE.md`, `docs/` |
+| `/deepinit` | Writes down what the code does not say, so agents work right in an existing repo | `AGENTS.md` |
 | `/docs` | Finds broken references, patches the docs a diff touched (only the patches you approve), and finds stale translations | `docs/generated/doc-refs.json`, patched docs |
 | `/explain` | Turns a PR, branch or staged change into an HTML walkthrough with a 5-question quiz, or a topic into a one-page visual explainer | `.agents/results/explain/<date>-<slug>.html` |
 | `/recap` | Summarizes your AI conversations across tools for a day or a period | `.agents/results/recap/<date>.md` |
