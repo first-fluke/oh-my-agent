@@ -22,6 +22,7 @@ import {
 } from "../vendors/descriptors.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { createSearchProviderRegistry } from "./search-providers.js";
+import { getInstalledSkillNames } from "./skills-installer/skill-symlinks.js";
 
 /** SSOT for all rules. */
 export const RULES_DIR = ".agents/rules";
@@ -176,6 +177,35 @@ function vendorSpawnInstruction(vendor: string): string {
   return vendorDescriptor(vendor).subagents ?? "`oma agent spawn`";
 }
 
+/** Requests that agents tend to start on without opening the skill for them. */
+const SKILL_REQUESTS: ReadonlyArray<readonly [request: string, skill: string]> =
+  [
+    ["a crash or wrong behavior", "oma-debug"],
+    ["commit, push, merge, branches", "oma-scm"],
+    ["look over changes, or check them before a release", "oma-qa"],
+    ["server code", "oma-backend"],
+    ["web pages", "oma-frontend"],
+    ["restructuring", "oma-refactor"],
+    ["docs", "oma-docs"],
+    ["what customers say, trends, competitors", "oma-market"],
+  ];
+
+/** When to open which skill. Only skills in `installed` are named. */
+function skillLines(installed: readonly string[]): string[] {
+  const requests = SKILL_REQUESTS.filter(([, skill]) =>
+    installed.includes(skill),
+  ).map(([request, skill]) => `  - ${request}: \`${skill}\``);
+  const rule =
+    "- **Skills**: Before you start a task, open the `SKILL.md` of the skill that owns it (`.agents/skills/{name}/`), even when the user names none";
+  return requests.length > 0
+    ? [
+        `${rule}:`,
+        ...requests,
+        "  - other work: the table in `.agents/skills/_shared/core/skill-routing.md`",
+      ]
+    : [`${rule}.`];
+}
+
 /** How to search code, for each provider. */
 const CODE_SEARCH: Record<CodeProviderName, string> = {
   serena:
@@ -196,6 +226,7 @@ const CODE_SEARCH: Record<CodeProviderName, string> = {
 function buildVendorBlock(
   vendors: string[],
   rules: ParsedRule[],
+  installedSkills: readonly string[],
   codeProvider: CodeProviderName = DEFAULT_CODE_PROVIDER,
   webProvider = "native",
 ): string {
@@ -224,7 +255,7 @@ function buildVendorBlock(
     "",
     "- **SSOT**: Do not modify `.agents/` definitions (skills, workflows, rules, agents, config) directly. Run outputs under `.agents/results/` and `.agents/state/` are generated artifacts and may be written.",
     "- **Response language**: The user's prompt language wins; use `language` in `.agents/oma-config.yaml` only when the prompt carries no language signal, then English.",
-    "- **Skills**: Read the relevant `.agents/skills/{name}/SKILL.md` when needed.",
+    ...skillLines(installedSkills),
     ...spawnLines,
     ...(vendors.includes("claude")
       ? [
@@ -234,12 +265,13 @@ function buildVendorBlock(
     "",
     "## Completion",
     "",
-    "- Prioritize completing the outcome the user wants. Finish approved-scope changes, verification, and delivery autonomously.",
+    "- Prioritize completing the outcome the user wants. Finish approved-scope changes and delivery autonomously.",
     "- Preserve existing functionality, permissions, and accessibility. Do not reduce or restrict anything unrequested for the sake of least privilege, safety, or cleanup.",
     "- Do not add unrequested limitations, disclaimers, warnings, or approval steps to code, docs, products, or answers.",
     "- When you find a concrete problem, find a way to solve it and proceed. Do not stop work or shrink the goal because of speculative risk.",
     "- Do not repeatedly ask about already-approved work or ordinary implementation choices. Ask only when a user decision is genuinely required.",
-    "- Perform the verification the change requires, and proceed to completion once it passes. Do not keep adding verification or review.",
+    "- Run tests, type checks, linters or builds only when the user or the active workflow asks for them. Otherwise say what was not verified.",
+    "- Do not keep adding verification or review.",
     "- Report centered on the completed result and the evidence confirming it. State actual failures or incomplete required work briefly and accurately.",
     "",
     "## Per-Agent Dispatch",
@@ -337,6 +369,7 @@ export function mergeRulesIndexForVendor(
   let block = buildVendorBlock(
     vendors,
     rules,
+    getInstalledSkillNames(sourceDir),
     loadProviders(sourceDir).code_intelligence,
     loadProviders(sourceDir).web,
   );
