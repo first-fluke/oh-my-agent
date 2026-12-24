@@ -8,7 +8,7 @@ This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only w
 
 ## Agents
 
-- **architecture-reviewer** Architecture review and recommendation. Use for system design, module boundaries, ADRs, and tradeoff analysis.
+- **architecture-reviewer** Decides and reviews system design, and writes the decision to `docs/decisions/`. Use for module boundaries, ADRs, and tradeoff analysis.
 - **backend-engineer** Implement APIs, authentication, application data access, and ORM integration.
 - **db-engineer** Design schemas and indexes, write database migrations, and tune SQL and vector queries.
 - **debug-investigator** Bug diagnosis and fix specialist. Error analysis, root cause identification, regression test writing.

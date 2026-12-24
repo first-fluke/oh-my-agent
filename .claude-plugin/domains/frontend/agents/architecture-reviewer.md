@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: Architecture review and recommendation. Use for system design, module boundaries, ADRs, and tradeoff analysis.
+description: Decides and reviews system design, and writes the decision to `docs/decisions/`. Use for module boundaries, ADRs, and tradeoff analysis.
 skills:
   - oma-architecture
 ---

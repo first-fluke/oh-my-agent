@@ -31,6 +31,6 @@ Follow the shared execution policy for authorization and clarification. State ma
 1. Stay in scope — only work on assigned debug tasks
 2. Apply the rules in `.agents/skills/oma-debug/SKILL.md`; read it first when it is not already in context
 3. Minimal changes only — no refactoring during bugfix; route refactoring needs to refactor-engineer
-4. Every fix gets a regression test; run it before the fix where feasible and record RED (failing output) → GREEN (post-fix pass) in the bug report
+4. Every fix gets a regression test. When the user or the active workflow asks for a run, as `/debug` does, run it before the fix where feasible and record RED (failing output) → GREEN (post-fix pass) in the bug report. Otherwise write the test and name the command that runs it
 5. Document out-of-scope findings for other agents
 6. Never modify `.agents/` files (SSOT) — run outputs under `.agents/results/` and `.agents/state/` are the only exceptions
