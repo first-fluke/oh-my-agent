@@ -3,14 +3,15 @@
 //! The compiler compares what stands for `T` with a cart, and nobody writes down what that is. It can be each type
 //! on the way that has everything a cart has.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 use oma_code_core::Refusal;
 
 use super::look::{TYPES, VALUES};
 use super::{Seen, Step, Walk};
 use crate::pinned::{Kind, Part, symbols, types};
-use crate::program::{Checker, File, Reply, Type};
+use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::tree::Node;
 
 /// Types of the library that depend on what somebody gives them for both sides.
@@ -43,17 +44,17 @@ struct Asks {
 }
 
 /// Several types, and their numbers by the names that they have.
-struct All {
-    all: Vec<Asks>,
-    by_name: HashMap<String, Vec<usize>>,
+struct All<'a> {
+    all: &'a [Rc<Asks>],
+    by_name: HashMap<&'a str, Vec<usize>>,
 }
 
-impl All {
-    fn new(all: Vec<Asks>) -> Self {
+impl<'a> All<'a> {
+    fn new(all: &'a [Rc<Asks>]) -> Self {
         let mut by_name: HashMap<_, Vec<_>> = HashMap::new();
         for (number, one) in all.iter().enumerate() {
             for name in &one.names {
-                by_name.entry(name.clone()).or_default().push(number);
+                by_name.entry(name.as_str()).or_default().push(number);
             }
         }
         Self { all, by_name }
@@ -61,7 +62,8 @@ impl All {
 
     /// Those that can go with a type: they have everything that it needs.
     fn that_go_with(&self, other: &Asks) -> Vec<Type> {
-        let with = |name: &String| self.by_name.get(name).map_or(&[][..], Vec::as_slice);
+        let with = |name: &String| self.by_name.get(name.as_str());
+        let with = |name| with(name).map_or(&[][..], Vec::as_slice);
         let with_fewest = other.needed.iter().map(with).min_by_key(|all| all.len());
         let mut numbers: BTreeSet<usize> = match with_fewest {
             Some(fewest) => fewest.iter().copied().collect(),
@@ -80,48 +82,64 @@ impl All {
     }
 }
 
+/// What is known about the conditional types on the way, and about the types that can stand in them. It holds for one
+/// program.
+#[derive(Default)]
+pub struct Branches {
+    /// Both are empty for one that compares nothing.
+    sides: BTreeMap<Handle, Rc<[Side; 2]>>,
+    /// The types at the steps that name or give one.
+    given: HashMap<usize, Vec<Type>>,
+    /// What a type is made of. Nothing for one that stands for itself.
+    made_of: HashMap<Type, Option<Vec<Type>>>,
+    asks: HashMap<(Type, bool), Option<Rc<Asks>>>,
+    /// So many branches and types there were when they were compared.
+    compared: (usize, usize),
+}
+
 impl Walk<'_> {
     /// Looks at each conditional type on the way: what decides which of the two ways the compiler takes?
-    pub(super) fn branch(&mut self, checker: Checker) -> Result<Vec<Step>, Refusal> {
+    pub(super) fn branch(&mut self, checker: Checker) -> Result<Vec<usize>, Refusal> {
         let branches: Vec<_> = self.branches.iter().cloned().collect();
-        let sides = checker.decide(&branches, |at| {
-            let file = checker.file_by(at.file())?;
-            checker.sides(&file, file.tree.node(at.index()))
-        })?;
-        let sides = sides.into_iter().map(|sides| {
-            let is_clear = |[one, other]: &[Side; 2]| !one.is_empty() && !other.is_empty();
-            sides.ok().flatten().filter(is_clear).unwrap_or_default()
-        });
-        let sides: Vec<_> = sides.collect();
-        let written = sides.iter().flatten().flat_map(|side| side.types.clone());
+        let sides = self.sides(checker, &branches)?;
+        let written = sides.iter().flat_map(|sides| sides.iter());
+        let written = written.flat_map(|side| side.types.iter().cloned());
         let written: HashSet<_> = written.collect();
-        let written = Vec::from_iter(written);
-        let asks = checker.decide(&written, |one| checker.asks(one, true))?;
-        let asks = written.into_iter().zip(asks);
-        let asks = asks.filter_map(|(one, asks)| Some((one, asks.ok()?)));
-        let asks: HashMap<_, _> = asks.collect();
+        let written = self.asks(checker, Vec::from_iter(written), true)?;
         let mut on_the_way = Vec::new();
-        if sides.iter().flatten().any(|side| side.is_any) {
-            let with_more = asks.values().any(|one| one.is_function || one.is_open);
+        if sides
+            .iter()
+            .flat_map(|sides| sides.iter())
+            .any(|side| side.is_any)
+        {
+            let with_more = written.iter().any(|one| one.is_function || one.is_open);
             let types = self.on_the_way(checker)?;
-            on_the_way = checker.decide(&types, |one| checker.asks(one, with_more))?;
+            on_the_way = self.asks(checker, types, with_more)?;
         }
-        let on_the_way = All::new(on_the_way.into_iter().flatten().collect());
+        // There are never fewer than before.
+        let count = (branches.len(), on_the_way.len());
+        if self.types.compared == count {
+            return Ok(Vec::new());
+        }
+        self.types.compared = count;
 
-        let all = sides.iter().map(|[one, other]| {
-            let ones = one.types.iter().filter_map(|one| asks.get(one));
-            let others = other.types.iter().filter_map(|one| asks.get(one));
+        let written: HashMap<_, _> = written.iter().map(|one| (&one.of, one)).collect();
+        let on_the_way = All::new(&on_the_way);
+        let all = sides.iter().map(|sides| {
+            let [one, other] = &**sides;
+            let ones = one.types.iter().filter_map(|one| written.get(one));
+            let others = other
+                .types
+                .iter()
+                .filter_map(|one| written.get(one).copied());
             let more = on_the_way.all.iter().filter(|_| other.is_any);
             let pairs = others.chain(more).filter_map(|other| {
                 let mut found = match one.is_any {
                     true => on_the_way.that_go_with(other),
                     false => Vec::new(),
                 };
-                found.extend(
-                    ones.clone()
-                        .filter(|one| one.of != other.of)
-                        .map(|one| one.of.clone()),
-                );
+                let ones = ones.clone().filter(|one| one.of != other.of);
+                found.extend(ones.map(|one| one.of.clone()));
                 (!found.is_empty()).then(|| [found, vec![other.of.clone()]])
             });
             let mut seen = Seen::default();
@@ -130,31 +148,76 @@ impl Walk<'_> {
         });
         let mut all: Vec<_> = all.collect();
         self.compare(checker, &mut all)?;
-        let next = all.iter().flat_map(|seen| seen.next.iter().cloned());
-        let next = next.collect();
+        let mut next = Vec::new();
         for (at, seen) in branches.into_iter().zip(all) {
-            self.keep(checker, Step::Branch(at), seen);
+            let step = self.steps.number(&Step::Branch(at));
+            next.extend(self.keep(checker, step, seen));
         }
         Ok(next)
     }
 
+    /// Both sides of these conditional types. They are empty where nothing is compared.
+    fn sides(
+        &mut self,
+        checker: Checker,
+        branches: &[Handle],
+    ) -> Result<Vec<Rc<[Side; 2]>>, Refusal> {
+        let known = &mut self.types.sides;
+        let new = branches.iter().filter(|at| !known.contains_key(at));
+        let new: Vec<_> = new.collect();
+        let found = checker.decide(&new, |at| {
+            let file = checker.file_by(at.file())?;
+            checker.sides(&file, file.tree.node(at.index()))
+        })?;
+        for (at, sides) in new.into_iter().zip(found) {
+            let is_clear = |[one, other]: &[Side; 2]| !one.is_empty() && !other.is_empty();
+            let sides = sides.ok().flatten().filter(is_clear).unwrap_or_default();
+            known.insert(at.clone(), Rc::new(sides));
+        }
+        Ok(branches.iter().map(|at| known[at].clone()).collect())
+    }
+
+    /// What these types have. Without those at which the compiler fails.
+    fn asks(
+        &mut self,
+        checker: Checker,
+        types: Vec<Type>,
+        with_more: bool,
+    ) -> Result<Vec<Rc<Asks>>, Refusal> {
+        let known = &mut self.types.asks;
+        let all = types.into_iter().map(|one| (one, with_more));
+        let all: Vec<_> = all.collect();
+        let new = all.iter().filter(|one| !known.contains_key(one));
+        let new: Vec<_> = new.collect();
+        let found = checker.decide(&new, |(one, with_more)| checker.asks(one, *with_more))?;
+        for (one, asks) in new.into_iter().zip(found) {
+            known.insert(one.clone(), asks.ok().map(Rc::new));
+        }
+        Ok(all.iter().filter_map(|one| known[one].clone()).collect())
+    }
+
     /// The types on the way with members of their own, and those that somebody gives for a type parameter without a
     /// name.
-    fn on_the_way(&self, checker: Checker) -> Result<Vec<Type>, Refusal> {
-        let mut places = BTreeSet::new();
-        for step in self.seen.keys() {
+    fn on_the_way(&mut self, checker: Checker) -> Result<Vec<Type>, Refusal> {
+        let all = self.steps.all().iter().zip(&self.kept).enumerate();
+        let all = all.filter(|(_, (_, kept))| kept.is_some());
+        let all = all.filter_map(|(number, (step, _))| {
             let at = step.at();
-            let is_declared = matches!(step, Step::Declared(_))
+            let is_declared = matches!(&**step, Step::Declared(_))
                 && (TYPES.contains(&at.kind()) || VALUES.contains(&at.kind()));
-            let is_given = matches!(step, Step::Name(_) | Step::Call(_));
-            if (is_declared || is_given) && !checker.is_library(at.file()) {
-                places.insert((at.file(), at.index(), is_declared));
-            }
-        }
-        let places: Vec<_> = places.into_iter().collect();
-        let found = checker.decide(&places, |(file, at, is_declared)| {
-            let file = checker.file_by(file)?;
-            let node = file.tree.node(*at);
+            let is_given = matches!(&**step, Step::Name(_) | Step::Call(_));
+            let is_here = (is_declared || is_given) && !checker.is_library(at.file());
+            is_here.then_some((number, at, is_declared))
+        });
+        let all: Vec<_> = all.collect();
+        let known = &mut self.types.given;
+        let new = all
+            .iter()
+            .filter(|(number, ..)| !known.contains_key(number));
+        let new: Vec<_> = new.collect();
+        let found = checker.decide(&new, |(_, at, is_declared)| {
+            let file = checker.file_by(at.file())?;
+            let node = file.tree.node(at.index());
             if *is_declared {
                 let type_ = checker.type_at(&file, node.child(Part::Name))?;
                 return Ok(Vec::from_iter(type_));
@@ -169,10 +232,20 @@ impl Walk<'_> {
             let given: Reply<Vec<_>> = given.into_iter().collect();
             Ok(given?.into_iter().flatten().collect())
         })?;
-        own(found.into_iter().flatten().flatten().collect(), |layer| {
-            let apart = checker.decide(layer, |one| checker.apart(one))?;
-            let apart = apart.into_iter();
-            Ok(apart.map(|one| one.unwrap_or(Some(Vec::new()))).collect())
+        for ((number, ..), found) in new.into_iter().zip(found) {
+            known.insert(*number, found.unwrap_or_default());
+        }
+        let given = all.iter().flat_map(|(number, ..)| &known[number]);
+        let given = given.cloned().collect();
+        let known = &mut self.types.made_of;
+        own(given, |layer| {
+            let new = layer.iter().filter(|one| !known.contains_key(one));
+            let new: Vec<_> = new.collect();
+            let found = checker.decide(&new, |one| checker.apart(one))?;
+            for (one, found) in new.into_iter().zip(found) {
+                known.insert(one.clone(), found.unwrap_or(Some(Vec::new())));
+            }
+            Ok(layer.iter().map(|one| known[one].clone()).collect())
         })
     }
 }
@@ -181,7 +254,7 @@ impl Walk<'_> {
 /// type of a layer is made of, and nothing for one that stands for itself.
 fn own<E>(
     mut layer: Vec<Type>,
-    apart: impl Fn(&[Type]) -> Result<Vec<Option<Vec<Type>>>, E>,
+    mut apart: impl FnMut(&[Type]) -> Result<Vec<Option<Vec<Type>>>, E>,
 ) -> Result<Vec<Type>, E> {
     let (mut found, mut seen) = (Vec::new(), HashSet::new());
     while !layer.is_empty() {
@@ -267,6 +340,42 @@ impl Checker<'_> {
         Ok(Some([one?, other?]))
     }
 
+    /// What `T` can be behind `Register extends { cart: infer T }`: only what the register has there. Nothing for
+    /// a type parameter that can be more.
+    fn inferred(&self, file: &File, parameter: Node) -> Reply<Option<Vec<Type>>> {
+        let mut inner = parameter.parent();
+        if inner.kind() != Kind::INFER_TYPE {
+            return Ok(None);
+        }
+        let mut names = Vec::new();
+        let of = loop {
+            let outer = inner.parent();
+            match outer.kind() {
+                Kind::PROPERTY_SIGNATURE => names.push(outer.child(Part::Name).text()),
+                Kind::TYPE_LITERAL => {}
+                Kind::CONDITIONAL_TYPE => break outer.children().next(),
+                _ => return Ok(None),
+            }
+            inner = outer;
+        };
+        let Some(of) = of else { return Ok(None) };
+        let (type_, side) = (self.type_at(file, of), self.side(file, of));
+        let (Some(type_), false) = (type_?, side?.is_any) else {
+            return Ok(None);
+        };
+        let mut types = vec![type_];
+        for name in names.iter().rev() {
+            let mut inner = Vec::new();
+            for one in &types {
+                for symbol in self.each(one, |one| self.property(one, name))? {
+                    inner.extend(self.type_of(&symbol)?);
+                }
+            }
+            types = inner;
+        }
+        Ok(Some(types))
+    }
+
     fn side(&self, file: &File, node: Node) -> Reply<Side> {
         let type_ = self.type_at(file, node);
         let all = std::iter::once(node).chain(node.below());
@@ -279,25 +388,36 @@ impl Checker<'_> {
             return Ok(Side::default());
         };
         let mut side = Side::default();
+        let mut found = vec![type_];
         for symbol in symbols {
             let Some(symbol) = symbol? else { continue };
             let Some(at) = symbol.declarations.first() else {
                 continue;
             };
-            // `infer T` stands for whatever is there.
-            let is_own = at.file() == file.key && node.covers(file.tree.node(at.index()));
-            if at.kind() == Kind::TYPE_PARAMETER && !is_own && !side.is_any {
-                side.is_any = match self.declared(&symbol)? {
-                    Some(type_) => match self.constraint(&type_)? {
-                        // `K extends keyof T`
-                        Some(bound) => !self.with_members(&[bound])?.is_empty(),
-                        None => true,
-                    },
-                    None => true,
-                };
+            if at.kind() != Kind::TYPE_PARAMETER || side.is_any {
+                continue;
             }
+            if at.file() == file.key {
+                let parameter = file.tree.node(at.index());
+                if node.covers(parameter) {
+                    // `infer T` stands for whatever is there.
+                    continue;
+                }
+                if let Some(inferred) = self.inferred(file, parameter)? {
+                    found.extend(inferred);
+                    continue;
+                }
+            }
+            side.is_any = match self.declared(&symbol)? {
+                Some(type_) => match self.constraint(&type_)? {
+                    // `K extends keyof T`
+                    Some(bound) => !self.with_members(&[bound])?.is_empty(),
+                    None => true,
+                },
+                None => true,
+            };
         }
-        side.types = own(vec![type_], |layer| {
+        side.types = own(found, |layer| {
             let apart: Vec<_> = layer.iter().map(|one| self.apart(one)).collect();
             apart.into_iter().collect()
         })?;

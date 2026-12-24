@@ -38,6 +38,9 @@ export let counter = 0, other = 1;
 export function build(level: Level = Level.Low): Machine { counter += other; return new Machine("a", "b", level); }
 export function assertMachine(x: unknown): asserts x is Machine {}
 export default class { nameless = 1; }
+export interface Column { default?: string; in: number }
+export const column: Column = { default: "", in: 1 }, { default: taken, in: { toFixed } } = column;
+export const columns = [column.default, column["default"], column?.in];
 const local = 1, renamed = local;
 export { local as shared, renamed as "string name" };
 export const Named = class Inner { own = Inner.name; };

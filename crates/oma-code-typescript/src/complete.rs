@@ -287,7 +287,9 @@ fn begin_of_word(node: Node, text: &SourceText) -> Option<usize> {
         let name = node.text();
         let length = u32::try_from(name.encode_utf16().count()).unwrap();
         let begin = node.end() - u32::from(node.is_quoted()) - length;
-        return (name != "default").then(|| text.from_utf16(begin));
+        let passing = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
+        let is_passed = name == "default" && passing.contains(&node.parent().kind());
+        return (!is_passed).then(|| text.from_utf16(begin));
     }
     let from = text.from_utf16(node.begin());
     match node.kind() {

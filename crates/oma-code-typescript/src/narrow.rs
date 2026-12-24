@@ -1,0 +1,414 @@
+//! Decides what a member's name means with few files.
+//!
+//! Most of a project has nothing to do with a question. So the compiler gets only the files with the name at
+//! first, and [`Walk`] says which others the types there go through. With those it is asked again, then with
+//! the packages on the way and the real library, and at last with the browser's part of that. What is certain
+//! by then needs nothing else. The rest is left to the whole project, and so is everything as soon as too much is on
+//! the way, or something that the walk does not follow.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::rc::Rc;
+
+use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
+
+use crate::api::Failure;
+use crate::judge::{Judge, Places, Verdict, members};
+use crate::names::Names;
+use crate::program::{Checker, Compiler, Handle, Level, Project};
+use crate::references::{Around, Known, Search};
+use crate::subject::Subject;
+use crate::walk::{Behind, Lack, Walk};
+use crate::{packages, pinned};
+
+/// When more files than these have the name, or more others are on the way, or the way is longer, the whole
+/// project costs less.
+const MOST_FILES: usize = 200;
+const MOST_ADDED: usize = 20;
+const MOST_STEPS: usize = 2500;
+/// The same for steps inside of packages.
+const MOST_OUTSIDE: usize = 600;
+
+/// A question about a member.
+struct Narrow<'n, 'q> {
+    search: &'n Search<'q>,
+    around: Around<'q>,
+    subject: &'n Subject,
+    names: &'n Names,
+}
+
+/// Some files of one project with places that are open.
+struct Part {
+    project: Project,
+    places: Places,
+    /// Keys of objects that say what some of these places mean.
+    keys: Vec<Handle>,
+    /// The files that declare something for everyone there, when one of them knows the symbol.
+    speaking: BTreeSet<ProjectPath>,
+    /// Files of packages that declare something for everyone in the project, once somebody has looked for them.
+    packages: Option<Vec<String>>,
+    /// Can a package that nobody imports at these places help?
+    needs_packages: bool,
+    needs_browser: bool,
+}
+
+/// What to do with a part after the walk went through it.
+enum Next {
+    /// Something on the way is missing, and there is more to load.
+    More,
+    /// So much is on the way that the whole project costs less.
+    Leave,
+    Judge,
+}
+
+/// What few files say about a member.
+#[derive(Default)]
+pub(crate) struct Narrowed {
+    pub known: Known,
+    /// Places for which only the whole project is enough, or costs less.
+    pub open: Places,
+}
+
+impl Narrowed {
+    fn leave(&mut self, places: Places) {
+        for (file, places) in places {
+            self.open.entry(file).or_default().extend(places);
+        }
+    }
+}
+
+impl<'q> Search<'q> {
+    /// Decides the places of a member as far as few files are enough.
+    pub(crate) fn narrowly(
+        &self,
+        compiler: &mut Compiler,
+        around: Around<'q>,
+        subject: &Subject,
+        names: &Names,
+        wanted: &Places,
+    ) -> Result<Narrowed, Failure> {
+        let narrow = Narrow {
+            search: self,
+            around,
+            subject,
+            names,
+        };
+        let mut all = Narrowed::default();
+        let parts = narrow.apart(wanted)?.into_iter();
+        let is_large = |part: &Part| part.places.len() > MOST_FILES;
+        let (large, mut parts): (Vec<_>, Vec<_>) = parts.partition(is_large);
+        large.into_iter().for_each(|part| all.leave(part.places));
+        for level in [Level::Files, Level::Library] {
+            parts = narrow.step(compiler, level, false, parts, &mut all)?;
+        }
+        // At last with what holds for everyone, where that can help.
+        let mut groups = [Level::Library, Level::Browser].map(|level| (level, Vec::new()));
+        for part in parts {
+            match (part.needs_browser, part.needs_packages) {
+                (true, _) => groups[1].1.push(part),
+                (false, true) => groups[0].1.push(part),
+                (false, false) => all.leave(part.places),
+            }
+        }
+        for (level, parts) in groups {
+            let left = narrow.step(compiler, level, true, parts, &mut all)?;
+            left.into_iter().for_each(|part| all.leave(part.places));
+        }
+        Ok(all)
+    }
+}
+
+impl<'q> Narrow<'_, 'q> {
+    /// Looks at the places with this library, and gives back the parts with places that are still open.
+    /// `for_everyone`: also with what packages on the way ask for, and other packages declare for everyone.
+    fn step(
+        &self,
+        compiler: &mut Compiler,
+        level: Level,
+        for_everyone: bool,
+        parts: Vec<Part>,
+        all: &mut Narrowed,
+    ) -> Result<Vec<Part>, Failure> {
+        let new = |part| {
+            (
+                part,
+                Walk::new(self.around.ways).at_most(MOST_STEPS, MOST_OUTSIDE),
+            )
+        };
+        let mut loaded: Vec<_> = parts.into_iter().map(new).collect();
+        let mut left = Vec::new();
+        while !loaded.is_empty() {
+            let projects = loaded.iter().map(|(part, _)| part.project.clone());
+            compiler.load(level, projects.collect())?;
+            for (number, (mut part, mut walk)) in
+                std::mem::take(&mut loaded).into_iter().enumerate()
+            {
+                let checker = Checker::new(compiler, &compiler.programs()[number]);
+                match self.walked(checker, for_everyone, &mut part, &mut walk)? {
+                    Next::More => loaded.push((part, walk)),
+                    Next::Leave => all.leave(part.places),
+                    Next::Judge => {
+                        self.judged(checker, &mut part, &mut walk, all)?;
+                        if !part.places.is_empty() {
+                            left.push(part);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(left)
+    }
+
+    /// Finds out what is on the way to the places of a part, and adds what can be loaded of it.
+    fn walked(
+        &self,
+        checker: Checker,
+        for_everyone: bool,
+        part: &mut Part,
+        walk: &mut Walk,
+    ) -> Result<Next, Refusal> {
+        let members = members(checker, &part.places)?.into_iter().flatten();
+        let members: Vec<_> = members.chain(part.keys.iter().cloned()).collect();
+        walk.go(checker, &members)?;
+        let mut has_more = walk.extend(&mut part.project, checker.has_library());
+        if for_everyone {
+            let names: BTreeSet<_> = walk.asked_by_packages().collect();
+            has_more |= self.tell(part, &names);
+        }
+        let project = &part.project;
+        let added = project.others.len() + project.outside.len();
+        let is_large = !walk.is_whole() || added > MOST_ADDED + part.speaking.len();
+        Ok(match (is_large, has_more) {
+            (true, _) => Next::Leave,
+            (false, true) => Next::More,
+            (false, false) => Next::Judge,
+        })
+    }
+
+    /// Says what is certain about the places of a part, and leaves only what can help the others in its project.
+    fn judged(
+        &self,
+        checker: Checker,
+        part: &mut Part,
+        walk: &mut Walk,
+        all: &mut Narrowed,
+    ) -> Result<(), Refusal> {
+        let Around {
+            graph, own, ways, ..
+        } = self.around;
+        let imports = Some((graph, own));
+        let Some(judge) = Judge::new(checker, self.subject, self.names, imports, false)? else {
+            // The compiler does not see the symbol.
+            return Ok(());
+        };
+        let mut verdicts = judge.verdicts(&part.places)?;
+        let members = members(checker, &part.places)?;
+        let keys: Vec<_> = verdicts.iter().map(Verdict::keys).collect();
+        let keys: Vec<Vec<_>> = keys.into_iter().map(<[_]>::to_vec).collect();
+        // Most of them are places themselves.
+        let places: HashSet<_> = members.iter().flatten().collect();
+        let new = keys.iter().flatten().filter(|key| !places.contains(key));
+        let new: Vec<_> = new.cloned().collect();
+        if !new.is_empty() {
+            walk.go(checker, &new)?;
+        }
+
+        for (member, verdict) in members.iter().zip(&mut verdicts) {
+            if let Some(member) = member {
+                settle(verdict, &walk.behind(member), walk);
+            }
+        }
+        let has_browser = match part.project.config.as_deref() {
+            Some(config) => self.around.configs.read(config).has_browser(),
+            None => true,
+        };
+        let (mut open, mut beyond) = (Places::new(), Places::new());
+        let (mut left, mut left_keys) = (Vec::new(), Vec::new());
+        let spots = part.places.iter();
+        let spots = spots.flat_map(|(file, places)| places.iter().map(move |place| (file, place)));
+        for (((file, place), member), (keys, verdict)) in
+            spots.zip(&members).zip(keys.into_iter().zip(&verdicts))
+        {
+            if !verdict.is_open() {
+                continue;
+            }
+            let behind = walk.behind_all(member.iter().chain(&keys));
+            // Also the small library can be the reason, or the small part of the browser.
+            let is_small = !checker.has_library() || has_browser && is_of_browser(checker, &behind);
+            let is_beyond = !is_small && behind.is_beyond();
+            let places = if is_beyond { &mut beyond } else { &mut open };
+            let places = places.entry(file.clone()).or_default();
+            places.push(place.clone());
+            if !is_beyond {
+                left.extend(member);
+                left_keys.extend(keys);
+            }
+        }
+        all.leave(beyond);
+        let places = std::mem::replace(&mut part.places, open);
+        let mut found = Known::default();
+        found.collect(places, verdicts);
+        // Those that are open get asked again.
+        found.doubts.clear();
+        all.known.join(found);
+        part.keys = left_keys;
+
+        // What is on the way to those that are left?
+        let left = walk.behind_all(left.into_iter().chain(&part.keys));
+        let project = &mut part.project;
+        project.files = part.places.keys().cloned().collect();
+        let files: Vec<_> = left.files().collect();
+        let files = checker.decide(&files, |file| checker.file_by(file))?;
+        let files = files.into_iter().filter_map(|file| file.ok()?.path.clone());
+        let others = files.filter(|file| !file.as_str().contains("node_modules/"));
+        let others = others.chain([self.subject.file.clone()]);
+        let others = others.chain(part.speaking.iter().cloned());
+        project.others = others
+            .filter(|file| !project.files.contains(file))
+            .collect();
+        ways.extend(project, left.imports());
+        part.needs_browser = has_browser && is_of_browser(checker, &left);
+        if checker.has_library() {
+            let names = left.lacks().filter_map(|lack| match lack {
+                Lack::Absent(name) => Some(name.as_str()),
+                Lack::Global(name) if !pinned::in_library(name) => Some(name.as_str()),
+                _ => None,
+            });
+            part.needs_packages = self.tell(part, &names.collect());
+        }
+        Ok(())
+    }
+
+    /// Adds the packages that declare one of these names for everyone in the project. Is there anything new?
+    fn tell(&self, part: &mut Part, names: &BTreeSet<&str>) -> bool {
+        if names.is_empty() {
+            return false;
+        }
+        let Around {
+            configs,
+            graph,
+            ways,
+            ..
+        } = self.around;
+        let Part {
+            project, packages, ..
+        } = part;
+        let packages = packages.get_or_insert_with(|| {
+            let config = project.config.as_deref();
+            let found = packages::imported(self.search.disk, configs, graph, config).into_iter();
+            let files = found.filter_map(|(path, file)| ways.module(&self.search.full(file), path));
+            let mut files: BTreeSet<_> = files.collect();
+            if let Some(config) = config {
+                let named = configs.read(config);
+                files.extend(named.types().filter_map(|path| ways.module(config, path)));
+            }
+            files.into_iter().collect()
+        });
+        let words = names
+            .iter()
+            .map(|name| Word::new(name, Language::TypeScript));
+        let words: Vec<_> = words.collect();
+        let old = project.outside.len();
+        for file in packages.iter() {
+            let text = self.search.disk.text(file);
+            if text.is_ok_and(|text| words.iter().any(|word| word.is_in(text.as_str()))) {
+                project.outside.insert(file.clone());
+            }
+        }
+        project.outside.len() > old
+    }
+
+    /// The files with these places, by what the imports in their projects mean, and by what holds there for
+    /// everyone.
+    fn apart(&self, wanted: &Places) -> Result<Vec<Part>, Refusal> {
+        let Around {
+            graph,
+            configs,
+            ways,
+            ..
+        } = self.around;
+        // One of them that knows the symbol can declare something that the others name.
+        let mut speaking = Vec::new();
+        if !self.names.speaking.is_empty() {
+            let files = graph.ambient().iter();
+            for file in files.filter(|file| graph.speaks_for_everyone(file)) {
+                speaking.push((file, graph.loading([file.clone()])?));
+            }
+        }
+        let holding = |config: &Option<Rc<str>>| {
+            let holds = |files: &BTreeSet<ProjectPath>| {
+                files.iter().any(|file| configs.of(file) == *config)
+                    || files
+                        .iter()
+                        .any(|file| configs.has(config.as_deref(), file))
+            };
+            let holding = speaking.iter().filter(|(_, files)| holds(files));
+            let holding: BTreeSet<_> = holding.map(|(file, _)| (*file).clone()).collect();
+            match holding.is_disjoint(&self.names.speaking) {
+                true => BTreeSet::new(),
+                false => holding,
+            }
+        };
+        let mut holds = BTreeMap::new();
+        let mut parts = BTreeMap::new();
+        for (file, places) in wanted {
+            let config = configs.of(file);
+            let speaking = holds
+                .entry(config.clone())
+                .or_insert_with(|| holding(&config));
+            let meaning = config.as_ref();
+            let meaning = meaning.map(|config| configs.read(config).meaning().to_owned());
+            let part = parts
+                .entry((meaning, speaking.clone()))
+                .or_insert_with(|| Part {
+                    project: Project {
+                        options: ways.options(config.as_deref()),
+                        config,
+                        ..Project::default()
+                    },
+                    places: Places::new(),
+                    keys: Vec::new(),
+                    speaking: speaking.clone(),
+                    packages: None,
+                    needs_packages: false,
+                    needs_browser: false,
+                });
+            part.project.files.insert(file.clone());
+            part.places.insert(file.clone(), places.clone());
+        }
+        let mut parts: Vec<_> = parts.into_values().collect();
+        for Part {
+            project, speaking, ..
+        } in &mut parts
+        {
+            let others = speaking.iter().chain([&self.subject.file]);
+            let others = others.filter(|file| !project.files.contains(*file));
+            project.others = others.cloned().collect();
+        }
+        Ok(parts)
+    }
+}
+
+/// Leaves a verdict only when nothing is missing that can change it.
+fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
+    let is_certain = match verdict {
+        Verdict::Use => behind.is_certain(),
+        Verdict::Other | Verdict::Undeclared(_) => {
+            let mut keys = verdict.keys().iter();
+            behind.is_certain() && keys.all(|key| walk.behind(key).is_undeclared())
+        }
+        Verdict::Open(..) | Verdict::Failed(_) => true,
+    };
+    if !is_certain {
+        *verdict = Verdict::Open(Why::Missing, "what decides the type here is not loaded");
+    }
+}
+
+/// Does something of the browser stand behind a place? The small library has only the names of it.
+fn is_of_browser(checker: Checker, behind: &Behind) -> bool {
+    let mut names = behind.lacks().filter_map(|lack| match lack {
+        Lack::Global(name) | Lack::Plain(name) => Some(name),
+        _ => None,
+    });
+    let mut files = behind.files();
+    names.any(|name| pinned::in_library(name)) || files.any(|file| checker.is_small_library(file))
+}

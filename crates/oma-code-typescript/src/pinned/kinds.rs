@@ -69,6 +69,7 @@ impl Kind {
     pub const INTERSECTION_TYPE: Kind = Kind(194);
     pub const ARRAY_TYPE: Kind = Kind(189);
     pub const TUPLE_TYPE: Kind = Kind(190);
+    pub const INFER_TYPE: Kind = Kind(196);
     pub const THIS_TYPE: Kind = Kind(198);
     pub const UNION_TYPE: Kind = Kind(193);
     pub const PARENTHESIZED_TYPE: Kind = Kind(197);

@@ -80,6 +80,11 @@ pub fn unknown(type_: &Type) -> Option<Why> {
     })
 }
 
+/// Does the compiler know nothing about this type because it has not found what stands there?
+pub fn is_missing(type_: &Type) -> bool {
+    unknown(type_) == Some(Why::Missing)
+}
+
 impl Judge<'_> {
     /// Where the compiler takes one of several ways, like one form of a function, and lacks something that
     /// decides which one, it takes a wrong one without a word. So what it says about a member counts only
@@ -120,7 +125,7 @@ impl Judge<'_> {
         walk.go(self.checker, &handles)?;
         for (handle, verdict) in asked {
             let behind = walk.behind(&handle);
-            if behind.is_chosen || behind.lacks.contains(&Lack::Unknown) {
+            if behind.is_chosen || behind.lacks().any(|lack| *lack == Lack::Unknown) {
                 let message = "what decides the type here is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
             } else if let Verdict::Undeclared(names) = verdict

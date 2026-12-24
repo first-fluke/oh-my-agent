@@ -6,6 +6,7 @@ use crate::class::is_class;
 use crate::pinned::{self, Kind, Part, types};
 use crate::program::{Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
+use crate::walk::compare::is_known;
 use crate::walk::guards::{asserting, is_constructor, root, way};
 use crate::walk::{Choice, Lack, Step};
 
@@ -55,7 +56,7 @@ impl<'l> Look<'l, '_> {
         self.names(written);
         let forms = self.forms(call)?;
         if forms.is_open(written, Form::is_echo) && !forms.is_same() {
-            self.choose(Choice::Here);
+            self.choose(forms.choice());
             self.takes(&forms);
             self.given(call, call.missing());
             self.fits(call, &forms)?;
@@ -106,6 +107,7 @@ impl<'l> Look<'l, '_> {
         self.seen.is_typed = true;
         let mut forms = Forms::default();
         let type_ = self.checker.type_at(self.file, called(call))?;
+        self.check(type_.as_ref());
         for one in self.functions(call, type_)? {
             let form = one.declaration.as_ref().map(|one| self.form(one));
             match form.transpose()? {
@@ -206,7 +208,10 @@ impl<'l> Look<'l, '_> {
         for call in calls.into_iter().flatten() {
             match self.testing(call)? {
                 Some(forms) => asked.push((call, forms)),
-                None => return Ok(()),
+                None => {
+                    self.seen.is_blind = false;
+                    return Ok(());
+                }
             }
         }
         self.choose(Choice::Here);
@@ -324,9 +329,12 @@ impl<'l> Look<'l, '_> {
     }
 
     /// The compiler compares what a call gives with what the functions take. That is how it chooses one of them,
-    /// and how it finds out what stands for a type parameter that gets several values.
+    /// and how it finds out what stands for a type parameter. When it finds nothing in a value of which it does not
+    /// know the type, it takes what the type parameter extends, or what is expected of the call.
     pub fn fits(&mut self, call: Node<'l>, forms: &Forms) -> Reply<()> {
-        if !forms.is_compared() {
+        let depth = forms.depth(|file| self.checker.is_built_in(file));
+        let is_compared = forms.is_compared() || depth > 1;
+        if !is_compared && depth == 0 {
             return Ok(());
         }
         // Whatever does not need another answer is asked at once, here and below.
@@ -334,6 +342,14 @@ impl<'l> Look<'l, '_> {
         let types = given.iter();
         let types = types.map(|one| self.checker.type_at(self.file, one.value));
         let types: Vec<_> = types.collect();
+        if !is_compared {
+            for type_ in types {
+                if !is_known(type_?.as_ref()) {
+                    self.seen.guess();
+                }
+            }
+            return Ok(());
+        }
         let Some(chosen) = self.checker.called_at(self.file, call)? else {
             return Ok(());
         };
@@ -349,7 +365,11 @@ impl<'l> Look<'l, '_> {
         let mut is_spread = false;
         for (one, type_) in given.iter().zip(types) {
             is_spread |= one.value.kind() == Kind::SPREAD_ELEMENT;
-            let type_ = Vec::from_iter(type_?);
+            let type_ = type_?;
+            if !is_known(type_.as_ref()) {
+                self.seen.guess();
+            }
+            let type_ = Vec::from_iter(type_);
             for takes in &functions {
                 let taken = takes.iter().enumerate().filter(|(at, takes)| {
                     *at == one.number

@@ -126,9 +126,9 @@ fn partly<T>(context: Context, level: Level, run: impl FnOnce(&mut Partial) -> T
     result
 }
 
-impl Partial<'_> {
+impl<'q> Partial<'q> {
     /// Loads what the walk asks for, until nothing new comes.
-    fn ask(&mut self, file: &ProjectPath, name: &Handle) -> (Meaning, Behind) {
+    fn ask(&mut self, file: &ProjectPath, name: &Handle) -> (Meaning, Walk<'q>) {
         let config = self.configs.of(file);
         let has_browser = |config: &str| self.configs.read(config).has_browser();
         let level = match self.level {
@@ -152,7 +152,7 @@ impl Partial<'_> {
             if !walk.extend(&mut project, level > Level::Files) {
                 let found = checker.decide(&[()], |()| meaning(checker, name)).unwrap();
                 let found = found.into_iter().next().unwrap().unwrap_or_default();
-                return (found, walk.behind(name));
+                return (found, walk);
             }
         }
     }
@@ -249,7 +249,7 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     if truth.iter().all(|truth| truth.declarations.is_empty()) {
         return Outcome::Unknown;
     }
-    let mut alike = behind.alike.iter().flatten();
+    let mut alike = behind.alike().flatten();
     let is_alike = alike.any(|one| found.declarations.contains(&short(one)));
     match behind.is_certain() && !is_alike {
         false => Outcome::Doubted,
@@ -263,7 +263,7 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
             }
         }
         true if truth.iter().all(|truth| truth.is_itself) => Outcome::Right,
-        true => match behind.lacks.iter().find(|lack| lack.is_gap()) {
+        true => match behind.lacks().filter(|lack| lack.is_gap()).min() {
             Some(Lack::Global(_)) => Outcome::Global,
             Some(_) => Outcome::Missing,
             None => Outcome::Nothing,
@@ -284,13 +284,15 @@ fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked], library: Leve
             scope.spawn(move || {
                 partly(context(), *level, |partial| {
                     let results = asked.map(|asked| {
-                        let (found, behind) = partial.ask(&asked.path, &asked.name);
+                        let (found, walk) = partial.ask(&asked.path, &asked.name);
+                        let behind = walk.behind(&asked.name);
                         let outcome = outcome(&found, &behind, &asked.truth);
                         let mut out = format!("{}\n    {found:?}\n", asked.line);
                         for truth in &asked.truth {
                             writeln!(out, "    {truth:?}").unwrap();
                         }
-                        writeln!(out, "    {:?}", behind.lacks).unwrap();
+                        let lacks: BTreeSet<_> = behind.lacks().collect();
+                        writeln!(out, "    {lacks:?}").unwrap();
                         ((*level, outcome), out)
                     });
                     results.collect::<Vec<_>>()
@@ -384,8 +386,9 @@ fn behind_a_place() {
         let names = names(&file).into_iter();
         let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
         let said = names.map(|name| {
-            let (_, behind) = partial.ask(&path, &name);
-            let files = behind.files.len();
+            let (_, walk) = partial.ask(&path, &name);
+            let behind = walk.behind(&name);
+            let files = behind.files().count();
             assert!(behind.is_certain(), "{behind:?}");
             (
                 behind.is_hidden(),
@@ -472,7 +475,10 @@ fn calls_that_stand_alone() {
             let file = file.unwrap();
             let names = names(&file).into_iter();
             let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
-            said.extend(names.map(|name| !partial.ask(path, &name).1.is_certain()));
+            said.extend(names.map(|name| {
+                let (_, walk) = partial.ask(path, &name);
+                !walk.behind(&name).is_certain()
+            }));
         }
         said
     });
@@ -512,6 +518,76 @@ fn types_that_are_alike() {
     assert!(bad.is_empty(), "{counts}{bad}");
     let (_, doubted) = say(&all, |_, outcome, _| outcome == Outcome::Doubted);
     println!("{counts}{doubted}");
+}
+
+/// The traps for types that the compiler makes out of others.
+#[test]
+fn guessed_types() {
+    check(include_str!("../../traps/guessed.txt"), Level::Library);
+    check(include_str!("../../traps/indexed.txt"), Level::Library);
+}
+
+/// The walk stops behind so many steps, and in packages behind fewer. It says so.
+#[test]
+fn a_walk_with_limits() {
+    let folder = Folder::new(&[
+        (
+            "a.ts",
+            "import { outer } from \"kit\"; import { own } from \"./b\"; outer.one.two.three; own.one.two;",
+        ),
+        (
+            "b.ts",
+            "interface Three {} interface Two { two: Three } export declare const own: { one: Two };",
+        ),
+        (
+            "node_modules/kit/index.d.ts",
+            "interface Three { three: 1 } interface Two { two: Three }
+            interface One { one: Two } export declare const outer: One;",
+        ),
+    ]);
+    let file = ProjectPath::new("a.ts").unwrap();
+    let kit = folder
+        .context()
+        .root()
+        .path()
+        .join("node_modules/kit/index.d.ts");
+    let kit = kit.display().to_string().replace('\\', "/");
+    let project = Project {
+        files: BTreeSet::from([file.clone(), ProjectPath::new("b.ts").unwrap()]),
+        outside: BTreeSet::from([kit]),
+        ..Project::default()
+    };
+    partly(folder.context(), Level::Library, |partial| {
+        let projects = vec![project.clone()];
+        partial.compiler.load(Level::Library, projects).unwrap();
+        let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+        let names = checker.decide(&[()], |()| Ok(names(&*checker.file(&file)?)));
+        let names = names.unwrap().remove(0).unwrap();
+        // `outer.one.two.three` and `own.one.two`
+        let ends = [names.len() - 4, names.len() - 1].map(|at| names[at].clone());
+        let walk = |steps, outside| {
+            let mut walk = Walk::new(partial.ways).at_most(steps, outside);
+            walk.go(checker, &ends).unwrap();
+            walk
+        };
+        let is_known = |walk: &Walk| ends.each_ref().map(|end| !walk.behind(end).is_beyond());
+        for (outside, wanted) in [(100, [true, true]), (2, [false, true])] {
+            let walk = walk(100, outside);
+            assert!(walk.is_whole() && is_known(&walk) == wanted);
+        }
+        for steps in 1..20 {
+            let mut walk = walk(steps, 100);
+            assert!(
+                walk.is_whole() || is_known(&walk) != [true, true],
+                "{steps}"
+            );
+            // One more place. Also when no steps are left for it, the walk says so.
+            walk.go(checker, &names[..1]).unwrap();
+            let is_beyond = walk.behind(&names[0]).is_beyond();
+            assert!(walk.is_whole() || is_beyond, "{steps}");
+        }
+        assert!(!walk(3, 100).is_whole());
+    });
 }
 
 /// The traps for values that are one part of a union.

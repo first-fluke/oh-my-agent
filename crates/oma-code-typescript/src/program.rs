@@ -359,6 +359,16 @@ pub struct File {
 }
 
 impl File {
+    #[cfg(test)]
+    pub fn of(key: &str, tree: Tree) -> Rc<Self> {
+        Rc::new(Self {
+            key: key.to_owned(),
+            path: None,
+            tree,
+            guards: OnceCell::new(),
+        })
+    }
+
     /// Its tests and assignments, read once for all who ask.
     pub fn guards(&self) -> &Guards {
         self.guards.get_or_init(|| Guards::read(&self.tree))

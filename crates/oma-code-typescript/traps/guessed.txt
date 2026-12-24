@@ -1,0 +1,162 @@
+=== package.json
+{ "name": "guessed", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+}
+export interface Order {
+  total: number; // is:Order/total
+}
+export interface Text {
+  total: string; // is:Text/total
+}
+export interface Full extends Cart {
+  total: 1; // is:Full/total
+}
+=== src/box.ts
+import type { Cart, Full, Order, Text } from "./cart";
+export interface Box {
+  value: Cart;
+}
+export interface Note {
+  value: Text;
+}
+export interface Crate {
+  value: Order;
+}
+export interface CartAdd extends Box {
+  kind: "cart/add";
+}
+export interface TextAdd extends Note {
+  kind: "text/add";
+}
+export interface Holder {
+  cart: Box;
+  order: Crate;
+  full: Full;
+}
+=== src/events.ts
+import type { Box, Crate, Holder } from "./box";
+import type { Cart } from "./cart";
+import type { Made, Maker, Visit } from "./makers";
+import type { Named, Pair } from "./pair";
+export interface Makers {
+  order: Maker;
+  cart: Visit;
+  made: Made;
+}
+export declare const makers: Makers;
+export interface Events {
+  cart: Box;
+  order: Crate;
+  full: Holder;
+  pair: Pair;
+  named: Named;
+}
+export declare const events: Events;
+export declare function get<E, K extends keyof E>(from: E, name: K): E[K];
+export declare function unwrap<T>(outer: { holder: { order: T } }): T;
+export declare function above<T extends Cart>(outer: { holder: { full: T } }): T;
+export declare function usual<T = Cart>(outer: { holder: { full: T } }): T;
+export declare function direct<T extends Cart>(holder: { full: T }): T;
+export interface Held<T> {
+  holder: { full: T };
+}
+export declare function named<T extends Cart>(outer: Held<T>): T;
+export declare function called<T extends Cart>(load: () => { full: T }): T;
+export interface Outer {
+  holder: Holder;
+}
+export declare const outer: Outer;
+export declare const load: () => Outer["holder"];
+export type Found<T> = T extends { holder: { order: infer Inner } } ? Inner : Cart;
+export declare function found<T>(from: T): Found<T>;
+export type Copy<T> = { [K in keyof T]: T[K] };
+export type Loaded<T> = { [K in keyof T]: () => T[K] };
+export declare function copy<T>(from: T): Copy<T>;
+export declare const copied: Copy<Events>;
+export declare const loaded: Loaded<Outer>;
+export declare const result: ReturnType<typeof load>;
+export declare const awaited: Awaited<Promise<Outer["holder"]>>;
+export type Name = "order";
+export interface Wrapped {
+  inner: Events[Name];
+}
+export declare const wrapped: Wrapped;
+=== src/pair.ts
+import type { Crate } from "./box";
+export interface Pair extends Crate {
+  second: number;
+}
+export interface Named {
+  space: "cart";
+}
+=== src/makers.ts
+import type { Cart, Order } from "./cart";
+export interface Maker {
+  (one: { value: Order }): void;
+}
+export interface Visit {
+  (react: (one: Cart) => unknown): void;
+}
+export interface Made {
+  new (one: { value: Order }): object;
+}
+=== src/pick.ts
+import type { Cart, Order, Text } from "./cart";
+export declare function pick(one: { value: { total: string } }): Text;
+export declare function pick(one: { value: { total: number } }): Order;
+export declare function pick(one: unknown): Cart;
+export declare function choose(one: { inner: { value: { total: string } } }): Text;
+export declare function choose(one: { inner: { value: { total: number } } }): Order;
+=== src/uses.ts
+import { above, called, direct, events, get, load, named, outer, unwrap, usual } from "./events";
+import type { Name } from "./events";
+import { pick } from "./pick";
+declare const name: Name;
+export const first = () => pick(get(events, "order")).total; // use:Order/total other:Text/total other:Cart/total
+export const second = () => pick(unwrap(outer)).total; // use:Order/total other:Text/total other:Cart/total
+export const third = () => pick(events[name]).total; // use:Order/total other:Text/total other:Cart/total
+export const fourth = () => pick({ value: unwrap(outer).value }).total; // use:Order/total other:Text/total other:Cart/total
+export const fifth = () => above(outer).total; // use:Full/total other:Cart/total
+export const sixth = () => usual(outer).total; // use:Full/total other:Cart/total
+export const seventh = () => direct(get(events, "full")).total; // use:Full/total other:Cart/total
+export const eighth = () => named(outer).total; // use:Full/total other:Cart/total
+export const ninth = () => called(load).total; // use:Full/total other:Cart/total
+=== src/made-uses.ts
+import { awaited, copied, copy, events, found, loaded, outer, result } from "./events";
+import { pick } from "./pick";
+export const first = () => pick(found(outer)).total; // use:Order/total other:Text/total other:Cart/total
+export const second = () => found(outer).value.total; // use:Order/total other:Cart/total
+export const third = () => pick(copy(events).order).total; // use:Order/total other:Text/total other:Cart/total
+export const fourth = () => pick(copied.order).total; // use:Order/total other:Text/total other:Cart/total
+export const fifth = () => pick(loaded.holder().order).total; // use:Order/total other:Text/total other:Cart/total
+export const sixth = () => pick(result.order).total; // use:Order/total other:Text/total other:Cart/total
+export const seventh = () => pick(awaited.order).total; // use:Order/total other:Text/total other:Cart/total
+export const eighth = () => pick({ ...events.order }).total; // use:Order/total other:Text/total other:Cart/total
+export const ninth = () => pick([events.order][0]).total; // use:Order/total other:Text/total other:Cart/total
+export const tenth = () => pick(((one = events.order) => one)()).total; // use:Order/total other:Text/total other:Cart/total
+=== src/maker-uses.ts
+import { get, makers } from "./events";
+export const first = () => get(makers, "order")({ value: { total: 1 } }); // use:Order/total other:Cart/total
+export const second = () => get(makers, "cart")(({ total: taken }) => taken); // use:Cart/total other:Order/total
+export const third = () => get(makers, "cart")((one) => one.total); // use:Cart/total other:Order/total
+export const fourth = () => new (get(makers, "made"))({ value: { total: 1 } }); // use:Order/total other:Cart/total
+=== src/part-uses.ts
+import type { Box, CartAdd, Crate, Note, TextAdd } from "./box";
+import { events, get, wrapped } from "./events";
+import { choose, pick } from "./pick";
+export const first = () => choose(wrapped).total; // use:Order/total other:Text/total
+export const second = () => { const one: Crate | Note = get(events, "order"); return one.value.total; }; // use:Order/total other:Text/total
+export const third = (one: Box | Note) => { one = get(events, "cart"); return one.value.total; }; // use:Cart/total other:Text/total
+export const fourth = (one: Box | Note) => one === get(events, "cart") ? one.value.total : 0; // use:Cart/total other:Text/total
+export const fifth = () => { const { inner: { value } } = wrapped; return value.total; }; // use:Order/total other:Text/total
+export const sixth = ({ inner: { value } } = wrapped) => value.total; // use:Order/total other:Text/total
+export const seventh = () => { const { inner: { value: { total: sum } } } = wrapped; return sum; }; // use:Order/total other:Text/total
+export const eighth = (one: Crate | Note) => { one = get(events, "pair"); return one.value.total; }; // use:Order/total other:Text/total
+export const ninth = (one: Crate | Note) => one === get(events, "pair") ? one.value.total : 0; // use:Order/total other:Text/total
+export const tenth = () => { const { inner } = wrapped; return pick({ ...inner }).total; }; // use:Order/total other:Text/total other:Cart/total
+export const eleventh = () => { const { inner } = wrapped; return { ...inner }.value.total; }; // use:Order/total other:Text/total
+export const twelfth = (one: CartAdd | TextAdd) => { const { space } = get(events, "named"); return one.kind === (`${space}/add` as const) ? one.value.total : 0; }; // use:Cart/total other:Text/total

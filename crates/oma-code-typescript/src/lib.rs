@@ -18,6 +18,7 @@ mod graph;
 mod judge;
 mod mixed;
 mod names;
+mod narrow;
 mod own;
 mod packages;
 // Public as long as there is no shortcut, which needs the names of the library.

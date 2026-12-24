@@ -1,0 +1,66 @@
+=== package.json
+{ "name": "indexed", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Order { total: number; } // is:Order/total
+=== src/box.ts
+import type { Cart, Order } from "./cart";
+export interface CartBox { value: Cart; }
+export interface OrderBox { value: Order; }
+export interface Holder { box: CartBox; }
+=== src/events.ts
+import type { CartBox, OrderBox } from "./box";
+export interface Events { cart: CartBox; order: OrderBox; }
+=== src/bus.ts
+import type { Events } from "./events";
+export declare function on<K extends keyof Events>(name: K, react: (event: Events[K]) => void): void;
+export declare function emit<K extends keyof Events>(name: K, event: Events[K]): void;
+export declare const events: Events;
+export declare class Emitter<E> { on<K extends keyof E>(name: K, react: (event: E[K]) => void): void; emit<K extends keyof E>(name: K, event: E[K]): void; }
+export declare const bus: Emitter<Events>;
+export declare function get<T, K extends keyof T>(of: T, name: K): T[K];
+export declare function set<T, K extends keyof T>(of: T, name: K, value: T[K]): void;
+=== src/holders.ts
+import type { Holder } from "./box";
+export interface Outer { holder: Holder; }
+export declare const outer: Outer;
+export declare function unwrap<T>(outer: { holder: { box: T } }): T;
+export declare function put<T>(outer: { holder: { box: T } }, value: NoInfer<T>): void;
+export declare class Chosen { is(one: { holder: { box: { value: { total: string } } } }): Chosen; is(one: Outer): Outer; }
+=== src/uses.ts
+import { bus, emit, events, get, on, set } from "./bus";
+export const first = () => on("cart", (event) => event.value.total); // use:Cart/total other:Order/total
+export const second = () => emit("cart", { value: { total: 1 } }); // use:Cart/total other:Order/total
+export const third = () => bus.on("cart", (event) => event.value.total); // use:Cart/total other:Order/total
+export const fourth = () => bus.emit("order", { value: { total: 1 } }); // use:Order/total other:Cart/total
+export const fifth = () => get(events, "cart").value.total; // use:Cart/total other:Order/total
+export const sixth = () => set(events, "cart", { value: { total: 1 } }); // use:Cart/total other:Order/total
+=== src/key-uses.ts
+import type { Events } from "./events";
+export const first = (events: Events, name: "cart" | "order") => events[name].value.total; // use:Cart/total use:Order/total
+export const second = (one: Events[keyof Events]) => one.value.total; // use:Cart/total use:Order/total
+export const third = (events: Events, name: "cart") => events[name].value.total; // use:Cart/total other:Order/total
+export const fourth: { [K in keyof Events]?: Events[K] } = { order: { value: { total: 1 } } }; // use:Order/total other:Cart/total
+export type Handlers = { [K in keyof Events]?: (event: Events[K]) => void };
+export const fifth: Handlers = { cart: (event) => void event.value.total }; // use:Cart/total other:Order/total
+export const sixth = (events: Events, name: "cart") => { events[name] = { value: { total: 1 } }; }; // use:Cart/total other:Order/total
+=== src/holder-uses.ts
+import { outer, put, unwrap } from "./holders";
+export const first = () => unwrap(outer).value.total; // use:Cart/total other:Order/total
+export const second = () => put(outer, { value: { total: 1 } }); // use:Cart/total other:Order/total
+=== src/made.ts
+import type { Cart } from "./cart";
+export type Same<T> = { [K in keyof T]: string };
+export type Texts = { [K in keyof Cart]: string };
+export declare function each<T>(one: T): Same<T>;
+=== src/made-uses.ts
+import type { Cart } from "./cart";
+import { each, type Same, type Texts } from "./made";
+// As long as the cart is missing, these types have every name.
+export const first = (one: Texts) => one.total; // use:Cart/total other:Order/total
+export const second = (one: Same<Cart>) => one.total; // use:Cart/total other:Order/total
+export const third = (cart: Cart) => each(cart).total; // use:Cart/total other:Order/total
+export const fourth = ({ total: taken }: { [K in keyof Cart]: string }) => taken; // use:Cart/total other:Order/total
+export const fifth: Texts = { total: "a" }; // use:Cart/total other:Order/total

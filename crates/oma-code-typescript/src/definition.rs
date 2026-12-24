@@ -431,13 +431,13 @@ impl<'q> Search<'q> {
             lack => is_unsaid && *lack == Lack::Unknown,
         };
         // Where the small library knows no type, the compiler says `any`, and its `Window` has nothing.
-        let mut files = behind.files.iter();
+        let mut files = behind.files();
         let is_all_there = lead.checker.has_library()
             && !files.any(|file| lead.checker.is_small_library(file))
             && !behind.is_conditional
-            && behind.lacks.iter().all(follows);
+            && behind.lacks().all(follows);
         let is_known = is_last || self.is_absent(lead.file, behind);
-        if !is_known && !is_all_there && !behind.lacks.is_empty() {
+        if !is_known && !is_all_there && behind.lacks().next().is_some() {
             return Ok(false);
         }
         if meaning.doubt.is_none() {
@@ -484,7 +484,7 @@ impl<'q> Search<'q> {
         if behind.is_chosen {
             meaning.doubt = Some(chosen(lead, behind));
         }
-        let has_gap = behind.lacks.iter().any(Lack::is_gap);
+        let has_gap = behind.lacks().any(Lack::is_gap);
         if meaning.doubt.is_some() || !behind.is_certain() || meaning.is_mixed && has_gap {
             return Ok(false);
         }
@@ -512,7 +512,7 @@ impl<'q> Search<'q> {
         if !doubt.message.contains(&format!("`{missing}`")) {
             write!(doubt.message, "; nobody finds `{missing}`").expect("a text takes it");
         }
-        let is_near = missing.starts_with('.') && !behind.lacks.iter().any(is_package);
+        let is_near = missing.starts_with('.') && !behind.lacks().any(is_package);
         if !is_near && !self.has_packages(lead.file) {
             doubt.message += "; there is no `node_modules` here";
         }
@@ -528,7 +528,7 @@ impl<'q> Search<'q> {
     /// without a `node_modules` the whole project does not know more.
     fn is_absent(&self, file: &File, behind: &Behind) -> bool {
         let mut gone = BTreeSet::new();
-        for lack in &behind.lacks {
+        for lack in behind.lacks() {
             match lack {
                 Lack::Property(_) | Lack::Absent(_) => {}
                 Lack::Package(import) => drop(gone.insert(import.path.clone())),
@@ -663,15 +663,16 @@ fn helps(lead: Lead, behind: &Behind, has_packages: bool) -> Reply<bool> {
         lack => is_in_library(lack),
     };
     // Or does the name lead nowhere, although nothing seems to be missing?
-    let is_lost = |meaning: &Meaning| behind.lacks.is_empty() && meaning.declared.is_empty();
-    Ok(behind.lacks.iter().any(helps) || lead.meanings()?.iter().any(is_lost) || stands_in(lead)?)
+    let lacks_nothing = behind.lacks().next().is_none();
+    let is_lost = |meaning: &Meaning| lacks_nothing && meaning.declared.is_empty();
+    Ok(behind.lacks().any(helps) || lead.meanings()?.iter().any(is_lost) || stands_in(lead)?)
 }
 
 /// Can the browser's part of the library help? Then it has to have all that is missing.
 fn browser_helps(lead: Lead, behind: &Behind) -> Reply<bool> {
-    let gaps: Vec<_> = behind.lacks.iter().filter(|lack| lack.is_gap()).collect();
+    let gaps: Vec<_> = behind.lacks().filter(|lack| lack.is_gap()).collect();
     // `document.title`: the small library has only an empty `Document`.
-    let mut files = behind.files.iter();
+    let mut files = behind.files();
     let is_empty = files.any(|file| lead.checker.is_small_library(file));
     let helps = |lack: &Lack| is_in_library(lack) || is_empty && matches!(lack, Lack::Absent(_));
     Ok(gaps.iter().all(|lack| helps(lack)) && (!gaps.is_empty() || is_empty || stands_in(lead)?))
@@ -712,12 +713,14 @@ fn is_package(lack: &Lack) -> bool {
 }
 
 /// Something that is still missing when everything is loaded.
-fn missing(behind: &Behind) -> Option<&str> {
-    behind.lacks.iter().find_map(|lack| match lack {
+fn missing<'b>(behind: &'b Behind) -> Option<&'b str> {
+    let named = |lack: &'b Lack| match lack {
         Lack::File(import) | Lack::Package(import) => Some(import.path.as_str()),
         Lack::Global(name) | Lack::Tag(name) => Some(name.as_str()),
         _ => None,
-    })
+    };
+    let all = behind.lacks().filter_map(|lack| Some((lack, named(lack)?)));
+    all.min().map(|(_, name)| name)
 }
 
 /// The compiler had a choice that something missing decides.
@@ -730,7 +733,7 @@ fn chosen(lead: Lead, behind: &Behind) -> Doubt {
 
 /// Adds the declarations that the compiler can have taken for one of these, see [`Behind::alike`].
 fn add_alike(lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Option<Doubt> {
-    let pairs = behind.alike.iter();
+    let pairs = behind.alike();
     let pairs = pairs.flat_map(|[one, other]| [(one, other), (other, one)]);
     let is_known = |one: &Handle| meaning.declared.contains(one);
     let others = pairs.filter(|(one, other)| is_known(one) && !is_known(other));

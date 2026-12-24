@@ -1,0 +1,99 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "handed", "private": true, "dependencies": { "kit": "1", "should": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Register {}
+export type Registered = Register extends { cart: infer Cart } ? Cart : { total: string };
+export declare const registered: Registered;
+export declare function clone<T>(value: T): T;
+export declare function map<T, R>(values: T[], change: (value: T) => R): R[];
+export declare function pass<T>(value: T): T;
+export declare function listen<K extends keyof WindowEventMap>(name: K, react: (event: WindowEventMap[K]) => void): void;
+export declare function page(): Window;
+export declare function state(): Shop.State;
+declare global { namespace Shop { interface State {} } }
+=== node_modules/should/package.json
+{ "name": "should", "types": "./index.d.ts" }
+=== node_modules/should/index.d.ts
+export {};
+declare global { interface Object { should: { total: number; }; } }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Page { price: number; } // is:Page/price
+export interface Book { pages: number; } // is:Book/pages
+=== src/passed.ts
+import { clone, map, pass } from "kit";
+import type { Cart } from "./cart";
+export const first = (cart: Cart) => clone(cart).total; // use:Cart/total
+export const second = (carts: Cart[]) => map(carts, (cart) => cart.total); // use:Cart/total
+export const third: Cart = pass({ total: 1 }); // other:Cart/total
+export const fourth = () => pass({ total: 1 }).total; // other:Cart/total
+export const fifth = (carts: Record<string, Cart>) => Object.values(carts).map((cart) => cart.total); // use:Cart/total
+export const sixth = async (carts: Promise<Cart>[]) => (await Promise.all(carts)).map(({ total }) => total); // use:Cart/total
+export const seventh = (cart: Cart) => structuredClone(cart).total; // use:Cart/total
+export const eighth = (text: string) => JSON.parse(text).total; // open:Cart/total
+export const ninth = (text: string): Cart => JSON.parse(text);
+export const tenth = (text: string) => ninth(text).total; // use:Cart/total
+export const eleventh = (carts: Cart[]) => map(carts, ({ total }) => total); // use:Cart/total
+export const twelfth = (carts: Cart[]) => map(carts, ({ total: sum }) => ({ total: sum })); // use:Cart/total
+export const last = (carts: Cart[]) => map(carts, () => ({ total: 1 })); // other:Cart/total
+=== src/spoken.ts
+import type { Book, Cart, Page } from "./cart";
+declare global {
+  interface Window extends Page { cart: Cart; }
+  interface WindowEventMap { cart: CustomEvent<Cart>; }
+  interface Shelf { book: Book; }
+  namespace Shop { interface State { cart: Cart; } }
+}
+declare module "kit" { interface Register { cart: Cart; } }
+=== src/script.d.ts
+interface Document { shelf: Shelf; }
+declare function visit(react: (cart: import("./cart").Cart) => unknown): void;
+=== src/spoken-uses.ts
+import { listen, page, registered, state } from "kit";
+export const first = () => window.cart.total; // use:Cart/total
+export const second = () => page().cart.total; // use:Cart/total
+export const third = () => listen("cart", (event) => event.detail.total); // use:Cart/total
+export const fourth = () => window.addEventListener("cart", (event) => event.detail.total); // use:Cart/total
+export const fifth = () => registered.total; // use:Cart/total
+export const sixth = () => state().cart.total; // use:Cart/total
+export const seventh = () => document.defaultView?.cart.total; // use:Cart/total
+export const eighth = () => window.price + page().price + document.defaultView!.price; // use:Page/price
+export const ninth = () => document.shelf.book.pages; // use:Book/pages
+export const tenth = () => page().document.shelf.book.pages; // use:Book/pages
+export const eleventh = () => visit(({ total }) => total); // use:Cart/total
+export const twelfth = () => visit(({ total: sum }) => ({ total: sum })); // use:Cart/total
+export const last = () => visit((cart) => cart.total); // use:Cart/total
+=== src/should-uses.ts
+import "should";
+import type { Cart } from "./cart";
+export const first = (cart: Cart) => cart.should.total; // other:Cart/total
+export const second = (cart: Cart) => cart.total.should.total; // use:Cart/total
+=== bare/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["."] }
+=== bare/window.ts
+import type { Cart } from "../src/cart";
+export {};
+declare global { interface Window { name: Cart; } var window: Window; var name: Cart; }
+=== bare/uses.ts
+export const first = () => window.name.total + name.total; // use:Cart/total
+=== web/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "paths": { "@/*": ["./*"] } }, "include": ["."] }
+=== web/shop.ts
+import type { Cart } from "../src/cart";
+export interface Shop { cart: Cart; }
+=== web/uses.ts
+import type { Shop } from "@/shop";
+export const first = (shop: Shop) => shop.cart.total; // use:Cart/total
+=== app/tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "paths": { "@/*": ["./*"] } }, "include": ["."] }
+=== app/shop.ts
+export interface Shop { cart: { total: number }; }
+=== app/uses.ts
+import type { Shop } from "@/shop";
+export const first = (shop: Shop) => shop.cart.total; // other:Cart/total

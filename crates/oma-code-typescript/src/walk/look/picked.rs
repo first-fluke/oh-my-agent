@@ -8,6 +8,7 @@ use super::{Look, is_single, plain};
 use crate::pinned::{Kind, Part};
 use crate::program::{Reply, Type};
 use crate::tree::Node;
+use crate::walk::compare::is_known;
 use crate::walk::guards::{ASSIGNING, asserting, root, way};
 use crate::walk::{Choice, Lack, Step};
 
@@ -89,12 +90,7 @@ impl<'l> Look<'l, '_> {
             // `cart.id === other.id` says nothing about the cart when both parts have the same.
             let name = member.child(Part::Name).text();
             let found = self.checker.declared_in(Some(union.whole.clone()), &name)?;
-            // Two parts can also be the same type with something else in it.
-            let mut inner = Vec::new();
-            for part in &union.parts {
-                inner.extend(self.checker.arguments(part)?);
-            }
-            if is_single(&found) && inner.is_empty() {
+            if is_single(&found) && !self.is_filled(&union.parts)? {
                 return Ok(());
             }
         }
@@ -108,6 +104,9 @@ impl<'l> Look<'l, '_> {
         let mut known = Vec::new();
         for (side, type_) in sides.iter().zip(types) {
             let type_ = type_?;
+            if !is_known(type_.as_ref()) {
+                self.seen.guess();
+            }
             if !is_whole(*side) {
                 self.names(*side);
             }
@@ -118,6 +117,18 @@ impl<'l> Look<'l, '_> {
             self.compare(vec![known], &sides);
         }
         Ok(())
+    }
+
+    /// Is something put into one of these types, as into `Box<Cart>`? Then two of them can be the same one.
+    fn is_filled(&self, all: &[Type]) -> Reply<bool> {
+        // All of them are asked at once.
+        let inner: Vec<_> = all.iter().map(|one| self.checker.arguments(one)).collect();
+        for inner in inner {
+            if !inner?.is_empty() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Goes on at what these types extend.

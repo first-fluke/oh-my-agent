@@ -16,13 +16,25 @@ pub fn speaking(
     graph: &Graph,
     config: Option<&str>,
 ) -> Vec<String> {
+    let found = imported(disk, configs, graph, config).into_iter();
+    found.map(|(path, _)| path.to_owned()).collect()
+}
+
+/// The same, each with a file that uses it.
+pub fn imported<'g>(
+    disk: &Disk,
+    configs: &Configs,
+    graph: &'g Graph,
+    config: Option<&str>,
+) -> Vec<(&'g str, &'g ProjectPath)> {
     let mut found = Vec::new();
     for (spec, files) in graph.foreign_paths() {
         let mut files = files.into_iter();
         let file = files.find(|file| configs.of(file).as_deref() == config);
-        if file.is_some_and(|file| speaks(disk, file, spec)) {
-            found.push(spec.to_owned());
-        }
+        found.extend(
+            file.filter(|file| speaks(disk, file, spec))
+                .map(|file| (spec, file)),
+        );
     }
     found
 }
@@ -89,6 +101,44 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+    use crate::graph::scan;
+    use crate::own::Own;
+
+    /// Each of them comes with a file of the project that imports it. Another project does not count.
+    #[test]
+    fn packages_that_a_project_imports() {
+        let project = Project::new(&[
+            (
+                "node_modules/expect/index.d.ts",
+                "declare const expect: any;",
+            ),
+            ("node_modules/other/index.d.ts", "declare const other: any;"),
+            ("node_modules/plain/index.d.ts", "export const plain: any;"),
+            ("web/tsconfig.json", "{}"),
+            (
+                "web/a.ts",
+                "import { plain } from \"plain\"; export * from \"./b\";",
+            ),
+            ("web/b.ts", "import \"expect\"; import \"nobody\";"),
+            ("app/tsconfig.json", "{}"),
+            ("app/a.ts", "import \"other\";"),
+        ]);
+        let context = project.context();
+        let scanned = scan(&context, None).unwrap();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let graph = Graph::new(&context, &disk, &own, &configs, scanned);
+        let found = |config: &str| {
+            let config = join(disk.root(), config);
+            let found = imported(&disk, &configs, &graph, Some(&config)).into_iter();
+            let found = found.map(|(path, file)| format!("{path} in {file}"));
+            found.collect::<Vec<_>>()
+        };
+        assert_eq!(found("web/tsconfig.json"), ["expect in web/b.ts"]);
+        assert_eq!(found("app/tsconfig.json"), ["other in app/a.ts"]);
+        assert!(imported(&disk, &configs, &graph, None).is_empty());
+    }
 
     #[test]
     fn packages_that_declare_something_for_everyone() {

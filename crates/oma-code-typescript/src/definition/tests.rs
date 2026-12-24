@@ -137,6 +137,14 @@ fn everywhere_with_a_part_of_a_union() {
     each_alone(include_str!("../../traps/picked.txt"));
 }
 
+#[test]
+fn everywhere_with_a_guess() {
+    check(include_str!("../../traps/guessed.txt"));
+    each_alone(include_str!("../../traps/guessed.txt"));
+    check(include_str!("../../traps/indexed.txt"));
+    each_alone(include_str!("../../traps/indexed.txt"));
+}
+
 /// Asks for each marked use alone. The server has to say exactly what the marks say.
 fn each_alone(text: &str) {
     let (folder, marks) = write(text);

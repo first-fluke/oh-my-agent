@@ -6,13 +6,14 @@
 mod alike;
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::ptr;
 
 use oma_code_core::Refusal;
 
 use super::{Choice, Lack, Seen, Step, Walk};
-use crate::pinned::types;
+use crate::doubt::is_missing;
+use crate::pinned::{Part, types};
 use crate::program::{Checker, Handle, Reply, Signature, Symbol, Type};
 
 /// After so many types nobody knows what comes out.
@@ -45,7 +46,27 @@ struct Member {
     /// `Promise<Cart>`, is a member of its own.
     is_built_in: bool,
     /// As soon as somebody has asked for it.
-    type_: OnceCell<Option<Type>>,
+    type_: OnceCell<Has>,
+}
+
+/// Which type has a member?
+#[derive(Default)]
+enum Has {
+    This(Type),
+    /// Everything goes with it, and nothing is missing: somebody has written `any` or `unknown`.
+    Any,
+    /// The compiler does not know it.
+    #[default]
+    Nothing,
+}
+
+impl Has {
+    fn known(self) -> Option<Type> {
+        match self {
+            Self::This(type_) => Some(type_),
+            _ => None,
+        }
+    }
 }
 
 /// Where the type of a member comes from.
@@ -57,12 +78,34 @@ enum Source {
 }
 
 impl Member {
-    fn ask(&self, checker: Checker) -> Reply<Option<Type>> {
-        match &self.of {
-            Source::Property(symbol) | Source::Parameter(symbol) => checker.type_of(symbol),
-            Source::Result(function) => checker.result(function),
-            Source::Type(type_) => Ok(Some(type_.clone())),
+    fn ask(&self, checker: Checker) -> Reply<Has> {
+        let type_ = match &self.of {
+            Source::Property(symbol) | Source::Parameter(symbol) => checker.type_of(symbol)?,
+            Source::Result(function) => checker.result(function)?,
+            Source::Type(type_) => Some(type_.clone()),
+        };
+        Ok(match type_ {
+            Some(type_) if is_known(Some(&type_)) => Has::This(type_),
+            _ if self.is_built_in => Has::Any,
+            Some(type_) if !is_missing(&type_) && self.is_written(checker)? => Has::Any,
+            _ => Has::Nothing,
+        })
+    }
+
+    /// Has somebody written its type? Then that says what is missing there. Nobody declares `total` in
+    /// `Record<"total", unknown>`, nor the `any` in `Promise<any>`, but the types are written.
+    fn is_written(&self, checker: Checker) -> Reply<bool> {
+        for one in &self.declared {
+            let file = checker.file_by(one.file())?;
+            if file.tree.node(one.index()).child(Part::Type).is_missing() {
+                return Ok(false);
+            }
         }
+        Ok(true)
+    }
+
+    fn takes_all(&self) -> bool {
+        matches!(self.type_.get(), Some(Has::Any))
     }
 
     /// Is it one without a type, and nobody has to be asked for that?
@@ -91,6 +134,7 @@ impl Checker<'_> {
     /// The types with members that these are made of.
     pub fn with_members(&self, of: &[Type]) -> Reply<Vec<Type>> {
         let (mut found, mut layer) = (Vec::new(), of.to_vec());
+        let mut seen = HashSet::new();
         while !layer.is_empty() {
             let inner = layer.iter().map(|one| {
                 if one.flags.has(types::UNION) {
@@ -106,7 +150,7 @@ impl Checker<'_> {
             for one in layer {
                 let has_members =
                     one.flags.has(types::OBJECT) || one.flags.has(types::INTERSECTION);
-                if has_members && !found.contains(&one) {
+                if has_members && seen.insert(one.clone()) {
                     found.push(one);
                 }
             }
@@ -187,6 +231,29 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// Finds out of which types with members these are made.
+    fn take_apart<'t>(
+        &mut self,
+        checker: Checker,
+        types: impl Iterator<Item = &'t Type>,
+    ) -> Result<(), Refusal> {
+        let new: HashSet<_> = types.filter(|one| !self.parts.contains_key(one)).collect();
+        let new: Vec<_> = new.into_iter().collect();
+        let found = checker.decide(&new, |one| checker.with_members(std::slice::from_ref(one)))?;
+        for (one, found) in new.into_iter().zip(found) {
+            self.parts
+                .insert(one.clone(), found.unwrap_or_default().into());
+        }
+        Ok(())
+    }
+
+    /// All types with members that these are made of, each once.
+    fn parts_of(&self, types: &[Type]) -> Vec<Type> {
+        let mut seen = HashSet::new();
+        let parts = types.iter().flat_map(|one| self.parts[one].iter());
+        parts.filter(|one| seen.insert(*one)).cloned().collect()
+    }
+
     /// Goes on at what decides whether the types that these steps compare go with each other.
     pub(super) fn compare(&mut self, checker: Checker, all: &mut [Seen]) -> Result<(), Refusal> {
         let mut layer = Vec::new();
@@ -196,16 +263,19 @@ impl Walk<'_> {
         let mut seen: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
         let mut types: Vec<_> = all.iter().map(|_| HashSet::new()).collect();
         let mut declared = HashSet::new();
-        let mut unsure = BTreeSet::new();
+        let mut unsure = BTreeMap::new();
         while !layer.is_empty() {
-            let parts = checker.decide(&layer, |(_, [one, other])| {
-                let (one, other) = (checker.with_members(one), checker.with_members(other));
-                Ok([one?, other?])
-            })?;
+            let new = layer.iter().flat_map(|(_, sides)| sides.iter().flatten());
+            self.take_apart(checker, new)?;
             let mut pairs = Vec::new();
-            for ((step, _), sides) in layer.into_iter().zip(parts) {
-                let sides = sides.unwrap_or_default();
-                if sides.iter().any(Vec::is_empty) || !seen[step].insert(sides.clone()) {
+            for (step, sides) in layer {
+                if types[step].len() > MOST_TYPES {
+                    continue;
+                }
+                let sides = sides.each_ref().map(|side| self.parts_of(side));
+                let is_same =
+                    matches!(sides.each_ref().map(Vec::as_slice), [[one], [other]] if one == other);
+                if is_same || sides.iter().any(Vec::is_empty) || !seen[step].insert(sides.clone()) {
                     continue;
                 }
                 types[step].extend(sides.iter().flatten().cloned());
@@ -251,12 +321,15 @@ impl Walk<'_> {
 
             layer = Vec::new();
             for (step, sides) in same {
+                let mut others = sides.iter();
+                let is_settled = others.any(|side| side.iter().all(|one| one.takes_all()));
                 let inner = sides.map(|members| {
                     let mut inner = Vec::new();
                     for member in members {
-                        match member.type_.get().and_then(Option::as_ref) {
-                            Some(type_) if is_known(Some(type_)) => inner.push(type_.clone()),
-                            _ => drop(unsure.insert(step)),
+                        match member.type_.get() {
+                            Some(Has::This(type_)) => inner.push(type_.clone()),
+                            Some(Has::Any) => drop(unsure.entry(step).or_insert(false)),
+                            _ => *unsure.entry(step).or_insert(false) |= !is_settled,
                         }
                     }
                     inner
@@ -264,8 +337,11 @@ impl Walk<'_> {
                 layer.push((step, inner));
             }
         }
-        for step in unsure {
+        for (step, is_open) in unsure {
             let seen = &mut all[step];
+            if is_open {
+                seen.guess();
+            }
             // Nobody declares the `any` in `Promise<any>`: it comes from what stands there.
             let values = seen.compared.values.drain(..);
             seen.next.extend(values.map(Step::Inside));
