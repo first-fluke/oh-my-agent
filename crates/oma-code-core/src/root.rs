@@ -71,18 +71,26 @@ fn unreadable(path: &Path, error: &std::io::Error) -> Refusal {
     }
 }
 
-/// The absolute path without links. Windows gives it the form `\\?\C:\…`, which most programs do not
-/// understand; without this beginning it means the same as long as it is short.
+/// The absolute path without links.
 pub(crate) fn real(path: &Path) -> std::io::Result<PathBuf> {
     let real = path.canonicalize()?;
     if cfg!(windows)
-        && let Some(plain) = real.to_str().and_then(|text| text.strip_prefix(r"\\?\"))
-        && plain.as_bytes().get(1) == Some(&b':')
+        && let Some(plain) = real.to_str().and_then(without_prefix)
         && plain.len() < 260
     {
         return Ok(PathBuf::from(plain));
     }
     Ok(real)
+}
+
+/// Windows gives paths without links the form `\\?\C:\…`, or `\\?\UNC\computer\…` for a folder of another
+/// computer. Most programs do not understand it. The usual form means the same as long as it is short.
+pub(crate) fn without_prefix(path: &str) -> Option<String> {
+    let path = path.strip_prefix(r"\\?\")?;
+    match path.strip_prefix(r"UNC\") {
+        Some(elsewhere) => Some(format!(r"\\{elsewhere}")),
+        None => (path.as_bytes().get(1) == Some(&b':')).then(|| path.to_owned()),
+    }
 }
 
 #[cfg(test)]
@@ -118,6 +126,16 @@ mod tests {
         assert_eq!(inner.relative(project.root().path()), None);
         let file = project.root().path().join("a/b.ts");
         assert_eq!(Root::open(&file).unwrap_err().reason, Reason::NoSuchFile);
+    }
+
+    #[test]
+    fn a_path_of_windows_in_its_usual_form() {
+        assert_eq!(without_prefix(r"\\?\C:\a").as_deref(), Some(r"C:\a"));
+        let elsewhere = without_prefix(r"\\?\UNC\wsl.localhost\Ubuntu\a");
+        assert_eq!(elsewhere.as_deref(), Some(r"\\wsl.localhost\Ubuntu\a"));
+        for other in [r"C:\a", r"\\?\Volume{1}\a", "/a"] {
+            assert_eq!(without_prefix(other), None);
+        }
     }
 
     #[cfg(unix)]

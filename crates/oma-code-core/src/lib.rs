@@ -19,11 +19,13 @@ pub mod question;
 mod reply;
 mod root;
 pub mod search;
+mod server;
 mod system;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod text;
 mod threads;
+pub mod uri;
 mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
@@ -39,6 +41,7 @@ pub use process::{Process, Started};
 pub use question::{Operation, Question};
 pub use reply::Reply;
 pub use root::Root;
+pub use server::{Asked, Notice, Protocol, Server};
 pub use text::SourceText;
 pub use threads::parallel;
 pub use word::{Word, name_at};

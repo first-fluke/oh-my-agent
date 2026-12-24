@@ -74,6 +74,18 @@ Windows the system ends the job. A thread looks at each program every 50 ms and 
 memory or takes too long, or when the question was cancelled. When a pipe to a program closes, ask
 `process.failure()`: it knows the limit, or what the program said before it ended.
 
+`Server` is a program that answers questions in JSON: a language server, or the analysis server of Dart in
+its own protocol. Many questions can be on their way at a time, and the answers come in any order.
+
+```rust
+let mut server = Server::start(&context, command, 50, Protocol::LanguageServer)?;
+let asked = server.ask("textDocument/definition", &place)?;
+match server.answer::<Vec<Located>>(asked)? { // a `Refusal` here: the server is gone, or a limit is reached
+    Ok(places) => …
+    Err(why) => …                             // it has no answer to this question, and the others go on
+}
+```
+
 All questions of a user share a sixteenth of the computer's memory, and `usual_mb` says how much a program
 normally needs of it. When too little is left, `start` waits. There is no process that manages this: each
 program has a locked file in the temporary folder, and the system opens the lock when `oma-code` ends.

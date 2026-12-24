@@ -190,12 +190,13 @@ fn a_program_that_needs_too_much_memory() {
 #[test]
 fn a_program_that_takes_too_long() {
     let project = Project::new(&[]);
-    let context = limited(&project, 1000, Duration::from_millis(300));
     let begin = Instant::now();
+    let context = limited(&project, 1000, Duration::from_millis(300));
     let mut started = context.start(helper("copy"), 1).unwrap();
     read_all(&mut started);
+    let refusal = started.process.failure();
+    assert_eq!(refusal.reason, Reason::TimeLimit, "{refusal}");
     assert!(begin.elapsed() >= Duration::from_millis(300));
-    assert_eq!(context.check().unwrap_err().reason, Reason::TimeLimit);
 }
 
 #[test]

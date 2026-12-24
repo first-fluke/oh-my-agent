@@ -35,13 +35,31 @@ pub(crate) struct Budget {
 /// What one program holds. It is given back when this is dropped.
 #[derive(Debug, Default)]
 pub(crate) struct Share {
-    files: Vec<File>,
+    files: Vec<Locked>,
     mb: u32,
 }
 
 impl Share {
     pub fn mb(&self) -> u32 {
         self.mb
+    }
+}
+
+/// A file that we have locked. Closing it is not enough to open the lock at once: a program that another
+/// thread starts right now has a copy of the file until it runs.
+#[derive(Debug)]
+struct Locked(File);
+
+impl Locked {
+    fn now(file: File) -> Result<Self, TryLockError> {
+        file.try_lock().map(|()| Self(file))
+    }
+}
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        // What stays locked is opened by the system, a little later.
+        let _ = self.0.unlock();
     }
 }
 
@@ -95,8 +113,7 @@ impl Budget {
         if more == 0 {
             return true;
         }
-        let gate = open(self.folder.join("gate"));
-        let Ok(Ok(())) = gate.as_ref().map(File::try_lock) else {
+        let Ok(Ok(_gate)) = self.open_gate().map(Locked::now) else {
             return false;
         };
         let enough = self.used(true) + more <= self.total_mb;
@@ -115,12 +132,12 @@ impl Budget {
 
     /// The gate, when it is our turn. A disk that does not let us have it is no reason to refuse a question:
     /// the limits of the program itself hold in any case.
-    fn gate(&self, check: impl Fn() -> Result<(), Refusal>) -> Result<Option<File>, Refusal> {
-        let Ok(gate) = open(self.folder.join("gate")) else {
+    fn gate(&self, check: impl Fn() -> Result<(), Refusal>) -> Result<Option<Locked>, Refusal> {
+        let Ok(gate) = self.open_gate() else {
             return Ok(None);
         };
         match gate.try_lock() {
-            Ok(()) => return Ok(Some(gate)),
+            Ok(()) => return Ok(Some(Locked(gate))),
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(_)) => return Ok(None),
         }
@@ -128,7 +145,7 @@ impl Budget {
         // does it. When its turn comes too late, it finds nobody and opens the gate again.
         let (tell, told) = mpsc::channel();
         thread::spawn(move || {
-            let locked = gate.lock().map(|()| gate);
+            let locked = gate.lock().map(|()| Locked(gate));
             let _ = tell.send(locked);
         });
         loop {
@@ -153,7 +170,7 @@ impl Budget {
             let Some(mb) = size.and_then(|(_, mb)| mb.parse::<u32>().ok()) else {
                 continue;
             };
-            let locked = File::open(file.path()).map(|file| file.try_lock());
+            let locked = File::open(file.path()).map(|file| Locked::now(file).map(drop));
             match locked {
                 Ok(Err(TryLockError::WouldBlock)) => used += mb,
                 Ok(_) if clean => drop(fs::remove_file(file.path())),
@@ -175,7 +192,7 @@ impl Budget {
             match made {
                 // Only somebody who asks for the status can have it for a moment.
                 Ok(file) if file.lock().is_ok() => {
-                    share.files.push(file);
+                    share.files.push(Locked(file));
                     share.mb += mb;
                     return;
                 }
@@ -185,14 +202,14 @@ impl Budget {
             }
         }
     }
-}
 
-fn open(path: PathBuf) -> io::Result<File> {
-    File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
+    fn open_gate(&self) -> io::Result<File> {
+        File::options()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.folder.join("gate"))
+    }
 }
 
 #[cfg(test)]
@@ -250,10 +267,8 @@ mod tests {
                 share
             });
             // The second one has the gate now, and a third has to stand behind it.
-            let gate = open(project.root().path().join("gate")).unwrap();
             let begin = Instant::now();
-            while gate.try_lock().is_ok() {
-                gate.unlock().unwrap();
+            while Locked::now(budget.open_gate().unwrap()).is_ok() {
                 assert!(begin.elapsed() < Duration::from_secs(10));
                 thread::sleep(PAUSE);
             }

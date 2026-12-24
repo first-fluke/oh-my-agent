@@ -17,6 +17,7 @@ ignore.workspace = true
 memchr.workspace = true
 regex.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
@@ -31,7 +32,6 @@ windows-sys = { workspace = true, features = [
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
-serde_json.workspace = true
 
 [lints]
 workspace = true
