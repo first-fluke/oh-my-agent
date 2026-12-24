@@ -144,7 +144,7 @@ Use `validation: unreviewed | supported | refuted | inconclusive` and `reproduct
 `proof_context` is `local_sandbox`, `authorized_runtime`, or null when nothing was run; status is `confirmed`, `needs_validation`, or `rejected`.
 Assign normalized severity only to `confirmed` findings; preserve engine-rated severity in provenance for every candidate and show it beside a `needs_validation` lead.
 Missing deployed revision restricts runtime proof to the observed deployment/session; it cannot confirm checked-out source or another environment.
-JSON syntax/schema checks establish record format; reference/hash/identity checks and independent review establish evidence. Report each check's actual result separately.
+A JSON syntax check establishes record format; reference/hash/identity checks and independent review establish evidence. Report each check's actual result separately.
 Keep raw originals unchanged and access-controlled; shared/normalized copies omit passwords, keys, cookies, authorization headers, and private user data.
 
 ### Resource scope and effects
@@ -175,7 +175,7 @@ Keep raw originals unchanged and access-controlled; shared/normalized copies omi
 - MCP static/dynamic scanning: `resources/mcp-scanning.md` (MCP target selected).
 - Prerequisites and task records: `resources/artex.md` (explicit ARTEX request, or a web-runtime target whose platform prerequisite must be checked).
 - Independent proof and final-record review: `resources/validation.md` (triage/validation or candidate review).
-- JSON schemas, provenance, deduplication and statuses: `resources/findings-contract.md` (results retained/normalized).
+- Result files, L1 decisions, provenance and deduplication: `resources/findings-contract.md` (results retained/normalized).
 - Native exit differences and evidence gates: `resources/ci.md` (CI requested).
 - Authorization/completion: `../_shared/core/execution-policy.md` (scope, spend, or completion decisions).
 - Context loading: `../_shared/core/context-loading.md` (resource/injection decisions).
