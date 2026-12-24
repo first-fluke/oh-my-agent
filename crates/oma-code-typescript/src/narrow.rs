@@ -226,15 +226,13 @@ impl<'q> Narrow<'_, 'q> {
         }
 
         let has_order = part.needs_order;
-        let files = part.places.iter();
-        let files = files.flat_map(|(file, places)| places.iter().map(move |_| file));
         let mut moved = Vec::new();
-        for (file, (member, verdict)) in files.zip(members.iter().zip(&mut verdicts)) {
+        for (member, verdict) in members.iter().zip(&mut verdicts) {
             let mut is_moved = false;
             if let Some(member) = member {
                 let behind = walk.behind(member);
                 settle(verdict, &behind, walk);
-                is_moved = judge.is_moved(graph, file, &behind)?;
+                is_moved = judge.is_moved(graph, member, &behind)?;
             }
             if is_moved {
                 *verdict = Verdict::Open(Why::Undecided, MOVED);

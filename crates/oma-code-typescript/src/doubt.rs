@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use oma_code_core::{ProjectPath, Refusal, Why};
+use oma_code_core::{Refusal, Why};
 
 use crate::graph::Graph;
 use crate::judge::{Judge, Places, Verdict};
@@ -91,8 +91,10 @@ pub fn is_missing(type_: &Type) -> bool {
 /// See [`Judge::is_moved`].
 pub const MOVED: &str = "what this means depends on which file the compiler reads first";
 
-/// Do these two stand in a file of the repository and in one of a package, and the package comes last? In the whole
-/// project it can come first, because a file that is not loaded here can import it sooner.
+/// Do these two stand in a file of the repository and in one of a package, and nobody knows which one comes first? In
+/// the whole project a file that is not loaded here can import the package, and then that comes sooner than here, but
+/// never later. So when it comes first here, it does so there, too. For that the files here have to be in the right
+/// order, see [`Graph::arrange`]. The library always comes first.
 pub fn can_change_places(checker: Checker, pair: &[Handle; 2]) -> Reply<bool> {
     let [one, other] = pair;
     let is_own = |one: &Handle| checker.path(one.file()).is_some();
@@ -101,33 +103,50 @@ pub fn can_change_places(checker: Checker, pair: &[Handle; 2]) -> Reply<bool> {
         (false, true) => (other, one),
         _ => return Ok(false),
     };
-    Ok(checker.files_before(own.file())? < checker.files_before(package.file())?)
+    if checker.is_built_in(package.file()) {
+        return Ok(false);
+    }
+    let is_first = checker.files_before(package.file())? < checker.files_before(own.file())?;
+    Ok(!is_first || checker.project().order.is_empty())
 }
 
 impl Judge<'_> {
-    /// Does the compiler take something here only because of the order in which it has read the files, and can that be
-    /// another one in the project of this file? Several projects are looked at together, and each has its own.
+    /// Does the compiler take something at this place only because of the order in which it has read the files, and can
+    /// that be another one in the project of the place? Several projects are looked at together, and each has its own.
     ///
     /// # Errors
     /// The question is over.
     pub fn is_moved(
         &self,
         graph: &Graph,
-        file: &ProjectPath,
+        place: &Handle,
         behind: &Behind,
     ) -> Result<bool, Refusal> {
-        let (pairs, checker) = (behind.ordered().collect::<Vec<_>>(), self.checker);
-        if pairs.is_empty() {
+        let checker = self.checker;
+        let Some(at) = checker.path(place.file()) else {
+            return Ok(false);
+        };
+        if behind.ordered().next().is_none() {
             return Ok(false);
         }
         let files = checker.find(|| {
+            let file = checker.file_by(place.file())?;
+            let name = file.tree.node(place.index()).text();
+            // The place can lead to a key, and that one to a member of a type. But all of them have the same name.
+            let ordered = behind.ordered();
+            let ordered = ordered.filter(|one| one.counts(|member| member.name == name));
+            let pairs: Vec<_> = ordered.map(|one| &one.both).collect();
             for pair in &pairs {
                 if can_change_places(checker, pair)? {
                     return Ok(None);
                 }
             }
-            let files = pairs.iter().flat_map(|pair| pair.iter().map(Handle::file));
+            let is_own = |one: &Handle| checker.path(one.file()).is_some();
             let mut found = BTreeSet::new();
+            if !pairs.iter().any(|pair| pair.iter().all(is_own)) {
+                return Ok(Some(found));
+            }
+            let files = pairs.iter().flat_map(|pair| pair.iter().map(Handle::file));
             for file in files.chain(behind.files()) {
                 if let Some(path) = checker.path(file) {
                     found.insert((checker.files_before(file)?, path));
@@ -139,9 +158,7 @@ impl Judge<'_> {
             return Ok(true);
         };
         let files: Vec<_> = files.into_iter().map(|(_, file)| file).collect();
-        let is_own =
-            |pair: &&[Handle; 2]| pair.iter().all(|one| checker.path(one.file()).is_some());
-        Ok(pairs.into_iter().any(|pair| is_own(&pair)) && !graph.is_in_order(file, &files)?)
+        Ok(!files.is_empty() && !graph.is_in_order(at, &files)?)
     }
 
     /// Where the compiler takes one of several ways, like one form of a function, and lacks something that
@@ -203,9 +220,7 @@ impl Judge<'_> {
             {
                 let message = "something that can declare this name is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
-            } else if let Some(file) = self.checker.path(handle.file())
-                && self.is_moved(graph, file, &behind)?
-            {
+            } else if self.is_moved(graph, &handle, &behind)? {
                 *verdict = Verdict::Open(Why::Undecided, MOVED);
             }
         }

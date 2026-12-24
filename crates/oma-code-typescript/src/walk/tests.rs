@@ -251,7 +251,9 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
         return Outcome::Unknown;
     }
     // Then the order of the files counts, and here they come in another one.
-    let is_ordered = behind.ordered().next().is_some();
+    let is_declared = |one: &Handle| found.declarations.contains(&short(one));
+    let has_declared = |member: &Shared| member.both.iter().any(is_declared);
+    let is_ordered = behind.ordered().any(|one| one.counts(has_declared));
     match behind.is_certain() && !is_ordered {
         false => Outcome::Doubted,
         true if found.is_small => Outcome::Later,

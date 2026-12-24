@@ -39,6 +39,17 @@ pub struct Shape {
     members: BTreeMap<String, Vec<Member>>,
 }
 
+impl Shape {
+    /// What both have, by the names.
+    fn shared<'s>(&'s self, other: &'s Self) -> impl Iterator<Item = (&'s str, [&'s Member; 2])> {
+        self.members.iter().flat_map(move |(name, ones)| {
+            let others = other.members.get(name).into_iter().flatten();
+            let both = ones.iter().zip(others).map(<[_; 2]>::from);
+            both.map(move |both| (name.as_str(), both))
+        })
+    }
+}
+
 struct Member {
     of: Source,
     declared: Vec<Handle>,
@@ -102,6 +113,11 @@ impl Member {
             }
         }
         Ok(true)
+    }
+
+    /// Does nobody declare it, because a mapped type makes it?
+    fn is_unsaid(&self) -> bool {
+        matches!(self.of, Source::Property(_)) && self.declared.is_empty()
     }
 
     fn takes_all(&self) -> bool {

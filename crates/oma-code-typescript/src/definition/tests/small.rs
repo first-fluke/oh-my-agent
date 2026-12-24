@@ -87,6 +87,7 @@ fn compare(case: &str) -> String {
     let Said {
         declared: found,
         open,
+        ..
     } = {
         let all = search.all(&mut compiler, &[asked.expect(title)]);
         all.unwrap().remove(0)

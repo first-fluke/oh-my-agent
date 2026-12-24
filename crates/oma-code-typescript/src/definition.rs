@@ -44,7 +44,7 @@ use crate::pinned::{self, Kind};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
-use crate::walk::{Behind, Lack, Walk, holds_for_everyone};
+use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
 use crate::ways::Ways;
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use place::Places;
@@ -88,13 +88,15 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
 struct Said {
     declared: Vec<Declaration>,
     open: Option<Doubt>,
+    /// Which of two files the compiler reads first decides this, and one of them is in the repository.
+    needs_order: bool,
 }
 
 impl Said {
     fn unknown(why: Why, message: impl Into<String>) -> Self {
         Self {
-            declared: Vec::new(),
             open: Some(Doubt::new(why, message)),
+            ..Self::default()
         }
     }
 }
@@ -276,7 +278,7 @@ impl<'q> Search<'q> {
         if let Some(found) = self.other_file(&one.file, name) {
             return Ok(Step::Done(Said {
                 declared: vec![found],
-                open: None,
+                ..Said::default()
             }));
         }
         let place = Handle::new(&file, name);
@@ -290,9 +292,7 @@ impl<'q> Search<'q> {
         };
         let found = checker.find(|| self.say(lead, &behind, false))?;
         if let Ok(Some(said)) = found {
-            // Which of two files the compiler reads first, only the whole project says.
-            let is_own = |one: &Handle| checker.path(one.file()).is_some();
-            return Ok(match behind.ordered().flatten().any(is_own) {
+            return Ok(match said.needs_order {
                 true => Step::Whole,
                 false => Step::Done(said),
             });
@@ -367,7 +367,7 @@ impl<'q> Search<'q> {
             {
                 return Ok(Said {
                     declared: vec![found],
-                    open: None,
+                    ..Said::default()
                 });
             }
         }
@@ -398,7 +398,13 @@ impl<'q> Search<'q> {
             }
             let doubt = meaning.doubt.take();
             let doubt = doubt.map(|doubt| self.explained(doubt, lead, behind));
-            let doubt = doubt.or(add_others(lead, &mut meaning, behind)?);
+            let is_declared = |one: &Handle| meaning.declared.contains(one);
+            let has_declared = |member: &Shared| member.both.iter().any(is_declared);
+            let ordered = behind.ordered().filter(|one| one.counts(has_declared));
+            let ordered: Vec<_> = ordered.collect();
+            let mut files = ordered.iter().flat_map(|one| &one.both).map(Handle::file);
+            said.needs_order |= files.any(|file| lead.checker.path(file).is_some());
+            let doubt = doubt.or(add_others(lead, &mut meaning, &ordered)?);
             said.open = said.open.or(doubt);
             for one in &meaning.declared {
                 said.declared.push(places.of(one)?);
@@ -691,17 +697,19 @@ fn chosen(lead: Lead, behind: &Behind) -> Doubt {
     Doubt::new(Why::Missing, message)
 }
 
-/// Adds what the compiler can find instead when it reads the files in another order, see [`Behind::ordered`]. Those of
-/// the repository have the right one here, but for a file of a package nobody knows it.
-fn add_others(lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Reply<Option<Doubt>> {
+/// Adds what the compiler can find instead when it reads the files in another order. Those of the repository have the
+/// right one here, but for a file of a package nobody knows it.
+fn add_others(lead: Lead, meaning: &mut Meaning, ordered: &[&Ordered]) -> Reply<Option<Doubt>> {
     let is_own = |one: &Handle| lead.checker.path(one.file()).is_some();
     let (mut pairs, mut is_open) = (Vec::new(), false);
-    for pair in behind.ordered() {
-        let is_unsure = can_change_places(lead.checker, pair)?;
+    for one in ordered {
+        let is_unsure = can_change_places(lead.checker, &one.both)?;
         is_open |= is_unsure;
-        if is_unsure || !pair.iter().any(is_own) {
-            let [one, other] = pair;
-            pairs.extend([(one, other), (other, one)]);
+        if is_unsure || !one.both.iter().any(is_own) {
+            for Shared { both, .. } in one.members() {
+                let [one, other] = both;
+                pairs.extend([(one, other), (other, one)]);
+            }
         }
     }
     let is_known = |one: &Handle| meaning.declared.contains(one);

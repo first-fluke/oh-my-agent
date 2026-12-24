@@ -11,12 +11,13 @@ use calculated::is_calculated;
 pub use forms::called;
 use forms::{findings, returned};
 
+use std::collections::HashSet;
 use std::slice;
 
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
 use super::guards::{By, Test, member, owner, reference, way};
-use super::{Choice, Lack, Seen, Step, Walk};
+use super::{Choice, Lack, Ordered, Seen, Step, Walk};
 use crate::class::is_class;
 use crate::doubt::is_missing;
 use crate::graph::is_script;
@@ -517,7 +518,7 @@ impl<'l> Look<'l, '_> {
     /// Goes on at the declarations of a symbol. Those of the library are the end: everything there is loaded.
     fn declarations(&mut self, symbol: &Symbol, is_called: bool) -> Reply<()> {
         let (mut forms, mut bases) = (0, 0);
-        let mut ordered = Vec::new();
+        let (mut ordered, mut extending) = (Vec::new(), Vec::new());
         if symbol.declarations.len() > MOST_DECLARATIONS {
             self.seen.lacks.push(Lack::Unknown);
         }
@@ -534,15 +535,16 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::StandIn(name.into_owned()));
                 continue;
             }
-            let mut is_ordered = VALUES.contains(&kind) || is_function && !is_called;
+            if VALUES.contains(&kind) || is_function && !is_called {
+                ordered.push(one.clone());
+            }
             if TYPES.contains(&kind) {
                 let file = self.checker.file_by(one.file())?;
                 let own = extended(file.tree.node(one.index())).count();
                 bases += own;
-                is_ordered = own > 0;
-            }
-            if is_ordered {
-                ordered.push(one.clone());
+                if own > 0 {
+                    extending.push(one.clone());
+                }
             }
             self.seen.next.push(Step::Declared(one.clone()));
             if is_function && !is_called {
@@ -556,12 +558,37 @@ impl<'l> Look<'l, '_> {
         if forms > 1 && !is_called {
             self.choose(Choice::Anywhere);
         }
+        self.hide(&extending)?;
         self.in_order(ordered)
     }
 
-    /// Several files can declare one thing. Of variables the first one says the type, of types that extend others
-    /// the first one hides what the next ones have, and functions are tried one after the other. The library comes
-    /// before all of them.
+    /// Of the types that one type extends the first one hides what the next ones have. When several files say what it
+    /// extends, it counts which of them comes first, but only when two of these types have a member with the same name.
+    fn hide(&mut self, extending: &[Handle]) -> Reply<()> {
+        let files: HashSet<_> = extending.iter().map(Handle::file).collect();
+        if files.len() < 2 {
+            return Ok(());
+        }
+        // All of them are asked at once.
+        let bases: Vec<_> = extending.iter().map(|one| self.bases(one)).collect();
+        let bases = bases.into_iter().collect::<Reply<Vec<_>>>()?;
+        let hiding = self.checker.hiding(extending, &bases)?;
+        self.seen.ordered.extend(hiding);
+        Ok(())
+    }
+
+    /// The types that a declaration extends.
+    fn bases(&self, declared: &Handle) -> Reply<Vec<Type>> {
+        let file = self.checker.file_by(declared.file())?;
+        let bases = extended(file.tree.node(declared.index()));
+        let bases: Vec<_> = bases
+            .map(|base| self.checker.type_at(&file, base))
+            .collect();
+        bases.into_iter().filter_map(Reply::transpose).collect()
+    }
+
+    /// Several files can declare one thing. Of variables the first one says the type, and functions are tried one
+    /// after the other. The library comes before all of them.
     fn in_order(&mut self, declarations: Vec<Handle>) -> Reply<()> {
         let is_own = |one: &Handle| !self.checker.is_library(one.file());
         let declarations: Vec<_> = declarations.into_iter().filter(is_own).collect();
@@ -571,7 +598,9 @@ impl<'l> Look<'l, '_> {
         let pairs = pairs.map(|pair| (pair, self.is_ordered(&pair[0], &pair[1])));
         for (pair, is_ordered) in pairs.collect::<Vec<_>>() {
             if is_ordered? {
-                self.seen.ordered.push([pair[0].clone(), pair[1].clone()]);
+                let both = [pair[0].clone(), pair[1].clone()];
+                let members = None;
+                self.seen.ordered.push(Ordered { both, members });
             }
         }
         Ok(())

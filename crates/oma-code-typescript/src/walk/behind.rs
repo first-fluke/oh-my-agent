@@ -7,8 +7,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
 
-use super::{Choice, Kept, Lack, Step};
-use crate::program::Handle;
+use super::{Choice, Kept, Lack, Ordered, Step};
 use crate::ways::Import;
 
 /// Things that have a number each, in the order in which they came.
@@ -137,7 +136,7 @@ pub struct Sums {
     lacks: Numbered<Lack>,
     files: Numbered<str>,
     tags: Numbered<Import>,
-    ordered: Numbered<[Handle; 2]>,
+    ordered: Numbered<Ordered>,
     /// The ring of each step.
     rings: Vec<usize>,
     /// By the numbers of the rings.
@@ -318,10 +317,8 @@ impl<'w> Behind<'w> {
         self.sums.files.those(&self.sum.files)
     }
 
-    /// Declarations in two files of which the compiler takes one, or the first one. Which one that is depends on the
-    /// order in which it reads the files. They are members of types that it takes for each other, or two of one name
-    /// that holds for everyone.
-    pub fn ordered(&self) -> impl Iterator<Item = &[Handle; 2]> {
+    /// Where the order counts in which the compiler reads the files.
+    pub fn ordered(&self) -> impl Iterator<Item = &Ordered> {
         self.sums.ordered.those(&self.sum.ordered)
     }
 
@@ -369,13 +366,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::program::Handle;
     use crate::walk::Seen;
+
+    fn handle(number: usize, file: &str) -> Handle {
+        serde_json::from_value(json!(format!("{number}.80.{file}"))).unwrap()
+    }
 
     /// Adds up what stands behind some steps, and says it for each of them. Of each step it is given what was seen
     /// there, and to which others it leads.
     fn sums(all: Vec<(Seen, &[usize])>) -> Sums {
-        let handle = |number| serde_json::from_value(json!(format!("{number}.80.a.ts"))).unwrap();
-        let steps = (0..all.len()).map(|number| Rc::new(Step::Name(handle(number))));
+        let steps = (0..all.len()).map(|number| Rc::new(Step::Name(handle(number, "a.ts"))));
         let kept = all.into_iter().map(|(seen, next)| {
             let next = next.to_vec();
             Some(Kept { next, seen })
@@ -473,11 +474,13 @@ mod tests {
     /// Several places together have everything that stands behind one of them.
     #[test]
     fn what_stands_behind_several_places() {
-        let pair = [0, 1].map(|number| {
-            serde_json::from_value::<Handle>(json!(format!("{number}.80.b.ts"))).unwrap()
-        });
+        let both = [0, 1].map(|number| handle(number, "b.ts"));
+        let one = Ordered {
+            both,
+            members: None,
+        };
         let ordered = Seen {
-            ordered: vec![pair.clone()],
+            ordered: vec![one.clone()],
             ..Seen::default()
         };
         let sums = sums(vec![
@@ -486,7 +489,7 @@ mod tests {
             (Seen::default(), &[]),
         ]);
         let both = sums.behind([Some(0), Some(1)].into_iter());
-        assert_eq!(both.ordered().collect::<Vec<_>>(), [&pair]);
+        assert_eq!(both.ordered().collect::<Vec<_>>(), [&one]);
         assert_eq!(both.lacks().collect::<Vec<_>>(), [&missing()]);
         assert_eq!(both.imports().count(), 1);
         let one = sums.behind([Some(2)].into_iter());

@@ -195,6 +195,80 @@ import { cart } from "./b";
 import { kit } from "kit";
 declare const ok: boolean;
 (ok ? cart : kit).~total;
+##### the same when nobody asks for a member that both have
+=== node_modules/kit/index.d.ts
+export declare const kit: { total: number };
+=== b.ts
+export declare const cart: { total: number };
+=== a.ts
+import { cart } from "./b";
+import { kit } from "kit";
+declare const ok: boolean;
+const both = { ^total: 1, one: ok ? cart : kit };
+both.~total;
+##### a member of a type to which a package and a file of the repository add something else
+lists all files
+loads everything
+=== node_modules/jest/index.d.ts
+declare namespace jest { interface Matchers { ^toBe(what: unknown): void } }
+declare function expect(what: unknown): jest.Matchers;
+=== node_modules/more/index.d.ts
+interface MoreMatchers { toBeThere(): void }
+declare namespace jest { interface Matchers extends MoreMatchers {} }
+=== a.d.ts
+interface OwnMatchers { toBeEven(): void }
+declare namespace jest { interface Matchers extends OwnMatchers {} }
+=== b.ts
+import "jest";
+import "more";
+expect(1).~toBe(1);
+##### a member that both of them add
+open: Undecided: what this means depends on which file the compiler reads first
+lists all files
+loads everything
+=== node_modules/more/index.d.ts
+interface MoreMatchers { ^toBeEven(): void }
+declare namespace jest { interface Matchers extends MoreMatchers {} }
+declare function expect(what: unknown): jest.Matchers;
+=== a.d.ts
+interface OwnMatchers { ^toBeEven(): void }
+declare namespace jest { interface Matchers extends OwnMatchers {} }
+=== b.ts
+import "more";
+expect(1).~toBeEven();
+##### the same when the types around them stand in two files
+lists all files
+loads everything
+=== tsconfig.json
+{}
+=== c.ts
+export interface Small { total: number }
+export interface Large { ^total: number }
+=== b/early.ts
+import type { Small } from "../c";
+export declare const early: { cart: Small };
+=== d.ts
+import type { Large } from "./c";
+export declare const late: { cart: Large };
+=== e.ts
+import { early } from "./b/early";
+import { late } from "./d";
+declare const ok: boolean;
+(ok ? early : late).cart.~total;
+##### the same when nobody declares the name in the one that comes first
+lists all files
+loads everything
+=== tsconfig.json
+{}
+=== b/lamp.ts
+export const lamp = { total: 1 };
+=== c.ts
+export declare const made: { [K in ^"total"]: number };
+=== d.ts
+import { lamp } from "./b/lamp";
+import { made } from "./c";
+declare const ok: boolean;
+(ok ? lamp : made).~total;
 ##### the same when both stand in one file
 declare const cart: { ^total: number };
 declare const ok: boolean;
