@@ -71,14 +71,19 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       # Tests of a language run with its compiler, in the version it is made for.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Fetch the compilers of TypeScript and Python
+        run: |
+          python check/check.py tools "$RUNNER_TEMP/tools"
+          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+
       - uses: jdx/mise-action@v5
+        if: matrix.os == 'ubuntu-latest'
         with:
           install_args: bun
-
-      - name: Fetch the compiler of TypeScript
-        run: |
-          bun oma-code-typescript/scripts/typescript.ts --compiler "$RUNNER_TEMP/tools/tsc/lib"
-          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
 
       - name: Compare the tables with that version
         if: matrix.os == 'ubuntu-latest'

@@ -643,12 +643,13 @@ mod tests {
 
     #[test]
     fn a_tool_that_is_not_there() {
+        // Not the folder of `OMA_CODE_TOOLS`: there it can be.
         let project = Project::new(&[]);
-        let refusal = project.context().tool(Tool::Ty).unwrap_err();
+        let tools = Tools::in_folder(project.root().path().join("tools"));
+        let refusal = tools.find(Tool::Ty).unwrap_err();
         assert_eq!(refusal.reason, Reason::NotInstalled);
         let file = format!("tools/ty/ty{}", std::env::consts::EXE_SUFFIX);
         project.write(&file, "");
-        let tools = Tools::in_folder(project.root().path().join("tools"));
         assert_eq!(
             tools.find(Tool::Ty),
             Ok(project.root().absolute(&path(&file)))

@@ -1,4 +1,20 @@
 //! References, definitions and diagnostics for Python, with `ty` started for one question.
+//!
+//! `ty` knows what a name means once it knows where the modules come from. `environment` finds that out for each
+//! file: the packages installed for it, and the packages of the repository itself. `setup` and `settings` turn it
+//! into what `ty` is told, and `ty` talks to the program. `tokens` reads a file without types: what a
+//! name does at a place, and what is imported.
+
+mod definition;
+mod diagnostics;
+mod environment;
+mod files;
+mod settings;
+mod setup;
+#[cfg(test)]
+mod testing;
+mod tokens;
+mod ty;
 
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Place, Reason, Refusal,
@@ -28,15 +44,16 @@ impl Engine for Python {
         Err(not_built())
     }
 
-    fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-        Err(not_built())
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        definition::definition(context, places)
     }
 
-    fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {
-        Err(not_built())
+    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+        diagnostics::diagnostics(context, texts)
     }
 }
 
 fn not_built() -> Refusal {
-    Refusal::new(Reason::Unsupported, "Python is not built yet")
+    let message = "references for Python are not built yet";
+    Refusal::new(Reason::Unsupported, message)
 }

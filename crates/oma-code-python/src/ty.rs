@@ -1,0 +1,499 @@
+//! `ty server`: the type checker as a program that answers for one question.
+//!
+//! It gets its settings, the texts and all places at once, and answers in any order. One place that it
+//! cannot answer does not spoil the others.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+
+use oma_code_core::{
+    Context, Position, ProjectPath, Protocol, Reason, Refusal, Server, Severity, SourceText, Span,
+    Tool, uri,
+};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::setup::{Empty, Setup};
+
+/// The memory that `ty` needs for a question as a rule.
+const USUAL_MB: u32 = 50;
+
+/// So many questions wait for their answers at most. `ty` takes 2,048 and refuses more.
+const WAITING: usize = 1000;
+
+/// What `ty` says about one of many things that it was asked, or why it could not.
+pub type Said<T> = Result<T, String>;
+
+/// A place in a file of the project, as an offset in its text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Spot {
+    pub path: ProjectPath,
+    pub offset: usize,
+}
+
+impl Spot {
+    pub fn new(path: &ProjectPath, offset: usize) -> Self {
+        Self {
+            path: path.clone(),
+            offset,
+        }
+    }
+}
+
+/// What `ty` leads to.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Target {
+    /// A name in a file of the project.
+    Inside(Spot),
+    /// A whole file of the project.
+    Module(ProjectPath),
+    /// In a package, or in the standard library.
+    Outside(PathBuf, Position),
+}
+
+/// What `ty` says about a stretch of a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finding {
+    pub span: Span,
+    pub severity: Severity,
+    pub code: Option<String>,
+    pub message: String,
+}
+
+/// The running `ty`. It ends when this is dropped.
+pub struct Ty<'c> {
+    context: &'c Context,
+    server: Server,
+    /// The texts that `ty` has from here, with their versions.
+    opened: HashMap<ProjectPath, (Arc<SourceText>, u32)>,
+    /// The files that `ty` has named, by their addresses.
+    named: HashMap<String, Named>,
+    /// It goes when `ty` is gone.
+    _empty: Option<Empty>,
+}
+
+enum Named {
+    Inside(ProjectPath),
+    Outside(PathBuf),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+struct Row {
+    line: u32,
+    character: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct Stretch {
+    start: Row,
+    end: Row,
+}
+
+#[derive(Debug, Deserialize)]
+struct Located {
+    uri: String,
+    range: Stretch,
+}
+
+#[derive(Deserialize)]
+struct Report {
+    items: Vec<Reported>,
+}
+
+#[derive(Deserialize)]
+struct Reported {
+    range: Stretch,
+    severity: Option<u8>,
+    code: Option<Value>,
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct Shown {
+    #[serde(rename = "type")]
+    kind: u8,
+    message: String,
+}
+
+impl<'c> Ty<'c> {
+    /// Starts `ty` in the root of the project, with this virtual environment. It loads nothing before
+    /// [`begin`](Self::begin), so the settings can be put together while it gets up.
+    pub fn start(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
+        let mut command = Command::new(context.tool(Tool::Ty)?);
+        command.arg("server").current_dir(context.root().path());
+        match environment {
+            Some(folder) => command.env("VIRTUAL_ENV", folder),
+            None => command.env_remove("VIRTUAL_ENV"),
+        };
+        let server = Server::start(context, command, USUAL_MB, Protocol::LanguageServer)?;
+        Ok(Self {
+            context,
+            server,
+            opened: HashMap::new(),
+            named: HashMap::new(),
+            _empty: None,
+        })
+    }
+
+    /// Says how to look at the project, or at the part of it that this folder is. Everything else comes
+    /// after this.
+    pub fn begin(&mut self, folder: &ProjectPath, setup: Setup) -> Result<(), Refusal> {
+        let root = self.uri(folder);
+        let mut options = setup.options;
+        self._empty = setup.empty;
+        // Without this the settings of a project could start `uv`, and that could want the network.
+        options["untrustedWorkspace"] = true.into();
+        options["diagnosticMode"] = "openFilesOnly".into();
+        let hello = json!({
+            "processId": std::process::id(),
+            "rootUri": root,
+            "workspaceFolders": [{ "uri": root, "name": "project" }],
+            "initializationOptions": options,
+            "capabilities": {
+                "general": { "positionEncodings": ["utf-16"] },
+                // Without this `ty` checks every text that is opened, and nobody has asked for it.
+                "textDocument": { "diagnostic": {} },
+            },
+        });
+        // The answer only says what `ty` can do, and that is known. So nobody waits for it.
+        let _ = self.server.ask("initialize", hello)?;
+        self.server.tell("initialized", json!({}))
+    }
+
+    /// Gives `ty` the text of a file as this question reads it.
+    pub fn open(&mut self, path: &ProjectPath) -> Result<(), Refusal> {
+        if self.opened.contains_key(path) {
+            return Ok(());
+        }
+        let text = self.context.read(path)?;
+        self.write(path, text)
+    }
+
+    /// Gives `ty` another text for a file than the one on the disk.
+    pub fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
+        let uri = self.uri(path);
+        let content = text.as_str();
+        let before = self.opened.get(path).map_or(0, |(_, version)| *version);
+        let version = before + 1;
+        if before == 0 {
+            let document =
+                json!({ "uri": uri, "languageId": "python", "version": version, "text": content });
+            let opened = json!({ "textDocument": document });
+            self.server.tell("textDocument/didOpen", opened)?;
+        } else {
+            let changed = json!({
+                "textDocument": { "uri": uri, "version": version },
+                "contentChanges": [{ "text": content }],
+            });
+            self.server.tell("textDocument/didChange", changed)?;
+        }
+        self.opened.insert(path.clone(), (text, version));
+        Ok(())
+    }
+
+    /// Where the names at these places are declared. Imports on the way are followed.
+    pub fn definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+        self.about_places("textDocument/definition", spots, &json!({}))
+    }
+
+    /// What is wrong in these files, each in the text that was opened last.
+    pub fn diagnostics(
+        &mut self,
+        paths: &[ProjectPath],
+    ) -> Result<Vec<Said<Vec<Finding>>>, Refusal> {
+        for path in paths {
+            self.open(path)?;
+        }
+        let questions = paths.iter().map(|path| {
+            let document = json!({ "uri": self.uri(path) });
+            json!({ "textDocument": document })
+        });
+        let questions = questions.collect();
+        let reports = self.ask_all::<Report>("textDocument/diagnostic", questions)?;
+        let reports = paths.iter().zip(reports).map(|(path, report)| {
+            let (text, _) = &self.opened[path];
+            let found = report?.items.into_iter().map(|found| finding(text, found));
+            let found = found.collect::<Option<_>>();
+            found.ok_or_else(|| other_text(path))
+        });
+        Ok(reports.collect())
+    }
+
+    fn about_places(
+        &mut self,
+        method: &str,
+        spots: &[Spot],
+        context: &Value,
+    ) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
+        // All texts come first: one that is opened later makes `ty` begin anew with what it works on.
+        for spot in spots {
+            self.open(&spot.path)?;
+        }
+        let questions = spots.iter().map(|spot| {
+            let (line, character) = self.opened[&spot.path].0.to_lsp(spot.offset);
+            json!({
+                "textDocument": { "uri": self.uri(&spot.path) },
+                "position": { "line": line, "character": character },
+                "context": context,
+            })
+        });
+        let questions = questions.collect();
+        let answers = self.ask_all::<Option<Vec<Located>>>(method, questions)?;
+        let answers = answers.into_iter().map(|answer| {
+            let places = answer?.unwrap_or_default();
+            places.into_iter().map(|place| self.target(place)).collect()
+        });
+        Ok(answers.collect())
+    }
+
+    /// Asks the same about many things and waits for all answers.
+    fn ask_all<T: DeserializeOwned>(
+        &mut self,
+        method: &str,
+        questions: Vec<Value>,
+    ) -> Result<Vec<Said<T>>, Refusal> {
+        let mut all = Vec::with_capacity(questions.len());
+        for questions in questions.chunks(WAITING) {
+            let asked = questions.iter().map(|asked| self.server.ask(method, asked));
+            let asked: Vec<_> = asked.collect::<Result<_, _>>()?;
+            for asked in asked {
+                all.push(self.server.answer(asked)?);
+            }
+        }
+        match self.trouble() {
+            Some(trouble) => Err(Refusal::new(Reason::EngineFailed, trouble)),
+            None => Ok(all),
+        }
+    }
+
+    /// An error that `ty` shows to its user: it cannot work as it was told, and its answers mean nothing.
+    fn trouble(&mut self) -> Option<String> {
+        let shown = self.server.notices().filter_map(|notice| {
+            let shown = notice.method == "window/showMessage";
+            shown.then(|| notice.read::<Shown>().ok())?
+        });
+        // Where it only failed at one question, the answer to this one says so, too.
+        let mut errors = shown
+            .filter(|shown| shown.kind == 1 && !shown.message.starts_with("ty encountered a "));
+        let message = errors.next()?.message;
+        Some(if message.starts_with("Failed to load project") {
+            "`ty` cannot work with the settings of this project, in `ty.toml` or `[tool.ty]` of \
+             `pyproject.toml`; `ty check` tells what is wrong with them"
+                .to_owned()
+        } else {
+            format!("ty: {message}")
+        })
+    }
+
+    /// A place as `ty` names it.
+    fn target(&mut self, place: Located) -> Said<Target> {
+        let at = place.range.start;
+        let context = self.context;
+        let named = self.named.entry(place.uri);
+        let named = named.or_insert_with_key(|uri| named_by(context, uri));
+        match named {
+            // No name is empty, so this means the file as a module.
+            Named::Inside(path) if at == place.range.end => Ok(Target::Module(path.clone())),
+            Named::Inside(path) => {
+                let text = match self.opened.get(path) {
+                    Some((text, _)) => text.clone(),
+                    None => context.read(path).map_err(|unread| unread.message)?,
+                };
+                let offset = text.from_lsp(at.line, at.character);
+                let offset = offset.ok_or_else(|| other_text(path))?;
+                Ok(Target::Inside(Spot::new(path, offset)))
+            }
+            Named::Outside(file) => {
+                // Only the column needs the text, and only in a line with characters of two units.
+                let text = context.read_outside(file).ok();
+                let place = text.and_then(|text| {
+                    let offset = text.from_lsp(at.line, at.character)?;
+                    Some(text.position(offset))
+                });
+                let place = place.unwrap_or(Position::from_zero(at.line, at.character));
+                Ok(Target::Outside(file.clone(), place))
+            }
+        }
+    }
+
+    fn uri(&self, path: &ProjectPath) -> String {
+        uri::from_path(&self.context.root().absolute(path))
+    }
+}
+
+/// The file that an address of `ty` means. What is installed is no part of the project, although it can lie
+/// in its folder.
+fn named_by(context: &Context, uri: &str) -> Named {
+    let file = uri::to_path(uri).unwrap_or_else(|| uri.into());
+    let root = context.root();
+    let installed = file.components().any(|part| {
+        ["site-packages", "dist-packages"].contains(&&*part.as_os_str().to_string_lossy())
+    });
+    // It can be spelled in another way than the root, through a link for example.
+    let inside = root
+        .relative(&file)
+        .or_else(|| root.locate(file.to_str()?).ok());
+    match inside.filter(|_| !installed) {
+        Some(path) => Named::Inside(path),
+        None => Named::Outside(file),
+    }
+}
+
+/// About a place that is not in the text that was read for the question.
+fn other_text(path: &ProjectPath) -> String {
+    format!("{path} changed while the question was answered")
+}
+
+fn finding(text: &SourceText, found: Reported) -> Option<Finding> {
+    let from = text.from_lsp(found.range.start.line, found.range.start.character)?;
+    let to = text.from_lsp(found.range.end.line, found.range.end.character)?;
+    Some(Finding {
+        span: text.span(from, to),
+        severity: match found.severity {
+            Some(1) | None => Severity::Error,
+            Some(2) => Severity::Warning,
+            Some(3) => Severity::Info,
+            Some(_) => Severity::Hint,
+        },
+        code: found.code.map(|code| match code {
+            Value::String(code) => code,
+            other => other.to_string(),
+        }),
+        message: found.message,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+    use crate::testing::path;
+
+    fn inside(targets: &Said<Vec<Target>>) -> Vec<(&str, usize)> {
+        let targets = targets.as_ref().unwrap().iter();
+        let spots = targets.filter_map(|target| match target {
+            Target::Inside(spot) => Some((spot.path.as_str(), spot.offset)),
+            Target::Module(_) | Target::Outside(..) => None,
+        });
+        spots.collect()
+    }
+
+    fn begun(context: &Context) -> Ty<'_> {
+        let mut ty = Ty::start(context, None).unwrap();
+        ty.begin(&ProjectPath::root(), setup(json!({}))).unwrap();
+        ty
+    }
+
+    fn setup(options: Value) -> Setup {
+        Setup {
+            options,
+            environment: None,
+            empty: None,
+        }
+    }
+
+    #[test]
+    fn questions_and_their_answers() {
+        let model = "def total(): ...\n";
+        let shop = "'🚀é', (lambda: total()); from model import total as sum; len\n";
+        let project = Project::new(&[("model.py", model), ("the shop/größe.py", shop)]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        let shop_path = path("the shop/größe.py");
+        let at = |name: &str| Spot::new(&shop_path, shop.find(name).unwrap());
+        let places = [at("total"), at("sum"), at("len"), at("lambda"), at("model")];
+        let found = ty.definitions(&places).unwrap();
+        assert_eq!(inside(&found[0]), []);
+        // The model is found from its neighbour folder only because that is the root.
+        assert_eq!(inside(&found[1]), [("model.py", 4)]);
+        let Ok([Target::Outside(file, _)]) = found[2].as_deref() else {
+            panic!("`len` is declared in the standard library: {:?}", found[2]);
+        };
+        assert!(file.ends_with("builtins.pyi"), "{file:?}");
+        assert_eq!(found[3], Ok(vec![]));
+        assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
+    }
+
+    /// More questions than `ty` lets wait, and more bytes than a pipe holds.
+    #[test]
+    fn many_questions_at_a_time() {
+        let text: String = (0..2500).map(|n| format!("name{n:04} = {n}\n")).collect();
+        let project = Project::new(&[("a.py", &text)]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        let places = text.match_indices("name");
+        let places: Vec<_> = places
+            .map(|(offset, _)| Spot::new(&path("a.py"), offset))
+            .collect();
+        let found = ty.definitions(&places).unwrap();
+        let found = found.iter().flat_map(inside).map(|(_, offset)| offset);
+        assert!(found.eq(places.iter().map(|place| place.offset)));
+        assert_eq!(ty.definitions(&[]).unwrap(), []);
+    }
+
+    #[test]
+    fn texts_that_are_not_on_the_disk() {
+        let project = Project::new(&[("a.py", "size: int = 1\n"), ("b.py", "")]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        let b = path("b.py");
+        let mut say = |text: &str| {
+            ty.write(&b, Arc::new(SourceText::new(text))).unwrap();
+            let mut found = ty.diagnostics(std::slice::from_ref(&b)).unwrap();
+            found.remove(0).unwrap()
+        };
+        assert_eq!(say("from a import size\n'é🚀'; x: int = size\n"), []);
+        let found = say("from a import size\n'é🚀'; x: str = size\n");
+        let [found] = found.as_slice() else {
+            panic!("there is one error: {found:?}");
+        };
+        assert_eq!(found.span.from, Position::new(2, 16).unwrap());
+        assert_eq!(found.span.to, Position::new(2, 20).unwrap());
+        assert_eq!(found.severity, Severity::Error);
+        assert_eq!(found.code.as_deref(), Some("invalid-assignment"));
+        assert_eq!(say("x = 1\n"), []);
+    }
+
+    #[test]
+    fn settings_that_nobody_can_work_with() {
+        let config = "[environment]\npython = 'nowhere'\n";
+        let project = Project::new(&[("a.py", "a = 1\n"), ("ty.toml", config)]);
+        let context = project.context();
+        let place = [Spot::new(&path("a.py"), 0)];
+        let refusal = begun(&context).definitions(&place).unwrap_err();
+        assert_eq!(refusal.reason, Reason::EngineFailed);
+        assert!(refusal.message.contains("ty.toml"), "{}", refusal.message);
+        // An option that does not exist is a mistake of ours and never passes in silence.
+        let mut ty = Ty::start(&context, None).unwrap();
+        let options = json!({ "configuration": { "environment": { "pyton": "." } } });
+        ty.begin(&ProjectPath::root(), setup(options)).unwrap();
+        let refusal = ty.definitions(&place).unwrap_err();
+        assert!(refusal.message.contains("pyton"), "{}", refusal.message);
+    }
+
+    #[test]
+    fn a_file_that_is_not_there() {
+        let project = Project::new(&[]);
+        let context = project.context();
+        let refusal = begun(&context).open(&path("a.py")).unwrap_err();
+        assert_eq!(refusal.reason, Reason::NoSuchFile);
+    }
+
+    #[test]
+    fn what_is_installed_is_not_the_project() {
+        let project = Project::new(&[("a.py", ""), (".venv/lib/site-packages/b.py", "")]);
+        let context = project.context();
+        let is_inside = |file: &str| {
+            let file = context.root().absolute(&path(file));
+            matches!(named_by(&context, &uri::from_path(&file)), Named::Inside(_))
+        };
+        assert!(is_inside("a.py"));
+        assert!(!is_inside(".venv/lib/site-packages/b.py"));
+        let other = named_by(&context, "untitled:1");
+        assert!(matches!(other, Named::Outside(file) if file.as_os_str() == "untitled:1"));
+    }
+}
