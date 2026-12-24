@@ -43,8 +43,10 @@ with `audio-processing.md` and needs no backend.
 
 ## OMA keeps
 
-- **Modes and limits**: notify, asset and transcribe modes, the 240 / 5000
-  character and 30-minute limits, and the clarification protocol are unchanged.
+- **Modes and limits**: notify, asset and transcribe modes, the 240-character
+  notification and 30-minute limits, and the clarification protocol are
+  unchanged. One `/v1/audio/speech` call takes 4,096 characters; for more, use
+  the upstream long-form job.
 - **Profiles**: resolve TTS voices from VoiceStudio's discovered profile IDs.
   A `notification_profile` or `asset_profile` written for Voicebox does not
   exist in VoiceStudio; ask instead of guessing. OpenAI voice names

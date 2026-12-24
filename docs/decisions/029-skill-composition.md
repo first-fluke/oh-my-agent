@@ -229,7 +229,7 @@ oma-voice
 │   ├── Voicebox: TTS / STT / profile discovery
 │   └── VoiceStudio: optional already-connected, discovered tool surface
 ├── API / host
-│   ├── Voicebox REST: health and generated-audio retrieval
+│   ├── Voicebox REST: health, quiet file generation and audio retrieval
 │   └── VoiceStudio REST: health, OpenAI-compatible speech / transcription
 └── OMA-owned specs
     ├── execution-protocol.md / audio-processing.md

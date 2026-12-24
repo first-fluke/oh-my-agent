@@ -881,17 +881,17 @@ Vorhandene Clips nutzen die Prüfung von Quellstream und PTS, explizite Kriterie
 
 Auch zum Einpassen vorhandener Sprache in ein angefordertes Zeitfenster, zum Resampling, zur Kanalkonvertierung und für angeforderte Lautheitsprofile. Die Platzierung im Video bleibt bei oma-video.
 
-**Nicht verwenden bei:** Cloud-TTS oder hochauflösenden mehrsprachigen Cloud-Stimmen, Echtzeitdiktat über das Terminalmikrofon (Hotkey-Diktat von Voicebox verwenden), Hochladen von Stimmklon-Samples oder Anlegen von Profilen (in der Desktop-App von Voicebox) sowie Video, Musik oder Sounddesign.
+**Nicht verwenden bei:** Cloud-TTS oder hochauflösenden mehrsprachigen Cloud-Stimmen, Echtzeitdiktat über das Terminalmikrofon (Hotkey-Diktat von Voicebox verwenden), Klonen einer Stimme ohne Erlaubnis der Person, der sie gehört, sowie Video, Musik oder Sounddesign.
 
 **Kernregeln:**
 - Voicebox ist für Erzeugung und Transkription erforderlich; die Verarbeitung vorhandener Audiodateien umgeht die Prüfungen von Health, Profil und Modell
 - Ein Profil ist nur für TTS erforderlich; Transkription und lokale Dateiverarbeitung brauchen keines
-- Längengrenzen: TTS höchstens 5000 Zeichen pro Aufruf, STT höchstens 30 Minuten; v1 teilt nicht automatisch in Blöcke
+- Längengrenzen: Voicebox teilt lange TTS-Texte selbst (10.000 Zeichen pro Aufruf, 50.000 über `POST /generate`); STT höchstens 30 Minuten
 - Transparenz bei automatischem Aufruf: Benachrichtigungen nur, wenn die Aufgabe `auto_notify_after_sec` überschreitet (Standard 60 s); die Absicht immer in einer Zeile ankündigen
 - Ein ausdrücklich angeforderter Ausgabepfad autorisiert dieses Ziel; mehrdeutiges Ersetzen unbeteiligter Dateien klären. Ein unterbrochener Aufruf schreibt keine Teilausgabe
 - Persistierte Audioaufnahmen und Transkripte enthalten ein Manifest; die Verarbeitung zeichnet echte Quell- und Operationsdaten auf, ohne erfundene Generierungs-IDs
 
-**Workflow:** PREPARE (Text/Audio/Sprache/Pfad/Profil validieren) → ACQUIRE (einmal klären, wenn ein Signal fehlt) → ACT (MCP `voicebox_speak` oder `voicebox_transcribe`) → VERIFY (Vorhandensein von Audio/Transkript + Manifestfelder) → FINALIZE (`manifest.json` schreiben, Pfad melden).
+**Workflow:** PREPARE (Text/Audio/Sprache/Pfad/Profil validieren) → ACQUIRE (einmal klären, wenn ein Signal fehlt) → ACT (Audiodatei über die REST-Routen von Voicebox, gesprochene Benachrichtigung mit MCP `voicebox_speak`, Transkript mit `voicebox_transcribe`) → VERIFY (Vorhandensein von Audio/Transkript + Manifestfelder) → FINALIZE (`manifest.json` schreiben, Pfad melden).
 
 Anfragen zu vorhandenen Dateien gehen vor dieser Voicebox-Folge an die lokale Verarbeitung. Das Rohaudio behalten, Tempo- und Lautheitsziele aus der angeforderten Auslieferung ableiten und technische Messungen von der nicht bewerteten Natürlichkeit der Sprache trennen.
 

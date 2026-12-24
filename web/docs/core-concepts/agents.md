@@ -882,17 +882,17 @@ Existing clips use source stream/PTS inspection, explicit frame-selection or cut
 
 Also use for fitting existing speech to a requested window, resampling, channel conversion, and requested loudness profiles. Video placement remains with oma-video.
 
-**When NOT to use:** Cloud TTS or high-fidelity multilingual cloud voices, real-time terminal microphone dictation (use Voicebox's hotkey dictation), voice cloning sample upload / profile creation (done in the Voicebox desktop app UI), video/music/sound design.
+**When NOT to use:** Cloud TTS or high-fidelity multilingual cloud voices, real-time terminal microphone dictation (use Voicebox's hotkey dictation), cloning a voice without its owner's permission, video/music/sound design.
 
 **Core rules:**
 - Voicebox is required for generation/transcription; existing-audio processing bypasses its health, profile, and model checks
 - A profile is required only for TTS; transcription and local file processing do not require one
-- Length limits: TTS caps at 5000 chars per call, STT at 30 minutes; v1 does not auto-chunk
+- Length limits: Voicebox splits long TTS text (10,000 characters per call, 50,000 through `POST /generate`); STT inputs cap at 30 minutes
 - Auto-invocation transparency: notifications fire only when the task exceeds `auto_notify_after_sec` (default 60s); always announce intent in one line
 - An explicitly requested output path authorizes that destination; clarify ambiguous replacement of unrelated files. An interrupted call writes no partial output
 - Persisted audio/transcripts include a manifest; processing records real source/operation data without invented generation ids
 
-**Workflow:** PREPARE (validate text/audio/language/path/profile) → ACQUIRE (clarify once if a signal is missing) → ACT (MCP `voicebox_speak` or `voicebox_transcribe`) → VERIFY (audio/transcript presence + manifest fields) → FINALIZE (write `manifest.json`, report path).
+**Workflow:** PREPARE (validate text/audio/language/path/profile) → ACQUIRE (clarify once if a signal is missing) → ACT (an audio file over Voicebox's REST routes, a spoken notification with MCP `voicebox_speak`, a transcript with `voicebox_transcribe`) → VERIFY (audio/transcript presence + manifest fields) → FINALIZE (write `manifest.json`, report path).
 
 Existing-file requests dispatch to local processing before this Voicebox sequence. Preserve the raw audio, derive tempo and loudness targets from the requested delivery, and keep technical measurements separate from unassessed speech naturalness.
 

@@ -6,7 +6,7 @@ These rules apply to the text that the agent sends to Voicebox. STT input is aud
 
 1. **Plain text only.** Do not include SSML tags. Voicebox does not advertise SSML support; tags will either be read aloud or stripped silently. Use punctuation, line breaks, and pacing words to control delivery.
 2. **One call per logical thought.** Keep a sentence intact rather than splitting mid-clause across MCP calls. Voicebox prosody works best on whole sentences.
-3. **Strip markdown markers** before sending. Remove `#`, `*`, `_`, backticks, list bullets, and table characters. They have no audible meaning and add awkward pauses.
+3. **Markdown markers**: `voicebox_speak` and `/v1/audio/speech` remove them (Voicebox 0.7.0 and later). Before `POST /generate`, or on an older version, remove `#`, `*`, `_`, backticks, list bullets, and table characters yourself.
 4. **Strip emojis.** Voicebox usually reads them as the literal Unicode name, which sounds wrong. Replace with the intended word when relevant ("success" instead of a check mark).
 5. **Mixed-language text stays in a single call.** Pick a multilingual engine. Splitting Korean and English into separate calls breaks intonation and timing.
 
@@ -39,5 +39,5 @@ These rules apply to the text that the agent sends to Voicebox. STT input is aud
 
 ## Caveats
 
-- These are recommendations, not hard validators. The skill does not strip markdown or emojis automatically in v1; the calling agent should normalize text before invoking the MCP tool.
+- These are recommendations, not hard validators. Nothing strips emojis for you; normalize the text before sending it.
 - If a future Voicebox release supports SSML or prosody hints, revisit rule 1 and add a section on supported tags.

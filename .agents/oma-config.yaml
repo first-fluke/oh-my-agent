@@ -523,7 +523,7 @@ scm:
 #   asset_profile: null
 #   output_dir: .agents/results/voice
 #   auto_notify_after_sec: 60       # null disables auto-notification
-#   max_tts_chars: 5000
+#   max_tts_chars: 5000           # optional: ask above this length
 #   max_stt_minutes: 30
 
 # ── hwp (oma-hwp) ────────────────────────────────────────────────────────────

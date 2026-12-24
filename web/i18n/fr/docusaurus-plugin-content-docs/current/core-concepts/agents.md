@@ -881,17 +881,17 @@ Les clips existants s’appuient sur l’inspection des flux/PTS de la source, s
 
 À utiliser aussi pour ajuster une parole existante à une fenêtre demandée, pour le rééchantillonnage, la conversion de canaux et les profils de loudness demandés. Le placement dans la vidéo reste du ressort d’oma-video.
 
-**Quand NE PAS l’utiliser :** TTS cloud ou voix cloud multilingues haute fidélité, dictée micro en temps réel dans le terminal (utiliser la dictée par raccourci clavier de Voicebox), envoi d’échantillons de clonage de voix / création de profil (réalisés dans l’interface de l’application desktop Voicebox), vidéo/musique/sound design.
+**Quand NE PAS l’utiliser :** TTS cloud ou voix cloud multilingues haute fidélité, dictée micro en temps réel dans le terminal (utiliser la dictée par raccourci clavier de Voicebox), clonage d’une voix sans l’autorisation de son propriétaire, vidéo/musique/sound design.
 
 **Règles fondamentales :**
 - Voicebox est requis pour la génération/transcription ; le traitement d’audio existant contourne ses contrôles de santé, de profil et de modèle ;
 - un profil n’est requis que pour le TTS ; la transcription et le traitement de fichiers locaux n’en nécessitent pas ;
-- limites de longueur : le TTS plafonne à 5000 caractères par appel, le STT à 30 minutes ; la v1 ne découpe pas automatiquement ;
+- limites de longueur : Voicebox découpe lui-même les longs textes TTS (10 000 caractères par appel, 50 000 via `POST /generate`) ; le STT plafonne à 30 minutes ;
 - transparence de l’invocation automatique : les notifications ne se déclenchent que lorsque la tâche dépasse `auto_notify_after_sec` (60 s par défaut) ; toujours annoncer l’intention en une ligne ;
 - un chemin de sortie explicitement demandé autorise cette destination ; clarifier tout remplacement ambigu de fichiers sans rapport. Un appel interrompu n’écrit aucune sortie partielle ;
 - l’audio et les transcriptions persistés incluent un manifest ; le traitement consigne les données réelles de source et d’opération, sans identifiants de génération inventés.
 
-**Workflow :** PREPARE (valider texte/audio/langue/chemin/profil) → ACQUIRE (clarifier une fois si un signal manque) → ACT (MCP `voicebox_speak` ou `voicebox_transcribe`) → VERIFY (présence de l’audio/de la transcription + champs du manifest) → FINALIZE (écrire `manifest.json`, indiquer le chemin).
+**Workflow :** PREPARE (valider texte/audio/langue/chemin/profil) → ACQUIRE (clarifier une fois si un signal manque) → ACT (fichier audio par les routes REST de Voicebox, notification parlée avec MCP `voicebox_speak`, transcription avec `voicebox_transcribe`) → VERIFY (présence de l’audio/de la transcription + champs du manifest) → FINALIZE (écrire `manifest.json`, indiquer le chemin).
 
 Les demandes portant sur un fichier existant sont dirigées vers le traitement local avant cette séquence Voicebox. Préserver l’audio brut, déduire les cibles de tempo et de loudness de la livraison demandée, et séparer les mesures techniques du naturel de la parole, qui n’est pas évalué.
 

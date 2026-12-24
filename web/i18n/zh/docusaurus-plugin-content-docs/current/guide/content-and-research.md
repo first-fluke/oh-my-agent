@@ -86,7 +86,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## 生成语音或转录音频 {#generate-speech-or-transcribe-audio}
 
-`oma-voice` 原生使用 MCP，并连接本地 Voicebox 服务器。在智能体中用斜杠命令调用：
+`oma-voice` 通过 MCP 和 REST API 连接本地 Voicebox 服务器。在智能体中用斜杠命令调用：
 
 ```text
 /oma-voice "The build is ready for review."
@@ -94,9 +94,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS 每次最多接受 5,000 个字符，并需要 Voicebox 语音配置。转录不需要 TTS 配置，但音频时长最多 30 分钟。持久化的 TTS 和 STT 工作写入 `.agents/results/voice/`；转录会生成 `transcript.md` 和 `manifest.json`。通知模式通常保留在 Voicebox Captures 中，不会写入本地音频文件。
+TTS 需要 Voicebox 语音配置。长文本由 Voicebox 自行切分，因此最多 50,000 个字符可以原样发送。音频文件在生成时不会播放，只有通知才会出声朗读。转录不需要 TTS 配置，但音频时长最多 30 分钟。持久化的 TTS 和 STT 工作写入 `.agents/results/voice/`；转录会生成 `transcript.md` 和 `manifest.json`。通知模式通常保留在 Voicebox Captures 中，不会写入本地音频文件。
 
-本地 MCP 端点是 `http://127.0.0.1:17493/mcp`。首次使用时会向智能体注册 Voicebox，Voicebox 桌面应用提供语音配置。技能通过 `tools/list` 发现实际的 MCP 工具名称，然后调用 `voicebox_speak`、`voicebox_transcribe` 或 `voicebox_list_profiles`。如果 TTS 没有配置，请在 Voicebox 中创建或选择一个；是否拆分过长请求由用户决定，因为技能不会自动分块。如果服务器不可用，先检查本地健康端点并重启 Voicebox，再重试。
+本地 MCP 端点是 `http://127.0.0.1:17493/mcp`。首次使用时会向智能体注册 Voicebox，Voicebox 桌面应用提供语音配置。技能通过 `tools/list` 发现实际的 MCP 工具名称，然后使用 `voicebox_speak`、`voicebox_transcribe` 和 `voicebox_list_profiles`；音频文件通过 Voicebox 的 REST 接口生成。如果 TTS 没有配置，请在 Voicebox 中创建一个，或让智能体设计一个（克隆声音需要声音主人的许可）。如果服务器不可用，先检查本地健康端点并重启 Voicebox，再重试。
 
 如需改用 [VoiceStudio](https://github.com/debpalash/VoiceStudio)，请在 `.agents/oma-config.yaml` 中将 `voice.backend` 设为 `voicestudio`；保留 `auto` 时，Voicebox 未运行就会使用 VoiceStudio。技能会加载上游 `voicestudio` 技能，使用 VoiceStudio 配置档 ID，并在克隆或设计声音、下载模型之前先征得确认。`oma video` 旁白也遵循同一设置。
 

@@ -86,7 +86,7 @@ De standaarduitvoer is Markdown. Gebruik voor een gestructureerde AST `bunx kord
 
 ## Spraak genereren of audio transcriberen {#generate-speech-or-transcribe-audio}
 
-`oma-voice` is MCP-native en gebruikt een lokale Voicebox-server. Roep de skill in een agent aan met een slash-commando:
+`oma-voice` gebruikt een lokale Voicebox-server, via MCP en de REST-API ervan. Roep de skill in een agent aan met een slash-commando:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -94,9 +94,9 @@ De standaarduitvoer is Markdown. Gebruik voor een gestructureerde AST `bunx kord
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS accepteert per call maximaal 5.000 tekens en heeft een Voicebox-voiceprofiel nodig. Voor transcriptie is geen TTS-profiel nodig; audio mag maximaal 30 minuten duren. Bewaarde TTS- en STT-runs worden opgeslagen onder `.agents/results/voice/`; transcriptie produceert `transcript.md` en `manifest.json`. De notificatiemodus blijft normaal in Voicebox Captures en schrijft geen lokaal audiobestand.
+TTS heeft een Voicebox-voiceprofiel nodig. Voicebox splitst lange teksten zelf, dus tot 50.000 tekens kunnen ongewijzigd worden verstuurd. Een audiobestand wordt gemaakt zonder het af te spelen; alleen een notificatie wordt hardop uitgesproken. Voor transcriptie is geen TTS-profiel nodig; audio mag maximaal 30 minuten duren. Bewaarde TTS- en STT-runs worden opgeslagen onder `.agents/results/voice/`; transcriptie produceert `transcript.md` en `manifest.json`. De notificatiemodus blijft normaal in Voicebox Captures en schrijft geen lokaal audiobestand.
 
-Het lokale MCP-endpoint is `http://127.0.0.1:17493/mcp`. Bij het eerste gebruik registreert de agent Voicebox; de Voicebox-desktopapp levert voiceprofielen. De skill ontdekt de werkelijke MCP-toolnamen met `tools/list` en roept daarna `voicebox_speak`, `voicebox_transcribe` of `voicebox_list_profiles` aan. Als TTS geen profiel heeft, maak of selecteer je er een in Voicebox. Het opsplitsen van een te lang verzoek is een keuze van de gebruiker, omdat de skill verzoeken niet automatisch in delen opdeelt. Als de server niet beschikbaar is, controleer dan het lokale health-endpoint en start Voicebox opnieuw voordat je het probeert.
+Het lokale MCP-endpoint is `http://127.0.0.1:17493/mcp`. Bij het eerste gebruik registreert de agent Voicebox; de Voicebox-desktopapp levert voiceprofielen. De skill ontdekt de werkelijke MCP-toolnamen met `tools/list` en gebruikt daarna `voicebox_speak`, `voicebox_transcribe` en `voicebox_list_profiles`; audiobestanden worden via de REST-routes van Voicebox gemaakt. Als TTS geen profiel heeft, maak je er een in Voicebox of laat je de agent er een ontwerpen (een stem klonen vraagt toestemming van de eigenaar). Als de server niet beschikbaar is, controleer dan het lokale health-endpoint en start Voicebox opnieuw voordat je het probeert.
 
 Wil je in plaats daarvan [VoiceStudio](https://github.com/debpalash/VoiceStudio) gebruiken, zet dan `voice.backend` in `.agents/oma-config.yaml` op `voicestudio`, of laat het op `auto` staan om VoiceStudio te gebruiken wanneer Voicebox niet draait. De skill laadt de upstream-skill `voicestudio`, gebruikt VoiceStudio-profiel-ID's en vraagt toestemming voordat hij een stem kloont of ontwerpt of een model downloadt. De vertelling van `oma video` volgt dezelfde instelling.
 

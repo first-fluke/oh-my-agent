@@ -86,7 +86,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 ## 音声を生成または文字起こしする {#generate-speech-or-transcribe-audio}
 
-`oma-voice` は MCP ネイティブで、ローカルの Voicebox サーバーを使います。エージェントでスラッシュコマンドを呼び出します。
+`oma-voice` はローカルの Voicebox サーバーを MCP と REST API で使います。エージェントでスラッシュコマンドを呼び出します。
 
 ```text
 /oma-voice "The build is ready for review."
@@ -94,9 +94,9 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS は 1 回あたり最大 5,000 文字で、Voicebox の音声プロファイルが必要です。文字起こしには TTS プロファイルは不要で、最大 30 分の音声に対応します。保存する TTS と STT は `.agents/results/voice/` に書き込みます。文字起こしは `transcript.md` と `manifest.json` を生成します。通知モードでは通常 Voicebox Captures に保存し、ローカルの音声ファイルは書きません。
+TTS には Voicebox の音声プロファイルが必要です。長いテキストは Voicebox が分割するので、50,000 文字まではそのまま送れます。音声ファイルは再生せずに作成し、声に出すのは通知だけです。文字起こしには TTS プロファイルは不要で、最大 30 分の音声に対応します。保存する TTS と STT は `.agents/results/voice/` に書き込みます。文字起こしは `transcript.md` と `manifest.json` を生成します。通知モードでは通常 Voicebox Captures に保存し、ローカルの音声ファイルは書きません。
 
-ローカルの MCP エンドポイントは `http://127.0.0.1:17493/mcp` です。初回セットアップでは Voicebox をエージェントに登録し、Voicebox デスクトップアプリが音声プロファイルを提供します。スキルは `tools/list` で実際の MCP ツール名を見つけ、`voicebox_speak`、`voicebox_transcribe`、`voicebox_list_profiles` を呼び出します。TTS にプロファイルがない場合は、Voicebox で作成または選択します。長すぎるリクエストを分割するかはユーザーが決めることで、スキルは自動分割しません。サーバーが利用できない場合は、ローカルのヘルスエンドポイントを確認して Voicebox を再起動してから再試行します。
+ローカルの MCP エンドポイントは `http://127.0.0.1:17493/mcp` です。初回セットアップでは Voicebox をエージェントに登録し、Voicebox デスクトップアプリが音声プロファイルを提供します。スキルは `tools/list` で実際の MCP ツール名を見つけ、`voicebox_speak`、`voicebox_transcribe`、`voicebox_list_profiles` を使います。音声ファイルは Voicebox の REST ルートで作成します。TTS にプロファイルがない場合は、Voicebox で作成するか、エージェントに設計させます（声のクローンには持ち主の許可が必要です）。サーバーが利用できない場合は、ローカルのヘルスエンドポイントを確認して Voicebox を再起動してから再試行します。
 
 代わりに [VoiceStudio](https://github.com/debpalash/VoiceStudio) を使う場合は、`.agents/oma-config.yaml` の `voice.backend` を `voicestudio` に設定します。`auto` のままにすると、Voicebox が起動していないときに VoiceStudio を使います。スキルは upstream の `voicestudio` スキルを読み込み、VoiceStudio のプロファイル ID を使い、声のクローンや設計、モデルのダウンロードの前に確認します。`oma video` のナレーションも同じ設定に従います。
 
