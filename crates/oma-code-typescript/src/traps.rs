@@ -279,6 +279,19 @@ fn references_behind_a_comparison() {
     check(include_str!("../traps/joined.txt"), false);
 }
 
+/// Where a type is missing the compiler expects nothing of an object, and does not say so.
+#[test]
+fn references_behind_an_expected_type() {
+    check(include_str!("../traps/expected.txt"), false);
+}
+
+/// A type seems not to have a name, because the small library has only a part of it, or because another file adds
+/// it. The compiler then chooses by `any`.
+#[test]
+fn references_behind_an_absent_name() {
+    check(include_str!("../traps/absent.txt"), false);
+}
+
 /// Here so much decides that nobody looks at all of it before everything is loaded.
 #[test]
 fn references_behind_many_types() {

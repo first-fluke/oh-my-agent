@@ -9,7 +9,7 @@ pub use forms::called;
 use forms::{findings, returned};
 
 use super::branch::BRANCHES;
-use super::compare::Sides;
+use super::compare::{Sides, is_known};
 use super::guards::{reference, way};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
@@ -50,13 +50,15 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Call(_) => look.call(node)?,
         Step::Taken(_, name) => {
             let type_ = checker.type_at(&file, node)?;
-            let found = look.property(type_, name)?;
+            let lack = without(type_.as_ref(), name);
+            let found = look.property(type_, name, lack)?;
             look.narrowed(taken_apart(node), name, &found)?;
         }
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
             let is_expected = type_.is_some();
-            let found = look.property(type_, name)?;
+            // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
+            let found = look.property(type_, name, Lack::Property(name.clone()))?;
             if is_expected {
                 look.proposed(node, name, &found)?;
             }
@@ -69,6 +71,10 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
                     ..Seen::default()
                 };
             }
+        }
+        Step::Told(_) => {
+            look.choose(Choice::Here);
+            look.go(Step::Around, node);
         }
         Step::Inside(_) => look.names(node),
         Step::Test(_) => look.test(node)?,
@@ -205,6 +211,9 @@ impl<'l> Look<'l, '_> {
                     self.picked(left)?;
                 }
                 let symbol = self.target(symbol, name)?;
+                if is_by_index(symbol.as_ref()) {
+                    self.choose(Choice::Here);
+                }
                 self.meant(symbol.as_ref())?;
             }
             Role::Indexed(type_) => self.names(type_),
@@ -342,11 +351,11 @@ impl<'l> Look<'l, '_> {
     }
 
     /// Goes on at the property with this name.
-    fn property(&mut self, type_: Option<Type>, name: &str) -> Reply<Vec<Symbol>> {
+    fn property(&mut self, type_: Option<Type>, name: &str, lack: Lack) -> Reply<Vec<Symbol>> {
         self.seen.is_typed = true;
         let found = self.checker.declared_in(type_, name)?;
         if found.is_empty() {
-            self.seen.lacks.push(Lack::Property(name.to_owned()));
+            self.seen.lacks.push(lack);
         }
         for property in &found {
             self.declarations(property, false)?;
@@ -360,6 +369,10 @@ impl<'l> Look<'l, '_> {
         if let Role::Property(left) = Role::of(name) {
             self.seen.is_typed = true;
             self.narrowed(left, &name.text(), symbol.as_slice())?;
+            if is_by_index(symbol.as_ref()) {
+                self.choose(Choice::Here);
+                self.names(left);
+            }
         } else {
             self.tested(name, symbol.as_ref())?;
         }
@@ -481,7 +494,15 @@ impl<'l> Look<'l, '_> {
             | Kind::LABELED_STATEMENT
             | Kind::META_PROPERTY
             | Kind::NAMED_TUPLE_MEMBER => return Ok(()),
-            _ if role != Role::Name => Lack::Property(text),
+            _ if role != Role::Name => {
+                let of = match role {
+                    Role::Property(of) | Role::Indexed(of) => {
+                        self.checker.type_at(self.file, of)?
+                    }
+                    _ => None,
+                };
+                without(of.as_ref(), &text)
+            }
             _ if WITHOUT_DECLARATION.contains(&text.as_str()) => return Ok(()),
             _ if outer.child(Part::TagName) == name && is_element(name) => {
                 return self.untold(Lack::Tag(text));
@@ -845,7 +866,7 @@ impl<'l> Look<'l, '_> {
             }
             if kind == Kind::OBJECT_LITERAL_EXPRESSION && is_own {
                 self.go(Step::Inside, outer);
-                return self.go(Step::Around, outer);
+                return self.go(Step::Told, outer);
             }
             if !FUNCTIONS.contains(&kind) || kind == Kind::ARROW_FUNCTION {
                 continue;
@@ -968,7 +989,15 @@ impl<'l> Look<'l, '_> {
         self.names(value);
         let holder = node.parent().parent();
         match node.kind() {
-            Kind::PARAMETER if is_inline(node.parent()) => self.go(Step::Around, node.parent()),
+            Kind::PARAMETER if is_inline(node.parent()) => {
+                // Also `({ total = 1 }) => total` has a value.
+                let has_value = |node: Node| !node.child(Part::Initializer).is_missing();
+                let step = match has_value(node) || node.below().any(has_value) {
+                    true => Step::Told,
+                    false => Step::Around,
+                };
+                self.go(step, node.parent());
+            }
             Kind::PARAMETER if node.parent().kind() == Kind::SET_ACCESSOR => {
                 let name = node.parent().child(Part::Name).text();
                 let members = node.parent().parent().children();
@@ -1000,6 +1029,21 @@ impl<'l> Look<'l, '_> {
         for value in self.file.guards().assigned(way) {
             self.names(self.file.tree.node(*value));
         }
+    }
+}
+
+/// `[name: string]: unknown` takes a name that a class or an interface above can declare. When that is missing,
+/// the compiler does not say so.
+fn is_by_index(symbol: Option<&Symbol>) -> bool {
+    let mut declared = symbol.iter().flat_map(|symbol| &symbol.declarations);
+    declared.any(|one| one.kind() == Kind::INDEX_SIGNATURE)
+}
+
+/// A type has no property with this name.
+fn without(type_: Option<&Type>, name: &str) -> Lack {
+    match is_known(type_) {
+        true => Lack::Absent(name.to_owned()),
+        false => Lack::Property(name.to_owned()),
     }
 }
 

@@ -122,13 +122,12 @@ impl Checker<'_> {
         let functions = [false, true].map(|with_new| self.signatures(of, with_new));
         let indexes = self.indexes(of);
 
-        let is_library =
-            |one: &Handle| self.is_library(one.file()) || self.is_small_library(one.file());
+        let is_built_in = |one: &Handle| self.is_built_in(one.file());
         let mut members: BTreeMap<_, Vec<_>> = BTreeMap::new();
         let mut add = |name: String, of: Source, declared: Vec<Handle>| {
             let is_type = matches!(of, Source::Type(_));
             members.entry(name).or_default().push(Member {
-                is_built_in: !is_type && !declared.is_empty() && declared.iter().all(is_library),
+                is_built_in: !is_type && !declared.is_empty() && declared.iter().all(is_built_in),
                 of,
                 declared,
                 type_: OnceCell::new(),

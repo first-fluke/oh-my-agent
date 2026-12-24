@@ -63,8 +63,12 @@ pub enum Lack {
     StandIn(String),
     /// A tag like `<div>` of which nobody says what it takes, or not all of it.
     Tag(String),
-    /// A type has no such property. This follows from something else that is missing.
+    /// Nobody knows the type that should have this property, or somebody has written `any`. This follows from
+    /// something else that is missing.
     Property(String),
+    /// The type is known and has no such property. The small library has only a part of what lists and texts have.
+    /// Or a file that is not loaded adds it.
+    Absent(String),
     /// Something decides here that the walk does not follow.
     Unknown,
 }
@@ -117,6 +121,14 @@ impl Behind {
         !self.is_chosen && !self.lacks.iter().any(is_open)
     }
 
+    /// The compiler finds nothing that declares the name. Is there nothing? When `Flow` is not loaded, it does not
+    /// say so in `function* (): Flow<Cart> { yield { total: 1 } }`, nor for `open.total` with
+    /// `interface Open extends Flow<Cart> { [name: string]: unknown }`.
+    pub fn is_undeclared(&self) -> bool {
+        let follows = |lack: &Lack| matches!(lack, Lack::Property(_));
+        self.is_free || self.lacks.iter().all(follows)
+    }
+
     /// Can a type be hidden behind something that is missing? Then the compiler makes one up from the way it
     /// is used, as for `({ total }) => total` in a call of an unknown function.
     pub fn is_hidden(&self) -> bool {
@@ -149,6 +161,9 @@ enum Step {
     Expected(Handle, String),
     /// What stands around an expression can say of which type it should be.
     Around(Handle),
+    /// The same for an object or a function where that counts more than what it says itself: `this` in the
+    /// object, and `total` in `(total = 1) => total`.
+    Told(Handle),
     /// All names in an object that is given away: one of its keys can decide the type of another one.
     Inside(Handle),
     /// `shape instanceof Derived`, `isText(node)`: a test that can say more about a value.
@@ -176,6 +191,7 @@ impl Step {
             | Self::Taken(at, _)
             | Self::Expected(at, _)
             | Self::Around(at)
+            | Self::Told(at)
             | Self::Inside(at)
             | Self::Test(at)
             | Self::Element(at)

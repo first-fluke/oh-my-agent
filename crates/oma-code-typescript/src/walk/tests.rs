@@ -64,8 +64,11 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
         ..Meaning::default()
     };
     let mut declarations: BTreeSet<_> = ways.into_iter().flatten().collect();
+    let is_key = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
+    let is_own =
+        |one: &Handle| one.file() == file.key && file.tree.node(one.index()) == node.parent();
+    out.is_itself = is_key && declarations.iter().all(is_own);
     if declarations.is_empty() {
-        out.is_itself = matches!(role, Role::Key(_) | Role::Attribute(_) | Role::Taken(_));
         let symbol = checker.symbol_at(&file, node.end() - 1)?;
         let symbol = match symbol {
             Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
@@ -123,6 +126,12 @@ impl Partial<'_> {
     /// Loads what the walk asks for, until nothing new comes.
     fn ask(&mut self, file: &ProjectPath, name: &Handle) -> (Meaning, Behind) {
         let config = self.configs.of(file);
+        let has_browser = |config: &str| self.configs.read(config).has_browser();
+        let level = match self.level {
+            // Like a question does it. A project without the browser can have something else with the same name.
+            Level::Browser if !config.as_deref().is_none_or(has_browser) => Level::Library,
+            level => level,
+        };
         let mut project = Project {
             files: BTreeSet::from([file.clone()]),
             options: self.ways.options(config.as_deref()),
@@ -132,11 +141,11 @@ impl Partial<'_> {
         let mut walk = Walk::new(self.ways);
         loop {
             let projects = vec![project.clone()];
-            self.compiler.load(self.level, projects).unwrap();
+            self.compiler.load(level, projects).unwrap();
             let checker = Checker::new(&self.compiler, &self.compiler.programs()[0]);
             walk.go(checker, std::slice::from_ref(name)).unwrap();
             assert!(walk.is_whole());
-            if !walk.extend(&mut project, self.level > Level::Files) {
+            if !walk.extend(&mut project, level > Level::Files) {
                 let found = checker.decide(&[()], |()| meaning(checker, name)).unwrap();
                 let found = found.into_iter().next().unwrap().unwrap_or_default();
                 return (found, walk.behind(name));
@@ -303,7 +312,8 @@ fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked], library: Leve
 /// Files with names that only a whole project knows, and the walk does not see that something is missing:
 /// other files add them to a module or to everything, or they are members of a type that another one gets, as
 /// in `Emitter<Events>`.
-const ONLY_WHOLE: [&str; 4] = [
+const ONLY_WHOLE: [&str; 5] = [
+    "src/added-by-others.ts",
     "shop/src/chains.ts",
     "shop/src/merged.ts",
     "shop/src/more-user.ts",
@@ -491,6 +501,18 @@ fn tags() {
 fn compared_types() {
     check(include_str!("../../traps/compared.txt"), Level::Library);
     check(include_str!("../../traps/joined.txt"), Level::Library);
+}
+
+/// The traps for types that somebody expects of an object.
+#[test]
+fn expected_types() {
+    check(include_str!("../../traps/expected.txt"), Level::Library);
+}
+
+/// The traps for names that a type seems not to have.
+#[test]
+fn absent_names() {
+    check(include_str!("../../traps/absent.txt"), Level::Library);
 }
 
 /// The traps for references.

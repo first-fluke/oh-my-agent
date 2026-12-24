@@ -418,9 +418,12 @@ impl<'q> Search<'q> {
         if is_key && behind.is_free {
             return Ok(true);
         }
-        let own = Lack::Property(lead.name.text().into_owned());
+        let own = lead.name.text();
         let is_unsaid = meaning.doubt.is_some();
-        let follows = |lack: &Lack| *lack == own || is_unsaid && *lack == Lack::Unknown;
+        let follows = |lack: &Lack| match lack {
+            Lack::Property(name) | Lack::Absent(name) => *name == own,
+            lack => is_unsaid && *lack == Lack::Unknown,
+        };
         // Where the small library knows no type, the compiler says `any`, and its `Window` has nothing.
         let mut files = behind.files.iter();
         let is_all_there = lead.checker.has_library()
@@ -488,7 +491,10 @@ impl<'q> Search<'q> {
         let mut declared = meaning.declared.iter();
         let is_allowed = declared.any(|one| one.kind() == Kind::INDEX_SIGNATURE);
         let is_number = lead.name.kind() == Kind::NUMERIC_LITERAL;
-        Ok(!is_allowed || is_number || !(lead.can_grow(behind)? && self.is_added(lead)))
+        if !is_allowed || is_number {
+            return Ok(true);
+        }
+        Ok(behind.is_undeclared() && !(lead.can_grow(behind)? && self.is_added(lead)))
     }
 
     /// A doubt with what is missing on the way.
@@ -520,7 +526,7 @@ impl<'q> Search<'q> {
         let mut gone = BTreeSet::new();
         for lack in &behind.lacks {
             match lack {
-                Lack::Property(_) => {}
+                Lack::Property(_) | Lack::Absent(_) => {}
                 Lack::Package(import) => drop(gone.insert(import.path.clone())),
                 Lack::File(import) => {
                     let way = self.ways.follow(import);
@@ -647,7 +653,8 @@ impl<'q> Search<'q> {
 fn helps(lead: Lead, behind: &Behind, has_packages: bool) -> Reply<bool> {
     let helps = |lack: &Lack| match lack {
         Lack::Package(_) => !has_packages,
-        Lack::Plain(_) | Lack::Property(_) | Lack::StandIn(_) | Lack::Tag(_) => true,
+        Lack::Plain(_) | Lack::StandIn(_) | Lack::Tag(_) => true,
+        Lack::Property(_) | Lack::Absent(_) => true,
         lack => is_in_library(lack),
     };
     // Or does the name lead nowhere, although nothing seems to be missing?
@@ -661,8 +668,8 @@ fn browser_helps(lead: Lead, behind: &Behind) -> Reply<bool> {
     // `document.title`: the small library has only an empty `Document`.
     let mut files = behind.files.iter();
     let is_empty = files.any(|file| lead.checker.is_small_library(file));
-    Ok(gaps.iter().all(|lack| is_in_library(lack))
-        && (!gaps.is_empty() || is_empty || stands_in(lead)?))
+    let helps = |lack: &Lack| is_in_library(lack) || is_empty && matches!(lack, Lack::Absent(_));
+    Ok(gaps.iter().all(|lack| helps(lack)) && (!gaps.is_empty() || is_empty || stands_in(lead)?))
 }
 
 /// Does the name lead to something of the small library, for which there is a real one?

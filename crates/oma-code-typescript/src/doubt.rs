@@ -102,23 +102,31 @@ impl Judge<'_> {
             .decide(&files, |file| self.checker.file(file))?;
         let places = places.values().zip(&files);
         let places = places.flat_map(|(places, file)| places.iter().map(move |at| (file, at)));
-        let mut asked = Vec::new();
+        let (mut asked, mut handles) = (Vec::new(), Vec::new());
         for ((file, place), verdict) in places.zip(verdicts) {
-            let (Ok(file), Verdict::Use | Verdict::Other) = (file, &*verdict) else {
-                continue;
-            };
+            let Ok(file) = file else { continue };
+            match &*verdict {
+                Verdict::Use | Verdict::Other => {}
+                Verdict::Undeclared(names) => handles.extend(names.iter().cloned()),
+                Verdict::Open(..) | Verdict::Failed(_) => continue,
+            }
             let name = file.tree.name_at(place.end);
             if !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value) {
                 asked.push((Handle::new(file, name), verdict));
             }
         }
-        let handles: Vec<_> = asked.iter().map(|(handle, _)| handle.clone()).collect();
+        handles.extend(asked.iter().map(|(handle, _)| handle.clone()));
         let mut walk = Walk::new(ways);
         walk.go(self.checker, &handles)?;
         for (handle, verdict) in asked {
             let behind = walk.behind(&handle);
             if behind.is_chosen || behind.lacks.contains(&Lack::Unknown) {
                 let message = "what decides the type here is not loaded";
+                *verdict = Verdict::Open(Why::Missing, message);
+            } else if let Verdict::Undeclared(names) = verdict
+                && !names.iter().all(|name| walk.behind(name).is_undeclared())
+            {
+                let message = "something that can declare this name is not loaded";
                 *verdict = Verdict::Open(Why::Missing, message);
             }
         }
@@ -306,7 +314,7 @@ impl Doubts<'_> {
     /// `<Cart total={1} />`: why is it not known whether the tag takes something with this name?
     pub fn vague_attribute(&self, file: &File, attributes: Node, name: &str) -> Reply<Option<Why>> {
         let tag = attributes.parent().child(Part::TagName);
-        if tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase) {
+        if is_of_element(attributes) {
             // What an element like `<div>` takes is declared by a package. Only what holds for everyone can
             // add to it.
             if !self.for_everyone {
@@ -352,6 +360,12 @@ impl Doubts<'_> {
         }
         self.vague_context(file, function, None)
     }
+}
+
+/// Are these the attributes of an element like `<div>`?
+pub fn is_of_element(attributes: Node) -> bool {
+    let tag = attributes.parent().child(Part::TagName);
+    tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase)
 }
 
 fn is_expression(node: Node) -> bool {

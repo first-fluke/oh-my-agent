@@ -12,7 +12,7 @@ use std::ops::Range;
 use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::disk::is_below;
-use crate::doubt::{Doubts, unknown};
+use crate::doubt::{Doubts, is_of_element, unknown};
 use crate::graph::Graph;
 use crate::names::{Names, Reach};
 use crate::own::Own;
@@ -44,10 +44,23 @@ pub enum Verdict {
     Use,
     /// It certainly does not.
     Other,
+    /// Nobody declares it: the compiler expects nothing of the objects with these keys, or a type takes every
+    /// name. Something that is missing there can still do it, and the compiler does not say so, see
+    /// [`Judge::doubt`].
+    Undeclared(Vec<Handle>),
     /// What is loaded does not say it.
     Open(Why, &'static str),
     /// The compiler fails at this place, and says why.
     Failed(String),
+}
+
+impl Verdict {
+    fn undeclared(names: Vec<Handle>) -> Self {
+        match names.is_empty() {
+            true => Self::Other,
+            false => Self::Undeclared(names),
+        }
+    }
 }
 
 /// Looks at places in one of the loaded projects.
@@ -288,7 +301,10 @@ impl<'q> Judge<'q> {
             None => Some(Why::Undecided),
         };
         let Some(why) = why else {
-            return Ok(Verdict::Other);
+            let place = Handle::new(file, name);
+            let is_undeclared = self.is_undeclared(left.as_ref(), &name.text(), &place)?;
+            let undeclared = is_undeclared.then_some(place);
+            return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
         if self.subject.is_member && !self.names.for_everyone && self.is_foreign(file, of)? {
             return Ok(Verdict::Other);
@@ -353,68 +369,76 @@ impl<'q> Judge<'q> {
     /// the keys that led to this one.
     fn key(&self, file: &File, name: Node, role: Role, way: &mut Vec<Handle>) -> Reply<Verdict> {
         let text = name.text();
-        let (type_, why, message) = match role {
+        let of = match role {
             Role::Key(object) if is_pattern(object) => {
                 // The compiler has no symbol for the keys of `({ total } = cart)`.
+                let message = "a pattern without a declaration";
                 return match self.is_complete {
                     true => self.searched(file, name),
-                    false => Ok(Verdict::Open(
-                        Why::Undecided,
-                        "a pattern without a declaration",
-                    )),
+                    false => Ok(Verdict::Open(Why::Undecided, message)),
                 };
             }
-            Role::Key(object) => {
-                let verdict = self.expected(file, name, object)?;
-                if verdict != Verdict::Other {
-                    return Ok(verdict);
-                }
-                let message = "the type that is expected of this object is not known";
-                (
-                    None,
-                    self.doubts().vague_context(file, object, Some(&text))?,
-                    message,
-                )
-            }
-            Role::Attribute(attributes) => {
-                let verdict = self.expected(file, name, attributes)?;
-                if verdict != Verdict::Other {
-                    return Ok(verdict);
-                }
-                let message = "the attributes that this tag takes are not known";
-                (
-                    None,
-                    self.doubts().vague_attribute(file, attributes, &text)?,
-                    message,
-                )
-            }
-            Role::Taken(pattern) => {
-                let taken = self.checker.type_at(file, pattern)?;
-                let verdict = self.leads(file, name, taken.as_ref(), false)?;
-                if verdict != Verdict::Other {
-                    return Ok(verdict);
-                }
-                let message = "the type that this pattern takes apart is not known";
-                let why = self.doubts().vague_pattern(file, pattern, &text)?;
-                (taken, why, message)
-            }
+            Role::Key(of) | Role::Attribute(of) => self.checker.expected_at(file, of)?,
+            Role::Taken(pattern) => self.checker.type_at(file, pattern)?,
             _ => return Ok(Verdict::Other),
         };
-        if let Some(type_) = type_
-            && let Some(symbol) = self.checker.property(&type_, &text)?
+        let is_taken = matches!(role, Role::Taken(_));
+        let verdict = self.leads(file, name, of.as_ref(), !is_taken)?;
+        if verdict != Verdict::Other {
+            return Ok(verdict);
+        }
+        let entry = Handle::new(file, name.parent());
+        let mut undeclared = Vec::new();
+        if !matches!(role, Role::Attribute(of) if is_of_element(of))
+            && self.is_undeclared(of.as_ref(), &text, &entry)?
         {
-            let place = Handle::new(file, name.parent());
-            let verdict = self.by_key(&place, &symbol, false, way)?;
-            if verdict != Verdict::Other {
-                return Ok(verdict);
+            undeclared.push(Handle::new(file, name));
+        }
+        let doubts = self.doubts();
+        let (why, message) = match role {
+            Role::Attribute(attributes) => (
+                doubts.vague_attribute(file, attributes, &text)?,
+                "the attributes that this tag takes are not known",
+            ),
+            Role::Taken(pattern) => (
+                doubts.vague_pattern(file, pattern, &text)?,
+                "the type that this pattern takes apart is not known",
+            ),
+            Role::Key(object) => (
+                doubts.vague_context(file, object, Some(&text))?,
+                "the type that is expected of this object is not known",
+            ),
+            _ => return Ok(Verdict::Other),
+        };
+        if let Some(of) = of.filter(|_| is_taken)
+            && let Some(symbol) = self.checker.property(&of, &text)?
+        {
+            match self.by_key(&entry, &symbol, false, way)? {
+                Verdict::Other => {}
+                Verdict::Undeclared(names) => undeclared.extend(names),
+                verdict => return Ok(verdict),
             }
         }
-        Ok(why.map_or(Verdict::Other, |why| Verdict::Open(why, message)))
+        Ok(why.map_or(Verdict::undeclared(undeclared), |why| {
+            Verdict::Open(why, message)
+        }))
     }
 
-    fn expected(&self, file: &File, name: Node, of: Node) -> Reply<Verdict> {
-        let expected = self.checker.expected_at(file, of)?;
-        self.leads(file, name, expected.as_ref(), true)
+    /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and
+    /// the compiler can have made the type from the object with this very `entry`. Nothing at all takes it, too.
+    fn is_undeclared(&self, of: Option<&Type>, name: &str, entry: &Handle) -> Reply<bool> {
+        let Some(of) = of.filter(|_| !self.is_complete) else {
+            return Ok(!self.is_complete);
+        };
+        let parts = self.checker.each(of, |part| {
+            let is_nothing = part.flags.has(types::UNDEFINED) || part.flags.has(types::NULL);
+            Ok(match self.checker.property(part, name)? {
+                Some(found) => Some(found.declarations.iter().all(|one| one == entry)),
+                None if part.flags.has(types::UNION) => None,
+                None => Some(!is_nothing),
+            })
+        })?;
+        Ok(parts.contains(&true))
     }
 
     /// A place that leads to a key of an object means what that key means. `inside`: it is `this.total` in
@@ -426,6 +450,7 @@ impl<'q> Judge<'q> {
         inside: bool,
         way: &mut Vec<Handle>,
     ) -> Reply<Verdict> {
+        let mut undeclared = Vec::new();
         for handle in symbol.declarations.iter().filter(|one| is_key(one)) {
             let is_package = handle.file().contains("/node_modules/");
             // A key that leads to itself says nothing.
@@ -444,6 +469,10 @@ impl<'q> Judge<'q> {
                 _ => name,
             };
             let mut verdict = self.key(&file, name, Role::of(name), way)?;
+            if let Verdict::Undeclared(names) = verdict {
+                undeclared.extend(names);
+                verdict = Verdict::Other;
+            }
             if verdict == Verdict::Other && inside {
                 verdict = self.by_constraint(&file, entry, &name.text())?;
             }
@@ -451,7 +480,7 @@ impl<'q> Judge<'q> {
                 return Ok(verdict);
             }
         }
-        Ok(Verdict::Other)
+        Ok(Verdict::undeclared(undeclared))
     }
 
     /// `register({ total: 1, run() { this.total } })` with `register<T extends Cart>(cart: T)`: the compiler

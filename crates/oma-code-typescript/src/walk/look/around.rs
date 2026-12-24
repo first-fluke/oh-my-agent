@@ -96,9 +96,11 @@ impl<'l> Look<'l, '_> {
                 // `module.exports = { total }`
                 Kind::BINARY_EXPRESSION if is_exports(outer.child(Part::Left)) => return Ok(false),
                 Kind::BINARY_EXPRESSION => {
-                    // Also for `({ total } = cart)`: there it is the pattern that takes something.
+                    // Also for `({ total } = cart)`: there it is the pattern that takes something. But
+                    // `ok && { total: 1 }` says nothing about the object.
+                    let through = [Kind::COMMA_TOKEN, Kind::AMPERSAND_AMPERSAND_TOKEN];
                     let operator = outer.child(Part::OperatorToken).kind();
-                    if HANDING_ON.contains(&operator) && operator != Kind::COMMA_TOKEN {
+                    if HANDING_ON.contains(&operator) && !through.contains(&operator) {
                         let is_left = outer.child(Part::Left) == inner;
                         let other = if is_left { Part::Right } else { Part::Left };
                         self.names(outer.child(other));

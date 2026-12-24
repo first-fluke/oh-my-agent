@@ -912,6 +912,11 @@ impl<'c> Checker<'c> {
         LIBRARY.iter().any(|(file, _)| name(key) == *file)
     }
 
+    /// Is it one of either?
+    pub fn is_built_in(&self, key: &str) -> bool {
+        self.is_library(key) || self.is_small_library(key)
+    }
+
     /// Does the file with this key only stand in for a part of the library?
     pub fn stands_in(&self, key: &str) -> bool {
         name(key) == STAND_INS

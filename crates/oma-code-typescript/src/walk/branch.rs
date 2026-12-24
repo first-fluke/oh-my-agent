@@ -221,8 +221,11 @@ impl Checker<'_> {
         let is_general = match declarations.is_empty() {
             // `[Cart, Order]`
             true => !arguments.is_empty(),
-            // `Promise<Cart>`
-            false => declared.all(|one| TYPES.contains(&one.kind()) && self.is_library(one.file())),
+            // `Promise<Cart>`, but not `Record<string, Cart>`: that one says itself what it has.
+            false => {
+                declared.clone().any(|one| TYPES.contains(&one.kind()))
+                    && declared.all(|one| self.is_built_in(one.file()))
+            }
         };
         Ok(is_general.then_some(arguments))
     }

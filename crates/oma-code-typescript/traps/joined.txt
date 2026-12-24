@@ -128,3 +128,6 @@ export const tenth = boxes.one.total; // use:Left/total use:Right/total
 const { two = right } = { one: right, two: maybe.one };
 export const eleventh = two.total; // use:Left/total use:Right/total
 export const twelfth = { two: right, one: left, ...some }.one.total; // use:Left/total use:Right/total
+const { one: three = left } = some;
+export const thirteenth = three.total; // use:Left/total use:Right/total
+export const last = { one: right, ...maybe }.one.total; // use:Left/total use:Right/total
