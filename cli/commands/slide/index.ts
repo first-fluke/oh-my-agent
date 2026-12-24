@@ -147,12 +147,15 @@ export function registerSlideCommand(program: Command): void {
   slide
     .command("pptx")
     .description(
-      "[EXPERIMENTAL] Export to PPTX via pptxgenjs (raster-backed, gradients rasterized)",
+      "[EXPERIMENTAL] Export to PPTX: text that can be edited above a picture of each slide",
     )
     .requiredOption("--dir <path>", "Slide working directory")
     .option("--out <file>", "Output PPTX file (default: out/deck.pptx)")
+    .option("--pictures-only", "Leave all text in the pictures")
     .action(
-      action((opts: { dir: string; out?: string }) => runSlidePptx(opts)),
+      action((opts: { dir: string; out?: string; picturesOnly?: boolean }) =>
+        runSlidePptx(opts),
+      ),
     );
 
   // ── import-pptx ────────────────────────────────────────────────────────────

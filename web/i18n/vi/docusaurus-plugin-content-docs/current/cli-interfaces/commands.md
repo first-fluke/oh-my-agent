@@ -1787,7 +1787,7 @@ oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```
 
-Export PPTX đang ở giai đoạn thử nghiệm và dựa trên raster. `slide import pptx <file>`, `slide asset fetch-video <url>` và `slide style list|preview|get <slug>` đảm nhận asset đầu vào và việc khám phá style. Xem [oma-slide](../guide/content-and-research.md#slides-and-presentations) để đưa ra quyết định authoring và nắm các ràng buộc của fixed stage.
+Export PPTX đang ở giai đoạn thử nghiệm: chữ nằm trong các hộp văn bản phía trên ảnh của từng slide, và `--pictures-only` giữ toàn bộ chữ trong ảnh. `slide import pptx <file>`, `slide asset fetch-video <url>` và `slide style list|preview|get <slug>` đảm nhận asset đầu vào và việc khám phá style. Xem [oma-slide](../guide/content-and-research.md#slides-and-presentations) để đưa ra quyết định authoring và nắm các ràng buộc của fixed stage.
 
 ### scholar
 

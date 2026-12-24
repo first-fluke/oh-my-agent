@@ -61,8 +61,30 @@ export async function openLocalPage(
     timeout: PAGE_LOAD_TIMEOUT_MS,
   });
   const fontsLoaded = await awaitFontsReady(page, FONTS_READY_TIMEOUT_MS);
+  await page.evaluate(SETTLE_FN);
   return { page, fontsLoaded };
 }
+
+/**
+ * Bring the page to rest: entrances and the crossfade between slides at their
+ * end, endless animations and videos stopped. Without it a slide is measured
+ * and exported in the middle of its entrance, half transparent.
+ */
+const SETTLE_FN = `(function() {
+  document.getAnimations().forEach(function (animation) {
+    try {
+      animation.finish();
+    } catch (e) {
+      animation.pause();
+    }
+  });
+  document.querySelectorAll('video').forEach(function (video) {
+    try {
+      video.pause();
+      if (video.currentTime === 0) video.load();
+    } catch (e) {}
+  });
+})()`;
 
 /**
  * Await document.fonts.ready with a timeout guard. Returns true when fonts
@@ -97,24 +119,23 @@ export async function awaitFontsReady(
   }
 }
 
-/** Pause videos so the screenshot shows a stable poster frame. */
-const PAUSE_VIDEOS_FN = `(function() {
-  document.querySelectorAll('video').forEach(function (video) {
-    try {
-      video.pause();
-      if (video.currentTime === 0) video.load();
-    } catch (e) {}
-  });
-})()`;
+/** The slide as PNG (base64). */
+export async function screenshotSlide(page: Page): Promise<string> {
+  // Clip to the CSS viewport; deviceScaleFactor multiplies the pixels.
+  const { width, height } = page.viewport() as Viewport;
+  const clip = { x: 0, y: 0, width, height };
+  return page.screenshot({ type: "png", encoding: "base64", clip });
+}
 
 /**
- * Screenshot every slide as PNG. `save` stores one image and returns the label
- * to print. A slide that fails is reported and does not stop the others.
+ * Open every slide in turn. `save` stores what it needs of the page and
+ * returns the label to print. A slide that fails is reported and does not stop
+ * the others.
  */
-export async function rasterizeSlides(
+export async function exportSlides(
   { dir, meta }: SlideWorkspace,
   viewport: Viewport,
-  save: (png: Uint8Array, slideFile: string) => string,
+  save: (page: Page, slideFile: string) => Promise<string>,
 ): Promise<{ written: number; failed: number }> {
   let written = 0;
   await withBrowser(async (browser) => {
@@ -125,14 +146,7 @@ export async function rasterizeSlides(
           join(dir, slideFile),
           viewport,
         );
-        await page.evaluate(PAUSE_VIDEOS_FN);
-        // Clip to the CSS viewport; deviceScaleFactor multiplies the pixels.
-        const { width, height } = viewport;
-        const clip = { x: 0, y: 0, width, height };
-        const label = save(
-          await page.screenshot({ type: "png", clip }),
-          slideFile,
-        );
+        const label = await save(page, slideFile);
         await page.close();
         console.log(color.green(`  ✓ ${slideFile} → ${label}`));
         written++;

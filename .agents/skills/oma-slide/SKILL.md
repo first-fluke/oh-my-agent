@@ -26,7 +26,7 @@ exportable to PDF, PNG, and PPTX.
 - Creating a new presentation from a topic or outline
 - Enhancing or reformatting an existing deck
 - Generating per-slide HTML with animations and design-doctrine aesthetics
-- Exporting a deck to PDF, PNG, or image-backed PPTX after generation
+- Exporting a deck to PDF, PNG, or PPTX after generation
 - Applying a named style preset or bold template to a deck
 - Exporting a generated deck to Canva as a presentation
 - Importing a Canva design as input for enhancement
@@ -47,7 +47,6 @@ exportable to PDF, PNG, and PPTX.
 - Optional: slide count, density preference (sparse/balanced/dense), target audience
 - Optional: named style preset or `oma slide style get <slug>` reference
 - Optional: Canva design ID or URL for import
-- Optional: acknowledgement that exported PPTX and Canva uploads are raster-backed when editable text is not required
 
 ### Expected outputs
 - Per-slide `slide-NN.html` fragments under `.agents/results/slides/<session-id>/`
@@ -58,7 +57,7 @@ exportable to PDF, PNG, and PPTX.
 - Optional: `viewer.html`, `out/deck.html` bundle, exports
 <!-- oma-docs:ignore-end -->
 - Optional: Canva design URL (when Canva export is requested)
-- HTML route: PPTX export contains one raster image per slide; it has no editable text or shape layers.
+- HTML route: a PPTX export has text boxes above one picture per slide; shapes, charts, and some text are only in the picture.
 - `native-pptx` route: an upstream ppt-master project under `.agents/results/slides/<session-id>/<project>/`
   with a natively editable PPTX in `exports/`
 
@@ -107,7 +106,7 @@ outputs:
 - Remote style fetch failure: fall back to the nearest vendored preset.
 - Image generation failure: placeholder image + TODO comment; continue deck generation.
 - `native-pptx` bundle incomplete or attribution guard non-zero: report and stop that route.
-- `native-pptx` Python install declined or failed: say so; offer the HTML route (raster PPTX, experimental).
+- `native-pptx` Python install declined or failed: say so; offer the HTML route (its PPTX is experimental and has only its text editable).
 
 ### Exit
 <!-- oma-docs:ignore-start -->
@@ -168,7 +167,7 @@ outputs:
    # Exports (optional)
    oma slide export pdf  --workspace "$DECK_DIR" [--output-file <file>]
    oma slide export png  --workspace "$DECK_DIR" [--output-dir <dir>] [--resolution 720p|1080p|1440p|2160p|4k]
-   oma slide export pptx --workspace "$DECK_DIR" [--output-file <file>]   # experimental
+   oma slide export pptx --workspace "$DECK_DIR" [--output-file <file>] [--pictures-only]   # experimental
    ```
 10. Run the checks in `resources/checklist.md`, then report the delivered files, the validation result, and any skipped exports.
 
@@ -237,7 +236,7 @@ Load each on its trigger:
 - The chosen style: `oma slide style get <slug>` — prints this one style, a preset or a bold template
 - Colors and typefaces: `resources/design-doctrine.md` — only for a deck without a preset, a bold template, or a style of its own
 - Animation effect-to-feeling guide: `resources/animation-patterns.md` — when a slide gets motion
-- Export pipeline details (PNG resolution, PPTX raster pipeline): `resources/generation-protocol.md` §Phase 6 — Bundle and Export
+- Export pipeline details (PNG resolution, editable text and fonts in a PPTX): `resources/generation-protocol.md` §Phase 6 — Bundle and Export
 - Visual editor usage: `resources/generation-protocol.md` §Phase 5c — Visual Edit
 - Canva export/import pipeline: `resources/canva-integration.md` — when Canva is requested
 - Pre-delivery gate: `resources/checklist.md` — before delivery

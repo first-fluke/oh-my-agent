@@ -1777,7 +1777,7 @@ oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```
 
-PPTX エクスポートは実験的でラスター方式です。`slide import pptx <file>`、`slide asset fetch-video <url>`、`slide style list|preview|get <slug>` は入力アセットとスタイル検出を扱います。作成方針と固定ステージ制約は [oma-slide](../guide/content-and-research.md#slides-and-presentations) を参照してください。
+PPTX エクスポートは実験的です。文字は各スライドの画像の上にテキストボックスとして置かれ、`--pictures-only` を付けるとすべての文字が画像に残ります。`slide import pptx <file>`、`slide asset fetch-video <url>`、`slide style list|preview|get <slug>` は入力アセットとスタイル検出を扱います。作成方針と固定ステージ制約は [oma-slide](../guide/content-and-research.md#slides-and-presentations) を参照してください。
 
 ### scholar {#scholar}
 

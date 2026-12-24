@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-단일 슬라이드 검사에는 `--slide <file>`을 사용하고, 다른 프로세스가 결과를 필요로 하면 JSON 출력과 함께 `--report-file <path>`를 사용합니다. `slide import pptx <file>`은 가져오기 워크플로우를 시작하며, `slide asset fetch-video <url>`은 동영상 자산을 다운로드합니다. `slide style list|preview|get <slug>`는 스타일을 확인합니다. PPTX 출력은 래스터 기반이므로 편집 가능한 텍스트나 도형 레이어를 제공하지 않습니다. 검증과 내보내기에는 Chrome/puppeteer가 필요하며 실행 파일을 찾지 못하면 `OMA_CHROME_PATH`를 설정합니다. 세 번의 자동 수정 뒤에도 검증이 수렴하지 않으면 보고된 기하 문제를 사용해 영향을 받은 조각을 수정합니다.
+단일 슬라이드 검사에는 `--slide <file>`을 사용하고, 다른 프로세스가 결과를 필요로 하면 JSON 출력과 함께 `--report-file <path>`를 사용합니다. `slide import pptx <file>`은 가져오기 워크플로우를 시작하며, `slide asset fetch-video <url>`은 동영상 자산을 다운로드합니다. `slide style list|preview|get <slug>`는 스타일을 확인합니다. 검증과 내보내기에는 Chrome/puppeteer가 필요하며 실행 파일을 찾지 못하면 `OMA_CHROME_PATH`를 설정합니다. 세 번의 자동 수정 뒤에도 검증이 수렴하지 않으면 보고된 기하 문제를 사용해 영향을 받은 조각을 수정합니다.
+
+PPTX에서는 각 슬라이드의 그림 위에 텍스트 상자로 글자가 놓이므로 글자를 고칠 수 있습니다. 텍스트 상자로 옮기면 슬라이드와 모양이 달라지는 글자는 그림에 남습니다. 회전되거나 잘리거나 가려진 글자, 그림자·양쪽 정렬·그라디언트가 있는 글자, 오른쪽에서 왼쪽으로 쓰는 글자, SVG·canvas·CSS `content`의 글자가 그렇습니다. 도형, 차트, 목록 기호는 항상 그림에 포함됩니다. 내보내기는 고칠 수 있는 텍스트가 몇 개인지, 그림에 남은 텍스트가 몇 개인지, 어떤 글꼴을 쓰는지 출력합니다. 이 글꼴이 없는 컴퓨터에서는 다른 글꼴로 보이므로 줄이 길어지거나 다른 곳에서 바뀝니다. 그 컴퓨터에 글꼴을 설치하거나, 모든 글자를 그림에 두는 `--pictures-only`로 내보내세요.
 
 ### 편집 가능한 PowerPoint (native-pptx 경로) {#editable-powerpoint-native-pptx-route}
 

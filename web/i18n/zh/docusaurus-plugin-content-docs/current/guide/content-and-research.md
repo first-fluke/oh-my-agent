@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-需要单页检查时使用 `--slide <file>`，其他进程需要结果时，将 `--report-file <path>` 与 JSON 输出配合使用。`slide import pptx <file>` 会启动导入工作流；`slide asset fetch-video <url>` 会下载视频素材；`slide style list|preview|get <slug>` 会检查样式。PPTX 输出基于栅格，因此不提供可编辑的文本或形状图层。验证和导出需要 Chrome/puppeteer；可执行文件无法自动发现时设置 `OMA_CHROME_PATH`。如果验证经过三次自动修复仍无法收敛，请根据报告的几何问题编辑受影响的片段。
+需要单页检查时使用 `--slide <file>`，其他进程需要结果时，将 `--report-file <path>` 与 JSON 输出配合使用。`slide import pptx <file>` 会启动导入工作流；`slide asset fetch-video <url>` 会下载视频素材；`slide style list|preview|get <slug>` 会检查样式。验证和导出需要 Chrome/puppeteer；可执行文件无法自动发现时设置 `OMA_CHROME_PATH`。如果验证经过三次自动修复仍无法收敛，请根据报告的几何问题编辑受影响的片段。
+
+在 PPTX 中，文字以文本框的形式放在每张幻灯片的图片之上，因此可以编辑。如果文本框无法呈现与幻灯片相同的外观，文字就会留在图片中：旋转、被裁切、被遮挡、带阴影、两端对齐或渐变的文字，从右到左书写的文字，以及 SVG、canvas 或 CSS `content` 中的文字。形状、图表和列表标记始终属于图片。导出时会显示有多少段文字可以编辑、多少段留在图片中，以及这些文字使用的字体。没有这些字体的电脑会改用其他字体，因此行会变长或在别处换行。请在那台电脑上安装这些字体，或使用 `--pictures-only` 导出，让所有文字都留在图片中。
 
 ### 可编辑的 PowerPoint（native-pptx 路线） {#editable-powerpoint-native-pptx-route}
 

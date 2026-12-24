@@ -1,7 +1,7 @@
 # Native PPTX Route (ppt-master)
 
 Use this route when the deliverable is a natively editable PowerPoint file:
-real text boxes, shapes, charts, and tables instead of one raster image per
+real shapes, charts, and tables, not only text boxes above a picture of each
 slide. It also covers filling or editing an existing PPTX while keeping its
 design, turning a PDF / DOCX / XLSX / URL into a deck, building a reusable
 brand / style / layout / deck template, and narrated PPTX or MP4 output.
@@ -40,7 +40,7 @@ uv pip install -r "$SKILL_DIR/requirements.txt" --python "$VENV/bin/python"
 
 Use `$VENV/bin/python` wherever upstream writes `python3`. If the user declines
 or the install fails, say so and offer the HTML route, whose PPTX export is
-raster-backed and experimental.
+experimental and has only its text editable.
 
 ## Follow upstream
 

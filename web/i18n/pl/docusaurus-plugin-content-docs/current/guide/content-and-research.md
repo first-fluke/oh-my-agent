@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-Użyj `--slide <file>` do kontroli pojedynczego slajdu i `--report-file <path>` z wynikiem JSON, gdy inny proces potrzebuje ustaleń. `slide import pptx <file>` rozpoczyna workflow importu; `slide asset fetch-video <url>` pobiera zasób wideo; `slide style list|preview|get <slug>` sprawdza style. Wynik PPTX jest oparty na rastrze, więc nie dostarcza edytowalnego tekstu ani warstw kształtów. Walidacja i eksport wymagają Chrome/puppeteer; ustaw `OMA_CHROME_PATH`, gdy plik wykonywalny nie jest znajdowany. Jeśli po trzech iteracjach automatycznych napraw walidacja nie osiągnie zbieżności, użyj zgłoszonych ustaleń geometrii do edycji właściwego fragmentu.
+Użyj `--slide <file>` do kontroli pojedynczego slajdu i `--report-file <path>` z wynikiem JSON, gdy inny proces potrzebuje ustaleń. `slide import pptx <file>` rozpoczyna workflow importu; `slide asset fetch-video <url>` pobiera zasób wideo; `slide style list|preview|get <slug>` sprawdza style. Walidacja i eksport wymagają Chrome/puppeteer; ustaw `OMA_CHROME_PATH`, gdy plik wykonywalny nie jest znajdowany. Jeśli po trzech iteracjach automatycznych napraw walidacja nie osiągnie zbieżności, użyj zgłoszonych ustaleń geometrii do edycji właściwego fragmentu.
+
+W pliku PPTX tekst znajduje się w polach tekstowych nad obrazem każdego slajdu, więc można go edytować. Tekst zostaje w obrazie, gdy pole tekstowe nie wyglądałoby jak slajd: tekst obrócony, przycięty, zasłonięty, z cieniem, wyjustowany lub z gradientem, tekst pisany od prawej do lewej oraz tekst w SVG, canvas lub CSS `content`. Kształty, wykresy i znaki list zawsze są częścią obrazu. Eksport podaje, ile tekstów można edytować, ile zostało w obrazie i jakich czcionek używają. Komputer bez tych czcionek pokazuje inną, więc wiersze się wydłużają lub łamią w innym miejscu. Zainstaluj tam te czcionki albo wyeksportuj plik z `--pictures-only`, co pozostawia cały tekst w obrazach.
 
 ### Edytowalny PowerPoint (ścieżka native-pptx) {#editable-powerpoint-native-pptx-route}
 

@@ -54,8 +54,8 @@ Trigger: the user requests a Canva export.
    after the complete deck has imported. A missing or failed page makes the transfer incomplete;
    report it rather than silently skipping slides.
 
-PPTX output is raster-backed: each slide is a PNG, so importing it does not make text
-editable. Editable Canva content requires a separately supported editing workflow.
+The PPTX has text boxes above a picture of each slide. What is only in the picture cannot be
+edited after the import; that requires a separately supported editing workflow.
 
 ## Import Pipeline: Canva → oma-slide
 

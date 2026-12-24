@@ -91,14 +91,15 @@ export async function runSlideDoctor(): Promise<number> {
   checks.push({ ...ytdlp, required: false, usedBy: "fetch-video" });
 
   // pptxgenjs (optional — needed only by pptx export)
-  const pptxOk = await checkNodeDep("pptxgenjs");
+  const pptxOk =
+    (await checkNodeDep("pptxgenjs")) && (await checkNodeDep("jszip"));
   checks.push({
     name: "pptxgenjs",
     ok: pptxOk,
     detail: pptxOk ? "installed" : "not installed",
     required: false,
     usedBy: "pptx",
-    hint: pptxOk ? undefined : "bun add --optional pptxgenjs",
+    hint: pptxOk ? undefined : "bun add --optional pptxgenjs jszip",
   });
 
   // Print table

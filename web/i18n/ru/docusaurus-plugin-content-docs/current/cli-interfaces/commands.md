@@ -1787,7 +1787,7 @@ oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```
 
-Экспорт в PPTX экспериментальный и основан на растре. `slide import pptx <file>`, `slide asset fetch-video <url>` и `slide style list|preview|get <slug>` отвечают за входные ассеты и поиск стилей. Решения по авторингу и ограничения фиксированной сцены описаны в [oma-slide](../guide/content-and-research.md#slides-and-presentations).
+Экспорт в PPTX экспериментальный: текст находится в текстовых полях поверх изображения каждого слайда, а с `--pictures-only` весь текст остаётся в изображениях. `slide import pptx <file>`, `slide asset fetch-video <url>` и `slide style list|preview|get <slug>` отвечают за входные ассеты и поиск стилей. Решения по авторингу и ограничения фиксированной сцены описаны в [oma-slide](../guide/content-and-research.md#slides-and-presentations).
 
 ### scholar
 
