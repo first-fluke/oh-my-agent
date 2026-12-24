@@ -23,6 +23,11 @@ fn does_what_a_test_wants() {
         "copy" => {
             std::io::copy(&mut std::io::stdin(), &mut std::io::stdout()).unwrap();
         }
+        "tell-variables" => {
+            for (name, _) in std::env::vars_os() {
+                println!("{}", name.display());
+            }
+        }
         "lock" => {
             let file = File::create(with).unwrap();
             file.lock().unwrap();
@@ -84,6 +89,18 @@ fn a_program_answers_over_its_pipes() {
     let mut answer = String::new();
     started.output.read_to_string(&mut answer).unwrap();
     assert!(answer.contains("one\n"), "{answer}");
+}
+
+/// Every other variable of ours is there: a program can need it.
+#[test]
+fn a_program_does_not_get_a_slow_allocator() {
+    let project = Project::new(&[]);
+    let mut program = helper("tell-variables");
+    program.env("MallocNanoZone", "0").env("MallocOther", "0");
+    let mut started = project.context().start(program, 1).unwrap();
+    let names = read_all(&mut started);
+    assert!(names.contains("MallocOther"), "{names}");
+    assert!(!names.contains("MallocNanoZone"), "{names}");
 }
 
 #[test]
