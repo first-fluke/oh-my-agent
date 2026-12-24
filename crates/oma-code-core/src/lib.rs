@@ -11,12 +11,15 @@ mod engine;
 mod files;
 mod git;
 mod item;
+mod limits;
+mod memory;
 mod place;
 mod process;
 pub mod question;
 mod reply;
 mod root;
 pub mod search;
+mod system;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod text;
@@ -24,12 +27,13 @@ mod threads;
 mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
-pub use context::{Cancel, Context, Limits, Tool, Tools, Unread};
+pub use context::{Context, Tool, Tools, Unread};
 pub use engine::{Checked, Engine, Language, TextToCheck};
 pub use item::{
     Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
     Shown, Status, Symbol, SymbolKind, Use, UseKind,
 };
+pub use limits::{Cancel, Limits};
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
 pub use process::{Process, Started};
 pub use question::{Operation, Question};

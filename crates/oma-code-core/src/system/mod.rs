@@ -1,0 +1,12 @@
+//! What each system does in its own way: programs that end with us, how much memory they use, and a folder
+//! for one user.
+
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(unix)]
+pub(crate) use unix::{Group, own_folder, total_memory};
+#[cfg(windows)]
+pub(crate) use windows::{Group, own_folder, total_memory};

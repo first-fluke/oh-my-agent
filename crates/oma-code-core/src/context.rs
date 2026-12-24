@@ -1,54 +1,24 @@
 //! What an engine works with while it answers one question.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant, SystemTime};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::SystemTime;
 
 use crate::files::{self, Listed};
+use crate::limits::Bounds;
+use crate::process::Programs;
 use crate::{
-    Answer, Found, Language, Open, Position, ProjectPath, Reason, Refusal, Root, SourceText,
-    Started, Why, Word, parallel, process,
+    Answer, Cancel, Found, Language, Limits, MemoryStatus, Open, Position, ProjectPath, Reason,
+    Refusal, Root, SourceText, Started, Why, Word, parallel,
 };
 
 /// Larger files are not read. No source file is near it, and offsets in a text have 32 bits.
 const LARGEST_FILE: u64 = 512 * 1024 * 1024;
-
-/// How much a question may use. Whoever reaches a limit gets a refusal with this reason.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    /// For each program that the question starts, with everything that this one starts.
-    pub memory_mb: u32,
-    /// From the question to the answer, waiting for memory included.
-    pub time: Duration,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            memory_mb: 1000,
-            time: Duration::from_secs(60),
-        }
-    }
-}
-
-/// Ends a question from outside. All copies mean the same question.
-#[derive(Debug, Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
-
-impl Cancel {
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
-    }
-}
 
 /// A program that OMA brings along, in one pinned version. The Dart SDK is none: it is the one of the
 /// project.
@@ -102,11 +72,11 @@ impl Tools {
 pub struct Context {
     root: Root,
     tools: Tools,
-    limits: Limits,
-    begin: Instant,
-    /// The same moment, as the disk writes it down.
+    bounds: Bounds,
+    /// When the question began, as the disk writes it down.
     began: SystemTime,
-    cancel: Cancel,
+    programs: Programs,
+    later: Later,
     listed: OnceLock<Result<Listed, Refusal>>,
     texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
@@ -159,10 +129,10 @@ impl Context {
         Self {
             root,
             tools,
-            limits,
-            begin: Instant::now(),
+            bounds: Bounds::new(limits, cancel),
             began: SystemTime::now(),
-            cancel,
+            programs: Programs::default(),
+            later: Later::default(),
             listed: OnceLock::new(),
             texts: Store::new(),
             outside: Store::new(),
@@ -174,12 +144,12 @@ impl Context {
     }
 
     pub fn limits(&self) -> Limits {
-        self.limits
+        self.bounds.limits
     }
 
-    /// Other limits, for what comes from here on. The time still counts from the question.
+    /// Other limits, for programs that start from here on. The time still counts from the question.
     pub fn set_limits(&mut self, limits: Limits) {
-        self.limits = limits;
+        self.bounds.limits = limits;
     }
 
     /// Where a program lies that OMA brings along.
@@ -190,25 +160,18 @@ impl Context {
         self.tools.find(tool)
     }
 
-    /// Still in time and still wanted? Work that takes long inside of oma-code asks this now and then.
+    /// May the question go on? Work that takes long inside of oma-code asks this now and then.
     ///
     /// # Errors
-    /// The question was cancelled, or its time is over.
+    /// The question was cancelled, its time is over, or a program of it was ended at a limit.
     pub fn check(&self) -> Result<(), Refusal> {
-        if self.cancel.is_cancelled() {
-            return Err(Refusal::new(
-                Reason::Cancelled,
-                "the question was cancelled",
-            ));
-        }
-        if self.begin.elapsed() > self.limits.time {
-            let seconds = self.limits.time.as_secs();
-            return Err(Refusal::new(
-                Reason::TimeLimit,
-                format!("it takes longer than {seconds} s"),
-            ));
-        }
-        Ok(())
+        self.bounds.check()
+    }
+
+    /// Why a program of this question was ended before it was done. What an engine says then can lack
+    /// something without the engine knowing.
+    pub fn over(&self) -> Option<Refusal> {
+        self.bounds.over()
     }
 
     /// The text of a file. It is read from the disk once for a question, and everybody gets the same.
@@ -367,17 +330,57 @@ impl Context {
         self.read(path).ok()?.line(at.line()).map(str::to_owned)
     }
 
-    /// Starts a program for this question. It ends when [`Started::process`] is dropped, at the latest
-    /// with the question, and nothing of it stays.
+    /// Starts a program for this question. It ends with its [`Process`](crate::Process), and also when this
+    /// process ends in whatever way. At a limit of the question it is ended, and [`check`](Self::check) says
+    /// at which. All of this holds for everything that the program starts, too.
     ///
     /// The command says what to run, with which arguments, folder and environment; the three standard
-    /// streams are set here. `usual_mb` is the memory that the program normally needs.
+    /// streams are set here. `usual_mb` is the memory that the program normally needs. While other questions
+    /// use too much of what all of them share, this waits.
     ///
     /// # Errors
     /// The question is over, or the program cannot be started.
     pub fn start(&self, command: Command, usual_mb: u32) -> Result<Started, Refusal> {
-        self.check()?;
-        process::start(command, usual_mb)
+        self.programs.start(command, usual_mb, &self.bounds)
+    }
+
+    /// The memory that all questions on this computer share.
+    pub fn memory(&self) -> MemoryStatus {
+        self.programs.memory()
+    }
+
+    /// Something that nobody has to wait for: it is done after the answer is out, in
+    /// [`finish`](Self::finish). A program that it needs has to be moved into it. The limits of the question
+    /// hold here as well.
+    pub fn afterwards(&self, work: impl FnOnce(&Self) + Send + 'static) {
+        self.later.lock().push(Box::new(work));
+    }
+
+    /// The answer is out. Does what was left for this moment, and waits until every program is gone.
+    pub fn finish(self) {
+        let work = std::mem::take(&mut *self.later.lock());
+        for work in work {
+            work(&self);
+        }
+        self.programs.wait();
+    }
+}
+
+type Work = Box<dyn FnOnce(&Context) + Send>;
+
+/// Work for the time after the answer.
+#[derive(Default)]
+struct Later(Mutex<Vec<Work>>);
+
+impl Later {
+    fn lock(&self) -> MutexGuard<'_, Vec<Work>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl fmt::Debug for Later {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} pieces of work", self.lock().len())
     }
 }
 
@@ -399,6 +402,8 @@ fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::testing::Project;
 
@@ -445,6 +450,17 @@ mod tests {
         let names: Vec<_> = changed.iter().map(|open| open.path.as_str()).collect();
         assert_eq!(names, ["b.ts", "c.ts"]);
         assert_eq!(changed[0].why, Why::Changed);
+    }
+
+    #[test]
+    fn work_for_later() {
+        let project = Project::new(&[]);
+        let context = project.context();
+        let (tell, told) = std::sync::mpsc::channel();
+        context.afterwards(move |context| tell.send(context.check()).unwrap());
+        assert!(told.try_recv().is_err());
+        context.finish();
+        assert_eq!(told.recv(), Ok(Ok(())));
     }
 
     #[test]

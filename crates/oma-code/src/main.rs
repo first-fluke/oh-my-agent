@@ -138,22 +138,23 @@ fn ask(options: &Options) -> Result<(), String> {
             "`ask` reads the question from the standard input\n\n{HELP}"
         ));
     }
-    let reply = reply(options, input.lock());
-    let mut line = serde_json::to_vec(&reply).map_err(|error| error.to_string())?;
-    line.push(b'\n');
-    print(&line)
-}
-
-fn reply(options: &Options, input: impl Read) -> Reply<Results> {
     let project = options.project.as_deref();
-    let asked = read(input).and_then(|question| Ok((question, project::root(project)?)));
+    let asked = read(input.lock()).and_then(|question| Ok((question, project::root(project)?)));
     match asked {
         Ok((question, root)) => {
-            let context = Context::new(root, tools(), Limits::default(), Cancel::default());
-            answer(&question, context, &Crates, options.time)
+            let mut context = Context::new(root, tools(), Limits::default(), Cancel::default());
+            write(&answer(&question, &mut context, &Crates, options.time))?;
+            context.finish();
+            Ok(())
         }
-        Err(refusal) => refusal.into(),
+        Err(refusal) => write(&refusal.into()),
     }
+}
+
+fn write(reply: &Reply<Results>) -> Result<(), String> {
+    let mut line = serde_json::to_vec(reply).map_err(|error| error.to_string())?;
+    line.push(b'\n');
+    print(&line)
 }
 
 fn read(mut input: impl Read) -> Result<Question, Refusal> {
