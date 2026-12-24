@@ -7,7 +7,7 @@ use oma_code_core::{Flag, Refusal};
 
 use super::Search;
 use crate::mentions::Scope;
-use crate::ty::{Spot, Target, Ty};
+use crate::ty::{Spot, Target, Ty, Type};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Whose {
@@ -19,6 +19,8 @@ pub(super) enum Whose {
     Unknown,
     /// None of them tells it, and one answers to every name, by `__getattr__`.
     Any,
+    /// None of them tells it, and nobody knows what else the class is made from.
+    Unclear,
 }
 
 /// What `total` is asked for.
@@ -45,20 +47,40 @@ struct Own {
     answers_to_all: bool,
 }
 
+/// A class and all that it is made from.
+#[derive(Debug, Clone, Default)]
+struct Line {
+    /// In the order in which Python looks for a member. Classes of packages are left out: none of them is made
+    /// from one of the project.
+    classes: Vec<Spot>,
+    /// Nobody knows what else it is made from.
+    is_open: bool,
+}
+
 /// The classes that were looked at.
 #[derive(Default)]
 pub(super) struct Classes {
     own: BTreeMap<Spot, Own>,
-    /// Each class and all that it is made from, in the order in which Python looks for a member. Classes of
-    /// packages are left out: none of them is made from one of the project.
-    lines: BTreeMap<Spot, Vec<Spot>>,
+    lines: BTreeMap<Spot, Line>,
+}
+
+impl Classes {
+    /// Another `ty` can know more.
+    pub(super) fn forget_open(&mut self) {
+        self.lines.retain(|_, line| !line.is_open);
+    }
 }
 
 impl Search<'_> {
     pub(super) fn whose(&mut self, ty: &mut Ty, class: &Spot, way: Way) -> Result<Whose, Refusal> {
+        let line = self.line(ty, class)?;
+        self.whose_is(&line, way)
+    }
+
+    fn whose_is(&mut self, line: &Line, way: Way) -> Result<Whose, Refusal> {
         let (mut is_set, mut answers_to_all) = (false, false);
-        for class in self.line(ty, class)? {
-            let own = self.own(&class)?;
+        for class in &line.classes {
+            let own = self.own(class)?;
             if way == Way::Call && own.has_constructor {
                 return Ok(Whose::Unknown);
             }
@@ -71,33 +93,96 @@ impl Search<'_> {
             is_set |= own.sets;
             answers_to_all |= own.answers_to_all;
         }
-        Ok(if is_set {
-            Whose::Other
-        } else if answers_to_all {
-            Whose::Any
-        } else {
-            Whose::Unknown
+        Ok(match (is_set, line.is_open) {
+            (true, false) => Whose::Other,
+            (false, _) if answers_to_all => Whose::Any,
+            (_, true) => Whose::Unclear,
+            (false, false) => Whose::Unknown,
         })
     }
 
-    fn line(&mut self, ty: &mut Ty, class: &Spot) -> Result<Vec<Spot>, Refusal> {
+    fn line(&mut self, ty: &mut Ty, class: &Spot) -> Result<Line, Refusal> {
         if let Some(known) = self.classes.lines.get(class) {
             return Ok(known.clone());
         }
         // Until more is known, so that a circle ends.
-        self.classes.lines.insert(class.clone(), vec![]);
-        let mut line: Vec<Spot> = Vec::new();
-        for base in ty.bases(class)?.unwrap_or_default() {
-            if let Target::Inside(base) = base {
-                // What two bases have in common comes behind both.
-                let more = self.line(ty, &base)?;
-                line.retain(|one| !more.contains(one));
-                line.extend(more);
+        self.classes.lines.insert(class.clone(), Line::default());
+        let (bases, is_open) = self.bases(ty, class)?;
+        let mut line = Line {
+            classes: vec![],
+            is_open,
+        };
+        for can_be in bases {
+            let mut base = Line::default();
+            for one in can_be {
+                let one = self.line(ty, &one)?;
+                line.is_open |= one.is_open;
+                // It can be each of them, so one that has the asked member counts.
+                let is_first = base.classes.is_empty();
+                if is_first || self.whose_is(&one, Way::Attribute)? == Whose::Ours {
+                    base = one;
+                }
             }
+            // What two bases have in common comes behind both.
+            line.classes.retain(|one| !base.classes.contains(one));
+            line.classes.extend(base.classes);
         }
-        line.insert(0, class.clone());
+        line.classes.insert(0, class.clone());
         self.classes.lines.insert(class.clone(), line.clone());
         Ok(line)
+    }
+
+    /// The classes of the project that everything in the brackets behind a class can be, and whether there can be
+    /// others.
+    fn bases(&self, ty: &mut Ty, class: &Spot) -> Result<(Vec<Vec<Spot>>, bool), Refusal> {
+        let tokens = self.files.tokens(&class.path)?;
+        let name = tokens.at(class.offset);
+        let names = name.map_or(vec![], |name| tokens.bases(name));
+        let spot = |name: &usize| Spot::new(&class.path, tokens.range(*name).start);
+        let spots: Vec<_> = names.iter().flatten().map(spot).collect();
+        let led = ty.definitions(&spots)?.into_iter();
+        let mut led = led.map(Result::unwrap_or_default);
+        let (mut bases, mut is_open) = (Vec::new(), false);
+        for name in names {
+            let led = name.and_then(|_| led.next()).unwrap_or_default();
+            is_open |= led.is_empty();
+            let mut can_be = Vec::new();
+            for target in led {
+                let Target::Inside(spot) = target else {
+                    continue;
+                };
+                if self.is_class(&spot)? {
+                    can_be.push(spot);
+                } else if !self.is_foreign(&spot)? {
+                    // `Base = Cart if new() else Order`. But `BASES["cart"]` is something else than `BASES`.
+                    let is_item = name.is_some_and(|name| tokens.is(name + 1, "["));
+                    let types = if is_item {
+                        None
+                    } else {
+                        ty.types(&[spot])?.pop()
+                    };
+                    let types = types.and_then(Result::ok).unwrap_or_default();
+                    is_open |= types.is_empty();
+                    for one in types {
+                        match one {
+                            Type::Class(Target::Inside(class)) => can_be.push(class),
+                            Type::Class(_) | Type::Object => {}
+                            Type::Any | Type::Never | Type::Other => is_open = true,
+                        }
+                    }
+                }
+            }
+            bases.push(can_be);
+        }
+        if is_open {
+            // It can know what a call gives, and does not say when that is not all.
+            let known = ty.bases(class)?.unwrap_or_default().into_iter();
+            bases.extend(known.filter_map(|base| match base {
+                Target::Inside(class) => Some(vec![class]),
+                Target::Module(_) | Target::Outside(..) => None,
+            }));
+        }
+        Ok((bases, is_open))
     }
 
     fn own(&mut self, class: &Spot) -> Result<Own, Refusal> {

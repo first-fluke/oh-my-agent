@@ -376,6 +376,34 @@ impl Tokens {
         None
     }
 
+    /// What stands in the brackets behind a class, from its own name: `Base` of `class Cart(shop.Base[int], total=1)`.
+    /// Nothing stands for what has no name, like the result of a call.
+    pub fn bases(&self, class: usize) -> Vec<Option<usize>> {
+        let mut head =
+            (class + 1..self.len()).take_while(|token| self.kind(*token) != Some(Kind::End));
+        let is_open = |at: &usize| self.is(*at, "(") && self.declared("class", *at) == Some(class);
+        let Some(open) = head.by_ref().find(is_open) else {
+            return vec![];
+        };
+        let mut bases = Vec::new();
+        let mut begin = open + 1;
+        for end in head.filter(|at| self.bracket(*at) == Some(open)) {
+            if !matches!(self.text(end), "," | ")") {
+                continue;
+            }
+            let is_other = self.is(begin + 1, "=") || self.is(begin, "**");
+            if begin < end && !is_other {
+                let types = Some(end - 1).filter(|last| self.is(*last, "]"));
+                let types = types.and_then(|last| self.bracket(last));
+                let chain = self.chain(types.unwrap_or(end));
+                let is_name = chain.last() == Some(&begin);
+                bases.push(is_name.then(|| chain[0]));
+            }
+            begin = end + 1;
+        }
+        bases
+    }
+
     /// The decorators above a `def`, from the name behind it.
     pub fn decorators(&self, name: usize) -> Range<usize> {
         let end = self.statement(name);
@@ -1072,6 +1100,28 @@ mod tests {
             [false, true, false, false]
         );
         assert_eq!(tokens.text(tokens.statement(at("one"))), "async");
+    }
+
+    #[test]
+    fn what_a_class_is_made_from() {
+        for (text, expected) in [
+            ("class A: x = B(C)", ""),
+            ("class A(): ...", ""),
+            ("class A(\n  B,  # C\n  c.D\n): ...", "B D"),
+            ("class A[T: (int, str)](B[T], c.D[int, T],): ...", "B D"),
+            ("class A(B, metaclass=c.D, total=False, **more): ...", "B"),
+            (
+                "class A(make(B), *all, B if c else D, b[0].C, B): ...",
+                "? ? ? ? B",
+            ),
+        ] {
+            let tokens = Tokens::of(text);
+            let bases = tokens.bases(1).into_iter();
+            let bases: Vec<_> = bases
+                .map(|name| name.map_or("?", |name| tokens.text(name)))
+                .collect();
+            assert_eq!(bases.join(" "), expected, "{text}");
+        }
     }
 
     #[test]

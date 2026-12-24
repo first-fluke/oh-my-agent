@@ -199,24 +199,9 @@ fn is_dictionary(tokens: &Tokens, class: &str, seen: &mut Vec<String>) -> bool {
     seen.push(class.to_owned());
     let mut declared = (0..tokens.len())
         .filter(|token| tokens.is(*token, class) && tokens.role_of(*token) == Role::Declared);
-    let Some(mut open) = declared.next().map(|token| token + 1) else {
-        return false;
-    };
-    if tokens.is(open, "[") {
-        // `class Page[T](TypedDict):`
-        open = (open + 1..tokens.len())
-            .find(|token| tokens.is(*token, "]") && tokens.bracket(*token) == Some(open))
-            .map_or(open, |close| close + 1);
-    }
-    if !tokens.is(open, "(") {
-        return false;
-    }
-    let inside = (open + 1..tokens.len()).take_while(|token| !tokens.is(*token, ")"));
-    let bases: Vec<_> = inside
-        .filter(|token| tokens.bracket(*token) == Some(open))
-        .map(|token| tokens.text(token))
-        .collect();
-    bases.contains(&"TypedDict") || bases.iter().any(|base| is_dictionary(tokens, base, seen))
+    let bases = declared.next().map(|class| tokens.bases(class));
+    let mut bases = bases.into_iter().flatten().flatten();
+    bases.any(|base| tokens.is(base, "TypedDict") || is_dictionary(tokens, tokens.text(base), seen))
 }
 
 /// A place with the name that can mean what was asked.
