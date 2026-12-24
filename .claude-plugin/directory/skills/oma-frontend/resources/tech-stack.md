@@ -64,7 +64,7 @@ For projects using the Next.js 16+ proxy convention, preserve `proxy.ts`. Check 
 - `src/proxy.ts` is the canonical request-proxy / auth-gate location
 <!-- oma-docs:ignore-end -->
 
-Do not infer that a framework entry point is unused from missing imports alone. Verify its location, exports, configuration, and relevant tests before reporting a wiring defect.
+Do not infer that a framework entry point is unused from missing imports alone. Verify its location, exports, configuration, and relevant tests before reporting a wiring defect. Drop a finding that rests only on the old file name; keep any wiring or authorization defect that evidence supports.
 
 Reference: https://nextjs.org/docs/messages/middleware-to-proxy
 

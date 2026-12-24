@@ -5,20 +5,6 @@ Use the relevant recovery steps. If required information or authority is missing
 
 ---
 
-## False Positive: `proxy.ts` flagged as dead code or `middleware.ts` demanded
-
-<!-- oma-docs:ignore-start -->
-**Symptoms**: Reviewer claims `src/proxy.ts` won't be picked up, demands rename to `src/middleware.ts`, or flags the auth gate as not wired.
-<!-- oma-docs:ignore-end -->
-
-1. Check the installed Next.js version and the project's request interception convention.
-2. For a project using the Next.js 16+ proxy convention, inspect `proxy.ts` in the root or `src/` and its `proxy` export.
-3. Verify location, configuration, and relevant tests. A framework entry point need not have application imports.
-4. Correct a finding based only on an outdated filename assumption; retain any wiring or authorization defect supported by evidence.
-5. Reference: https://nextjs.org/docs/messages/middleware-to-proxy
-
----
-
 ## TypeScript Compilation Error
 
 **Symptoms**: `TS2322`, `TS2345`, `Type X is not assignable to type Y`
