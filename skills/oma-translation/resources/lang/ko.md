@@ -207,7 +207,7 @@ through `KO-3` before handing it off. Quality loss compounds at every hop in
 prompt becomes a wrong decision in stage 3.
 
 Internal status keywords, workflow markers, and log levels stay in English per
-`.agents/rules/i18n-guide.md`.
+`../../references/_shared/rules/i18n-guide.md`.
 
 ---
 

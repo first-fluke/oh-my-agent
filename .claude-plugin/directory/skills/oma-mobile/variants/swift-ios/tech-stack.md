@@ -110,7 +110,7 @@ Test command: `swift test` (SwiftPM projects) or Xcode's test runner. `swift tes
 ## Project Layout: App / Core / Features / Shared
 
 This is **not a Swift-specific standard** — it is the idiomatic Swift expression of
-the same *feature-first* principle the Frontend Agent applies (`../../../../rules/frontend.md`
+the same *feature-first* principle the Frontend Agent applies (`../../../_shared/rules/frontend.md`
 §Architecture). Apple's own SwiftUI samples and community consensus both say
 **group by feature, not by type** (no flat `Views/` `Models/` `ViewModels/`). The shared
 rules across platforms are: feature slices own their UI + state, **no cross-feature

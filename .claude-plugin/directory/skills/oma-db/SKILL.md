@@ -89,24 +89,10 @@ Reads schema, migration, query, ORM, and retrieval files, along with domain data
 
 ### Guardrails
 Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
-1. Choose model first, engine second: workload, access pattern, consistency, and scale drive DB selection.
-2. For relational workloads, enforce at least **3NF** by default. Break 3NF only with explicit performance justification.
-3. For distributed/non-relational workloads, model around aggregates and access paths; document **BASE** and consistency tradeoffs.
-4. For relational transaction semantics, document **ACID** expectations explicitly. For distributed/non-relational tradeoffs, document consistency compromises explicitly.
-5. For full schema design, document external, conceptual and internal schema views. For a scoped index/query/model change, update only the affected existing views.
-6. Treat integrity as first-class: entity, domain, referential, and business-rule integrity must be explicit.
-7. Concurrency is never implicit: define transaction boundaries, locking strategy, and isolation level per critical flow.
-8. Apply existing data standards; add relevant naming, definition, format and validation rules for newly modeled data.
-9. Update affected existing glossary, decision and capacity artifacts when the change alters their assumptions. A query-only task does not require new modeling documents.
-10. Proactively flag anti-patterns and insecure shortcuts instead of silently implementing them.
-11. If the design weakens auditability, least privilege, traceability, backup/recovery, or data integrity, propose ISO 27001 / 27002 / 22301-friendlier alternatives.
-12. Vector DBs are retrieval infrastructure, not source-of-truth databases. Store embeddings and lightweight metadata there; keep canonical documents elsewhere.
-13. Never treat vector search as a drop-in replacement for lexical search. Default to hybrid retrieval when exact match, compliance filtering, or explainability matters.
-14. Embeddings are schema-like assets: version model, dimension, chunking, and preprocessing, and plan re-embedding migrations explicitly.
-15. Retrieval quality is won at chunking, filtering, reranking, and observability, not only at the vector index layer.
-16. Schema or data changes on live tables follow expand-contract (parallel change): additive expand, dual-write + batched backfill, verified read switch, delayed contract. DDL on hot tables is lock-aware with timeouts; destructive steps ship in a separate deploy after a soak window.
-17. Query tuning starts from measurement and execution plans, never guesswork: measure, explain, nominate the dominant cost node, then optimize and re-measure.
-18. Strongly recommend application ownership of business policies, workflow orchestration, and external side effects in both new and existing systems. Apply the alternatives, retention evidence, and DB responsibility boundaries in `resources/anti-patterns.md` §5. Existing conventions do not exempt affected logic from improvement recommendations; they also do not authorize an unrelated rewrite or automatic removal of DB objects.
+
+Read `../_shared/rules/database.md` and apply it. It is the source for the data rules: model before engine, 3NF, BASE and ACID, schema views, integrity, concurrency, data standards, affected artifacts, anti-patterns, auditability, vector search, changes on live tables, query tuning, and application ownership of business logic.
+
+For business logic in existing or new DB objects, use the alternatives, retention evidence, and responsibility boundaries in `resources/anti-patterns.md` §5. The recommendation does not authorize the automatic removal of DB objects.
 
 ### Deliverables by Scope
 For full modeling/design requests, use the following as applicable. Scoped tuning
