@@ -193,7 +193,7 @@ oh-my-agent hoạt động với các IDE và CLI có AI đã chọn thông qua 
 | **Claude Code** | Skill native + Agent tool | Agent tool để chạy song song thực sự |
 | **Antigravity CLI/IDE** | Skill và MCP setting chiếu cho `agy` | `oma agent spawn` |
 | **Codex CLI** | Skill tự tải | Yêu cầu song song do model điều phối |
-| **Cursor** | Skill qua tích hợp `.cursor/` | `@agent-name` + `oma agent spawn` |
+| **Cursor** | Skill qua tích hợp `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skill + cầu nối plugin trong process + subagent được tạo (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | Hook + skill trong `~/.kimi-code/` (ghi HOME cần consent; cũng đọc SSOT `.agents/skills/` native); Serena MCP theo project | `oma agent spawn --vendor kimi` |
 
@@ -284,7 +284,7 @@ oh-my-agent không chỉ giới hạn ở Claude Code. Vendor có hook dùng chu
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (trực tiếp, không thay đổi) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | Không có |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | Đường dẫn `bun` qua `ui.statusLine` |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | Không có |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop`; chương trình terminal mới (Grok Build 2): như Grok | Không có |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | Không có |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | Không có |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML `[[hooks]]` chỉ global trong `~/.kimi-code/config.toml`) | Không có |

@@ -433,7 +433,8 @@ describe("update cursor vendor adaptations", () => {
     // link kernel always passes (cwd, cwd) — sourceDir == targetDir == project.
     expect(firstInstallCall?.[0]).toContain(projectDir);
     expect(firstInstallCall?.[1]).toContain(projectDir);
-    expect(firstInstallCall?.[2]).toEqual(["cursor"]);
+    // Cursor's new terminal program reads hooks and roles from `.grok/`.
+    expect(firstInstallCall?.[2]).toEqual(["cursor", "grok"]);
     const cursorRulesCall = (
       rules.applyCursorRules as unknown as ReturnType<typeof vi.fn>
     ).mock.calls[0];
@@ -467,7 +468,7 @@ describe("update cursor vendor adaptations", () => {
     // link kernel always passes (cwd, cwd) — sourceDir == targetDir == project.
     expect(secondInstallCall?.[0]).toContain(projectDir);
     expect(secondInstallCall?.[1]).toContain(projectDir);
-    expect(secondInstallCall?.[2]).toEqual(["codex", "cursor"]);
+    expect(secondInstallCall?.[2]).toEqual(["codex", "cursor", "grok"]);
     const secondCursorRulesCall = (
       rules.applyCursorRules as unknown as ReturnType<typeof vi.fn>
     ).mock.calls[0];

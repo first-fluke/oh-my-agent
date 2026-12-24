@@ -33,6 +33,8 @@ export interface VendorDescriptor {
    * and result contract. It ends the spawn prompt and the role's agent file.
    */
   protocolNote?: string;
+  /** What the agent file of a role says that the host lets write nothing. */
+  readonlyNote?: string;
 }
 
 const DESKTOP_MCP_NOTE = `## Desktop MCP timeout recovery
@@ -91,7 +93,16 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
 Follow \`.agents/skills/_shared/core/clarification-protocol.md\`. Use an available asynchronous question tool when permitted; do not call Plan-only tools in other modes. A subagent reports missing information to its coordinator, who asks the user if needed.`,
     },
     cursor: {
-      subagents: "`@agent-name` (defined in `.cursor/agents/`)",
+      subagents:
+        "Same-vendor native dispatch via the `Task` tool with `subagent_type: {name}` (roles in `.cursor/agents/`, for Grok Build 2 in `.grok/agents/`); cross-vendor fallback via `oma agent spawn`. " +
+        "`qa-reviewer` and `research-explorer` in `.cursor/agents/` can write nothing: run `oma agent begin` for them before they start. When the answer comes, save its report in `.agents/results/`, write the JSON after `OMA_RESULT_JSON:` to the claim path, and run `oma agent finish`.",
+      readonlyNote: `## Read-only result
+
+You can write no file and change no state here. Write no report file and no claim, and do not run \`oma agent begin\` or \`oma agent finish\`. Answer with the report, and end with one line:
+
+OMA_RESULT_JSON: {"status":"completed|partial|blocked|failed","changedFiles":[],"unresolved":[],"artifacts":[],"verificationSkipped":"specific explanation of the read-only inspection performed"}
+
+The session that started you saves both and finishes the run.`,
     },
     qoder: {
       subagents:
@@ -148,7 +159,7 @@ For agy subagents (\`oma agent spawn\` runs them over \`agy acp\`), ordinary std
     grok: {
       protocolNote: `## Native tools
 
-Use the available file tools and \`run_terminal_cmd\` for shell operations. Use \`task\` for subagents only when the active task authorizes delegation. Follow the project instructions loaded in the agent definition.`,
+Use the available file tools, and the shell tool for commands. Start subagents only when the active task authorizes delegation. Follow the project instructions loaded in the agent definition.`,
     },
     kimi: {
       protocolNote: `## Headless dispatch

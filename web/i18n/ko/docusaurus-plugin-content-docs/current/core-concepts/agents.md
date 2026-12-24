@@ -86,7 +86,7 @@ OMA는 [스킬](../getting-started/glossary.md#skill), 디스패치 역할, [에
 |---------|--------------------|
 | Claude Code | `.claude/agents/<name>.md` |
 | Codex CLI | `.codex/agents/<name>.toml` |
-| Cursor | `.cursor/agents/` |
+| Cursor | `.cursor/agents/`, 새 터미널 프로그램(Grok Build 2)은 `.grok/agents/` |
 | OpenCode | `.opencode/agents/` |
 | Kiro | `.kiro/agents/` |
 | Grok | `.grok/agents/` |

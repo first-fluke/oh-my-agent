@@ -14,7 +14,7 @@ description: Odkrywanie umiejętności, definicje agentów, hooki i formaty paki
 | Codex | Nie | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | Nie | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | Nie | `.github/agents` | Settings | `plugin.json` (pakiet Agent Plugins) |
-| Cursor | Nie | `.cursor/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Cursor | Nie | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
 | Grok | — | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
 | Hermes | Nie | — | — | `plugin.json` (pakiet Agent Plugins) |
 | Kilo Code | Tak | `.kilo/agents` | Extension | `opencode-package/package.json` |

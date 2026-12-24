@@ -312,10 +312,10 @@ describe("installVendorAgents — shared rules in every definition", () => {
 
   it("adds what only one host needs after that line", () => {
     const agent = install("grok", {});
-    expect(agent.indexOf("run_terminal_cmd")).toBeGreaterThan(
+    expect(agent.indexOf("## Native tools")).toBeGreaterThan(
       agent.indexOf("result-contract.md"),
     );
-    expect(install("claude", {})).not.toContain("run_terminal_cmd");
+    expect(install("claude", {})).not.toContain("## Native tools");
   });
 
   // A variant of an older release may still carry the field; its text must not
@@ -439,6 +439,7 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
       "run_terminal_cmd",
       "read_file",
       "search_replace",
+      "write",
       "list_dir",
       "grep",
       "web_search",
@@ -463,6 +464,69 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
       "web_search",
       "web_fetch",
     ]);
+  });
+});
+
+describe("installVendorAgents — a role hands in its result", () => {
+  const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+  let targetDir: string;
+
+  beforeEach(() => {
+    targetDir = mkdtempSync(join(tmpdir(), "oma-agent-result-"));
+  });
+
+  afterEach(() => {
+    rmSync(targetDir, { recursive: true, force: true });
+  });
+
+  /** The roles of a host whose agent file matches. */
+  function rolesWhere(
+    vendor: string,
+    matches: (fields: Record<string, unknown>, text: string) => boolean,
+  ): string[] {
+    installVendorAgents(sourceDir, targetDir, vendor);
+    const dir = join(targetDir, `.${vendor}`, "agents");
+    return readdirSync(dir)
+      .filter((file) => {
+        const text = readFileSync(join(dir, file), "utf-8");
+        return matches(parseFrontmatter(text).frontmatter, text);
+      })
+      .map((file) => file.replace(".md", ""))
+      .sort();
+  }
+
+  // Regression: Cursor lets these roles write nothing, but they were told to
+  // write a claim and run `oma agent finish`, so their work never ended.
+  it("tells the read-only roles of Cursor to answer with it", () => {
+    const readOnly = ["qa-reviewer", "research-explorer"];
+    expect(rolesWhere("cursor", (fields) => fields.readonly === true)).toEqual(
+      readOnly,
+    );
+    expect(
+      rolesWhere("cursor", (_, text) => text.includes("OMA_RESULT_JSON: {")),
+    ).toEqual(readOnly);
+  });
+
+  it.each([
+    ["commandcode", "shell_command"],
+    ["grok", "run_terminal_cmd"],
+    ["kiro", "shell"],
+  ])("gives no role of %s a tool list without the shell", (vendor, shell) => {
+    expect(
+      rolesWhere(
+        vendor,
+        ({ tools }) =>
+          !(Array.isArray(tools) ? tools : String(tools).split(", ")).includes(
+            shell,
+          ),
+      ),
+    ).toEqual([]);
+  });
+
+  // Regression: `grok-build` is a model that Grok no longer offers, and a role
+  // pinned to it did not start.
+  it("leaves the model of a Grok role to the session", () => {
+    expect(rolesWhere("grok", (fields) => "model" in fields)).toEqual([]);
   });
 });
 

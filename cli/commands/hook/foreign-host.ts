@@ -3,9 +3,12 @@
 // Some hosts also load other vendors' hook files for compatibility:
 //
 //   Grok    loads `.claude/settings.json` (+ `settings.local.json`, and the
-//           `~/.claude` copies) and `.cursor/hooks.json` (+ `~/.cursor`),
-//           `compat.claude.hooks` / `compat.cursor.hooks`, both on by default
-//           (Grok user guide, "Hook Locations").
+//           `~/.claude` copies) by default. It runs Cursor's own entries in
+//           `.cursor/hooks.json` (+ `~/.cursor`) only with
+//           `[features] cursor_hook_entries = true` (Grok user guide,
+//           "Hook Locations" and "Cursor Hook Compatibility"). Grok Build 2
+//           replaces the terminal program of Cursor, so a project for Cursor
+//           has a registration in `.grok/hooks/` as well.
 //   Cursor  loads `.claude/settings.json`, `.claude/settings.local.json` and
 //           `~/.claude/settings.json`, mapping Claude event names onto its
 //           own (cursor-agent 2026.10 `claudeProjectHooks` /

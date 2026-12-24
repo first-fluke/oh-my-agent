@@ -86,7 +86,7 @@ De agentdefinities onder `.agents/agents/` zijn de bron van waarheid. OMA projec
 |---------|--------------------|
 | Claude Code | `.claude/agents/<name>.md` |
 | Codex CLI | `.codex/agents/<name>.toml` |
-| Cursor | `.cursor/agents/` |
+| Cursor | `.cursor/agents/`, en `.grok/agents/` voor het nieuwe terminalprogramma (Grok Build 2) |
 | OpenCode | `.opencode/agents/` |
 | Kiro | `.kiro/agents/` |
 | Grok | `.grok/agents/` |

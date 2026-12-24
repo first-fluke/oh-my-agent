@@ -191,7 +191,7 @@ oh-my-agent fonctionne avec les IDE et CLI sélectionnés grâce à leur chargem
 | **Claude Code** | Compétences natives + outil Agent | Outil Agent pour un vrai parallélisme |
 | **Antigravity CLI/IDE** | Compétences et paramètres MCP projetés pour `agy` | `oma agent spawn` |
 | **Codex CLI** | Chargement automatique des compétences | Requêtes parallèles arbitrées par le modèle |
-| **Cursor** | Compétences via l'intégration `.cursor/` | `@agent-name` + `oma agent spawn` |
+| **Cursor** | Compétences via l'intégration `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Compétences + pont de plugin in-process + sous-agents générés (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | Hooks + compétences dans `~/.kimi-code/` (écriture dans HOME soumise au consentement ; lit aussi nativement les compétences SSOT `.agents/skills/`) ; serveur MCP Serena limité au projet | `oma agent spawn --vendor kimi` |
 
@@ -281,7 +281,7 @@ Les fournisseurs compatibles avec les hooks partagent la même ABI `oma hook run
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (direct, inchangé) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | chemin `bun` via `ui.statusLine` |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` ; son nouveau programme de terminal (Grok Build 2) : comme Grok | — |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | — |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML global uniquement `[[hooks]]` dans `~/.kimi-code/config.toml`) | — |

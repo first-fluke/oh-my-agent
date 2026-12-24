@@ -101,6 +101,19 @@ export const ALL_CLI_VENDORS: CliVendor[] = [
   ...WORKFLOW_ONLY_VENDORS,
 ].sort() as CliVendor[];
 
+/**
+ * The hosts whose hooks and roles a selection needs. Grok Build 2 replaces the
+ * terminal program of Cursor: it reads rules, skills and MCP servers from
+ * `.cursor/` too, but hooks and roles only from `.grok/`.
+ */
+export function hookAndRoleHosts<T extends CliVendor>(
+  vendors: readonly T[],
+): (T | "grok")[] {
+  const hosts = new Set<T | "grok">(vendors);
+  if (vendors.some((vendor) => vendor === "cursor")) hosts.add("grok");
+  return [...hosts];
+}
+
 export interface SkillTargetSpec {
   /** Relative path under the install root when mode === "project". */
   projectPath: string;

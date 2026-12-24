@@ -14,7 +14,7 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 | Codex | Không | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | Không | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | Không | `.github/agents` | Settings | `plugin.json` (package Agent Plugins) |
-| Cursor | Không | `.cursor/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Cursor | Không | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
 | Grok | Không có | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
 | Hermes | Không | Không có | Không có | `plugin.json` (package Agent Plugins) |
 | Kilo Code | Có | `.kilo/agents` | Extension | `opencode-package/package.json` |

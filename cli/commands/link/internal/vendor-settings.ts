@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import pc from "picocolors";
+import { hookAndRoleHosts } from "../../../constants/vendors.js";
 import { seedHostMcp } from "../../../platform/host-mcp.js";
 import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
@@ -26,6 +27,7 @@ import {
   ensureClaudeWorkspaceTrust,
 } from "../../../vendors/claude/trust.js";
 import { installCommandCodeStatusline } from "../../../vendors/commandcode/statusline.js";
+import { grokHome } from "../../../vendors/grok/trust.js";
 import { syncHostSettings } from "../../../vendors/host-settings.js";
 import {
   type HostTrustOutcome,
@@ -415,9 +417,14 @@ function syncHostTrust(
     nativeRoot,
     project: safeGetInstallMode() === "project",
   });
+  // Whoever chose Cursor may not have Grok Build 2, which asks this store.
+  // Then there is nothing to trust, and nothing to report about it.
+  const hosts = existsSync(grokHome())
+    ? hookAndRoleHosts(configuredVendors)
+    : configuredVendors;
   const outcomes: Partial<Record<CliVendor, HostTrustOutcome>> = {};
   for (const step of steps) {
-    if (!configuredVendors.includes(step.vendor)) continue;
+    if (!hosts.includes(step.vendor)) continue;
     record(step.target, "write", `${step.vendor} hook trust`);
     if (dryRun) continue;
     let outcome: HostTrustOutcome;

@@ -192,7 +192,7 @@ oh-my-agent은 선택한 AI IDE와 CLI의 네이티브 스킬·프롬프트 로�
 | **Claude Code** | 네이티브 스킬 + Agent 도구 | Agent 도구를 통한 완전한 병렬 처리 |
 | **Antigravity CLI/IDE** | `agy`용 스킬과 MCP 설정 투영 | `oma agent spawn` |
 | **Codex CLI** | 스킬 자동 로딩 | 모델 중재 병렬 요청 |
-| **Cursor** | `.cursor/` 통합을 통한 스킬 | `@agent-name` + `oma agent spawn` |
+| **Cursor** | `.cursor/` 통합을 통한 스킬 | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | 스킬 + 인프로세스 플러그인 브릿지 + 생성된 서브에이전트 (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | `~/.kimi-code/`의 훅과 스킬(동의를 받아 HOME에 기록하며, SSOT `.agents/skills/`도 네이티브로 읽습니다), 프로젝트 범위 Serena MCP | `oma agent spawn --vendor kimi` |
 
@@ -282,7 +282,7 @@ oh-my-agent은 Claude Code에 한정되지 않습니다. 훅을 지원하는 벤
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (직접 호출, 변경 없음) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | 없음 |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | `ui.statusLine`을 통한 `bun` 경로 |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | 없음 |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop`. 새 터미널 프로그램(Grok Build 2)은 Grok과 같음 | 없음 |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | 없음 |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | 없음 |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (`~/.kimi-code/config.toml`의 글로벌 전용 TOML `[[hooks]]`) | 없음 |

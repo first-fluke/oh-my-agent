@@ -12,6 +12,7 @@ import {
   ALL_CLI_VENDORS,
   CLI_SKILLS_DIR,
   EXTENSION_VENDORS,
+  hookAndRoleHosts,
   INSTALL_ONLY_VENDORS,
   VENDORS,
   WORKFLOW_ONLY_VENDORS,
@@ -51,6 +52,18 @@ describe("VENDORS", () => {
       "qoder",
       "qwen",
     ]);
+  });
+});
+
+describe("hookAndRoleHosts", () => {
+  it("adds Grok, the new terminal program of Cursor, once", () => {
+    expect(hookAndRoleHosts(["claude", "cursor"])).toEqual([
+      "claude",
+      "cursor",
+      "grok",
+    ]);
+    expect(hookAndRoleHosts(["cursor", "grok"])).toEqual(["cursor", "grok"]);
+    expect(hookAndRoleHosts(["claude", "codex"])).toEqual(["claude", "codex"]);
   });
 });
 

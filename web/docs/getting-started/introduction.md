@@ -192,7 +192,7 @@ oh-my-agent works with the selected AI-powered IDEs and CLIs through their nativ
 | **Claude Code** | Native skills + Agent tool | Agent tool for true parallelism |
 | **Antigravity CLI/IDE** | Skills and MCP settings projected for `agy` | `oma agent spawn` |
 | **Codex CLI** | Skills auto-loaded | Model-mediated parallel requests |
-| **Cursor** | Skills via `.cursor/` integration | `@agent-name` + `oma agent spawn` |
+| **Cursor** | Skills via `.cursor/` integration | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + in-process plugin bridge + generated subagents (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (consent-gated HOME write; also reads SSOT `.agents/skills/` natively); project-scoped Serena MCP | `oma agent spawn --vendor kimi` |
 
@@ -288,7 +288,7 @@ oh-my-agent is not limited to Claude Code. Hook-capable vendors share the same `
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (direct, unchanged) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun` path via `ui.statusLine` |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop`; its new terminal program (Grok Build 2): as Grok | — |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | — |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (global-only TOML `[[hooks]]` in `~/.kimi-code/config.toml`) | — |

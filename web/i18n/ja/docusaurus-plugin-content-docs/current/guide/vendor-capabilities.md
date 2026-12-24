@@ -15,7 +15,7 @@ description: OMA の各ベンダーにおけるスキルの発見、エージェ
 | Codex | いいえ | `.codex/agents` | 設定 | `plugin.json` |
 | Command Code | いいえ | `.commandcode/agents` | 設定 | `commandcode-mod/package.json` |
 | Copilot CLI | いいえ | `.github/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
-| Cursor | いいえ | `.cursor/agents` | 設定 | `.cursor-plugin/plugin.json` |
+| Cursor | いいえ | `.cursor/agents`, `.grok/agents` | 設定 | `.cursor-plugin/plugin.json` |
 | Grok | なし | `.grok/agents` | 設定 | `.grok-plugin/plugin.json` |
 | Hermes | いいえ | なし | なし | `plugin.json`（Agent Plugins パッケージ） |
 | Kilo Code | はい | `.kilo/agents` | 拡張 | `opencode-package/package.json` |

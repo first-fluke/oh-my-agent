@@ -20,7 +20,7 @@
   ],
   "agents": {
     "architecture-reviewer": {
-      "tools": ["read", "write", "grep", "glob", "code", "web", "@mcp"]
+      "tools": ["read", "write", "grep", "glob", "code", "shell", "web", "@mcp"]
     },
     "pm-planner": {
       "tools": ["read", "write", "grep", "glob", "shell", "web", "@mcp"]

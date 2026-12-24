@@ -362,6 +362,19 @@ describe("resolveUpdateVendors", () => {
     expect(resolveUpdateVendors(root)).toEqual(["copilot"]);
   });
 
+  it("does not take the files that Cursor brings to .grok for a choice of Grok", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-update-vendors-"));
+    tempRoots.push(root);
+    mkdirSync(join(root, ".grok", "hooks"), { recursive: true });
+    expect(resolveUpdateVendors(root)).toEqual(["grok"]);
+
+    mkdirSync(join(root, ".cursor"));
+    expect(resolveUpdateVendors(root)).toEqual(["cursor"]);
+
+    writeFileSync(join(root, ".grok", "config.toml"), "");
+    expect(resolveUpdateVendors(root)).toEqual(["cursor", "grok"]);
+  });
+
   it.each([
     ["vendors:\n  - cursor\n", ["cursor"]],
     ["vendors: []\n", []],
