@@ -14,6 +14,7 @@ use oma_code_core::{
 use oma_code_dart::Dart;
 use oma_code_dart::syntax::arena::Arena;
 use oma_code_dart::syntax::ast::{ClassKind, Flags, Kind, N};
+use oma_code_dart::syntax::parser;
 
 use crate::index::{Above, ClassId, File, Id, Index, all_of, declared_in, line, wanted_at};
 
@@ -116,6 +117,8 @@ struct Truth<'t> {
     /// Where files outside of the repository lie, and what a class below can override of what they declare.
     places: &'t HashMap<String, String>,
     outside: Mutex<HashMap<String, HashSet<Id>>>,
+    /// The names of the files between which conditions choose.
+    chosen: HashSet<String>,
 }
 
 struct Question {
@@ -129,6 +132,8 @@ struct Question {
 struct Expected {
     must: BTreeSet<Spot>,
     may: HashSet<Spot>,
+    /// All declarations that belong to it.
+    ids: HashSet<Id>,
 }
 
 impl<'t> Truth<'t> {
@@ -158,6 +163,7 @@ impl<'t> Truth<'t> {
             libraries: HashMap::new(),
             places: &index.places,
             outside: Mutex::default(),
+            chosen: files.iter().flat_map(chosen).collect(),
         };
         let mut questions = Vec::new();
         for (number, names) in parallel(files, |_, file| names(file))
@@ -313,6 +319,7 @@ impl<'t> Truth<'t> {
                 let declared = self.declared.get(id).into_iter().flatten();
                 expected.may.extend(declared.map(|(spot, _)| *spot));
             }
+            expected.ids.extend(same.into_iter().chain(above));
         }
         expected
     }
@@ -325,6 +332,27 @@ impl<'t> Truth<'t> {
         })
     }
 
+    /// What belongs to the declarations with the same names in the other files between which a condition chooses. The
+    /// index knows only the usual one of them.
+    fn twins(&self, question: &Question, expected: &Expected) -> Expected {
+        let names = |id: &Id| [&id.top, &id.member, &id.parameter].map(String::clone);
+        let is_chosen = |id: &&Id| {
+            let name = id.file.rsplit('/').next().unwrap_or_default();
+            self.chosen.contains(name)
+        };
+        let known: HashSet<_> = expected.ids.iter().filter(is_chosen).map(names).collect();
+        if known.is_empty() {
+            return Expected::default();
+        }
+        let twins = self.declared.keys().filter(is_chosen);
+        let twins = twins.filter(|id| known.contains(&names(id)) && !expected.ids.contains(*id));
+        self.expected(&Question {
+            at: question.at,
+            name: question.name.clone(),
+            ids: twins.cloned().collect(),
+        })
+    }
+
     fn place(&self, (file, at): Spot) -> Place {
         let file = &self.files[file];
         Place {
@@ -332,6 +360,22 @@ impl<'t> Truth<'t> {
             at: file.text.position(at as usize),
         }
     }
+}
+
+/// The names of the files between which conditions in this file choose.
+fn chosen(file: &File) -> Vec<String> {
+    let arena = Arena::default();
+    let header = parser::header(&arena, 0, file.text.as_str());
+    let directives = header.directives.iter().filter_map(|node| match node.kind {
+        Kind::Directive(one) if !one.others.is_empty() => Some(one),
+        _ => None,
+    });
+    let uris = directives.flat_map(|one| {
+        let others = one.others.iter().map(|(_, uri)| *uri);
+        others.chain([one.uri])
+    });
+    uris.filter_map(|uri| Some(uri.rsplit('/').next()?.to_owned()))
+        .collect()
 }
 
 fn word(text: &str) -> &str {
@@ -355,7 +399,14 @@ struct Result {
     /// Why something is open.
     reasons: Vec<(String, Spot)>,
     differences: Vec<String>,
-    unsure: BTreeMap<&'static str, usize>,
+    unsure: BTreeMap<&'static str, (usize, String)>,
+}
+
+impl Result {
+    /// The index says something else for a known reason.
+    fn doubt(&mut self, what: &'static str, example: String) {
+        self.unsure.entry(what).or_insert((0, example)).0 += 1;
+    }
 }
 
 pub fn compare(context: &Context, index: &Index, one_of: usize) -> Vec<String> {
@@ -390,7 +441,7 @@ pub fn compare(context: &Context, index: &Index, one_of: usize) -> Vec<String> {
     let (mut right, mut with_open, mut refused, mut uses) = (0, 0, 0, 0);
     let mut open = [0; 3];
     let mut reasons: BTreeMap<String, (usize, Spot)> = BTreeMap::new();
-    let mut unsure: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut unsure: BTreeMap<&str, (usize, String)> = BTreeMap::new();
     let mut differences = Vec::new();
     for result in results {
         refused += usize::from(result.is_refused);
@@ -408,8 +459,8 @@ pub fn compare(context: &Context, index: &Index, one_of: usize) -> Vec<String> {
         for (reason, spot) in result.reasons {
             reasons.entry(reason).or_insert((0, spot)).0 += 1;
         }
-        for (what, count) in result.unsure {
-            *unsure.entry(what).or_default() += count;
+        for (what, (count, example)) in result.unsure {
+            unsure.entry(what).or_insert((0, example)).0 += count;
         }
         differences.extend(result.differences);
     }
@@ -421,8 +472,8 @@ pub fn compare(context: &Context, index: &Index, one_of: usize) -> Vec<String> {
         "{uses} uses found; open: {} uses, {} others, {} of which the index says nothing",
         open[0], open[1], open[2]
     );
-    for (what, count) in unsure {
-        println!("{count:8} {what}");
+    for (what, (count, example)) in unsure {
+        println!("{count:8} {what}\n            {example}");
     }
     let mut reasons: Vec<_> = reasons.into_iter().collect();
     reasons.sort_by_key(|(_, (count, _))| std::cmp::Reverse(*count));
@@ -530,40 +581,44 @@ fn ask(
         if left_open.contains(&spot) || unread.contains(&spot.0) || !has_name(&spot) {
             continue;
         }
+        let difference = format!("lost {asked} in {}", show(spot));
         if truth.is_ambiguous(question) {
-            *result
-                .unsure
-                .entry("not found, and can belong to another extension without a name")
-                .or_default() += 1;
-            continue;
-        }
-        if matches!(
+            let what = "not found, and can belong to another extension without a name";
+            result.doubt(what, difference);
+        } else if matches!(
             question.name.as_str(),
             "hashCode" | "toString" | "runtimeType"
         ) {
             // The index gives those of `T?` to `Object`.
-            let count = result.unsure.entry("not found, and has every object");
-            *count.or_default() += 1;
-            continue;
+            result.doubt("not found, and has every object", difference);
+        } else {
+            result.differences.push(difference);
         }
-        let difference = format!("lost {asked} in {}", show(spot));
-        result.differences.push(difference);
     }
+    let mut twins = None;
     for &spot in found.difference(&expected.must) {
         if expected.may.contains(&spot) {
             continue;
         }
+        let twins = twins.get_or_insert_with(|| truth.twins(question, &expected));
         let is_nameless = truth.nameless.contains(&spot);
-        let what = if is_nameless && truth.labels.contains(&spot) {
-            "found, and the index leaves this label out"
+        let before = &truth.files[spot.0].text.as_str()[..spot.1 as usize];
+        let difference = format!("more {asked} in {}", show(spot));
+        if is_nameless && truth.labels.contains(&spot) {
+            result.doubt("found, and the index leaves this label out", difference);
         } else if is_nameless && truth.files[spot.0].has_errors {
-            "found in a file with errors, where the index has nothing"
+            let what = "found in a file with errors, where the index has nothing";
+            result.doubt(what, difference);
+        } else if before.ends_with(['\'', '"']) {
+            result.doubt("found in a text, which the index does not read", difference);
+        } else if twins.must.contains(&spot) || twins.may.contains(&spot) {
+            result.doubt(
+                "found by a condition, which the index leaves out",
+                difference,
+            );
         } else {
-            let difference = format!("more {asked} in {}", show(spot));
             result.differences.push(difference);
-            continue;
-        };
-        *result.unsure.entry(what).or_default() += 1;
+        }
     }
     result
 }

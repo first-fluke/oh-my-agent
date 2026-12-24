@@ -68,6 +68,11 @@ impl<'a> Kin<'a> {
         }
     }
 
+    /// The asked member and all that it overrides.
+    pub fn overrides(&self) -> &[N<'a>] {
+        &self.above.found
+    }
+
     /// `types` are those of the project with this number, in which somebody uses the declaration.
     pub fn has(&mut self, number: usize, types: &mut Types<'_, 'a>, node: N<'a>) -> Belongs<'a> {
         if self.wanted.contains(&node) {

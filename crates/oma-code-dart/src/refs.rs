@@ -1,6 +1,9 @@
 //! References: every place that has the name is a use, something else, or open.
 
-use std::collections::HashSet;
+mod generated;
+mod text;
+
+use std::collections::{BTreeMap, HashSet};
 
 use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Reason, Refusal, SourceText,
@@ -13,6 +16,7 @@ use crate::meaning::{Meaning, by_place};
 use crate::names::by_scope;
 use crate::packages::{Choices, Outside};
 use crate::project::{Project, Whose};
+use crate::refs::generated::{Listed, Missing};
 use crate::scope::class_of;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{Class, ClassKind, Flags, Kind, N, Ns};
@@ -32,19 +36,43 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         );
         return Err(Refusal::new(Reason::Unsupported, message));
     }
+    let arena = Arena::default();
+    let mut names = vec![arena.text(name)];
+    names.extend(label(names[0]));
+    let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+    let listed = Listed::new(&world);
     // Where the name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
-    let looked = context.scan(Language::Dart, |_, text| {
+    let looked = context.scan(Language::Dart, |path, text| {
         let text = text.as_str();
-        let own = places(name, text);
-        (!own.is_empty()).then(|| with_label(name, text, own))
+        let seen = (asked_in(name, text), listed.leads(path, text));
+        (!seen.0.is_empty() || !seen.1.is_empty()).then_some(seen)
     })?;
-    looked.and_then(|files| {
-        let arena = Arena::default();
-        let mut names = vec![arena.text(name)];
-        names.extend(label(names[0]));
-        let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
-        Search::new(&world, symbol, files)?.run()
+    looked.and_then(|looked| {
+        let (mut files, mut leads) = (Vec::new(), Vec::new());
+        for (path, (places, more)) in looked {
+            if !more.is_empty() {
+                leads.push((path.clone(), more));
+            }
+            files.push((path, places));
+        }
+        let beside = listed.follow(&world, leads);
+        files.extend(beside.files.into_iter().map(|path| {
+            let places = asked_in(name, world.text(world.own_file(&path)));
+            (path, places)
+        }));
+        files.retain(|(_, places)| !places.is_empty());
+        let found = Search::new(&world, symbol, files, beside.missing)?.run()?;
+        Ok(found.with_open(beside.unread))
     })
+}
+
+/// Where the name stands in a text, and then also its label.
+fn asked_in(name: &str, text: &str) -> Vec<u32> {
+    let own = places(name, text);
+    if own.is_empty() {
+        return own;
+    }
+    with_label(name, text, own)
 }
 
 fn places(name: &str, text: &str) -> Vec<u32> {
@@ -76,8 +104,9 @@ enum Aim<'a> {
     TopLevel(L<'a>),
     /// It is declared in a function and has no meaning outside of its file.
     Local,
-    /// Values have it: a field, a property or a method, with whether a class or an extension declares it.
-    OfValues { by_extension: bool },
+    /// Values have it: a field, a property or a method. What an extension or an extension type declares only the type of
+    /// a value has, and no value says it when the program runs.
+    OfValues { by_type: bool },
     /// A class has it: a static member, a constructor with a name or a constant of an enum.
     OfClass,
     /// A parameter that other files can name.
@@ -86,22 +115,28 @@ enum Aim<'a> {
 
 struct Search<'w, 'a> {
     world: &'w World<'a>,
+    symbol: &'w Symbol,
     projects: Vec<Types<'w, 'a>>,
     choices: Choices,
+    /// Those that have the name, in the order of their paths.
     files: Vec<(F<'a>, ProjectPath)>,
+    missing: Vec<Missing<'a>>,
     name: &'a str,
     home: F<'a>,
     aim: Aim<'a>,
     kin: Kin<'a>,
-    uses: Vec<Use>,
-    open: Vec<Open>,
+    /// By the number of the file, and the place in it.
+    found: BTreeMap<(usize, u32), Result<Use, Open>>,
+    /// The projects are looked at under a condition.
+    supposes: bool,
 }
 
 impl<'w, 'a> Search<'w, 'a> {
     fn new(
         world: &'w World<'a>,
-        symbol: &Symbol,
+        symbol: &'w Symbol,
         looked: Vec<(ProjectPath, Vec<u32>)>,
+        missing: Vec<Missing<'a>>,
     ) -> Result<Self, Refusal> {
         let name = world.arena.text(&symbol.own_name);
         let mut files = Vec::new();
@@ -118,9 +153,11 @@ impl<'w, 'a> Search<'w, 'a> {
             files.push((home, symbol.place.path.clone()));
         }
         files.extend(labelled(world, name, &files)?);
+        files.sort_by(|(_, one), (_, other)| one.cmp(other));
 
-        let of_files: Vec<F> = files.iter().map(|(file, _)| *file).collect();
-        let (choices, packages) = Choices::new(world, &of_files);
+        let of_files = files.iter().map(|(file, _)| *file);
+        let of_files = of_files.chain(missing.iter().map(|one| one.file));
+        let (choices, packages) = Choices::new(world, &of_files.collect::<Vec<F>>());
         let projects = packages.into_iter().map(|packages| {
             let mut project = Project::new(world, packages);
             project.outside = Outside::of(world, home);
@@ -133,32 +170,69 @@ impl<'w, 'a> Search<'w, 'a> {
         let kin = Kin::new(own, wanted, are_several);
         Ok(Search {
             world,
+            symbol,
             projects,
             choices,
             files,
+            missing,
             name,
             home,
             aim,
             kin,
-            uses: Vec::new(),
-            open: Vec::new(),
+            found: BTreeMap::new(),
+            supposes: false,
         })
     }
 
     fn run(mut self) -> Answer<Vec<Use>> {
-        for (file, path) in std::mem::take(&mut self.files) {
-            self.world.context.check()?;
-            if let Some(source) = self.world.source(file) {
-                self.look_at(
-                    file,
-                    &Here {
-                        path: &path,
-                        source,
-                    },
-                );
+        let besides = [self.not_generated(), self.without_name()];
+        self.look_through()?;
+        let mut cases = Vec::new();
+        while let Some(case) = self.world.case_besides(&cases, true) {
+            cases.push(case);
+            self.suppose(case)?;
+            self.look_through()?;
+        }
+        let (mut uses, mut open) = (Vec::new(), Vec::new());
+        for found in self.found.into_values() {
+            match found {
+                Ok(one) => uses.push(one),
+                Err(place) => open.push(place),
             }
         }
-        Ok(Found::new(self.uses, self.open))
+        open.extend(besides.into_iter().flatten());
+        Ok(Found::new(uses, open))
+    }
+
+    /// From here on this condition holds, by which directives lead to other files. What is a use in any case is one.
+    fn suppose(&mut self, case: &'a str) -> Result<(), Refusal> {
+        for types in &mut self.projects {
+            *types = Types::new(types.project.under(case));
+        }
+        let are_several = self.projects.len() > 1;
+        let own = &mut self.projects[self.choices.of(self.world, self.home).unwrap_or_default()];
+        let wanted;
+        (self.aim, wanted) = aim(own, self.symbol, self.home)?;
+        self.kin = Kin::new(own, wanted, are_several);
+        self.supposes = true;
+        Ok(())
+    }
+
+    fn look_through(&mut self) -> Result<(), Refusal> {
+        let files = std::mem::take(&mut self.files);
+        for (number, (file, path)) in files.iter().enumerate() {
+            self.world.context.check()?;
+            if let Some(source) = self.world.source(file) {
+                let here = Here {
+                    number,
+                    path,
+                    source,
+                };
+                self.look_at(file, &here);
+            }
+        }
+        self.files = files;
+        Ok(())
     }
 
     fn look_at(&mut self, file: F<'a>, here: &Here) {
@@ -172,7 +246,11 @@ impl<'w, 'a> Search<'w, 'a> {
         };
         match self.aim {
             Aim::Local if file != self.home => return,
-            Aim::TopLevel(library) if !has_copy && !project.sees(file, self.name, library) => {
+            Aim::TopLevel(library)
+                if !has_copy
+                    && !project.sees(file, self.name, library)
+                    && !project.combines(file, self.name) =>
+            {
                 return;
             }
             _ => {}
@@ -183,22 +261,55 @@ impl<'w, 'a> Search<'w, 'a> {
         for &hit in tree.hits {
             // Its own name is the declaration and no use.
             let is_own = declared_by(hit).is_some_and(|node| self.kin.wanted.contains(&node));
-            if is_own || is_hidden && hit.word() == self.name {
+            if is_own || is_hidden && hit.word() == self.name || self.is_known(here, hit.start) {
                 continue;
             }
-            match self.is_use(number, hit, has_copy) {
-                Ok(true) => self.uses.push(Use {
-                    place: here.place(hit.start),
-                    kind: kind(hit),
-                }),
-                Ok(false) => {}
-                Err(doubt) => self.open.push(here.open(hit.start, doubt)),
+            let found = match hit.parent().map(|parent| parent.kind) {
+                Some(Kind::Symbol(_)) => self.by_symbol(number, hit),
+                _ => self.is_use(number, hit, has_copy),
+            };
+            self.note(here, hit.start, kind(hit), found);
+        }
+        let text = here.source.as_str();
+        let is_name = |at: u32| text[at as usize..].starts_with(self.name);
+        for &(at, mistake) in tree.lost {
+            if !(is_hidden && is_name(at)) {
+                let lost = || Err(here.lost(at, mistake));
+                self.found.entry((here.number, at)).or_insert_with(lost);
             }
         }
-        for &(at, mistake) in tree.lost {
-            let is_name = here.source.as_str()[at as usize..].starts_with(self.name);
-            if !(is_hidden && is_name) {
-                self.open.push(here.lost(at, mistake));
+        if is_hidden {
+            return;
+        }
+        let texts = tree.texts.iter().copied();
+        let texts: Vec<(u32, N)> = texts.filter(|&(at, _)| is_name(at)).collect();
+        for (at, node) in texts {
+            if !self.is_known(here, at) {
+                let written = &text[node.start as usize..node.end as usize];
+                let found = self.by_text(number, node, written);
+                self.note(here, at, UseKind::Use, found);
+            }
+        }
+    }
+
+    /// Is it a use in another case already?
+    fn is_known(&self, here: &Here, at: u32) -> bool {
+        matches!(self.found.get(&(here.number, at)), Some(Ok(_)))
+    }
+
+    fn note(&mut self, here: &Here, at: u32, kind: UseKind, found: Result<bool, Doubt<'a>>) {
+        let key = (here.number, at);
+        match found {
+            Ok(true) => {
+                let place = here.place(at);
+                self.found.insert(key, Ok(Use { place, kind }));
+            }
+            Ok(false) => {}
+            // A file for another condition need not have every name.
+            Err(doubt) if self.supposes && doubt.says_nobody(self.name) => {}
+            Err(doubt) => {
+                let open = || Err(here.open(at, doubt));
+                self.found.entry(key).or_insert_with(open);
             }
         }
     }
@@ -213,8 +324,8 @@ impl<'w, 'a> Search<'w, 'a> {
         let all = match meaning {
             Meaning::Nothing => return Ok(false),
             Meaning::Untyped => {
-                // Everything that a value has can be meant, but an extension needs to know the type.
-                if let Aim::OfValues { by_extension: true } = self.aim {
+                // Everything that a value itself has can be meant.
+                if let Aim::OfValues { by_type: true } = self.aim {
                     return Ok(false);
                 }
                 let text = "{} stands on a value of type dynamic";
@@ -396,17 +507,17 @@ fn aim<'a>(
             let halves: Vec<N> = halves
                 .filter(|half| half.has(Flags::STATIC) == is_static)
                 .collect();
-            let by_extension = matches!(
+            let by_type = matches!(
                 class.kind,
                 Kind::Class(Class {
-                    kind: ClassKind::Extension,
+                    kind: ClassKind::Extension | ClassKind::ExtensionType,
                     ..
                 })
             );
             let aim = if is_static {
                 Aim::OfClass
             } else {
-                Aim::OfValues { by_extension }
+                Aim::OfValues { by_type }
             };
             Ok((aim, world.arena.list(&halves)))
         }
@@ -467,6 +578,7 @@ fn names_class<'a>(types: &mut Types<'_, 'a>, node: N<'a>, whose: Whose) -> bool
 
 /// The file that is looked at, for places in the answer.
 struct Here<'t> {
+    number: usize,
     path: &'t ProjectPath,
     source: &'t SourceText,
 }
@@ -549,6 +661,12 @@ fn around<'a>(node: N<'a>) -> Option<N<'a>> {
         Kind::Fields(_) => parent.parent(),
         _ => Some(parent),
     }
+}
+
+/// The declaration at the top level that this one stands in, or itself.
+fn outermost<'a>(node: N<'a>) -> N<'a> {
+    let all = std::iter::successors(Some(node), |node| around(node));
+    all.last().unwrap_or(node)
 }
 
 fn kind(name: N) -> UseKind {

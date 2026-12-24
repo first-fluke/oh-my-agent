@@ -52,24 +52,72 @@ pub fn definition(
         .map(|packages| Types::new(Project::new(&world, packages)));
     let mut projects: Vec<Types> = projects.collect();
 
-    let (mut all, mut open) = (Vec::new(), Vec::new());
-    for place in places {
-        context.check()?;
-        let file = world.own_file(&place.path);
-        let number = choices.of(&world, file).unwrap_or_default();
-        let found = match projects.get_mut(number) {
-            Some(types) => name(&world, file, place.at)
-                .and_then(|name| declarations(types, name))
-                .map(|nodes| nodes.iter().map(|node| declared_at(&world, node)).collect()),
-            None => Err(Doubt::undecided("no name stands here", "")),
+    let mut found: Vec<LeadsTo> = Vec::new();
+    found.resize_with(places.len(), LeadsTo::default);
+    let mut cases = Vec::new();
+    loop {
+        for (place, leads_to) in places.iter().zip(&mut found) {
+            context.check()?;
+            let file = world.own_file(&place.path);
+            match name(&world, file, place.at) {
+                Ok(name) => {
+                    let types = &mut projects[choices.of(&world, file).unwrap_or_default()];
+                    leads_to.add(name.word(), declarations(types, name));
+                }
+                Err(doubt) => leads_to.doubt = Some(doubt),
+            }
+        }
+        // Where a condition chooses the file, the name can be declared in each of them.
+        let Some(case) = world.case_besides(&cases, false) else {
+            break;
         };
-        all.push(found.unwrap_or_else(|doubt| {
+        cases.push(case);
+        for types in &mut projects {
+            *types = Types::new(types.project.under(case));
+        }
+    }
+    let mut open = Vec::new();
+    let all = places.iter().zip(found).map(|(place, leads_to)| {
+        let nobody = leads_to.nobody.filter(|_| leads_to.nodes.is_empty());
+        if let Some(doubt) = leads_to.doubt.or(nobody) {
             let (path, message) = (place.path.clone(), doubt.to_string());
             open.push(Open::at(path, place.at, doubt.why, message));
-            Vec::new()
-        }));
-    }
+        }
+        let declared = leads_to.nodes.iter().map(|node| declared_at(&world, node));
+        declared.collect()
+    });
+    let all = all.collect();
     Ok(Found::new(all, open))
+}
+
+/// What one of the places leads to, in all cases together.
+#[derive(Default)]
+struct LeadsTo<'a> {
+    nodes: Vec<N<'a>>,
+    doubt: Option<Doubt<'a>>,
+    /// In one of the cases nobody has the name. A file for one condition need not have what another one has, so that
+    /// counts only when nothing is found at all.
+    nobody: Option<Doubt<'a>>,
+}
+
+impl<'a> LeadsTo<'a> {
+    fn add(&mut self, name: &str, found: Result<Vec<N<'a>>, Doubt<'a>>) {
+        match found {
+            Ok(nodes) => {
+                for node in nodes {
+                    if !self.nodes.contains(&node) {
+                        self.nodes.push(node);
+                    }
+                }
+            }
+            Err(doubt) if doubt.says_nobody(name) => {
+                self.nobody.get_or_insert(doubt);
+            }
+            Err(doubt) => {
+                self.doubt.get_or_insert(doubt);
+            }
+        }
+    }
 }
 
 /// The names that can stand at a place, as offsets: in `'$a$b'` there are two, and outside of a text `a$b` is one.

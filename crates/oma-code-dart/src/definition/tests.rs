@@ -91,6 +91,10 @@ final all = ['$a$b ${a$b}', '\$a', r'$a', a$b, #a];
         (Why::NoName, "no name stands here".to_owned()),
     ];
     assert_eq!(open, expected);
+    // Also when nothing else is asked.
+    let (found, open) = ask(&Sources::new(&sources), &[at("|= [")]);
+    assert_eq!(found, [[""; 0]]);
+    assert_eq!(open, expected[4..]);
 }
 
 #[test]
@@ -111,6 +115,46 @@ fn declarations_outside_of_the_project() {
     assert_eq!(found[1], ["…/far/lib/far.dart:2:7"]);
     assert!(found[2][0].starts_with("…/sdk/lib/core/core.dart:"));
     assert_eq!(open, []);
+}
+
+#[test]
+fn files_that_conditions_choose() {
+    let config = r#"{"packages": [{"name": "far", "rootUri": "../../far"}]}"#;
+    let sources = [
+        (".dart_tool/package_config.json", config),
+        (
+            "../far/lib/far.dart",
+            "export 'a.dart' if (dart.library.html) 'b.dart';",
+        ),
+        ("../far/lib/a.dart", "int far() => 1;"),
+        ("../far/lib/b.dart", "int far() => 2;"),
+        (
+            "lib/store.dart",
+            "export 'stub.dart' if (dart.library.io) 'io.dart' if (dart.library.js_interop) 'web.dart';",
+        ),
+        ("lib/stub.dart", "class Store {}\nStore open() => throw '';"),
+        (
+            "lib/io.dart",
+            "class Store { int path = 1; }\nStore open() => Store();",
+        ),
+        ("lib/web.dart", "class Store {}\nStore open() => Store();"),
+        (
+            "lib/a.dart",
+            "import 'package:far/far.dart';\nimport 'store.dart';\nfinal all = [open(), open().path, far(), open().gone];",
+        ),
+    ];
+    let at = |around| ("lib/a.dart", around);
+    let places = [at("[|open"), at(").|path"), at("|far()"), at(").|gone")];
+    let (found, open) = ask(&Sources::new(&sources), &places);
+    let expected: [&[&str]; 4] = [
+        &["lib/stub.dart:2:7", "lib/io.dart:2:7", "lib/web.dart:2:7"],
+        // The others do not have it, and nobody misses it there.
+        &["lib/io.dart:1:19"],
+        &["…/far/lib/a.dart:1:5", "…/far/lib/b.dart:1:5"],
+        &[],
+    ];
+    assert_eq!(found, expected);
+    assert_eq!(open, [(Why::Missing, "gone is not found".to_owned())]);
 }
 
 #[test]

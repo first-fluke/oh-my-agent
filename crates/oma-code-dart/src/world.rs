@@ -135,12 +135,15 @@ pub struct World<'a> {
     root: String,
     /// The names that the question is about. Nothing: all of them.
     asked: Option<&'a [&'a str]>,
-    files: RefCell<Vec<F<'a>>>,
+    seen: RefCell<Vec<F<'a>>>,
     by_path: RefCell<FxHashMap<&'a str, F<'a>>>,
+    files: OnceCell<Vec<ProjectPath>>,
     own_packages: OnceCell<FxHashMap<&'a str, &'a str>>,
     /// The `lib` folder of the SDK that somebody named, and of the one that was found.
     named_sdk: Option<&'a str>,
     found_sdk: OnceCell<Option<&'a str>>,
+    /// The conditions on which it depends what a name means, and whether a file of the project says so.
+    cases: RefCell<Vec<(&'a str, bool)>>,
 }
 
 impl<'a> World<'a> {
@@ -155,11 +158,13 @@ impl<'a> World<'a> {
             context,
             root: paths::from_system(context.root().path()),
             asked,
-            files: RefCell::default(),
+            seen: RefCell::default(),
             by_path: RefCell::default(),
+            files: OnceCell::new(),
             own_packages: OnceCell::new(),
             named_sdk: named_sdk.map(|folder| arena.text(&paths::join(folder, "lib"))),
             found_sdk: OnceCell::new(),
+            cases: RefCell::default(),
         }
     }
 
@@ -171,9 +176,9 @@ impl<'a> World<'a> {
             return file;
         }
         let path = self.arena.text(path);
-        let mut files = self.files.borrow_mut();
+        let mut seen = self.seen.borrow_mut();
         let file = self.arena.alloc(File {
-            id: files.len() as u32,
+            id: seen.len() as u32,
             path,
             own: self.own(path),
             asked: OnceCell::new(),
@@ -185,7 +190,7 @@ impl<'a> World<'a> {
             whole: Cell::new(None),
             imports: OnceCell::new(),
         });
-        files.push(file);
+        seen.push(file);
         self.by_path.borrow_mut().insert(path, file);
         file
     }
@@ -221,7 +226,7 @@ impl<'a> World<'a> {
 
     /// The file that a node stands in.
     pub fn file_of(&self, node: &Node) -> F<'a> {
-        self.files.borrow()[node.file as usize]
+        self.seen.borrow()[node.file as usize]
     }
 
     /// Asked names stand at these places of the file, so it is read completely.
@@ -276,6 +281,11 @@ impl<'a> World<'a> {
 
     // ---- what lies where
 
+    /// All files that the project lists.
+    pub fn files(&self) -> &[ProjectPath] {
+        self.files.get_or_init(|| found(self.context.files()))
+    }
+
     /// The `lib` folders of the packages in the project, by their names.
     pub fn own_packages(&self) -> &FxHashMap<&'a str, &'a str> {
         self.own_packages.get_or_init(|| packages::own(self))
@@ -292,6 +302,25 @@ impl<'a> World<'a> {
             let folder = sdk::find(self.context).ok()?;
             Some(self.arena.text(&paths::join(&folder, "lib")))
         })
+    }
+
+    // ---- conditions
+
+    /// A name can mean something else when this condition holds, by a directive in this file.
+    pub fn note(&self, case: &'a str, by: F<'a>) {
+        let case = (case, by.own.is_some());
+        let mut cases = self.cases.borrow_mut();
+        if !cases.contains(&case) {
+            cases.push(case);
+        }
+    }
+
+    /// The first condition that was noted and is not among these.
+    pub fn case_besides(&self, known: &[&'a str], only_ours: bool) -> Option<&'a str> {
+        let cases = self.cases.borrow();
+        let mut cases = cases.iter().filter(|(_, is_ours)| *is_ours || !only_ours);
+        let new = cases.find(|(case, _)| !known.contains(case));
+        new.map(|&(case, _)| case)
     }
 
     // ---- what a file declares

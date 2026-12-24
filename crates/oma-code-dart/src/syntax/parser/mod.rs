@@ -52,6 +52,8 @@ pub struct Parsed<'a> {
     pub mistakes: &'a [Mistake],
     /// Every other place that may have one, with the mistake that hides it.
     pub lost: &'a [(u32, Mistake)],
+    /// The places of asked names between quotation marks, each with its text.
+    pub texts: &'a [(u32, N<'a>)],
 }
 
 /// This and everything else that uses the tree goes as deep as the text does. [`Need::Shape`] is content with a stack of
@@ -65,11 +67,13 @@ pub fn file<'a>(arena: &'a Arena, file: u32, text: &'a str, need: Need) -> Parse
         list.push(node.unwrap_or_else(|fail| parser.recover(first, fail, false)));
     }
     let lost = parser.account();
+    let texts = parser.in_texts();
     Parsed {
         declarations: arena.list(&list),
         hits: arena.list(&parser.hits),
         mistakes: arena.list(&parser.mistakes),
         lost: arena.list(&lost),
+        texts: arena.list(&texts),
     }
 }
 
@@ -188,6 +192,8 @@ struct Parser<'a, 'w> {
     hits: Vec<N<'a>>,
     /// Places of asked names that are part of the grammar there, like `show` in an import.
     keywords: Vec<u32>,
+    /// Texts with places of asked names in them. One inside of another comes first.
+    texts: Vec<N<'a>>,
     mistakes: Vec<Mistake>,
 }
 
@@ -207,6 +213,7 @@ impl<'a, 'w> Parser<'a, 'w> {
             conditionals: FxHashMap::default(),
             hits: Vec::new(),
             keywords: Vec::new(),
+            texts: Vec::new(),
             mistakes: Vec::new(),
         }
     }
@@ -272,6 +279,27 @@ impl<'a, 'w> Parser<'a, 'w> {
             .collect()
     }
 
+    /// Where asked names stand between quotation marks. In `'a$b'` the `b` is a name and does not count.
+    fn in_texts(&mut self) -> Vec<(u32, N<'a>)> {
+        let Need::Names { places, .. } = self.need else {
+            return Vec::new();
+        };
+        let tokens = self.lexer.tokens();
+        let is_quoted = |place: u32| {
+            let behind = tokens.partition_point(|token| token.start <= place);
+            let token = behind.checked_sub(1).map(|number| tokens[number]);
+            token.is_some_and(|token| token.kind.is_text() && place < token.end)
+        };
+        let text_at = |place: u32| {
+            let mut texts = self.texts.iter();
+            texts.find(|text| text.start <= place && place < text.end)
+        };
+        let found = places
+            .iter()
+            .filter_map(|&place| Some((place, *text_at(place)?)));
+        found.filter(|&(place, _)| is_quoted(place)).collect()
+    }
+
     /// Steps behind one declaration that was not understood: up to `;` or behind braces. Names in there are
     /// taken back, so that they show up as not understood.
     fn recover(&mut self, first: usize, fail: Fail, member: bool) -> N<'a> {
@@ -314,6 +342,7 @@ impl<'a, 'w> Parser<'a, 'w> {
         self.context = Context::default();
         self.hits.retain(|hit| hit.start < start);
         self.keywords.retain(|&place| place < start);
+        self.texts.retain(|text| text.start < start);
         let end = self.end().max(start);
         self.mistakes.push(Mistake {
             start,

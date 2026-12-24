@@ -2,11 +2,12 @@
 
 use std::cell::OnceCell;
 
+use oma_code_core::parallel;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
 use crate::paths;
-use crate::world::{F, World, found};
+use crate::world::{F, World};
 use crate::yaml;
 
 /// `.dart_tool/package_config.json`, which `pub get` writes.
@@ -255,11 +256,57 @@ fn says<'a>(world: &World<'a>, pubspec: F<'a>) -> Option<yaml::Node> {
 
 /// The packages that one needs, by its `pubspec.yaml`.
 fn needs_in(pubspec: &Option<yaml::Node>) -> Vec<String> {
-    let needs = pubspec.as_ref().and_then(|says| says.get("dependencies"));
+    listed_in(pubspec, "dependencies")
+}
+
+fn listed_in(pubspec: &Option<yaml::Node>, key: &str) -> Vec<String> {
+    let needs = pubspec.as_ref().and_then(|says| says.get(key));
     let names = needs.into_iter().flat_map(|needs| needs.entries());
     names
         .filter_map(|(name, _)| name.text().map(str::to_owned))
         .collect()
+}
+
+/// These packages, and what they need, as far as packages of the project say it.
+fn with_needs(world: &World, mut waiting: Vec<String>) -> FxHashSet<String> {
+    let mut needed = FxHashSet::default();
+    while let Some(name) = waiting.pop() {
+        if let Some(lib) = world.own_packages().get(name.as_str())
+            && !needed.contains(&name)
+        {
+            let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
+            waiting.extend(needs_in(&says(world, pubspec)));
+        }
+        needed.insert(name);
+    }
+    needed
+}
+
+/// The folder of the package that a file lies in, and its `pubspec.yaml`.
+pub fn around<'a>(world: &World<'a>, file: F<'a>) -> Option<(&'a str, F<'a>)> {
+    let folders = std::iter::successors(Some(paths::folder(file.path)), |folder| {
+        Some(paths::folder(folder)).filter(|folder| !folder.is_empty())
+    });
+    let mut pubspecs =
+        folders.map(|folder| (folder, world.file(&format!("{folder}/pubspec.yaml"))));
+    pubspecs.find(|(_, file)| world.source(file).is_some())
+}
+
+/// Can a library beside `from` import this file? It sees all of its own package, and the `lib` folders of those that its
+/// package needs.
+pub fn can_import<'a>(world: &World<'a>, from: F<'a>, file: F<'a>) -> bool {
+    let (Some((own, pubspec)), Some((home, other))) = (around(world, from), around(world, file))
+    else {
+        return true;
+    };
+    if own == home {
+        return true;
+    }
+    let (own, other) = (says(world, pubspec), says(world, other));
+    let needs = ["dependencies", "dev_dependencies"].map(|key| listed_in(&own, key));
+    let name = other.as_ref().and_then(|other| other.value("name"));
+    file.path[home.len()..].starts_with("/lib/")
+        && name.is_some_and(|name| with_needs(world, needs.concat()).contains(name))
 }
 
 /// The path of `dart:name` in `_embedder.yaml`, where a line is like `"dart:async": "async/async.dart"`.
@@ -296,16 +343,19 @@ fn listed(list: &str, name: &str) -> Vec<String> {
 
 /// The packages in the project, by the name in their pubspec.yaml.
 pub fn own<'a>(world: &World<'a>) -> FxHashMap<&'a str, &'a str> {
-    let files = found(world.context.files());
+    let files = world.files().iter();
+    let pubspecs: Vec<_> = files.filter(|path| path.name() == "pubspec.yaml").collect();
+    let context = world.context;
+    let names = parallel(&pubspecs, |_, path| {
+        let says = yaml::read(context.read(path).ok()?.as_str())?;
+        says.value("name").map(str::to_owned)
+    });
     let mut packages = FxHashMap::default();
-    for path in files.iter().filter(|path| path.name() == "pubspec.yaml") {
-        let file = world.own_file(path);
-        if let Some(says) = says(world, file)
-            && let Some(name) = says.value("name")
-        {
-            let lib = world.file(&paths::join(paths::folder(file.path), "lib"));
-            packages.entry(world.arena.text(name)).or_insert(lib.path);
-        }
+    for (path, name) in pubspecs.into_iter().zip(names) {
+        let Some(name) = name else { continue };
+        let folder = paths::folder(world.own_file(path).path);
+        let lib = world.arena.text(&paths::join(folder, "lib"));
+        packages.entry(world.arena.text(&name)).or_insert(lib);
     }
     packages
 }
@@ -322,32 +372,14 @@ pub struct Outside {
 impl Outside {
     /// For the package that a file lies in. Others see its `lib` folder, and nothing when it says `publish_to: none`.
     pub fn of<'a>(world: &World<'a>, file: F<'a>) -> Self {
-        let folders = std::iter::successors(Some(paths::folder(file.path)), |folder| {
-            Some(paths::folder(folder)).filter(|folder| !folder.is_empty())
-        });
-        let mut pubspecs =
-            folders.map(|folder| (folder, world.file(&format!("{folder}/pubspec.yaml"))));
-        let Some((folder, pubspec)) = pubspecs.find(|(_, file)| world.source(file).is_some())
-        else {
+        let Some((folder, pubspec)) = around(world, file) else {
             return Self::default();
         };
         let own = says(world, pubspec);
         let to = own.as_ref().and_then(|own| own.value("publish_to"));
-        let is_published = file.path[folder.len()..].starts_with("/lib/") && to != Some("none");
-        let mut needed = FxHashSet::default();
-        let mut waiting = needs_in(&own);
-        while let Some(name) = waiting.pop() {
-            if let Some(lib) = world.own_packages().get(name.as_str())
-                && !needed.contains(&name)
-            {
-                let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
-                waiting.extend(needs_in(&says(world, pubspec)));
-            }
-            needed.insert(name);
-        }
         Outside {
-            is_published,
-            needed,
+            is_published: file.path[folder.len()..].starts_with("/lib/") && to != Some("none"),
+            needed: with_needs(world, needs_in(&own)),
         }
     }
 

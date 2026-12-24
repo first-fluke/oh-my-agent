@@ -47,10 +47,28 @@ impl How {
     }
 }
 
+/// The name of a class is the class itself in front of a dot or of arguments. Everywhere else, also in parentheses, it is
+/// a value of the type `Type`.
+fn is_class(name: N) -> bool {
+    let Some(parent) = name.parent() else {
+        return false;
+    };
+    match parent.kind {
+        Kind::Member { target, .. }
+        | Kind::Call { callee: target, .. }
+        | Kind::Instantiation { target, .. } => target == name && parent.start == name.start,
+        Kind::Annotation { .. } => true,
+        _ => false,
+    }
+}
+
 impl<'a> Types<'_, 'a> {
     /// The type of an expression.
     pub fn value(&mut self, node: N<'a>) -> Ty<'a> {
-        self.once(node, What::Value, |types| types.find_value(node))
+        self.once(node, What::Value, |types| match types.find_value(node) {
+            Ty::Class(..) if !is_class(node) => types.of_core("Type", &[]),
+            ty => ty,
+        })
     }
 
     fn find_value(&mut self, node: N<'a>) -> Ty<'a> {

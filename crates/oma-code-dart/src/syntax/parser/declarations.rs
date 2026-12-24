@@ -185,15 +185,22 @@ impl<'a> Parser<'a, '_> {
         }
         while self.eat(T::If) {
             self.need(T::LParen)?;
+            let first = words.len();
             words.push(self.name()?);
             while self.eat(T::Dot) {
                 words.push(self.name()?);
             }
+            let parts: Vec<&str> = words[first..].iter().map(|word| word.word()).collect();
+            let mut condition = parts.join(".");
             if self.eat(T::EqEq) {
-                self.uri()?;
+                let value = self.uri()?;
+                // That is what it asks for without a value.
+                if value != "true" {
+                    condition = format!("{condition} == {value}");
+                }
             }
             self.need(T::RParen)?;
-            others.push(self.uri()?);
+            others.push((self.arena.text(&condition), self.uri()?));
         }
         self.eat_word("deferred");
         let prefix = if self.eat_word("as") {
