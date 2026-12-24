@@ -77,6 +77,29 @@ for (const args of [["--version"], ["--help"], ["update", "--help"]]) {
   console.log(`${label} OK`);
 }
 
+// The second command of the package. Without the program that it stands for, a
+// host still gets a server from it.
+const omaCode = join(dirname(entry), "oma-code.js");
+const nowhere = join(tmpdir(), "oma-bundle-nowhere");
+const reply = spawnSync(process.execPath, [omaCode, "mcp"], {
+  encoding: "utf8",
+  timeout: 30_000,
+  env: { ...process.env, OMA_HOME: nowhere, OMA_CODE_BIN: "" },
+  input: '{"id": 1, "method": "tools/call"}\n',
+});
+if (reply.error) throw reply.error;
+invariantMatch(
+  reply.stdout,
+  /oma code install/,
+  `oma-code mcp must answer without the program:\n${reply.stderr}`,
+);
+invariantMatch(
+  readFileSync(omaCode, "utf8"),
+  /^#!\/usr\/bin\/env node\n/,
+  `${omaCode} must start with Node`,
+);
+console.log("CLI bundle oma-code mcp OK");
+
 // A missing installation must reach update's own validation, not group help.
 // Use an isolated cwd/home so this never updates a user's project or downloads.
 const root = mkdtempSync(join(tmpdir(), "oma-bundle-update-"));
