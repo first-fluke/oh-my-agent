@@ -299,7 +299,7 @@ fn list(folder: &str) -> Folder {
     Folder::Listed(names)
 }
 
-fn with_slashes(path: &Path) -> String {
+pub fn with_slashes(path: &Path) -> String {
     let text = path.to_string_lossy();
     if cfg!(windows) {
         text.replace('\\', "/")

@@ -11,6 +11,8 @@ use oma_code_core::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::disk::with_slashes;
+
 pub struct Editor<'c> {
     context: &'c Context,
     server: Server,
@@ -121,6 +123,9 @@ impl<'c> Editor<'c> {
         let about = json!({ "textDocument": { "uri": self.uri(path) } });
         let asked = self.server.ask("textDocument/diagnostic", about).unwrap();
         let report: Report = self.server.answer(asked).unwrap().unwrap();
+        // On Windows it writes the drive as `c:`.
+        let root = with_slashes(self.context.root().path());
+        let theirs = root[..1].to_lowercase() + &root[1..];
         let found = report.items.into_iter().map(|one| Diagnostic {
             path: path.clone(),
             span: text.span(one.range.start.offset(text), one.range.end.offset(text)),
@@ -131,7 +136,7 @@ impl<'c> Editor<'c> {
                 _ => Severity::Hint,
             },
             code: Some(one.code.to_string()),
-            message: one.message,
+            message: one.message.replace(&theirs, &root),
         });
         found.collect()
     }
