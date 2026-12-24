@@ -19,10 +19,10 @@
 | `tasks/installed_versions.py` | Whether an installed copy of a task's own package is newer than the task's base (Amendment 12). `tasks/verify_tasks.py` runs it in CI, the harness in every study run. |
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4), and taking M back for one more label (§7.7). |
-| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17), for the decisions on the claim-time snapshots (Amendment 18) and for the totals (§7.1 and §7.2). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16), and it asks the runner whether the study could start (Amendment 25). Output goes to a temp directory, never to `evidence/`. |
+| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_files.py` has the cases for line endings and for the versions of the tools (Amendment 16). `selftest_tables.py` has those for why a stale state is unsupported (Amendment 17), for the decisions on the claim-time snapshots (Amendment 18) and for the totals (§7.1 and §7.2). `selftest_contracts.py` has those for the contracts on the upstream fixes (Amendment 19), and `selftest_trial.py` those for the trial fixes (Amendment 21) and for opening held-out files (Amendment 23). `selftest_second_pass.py` has those for the oracle's second pass. `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 to 16), and it asks the runner whether the study could start (Amendment 25). Output goes to a temp directory, never to `evidence/`. |
 | `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Both ran on mini-win (native Windows) with the set-up of Amendment 16, in the second smoke test (Amendment 17). What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
-| `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. |
+| `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. `second_pass.py`: every label once more, from the committed records and on Linux (§4), in the manual job `second-pass`. See below. |
 | `overhead/`, `analysis/` | Overhead probe (§8.2–8.3) and results tables (§7). The tables come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
 | `evidence/` | Study evidence only. It has the records of R2 and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
@@ -56,3 +56,15 @@ python harness/run_study.py --runtime R1 --work <path>                        # 
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.
 - After the last run, commit `evidence/<runtime>/` and the tables. Git ignores this directory, so it takes `git add -f`. `evidence/runner.lock` is only a lock. A clone then has the raw output (`raw.zip`), but the archives that GitHub builds of the repository leave it out (`../.gitattributes`): CI limits their size.
+
+## After a runtime is finished
+
+**The oracle's second pass** (§4) runs no agent. Its rules are in DESIGN.md, "Deviations", 25 December 2026. It needs the records of the runtime in the repository. It runs in 12 CI jobs:
+
+```bash
+gh workflow run study-selftest.yml --ref <branch> -f second_pass=R1
+```
+
+- Each job uploads one JSON file for each attempt. They all go to `evidence/second-pass/R1/`, and `python analysis/tables.py evidence` then has a table of them.
+- Every label that differs from the first pass is in that table. `evidence/second-pass/reasons.json` is written by hand and has the reasons: `{"R1 S1, attempt 2, D1": "..."}`. Nobody opens the held-out tests or their output to find one.
+- A job fails if a state gets no second label. A label that differs does not fail it.

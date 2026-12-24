@@ -45,6 +45,11 @@ on:
         description: "With 'open' and its rehearsal: the certificate for which the files are encrypted (base64 of its DER form)"
         type: string
         default: ""
+      second_pass:
+        description: "Let the oracle label the committed records of this runtime a second time, on Linux (DESIGN.md section 4; no agent)"
+        type: choice
+        options: [none, R1, R2]
+        default: none
 
 permissions:
   contents: read
@@ -63,7 +68,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none') }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -127,7 +132,7 @@ jobs:
   # takes a full clone: the seal rests on the order of commits.
   openhands:
     name: openhands (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -181,7 +186,7 @@ jobs:
   # reproduction tests are the drafting sessions' own.
   tasks:
     name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none') }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run && inputs.contracts == 'none' && inputs.second_pass == 'none') }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -490,4 +495,39 @@ jobs:
         with:
           name: study-dry-run-${{ matrix.os }}-${{ matrix.slot }}
           path: ${{ runner.temp }}/dry/dry-run-*.json
+          if-no-files-found: warn
+
+  # The oracle's second pass, for audit (oracle/second_pass.py, DESIGN.md section 4): it rebuilds every state from the
+  # committed records of a runtime and labels it again on Linux, with the published seal. It prints and uploads labels
+  # and exit statuses, and no name or output of a held-out test. A label that differs does not fail the job.
+  second-pass:
+    name: second-pass (${{ inputs.second_pass }}, ${{ matrix.slot }}, repetition ${{ matrix.repetition }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.second_pass != 'none' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [RA, RB, RC, RD]
+        repetition: [1, 2, 3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the seal rests on the order of commits
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Label the recorded states again, then compare
+        run: |
+          python "$STUDY/oracle/second_pass.py" --runtime "${{ inputs.second_pass }}" --slot "${{ matrix.slot }}" \
+            --repetition "${{ matrix.repetition }}" --work "$RUNNER_TEMP/again" --out "$RUNNER_TEMP/out"
+      - name: Upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-second-pass-${{ inputs.second_pass }}-${{ matrix.slot }}-${{ matrix.repetition }}
+          path: ${{ runner.temp }}/out/
           if-no-files-found: warn
