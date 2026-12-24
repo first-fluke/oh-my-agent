@@ -199,6 +199,62 @@ fn a_text_that_is_not_understood() {
 }
 
 #[test]
+fn names_in_parts_without_a_library() {
+    let sources = [
+        ("lib/a.dart", "import 'b.dart';\nint _x = 1;"),
+        ("lib/b.dart", "class Y {}"),
+        // Left over from a generator. The analyzer finds no name in it either.
+        ("lib/a.g.dart", "part of 'a.dart';\nfinal a = [_x, Y()];"),
+        ("lib/c.g.dart", "part of 'c.dart';\nfinal c = Y();"),
+        ("lib/d.g.dart", "part of shop;\nfinal d = Y();"),
+    ];
+    let places = [
+        ("lib/a.g.dart", "[|_x"),
+        ("lib/a.g.dart", ", |Y"),
+        ("lib/c.g.dart", "= |Y"),
+        ("lib/d.g.dart", "= |Y"),
+    ];
+    let (found, open) = ask(&Sources::new(&sources), &places);
+    assert_eq!(found, [[""; 0]; 4]);
+    let reason = |text: &str| (Why::Missing, text.to_owned());
+    let expected = [
+        reason("a.dart does not list this part"),
+        reason("a.dart does not list this part"),
+        reason("c.dart is not found"),
+        reason("shop is not found"),
+    ];
+    assert_eq!(open, expected);
+}
+
+#[test]
+fn names_behind_lines_that_are_not_understood() {
+    let sources = [
+        (
+            "lib/a.dart",
+            "part 'p.dart';\nexport 'b.dart'\nint one = 1;\nfinal a = _x;",
+        ),
+        (
+            "lib/p.dart",
+            "part of 'a.dart'\nint two = 2;\nfinal p = _y;",
+        ),
+        ("lib/q.dart", "part of 'a.dart';\nfinal q = _z;"),
+        ("lib/b.dart", "class Y {}"),
+        ("lib/c.dart", "import 'a.dart';\nfinal c = Y();"),
+    ];
+    let places = [
+        ("lib/a.dart", "= |_x"),
+        ("lib/p.dart", "= |_y"),
+        ("lib/q.dart", "= |_z"),
+        ("lib/c.dart", "= |Y"),
+    ];
+    let (found, open) = ask(&Sources::new(&sources), &places);
+    assert_eq!(found, [[""; 0]; 4]);
+    let reason = "an import, export or part in lib/a.dart is not understood";
+    let reason = (Why::Syntax, reason.to_owned());
+    assert_eq!(open, vec![reason; 4]);
+}
+
+#[test]
 fn a_file_that_is_not_there() {
     let files = [("lib/a.dart", "int a = 1;")];
     let sources = Sources::new(&files);

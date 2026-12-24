@@ -42,6 +42,8 @@ struct Reach<'a> {
     broken: &'a [F<'a>],
     /// An export or a part that leads nowhere.
     missing: Option<N<'a>>,
+    /// Others can stand in a line of this file that is not understood.
+    unclear: Option<F<'a>>,
 }
 
 /// The files of the question as one project sees them.
@@ -93,6 +95,12 @@ impl<'w, 'a> Project<'w, 'a> {
 
     /// The file that an address in this file means, if there is one.
     pub fn find(&mut self, uri: &str, from: F<'a>) -> Option<F<'a>> {
+        let file = self.place(uri, from)?;
+        self.world.source(file).map(|_| file)
+    }
+
+    /// The same, also when it is not there.
+    pub fn place(&mut self, uri: &str, from: F<'a>) -> Option<F<'a>> {
         let world = self.world;
         let path = if let Some(path) = uri.strip_prefix("package:") {
             let (package, path) = path.split_once('/')?;
@@ -106,8 +114,7 @@ impl<'w, 'a> Project<'w, 'a> {
         } else {
             paths::join(paths::folder(from.path), &paths::decoded(uri))
         };
-        let file = world.file(&path);
-        world.source(file).map(|_| file)
+        Some(world.file(&path))
     }
 
     /// The file that an import, an export or a part leads to. Of several that conditions choose from, it is the first,
@@ -161,36 +168,27 @@ impl<'w, 'a> Project<'w, 'a> {
 
     // ---- libraries
 
-    /// The library that a file belongs to. A file that says it is a part, and that nobody lists as one, sees the library
-    /// that it names all the same.
+    /// The library that a file belongs to. Its library has to list a part: one that nobody lists is alone.
     pub fn library(&mut self, file: F<'a>) -> L<'a> {
         if let Some(known) = file.library.get() {
             return known;
         }
-        let mut way = vec![file];
-        while let Some(whole) = self.whole_of(way[way.len() - 1])
-            && !way.contains(&whole)
-        {
-            way.push(whole);
+        let mut wholes = Vec::new();
+        let mut next = self.whole_of(file);
+        while let Some(whole) = next.filter(|whole| *whole != file && !wholes.contains(whole)) {
+            wholes.push(whole);
+            next = self.whole_of(whole);
         }
-        let main = way[way.len() - 1];
-        let library = match main.library.get() {
-            Some(known) => known,
-            None => self.library_from(main),
-        };
-        if library.files.contains(&file) {
-            return library;
-        }
-        let mut files = library.files.to_vec();
-        for (part, whole) in way.iter().zip(&way[1..]) {
-            if !library.files.contains(part) {
-                part.whole.set(Some(whole));
-                files.push(part);
+        // The farthest one, which can list it through other parts.
+        for whole in wholes.into_iter().rev() {
+            if whole.library.get().is_none() {
+                self.library_from(whole);
+            }
+            if let Some(known) = file.library.get() {
+                return known;
             }
         }
-        let files = self.world.arena.list(&files);
-        let own = Library { files, ..*library };
-        file.library.get_or_init(|| self.world.arena.alloc(own))
+        self.library_from(file)
     }
 
     /// The library of a part that says only its name, in the old form `part of name;`
@@ -201,16 +199,41 @@ impl<'w, 'a> Project<'w, 'a> {
         (library != part).then_some(library)
     }
 
+    /// The file of a library that has a line like an import, an export or a part that is not understood.
+    pub fn unclear(&self, library: L<'a>) -> Option<F<'a>> {
+        let mut files = library.files.iter().copied();
+        files.find(|file| self.world.header(file).broken)
+    }
+
+    /// Can the file belong to this library, as far as anybody knows?
+    pub fn may_belong(&mut self, file: F<'a>, home: L<'a>) -> bool {
+        let own = self.library(file);
+        own == home || self.can_be_a_part(own, home) || self.can_be_a_part(home, own)
+    }
+
+    /// Can a line of the other library list this one, although it is not understood?
+    fn can_be_a_part(&mut self, one: L<'a>, other: L<'a>) -> bool {
+        let says_so = match one.lonely {
+            Some(says) => match self.whole_of(one.main) {
+                Some(whole) => other.files.contains(&whole),
+                None => directive(says).is_some_and(|says| says.uri.is_empty()),
+            },
+            // That line can be like this, too.
+            None => self.unclear(one).is_some(),
+        };
+        says_so && self.unclear(other).is_some()
+    }
+
     fn library_from(&mut self, main: F<'a>) -> L<'a> {
         let world = self.world;
         let mut files = vec![main];
-        let mut missing = None;
+        let mut missing = Vec::new();
         let mut next = 0;
         while let Some(&whole) = files.get(next) {
             next += 1;
             for part in world.directives(whole, PARTS) {
                 match self.target(part) {
-                    None => missing = missing.or(self.is_missed(part).then_some(part)),
+                    None => missing.extend(self.is_missed(part).then_some(part)),
                     Some(file) if !files.contains(&file) => {
                         file.whole.set(Some(whole));
                         files.push(file);
@@ -224,7 +247,7 @@ impl<'w, 'a> Project<'w, 'a> {
         let library = world.arena.alloc(Library {
             main,
             files,
-            missing,
+            missing: world.arena.list(&missing),
             lonely,
         });
         for file in files {
@@ -251,7 +274,7 @@ impl<'w, 'a> Project<'w, 'a> {
         if self.wholes.is_none() {
             let world = self.world;
             let all = world.context.scan(Language::Dart, |_, text| {
-                memmem::find(text.as_str().as_bytes(), b"part ")?;
+                memmem::find(text.as_str().as_bytes(), b"part")?;
                 let arena = Arena::default();
                 let header = parser::header(&arena, 0, text.as_str());
                 let directives = header.directives.iter().filter_map(|node| directive(node));
@@ -357,6 +380,9 @@ impl<'w, 'a> Project<'w, 'a> {
             return found;
         }
         for file in library.files {
+            if world.header(file).broken {
+                *doubt = doubt.or(Some(not_clear(file)));
+            }
             for export in world.directives(file, EXPORTS) {
                 if !shows(export, name) {
                     continue;
@@ -384,16 +410,16 @@ impl<'w, 'a> Project<'w, 'a> {
         let world = self.world;
         let mut files = vec![entry];
         let mut known = FxHashSet::from_iter([entry.id]);
-        let mut missing = None;
+        let (mut missing, mut unclear) = (None, None);
         let mut done = 0;
         while done < files.len() {
             // All that the last ones led to, several at once.
             world.load(&files[done..]);
             let first = std::mem::replace(&mut done, files.len());
             for at in first..done {
-                for node in
-                    world.directives(files[at], &[DirectiveKind::Export, DirectiveKind::Part])
-                {
+                let file = files[at];
+                unclear = unclear.or(world.header(file).broken.then_some(file));
+                for node in world.directives(file, &[DirectiveKind::Export, DirectiveKind::Part]) {
                     match self.target(node) {
                         None => missing = missing.or(self.is_missed(node).then_some(node)),
                         Some(target) if known.insert(target.id) => files.push(target),
@@ -415,6 +441,7 @@ impl<'w, 'a> Project<'w, 'a> {
             extensions: those(World::has_extensions),
             broken: those(World::is_broken),
             missing,
+            unclear,
         });
         self.reaches.insert(entry.id, reach);
         reach
@@ -428,7 +455,9 @@ impl<'w, 'a> Project<'w, 'a> {
                 .any(|file| self.world.may_declare(file, name))
         };
         let missing = reach.missing.map(leads_nowhere);
-        missing.or_else(|| broken().then(|| not_understood(name)))
+        missing
+            .or_else(|| broken().then(|| not_understood(name)))
+            .or(reach.unclear.map(not_clear))
     }
 
     /// What an import or an export gives under this name, whatever it shows or hides.
@@ -494,7 +523,7 @@ impl<'w, 'a> Project<'w, 'a> {
         }
         let found = self.imported(file, None, name, whose)?;
         if found.is_empty() && whose == Whose::Anybody {
-            if let Some(part) = library.missing {
+            if let Some(part) = library.missing.first() {
                 return Err(leads_nowhere(part));
             }
             if library
@@ -517,7 +546,9 @@ impl<'w, 'a> Project<'w, 'a> {
         whose: Whose,
     ) -> Found<'a> {
         if name.starts_with('_') {
-            return Ok(&[]);
+            // No import has it, but another part can.
+            let doubt = prefix.is_none().then(|| self.doubt_of_library(file));
+            return or_doubt(&[], doubt.flatten());
         }
         // The same name from two libraries is a mistake, so it does not matter who is asked first.
         if whose == Whose::Anybody && file.own.is_some() {
@@ -548,30 +579,22 @@ impl<'w, 'a> Project<'w, 'a> {
                 None => doubt = doubt.or(Some(Doubt::missing("the Dart SDK is not found", name))),
             }
         }
-        let doubt = doubt.or_else(|| self.doubt_of_imports(file, name));
+        let doubt = doubt.or_else(|| self.doubt_of_library(file));
         or_doubt(of_sdk, doubt)
     }
 
-    /// Can there be imports that nobody knows?
-    fn doubt_of_imports(&mut self, file: F<'a>, name: &'a str) -> Option<Doubt<'a>> {
+    /// Can there be imports and parts that nobody knows?
+    fn doubt_of_library(&mut self, file: F<'a>) -> Option<Doubt<'a>> {
         let library = self.library(file);
-        let broken = || {
-            library
-                .files
-                .iter()
-                .any(|file| self.world.header(file).broken)
+        let Some(says) = library.lonely else {
+            return self.unclear(library).map(not_clear);
         };
-        let unread = || {
-            Doubt::new(
-                Why::Syntax,
-                "an import of {} may stand in a line that was not understood",
-                name,
-            )
+        let Some(whole) = self.whole_of(library.main) else {
+            return Some(leads_nowhere(says));
         };
-        library
-            .lonely
-            .map(leads_nowhere)
-            .or_else(|| broken().then(unread))
+        let whole = self.library(whole);
+        let unlisted = Doubt::missing("{} does not list this part", uri(says));
+        Some(self.unclear(whole).map_or(unlisted, not_clear))
     }
 
     /// The import that has this prefix. There can be several; the first one stands for all.
@@ -631,15 +654,15 @@ impl<'w, 'a> Project<'w, 'a> {
     /// Can the name in this file mean something that another library of the project declares? Its imports say so. No
     /// package is read for that.
     pub fn sees(&mut self, file: F<'a>, name: &'a str, home: L<'a>) -> bool {
+        if name.starts_with('_') {
+            return self.may_belong(file, home);
+        }
         if self.library(file) == home {
             return true;
         }
-        if name.starts_with('_') {
-            return false;
-        }
         let mut imports = self.imports(file).iter();
         imports.any(|node| shows(node, name) && self.given(node, name, Whose::Ours) != Ok(&[]))
-            || self.doubt_of_imports(file, name).is_some()
+            || self.doubt_of_library(file).is_some()
     }
 
     /// Do `show` and `hide` of this file have the name?
@@ -675,6 +698,11 @@ fn platform(condition: &str) -> Option<bool> {
 
 fn leads_nowhere(node: N<'_>) -> Doubt<'_> {
     Doubt::missing("{} is not found", uri(node))
+}
+
+fn not_clear(file: F<'_>) -> Doubt<'_> {
+    let text = "an import, export or part in {} is not understood";
+    Doubt::new(Why::Syntax, text, file.own.unwrap_or(file.path))
 }
 
 fn not_understood(name: &str) -> Doubt<'_> {

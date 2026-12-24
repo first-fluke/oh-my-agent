@@ -53,6 +53,37 @@ class /*Cart*/Cart {
 }
 
 #[test]
+fn files_behind_a_line_that_is_not_understood() {
+    check(&[
+        (".gitignore", "*.g.dart\n"),
+        (
+            "lib/a.dart",
+            "part 'a.g.dart'\nint one = 1;\nclass /*A*/A {}\nint /*x*/_x = 1;",
+        ),
+        (
+            "lib/a.g.dart",
+            "part of 'a.dart';\nfinal a = /*?A*/A(), x = /*?x*/_x;",
+        ),
+    ]);
+    // It is not there.
+    check(&[
+        (
+            "lib/b.dart",
+            "import 'c.dart';\n/*?y,z*/part 'b.g.dart'\nint two = 2;\nint /*y*/_y = 1;",
+        ),
+        ("lib/c.dart", "int /*z*/z = 1;"),
+    ]);
+    // It belongs to the other half of a library, as far as anybody knows.
+    check(&[
+        (
+            "lib/a.dart",
+            "library shop;\npart 'b.dart'\nint one = 1;\n/*?x*/part 'a.g.dart';",
+        ),
+        ("lib/b.dart", "part of shop;\nint /*x*/_x = 1;"),
+    ]);
+}
+
+#[test]
 fn a_label_in_generated_files() {
     check(&[
         (".gitignore", "*.config.dart\n"),
@@ -78,28 +109,37 @@ fn a_label_in_generated_files() {
 
 #[cfg(unix)]
 #[test]
-fn a_file_that_nobody_can_read() {
+fn files_that_nobody_can_read() {
     use std::os::unix::fs::PermissionsExt;
 
-    let text = "part 'a.g.dart';\nclass A {}";
-    let sources = [
-        (".gitignore", "*.g.dart\n"),
-        ("lib/a.dart", text),
-        ("lib/a.g.dart", "part of 'a.dart';\nfinal a = A();"),
+    let whole = "library shop;\npart 'b.g.dart';\nclass A {}\nint _x = 1;";
+    let by_name = "part of shop;\nint _x = A();";
+    let by_address = "part of 'a.dart';\nint _x = A();";
+    // The part of a file that Git ignores, and the file that a part belongs to, by its address or by its name.
+    let cases = [
+        ("lib/a.dart", "A {", "lib/b.g.dart", by_address),
+        ("lib/a.dart", "_x", "lib/b.g.dart", by_address),
+        ("lib/b.g.dart", "_x", "lib/a.dart", by_address),
+        ("lib/b.g.dart", "_x", "lib/a.dart", by_name),
     ];
-    let sources = Sources::new(&sources);
-    let closed = std::fs::Permissions::from_mode(0o0);
-    std::fs::set_permissions(sources.absolute("app/lib/a.g.dart"), closed).unwrap();
-    let (uses, open) = sources.references("lib/a.dart", text.find("A {").unwrap());
-    // Whoever is allowed everything, like root in a container, reads it all the same.
-    if uses.is_empty() {
-        let [open] = open.as_slice() else {
-            panic!("{open:?}");
-        };
-        assert_eq!(
-            (open.path.as_str(), open.why),
-            ("lib/a.g.dart", Why::Unread)
-        );
+    for (asked, name, closed, part) in cases {
+        let files = [
+            (".gitignore", "*.g.dart\n"),
+            ("lib/a.dart", whole),
+            ("lib/b.g.dart", part),
+        ];
+        let sources = Sources::new(&files);
+        let nobody = std::fs::Permissions::from_mode(0o0);
+        std::fs::set_permissions(sources.absolute(&format!("app/{closed}")), nobody).unwrap();
+        let at = sources.text(asked).find(name).unwrap();
+        let (uses, open) = sources.references(asked, at);
+        // Whoever is allowed everything, like root in a container, reads it all the same.
+        if uses.is_empty() {
+            let [open] = open.as_slice() else {
+                panic!("{name} in {asked}, {part}: {open:?}");
+            };
+            assert_eq!((open.path.as_str(), open.why), (closed, Why::Unread));
+        }
     }
 }
 
@@ -186,5 +226,20 @@ fn one_place_for_all_that_is_not_there() {
     assert_eq!(
         one.message,
         "b.g.dart is not there, like 2 other files, so uses in them are missing here: has the generator run?"
+    );
+}
+
+#[test]
+fn all_parts_of_a_library_that_are_not_there() {
+    let text = "part 'a.freezed.dart';\npart 'a.g.dart';\nint _x = 1;";
+    // Those of another library cannot use the name.
+    let files = [("lib/a.dart", text), ("lib/b.dart", "part 'b.g.dart';")];
+    let (_, open) = Sources::new(&files).references("lib/a.dart", text.find("_x").unwrap());
+    let [one] = open.as_slice() else {
+        panic!("one place and not {open:?}");
+    };
+    assert_eq!(
+        one.message,
+        "a.freezed.dart is not there, like another file, so uses in them are missing here: has the generator run?"
     );
 }

@@ -159,12 +159,13 @@ impl<'a> Parser<'a, '_> {
             return None;
         }
         let next = self.next();
-        let is_text = matches!(next, T::Str | T::StrBegin);
+        // Then the word is the name of a function, or a prefix.
+        let is_name = matches!(next, T::LParen | T::Lt | T::Dot);
         match self.text_of(self.at) {
-            "import" if is_text => Some(DirectiveKind::Import),
-            "export" if is_text => Some(DirectiveKind::Export),
-            "part" if is_text => Some(DirectiveKind::Part),
+            "import" if !is_name => Some(DirectiveKind::Import),
+            "export" if !is_name => Some(DirectiveKind::Export),
             "part" if self.is_word(self.at + 1, "of") => Some(DirectiveKind::PartOf),
+            "part" if !is_name => Some(DirectiveKind::Part),
             "library" if matches!(next, T::Semicolon | T::Name) => Some(DirectiveKind::Library),
             _ => None,
         }
@@ -175,13 +176,15 @@ impl<'a> Parser<'a, '_> {
         let mut words = Vec::new();
         let mut others = Vec::new();
         let mut uri = "";
-        if matches!(self.here(), T::Str | T::StrBegin) {
-            uri = self.uri()?;
-        } else if !self.is(T::Semicolon) {
-            words.push(self.name()?);
-            while self.eat(T::Dot) {
+        match kind {
+            DirectiveKind::Library if self.is(T::Semicolon) => {}
+            DirectiveKind::Library | DirectiveKind::PartOf if self.is(T::Name) => {
                 words.push(self.name()?);
+                while self.eat(T::Dot) {
+                    words.push(self.name()?);
+                }
             }
+            _ => uri = self.uri()?,
         }
         while self.eat(T::If) {
             self.need(T::LParen)?;

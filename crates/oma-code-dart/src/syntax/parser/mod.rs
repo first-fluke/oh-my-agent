@@ -11,6 +11,7 @@ mod patterns;
 mod statements;
 mod types;
 
+use memchr::memmem;
 use rustc_hash::FxHashMap;
 
 use super::arena::Arena;
@@ -77,29 +78,41 @@ pub fn file<'a>(arena: &'a Arena, file: u32, text: &'a str, need: Need) -> Parse
     }
 }
 
-/// The imports, exports and parts at the beginning of a file.
+/// The imports, exports and parts of a file.
 pub struct Header<'a> {
     pub directives: Ns<'a>,
     /// Where the declarations begin.
     pub end: u32,
-    /// A part of it was not understood, so there can be more.
+    /// Something before the last directive was not understood, so there can be more.
     pub broken: bool,
 }
 
+/// Directives stand in front of all declarations. One behind them is a mistake of the text, and counts all the same.
 pub fn header<'a>(arena: &'a Arena, file: u32, text: &'a str) -> Header<'a> {
     let mut parser = Parser::new(arena, file, text, 0, Need::Shape);
     let mut directives = Vec::new();
+    // The first declaration, and the last place where a directive can begin.
+    let mut declares = None;
     loop {
         let first = parser.at;
         let start = parser.start();
         match parser.directive_or_nothing() {
             Ok(Some(node)) => directives.push(node),
             Ok(None) if parser.begins_declaration() => {
-                return Header {
-                    directives: arena.list(&directives),
-                    end: start,
-                    broken: !parser.mistakes.is_empty(),
-                };
+                let (end, last) = *declares.get_or_insert_with(|| {
+                    let behind = addresses(&text[start as usize..]).last();
+                    (start, behind.map(|last| start + last.at))
+                });
+                if parser.is(T::End) || last.is_none_or(|last| last < start) {
+                    return Header {
+                        directives: arena.list(&directives),
+                        end,
+                        broken: !parser.mistakes.is_empty(),
+                    };
+                }
+                if let Err(fail) = parser.declaration() {
+                    parser.recover(first, fail, false);
+                }
             }
             Ok(None) => {
                 let fail = parser.failure("a declaration");
@@ -110,6 +123,31 @@ pub fn header<'a>(arena: &'a Arena, file: u32, text: &'a str) -> Header<'a> {
             }
         }
     }
+}
+
+/// What stands behind `import`, `export` or `part`, as the text alone says it.
+pub struct Address<'t> {
+    /// Where the word begins.
+    pub at: u32,
+    pub uri: &'t str,
+    pub is_part: bool,
+}
+
+/// All addresses of Dart files in a text, also in a line that is not understood. Some can be in a comment or a string.
+pub fn addresses(text: &str) -> impl Iterator<Item = Address<'_>> {
+    const END: &str = ".dart";
+    memmem::find_iter(text.as_bytes(), END).filter_map(|at| {
+        let quote = text[..at].rfind(['\'', '"', '\n'])?;
+        let before = text[..quote].trim_end();
+        let words = ["import", "export", "part"];
+        let word = words.into_iter().find(|word| before.ends_with(word))?;
+        let is_quote = !text[quote..].starts_with('\n');
+        is_quote.then(|| Address {
+            at: (before.len() - word.len()) as u32,
+            uri: &text[quote + 1..at + END.len()],
+            is_part: word == "part",
+        })
+    })
 }
 
 /// The one declaration that begins here, without what stands in its braces.

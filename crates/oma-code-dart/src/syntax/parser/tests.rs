@@ -199,8 +199,13 @@ fn a_header_ends_at_the_first_declaration() {
         (1, end("@c class D {}"), false)
     );
     assert_eq!(read(""), (0, end(""), false));
-    // `import` can also be the name of a type.
-    assert_eq!(read("import b;"), (0, end("import b;"), false));
+    // Without an address it is none. The word can also be the name of a function, or a prefix.
+    for text in ["import b;", "export b.dart;", "part;", "part of;", "import"] {
+        assert_eq!(read(text), (0, end(""), true), "{text}");
+    }
+    for text in ["import() {}", "export<T>() {}", "part.A b() => 0;"] {
+        assert_eq!(read(text), (0, end(text), false), "{text}");
+    }
     // What is not understood does not end it, and is told.
     assert_eq!(
         read("import 'a'; import 'b' as; import 'c'; f() {}"),
@@ -210,6 +215,25 @@ fn a_header_ends_at_the_first_declaration() {
         read("import 'a';\n<<<<<<< HEAD\nimport 'b';\n=======\nimport 'c'; f() {}"),
         (1, end("f() {}"), true)
     );
+    // One behind a declaration is a mistake of the text, and counts. In a text it is none.
+    let late = "class A {}\n// 'b.dart'\nimport 'c.dart'; part\n'd.dart';\nf() {}";
+    assert_eq!(read(late), (2, end(late), false));
+    let text = "const code = \"\"\"\nimport 'a.dart';\n\"\"\"; // import 'b.dart'";
+    assert_eq!(read(text), (0, end(text), false));
+    let open = "class A {\nimport 'b.dart';";
+    assert_eq!(read(open), (0, end(open), true));
+}
+
+#[test]
+fn addresses_without_a_tree() {
+    let text = "import 'a.dart'\npart \"b.g.dart;\nfinal c = 'c.dart'; // d.dart\nexport\n  'package:e/e.dart'; part\nf.dart;";
+    let found = addresses(text).map(|one| (&text[one.at as usize..][..4], one.uri, one.is_part));
+    let expected = [
+        ("impo", "a.dart", false),
+        ("part", "b.g.dart", true),
+        ("expo", "package:e/e.dart", false),
+    ];
+    assert_eq!(found.collect::<Vec<_>>(), expected);
 }
 
 #[test]
