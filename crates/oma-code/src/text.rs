@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::iter::zip;
 
-use oma_code_core::question::Question;
+use oma_code_core::question::{Files, Question, Search, Symbols};
 use oma_code_core::{
     Body, Declaration, Diagnostic, Flag, Location, Match, Open, Position, ProjectPath, Reply,
     Severity, Shown, Status, Symbol, Use,
@@ -118,6 +118,9 @@ fn show(
         first.push_str(&format!(", and {omitted} more that `limit` left out"));
     }
     first.push('.');
+    if items.is_empty() {
+        first.push_str(question.map_or("", beyond));
+    }
     if shown < items.len() {
         first.push_str(&format!(
             " Only the first {shown} are here, because all are too much text.{}",
@@ -148,6 +151,21 @@ fn show(
         left_out(excluded)
     };
     format!("{how}: {first}\n{excluded}{page}")
+}
+
+/// Where nobody has looked. Without this "nothing" is easily taken for "nowhere".
+fn beyond(question: &Question) -> &'static str {
+    match question {
+        Question::Search(Search { ignored: false, .. })
+        | Question::Files(Files { ignored: false, .. }) => {
+            " Files that Git ignores count only with `ignored`, or when `paths` names them."
+        }
+        Question::Symbols(Symbols { path: None, .. }) => {
+            " Only files of TypeScript, JavaScript, Python and Dart were looked at; `search` looks into every \
+             text file."
+        }
+        _ => "",
+    }
 }
 
 /// What to ask for when all is too much.

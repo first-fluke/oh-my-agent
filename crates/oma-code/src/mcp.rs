@@ -69,7 +69,7 @@ impl Said {
 ///
 /// # Errors
 /// The reply cannot be written.
-pub fn call(server: &str, options: &Options, experts: &dyn Experts) -> Result<(), String> {
+pub fn call(server: &str, options: &Options, experts: &dyn Experts) -> Result<u8, String> {
     let mut line = String::new();
     // Less than a whole question is none, and that comes out below.
     let _ = io::stdin().read_line(&mut line);
@@ -85,11 +85,11 @@ pub fn call(server: &str, options: &Options, experts: &dyn Experts) -> Result<()
         Err(error) => format!("this is no question: {error}"),
         Ok(question) => {
             let known = question.clone();
-            let line = move |reply: &Reply<Results>| Said::new(Some(&known), reply).line();
-            return respond(&question, options, experts, line);
+            let form = move |reply: &_| (Said::new(Some(&known), reply).line(), 0);
+            return respond(&question, options, experts, form);
         }
     };
-    print(&Said::refusal(Reason::Internal, why).line())
+    print(&Said::refusal(Reason::Internal, why).line()).map(|()| 0)
 }
 
 /// How the server works with its processes.

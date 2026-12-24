@@ -80,7 +80,7 @@ b.md
         "code_search",
         json!({ "pattern": "größe", "paths": ["b.md"] }),
     );
-    assert_eq!(found, "Complete: no matching lines.\n");
+    assert!(found.starts_with("Complete: no matching lines."), "{found}");
     let status = host.call("code_status", json!({}));
     let folder = project.root().path().display();
     assert!(

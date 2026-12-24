@@ -215,6 +215,42 @@ export class Cart extends Base {
     );
 }
 
+/// Nothing was found, but not everywhere: this has to be said.
+#[test]
+fn where_nobody_has_looked() {
+    let nothing = |question, result| {
+        let reply = Reply::Complete {
+            result,
+            excluded: vec![],
+        };
+        text(Some(&serde_json::from_value(question).unwrap()), &reply)
+    };
+    let declarations = |question| nothing(question, Results::Symbols(vec![]));
+    assert_eq!(
+        declarations(json!({ "operation": "symbols", "name": "total" })),
+        "Complete: no declarations. Only files of TypeScript, JavaScript, Python and Dart were looked at; \
+         `search` looks into every text file.\n"
+    );
+    assert_eq!(
+        declarations(json!({ "operation": "symbols", "path": "src/cart.ts" })),
+        "Complete: no declarations.\n"
+    );
+    let lines = |question| nothing(question, Results::Matches(vec![]));
+    assert_eq!(
+        lines(json!({ "operation": "search", "pattern": "total" })),
+        "Complete: no matching lines. Files that Git ignores count only with `ignored`, or when `paths` names them.\n"
+    );
+    assert_eq!(
+        lines(json!({ "operation": "search", "pattern": "total", "ignored": true })),
+        "Complete: no matching lines.\n"
+    );
+    let files = json!({ "operation": "files", "globs": ["*.svg"] });
+    assert_eq!(
+        nothing(files, Results::Files(vec![])),
+        "Complete: no files. Files that Git ignores count only with `ignored`, or when `paths` names them.\n"
+    );
+}
+
 #[test]
 fn what_a_compiler_says() {
     let found = |severity, code: Option<&str>, message: &str| Diagnostic {
