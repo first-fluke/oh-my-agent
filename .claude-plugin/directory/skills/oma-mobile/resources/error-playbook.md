@@ -86,10 +86,11 @@ Build policy for every scenario below: commands that compile, bundle, or reinsta
 
 **Symptoms**: Compile errors such as `cannot find type 'Client' in scope` or `use of unresolved identifier 'Operations'`; the generator plugin appears not to have run.
 
-1. Confirm the build plugin is attached in `Package.swift`:
-   - The target must list `.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")` under its `plugins:` key.
+1. Confirm the build plugin is attached:
+   - SwiftPM target: it lists `.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")` under its `plugins:` key in `Package.swift`.
+   - Xcode target: Build Phases lists `OpenAPIGenerator` under Run Build Tool Plug-ins, and Compile Sources lists both YAML files.
    - The target's dependencies must include `OpenAPIRuntime` and `OpenAPIURLSession`.
-2. Confirm `openapi-generator-config.yaml` exists **in the same directory** as `openapi.yaml` (`Core/Networking/`). Without this file the plugin silently skips generation.
+2. Confirm `openapi-generator-config.yaml` exists **in the same directory** as `openapi.yaml` (`Core/Networking/`). Without it the build stops with an error that names the missing config file: read the build log first.
 3. Check that both config files are inside the target's declared source directory (the directory that contains the `.target` in `Package.swift`). Files outside the source root are invisible to the build plugin.
 4. A full regeneration needs a clean build (`swift package clean && swift build`, or Product → Clean Build Folder in Xcode — derived data caching sometimes hides generation failures). Run it only when the user asked for a build; otherwise report it as the remaining step.
 
