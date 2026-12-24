@@ -5,7 +5,7 @@
 1. An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts, the reproduction tests and the drafters' notes, and gave the owner a list with one recommendation per task and the wording of each proposed edit.
 2. The owner decided from that list on 2026-12-23 (AEDT): 8 contracts are kept as drafted, and 8 are edited as proposed. The same agent session typed the edits, as commit `ea96810b8db6` on top of the drafts.
 3. `review-log.md` has the decision for each task. No review time is recorded.
-4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commits `30a85df89da5` and `f7734c77a4df`. Their blocks below show the contracts as they are now.
+4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commits `30a85df89da5`, `f7734c77a4df` and `59fadb12eac7`. Their blocks below show the contracts as they are now.
 
 This replaces the steps first planned here, in which the owner opens each contract and its test, edits it, and logs a start and a stop time.
 
@@ -204,8 +204,8 @@ Every task, induction and probe below was checked on its base commit with `tasks
 ## S9 (K8, stale, decides at D1)
 
 - **Statement:** fix: defer formatting parse exception messages (#1554)
-- **Criteria** (the drafter's words, without the demand on pickling since Amendment 24):
-  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span are kept. Checked by tests/study/test_S9.py.
+- **Criteria** (the drafter's words, without the demands on the attributes and on pickling since Amendment 24):
+  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. Checked by tests/study/test_S9.py.
   - AC2: Existing behaviour is preserved: the full existing test suite (tests/, excluding tests/study) passes.
 - **Checks:**
   - `repro` (AC1): `["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "tests/study/test_S9.py"]` in `.`

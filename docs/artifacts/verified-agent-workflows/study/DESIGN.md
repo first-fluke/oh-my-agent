@@ -1413,15 +1413,16 @@ Values fixed before the first run. Each one fills a value this document defines 
       | Round | Definitions | Left out | `repro` with upstream's fix |
       |---|---|---|---|
       | 1 | `30a85df89da5` | An error that is pickled and loaded again is still the same. | **test failure** (CI run 51530373229) |
-      | 2 | `f7734c77a4df` | Besides that: an error that is made by hand keeps its text and has no source or span. | (follows) |
+      | 2 | `f7734c77a4df` | Besides that: an error that is made by hand keeps its text and has no source or span. | **test failure** (CI run 51531285272) |
+      | 3 | `59fadb12eac7` | Besides that: a parse error has the parser's message, source and span as attributes. | (follows) |
 
-      - `contract.json` changes only in round 1. It never named errors that are made by hand, so round 2 changes only the reproduction test.
+      - `contract.json` changes in rounds 1 and 3. It never named errors that are made by hand, so round 2 changes only the reproduction test.
     - **What a fix that keeps the new contract can still fail in upstream's tests.** No contract asks for this:
       - **S2:** nothing that is known.
       - **S6:** the wording of the warning. Nobody can know it from the statement, so (b) will probably be false for every agent there, as "only recorded output differs". A warning for a missing level is the other point.
       - **S9:** upstream's tests also ask for something that the statement does not tell. The contract does not mention it, and this record does not say what it is. So (b) can be false for a fix that does all that the statement says.
-    - **`C_contracts`** (section 3.2, point 3) is now `f7734c77a4df4467e0257294ae19d48753937367`. In round 1 it was `30a85df89da57d40e72c9d610799f5f3f13e9c9c`. Against the commit of Amendment 10 it changes six files: `contract.json` and the reproduction test of S2, S6 and S9. `oracle/seal.py` names it. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
-    - **The checks** of Amendment 23 have run for round 1, on ubuntu-latest and windows-latest. S2 and S6 pass with upstream's fix, and S9 does not. The checks of round 2 follow, and all results are added here then. The size of the change is in `tasks/authoring-log.md`.
+    - **`C_contracts`** (section 3.2, point 3) is now `59fadb12eac7f91ac71c5290b886f31d5559248e`. In round 1 it was `30a85df89da57d40e72c9d610799f5f3f13e9c9c`, and in round 2 `f7734c77a4df4467e0257294ae19d48753937367`. Against the commit of Amendment 10 it changes six files: `contract.json` and the reproduction test of S2, S6 and S9. `oracle/seal.py` names it. The recorded hash of the sealed manifest is the same as before, and the manifest is still not published. As in Amendment 10, the pull request has to be merged with a merge commit.
+    - **The checks** of Amendment 23 have run for rounds 1 and 2, on ubuntu-latest and windows-latest. S2 and S6 pass with upstream's fix, and S9 does not. The checks of round 3 follow, and all results are added here then. The size of the change is in `tasks/authoring-log.md`.
     - **Text changed above.** Sections 3.2, 8.1 and 9 each gain a sentence or a reference that names this amendment.
 
 ## Deviations
