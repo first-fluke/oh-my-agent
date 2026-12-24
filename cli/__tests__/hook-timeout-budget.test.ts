@@ -9,11 +9,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GATE_TIMEOUT_MS } from "../../.agents/hooks/core/persistent-mode.ts";
 import {
   INVARIANT_BUDGET_MS,
   MINIMAX_INVARIANT_BUDGET_MS,
-} from "../../.agents/hooks/core/scm-guard.ts";
+} from "../../.agents/hooks/core/merge-invariants.ts";
+import { GATE_TIMEOUT_MS } from "../../.agents/hooks/core/persistent-mode.ts";
 import { BRIDGE_EVENTS } from "../commands/hook/dispatch.js";
 import { withDiagnosticFeedbackHookEvents } from "../platform/hooks-composer/diagnostic-feedback.js";
 import type { HookVariant } from "../platform/hooks-composer/variant-types.js";

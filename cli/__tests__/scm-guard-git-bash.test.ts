@@ -27,7 +27,7 @@ import {
   loadGitBashSetting,
   resolveGitBash,
   runInvariantShellCommand,
-} from "../../.agents/hooks/core/scm-guard.ts";
+} from "../../.agents/hooks/core/merge-invariants.ts";
 
 const PF = "C:\\Program Files";
 const GIT_BIN = `${PF}\\Git\\bin\\bash.exe`;

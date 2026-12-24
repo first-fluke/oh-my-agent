@@ -43,7 +43,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 
 const { blockMergeInvariant, INVARIANT_LOG_RELPATH } = await import(
-  "../../.agents/hooks/core/scm-guard.ts"
+  "../../.agents/hooks/core/merge-invariants.ts"
 );
 
 const GIT_ENV = {
