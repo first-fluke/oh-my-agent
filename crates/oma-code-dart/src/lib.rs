@@ -1,5 +1,9 @@
 //! References and definitions for Dart with a resolver of our own, diagnostics with the SDK of the project.
 
+#![forbid(unsafe_code)]
+
+pub mod syntax;
+
 use oma_code_core::{
     Answer, Checked, Context, Declaration, Engine, Language, Place, Reason, Refusal, Symbol,
     TextToCheck, Use,
