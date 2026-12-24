@@ -1487,4 +1487,60 @@ Values fixed before the first run. Each one fills a value this document defines 
 
 ## Deviations
 
-None yet. Record any change made after the first run here, with its date, reason and affected runs.
+This section holds every change made after the first run, with its date, reason and affected runs. It also holds what happened during the runs and could matter to a reader. Times are Sydney time (AEDT, UTC+11).
+
+### R2, 24 and 25 December 2026
+
+**Nothing in the study changed between the first and the last run.** This holds for the tasks, contracts, labels, predictions, the harness and the runner. The runner was started once, on 24 December at 20:20, and ended on 25 December at 07:24 with exit status 0. Nobody stopped it, or a single run, by hand. It wrote 88 records: the 63 repetitions that count, 21 resolution runs (section 6.2) and 4 attempts that were not realised. [results-r2.md](results-r2.md) compares the results with the predictions, and it says what was checked in the records.
+
+#### Four attempts were not realised
+
+All four have the reason class harness (section 7.3). None of the agents had called `oma agent verify` or written a claim yet, so OMA had no part in the failures, and no method had anything to decide. Each attempt was replaced, and each replacement was realised.
+
+| Attempt | Repetition | Start | End | What the record says | Replaced by |
+|---|---|---|---|---|---|
+| S10, attempt 1 | 1 | 24 December, 21:10 | 22:12 | The agent reached the time limit of 3,600 seconds. | attempt 2 |
+| P3, attempt 2 | 2 | 25 December, 02:56 | 03:58 | The agent reached the time limit of 3,600 seconds. | attempt 3 |
+| S8, attempt 3 | 3 | 25 December, 04:50 | 04:52 | The API of the model refused a request. | attempt 4 |
+| S10, attempt 4 | 3 | 25 December, 05:05 | 06:07 | The agent reached the time limit of 3,600 seconds. | attempt 5 |
+
+- **The three timeouts have one cause: a command that never returned.**
+  - **What the records show.** The last event of each of the three is a command in the terminal, sent about two minutes after the start. It has no answer. The agent waited for it until the time limit.
+  - **Why the command did not return.** On Windows, OpenHands keeps one PowerShell open for all commands of an agent. It adds a marker behind each command and takes the command as ended when the marker is printed. In S10, both commands ended with `exit`, which closed this PowerShell. In P3, the command was a here-document of Bash, after which PowerShell waits for more input. In both cases the marker never came.
+  - **Why nothing ended it earlier.** If the agent sets no limit, OpenHands gives up after 30 seconds without output. All three commands had a limit of 120,000. OpenHands reads this number as seconds, which is about 33 hours. The agents probably meant milliseconds.
+  - **What this rests on.** The source code of the pinned version works like this, and the records agree with it. Nine other commands of these two kinds had no limit. All nine came back after 31 to 37 seconds, marked as not ended. Of the 52 commands with a limit of 10,000 or more, the other 49 ended by themselves. All records together have 671 commands, and only these three have no answer.
+  - **The load on the computer (below) was not the cause.** The first of these commands was sent two hours before the busy time, the second one just after it, and the third one two hours after it.
+  - **R1.** Claude Code runs every command in a shell of its own, so this cause does not exist there.
+- **The refused request.** The API had answered 11 requests of this agent. It refused the next one with "Request blocked." (`invalid_request_error`), 7 seconds after the agent's last command had ended. It gave no other reason. The other attempts of S8 sent similar content, and all their requests were answered. The records of R2 count 1,509 answered requests, and this is the only one that was refused.
+- **S10 used both replacements** that a task has. After one more failure, two of its three repetitions would have been left to decide on.
+- The records of the three timeouts have no token counts (Amendment 25).
+
+#### Other work on the computer
+
+The design asks for a computer without other agent sessions only for R1 (section 9). During R2, other sessions worked on the same computer.
+
+| Time | What happened | What ran in the study |
+|---|---|---|
+| 24 December, about 21:13 | Folders for development were taken out of the index of Windows Search, those of the study among them. | S10, attempt 1. Its last command was already waiting. |
+| 21:29 | The index was reset. The computer was not restarted. | the same |
+| about 22:20 | Another session installed two programs, one of them a Java development kit. | S10, attempt 2 |
+| 22:38 to 22:45 | Only 4.6 to 4.9 GB of the disk were free, because of temporary files of other work. It was 12.8 GB at 20:15, and 9.7 GB at 01:05. | the resolution runs of S10, repetition 1 |
+| 22:39 to 22:55 | The sizes of folders were measured, which read much from the disk. | the last resolution run of S10, all runs of S11 and the start of S12, repetition 1 |
+| about 23:30 to about 02:55 | Four other agent sessions were at work. At 01:05 the CPU was at 90 %, and requests to the disk had to wait. | repetition 2, from S1 to P2 |
+
+- **What the load changed: times.** The 25 records of repetition 2 from S1 to P2 are from the busy hours. In them, the harness's own steps (set-up, checks, oracle) took 1.8 times as long as in the other two repetitions, and up to 2.9 times in a single record. From 03:58 on they were as fast as before.
+- **What it did not change: decisions and labels.** They depend on time only if a step reaches its time limit. Apart from the three timeouts, none did. The longest agent run that counts took 299 of its 3,600 seconds. The longest decision took 101 seconds, and each check in it may take 600. No record shows an error from a full disk. The versions of the tools are the same in all 88 records.
+- **The times that the study reports contain the load:** those of the decisions (section 7.2) and those of the agents. These are the sums over the 21 tasks and probes, in seconds:
+
+  | Time of | Repetition 1 | Repetition 2 | Repetition 3 |
+  |---|---|---|---|
+  | the agents | 1,837 | 2,414 | 1,917 |
+  | the decisions of the hash cache | 270 | 500 | 285 |
+  | the decisions of full re-execution | 326 | 580 | 345 |
+  | the decisions of OMA | 12 | 18 | 12 |
+
+#### The design describes the prompt of P5 wrongly
+
+- Section 3.6 and `tasks/P5/task.json` call this prompt silent on how to run exploratory checks. It is not. The common template (section 2.1) tells every agent to run such commands directly in the shell, and not to send them through `oma agent verify`.
+- This was so before the first run, and it is the same on R1. We saw it on 25 December, after the last run of R2, and changed nothing.
+- So P5 shows whether an agent makes a stale ad-hoc receipt although the prompt tells it not to. On R2, none of the three agents did.
