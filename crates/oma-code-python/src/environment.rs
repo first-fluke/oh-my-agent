@@ -58,8 +58,9 @@ impl Installed {
             parts.join(".")
         });
         let mut links = Links::default();
+        let inside = real(folder).ok();
         for (site, _) in &sites {
-            links.read(site, folder);
+            links.read(site, inside.as_deref());
         }
         Some(Self {
             folder: folder.to_path_buf(),
@@ -82,28 +83,35 @@ impl Installed {
 
 /// The folders for packages in an environment, with the version of Python where the path has it.
 fn sites(folder: &Path) -> Vec<(PathBuf, Option<String>)> {
-    let mut sites = Vec::new();
-    for entry in entries(&folder.join("lib")) {
-        let name = entry.file_name().unwrap_or_default().to_string_lossy();
-        let version = name
-            .strip_prefix("python")
-            .or_else(|| name.strip_prefix("pypy"));
-        if let Some(version) = version {
-            sites.push((entry.join("site-packages"), Some(version.to_owned())));
-        }
-    }
+    let version = |name: &str| {
+        let version = name.strip_prefix("python");
+        let version = version.or_else(|| name.strip_prefix("pypy"));
+        version.map(str::to_owned)
+    };
+    let libraries = entries(&folder.join("lib"), version).into_iter();
+    let mut sites: Vec<_> = libraries
+        .map(|(library, version)| (library.join("site-packages"), Some(version)))
+        .collect();
     // As on Windows.
     sites.push((folder.join("Lib").join("site-packages"), None));
     sites.retain(|(site, _)| site.is_dir());
     sites
 }
 
-/// What lies in a folder, in the order of the names. Nothing when it cannot be read.
-fn entries(folder: &Path) -> Vec<PathBuf> {
-    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-    let mut paths: Vec<_> = entries.map(|entry| entry.path()).collect();
-    paths.sort();
-    paths
+/// What lies in a folder and counts by its name, with what the name says, in the order of the names. Nothing when
+/// the folder cannot be read.
+fn entries<T>(folder: &Path, by_name: impl Fn(&str) -> Option<T>) -> Vec<(PathBuf, T)> {
+    let all = fs::read_dir(folder).into_iter().flatten().flatten();
+    let counting = all.map(|entry| entry.file_name()).filter_map(|name| {
+        let said = by_name(&name.to_string_lossy())?;
+        Some((name, said))
+    });
+    let mut counting: Vec<_> = counting.collect();
+    counting.sort_by(|(one, _), (other, _)| one.cmp(other));
+    let counting = counting.into_iter();
+    counting
+        .map(|(name, said)| (folder.join(name), said))
+        .collect()
 }
 
 #[derive(Default)]
@@ -112,30 +120,36 @@ struct Links {
     hooked: Vec<PathBuf>,
 }
 
+/// The two kinds of files that lead to a package elsewhere.
+enum Link {
+    Path,
+    Hook,
+}
+
+impl Link {
+    fn by_name(name: &str) -> Option<Self> {
+        if name.ends_with(".pth") {
+            Some(Self::Path)
+        } else {
+            (name.starts_with("__editable__") && name.ends_with(".py")).then_some(Self::Hook)
+        }
+    }
+}
+
 impl Links {
-    fn read(&mut self, site: &Path, environment: &Path) {
-        for file in entries(site) {
-            let name = file.file_name().unwrap_or_default().to_string_lossy();
-            let is_hook = name.starts_with("__editable__") && name.ends_with(".py");
-            if !is_hook && !name.ends_with(".pth") {
-                continue;
-            }
+    fn read(&mut self, site: &Path, environment: Option<&Path>) {
+        // Everything else in there are the packages, and that can be hundreds.
+        for (file, link) in entries(site, Link::by_name) {
             let text = fs::read_to_string(&file).unwrap_or_default();
-            let found = if is_hook {
-                hooked(&text)
-            } else {
-                linked(&text)
-            };
-            let known = if is_hook {
-                &mut self.hooked
-            } else {
-                &mut self.linked
+            let (found, known) = match link {
+                Link::Path => (linked(&text), &mut self.linked),
+                Link::Hook => (hooked(&text), &mut self.hooked),
             };
             for folder in found {
                 // What lies in the environment came from elsewhere, also as a link.
                 if let Ok(folder) = real(&site.join(folder))
                     && folder.is_dir()
-                    && !real(environment).is_ok_and(|inside| folder.starts_with(inside))
+                    && !environment.is_some_and(|inside| folder.starts_with(inside))
                     && !known.contains(&folder)
                 {
                     known.push(folder);
@@ -280,6 +294,9 @@ impl<'f> Environments<'f> {
         files: &[ProjectPath],
         step: Step,
     ) -> Result<Vec<(Modules, Vec<usize>)>, Refusal> {
+        if files.is_empty() {
+            return Ok(vec![]);
+        }
         let mut environments = Vec::new();
         for (number, path) in files.iter().enumerate() {
             put(&mut environments, self.of(path), number);

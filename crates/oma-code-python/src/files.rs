@@ -4,6 +4,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
@@ -14,7 +15,7 @@ use crate::tokens::{Tokens, in_name};
 pub struct Files<'c> {
     pub context: &'c Context,
     tokens: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
-    outlines: RefCell<HashMap<ProjectPath, Rc<Outline>>>,
+    tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Tree>,
     own_names: OnceCell<HashSet<String>>,
     pub folders: Folders<'c>,
@@ -243,7 +244,7 @@ impl<'c> Files<'c> {
         Self {
             context,
             tokens: RefCell::default(),
-            outlines: RefCell::default(),
+            tables: RefCell::default(),
             tree: OnceCell::new(),
             own_names: OnceCell::new(),
             folders: Folders::new(context),
@@ -259,19 +260,18 @@ impl<'c> Files<'c> {
     }
 
     /// What a file declares.
-    pub fn outline(&self, path: &ProjectPath) -> Result<Rc<Outline>, Refusal> {
-        if let Some(known) = self.outlines.borrow().get(path) {
-            return Ok(known.clone());
-        }
-        let outline = Rc::new(Outline::of(self.context, path)?);
-        let mut known = self.outlines.borrow_mut();
-        known.insert(path.clone(), outline.clone());
-        Ok(outline)
+    pub fn outline(&self, path: &ProjectPath) -> Result<Arc<Outline>, Refusal> {
+        Outline::of(self.context, path)
     }
 
     /// A file with settings. Nothing when it is not there or has another form.
-    pub fn table(&self, path: &ProjectPath) -> Option<Table> {
-        self.context.read(path).ok()?.as_str().parse().ok()
+    pub fn table(&self, path: &ProjectPath) -> Option<Rc<Table>> {
+        let mut known = self.tables.borrow_mut();
+        let table = known.entry(path.clone()).or_insert_with(|| {
+            let text = self.context.read(path).ok()?;
+            text.as_str().parse().ok().map(Rc::new)
+        });
+        table.clone()
     }
 
     /// Takes tokens that somebody else has read already.

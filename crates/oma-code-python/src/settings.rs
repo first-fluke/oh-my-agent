@@ -85,13 +85,13 @@ pub fn roots(files: &Files) -> Vec<ProjectPath> {
 /// The options for `ty` in a folder. A `ty.toml` counts more than a `pyproject.toml`.
 fn options(files: &Files, folder: &ProjectPath) -> Option<Table> {
     let table = |name| files.table(&folder.join(name).expect("a name is a path"));
-    table("ty.toml").or_else(|| match table("pyproject.toml")?.remove("tool")? {
-        Value::Table(mut tool) => match tool.remove("ty")? {
-            Value::Table(options) => Some(options),
-            _ => None,
-        },
-        _ => None,
-    })
+    match table("ty.toml") {
+        Some(options) => Some((*options).clone()),
+        None => {
+            let project = table("pyproject.toml")?;
+            project.get("tool")?.get("ty")?.as_table().cloned()
+        }
+    }
 }
 
 /// They mean nearly the same as those of Git, but begin at the folder of the settings.

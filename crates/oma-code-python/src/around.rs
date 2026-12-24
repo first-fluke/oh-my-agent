@@ -5,7 +5,8 @@
 //! do with `from .utils import a`, which `ty` turns into `tests.utils` where a folder above has a name like
 //! `my-app`. Python and pytest begin near the file.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::iter;
 use std::path::PathBuf;
 
@@ -21,6 +22,9 @@ pub struct Around<'f> {
     seen: (Vec<ProjectPath>, usize),
     /// Those of a `ty` that sees them.
     installed: Option<&'f Installed>,
+    /// What was found for the files of a folder, by the module as an import writes it: folders that can come first.
+    /// Files that lie together import much the same.
+    known: RefCell<HashMap<ProjectPath, HashMap<String, Vec<ProjectPath>>>>,
 }
 
 impl<'f> Around<'f> {
@@ -40,6 +44,7 @@ impl<'f> Around<'f> {
             files,
             seen: (seen, count),
             installed,
+            known: RefCell::default(),
         }
     }
 
@@ -54,46 +59,42 @@ impl<'f> Around<'f> {
             (!folder.is_root()).then(|| folder.folder())
         });
         let above: Vec<_> = above.collect();
+        let mut known = self.known.borrow_mut();
+        let known = known.entry(folder).or_default();
         let mut first = BTreeSet::new();
         for import in tokens.imports() {
             for (module, names) in tokens.modules(import) {
-                if import.dots == 0 {
-                    first.extend(self.absolute(&above, &module, &names, import.star));
-                } else {
-                    first.extend(self.relative(&above, import.dots - 1, &module));
-                }
+                let written = ".".repeat(import.dots) + &module.join(".");
+                let found = known.entry(written).or_insert_with(|| {
+                    let folders = match import.dots.checked_sub(1) {
+                        Some(up) => self.relative(&above, up, &module).into_iter().collect(),
+                        None => self.hidden(&above, &module),
+                    };
+                    folders.into_iter().cloned().collect()
+                });
+                let is_meant = |folder: &&ProjectPath| {
+                    import.dots > 0 || self.has(folder, &module, &names, import.star)
+                };
+                first.extend(found.iter().find(is_meant).cloned());
             }
         }
         // All of them lie above the file, and the nearest one is the last.
         let root = self.files.context.root();
-        let first = first.into_iter().rev();
+        let first = first.iter().rev();
         first.map(|folder| root.absolute(folder)).collect()
     }
 
-    /// The nearest folder with the module, if `ty` does not come to it.
-    fn absolute<'a>(
-        &self,
-        above: &'a [ProjectPath],
-        module: &[&str],
-        names: &[&str],
-        star: bool,
-    ) -> Option<&'a ProjectPath> {
+    /// The nearest folders with the module, as far as `ty` does not come to it.
+    fn hidden<'a>(&self, above: &'a [ProjectPath], module: &[&str]) -> Vec<&'a ProjectPath> {
         let folders = &self.files.folders;
-        for folder in above {
-            // What lies in a package is imported through it.
-            if folders.module(folder, module).is_none()
-                || folders.module(folder, &[]) == Some(Module::Package)
-            {
-                continue;
-            }
-            if !self.is_hidden(folder, module) {
-                return None;
-            }
-            if self.has(folder, module, names, star) {
-                return Some(folder);
-            }
-        }
-        None
+        // What lies in a package is imported through it.
+        let with_module = above.iter().filter(|folder| {
+            folders.module(folder, module).is_some()
+                && folders.module(folder, &[]) != Some(Module::Package)
+        });
+        with_module
+            .take_while(|folder| self.is_hidden(folder, module))
+            .collect()
     }
 
     /// The folder from which `ty` counts the names of the packages above a file, if a relative import leads to

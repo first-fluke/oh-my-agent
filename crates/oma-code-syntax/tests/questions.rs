@@ -45,20 +45,14 @@ impl Questions {
 
     /// Those of a kind, each with the outline of its file.
     fn each(&self, kind: &str) -> impl Iterator<Item = (&Value, Arc<Outline>)> {
-        let mut outlines = HashMap::new();
         self.all.iter().filter_map(move |question| {
             let text = |field: &str| question[field].as_str().unwrap();
             let context = self.repositories.get(text("repo"))?;
             if text("kind") != kind {
                 return None;
             }
-            let outline = outlines
-                .entry((text("repo"), text("path")))
-                .or_insert_with(|| {
-                    let path = ProjectPath::new(text("path")).unwrap();
-                    Arc::new(Outline::of(context, &path).unwrap())
-                });
-            Some((question, outline.clone()))
+            let path = ProjectPath::new(text("path")).unwrap();
+            Some((question, Outline::of(context, &path).unwrap()))
         })
     }
 }

@@ -2,6 +2,7 @@
 
 use std::borrow::Borrow;
 use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use oma_code_core::{
     Answer, Body, Context, Flag, Found, Open, Position, ProjectPath, Reason, Refusal, SourceText,
@@ -11,6 +12,10 @@ use oma_code_core::{
 use crate::collect::Collector;
 use crate::parse::{Grammar, parse};
 use crate::{dart, python, typescript};
+
+/// What was read already, with the texts it was read from. Several steps of a question need the same outline, and
+/// for most of them it costs more than all else that they do.
+static READ: Mutex<Vec<(Weak<SourceText>, Arc<Outline>)>> = Mutex::new(Vec::new());
 
 /// The declarations of one file.
 #[derive(Debug, Clone)]
@@ -23,15 +28,30 @@ pub struct Outline {
 }
 
 impl Outline {
-    /// Reads a file.
+    /// Reads a file, once for a question.
     ///
     /// # Errors
     /// The file cannot be read, or no parser is there for files of this kind.
-    pub fn of(context: &Context, path: &ProjectPath) -> Result<Self, Refusal> {
-        Self::read(path, &*context.read(path)?)
+    pub fn of(context: &Context, path: &ProjectPath) -> Result<Arc<Self>, Refusal> {
+        let text = context.read(path)?;
+        let known = || READ.lock().unwrap_or_else(PoisonError::into_inner);
+        // Nobody else gets this text: another question reads the file itself.
+        let same = Arc::downgrade(&text);
+        if let Some((_, outline)) = known().iter().find(|(text, _)| text.ptr_eq(&same)) {
+            return Ok(outline.clone());
+        }
+        let outline = Arc::new(Self::read(path, &text)?);
+        let mut known = known();
+        known.retain(|(text, _)| text.strong_count() > 0);
+        known.push((same, outline.clone()));
+        Ok(outline)
     }
 
-    pub(crate) fn read(path: &ProjectPath, text: &SourceText) -> Result<Self, Refusal> {
+    /// Reads a text that is not that of a file, but a part of it for example. The path only says how to read it.
+    ///
+    /// # Errors
+    /// No parser is there for files of this kind.
+    pub fn read(path: &ProjectPath, text: &SourceText) -> Result<Self, Refusal> {
         let grammar = Grammar::of(path).ok_or_else(|| {
             let message = format!("no parser here knows what {path} declares");
             Refusal::new(Reason::Unsupported, message)
