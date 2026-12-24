@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.1.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.1...cli-v28.1.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **agents:** follow the session's model in Claude Code ([#1428](https://github.com/first-fluke/oh-my-agent/issues/1428)) ([68c3781](https://github.com/first-fluke/oh-my-agent/commit/68c37815a5659b36a06d0a16f8a953cc7753922f))
+
 ## [28.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.0...cli-v28.1.1) (2026-12-24)
 
 
