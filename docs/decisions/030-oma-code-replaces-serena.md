@@ -113,15 +113,17 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 
 | What | At the update |
 |---|---|
-| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced. An entry with one argument of the user's own stays. |
-| Running servers, registry, locks, logs and stored handshakes in `$OMA_HOME/state/serena/` | Server of this project ended, files removed when no other project's server is left |
-| Timers `dev.oma.serena-daemon-gc` and `dev.oma.serena-reaper`, with their systemd and Windows forms | Removed |
+| OMA's own `serena` entries in the hosts' MCP files, and their permissions | Replaced, also in the user's files that serve every project. An entry with one argument of the user's own stays. In a file that OMA does not look after, such as the one of Antigravity's desktop app, the entry keeps its name and starts `oma-code` through `oma bridge`. |
+| Running servers, registry, locks, logs and stored handshakes in `$OMA_HOME/state/serena/` | Servers without a session ended, then removed |
 | `oma_*.py` and OMA's block in the package `serena-agent` | Removed |
-| `~/.serena/contexts/oma.yml` and the four older `oma-*.yml` | Removed when no entry that stays uses them |
+| Timers `dev.oma.serena-daemon-gc` and `dev.oma.serena-reaper`, with their systemd and Windows forms | Removed |
+| `~/.serena/contexts/oma.yml` and the four older `oma-*.yml` | The older ones are removed by every update already. `oma.yml` stays: a project with `serena.mode: stdio` that was not updated yet starts Serena with it, and OMA does not know these projects. |
 | Trust and answer size in `~/.serena/serena_config.yml` | Decision 7 |
 | The uv tool `serena-agent` | Decision 6 |
 | `.serena/` in projects | Stays |
 | `oma-dart-check` | Stays and asks `oma-code` |
+
+A session from before the update can still use one of OMA's servers. As long as one does, nothing on the machine is removed except the entries and the permissions. The cleanup timer ends that server later, does the rest, and removes itself last.
 
 ## Order of work
 
@@ -129,7 +131,7 @@ OMA's older versions kept their own records there: `.serena/memories/`, `.serena
 2. `oma-code` as a third provider, chosen by hand.
 3. The test-smell audit without Serena.
 4. Skills and shared text that name operations.
-5. The new default and the migration, prepared and not switched on.
+5. The new default and the migration, prepared and not switched on. Both follow `DEFAULT_CODE_PROVIDER` in `.agents/hooks/core/code-provider.ts`.
 6. The switch, then the removal of the Serena code.
 
 ## Decisions
@@ -141,10 +143,10 @@ Decided on 2026-12-24.
 | 1 | How do hosts start the program? MCP files are committed, so they cannot hold an absolute path. | `oma-code` is a second command of OMA's npm package: a few lines that start the fetched binary and replace themselves with it where Node can do that (macOS, Linux). The entry is `oma-code mcp` everywhere. This start costs 25 ms more than the bare binary on Linux and 44 ms on Windows (median of 100 starts in CI), and on a busy Mac 57 ms at best and 89 ms in the median. Nearly all of it is Node's own. A host pays it once per session; the edit hook and the Dart check start the binary directly. Without the binary the command still serves the host, and every answer is one sentence with the command that fetches it. |
 | 2 | Where do the binary, `tsc` and `ty` live, and what fetches them? | `$OMA_HOME/tools/oma-code/<version>/` holds the binary with `tsc` and `ty` beside it, where the binary looks for them. A version is tested with exactly these two, so they come and go together. Addresses and SHA-256 are in `.agents/hooks/core/oma-code.json`, and only the release of `oma-code` writes that file. `oma install`, `oma update` and `oma code install` fetch what is missing; after OMA has updated itself, the new version runs the last one. A question never fetches. The next update removes older versions, except one that a process still runs from. |
 | 3 | Names of the server and its tools | Server `oma-code`, tools `code_search`, `code_files` and so on, because some hosts show a tool without its server. |
-| 4 | What happens to a saved `code_intelligence: serena`? The template writes it into every project, so a choice cannot be told from the default. | It becomes `oma-code`. The update says once that Serena was replaced, which languages lose symbol questions, and how to keep Serena: as an own server of the host, which OMA leaves alone. |
+| 4 | What happens to a saved `code_intelligence: serena`? The template writes it into every project, so a choice cannot be told from the default. | It becomes `oma-code`. The update says once that Serena was replaced, which languages lose symbol questions, and how to keep Serena: as an own server of the host under another name, which OMA leaves alone. |
 | 5 | Projects that were not updated yet still start `oma bridge`. | `oma bridge` stays and starts `oma-code mcp`, so that no session loses its tools. |
 | 6 | Remove the uv tool `serena-agent`? Nothing records whether OMA or the user installed it. | It stays. The update takes OMA's patch out and prints the command that removes the tool. |
-| 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | The trust is taken back where it is exactly what OMA writes (`["**"]`). The answer size stays. |
+| 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | The trust is taken back together with OMA's patch, where it is exactly what OMA writes (`["**"]`). The answer size stays. |
 | 8 | The Dart check in Git hooks | A new name, `oma code check`. `oma serena check` and `oma-dart-check` stay as names for the same thing, with the same exit codes and output. |
 | 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. It asks about all places in one question, because every question starts a compiler. Until the removal the same file also runs inside Serena, and its tests run with both. |
 | 10 | Does the search guard stay on for `oma-code`? 78 % of the calls it sends to the provider are plain text searches, which the host can do as well. | It stays on at the switch, so that only one thing changes. It is measured afterwards. |

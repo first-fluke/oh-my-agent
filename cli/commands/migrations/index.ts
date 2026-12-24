@@ -77,6 +77,7 @@ import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 import { migrateRemoveRetiredFiles } from "./043-remove-retired-files.js";
 import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
 import { migrateRemoveSkillLab } from "./045-remove-skill-lab.js";
+import { migrateSerenaToOmaCode } from "./046-oma-code-replaces-serena.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -95,6 +96,7 @@ const migrations: Migration[] = [
   migrateRemoveRetiredFiles,
   migrateStableNodeInJobs,
   migrateRemoveSkillLab,
+  migrateSerenaToOmaCode,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   ensureSerenaAdapter,
+  removeSerenaAdapter,
   SERENA_ASSETS,
   serenaPython,
 } from "./serena-adapter.js";
@@ -65,6 +67,42 @@ it("finds the uv tool environment behind a launcher copied to PATH", () => {
   // Another installation comes first on PATH: leave this one alone.
   writeFileSync(join(directory, "serena.exe"), "some other launcher");
   expect(serenaPython()).toBeUndefined();
+});
+it.each([
+  [
+    "a release of today",
+    "\n# >>> oma adapter (managed by oma; safe to remove) >>>\ntry:\n    pass\n\n# <<< oma adapter <<<\n",
+  ],
+  [
+    "an older one",
+    "from .oma_dart import GetDartProjectDiagnosticsTool\nfrom .oma_symbol_cache import install_symbol_cache as _install_symbol_cache\n_install_symbol_cache()\n",
+  ],
+])("takes out of Serena's package what %s has added", (_, added) => {
+  const serena = join(directory, "site-packages", "serena");
+  const tools = join(serena, "tools");
+  mkdirSync(tools, { recursive: true });
+  writeFileSync(
+    join(tools, "__init__.py"),
+    `from .file_tools import *\n${added}`,
+  );
+  writeFileSync(join(tools, "file_tools.py"), "");
+  writeFileSync(join(tools, "oma_dart.py"), "");
+  vi.mocked(execFileSync).mockReturnValue(
+    JSON.stringify(join(serena, "__init__.py")),
+  );
+
+  expect(removeSerenaAdapter()).toBe(true);
+  expect(readFileSync(join(tools, "__init__.py"), "utf8")).toBe(
+    "from .file_tools import *\n",
+  );
+  expect(readdirSync(tools).sort()).toEqual(["__init__.py", "file_tools.py"]);
+  expect(removeSerenaAdapter()).toBe(false);
+});
+it("has nothing to take out when Python does not find the package", () => {
+  vi.mocked(execFileSync).mockImplementation(() => {
+    throw new Error("exit code 1");
+  });
+  expect(removeSerenaAdapter()).toBe(false);
 });
 it("ships the installer, checker and adapter with the npm CLI", () => {
   const manifest = JSON.parse(

@@ -10,7 +10,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { serenaTransportMode } from "../utils/config.js";
-import { loadProviders } from "../utils/providers.js";
+import { DEFAULT_CODE_PROVIDER, loadProviders } from "../utils/providers.js";
 import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
@@ -47,6 +47,7 @@ export function syncProviderMcp(
 ): string[] {
   const providers = loadProviders(root);
   const selected = providers.code_intelligence;
+  const serenaIsGone = DEFAULT_CODE_PROVIDER === "oma-code";
   // Refresh and restore after vendor writers finish, so custom backups survive.
   if (options.prepare && selected === "serena") return [];
   const statePath = join(root, ".agents", "state", "provider-mcp.json");
@@ -65,9 +66,11 @@ export function syncProviderMcp(
     const refreshExisting = selected === "serena" && saved === undefined;
     if (refreshExisting && (target.cleanupOnly || !existsSync(target.path)))
       continue;
-    // A user-level file serves other projects too: undo only what Gortex did.
-    if (selected === "oma-code" && target.cleanupOnly && saved === undefined)
-      continue;
+    // While projects can choose Serena, a user-level file is theirs too: then
+    // undo only what Gortex did.
+    const inherited =
+      selected === "oma-code" && target.cleanupOnly && saved === undefined;
+    if (inherited && !serenaIsGone) continue;
     if (saved !== undefined && !isRecord(saved))
       throw new Error(`Invalid provider MCP backup for ${target.path}`);
     const serenaKey = [...target.keys, "serena"];
@@ -80,7 +83,7 @@ export function syncProviderMcp(
       doc = browserMcpDocument(target);
       current = doc.get(serenaKey);
     } catch (error) {
-      if (refreshExisting) continue;
+      if (refreshExisting || inherited) continue;
       throw error;
     }
     const code = doc.get(codeKey);
@@ -102,10 +105,12 @@ export function syncProviderMcp(
       const before = (isRecord(saved) ? saved.serena : undefined) ?? current;
       // A Serena the user configured stays beside oma-code.
       const replaced =
-        !target.cleanupOnly && isRecord(before) && isOmaSerenaEntry(before);
+        (!target.cleanupOnly || serenaIsGone) &&
+        isRecord(before) &&
+        isOmaSerenaEntry(before);
       doc.set(serenaKey, replaced ? undefined : before);
       if (isRecord(saved)) doc.set(gortexKey, saved.gortex);
-      if (!target.cleanupOnly && code === undefined)
+      if ((!target.cleanupOnly || replaced) && code === undefined)
         doc.set(codeKey, {
           ...nativeEntry(target, omaCodeMcpEntry()),
           ...(replaced ? switchOf(before) : {}),

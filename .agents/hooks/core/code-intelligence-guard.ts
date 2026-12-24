@@ -33,10 +33,8 @@ import {
   isExcludedSearchScope,
   searchPathRoot,
 } from "./code-intelligence-scope.ts";
-import {
-  type CodeIntelligenceProvider,
-  isCodeIntelligenceUnavailable,
-} from "./code-intelligence-unavailable.ts";
+import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
+import type { CodeIntelligenceProvider } from "./code-provider.ts";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
 
 // --- Tool classification ---

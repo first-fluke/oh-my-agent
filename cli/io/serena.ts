@@ -324,6 +324,19 @@ export function ensureSerenaTrustedProjectPatterns(): {
   }
 }
 
+/** Take the trust in every project back, where it is exactly what OMA wrote. */
+export function removeSerenaTrustedProjectPatterns(): boolean {
+  try {
+    return editYamlFile(serenaConfigPath(), (doc) => {
+      if (trustState(doc).status !== "trusted-by-oma") return false;
+      doc.set(SERENA_TRUSTED_PROJECTS_KEY, []);
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Replace the legacy default or a value below the existing floor. */
 export function ensureSerenaDefaultMaxAnswerChars(): boolean {
   try {

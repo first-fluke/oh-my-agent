@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { DEFAULT_CODE_PROVIDER } from "../../.agents/hooks/core/code-provider.js";
 import { loadOmaConfig } from "./config.js";
+
+export { DEFAULT_CODE_PROVIDER };
 
 export const SearchProviderIdSchema = z
   .string()
@@ -155,10 +158,11 @@ export function llmProviderEntries(
 /** Apply shared defaults, rejecting an invalid explicit provider selection. */
 export function resolveProviders(value: unknown = {}): CapabilityProviders {
   const raw = ProvidersSchema.parse(value);
+  const code = raw.code_intelligence ?? "serena";
   return {
     docs: raw.docs ?? "context7",
     web: raw.web ?? "native",
-    code_intelligence: raw.code_intelligence ?? "serena",
+    code_intelligence: code === "serena" ? DEFAULT_CODE_PROVIDER : code,
     code_intelligence_guard: raw.code_intelligence_guard ?? "block",
     semantic_memory: raw.semantic_memory ?? "agentmemory",
   };

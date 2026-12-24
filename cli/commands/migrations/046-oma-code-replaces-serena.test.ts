@@ -1,0 +1,193 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { migrateSerenaToOmaCode } from "./046-oma-code-replaces-serena.js";
+
+const state = vi.hoisted(() => ({
+  provider: "oma-code",
+  mode: "project",
+  home: "",
+  python: undefined as string | undefined,
+  retireSerena: vi.fn((): string[] => []),
+}));
+
+vi.mock("../../../.agents/hooks/core/code-provider.js", () => ({
+  get DEFAULT_CODE_PROVIDER() {
+    return state.provider;
+  },
+}));
+vi.mock("../../io/serena-adapter.js", () => ({
+  serenaPython: () => state.python,
+}));
+vi.mock("../../platform/serena-retirement.js", () => ({
+  retireSerena: state.retireSerena,
+}));
+vi.mock("../../platform/install-context.js", () => ({
+  safeGetInstallMode: () => state.mode,
+}));
+vi.mock("node:os", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:os")>()),
+  homedir: () => state.home,
+}));
+
+const CONFIG = ".agents/oma-config.yaml";
+const ALLOWED = { permissions: { allow: ["Bash(ls *)", "mcp__serena__*"] } };
+const OMA_ENTRY = {
+  command: "oma",
+  args: ["bridge", "--context", "ide", "--project-from-cwd"],
+};
+
+let root: string;
+
+function write(path: string, content: unknown): void {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    typeof content === "string" ? content : JSON.stringify(content),
+  );
+}
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+const migrate = () => migrateSerenaToOmaCode.up(root);
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "oma-code-migration-"));
+  Object.assign(state, {
+    provider: "oma-code",
+    mode: "project",
+    home: join(root, "home"),
+    python: undefined,
+  });
+  state.retireSerena.mockReset().mockReturnValue([]);
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+describe("046-oma-code-replaces-serena", () => {
+  it("does nothing as long as Serena is the default", () => {
+    state.provider = "serena";
+    write(CONFIG, "providers:\n  code_intelligence: serena\n");
+    write(".claude/settings.json", ALLOWED);
+
+    expect(migrate()).toEqual([]);
+
+    expect(read(CONFIG)).toContain("code_intelligence: serena");
+    expect(JSON.parse(read(".claude/settings.json"))).toEqual(ALLOWED);
+    expect(state.retireSerena).not.toHaveBeenCalled();
+  });
+
+  it("saves the new provider and says once what changes", () => {
+    write(
+      CONFIG,
+      "language: ko\nproviders:\n  web: exa\n  code_intelligence: serena # code\n",
+    );
+    state.retireSerena.mockReturnValue(["removed a timer"]);
+
+    const [note, ...others] = migrate();
+
+    expect(read(CONFIG)).toBe(
+      "language: ko\nproviders:\n  web: exa\n  code_intelligence: oma-code # code\n",
+    );
+    expect(note).toMatch(/^oma-code replaces Serena/);
+    expect(note).toContain("In other languages agents search the text.");
+    expect(note).toContain("serena start-mcp-server");
+    expect(others).toEqual(["removed a timer"]);
+    expect(migrate()).toEqual(["removed a timer"]);
+  });
+
+  it("saves it also where no provider is named", () => {
+    write(CONFIG, "language: en\n");
+
+    expect(migrate()).toHaveLength(1);
+    expect(read(CONFIG)).toContain("code_intelligence: oma-code");
+  });
+
+  it("leaves Gortex alone and creates no configuration", () => {
+    expect(migrate()).toEqual([]);
+    expect(existsSync(join(root, CONFIG))).toBe(false);
+
+    const gortex = "providers:\n  code_intelligence: gortex\n";
+    write(CONFIG, gortex);
+
+    expect(migrate()).toEqual([]);
+    expect(read(CONFIG)).toBe(gortex);
+  });
+
+  it("names the command that removes Serena where uv has installed it", () => {
+    state.python = "/home/me/.local/share/uv/tools/serena-agent/bin/python3";
+    write(CONFIG, "language: en\n");
+
+    expect(migrate()[0]).toContain("`uv tool uninstall serena-agent`");
+  });
+
+  it("says it after the run in which everything worked", () => {
+    write(CONFIG, "language: en\n");
+    state.retireSerena.mockImplementationOnce(() => {
+      throw new Error("EACCES");
+    });
+
+    expect(migrate).toThrow("EACCES");
+    expect(migrate()[0]).toMatch(/^oma-code replaces Serena/);
+  });
+
+  it("takes back what Claude Code may do without asking", () => {
+    write(".mcp.json", { mcpServers: { serena: OMA_ENTRY } });
+    write(".claude/settings.json", ALLOWED);
+    write(".claude/settings.local.json", {
+      enabledMcpjsonServers: ["serena", "docs"],
+    });
+
+    expect(migrate()).toHaveLength(2);
+
+    expect(JSON.parse(read(".claude/settings.json"))).toEqual({
+      permissions: { allow: ["Bash(ls *)"] },
+    });
+    expect(JSON.parse(read(".claude/settings.local.json"))).toEqual({
+      enabledMcpjsonServers: ["docs"],
+    });
+  });
+
+  it.each([
+    [
+      "the user has a Serena of their own",
+      { command: "my-serena" },
+      ["claude"],
+    ],
+    ["OMA may not write for Claude Code", OMA_ENTRY, ["codex"]],
+  ] as const)("keeps the permissions when %s", (_, serena, vendors) => {
+    write(".mcp.json", { mcpServers: { serena } });
+    write(".claude/settings.json", ALLOWED);
+
+    expect(migrateSerenaToOmaCode.up(root, { vendors })).toEqual([]);
+    expect(JSON.parse(read(".claude/settings.json"))).toEqual(ALLOWED);
+  });
+
+  it("does not stop at a settings file that is broken", () => {
+    write(CONFIG, "language: en\n");
+    write(".mcp.json", "{ broken");
+    write(".claude/settings.json", "{ broken");
+
+    expect(migrate()).toHaveLength(1);
+    expect(read(".claude/settings.json")).toBe("{ broken");
+  });
+
+  it("looks into the home folder for an installation for all projects", () => {
+    state.mode = "global";
+    write("home/.claude.json", { mcpServers: { serena: OMA_ENTRY } });
+    write("home/.claude/settings.json", ALLOWED);
+    // The answer of the user to a question of Claude Code, not OMA's.
+    const local = JSON.stringify({ enabledMcpjsonServers: ["serena"] });
+    write("home/.claude/settings.local.json", local);
+
+    expect(migrate()).toHaveLength(1);
+    expect(read("home/.claude/settings.json")).not.toContain("serena");
+    expect(read("home/.claude/settings.local.json")).toBe(local);
+  });
+});

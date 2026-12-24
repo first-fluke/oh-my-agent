@@ -343,4 +343,19 @@ describe("Serena daemon cleanup schedule", () => {
       false,
     );
   });
+
+  it("deletes the file before launchctl ends the job, which can be the caller", () => {
+    const path = daemonGcServicePath(homeDir, "darwin") ?? "";
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "timer");
+    const isGone = vi.fn(() => !existsSync(path));
+
+    removeSerenaDaemonGcService({
+      homeDir,
+      platform: "darwin",
+      runner: isGone,
+    });
+
+    expect(isGone).toHaveReturnedWith(true);
+  });
 });
