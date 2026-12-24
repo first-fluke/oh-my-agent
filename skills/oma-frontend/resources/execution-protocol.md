@@ -41,7 +41,6 @@ Select the checks relevant to the change. Run commands only when the user or the
 - For `tdd` tasks, append the `TDD_EVIDENCE` block (test command, RED, GREEN) to the result file per `../references/_shared/core/test-approach.md`
 - Verify responsive design at the task's target breakpoints (checklist §Styling)
 - Test keyboard navigation and screen reader compatibility
-- For a new or substantially changed admin console, dashboard, SaaS product UI, or internal tool, follow the [recommended product-interface review](../../oma-design/resources/product-interface-review.md). Record its outcome as `resources/checklist.md` describes.
 
 ## On Error
 See `resources/error-playbook.md` for recovery steps.

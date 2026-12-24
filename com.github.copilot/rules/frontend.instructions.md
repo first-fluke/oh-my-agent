@@ -17,7 +17,7 @@ Apply framework-specific rules only to that framework. Existing project choices 
 3. **Rendering Strategy**: Default to Server Components for performance. Use Client Components only for interactivity and API integration.
 4. **Accessibility**: Semantic HTML, ARIA labels, keyboard navigation, and screen reader compatibility are mandatory.
 5. **Tool First**: Check for existing solutions and tools before coding.
-6. **Request proxy convention**: when the target project uses Next.js 16+ with `proxy.ts`, preserve that convention. Check the installed framework version and routing before recommending a file rename. Diagnose wiring from code and tests.
+6. **Request proxy convention**: in a Next.js 16+ project, read `oma-frontend` `resources/tech-stack.md` §Proxy replaces Middleware before you add, report or rename `proxy.ts`.
 7. **No Prop Drilling**: A value that crosses 3 or more component boundaries from the component that owns it to the one that reads it, through intermediates that only forward it, is prop drilling. Before adding or extending a prop, trace the whole value path across files from owner to reader, counting every component boundary. When the chain reaches the limit, use the first applicable strategy in this order:
    1. **Read at the consumer**: read server state from TanStack Query or URL state from nuqs directly where consumed.
    2. **Composition**: pass the rendered consumer through `children` or slot props so intermediates stop forwarding the value.
