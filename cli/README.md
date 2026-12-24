@@ -186,7 +186,7 @@ Your own agent leads the team. In `/work` and `/ultrawork` it hands each job to 
 
 | Your specialist | Carries | Call them with | Leaves behind |
 |---|---|---|---|
-| **Refactorer** (`refactor-engineer`) | oma-refactor | `/ultrawork`'s REFINE phase | Behavior-preserving `refactor:` commits and a `result-refactor-<session>.md` report |
+| **Refactorer** (`refactor-engineer`) | oma-refactor | `/ultrawork`'s REFINE phase | Behavior-preserving changes in small steps and a `result-refactor-<session>.md` report |
 | **Docs curator** (`docs-curator`) | oma-docs | `/docs`, or "verify docs" | `docs/generated/doc-refs.json` and the doc patches you approve |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | a research request | Cited sources with their provenance; market briefs in `.agents/results/market/` |
 
@@ -292,7 +292,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 | `/review` | A dependency audit, then OWASP Top 10, performance, WCAG 2.2 AA and code quality. Every finding gets file:line and fix code | The report in chat plus a memory record; no report file |
 | `/security` | Scans your source, agent skills and MCP servers (Cisco Skill and MCP Scanner; Deepsec on request) and validates the findings. Penetration tests run only on explicit request, against a runtime platform you supply and have reviewed. The workflow requires an engine that failed to run to be reported as failed, not as clean | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduces the failure, fixes the root cause with a minimal change, adds a regression test, and scans for the same pattern elsewhere | The fix and test; a bug note in `.agents/results/bugs/` when one is warranted |
-| oma-refactor | Changes structure without changing behavior: characterization tests first, then refactor-only commits | `.agents/results/refactor/` |
+| oma-refactor | Changes structure without changing behavior: characterization tests first, then small refactor-only steps | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits split by logical change; branches, merges, rebases and worktrees | Commits and branches |
 
 </details>
@@ -426,7 +426,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 | **oma-pm** | Plans tasks, breaks down requirements, and defines API contracts. |
 | **oma-qa** | Reviews changes for correctness, OWASP security, performance, and accessibility. |
 | **oma-recap** | Recaps your conversation history into themed work summaries. |
-| **oma-refactor** | Refactors without changing behavior, using hotspot targeting, characterization tests, and refactor-only commits. |
+| **oma-refactor** | Refactors without changing behavior, using hotspot targeting, characterization tests, and small refactor-only steps. |
 | **oma-scholar** | Searches academic literature and builds Knows paper sidecars for claims, evidence, and peer review. |
 | **oma-scm** | Manages branches, merges, worktrees, and Conventional Commits. |
 | **oma-search** | Routes each query to the best source and reports where each result came from and whether it was actually read. |

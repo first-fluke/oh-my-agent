@@ -5,7 +5,7 @@ A merge is large when any of these holds:
 - combined changed files >= 150
 - combined additions+deletions >= 3000 lines
 - touching >= 3 high-churn/hotspot paths
-- any candidate has `risk_score >= 60`
+- any candidate is HIGH risk
 
 Use these signals:
 - file overlap across PRs (same files)
@@ -15,21 +15,10 @@ Use these signals:
 - ownership spread (many authors/teams touching same area)
 - semantic flags (API contract/interface/schema changes)
 
-Risk score formula (0-100):
-
-`risk_score = overlap(0-40) + divergence(0-20) + hotspot(0-15) + ownership(0-15) + semantic(0-10)`
-
-Bucket thresholds:
-- **LOW** (0-29): no overlap, low divergence, no semantic flags
-- **MEDIUM** (30-59): partial overlap or moderate divergence
-- **HIGH** (60-100): line overlap, repeated hotspot collisions, or semantic flags
-
-Scoring guidance:
-- `overlap`: 0 (none), 20 (same file only), 40 (same file + overlapping lines)
-- `divergence`: 0 (<24h and <=10 commits behind), 10 (1-3 days or <=50 behind), 20 (>3 days or >50 behind)
-- `hotspot`: 0 (stable), 8 (moderate churn), 15 (top churn paths touched)
-- `ownership`: 0 (single owner/team), 8 (2-3 owners), 15 (cross-team and unclear ownership)
-- `semantic`: 0 (none), 5 (minor contract touch), 10 (API/schema/interface breaking risk)
+Risk level (the first line that fits decides):
+- **HIGH**: two PRs change the same lines, an API/schema/interface breaks, or nobody clearly owns the code
+- **MEDIUM**: the same files, high-churn files, several owning teams, a compatible API/schema change, or a branch older than 3 days or more than 50 commits behind
+- **LOW**: none of these
 
 Data sources (preferred order):
 1. PR metadata/diff from GitHub CLI or API
@@ -64,7 +53,7 @@ Stop and ask user confirmation if any of these are true:
 - release-critical paths are involved and rollback plan is unclear
 
 Additional confirmation triggers:
-- `risk_score >= 60`
+- the merge is HIGH risk
 - batch failure repeated 2+ times
 - merge queue is unavailable and manual direct-merge is requested
 

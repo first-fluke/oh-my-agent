@@ -173,6 +173,7 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 | **`common-checklist.md`** | Vérifications transversales applicables ; aucune limite globale du nombre de lignes ni exigence généralisée de catch. | Revue transversale lorsque c’est pertinent |
 | **`lessons-learned.md`** | Consigne et applique des leçons étayées par des preuves, avec des conditions de version et de déclenchement ; aucun seuil RCA automatique. | Référencée après les erreurs et à la fin d’une session |
 | **`anti-ai-prose.md`** | Diagnostics de prose partagés. | Audits de prose académique et revues de style des traductions |
+| **`git-signals.md`** | Commandes qui lisent dans l’historique Git les fichiers les plus modifiés, les auteurs, les fichiers à bugs, la tendance et les reverts. | Choix des cibles de refactoring, évaluation d’un dépôt inconnu |
 | **`stack-verify.schema.json`** | Définitions `verify:` partagées, réutilisées par les schémas de stack backend et mobile. | Validation des schémas de stack |
 | **`api-contracts/`** | Modèle de contrat facultatif. Réutilisez les schémas du projet ; les contrats générés se trouvent en dehors des sources de la compétence. | Lorsqu’un travail traversant des frontières est planifié |
 

@@ -179,7 +179,7 @@ oma install --preset frontend --yes
 
 | 你的专家 | 携带的技能 | 调用方式 | 留下的产出 |
 |---|---|---|---|
-| **重构者**（`refactor-engineer`） | oma-refactor | `/ultrawork` 的 REFINE 阶段 | 保持行为不变的 `refactor:` 提交，以及一份 `result-refactor-<session>.md` 报告 |
+| **重构者**（`refactor-engineer`） | oma-refactor | `/ultrawork` 的 REFINE 阶段 | 保持行为不变的小步改动，以及一份 `result-refactor-<session>.md` 报告 |
 | **文档管理员**（`docs-curator`） | oma-docs | `/docs`，或“verify docs” | `docs/generated/doc-refs.json`，以及你批准的文档补丁 |
 | **研究员**（`research-explorer`） | oma-search, oma-market, oma-scholar | 一个研究请求 | 注明出处的引用来源；`.agents/results/market/` 中的市场简报 |
 
@@ -286,7 +286,7 @@ oma install --preset frontend --yes
 | `/review` | 先做依赖审计，然后检查 OWASP Top 10、性能、WCAG 2.2 AA 和代码质量。每条发现都带 file:line 和修复代码 | 报告输出在聊天中，外加一条记忆记录；没有报告文件 |
 | `/security` | 扫描你的源码、agent 技能和 MCP 服务器（Cisco Skill and MCP Scanner；按要求使用 Deepsec），并验证发现。渗透测试仅在明确请求时运行，且只针对由你提供并已审查的运行时平台。工作流要求把未能运行的引擎报告为失败，而不是“干净” | `.agents/results/security/<run-id>/` |
 | `/debug` | 复现故障，用最小改动修复根因，添加回归测试，并在其他地方扫描同样的模式 | 修复和测试；必要时在 `.agents/results/bugs/` 中留下一份 bug 笔记 |
-| oma-refactor | 改变结构而不改变行为：先写特征测试（characterization test），再做只含重构的提交 | `.agents/results/refactor/` |
+| oma-refactor | 改变结构而不改变行为：先写特征测试（characterization test），再分小步只做重构 | `.agents/results/refactor/` |
 | `/scm` | 按逻辑变更拆分的 Conventional Commits；分支、合并、rebase 和 worktree | 提交和分支 |
 
 </details>
@@ -420,7 +420,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | **oma-pm** | 规划任务、拆解需求并定义 API 契约 |
 | **oma-qa** | 从正确性、OWASP 安全、性能和无障碍角度审查变更 |
 | **oma-recap** | 将你的会话历史整理成按主题划分的工作摘要 |
-| **oma-refactor** | 借助热点定位、特征测试和纯重构提交，在不改变行为的前提下重构代码 |
+| **oma-refactor** | 借助热点定位、特征测试和只含重构的小步，在不改变行为的前提下重构代码 |
 | **oma-scholar** | 检索学术文献，并生成涵盖论点、证据与同行评审的 Knows 论文 sidecar |
 | **oma-scm** | 管理分支、合并、worktree 与 Conventional Commits |
 | **oma-search** | 将每条查询路由到最合适的来源，并报告每条结果的出处以及是否实际读过 |

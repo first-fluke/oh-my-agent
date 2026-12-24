@@ -84,7 +84,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 |-------|------|---------|
 | **oma-qa** | 质量保证 | 安全审计（OWASP Top 10）、性能分析、无障碍性（WCAG 2.2 AA）和代码质量审查。严重性分为 CRITICAL/HIGH/MEDIUM/LOW，包含文件、行号和修复代码。支持 ISO/IEC 25010 质量特性和 ISO/IEC 29119 测试对齐。由扫描器驱动的扫描和渗透测试归 `oma-security` 负责。资源：`execution-protocol.md`、`iso-quality.md`、`checklist.md`、`error-playbook.md`。 |
 | **oma-debug** | Bug 诊断与修复 | 先复现。进行根因分析、最小修复和强制回归测试，并扫描相似模式。使用代码智能 MCP 工具（Gortex 或 Serena）追踪符号。资源：`execution-protocol.md`、`checklist.md`、`debugging-checklist.md`（精简 bug 报告、工具参考、交接路由）、`bug-report-template.md`（Complex 或 CRITICAL/HIGH 级别的 bug）、`error-playbook.md`。 |
-| **oma-refactor** | 保持行为的重构 | 由特征测试安全网保护的渐进式重构。以复杂度 × 变更率定位热点，选择代码异味和 SATD，失败时使用 Mikado 方法回退，对有状态变更使用扩展收缩，提交中不混入行为变化。优先使用 IDE 重命名、jscodeshift 或 ast-grep 等引擎变换，并通过 `uvx lizard` / `uvx radon` 记录指标。可读性是成功标准，指标只是代理。 |
+| **oma-refactor** | 保持行为的重构 | 由特征测试安全网保护的渐进式重构。以复杂度 × 变更率定位热点，选择代码异味和 SATD，失败时使用 Mikado 方法回退，对有状态变更使用扩展收缩，每个小步都不混入行为变化。优先使用 IDE 重命名、jscodeshift 或 ast-grep 等引擎变换，并通过已安装的 `lizard` / `radon` 记录指标。可读性是成功标准，指标只是代理。 |
 
 ### 本地化、协调与 Git {#localization-coordination-and-git}
 

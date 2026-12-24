@@ -173,6 +173,7 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`common-checklist.md`** | Stosowne kontrole międzydomenowe; bez globalnych limitów liczby wierszy ani ogólnego wymogu catch. | Przegląd międzydomenowy, gdy jest to istotne |
 | **`lessons-learned.md`** | Utrwalaj i stosuj wnioski poparte dowodami, z warunkami wersji/wyzwalacza; bez automatycznego progu RCA. | Referencja po błędach i na końcu sesji |
 | **`anti-ai-prose.md`** | Współdzielona diagnostyka prozy. | Audyty prozy akademickiej i przeglądy stylu tłumaczeń |
+| **`git-signals.md`** | Polecenia odczytujące z historii Git najczęściej zmieniane pliki, autorów, pliki z błędami, trend i reverty. | Wybór celów refaktoryzacji, ocena nieznanego repozytorium |
 | **`stack-verify.schema.json`** | Współdzielone definicje `verify:`, z których korzystają schematy stosu backendu i mobile. | Walidacja schematu stosu |
 | **`api-contracts/`** | Opcjonalny szablon kontraktu. Używaj ponownie schematów projektu; wygenerowane kontrakty znajdują się poza źródłem umiejętności. | Gdy planowana jest praca na granicy |
 

@@ -766,7 +766,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 ### oma-refactor
 
-**Dominio:** Refactorización que preserva el comportamiento: reestructuración incremental segura con objetivos de code smells/SATD/hotspots, redes de seguridad de pruebas de caracterización y commits solo de refactorización.
+**Dominio:** Refactorización que preserva el comportamiento: reestructuración incremental segura con objetivos de code smells/SATD/hotspots, redes de seguridad de pruebas de caracterización y pasos pequeños solo de refactorización.
 
 **Cuándo usar:** Ejecutar una refactorización en archivos o módulos concretos (extraer, mover, renombrar, descomponer, alinear idioms), preparar una refactorización antes de una funcionalidad, rescatar código legacy/brownfield (descubrir seams + pruebas de caracterización), seleccionar objetivos mediante hotspot (churn × complejidad) o auditar si el código está listo para refactorizar.
 
@@ -774,13 +774,13 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 **Reglas principales:**
 - Preservar comportamiento: el contrato del consumidor (consciente de Hyrum) es inviolable; cualquier mejora de rendimiento es un efecto secundario, nunca el objetivo
-- Verificar: nunca reestructures sin una red de seguridad; si falta o es débil, escribe primero pruebas de caracterización (golden-master) en commits separados
-- Incrementar: una transformación nombrada por commit; ante fallos repetidos usa Mikado (registra el prerrequisito, revierte por completo y vuelve a entrar de forma recursiva)
-- Separar (dos sombreros): nunca mezcles cambios de comportamiento en commits de refactorización (solo tipo `refactor:`)
+- Verificar: nunca reestructures sin una red de seguridad; si falta o es débil, escribe primero pruebas de caracterización (golden-master) como un paso aparte
+- Incrementar: una transformación nombrada por paso; ante fallos repetidos usa Mikado (registra el prerrequisito, deshaz solo este paso y vuelve a entrar de forma recursiva)
+- Separar (dos sombreros): nunca mezcles cambios de comportamiento en un paso de refactorización; hay commits (un `refactor:` por paso) solo si los pides
 - Economía: la legibilidad es el objetivo dominante; no refactorices código que se va a eliminar ni código frío y con poco churn
 - Una desviación de convenciones requiere la ruta ADR de oma-architecture, no un cambio local; todas las métricas son proxies (Goodhart)
 
-**Flujo:** PREPARE (clasificar green/brownfield, cualquier puerta de tamaño existente del proyecto y ranking de hotspots) → ACQUIRE (leer código mediante herramientas de símbolos, recopilar métricas y señales de Git) → REASON (planificar una secuencia de transformaciones atómicas / expand-contract) → ACT (una transformación engine-first) → VERIFY (volver a ejecutar pruebas sin cambios → commit, o revertir con Mikado; cuando se descarta la ejecución de pruebas, detenerse antes de la siguiente transformación e informar de la aplicada como no verificada) → FINALIZE (delta de métricas y veredicto de legibilidad).
+**Flujo:** PREPARE (clasificar green/brownfield, cualquier puerta de tamaño existente del proyecto y ranking de hotspots) → ACQUIRE (leer código mediante herramientas de símbolos, recopilar métricas y señales de Git) → REASON (planificar una secuencia de transformaciones atómicas / expand-contract) → ACT (una transformación engine-first) → VERIFY (volver a ejecutar las pruebas sin cambios, o deshacer el paso con Mikado; al principio pregunta una vez si puede ejecutar pruebas y, sin un sí, sigue adelante e informa de cada paso como no verificado) → FINALIZE (delta de métricas y veredicto de legibilidad).
 
 ---
 

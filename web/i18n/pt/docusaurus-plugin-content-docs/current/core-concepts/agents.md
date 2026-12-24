@@ -766,7 +766,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 ### oma-refactor
 
-**Domínio:** Refatoração que preserva comportamento: reestruturação incremental segura com foco em code smells/SATD/hotspots, redes de testes de caracterização e commits apenas de refatoração.
+**Domínio:** Refatoração que preserva comportamento: reestruturação incremental segura com foco em code smells/SATD/hotspots, redes de testes de caracterização e passos pequenos apenas de refatoração.
 
 **Quando usar:** Executar refatoração em arquivos ou módulos específicos (extrair, mover, renomear, decompor, alinhar idioms), refatoração preparatória antes de uma funcionalidade, recuperar um legado/brownfield (descoberta de seams e testes de caracterização), selecionar alvos por hotspot (churn × complexidade) ou auditar se o código está seguro para refatorar agora.
 
@@ -774,13 +774,13 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 **Regras principais:**
 - Preservação de comportamento: o contrato do consumidor, atento à Lei de Hyrum, é inviolável; tuning é efeito colateral, nunca objetivo
-- Verificável: nunca reestruture sem uma rede de segurança; se ela faltar ou for fraca, escreva primeiro testes de caracterização (golden-master) em commits separados
-- Incremental: uma transformação nomeada por commit; em falhas repetidas use Mikado (registre o pré-requisito, reverta completamente e recorra)
-- Separado (dois chapéus): nunca misture mudanças de comportamento em commits de refatoração (somente commits com tipo `refactor:`)
+- Verificável: nunca reestruture sem uma rede de segurança; se ela faltar ou for fraca, escreva primeiro testes de caracterização (golden-master) como um passo à parte
+- Incremental: uma transformação nomeada por passo; em falhas repetidas use Mikado (registre o pré-requisito, desfaça só este passo e recorra)
+- Separado (dois chapéus): nunca misture mudanças de comportamento em um passo de refatoração; commits (um `refactor:` por passo) só quando você pedir
 - Econômico: legibilidade é o objetivo dominante; não refatore código que será removido nem código frio com pouco churn
 - Desvio de convenção exige a rota de ADR do oma-architecture, não uma edição local; todas as métricas são proxies (Goodhart)
 
-**Workflow:** PREPARE (classifique green/brownfield, qualquer limite de tamanho já existente no projeto e ranking de hotspots) → ACQUIRE (leia o código com ferramentas de símbolos e colete métricas e sinais do git) → REASON (planeje a sequência de transformação atômica/expand-contract) → ACT (uma transformação engine-first) → VERIFY (rode novamente os testes sem mudanças → commit, ou reverta com Mikado; quando a execução de testes estiver descartada, pare antes da próxima transformação e reporte a aplicada como não verificada) → FINALIZE (delta de métricas e veredito de legibilidade).
+**Workflow:** PREPARE (classifique green/brownfield, qualquer limite de tamanho já existente no projeto e ranking de hotspots) → ACQUIRE (leia o código com ferramentas de símbolos e colete métricas e sinais do git) → REASON (planeje a sequência de transformação atômica/expand-contract) → ACT (uma transformação engine-first) → VERIFY (rode novamente os testes sem mudanças, ou desfaça o passo com Mikado; no início ele pergunta uma vez se pode rodar testes e, sem um sim, segue em frente e reporta cada passo como não verificado) → FINALIZE (delta de métricas e veredito de legibilidade).
 
 ---
 

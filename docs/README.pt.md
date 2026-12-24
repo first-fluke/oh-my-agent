@@ -177,7 +177,7 @@ O seu próprio agente lidera o time. No `/work` e no `/ultrawork`, ele entrega c
 
 | Seu especialista | Carrega | Chame com | Deixa para trás |
 |---|---|---|---|
-| **Refatorador** (`refactor-engineer`) | oma-refactor | a fase REFINE do `/ultrawork` | Commits `refactor:` que preservam o comportamento e um relatório `result-refactor-<session>.md` |
+| **Refatorador** (`refactor-engineer`) | oma-refactor | a fase REFINE do `/ultrawork` | Mudanças em passos pequenos que preservam o comportamento e um relatório `result-refactor-<session>.md` |
 | **Curador de docs** (`docs-curator`) | oma-docs | `/docs`, ou "verify docs" | `docs/generated/doc-refs.json` e os patches de documentação que você aprovar |
 | **Pesquisador** (`research-explorer`) | oma-search, oma-market, oma-scholar | um pedido de pesquisa | Fontes citadas com a procedência de cada uma; briefings de mercado em `.agents/results/market/` |
 
@@ -284,7 +284,7 @@ O `/stack-set` lê seus manifests e grava referências específicas da stack par
 | `/review` | Uma auditoria de dependências, depois OWASP Top 10, performance, WCAG 2.2 AA e qualidade de código. Cada achado vem com file:line e código de correção | O relatório no chat mais um registro em memória; nenhum arquivo de relatório |
 | `/security` | Varre seu código-fonte, skills de agentes e servidores MCP (Cisco Skill and MCP Scanner; Deepsec sob pedido) e valida os achados. Pen tests rodam só a pedido explícito, contra uma plataforma de execução que você fornece e já revisou. O workflow exige que um motor que não conseguiu rodar seja reportado como falho, não como limpo | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduz a falha, corrige a causa raiz com uma mudança mínima, adiciona um teste de regressão e procura o mesmo padrão em outros lugares | A correção e o teste; uma nota de bug em `.agents/results/bugs/` quando fizer sentido |
-| oma-refactor | Muda a estrutura sem mudar o comportamento: primeiro testes de caracterização, depois commits apenas de refactor | `.agents/results/refactor/` |
+| oma-refactor | Muda a estrutura sem mudar o comportamento: primeiro testes de caracterização, depois passos pequenos apenas de refactor | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits divididos por mudança lógica; branches, merges, rebases e worktrees | Commits e branches |
 
 </details>
@@ -418,7 +418,7 @@ Os agentes se coordenam por arquivos simples em `.agents/state/`, sem nenhum ser
 | **oma-pm** | Planeja tarefas, detalha requisitos e define contratos de API |
 | **oma-qa** | Revisa mudanças quanto a correção, segurança OWASP, performance e acessibilidade |
 | **oma-recap** | Resume seu histórico de conversas em resumos de trabalho por tema |
-| **oma-refactor** | Refatora sem mudar o comportamento, com seleção de hotspots, testes de caracterização e commits só de refactor |
+| **oma-refactor** | Refatora sem mudar o comportamento, com seleção de hotspots, testes de caracterização e passos pequenos só de refactor |
 | **oma-scholar** | Busca literatura acadêmica e gera sidecars de artigos Knows com afirmações, evidências e revisão por pares |
 | **oma-scm** | Gerencia branches, merges, worktrees e Conventional Commits |
 | **oma-search** | Roteia cada consulta para a melhor fonte e informa de onde veio cada resultado e se ele foi de fato lido |

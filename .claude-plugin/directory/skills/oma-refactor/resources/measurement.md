@@ -20,26 +20,14 @@ lizard -l <lang> --CCN 10 <path>      # one language, warn above CCN 10
 
 ## Layer 2 - Git forensics: "where change actually happens"
 
-```bash
-# High-churn files (exclude lock/generated noise)
-git log --format=format: --name-only --since="1 year ago" \
-  | grep -vE '(^$|lock|generated|\.snap|\.min\.)' | sort | uniq -c | sort -nr | head -20
+Commands: `../../_shared/core/git-signals.md`. For a refactoring they show:
 
-# Bug hotspots (message-quality dependent; approximate is still useful)
-git log -i -E --grep="fix|bug|broken" --name-only --format='' \
-  | grep -v '^$' | sort | uniq -c | sort -nr | head -20
+- Files that change most, and files that bug fixes touch most: where a change pays off. Layer 3 combines churn with complexity.
+- Commits per author: ownership and bus factor.
+- Commits per month: a trend only, never an absolute value.
+- Reverts and emergency fixes: how far the safety net can be trusted.
 
-# Ownership / bus factor (squash merges distort this)
-git shortlog -sn --no-merges
-
-# Velocity trend (interpret as trend only, never absolute)
-git log --format='%ad' --date=format:'%Y-%m' | sort | uniq -c
-
-# Firefighting signal (safety-net trust diagnosis)
-git log --oneline --since="1 year ago" | grep -icE 'revert|hotfix|emergency|rollback'
-```
-
-Corrections: use `--follow` for single-file rename history; register bulk mechanical commits in `.git-blame-ignore-revs`; squash merges flatten authorship.
+Register bulk mechanical commits in `.git-blame-ignore-revs`.
 
 **+ SATD signal** (admitted debt, independent of structure and history):
 
@@ -51,10 +39,9 @@ search policy. Treat self-admitted debt as a signal, not a required refactor.
 
 `hotspot = complexity (L1) x change frequency (L2)` - the quantified form of the economic property.
 
-Use [hotspots.py](hotspots.py) from the repository root with an already-installed
-`lizard`. The helper preserves Git paths using NUL delimiters and passes each path
-as a subprocess argument. It never interpolates a filename into shell code or
-installs a measurement tool.
+[hotspots.py](hotspots.py) ranks the 300 code files that changed most in the last
+year by this product. It needs an already-installed `lizard`, installs nothing, and
+never puts a file name into shell code. In a subfolder it ranks that folder only.
 
 ```bash
 python3 <skill-directory>/resources/hotspots.py --repo . --limit 30

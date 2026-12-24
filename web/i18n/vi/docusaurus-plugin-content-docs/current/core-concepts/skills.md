@@ -173,6 +173,7 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | **`common-checklist.md`** | Các kiểm tra liên lĩnh vực áp dụng được; không có giới hạn số dòng toàn cục hay yêu cầu catch áp dụng cho mọi trường hợp. | Review liên lĩnh vực khi liên quan |
 | **`lessons-learned.md`** | Ghi nhận và áp dụng các bài học có bằng chứng kèm điều kiện phiên bản/trigger; không có ngưỡng RCA tự động. | Tham chiếu sau lỗi và khi kết thúc session |
 | **`anti-ai-prose.md`** | Chẩn đoán văn phong dùng chung. | Audit văn phong học thuật và review văn phong bản dịch |
+| **`git-signals.md`** | Các lệnh đọc từ lịch sử Git những file thay đổi nhiều, tác giả, file hay có lỗi, xu hướng và các lần revert. | Khi chọn mục tiêu tái cấu trúc hoặc đánh giá một repository lạ |
 | **`stack-verify.schema.json`** | Định nghĩa `verify:` dùng chung, được tái sử dụng bởi stack schema của backend và mobile. | Xác thực stack schema |
 | **`api-contracts/`** | Template contract tùy chọn. Dùng lại schema của project; contract được tạo ra nằm ngoài nguồn của skill. | Khi lập kế hoạch công việc qua ranh giới |
 

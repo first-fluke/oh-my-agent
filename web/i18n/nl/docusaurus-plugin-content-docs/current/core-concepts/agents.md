@@ -766,7 +766,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 ### oma-refactor
 
-**Domein:** Gedragsbehoudende refactoring: veilig en stapsgewijs herstructureren met code-smell/SATD/hotspotselectie, karakteriseringstests als vangnet en refactor-only commits.
+**Domein:** Gedragsbehoudende refactoring: veilig en stapsgewijs herstructureren met code-smell/SATD/hotspotselectie, karakteriseringstests als vangnet en kleine refactor-only stappen.
 
 **Wanneer gebruiken:** Refactoring uitvoeren op specifieke bestanden/modules (extract, move, rename, decompose, idiom alignment), voorbereidend refactoren vóór een feature, legacy/brownfield rescue (seams vinden + karakteriseringstests), refactordoelen kiezen op hotspot (churn × complexity) of auditen of code nu veilig te refactoren is.
 
@@ -774,13 +774,13 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 **Kernregels:**
 - Gedrag behouden: het consumercontract (Hyrum-aware) is onaantastbaar; tuning is bijeffect, nooit doel
-- Verifieerbaar: herstructureer nooit zonder vangnet; ontbreekt het of is het zwak, schrijf dan EERST karakteriseringstests (golden master) in aparte commits
-- Incrementeel: één benoemde transformatie per commit; bij herhaald falen Mikado gebruiken (voorwaarde registreren, volledig terugdraaien, recursief werken)
-- Gescheiden (twee petten): meng gedragswijzigingen nooit in refactor-commits (alleen `refactor:`-type)
+- Verifieerbaar: herstructureer nooit zonder vangnet; ontbreekt het of is het zwak, schrijf dan EERST karakteriseringstests (golden master) als aparte stap
+- Incrementeel: één benoemde transformatie per stap; bij herhaald falen Mikado gebruiken (voorwaarde registreren, alleen deze stap terugdraaien, recursief werken)
+- Gescheiden (twee petten): meng gedragswijzigingen nooit in een refactorstap; commits (één `refactor:` per stap) alleen als je erom vraagt
 - Economisch: leesbaarheid is het hoofddoel; refactor geen code die verdwijnt of koude code met weinig churn
 - Afwijken van conventies vereist de ADR-route van oma-architecture, geen lokale wijziging; alle metrics zijn proxies (Goodhart)
 
-**Workflow:** PREPARE (green/brownfield classificeren, een eventuele bestaande size gate van het project, hotspotrangschikking) → ACQUIRE (code lezen via symboltools, metrics + git-signalen verzamelen) → REASON (atomaire transformatievolgorde/expand-contract plannen) → ACT (één engine-first-transformatie) → VERIFY (tests ongewijzigd opnieuw draaien → commit, of Mikado revert; is testuitvoering uitgesloten, stop dan vóór de volgende transformatie en meld de toegepaste transformatie als niet geverifieerd) → FINALIZE (metricdelta + oordeel over leesbaarheid).
+**Workflow:** PREPARE (green/brownfield classificeren, een eventuele bestaande size gate van het project, hotspotrangschikking) → ACQUIRE (code lezen via symboltools, metrics + git-signalen verzamelen) → REASON (atomaire transformatievolgorde/expand-contract plannen) → ACT (één engine-first-transformatie) → VERIFY (tests ongewijzigd opnieuw draaien, of de stap met Mikado terugdraaien; aan het begin vraagt hij één keer of tests mogen draaien, en zonder toestemming gaat hij door en meldt elke stap als niet geverifieerd) → FINALIZE (metricdelta + oordeel over leesbaarheid).
 
 ---
 
