@@ -14,7 +14,7 @@ Cost is a signal of its own, next to metrics, logs, traces, profiles, audit, and
 
 **Out of scope:**
 - Full FinOps strategy: procurement, Reserved Instances / Savings Plans, commitment analysis, contract negotiation; see [FinOps Foundation framework](https://www.finops.org/framework/)
-- LLM token-cost observability (prompt versioning, evals, model routing economics); see Langfuse, Arize Phoenix, LangSmith
+- Tokens of language models: see `llm.md`. Prompt versions, evaluations, and the choice of a model: see Langfuse, Arize Phoenix, LangSmith
 - Cluster cost optimization (rightsizing, spot orchestration): see Kubecost commercial tier or CloudZero
 
 **Distinct boundary with `../boundaries/multi-tenant.md §Cost Attribution`:** that file uses cost as a _routing signal_ (tenant chargeback, showback, residency). This file defines cost as a _telemetry signal_; what to collect, how to attribute it, and how to store it. Read both for tenant chargeback work.

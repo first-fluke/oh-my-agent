@@ -420,9 +420,10 @@ The stack reference holds `stack.yaml` (the structured declaration and the `veri
 - Observability-as-code: Grafana Jsonnet dashboards, PrometheusRule CRD, OpenSLO YAML, SLO burn-rate alerts
 - Meta-observability: pipeline self-health, clock skew, cardinality guardrails, retention matrix
 - MELT+P signal coverage: metrics, logs, traces, profiles, cost, audit, privacy
+- Calls to language models: response time, tokens, and errors, without recording prompts or answers
 - Log-pipeline migrations evaluated against current upstream support and project requirements
 
-**When NOT to use:** LLM ops / gen_ai observability (use Langfuse, Arize Phoenix, LangSmith, Braintrust), data pipeline lineage (OpenLineage + Marquez, dbt test, Airflow lineage), IoT / datacenter physical-layer telemetry (Nlyte, Sunbird, Device42), chaos engineering orchestration (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU / TPU infrastructure (NVIDIA DCGM Exporter), software supply chain (sigstore, in-toto, SLSA), incident response workflow / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), full TLS packet inspection, security scanning or penetration testing (use oma-security; this skill covers security telemetry only), single-vendor setup already covered by that vendor's own skill.
+**When NOT to use:** Prompt versions, evaluations, and quality scores of LLM apps (use Langfuse, Arize Phoenix, LangSmith, Braintrust), data pipeline lineage (OpenLineage + Marquez, dbt test, Airflow lineage), IoT / datacenter physical-layer telemetry (Nlyte, Sunbird, Device42), chaos engineering orchestration (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU / TPU infrastructure (NVIDIA DCGM Exporter), software supply chain (sigstore, in-toto, SLSA), incident response workflow / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), full TLS packet inspection, security scanning or penetration testing (use oma-security; this skill covers security telemetry only), single-vendor setup already covered by that vendor's own skill.
 
 **Core rules:**
 - Classify intent before routing: setup | migrate | investigate | alert | trace | tune | route

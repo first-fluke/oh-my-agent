@@ -419,9 +419,10 @@ De stackreferentie bevat `stack.yaml` (de gestructureerde declaratie en het `ver
 - Observability-as-code: Grafana Jsonnet-dashboards, PrometheusRule CRD, OpenSLO YAML, SLO burn-rate-alerts
 - Meta-observability: pipeline-zelfgezondheid, clock skew, cardinality-guardrails, retentiematrix
 - MELT+P-signaaldekking: metrics, logs, traces, profiles, cost, audit, privacy
+- Aanroepen van taalmodellen: responstijd, tokens en fouten, zonder prompts of antwoorden vast te leggen
 - Migraties van logpipelines, beoordeeld tegen de huidige upstream-ondersteuning en de projectrequirements
 
-**Wanneer NIET gebruiken:** LLM ops/gen_ai-observability (gebruik Langfuse, Arize Phoenix, LangSmith, Braintrust), data-pipeline-lineage (OpenLineage + Marquez, dbt test, Airflow lineage), IoT-/fysieke datacentertelemetrie (Nlyte, Sunbird, Device42), orchestratie van chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU-/TPU-infrastructuur (NVIDIA DCGM Exporter), software supply chain (sigstore, in-toto, SLSA), incidentresponsworkflow/paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), volledige TLS-pakketinspectie, beveiligingsscans of penetratietests (gebruik oma-security; deze skill dekt alleen beveiligingstelemetrie) of een single-vendor setup die al door de eigen skill van die vendor wordt gedekt.
+**Wanneer NIET gebruiken:** Promptversies, evaluaties en kwaliteitsscores van LLM-apps (gebruik Langfuse, Arize Phoenix, LangSmith, Braintrust), data-pipeline-lineage (OpenLineage + Marquez, dbt test, Airflow lineage), IoT-/fysieke datacentertelemetrie (Nlyte, Sunbird, Device42), orchestratie van chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU-/TPU-infrastructuur (NVIDIA DCGM Exporter), software supply chain (sigstore, in-toto, SLSA), incidentresponsworkflow/paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), volledige TLS-pakketinspectie, beveiligingsscans of penetratietests (gebruik oma-security; deze skill dekt alleen beveiligingstelemetrie) of een single-vendor setup die al door de eigen skill van die vendor wordt gedekt.
 
 **Kernregels:**
 - Classificeer de intent vóór routering: setup | migrate | investigate | alert | trace | tune | route

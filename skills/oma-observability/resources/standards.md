@@ -11,7 +11,7 @@ This file defines the normative standards baseline for the `oma-observability` s
 
 Other files cite this document for these rules. Load it when one of these questions is in play.
 
-**Version currency (the only such statement in this skill):** no file pins an OpenTelemetry spec, semconv, or tool version. Attribute names and tiers below follow the semantic-conventions registry as written here; resolve the live registry (<https://opentelemetry.io/docs/specs/semconv/>) and the deployed SDK and Collector versions at use time, and treat a mismatch as a finding. Resolve tool and chart versions at use time as well.
+**Version currency (the only such statement in this skill):** no file pins an OpenTelemetry spec, semconv, or tool version, except `signals/llm.md`, because the `gen_ai.*` names change between releases. Attribute names and tiers below follow the semantic-conventions registry as written here; resolve the live registry (<https://opentelemetry.io/docs/specs/semconv/>) and the deployed SDK and Collector versions at use time, and treat a mismatch as a finding. Resolve tool and chart versions at use time as well.
 
 ---
 
@@ -76,13 +76,13 @@ Source: <https://opentelemetry.io/docs/specs/semconv/general/attribute-requireme
 |------|--------|----------------|
 | Stable | `service.*`, `k8s.*` (core), `http.*`, `db.*` (core), `rpc.*` (core spans and metrics), `network.*` (core), `error.*`, `deployment.environment.name` | Yes, without caveat |
 | Release Candidate (RC) | `feature_flag.*` (evaluation event) | Yes, expect minor changes |
-| Development | `host.*`, `cloud.*`, `messaging.*`, `db.client.connection.*` metrics, `tls.*`, `network.connection.type` / `.subtype`, profiles (OTEP 0239) | Names may change: production use requires change-tolerance; not for production SLOs |
+| Development | `host.*`, `cloud.*`, `messaging.*`, `db.client.connection.*` metrics, `tls.*`, `network.connection.type` / `.subtype`, `gen_ai.*`, profiles (OTEP 0239) | Names may change: production use requires change-tolerance; not for production SLOs |
 
 Notes:
 - `network.*` core attributes (e.g., `network.protocol.name`, `network.transport`) are Stable. `network.connection.type` and `network.connection.subtype` are Development.
 - `tls.*` attributes are Development. For TLS deep inspection, use Wireshark or vendor-specific TLS tooling rather than OTel attributes.
 - The OTel profiling signal ([OTEP 0239](https://github.com/open-telemetry/oteps/blob/main/text/profiles/0239-profiles-data-model.md)) is Development. Parca and Pyroscope run in production on their own formats. Mark any profiling-related SLOs as experimental.
-- `gen_ai.*` is out of scope for this skill (LLM ops; see `SKILL.md` "When NOT to use").
+- `gen_ai.*` has a repository of its own, `open-telemetry/semantic-conventions-genai`. Names and rules: `signals/llm.md`.
 
 Attribute names this skill uses for commonly renamed concepts:
 

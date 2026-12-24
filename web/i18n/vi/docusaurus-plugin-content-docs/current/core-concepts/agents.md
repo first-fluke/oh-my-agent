@@ -419,9 +419,10 @@ Tham chiếu stack chứa `stack.yaml` (khai báo có cấu trúc và contract `
 - Observability-as-code: dashboard Grafana Jsonnet, PrometheusRule CRD, OpenSLO YAML, alert SLO burn-rate
 - Meta-observability: sức khỏe tự thân pipeline, lệch đồng hồ, guardrail cardinality, ma trận lưu giữ
 - Bao phủ tín hiệu MELT+P: metrics, logs, traces, profiles, cost, audit, privacy
+- Lời gọi tới mô hình ngôn ngữ: thời gian phản hồi, token và lỗi, không ghi lại prompt và câu trả lời
 - Di chuyển pipeline log được đánh giá dựa trên mức hỗ trợ upstream hiện tại và yêu cầu của dự án
 
-**Khi nào KHÔNG sử dụng:** Observability LLM ops / gen_ai (dùng Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage pipeline dữ liệu (OpenLineage + Marquez, dbt test, Airflow lineage), telemetry tầng vật lý IoT / datacenter (Nlyte, Sunbird, Device42), điều phối chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), hạ tầng GPU / TPU (NVIDIA DCGM Exporter), chuỗi cung ứng phần mềm (sigstore, in-toto, SLSA), quy trình phản ứng sự cố / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), kiểm tra toàn bộ gói tin TLS, quét bảo mật hoặc penetration testing (dùng oma-security; skill này chỉ bao phủ telemetry bảo mật), thiết lập một nhà cung cấp duy nhất đã được skill riêng của họ bao phủ.
+**Khi nào KHÔNG sử dụng:** Phiên bản prompt, đánh giá và điểm chất lượng của ứng dụng LLM (dùng Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage pipeline dữ liệu (OpenLineage + Marquez, dbt test, Airflow lineage), telemetry tầng vật lý IoT / datacenter (Nlyte, Sunbird, Device42), điều phối chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), hạ tầng GPU / TPU (NVIDIA DCGM Exporter), chuỗi cung ứng phần mềm (sigstore, in-toto, SLSA), quy trình phản ứng sự cố / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), kiểm tra toàn bộ gói tin TLS, quét bảo mật hoặc penetration testing (dùng oma-security; skill này chỉ bao phủ telemetry bảo mật), thiết lập một nhà cung cấp duy nhất đã được skill riêng của họ bao phủ.
 
 **Quy tắc cốt lõi:**
 - Phân loại ý định trước khi định tuyến: setup | migrate | investigate | alert | trace | tune | route

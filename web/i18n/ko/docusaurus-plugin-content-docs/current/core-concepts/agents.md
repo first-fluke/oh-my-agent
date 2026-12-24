@@ -419,9 +419,10 @@ flowchart TD
 - Observability-as-code: Grafana Jsonnet 대시보드, PrometheusRule CRD, OpenSLO YAML, SLO burn-rate 알람
 - 메타 관측성: 파이프라인 자체 건강성, 클록 스큐, 카디널리티 가드레일, 보관 매트릭스
 - MELT+P 시그널 커버리지: metrics, logs, traces, profiles, cost, audit, privacy
+- 언어 모델 호출: 응답 시간, 토큰, 오류(프롬프트와 답변은 기록하지 않음)
 - 현재 업스트림 지원 상황과 프로젝트 요구 사항을 기준으로 평가하는 로그 파이프라인 마이그레이션
 
-**사용하지 말아야 할 때:** LLM ops / gen_ai 관측성(Langfuse, Arize Phoenix, LangSmith, Braintrust 사용), 데이터 파이프라인 lineage(OpenLineage + Marquez, dbt test, Airflow lineage), IoT / 데이터센터 물리 계층 텔레메트리(Nlyte, Sunbird, Device42), 카오스 엔지니어링 오케스트레이션(Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU / TPU 인프라(NVIDIA DCGM Exporter), 소프트웨어 공급망(sigstore, in-toto, SLSA), 인시던트 대응 워크플로우 / 페이징(PagerDuty, Jira Service Management, Grafana Cloud IRM), 전체 TLS 패킷 검사, 보안 스캔이나 침투 테스트(oma-security 사용. 이 스킬은 보안 텔레메트리만 다룸), 해당 벤더의 고유 스킬로 이미 다루는 단일 벤더 셋업.
+**사용하지 말아야 할 때:** LLM 앱의 프롬프트 버전 관리, 평가, 품질 점수(Langfuse, Arize Phoenix, LangSmith, Braintrust 사용), 데이터 파이프라인 lineage(OpenLineage + Marquez, dbt test, Airflow lineage), IoT / 데이터센터 물리 계층 텔레메트리(Nlyte, Sunbird, Device42), 카오스 엔지니어링 오케스트레이션(Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU / TPU 인프라(NVIDIA DCGM Exporter), 소프트웨어 공급망(sigstore, in-toto, SLSA), 인시던트 대응 워크플로우 / 페이징(PagerDuty, Jira Service Management, Grafana Cloud IRM), 전체 TLS 패킷 검사, 보안 스캔이나 침투 테스트(oma-security 사용. 이 스킬은 보안 텔레메트리만 다룸), 해당 벤더의 고유 스킬로 이미 다루는 단일 벤더 셋업.
 
 **핵심 규칙:**
 - 라우팅 전에 의도 분류: setup | migrate | investigate | alert | trace | tune | route

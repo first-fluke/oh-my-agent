@@ -24,6 +24,7 @@ One line each; the reason and the repair stand in the guide. Paths start in this
 | Personal data sent to another region without a legal transfer mechanism | HIGH | `signals/privacy.md` §10 |
 | E-mail, raw IP addresses, or free text written to locked audit storage | HIGH | `signals/audit.md` §4 |
 | Request bodies recorded on error spans | HIGH | `signals/privacy.md` §5 |
+| Prompts or answers of a language model recorded by default | HIGH | `signals/llm.md` §3 |
 | Pseudonymization key within reach of those who read the telemetry | HIGH | `signals/privacy.md` §8 |
 
 ## Metric labels and cost
