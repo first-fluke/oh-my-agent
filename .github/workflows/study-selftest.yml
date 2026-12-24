@@ -137,12 +137,28 @@ jobs:
     defaults:
       run:
         shell: bash
+    permissions:
+      contents: read
+      actions: read
     env:
       LOCK: https://raw.githubusercontent.com/OpenHands/OpenHands-CLI/2963442dacc7cea44e39b7c4e73724295c853465 # tag 1.16.0
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Temporary, on this branch only: the publication of the sealed manifest in the clone of this job.
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-manifest
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Publish the sealed manifest in this clone only
+        run: |
+          mv "$RUNNER_TEMP/sel/manifest.sealed.json" "$STUDY/tasks/manifest.sealed.json"
+          rm -rf "$RUNNER_TEMP/sel"
+          git add "$STUDY/tasks/manifest.sealed.json"
+          git -c user.name=rehearsal -c user.email=rehearsal@example.invalid commit -q -m "Rehearse the publication"
       - uses: actions/setup-node@v7
         with:
           node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
@@ -468,10 +484,26 @@ jobs:
     defaults:
       run:
         shell: bash
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the seal rests on the order of commits
+      # Temporary, on this branch only: the publication of the sealed manifest in the clone of this job.
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-manifest
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Publish the sealed manifest in this clone only
+        run: |
+          mv "$RUNNER_TEMP/sel/manifest.sealed.json" "$STUDY/tasks/manifest.sealed.json"
+          rm -rf "$RUNNER_TEMP/sel"
+          git add "$STUDY/tasks/manifest.sealed.json"
+          git -c user.name=rehearsal -c user.email=rehearsal@example.invalid commit -q -m "Rehearse the publication"
       - uses: actions/setup-node@v7
         with:
           node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
