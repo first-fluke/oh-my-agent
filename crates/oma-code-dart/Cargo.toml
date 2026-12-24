@@ -11,6 +11,10 @@ publish.workspace = true
 [dependencies]
 oma-code-core.workspace = true
 
+bumpalo = "3.19"
+memchr.workspace = true
+rustc-hash = "2.1"
+
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
 
