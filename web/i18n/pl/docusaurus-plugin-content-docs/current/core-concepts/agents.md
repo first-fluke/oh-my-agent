@@ -838,7 +838,7 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Generowanie obrazów przekazuj do oma-image; Canva MCP jest opcjonalny i dostarczany automatycznie wyłącznie po jawnym potwierdzeniu użytkownika
 - `native-pptx`: ładuje ppt-master z katalogu umiejętności runtime'u albo przez `bunx skills use hugohe3/ppt-master@ppt-master`, nigdy go nie modyfikuje, instaluje jego pakiety Pythona tylko za zgodą i stosuje jego własne bramki
 
-**CLI:** `oma slide create` (szkielet przestrzeni roboczej), `oma slide style get` (pobranie pliku stylu), `oma slide asset fetch-video` (pobieranie wideo), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` i `oma slide doctor`.
+**CLI:** `oma slide create` (szkielet przestrzeni roboczej), `oma slide style get` (wypisanie jednego stylu), `oma slide asset fetch-video` (pobieranie wideo), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` i `oma slide doctor`.
 
 **Workflow:** 7 faz — DETECT (trasa + tryb), DISCOVER (wykorzystaj podany cel, odbiorców, liczbę slajdów i zasoby; jedno zbiorcze pytanie tylko o brakujące wybory, które istotnie wpływają na talię), STYLE (podany styl, konwencje istniejącej talii albo odpowiedni preset; 3 podglądy na żywo tylko wtedy, gdy zażądano eksploracji stylu albo kierunek jest istotnym otwartym wyborem), GENERATE (`slide-NN.html` w 1920×1080), VALIDATE (`oma slide validate`, maks. 3 pętle automatycznej poprawki), REVIEW (viewer + opcjonalny edytor bbox), DELIVER (`bundle` + opcjonalny eksport PDF/PNG/PPTX).
 

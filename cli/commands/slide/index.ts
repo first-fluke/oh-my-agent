@@ -205,19 +205,19 @@ export function registerSlideCommand(program: Command): void {
   styles
     .command("list")
     .description(
-      "List available style presets (vendored + bold-template index)",
+      "Print every style on one line: color scheme, mood, what it suits and what it does not",
     )
     .action(action(() => runStylesList()));
 
   styles
     .command("preview <slug>")
-    .description("Preview a style preset in the terminal")
+    .description("Print the colors and fonts of a style")
     .action(action((slug: string) => runStylesPreview(slug)));
 
   styles
     .command("get <slug>")
     .description(
-      "Fetch a bold template's design.md at its pinned commit (cached for offline use)",
+      "Print one style: a vendored preset, or a bold template's design.md at its pinned commit (cached for offline use)",
     )
     .option("--refresh", "Force re-fetch ignoring local cache")
     .action(

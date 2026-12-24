@@ -838,7 +838,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 - Giao việc tạo ảnh cho oma-image; Canva MCP là tùy chọn và chỉ tự cấp khi người dùng đồng ý rõ ràng
 - `native-pptx`: tải ppt-master từ danh mục skill của runtime hoặc `bunx skills use hugohe3/ppt-master@ppt-master`, không bao giờ sửa nó, chỉ cài các package Python của nó khi có sự đồng ý, và tuân theo các gate riêng của nó
 
-**CLI:** `oma slide create` (scaffold workspace), `oma slide style get` (lấy một file style), `oma slide asset fetch-video` (tải video), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` và `oma slide doctor`.
+**CLI:** `oma slide create` (scaffold workspace), `oma slide style get` (in ra một style), `oma slide asset fetch-video` (tải video), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` và `oma slide doctor`.
 
 **Quy trình:** 7 giai đoạn: DETECT (route + mode), DISCOVER (dùng lại mục đích, đối tượng khán giả, số slide và asset được cung cấp; chỉ một câu hỏi gộp cho những lựa chọn còn thiếu có ảnh hưởng đáng kể đến deck), STYLE (style được cung cấp, quy ước của deck hiện có hoặc một preset phù hợp; 3 preview trực tiếp chỉ khi có yêu cầu khám phá style hoặc khi định hướng là một lựa chọn quan trọng còn mở), GENERATE (`slide-NN.html` ở 1920×1080), VALIDATE (`oma slide validate`, ≤3 vòng auto-fix), REVIEW (viewer + bbox editor tùy chọn), DELIVER (`bundle` + export PDF/PNG/PPTX tùy chọn).
 

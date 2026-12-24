@@ -4,12 +4,12 @@ Run these after Phase 5 (Review), before delivery. A command or a file proves ea
 
 ## HTML route
 
-- [ ] `oma slide validate --workspace "$DECK_DIR" --output json` passes, or the user approved the surfaced diff after 3 auto-fix iterations; the only `remote_asset_ref` warnings left are font CDN links
+- [ ] `oma slide validate --workspace "$DECK_DIR" --output json` passes, or the user approved the surfaced diff after 3 auto-fix iterations; no `remote_asset_ref` warning is left
 - [ ] `grep -L 'class="deck-stage' "$DECK_DIR"/slide-*.html` prints no file: without that frame, `validate` measures the whole page
 - [ ] `grep -nE '[0-9](vw|vh)\b' "$DECK_DIR"/slide-*.html` prints nothing: slides are laid out in px
 - [ ] `meta.json` has `title`, `style`, `density`, and `speakerNotes`, and its `order[]` names the `slide-NN.html` files in `$DECK_DIR`
 - [ ] `viewport-base.css` styles `.deck-nav button:focus-visible`
-- [ ] Each slide with Korean, Japanese, or Chinese text links the font that `fixed-stage.md` §7 names
+- [ ] Each slide with Korean, Japanese, or Chinese text links the font that `fixed-stage.md` §6 names
 <!-- oma-docs:ignore-start -->
 - [ ] `oma slide bundle --workspace "$DECK_DIR"` produced `out/deck.html`, and it opens in a browser
 <!-- oma-docs:ignore-end -->

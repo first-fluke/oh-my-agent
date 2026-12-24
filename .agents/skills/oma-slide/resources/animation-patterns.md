@@ -11,6 +11,7 @@
 3. Do not combine more than two animated properties on a single element.
 4. Use `animation-fill-mode: both` so elements start in their pre-animated state (no flash).
 5. Stagger sibling elements with `animation-delay` increments of 60–80ms.
+6. Motion follows the content: a fade-up for an incoming point, not an effect for its own sake.
 
 ## 1. Effect-to-Feeling Guide
 

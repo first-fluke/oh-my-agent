@@ -838,7 +838,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - Delegeert beeldgeneratie naar oma-image; Canva MCP is optioneel en wordt alleen met expliciete gebruikersconsent automatisch geprovisioneerd
 - `native-pptx`: laadt ppt-master uit de skillcatalogus van de runtime of met `bunx skills use hugohe3/ppt-master@ppt-master`, wijzigt die nooit, installeert de Python-packages ervan alleen met toestemming en volgt de eigen gates ervan
 
-**CLI:** `oma slide create` (werkruimte-scaffold), `oma slide style get` (een stijlbestand ophalen), `oma slide asset fetch-video` (video downloaden), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` en `oma slide doctor`.
+**CLI:** `oma slide create` (werkruimte-scaffold), `oma slide style get` (één stijl tonen), `oma slide asset fetch-video` (video downloaden), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` en `oma slide doctor`.
 
 **Workflow:** 7 fasen — DETECT (route + modus), DISCOVER (het aangeleverde doel, publiek, aantal slides en de assets hergebruiken; één gebundelde vraag, alleen voor ontbrekende keuzes die het deck wezenlijk beïnvloeden), STYLE (de aangeleverde stijl, bestaande deckconventies of een passende preset; 3 live previews alleen wanneer om stijlverkenning is gevraagd of de richting een wezenlijke open keuze is), GENERATE (`slide-NN.html` op 1920×1080), VALIDATE (`oma slide validate`, ≤3 autofix-lussen), REVIEW (viewer + optionele bbox-editor), DELIVER (`bundle` + optionele PDF/PNG/PPTX-export).
 

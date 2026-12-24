@@ -838,7 +838,7 @@ flowchart TD
 - 画像生成は oma-image に委譲し、Canva MCP は明示的な同意がある場合だけ任意で自動提供する
 - `native-pptx`：ppt-master をランタイムのスキルカタログまたは `bunx skills use hugohe3/ppt-master@ppt-master` からロードし、変更は加えない。Python パッケージは同意がある場合だけインストールし、ppt-master 自身のゲートに従う
 
-**CLI：** `oma slide create`（ワークスペースの足場）、`oma slide style get`（スタイルファイルの取得）、`oma slide asset fetch-video`（動画のダウンロード）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit`、`oma slide doctor`。
+**CLI：** `oma slide create`（ワークスペースの足場）、`oma slide style get`（スタイル 1 件の表示）、`oma slide asset fetch-video`（動画のダウンロード）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit`、`oma slide doctor`。
 
 **ワークフロー：** 7 段階：DETECT（ルートとモード）→ DISCOVER（提供された目的、対象者、スライド数、アセットを再利用する。デッキに大きく影響する不足した選択についてだけ、まとめて 1 回質問する）→ STYLE（提供されたスタイル、既存デッキの規約、または適切なプリセット。3 つのライブプレビューは、スタイルの探索を求められた場合、または方向性が未決の重要な選択である場合だけ）→ GENERATE（1920×1080 の `slide-NN.html`）→ VALIDATE（`oma slide validate`、自動修正ループは 3 回以内）→ REVIEW（ビューアーと任意の bbox エディター）→ DELIVER（`bundle` と、任意で PDF/PNG/PPTX 出力）。
 

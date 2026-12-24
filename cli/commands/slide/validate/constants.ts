@@ -13,9 +13,8 @@ export const TOLERANCE_PX = 0.5;
 export const PX_TO_PT = 0.75;
 
 /**
- * Validator hard gate: fail only below 18px. The design doctrine floor for
- * body text is 28px (see design-doctrine.md §7) — the gap is intentional so
- * captions/labels between 18–27px pass the gate while doctrine still pushes
- * generated body text to ≥28px.
+ * Validator hard gate: fail only below 18px. The skill asks for body
+ * text of 28px or more (fixed-stage.md §3) — the gap is intentional so
+ * captions/labels between 18–27px pass the gate.
  */
 export const MIN_FONT_SIZE_PX = 18;

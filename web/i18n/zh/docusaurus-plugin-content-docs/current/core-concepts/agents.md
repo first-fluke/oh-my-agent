@@ -838,7 +838,7 @@ flowchart TD
 - 图像生成交给 oma-image；Canva MCP 是可选的，只有在用户明确同意后才会自动配置
 - `native-pptx`：从运行时技能目录或通过 `bunx skills use hugohe3/ppt-master@ppt-master` 加载 ppt-master，绝不修改它，只有获得同意后才安装其 Python 包，并遵循它自己的关卡
 
-**CLI：** `oma slide create`（搭建工作区）、`oma slide style get`（获取样式文件）、`oma slide asset fetch-video`（下载视频）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit` 和 `oma slide doctor`。
+**CLI：** `oma slide create`（搭建工作区）、`oma slide style get`（输出一个样式）、`oma slide asset fetch-video`（下载视频）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit` 和 `oma slide doctor`。
 
 **工作流：** 7 个阶段：DETECT（路由 + 模式）、DISCOVER（复用已提供的目的、受众、幻灯片数量和素材；只有缺失的选择会实质性影响演示文稿时，才合并成一个问题询问）、STYLE（已提供的样式、现有演示文稿的惯例或合适的预设；只有请求探索样式或方向是尚未确定的关键选择时，才提供 3 个实时预览）、GENERATE（以 1920×1080 生成 `slide-NN.html`）、VALIDATE（`oma slide validate`，≤3 次自动修复循环）、REVIEW（查看器 + 可选 bbox 编辑器）、DELIVER（`bundle` + 可选 PDF/PNG/PPTX 导出）。
 
