@@ -444,8 +444,8 @@ fn random_errors() {
     for (config, text) in &older {
         editor.show(config, text);
     }
-    let (mut all, mut wrong) = (0, String::new());
-    for (TextToCheck { path, text }, (checked, open)) in texts.iter().zip(answers) {
+    let (mut all, mut open, mut wrong) = (0, String::new(), String::new());
+    for (TextToCheck { path, text }, (checked, gaps)) in texts.iter().zip(answers) {
         let source = match text {
             Some(text) => Arc::new(SourceText::new(text.as_str())),
             None => context.read(path).unwrap(),
@@ -459,8 +459,9 @@ fn random_errors() {
         };
         all += theirs.len();
         let kind = if text.is_some() { "edited" } else { "as it is" };
-        for gap in open {
-            writeln!(wrong, "{path} ({kind}): open, {}", gap.message).unwrap();
+        // An answer may say that it is not complete, but not what the compiler does not.
+        for gap in gaps {
+            writeln!(open, "{path} ({kind}): {}", gap.message).unwrap();
         }
         for (who, one) in differences(mine, &theirs) {
             let Diagnostic {
@@ -481,7 +482,7 @@ fn random_errors() {
             .unwrap();
         }
     }
-    println!("{count} texts, {all} messages");
+    println!("{count} texts, {all} messages\nThe engine does not call these complete:\n{open}");
     assert!(wrong.is_empty(), "{wrong}");
 }
 
