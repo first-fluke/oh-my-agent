@@ -1,0 +1,158 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "walk", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": ["everywhere"], "jsx": "preserve" }, "include": ["src"] }
+=== node_modules/@types/everywhere/package.json
+{ "name": "@types/everywhere", "types": "./index.d.ts" }
+=== node_modules/@types/everywhere/index.d.ts
+declare function assertThat(value: unknown): asserts value;
+declare const machine: { stop(code: number): never; name: string };
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Part { total: number; part: string; }
+export interface Box<T> { value: T; }
+export declare function isPart(value: unknown): value is Part;
+export declare function boxed<T>(value: T): Box<T>;
+export declare function pass<T>(value: T): T;
+export declare function stop(): never;
+export declare const parts: { total: "total" };
+=== src/shapes.ts
+export class Base { total = 1; }
+export class Derived extends Base { total = 2; more = 1; }
+export class Left { width = 1; }
+export class Right { width = 1; }
+=== src/labels.ts
+export interface Label { text: string; }
+export interface Sticker extends Label { size: number; }
+=== src/shelves.ts
+import type { Label, Sticker } from "./labels";
+import { Left, Right } from "./shapes";
+export interface Shelf { first: Label; }
+export interface Full extends Shelf { first: Sticker; }
+export function isFull(shelf: Shelf): shelf is Full { return "size" in shelf.first; }
+export function sort(shelf: Full): Left;
+export function sort(shelf: Shelf): Right;
+export function sort(shelf: Shelf): Left | Right { return isFull(shelf) ? new Left() : new Right(); }
+export class Crate { first!: Label; }
+export class FullCrate extends Crate { first!: Sticker; }
+=== src/tests.ts
+import { isPart, stop } from "kit";
+import { Base, Derived } from "./shapes";
+import { type Crate, FullCrate, isFull, type Shelf } from "./shelves";
+export function byEveryone(shape: Base) { assertThat(shape instanceof Derived); return shape.total; }
+export function byPackage(shape: Base) { if (isPart(shape)) { return shape.total; } return 0; }
+export function byEnd(shape: Base) { if (!(shape instanceof Derived)) { stop(); } return shape.total; }
+export function byEndOfAll(shape: Base) { if (!(shape instanceof Derived)) { machine.stop(1); } return shape.total; }
+export function byGuardAndEnd(shape: Base) { if (!isPart(shape)) { stop(); } return shape.total; }
+export function byMembers(shelf: Shelf) { return isFull(shelf) ? shelf.first : undefined; }
+export function byMembersOfClass(crate: Crate) { return crate instanceof FullCrate ? crate.first : undefined; }
+export function byMembersOfClassTo(crate: Crate) { return FullCrate === crate.constructor ? crate.first : undefined; }
+export function takenApart(shelf: Shelf) { if (isFull(shelf)) { const { first } = shelf; return first; } }
+export const oneOfMany = (shapes: Base[]) => shapes.filter((one) => one instanceof Derived)[0].total;
+export class Holder {
+  #shape = new Base();
+  shape: Base = this.#shape;
+  show() { return this.shape instanceof Derived ? this.shape.total : this.#shape.total; }
+}
+=== src/generic.ts
+import { type Box, boxed, pass } from "kit";
+import { Base, Derived, Left, Right } from "./shapes";
+declare function open<T extends Base>(box: Box<T>): T;
+declare function openAny<T = Base>(...boxes: Box<T>[]): T;
+declare function openTo<T extends Base>(box: Box<T>, use: (one: T) => void): void;
+declare class Opened<T extends Base> { constructor(box: Box<T>); first: T; }
+export const byBound = open(boxed(new Derived())).total;
+export const byDefault = openAny(boxed(new Derived())).total;
+export const ofClass = new Opened(boxed(new Derived())).first.total;
+openTo(boxed(new Derived()), (one) => one.total);
+openTo(boxed(new Derived()), ({ total }) => total);
+export const written = open<Derived>(boxed(new Derived())).total;
+export let assigned: Left | Right = pass(new Right());
+export const width = assigned.width;
+=== src/bases.ts
+import type { Part } from "kit";
+import { Base } from "./shapes";
+export interface Both extends Part, Base {}
+export const ofBoth = ({} as Both).total;
+export interface Merged extends Part {}
+export class Merged extends Base {}
+export const ofMerged = new Merged().total;
+export const key: Both = { total: 1, part: "" };
+=== src/kinds.ts
+import type { Box } from "kit";
+import type { Base, Derived, Left, Right } from "./shapes";
+export type Side<T> = T extends Box<infer _> ? Left : Right;
+export type Inner<T> = { [K in keyof T]: T[K] extends Box<infer V> ? V : T[K] };
+interface Boxes { own: Derived; boxed: Box<Base>; }
+export const side = ({} as Side<Base>).width;
+export const inner = ({} as Inner<Boxes>).own.total;
+export const innermost = ({} as Inner<Boxes>).boxed.total;
+=== src/overloads.ts
+import { type Shelf, sort } from "./shelves";
+export const sorted = (shelf: Shelf) => sort(shelf).width;
+=== src/far.ts
+import { Base } from "./shapes";
+export class Far extends Base { total = 3; far = 1; }
+export interface Row { cell: string; }
+=== src/finds-out.ts
+import { Far } from "./far";
+import { Base } from "./shapes";
+export const isFar = (shape: Base) => shape instanceof Far;
+export function isReallyFar(shape: Base) { return isFar(shape); }
+export class Finder { isFar(shape: Base) { return shape instanceof Far; } }
+=== src/found-out.ts
+import { Far } from "./far";
+import { Finder, isFar, isReallyFar } from "./finds-out";
+import type { Base } from "./shapes";
+export const one = (shape: Base) => isFar(shape) ? shape.total : 0;
+export const two = (shape: Base) => isReallyFar(shape) ? shape.total : 0;
+export const three = (shape: Base, finder: Finder) => finder.isFar(shape) ? shape.total : 0;
+export const four = (shapes: Base[]) => shapes.filter((shape) => shape instanceof Far)[0].total;
+export const five = (shapes: Base[]) => shapes.filter(isFar)[0].total;
+export const six = (shapes: Base[]) => shapes.filter((shape) => isFar(shape))[0].total;
+export const seven = (shapes: Base[]) => shapes.filter((shape) => { return shape instanceof Far; })[0].total;
+=== src/tables.ts
+import type { Row } from "./far";
+export interface Table { [name: string]: Row; }
+export interface Show { (row: Row): string; }
+export interface Maker { new (row: Row): Row; }
+export class Rows { *[Symbol.iterator](): Generator<Row> {} }
+=== src/tabled.ts
+import { type Maker, Rows, type Show, type Table } from "./tables";
+export const byName = (table: Table) => table.first.cell;
+export const byIndex = (table: Table) => table["second"].cell;
+export const show: Show = (row) => row.cell;
+export const shown: Show = ({ cell }) => cell;
+export const called = (call: Show) => call({ cell: "" });
+export const made = (maker: Maker) => new maker({ cell: "" }).cell;
+export function all() { for (const row of new Rows()) { row.cell; } return [...new Rows()][0].cell; }
+=== src/keys.ts
+export const names = { total: "total" } as const;
+=== src/computed.ts
+import { parts } from "kit";
+import { names } from "./keys";
+import { Base } from "./shapes";
+export class Named extends Base { [names.total] = 3; }
+export class NamedByPackage extends Base { [parts.total] = 3; }
+export const base = new Base();
+export const mixed = { ...base, [names.total]: 3 };
+export const mixedByPackage = { ...base, [parts.total]: 3 };
+export interface Sums extends Base { [names.total]: number; }
+=== src/uses-computed.ts
+import { mixed, mixedByPackage, Named, NamedByPackage, type Sums } from "./computed";
+export const one = new Named().total;
+export const two = new NamedByPackage().total;
+export const three = mixed.total;
+export const four = mixedByPackage.total;
+export const five = (sums: Sums) => sums.total;
+=== src/picked.ts
+import type { Part } from "kit";
+import type { Base, Derived, Left, Right } from "./shapes";
+export type Kind<T> = T extends Part ? Left : Right;
+export declare function pick<T>(value: Kind<T>): Kind<T>;
+export declare function make<T>(value?: T): T;
+export const picked = pick<Base>(make()).width;
+export const other = (left: Kind<Derived>) => make<Kind<Derived>>(left).width;

@@ -29,7 +29,7 @@ pub type Line = (ProjectPath, u32);
 
 /// What the comments say about a declaration.
 #[derive(Default)]
-struct Marks {
+pub struct Marks {
     is: Option<Place>,
     /// The lines by the word in front of the colon.
     lines: BTreeMap<String, BTreeSet<Line>>,
@@ -46,7 +46,7 @@ impl Marks {
 }
 
 /// Writes a repository to the disk, and reads the marks in it.
-fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
+pub fn write(text: &str) -> (Project, BTreeMap<String, Marks>) {
     let mut files = Vec::new();
     let mut links = Vec::new();
     let text = format!("\n{text}");

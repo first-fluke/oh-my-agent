@@ -62,6 +62,13 @@ impl<'q> Complete<'q> {
         }
     }
 
+    /// The projects that have this file.
+    pub fn checkers(&self, file: &ProjectPath) -> impl Iterator<Item = Checker<'_>> {
+        let projects = self.compiler.programs().iter().zip(&self.inside);
+        let projects = projects.filter(|(_, files)| files.contains(file));
+        projects.map(|(program, _)| Checker::new(&self.compiler, program))
+    }
+
     /// Is this file part of a project?
     pub fn has(&self, file: &ProjectPath) -> bool {
         self.inside.iter().any(|files| files.contains(file))

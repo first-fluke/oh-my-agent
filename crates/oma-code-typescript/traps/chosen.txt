@@ -1,0 +1,36 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "chosen", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Bolt { bolt: string; }
+export interface Nut { nut: string; }
+export declare const bolt: Bolt;
+export declare const nut: Nut;
+export declare function ok(value: unknown): asserts value;
+export declare function isA<T>(value: unknown, type: abstract new (...given: never[]) => T): value is T;
+export type Picked<T> = T extends Nut ? "nut" : "bolt";
+=== src/shapes.ts
+import type { Bolt, Nut } from "kit";
+export class Base { total = 1; } // is:Base/total
+export class Derived extends Base { total = 2; more = 1; } // is:Derived/total
+export class Left { width = 1; } // is:Left/width
+export class Right { width = 1; } // is:Right/width
+export function choose(value: Bolt): Left;
+export function choose(value: Nut): Right;
+export function choose(value: unknown): Left | Right { return value ? new Left() : new Right(); }
+export type Side<T> = T extends Bolt ? Left : Right;
+export declare function side<T>(value: T): Side<T>;
+=== src/uses.ts
+import { bolt, isA, nut, ok } from "kit";
+import { Base, choose, Derived, side } from "./shapes";
+export function first(shape: Base) { ok(shape instanceof Derived); return shape.total; } // use:Derived/total other:Base/total
+export function second(shape: Base) { if (isA(shape, Derived)) { return shape.total; } return 0; } // use:Derived/total other:Base/total
+export const third = choose(nut).width; // use:Right/width other:Left/width
+export const fourth = choose(bolt).width; // use:Left/width other:Right/width
+export const fifth = side(nut).width; // use:Right/width other:Left/width
+export const sixth = side(bolt).width; // use:Left/width other:Right/width

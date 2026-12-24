@@ -1,0 +1,512 @@
+//! The files between an import path and the declaration of a name, found in the texts alone.
+//!
+//! Often an import leads to a file that only passes the name on. The compiler would load everything that any
+//! of these files imports; here only the trail of the one name is followed: by relative paths, `paths`,
+//! packages of the repository and the types of installed ones. What a name means is still for the compiler
+//! to say. This only decides what it gets to see.
+
+use std::cell::RefCell;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use oma_code_core::{Language, ProjectPath, SourceText, Word};
+use serde_json::{Map, Value};
+
+use crate::config::{Configs, Paths};
+use crate::disk::{Disk, bare, folder, join, upward};
+use crate::names::Texts;
+use crate::own::{Own, package};
+use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
+
+/// Endings of files with source, in the order in which the compiler tries them.
+const ENDINGS: [&str; 11] = [
+    ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
+];
+
+/// Conditions in a `package.json` that an import seldom has.
+const SELDOM: [&str; 6] = [
+    "require",
+    "browser",
+    "worker",
+    "deno",
+    "react-native",
+    "edge-light",
+];
+
+/// `import { name } from "path"`, as it stands in a file.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Import {
+    /// The absolute path of the file.
+    pub file: String,
+    pub path: String,
+    /// The name in the module: [`DEFAULT`] when it has none, [`ALL`] for the module itself.
+    pub name: String,
+}
+
+impl Import {
+    pub fn new(file: &str, path: &str, name: &str) -> Self {
+        let [file, path, name] = [file, path, name].map(str::to_owned);
+        Self { file, path, name }
+    }
+}
+
+/// Where an import leads.
+#[derive(Debug, Default)]
+pub struct Way {
+    /// The files on it, by their absolute paths, up to the one with the declaration.
+    pub files: BTreeSet<String>,
+    /// Imports on it whose module nobody finds.
+    pub lost: BTreeSet<Import>,
+    /// Imports by which it leaves the repository.
+    pub foreign: BTreeSet<Import>,
+}
+
+pub struct Ways<'q> {
+    disk: &'q Disk<'q>,
+    own: &'q Own<'q>,
+    configs: &'q Configs<'q>,
+    texts: &'q Texts<'q>,
+    /// The files of packages that were read.
+    packed: RefCell<HashMap<String, Rc<Statements>>>,
+    /// Which file an import path means in a folder.
+    modules: RefCell<HashMap<(String, String), Option<String>>>,
+    /// Import paths of own packages, without their endings, and files with them.
+    own_paths: RefCell<BTreeMap<String, BTreeSet<ProjectPath>>>,
+    ways: RefCell<HashMap<Import, Rc<Way>>>,
+}
+
+impl<'q> Ways<'q> {
+    pub fn new(
+        disk: &'q Disk<'q>,
+        own: &'q Own<'q>,
+        configs: &'q Configs<'q>,
+        texts: &'q Texts<'q>,
+    ) -> Self {
+        Self {
+            disk,
+            own,
+            configs,
+            texts,
+            packed: RefCell::default(),
+            modules: RefCell::default(),
+            own_paths: RefCell::default(),
+            ways: RefCell::default(),
+        }
+    }
+
+    /// Follows an import to the declaration of its name.
+    pub fn follow(&self, import: &Import) -> Rc<Way> {
+        if let Some(known) = self.ways.borrow().get(import) {
+            return known.clone();
+        }
+        let mut trail = Trail::new(self, false);
+        if !trail.lead(&import.file, &import.path, &import.name) {
+            // It is declared in a way that nobody sees here, like `export const { total } = cart`. Then every
+            // file on the way counts that has the word.
+            trail = Trail::new(self, true);
+            trail.lead(&import.file, &import.path, &import.name);
+        }
+        let way = Rc::new(trail.way);
+        let mut ways = self.ways.borrow_mut();
+        ways.insert(import.clone(), way.clone());
+        way
+    }
+
+    /// Does an import certainly lead out of the repository: into a package, or to a file that is no source,
+    /// like `./logo.svg`? What such a file means is declared somewhere for all of its kind.
+    pub fn is_elsewhere(&self, import: &Import) -> bool {
+        let Some(file) = self.inside(&import.file) else {
+            return true;
+        };
+        if !import.path.starts_with('.') {
+            return self.own.is_elsewhere(&import.path, &file);
+        }
+        // `./logo.svg?url`
+        let path = import.path.split('?').next().unwrap_or_default();
+        let home = folder(&import.file).unwrap_or_default();
+        self.disk.is_file(&join(home, path)) && self.module(&import.file, &import.path).is_none()
+    }
+
+    /// The import by which a file has a name, when it is another statement than the one that hands it on.
+    pub fn imported(&self, file: &str, name: &str) -> Option<Import> {
+        let statements = self.statements(file);
+        let (path, there) = imported(&statements, name)?;
+        Some(Import::new(file, path, there))
+    }
+
+    /// Is the file with this absolute path one of the repository?
+    pub fn is_own(&self, file: &str) -> bool {
+        self.inside(file).is_some()
+    }
+
+    /// The options of a project with this config. The compiler does not find all packages of the repository, so
+    /// they say where those are that were on a way.
+    pub fn options(&self, config: Option<&str>) -> Map<String, Value> {
+        self.configs.told(config, self.paths())
+    }
+
+    fn paths(&self) -> Paths {
+        self.own.paths(&self.own_paths.borrow())
+    }
+
+    /// The path of a file that is no part of an installed package.
+    pub fn inside(&self, full: &str) -> Option<ProjectPath> {
+        let file = self.disk.inside(full)?;
+        let mut folders = file.as_str().split('/');
+        (!folders.any(|name| name == "node_modules")).then_some(file)
+    }
+
+    fn text(&self, full: &str) -> Arc<SourceText> {
+        let text = self.disk.text(full);
+        text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
+    }
+
+    fn statements(&self, full: &str) -> Rc<Statements> {
+        if let Some(file) = self.inside(full) {
+            return self.texts.statements(&file);
+        }
+        if let Some(known) = self.packed.borrow().get(full) {
+            return known.clone();
+        }
+        let statements = Rc::new(Statements::read(self.text(full).as_str()));
+        let mut packed = self.packed.borrow_mut();
+        packed.insert(full.to_owned(), statements.clone());
+        statements
+    }
+
+    /// The file that an import path means.
+    fn module(&self, file: &str, path: &str) -> Option<String> {
+        let home = folder(file)?;
+        let key = (home.to_owned(), path.to_owned());
+        if let Some(known) = self.modules.borrow().get(&key) {
+            return known.clone();
+        }
+        let module = match self.inside(file) {
+            _ if path.starts_with(['.', '/']) => self.source(&join(home, path)),
+            Some(file) => self
+                .by_config(&file, path)
+                .or_else(|| self.of_own_package(&file, path))
+                .or_else(|| self.types(home, path)),
+            None => self.types(home, path),
+        };
+        let mut modules = self.modules.borrow_mut();
+        modules.insert(key, module.clone());
+        module
+    }
+
+    /// The source file at a path, which can lack its ending or name a folder.
+    fn source(&self, path: &str) -> Option<String> {
+        let with_ending = |path: String| ENDINGS.map(|ending| format!("{path}{ending}"));
+        let same = path.ends_with(".json").then(|| path.to_owned());
+        let mut tries = same
+            .into_iter()
+            .chain(with_ending(bare(path).to_owned()))
+            .chain(with_ending(path.to_owned()))
+            .chain(with_ending(join(path, "index")));
+        tries.find(|path| self.disk.is_file(path))
+    }
+
+    /// What `paths` and `baseUrl` of the project say.
+    fn by_config(&self, file: &ProjectPath, path: &str) -> Option<String> {
+        let config = self.configs.read(&self.configs.of(file)?);
+        let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
+            let (length, star) = match pattern.split_once('*') {
+                Some((begin, end)) => {
+                    let star = path.strip_prefix(begin)?.strip_suffix(end)?;
+                    (begin.len(), star)
+                }
+                None => (pattern == path).then_some((usize::MAX, ""))?,
+            };
+            let targets = targets.iter().map(|target| target.replace('*', star));
+            Some((length, targets.collect::<Vec<_>>()))
+        };
+        let mut fitting: Vec<_> = config.paths().iter().filter_map(fits).collect();
+        // The one that says most counts first.
+        fitting.sort_by_key(|(length, _)| Reverse(*length));
+        let mut targets = fitting.iter().flat_map(|(_, targets)| targets);
+        targets.find_map(|target| self.source(target))
+    }
+
+    fn of_own_package(&self, file: &ProjectPath, path: &str) -> Option<String> {
+        if path.starts_with('#') {
+            let leads = self.own.leads(path);
+            return leads.iter().find_map(|path| self.source(path));
+        }
+        let source = self.own.source(bare(path))?;
+        let mut paths = self.own_paths.borrow_mut();
+        let files = paths.entry(bare(path).to_owned()).or_default();
+        files.insert(file.clone());
+        Some(source.file)
+    }
+
+    /// The file with the types of an installed package, for files in this folder.
+    fn types(&self, home: &str, path: &str) -> Option<String> {
+        let name = package(path);
+        let inner = path[name.len()..].trim_start_matches('/');
+        let described = name.trim_start_matches('@').replace('/', "__");
+        let names = [name.to_owned(), format!("@types/{described}")];
+        let folders = upward(home).flat_map(|at| {
+            let at = join(at, "node_modules");
+            names.each_ref().map(|name| join(&at, name))
+        });
+        let mut folders = folders.filter(|folder| self.disk.is_folder(folder));
+        folders.find_map(|folder| {
+            // The compiler knows a package by the folder that a link leads to.
+            let folder = self.disk.real(&folder);
+            let about = self.disk.text(&join(&folder, "package.json")).ok();
+            let about = about.and_then(|text| serde_json::from_str(text.as_str()).ok());
+            let targets = targets(&about.unwrap_or_default(), inner);
+            let mut targets = targets.iter().map(|target| join(&folder, target));
+            targets.find_map(|target| self.described(&target))
+        })
+    }
+
+    /// The file with the types of what lies at a path in a package.
+    fn described(&self, path: &str) -> Option<String> {
+        let (bare, is_source) = (bare(path), path.ends_with("ts") || path.ends_with("tsx"));
+        // `cart.mjs` is described by `cart.d.mts`.
+        let kinds = match path[bare.len()..].trim_start_matches(".d").as_bytes() {
+            [b'.', b'm', ..] => ["m", "", "c"],
+            [b'.', b'c', ..] => ["c", "", "m"],
+            _ => ["", "m", "c"],
+        };
+        let same = is_source.then(|| path.to_owned());
+        let mut tries = same
+            .into_iter()
+            .chain(kinds.map(|kind| format!("{bare}.d.{kind}ts")))
+            .chain([join(path, "index.d.ts")]);
+        tries.find(|path| self.disk.is_file(path))
+    }
+}
+
+/// One walk through modules, from an import to the declaration.
+struct Trail<'w, 'q> {
+    ways: &'w Ways<'q>,
+    /// Is a module with the word enough?
+    is_loose: bool,
+    /// Can this name be had from this module?
+    opened: HashMap<(String, String), bool>,
+    way: Way,
+}
+
+impl<'w, 'q> Trail<'w, 'q> {
+    fn new(ways: &'w Ways<'q>, is_loose: bool) -> Self {
+        Self {
+            ways,
+            is_loose,
+            opened: HashMap::new(),
+            way: Way::default(),
+        }
+    }
+
+    /// Goes on at an import. Does it end at a declaration?
+    fn lead(&mut self, file: &str, path: &str, name: &str) -> bool {
+        let import = Import::new(file, path, name);
+        if self.ways.is_own(file) && self.ways.is_elsewhere(&import) {
+            self.way.foreign.insert(import.clone());
+        }
+        let Some(module) = self.ways.module(file, path) else {
+            self.way.lost.insert(import);
+            return false;
+        };
+        let key = (module, name.to_owned());
+        if let Some(known) = self.opened.get(&key) {
+            return *known;
+        }
+        // Modules can pass a name on in a circle.
+        self.opened.insert(key.clone(), false);
+        let found = self.open(&key.0, name);
+        self.opened.insert(key, found);
+        found
+    }
+
+    /// Can a name be had from this module? The module is on the way also when it only passes the name on.
+    fn open(&mut self, file: &str, name: &str) -> bool {
+        let (text, statements) = (self.ways.text(file), self.ways.statements(file));
+        let (text, exports) = (text.as_str(), &statements.exports);
+        let has_default = statements.has_default || exports.iter().any(|one| one.here == DEFAULT);
+        // Without a default export it is the module itself that is imported, as by `require`.
+        let is_all = name == ALL || (name == DEFAULT && !has_default) || file.ends_with(".json");
+
+        let mut found = is_all || declares(text, name);
+        let mut is_on_way = found;
+        for passed in exports.iter().filter(|one| is_all || one.here == name) {
+            is_on_way = true;
+            let from = passed.from.as_deref();
+            let from = from.map(|path| (path, passed.there.as_str()));
+            found |= match from.or_else(|| imported(&statements, &passed.there)) {
+                Some((path, there)) => self.lead(file, path, there),
+                None => true,
+            };
+        }
+        // `export default () => 1`
+        found |= name == DEFAULT && !is_on_way;
+        if !found && statements.is_object {
+            // `export = cart`: the properties of `cart` are names of the module.
+            for passed in exports.iter().filter(|one| one.here == DEFAULT) {
+                if let Some((path, _)) = imported(&statements, &passed.there) {
+                    found |= self.lead(file, path, name);
+                }
+            }
+            found |= has_word(text, name);
+        }
+        for path in &statements.stars {
+            // Not for `export * as carts from "./cart"`.
+            let is_named = |one: &Passed| one.there == ALL && one.from.as_ref() == Some(path);
+            if (is_all || !found || self.is_loose) && !exports.iter().any(is_named) {
+                found |= self.lead(file, path, name);
+            }
+        }
+        found |= self.is_loose && has_word(text, name);
+        if found || is_on_way {
+            self.way.files.insert(file.to_owned());
+        }
+        found
+    }
+}
+
+/// The import path and the name by which a module has a name that it knows inside. Nothing when it declares
+/// it itself.
+fn imported<'s>(statements: &'s Statements, name: &str) -> Option<(&'s str, &'s str)> {
+    let mut imports = statements.imports.iter().filter(|one| one.here == name);
+    imports.find_map(|one| Some((one.from.as_deref()?, one.there.as_str())))
+}
+
+fn has_word(text: &str, name: &str) -> bool {
+    Word::new(name, Language::TypeScript).is_in(text)
+}
+
+/// Does a text declare this name for others, as in `export const total` or `declare function total`?
+fn declares(text: &str, name: &str) -> bool {
+    let words = ["export", "declare"];
+    words.iter().any(|begin| {
+        let word = Word::new(begin, Language::TypeScript);
+        let mut behind = word.places(text).map(|at| at + begin.len());
+        behind.any(|at| declared(Reader { text, at }) == Some(name))
+    })
+}
+
+/// The name that is declared behind the word `export` or `declare`.
+fn declared(mut read: Reader<'_>) -> Option<&str> {
+    let words = [
+        "abstract",
+        "async",
+        "class",
+        "const",
+        "declare",
+        "default",
+        "enum",
+        "function",
+        "interface",
+        "let",
+        "module",
+        "namespace",
+        "type",
+        "var",
+    ];
+    loop {
+        match read.token() {
+            Token::Word(word) if words.contains(&word) => {}
+            Token::Word(name) => return Some(name),
+            // `function* total`
+            Token::Sign('*') => {}
+            _ => return None,
+        }
+    }
+}
+
+/// The files in a package that its `package.json` gives for an import path, those with types first. The path
+/// itself comes last.
+fn targets(about: &Value, inner: &str) -> Vec<String> {
+    let wanted = match inner {
+        "" => ".".to_owned(),
+        inner => format!("./{inner}"),
+    };
+    let mut found = Vec::new();
+    match &about["exports"] {
+        Value::Object(entries) if entries.keys().any(|key| key.starts_with('.')) => {
+            for (key, entry) in entries {
+                let star = match key.split_once('*') {
+                    Some((begin, end)) => {
+                        let rest = wanted.strip_prefix(begin);
+                        rest.and_then(|rest| rest.strip_suffix(end))
+                    }
+                    None => (*key == wanted).then_some(""),
+                };
+                if let Some(star) = star {
+                    collect(entry, star, Rank::default(), &mut found);
+                }
+            }
+        }
+        entry if inner.is_empty() => collect(entry, "", Rank::default(), &mut found),
+        _ => {}
+    }
+    if inner.is_empty() {
+        let types = Rank {
+            no_types: false,
+            seldom: false,
+        };
+        let code = Rank {
+            no_types: true,
+            seldom: true,
+        };
+        for (key, rank) in [("types", types), ("typings", types), ("main", code)] {
+            found.extend(about[key].as_str().map(|path| (rank, path.to_owned())));
+        }
+    }
+    found.sort_by_key(|(rank, _)| *rank);
+    let found = found.into_iter().map(|(_, path)| path);
+    let itself = if inner.is_empty() { "index" } else { inner };
+    found.chain([itself.to_owned()]).collect()
+}
+
+/// What counts less comes later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Rank {
+    /// Nothing says that it has types.
+    no_types: bool,
+    /// An import seldom gets it.
+    seldom: bool,
+}
+
+impl Default for Rank {
+    fn default() -> Self {
+        Self {
+            no_types: true,
+            seldom: false,
+        }
+    }
+}
+
+/// Collects what the conditions of an entry lead to.
+fn collect(entry: &Value, star: &str, rank: Rank, found: &mut Vec<(Rank, String)>) {
+    match entry {
+        Value::String(path) => {
+            let no_types = rank.no_types && !path.contains(".d.");
+            found.push((Rank { no_types, ..rank }, path.replace('*', star)));
+        }
+        Value::Object(conditions) => {
+            for (name, entry) in conditions {
+                // `types@<5.0` is for older compilers.
+                if !name.starts_with("types@<") {
+                    let rank = Rank {
+                        no_types: rank.no_types && !name.starts_with("types"),
+                        seldom: rank.seldom || SELDOM.contains(&name.as_str()),
+                    };
+                    collect(entry, star, rank, found);
+                }
+            }
+        }
+        Value::Array(entries) => {
+            for entry in entries {
+                collect(entry, star, rank, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests;

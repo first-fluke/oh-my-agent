@@ -276,18 +276,38 @@ impl<'t> Node<'t> {
 
     /// Every node inside of this one, in the order of the text.
     pub fn below(self) -> impl Iterator<Item = Self> + use<'t> {
+        (self.at + 1..self.behind())
+            .map(move |at| self.with(at))
+            .filter(|node| node.kind() != LIST)
+    }
+
+    /// Goes over this node and all inside of it, in the order of the text. Where `enter` says no it passes
+    /// over what is inside.
+    pub fn visit(self, mut enter: impl FnMut(Self) -> bool) {
+        let (mut at, behind) = (self.at, self.behind());
+        while at < behind {
+            let node = self.with(at);
+            let goes_in = node.kind() == LIST || enter(node);
+            at = if goes_in { at + 1 } else { node.behind() };
+        }
+    }
+
+    /// Is this the other node, or does that one stand somewhere inside of it?
+    pub fn covers(self, other: Self) -> bool {
+        (self.at..self.behind()).contains(&other.at)
+    }
+
+    /// The number of the node that follows behind all of this one.
+    fn behind(self) -> u32 {
         let mut last = self;
         while !last.is_missing() && last.number(NEXT) == 0 {
             last = last.with(last.number(PARENT));
         }
-        let behind = match last.number(NEXT) {
+        match last.number(NEXT) {
             0 if self.is_missing() => 0,
             0 => self.tree.count,
             next => next,
-        };
-        (self.at + 1..behind)
-            .map(move |at| self.with(at))
-            .filter(|node| node.kind() != LIST)
+        }
     }
 
     /// What a name, a string or a piece of text says, without quotes; and the text of the whole file.
@@ -404,6 +424,17 @@ mod tests {
         assert_eq!(names(f.child(Part::Body)), ["a"]);
         assert_eq!(names(tree.root()), ["f", "a", "b", "a", "c"]);
         assert_eq!(names(tree.node(0)), [""; 0]);
+        let mut seen = Vec::new();
+        tree.root().visit(|node| {
+            seen.push(node.text().into_owned());
+            node.kind() != Kind::BLOCK && node.kind() != Kind::PARAMETER
+        });
+        seen.retain(|text| !text.is_empty() && !text.contains(' '));
+        assert_eq!(seen, ["f", "c"]);
+        tree.node(0).visit(|node| panic!("{node:?}"));
+        let inside = tree.root().below().filter(|node| f.covers(*node));
+        assert_eq!(inside.count(), 1 + f.below().count());
+        assert!(!tree.node(0).covers(tree.root()));
         let a = f.children().nth(1).unwrap();
         assert_eq!((a.parent(), a.child(Part::Name).text().as_ref()), (f, "a"));
         assert!(tree.root().parent().is_missing());
