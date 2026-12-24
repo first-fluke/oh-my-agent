@@ -14,7 +14,7 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 | Codex | Nee | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | Nee | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | Nee | `.github/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
-| Cursor | Nee | `.cursor/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Cursor | Nee | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
 | Grok | — | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
 | Hermes | Nee | — | — | `plugin.json` (Agent Plugins-pakket) |
 | Kilo Code | Ja | `.kilo/agents` | Extensie | `opencode-package/package.json` |

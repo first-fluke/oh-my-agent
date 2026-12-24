@@ -6,7 +6,7 @@ import {
   OPENCODE_FAMILY_HOSTS,
   OPENCODE_FAMILY_VENDORS,
 } from "../../constants/opencode-family.js";
-import { CLI_SKILLS_DIR } from "../../constants/vendors.js";
+import { CLI_SKILLS_DIR, hookAndRoleHosts } from "../../constants/vendors.js";
 import { ensureCoAuthorGuardHook, OMA_HOOKS_DIR } from "../../io/git-hooks.js";
 import { ensureOmaProjectGitignore } from "../../io/gitignore.js";
 import { installVendorAgents } from "../../platform/agent-composer.js";
@@ -307,6 +307,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
 
   // 3. Agents, hooks and rules of the hook vendors. Each vendor's output dirs
   //    are declared in its variant JSON, so the plan names the scope.
+  const hosts = hookAndRoleHosts(hookVendors);
   const codexHooksPath = join(nativeRoot, ".codex", "hooks.json");
   const codexHooks = (): string | undefined =>
     vendors.includes("codex") && existsSync(codexHooksPath)
@@ -318,12 +319,11 @@ export function link(opts: LinkOptions = {}): LinkResult {
       console.log(
         `${pc.blue("●")} Linking vendors: ${hookVendors.map((v) => pc.cyan(v)).join(", ")}`,
       );
-    step(
-      nativeRoot,
-      "write",
-      `installVendorAdaptations ×${hookVendors.length}`,
-      () => installVendorAdaptations(root, nativeRoot, hookVendors),
+    step(nativeRoot, "write", `installVendorAdaptations ×${hosts.length}`, () =>
+      installVendorAdaptations(root, nativeRoot, hosts),
     );
+    if (hosts.length > hookVendors.length)
+      done("cursor (.grok/hooks/, .grok/agents/ for Grok Build 2)");
   }
   const codexHooksChanged = codexHooks() !== codexHooksBefore;
 

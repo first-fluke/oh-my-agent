@@ -92,11 +92,16 @@ export function resolveUpdateVendors(
   }
 
   // Legacy installs without a selection fall back to project markers.
-  return UPDATE_VENDORS.filter(
+  const found = UPDATE_VENDORS.filter(
     (vendor) =>
       (!isCliTool(vendor) || !vendorRequiresHomeConsent(vendor)) &&
       hasExistingVendorRoot(cwd, vendor),
   );
+  // Cursor brings hooks and roles to `.grok/` as well. Next to it, only a
+  // config file of Grok says that Grok was chosen too.
+  const grokChosen =
+    !found.includes("cursor") || existsSync(join(cwd, ".grok/config.toml"));
+  return found.filter((vendor) => vendor !== "grok" || grokChosen);
 }
 
 export function toCliTools(vendors: CliVendor[]): CliTool[] {

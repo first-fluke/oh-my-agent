@@ -15,7 +15,7 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 | Codex | 아니오 | `.codex/agents` | 설정 | `plugin.json` |
 | Command Code | 아니오 | `.commandcode/agents` | 설정 | `commandcode-mod/package.json` |
 | Copilot CLI | 아니오 | `.github/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
-| Cursor | 아니오 | `.cursor/agents` | 설정 | `.cursor-plugin/plugin.json` |
+| Cursor | 아니오 | `.cursor/agents`, `.grok/agents` | 설정 | `.cursor-plugin/plugin.json` |
 | Grok | — | `.grok/agents` | 설정 | `.grok-plugin/plugin.json` |
 | Hermes | 아니오 | — | — | `plugin.json`(Agent Plugins 패키지) |
 | Kilo Code | 예 | `.kilo/agents` | 확장 | `opencode-package/package.json` |

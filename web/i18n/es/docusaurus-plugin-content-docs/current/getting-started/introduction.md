@@ -192,7 +192,7 @@ oh-my-agent funciona con los IDEs y CLIs con IA seleccionados mediante la carga 
 | **Claude Code** | Habilidades nativas + herramienta Agent | Herramienta Agent para paralelismo real |
 | **Antigravity CLI/IDE** | Habilidades y ajustes MCP proyectados para `agy` | `oma agent spawn` |
 | **Codex CLI** | Habilidades cargadas automáticamente | Peticiones paralelas mediadas por el modelo |
-| **Cursor** | Habilidades mediante integración `.cursor/` | `@agent-name` + `oma agent spawn` |
+| **Cursor** | Habilidades mediante integración `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Habilidades + puente de plugin en proceso + subagentes generados (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | Hooks + habilidades en `~/.kimi-code/` (escritura en HOME con consentimiento; también lee `.agents/skills/` de la SSOT de forma nativa); MCP Serena acotado al proyecto | `oma agent spawn --vendor kimi` |
 
@@ -282,7 +282,7 @@ oh-my-agent no se limita a Claude Code. Los proveedores con hooks comparten la m
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (directo, sin cambios) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | Ruta `bun` mediante `ui.statusLine` |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop`; su nuevo programa de terminal (Grok Build 2): como Grok | — |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | — |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML global `[[hooks]]` en `~/.kimi-code/config.toml`) | — |

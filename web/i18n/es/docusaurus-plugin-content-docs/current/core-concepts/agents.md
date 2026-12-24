@@ -86,7 +86,7 @@ Las definiciones de agentes bajo `.agents/agents/` son la fuente de verdad. OMA 
 |---------|-----------------------------|
 | Claude Code | `.claude/agents/<name>.md` |
 | Codex CLI | `.codex/agents/<name>.toml` |
-| Cursor | `.cursor/agents/` |
+| Cursor | `.cursor/agents/`, y `.grok/agents/` para su nuevo programa de terminal (Grok Build 2) |
 | OpenCode | `.opencode/agents/` |
 | Kiro | `.kiro/agents/` |
 | Grok | `.grok/agents/` |

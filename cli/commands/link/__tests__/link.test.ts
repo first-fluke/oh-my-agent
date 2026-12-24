@@ -655,6 +655,51 @@ describe("link kernel", () => {
     });
   });
 
+  // Regression: Grok Build 2 replaces the terminal program of Cursor and reads
+  // hooks and roles only from `.grok/`, so a Cursor project ran without both.
+  describe("new terminal program of Cursor", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("gets the hooks and roles of Grok", () => {
+      process.chdir(makeProject(["cursor"]));
+
+      const { vendors } = link({ quiet: true });
+
+      expect(vendors).toEqual(["cursor"]);
+      expect(
+        vi.mocked(vendorAdapter.installVendorAdaptations).mock.calls[0]?.[2],
+      ).toEqual(["cursor", "grok"]);
+    });
+
+    it.each([
+      { state: "is there", installed: true, calls: 1 },
+      { state: "was never started", installed: false, calls: 0 },
+    ])(
+      "asks its trust store $calls times when it $state",
+      ({ installed, calls }) => {
+        const store = join(osMock.home ?? "", ".grok");
+        vi.stubEnv("GROK_HOME", store);
+        if (installed) mkdirSync(store);
+        const apply = vi.fn(() => ({ changed: true }));
+        vi.mocked(hostTrust.hostTrustSteps).mockReturnValueOnce([
+          {
+            vendor: "grok",
+            label: "grok: trusted folder",
+            target: join(store, "trusted_folders.toml"),
+            apply,
+          },
+        ]);
+        process.chdir(makeProject(["cursor"]));
+
+        link({ quiet: true });
+
+        expect(apply).toHaveBeenCalledTimes(calls);
+      },
+    );
+  });
+
   describe("codex hook-trust notice", () => {
     // installVendorAdaptations is mocked to write .codex/hooks.json, so the
     // link kernel can detect the create/change and emit the trust reminder.

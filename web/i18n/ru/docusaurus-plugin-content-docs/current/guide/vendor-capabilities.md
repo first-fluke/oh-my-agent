@@ -14,7 +14,7 @@ description: Обнаружение навыков, определения аг�
 | Codex | Нет | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | Нет | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | Нет | `.github/agents` | Settings | `plugin.json` (пакет Agent Plugins) |
-| Cursor | Нет | `.cursor/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Cursor | Нет | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
 | Grok | — | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
 | Hermes | Нет | — | — | `plugin.json` (пакет Agent Plugins) |
 | Kilo Code | Да | `.kilo/agents` | Extension | `opencode-package/package.json` |

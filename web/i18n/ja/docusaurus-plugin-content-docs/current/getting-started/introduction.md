@@ -191,7 +191,7 @@ oh-my-agent は、ネイティブのスキル／プロンプト読み込みま�
 | **Claude Code** | ネイティブスキル + Agent tool | 真の並列処理には Agent tool |
 | **Antigravity CLI/IDE** | `agy` 用にスキルと MCP 設定を展開 | `oma agent spawn` |
 | **Codex CLI** | スキルを自動読み込み | モデルを介した並列リクエスト |
-| **Cursor** | `.cursor/` 統合経由のスキル | `@agent-name` + `oma agent spawn` |
+| **Cursor** | `.cursor/` 統合経由のスキル | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | スキル + インプロセスプラグインブリッジ + 生成されたサブエージェント（`.opencode/agents/`） | `oma agent spawn --vendor opencode` |
 | **Kimi Code CLI** | `~/.kimi-code/` のフックとスキル（HOME への書き込みは同意が必要。SSOT の `.agents/skills/` もネイティブに読む）とプロジェクト単位の Serena MCP | `oma agent spawn --vendor kimi` |
 
@@ -282,7 +282,7 @@ oh-my-agent は Claude Code に限定されません。フック対応ベンダ�
 | **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts`（直接実行、変更なし） |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | なし |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | `ui.statusLine` 経由の `bun` パス |
-| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | なし |
+| **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop`。新しいターミナル版（Grok Build 2）は Grok と同じ | なし |
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | なし |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | なし |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop`（`~/.kimi-code/config.toml` のグローバル専用 `[[hooks]]`） | なし |

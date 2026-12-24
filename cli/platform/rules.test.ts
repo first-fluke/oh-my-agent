@@ -457,7 +457,7 @@ describe("mergeRulesIndexForVendor", () => {
     expect(viaCursor).toContain("- codex: ");
     expect(viaCursor).toContain(".codex/agents/{name}.toml");
     expect(viaCursor).toContain("- cursor: ");
-    expect(viaCursor).toContain("`@agent-name`");
+    expect(viaCursor).toContain("roles in `.cursor/agents/`");
     expect(viaCursor).not.toContain("Hooks (codex):");
     expect(viaCursor).not.toContain("Hooks (cursor):");
     // claude shares AGENTS.md too, so its dispatch line must be present.
@@ -488,7 +488,9 @@ describe("mergeRulesIndexForVendor", () => {
     mergeRulesIndexForVendor(mockTargetDir, "cursor", ["kimi"]);
 
     const content = findAtomicWrite("AGENTS.md")?.content as string;
-    expect(content).toContain("- **Subagents**: `@agent-name`");
+    expect(content).toContain(
+      "- **Subagents**: Same-vendor native dispatch via the `Task` tool",
+    );
     expect(content).not.toContain("UserPromptSubmit");
     expect(content).not.toContain("Hooks (cursor):");
   });

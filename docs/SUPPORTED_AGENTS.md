@@ -14,7 +14,7 @@ The installer offers 16 targets. Amp is listed for reference only.
 | Claude Code | `.claude/skills/` | First-class | Native + Adapter | Skill symlinks, workflow slash commands, `.claude/agents/`, `.claude/rules/`, hooks and HUD in `.claude/settings.json`, MCP in `.mcp.json`. Reads the OMA block in `AGENTS.md` |
 | Codex CLI | `.codex/skills/` | First-class | Native + Adapter | `.codex/agents/*.toml`, hooks in `.codex/hooks.json` (trust them once with `/hooks`), MCP in `.codex/config.toml`, `AGENTS.md` |
 | CommandCode | `.commandcode/skills/` | First-class (opt-in) | Native + Adapter | `.commandcode/agents/`, hooks and `attribution.commit: ""` (turns off Command Code's own `Co-authored-by: CommandCodeBot` trailer) in `.commandcode/settings.json`, MCP in the project `.mcp.json` it shares with Claude Code, and a one-time structured `statusline` HUD seed in `~/.commandcode/settings.json` (only when you have no `/statusline` config; `oma uninstall` reverts just that seed). Not selected by default |
-| Cursor | `.cursor/skills/` | First-class | Native + Adapter | `.cursor/rules/*.mdc`, `.cursor/agents/` (`@agent-name`), hooks in `.cursor/hooks.json`, a generated `.cursor/mcp.json`, `AGENTS.md` |
+| Cursor | `.cursor/skills/` | First-class | Native + Adapter | `.cursor/rules/*.mdc`, `.cursor/agents/` (`/agent-name`), hooks in `.cursor/hooks.json`, a generated `.cursor/mcp.json`, `AGENTS.md`. Grok Build 2, which replaces Cursor's terminal program, reads all of this except the hooks and agents, so oma writes `.grok/hooks/` and `.grok/agents/` as well |
 | GitHub Copilot | `.github/skills/` | Supported | Symlinks + prompts + MCP | Workflow wrappers in `.github/prompts/*.prompt.md`, MCP in `.github/mcp.json`, `includeCoAuthoredBy: false` in `.github/copilot/settings.json` (turns off Copilot CLI's own commit trailer). No hooks |
 | Grok Build | `.agents/skills/` (read directly, no symlinks) | First-class | Native + Adapter | `.grok/agents/`, hooks in `.grok/hooks/oma-hooks.json`, MCP in `.grok/config.toml` |
 | Hermes Agent | `~/.hermes/skills/oma/` | Supported | HOME skills + MCP | HOME-only, so it needs consent and has no per-project isolation. MCP in `~/.hermes/config.yaml`. No hooks |
@@ -57,7 +57,7 @@ Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendo
 | Qwen Code | `.qwen/settings.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Grok Build | `.grok/hooks/oma-hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes (Grok drops what a prompt hook returns, so the text comes with the first file read or shell command of the turn) | yes |
 | Kimi Code CLI | `~/.kimi-code/config.toml` (global only) | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
-| Cursor | `.cursor/hooks.json` | sessionStart, beforeSubmitPrompt, preToolUse, afterFileEdit, stop | yes | yes (re-enters as a follow-up message) |
+| Cursor | `.cursor/hooks.json`, and the Grok Build file for its new terminal program | sessionStart, beforeSubmitPrompt, preToolUse, afterFileEdit, stop | yes | yes (re-enters as a follow-up message) |
 | Antigravity CLI | `.agents/hooks.json` | PreInvocation, PostToolUse, Stop | yes | yes (handlers run through `bun`, not the `oma` wrapper) |
 | OpenCode | `.opencode/plugins/oma/` (in-process plugin) | `chat.message`, `tool.execute.before`, `session.idle` | yes | best-effort |
 | pi | `.pi/extensions/oma/` (in-process extension) | `before_agent_start`, `tool_call`, `agent_settled` | yes | best-effort (needs a pi build with `agent_settled`) |
@@ -81,7 +81,7 @@ Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, descri
 | Claude Code | `.claude/agents/*.md` | Markdown with frontmatter | Agent tool; `oma agent spawn` runs natively from a Claude session |
 | Codex CLI | `.codex/agents/*.toml` | TOML | Native |
 | CommandCode | `.commandcode/agents/*.md` | Markdown | Loaded by CommandCode; `oma agent spawn` has no CommandCode target |
-| Cursor | `.cursor/agents/*.md` | Markdown | `@agent-name`; `oma agent spawn` runs `cursor agent -p` natively from a Cursor session |
+| Cursor | `.cursor/agents/*.md`, and the Grok Build files for its new terminal program | Markdown | `Task` tool or `/agent-name`; `oma agent spawn` runs `cursor agent -p` natively from a Cursor session. `qa-reviewer` and `research-explorer` are read-only: their answer ends with the result, and the session that started them saves it |
 | Grok Build | `.grok/agents/*.md` | Markdown | Loaded by Grok; `oma agent spawn --vendor grok` runs as an external process |
 | Kiro CLI | `.kiro/agents/*.md` | Markdown | Native (`kiro-cli chat --agent <name>`) |
 | OpenCode | `.opencode/agents/*.md` | Markdown | `oma agent spawn --vendor opencode` (external) |
@@ -124,7 +124,7 @@ Most hosts hold a project's hooks back until the user trusts the folder, and `-p
 | Codex | `[projects."<root>"] trust_level = "trusted"` plus a `[hooks.state."…"] trusted_hash` for each oma hook in `$CODEX_HOME/config.toml` (global installs: the hook hashes only). Hooks you disabled are left alone |
 | cursor-agent | the `.workspace-trusted` marker under `~/.cursor/projects/<slug>/` |
 | Copilot CLI | the project in `trustedFolders` of `~/.copilot/config.json` |
-| Grok | `[folders."<git root>"] trusted = true` in `~/.grok/trusted_folders.toml` |
+| Grok, and Cursor's new terminal program | `[folders."<git root>"] trusted = true` in `~/.grok/trusted_folders.toml` |
 | Antigravity (agy) | the project in `trustedWorkspaces` of `~/.gemini/antigravity-cli/settings.json` |
 | Kiro (V3 engine) | `workspaceTrusted: true` in `~/.kiro/workspace-roots/<id>/permissions.yaml` (not on Windows) |
 | Command Code | the `~/.commandcode/projects/<slug>` directory |

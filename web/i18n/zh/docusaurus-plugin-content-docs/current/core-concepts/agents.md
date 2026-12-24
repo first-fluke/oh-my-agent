@@ -86,7 +86,7 @@ OMA 将[技能](../getting-started/glossary.md#skill)、调度角色和[智能�
 |--------|--------------|
 | Claude Code | `.claude/agents/<name>.md` |
 | Codex CLI | `.codex/agents/<name>.toml` |
-| Cursor | `.cursor/agents/` |
+| Cursor | `.cursor/agents/`；新的终端程序（Grok Build 2）使用 `.grok/agents/` |
 | OpenCode | `.opencode/agents/` |
 | Kiro | `.kiro/agents/` |
 | Grok | `.grok/agents/` |

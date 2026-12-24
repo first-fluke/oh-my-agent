@@ -14,7 +14,7 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 | Codex | 否 | `.codex/agents` | 设置 | `plugin.json` |
 | Command Code | 否 | `.commandcode/agents` | 设置 | `commandcode-mod/package.json` |
 | Copilot CLI | 否 | `.github/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
-| Cursor | 否 | `.cursor/agents` | 设置 | `.cursor-plugin/plugin.json` |
+| Cursor | 否 | `.cursor/agents`, `.grok/agents` | 设置 | `.cursor-plugin/plugin.json` |
 | Grok | — | `.grok/agents` | 设置 | `.grok-plugin/plugin.json` |
 | Hermes | 否 | — | — | `plugin.json`（Agent Plugins 包） |
 | Kilo Code | 是 | `.kilo/agents` | 扩展 | `opencode-package/package.json` |

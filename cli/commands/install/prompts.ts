@@ -167,7 +167,7 @@ export async function promptVendors(
     {
       value: "cursor",
       label: "Cursor",
-      hint: ".cursor/rules/ export + prompt hooks",
+      hint: "hooks + .cursor/agents/ + .cursor/rules/ + .grok/ for Grok Build 2",
     },
     {
       value: "grok",

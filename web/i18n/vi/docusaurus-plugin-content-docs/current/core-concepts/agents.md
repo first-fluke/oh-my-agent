@@ -86,7 +86,7 @@ Các định nghĩa agent trong `.agents/agents/` là nguồn sự thật. OMA c
 |---------|--------------------|
 | Claude Code | `.claude/agents/<name>.md` |
 | Codex CLI | `.codex/agents/<name>.toml` |
-| Cursor | `.cursor/agents/` |
+| Cursor | `.cursor/agents/`, và `.grok/agents/` cho chương trình terminal mới (Grok Build 2) |
 | OpenCode | `.opencode/agents/` |
 | Kiro | `.kiro/agents/` |
 | Grok | `.grok/agents/` |
