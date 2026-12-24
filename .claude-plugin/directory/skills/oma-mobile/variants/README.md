@@ -23,7 +23,7 @@ Each `variants/{platform}/` directory contains:
   reads the project manifest at `../stack/stack.yaml`, not this file.
 <!-- oma-docs:ignore-end -->
 - **`tech-stack.md`** — human-readable narrative reference (`stack.yaml` wins on
-  conflict).
+  conflict). It opens with `## Guardrails`: the platform rules `SKILL.md` sends to.
 - **`snippets.md`** — numbered code patterns, including the data/repository
   layer and the repository-layer response cache when required.
 

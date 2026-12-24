@@ -4,7 +4,8 @@ Per-platform tech stacks live under `variants/{platform}/`, mirroring
 `oma-backend/variants/`. Each variant owns its own `stack.yaml`,
 `tech-stack.md`, and `snippets.md`. This file holds only the cross-platform
 index and the shared response-cache contract; the cross-platform rules
-themselves are the SKILL.md guardrails.
+themselves are the SKILL.md guardrails, and the rules of one platform are under
+`## Guardrails` in its `tech-stack.md`.
 
 ## Platform Variants
 
