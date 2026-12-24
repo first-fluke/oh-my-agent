@@ -2,6 +2,7 @@
 
 - [DESIGN.md](DESIGN.md): the pre-registered study design (draft until the owner freezes it).
 - [cli-drift.md](cli-drift.md): OMA 20.10.3 → 27.6.1 drift report.
+- [results-r2.md](results-r2.md): the results of R2 next to the predictions of the design, and what was checked in the records.
 
 ## Credential-free harness (stage 2a)
 
@@ -23,7 +24,7 @@
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. |
 | `overhead/`, `analysis/` | Overhead probe (§8.2–8.3) and results tables (§7). The tables come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
-| `evidence/` | Study evidence only. Empty until the first real run. Git ignores it, so raw records stay on the machine that made them until someone copies them. |
+| `evidence/` | Study evidence only. It has the records of R2 and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
 Nothing here is run on a developer laptop; the `Study self-test` workflow runs it on `ubuntu-latest` and `windows-latest`.
 
