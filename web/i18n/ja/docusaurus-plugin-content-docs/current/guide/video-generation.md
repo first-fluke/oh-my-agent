@@ -101,7 +101,7 @@ oma video render <runDir> --output json    # lint → render with the cached Hyp
 ```
 
 - ツールチェーンの最新版確認（npm）は `video.hyperframes.check_interval_min`（デフォルト 60。`0` なら compose ごと）で間引かれます。`oma update` はこの間隔に従います。`oma video doctor --upgrade` は確認を強制します。オフライン実行ではキャッシュしたツールチェーンを使い、`stale` と報告します。
-- スキル：`oma video doctor --install` は不足しているスキルをインストールします（`bunx skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli -g -y`）。`--upgrade` はインストール済みのスキルも更新します。`oma update` が更新するのは、すでにインストールされているスキルだけです。スキルがない場合、`AUTHORING.md` は代わりに上流のドキュメントへリンクします。以前の `~/.cache/oma-video/hyperframes-skills/` のコピーはもう読まれないので、削除できます。
+- スキル：`oma video doctor --install` は不足しているスキル（[heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) の `hyperframes` と `hyperframes-cli`）をインストールします。`--upgrade` はインストール済みのスキルも更新します。`oma update` が更新するのは、すでにインストールされているスキルだけです。スキルがない場合、`AUTHORING.md` は代わりに上流のドキュメントへリンクします。以前の `~/.cache/oma-video/hyperframes-skills/` のコピーはもう読まれないので、削除できます。
 - 再現性は実行ディレクトリにあります。`render-spec.json`、作成したコンポジションのソース、生成された HyperFrames パッケージのメタデータに記録されたツールチェーンのバージョンです。同じ実行を再レンダーすると、そのレンダー契約を再利用します。新しい実行では最新の HyperFrames を確認します。
 - lint やレンダーの失敗はプレースホルダーで**隠されません**（それが存在するのは `OMA_VIDEO_MOCK=1` の場合だけです）。`oma video render` は診断付きで終了コード 1 を返し、エージェントは最新スキルを使ってコンポジションを修正します。新しい HyperFrames リリースでの破損はコンポジションのバグであり、固定する理由にはなりません。
 

@@ -39,9 +39,7 @@ Le résultat est un seul brief dans `.agents/results/market/{topic-slug}-{YYYYMM
 ## Installer le moteur (Python 3.12+ requis) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` lit uniquement les répertoires de compétences installés et ne touche jamais au réseau. Lorsque rien n’est installé, le statut n’est pas ok et la commande d’installation est indiquée ; la compétence demande confirmation avant d’exécuter `oma market update`.
-- `oma update` n’installe pas le moteur. Mettez-le à jour avec `oma market update` (ou `bunx skills update last30days -g -y`).
+- `oma update` ne touche pas au moteur. Lancez ensuite `oma market update` : une nouvelle version d’OMA peut apporter [une version relue plus récente](../core-concepts/skills.md#skills-from-other-repositories).
 - Python : `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` dans le PATH (doit être ≥ 3.12) → `uv python find '>=3.12'`. Si rien n’est trouvé, `resolve` n’est pas ok et affiche l’indication d’installation ; la compétence s’arrête au lieu de dégrader vers une recherche limitée au web.
 - La configuration du moteur et les clés API résident dans `~/.config/last30days/` (écrites par l’assistant de configuration amont avec votre accord) ; elles survivent aux mises à jour du moteur.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Étapes suivantes
 
 - [Workflows de contenu et de recherche](./content-and-research.md) — choisir la bonne capacité pour les autres tâches de recherche et de documents
-- [Moteur de diagrammes](./diagram-engine.md) — le même modèle d’installation via le CLI skills pour archify
+- [Compétences d’autres dépôts](../core-concepts/skills.md#skills-from-other-repositories) — quelle version d’une compétence externe vous obtenez
 - [Sémantique de oma-config.yaml](./oma-config-semantics.md) — comment la section `market:` est fusionnée
 - [Commandes CLI : market](../cli-interfaces/commands.md#market) — liste complète des options
 - Amont : [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

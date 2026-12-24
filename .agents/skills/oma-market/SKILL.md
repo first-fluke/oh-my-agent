@@ -50,7 +50,7 @@ No CLI gate reads this block for `oma-market` (`oma verify` checks `outputs:` on
 ### Dependencies
 - `oma market resolve` / `oma market run` — engine location, Python 3.12+ resolution, `--save-dir` default
 - `oma market detect-trap <topic>` — preflight gate
-- `oma market update` — installs the `last30days` skill when missing, otherwise runs `bunx skills update last30days -g -y`
+- `oma market update` — installs the `last30days` version that OMA has reviewed, or moves an installed copy to it
 - The engine is the skills-CLI install of `last30days`: `oma market resolve` reads installed skill dirs such as `~/.agents/skills/last30days/` (a `market.path` / `LAST30DAYS_HOME` pin wins)
 - The upstream `SKILL.md` at the resolved engine root (`skillMd` in `oma market resolve --json`) — the authoritative research contract
 - `resources/intent-rules.md`, `resources/frameworks/`, `resources/output-laws.md`, `resources/execution-protocol.md`

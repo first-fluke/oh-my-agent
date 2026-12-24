@@ -43,8 +43,8 @@ Analyze, compare, and document software architecture decisions with explicit tra
 - Architecture diagnosis, recommendation, comparison, prioritization, or ADR
 - Assumptions, tradeoffs, risks, and validation steps
 - A Mermaid context/container diagram when the decision changes structure (boundaries, dependencies, data flow)
-- When the upstream `archify` skill resolves (catalog or `bunx skills use tt-a1i/archify@archify`), an interactive sibling `<artifact-stem>.archify.json` + `.archify.html` derived from that Mermaid (see `_shared/conditional/diagram-engine.md`; no CLI, no config key)
-- When the diagram is a vendor-stack topology and the user wants logos or a poster, a `<artifact-stem>.stack.html` sibling from the upstream stack-diagram skill (stack route in `_shared/conditional/diagram-engine.md`; no CLI, no config key)
+- When the upstream `archify` skill loads, an interactive sibling `<artifact-stem>.archify.json` + `.archify.html` derived from that Mermaid (see `references/_shared/conditional/diagram-engine.md`; no CLI, no config key)
+- When the diagram is a vendor-stack topology and the user wants logos or a poster, a `<artifact-stem>.stack.html` sibling from the upstream stack-diagram skill (stack route in `references/_shared/conditional/diagram-engine.md`; no CLI, no config key)
 - ADRs and retained recommendations for a selected approach in `docs/decisions/`, linked from `docs/decisions/index.md`
 - Run-specific reviews, diagnoses, CBAM analyses, and unselected comparison drafts in `.agents/results/architecture/`
 
@@ -83,7 +83,7 @@ outputs:
 - `resources/output-templates.md` for final artifact shapes
 - `resources/api-evolution.md` for published-contract versioning/deprecation decisions (MAP evolution patterns)
 - `resources/migration-patterns.md` for transition plans when the chosen architecture requires restructuring a live system
-- `_shared/conditional/diagram-engine.md` when a structural diagram is emitted — picks the route (`archify` vs Mermaid, or the upstream `stack-diagram` poster), loads the upstream skill from the catalog or `bunx skills use`, and owns the validate/deliver loop
+- `references/_shared/conditional/diagram-engine.md` when a structural diagram is emitted — picks the route (`archify` vs Mermaid, or the upstream `stack-diagram` poster), loads the upstream skill, and owns the validate/deliver loop
 
 ## Structural Flow
 
@@ -105,7 +105,7 @@ outputs:
 4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode with `resources/methodology-selection.md` before writing the artifact. Record the mode with subject `architecture.route-selection` per `references/_shared/runtime/route-selection.md` (the lightest sufficient method and why heavier ones were not needed).
 5. Diagnose, compare options, and analyze tradeoffs and risks in the selected mode, following `resources/execution-protocol.md`.
 6. Check assumptions, validation steps, and fit against constraints with `resources/checklist.md`.
-7. Write the recommendation, ADR, or run report from `resources/output-templates.md` to the location Guardrail 9 assigns. When the decision changes structure, add the diagram per `_shared/conditional/diagram-engine.md`. Report the recommendation with its assumptions, tradeoffs, risks, and validation steps.
+7. Write the recommendation, ADR, or run report from `resources/output-templates.md` to the location Guardrail 9 assigns. When the decision changes structure, add the diagram per `references/_shared/conditional/diagram-engine.md`. Report the recommendation with its assumptions, tradeoffs, risks, and validation steps.
 
 ### Resource scope and effects
 Reads architecture-relevant source files and docs. Writes ADRs and retained recommendations to `docs/decisions/` (and its index) and run reports to `.agents/results/architecture/`; diagram siblings are written beside the artifact they illustrate. A recommendation may influence implementation direction, ownership boundaries, and future refactors. This skill does not modify product code unless a separate implementation task is requested.

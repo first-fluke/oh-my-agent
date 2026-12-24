@@ -242,6 +242,25 @@ Wszystkie te zachowania wynikają z `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Umiejętności z innych repozytoriów {#skills-from-other-repositories}
+
+Niektóre umiejętności OMA przekazują część pracy umiejętności innego projektu, na przykład [ppt-master](https://github.com/hugohe3/ppt-master) dla edytowalnych plików PowerPoint albo [archify](https://github.com/tt-a1i/archify) dla interaktywnych diagramów. OMA nie zawiera kopii tych umiejętności. Agent bierze pierwszą, którą znajdzie:
+
+1. Kopię zainstalowaną dla Twojego runtime, w wersji, którą sam zainstalowałeś.
+2. Wersję sprawdzoną przez OMA, ładowaną przez [CLI skills](https://github.com/vercel-labs/skills) na potrzeby bieżącego zadania. Nic nie jest instalowane.
+
+Opiekun OMA czyta jeden commit każdego repozytorium, a agent ładuje dokładnie ten commit. Późniejsza zmiana w innym projekcie trafi do Ciebie dopiero wtedy, gdy przejmie ją wydanie OMA. Pełną listę zawiera [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts).
+
+Trzy działają inaczej:
+
+- **last30days** jest instalowany: `oma market update` instaluje sprawdzoną wersję. Zobacz [Badania rynku](../guide/market-research.md).
+- **Understand-Anything** działa tylko jako kompletna wtyczka: agent używa zainstalowanej albo po Twojej zgodzie pobiera i buduje sprawdzoną wersję. Zobacz [Objaśnianie kodu](../guide/code-explainer.md).
+- **HyperFrames** podąża za swoim najnowszym wydaniem, a jego umiejętności muszą do niego pasować: `oma video doctor --install` instaluje je w najnowszej wersji. Zobacz [Generowanie wideo](../guide/video-generation.md).
+
+CLI skills odrzuca umiejętność, którą audyt bezpieczeństwa na [skills.sh](https://www.skills.sh) ocenia jako krytyczną. Agent pokazuje Ci wtedy ustalenia i ładuje umiejętność tylko po Twojej zgodzie. CLI skills pomija tę kontrolę, gdy ustawiono `DISABLE_TELEMETRY` lub `DO_NOT_TRACK`; OMA ustawia `DISABLE_TELEMETRY` dla Claude Code, chyba że `telemetry` w oma-config ma wartość `true`.
+
+---
+
 ## Matematyka oszczędności tokenów {#token-savings-math}
 
 Zmierz koszt kontekstu, zanim zadeklarujesz oszczędności. Scenariusze wypisywane przez `scripts/measure-skill-context.ts` (`routed`, `simple`, `medium`, `complex`, `all`) to skumulowane porównania rozmiarów plików, a nie polityki ładowania, a `all` to tylko górna granica.

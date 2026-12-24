@@ -39,9 +39,7 @@ Cursor と Windsurf のコミュニティの反応を直近 90 日間で比較�
 ## エンジンをインストールする（Python 3.12 以降が必要） {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` はインストール済みのスキルディレクトリだけを参照し、ネットワークには一切アクセスしません。何もインストールされていない場合は `ok` にならず、インストールコマンドを示します。`oma market update` を実行する前にスキルが確認を求めます。
-- `oma update` はエンジンをインストールしません。更新するには `oma market update`（または `bunx skills update last30days -g -y`）を使います。
+- `oma update` はエンジンに触れません。そのあとに `oma market update` を実行してください。OMA の新しいリリースで、[確認済みのバージョン](../core-concepts/skills.md#skills-from-other-repositories)が新しくなっていることがあります。
 - Python の選択順は `LAST30DAYS_PYTHON` → `market.python` → PATH 上の `python3.14`、`python3.13`、`python3.12`、`python3`、`python`（3.12 以上が必要）→ `uv python find '>=3.12'` です。見つからない場合、`resolve` は ok にならず、インストール方法を表示します。スキルは Web 検索だけの調査に劣化させず、停止します。
 - エンジンの設定と API キーは `~/.config/last30days/` にあります。上流のセットアップウィザードが同意を得て書き込むため、エンジン更新後も残ります。
 
@@ -129,7 +127,7 @@ flowchart TD
 ## 次のステップ
 
 - [コンテンツと調査のワークフロー](./content-and-research.md)。ほかの調査やドキュメント作業に合った機能を選べます
-- [ダイアグラムエンジン](./diagram-engine.md)。archify で使われている同じ skills-CLI インストールパターンです
+- [ほかのリポジトリのスキル](../core-concepts/skills.md#skills-from-other-repositories)。外部スキルのどのバージョンが使われるかを説明します
 - [oma-config.yaml のセマンティクス](./oma-config-semantics.md)。`market:` セクションのマージ方法です
 - [CLI コマンド：market](../cli-interfaces/commands.md#market)。オプションの一覧です
 - 上流： [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

@@ -39,9 +39,7 @@ Kết quả là một brief tại `.agents/results/market/{topic-slug}-{YYYYMMDD
 ## Cài đặt engine (yêu cầu Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` chỉ đọc các thư mục skill đã cài và không bao giờ kết nối mạng. Khi chưa cài gì, nó trả về không ok và nêu tên lệnh cài đặt; skill hỏi trước khi chạy `oma market update`.
-- `oma update` không cài đặt engine. Cập nhật nó bằng `oma market update` (hoặc `bunx skills update last30days -g -y`).
+- `oma update` không động đến engine. Sau đó hãy chạy `oma market update`: một bản phát hành OMA mới có thể mang theo [phiên bản đã xem xét mới hơn](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` trong PATH (phải ≥ 3.12) → `uv python find '>=3.12'`. Nếu không tìm thấy, `resolve` không ok và in install hint; skill dừng thay vì degrade sang nghiên cứu chỉ dùng web search.
 - Engine config và API key nằm trong `~/.config/last30days/` (được upstream setup wizard ghi với sự đồng ý), nên tồn tại qua engine update.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Bước tiếp theo {#next-steps}
 
 - [Workflow nội dung và nghiên cứu](./content-and-research.md) — chọn đúng capability cho các task nghiên cứu và tài liệu khác
-- [Diagram Engine](./diagram-engine.md) — cùng managed-latest pattern cho archify
+- [Skill từ các repository khác](../core-concepts/skills.md#skills-from-other-repositories) — bạn nhận được phiên bản nào của một skill bên ngoài
 - [Ngữ nghĩa oma-config.yaml](./oma-config-semantics.md) — cách section `market:` được merge
 - [CLI Commands: market](../cli-interfaces/commands.md#market) — danh sách option đầy đủ
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

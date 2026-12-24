@@ -750,7 +750,7 @@ flowchart TD
 
 **核心规则：**
 - 先 detect-trap：没有预检绝不运行引擎（仅在用户明确再次确认时使用 `--force`）
-- 唯一引擎，作为技能安装：`oma market resolve` 读取 skills CLI 的安装（或固定版本）；`oma market update` 在用户同意后，缺失时安装、已有时更新
+- 唯一引擎，作为技能安装：`oma market resolve` 读取 skills CLI 的安装（或固定版本）；`oma market update` 在用户同意后安装 OMA 审阅过的版本，或把已安装的引擎换成该版本
 - 逐字遵循解析出的引擎 `SKILL.md`；唯一的替换是用 `oma market run <args>` 代替原始的 `python3 scripts/last30days.py` 调用
 - 绝不仅依赖 WebSearch：没有引擎、没有 Python 3.12+ 或退出码非零 → 停止并报告
 - 带密钥的来源只有通过上游设置向导并获得用户同意后才启用；跳过的来源仍在页脚中显示
@@ -838,7 +838,7 @@ flowchart TD
 - 每张幻灯片都必须有 可见焦点状态和规范的幻灯片结构：`oma slide validate` 把 `.deck-stage` 内的每个 `.slide` 当作 1920×1080 画幅来测量，不提供按幻灯片或按元素的豁免
 - 验证最多自动修复 3 次，之后将 diff 提交给用户
 - 图像生成交给 oma-image；Canva MCP 是可选的，只有在用户明确同意后才会自动配置
-- `native-pptx`：从运行时技能目录或通过 `bunx skills use hugohe3/ppt-master@ppt-master` 加载 ppt-master，绝不修改它，只有获得同意后才安装其 Python 包，并遵循它自己的关卡
+- `native-pptx`：加载 ppt-master（[已安装的副本或审阅过的版本](./skills.md#skills-from-other-repositories)），绝不修改它，只有获得同意后才安装其 Python 包，并遵循它自己的关卡
 
 **CLI：** `oma slide create`（搭建工作区）、`oma slide style get`（输出一个样式）、`oma slide asset fetch-video`（下载视频）、`oma slide import pptx`、`oma slide validate`、`oma slide bundle`、`oma slide export pdf|png|pptx`、`oma slide edit` 和 `oma slide doctor`。
 

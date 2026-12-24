@@ -750,7 +750,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 **Kernregels:**
 - Eerst detect-trap: start de engine nooit zonder preflight (`--force` alleen na expliciete bevestiging door de gebruiker)
-- Eén engine, geïnstalleerd als skill: `oma market resolve` leest de installatie van de skills-CLI (of een pin); `oma market update` installeert de engine wanneer die ontbreekt en werkt die anders bij, nadat de gebruiker akkoord is gegaan
+- Eén engine, geïnstalleerd als skill: `oma market resolve` leest de installatie van de skills-CLI (of een pin); `oma market update` installeert de versie die OMA heeft beoordeeld, of brengt een geïnstalleerde engine naar die versie, nadat de gebruiker akkoord is gegaan
 - Volg de `SKILL.md` van de opgeloste engine letterlijk; de enige vervanging is `oma market run <args>` in plaats van de ruwe aanroep `python3 scripts/last30days.py`
 - Nooit alleen WebSearch: geen engine, geen Python 3.12+ of een niet-nul exitcode → stoppen en rapporteren
 - Bronnen met keys worden alleen via de upstream setup wizard met gebruikersconsent ingeschakeld; overgeslagen bronnen blijven in de footer zichtbaar
@@ -838,7 +838,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - Zichtbare focus states en de canonieke slidestructuur op elke slide: `oma slide validate` meet elke `.slide` binnen `.deck-stage` als het frame van 1920×1080, zonder opt-out per slide of per element
 - Maximaal 3 autofix-iteraties bij validatie; toon daarna de diff aan de gebruiker
 - Delegeert beeldgeneratie naar oma-image; Canva MCP is optioneel en wordt alleen met expliciete gebruikersconsent automatisch geprovisioneerd
-- `native-pptx`: laadt ppt-master uit de skillcatalogus van de runtime of met `bunx skills use hugohe3/ppt-master@ppt-master`, wijzigt die nooit, installeert de Python-packages ervan alleen met toestemming en volgt de eigen gates ervan
+- `native-pptx`: laadt ppt-master ([een geïnstalleerde kopie of de beoordeelde versie](./skills.md#skills-from-other-repositories)), wijzigt die nooit, installeert de Python-packages ervan alleen met toestemming en volgt de eigen gates ervan
 
 **CLI:** `oma slide create` (werkruimte-scaffold), `oma slide style get` (één stijl tonen), `oma slide asset fetch-video` (video downloaden), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` en `oma slide doctor`.
 

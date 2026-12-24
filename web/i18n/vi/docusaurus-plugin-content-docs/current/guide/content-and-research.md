@@ -166,11 +166,7 @@ Dùng `--slide <file>` cho single-slide check và `--report-file <path>` cùng J
 
 Khi deliverable phải là file PowerPoint chỉnh sửa được, `oma-slide` chuyển sang route `native-pptx`. Cùng route này xử lý việc điền hoặc sửa một PPTX hiện có trong khi giữ nguyên thiết kế, biến PDF, DOCX, XLSX hoặc URL thành deck, dựng brand, style, layout hoặc deck template dùng lại, và output PPTX hoặc MP4 có narration. Deck web, animated và Canva vẫn ở route HTML phía trên.
 
-Route chạy skill upstream [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, của Hugo He) mà không sửa skill đó. `oma-slide` dùng bản đã cài từ catalog skill của runtime khi có; nếu không, nó tải skill cho session bằng:
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+Route chạy skill upstream [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, của Hugo He) mà không sửa skill đó. `oma-slide` dùng bản đã cài cho runtime của bạn; nếu không có, nó tải [phiên bản mà OMA đã xem xét](../core-concepts/skills.md#skills-from-other-repositories) cho tác vụ.
 
 ppt-master soạn các trang SVG và export shape DrawingML native, text box, chart và table, nên PPTX nằm trong thư mục `exports/` của project dưới `.agents/results/slides/<session-id>/`. Script Python của nó cần các package trong `requirements.txt` của skill; `oma-slide` hỏi trước khi cài chúng vào virtual environment `uv`. Nếu bạn từ chối, nó đề nghị route HTML. Ảnh AI trên route này được tạo bằng `oma-image`, còn các gate và màn hình xác nhận của ppt-master quyết định phần còn lại của luồng.
 

@@ -242,6 +242,25 @@ flowchart TD
 
 ---
 
+## 다른 저장소의 스킬 {#skills-from-other-repositories}
+
+OMA 스킬 중 일부는 작업의 일부를 다른 프로젝트의 스킬에 맡깁니다. 예를 들어 편집 가능한 PowerPoint 파일은 [ppt-master](https://github.com/hugohe3/ppt-master)가, 대화형 다이어그램은 [archify](https://github.com/tt-a1i/archify)가 만듭니다. OMA에는 이 스킬들의 사본이 들어 있지 않습니다. 에이전트는 다음 순서로 찾아 먼저 나온 것을 씁니다.
+
+1. 런타임에 설치된 사본. 버전은 사용자가 설치한 그대로입니다.
+2. OMA가 검토한 버전. [skills CLI](https://github.com/vercel-labs/skills)가 해당 작업에만 불러오며, 아무것도 설치하지 않습니다.
+
+OMA 메인테이너가 저장소마다 커밋 하나를 읽고, 에이전트는 정확히 그 커밋을 불러옵니다. 그 뒤에 다른 프로젝트에서 바뀐 내용은 OMA 릴리스가 받아들여야 전달됩니다. 전체 목록은 [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts)에 있습니다.
+
+세 가지는 방식이 다릅니다.
+
+- **last30days**는 설치합니다. `oma market update`가 검토된 버전을 설치합니다. [시장 조사](../guide/market-research.md)를 참고하세요.
+- **Understand-Anything**은 플러그인 전체가 있어야 실행됩니다. 에이전트는 설치된 플러그인을 쓰고, 없으면 동의를 받은 뒤 검토된 버전을 내려받아 빌드합니다. [코드 설명서](../guide/code-explainer.md)를 참고하세요.
+- **HyperFrames**는 항상 최신 릴리스를 쓰므로 스킬도 그에 맞아야 합니다. `oma video doctor --install`이 최신 버전의 스킬을 설치합니다. [영상 생성](../guide/video-generation.md)을 참고하세요.
+
+skills CLI는 [skills.sh](https://www.skills.sh)의 보안 감사에서 critical로 평가된 스킬을 거부합니다. 그러면 에이전트가 지적 내용을 보여 주고, 사용자가 동의해야만 그 스킬을 불러옵니다. `DISABLE_TELEMETRY`나 `DO_NOT_TRACK`이 설정되어 있으면 skills CLI는 이 확인을 건너뜁니다. OMA는 oma-config의 `telemetry`가 `true`가 아니면 Claude Code에 `DISABLE_TELEMETRY`를 설정합니다.
+
+---
+
 ## 토큰 절약 계산 {#token-savings-math}
 
 절약을 주장하기 전에 컨텍스트 비용을 측정하세요. `scripts/measure-skill-context.ts`가 출력하는 시나리오(`routed`, `simple`, `medium`, `complex`, `all`)는 누적 파일 크기 비교이며 로딩 정책이 아닙니다. `all`은 상한일 뿐입니다.

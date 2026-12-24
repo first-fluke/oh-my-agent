@@ -89,9 +89,8 @@ outputs:
 - `oma-image` skill (image generation; oma-slide never calls image APIs directly)
 - Canva Remote MCP (`https://mcp.canva.com/mcp`) — optional; Canva export/import channel
 - chrome-devtools MCP — optional; aesthetic screenshot review (judgment only, not a gate)
-- `native-pptx` route: upstream [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) (MIT)
-  from the runtime skill catalog or `bunx skills use`; Python packages from its
-  `requirements.txt`, installed only with user consent (`resources/native-pptx.md`)
+- `native-pptx` route: upstream [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) (MIT), loaded as
+  `resources/native-pptx.md` says; Python packages from its `requirements.txt`, installed only with user consent
 
 ## Structural Flow
 
@@ -185,7 +184,7 @@ Exit codes: `0 ok · 4 invalid-input · 1 error` (timeouts surface as `1`).
 - Files: writes `slide-NN.html` and `meta.json` into `.agents/results/slides/<session-id>/`, and generated images to `./assets/` via oma-image. The `oma slide` CLI reads those files for validation, bundling, and export.
 - Network: image generation through the oma-image skill; `oma slide style preview` and `style get` fetch remote style files (cached; treated as untrusted style data); Canva Remote MCP (`https://mcp.canva.com/mcp`) is optional and OAuth-gated.
 - MCP config: `canva` in `.agents/mcp.json`, only after the user agrees; `oma link` carries it to the hosts.
-- `native-pptx` processes: `bunx skills use`, upstream `scripts/*.py`, consented `uv pip install`.
+- `native-pptx` processes: `bunx skills`, upstream `scripts/*.py`, consented `uv pip install`.
 
 ### Guardrails
 1. **Skill authors HTML; CLI does everything else.** Never generate HTML from CLI code.

@@ -242,6 +242,25 @@ Todos esses comportamentos vêm de `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Skills de outros repositórios {#skills-from-other-repositories}
+
+Algumas skills da OMA passam parte do trabalho para a skill de outro projeto, por exemplo [ppt-master](https://github.com/hugohe3/ppt-master) para arquivos PowerPoint editáveis ou [archify](https://github.com/tt-a1i/archify) para diagramas interativos. A OMA não contém nenhuma cópia dessas skills. O agente usa a primeira que encontrar:
+
+1. Uma cópia instalada para o seu runtime, na versão que você instalou.
+2. A versão que a OMA revisou, carregada com a [skills CLI](https://github.com/vercel-labs/skills) para a tarefa em andamento. Nada é instalado.
+
+Um mantenedor da OMA lê um commit de cada repositório, e o agente carrega exatamente esse commit. Uma mudança posterior no outro projeto só chega até você quando uma versão da OMA a adota. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) lista todos.
+
+Três funcionam de outra forma:
+
+- **last30days** é instalado: `oma market update` instala a versão revisada. Consulte [Pesquisa de mercado](../guide/market-research.md).
+- **Understand-Anything** só funciona como plugin completo: o agente usa um já instalado ou, depois do seu sim, baixa e compila a versão revisada. Consulte [Explicador de código](../guide/code-explainer.md).
+- **HyperFrames** segue sua versão mais recente, e as skills dele precisam corresponder: `oma video doctor --install` as instala na versão mais recente. Consulte [Geração de vídeo](../guide/video-generation.md).
+
+A skills CLI recusa uma skill que uma auditoria de segurança em [skills.sh](https://www.skills.sh) classifica como crítica. O agente então mostra os achados e só carrega a skill depois do seu sim. A skills CLI pula essa verificação quando `DISABLE_TELEMETRY` ou `DO_NOT_TRACK` está definida; a OMA define `DISABLE_TELEMETRY` para o Claude Code, a menos que `telemetry` seja `true` no oma-config.
+
+---
+
 ## Matemática de economia de tokens {#token-savings-math}
 
 Meça o custo de contexto antes de afirmar que há economia. Os cenários que `scripts/measure-skill-context.ts` exibe (`routed`, `simple`, `medium`, `complex`, `all`) são comparações cumulativas de tamanho de arquivo, não políticas de carregamento, e `all` é apenas um limite superior.

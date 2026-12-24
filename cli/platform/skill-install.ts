@@ -11,6 +11,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import {
+  EXTERNAL_PACKAGES,
+  EXTERNAL_SKILLS,
+} from "../constants/external-sources.js";
 
 export interface UpstreamSkill {
   /** `owner/name` on GitHub — the `skills add` source. */
@@ -161,19 +165,33 @@ export function findInstalledSkill(
 // skills CLI
 // ---------------------------------------------------------------------------
 
-export function skillsAddArgs(repo: string, names: string[]): string[] {
-  return [
-    "skills",
-    "add",
+const SKILLS_CLI = `skills@${EXTERNAL_PACKAGES.skills}`;
+
+/** `owner/name@commit` for a repository that OMA lists, else `owner/name`. */
+function skillSource(repo: string): string {
+  const commit = new Map<string, string>(Object.entries(EXTERNAL_SKILLS)).get(
     repo,
+  );
+  return commit ? `${repo}@${commit}` : repo;
+}
+
+export function skillsAddArgs(
+  repo: string,
+  names: string[],
+  project = false,
+): string[] {
+  return [
+    SKILLS_CLI,
+    "add",
+    skillSource(repo),
     ...names.flatMap((n) => ["--skill", n]),
-    "-g",
+    ...(project ? [] : ["-g"]),
     "-y",
   ];
 }
 
 export function skillsUpdateArgs(names: string[]): string[] {
-  return ["skills", "update", ...names, "-g", "-y"];
+  return [SKILLS_CLI, "update", ...names, "-g", "-y"];
 }
 
 /** The exact install command, for `ok: false` reasons and docs. */
@@ -231,16 +249,20 @@ function runSkillsCli(args: string[], spawn?: SkillsCliSpawn): SkillsCliResult {
   };
 }
 
-/** `bunx skills add <repo> --skill <name>… -g -y` */
+/** Installs the skills, or moves installed ones to the version OMA lists. */
 export function installSkills(
   repo: string,
   names: string[],
-  spawn?: SkillsCliSpawn,
+  opts: {
+    spawn?: SkillsCliSpawn;
+    /** Into the current project instead of the user's folders. */
+    project?: boolean;
+  } = {},
 ): SkillsCliResult {
-  return runSkillsCli(skillsAddArgs(repo, names), spawn);
+  return runSkillsCli(skillsAddArgs(repo, names, opts.project), opts.spawn);
 }
 
-/** `bunx skills update <name>… -g -y` */
+/** Refreshes skills from a repository that OMA does not list. */
 export function updateSkills(
   names: string[],
   spawn?: SkillsCliSpawn,

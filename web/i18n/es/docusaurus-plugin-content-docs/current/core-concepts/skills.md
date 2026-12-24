@@ -242,6 +242,25 @@ Todos estos comportamientos provienen de `.agents/hooks/core/skill-injector.ts`.
 
 ---
 
+## Habilidades de otros repositorios {#skills-from-other-repositories}
+
+Algunas habilidades de OMA delegan parte de su trabajo en la habilidad de otro proyecto, por ejemplo [ppt-master](https://github.com/hugohe3/ppt-master) para archivos PowerPoint editables o [archify](https://github.com/tt-a1i/archify) para diagramas interactivos. OMA no incluye ninguna copia de estas habilidades. El agente toma lo primero que encuentra:
+
+1. Una copia instalada para tu runtime, en la versión que tú instalaste.
+2. La versión que OMA ha revisado, cargada con la [CLI de skills](https://github.com/vercel-labs/skills) para la tarea en curso. No se instala nada.
+
+Un mantenedor de OMA lee un commit de cada repositorio y el agente carga exactamente ese commit. Un cambio posterior en el otro proyecto solo te llega cuando una versión de OMA lo adopta. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) los enumera todos.
+
+Tres funcionan de otra manera:
+
+- **last30days** se instala: `oma market update` instala la versión revisada. Consulta [Investigación de mercado](../guide/market-research.md).
+- **Understand-Anything** solo funciona como plugin completo: el agente usa uno instalado o, si dices que sí, descarga y compila la versión revisada. Consulta [Explicador de código](../guide/code-explainer.md).
+- **HyperFrames** sigue su versión más reciente y sus habilidades tienen que corresponder: `oma video doctor --install` las instala en la versión más reciente. Consulta [Generación de vídeo](../guide/video-generation.md).
+
+La CLI de skills rechaza una habilidad que una auditoría de seguridad de [skills.sh](https://www.skills.sh) califica como crítica. El agente te muestra entonces los hallazgos y carga la habilidad solo si dices que sí. La CLI de skills omite esta comprobación cuando `DISABLE_TELEMETRY` o `DO_NOT_TRACK` está definida; OMA define `DISABLE_TELEMETRY` para Claude Code salvo que `telemetry` sea `true` en oma-config.
+
+---
+
 ## Cálculo de ahorro de tokens {#token-savings-math}
 
 Mide el costo del contexto antes de afirmar que hay ahorro. Los escenarios que imprime `scripts/measure-skill-context.ts` (`routed`, `simple`, `medium`, `complex`, `all`) son comparaciones acumulativas de tamaño de archivo, no políticas de carga, y `all` es solo un límite superior.

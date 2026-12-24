@@ -32,11 +32,8 @@ to clear this advisory review.
 
 ## Design review
 
-1. `oma-design` resolves Interface Design using
-   [external-design-skills.md](external-design-skills.md). Load its core skill,
-   the selected `design-review` instructions, and required support files from
-   the same resolved upstream revision. Do not assume plugin slash commands are
-   registered merely because the skill instructions were loaded.
+1. `oma-design` loads Interface Design and its `design-review` instructions as
+   [external-design-skills.md](external-design-skills.md) says.
 2. Review only the affected interface against the project's visual contract.
    Apply the upstream method for hierarchy, density, typography, spacing,
    contrast, component consistency, and interaction/state completeness. For a
@@ -52,8 +49,3 @@ to clear this advisory review.
 
 Required functional, responsive, accessibility, and task-specific acceptance
 checks retain their existing requirements regardless of this advisory status.
-
-## Source
-
-- [Interface Design](https://github.com/Dammyjay93/interface-design): core skill
-  and the upstream `.claude/commands/design-review.md` review instructions.

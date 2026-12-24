@@ -750,7 +750,7 @@ flowchart TD
 
 **핵심 규칙:**
 - detect-trap 먼저: 사전 점검 없이 엔진을 절대 실행하지 않음(`--force`는 사용자가 명시적으로 재확인한 경우에만)
-- 엔진 하나, 스킬로 설치: `oma market resolve`는 skills CLI로 설치한 사본(또는 pin)을 읽고, `oma market update`는 없을 때 설치하고 있으면 업데이트하며, 그 전에 사용자 동의를 받습니다
+- 엔진 하나, 스킬로 설치: `oma market resolve`는 skills CLI로 설치한 사본(또는 pin)을 읽고, `oma market update`는 OMA가 검토한 버전을 설치하거나 설치된 엔진을 그 버전으로 맞추며, 그 전에 사용자 동의를 받습니다
 - 해석된 엔진의 `SKILL.md`를 그대로 따름. 유일한 대체는 원시 `python3 scripts/last30days.py` 호출 대신 `oma market run <args>`를 쓰는 것
 - WebSearch만으로 대신하지 않음: 엔진이 없거나, Python 3.12+가 없거나, 0이 아닌 종료 코드가 나오면 중단하고 보고
 - 키가 필요한 소스는 사용자 동의를 받아 업스트림 설정 마법사로만 활성화하며, 건너뛴 소스는 푸터에 계속 표시
@@ -838,7 +838,7 @@ flowchart TD
 - 모든 슬라이드에 눈에 보이는 포커스 상태와 정규 슬라이드 구조 필수: `oma slide validate`는 `.deck-stage` 안의 각 `.slide`를 1920×1080 프레임으로 측정하며, 슬라이드별·요소별 예외는 없음
 - 검증 자동 수정은 최대 3회까지 돌리고, 그 뒤에는 diff를 사용자에게 보여줌
 - 이미지 생성은 oma-image에 위임하며, Canva MCP는 선택 사항이고 사용자가 명시적으로 동의할 때만 자동 프로비저닝
-- `native-pptx`: 런타임 스킬 카탈로그 또는 `bunx skills use hugohe3/ppt-master@ppt-master`로 ppt-master를 로드하고, 이를 절대 수정하지 않으며, Python 패키지는 동의를 받았을 때만 설치하고, ppt-master 자체의 게이트를 따름
+- `native-pptx`: ppt-master([설치된 사본 또는 검토된 버전](./skills.md#skills-from-other-repositories))를 로드하고, 이를 절대 수정하지 않으며, Python 패키지는 동의를 받았을 때만 설치하고, ppt-master 자체의 게이트를 따름
 
 **CLI:** `oma slide create`(워크스페이스 스캐폴드), `oma slide style get`(스타일 하나 출력), `oma slide asset fetch-video`(비디오 다운로드), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit`, `oma slide doctor`.
 

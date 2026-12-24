@@ -14,6 +14,10 @@ Load when a resource names a repository, a skill and the command that loads it.
    bundle; do not write or copy the missing files yourself.
 5. Record repository, skill, commit and folder with the run.
 
+A connected MCP server of the same project is another way to run it: list its
+tools before you call one, and do not set one up. Leave the loaded files as they
+are.
+
 When the tool refuses the skill because of a security audit, show the user the
 findings and the link that it prints. Only after their yes, run the same command
 again with `--bypass-audit`. Without it, report the skill as not available.

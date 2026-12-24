@@ -55,14 +55,13 @@ with source timestamps and the parameters used to derive them.
 
 ### Dependencies
 
-Creation requires the selected OMA providers/compositor. For processing supplied
-or rendered video, use the runtime skill catalog first; otherwise load
-`kajisho5/ffmpeg-skill` with `bunx skills use` as described in the conditional
-resource. Its complete support bundle, Python, FFmpeg/FFprobe and any
-operation-specific capabilities are required. Sound effects and audio listening
-use the upstream earshot skills plus a resolved earshot runtime with
-FFmpeg/FFprobe; never install it without consent. Visual interpretation uses the
-host vision tool. Report unavailable capabilities rather than invent results.
+Creation requires the selected OMA providers/compositor. Processing supplied or
+rendered video needs the complete `kajisho5/ffmpeg-skill` bundle, Python,
+FFmpeg/FFprobe and any operation-specific capabilities. Sound effects and audio
+listening use the upstream earshot skills plus a resolved earshot runtime with
+FFmpeg/FFprobe; never install it without consent. The two resources above say
+how to load each skill. Visual interpretation uses the host vision tool. Report
+unavailable capabilities rather than invent results.
 
 ## Structural Flow
 

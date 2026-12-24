@@ -10,63 +10,52 @@ and English code snippets do not select this route.
 | `en`, including `en-US` and `en-GB` | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) |
 | `ko`, including `ko-KR` | `humanize-korean` | [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai) |
 
-## Resolve and load
+## Load the skill
 
-1. Look up the selected skill in the runtime's skill catalog and read its actual
-   SKILL.md in full. Confirm the entry corresponds to the listed upstream. A
-   namespaced catalog entry is acceptable. Reuse an installed bundle or an
-   existing upstream checkout; do not infer a path from a skill name.
-2. Load the upstream references required by the selected mode from that bundle.
-   OMA owns the translation boundary below, not a copy of either pattern catalog.
-3. If the selected English skill is absent, use the Skills CLI through Bun to load
-   its instructions and supporting files into a temporary directory:
+**English.** Load `humanizer` as
+[external-skill.md](../../_shared/runtime/external-skill.md) describes:
 
-   ```bash
-   bunx skills use blader/humanizer@humanizer
-   ```
+```bash
+bunx skills@1.12.2 use blader/humanizer@772ddef05eaca885ea74a24eb3ff56c96a200a3b --skill humanizer
+```
 
-   Read the generated prompt and its supporting-files directory. Omit `--agent`:
-   the current executor consumes the instructions, and that flag launches another
-   interactive agent. The executor still performs the requested style pass. Reuse
-   the resolved content for the session.
-4. Korean execution needs the complete upstream repository: each runtime package
-   reads scripts or references outside its own folder, so that folder alone
-   cannot run. Reuse a complete checkout or an installation made by upstream's
-   installer. When neither exists, set `STYLE_SKILL_CHECKOUT` to a new writable
-   task-cache or scratch location and clone once:
+**Korean.** Each runtime package of `humanize-korean` reads scripts or references
+outside its own folder, so it needs the complete repository. Reuse a complete
+checkout or an installation made by upstream's installer. When neither exists,
+set `STYLE_SKILL_CHECKOUT` to a new scratch or task-cache folder and get the
+reviewed commit once:
 
-   ```bash
-   git clone --depth 1 https://github.com/epoko77-ai/im-not-ai.git "$STYLE_SKILL_CHECKOUT"
-   ```
+```bash
+git clone https://github.com/epoko77-ai/im-not-ai.git "$STYLE_SKILL_CHECKOUT"
+git -C "$STYLE_SKILL_CHECKOUT" checkout 06e8c3d63007343b04bc2640420b551dce3d27c0
+```
 
-   Load the runtime's entry and its dependencies from there, resolving symlinks to
-   physical paths, and check supporting files and script paths before executing.
-   Upstream's [installation guide](https://github.com/epoko77-ai/im-not-ai/blob/main/INSTALL.md)
-   describes each package:
+Read the entry of the runtime in full, resolve symlinks to physical paths, and
+check that the files and scripts it names exist before running one. Take the entry
+from this table; a search by name can find the package of another runtime.
+Upstream's [installation guide](https://github.com/epoko77-ai/im-not-ai/blob/06e8c3d63007343b04bc2640420b551dce3d27c0/INSTALL.md)
+describes each package.
 
-   | Runtime | Entry relative to the upstream checkout |
-   |---|---|
-   | Codex | `codex/skills/humanize-korean/SKILL.md` |
-   | Claude Code | `skills/humanize-korean/SKILL.md` |
-   | GitHub Copilot | `copilot/skills/humanize-korean/SKILL.md` |
+| Runtime | Entry relative to the checkout |
+|---|---|
+| Codex | `codex/skills/humanize-korean/SKILL.md` |
+| Claude Code | `skills/humanize-korean/SKILL.md` |
+| GitHub Copilot | `copilot/skills/humanize-korean/SKILL.md` |
 
-   Take the entry from this table; a repository-wide name selector can choose a
-   different runtime variant. Do not assume Claude-specific dispatch or Codex
-   gates are available in an unsupported runtime.
-5. If retrieval, a supported runtime contract, or required resources are unavailable,
-   use the in-repo fallback: load `../../_shared/core/anti-ai-prose.md` with
-   `anti-ai-patterns.md` and the target profile, apply them as the style
-   diagnostics, complete the supported translation checks, and state that the
-   selected external style pass was unavailable. Do not claim upstream execution
-   or use another language's pattern catalog. Keep upstream files outside
-   OMA-managed definitions.
+In a runtime that the table does not name, do not assume the subagents of Claude
+Code or the gates of Codex.
+
+**Fallback.** When the skill, its files or a supported runtime is missing, load
+`../../_shared/core/anti-ai-prose.md` with `anti-ai-patterns.md` and the target
+profile, apply them as the style diagnostics, complete the supported translation
+checks, and state that the external style pass was unavailable. Do not claim that
+it ran, and do not use the pattern catalog of another language.
 
 ## Execute within the translation boundary
 
-- **English:** apply Humanizer's embedded mode to the translated draft. Keep its
-  pattern definitions and rewrite procedure upstream. Return the owning
-  translation task's requested output, without Humanizer's default draft/critique
-  wrapper.
+- **English:** the translated draft is Humanizer's case "writing inside another
+  task": it checks privately and returns only the finished text. Deliver that text
+  in the form the translation task asks for.
 - **Korean:** run the matching upstream contract, including its routing, role
   references and deterministic gates. Put input copies and intermediate artifacts
   in a writable scratch working directory. Missing or failing gates are not a

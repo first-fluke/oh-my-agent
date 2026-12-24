@@ -230,7 +230,7 @@ The `oma scholar` CLI always uses `https://knows.academy` and reads no config fi
 - API endpoints (raw HTTP without the CLI): `resources/api-endpoints.md`
 - Providers and trust notes (a paper missing from knows.academy): `resources/fallback-providers.md`
 - OpenAlex setup (OpenAlex 403/429 or the user asks for a key): `resources/setup-openalex.md`
-- Post-generation checklist (after Generate or Review): `resources/checklist.md`
+- Checks to run after Generate or Review: `resources/checklist.md`
 - CLI subcommands: `oma scholar search|resolve|get|cite|lint`
 - Context loading: `references/_shared/core/context-loading.md`
 - i18n rules: `references/_shared/rules/i18n-guide.md`

@@ -39,9 +39,7 @@ The result is one brief at `.agents/results/market/{topic-slug}-{YYYYMMDD}.md`. 
 ## Install the engine (Python 3.12+ required) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` only reads installed skill directories and never touches the network. When nothing is installed it is not ok and names the install command; the skill asks before running `oma market update`.
-- `oma update` does not install the engine. Update it with `oma market update` (or `bunx skills update last30days -g -y`).
+- `oma update` does not touch the engine. Run `oma market update` after it: a new OMA release can bring [a newer reviewed version](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` on PATH (must be ≥ 3.12) → `uv python find '>=3.12'`. If none is found, `resolve` is not ok and prints the install hint; the skill stops rather than degrade to web-search-only research.
 - Engine configuration and API keys live in `~/.config/last30days/` (written by the upstream setup wizard with your consent), so they survive engine updates.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Next steps
 
 - [Content and Research Workflows](./content-and-research.md) — pick the right capability for other research and document tasks
-- [Diagram Engine](./diagram-engine.md) — the same skills-CLI install pattern for archify
+- [Skills from other repositories](../core-concepts/skills.md#skills-from-other-repositories) — which version of an outside skill you get
 - [oma-config.yaml semantics](./oma-config-semantics.md) — how the `market:` section is merged
 - [CLI Commands: market](../cli-interfaces/commands.md#market) — full option list
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

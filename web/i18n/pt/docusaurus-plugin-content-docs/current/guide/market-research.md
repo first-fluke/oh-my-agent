@@ -39,9 +39,7 @@ O resultado é um único brief em `.agents/results/market/{topic-slug}-{YYYYMMDD
 ## Instale o engine (requer Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` lê apenas os diretórios de skills instalados e nunca acessa a rede. Quando nada está instalado, ele não fica ok e indica o comando de instalação; a skill pergunta antes de executar `oma market update`.
-- `oma update` não instala o engine. Atualize-o com `oma market update` (ou `bunx skills update last30days -g -y`).
+- `oma update` não mexe no engine. Execute depois `oma market update`: uma nova versão da OMA pode trazer [uma versão revisada mais recente](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` no PATH (deve ser ≥ 3.12) → `uv python find '>=3.12'`. Se nenhum for encontrado, `resolve` não fica ok e imprime a dica de instalação; a skill para em vez de degradar para uma pesquisa somente na web.
 - A configuração do engine e as chaves de API ficam em `~/.config/last30days/` (gravadas pelo assistente de configuração upstream com seu consentimento), portanto sobrevivem às atualizações do engine.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Próximos passos
 
 - [Workflows de conteúdo e pesquisa](./content-and-research.md) — escolha a capacidade certa para outras tarefas de pesquisa e documentos
-- [Motor de diagramas](./diagram-engine.md) — o mesmo padrão de instalação via skills CLI para o archify
+- [Skills de outros repositórios](../core-concepts/skills.md#skills-from-other-repositories) — qual versão de uma skill externa você recebe
 - [Semântica de oma-config.yaml](./oma-config-semantics.md) — como a seção `market:` é mesclada
 - [Comandos da CLI: market](../cli-interfaces/commands.md#market) — lista completa de opções
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

@@ -39,38 +39,30 @@ Record the choice before loading the supplier, with subject
 operation, the table row or explicit request that selected it, and the
 suppliers not chosen.
 
-## Resolve the complete bundle
+## Load the complete bundle
 
-1. Check the runtime skill catalog for the selected exact skill name and its
-   repository below. Reuse the advertised installed location when its support
-   files are complete; read the current `SKILL.md`.
-2. If absent or incomplete, use the Skills CLI to load the instructions and
-   supporting directory without a persistent installation:
+1. Load the selected skill, only its command, as
+   [external-skill.md](../../_shared/runtime/external-skill.md) describes:
 
    ```bash
-   bunx skills use dammyjay93/interface-design@interface-design
-   bunx skills use Leonxlnx/taste-skill@design-taste-frontend
-   bunx skills use pbakaus/impeccable@impeccable
+   bunx skills@1.12.2 use dammyjay93/interface-design@2f9be3206855bcb2d1d0af262c8bae25cba6658d --skill interface-design
+   bunx skills@1.12.2 use Leonxlnx/taste-skill@7de35f0ae302b709f3d3e402d637288bd0298632 --skill design-taste-frontend
+   bunx skills@1.12.2 use pbakaus/impeccable@d2467a4db581015a38ace64c73ed188ce4e1fd00 --skill impeccable
    ```
 
-   Run only the selected command. Omit `--agent`: this agent consumes the skill;
-   no second agent or supplier installer is needed to load it. Bound the fetch
-   by the task's deadline and download budget.
-3. Read the emitted instructions and retain the actual support-directory path
-   from the result. Resolve every relative file from that directory. Record the
-   upstream repository, skill name, available revision/version, and operation.
-   Do not guess a cache path or copy a bare SKILL.md without its support files.
-4. Confirm the selected operation's references, scripts, launchers, and data
-   resolve before using them. For Impeccable, load its entry instructions and
-   the reference for the selected command, rather than every command reference.
-   For Interface Design direction, follow its core entrypoint. For `design-review`,
-   also resolve `.claude/commands/design-review.md` and its required support files
-   from the same upstream revision. If the loaded core bundle omits this command,
-   retrieve those instructions through a bounded upstream checkout or document fetch
-   before reviewing. Loading instructions does not register optional plugin slash
-   commands: follow the resolved instructions without invoking an unavailable command.
-   For Taste, follow its current entrypoint and only the required support files.
-5. Pass the brief, existing DESIGN.md/context, target platform, incumbent stack,
+   Bound the fetch by the task's deadline and download budget; Taste is 110 MB.
+   Record the operation with the run.
+2. Confirm that the references, scripts, launchers and data of the selected
+   operation resolve before using them.
+   - **Interface Design:** its `SKILL.md` covers direction. The loaded folder has
+     no `design-review`; read the
+     [command file of the same commit](https://raw.githubusercontent.com/Dammyjay93/interface-design/2f9be3206855bcb2d1d0af262c8bae25cba6658d/.claude/commands/design-review.md)
+     and follow it as instructions. It is no slash command here.
+   - **Taste:** its `SKILL.md` and only the support files that it names for the
+     task.
+   - **Impeccable:** its entry instructions and the reference for the selected
+     command, not every command reference.
+3. Pass the brief, existing DESIGN.md/context, target platform, incumbent stack,
    brand, language, accessibility and reduced-motion constraints, authorized writes,
    budget, and verification limits to the chosen operation. Reuse supplied answers
    and project context. For a surface built around a data table or grid, include
@@ -98,8 +90,9 @@ because their setup command appears in the upstream documentation.
 - Treat fixed motion counts, aesthetic defaults, and broad workflow stages as
   supplier methods within the requested outcome. Do not enlarge a small fix to
   satisfy a page-wide recipe or add motion that conflicts with reduced motion.
-  For Taste, select its review, component, or app-screen branch when applicable;
-  whole-page photo and motion gates do not apply to every branch.
+  For Taste, use `button.mjs` for one control, the `dashboard` kind for a tool,
+  and no new layout for an edit. Its eight sections are for whole pages, its gate
+  only for builds that already use its 2.5 kit.
 - The user's build authorization and OMA execution policy govern supplier build
   gates. Record an unauthorized or unavailable gate as unrun; do not claim the
   supplier's full workflow passed. A detailed brief does not require a new
@@ -127,10 +120,3 @@ bundle. Retry only within the recorded budget. For an unavailable explicitly
 selected supplier, report the failed route; for an ordinary local contract task,
 continue from the project's existing decisions and state the missing external
 assessment. Do not substitute a vendored copy of the upstream cookbook.
-
-## Sources
-
-- [Interface Design](https://github.com/Dammyjay93/interface-design): product-interface instructions and project system context.
-- [Taste](https://github.com/Leonxlnx/taste-skill): current skill name, instructions, and support layout.
-- [Impeccable](https://github.com/pbakaus/impeccable): current command references and launchers.
-- [Skills use](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-use): loading instructions and their support directory.

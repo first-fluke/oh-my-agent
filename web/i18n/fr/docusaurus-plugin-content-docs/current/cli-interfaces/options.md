@@ -636,7 +636,7 @@ Ce tableau est généré depuis `oma describe`. Ne le modifiez pas à la main : 
 | `market detect-trap` | `<topic>` | `--force` | Preflight check that refuses keyword-trap queries |
 | `market resolve` | — | `--refresh`, `--offline`, `--json`, `--output <format>` | Report the installed last30days engine oma will run (pin or skills-CLI install) and the Python it uses |
 | `market run` | `[args...]` | — | Run the last30days engine (scripts/last30days.py) with the given arguments; --save-dir defaults to market.save_dir |
-| `market update` | — | `--json`, `--output <format>` | Install last30days with the skills CLI when missing, otherwise update it (bunx skills add\|update -g -y) |
+| `market update` | — | `--json`, `--output <format>` | Install the last30days version that OMA has reviewed, or move an installed one to it (bunx skills add) |
 | `memory daemon restart` | — | `--port <port>` (default: `3111`), `--dry-run`, `--json`, `--output <format>` | Restart the OMA-owned AgentMemory daemon |
 | `memory daemon start` | — | `--port <port>` (default: `3111`), `--dry-run`, `--json`, `--output <format>` | Start AgentMemory in the background |
 | `memory daemon status` | — | `--json`, `--output <format>` | Show daemon status |

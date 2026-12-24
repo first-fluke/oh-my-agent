@@ -39,9 +39,7 @@ description: Как skill oma-market проводит исследование �
 ## Установка engine (нужен Python 3.12+) {#always-the-latest-engine--nothing-to-install}
 
 ```bash
-oma market update   # installs last30days when missing, otherwise updates it
-# runs: bunx skills add mvanhorn/last30days-skill --skill last30days -g -y
-#   or: bunx skills update last30days -g -y
+oma market update   # installs the version that OMA has reviewed, or moves an installed one to it
 ```
 
 ```bash
@@ -57,7 +55,7 @@ oma market resolve
 ```
 
 - `resolve` читает только установленные каталоги навыков и никогда не обращается к сети. Если ничего не установлено, статус не равен ok и выводится команда установки; перед запуском `oma market update` skill спрашивает подтверждение.
-- `oma update` не устанавливает engine. Обновляйте его через `oma market update` (или `bunx skills update last30days -g -y`).
+- `oma update` не трогает engine. После него запустите `oma market update`: новый релиз OMA может принести [более новую проверенную версию](../core-concepts/skills.md#skills-from-other-repositories).
 - Python: `LAST30DAYS_PYTHON` → `market.python` → `python3.14`, `python3.13`, `python3.12`, `python3`, `python` в PATH (версия должна быть ≥ 3.12) → `uv python find '>=3.12'`. Если interpreter не найден, статус `resolve` не равен ok и печатается подсказка по установке; skill останавливается, а не скатывается к исследованию одним web search.
 - Конфигурация engine и API key хранятся в `~/.config/last30days/` (их записывает upstream setup wizard с вашего согласия), поэтому переживают обновления engine.
 
@@ -129,7 +127,7 @@ flowchart TD
 ## Дальнейшие шаги
 
 - [Workflow для контента и исследований](./content-and-research.md) — выбор подходящей возможности для других задач исследования и работы с документами
-- [Diagram Engine](./diagram-engine.md) — тот же паттерн установки через skills CLI для archify
+- [Навыки из других репозиториев](../core-concepts/skills.md#skills-from-other-repositories) — какую версию внешнего навыка вы получаете
 - [Семантика oma-config.yaml](./oma-config-semantics.md) — как объединяется раздел `market:`
 - [CLI Commands: market](../cli-interfaces/commands.md#market) — полный список опций
 - Upstream: [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill)

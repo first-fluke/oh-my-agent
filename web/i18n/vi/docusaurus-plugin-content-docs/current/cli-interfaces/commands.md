@@ -1751,7 +1751,7 @@ oma market resolve --output json
 oma market run "$TOPIC" --days 30 --emit=compact
 ```
 
-`market detect-trap` trả về exit 2 kèm một cách diễn đạt lại (reframe) cho các chủ đề rơi vào keyword trap hoặc quá rộng; `--force` chỉ bỏ qua gate đó khi người dùng muốn tiếp tục một cách tường minh. `market resolve` nhận `--refresh` và `--offline`, còn `market update` làm mới cache của engine được quản lý. `market run` chuyển các đối số còn lại cho Python engine đã resolve và thêm `--save-dir` từ `market.save_dir` khi có truyền chủ đề. Đọc [Nghiên cứu thị trường](../guide/market-research.md) trước khi chọn các flag upstream; đầu ra `--help` của nó thuộc về engine được quản lý và thay đổi theo từng bản phát hành.
+`market detect-trap` trả về exit 2 kèm một cách diễn đạt lại (reframe) cho các chủ đề rơi vào keyword trap hoặc quá rộng; `--force` chỉ bỏ qua gate đó khi người dùng muốn tiếp tục một cách tường minh. `market resolve` nhận `--refresh` và `--offline`, còn `market update` cài phiên bản last30days mà OMA đã xem xét, hoặc chuyển engine đã cài sang phiên bản đó. `market run` chuyển các đối số còn lại cho Python engine đã resolve và thêm `--save-dir` từ `market.save_dir` khi có truyền chủ đề. Đọc [Nghiên cứu thị trường](../guide/market-research.md) trước khi chọn các flag upstream; đầu ra `--help` của nó thuộc về engine được quản lý và thay đổi theo từng bản phát hành.
 
 ### docs
 

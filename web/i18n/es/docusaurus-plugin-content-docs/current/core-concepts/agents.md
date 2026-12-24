@@ -750,7 +750,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 **Reglas principales:**
 - Primero detect-trap: nunca ejecutes el motor sin preflight (`--force` solo después de que el usuario reconfirme explícitamente)
-- Un solo motor, instalado como habilidad: `oma market resolve` lee la instalación de la CLI de skills (o una versión fijada); `oma market update` lo instala cuando falta y lo actualiza en caso contrario, después de que el usuario acepte
+- Un solo motor, instalado como habilidad: `oma market resolve` lee la instalación de la CLI de skills (o una versión fijada); `oma market update` instala la versión que OMA ha revisado, o lleva a ella una ya instalada, después de que el usuario acepte
 - Sigue literalmente el `SKILL.md` del motor resuelto; la única sustitución es `oma market run <args>` en lugar de la llamada cruda `python3 scripts/last30days.py`
 - Nunca uses solo WebSearch: si no hay motor, no hay Python 3.12+ o hay una salida distinta de cero, detente e informa
 - Las fuentes con clave solo se habilitan mediante el asistente de configuración upstream con consentimiento del usuario; las fuentes omitidas permanecen visibles en el pie
@@ -838,7 +838,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 - Cada diapositiva requiere estados de foco visibles y la estructura canónica de diapositiva: `oma slide validate` mide cada `.slide` dentro de `.deck-stage` como el marco de 1920×1080, sin exclusiones por diapositiva ni por elemento
 - Máximo 3 iteraciones de auto-fix en la validación; después muestra el diff al usuario
 - Delega la generación de imágenes en oma-image; Canva MCP es opcional y solo se aprovisiona automáticamente con consentimiento explícito del usuario
-- `native-pptx`: carga ppt-master desde el catálogo de habilidades del runtime o con `bunx skills use hugohe3/ppt-master@ppt-master`, nunca lo modifica, instala sus paquetes de Python solo con consentimiento y sigue sus propias puertas
+- `native-pptx`: carga ppt-master ([una copia instalada o la versión revisada](./skills.md#skills-from-other-repositories)), nunca lo modifica, instala sus paquetes de Python solo con consentimiento y sigue sus propias puertas
 
 **CLI:** `oma slide create` (scaffold del workspace), `oma slide style get` (mostrar un estilo), `oma slide asset fetch-video` (descarga de vídeo), `oma slide import pptx`, `oma slide validate`, `oma slide bundle`, `oma slide export pdf|png|pptx`, `oma slide edit` y `oma slide doctor`.
 

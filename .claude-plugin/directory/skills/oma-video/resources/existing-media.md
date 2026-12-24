@@ -5,44 +5,27 @@ video. Work in a new run directory and retain the source. Audio-only requests
 stay with `oma-voice`. The OMA creation CLI, providers, asset bus and
 `render-spec.json` remain separate from the upstream editing project format.
 
-## Resolve the upstream skill
+## Load the upstream skill
 
-1. Check the runtime skill catalog for `ffmpeg-skill` from
-   `https://github.com/kajisho5/ffmpeg-skill`. Reuse its advertised installed
-   location and read its complete `SKILL.md` when available.
-2. If it is absent or its support bundle is incomplete, load it without a
-   persistent installation or another agent:
+Load [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) as
+[external-skill.md](../../_shared/runtime/external-skill.md) describes:
 
-   ```bash
-   bunx skills use kajisho5/ffmpeg-skill@ffmpeg-skill
-   ```
+```bash
+bunx skills@1.12.2 use kajisho5/ffmpeg-skill@6e452fe4f3f1d15787a02c061e4a7736bf1fa2b6 --skill ffmpeg-skill
+```
 
-   Omit `--agent`. Read the emitted skill instructions and use the actual
-   supporting-files directory from the result for every relative path. Do not
-   guess a cache path or treat successful prompt output as a completed edit.
-3. Confirm that the supporting directory retains the complete package layout:
-   `SKILL.md`, `package.json`, all of `scripts/` including the `_common/` package,
-   `templates/` and `references/`. Scripts import sibling modules and use files
-   outside their own directory. An entry file or selected scripts alone are not
-   a usable bundle. Record the resolved source, version and support path with
-   the run; report an incomplete bundle rather than assembling guessed files.
-4. Follow the loaded upstream instructions for the selected operation. They
-   own the script and flag selection, command recipes, templates, editing
-   `project.json`, and probe/check/look workflow. Consult the selected script's
-   help or the requested reference instead of copying the cookbook here.
-   Do not start every job with `doctor`; follow the upstream failure-diagnosis
-   order. The standalone `bunx ffmpeg-skill` installer is not this loading path.
-5. An already-connected upstream MCP server is an optional execution surface.
-   Discover its actual tools and argument schemas before calling it. Retain
-   `mcp/server.py` and the complete script bundle when using that surface; its
-   contract comes from the same scripts. Do not configure a server or invent
-   tool names merely because a requested tool was not listed initially.
+A complete bundle has `SKILL.md`, `package.json`, `templates/`, `references/`,
+`mcp/server.py` and all of `scripts/` with `_common/`: the scripts use files
+outside their own folder. The `bunx ffmpeg-skill` installer is not this path.
 
-The upstream package needs local Python and FFmpeg/FFprobe, plus the encoders,
-filters, fonts or optional transcription engine required by the chosen
-operation. A loaded skill does not establish those capabilities. If a requested
-operation or evidence is not supported by the loaded scripts or connected MCP,
-report the missing capability. Do not invent a raw FFmpeg command fallback.
+Upstream owns the choice of script and flags, the recipes, the templates, its
+editing `project.json` and the probe, check and look steps. Read the script's
+help instead of guessing a flag.
+
+The chosen operation needs local Python and FFmpeg/FFprobe, and its own
+encoders, filters, fonts or transcription engine. When the loaded scripts or the
+connected MCP server cannot do what was asked, report the missing capability. Do
+not invent a raw FFmpeg command instead.
 
 ## Retain source-timeline evidence
 
@@ -176,10 +159,3 @@ Use the user's requested report or file format. The upstream's default report
 layout does not override that request; keep its probe/check/look evidence even
 when presenting it in a different shape. Do not claim an image was inspected
 when no image-viewing tool was available.
-
-## References
-
-- [Upstream ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill): the loaded
-  `SKILL.md`, its conditional references, scripts, templates and MCP contract.
-- [Skills CLI use](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-use):
-  prompt and complete support-directory loading without an installed skill.

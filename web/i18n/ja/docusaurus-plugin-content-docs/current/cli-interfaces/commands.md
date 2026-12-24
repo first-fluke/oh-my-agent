@@ -1741,7 +1741,7 @@ oma market resolve --output json
 oma market run "$TOPIC" --days 30 --emit=compact
 ```
 
-`market detect-trap` はキーワードトラップまたは広すぎるトピックに対して終了コード 2 と言い換え案を返します。続行を明示的に望む場合だけ `--force` でゲートを迂回できます。`market resolve` は `--refresh` と `--offline` を受け付け、`market update` は管理エンジンキャッシュを更新します。`market run` は残りの引数を解決済み Python エンジンへ渡し、トピック指定時は `market.save_dir` から `--save-dir` を追加します。上流フラグを選ぶ前に [市場調査](../guide/market-research.md) を読みます。`--help` の内容は管理エンジンのリリースで変わります。
+`market detect-trap` はキーワードトラップまたは広すぎるトピックに対して終了コード 2 と言い換え案を返します。続行を明示的に望む場合だけ `--force` でゲートを迂回できます。`market resolve` は `--refresh` と `--offline` を受け付け、`market update` は、OMA が確認した last30days のバージョンをインストールするか、インストール済みのものをそのバージョンにそろえます。`market run` は残りの引数を解決済み Python エンジンへ渡し、トピック指定時は `market.save_dir` から `--save-dir` を追加します。上流フラグを選ぶ前に [市場調査](../guide/market-research.md) を読みます。`--help` の内容は管理エンジンのリリースで変わります。
 
 ### docs {#docs}
 

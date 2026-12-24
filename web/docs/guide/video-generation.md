@@ -101,7 +101,7 @@ oma video render <runDir> --output json    # lint → render with the cached Hyp
 ```
 
 - Toolchain latest-version checks (npm) are throttled by `video.hyperframes.check_interval_min` (default 60; `0` = every compose). `oma update` respects the interval; `oma video doctor --upgrade` forces a check; offline runs use the cached toolchain and report `stale`.
-- Skills: `oma video doctor --install` installs missing ones (`bunx skills add heygen-com/hyperframes --skill hyperframes --skill hyperframes-cli -g -y`); `--upgrade` also updates installed ones; `oma update` only updates skills that are already installed. Without them, `AUTHORING.md` links the upstream docs instead. The old `~/.cache/oma-video/hyperframes-skills/` copy is no longer read and can be deleted.
+- Skills: `oma video doctor --install` installs missing ones (`hyperframes` and `hyperframes-cli` from [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)); `--upgrade` also updates installed ones; `oma update` only updates skills that are already installed. Without them, `AUTHORING.md` links the upstream docs instead. The old `~/.cache/oma-video/hyperframes-skills/` copy is no longer read and can be deleted.
 - Reproducibility lives in the run dir: `render-spec.json`, the authored composition source, and the toolchain version recorded in the generated HyperFrames package metadata. Re-rendering the same run reuses that render contract; a new run checks the latest HyperFrames.
 - A lint or render failure is **not** hidden behind a placeholder (that exists only for `OMA_VIDEO_MOCK=1`): `oma video render` exits 1 with the diagnostics and the agent fixes the composition using the latest skills. Breakage on a new HyperFrames release is a composition bug, never a reason to pin.
 

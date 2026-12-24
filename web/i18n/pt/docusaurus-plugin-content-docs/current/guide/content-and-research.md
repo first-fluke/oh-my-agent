@@ -166,11 +166,7 @@ Use `--slide <file>` para uma verificação de um único slide e `--report-file 
 
 Quando o entregável precisa ser um arquivo PowerPoint editável, `oma-slide` muda para a rota `native-pptx`. A mesma rota preenche ou edita um PPTX existente preservando o design, transforma um PDF, DOCX, XLSX ou URL em um deck, monta uma marca, um estilo, um layout ou um template de deck reutilizável, e produz PPTX narrado ou MP4. Decks web, animados e do Canva continuam na rota HTML acima.
 
-A rota executa a skill upstream [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, de Hugo He) sem modificá-la. `oma-slide` usa uma cópia instalada no catálogo de skills do runtime quando há uma; caso contrário, carrega a skill para a sessão com:
-
-```bash
-bunx skills use hugohe3/ppt-master@ppt-master
-```
+A rota executa a skill upstream [ppt-master](https://github.com/hugohe3/ppt-master) (MIT, de Hugo He) sem modificá-la. `oma-slide` usa a cópia instalada para o seu runtime; caso contrário, carrega para a tarefa [a versão que a OMA revisou](../core-concepts/skills.md#skills-from-other-repositories).
 
 O ppt-master escreve páginas SVG e exporta formas DrawingML nativas, caixas de texto, gráficos e tabelas, então o PPTX fica na pasta `exports/` do projeto, em `.agents/results/slides/<session-id>/`. Os scripts Python precisam dos pacotes do `requirements.txt` da skill; `oma-slide` pergunta antes de instalá-los em um ambiente virtual `uv`. Se você recusar, ele oferece a rota HTML. As imagens de IA nessa rota são geradas com `oma-image`, e os gates e a tela de confirmação do próprio ppt-master decidem o restante do fluxo.
 

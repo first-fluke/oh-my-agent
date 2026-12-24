@@ -91,7 +91,7 @@ route, project constraints, observed checks, and unresolved limits recorded.
 3. Apply the result to the requested decision or artifact. For product and landing-page copy, use the page-level step in `resources/execution-protocol.md` before handoff. Update `DESIGN.md`
    only when the visual system changes; use its local specification and semantic
    token contract. Optional Stitch/getdesign inputs remain project references.
-4. Check the affected result using `resources/checklist.md`. Hand implementation
+4. Run the checks in `resources/checklist.md` that apply. Hand implementation
    to the owning frontend/mobile specialist with the route and project constraints.
    Include a specialized frontend route when the brief calls for that capability.
 

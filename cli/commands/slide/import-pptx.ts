@@ -41,6 +41,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import color from "picocolors";
+import { EXTERNAL_PACKAGES } from "../../constants/external-sources.js";
 import { resolveAssetsSourceDir } from "./workspace.js";
 
 const MAX_PPTX_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -48,7 +49,7 @@ const MAX_PPTX_BYTES = 50 * 1024 * 1024; // 50 MB
 // ─── officeparser via bunx (on-demand CLI, NOT a declared dependency) ────────
 
 /** The version whose answer extractSlides() reads. */
-const OFFICEPARSER = "officeparser@8.9.1";
+const OFFICEPARSER = `officeparser@${EXTERNAL_PACKAGES.officeparser}`;
 
 /** The part of an officeparser node that the import reads. */
 export interface OfficeNode {
