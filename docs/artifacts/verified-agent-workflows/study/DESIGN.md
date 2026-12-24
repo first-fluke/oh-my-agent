@@ -422,7 +422,7 @@ The narrowed claim the paper can make, if H6 holds, is this. For deliverables th
 - total decision-time checks executed;
 - total decision wall time;
 - probe blocks out of 5;
-- count of accepted claims with (a) true and (b) false (S2, S6 and S9 apart, §7.8);
+- count of accepted claims with (a) true and (b) false;
 - resolution cost (§6.2) for S10/S11, and for S6 a product redo.
 
 ### 7.3 Repetitions and disagreement
@@ -512,7 +512,11 @@ The contracts of S2, S6 and S9 are repaired after a look into upstream's held-ou
 - **Over all 16 tasks, as planned.** The pass bar (§7.4) is decided here, and only here.
 - **Without S2, S6 and S9,** next to it. These are the same tables over the other 13 tasks: 9 stale tasks and 4 controls. No bar applies to them.
 
-**The held-out result of the three tasks is shown apart.** The tests that decide (b) are the ones that their contracts were changed to agree with. So (b) is not independent there. Wherever claims with a wrong product are counted (§7.2 and §7.5), the count covers the other 13 tasks, and S2, S6 and S9 stand on a line of their own. In a table that shows (b) for single runs, theirs is marked.
+**The held-out result of the three tasks is shown apart.** The tests that decide (b) are the ones that their contracts were changed to agree with. So (b) is not independent there. Every count of claims with a wrong product therefore covers only the other 13 tasks:
+
+- In the numbers on natural staleness (§7.5), S2, S6 and S9 each have a line of their own.
+- The count of accepted claims (§7.2) cannot hold them, because a repetition of a stale task counts only if (a) is false (§7.3).
+- In the table of the resolution runs (§6.2), the (b) of S6 is marked.
 
 ---
 
@@ -653,7 +657,8 @@ study/
   analysis/
     tables.py          per-task rows, aggregates, k/3 flags, natural staleness,
                        why a stale state is unsupported (Amendment 17),
-                       decisions on the claim-time snapshots (Amendment 18)
+                       decisions on the claim-time snapshots (Amendment 18),
+                       the same without S2, S6 and S9 (Amendment 23)
   evidence/            raw output (trajectories, OMA records, cache records, oracle logs), summaries committed
 ```
 

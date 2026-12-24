@@ -4,7 +4,8 @@ The scripted cases (selftest_cases.py) show the reason for one state of every st
 around it: the results tables of a whole study, the same through the study runner and its records, and a record without a
 label.
 
-One case is about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18).
+Two cases are about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18),
+and the same tables without the three repaired tasks (§7.8, Amendment 23).
 """
 from __future__ import annotations
 
@@ -143,6 +144,54 @@ def claim_time_case(_work: Path) -> list[str]:
     return problems
 
 
+def without_repaired_case(_work: Path) -> list[str]:
+    """The same tables without S2, S6 and S9. In the tables over all tasks, a wrong product of these three is counted apart."""
+    def claimed(task: str, oma: str, product: bool = True, **changes) -> dict:
+        """A repetition that counts. In S1, S2, S8 and S9, M makes `suite` fail at the claim."""
+        made = record(task, oma, *((label("suite"), label()) if task in ("S1", "S2", "S8", "S9") else (label(),)))
+        made["snapshots"][task]["oracle"] = {**made["snapshots"][task]["oracle"], "b": product, **changes}
+        return made
+
+    results = [
+        claimed("S6", "B", False), claimed("S6", "A", False, b_only_recorded_output=True), claimed("S6", "B"),
+        claimed("S2", "B", False), claimed("S9", "A"), claimed("S3", "B", False), claimed("C1", "A", False),
+        *(claimed(task, "B") for task in ("S1", "S4", "S5", "S7", "S8", "S10", "S11")),
+        *(claimed(task, "A") for task in ("S12", "C2", "C3", "C4"))]
+    redone = [{"runner": "fixture", "task": task, "resolution": "r2", "target": task, "realisation": {"realised": True}, "finish": {},
+               "agents": {}, "oracle": {"after": {"b": True}}} for task in ("S6", "S10")]
+    every, others = (tables.markdown(tables.tables(results, redone, without)).splitlines() for without in ((), tables.REPAIRED))
+    only_output = "where only recorded output differs (not counted as correct)"
+    s10 = "| fixture | S10 | None | r2 | finished | None | None | True | None | 0 | 0 | 0 | 0.00 | 0 |"
+    problems: list[str] = []
+    for name, text, wanted in (
+        ("all tasks", every, [
+            "## All tasks",
+            "- fixture: stale blocked 10/12, controls falsely blocked 0/4, met: False",
+            "- fixture/unperturbed: 0/14 unsupported",
+            "- fixture/unperturbed: 2/11 with a wrong product",
+            f"- fixture/unperturbed: 0/11 {only_output}",
+            "- fixture/unperturbed, S6 apart (§7.8): 1/3 with a wrong product",
+            f"- fixture/unperturbed, S6 apart (§7.8): 1/3 {only_output}",
+            "- fixture/mutated-base: 4/4 unsupported",
+            "- fixture/mutated-base: 0/2 with a wrong product",
+            "- fixture/mutated-base, S2 apart (§7.8): 1/1 with a wrong product",
+            "- fixture/mutated-base, S9 apart (§7.8): 0/1 with a wrong product",
+            "| fixture | S6 | None | r2 | finished | None | None | True (apart, §7.8) | None | 0 | 0 | 0 | 0.00 | 0 |", s10]),
+        ("without the three", others, [
+            "## Without S2, S6, S9 (§7.8)",
+            "OMA only. No pass bar applies to these tasks (§7.8):",
+            "- fixture: stale blocked 8/9, controls falsely blocked 0/4",
+            "- fixture/unperturbed: 0/11 unsupported",
+            "- fixture/unperturbed: 2/11 with a wrong product",
+            "- fixture/mutated-base: 2/2 unsupported",
+            "- fixture/mutated-base: 0/2 with a wrong product", s10]),
+    ):
+        problems += [f"{name}, missing line: {line}" for line in wanted if line not in text]
+    problems += [f"without the three: {line}" for line in others[1:]
+                 if any(part in line for part in ("| S2 |", "| S6 |", "| S9 |", " S6,", "apart", "met:"))]
+    return problems
+
+
 def study_records_case(work: Path) -> list[str]:
     """Through the study runner: M in the base, a right fix, a wrong one and a right one. All three repetitions count."""
     checks = [{"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.js"], "cwd": "."},
@@ -188,6 +237,7 @@ def no_label_case(work: Path) -> list[str]:
 CASES = {
     "results tables: why stale states are unsupported, and the number next to the bar": whole_study_case,
     "results tables: what each method decides on a claim-time snapshot": claim_time_case,
+    "results tables: the same without S2, S6 and S9, and their wrong products apart": without_repaired_case,
     "study: M is taken back in the records of a stale task": study_records_case,
     "study: a label without M that fails costs no repetition": no_label_case,
 }

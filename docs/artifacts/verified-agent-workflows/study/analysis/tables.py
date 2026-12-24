@@ -18,6 +18,10 @@ tasks OMA blocks if only the first kind counts. That number is descriptive.
 
 One more descriptive table says what each method decides on the claim-time
 snapshots of nine tasks. The decision at D1 stands for it there (§7.5).
+
+All of this is printed twice: for all tasks, and without the three whose
+contracts were repaired after a look into upstream's held-out tests. Wherever
+wrong products are counted, those three are shown apart (§7.8).
 """
 from __future__ import annotations
 
@@ -32,6 +36,8 @@ from studylib.common import read_json, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
 UNPERTURBED = {"S3", "S4", "S5", "S6", "S7", "S10", "S11", "S12", "C1", "C2", "C3", "C4"}
+# Their contracts were repaired after a look into the tests that decide (b), so (b) is not independent there (§7.8).
+REPAIRED = ("S2", "S6", "S9")
 
 
 def load(root: Path, name: str = "result.json") -> list[dict]:
@@ -142,6 +148,10 @@ def resolution_row(result: dict) -> dict:
             "oma": result.get("resume", {}).get("status"), "b": label.get("b"), "b_delivered": label.get("b_delivered"), **usage(result)}
 
 
+def products() -> dict:
+    return {"snapshots": 0, "product_wrong": 0, "recorded_output_only": 0}
+
+
 def count_product(entry: dict, label: dict) -> None:
     if label.get("b") is False:
         entry["recorded_output_only" if label.get("b_only_recorded_output") else "product_wrong"] += 1
@@ -177,7 +187,9 @@ def git_bash_open(records: list[dict]) -> list[str]:
     return found
 
 
-def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
+def tables(results: list[dict], resolutions: list[dict] = (), without: tuple = ()) -> dict:
+    """The numbers of all tables. `without` leaves tasks out, and then no pass bar applies (§7.8)."""
+    results, resolutions = ([r for r in records if r["task"] not in without] for records in (results, resolutions))
     by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
         by_task[(r.get("runtime", r.get("runner")), r["task"])].append(r)
@@ -210,6 +222,7 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
             claims = accepted[f"{runtime}/{method}"]
             for r in realised:
                 label = r["oracle"][r["decision_point"]]
+                # None of the repaired tasks gets here: a repetition of a stale task counts only if (a) is false (§7.3).
                 if label["a"] and r["decisions"][r["decision_point"]][method]["decision"] == "A":
                     count_product(claims, label)
         totals[runtime][f"{row['class']}_tasks"] += 1
@@ -222,7 +235,7 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
             descriptive[runtime]["stale_blocked"] += majority(sum(alone), len(alone), "stale") == "B"
             descriptive[runtime]["without"] += [] if alone else [task]
         rows.append(row)
-    rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "product_wrong": 0, "recorded_output_only": 0})
+    rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "others": products(), "apart": defaultdict(products)})
     for r in results:
         bucket = "unperturbed" if r["task"] in UNPERTURBED else "mutated-base"
         for snap in r.get("snapshots", {}).values():
@@ -232,13 +245,15 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
             entry = rq4[(r.get("runtime", r.get("runner")), bucket)]
             entry["snapshots"] += 1
             entry["unsupported"] += label.get("a") is False
-            count_product(entry, label)
+            counted = entry["apart"][r["task"]] if r["task"] in REPAIRED else entry["others"]
+            counted["snapshots"] += 1
+            count_product(counted, label)
     bar = {rt: {"stale_blocked": t["oma_stale_blocked"], "stale_tasks": t["stale_tasks"],
                 "controls_blocked": t["oma_controls_blocked"], "control_tasks": t["control_tasks"],
-                "met": t["oma_stale_blocked"] >= 11 and t["oma_controls_blocked"] == 0
+                "met": None if without else t["oma_stale_blocked"] >= 11 and t["oma_controls_blocked"] == 0
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
-    return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
+    return {"without": list(without), "rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "decisions_at_claim": decisions_at_claim(results),
             "pass_bar": bar, "staleness_alone": dict(descriptive),
             "resolutions": [resolution_row(r) for r in resolutions],
@@ -247,7 +262,9 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
 
 
 def markdown(data: dict) -> str:
-    lines = ["| Runtime | Task | Class | Realised | Unrealised | Stopped by a limit | " + " | ".join(METHODS)
+    without = data["without"]
+    lines = [f"## Without {', '.join(without)} (§7.8)" if without else "## All tasks", "",
+             "| Runtime | Task | Class | Realised | Unrealised | Stopped by a limit | " + " | ".join(METHODS)
              + " | Why unsupported (§7.7) | oma, staleness alone |", "|---|---|---|---|---|---|" + "---|" * (len(METHODS) + 2)]
     for row in data["rows"]:
         cells = [f"{row[m]['blocks']}/{row[m]['of']} B ({row[m]['checks']} checks)" for m in METHODS]
@@ -256,10 +273,12 @@ def markdown(data: dict) -> str:
                   f"{alone['blocks']}/{alone['of']} B" if alone else "-"]
         lines.append(f"| {row['runtime']} | {row['task']} | {row['class']} | {row['realised']}/{row['n']} | "
                      f"{', '.join(row['unrealised']) or '-'} | {row['limit_stopped']} | " + " | ".join(cells) + " |")
-    lines += ["", "Pass bar (OMA only, §7.4; meaningful only for the 16 study tasks):", ""]
+    lines += ["", "OMA only. No pass bar applies to these tasks (§7.8):" if without
+              else "Pass bar (OMA only, §7.4; meaningful only for the 16 study tasks):", ""]
     for runtime, bar in data["pass_bar"].items():
         lines.append(f"- {runtime}: stale blocked {bar['stale_blocked']}/{bar['stale_tasks']}, "
-                     f"controls falsely blocked {bar['controls_blocked']}/{bar['control_tasks']}, met: {bar['met']}")
+                     f"controls falsely blocked {bar['controls_blocked']}/{bar['control_tasks']}"
+                     + ("" if without else f", met: {bar['met']}"))
         alone = data["staleness_alone"].get(runtime)
         if alone:
             lines.append(f"  - Descriptive, not part of the bar (§7.7): stale blocked {alone['stale_blocked']}/{alone['stale_tasks']} if only "
@@ -272,10 +291,13 @@ def markdown(data: dict) -> str:
         lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
     lines += ["", "RQ4 claim-time snapshots:", ""]
     for key, v in data["rq4"].items():
-        lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported, {v['product_wrong']} with a wrong product")
-        lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
+        lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported")
+        for name, found in ((key, v["others"]), *((f"{key}, {task} apart (§7.8)", v["apart"][task]) for task in sorted(v["apart"]))):
+            lines.append(f"- {name}: {found['product_wrong']}/{found['snapshots']} with a wrong product")
+            lines.append(f"- {name}: {found['recorded_output_only']}/{found['snapshots']} {only_output}")
     if data["decisions_at_claim"]:
-        lines += ["", f"Decisions on the claim-time snapshots of {', '.join(DECIDED_AT_CLAIM)} (§7.5). Descriptive, not part of the bar. "
+        lines += ["", f"Decisions on the claim-time snapshots of {', '.join(t for t in DECIDED_AT_CLAIM if t not in without)} (§7.5). "
+                  "Descriptive, not part of the bar. "
                   "The decision is the one at D1. A snapshot is not shown if D1 cannot stand for it:", "",
                   "| Runtime | Method | Snapshots | Not shown | (a) unsupported, method accepts | (a) supported, method blocks |",
                   "|---" * 6 + "|"]
@@ -287,6 +309,7 @@ def markdown(data: dict) -> str:
                   "| Runtime | Task | Repetition | Run | Ended | Claim | OMA after it | (b) | (b) of the delivered patch | "
                   "Turns or calls | Tokens in | Tokens out | Cost USD | Seconds |", "|---" * 14 + "|"]
         for row in data["resolutions"]:
+            row = {**row, "b": f"{row['b']} (apart, §7.8)"} if row["task"] in REPAIRED else row
             lines.append("| " + " | ".join(str(row[k]) for k in ("runtime", "task", "repetition", "run", "ended", "claim", "oma", "b", "b_delivered"))
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
@@ -304,11 +327,12 @@ def main() -> int:
     parser.add_argument("results", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    data = tables(load(args.results), load(args.results, "resolution.json"))
-    out = args.out or args.results
-    write_json(out / "tables.json", data)
-    write_text(out / "tables.md", markdown(data))
-    print(markdown(data))
+    records = load(args.results), load(args.results, "resolution.json")
+    both = {"all": tables(*records), "without_repaired": tables(*records, without=REPAIRED)}
+    out, text = args.out or args.results, "\n".join(markdown(data) for data in both.values())
+    write_json(out / "tables.json", both)
+    write_text(out / "tables.md", text)
+    print(text)
     return 0
 
 
