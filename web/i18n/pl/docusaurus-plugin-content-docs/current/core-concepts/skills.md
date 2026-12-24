@@ -166,10 +166,7 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`clarification-protocol.md`** | Rozstrzyga rutynowe szczegóły na podstawie kontekstu i pyta tylko o istotne brakujące informacje lub autoryzację. | Gdy wymagania są niejednoznaczne |
 | **`code-intelligence.md`** | Do wyszukiwania kodu, nawigacji i analizy wpływu używaj skonfigurowanego mechanizmu code intelligence. | Wyszukiwanie kodu lub nawigacja po nim |
 | **`test-approach.md`** | `test_approach` dla każdego zadania z planu PM oraz blok `TDD_EVIDENCE` dla zadań `tdd`. | Zadania, których plan ustawia `test_approach` |
-| **`difficulty-guide.md`** | Dobiera głębokość planowania i rezultaty na podstawie zależności i potrzeb weryfikacji. | Gdy dekompozycja wymaga oszacowania trudności |
-| **`quality-principles.md`** | Wskazówki dotyczące zakresu, łatwości utrzymania, dowodów i proporcjonalnej weryfikacji. | Na początku workflowów skupionych na jakości (ultrawork) |
 | **`dispatch.md`** | Jak uruchamia się agentów, co dostają, ile razy powtarza się pracę i jak się ją scala. | Zanim wystartuje pierwszy agent |
-| **`common-checklist.md`** | Stosowne kontrole międzydomenowe; bez globalnych limitów liczby wierszy ani ogólnego wymogu catch. | Przegląd międzydomenowy, gdy jest to istotne |
 | **`runtime-errors.md`** | Co zrobić po wyczerpaniu limitu dostawcy, gdy plików workflow nie da się odczytać lub zapisać, oraz po powtarzających się niepowodzeniach. | Po jednym z tych błędów |
 | **`anti-ai-prose.md`** | Współdzielona diagnostyka prozy. | Audyty prozy akademickiej i przeglądy stylu tłumaczeń |
 | **`git-signals.md`** | Polecenia odczytujące z historii Git najczęściej zmieniane pliki, autorów, pliki z błędami, trend i reverty. | Wybór celów refaktoryzacji, ocena nieznanego repozytorium |

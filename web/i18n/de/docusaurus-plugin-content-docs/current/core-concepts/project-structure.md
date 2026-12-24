@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ Diese Liste deckt die gebräuchlichsten Schlüssel ab. Die unterstützten Schlü
 Hier liegt das Fachwissen der Skills. Es enthält die Skill-Verzeichnisse und die gemeinsamen `_shared`-Ressourcen; das Preset `all` wird aus diesem aktuellen Baum abgeleitet.
 
 **`_shared/`** enthält Ressourcen für alle Agenten:
-- `core/`: Ausführungsrichtlinie, Regeln für Code-Intelligence, Routing, Kontextladen, Prompt-Struktur, Klärungsprotokoll, Kontextbudget, Schwierigkeitsbewertung, Qualitätsprinzipien, Testansatz, Vendor-Erkennung, gemeinsame Checkliste und Vorlagen für API-Verträge
+- `core/`: Ausführungsrichtlinie, Regeln für Code-Intelligence, Routing, Kontextladen, Klärungsprotokoll, Testansatz und Vorlagen für API-Verträge
 - `runtime/`: Memory-Protokoll, Event-Spezifikation und Ergebnisvertrag
 - `conditional/`: Experimente und Lessons Learned, Diagramm-Engine (nur geladen, wenn ausgelöst)
 

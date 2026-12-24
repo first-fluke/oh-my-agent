@@ -93,9 +93,8 @@ See `policy-testing-examples.md` for native `terraform test`, Terratest, and CI/
 ## Step 4: Verify
 
 1. Check the items in `checklist.md` that apply to the change
-2. Use applicable `../references/_shared/core/common-checklist.md` sections for cross-domain checks
-3. When a plan was run, confirm it shows the expected changes only; report validate/plan/scan steps that did not run as unverified
-4. For AI-system, continuity, or architecture-documentation work: confirm the notes required by `iso-42001-infra.md` are present
+2. When a plan was run, confirm it shows the expected changes only; report validate/plan/scan steps that did not run as unverified
+3. For AI-system, continuity, or architecture-documentation work: confirm the notes required by `iso-42001-infra.md` are present
 
 ## Output Format
 

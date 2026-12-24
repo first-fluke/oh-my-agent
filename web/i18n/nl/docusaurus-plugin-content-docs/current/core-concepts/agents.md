@@ -909,7 +909,7 @@ Een gespawnde subagent kan de gebruiker niet rechtstreeks vragen. Hij rapporteer
 
 ## Skills laden {#two-layer-skill-loading}
 
-Een agent leest zijn verantwoordelijke SKILL.md volledig en leest `resources/`-bestanden één voor één, alleen wanneer de taak voldoet aan de vermelde trigger van elk bestand: checklistsecties voor onopgeloste verificatie, een error playbook pas na een waargenomen fout, `common-checklist.md` alleen voor een brede domeinoverstijgende review. Zie [Skills](./skills.md) voor het laadmodel en [Resources laden per taak](./skills.md#resource-loading-by-task).
+Een agent leest zijn verantwoordelijke SKILL.md volledig en leest `resources/`-bestanden één voor één, alleen wanneer de taak voldoet aan de vermelde trigger van elk bestand: checklistsecties voor onopgeloste verificatie en een error playbook pas na een waargenomen fout. Zie [Skills](./skills.md) voor het laadmodel en [Resources laden per taak](./skills.md#resource-loading-by-task).
 
 ---
 

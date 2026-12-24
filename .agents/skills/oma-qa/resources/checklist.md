@@ -171,6 +171,7 @@ Check the changed UI against the WCAG 2.2 AA success criteria the project target
 
 ### Diff Hygiene
 - [ ] No debug output, commented-out code, or leftover feature flags in the diff
+- [ ] No stub or new TODO stands where required behavior belongs
 - [ ] New comments do not restate what the code does
 - [ ] No unused exports or dead branches introduced
 

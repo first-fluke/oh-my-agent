@@ -366,8 +366,8 @@ El instalador descarga el tarball de la última versión desde los releases de G
 
 `installShared()` copia el directorio `_shared/` a `.agents/skills/_shared/`. Incluye:
 
-- `core/`: enrutamiento de habilidades, carga de contexto, estructura de prompts, principios de calidad, detección de proveedores y contratos de API.
-- `runtime/`: protocolo de memoria y protocolos de ejecución por proveedor.
+- `core/`: enrutamiento de habilidades, carga de contexto y contratos de API.
+- `runtime/`: protocolo de memoria.
 - `conditional/`: recursos que solo se cargan cuando se cumplen condiciones concretas (experimentos y lecciones aprendidas, motor de diagramas).
 
 ### 5. Instalación de flujos de trabajo

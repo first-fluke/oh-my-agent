@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ Esta lista cubre las claves más comunes. Consulta la [referencia de configuraci
 Aquí vive la experiencia de las habilidades. Contiene los directorios de habilidades además de los recursos `_shared`; el preset `all` se deriva de este árbol activo.
 
 **`_shared/`**: recursos usados por todos los agentes:
-- `core/`: política de ejecución, reglas de inteligencia de código, enrutamiento, carga de contexto, estructura de prompts, protocolo de aclaración, presupuesto de contexto, evaluación de dificultad, principios de calidad, enfoque de pruebas, detección de proveedores, lista común de comprobaciones y plantillas de contratos API.
+- `core/`: política de ejecución, reglas de inteligencia de código, enrutamiento, carga de contexto, protocolo de aclaración, enfoque de pruebas y plantillas de contratos API.
 - `runtime/`: protocolo de memoria, especificación de eventos y contrato de resultados.
 - `conditional/`: experimentos y lecciones aprendidas y motor de diagramas (solo se carga cuando se activa).
 

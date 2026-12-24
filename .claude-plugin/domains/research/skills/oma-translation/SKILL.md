@@ -191,4 +191,3 @@ intermediate files stay in a writable scratch workspace.
 - Profile template: `resources/lang/_template.md` (only when adding a profile)
 - UI strings in `*.arb` files: `../_shared/rules/i18n-arb.md` (they are the only source, generated files are not edited)
 - Shared context loading: `../_shared/core/context-loading.md`
-- Shared quality principles: `../_shared/core/quality-principles.md`

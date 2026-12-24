@@ -27,6 +27,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
   - note governance, responsibility, and approval needs using ISO 38500-style thinking
 
 ## Step 3: Decompose Tasks
+- Size the request first, by its behaviour and not by file counts or turns. **Simple**: a clear change that follows an existing pattern. **Medium**: several coupled changes or a material design choice; settle it, with the dependencies and acceptance criteria, before the work that depends on it. **Complex**: several outcomes that can be verified on their own, or unclear boundaries; give each its own implementation and verification. Use as many deliverables as the dependencies need, without a fixed sprint count, and keep tests and error handling with the behavior they verify. The size is no turn limit
 - Break into tasks completable by a single agent
 - Each task has: agent, title, description, acceptance criteria, priority, dependencies, **scope**
 - For executable acceptance gates, `acceptance_criteria` contains `{id, description}` objects; `required_checks` contains unique `{id, criteria, command, cwd}` objects. Cover every criterion with relevant exact argv and a project-relative cwd. See `task-template.json` and `../../_shared/runtime/result-contract.md`.

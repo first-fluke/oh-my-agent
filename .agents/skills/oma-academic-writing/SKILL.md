@@ -53,7 +53,6 @@ Produce, revise, and audit publication-grade academic prose in the language the 
 - `resources/hedging-guide.md`: calibrated certainty expressions matched to evidence strength
 - `../oma-translation/resources/lang/{code}.md`: prose defects of a non-English submission language, where a profile exists
 - `../_shared/core/context-loading.md`: task-relevant resource loading
-- `../_shared/core/quality-principles.md`: shared quality bar
 
 ## Structural Flow
 
@@ -114,4 +113,3 @@ Writes drafted, revised, or reviewed prose to the user's working location (file 
 - Academic verb guidance: `resources/academic-verb-guide.md` (load when a verb is vague or overstates its evidence)
 - Hedging guide: `resources/hedging-guide.md` (load when certainty is material to a claim)
 - Shared context loading: `../_shared/core/context-loading.md`
-- Shared quality principles: `../_shared/core/quality-principles.md`

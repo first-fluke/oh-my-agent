@@ -320,9 +320,7 @@ describe("Grok Bot portable skills lifecycle", () => {
       join(workflowsDir, "oma-academic-writing/SKILL.md"),
       "utf8",
     );
-    expect(academic).not.toContain(
-      "_shared/core/{context-loading,quality-principles}.md",
-    );
+    expect(academic).not.toContain("_shared/core/{");
     expect(
       uninstallGrokBotSkills({ workflowsDir }).removed.length,
     ).toBeGreaterThan(result.installed.length);

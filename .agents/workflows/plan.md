@@ -77,7 +77,7 @@ Also search `docs/plans/work/` for related past or in-progress plans, and `docs/
 
 ## Step 3: Assess Complexity
 
-Use `.agents/skills/_shared/core/difficulty-guide.md` when scope or dependencies need decomposition. Select plan artifacts for the caller and task:
+Size the request as Step 3 of `.agents/skills/oma-pm/resources/execution-protocol.md` says. Select plan artifacts for the caller and task:
 
 - **Simple** → for a standalone planning request, report the direct approach and matching domain skill, then end this workflow without entering `/work`. If implementation is already authorized, continue directly with that skill. If the caller requires an executable plan (e.g. `/work`), continue through Steps 4-7 and produce a minimal JSON plan; no Markdown tracker is required.
 - **Medium** → produce both JSON and a lightweight markdown tracker (skip Step 4 API contracts if not cross-boundary).

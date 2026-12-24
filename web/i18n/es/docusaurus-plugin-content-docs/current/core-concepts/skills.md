@@ -166,10 +166,7 @@ Todos los agentes comparten fundamentos comunes de `.agents/skills/_shared/`. Se
 | **`clarification-protocol.md`** | Resuelve los detalles rutinarios a partir del contexto y solo solicita la información o la autorización relevantes que falten. | Cuando los requisitos son ambiguos |
 | **`code-intelligence.md`** | Usa la capacidad de inteligencia de código configurada para buscar, navegar y analizar el impacto en el código. | Búsqueda o navegación de código |
 | **`test-approach.md`** | `test_approach` por tarea a partir del plan del PM y el bloque `TDD_EVIDENCE` para las tareas `tdd`. | Tareas cuyo plan define `test_approach` |
-| **`difficulty-guide.md`** | Elige la profundidad de planificación y los entregables según las dependencias y las necesidades de verificación. | Cuando la descomposición necesita una estimación de dificultad |
-| **`quality-principles.md`** | Orientación sobre alcance, mantenibilidad, evidencia y verificación proporcional. | Al comenzar flujos centrados en calidad (ultrawork) |
 | **`dispatch.md`** | Cómo se inician los agentes, qué reciben, cuántas veces se repite el trabajo y cómo se fusiona. | Antes de que arranque el primer agente |
-| **`common-checklist.md`** | Comprobaciones aplicables entre dominios; sin límites globales de líneas ni requisito generalizado de captura de errores. | Revisión entre dominios cuando es relevante |
 | **`runtime-errors.md`** | Qué hacer al agotar la cuota del proveedor, cuando no se pueden leer o escribir los archivos del flujo y tras fallos repetidos. | Después de uno de estos errores |
 | **`anti-ai-prose.md`** | Diagnósticos de prosa compartidos. | Auditorías de prosa académica y revisiones de estilo de traducciones |
 | **`git-signals.md`** | Comandos que leen del historial de Git los archivos que más cambian, la autoría, los archivos con errores, la tendencia y los reverts. | Al elegir qué refactorizar o evaluar un repositorio desconocido |

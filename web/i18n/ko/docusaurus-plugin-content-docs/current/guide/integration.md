@@ -366,8 +366,8 @@ git clean -fd .agents/ .claude/ .serena/
 
 `installShared()`가 `_shared/` 디렉토리를 `.agents/skills/_shared/`에 복사합니다. 여기에 포함되는 것:
 
-- `core/`: 스킬 라우팅, 컨텍스트 로딩, 프롬프트 구조, 품질 원칙, 벤더 감지, API 컨트랙트.
-- `runtime/`: 메모리 프로토콜, 벤더별 실행 프로토콜.
+- `core/`: 스킬 라우팅, 컨텍스트 로딩, API 컨트랙트.
+- `runtime/`: 메모리 프로토콜.
 - `conditional/`: 특정 조건이 충족될 때만 로드되는 리소스 (실험과 교훈, 다이어그램 엔진).
 
 ### 5. 워크플로우 설치

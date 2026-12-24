@@ -41,7 +41,7 @@ What differs from `/work`:
 
 ## PLAN
 
-Make the plan as step 1 of `/work` says; `.agents/skills/_shared/core/quality-principles.md` says what belongs in it. Besides the work it has one `qa` task for each of the steps 5, 6, 7, 9, 11, 13, 14 and 15, and one `refactor` task for the cleanup, with dependencies in the order of the table. Add the ones that are missing. The cleanup must not change what the code does, so its `required_checks` are the project's tests, type check and lint. A review task has none, because a reviewer runs nothing.
+Make the plan as step 1 of `/work` says; PLAN_GATE says what it has to hold. Besides the work it has one `qa` task for each of the steps 5, 6, 7, 9, 11, 13, 14 and 15, and one `refactor` task for the cleanup, with dependencies in the order of the table. Add the ones that are missing. The cleanup must not change what the code does, so its `required_checks` are the project's tests, type check and lint. A review task has none, because a reviewer runs nothing.
 
 Then have the plan reviewed, not by its author. These two reviews are no tasks of the plan. They run under the session `{sessionId}-planreview`, because the first run of a session freezes its plan, and these reviews have to be able to change it. An agent that begins its own run takes these ids:
 

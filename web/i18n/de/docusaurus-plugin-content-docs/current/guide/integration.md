@@ -366,8 +366,8 @@ Der Installer lädt das neueste Release-Tarball aus den oh-my-agent-GitHub-Relea
 
 `installShared()` kopiert das `_shared/`-Verzeichnis nach `.agents/skills/_shared/`. Dazu gehören:
 
-- `core/`: Skill-Routing, Context-Loading, Prompt-Struktur, Qualitätsprinzipien, Vendor-Erkennung und API-Verträge.
-- `runtime/`: Memory-Protokoll und Ausführungsprotokolle pro Vendor.
+- `core/`: Skill-Routing, Context-Loading und API-Verträge.
+- `runtime/`: Memory-Protokoll.
 - `conditional/`: Ressourcen, die nur bei bestimmten Bedingungen geladen werden (Experimente und Lessons Learned, Diagramm-Engine).
 
 ### 5. Workflow-Installation

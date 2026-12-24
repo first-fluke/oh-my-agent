@@ -3,7 +3,7 @@
 ## What to read
 
 - The task, its acceptance criteria, and the `SKILL.md` of the owning skill. Its references are an index, not a preload list.
-- Another document only when the line that names it fits your task: `execution-protocol.md` when the operation needs its command, schema or recovery detail; the selected framework or platform reference only (`stack/` describes the project, `variants/` are starter material for `/stack-set`); an error playbook only for the observed failure; `difficulty-guide.md` to decompose work; checklist sections for verification that is still open.
+- Another document only when the line that names it fits your task: `execution-protocol.md` when the operation needs its command, schema or recovery detail; the selected framework or platform reference only (`stack/` describes the project, `variants/` are starter material for `/stack-set`); an error playbook only for the observed failure; checklist sections for verification that is still open.
 - Existing project conventions come before starter examples.
 - Search large files before reading them whole, reduce bulk logs and data with tools to excerpts, counts and paths, and re-read what changed.
 - CLI dispatch injects the entry skill and the runtime contracts and only lists the other references. A native agent reads the contracts when they were not supplied. A cross-route to another specialist does not inject that specialist's body.
@@ -11,7 +11,6 @@
 | Shared resource | Load when |
 |---|---|
 | `../conditional/experiments.md` | A measured comparison or another way to try, a failure that keeps coming back, a lesson to keep or look up, or a retrospective |
-| `common-checklist.md` | A broad cross-domain review needs its checks |
 | `../runtime/memory-protocol.md` | Coordinating agents or resuming durable task state |
 
 ## What to hand over

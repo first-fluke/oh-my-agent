@@ -909,7 +909,7 @@ Ein gespawnter Subagent kann den Benutzer nicht direkt befragen. Er meldet die g
 
 ## Skill-Loading {#two-layer-skill-loading}
 
-Ein Agent liest die SKILL.md des zuständigen Skills vollständig und liest `resources/`-Dateien einzeln, und zwar nur, wenn die Aufgabe den jeweils angegebenen Auslöser erfüllt: Checklistenabschnitte für offene Verifikation, ein Fehler-Playbook erst nach einem beobachteten Fehler, `common-checklist.md` nur für ein breites domänenübergreifendes Review. Siehe [Skills](./skills.md) für das Lademodell und [Ressourcenladen nach Aufgabe](./skills.md#resource-loading-by-task).
+Ein Agent liest die SKILL.md des zuständigen Skills vollständig und liest `resources/`-Dateien einzeln, und zwar nur, wenn die Aufgabe den jeweils angegebenen Auslöser erfüllt: Checklistenabschnitte für offene Verifikation und ein Fehler-Playbook erst nach einem beobachteten Fehler. Siehe [Skills](./skills.md) für das Lademodell und [Ressourcenladen nach Aufgabe](./skills.md#resource-loading-by-task).
 
 ---
 

@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i
 Tu znajdują się specjalistyczne umiejętności. Zawiera katalogi umiejętności oraz zasoby `_shared`; preset `all` buduje się na podstawie tego aktywnego drzewa.
 
 **`_shared/`**: zasoby używane przez wszystkich agentów:
-- `core/`: polityka wykonywania, reguły inteligencji kodu, routing, ładowanie kontekstu, struktura promptów, protokół doprecyzowania, budżet kontekstu, ocena trudności, zasady jakości, podejście do testów, wykrywanie dostawcy, wspólna checklista i szablony kontraktów API
+- `core/`: polityka wykonywania, reguły inteligencji kodu, routing, ładowanie kontekstu, protokół doprecyzowania, podejście do testów i szablony kontraktów API
 - `runtime/`: protokół pamięci, specyfikacja zdarzeń i kontrakt wyniku
 - `conditional/`: eksperymenty i wnioski oraz silnik diagramów (ładowane tylko po wyzwoleniu)
 

@@ -72,7 +72,20 @@ const HOST_PROTOCOLS = {
   qwen: "Qwen",
 };
 
+/** Shared documents of general advice, by the heading of every release. */
+const GENERAL_ADVICE = {
+  "common-checklist": "Common Code Quality Checklist",
+  "difficulty-guide":
+    "(?:Task Decomposition|Difficulty Assessment & Protocol Branching)",
+  "quality-principles": "(?:Oh-My-AG )?Quality Principles",
+};
+
 const RETIRED_FILES: readonly RetiredFile[] = [
+  ...Object.entries(GENERAL_ADVICE).map(([name, heading]) => ({
+    path: `.agents/skills/_shared/core/${name}.md`,
+    shipped: new RegExp(`^# ${heading}\\s*$`, "m"),
+    note: "retired document; skills carry the rules they need",
+  })),
   ...Object.entries(HOST_PROTOCOLS).map(([host, name]) => ({
     path: `.agents/skills/_shared/runtime/execution-protocols/${host}.md`,
     shipped: new RegExp(`^# Execution Protocol \\(${name}\\)\\s*$`, "m"),

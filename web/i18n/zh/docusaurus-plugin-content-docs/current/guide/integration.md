@@ -366,8 +366,8 @@ git clean -fd .agents/ .claude/ .serena/
 
 `installShared()` 将 `_shared/` 目录复制到 `.agents/skills/_shared/`。包括：
 
-- `core/`：技能路由、上下文加载、提示词结构、质量原则、供应商检测、API 契约。
-- `runtime/`：记忆协议、每供应商的执行协议。
+- `core/`：技能路由、上下文加载、API 契约。
+- `runtime/`：记忆协议。
 - `conditional/`：仅在特定条件满足时加载的资源（实验与经验教训、图表引擎）。
 
 ### 5. 工作流安装 {#5-workflow-installation}

@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -257,7 +254,7 @@ your-project/
 技能专业知识所在的位置。这里包含技能目录和 `_shared` 资源；`all` 预设从这个实时目录派生。
 
 **`_shared/`**：所有智能体共用的资源：
-- `core/`：执行策略、代码智能规则、路由、上下文加载、提示结构、澄清协议、上下文预算、难度评估、质量原则、测试方法、供应商检测、通用检查清单和 API 契约模板
+- `core/`：执行策略、代码智能规则、路由、上下文加载、澄清协议、测试方法和 API 契约模板
 - `runtime/`：记忆协议、事件规范和结果契约
 - `conditional/`：实验与经验教训、图表引擎（仅在触发时加载）
 

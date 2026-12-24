@@ -140,6 +140,18 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [`${SHARED}/core/session-metrics.md`, "# Session Evidence\n\nLegacy.\n"],
     [LESSONS_PATH, LESSONS],
     [
+      `${SHARED}/core/common-checklist.md`,
+      "# Common Code Quality Checklist\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/core/difficulty-guide.md`,
+      "# Difficulty Assessment & Protocol Branching\n\nLegacy copy.\n",
+    ],
+    [
+      `${SHARED}/core/quality-principles.md`,
+      "# Oh-My-AG Quality Principles\n\nLegacy copy.\n",
+    ],
+    [
       `${SHARED}/runtime/execution-protocols/claude.md`,
       "# Execution Protocol (Claude Code)\n\nLegacy copy.\n",
     ],

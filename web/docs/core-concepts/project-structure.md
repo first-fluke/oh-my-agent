@@ -27,10 +27,7 @@ your-project/
 │   │   │   │   ├── skill-routing.md
 │   │   │   │   ├── context-loading.md
 │   │   │   │   ├── clarification-protocol.md
-│   │   │   │   ├── difficulty-guide.md
-│   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
@@ -256,7 +253,7 @@ This list covers the most common keys. See the [configuration reference](../guid
 Where skill expertise lives. It holds the skill directories plus `_shared` resources; the `all` preset derives from this live tree.
 
 **`_shared/`**: Resources used by all agents:
-- `core/`: Execution policy, code-intelligence rules, routing, context loading, prompt structure, clarification protocol, context budget, difficulty assessment, quality principles, test approach, vendor detection, common checklist, API contract templates
+- `core/`: Execution policy, code-intelligence rules, routing, context loading, clarification protocol, test approach, API contract templates
 - `runtime/`: Memory protocol, event spec, and result contract
 - `conditional/`: Experiments and lessons, diagram engine (loaded only when triggered)
 

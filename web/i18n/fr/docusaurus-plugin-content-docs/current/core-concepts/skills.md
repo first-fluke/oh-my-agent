@@ -166,10 +166,7 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 | **`clarification-protocol.md`** | Résout les détails courants à partir du contexte et ne demande que les informations manquantes importantes ou une autorisation. | Lorsque les exigences sont ambiguës |
 | **`code-intelligence.md`** | Utiliser la capacité d’intelligence du code configurée pour la recherche, la navigation et l’analyse d’impact dans le code. | Recherche ou navigation dans le code |
 | **`test-approach.md`** | `test_approach` par tâche issu du plan PM et bloc `TDD_EVIDENCE` pour les tâches `tdd`. | Tâches dont le plan définit `test_approach` |
-| **`difficulty-guide.md`** | Choisit la profondeur de planification et les livrables selon les dépendances et les besoins de vérification. | Lorsque la décomposition nécessite une estimation de difficulté |
-| **`quality-principles.md`** | Indications sur le périmètre, la maintenabilité, les preuves et une vérification proportionnée. | Au début des workflows axés qualité (ultrawork) |
 | **`dispatch.md`** | Comment les agents sont lancés, ce qu’ils reçoivent, combien de fois un travail est repris et comment il est fusionné. | Avant le lancement du premier agent |
-| **`common-checklist.md`** | Vérifications transversales applicables ; aucune limite globale du nombre de lignes ni exigence généralisée de catch. | Revue transversale lorsque c’est pertinent |
 | **`runtime-errors.md`** | Que faire quand le quota du fournisseur est épuisé, quand les fichiers du workflow ne peuvent être lus ou écrits, et après des échecs répétés. | Après l'une de ces erreurs |
 | **`anti-ai-prose.md`** | Diagnostics de prose partagés. | Audits de prose académique et revues de style des traductions |
 | **`git-signals.md`** | Commandes qui lisent dans l’historique Git les fichiers les plus modifiés, les auteurs, les fichiers à bugs, la tendance et les reverts. | Choix des cibles de refactoring, évaluation d’un dépôt inconnu |

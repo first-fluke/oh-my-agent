@@ -148,8 +148,5 @@ Generate structured report with:
   - quality characteristics under-covered
   - missing test design / traceability / exit criteria
 
-## Step 4: Verify
-- Use applicable sections of `../references/_shared/core/common-checklist.md` when the review crosses domains
-
 ## On Error
 See `resources/error-playbook.md` for recovery steps.
