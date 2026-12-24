@@ -34,7 +34,7 @@ Delivery: a GitOps controller (Argo CD or Flux) reconciles the repository to the
 
 ## 3. Alert Rule as Code (PrometheusRule)
 
-The burn-rate thresholds and window math come from `boundaries/slo.md §7`; this section shows only the packaging. One rule is shown in full because the rule test in Section 6 asserts its labels and annotations. Add the slow-burn pair (6h / 30m, 6×) from `boundaries/slo.md §7.4` in the same group.
+The burn-rate thresholds and window math come from `boundaries/slo.md §7`; this section shows only the packaging. One rule is shown in full because the rule test in Section 6 asserts its labels and annotations. Add the medium (6h / 30m, 6×) and slow (3d / 6h, 1×) tiers from `boundaries/slo.md §7` in the same group.
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -54,13 +54,13 @@ spec:
         - alert: CheckoutSLOBurnRateFast
           expr: |
             (
-              sum(rate(http_requests_total{service="checkout",status=~"5.."}[1h]))
-              / sum(rate(http_requests_total{service="checkout"}[1h]))
+              sum(rate(http_server_request_duration_seconds_count{job="checkout",http_response_status_code=~"5.."}[1h]))
+              / sum(rate(http_server_request_duration_seconds_count{job="checkout"}[1h]))
             ) / (1 - 0.999) > 14.4
             and
             (
-              sum(rate(http_requests_total{service="checkout",status=~"5.."}[5m]))
-              / sum(rate(http_requests_total{service="checkout"}[5m]))
+              sum(rate(http_server_request_duration_seconds_count{job="checkout",http_response_status_code=~"5.."}[5m]))
+              / sum(rate(http_server_request_duration_seconds_count{job="checkout"}[5m]))
             ) / (1 - 0.999) > 14.4
           for: 2m
           labels:
@@ -69,7 +69,7 @@ spec:
           annotations:
             summary: "Checkout SLO fast burn above 14.4x"
             description: >
-              Burn rate is {{ $value }} times the budget rate.
+              Burn rate is {{ $value | humanize }} times the budget rate.
               At 14.4x, a full 28-day budget lasts about 46.7 hours;
               remaining-budget exhaustion depends on budget already spent.
             runbook: "https://wiki.example.com/runbooks/checkout-slo-fast-burn"
@@ -140,9 +140,9 @@ rule_files:
 tests:
   - interval: 1m
     input_series:
-      - series: 'http_requests_total{service="checkout",status="500"}'
+      - series: 'http_server_request_duration_seconds_count{job="checkout",http_response_status_code="500"}'
         values: "0+100x10"    # 100 errors/min for 10 minutes
-      - series: 'http_requests_total{service="checkout",status="200"}'
+      - series: 'http_server_request_duration_seconds_count{job="checkout",http_response_status_code="200"}'
         values: "0+900x10"    # 900 success/min
     alert_rule_test:
       - eval_time: 10m

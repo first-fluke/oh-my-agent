@@ -36,9 +36,10 @@ Flagger automates canary promotion and rollback decisions using Prometheus, Data
 NewRelic metric queries. It integrates natively with Flux and supports any service mesh or
 ingress (Istio, Linkerd, Nginx, Contour).
 
-**Feedback loop:** Flagger samples metrics on a configurable interval (30s–60s). If the
-metric breaches the threshold for N consecutive samples (`failureThreshold`), it rolls back.
-Promotion requires all metric checks to pass for the full `iterations` count.
+**Feedback loop:** Flagger samples metrics on a configurable interval (30s–60s). When the number
+of failed checks reaches `threshold`, it rolls back; the failures need not follow each other. It
+promotes a canary that reached `maxWeight` with passing checks. `iterations` replaces the weights
+in A/B tests and blue/green deployments.
 
 ```yaml
 # Flagger Canary CR — canary analysis referencing PromQL SLI
@@ -86,19 +87,28 @@ spec:
     type: prometheus
     address: http://prometheus.monitoring:9090
   query: |
-    sum(rate(http_requests_total{
-      namespace="{{ namespace }}",
-      service="{{ target }}",
-      status=~"5.."
+    100 - sum(rate(http_server_request_duration_seconds_count{
+      k8s_namespace_name="{{ namespace }}",
+      k8s_pod_name=~"{{ target }}-[0-9a-zA-Z]+(-[0-9a-zA-Z]+)",
+      http_response_status_code!~"5.."
     }[{{ interval }}]))
     /
-    sum(rate(http_requests_total{
-      namespace="{{ namespace }}",
-      service="{{ target }}"
+    sum(rate(http_server_request_duration_seconds_count{
+      k8s_namespace_name="{{ namespace }}",
+      k8s_pod_name=~"{{ target }}-[0-9a-zA-Z]+(-[0-9a-zA-Z]+)"
     }[{{ interval }}])) * 100
 ```
 
-Cross-ref `slo.md §4` for the SLI PromQL patterns used as the canary threshold source.
+Rules for a canary query, in Flagger and in Argo Rollouts:
+- Select the pods of the new version. The Service with the application's name points to the old one
+  (`<name>-primary`).
+- Prometheus has the labels `k8s_namespace_name` and `k8s_pod_name` only when `k8s.namespace.name` and
+  `k8s.pod.name` are listed: in Prometheus under `otlp.promote_resource_attributes`, or in the Collector's
+  `prometheus_remote_write` exporter under `resource_constant_labels.included`.
+- Count the successes. A healthy release has no 5xx series, a query for them returns nothing, and a check
+  without a result counts as failed.
+
+Cross-ref `slo.md §4` for the SLI metric and its names.
 
 ---
 
@@ -126,11 +136,17 @@ spec:
         - analysis:
             templates:
               - templateName: error-rate-check
+            args:
+              - name: canary-hash
+                valueFrom: { podTemplateHashValue: Latest }
         - setWeight: 50
         - pause: { duration: 5m }
         - analysis:
             templates:
               - templateName: error-rate-check
+            args:
+              - name: canary-hash
+                valueFrom: { podTemplateHashValue: Latest }
       canaryService: checkout-canary
       stableService: checkout-stable
 ---
@@ -139,22 +155,25 @@ kind: AnalysisTemplate
 metadata:
   name: error-rate-check
 spec:
+  args:
+    - name: canary-hash
   metrics:
     - name: error-rate
       interval: 60s
+      count: 5                            # required in a step; without it the analysis never ends
       successCondition: result[0] < 1.0   # < 1% error rate
       failureLimit: 3
       provider:
         prometheus:
           address: http://prometheus.monitoring:9090
           query: |
-            sum(rate(http_requests_total{
-              job="checkout-canary",
-              status=~"5.."
+            100 - sum(rate(http_server_request_duration_seconds_count{
+              k8s_pod_name=~"checkout-{{args.canary-hash}}-.*",
+              http_response_status_code!~"5.."
             }[5m]))
             /
-            sum(rate(http_requests_total{
-              job="checkout-canary"
+            sum(rate(http_server_request_duration_seconds_count{
+              k8s_pod_name=~"checkout-{{args.canary-hash}}-.*"
             }[5m])) * 100
 ```
 
@@ -292,8 +311,8 @@ gotk_resource_info{ready="False"} == 1
 | Signal | Source | Gate |
 |--------|--------|------|
 | SLI compliance | `slo.md` PromQL | Pass/fail per iteration |
-| Error rate delta (new vs prev) | `http_requests_total` | Max +0.5% allowed |
-| Latency p99 delta | `http_request_duration_seconds_bucket` | Max +50ms allowed |
+| Error rate delta (new vs prev) | `http_server_request_duration_seconds_count` | Max +0.5% allowed |
+| Latency p99 delta | `http_server_request_duration_seconds_bucket` | Max +50ms allowed |
 | Crash-Free Rate delta | Cross-ref `../layers/L7-application/crash-analytics.md` | Mobile/web only |
 | Conversion / revenue delta | Product analytics | Product team domain; not in Flagger |
 
@@ -303,7 +322,7 @@ gotk_resource_info{ready="False"} == 1
 
 | Trigger | Mechanism | Action |
 |---------|-----------|--------|
-| Metric breach (N consecutive) | Flagger / Argo Rollouts automated | Instant rollback to stable |
+| Failed checks reach the limit (Flagger `threshold`, Argo `failureLimit`) | Automated | Instant rollback to stable |
 | Manual override | `kubectl argo rollouts abort` or Flagger annotation | Operator-initiated |
 | Hotfix deploy | Standard pipeline, skip canary analysis steps if authorized | Requires audit entry |
 

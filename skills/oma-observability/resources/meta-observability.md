@@ -55,9 +55,9 @@ scraping itself into its own pipeline: when it fails, the evidence fails with it
 | `otelcol_receiver_accepted_spans` | Spans accepted from upstream | Baseline drop > 10% |
 | `otelcol_receiver_refused_spans` | Spans refused (parse failure, queue full) | > 0 sustained for 2m |
 | `otelcol_exporter_sent_spans` | Spans successfully shipped to backend | Baseline drop > 10% |
-| `otelcol_exporter_send_failed_spans` | Export failures (network, auth, rate-limit) | > 1% of sent for 5m |
+| `otelcol_exporter_send_failed_spans` | Export failures (network, auth, rate-limit) | > 1% of attempts (failed + sent) for 5m |
 | `otelcol_exporter_queue_size` / `otelcol_exporter_queue_capacity` | Exporter sending-queue depth vs capacity (backpressure) | > 80% of capacity |
-| `otelcol_process_runtime_heap_alloc_bytes` | Collector heap usage | > 75% of container limit |
+| `otelcol_process_runtime_heap_alloc_bytes` | Collector heap usage | > 50% of container limit, before `memory_limiter` refuses data at 55% |
 | `otelcol_processor_memory_limiter_refused_spans` | Forced drops due to memory limit | > 0 |
 | `otelcol_processor_memory_limiter_refused_metric_points` | Same, for metrics | > 0 |
 | `otelcol_processor_memory_limiter_refused_log_records` | Same, for logs | > 0 |
@@ -75,24 +75,28 @@ Add `memory_limiter` as the first processor in every pipeline to prevent OOM cra
 processors:
   memory_limiter:
     check_interval: 1s
-    limit_percentage: 75          # hard limit: refuse new data above 75% heap
-    spike_limit_percentage: 20    # headroom for burst above limit_percentage
+    limit_percentage: 75          # hard limit
+    spike_limit_percentage: 20    # new data is refused from 75 - 20 = 55%
+  queue_batch:                    # only for exporters without `sending_queue`
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch, ...]
-      exporters: [otlp]
+      processors: [memory_limiter, ...]
+      exporters: [otlp_grpc]
     metrics:
       receivers: [otlp, prometheus]
-      processors: [memory_limiter, batch, ...]
-      exporters: [prometheusremotewrite]
+      processors: [memory_limiter, ..., queue_batch]
+      exporters: [prometheus_remote_write]
     logs:
-      receivers: [otlp, fluentforward]
-      processors: [memory_limiter, batch, ...]
-      exporters: [otlphttp/loki]
+      receivers: [otlp, fluent_forward]
+      processors: [memory_limiter, ...]
+      exporters: [otlp_http/loki]
 ```
+
+Batch in the exporter (`sending_queue.batch`, Section E1). `prometheus_remote_write` has no `sending_queue`: end its
+pipeline with the `queue_batch` processor. The `batch` processor is deprecated.
 
 ### A4. Agent Self-Resource Consumption
 
@@ -104,11 +108,11 @@ Order-of-magnitude expectations; measure the deployed agents before sizing limit
 | OTel Collector (DaemonSet) | 30–100 MB | < 5% (moderate load) |
 | OTel Collector (gateway) | 100–500 MB | scales with throughput |
 
-Collect host-level CPU and memory for agent processes via `hostmetrics` receiver:
+Collect host-level CPU and memory for agent processes via `host_metrics` receiver:
 
 ```yaml
 receivers:
-  hostmetrics:
+  host_metrics:
     collection_interval: 30s
     scrapers:
       process:
@@ -207,21 +211,20 @@ actual synchronous/asynchronous semantics to classify timestamp evidence.
 
 Source: <https://opentelemetry.io/docs/specs/otel/trace/api/>.
 
-### B4. chrony Offset Metric
+### B4. Clock Offset Metric
 
-Emit `node.clock.drift_ms` from each host using a cron job or node exporter textfile collector:
+| Time daemon | Metric | Source |
+|---|---|---|
+| systemd-timesyncd | `node_timex_offset_seconds` | node_exporter, collector `timex` (on by default) |
+| chrony | `ntp_time_correction_seconds` | Collector receiver `chrony`; chronyd keeps the kernel offset at 0, so the node_exporter metric never moves |
 
-```bash
-#!/bin/sh
-# /etc/cron.d/chrony-offset — runs every minute
-OFFSET=$(chronyc tracking | awk '/System time/ {gsub(/[^0-9.-]/, "", $4); print $4 * 1000}')
-echo "node_clock_drift_ms $OFFSET" > /var/lib/node_exporter/textfile/chrony_offset.prom
-```
+`node_timex_sync_status == 0` means that no daemon keeps the clock. chrony maintains this flag only with
+`rtcsync` in `chrony.conf`.
 
 Alert rule (see Section F, Alert 3):
 
 ```promql
-node_clock_drift_ms > 100
+abs(node_timex_offset_seconds) > 0.1 or abs(ntp_time_correction_seconds) > 0.1 or node_timex_sync_status == 0
 ```
 
 ---
@@ -234,7 +237,7 @@ Every unique label combination in a TSDB (Prometheus, VictoriaMetrics, Thanos, M
 separate time series. A metric with 3 labels each having 100 values creates 1,000,000 series.
 
 Consequences of label explosion:
-- TSDB storage grows quadratically with cardinality.
+- TSDB storage grows in proportion to the number of series, and each new label multiplies that number.
 - Query latency increases: each query fans out across more series.
 - Vendor bill spikes: SaaS TSDBs charge per active series.
 - Ingestion falls behind; scrape intervals are missed.
@@ -261,8 +264,13 @@ processors:
     metric_statements:
       - context: datapoint
         statements:
+          # the UUID first: the rule for digits would eat its first character
+          - replace_pattern(attributes["http.route"], "/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "/_")
           - replace_pattern(attributes["http.route"], "/[0-9]+", "/_")
-          - replace_pattern(attributes["http.route"], "/[0-9a-f-]{36}", "/_")  # UUID
+      # several routes now share one name: add them up, or the backend keeps only one of them
+      - context: metric
+        statements:
+          - aggregate_on_attributes("sum") where type != METRIC_DATA_TYPE_GAUGE and type != METRIC_DATA_TYPE_SUMMARY
 ```
 
 ### C3. Cardinality Measurement
@@ -271,7 +279,7 @@ Measure active series per metric name in Prometheus-compatible TSDBs:
 
 ```promql
 # Count distinct series for a specific metric
-count(http_request_duration_seconds_bucket) by (job)
+count(http_server_request_duration_seconds_bucket) by (job)
 
 # Top 10 highest-cardinality metrics in the entire TSDB
 topk(10, count({__name__!=""}) by (__name__))
@@ -288,7 +296,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.view import View
 
 view = View(
-    instrument_name="http_request_duration",
+    instrument_name="http.server.request.duration",  # the OTel name; a View that matches nothing limits nothing
     attribute_keys={"http.request.method", "http.response.status_code", "http.route"},  # explicit allow-list
 )
 provider = MeterProvider(views=[view])
@@ -331,7 +339,8 @@ and under what storage class. Failing to set explicit retention leads to either:
 
 The periods above are starting points sized to common use: 15d of full-resolution metrics covers
 most post-incident reviews, 30d of sampled traces covers cross-sprint investigations, and 100%
-trace capture is kept only through a release's stability window.
+trace capture is kept only through a release's stability window. A 28-day SLO needs at least 30d of
+metrics in the store that answers its query (`boundaries/slo.md` §4).
 
 **Logs (audit)**: document the applicable obligation and purpose for each
 record class, then select retention and tamper-protection controls. There is no
@@ -368,7 +377,7 @@ GDPR Article 5(1)(e) storage limitation (data not kept longer than necessary for
 |---|---|---|
 | Upstream receiver overflow | `otelcol_receiver_refused_*` rising; `otelcol_exporter_queue_size` climbing toward capacity | Add `memory_limiter` processor; scale gateway Collector replicas horizontally |
 | Exporter backpressure | `otelcol_exporter_queue_size` near `otelcol_exporter_queue_capacity`; `send_failed_*` incrementing | Check vendor rate limits; tune exporter `retry_on_failure` with exponential backoff; reduce batch size |
-| Clock drift spike | Waterfall inversion; `node_clock_drift_ms > 100` alert fires | Run `chronyc makestep` to force immediate re-sync; for persistent drift, check NTP source reachability; escalate to PTP for sub-ms requirements |
+| Clock drift spike | Waterfall inversion; `NodeClockDriftHigh` fires | Run `chronyc makestep` to force immediate re-sync; for persistent drift, check NTP source reachability; escalate to PTP for sub-ms requirements |
 | Cardinality bomb | TSDB ingestion lag; query timeouts; vendor bill alert | Identify offending metric with `topk(10, count({__name__!=""}) by (__name__))`, add `filter` processor to drop or `transform` to remove offending label |
 | Memory OOM crash | Collector process exits; gap in all signals | `memory_limiter` prevents this if configured; if reached anyway, increase container memory limit or reduce `limit_percentage` |
 | Audit log retention violation | Audit records deleted before, or kept past, their approved period | Verify the lock and lifecycle policy against the approved per-class schedule; cross-ref `signals/audit.md` |
@@ -377,7 +386,7 @@ GDPR Article 5(1)(e) storage limitation (data not kept longer than necessary for
 
 ```yaml
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: backend:4317
     retry_on_failure:
       enabled: true
@@ -387,7 +396,11 @@ exporters:
     sending_queue:
       enabled: true
       num_consumers: 10
-      queue_size: 1000
+      sizer: items              # spans, data points, or log records
+      queue_size: 100000        # items per second × seconds of outage to survive
+      batch:
+        flush_timeout: 5s
+        min_size: 8192
 ```
 
 ### E2. Filter Processor for Cardinality Drop
@@ -440,12 +453,12 @@ a ratio of default Collector receiver/exporter counters.
 
 ```yaml
 - alert: OtelcolExporterSendFailed
+  # failed + sent: a ratio to `sent` alone is empty, and silent, when nothing gets through
   expr: |
-    (
-      sum(rate(otelcol_exporter_send_failed_spans[5m]))
-      /
-      (sum(rate(otelcol_exporter_sent_spans[5m])) > 0)
-    ) > 0.01
+    sum(rate(otelcol_exporter_send_failed_spans[5m]))
+    /
+    (sum(rate(otelcol_exporter_send_failed_spans[5m])) + (sum(rate(otelcol_exporter_sent_spans[5m])) or vector(0)))
+    > 0.01
   for: 5m
   labels:
     severity: warning
@@ -458,12 +471,12 @@ a ratio of default Collector receiver/exporter counters.
 
 ```yaml
 - alert: NodeClockDriftHigh
-  expr: node_clock_drift_ms > 100
+  expr: abs(node_timex_offset_seconds) > 0.1 or abs(ntp_time_correction_seconds) > 0.1 or node_timex_sync_status == 0
   for: 5m
   labels:
     severity: warning
   annotations:
-    summary: "Node clock drift exceeds 100ms on {{ $labels.instance }}"
+    summary: "Clock of {{ $labels.instance }} is off by more than 100ms or not synchronized"
     description: "Trace waterfall ordering may be unreliable. Run chronyc makestep or check NTP source."
 ```
 

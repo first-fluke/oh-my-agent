@@ -122,7 +122,7 @@ The following query requires a separately implemented monotonic `workload_cost_u
 ```promql
 sum(rate(workload_cost_usd_total{workload="checkout-api"}[1h]))
   /
-sum(rate(http_requests_total{job="checkout-api"}[1h]))
+sum(rate(http_server_request_duration_seconds_count{job="checkout-api"}[1h]))
 ```
 
 Both rates are per second, so the result is USD/request; do not multiply only one side by 3600. An hourly cost gauge must instead be divided by requests/hour.
