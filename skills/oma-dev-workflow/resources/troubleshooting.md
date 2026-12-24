@@ -43,14 +43,14 @@ kill -TERM "$PROJECT_PID" # escalate only if this same process does not stop
 ## Task Hangs
 
 ```bash
-# Run with verbose output
-mise run dev --verbose
+# Run with verbose output (options for mise stand before the task name)
+mise run --verbose dev
 
 # Debug mode
 MISE_DEBUG=1 mise run dev
 
 # Check for interactive prompts (use --yes if available)
-mise run install --yes
+mise run --yes install
 ```
 
 ## Clean State

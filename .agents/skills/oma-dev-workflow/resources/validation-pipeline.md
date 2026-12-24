@@ -76,39 +76,37 @@ module.exports = {
 
 ## Local hooks
 
-Resolve the actual Git hooks directory so linked worktrees work. Preflight every
-destination before writing anything; keep existing hooks and integrate them
-through the project's chosen hook manager.
+Resolve the actual Git hooks directory so linked worktrees work. The block below
+rewrites its own hooks on every `mise install`, so a changed command reaches
+everybody. Any other hook stays as it is and is named in a warning: add the command
+to it through the project's chosen hook manager.
 
 ```toml
 [hooks]
 postinstall = '''
-  hook_dir=$(git rev-parse --git-path hooks) || exit 1
-  for name in commit-msg pre-commit pre-push; do
-    if [ -e "$hook_dir/$name" ]; then
-      echo "Existing hook: $hook_dir/$name; integrate it instead of overwriting." >&2
-      exit 1
+  dir=$(git rev-parse --git-path hooks) || exit 1
+  mark="# installed by mise.toml"
+  put() {
+    if [ -e "$1" ] && ! grep -qF "$mark" "$1"; then
+      echo "Existing hook: $1; integrate it instead of overwriting." >&2
+      return 0
     fi
-  done
-  mkdir -p "$hook_dir"
-  cat > "$hook_dir/commit-msg" <<'EOF'
-#!/bin/sh
-exec mise run git:commit-msg -- "$1"
-EOF
-  cat > "$hook_dir/pre-commit" <<'EOF'
-#!/bin/sh
-exec mise run git:pre-commit
-EOF
-  cat > "$hook_dir/pre-push" <<'EOF'
-#!/bin/sh
-exec mise run git:pre-push
-EOF
-  chmod +x "$hook_dir/commit-msg" "$hook_dir/pre-commit" "$hook_dir/pre-push"
+    mkdir -p "$(dirname "$1")"
+    printf '#!/bin/sh\n%s\nexec %s\n' "$mark" "$2" > "$1"
+    chmod +x "$1"
+  }
+  msg="$dir/commit-msg"
+  # OMA's hook also runs every executable file in commit-msg.d.
+  if grep -qs "Managed by oh-my-agent" "$msg"; then msg="$dir/commit-msg.d/commitlint"; fi
+  put "$msg" 'mise run git:commit-msg -- "$1"'
+  put "$dir/pre-commit" 'mise run git:pre-commit'
+  put "$dir/pre-push" 'mise run git:pre-push'
 '''
 ```
 
-A linked worktree can share these hooks with other worktrees. If the project uses
-core.hooksPath, use its existing installation process instead.
+A linked worktree can share these hooks with other worktrees. If a hook manager set
+core.hooksPath, use its installation process instead. OMA sets it to `.githooks`,
+which this block handles.
 
 ## Test boundaries
 
@@ -205,10 +203,11 @@ conservative checks rather than report an empty affected set.
 
 ## CI
 
-Use full history and an explicit comparison base. App checks run on pushes and
-PRs, use the complete branch comparison, and fall back to all applicable apps if
-the base is missing, zero or unavailable. Commit messages are validated by the
-local `commit-msg` hook.
+Use full history and an explicit comparison base. App checks run on every
+PR and once more after the merge, not on each push to a branch, which would check
+the commits of a PR twice. They use the complete branch comparison and fall back to
+all applicable apps if the base is missing, zero or unavailable. Commit messages are
+validated by the local `commit-msg` hook.
 
 Configure runtime/dependency provisioning using the repository's existing CI
 setup before validation. This example expects locked dependencies to be installed.
@@ -217,17 +216,20 @@ separate, non-required job.
 
 ```yaml
 name: CI
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main] # the default branch
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
       # Insert the existing project dependency/cache setup here.
       - name: Check affected apps
         env:
