@@ -49,6 +49,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -440,6 +441,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+자주 바뀌고 복잡한 코드 파일의 순위를 보여 줍니다. 먼저 리팩터링할 후보입니다.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**인자:**
+
+| 인자 | 설명 | 기본값 |
+|:-----|:-----|:-------|
+| `path` | 순위를 매길 파일이 있는 폴더 | 현재 디렉토리 |
+
+**옵션:**
+
+| 플래그 | 설명 |
+|:-------|:-----|
+| `--limit <n>` | 출력할 파일 수 (기본값: `30`) |
+| `--json` | JSON으로 출력 |
+| `--output <format>` | 출력 형식 (`text` 또는 `json`) |
+
+**표시 내용:** 파일마다 `changes`(최근 1년 동안의 커밋 수), `complexity`(모든 함수의 순환 복잡도 합계), `score`(두 값의 곱)를 점수가 높은 순서로 표시합니다. 가장 많이 바뀐 코드 파일 300개를 측정합니다.
+
+[lizard](https://github.com/terryyin/lizard)가 필요합니다. `uv tool install lizard` 또는 `pip install lizard`로 설치합니다.
+
+**예시:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

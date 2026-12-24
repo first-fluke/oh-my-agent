@@ -1,11 +1,34 @@
 import type { Command } from "commander";
-import { runAction } from "../../utils/cli-framework.js";
+import {
+  addOutputOptions,
+  printResult,
+  runAction,
+} from "../../utils/cli-framework.js";
+import { integerOption } from "../../utils/option-parsers.js";
 
-/** Register `oma code *`, the commands about the program oma-code. */
+/** Register `oma code *`: what OMA says about code, and the program oma-code. */
 export function registerCodeCommands(program: Command): void {
   const code = program
     .command("code")
-    .description("Set up oma-code, which answers questions about code");
+    .description(
+      "Find the code to refactor first, and set up oma-code, which answers questions about code",
+    );
+
+  addOutputOptions(
+    code
+      .command("hotspots [path]")
+      .description("Rank the code files that change often and are complex")
+      .option("--limit <n>", "Number of files to print", integerOption, 30),
+  ).action(
+    runAction(
+      async (path, options) => {
+        const { findHotspots, formatHotspots } = await import("./hotspots.js");
+        const hotspots = await findHotspots(path ?? ".", options.limit);
+        printResult(options, hotspots, formatHotspots);
+      },
+      { supportsJsonOutput: true },
+    ),
+  );
 
   code
     .command("install")

@@ -50,6 +50,7 @@ sidebar_label: CLI 命令
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -440,6 +441,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+对经常变更且复杂的代码文件排序，它们是最先值得重构的候选。
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**参数**：
+
+| 参数 | 说明 | 默认 |
+|:---------|:-----------|:--------|
+| `path` | 要排序的文件所在的文件夹 | 当前目录 |
+
+**选项**：
+
+| 标志 | 说明 |
+|:-----|:-----------|
+| `--limit <n>` | 输出的文件数量（默认：`30`） |
+| `--json` | 以 JSON 格式输出 |
+| `--output <format>` | 输出格式（`text` 或 `json`） |
+
+**显示内容**：每个文件的 `changes`（最近一年的提交数）、`complexity`（所有函数的圈复杂度之和）和 `score`（两者的乘积），按得分从高到低排列。只测量变更最频繁的 300 个代码文件。
+
+需要 [lizard](https://github.com/terryyin/lizard)：`uv tool install lizard` 或 `pip install lizard`。
+
+**示例**：
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

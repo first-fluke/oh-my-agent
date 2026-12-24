@@ -74,6 +74,7 @@ const LESSONS = readFileSync(
 );
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
+const HOTSPOTS = ".agents/skills/oma-refactor/resources/hotspots.py";
 const HWP = ".agents/skills/oma-hwp/resources";
 const OBSERVABILITY = ".agents/skills/oma-observability/resources";
 
@@ -233,6 +234,10 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       "# Prompt Structure\n\nEvery task prompt has four elements.\n",
     ],
     [
+      HOTSPOTS,
+      '#!/usr/bin/env python3\n\ndef main():\n    if not tool:\n        parser.error("lizard is not installed; report that measurement is unavailable")\n',
+    ],
+    [
       `${HWP}/flatten-tables.ts`,
       "#!/usr/bin/env bun\n/**\n * flatten-tables.ts — post-process kordoc output for cleaner Markdown.\n */\n",
     ],
@@ -298,6 +303,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       ".agents/workflows/pdf.md",
       described("Render invoices to PDF with the billing service"),
     ],
+    [HOTSPOTS, "#!/usr/bin/env python3\n# Finds our own hot spots.\n"],
     [`${HWP}/flatten-tables.ts`, "// Flattens our own report tables.\n"],
     [`${HWP}/package.json`, '{ "name": "our-hwp-tools" }\n'],
     [`${HWP}/tsconfig.json`, '{ "compilerOptions": { "strict": false } }\n'],

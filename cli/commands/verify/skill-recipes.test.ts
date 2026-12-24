@@ -15,7 +15,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 SKILLS = Path(sys.argv[1])
 
@@ -26,26 +25,11 @@ def load(name, path):
     return module
 
 affected = load("affected_checks", "oma-dev-workflow/resources/affected-checks.py")
-hotspots = load("hotspots", "oma-refactor/resources/hotspots.py")
 
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
                            "-c", "user.name=OMA regression", "-c", "user.email=oma@example.invalid",
                            *args], check=True, capture_output=True, text=True).stdout
-
-def fake_lizard(folder):
-    tool=folder/"bin/lizard";tool.parent.mkdir()
-    tool.write_text(FAKE_LIZARD);tool.chmod(0o700)
-    return tool
-
-FAKE_LIZARD = '''#!/usr/bin/env python3
-import csv, sys
-if sys.argv[1] != "--csv": sys.exit("lizard ends with 1 for a long function without --csv")
-for path in sys.argv[2:]:
-    complexity = open(path).read()
-    if not complexity.isdigit(): sys.exit("lizard failed")
-    csv.writer(sys.stdout).writerow([1, complexity, 1, 0, 1, "f@1-1@" + path, path, "f", "f ( )", 1, 1])
-'''
 
 class RecipeRegression(unittest.TestCase):
     def test_shared_unknown_and_app_paths(self):
@@ -125,46 +109,6 @@ class RecipeRegression(unittest.TestCase):
             self.assertEqual((repo/"ran.txt").read_text().split(),
                              ["//apps/web:test","//apps/api:test","//apps/mobile:test"])
 
-    def test_git_churn_and_measurement_do_not_execute_filenames(self):
-        with tempfile.TemporaryDirectory(prefix="oma-hotspot-test-") as directory:
-            repo=Path(directory)/"repo";repo.mkdir();git(repo,"init","-b","main")
-            filename="$(touch UNEXPECTED_COMMAND) \"space\"\nand-tab\t.ts"
-            (repo/filename).write_text("7")
-            (repo.parent/"outside.ts").write_text("7")
-            git(repo,"add",".");git(repo,"commit","-m","unusual filename")
-            self.assertEqual(hotspots.churn(repo)[filename],1)
-            files=hotspots.code_files(repo,["../outside.ts",filename])
-            self.assertEqual(files,{str((repo/filename).resolve()):filename})
-            tool=fake_lizard(repo.parent)
-            self.assertEqual(hotspots.complexity(files,str(tool)),{filename:7})
-            self.assertEqual(list(repo.parent.rglob("UNEXPECTED_COMMAND")),[])
-
-    def test_hotspots_multiply_changes_and_complexity(self):
-        with tempfile.TemporaryDirectory(prefix="oma-hotspot-rank-") as directory:
-            repo=Path(directory)/"repo";repo.mkdir();git(repo,"init","-b","main")
-            tool=fake_lizard(repo.parent)
-            # The number in a file is the complexity that the fake lizard reports.
-            (repo/"lib").mkdir()
-            for files in ({"CHANGELOG.md":"900","often.ts":"1","lib/complex.ts":"40","gone.ts":"90"},
-                          {"CHANGELOG.md":"901","often.ts":"2"},{"CHANGELOG.md":"902","often.ts":"3"}):
-                for name,content in files.items():(repo/name).write_text(content)
-                git(repo,"add",".");git(repo,"commit","-m","change")
-            git(repo,"rm","gone.ts");git(repo,"commit","-m","remove")
-            with mock.patch.object(subprocess,"run",wraps=subprocess.run) as run:
-                self.assertEqual(hotspots.churn(repo),
-                                 {"CHANGELOG.md":3,"often.ts":3,"gone.ts":2,"lib/complex.ts":1})
-            self.assertEqual(run.call_count,1)
-            self.assertEqual(hotspots.churn(repo/"lib"),{"complex.ts":1})
-            command=[sys.executable,str(SKILLS/"oma-refactor/resources/hotspots.py"),"--repo",str(repo)]
-            env={**os.environ,"PATH":f"{tool.parent}{os.pathsep}{os.environ['PATH']}"}
-            ranked=subprocess.run(command,env=env,check=True,capture_output=True,text=True).stdout
-            self.assertEqual(ranked.splitlines(),["score=40 changes=1 complexity=40 path='lib/complex.ts'",
-                                                  "score=9 changes=3 complexity=3 path='often.ts'"])
-            (repo/"often.ts").write_text("no number")
-            broken=subprocess.run(command,env=env,capture_output=True,text=True)
-            self.assertEqual((broken.returncode,broken.stdout),(1,""))
-            self.assertIn("lizard failed",broken.stderr)
-
 unittest.main(argv=[sys.argv[0], "RecipeRegression." + sys.argv[2]], verbosity=2)
 `;
 
@@ -223,18 +167,6 @@ describe("skill recipe helpers", { skip: process.platform === "win32" }, () => {
     expect(runRegression("test_every_app_runs_after_one_failed")).toMatchObject(
       PASSED,
     );
-  });
-
-  it("passes hostile file names as single arguments without executing them", () => {
-    expect(
-      runRegression("test_git_churn_and_measurement_do_not_execute_filenames"),
-    ).toMatchObject(PASSED);
-  });
-
-  it("ranks code by changes times complexity and reports a failing lizard", () => {
-    expect(
-      runRegression("test_hotspots_multiply_changes_and_complexity"),
-    ).toMatchObject(PASSED);
   });
 });
 

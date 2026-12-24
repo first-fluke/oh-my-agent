@@ -49,6 +49,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -439,6 +440,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Xếp hạng các file mã nguồn thay đổi thường xuyên và phức tạp: những ứng viên đầu tiên để refactor.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Đối số:**
+
+| Đối số | Mô tả | Mặc định |
+|:---------|:-----------|:--------|
+| `path` | Thư mục có các file được xếp hạng | Thư mục hiện tại |
+
+**Tùy chọn:**
+
+| Flag | Mô tả |
+|:-----|:-----------|
+| `--limit <n>` | Số file được in ra (mặc định: `30`) |
+| `--json` | Xuất dạng JSON |
+| `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
+
+**Hiển thị:** với mỗi file là `changes` (số commit trong một năm qua), `complexity` (tổng độ phức tạp cyclomatic của mọi hàm) và `score` (tích của hai giá trị), từ điểm cao nhất xuống. Lệnh đo 300 file mã nguồn thay đổi nhiều nhất.
+
+Cần có [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` hoặc `pip install lizard`.
+
+**Ví dụ:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---

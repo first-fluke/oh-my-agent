@@ -49,6 +49,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
+| `code` | `code`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
@@ -460,6 +461,45 @@ oma retro 7d --compare
 
 # JSON for automation
 oma retro 7d --json
+```
+
+### code hotspots
+
+Rank the code files that change often and are complex, the first candidates for a refactoring.
+
+```text
+oma code hotspots [path] [--limit <n>] [--json] [--output <format>]
+```
+
+**Arguments:**
+
+| Argument | Description | Default |
+|:---------|:-----------|:--------|
+| `path` | Folder whose files are ranked | Current directory |
+
+**Options:**
+
+| Flag | Description |
+|:-----|:-----------|
+| `--limit <n>` | Number of files to print (default: `30`) |
+| `--json` | Output as JSON |
+| `--output <format>` | Output format (`text` or `json`) |
+
+**What it shows:** for each file `changes` (commits of the last year), `complexity` (the cyclomatic complexity of all its functions together) and `score` (both multiplied), highest score first. It measures the 300 code files that changed most.
+
+It needs [lizard](https://github.com/terryyin/lizard): `uv tool install lizard` or `pip install lizard`.
+
+**Example:**
+```bash
+oma code hotspots --limit 4
+```
+
+```text
+score  changes  complexity  file
+12328       67         184  cli/commands/update/run.ts
+11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  cli/commands/update/update-global.test.ts
+10040       20         502  cli/commands/skills/eval.test.ts
 ```
 
 ---
