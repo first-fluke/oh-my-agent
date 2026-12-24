@@ -591,8 +591,12 @@ class BridgeLifecycleTests(unittest.TestCase):
         config = {"configVersion": 2, "packages": entries}
         self.write(folder, {".dart_tool/package_config.json": json.dumps(config)})
 
-    def dart_folder(self, name, **options):
+    def dart_folder(self, name, sdk=None, **options):
         folder = self.folder(name, servers=["dart"], **options)
+        if sdk:
+            with (folder / ".serena/project.yml").open("a") as file:
+                file.write("ls_specific_settings:\n  dart:\n")
+                file.write(f"    dart_sdk_version: '{sdk}'\n")
         self.write(
             folder,
             {
@@ -715,6 +719,20 @@ class BridgeLifecycleTests(unittest.TestCase):
             now = [*uses, f"on_{branch}"]
             times.append(self.ask_dart(session, moment, DART_USES, now))
         self.assertLess(max(times), 30)
+
+    @unittest.skipIf(sys.platform == "darwin", "downloads the Dart SDK")
+    def test_dart_knows_what_was_edited_outside_serena(self):
+        # On Windows this version notices an edit about 0.1 seconds later.
+        folder = self.dart_folder("edited", sdk="3.7.1")
+        session = self.session(folder)
+        self.ask_dart(session, "first question", DART_USES, ["start", "again"])
+        more = folder / "lib/more.dart"
+        text = more.read_text()
+        for number in range(1, 11):
+            more.write_text("//\n" * number + f"{text}int use_{number}() => greet();\n")
+            uses = enumerate(["again", f"use_{number}"], number + 1)
+            lines = [f">{at:4}:int {name}() => greet();" for at, name in uses]
+            self.ask_dart(session, f"after edit {number}", DART_USES, lines)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_a_dart_that_answers_nothing_is_replaced(self):

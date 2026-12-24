@@ -309,6 +309,8 @@ class FakeDart(LanguageServerInterface):
                 }
             )
             return
+        if method == "didChangeWatchedFiles":
+            return  # Dart ignores it.
         self.events.append(method)
         if method == "didClose":
             self.open.remove(params["textDocument"]["uri"])
@@ -342,11 +344,15 @@ class FakeDart(LanguageServerInterface):
 class FakeServer:
     """Upstream's class as far as the adapter needs it, with Dart's behaviour."""
 
+    server_started = True
+
     def __init__(self, config, repository_root_path, settings):
         self.repository_root_path = repository_root_path
         self.custom_settings = {"initializationOptions": settings}
         self.analysis_complete = threading.Event()
         self.events = []
+        self.opened = []
+        self.open_file_buffers = {}
         self.server = FakeDart(self.events)
         self.server.on_any_notification(self._observe_server_notification)
 
@@ -362,6 +368,15 @@ class FakeServer:
 
     def stop(self):
         self.events.append("stop")
+
+    @contextlib.contextmanager
+    def open_file(self, relative_file_path, open_in_ls=True):
+        self.opened.append((relative_file_path, open_in_ls))
+        yield SimpleNamespace(contents="", split_lines=list)
+
+    def request_containing_symbol(self, relative_file_path, *_, **__):
+        with self.open_file(relative_file_path):
+            return None
 
     def request_definition(self, *_):
         return self.server.send_request("textDocument/definition", {})
@@ -477,6 +492,46 @@ class PackageTests(PackageCase):
         ls.request_references("core/lib/main.dart", 0, 0)
         self.assertEqual(ls.events[0]["added"][:2], [core, app])
         self.assertEqual(ls.events[1:], [*REOPEN, *SEARCH])
+
+    def test_dart_does_not_hear_of_files_that_are_only_read(self):
+        self.package("app")
+        start = {"line": 0, "character": 0}
+        uses = [
+            {"relativePath": path, "range": {"start": start}}
+            for path in ("app/lib/a.dart", "app/lib/a.dart", "app/lib/b.dart")
+        ]
+        ls = self.server()
+        ls.server.replies = iter([[], uses])
+        ls.request_referencing_symbols("app/lib/main.dart", 0, 0)
+        self.assertEqual(ls.opened.pop(0), ("app/lib/main.dart", True))
+        self.assertEqual(
+            set(ls.opened), {("app/lib/a.dart", False), ("app/lib/b.dart", False)}
+        )
+        # Whoever wants to change a file afterwards still has to tell Dart.
+        with ls.open_file("app/lib/a.dart"):
+            self.assertEqual(ls.opened[-1], ("app/lib/a.dart", True))
+
+    def test_dart_reads_changed_files_again(self):
+        changes = [
+            {"uri": (self.root / path).resolve().as_uri(), "type": kind}
+            for path, kind in [
+                ("app/lib/main.dart", adapter.FileChangeType.Changed),
+                ("app/lib/new.dart", adapter.FileChangeType.Created),
+                ("app/lib/old.dart", adapter.FileChangeType.Deleted),
+                ("app/tool.py", adapter.FileChangeType.Changed),
+                ("../elsewhere.dart", adapter.FileChangeType.Changed),
+            ]
+        ]
+        ls = self.server()
+        notify = ls.server.notify
+        notify.did_close_text_document = close = mock.Mock()
+        notify.did_change_watched_files({"changes": changes})
+        changed = (self.root / "app/lib/main.dart").as_uri()
+        close.assert_called_once_with({"textDocument": {"uri": changed}})
+        # Serena itself tells Dart about a file that it has open.
+        ls.open_file_buffers[changed] = None
+        notify.did_change_watched_files({"changes": changes})
+        close.assert_called_once()
 
     def test_packages_are_loaded_again_when_their_settings_change(self):
         self.package("app")
