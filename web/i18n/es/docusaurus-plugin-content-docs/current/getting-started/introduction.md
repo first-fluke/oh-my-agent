@@ -149,7 +149,7 @@ oh-my-agent usa una arquitectura de habilidades de dos capas para evitar agotar 
 Contiene la identidad del agente, las condiciones de enrutamiento, las reglas principales y la orientación "when to use / when NOT to use". Esto es todo lo que se carga cuando el agente no está trabajando activamente.
 
 **Capa 2: resources/ (cargados bajo demanda)**
-Contiene protocolos de ejecución, referencias de stack tecnológico, snippets de código, playbooks de errores, listas de comprobación y ejemplos. Solo se cargan cuando se invoca el agente para una tarea y, aun así, solo los recursos pertinentes al tipo de tarea, según la evaluación de dificultad y el mapa tarea-recurso de `context-loading.md`.
+Contiene protocolos de ejecución, referencias de stack tecnológico, snippets de código, playbooks de errores, listas de comprobación y ejemplos. Solo se cargan cuando se invoca el agente para una tarea y, aun así, solo los recursos pertinentes al tipo de tarea (`context-loading.md` indica cuándo se lee cada uno).
 
 Cuánto contexto ahorra esto depende de las habilidades y de la tarea, así que mídelo en lugar de suponer una cifra. Consulta las [matemáticas del ahorro de tokens](../core-concepts/skills.md#token-savings-math) para ver el script y qué cubren sus estimaciones.
 
@@ -212,7 +212,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -226,7 +226,7 @@ Fuentes: `.agents/hooks/core/keyword-detector.ts` (omisión de comandos slash, c
 
 ## Sistema de enrutamiento de habilidades
 
-El host elige una habilidad a partir de los nombres y las descripciones de las habilidades instaladas. El mapa de enrutamiento de OMA (`.agents/skills/_shared/core/skill-routing.md`) define qué habilidad es responsable de cada resultado; enruta según el resultado solicitado y sus dependencias, no solo por una palabra clave. Elegir una habilidad no inicia un flujo de trabajo ni autoriza la delegación.
+El host elige una habilidad a partir de los nombres de las habilidades instaladas y, en la mayoría de los hosts, también de sus descripciones. El mapa de enrutamiento de OMA (`.agents/skills/_shared/core/skill-routing.md`) define qué habilidad es responsable de cada resultado; enruta según el resultado solicitado y sus dependencias, no solo por una palabra clave. Elegir una habilidad no inicia un flujo de trabajo ni autoriza la delegación.
 
 | Resultado solicitado | Habilidad responsable |
 |---|---|
@@ -243,7 +243,7 @@ El host elige una habilidad a partir de los nombres y las descripciones de las h
 | Ejecución paralela de especialistas solicitada | oma-orchestration |
 | Ramas de Git, commits, merges, historial del repositorio | oma-scm |
 
-Para otros dominios, el host selecciona entre las descripciones de las habilidades instaladas. El trabajo multidominio no tiene una cadena fija: primero se resuelve cualquier decisión de arquitectura o de producto pendiente, y el trabajo de backend y de cliente puede avanzar en paralelo una vez que su contrato de API compartido es utilizable.
+Para otros dominios, el host selecciona entre las habilidades instaladas. El trabajo multidominio no tiene una cadena fija: primero se resuelve cualquier decisión de arquitectura o de producto pendiente, y el trabajo de backend y de cliente puede avanzar en paralelo una vez que su contrato de API compartido es utilizable.
 
 ---
 

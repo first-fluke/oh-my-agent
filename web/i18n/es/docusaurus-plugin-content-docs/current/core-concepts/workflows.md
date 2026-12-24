@@ -255,7 +255,7 @@ flowchart TD
 
 **Pasos:** Preparación -> Analizar el código (tipo de proyecto, arquitectura, reglas implícitas, dominios y fronteras) -> Generar ARCHITECTURE.md (mapa de dominios, menos de 200 líneas) -> Generar la base de conocimiento `docs/` (decisions/, plans/, generated/, product-specs/, references/ y documentos de dominio) -> Generar AGENTS.md raíz (~100 líneas, tabla de contenidos) -> Generar archivos AGENTS.md de frontera (paquetes del monorepo, menos de 50 líneas cada uno) -> Actualizar el harness existente (si se vuelve a ejecutar) -> Validar (sin enlaces muertos ni límites de líneas).
 
-**Salida:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md y documentos de dominio según se descubran.
+**Salida:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ y documentos de dominio según se descubran. docs/PLANS.md solo si ya hay un proceso de planificación, docs/QUALITY-SCORE.md solo si se pide, docs/CODE-REVIEW.md solo si hay reglas de revisión.
 
 ---
 
@@ -462,7 +462,7 @@ La metodología de auditoría de Cloudflare guía la verificación independiente
 |---------|-------------|-------------------|
 | **Qué son** | Experiencia del agente (lo que sabe un agente) | Procesos orquestados (cómo colaboran los agentes) |
 | **Ubicación** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activación** | El host empareja el nombre y la descripción de la habilidad; el inyector de habilidades puede añadir sugerencias | Comando slash. `oma-mode`, `ultrawork` y `work` también se inician cuando el prompt nombra el modo |
+| **Activación** | El host empareja el nombre de la habilidad y, en la mayoría de los hosts, la descripción; el inyector de habilidades puede añadir sugerencias | Comando slash. `oma-mode`, `ultrawork` y `work` también se inician cuando el prompt nombra el modo |
 | **Alcance** | Ejecución de un solo dominio | Varios pasos, a menudo con varios agentes |
 | **Ejemplos** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 

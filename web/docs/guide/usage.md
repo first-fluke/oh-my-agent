@@ -332,14 +332,13 @@ The installer’s `all` preset follows the live registry. The table groups every
 
 ### Progressive disclosure
 
-Skills load in two layers to save tokens. Layer 1 (`SKILL.md`) enters context when the host routes the skill — the injector passes a path, not the body. Layer 2 (`resources/`) is read only when the task needs it; difficulty sets a soft budget, not a file list. The savings depend on the skills and the task, so measure them instead of assuming a figure: [token savings math](../core-concepts/skills.md#token-savings-math) has the script and explains what its estimates cover.
+Skills load in two layers to save tokens. Layer 1 (`SKILL.md`) enters context when the host routes the skill — the injector passes a path, not the body. Layer 2 (`resources/`) is read only when the task needs it. The savings depend on the skills and the task, so measure them instead of assuming a figure: [token savings math](../core-concepts/skills.md#token-savings-math) has the script and explains what its estimates cover.
 
 ### Token optimization
 
 Beyond progressive disclosure, oh-my-agent optimizes tokens through:
 - Use `s.lsp.find_symbol(..., include_body=True)` to keep code reads scoped to the task.
 - **Lazy resource loading**: load error playbooks only on errors, checklists only at verification
-- **Difficulty-based branching**: Simple tasks skip analysis and use minimal checklists
 - **Progress tracking**: agents record read files to prevent re-reads
 
 ### CLI spawning

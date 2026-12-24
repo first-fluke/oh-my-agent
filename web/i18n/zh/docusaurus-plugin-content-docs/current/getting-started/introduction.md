@@ -151,7 +151,7 @@ oh-my-agent 使用两层技能架构，避免上下文窗口耗尽：
 
 **第二层：resources/（按需加载）**
 
-包含执行协议、技术栈参考、代码片段、错误处理手册、检查清单和示例。只有在智能体被调用执行任务时才加载，而且只加载与具体任务类型相关的资源（依据 `context-loading.md` 中的难度评估和任务到资源映射）。
+包含执行协议、技术栈参考、代码片段、错误处理手册、检查清单和示例。只有在智能体被调用执行任务时才加载，而且只加载与具体任务类型相关的资源（何时读取见 `context-loading.md`）。
 
 能节省多少上下文取决于技能和任务，因此请实际测量，不要预设数字。测量脚本及其估算涵盖的内容见[令牌节省计算](../core-concepts/skills.md#token-savings-math)。
 
@@ -214,7 +214,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -228,7 +228,7 @@ flowchart TD
 
 ## 技能路由系统 {#skill-routing-system}
 
-宿主根据已安装技能的名称和描述选择技能。OMA 的路由图（`.agents/skills/_shared/core/skill-routing.md`）规定哪个技能负责哪种结果；应按请求的结果及其依赖关系路由，而不是只看关键词。选择技能不会启动工作流，也不代表授权委派。
+宿主根据已安装技能的名称（多数宿主还根据描述）选择技能。OMA 的路由图（`.agents/skills/_shared/core/skill-routing.md`）规定哪个技能负责哪种结果；应按请求的结果及其依赖关系路由，而不是只看关键词。选择技能不会启动工作流，也不代表授权委派。
 
 | 请求的结果 | 负责的技能 |
 |---|---|
@@ -245,7 +245,7 @@ flowchart TD
 | 明确要求的并行专家执行 | oma-orchestration |
 | Git 分支、提交、合并、仓库历史 | oma-scm |
 
-其他领域由宿主根据已安装技能的描述选择。多领域工作没有固定链路：尚未确定的架构或产品决策先解决；一旦共享 API 契约可用，后端和客户端工作就可以并行推进。
+其他领域由宿主从已安装的技能中选择。多领域工作没有固定链路：尚未确定的架构或产品决策先解决；一旦共享 API 契约可用，后端和客户端工作就可以并行推进。
 
 ---
 

@@ -149,7 +149,7 @@ oh-my-agent gebruikt een skillarchitectuur met twee lagen om uitputting van het 
 Bevat de identiteit van de agent, routeringsvoorwaarden, kernregels en richtlijnen voor "when to use / when NOT to use". Dit is alles wat wordt geladen wanneer de agent niet actief werkt.
 
 **Laag 2: resources/ (on demand geladen)**
-Bevat uitvoeringsprotocollen, techstackreferenties, codefragmenten, foutoplossingshandleidingen, checklists en voorbeelden. Deze worden alleen geladen wanneer de agent wordt aangeroepen, en dan alleen de resources die relevant zijn voor het specifieke taaktype (op basis van de moeilijkheidsinschatting en de mapping van taak naar resource in `context-loading.md`).
+Bevat uitvoeringsprotocollen, techstackreferenties, codefragmenten, foutoplossingshandleidingen, checklists en voorbeelden. Deze worden alleen geladen wanneer de agent wordt aangeroepen, en dan alleen de resources die relevant zijn voor het specifieke taaktype (`context-loading.md` zegt wanneer elk wordt gelezen).
 
 Hoeveel context dit bespaart, hangt af van de skills en de taak, dus meet het in plaats van een getal aan te nemen. Zie [de tokenbesparingsberekening](../core-concepts/skills.md#token-savings-math) voor het script en wat de schattingen dekken.
 
@@ -212,7 +212,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -226,7 +226,7 @@ Bronnen: `.agents/hooks/core/keyword-detector.ts` (overslaan van slashcommando's
 
 ## Het skillrouteringssysteem
 
-De host kiest een skill op basis van de namen en beschrijvingen van de geïnstalleerde skills. De routeringskaart van OMA (`.agents/skills/_shared/core/skill-routing.md`) legt vast welke skill eigenaar is van welk resultaat; routeer op het gevraagde resultaat en de afhankelijkheden ervan, niet op alleen een trefwoord. Een skill kiezen start geen workflow en geeft geen toestemming voor delegatie.
+De host kiest een skill op basis van de namen van de geïnstalleerde skills en, bij de meeste hosts, ook hun beschrijvingen. De routeringskaart van OMA (`.agents/skills/_shared/core/skill-routing.md`) legt vast welke skill eigenaar is van welk resultaat; routeer op het gevraagde resultaat en de afhankelijkheden ervan, niet op alleen een trefwoord. Een skill kiezen start geen workflow en geeft geen toestemming voor delegatie.
 
 | Gevraagd resultaat | Eigenaar-skill |
 |---|---|
@@ -243,7 +243,7 @@ De host kiest een skill op basis van de namen en beschrijvingen van de geïnstal
 | Gevraagde parallelle uitvoering door specialisten | oma-orchestration |
 | Git-branches, commits, merges, repositorygeschiedenis | oma-scm |
 
-Voor andere domeinen kiest de host uit de beschrijvingen van de geïnstalleerde skills. Werk over meerdere domeinen heeft geen vaste keten: een onbesliste architectuur- of productbeslissing wordt eerst opgelost, en backend- en clientwerk kunnen parallel verlopen zodra hun gedeelde API-contract bruikbaar is.
+Voor andere domeinen kiest de host uit de geïnstalleerde skills. Werk over meerdere domeinen heeft geen vaste keten: een onbesliste architectuur- of productbeslissing wordt eerst opgelost, en backend- en clientwerk kunnen parallel verlopen zodra hun gedeelde API-contract bruikbaar is.
 
 ---
 

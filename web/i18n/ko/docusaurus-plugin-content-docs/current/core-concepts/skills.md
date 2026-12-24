@@ -15,7 +15,7 @@ description: OMA 스킬이 선택되고 점진적으로 로딩되는 방식을 �
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ CLI 디스패치는 서브에이전트 프롬프트를 직접 조립하므로, �
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ flowchart TD
 
 스킬이 컨텍스트에 들어오는 경로는 세 가지입니다. 어느 경로도 그 자체로 워크플로우를 시작하거나 위임을 승인하지 않습니다.
 
-1. **호스트 네이티브 탐색.** 스킬을 지원하는 런타임은 모든 스킬의 `name`과 `description`을 나열하고, 모델은 요청한 결과에 맞는 description을 가진 SKILL.md를 읽습니다.
+1. **호스트 네이티브 탐색.** 스킬을 지원하는 런타임은 설치된 스킬을 나열하고, 모델은 요청한 결과에 맞는 SKILL.md를 읽습니다. 대부분은 스킬마다 `name`과 `description`을 보여 줍니다. Codex CLI(0.176.0 이상)는 기본적으로 설명을 빼며, `~/.codex/config.toml`의 `[features]`에 `omit_skill_descriptions = false`를 두면 다시 보입니다.
 2. **OMA 키워드 힌트.** OMA가 프롬프트 훅을 설치한 곳에서는 `skill-injector`가 프롬프트를 `.agents/hooks/core/triggers.json`의 다국어 키워드와 대조하고, 최대 세 개의 SKILL.md 경로를 나열한 권고성 `[OMA SKILLS DETECTED: ...]` 노트를 추가합니다. "Build a login form with Tailwind CSS"라는 프롬프트에서는 `tailwind` 키워드만 매칭되므로 노트가 `oma-frontend`를 제안합니다.
 3. **명시적 호출.** `/plan`, `/review`, `/debug` 같은 슬래시 워크플로우를 쓰거나 프롬프트에서 스킬 이름을 지정하는 경우입니다.
 
@@ -235,6 +234,9 @@ flowchart TD
 | 시스템 경계, 아키텍처 트레이드오프, ADR | oma-architecture |
 | 잘못된 동작의 진단과 수정 | oma-debug |
 | 정확성, 보안, 접근성, 성능 리뷰 | oma-qa |
+| 소스, 스킬, MCP 서버의 취약점 스캔, 침투 테스트 | oma-security |
+| 로그, 메트릭, 트레이스, 알림, SLO, 장애 진단 | oma-observability |
+| Terraform, 클라우드 리소스, IAM, CI의 클라우드 로그인 | oma-tf-infra |
 | 시각 시스템, DESIGN.md, 리디자인 방향 | oma-design |
 | 요청된 아이디어 탐색 또는 대안 탐색 | oma-brainstorm |
 | 요구사항, 의존성, 인수 기준 | oma-pm |
@@ -268,15 +270,12 @@ flowchart TD
 
 ## 토큰 절약 계산 {#token-savings-math}
 
-절약을 주장하기 전에 컨텍스트 비용을 측정하세요. simple, medium, complex라는 단어는 서로 다른 두 가지 대상에 쓰입니다:
-
-- **스크립트 시나리오**(`routed`, `simple`, `medium`, `complex`, `all`)는 `scripts/measure-skill-context.ts`가 출력하는 누적 파일 크기 비교입니다. 로딩 정책이 아니며, `all`은 상한일 뿐입니다.
-- **로더 난이도**(Simple, Medium, Complex)는 CLI 디스패치가 주입하는 컨텍스트의 소프트 예산을 정합니다. [태스크별 리소스 로딩](#resource-loading-by-task)을 참고하세요.
+절약을 주장하기 전에 컨텍스트 비용을 측정하세요. `scripts/measure-skill-context.ts`가 출력하는 시나리오(`routed`, `simple`, `medium`, `complex`, `all`)는 누적 파일 크기 비교이며 로딩 정책이 아닙니다. `all`은 상한일 뿐입니다.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 이 스크립트는 UTF-8 바이트를 4로 나눈 추정치를 보고합니다. `routed`는 엔트리만 포함하고, `simple`, `medium`, `complex`는 비교를 위해 가상의 프로토콜, 예제, 스택 파일을 더합니다. 이 이름은 스크립트 호환성을 위해 유지한 것이며, 미리 로딩하라는 지시가 아닙니다. 새로 받은 체크아웃에서는 플랫폼 시드 하나를 크기 대리 지표로 쓸 수도 있으며, 모든 플랫폼을 로딩하지는 않습니다.
@@ -285,11 +284,11 @@ oma agent context backend --difficulty Medium
 
 ## 태스크별 리소스 로딩 {#resource-loading-by-task}
 
-어떤 난이도든 담당 스킬에서 시작합니다. 그래프는 레퍼런스 인덱스이며, 인접해 있다고 해서 다른 전문 스킬, 에러 플레이북, 조건부 실험 워크플로우를 로딩해도 되는 것은 아닙니다.
+로딩은 담당 스킬에서 시작합니다. 그래프는 레퍼런스 인덱스이며, 인접해 있다고 해서 다른 전문 스킬, 에러 플레이북, 조건부 실험 워크플로우를 로딩해도 되는 것은 아닙니다.
 
-로더는 Simple / Medium / Complex에 각각 추정 토큰 1,500 / 4,000 / 8,000의 소프트 예산을 적용합니다. 예산을 초과하는 엔트리는 그대로 유지하고 초과분을 보고합니다. 보조 레퍼런스는 태스크 트리거가 확정된 뒤 명시적으로 선택하지 않는 한 계속 보류됩니다. 필수 엔트리를 관련 없는 더 작은 문서로 대체하는 일은 없습니다.
+담당 SKILL.md는 전부 주입되고, 나머지 레퍼런스는 보류 경로로 나열되어 각 트리거가 적용될 때 읽습니다. `--difficulty`는 주입되는 파일을 바꾸지 않습니다. 출력에 스킬이 예산을 넘었다고 표시하는 크기(Simple / Medium / Complex에 추정 토큰 1,500 / 4,000 / 8,000)만 정합니다.
 
-검증은 태스크의 위험도와 프로젝트 요구 사항에 맞춰 수행합니다. 난이도 레이블이 있다고 해서 전체 테스트 스위트나 고정된 사전 점검 응답이 필요한 것은 아니며, 이미 승인된 작업을 다시 승인받아야 하는 것도 아닙니다.
+검증은 태스크의 위험도와 프로젝트 요구 사항에 맞춰 수행합니다.
 
 ## 컨텍스트 로딩 태스크 맵 (에이전트별)
 

@@ -149,7 +149,7 @@ O oh-my-agent usa uma arquitetura de skills em duas camadas para evitar o esgota
 Contém a identidade do agente, condições de roteamento, regras principais e orientações de “quando usar / quando NÃO usar”. Isso é tudo que é carregado quando o agente não está trabalhando ativamente.
 
 **Camada 2: resources/ (carregados sob demanda)**
-Contém protocolos de execução, referências de stack, snippets de código, playbooks de erros, checklists e exemplos. Esses recursos são carregados somente quando o agente é invocado para uma tarefa e, mesmo então, apenas os recursos relevantes ao tipo específico da tarefa são carregados (com base na avaliação de dificuldade e no mapeamento tarefa-recurso em `context-loading.md`).
+Contém protocolos de execução, referências de stack, snippets de código, playbooks de erros, checklists e exemplos. Esses recursos são carregados somente quando o agente é invocado para uma tarefa e, mesmo então, apenas os recursos relevantes ao tipo específico da tarefa são carregados (o `context-loading.md` diz quando cada um é lido).
 
 Quanto contexto isso economiza depende das skills e da tarefa, então meça em vez de supor um número. Veja a [matemática da economia de tokens](../core-concepts/skills.md#token-savings-math) para o script e o que suas estimativas cobrem.
 
@@ -212,7 +212,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -226,7 +226,7 @@ Fontes: `.agents/hooks/core/keyword-detector.ts` (ignora comandos de barra, corr
 
 ## Sistema de roteamento de skills {#skill-routing-system}
 
-O host escolhe uma skill a partir dos nomes e das descrições das skills instaladas. O mapa de roteamento do OMA (`.agents/skills/_shared/core/skill-routing.md`) define qual skill é responsável por qual resultado; roteie pelo resultado solicitado e por suas dependências, não apenas por uma palavra-chave. Escolher uma skill não inicia um workflow nem autoriza delegação.
+O host escolhe uma skill a partir dos nomes das skills instaladas e, na maioria dos hosts, também das descrições. O mapa de roteamento do OMA (`.agents/skills/_shared/core/skill-routing.md`) define qual skill é responsável por qual resultado; roteie pelo resultado solicitado e por suas dependências, não apenas por uma palavra-chave. Escolher uma skill não inicia um workflow nem autoriza delegação.
 
 | Resultado solicitado | Skill responsável |
 |---|---|
@@ -243,7 +243,7 @@ O host escolhe uma skill a partir dos nomes e das descrições das skills instal
 | Execução paralela de especialistas solicitada | oma-orchestration |
 | Branches, commits e merges do Git, histórico do repositório | oma-scm |
 
-Para outros domínios, o host escolhe entre as descrições das skills instaladas. O trabalho multidomínio não tem uma cadeia fixa: uma decisão de arquitetura ou de produto ainda em aberto é resolvida primeiro, e o trabalho de backend e de cliente pode avançar em paralelo assim que o contrato de API compartilhado estiver utilizável.
+Para outros domínios, o host escolhe entre as skills instaladas. O trabalho multidomínio não tem uma cadeia fixa: uma decisão de arquitetura ou de produto ainda em aberto é resolvida primeiro, e o trabalho de backend e de cliente pode avançar em paralelo assim que o contrato de API compartilhado estiver utilizável.
 
 ---
 

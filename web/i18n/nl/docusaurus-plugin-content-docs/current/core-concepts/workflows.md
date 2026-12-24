@@ -255,7 +255,7 @@ flowchart TD
 
 **Stappen:** Preparation -> codebase analyseren (projecttype, architectuur, impliciete regels, domeinen en grenzen) -> ARCHITECTURE.md maken (domeinmap, onder 200 regels) -> `docs/`-kennisbasis genereren (decisions/, plans/, generated/, product-specs/, references/ en domeindocs) -> root AGENTS.md maken (~100 regels, inhoudsopgave) -> boundary-AGENTS.md's maken (monorepo-pakketten, elk onder 50 regels) -> bestaande harness bijwerken (bij opnieuw uitvoeren) -> valideren (geen dode links, regellimieten).
 
-**Uitvoer:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md en waar nodig ontdekte domeindocumentatie.
+**Uitvoer:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ en waar nodig ontdekte domeindocumentatie. docs/PLANS.md alleen bij een bestaand planningsproces, docs/QUALITY-SCORE.md alleen op verzoek, docs/CODE-REVIEW.md alleen als er reviewregels zijn.
 
 ---
 
@@ -462,7 +462,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 |--------|--------|-----------|
 | **Wat het zijn** | Agentexpertise (wat een agent weet) | Georchestreerde processen (hoe agenten samenwerken) |
 | **Locatie** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activatie** | De host matcht de naam en beschrijving van de skill; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer de prompt de modus noemt |
+| **Activatie** | De host matcht de naam van de skill en, bij de meeste hosts, de beschrijving; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer de prompt de modus noemt |
 | **Scope** | Uitvoering binnen één domein | Proces met meerdere stappen, vaak met meerdere agenten |
 | **Voorbeelden** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 

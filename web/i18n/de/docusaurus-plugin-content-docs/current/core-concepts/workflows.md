@@ -255,7 +255,7 @@ flowchart TD
 
 **Schritte:** Vorbereitung -> Codebasis analysieren (Projekttyp, Architektur, implizite Regeln, Domänen, Grenzen) -> ARCHITECTURE.md generieren (Domänenkarte, unter 200 Zeilen) -> `docs/`-Wissensbasis generieren (decisions/, plans/, generated/, product-specs/, references/, Domänendokumente) -> Root-AGENTS.md generieren (~100 Zeilen, Inhaltsverzeichnis) -> Boundary-AGENTS.md-Dateien generieren (Monorepo-Pakete, unter 50 Zeilen pro Datei) -> Vorhandenes Harness aktualisieren (bei erneuter Ausführung) -> Validieren (keine toten Links, Zeilenlimits).
 
-**Ausgabe:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md und domänenspezifische Dokumentation, je nach Befund.
+**Ausgabe:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ und domänenspezifische Dokumentation, je nach Befund. docs/PLANS.md nur bei vorhandenem Planungsprozess, docs/QUALITY-SCORE.md nur auf Wunsch, docs/CODE-REVIEW.md nur bei vorhandenen Review-Regeln.
 
 ---
 
@@ -462,7 +462,7 @@ Cloudflares Audit-Methodik dient als Grundlage für die unabhängige Prüfung un
 |--------|--------|-----------|
 | **Was sie sind** | Agentenexpertise (was ein Agent weiß) | Orchestrierte Prozesse (wie Agenten zusammenarbeiten) |
 | **Speicherort** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Aktivierung** | Host gleicht Namen und Beschreibung des Skills ab; der Skill-Injector kann Hinweise ergänzen | Slash-Befehl. `oma-mode`, `ultrawork` und `work` starten auch, wenn der Prompt den Modus beim Namen nennt |
+| **Aktivierung** | Host gleicht den Namen des Skills ab, bei den meisten Hosts auch die Beschreibung; der Skill-Injector kann Hinweise ergänzen | Slash-Befehl. `oma-mode`, `ultrawork` und `work` starten auch, wenn der Prompt den Modus beim Namen nennt |
 | **Umfang** | Einzeldomänen-Ausführung | Mehrstufig, oft multi-agentisch |
 | **Beispiele** | "Baue eine React-Komponente" | "Feature planen -> bauen -> prüfen -> committen" |
 

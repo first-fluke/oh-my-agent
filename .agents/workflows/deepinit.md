@@ -208,12 +208,12 @@ Generate only those relevant to the project:
 |------|-----------------|---------|
 | `DESIGN.md` | Project has UI/design system | Design system principles, component patterns, visual language. If the `/design` workflow already maintains a root-level `DESIGN.md`, do NOT generate a second copy here — link to the root file instead |
 | `FRONTEND.md` | Project has frontend | Frontend architecture, rendering strategy, state management, routing |
-| `PLANS.md` | Always | Planning process conventions, how to write plans, template |
+| `PLANS.md` | The repository already has a planning process | Planning process conventions, how to write plans, template |
 | `PRODUCT-SENSE.md` | User-facing product | Product thinking, user mental models, prioritization framework |
-| `QUALITY-SCORE.md` | Always | Quality grades per domain/layer with gap tracking over time |
+| `QUALITY-SCORE.md` | The user asks for it | Quality grades per domain/layer with gap tracking over time |
 | `RELIABILITY.md` | Has backend/infra | Reliability standards, SLOs, error budgets, incident response |
 | `SECURITY.md` | Has auth/data handling | Security policies, threat model, auth patterns, data handling rules |
-| `CODE-REVIEW.md` | Always | Code review standards, checklist, and review behavior configuration |
+| `CODE-REVIEW.md` | Review rules exist (PR template, contributing guide, repeated review comments) | Code review standards, checklist, and review behavior configuration |
 
 <!-- oma-docs:ignore-start -->
 ### `docs/CODE-REVIEW.md`

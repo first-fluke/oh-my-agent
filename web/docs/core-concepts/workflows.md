@@ -256,7 +256,7 @@ flowchart TD
 
 **Steps:** Preparation -> Analyze codebase (project type, architecture, implicit rules, domains, boundaries) -> Generate ARCHITECTURE.md (domain map, under 200 lines) -> Generate `docs/` knowledge base (decisions/, plans/, generated/, product-specs/, references/, domain docs) -> Generate root AGENTS.md (~100 lines, table of contents) -> Generate boundary AGENTS.md files (monorepo packages, under 50 lines each) -> Update existing harness (if re-running) -> Validate (no dead links, line limits).
 
-**Output:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md, and domain-specific docs as discovered.
+**Output:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, and domain-specific docs as discovered. docs/PLANS.md only when the project has a planning process, docs/QUALITY-SCORE.md only when you ask for it, docs/CODE-REVIEW.md only when review rules exist.
 
 ---
 
@@ -475,7 +475,7 @@ In the OMA source checkout, `oma skill eval --skill oma-unslop --live` runs the 
 |--------|--------|-----------|
 | **What they are** | Agent expertise (what an agent knows) | Orchestrated processes (how agents work together) |
 | **Location** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activation** | Host matches the skill name and description; the skill injector may add hints | Slash command. `oma-mode`, `ultrawork`, and `work` also start when the prompt names the mode |
+| **Activation** | Host matches the skill name and, on most hosts, the description; the skill injector may add hints | Slash command. `oma-mode`, `ultrawork`, and `work` also start when the prompt names the mode |
 | **Scope** | Single-domain execution | Multi-step, often multi-agent |
 | **Examples** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 

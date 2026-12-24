@@ -15,7 +15,7 @@ Une compétence entre dans le contexte par étapes. La sélection ne présente a
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ Le dispatch CLI assemble lui-même le prompt du sous-agent : celui-ci démarre d
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ Ces ressources sont différées jusqu’à ce que leurs déclencheurs respectifs
 
 Trois chemins amènent une compétence dans le contexte. Aucun d’eux ne démarre à lui seul un workflow ni n’autorise une délégation.
 
-1. **Découverte native de l’hôte.** Les runtimes qui prennent en charge les compétences listent le `name` et la `description` de chaque compétence ; le modèle lit le SKILL.md dont la description correspond au résultat demandé.
+1. **Découverte native de l’hôte.** Les runtimes qui prennent en charge les compétences listent les compétences installées, et le modèle lit le SKILL.md qui correspond au résultat demandé. La plupart affichent le `name` et la `description` de chaque compétence. Codex CLI (0.176.0 et versions ultérieures) omet les descriptions par défaut ; `omit_skill_descriptions = false` sous `[features]` dans `~/.codex/config.toml` les rétablit.
 2. **Indication par mots-clés d’OMA.** Là où OMA installe son hook de prompt, `skill-injector` compare le prompt aux mots-clés multilingues de `.agents/hooks/core/triggers.json` et ajoute une note consultative `[OMA SKILLS DETECTED: ...]` qui liste jusqu’à trois chemins de SKILL.md. Pour « Build a login form with Tailwind CSS », seul le mot-clé `tailwind` correspond : la note suggère donc `oma-frontend`.
 3. **Invocation explicite.** Un workflow slash comme `/plan`, `/review` ou `/debug`, ou le nom de la compétence dans le prompt.
 
@@ -235,6 +234,9 @@ Une seule compétence responsable traite une tâche délimitée ; n’ajoutez un
 | Frontières système, compromis d’architecture, ADR | oma-architecture |
 | Diagnostiquer et corriger un comportement incorrect | oma-debug |
 | Revoir la correction, la sécurité, l’accessibilité, la performance | oma-qa |
+| Analyse de vulnérabilités du code, des compétences ou des serveurs MCP ; test d’intrusion | oma-security |
+| Journaux, métriques, traces, alertes, SLO, diagnostic d’incidents | oma-observability |
+| Terraform, ressources cloud, IAM, connexion au cloud depuis la CI | oma-tf-infra |
 | Système visuel, DESIGN.md, direction de refonte | oma-design |
 | Idéation ou exploration d’alternatives demandée | oma-brainstorm |
 | Exigences, dépendances, critères d’acceptation | oma-pm |
@@ -268,15 +270,12 @@ Tous ces comportements proviennent de `.agents/hooks/core/skill-injector.ts`.
 
 ## Calcul des économies de tokens {#token-savings-math}
 
-Mesurez le coût en contexte avant d’annoncer des économies. Les mots simple, medium et complex désignent deux choses différentes :
-
-- **Scénarios du script** (`routed`, `simple`, `medium`, `complex`, `all`) : comparaisons cumulatives de taille de fichiers affichées par `scripts/measure-skill-context.ts`. Ce ne sont pas des politiques de chargement, et `all` n’est qu’un plafond.
-- **Difficulté du chargeur** (Simple, Medium, Complex) : sélectionne le budget souple du contexte qu’injecte le dispatch CLI. Voir [Chargement des ressources selon la tâche](#resource-loading-by-task).
+Mesurez le coût en contexte avant d’annoncer des économies. Les scénarios qu’affiche `scripts/measure-skill-context.ts` (`routed`, `simple`, `medium`, `complex`, `all`) sont des comparaisons cumulatives de taille de fichiers, pas des politiques de chargement, et `all` n’est qu’un plafond.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 Le script fournit des estimations (octets UTF-8 / 4). `routed` correspond à l’entrée seule ; `simple`, `medium` et `complex` ajoutent, pour comparaison, des fichiers hypothétiques de protocole, d’exemples et de stack. Ces noms sont conservés pour la compatibilité avec le script, et non comme des instructions de préchargement. Un checkout neuf peut utiliser un seed de plateforme comme proxy de taille ; il ne charge pas toutes les plateformes.
@@ -285,11 +284,11 @@ La commande de contexte affiche l’injection réelle du contexte de la tâche :
 
 ## Chargement des ressources selon la tâche {#resource-loading-by-task}
 
-Chaque niveau de difficulté commence par la compétence responsable. Le graphe est un index de références ; l’adjacence n’autorise pas le chargement d’un autre spécialiste, d’un guide de résolution d’erreurs ou d’un workflow d’expériences conditionnel.
+Le chargement commence par la compétence responsable. Le graphe est un index de références ; l’adjacence n’autorise pas le chargement d’un autre spécialiste, d’un guide de résolution d’erreurs ou d’un workflow d’expériences conditionnel.
 
-Le chargeur utilise des budgets souples de 1 500 / 4 000 / 8 000 tokens estimés pour Simple / Medium / Complex. Une entrée qui dépasse le budget est conservée et le dépassement est signalé. Les références complémentaires restent différées, sauf sélection explicite une fois leur déclencheur de tâche résolu. Une entrée requise n’est jamais remplacée par des documents plus petits sans rapport.
+Le SKILL.md responsable est injecté en entier et les autres références sont listées comme chemins différés, à lire lorsque leur déclencheur s’applique. `--difficulty` ne change pas les fichiers injectés. Il fixe seulement la taille (1 500 / 4 000 / 8 000 tokens estimés pour Simple / Medium / Complex) au-delà de laquelle la sortie signale que la compétence dépasse le budget.
 
-La vérification s’adapte au risque de la tâche et aux exigences du projet. Une étiquette de difficulté n’impose ni suite de tests complète, ni réponse preflight fixe, ni seconde approbation d’un travail déjà autorisé.
+La vérification s’adapte au risque de la tâche et aux exigences du projet.
 
 ## Cartes de chargement du contexte (par agent) {#context-loading-task-maps-per-agent}
 

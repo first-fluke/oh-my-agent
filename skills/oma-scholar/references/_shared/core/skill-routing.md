@@ -4,7 +4,7 @@ Use this map when selecting a specialist or coordinating an authorized multi-age
 
 ## Context and ownership
 
-The runtime exposes skill names and descriptions for discovery. Read the owning SKILL.md when the task matches its scope or the user invokes it, under the host's skill rules. Load supporting references only when needed (`context-loading.md`). Use one owning specialist for a scoped task; add a handoff only when it supplies a distinct needed capability.
+The host lists the installed skills; some (Codex CLI by default) list names without descriptions. When the name does not settle the choice, use the table below. Read the owning SKILL.md when the task matches its scope or the user invokes it, under the host's skill rules. Load supporting references only when needed (`context-loading.md`). Use one owning specialist for a scoped task; add a handoff only when it supplies a distinct needed capability.
 
 | Requested outcome | Owning skill |
 |---|---|
@@ -15,6 +15,9 @@ The runtime exposes skill names and descriptions for discovery. Read the owning 
 | System boundaries, architecture tradeoffs, ADR | `oma-architecture` |
 | Diagnose and fix incorrect behavior | `oma-debug` |
 | Review correctness, security, accessibility, performance | `oma-qa` |
+| Vulnerability scan of source, skills, or MCP servers; penetration test | `oma-security` |
+| Logs, metrics, traces, alerts, SLOs, incident diagnosis | `oma-observability` |
+| Terraform, cloud resources, IAM, cloud login for CI | `oma-tf-infra` |
 | Visual system, DESIGN.md, redesign direction | `oma-design` |
 | Requested ideation or alternative exploration | `oma-brainstorm` |
 | Requirements, dependencies, acceptance criteria | `oma-pm` |
@@ -23,7 +26,7 @@ The runtime exposes skill names and descriptions for discovery. Read the owning 
 | A task or worklist handed to a named vendor or model | `oma-orchestration` |
 | Git branches, commits, merges, repository history | `oma-scm` |
 
-For other domains, select from the installed skill descriptions. Preserve explicit task ownership and vendor/model configuration.
+For other domains, select from the installed skills; where the host shows no description, read it in the skill's SKILL.md. Preserve explicit task ownership and vendor/model configuration.
 
 ## Dependencies
 

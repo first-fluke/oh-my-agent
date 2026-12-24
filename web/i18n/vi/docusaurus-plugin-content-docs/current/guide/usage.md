@@ -333,14 +333,13 @@ Preset `all` của installer bám theo registry đang chạy. Bảng nhóm mọi
 
 ### Progressive disclosure
 
-Skill tải theo hai tầng để tiết kiệm token. Tầng 1 (`SKILL.md`) đi vào ngữ cảnh khi host định tuyến skill; injector truyền đường dẫn chứ không truyền nội dung. Tầng 2 (`resources/`) chỉ được đọc khi task cần; độ khó đặt ra một ngân sách mềm, không phải danh sách file. Mức tiết kiệm phụ thuộc vào skill và task, vì vậy hãy đo thay vì giả định một con số: [toán tiết kiệm token](../core-concepts/skills.md#token-savings-math) có script và giải thích các ước tính của nó bao gồm những gì.
+Skill tải theo hai tầng để tiết kiệm token. Tầng 1 (`SKILL.md`) đi vào ngữ cảnh khi host định tuyến skill; injector truyền đường dẫn chứ không truyền nội dung. Tầng 2 (`resources/`) chỉ được đọc khi task cần. Mức tiết kiệm phụ thuộc vào skill và task, vì vậy hãy đo thay vì giả định một con số: [toán tiết kiệm token](../core-concepts/skills.md#token-savings-math) có script và giải thích các ước tính của nó bao gồm những gì.
 
 ### Tối ưu token
 
 Ngoài progressive disclosure, oh-my-agent tối ưu token bằng:
 - Dùng `s.lsp.find_symbol(..., include_body=True)` để đọc phần mã liên quan đến tác vụ.
 - **Tải resource lazy:** chỉ tải playbook lỗi khi có lỗi, checklist khi xác minh
-- **Nhánh theo độ khó:** task Simple bỏ qua phân tích và dùng checklist tối thiểu
 - **Theo dõi tiến độ:** agent ghi file đã đọc để tránh đọc lại
 
 ### Spawn qua CLI

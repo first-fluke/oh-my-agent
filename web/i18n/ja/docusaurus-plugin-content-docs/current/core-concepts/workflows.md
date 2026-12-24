@@ -261,7 +261,7 @@ flowchart TD
 
 **ステップ：** 準備 -> コードベースの分析（プロジェクト種別、アーキテクチャ、暗黙のルール、ドメイン、境界） -> ARCHITECTURE.md を生成（ドメインマップ、200 行未満） -> `docs/` ナレッジベースを生成（decisions/、plans/、generated/、product-specs/、references/、ドメイン文書） -> ルート AGENTS.md を生成（目次付き、約 100 行） -> 境界 AGENTS.md を生成（モノレポのパッケージごと、各 50 行未満） -> 既存ハーネスを更新（再実行の場合） -> 検証（デッドリンクと行数制限がないこと）。
 
-**出力：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/、docs/PLANS.md、docs/QUALITY-SCORE.md、docs/CODE-REVIEW.md、検出したドメイン固有のドキュメント。
+**出力：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/、検出したドメイン固有のドキュメント。docs/PLANS.md は既存の計画プロセスがある場合、docs/QUALITY-SCORE.md はユーザーが求めた場合、docs/CODE-REVIEW.md はレビュールールがある場合だけ作成します。
 
 ---
 
@@ -469,7 +469,7 @@ Cloudflare の監査手法を、独立した検証とローカルサンドボッ
 |--------|--------|-----------|
 | **対象** | エージェントの専門知識（何を知っているか） | 調整されたプロセス（どう協力するか） |
 | **場所** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **起動** | ホストがスキルの名前と説明に照合する。スキルインジェクターがヒントを追加することもある | スラッシュコマンド。`oma-mode`、`ultrawork`、`work` は、プロンプトがモード名を挙げたときにも始まる |
+| **起動** | ホストがスキルの名前（ほとんどのホストでは説明も）に照合する。スキルインジェクターがヒントを追加することもある | スラッシュコマンド。`oma-mode`、`ultrawork`、`work` は、プロンプトがモード名を挙げたときにも始まる |
 | **範囲** | 単一ドメインの実行 | 複数ステップ、多くの場合は複数エージェント |
 | **例** | 「React コンポーネントを作る」 | 「計画 -> 実装 -> レビュー -> コミット」 |
 

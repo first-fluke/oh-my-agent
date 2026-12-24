@@ -255,7 +255,7 @@ flowchart TD
 
 **步骤：** 准备 -> 分析代码库（项目类型、架构、隐含规则、领域、边界）-> 生成 ARCHITECTURE.md（领域地图，不超过 200 行）-> 生成 `docs/` 知识库（decisions/、plans/、generated/、product-specs/、references/、领域文档）-> 生成根 AGENTS.md（约 100 行，目录）-> 生成边界 AGENTS.md 文件（monorepo 包，每个不超过 50 行）-> 更新现有 harness（如果重新运行）-> 验证（无死链接，行数限制）。
 
-**输出：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/、docs/PLANS.md、docs/QUALITY-SCORE.md、docs/CODE-REVIEW.md 以及发现的领域特定文档。
+**输出：** AGENTS.md、ARCHITECTURE.md、docs/decisions/、docs/plans/ 以及发现的领域特定文档。docs/PLANS.md 仅在已有计划流程时生成，docs/QUALITY-SCORE.md 仅在用户要求时生成，docs/CODE-REVIEW.md 仅在已有评审规则时生成。
 
 ---
 
@@ -462,7 +462,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 |--------|--------|-----------|
 | **定义** | 智能体的专业知识（智能体知道什么） | 编排流程（智能体如何协作） |
 | **位置** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **激活方式** | 宿主匹配技能名称和描述；技能注入器可能添加提示 | 斜杠命令。提示点名模式时，`oma-mode`、`ultrawork` 和 `work` 也会启动 |
+| **激活方式** | 宿主匹配技能名称（多数宿主还匹配描述）；技能注入器可能添加提示 | 斜杠命令。提示点名模式时，`oma-mode`、`ultrawork` 和 `work` 也会启动 |
 | **范围** | 单领域执行 | 多步骤，通常涉及多个智能体 |
 | **示例** | “构建 React 组件” | “规划功能 -> 构建 -> 审查 -> 提交” |
 

@@ -15,7 +15,7 @@ description: OMA 技能如何被选择并渐进式加载，涵盖 SKILL.md 结�
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ CLI 调度会自行组装子智能体提示，因此子智能体启动时上下�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ flowchart TD
 
 有三条路径会把技能带入上下文。它们本身都不会启动工作流，也不会授权委派。
 
-1. **宿主原生发现。** 支持技能的运行时会列出每个技能的 `name` 和 `description`；模型读取描述与所需结果匹配的 SKILL.md。
+1. **宿主原生发现。** 支持技能的运行时会列出已安装的技能，模型读取与所需结果匹配的 SKILL.md。大多数运行时会列出每个技能的 `name` 和 `description`。Codex CLI（0.176.0 及更高版本）默认不列出描述；在 `~/.codex/config.toml` 的 `[features]` 下设置 `omit_skill_descriptions = false` 即可恢复。
 2. **OMA 关键词提示。** 在 OMA 安装了提示钩子的地方，`skill-injector` 会将提示与 `.agents/hooks/core/triggers.json` 中的多语言关键词进行匹配，并添加一条建议性的 `[OMA SKILLS DETECTED: ...]` 注释，最多列出三个 SKILL.md 路径。对于“使用 Tailwind CSS 构建登录表单”（Build a login form with Tailwind CSS），只有 `tailwind` 关键词匹配，因此该注释会建议 `oma-frontend`。
 3. **显式调用。** 使用 `/plan`、`/review` 或 `/debug` 等斜杠工作流，或在提示中点名该技能。
 
@@ -235,6 +234,9 @@ flowchart TD
 | 系统边界、架构权衡、ADR | oma-architecture |
 | 诊断并修复错误行为 | oma-debug |
 | 审查正确性、安全、无障碍、性能 | oma-qa |
+| 源码、技能、MCP 服务器的漏洞扫描，渗透测试 | oma-security |
+| 日志、指标、链路追踪、告警、SLO、故障诊断 | oma-observability |
+| Terraform、云资源、IAM、CI 的云端登录 | oma-tf-infra |
 | 视觉系统、DESIGN.md、重新设计方向 | oma-design |
 | 被要求的构思或备选方案探索 | oma-brainstorm |
 | 需求、依赖、验收标准 | oma-pm |
@@ -268,15 +270,12 @@ flowchart TD
 
 ## 令牌节省计算 {#token-savings-math}
 
-先测量上下文成本，再声称节省。simple、medium 和 complex 这几个词被用于两种不同的东西：
-
-- **脚本场景**（`routed`、`simple`、`medium`、`complex`、`all`）是 `scripts/measure-skill-context.ts` 输出的累积文件大小对比。它们不是加载策略，`all` 只是上限。
-- **加载器难度**（Simple、Medium、Complex）为 CLI 调度注入的上下文选择软预算。参见[按任务加载资源](#resource-loading-by-task)。
+先测量上下文成本，再声称节省。`scripts/measure-skill-context.ts` 输出的场景（`routed`、`simple`、`medium`、`complex`、`all`）是累积文件大小对比，不是加载策略，`all` 只是上限。
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 该脚本报告的估算值按 UTF-8 字节数除以 4 计算。`routed` 只有入口；`simple`、`medium` 和 `complex` 会加入假设存在的协议、示例和技术栈文件，用于对比。保留这些名称是为了兼容脚本，不是预加载指令。全新检出时可能用一个平台种子作为大小代理值，并不会加载每个平台。
@@ -285,11 +284,11 @@ oma agent context backend --difficulty Medium
 
 ## 按任务加载资源 {#resource-loading-by-task}
 
-每个难度级别都从所属技能开始。引用图是参考资料索引；相邻关系不授权加载其他专业技能、错误处理手册或条件实验工作流。
+加载从所属技能开始。引用图是参考资料索引；相邻关系不授权加载其他专业技能、错误处理手册或条件实验工作流。
 
-加载器为 Simple / Medium / Complex 分别设定 1,500 / 4,000 / 8,000 个估算令牌的软预算。超出预算的入口仍会保留，并报告超出部分。辅助参考资料保持推迟加载，除非在其任务触发条件确定后明确选定。必需的入口绝不会用更小的无关文档替换。
+所属的 SKILL.md 会完整注入，其余参考资料以推迟加载的路径列出，在各自的触发条件成立时读取。`--difficulty` 不改变注入哪些文件，只决定输出在多大规模时注明技能超出预算（Simple / Medium / Complex 分别为 1,500 / 4,000 / 8,000 个估算令牌）。
 
-验证取决于任务风险和项目要求。难度标签不要求完整的测试套件、固定的预检响应，也不要求对已获授权的工作再次批准。
+验证取决于任务风险和项目要求。
 
 ## 上下文加载任务映射（按智能体） {#context-loading-task-maps-per-agent}
 

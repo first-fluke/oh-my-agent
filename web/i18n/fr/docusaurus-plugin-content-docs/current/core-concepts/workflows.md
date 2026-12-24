@@ -255,7 +255,7 @@ flowchart TD
 
 **Étapes :** préparation -> analyser le code (type de projet, architecture, règles implicites, domaines, frontières) -> générer ARCHITECTURE.md (carte des domaines, moins de 200 lignes) -> générer la base `docs/` (decisions/, plans/, generated/, product-specs/, references/, documentation de domaine) -> générer AGENTS.md à la racine (~100 lignes, table des matières) -> générer les AGENTS.md de frontière (packages du monorepo, moins de 50 lignes chacun) -> mettre à jour le harnais existant en cas de relance -> valider (aucun lien mort, limites de lignes).
 
-**Sortie :** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md et les documents propres aux domaines découverts.
+**Sortie :** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ et les documents propres aux domaines découverts. docs/PLANS.md seulement si un processus de planification existe, docs/QUALITY-SCORE.md seulement sur demande, docs/CODE-REVIEW.md seulement si des règles de revue existent.
 
 ---
 
@@ -462,7 +462,7 @@ La méthodologie d’audit de Cloudflare guide la vérification indépendante et
 |--------|--------|-----------|
 | **Ce que c’est** | Expertise d’agent (ce qu’un agent sait) | Processus orchestrés (comment les agents collaborent) |
 | **Emplacement** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activation** | L’hôte fait correspondre le nom et la description de la compétence ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsque le prompt nomme le mode |
+| **Activation** | L’hôte fait correspondre le nom de la compétence et, sur la plupart des hôtes, la description ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsque le prompt nomme le mode |
 | **Périmètre** | Exécution dans un seul domaine | Plusieurs étapes, souvent plusieurs agents |
 | **Exemples** | « Build a React component » | « Plan the feature -> build -> review -> commit » |
 

@@ -149,7 +149,7 @@ oh-my-agent은 컨텍스트 윈도우 소진을 방지하기 위해 2계층 스�
 에이전트의 정체성, 라우팅 조건, 핵심 규칙, "언제 사용할지 / 언제 사용하지 말아야 할지" 가이드가 포함됩니다. 에이전트가 작업 중이 아닐 때 로딩되는 것은 이것뿐입니다.
 
 **Layer 2: resources/ (필요 시 로딩)**
-실행 프로토콜, 기술 스택 레퍼런스, 코드 스니펫, 에러 플레이북, 체크리스트, 예제가 포함됩니다. 에이전트가 태스크를 수행할 때만 로딩되며, 그때도 특정 태스크 유형에 해당하는 리소스만 로딩됩니다(`context-loading.md`의 난이도 평가 및 태스크-리소스 매핑 기반).
+실행 프로토콜, 기술 스택 레퍼런스, 코드 스니펫, 에러 플레이북, 체크리스트, 예제가 포함됩니다. 에이전트가 태스크를 수행할 때만 로딩되며, 그때도 특정 태스크 유형에 해당하는 리소스만 로딩됩니다(읽는 시점은 `context-loading.md`에 정해져 있습니다).
 
 이 구조로 절약되는 컨텍스트 양은 스킬과 태스크에 따라 달라지므로, 수치를 가정하지 말고 측정하세요. 측정 스크립트와 그 추정치가 무엇을 포함하는지는 [토큰 절약 계산](../core-concepts/skills.md#token-savings-math)을 참고하세요.
 
@@ -212,7 +212,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -226,7 +226,7 @@ flowchart TD
 
 ## 스킬 라우팅 시스템
 
-호스트는 설치된 스킬의 이름과 설명을 보고 스킬을 고릅니다. OMA의 라우팅 맵(`.agents/skills/_shared/core/skill-routing.md`)은 어떤 결과를 어떤 스킬이 담당하는지 정의합니다. 키워드만 보지 말고 요청된 결과와 그 의존성을 기준으로 라우팅하세요. 스킬을 선택했다고 해서 워크플로우가 시작되거나 위임이 승인되지는 않습니다.
+호스트는 설치된 스킬의 이름을 보고, 대부분은 설명도 함께 보고 스킬을 고릅니다. OMA의 라우팅 맵(`.agents/skills/_shared/core/skill-routing.md`)은 어떤 결과를 어떤 스킬이 담당하는지 정의합니다. 키워드만 보지 말고 요청된 결과와 그 의존성을 기준으로 라우팅하세요. 스킬을 선택했다고 해서 워크플로우가 시작되거나 위임이 승인되지는 않습니다.
 
 | 요청된 결과 | 담당 스킬 |
 |---|---|
@@ -243,7 +243,7 @@ flowchart TD
 | 요청된 병렬 전문가 실행 | oma-orchestration |
 | Git 브랜치, 커밋, 머지, 저장소 이력 | oma-scm |
 
-그 밖의 도메인은 호스트가 설치된 스킬 설명에서 고릅니다. 여러 도메인에 걸친 작업에는 고정된 실행 순서가 없습니다. 정해지지 않은 아키텍처나 제품 결정을 먼저 해결하고, 공유 API 컨트랙트를 쓸 수 있게 되면 백엔드와 클라이언트 작업을 병렬로 진행할 수 있습니다.
+그 밖의 도메인은 호스트가 설치된 스킬 가운데에서 고릅니다. 여러 도메인에 걸친 작업에는 고정된 실행 순서가 없습니다. 정해지지 않은 아키텍처나 제품 결정을 먼저 해결하고, 공유 API 컨트랙트를 쓸 수 있게 되면 백엔드와 클라이언트 작업을 병렬로 진행할 수 있습니다.
 
 ---
 

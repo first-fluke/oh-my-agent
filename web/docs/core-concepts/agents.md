@@ -915,7 +915,7 @@ A spawned subagent cannot ask the user directly. It reports the exact missing fa
 
 ## Skill loading {#two-layer-skill-loading}
 
-An agent reads its owning SKILL.md in full and reads `resources/` files one at a time, only when the task meets each file's stated trigger: checklist sections for unresolved verification, an error playbook only after an observed failure, `common-checklist.md` only for a broad cross-domain review. Difficulty sets a soft size budget; it never adds skills or full checklists. See [Skills](./skills.md) for the loading model and [Resource loading by task](./skills.md#resource-loading-by-task).
+An agent reads its owning SKILL.md in full and reads `resources/` files one at a time, only when the task meets each file's stated trigger: checklist sections for unresolved verification, an error playbook only after an observed failure, `common-checklist.md` only for a broad cross-domain review. See [Skills](./skills.md) for the loading model and [Resource loading by task](./skills.md#resource-loading-by-task).
 
 ---
 

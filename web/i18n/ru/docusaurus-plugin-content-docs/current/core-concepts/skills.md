@@ -15,7 +15,7 @@ description: "Как OMA выбирает навыки и загружает и�
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ Host runtime показывают модели `description` каждого на
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ flowchart TD
 
 Навык попадает в контекст тремя путями. Ни один из них сам по себе не запускает рабочий процесс и не разрешает делегирование.
 
-1. **Нативное обнаружение хостом.** Runtime с поддержкой навыков перечисляют `name` и `description` каждого навыка; модель читает тот SKILL.md, описание которого соответствует запрошенному результату.
+1. **Нативное обнаружение хостом.** Runtime с поддержкой навыков перечисляют установленные навыки, а модель читает тот SKILL.md, который соответствует запрошенному результату. Большинство показывают `name` и `description` каждого навыка. Codex CLI (0.176.0 и новее) по умолчанию не показывает описания; `omit_skill_descriptions = false` в разделе `[features]` файла `~/.codex/config.toml` возвращает их.
 2. **Подсказка OMA по ключевым словам.** Там, где OMA устанавливает свой prompt hook, `skill-injector` сопоставляет prompt с мультиязычными ключевыми словами из `.agents/hooks/core/triggers.json` и добавляет рекомендательную заметку `[OMA SKILLS DETECTED: ...]` со списком до трёх путей SKILL.md. Для "Build a login form with Tailwind CSS" совпадает только ключевое слово `tailwind`, поэтому заметка предлагает `oma-frontend`.
 3. **Явный вызов.** Рабочий процесс со слеш-командой, например `/plan`, `/review` или `/debug`, или упоминание навыка в prompt.
 
@@ -235,6 +234,9 @@ flowchart TD
 | Границы системы, архитектурные компромиссы, ADR | oma-architecture |
 | Диагностика и исправление некорректного поведения | oma-debug |
 | Ревью корректности, безопасности, доступности, производительности | oma-qa |
+| Сканирование уязвимостей кода, навыков и MCP-серверов; тестирование на проникновение | oma-security |
+| Логи, метрики, трассировки, алерты, SLO, диагностика инцидентов | oma-observability |
+| Terraform, облачные ресурсы, IAM, вход в облако из CI | oma-tf-infra |
 | Визуальная система, DESIGN.md, направление редизайна | oma-design |
 | Запрошенная генерация идей или исследование альтернатив | oma-brainstorm |
 | Требования, зависимости, критерии приёмки | oma-pm |
@@ -268,15 +270,12 @@ flowchart TD
 
 ## Математика экономии токенов {#token-savings-math}
 
-Измеряйте стоимость контекста, прежде чем заявлять об экономии. Слова simple, medium и complex обозначают две разные вещи:
-
-- **Сценарии скрипта** (`routed`, `simple`, `medium`, `complex`, `all`) — кумулятивные сравнения размеров файлов, которые выводит `scripts/measure-skill-context.ts`. Это не политики загрузки, а `all` — лишь верхняя граница.
-- **Сложность загрузчика** (Simple, Medium, Complex) выбирает мягкий бюджет для контекста, который внедряет диспетчеризация через CLI. См. [Загрузка ресурсов по задаче](#resource-loading-by-task).
+Измеряйте стоимость контекста, прежде чем заявлять об экономии. Сценарии, которые выводит `scripts/measure-skill-context.ts` (`routed`, `simple`, `medium`, `complex`, `all`), — это кумулятивные сравнения размеров файлов, а не политики загрузки, а `all` — лишь верхняя граница.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 Скрипт сообщает оценки «байты UTF-8 / 4». `routed` — только входной файл; `simple`, `medium` и `complex` добавляют для сравнения гипотетические файлы протокола, примеров и стека. Их названия сохранены ради совместимости со скриптом, а не как инструкции по предзагрузке. Свежий checkout может использовать seed одной платформы как proxy размера; все платформы при этом не загружаются.
@@ -285,11 +284,11 @@ oma agent context backend --difficulty Medium
 
 ## Загрузка ресурсов по задаче {#resource-loading-by-task}
 
-Каждый уровень сложности начинается с навыка-владельца. Граф — это индекс ссылок; смежность не даёт права загружать другого специалиста, playbook ошибок или условный рабочий процесс экспериментов.
+Загрузка начинается с навыка-владельца. Граф — это индекс ссылок; смежность не даёт права загружать другого специалиста, playbook ошибок или условный рабочий процесс экспериментов.
 
-Загрузчик использует мягкие бюджеты в 1 500 / 4 000 / 8 000 оценочных токенов для Simple / Medium / Complex. Входной файл, превышающий бюджет, сохраняется, а о превышении сообщается. Вспомогательные ссылки остаются отложенными, если только их не выбрали явно после определения соответствующего task trigger. Обязательный входной файл никогда не заменяется меньшими несвязанными документами.
+SKILL.md навыка-владельца внедряется целиком, а остальные ссылки перечисляются как отложенные пути и читаются, когда срабатывает их trigger. `--difficulty` не меняет набор внедряемых файлов. Он задаёт только размер (1 500 / 4 000 / 8 000 оценочных токенов для Simple / Medium / Complex), начиная с которого в выводе отмечается превышение бюджета.
 
-Проверка определяется риском задачи и требованиями проекта. Метка сложности не требует ни полного набора тестов, ни фиксированного ответа предполётной проверки, ни повторного одобрения уже разрешённой работы.
+Проверка определяется риском задачи и требованиями проекта.
 
 ## Карты задач для загрузки контекста (по агентам)
 

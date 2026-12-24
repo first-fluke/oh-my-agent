@@ -147,7 +147,7 @@ oh-my-agent verwendet eine Zwei-Schichten-Skill-Architektur, damit das Kontextfe
 Enthält Identität des Agenten, Routing-Bedingungen, Kernregeln und Hinweise zu „wann verwenden / wann NICHT verwenden“. Das ist alles, was geladen wird, wenn der Agent nicht aktiv arbeitet.
 
 **Schicht 2: resources/ (bei Bedarf geladen)**
-Enthält Ausführungsprotokolle, Tech-Stack-Referenzen, Code-Snippets, Fehler-Playbooks, Checklisten und Beispiele. Diese Ressourcen werden erst beim Aufruf des Agenten für eine Aufgabe und dann nur für den jeweiligen Aufgabentyp geladen (abhängig von Schwierigkeitsbewertung und Zuordnung in `context-loading.md`).
+Enthält Ausführungsprotokolle, Tech-Stack-Referenzen, Code-Snippets, Fehler-Playbooks, Checklisten und Beispiele. Diese Ressourcen werden erst beim Aufruf des Agenten für eine Aufgabe und dann nur für den jeweiligen Aufgabentyp geladen (wann was gelesen wird, steht in `context-loading.md`).
 
 Wie viel Kontext das spart, hängt von den Skills und der Aufgabe ab; messen Sie es daher, statt eine Zahl anzunehmen. Die [Berechnung der Token-Einsparung](../core-concepts/skills.md#token-savings-math) enthält das Skript und erklärt, was seine Schätzungen abdecken.
 
@@ -210,7 +210,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -224,7 +224,7 @@ Quellen: `.agents/hooks/core/keyword-detector.ts` (Überspringen von Slash-Befeh
 
 ## Skill-Routing-System {#skill-routing-system}
 
-Der Host wählt einen Skill anhand der Namen und Beschreibungen der installierten Skills. Die Routing-Karte von OMA (`.agents/skills/_shared/core/skill-routing.md`) legt fest, welcher Skill für welches Ergebnis zuständig ist; geroutet wird nach dem angeforderten Ergebnis und seinen Abhängigkeiten, nicht allein nach einem Keyword. Die Wahl eines Skills startet keinen Workflow und autorisiert keine Delegation.
+Der Host wählt einen Skill anhand der Namen der installierten Skills und, bei den meisten Hosts, auch ihrer Beschreibungen. Die Routing-Karte von OMA (`.agents/skills/_shared/core/skill-routing.md`) legt fest, welcher Skill für welches Ergebnis zuständig ist; geroutet wird nach dem angeforderten Ergebnis und seinen Abhängigkeiten, nicht allein nach einem Keyword. Die Wahl eines Skills startet keinen Workflow und autorisiert keine Delegation.
 
 | Angefordertes Ergebnis | Zuständiger Skill |
 |---|---|
@@ -241,7 +241,7 @@ Der Host wählt einen Skill anhand der Namen und Beschreibungen der installierte
 | Angeforderte parallele Ausführung durch Spezialisten | oma-orchestration |
 | Git-Branches, Commits, Merges, Repository-Historie | oma-scm |
 
-Für andere Domänen wählt der Host anhand der installierten Skill-Beschreibungen. Multi-Domain-Arbeit folgt keiner festen Kette: Eine offene Architektur- oder Produktentscheidung wird zuerst geklärt, und Backend- und Client-Arbeit können parallel laufen, sobald ihr gemeinsamer API-Vertrag nutzbar ist.
+Für andere Domänen wählt der Host aus den installierten Skills. Multi-Domain-Arbeit folgt keiner festen Kette: Eine offene Architektur- oder Produktentscheidung wird zuerst geklärt, und Backend- und Client-Arbeit können parallel laufen, sobald ihr gemeinsamer API-Vertrag nutzbar ist.
 
 ---
 

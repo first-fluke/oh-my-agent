@@ -914,7 +914,7 @@ Un subagente generado no puede preguntar al usuario directamente. Informa del da
 
 ## Carga de habilidades {#two-layer-skill-loading}
 
-Un agente lee completo el SKILL.md de su habilidad responsable y lee los archivos de `resources/` de uno en uno, solo cuando la tarea cumple el disparador indicado para cada archivo: secciones de la lista de verificación para verificaciones sin resolver, una guía de errores solo después de un fallo observado, `common-checklist.md` solo para una revisión amplia entre dominios. La dificultad fija un presupuesto de tamaño flexible; nunca añade habilidades ni listas de verificación completas. Consulta [Habilidades](./skills.md) para el modelo de carga y [Carga de recursos por tarea](./skills.md#resource-loading-by-task).
+Un agente lee completo el SKILL.md de su habilidad responsable y lee los archivos de `resources/` de uno en uno, solo cuando la tarea cumple el disparador indicado para cada archivo: secciones de la lista de verificación para verificaciones sin resolver, una guía de errores solo después de un fallo observado, `common-checklist.md` solo para una revisión amplia entre dominios. Consulta [Habilidades](./skills.md) para el modelo de carga y [Carga de recursos por tarea](./skills.md#resource-loading-by-task).
 
 ---
 

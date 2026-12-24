@@ -10,7 +10,7 @@ Use this guide when scope or dependencies make the execution approach unclear. R
 | Several coupled changes or a material design choice | Identify dependencies and acceptance criteria; resolve the choice before dependent edits |
 | Multiple independently verifiable outcomes or uncertain boundaries | Break work into deliverables, each with its own implementation and verification |
 
-File counts and estimated turns are hints, not gates. Many repetitive file edits can be straightforward; a one-line authorization change can need careful regression testing. The CLI's Simple/Medium/Complex classifier selects a context size budget; it does not prescribe review depth or activate other agents.
+File counts and estimated turns are hints, not gates. Many repetitive file edits can be straightforward; a one-line authorization change can need careful regression testing.
 
 ## Decompose around behavior
 
