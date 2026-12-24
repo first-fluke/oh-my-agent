@@ -2,7 +2,8 @@ name: Code tool, Dart against the analyzer
 
 # Asks crates/oma-code-dart what every name of some repositories means, or where
 # their declarations are used, and compares the answers with the index that the
-# Dart analyzer writes for its own search.
+# Dart analyzer writes for its own search. Or it asks what is wrong in every
+# file, and compares that with `dart analyze` in the folder of each package.
 # It loads their packages and takes long, so it is started by hand: after a
 # change in the resolver, and when a new version of Dart comes out.
 on:
@@ -11,7 +12,7 @@ on:
       what:
         description: What to compare
         type: choice
-        options: [definitions, references]
+        options: [definitions, references, diagnostics]
         default: definitions
       one_of:
         description: Ask for the references of one of so many declarations
@@ -25,6 +26,70 @@ defaults:
     shell: bash
 
 jobs:
+  # What is wrong in a file, the SDK of the project says, and it can be an older
+  # one. Its rules for files that options leave out are not those of today. Beta
+  # shows early what the next one changes.
+  versions:
+    name: Dart ${{ matrix.dart }}
+    if: ${{ inputs.what == 'diagnostics' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dart: [3.0.0, 3.4.0, 3.5.0, 3.6.0, 3.8.0, 3.9.0, 3.10.0, 3.11.0, 3.12.0, 3.13.0, beta]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TREE: ${{ github.workspace }}/.compare/tree
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - name: Test
+        working-directory: crates
+        run: cargo test --locked --package oma-code-dart --lib diagnostics
+
+      # A version that is too old for a package goes on without its packages.
+      - name: Load the traps
+        if: ${{ !cancelled() }}
+        run: |
+          git init --quiet "$TREE"
+          cp -R crates/oma-code-dart/compare/traps/. "$TREE"
+          for folder in . settings; do (cd "$TREE/$folder" && dart pub get) || true; done
+          echo "OMA_CODE_DART=$(command -v dart)" >> "$GITHUB_ENV"
+          # The action stops at the archive that it has left there.
+          rm "$RUNNER_TEMP"/dartsdk-*.zip
+
+      # The program that asks the analyzer needs a new version itself.
+      - uses: dart-lang/setup-dart@v1
+        if: ${{ !cancelled() }}
+        with:
+          sdk: 3.14.3
+
+      - name: Ask the analyzer
+        if: ${{ !cancelled() }}
+        working-directory: crates/oma-code-dart/compare
+        run: |
+          dart pub get --enforce-lockfile
+          dart run bin/diagnostics.dart "${OMA_CODE_DART%/bin/dart}" "$RUNNER_TEMP/analyzer.jsonl" "$TREE"
+
+      - name: Compare
+        if: ${{ !cancelled() }}
+        working-directory: crates
+        run: cargo run --locked -p oma-code-dart --example compare -- diagnostics "$TREE" "$RUNNER_TEMP/analyzer.jsonl"
+
   compare:
     name: ${{ matrix.name }}
     strategy:
@@ -113,7 +178,8 @@ jobs:
         working-directory: crates/oma-code-dart/compare
         run: |
           dart pub get --enforce-lockfile
-          dart run bin/index.dart "$FLUTTER_ROOT/bin/cache/dart-sdk" "$RUNNER_TEMP/index.jsonl" "$TREE"
+          program=${{ inputs.what == 'diagnostics' && 'diagnostics' || 'index' }}
+          dart run "bin/$program.dart" "$FLUTTER_ROOT/bin/cache/dart-sdk" "$RUNNER_TEMP/analyzer.jsonl" "$TREE"
 
       - name: Compare
         working-directory: crates
@@ -123,7 +189,7 @@ jobs:
         run: |
           export OMA_CODE_DART="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
           cargo run --release --locked -p oma-code-dart --example compare -- \
-            "$WHAT" "$TREE" "$RUNNER_TEMP/index.jsonl" 2000 "$ONE_OF" | tee "$RUNNER_TEMP/differences.txt"
+            "$WHAT" "$TREE" "$RUNNER_TEMP/analyzer.jsonl" 2000 "$ONE_OF" | tee "$RUNNER_TEMP/differences.txt"
           exit "${PIPESTATUS[0]}"
 
       - if: always()
@@ -132,6 +198,6 @@ jobs:
           name: dart-${{ matrix.name }}
           path: |
             ${{ runner.temp }}/differences.txt
-            ${{ runner.temp }}/index.jsonl
+            ${{ runner.temp }}/analyzer.jsonl
           if-no-files-found: ignore
           retention-days: 7

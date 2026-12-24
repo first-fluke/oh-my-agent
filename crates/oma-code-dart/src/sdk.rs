@@ -1,5 +1,6 @@
 //! Where the Dart SDK of the project lies.
 
+use std::env::consts::EXE_EXTENSION;
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::Path;
@@ -11,6 +12,62 @@ use crate::paths;
 
 /// The variable that names the `dart` to use.
 const NAMED: &str = "OMA_CODE_DART";
+
+/// The SDK that a project runs with.
+pub struct Sdk {
+    /// Its folder, with `/`.
+    folder: String,
+    /// Like `3.14.3`.
+    pub version: String,
+}
+
+impl Sdk {
+    /// # Errors
+    /// There is none, or the one that somebody named is none.
+    pub fn of(context: &Context) -> Result<Self, Refusal> {
+        let folder = named()?.map_or_else(|| find(context), Ok)?;
+        let version = std::fs::read_to_string(format!("{folder}/version"));
+        Ok(Sdk {
+            version: version.unwrap_or_default().trim().to_owned(),
+            folder,
+        })
+    }
+
+    /// The first two numbers of the version. Without any it is an old one.
+    pub fn number(&self) -> (u32, u32) {
+        let mut numbers = self.version.split('.').map(|part| part.parse().ok());
+        let mut next = || numbers.next().flatten().unwrap_or_default();
+        (next(), next())
+    }
+
+    /// The program that analyses, without its arguments: compiled for this computer, or for an older SDK as a snapshot
+    /// for `dart`.
+    ///
+    /// # Errors
+    /// The SDK has none.
+    pub fn analysis_server(&self) -> Result<Command, Refusal> {
+        let programs = [
+            ("dartaotruntime", "analysis_server_aot.dart.snapshot"),
+            ("dart", "analysis_server.dart.snapshot"),
+        ];
+        let programs = programs.map(|(program, snapshot)| {
+            let bin = Path::new(&self.folder).join("bin");
+            let program = bin.join(program).with_extension(EXE_EXTENSION);
+            (program, bin.join("snapshots").join(snapshot))
+        });
+        let mut programs = programs.into_iter();
+        let program = programs.find(|(program, snapshot)| program.is_file() && snapshot.is_file());
+        let (program, snapshot) = program.ok_or_else(|| {
+            let message = format!("the Dart SDK in {} has no analysis server", self.folder);
+            Refusal::new(Reason::NotInstalled, message)
+        })?;
+        let mut command = Command::new(program);
+        command
+            .arg(snapshot)
+            .arg(format!("--dart-sdk={}", self.folder));
+        Ok(command)
+    }
+}
 
 /// The folder of the SDK that somebody named, if anybody did.
 ///

@@ -190,6 +190,24 @@ impl<'a> World<'a> {
         file
     }
 
+    /// This text counts in place of the one on the disk.
+    pub fn put(&self, path: &ProjectPath, text: &str) {
+        let text = Arc::new(SourceText::new(text));
+        let file = self.own_file(path);
+        file.text.get_or_init(|| Some(self.arena.keep(text)));
+    }
+
+    /// The folder of the project.
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// Does this lie in the folder of the project, whoever it belongs to?
+    pub fn is_inside(&self, path: &str) -> bool {
+        let inside = path.strip_prefix(self.root.as_str());
+        inside.is_some_and(|inside| inside.starts_with('/'))
+    }
+
     /// The path in the project, for a path that lies there and is not the business of others.
     pub fn own<'p>(&self, path: &'p str) -> Option<&'p str> {
         let inside = path.strip_prefix(self.root.as_str())?.strip_prefix('/')?;

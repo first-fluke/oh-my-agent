@@ -74,7 +74,7 @@ impl<'w, 'a> Project<'w, 'a> {
     // ---- addresses
 
     /// The file that an address in this file means, if there is one.
-    fn find(&mut self, uri: &str, from: F<'a>) -> Option<F<'a>> {
+    pub fn find(&mut self, uri: &str, from: F<'a>) -> Option<F<'a>> {
         let world = self.world;
         let path = if let Some(path) = uri.strip_prefix("package:") {
             let (package, path) = path.split_once('/')?;
@@ -135,6 +135,14 @@ impl<'w, 'a> Project<'w, 'a> {
         let files = self.world.arena.list(&files);
         let own = Library { files, ..*library };
         file.library.get_or_init(|| self.world.arena.alloc(own))
+    }
+
+    /// The library of a part that says only its name, in the old form `part of name;`
+    pub fn library_by_name(&mut self, part: F<'a>) -> Option<F<'a>> {
+        let says = self.world.directives(part, PART_OF).next()?;
+        let is_name = directive(says)?.uri.is_empty();
+        let library = is_name.then(|| self.library(part).main)?;
+        (library != part).then_some(library)
     }
 
     fn library_from(&mut self, main: F<'a>) -> L<'a> {

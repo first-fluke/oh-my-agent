@@ -183,12 +183,20 @@ python3 check/check.py tools target/tools
 OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
 ```
 
+Those of `oma-code-dart` need a Dart SDK, because a project is asked about with its own: the one that
+`OMA_CODE_DART` names by the path of its `dart`, else that of `mise` or of the PATH.
+
 [`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
 `check/expected.json` says what is not right yet.
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It is started by hand after a change to that engine, with a new seed each time.
+
+The workflow `code-tool-dart.yml` compares the answers for Dart with those of its analyzer, in eight
+repositories: what every name means, where declarations are used, or what is wrong in every file. The last one
+also asks older versions of Dart, about a few files with difficult settings. It is started by hand after a change
+to that engine, and for a new version of Dart.
 
 The workflow `code-tool-clients.yml` lets the newest official client libraries for MCP, in JavaScript, Python
 and Rust, talk to `oma-code mcp`. It is started by hand: after a change to the server, or when a library has a

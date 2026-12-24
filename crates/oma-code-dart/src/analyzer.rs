@@ -1,0 +1,295 @@
+//! The analysis server of the SDK, which has a protocol of its own.
+//!
+//! Paths have the form of [`paths`] here. The server wants them as the system writes them.
+
+use std::collections::BTreeSet;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+use std::{env, fs, thread};
+
+use oma_code_core::{Context, Protocol, Reason, Refusal, Server, Severity};
+use rustc_hash::FxHashMap;
+use serde::de::{Deserialize, Deserializer, IgnoredAny};
+use serde_json::{Map, Value, json};
+
+use crate::paths;
+use crate::sdk::Sdk;
+
+/// The memory for a few files of an app.
+const USUAL_MB: u32 = 300;
+
+/// What the server says about a file, or why it says nothing.
+pub type Said = Result<Vec<Finding>, String>;
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Finding {
+    #[serde(deserialize_with = "severity")]
+    pub severity: Severity,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub location: Location,
+    pub message: String,
+    pub code: String,
+}
+
+/// Where something stands in a file, in UTF-16 units.
+#[derive(Debug, serde::Deserialize)]
+pub struct Location {
+    pub offset: u32,
+    pub length: u32,
+}
+
+#[derive(serde::Deserialize)]
+struct Checked {
+    errors: Vec<Finding>,
+}
+
+/// The same about a file, without being asked.
+#[derive(serde::Deserialize)]
+struct Published {
+    file: PathBuf,
+    errors: Vec<Finding>,
+}
+
+#[derive(serde::Deserialize)]
+struct Failure {
+    message: String,
+}
+
+pub struct Analyzer {
+    begun: Instant,
+    server: Server,
+    failures: Vec<String>,
+}
+
+impl Analyzer {
+    /// # Errors
+    /// The SDK has no server, or it does not start.
+    pub fn start(context: &Context, sdk: &Sdk) -> Result<Self, Refusal> {
+        let mut command = sdk.analysis_server()?;
+        command.args(["--protocol=analyzer", "--client-id=oma-code"]);
+        command.arg("--suppress-analytics");
+        // Plugins load packages from the network first. An older server does not know the option.
+        if sdk.number() >= (3, 12) {
+            command.arg("--no-plugins");
+        }
+        command.current_dir(context.root().path());
+        let server = Server::start(context, command, USUAL_MB, Protocol::Dart)?;
+        Ok(Analyzer {
+            begun: Instant::now(),
+            server,
+            failures: Vec::new(),
+        })
+    }
+
+    /// These texts count in place of those on the disk, also for files that are not there.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn set_texts(&mut self, texts: &[(&str, &str)]) -> Result<(), Refusal> {
+        let files = texts.iter().map(|(path, text)| {
+            let text = json!({ "type": "add", "content": text });
+            (paths::to_system(path), text)
+        });
+        let files: Map<String, Value> = files.collect();
+        self.tell("analysis.updateContent", &json!({ "files": files }))
+    }
+
+    /// Begins to work on these files with the settings that count for them. What was before is over. The server watches
+    /// each of the files, so many of them take long.
+    ///
+    /// # Errors
+    /// The server is gone, or it cannot work with the settings.
+    pub fn set_roots(&mut self, paths: &[&str]) -> Result<(), Refusal> {
+        let files: Vec<_> = paths.iter().map(|path| paths::to_system(path)).collect();
+        let roots = json!({ "included": files, "excluded": [] });
+        self.tell("analysis.setAnalysisRoots", &roots)
+    }
+
+    fn tell(&mut self, method: &str, what: &Value) -> Result<(), Refusal> {
+        let asked = self.server.ask(method, what)?;
+        let answer = self.server.answer::<IgnoredAny>(asked)?;
+        answer.map(drop).map_err(|why| {
+            let message = format!("the analyzer cannot work with this project: {why}");
+            Refusal::new(Reason::EngineFailed, message)
+        })
+    }
+
+    /// What is wrong in files in Dart. They need not be roots: for others the settings of a root count, so there should
+    /// be only one.
+    ///
+    /// # Errors
+    /// The server is gone.
+    pub fn check(&mut self, paths: &[&str]) -> Result<Vec<Said>, Refusal> {
+        let asked = paths.iter().map(|path| {
+            let file = json!({ "file": paths::to_system(path) });
+            self.server.ask("analysis.getErrors", file)
+        });
+        let asked: Vec<_> = asked.collect::<Result<_, _>>()?;
+        let said = asked.into_iter().map(|asked| {
+            let answer = self.server.answer::<Checked>(asked)?;
+            Ok(answer.map(|answer| answer.errors))
+        });
+        said.collect()
+    }
+
+    /// What is wrong in files in YAML, given by their paths and texts. They are the roots afterwards.
+    ///
+    /// # Errors
+    /// The server is gone, or it cannot work with the settings.
+    pub fn check_yaml(&mut self, files: &[(&str, &str)]) -> Result<Vec<Said>, Refusal> {
+        // The server says that nothing is wrong with a pubspec that it cannot read. As options the same text gets an
+        // error. This file is only in its memory.
+        let as_options = |path: &str| {
+            let folder = path.strip_suffix("/pubspec.yaml")?;
+            Some(format!(
+                "{folder}/.dart_tool/oma-code/analysis_options.yaml"
+            ))
+        };
+        let copies = files
+            .iter()
+            .filter_map(|(path, text)| Some((as_options(path)?, *text)));
+        let copies: Vec<_> = copies.collect();
+        let copies = copies.iter().map(|(path, text)| (path.as_str(), *text));
+        let copies: Vec<_> = copies.collect();
+        self.set_texts(&copies)?;
+        let roots = files.iter().chain(&copies).map(|(path, _)| *path);
+        self.set_roots(&roots.collect::<Vec<_>>())?;
+
+        // It says this before it answers that it has the roots.
+        let mut said = self.published();
+        let mut about = |path: &str| {
+            let nothing = || "the analyzer has said nothing about it".to_owned();
+            said.remove(path).ok_or_else(nothing)
+        };
+        let all = files.iter().map(|(path, _)| {
+            let mut found = about(path)?;
+            if let Some(copy) = as_options(path) {
+                let others = about(&copy)?.into_iter();
+                found.extend(others.filter(|one| one.code == "parse_error"));
+            }
+            Ok(found)
+        });
+        Ok(all.collect())
+    }
+
+    /// What the server has said about files without being asked, by their paths.
+    fn published(&mut self) -> FxHashMap<String, Vec<Finding>> {
+        let mut files = FxHashMap::default();
+        for notice in self.server.notices() {
+            match notice.method.as_str() {
+                "analysis.errors" => match notice.read::<Published>() {
+                    Ok(about) => {
+                        files.insert(paths::from_system(&about.file), about.errors);
+                    }
+                    Err(why) => self.failures.push(why),
+                },
+                "server.error" => {
+                    let failure = notice.read::<Failure>();
+                    let failure = failure.map_or_else(|why| why, |failure| failure.message);
+                    self.failures.push(failure);
+                }
+                _ => {}
+            }
+        }
+        files
+    }
+
+    /// What failed in the server since the last time. It goes on then, and can leave something out.
+    pub fn failures(&mut self) -> Vec<String> {
+        self.published();
+        std::mem::take(&mut self.failures)
+    }
+
+    /// The server still writes into its cache what it has learned about packages. Ended now, it would have to learn it
+    /// again for the next question.
+    ///
+    /// For Flutter these are 5,000 small files: a moment, but a minute on Windows. Whoever waits for the end of our
+    /// process should not wait longer for them than for the answer. What is missing then comes with the next question.
+    pub fn finish(self, context: &Context) {
+        let longest = self.begun.elapsed();
+        context.afterwards(move |context| {
+            if let Some(cache) = cache() {
+                let end = format!("-temp-{}", self.server.process().id());
+                let begin = Instant::now();
+                let goes_on = || begin.elapsed() < longest && context.check().is_ok();
+                wait_for_files(&cache, &end, goes_on);
+            }
+        });
+    }
+}
+
+/// Waits until the server has written its files. It has up to 20 at a time, and their names end like this until they
+/// are complete. On Windows it cannot replace a file that another server reads, and then leaves its own there for ever,
+/// so files at which nothing happens any more do not count.
+fn wait_for_files(cache: &Path, end: &str, mut goes_on: impl FnMut() -> bool) {
+    let mut files = BTreeSet::new();
+    let mut looks = 0;
+    while looks < if files.is_empty() { 3 } else { 25 } && goes_on() {
+        thread::sleep(Duration::from_millis(20));
+        let now = files_with(cache, end);
+        looks = if now == files { looks + 1 } else { 0 };
+        files = now;
+    }
+}
+
+fn severity<'d, D: Deserializer<'d>>(from: D) -> Result<Severity, D::Error> {
+    let name = String::deserialize(from)?;
+    Ok(match name.as_str() {
+        "INFO" => Severity::Info,
+        "WARNING" => Severity::Warning,
+        _ => Severity::Error,
+    })
+}
+
+/// The folder of the server's cache.
+fn cache() -> Option<PathBuf> {
+    let named = env::var_os("ANALYZER_STATE_LOCATION_OVERRIDE").map(PathBuf::from);
+    let home = if cfg!(windows) {
+        "LOCALAPPDATA"
+    } else {
+        "HOME"
+    };
+    let usual = || Some(PathBuf::from(env::var_os(home)?).join(".dartServer"));
+    Some(named.or_else(usual)?.join(".analysis-driver"))
+}
+
+/// The files in a folder whose names end like this.
+fn files_with(folder: &Path, end: &str) -> BTreeSet<OsString> {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    let names = files.map(|file| file.file_name());
+    names
+        .filter(|name| name.to_string_lossy().ends_with(end))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    /// How often it looks while these files lie in the cache, and the first of them goes after 10 looks.
+    fn looks(files: &[(&str, &str)]) -> u32 {
+        let project = Project::new(files);
+        let mut looks = 0;
+        wait_for_files(project.root().path(), "-temp-7", || {
+            if looks == 10 {
+                fs::remove_file(project.root().path().join(files[0].0)).unwrap();
+            }
+            looks += 1;
+            looks < 100
+        });
+        looks
+    }
+
+    #[test]
+    fn the_cache_of_the_server() {
+        // Those of others do not count.
+        assert_eq!(looks(&[("a", ""), ("a-temp-75", ""), ("a-temp-8", "")]), 3);
+        assert_eq!(looks(&[("a-temp-7", "")]), 14);
+        // One that stays.
+        assert_eq!(looks(&[("a-temp-7", ""), ("b-temp-7", "")]), 36);
+    }
+}
