@@ -176,6 +176,7 @@ from uuid import UUID
 from litestar import Response, post
 from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency, Provide
+from litestar.middleware.rate_limit import RateLimitConfig
 from litestar.params import JSONBody
 from litestar.security.jwt import JWTAuth, Token
 
@@ -202,7 +203,15 @@ jwt_auth = JWTAuth[User](
     exclude=["/api/auth/login", "/schema"],
 )
 
-@post("/api/auth/login", dependencies={"users_service": Provide(provide_users_service)})
+# Five attempts a minute for one client address. Behind a proxy pass `identifier_for_request`, or all
+# clients share one limit; with several instances use a shared store (Redis).
+login_limit = RateLimitConfig(rate_limit=("minute", 5))
+
+@post(
+    "/api/auth/login",
+    dependencies={"users_service": Provide(provide_users_service)},
+    middleware=[login_limit.middleware],
+)
 async def login(
     data: JSONBody[LoginRequest],
     users_service: NamedDependency[UserService],

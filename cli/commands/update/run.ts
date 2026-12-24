@@ -94,6 +94,7 @@ import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js"
 import { link } from "../link/run.js";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import { resolveAutoUpdateCli } from "./auto-update-config.js";
+import { refreshBackendPreset } from "./backend-preset.js";
 import { hasLegacyPythonStack, migrateBackendStack } from "./backend-stack.js";
 import {
   classifyUpdateTarget,
@@ -616,6 +617,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         installConfigs(repoDir, cwd, force);
 
         migrateBackendStack(cwd, repoDir, legacyPythonStack);
+        refreshBackendPreset(cwd, repoDir);
 
         // Post-copy migrations
         const postCopyMigrations = runMigrations(cwd, {

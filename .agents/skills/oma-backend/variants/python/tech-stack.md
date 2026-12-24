@@ -36,7 +36,7 @@ migrations/         # Alembic revisions
 ## Security Requirements
 - Password hashing: Argon2id via `pwdlib` (bcrypt cost 10-12 acceptable for legacy compatibility)
 - JWT: 15min access tokens, 7 day refresh tokens
-- Rate limiting on auth endpoints
+- Rate limiting on auth endpoints (`litestar.middleware.rate_limit`)
 - Input validation with msgspec Structs on `JSONBody` and constrained parameter markers
 - Parameterized queries via SQLAlchemy (never string interpolation)
 

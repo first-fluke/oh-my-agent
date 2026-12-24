@@ -281,7 +281,7 @@ bun install -g oh-my-agent
 2. 与 `.agents/skills/_version.json` 中的本地版本比较。
 3. 如果版本匹配，以"已是最新"退出。
 4. 否则下载该发布版本的 `agent-skills.tar.gz` 资源，并在解压前校验其校验和。缺少该资源的发布版本会使运行停止。
-5. 保留用户自定义文件（除非 `--force`）：`oma-config.yaml`、`mcp.json` 和 stack 目录。
+5. 保留用户自定义文件（除非 `--force`）：`oma-config.yaml`、`mcp.json` 和 stack 目录。`stack/` 中从未修改过的后端预设文件会替换为当前版本。
 6. 将新文件覆盖到现有 `.agents/` 目录。
 7. 恢复保留的文件。
 8. 为配置中 `vendors:` 列表里的供应商更新供应商适配（钩子、设置、智能体定义）（空列表表示不更新任何供应商）。没有 `vendors:` 列表时，只更新项目目录已存在的供应商。

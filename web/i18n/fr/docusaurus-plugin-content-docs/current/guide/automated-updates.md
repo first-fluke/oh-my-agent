@@ -283,7 +283,7 @@ L'option `--ci` exécute la mise à jour en mode non interactif (toutes les invi
 2. Compare cette version à la version locale dans `.agents/skills/_version.json`.
 3. Si les versions correspondent, quitte avec « Already up to date. ».
 4. Sinon, télécharge l’asset `agent-skills.tar.gz` de cette release et vérifie sa somme de contrôle avant de l’extraire. Une release sans cet asset interrompt l’exécution.
-5. Préserve les fichiers personnalisés (sauf avec `--force`) : `oma-config.yaml`, `mcp.json` et les répertoires stack.
+5. Préserve les fichiers personnalisés (sauf avec `--force`) : `oma-config.yaml`, `mcp.json` et les répertoires stack. Les fichiers d’un preset backend dans `stack/` que vous n’avez jamais modifiés sont remplacés par la version actuelle.
 6. Copie les nouveaux fichiers par-dessus le répertoire `.agents/` existant.
 7. Restaure les fichiers préservés.
 8. Met à jour les adaptations des fournisseurs (hooks, réglages et définitions d'agents) pour les fournisseurs de la liste `vendors:` de la configuration (une liste vide signifie aucun). Sans liste `vendors:`, seuls les fournisseurs dont les répertoires de projet existent déjà sont mis à jour.
