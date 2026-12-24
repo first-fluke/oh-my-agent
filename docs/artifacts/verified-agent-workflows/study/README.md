@@ -23,7 +23,8 @@
 | `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Both ran on mini-win (native Windows) with the set-up of Amendment 16, in the second smoke test (Amendment 17). What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. `second_pass.py`: every label once more, from the committed records and on Linux (§4), in the manual job `second-pass`. See below. |
-| `overhead/`, `analysis/` | Overhead probe (§8.2–8.3) and results tables (§7). The tables come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
+| `overhead/` | Overhead probe (§8.2–8.3). The self-test runs a small matrix, and the manual job `overhead` the planned one. See below. |
+| `analysis/` | Results tables (§7). They come twice, with and without S2, S6 and S9 (§7.8, Amendment 23). |
 | `evidence/` | Study evidence only. It has the records of R2 and the tables; R1 has not run yet. Git ignores this directory, so new records stay on the machine that made them until someone adds them with `git add -f`. |
 
 Nothing here is run on a developer laptop; the `Study self-test` workflow runs it on `ubuntu-latest` and `windows-latest`.
@@ -59,7 +60,9 @@ python harness/run_study.py --runtime R1 --work <path>                        # 
 
 ## After a runtime is finished
 
-**The oracle's second pass** (§4) runs no agent. Its rules are in DESIGN.md, "Deviations", 25 December 2026. It needs the records of the runtime in the repository. It runs in 12 CI jobs:
+Neither step runs an agent. The rules for both are in DESIGN.md, "Deviations", 25 December 2026.
+
+**The oracle's second pass** (§4) needs the records of the runtime in the repository. It runs in 12 CI jobs:
 
 ```bash
 gh workflow run study-selftest.yml --ref <branch> -f second_pass=R1
@@ -68,3 +71,13 @@ gh workflow run study-selftest.yml --ref <branch> -f second_pass=R1
 - Each job uploads one JSON file for each attempt. They all go to `evidence/second-pass/R1/`, and `python analysis/tables.py evidence` then has a table of them.
 - Every label that differs from the first pass is in that table. `evidence/second-pass/reasons.json` is written by hand and has the reasons: `{"R1 S1, attempt 2, D1": "..."}`. Nobody opens the held-out tests or their output to find one.
 - A job fails if a state gets no second label. A label that differs does not fail it.
+
+**The overhead probe** (§8.2) runs once on Linux, in CI, and once on the Windows computer of the agents, right after R1. Nothing else may run on that computer at the same time.
+
+```bash
+gh workflow run study-selftest.yml --ref <branch> -f overhead=true            # Linux; its Windows job is only a rehearsal
+python overhead/probe.py --planned --work <short path> --out <directory>      # on the Windows computer, with STUDY_OMA as above
+```
+
+- It writes `overhead-<system>.json` with every single time, and `overhead-<system>.md` with the tables. Both belong into `evidence/overhead/`.
+- It needs about 2 GB in the `--work` directory, and a path below 50 characters there.
