@@ -48,8 +48,8 @@ Qué sucede:
 2. **Analizar la viabilidad técnica**: usa el proveedor configurado de inteligencia de código para explorar el codebase existente en busca de código reutilizable y patrones de arquitectura.
 3. **Definir contratos API**: diseña contratos de endpoints (método, ruta, esquemas de solicitud y respuesta, autenticación y respuestas de error) y los guarda en `.agents/results/api-contracts/` (artefactos de la ejecución); las especificaciones duraderas pasan a `docs/plans/contracts/` cuando se hace commit.
 4. **Descomponer en tareas**: divide el proyecto en tareas accionables, cada una con agente asignado, título, criterios de aceptación, nivel de prioridad (el nivel 1 se ejecuta primero) y dependencias.
-5. **Revisar el plan con el usuario**: presenta el plan completo para confirmación. El flujo no continúa sin la aprobación explícita del usuario.
-6. **Guardar el plan**: escribe el plan aprobado en `.agents/results/plan-{sessionId}.json` y registra un resumen en memoria.
+5. **Mostrar el plan**: presenta tareas, agentes, orden y criterios de finalización, y después continúa. Solo pregunta cuando falta una decisión o una autorización.
+6. **Guardar el plan**: escribe el plan en `.agents/results/plan-{sessionId}.json` y, para trabajos Medium y Complex, un tracker en `docs/plans/work/`.
 
 El archivo `.agents/results/plan-{sessionId}.json` es la entrada de `/work`.
 
@@ -59,7 +59,7 @@ El archivo `.agents/results/plan-{sessionId}.json` es la entrada de `/work`.
 /work
 ```
 
-1. Carga `.agents/results/plan-{sessionId}.json`, u otro plan que hayas nombrado o que tenga el objetivo de esta solicitud, e indica cuál. Cuando no existe un plan utilizable, crea uno mediante `/plan` con el mismo ID de sesión; ese plan sigue pasando la puerta de revisión de `/plan` antes de que arranque ningún agente.
+1. Carga `.agents/results/plan-{sessionId}.json`, u otro plan que hayas nombrado o que tenga el objetivo de esta solicitud, e indica cuál. Cuando no existe un plan utilizable, crea uno mediante `/plan` con el mismo ID de sesión; ves ese plan antes de que arranque ningún agente.
 2. Genera el ID de sesión (`YYYYMMDD-HHmmss`) o reutiliza el que pasó un llamador como `/oma-mode`.
 3. Selecciona las referencias de habilidades que necesita cada tarea y registra las tareas: en `task-board-{sessionId}.md` en el directorio de memoria, o como tareas de Orca con dependencias dentro de una sesión de Orca. Las referencias seleccionadas son notas del coordinador; el lanzador no las impone.
 4. Despacha agentes por nivel de prioridad (primero el nivel 1, luego el 2, y así sucesivamente), con las tareas del mismo nivel en paralelo. Cada agente recibe la descripción de su tarea, los contratos de API, el contexto y las referencias seleccionadas. Dentro de Orca cada agente es un worker de Orca; en otros casos es un subagente nativo cuando el proveedor coincide, y `oma agent spawn` si no.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 Los contratos API son el mecanismo de sincronización entre agentes. La regla de contratos primero significa lo siguiente:
 
-1. **Los contratos se definen antes de comenzar la implementación.** El Paso 3 del flujo `/plan` produce contratos API que se guardan en `.agents/results/api-contracts/` (o en `docs/plans/contracts/` para especificaciones duraderas).
+1. **Los contratos se definen antes de comenzar la implementación.** El flujo `/plan` produce contratos API que se guardan en `.agents/results/api-contracts/` (o en `docs/plans/contracts/` para especificaciones duraderas).
 
 2. **Cada agente recibe sus contratos relevantes como contexto.** Cuando `/work` genera agentes en el Paso 2, cada uno recibe «descripción de la tarea, contratos API y contexto relevante».
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Aprobar el plan sin revisarlo
 
-`/work` puede crear un plan mediante `/plan` inline cuando no existe un archivo de plan utilizable. Ese plan inline sigue pasando por la puerta de revisión de `/plan`, y la generación de agentes del paso siguiente sigue la descomposición aprobada. Para trabajos grandes que abarcan varios dominios, ejecuta `/plan` al principio para obtener un tracker duradero en `docs/plans/work/` y margen para refinar la descomposición antes de generar agentes.
+`/work` puede crear un plan mediante `/plan` inline cuando no existe un archivo de plan utilizable. Ves ese plan inline antes de que arranque ningún agente, y la generación de agentes del paso siguiente lo sigue. Para trabajos grandes que abarcan varios dominios, ejecuta `/plan` al principio para obtener un tracker duradero en `docs/plans/work/` y margen para refinar la descomposición antes de generar agentes.
 
 ### 2. Workspaces superpuestos
 

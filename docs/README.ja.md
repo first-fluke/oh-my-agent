@@ -174,7 +174,7 @@ oma install --preset frontend --yes
 | **アーキテクト** (`architecture-reviewer`) | oma-architecture | `/architecture` | `.agents/results/architecture/` の ADR または推奨案 |
 | **バックエンド、フロントエンド、モバイル、データベース、インフラの各エンジニア** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`、`/ultrawork` | コード、テスト、タスクごとの `result-<agent>` ファイル |
 | **QA レビューアー** (`qa-reviewer`) | oma-qa | `/review` | CRITICAL から LOW まで順位付けされた指摘。それぞれ file:line と修正コードつき |
-| **デバッガー** (`debug-investigator`) | oma-debug | `/debug` | 最小限の修正、リグレッションテスト、必要に応じて `.agents/results/bugs/` のバグノート |
+| **デバッガー** (`debug-investigator`) | oma-debug | `/debug` | 最小限の修正、リグレッションテスト、`.agents/results/bugs/` のバグレポート |
 
 <details>
 <summary>残りのロールと、ロールを持たないスキル</summary>
@@ -287,7 +287,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | `/review` | 依存関係の監査のあと、OWASP Top 10、パフォーマンス、WCAG 2.2 AA、コード品質をレビューします。すべての指摘に file:line と修正コードが付きます | チャット上のレポートとメモリ記録。レポートファイルはなし |
 | `/security` | ソース、エージェントスキル、MCP サーバーをスキャンし（Cisco Skill and MCP Scanner。Deepsec と Cloudflare `security-audit` は依頼された場合）、指摘を検証します。ペネトレーションテストは、明示的に依頼された場合に限り、ユーザーが用意してレビュー済みの実行プラットフォームに対してのみ実行します。ワークフローは、実行に失敗したエンジンを問題なしではなく失敗として報告するよう求めます | `.agents/results/security/<run-id>/` |
-| `/debug` | 失敗を再現し、最小限の変更で根本原因を修正し、リグレッションテストを追加し、同じパターンがほかにないかスキャンします | 修正とテスト。必要に応じて `.agents/results/bugs/` のバグノート |
+| `/debug` | 失敗を再現し、最小限の変更で根本原因を修正し、リグレッションテストを追加し、同じパターンがほかにないかスキャンします | 修正とテスト、`.agents/results/bugs/` のバグレポート |
 | oma-refactor | 挙動を変えずに構造を変えます。先に特性化テストを書き、それからリファクタリングだけを小さなステップで進めます | `.agents/results/refactor/` |
 | `/scm` | 論理的な変更ごとに分けた Conventional Commits。ブランチ、マージ、リベース、ワークツリー | コミットとブランチ |
 

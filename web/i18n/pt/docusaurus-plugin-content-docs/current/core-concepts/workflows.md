@@ -206,11 +206,11 @@ flowchart TD
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/plan`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Coletar requisitos -> Analisar viabilidade técnica (análise de código MCP) -> Avaliar complexidade (Simples/Médio/Complexo) -> Definir contratos de API (quando houver fronteira entre componentes) -> Decompor em tarefas -> Revisar com o usuário -> Salvar artefatos do plano (JSON legível por máquina e tracker Markdown legível por humanos para tarefas Médias/Complexas).
+**Etapas:** Coletar requisitos -> Analisar viabilidade técnica (análise de código MCP) -> Avaliar complexidade (Simples/Médio/Complexo) -> Definir contratos de API (quando houver fronteira entre componentes) -> Decompor em tarefas -> Mostrar o plano -> Salvar artefatos do plano (JSON legível por máquina e tracker Markdown legível por humanos para tarefas Médias/Complexas).
 
-**Saída:** `.agents/results/plan-{sessionId}.json`, escrita em memória e, para planos Médios/Complexos, `docs/plans/work/{NNN}-{name}.md` com tabela de tarefas, registro de decisões e notas de progresso. O ciclo de vida é acompanhado pelo campo `Status` no cabeçalho Markdown (`Active` -> `Completed`); os planos não são movidos entre pastas. As abordagens selecionadas via `/brainstorm` são salvas em `docs/decisions/{NNN}-{name}.md`.
+**Saída:** `.agents/results/plan-{sessionId}.json` e, para planos Médios/Complexos, `docs/plans/work/{NNN}-{name}.md` com tabela de tarefas, registro de decisões e notas de progresso. O ciclo de vida é acompanhado pelo campo `Status` no cabeçalho Markdown (`Active` -> `Completed`); os planos não são movidos entre pastas. As abordagens selecionadas via `/brainstorm` são salvas em `docs/decisions/{NNN}-{name}.md`.
 
-**Execução:** Inline (sem iniciar subagentes). Consumido por `/work`, que atualiza os campos de tarefa e status durante a execução.
+**Execução:** Inline (sem iniciar subagentes). Consumido por `/work`, que atualiza o tracker uma vez, no fim da execução.
 
 ---
 
@@ -309,7 +309,7 @@ A skill `security-audit` da Cloudflare é um motor opcional, usado em um único 
 
 **Palavras-chave gatilho:** Nenhuma. Inicie-o com `/debug`. O hook de palavras-chave não abre este workflow a partir de uma frase.
 
-**Etapas:** Coletar informações do erro -> Reproduzir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar causa raiz (Serena REPL `s.lsp.find_referencing_symbols` para rastrear caminho de execução) -> Propor correção mínima (confirmação do usuário obrigatória) -> Aplicar correção + escrever teste de regressão -> Varrer padrões similares (pode spawnar subagente debug-investigator se escopo > 10 arquivos) -> Documentar bug na memória.
+**Etapas:** Coletar informações do erro -> Reproduzir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar causa raiz (Serena REPL `s.lsp.find_referencing_symbols` para rastrear caminho de execução) -> Propor correção mínima (pergunta só quando falta uma decisão) -> Escrever um teste de regressão que falha + aplicar a correção -> Varrer padrões similares (pode spawnar subagente debug-investigator se escopo > 10 arquivos) -> Salvar o relatório de bug em `.agents/results/bugs/`.
 
 **Critérios de spawn de subagente:** Erro abrange múltiplos domínios, escopo de varredura > 10 arquivos ou rastreamento profundo de dependências necessário.
 

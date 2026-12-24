@@ -207,11 +207,11 @@ flowchart TD
 
 **Trigger keywords:** None. Start it with `/plan`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Gather requirements -> Analyze technical feasibility (MCP code analysis) -> Assess complexity (Simple/Medium/Complex) -> Define API contracts (if cross-boundary) -> Decompose into tasks -> Review with user -> Save plan artifacts (machine-readable JSON + human-readable markdown tracker for Medium/Complex).
+**Steps:** Gather requirements -> Analyze technical feasibility (MCP code analysis) -> Assess complexity (Simple/Medium/Complex) -> Define API contracts (if cross-boundary) -> Decompose into tasks -> Show the plan -> Save plan artifacts (machine-readable JSON + human-readable markdown tracker for Medium/Complex).
 
-**Output:** `.agents/results/plan-{sessionId}.json`, memory write, and (Medium/Complex) `docs/plans/work/{NNN}-{name}.md` with task table, decision log, progress notes. Lifecycle is tracked via the `Status` field in the markdown header (`Active` -> `Completed`); plans are not moved between folders. Approaches selected via `/brainstorm` are saved to `docs/decisions/{NNN}-{name}.md`.
+**Output:** `.agents/results/plan-{sessionId}.json` and (Medium/Complex) `docs/plans/work/{NNN}-{name}.md` with task table, decision log, progress notes. Lifecycle is tracked via the `Status` field in the markdown header (`Active` -> `Completed`); plans are not moved between folders. Approaches selected via `/brainstorm` are saved to `docs/decisions/{NNN}-{name}.md`.
 
-**Execution:** Inline (no subagent spawning). Consumed by `/work`, which updates task/status fields during execution.
+**Execution:** Inline (no subagent spawning). Consumed by `/work`, which updates the tracker once, at the end of a run.
 
 ---
 
@@ -310,7 +310,7 @@ Cloudflare's `security-audit` skill is an opt-in engine, used at one reviewed co
 
 **Trigger keywords:** None. Start it with `/debug`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Collect error info -> Reproduce (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnose root cause (Serena REPL `s.lsp.find_referencing_symbols` to trace execution path) -> Propose minimal fix (user confirmation required) -> Apply fix + write regression test -> Scan for similar patterns (may spawn debug-investigator subagent if scope > 10 files) -> Document bug in memory.
+**Steps:** Collect error info -> Reproduce (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnose root cause (Serena REPL `s.lsp.find_referencing_symbols` to trace execution path) -> Propose minimal fix (asks only when a decision is missing) -> Write a failing regression test + apply the fix -> Scan for similar patterns (may spawn debug-investigator subagent if scope > 10 files) -> Save the bug report in `.agents/results/bugs/`.
 
 **Subagent spawn criteria:** Error spans multiple domains, scan scope > 10 files, or deep dependency tracing needed.
 

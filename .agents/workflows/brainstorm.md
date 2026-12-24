@@ -4,14 +4,10 @@ description: Design-first ideation workflow that explores user intent, clarifies
 disable-model-invocation: true
 ---
 
-- Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
+- Read `.agents/skills/oma-brainstorm/SKILL.md` first, when the skill is installed. Its guardrails hold in every step.
 - **Do NOT write any code.** This workflow produces a design document, not implementation.
-- Follow `.agents/skills/_shared/core/code-intelligence.md`: discover the configured provider’s tools; when they are unavailable or time out, use the fallback described there. Do not install a provider or track a repository automatically.
-- Use native file tools and `.agents/skills/_shared/runtime/memory-protocol.md` for durable coordination state; code-intelligence memory tools are not required.
-
----
-
-> **Vendor note:** This workflow runs in this session; the Step 5 reviewers are the only agents it starts. All vendors use their native code analysis and file tools.
+- `.agents/skills/_shared/core/execution-policy.md` says what needs an authorization.
+- This session does the work. The reviewers of Step 5 are the only agents that it starts.
 
 ---
 

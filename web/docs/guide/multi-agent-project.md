@@ -48,8 +48,8 @@ What happens:
 2. **Analyze technical feasibility**: Uses the configured code-intelligence provider to scan the existing codebase for reusable code and architecture patterns.
 3. **Define API contracts**: Designs endpoint contracts (method, path, request/response schemas, auth, error responses) and saves them to `.agents/results/api-contracts/` (run artifacts), promoting durable specs to `docs/plans/contracts/` when committed.
 4. **Decompose into tasks**: Breaks the project into actionable tasks, each with assigned agent, title, acceptance criteria, priority tier (1 runs first), and dependencies.
-5. **Review plan with user**: Presents the full plan for confirmation. The workflow will not proceed without explicit user approval.
-6. **Save plan**: Writes the approved plan to `.agents/results/plan-{sessionId}.json` and records a summary in memory.
+5. **Show the plan**: Presents tasks, agents, order, and completion criteria, then goes on. It asks only when a decision or an authorization is missing.
+6. **Save plan**: Writes the plan to `.agents/results/plan-{sessionId}.json`, and for Medium and Complex work a tracker to `docs/plans/work/`.
 
 The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 
@@ -59,7 +59,7 @@ The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 /work
 ```
 
-1. Loads `.agents/results/plan-{sessionId}.json`, or another plan that you named or that has the goal of this request, and says which one. When no usable plan exists, it creates one through `/plan` with the same session ID; that plan still passes `/plan`'s review gate before any agent starts.
+1. Loads `.agents/results/plan-{sessionId}.json`, or another plan that you named or that has the goal of this request, and says which one. When no usable plan exists, it creates one through `/plan` with the same session ID; you see that plan before any agent starts.
 2. Generates the session ID (`YYYYMMDD-HHmmss`), or reuses the one a caller such as `/oma-mode` passed.
 3. Selects the skill references each task needs and records the tasks: `task-board-{sessionId}.md` in the memory directory, or Orca Tasks with dependencies inside an Orca session. The selected references are coordinator notes; the launcher does not enforce them.
 4. Dispatches agents by priority tier (tier 1 first, then tier 2, and so on), with same-tier tasks in parallel. Each agent gets its task description, API contracts, context, and selected references. Inside Orca every agent is an Orca worker; elsewhere it is a native subagent when the vendor matches, and `oma agent spawn` otherwise.
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 API contracts are the synchronization mechanism between agents. The contract-first rule means:
 
-1. **Contracts are defined before implementation begins.** The `/plan` workflow's Step 3 produces API contracts that are saved to `.agents/results/api-contracts/` (or `docs/plans/contracts/` for durable specs).
+1. **Contracts are defined before implementation begins.** The `/plan` workflow produces API contracts that are saved to `.agents/results/api-contracts/` (or `docs/plans/contracts/` for durable specs).
 
 2. **Every agent receives its relevant contracts as context.** When `/work` starts agents in Step 2, each agent gets "task description, API contracts, relevant context."
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. Rubber-stamping the plan
 
-`/work` can create a plan through `/plan` inline when no usable plan file exists. The inline plan still goes through `/plan`'s review gate, and the fan-out in the next step follows that approved decomposition. For large multi-domain work, run `/plan` up front so you have a durable tracker in `docs/plans/work/` and room to refine the decomposition before any agent spawns.
+`/work` can create a plan through `/plan` inline when no usable plan file exists. You see the inline plan before any agent starts, and the fan-out in the next step follows it. For large multi-domain work, run `/plan` up front so you have a durable tracker in `docs/plans/work/` and room to refine the decomposition before any agent spawns.
 
 ### 2. Overlapping workspaces
 

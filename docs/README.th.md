@@ -171,7 +171,7 @@ oma install --preset frontend --yes
 | **สถาปนิก** (`architecture-reviewer`) | oma-architecture | `/architecture` | ADR หรือคำแนะนำใน `.agents/results/architecture/` |
 | **วิศวกร backend, frontend, mobile, ฐานข้อมูล และ infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | โค้ด เทสต์ และไฟล์ `result-<agent>` หนึ่งไฟล์ต่องาน |
 | **ผู้รีวิว QA** (`qa-reviewer`) | oma-qa | `/review` | ผลการตรวจที่จัดลำดับจาก CRITICAL ถึง LOW แต่ละข้อมี file:line และโค้ดแก้ไข |
-| **ผู้ดีบัก** (`debug-investigator`) | oma-debug | `/debug` | การแก้ไขขั้นต่ำ regression test และบันทึกบัคใน `.agents/results/bugs/` เมื่อจำเป็น |
+| **ผู้ดีบัก** (`debug-investigator`) | oma-debug | `/debug` | การแก้ไขขั้นต่ำ regression test และรายงานบัคใน `.agents/results/bugs/` |
 
 <details>
 <summary>บทบาทที่เหลือ และ skill ที่ไม่มีบทบาทประจำ</summary>
@@ -284,7 +284,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | `/review` | ตรวจ dependency ก่อน จากนั้นตรวจ OWASP Top 10 ประสิทธิภาพ WCAG 2.2 AA และคุณภาพโค้ด ผลการตรวจทุกข้อมี file:line และโค้ดแก้ไข | รายงานในแชตพร้อมบันทึก memory ไม่มีไฟล์รายงาน |
 | `/security` | สแกนซอร์สโค้ด skill ของเอเจนต์ และเซิร์ฟเวอร์ MCP ของคุณ (Cisco Skill and MCP Scanner; Deepsec หรือ Cloudflare `security-audit` เมื่อร้องขอ) แล้วตรวจสอบผลที่พบ ส่วน pen test จะรันเฉพาะเมื่อร้องขออย่างชัดเจน และรันกับแพลตฟอร์ม runtime ที่คุณจัดเตรียมและตรวจทานแล้วเท่านั้น เวิร์กโฟลว์กำหนดให้รายงาน engine ที่รันไม่สำเร็จว่าล้มเหลว ไม่ใช่ว่าสะอาด | `.agents/results/security/<run-id>/` |
-| `/debug` | ทำให้ความผิดพลาดเกิดซ้ำ แก้ที่สาเหตุต้นตอด้วยการเปลี่ยนแปลงขั้นต่ำ เพิ่ม regression test และสแกนหารูปแบบเดียวกันในที่อื่น | การแก้ไขและเทสต์ พร้อมบันทึกบัคใน `.agents/results/bugs/` เมื่อจำเป็น |
+| `/debug` | ทำให้ความผิดพลาดเกิดซ้ำ แก้ที่สาเหตุต้นตอด้วยการเปลี่ยนแปลงขั้นต่ำ เพิ่ม regression test และสแกนหารูปแบบเดียวกันในที่อื่น | การแก้ไขและเทสต์ พร้อมรายงานบัคใน `.agents/results/bugs/` |
 | oma-refactor | เปลี่ยนโครงสร้างโดยไม่เปลี่ยนพฤติกรรม: เขียน characterization test ก่อน แล้วจึง refactor ทีละขั้นเล็ก ๆ | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits ที่แยกตามการเปลี่ยนแปลงเชิงตรรกะ รวมถึง branch, merge, rebase และ worktree | คอมมิตและ branch |
 

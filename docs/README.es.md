@@ -171,7 +171,7 @@ Tu propio agente dirige el equipo. En `/work` y `/ultrawork` asigna cada trabajo
 | **Arquitecto** (`architecture-reviewer`) | oma-architecture | `/architecture` | Un ADR o una recomendación en `.agents/results/architecture/` |
 | **Ingenieros de backend, frontend, móvil, base de datos e infraestructura** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Código, tests y un archivo `result-<agent>` por tarea |
 | **Revisor de QA** (`qa-reviewer`) | oma-qa | `/review` | Hallazgos clasificados de CRITICAL a LOW, cada uno con file:line y código de corrección |
-| **Depurador** (`debug-investigator`) | oma-debug | `/debug` | Una corrección mínima, un test de regresión y una nota del bug en `.agents/results/bugs/` cuando se justifica |
+| **Depurador** (`debug-investigator`) | oma-debug | `/debug` | Una corrección mínima, un test de regresión y un informe del bug en `.agents/results/bugs/` |
 
 <details>
 <summary>Los otros roles, y las skills sin rol</summary>
@@ -284,7 +284,7 @@ Una prueba evalúa la precisión de activación con un corpus etiquetado de 212 
 |---|---|---|
 | `/review` | Una auditoría de dependencias y después OWASP Top 10, rendimiento, WCAG 2.2 AA y calidad del código. Cada hallazgo lleva file:line y código de corrección | El informe en el chat más un registro en memoria; ningún archivo de informe |
 | `/security` | Escanea tu código fuente, skills de agentes y servidores MCP (Cisco Skill and MCP Scanner; Deepsec o Cloudflare `security-audit` bajo petición) y valida los hallazgos. Las pruebas de penetración solo se ejecutan a petición explícita y contra una plataforma de ejecución que tú aportas y has revisado. El workflow exige que un motor que no llegó a ejecutarse se informe como fallido, no como limpio | `.agents/results/security/<run-id>/` |
-| `/debug` | Reproduce el fallo, corrige la causa raíz con un cambio mínimo, añade un test de regresión y busca el mismo patrón en otras partes | La corrección y el test; una nota del bug en `.agents/results/bugs/` cuando se justifica |
+| `/debug` | Reproduce el fallo, corrige la causa raíz con un cambio mínimo, añade un test de regresión y busca el mismo patrón en otras partes | La corrección y el test, y un informe del bug en `.agents/results/bugs/` |
 | oma-refactor | Cambia la estructura sin cambiar el comportamiento: primero tests de caracterización, después pasos pequeños solo de refactor | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits divididos por cambio lógico; ramas, merges, rebases y worktrees | Commits y ramas |
 

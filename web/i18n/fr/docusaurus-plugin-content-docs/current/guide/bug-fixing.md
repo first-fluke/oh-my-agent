@@ -10,7 +10,7 @@ description: Workflow de débogage structuré en sept étapes avec triage par s�
 
 Utilisez `/debug` pour diagnostiquer un bug précis. Une simple demande comme « find the root cause » charge la compétence `oma-debug` via l’indication de compétence, mais seule la commande slash démarre ce workflow. Le workflow en sept étapes inclut le triage par sévérité, le diagnostic étayé par le code source et la validation après correction.
 
-Le workflow de débogage prend en charge tous les fournisseurs configurés. Les étapes 1 à 5 s'exécutent en ligne. L'étape 6 (recherche de motifs similaires) peut déléguer à un sous-agent `debug-investigator` lorsque le périmètre est large (au moins 10 fichiers ou une erreur multi-domaines), puis l'étape 7 enregistre le résultat en mémoire.
+Le workflow de débogage prend en charge tous les fournisseurs configurés. Les étapes 1 à 5 s'exécutent en ligne. L'étape 6 (recherche de motifs similaires) peut déléguer à un sous-agent `debug-investigator` lorsque le périmètre est large (au moins 10 fichiers ou une erreur multi-domaines), puis l'étape 7 enregistre le rapport de bug.
 
 ---
 
@@ -166,11 +166,11 @@ La proposition est présentée avant toute modification. Le workflow attend une 
 
 Deux actions ont lieu pendant cette étape :
 
-1. **Implémenter la correction :** appliquer la modification minimale autorisée.
-2. **Écrire un test de régression :** un test qui :
+1. **Écrire un test de régression :** un test qui :
    - reproduit le bug original (le test doit échouer sans la correction) ;
    - vérifie que la correction fonctionne (le test doit réussir avec la correction) ;
    - empêche la réapparition du même bug lors de futures modifications.
+2. **Implémenter la correction :** appliquer la modification minimale autorisée.
 
 Le test de régression est le résultat le plus important du workflow de débogage. Sans lui, le même bug peut être réintroduit par toute modification ultérieure.
 
@@ -199,7 +199,7 @@ Tous les emplacements vulnérables similaires sont signalés. Les occurrences co
 
 ### Étape 7 : documenter le bug
 
-Le workflow écrit un fichier mémoire avec :
+Le workflow enregistre un rapport dans `.agents/results/bugs/` avec :
 - le symptôme et la cause racine ;
 - la correction appliquée et les fichiers modifiés ;
 - l'emplacement du test de régression ;
@@ -290,7 +290,7 @@ Après avoir appliqué la correction et le test de régression, vérifiez :
 - [ ] **Les vérifications existantes pertinentes passent :** exécutez les vérifications du projet qui couvrent le comportement modifié. N'exécutez un build que si la tâche l'exige explicitement.
 - [ ] **Les motifs similaires ont été recherchés :** l'étape 6 est terminée et toutes les occurrences trouvées sont corrigées ou documentées.
 - [ ] **La correction est minimale :** seules les lignes nécessaires ont changé. Aucun refactoring sans rapport n'a été inclus.
-- [ ] **La cause racine est documentée :** le fichier mémoire consigne le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés.
+- [ ] **La cause racine est documentée :** le rapport de bug consigne le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés.
 
 ---
 
@@ -302,7 +302,7 @@ Le workflow de débogage est terminé lorsque :
 2. une correction minimale est appliquée dans le cadre de l'autorisation de la tâche ;
 3. un test de régression existe, échoue sans la correction et réussit avec elle ;
 4. le dépôt a été recherché pour les motifs similaires et toutes les occurrences confirmées sont traitées ;
-5. un rapport de bug est enregistré en mémoire avec le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés ;
+5. un rapport de bug est enregistré dans `.agents/results/bugs/` avec le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés ;
 6. tous les tests existants continuent de passer après la correction.
 
 ---

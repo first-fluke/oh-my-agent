@@ -25,7 +25,7 @@
     },
     "verify": {
       "type": "object",
-      "description": "Executable contract consumed by cli/commands/verify/verify.ts.",
+      "description": "Executable contract run by `oma verify agent`.",
       "properties": {
         "detect": {
           "type": "string",

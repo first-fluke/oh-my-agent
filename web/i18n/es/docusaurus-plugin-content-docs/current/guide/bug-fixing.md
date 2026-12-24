@@ -10,7 +10,7 @@ description: Flujo estructurado de depuración en siete pasos, con triaje de sev
 
 Usa `/debug` para diagnosticar un bug concreto. Una petición en lenguaje natural como "find the root cause" carga la skill `oma-debug` mediante la sugerencia de skills, pero solo el comando slash inicia este flujo de trabajo. El flujo de trabajo de siete pasos incluye triaje por severidad, diagnóstico respaldado por el código fuente y validación posterior a la corrección.
 
-El flujo de depuración admite todos los proveedores configurados. Los pasos 1-5 se ejecutan inline. El paso 6 (búsqueda de patrones similares) puede delegarse a un subagente `debug-investigator` cuando el alcance sea amplio (10+ archivos o errores que abarcan varios dominios); después se registra la memoria del paso 7.
+El flujo de depuración admite todos los proveedores configurados. Los pasos 1-5 se ejecutan inline. El paso 6 (búsqueda de patrones similares) puede delegarse a un subagente `debug-investigator` cuando el alcance sea amplio (10+ archivos o errores que abarcan varios dominios); después, el paso 7 guarda el reporte del bug.
 
 ---
 
@@ -166,11 +166,11 @@ El flujo presenta la propuesta antes de editar. Espera confirmación cuando el c
 
 En este paso ocurren dos acciones:
 
-1. **Implementar la corrección**: se aplica el cambio mínimo aprobado.
-2. **Escribir una prueba de regresión**: una prueba que:
+1. **Escribir una prueba de regresión**: una prueba que:
    - Reproduce el bug original (debe fallar sin la corrección).
    - Comprueba que la corrección funciona (debe pasar con la corrección).
    - Evita que el mismo bug reaparezca en cambios futuros.
+2. **Implementar la corrección**: se aplica el cambio mínimo aprobado.
 
 La prueba de regresión es el resultado más importante del flujo de depuración. Sin ella, cualquier cambio futuro puede volver a introducir el mismo bug.
 
@@ -199,7 +199,7 @@ Se informan todas las ubicaciones vulnerables similares. Las instancias confirma
 
 ### Paso 7: documentar el bug
 
-El flujo escribe un archivo de memoria con:
+El flujo guarda un reporte en `.agents/results/bugs/` con:
 - El síntoma y la causa raíz.
 - La corrección aplicada y los archivos modificados.
 - La ubicación de la prueba de regresión.
@@ -290,7 +290,7 @@ Después de aplicar la corrección y la prueba de regresión, verifica lo siguie
 - [ ] **Las comprobaciones existentes pertinentes siguen pasando**: ejecuta las comprobaciones del proyecto que cubren el comportamiento modificado. Ejecuta un build solo cuando la tarea lo requiera explícitamente.
 - [ ] **Se buscaron patrones similares**: se completó el Paso 6 y todas las instancias encontradas se corrigieron o documentaron.
 - [ ] **La corrección es mínima**: solo se cambiaron las líneas necesarias y no se incluyó refactorización no relacionada.
-- [ ] **La causa raíz está documentada**: el archivo de memoria registra el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
+- [ ] **La causa raíz está documentada**: el reporte del bug registra el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
 
 ---
 
@@ -302,7 +302,7 @@ El flujo de depuración termina cuando:
 2. Se aplica una corrección mínima con la autorización de la tarea.
 3. Existe una prueba de regresión que falla sin la corrección y pasa con ella.
 4. Se buscó en el codebase patrones similares y se abordaron todas las instancias confirmadas.
-5. Hay un reporte del bug registrado en memoria con el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
+5. Hay un reporte del bug guardado en `.agents/results/bugs/` con el síntoma, la causa raíz, la corrección aplicada, los archivos modificados, la ubicación de la prueba de regresión y los patrones similares encontrados.
 6. Todas las pruebas existentes siguen pasando después de la corrección.
 
 ---

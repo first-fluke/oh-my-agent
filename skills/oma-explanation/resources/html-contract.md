@@ -15,7 +15,7 @@ Secrets must be gated at two stages:
    ```
 A hit that only quotes a pattern (an example `api_key` in a configuration walkthrough) is a reviewed false positive: note it in the provenance footer instead of mangling the example.
 
-**Diff scan:** match the same pattern, and leave out `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa` and `id_rsa*` (`EXCLUDED_FILE_PATTERNS` in `cli/commands/docs/sync-propose.ts` wins when they differ).
+**Diff scan:** match the same pattern, and leave out `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa` and `id_rsa*`.
 
 **On Any Hit:**
 - **STOP** immediately.

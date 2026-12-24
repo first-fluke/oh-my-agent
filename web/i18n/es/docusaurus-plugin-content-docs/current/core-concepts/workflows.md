@@ -206,11 +206,11 @@ flowchart TD
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/plan`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Recopilar requisitos -> Analizar viabilidad técnica (análisis de código con MCP) -> Evaluar complejidad (Simple/Medium/Complex) -> Definir contratos de API (si cruza fronteras) -> Descomponer en tareas -> Revisar con el usuario -> Guardar artefactos del plan (JSON legible por máquina y tracker Markdown legible por humanos para Medium/Complex).
+**Pasos:** Recopilar requisitos -> Analizar viabilidad técnica (análisis de código con MCP) -> Evaluar complejidad (Simple/Medium/Complex) -> Definir contratos de API (si cruza fronteras) -> Descomponer en tareas -> Mostrar el plan -> Guardar artefactos del plan (JSON legible por máquina y tracker Markdown legible por humanos para Medium/Complex).
 
-**Salida:** `.agents/results/plan-{sessionId}.json`, escritura de memoria y, para Medium/Complex, `docs/plans/work/{NNN}-{name}.md` con tabla de tareas, registro de decisiones y notas de progreso. El ciclo de vida se sigue mediante el campo `Status` de la cabecera Markdown (`Active` -> `Completed`); los planes no se mueven entre carpetas. Los enfoques seleccionados mediante `/brainstorm` se guardan en `docs/decisions/{NNN}-{name}.md`.
+**Salida:** `.agents/results/plan-{sessionId}.json` y, para Medium/Complex, `docs/plans/work/{NNN}-{name}.md` con tabla de tareas, registro de decisiones y notas de progreso. El ciclo de vida se sigue mediante el campo `Status` de la cabecera Markdown (`Active` -> `Completed`); los planes no se mueven entre carpetas. Los enfoques seleccionados mediante `/brainstorm` se guardan en `docs/decisions/{NNN}-{name}.md`.
 
-**Ejecución:** Inline (sin generar subagentes). Lo consume `/work`, que actualiza los campos de tarea y estado durante la ejecución.
+**Ejecución:** Inline (sin generar subagentes). Lo consume `/work`, que actualiza el tracker una vez, al final de la ejecución.
 
 ---
 
@@ -309,7 +309,7 @@ La habilidad `security-audit` de Cloudflare es un motor opcional que se usa en u
 
 **Palabras clave de activación:** Ninguna. Inícialo con `/debug`. El hook de palabras clave no abre este flujo desde una frase.
 
-**Pasos:** Recopilar información del error -> Reproducir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar la causa raíz (Serena REPL `s.lsp.find_referencing_symbols` para seguir el camino de ejecución) -> Proponer una corrección mínima (se requiere confirmación del usuario) -> Aplicar la corrección y escribir una prueba de regresión -> Buscar patrones similares (puede generar un subagente debug-investigator si el alcance supera 10 archivos) -> Documentar el bug en la memoria.
+**Pasos:** Recopilar información del error -> Reproducir (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnosticar la causa raíz (Serena REPL `s.lsp.find_referencing_symbols` para seguir el camino de ejecución) -> Proponer una corrección mínima (pregunta solo cuando falta una decisión) -> Escribir una prueba de regresión que falle y aplicar la corrección -> Buscar patrones similares (puede generar un subagente debug-investigator si el alcance supera 10 archivos) -> Guardar el reporte del bug en `.agents/results/bugs/`.
 
 **Criterios para generar un subagente:** El error cruza varios dominios, el alcance supera 10 archivos o se necesita seguir dependencias profundas.
 

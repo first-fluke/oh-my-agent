@@ -48,8 +48,8 @@ flowchart LR
 2. **分析技术可行性**：使用配置的代码智能提供商扫描现有代码库，以寻找可复用代码和架构模式。
 3. **定义 API 契约**：设计端点契约（方法、路径、请求/响应 schema、认证和错误响应），保存到 `.agents/results/api-contracts/`（运行产物）；提交时可将持久规范提升到 `docs/plans/contracts/`。
 4. **分解为任务**：将项目分解为可执行任务，每个任务包含分配的智能体、标题、验收标准、优先级层（层 1 最先运行）和依赖关系。
-5. **与用户审查计划**：展示完整计划供确认。没有用户明确批准，工作流不会继续。
-6. **保存计划**：将批准的计划写入 `.agents/results/plan-{sessionId}.json`，并在记忆中记录摘要。
+5. **展示计划**：展示任务、智能体、顺序和完成标准，然后继续。仅在缺少决定或授权时询问。
+6. **保存计划**：将计划写入 `.agents/results/plan-{sessionId}.json`；对于 Medium 和 Complex 工作，还会在 `docs/plans/work/` 中写入跟踪文件。
 
 输出的 `.agents/results/plan-{sessionId}.json` 是 `/work` 的输入。
 
@@ -59,7 +59,7 @@ flowchart LR
 /work
 ```
 
-1. 加载 `.agents/results/plan-{sessionId}.json`，或你指定的、目标与本次请求相同的其他计划，并说明是哪一个。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；该计划在任何智能体启动前仍要通过 `/plan` 的审查关卡。
+1. 加载 `.agents/results/plan-{sessionId}.json`，或你指定的、目标与本次请求相同的其他计划，并说明是哪一个。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；你会在任何智能体启动前看到该计划。
 2. 生成会话 ID（`YYYYMMDD-HHmmss`），或复用 `/oma-mode` 等调用方传入的 ID。
 3. 选择每个任务需要的技能参考并记录任务：写入记忆目录中的 `task-board-{sessionId}.md`，在 Orca 会话中则记录为带依赖关系的 Orca Task。所选参考是协调者笔记，启动器不会强制执行。
 4. 按优先级层级调度智能体（先第 1 层，再第 2 层，依此类推），同层任务并行。每个智能体获得任务描述、API 契约、上下文和所选参考。在 Orca 中每个智能体都是 Orca worker；其他情况下，供应商匹配时是原生子智能体，否则使用 `oma agent spawn`。
@@ -171,7 +171,7 @@ oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 
 API 契约是智能体之间的同步机制。契约优先规则意味着：
 
-1. **契约在实现开始前定义。** `/plan` 工作流的步骤 3 产出 API 契约，保存到 `.agents/results/api-contracts/`（持久规范则保存到 `docs/plans/contracts/`）。
+1. **契约在实现开始前定义。** `/plan` 工作流产出 API 契约，保存到 `.agents/results/api-contracts/`（持久规范则保存到 `docs/plans/contracts/`）。
 
 2. **每个智能体接收其相关契约作为上下文。** 当 `/work` 在步骤 2 启动智能体时，每个智能体获得“任务描述、API 契约、相关上下文”。
 
@@ -233,7 +233,7 @@ oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 
 ### 1. 机械批准计划 {#1-rubber-stamping-the-plan}
 
-如果没有可用计划文件，`/work` 可以通过 `/plan` 内联创建计划。内联计划仍需通过 `/plan` 的审查关卡，下一步扇出遵循已批准的分解。对于大型多领域工作，提前运行 `/plan`，以便在任何智能体启动前获得 `docs/plans/work/` 中的持久跟踪器，并有空间细化分解。
+如果没有可用计划文件，`/work` 可以通过 `/plan` 内联创建计划。你会在任何智能体启动前看到内联计划，下一步扇出遵循该计划。对于大型多领域工作，提前运行 `/plan`，以便在任何智能体启动前获得 `docs/plans/work/` 中的持久跟踪器，并有空间细化分解。
 
 ### 2. 工作区重叠 {#2-overlapping-workspaces}
 

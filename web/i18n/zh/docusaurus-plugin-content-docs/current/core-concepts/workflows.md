@@ -206,11 +206,11 @@ flowchart TD
 
 **触发关键词：** 无。请用 `/plan` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤**：收集需求 -> 使用 MCP 代码分析评估技术可行性 -> 评估复杂度（Simple、Medium、Complex）-> 在跨边界时定义 API 契约 -> 分解任务 -> 与用户审查 -> 保存计划产物（Medium/Complex 时同时保存机器可读 JSON 和人类可读的 Markdown 跟踪文件）。
+**步骤**：收集需求 -> 使用 MCP 代码分析评估技术可行性 -> 评估复杂度（Simple、Medium、Complex）-> 在跨边界时定义 API 契约 -> 分解任务 -> 展示计划 -> 保存计划产物（Medium/Complex 时同时保存机器可读 JSON 和人类可读的 Markdown 跟踪文件）。
 
-**输出：**`.agents/results/plan-{sessionId}.json`、记忆写入，以及 Medium/Complex 任务的 `docs/plans/work/{NNN}-{name}.md`，其中包含任务表、决策日志和进度备注。Markdown 标题中的 `Status` 字段记录生命周期（`Active` -> `Completed`），计划不会在目录间移动。通过 `/brainstorm` 选定的方案保存到 `docs/decisions/{NNN}-{name}.md`。
+**输出：**`.agents/results/plan-{sessionId}.json`，以及 Medium/Complex 任务的 `docs/plans/work/{NNN}-{name}.md`，其中包含任务表、决策日志和进度备注。Markdown 标题中的 `Status` 字段记录生命周期（`Active` -> `Completed`），计划不会在目录间移动。通过 `/brainstorm` 选定的方案保存到 `docs/decisions/{NNN}-{name}.md`。
 
-**执行方式**：内联执行（不启动子智能体）。由 `/work` 消费，后者会在执行期间更新任务和状态字段。
+**执行方式**：内联执行（不启动子智能体）。由 `/work` 消费，后者会在运行结束时更新一次跟踪文件。
 
 ---
 
@@ -309,7 +309,7 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 **触发关键词：** 无。请用 `/debug` 启动。关键词钩子不会从一句话打开此工作流。
 
-**步骤：** 收集错误信息 -> 复现（Serena REPL `s.fs.search_for_pattern`、`s.lsp.find_symbol`）-> 诊断根因（Serena REPL `s.lsp.find_referencing_symbols` 追踪执行路径）-> 提出最小修复方案（需用户确认）-> 应用修复 + 编写回归测试 -> 扫描类似模式（范围超过 10 个文件时可能启动 debug-investigator 子智能体）-> 在记忆中记录 bug。
+**步骤：** 收集错误信息 -> 复现（Serena REPL `s.fs.search_for_pattern`、`s.lsp.find_symbol`）-> 诊断根因（Serena REPL `s.lsp.find_referencing_symbols` 追踪执行路径）-> 提出最小修复方案（仅在缺少决定时询问）-> 编写会失败的回归测试 + 应用修复 -> 扫描类似模式（范围超过 10 个文件时可能启动 debug-investigator 子智能体）-> 在 `.agents/results/bugs/` 中保存 bug 报告。
 
 **子智能体启动条件：** 错误跨越多个领域、扫描范围超过 10 个文件、或需要深层依赖追踪。
 

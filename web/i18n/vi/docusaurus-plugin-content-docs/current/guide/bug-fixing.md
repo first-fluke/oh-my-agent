@@ -10,7 +10,7 @@ description: Quy trình debug bảy bước có cấu trúc, gồm phân loại 
 
 Dùng `/debug` để chẩn đoán một lỗi cụ thể. Yêu cầu thông thường như "find the root cause" tải skill `oma-debug` thông qua gợi ý skill, nhưng chỉ lệnh slash mới khởi động workflow này. Workflow 7 bước bao gồm phân loại mức độ nghiêm trọng, chẩn đoán dựa trên mã nguồn và xác minh sau khi sửa.
 
-Workflow hỗ trợ mọi vendor đã cấu hình. Bước 1 đến 5 chạy inline. Bước 6, quét mẫu tương tự, có thể giao cho subagent `debug-investigator` khi phạm vi quét rộng, từ 10 file trở lên hoặc lỗi xuyên nhiều lĩnh vực; tiếp theo là bản ghi memory của bước 7.
+Workflow hỗ trợ mọi vendor đã cấu hình. Bước 1 đến 5 chạy inline. Bước 6, quét mẫu tương tự, có thể giao cho subagent `debug-investigator` khi phạm vi quét rộng, từ 10 file trở lên hoặc lỗi xuyên nhiều lĩnh vực; tiếp theo, bước 7 lưu bug report.
 
 ---
 
@@ -166,11 +166,11 @@ Workflow trình bày đề xuất trước khi chỉnh sửa. Nó chờ xác nh�
 
 Bước này gồm hai hành động:
 
-1. **Triển khai bản sửa**: Áp dụng thay đổi tối thiểu đã được duyệt.
-2. **Viết regression test**: Một test:
+1. **Viết regression test**: Một test:
    - Tái hiện lỗi ban đầu (test phải fail khi chưa có bản sửa)
    - Xác minh bản sửa hoạt động (test phải pass khi có bản sửa)
    - Ngăn cùng lỗi tái xuất hiện trong các thay đổi sau này
+2. **Triển khai bản sửa**: Áp dụng thay đổi tối thiểu đã được duyệt.
 
 Regression test là output quan trọng nhất của workflow debug. Không có nó, bất kỳ thay đổi nào sau này cũng có thể đưa lại cùng lỗi.
 
@@ -199,7 +199,7 @@ Mọi vị trí có nguy cơ tương tự đều được báo cáo. Các instan
 
 ### Bước 7: ghi tài liệu lỗi
 
-Workflow ghi một memory file gồm:
+Workflow lưu một bug report trong `.agents/results/bugs/` gồm:
 - Symptom và nguyên nhân gốc
 - Bản sửa đã áp dụng và các file đã thay đổi
 - Vị trí regression test
@@ -292,7 +292,7 @@ Sau khi áp dụng bản sửa và regression test, hãy xác minh:
 - [ ] **Check hiện có liên quan vẫn pass:** Chạy check bao phủ hành vi đổi; chỉ build khi task yêu cầu.
 - [ ] **Đã quét pattern tương tự:** Hoàn thành Bước 6 và xử lý hoặc ghi lại mọi vị trí.
 - [ ] **Bản sửa tối thiểu:** Chỉ đổi dòng cần thiết.
-- [ ] **Đã ghi nguyên nhân gốc:** Memory có symptom, root cause, bản sửa, file đổi, vị trí regression test và pattern tương tự.
+- [ ] **Đã ghi nguyên nhân gốc:** Bug report có symptom, root cause, bản sửa, file đổi, vị trí regression test và pattern tương tự.
 
 ---
 
@@ -304,7 +304,7 @@ Workflow debug hoàn tất khi:
 2. Bản sửa tối thiểu được áp dụng theo authorization.
 3. Có regression test fail trước sửa và pass sau sửa.
 4. Codebase được scan cho pattern tương tự, mọi instance được xử lý hoặc ghi lại.
-5. Bug report được ghi vào memory với đầy đủ symptom, root cause, bản sửa, file đổi, regression test và pattern.
+5. Bug report được lưu trong `.agents/results/bugs/` với đầy đủ symptom, root cause, bản sửa, file đổi, regression test và pattern.
 6. Mọi test hiện có tiếp tục pass.
 
 ---
