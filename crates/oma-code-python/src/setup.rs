@@ -44,7 +44,11 @@ impl Setup {
             Step::Real => Self::for_checks(modules)?,
             Step::Hidden => {
                 let empty = Empty::new(modules)?;
-                let environment = json!({ "python": written(&empty.folder) });
+                let first: Vec<_> = modules.first.iter().map(|folder| written(folder)).collect();
+                let environment = json!({
+                    "python": written(&empty.folder),
+                    "extra-paths": first,
+                });
                 Self {
                     options: json!({ "configuration": { "environment": environment } }),
                     environment: None,
@@ -63,26 +67,29 @@ impl Setup {
 
     /// For what `ty check` says in the project.
     pub fn for_checks(modules: &Modules) -> Result<Self, Refusal> {
-        let Some(installed) = &modules.installed else {
-            let empty = Empty::new(modules)?;
-            return Ok(Self {
-                options: json!({}),
-                environment: Some(empty.folder.clone()),
-                empty: Some(empty),
-            });
+        let mut paths: Vec<_> = modules.first.iter().collect();
+        let (environment, empty) = match &modules.installed {
+            Some(installed) => {
+                // `ty` reads the links itself.
+                let own = modules.own.iter();
+                paths.extend(own.filter(|folder| !installed.linked.contains(folder)));
+                (installed.is_virtual.then(|| installed.folder.clone()), None)
+            }
+            None => {
+                let empty = Empty::new(modules)?;
+                (Some(empty.folder.clone()), Some(empty))
+            }
         };
-        // `ty` reads the links itself.
-        let own = modules.own.iter();
-        let own = own.filter(|folder| !installed.linked.contains(folder));
-        let own: Vec<_> = own.map(|folder| written(folder)).collect();
-        let mut options = json!({});
-        if !own.is_empty() {
-            options["configuration"] = json!({ "environment": { "extra-paths": own } });
-        }
+        let options = if paths.is_empty() {
+            json!({})
+        } else {
+            let paths: Vec<_> = paths.into_iter().map(|folder| written(folder)).collect();
+            json!({ "configuration": { "environment": { "extra-paths": paths } } })
+        };
         Ok(Self {
             options,
-            environment: installed.is_virtual.then(|| installed.folder.clone()),
-            empty: None,
+            environment,
+            empty,
         })
     }
 }
@@ -161,12 +168,14 @@ mod tests {
         Modules {
             installed: installed.map(Rc::new),
             own: ["/a/src", "/b$"].map(PathBuf::from).to_vec(),
+            first: vec![],
         }
     }
 
     fn installed(is_virtual: bool) -> Installed {
         Installed {
             folder: "/env".into(),
+            sites: vec![],
             is_virtual,
             home: Some("/bin".to_owned()),
             version: Some("3.12".to_owned()),
@@ -189,6 +198,20 @@ mod tests {
         assert_ne!(other.empty.as_ref().unwrap().folder, folder);
         drop(one);
         assert!(!folder.exists());
+    }
+
+    #[test]
+    fn folders_that_come_first() {
+        let mut modules = modules(Some(installed(true)));
+        modules.first = vec!["/tests".into()];
+        for (step, paths) in [
+            (Step::Hidden, json!(["/tests"])),
+            (Step::Real, json!(["/tests", "/b$$"])),
+        ] {
+            let setup = Setup::for_names(&modules, step).unwrap();
+            let environment = &setup.options["configuration"]["environment"];
+            assert_eq!(environment["extra-paths"], paths);
+        }
     }
 
     #[test]

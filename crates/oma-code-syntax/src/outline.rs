@@ -64,8 +64,8 @@ impl Outline {
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn all(&self) -> &[Symbol] {
+    /// Everything the file declares, also inside of functions.
+    pub fn all(&self) -> &[Symbol] {
         &self.symbols
     }
 

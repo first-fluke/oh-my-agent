@@ -41,7 +41,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
     // First without the installed packages. That answers most questions, and costs a small part of the time.
     for step in [Step::Hidden, Step::Real] {
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
-        for (modules, numbers) in environments.groups(&paths)? {
+        for (modules, numbers) in environments.groups(&paths, step)? {
             let spots: Vec<_> = numbers.iter().map(|at| asked[*at].1.clone()).collect();
             let setup = Setup::for_names(&modules, step)?;
             let mut ty = match ready.take() {
@@ -374,6 +374,47 @@ mod tests {
         let places = [("one/app.py", "\n|total"), ("two/app.py", "\n|total")];
         let found = all_known(&project, &places);
         assert_eq!(found, ["~metrics.py:1:1", "~metrics.py:2:1"]);
+    }
+
+    /// Each package has a folder with tests, and these have the same names. `ty` takes the first one for all.
+    #[test]
+    fn equal_modules() {
+        let use_ = "from tests.utils import make\nfrom .utils import make as same\nmake, same\n";
+        let project = Project::new(&[
+            ("tests/__init__.py", ""),
+            ("tests/utils.py", "def make(): ...\n"),
+            ("tests/a.py", use_),
+            ("my-lib/pyproject.toml", "[project]\nname = 'my-lib'\n"),
+            ("my-lib/tests/__init__.py", ""),
+            ("my-lib/tests/utils.py", "\ndef make(): ...\n"),
+            ("my-lib/tests/a.py", use_),
+        ]);
+        let places = [
+            ("tests/a.py", "|make, same"),
+            ("tests/a.py", "make, |same"),
+            ("my-lib/tests/a.py", "|make, same"),
+            ("my-lib/tests/a.py", "make, |same"),
+        ];
+        let (root, own) = ("tests/utils.py:1:5", "my-lib/tests/utils.py:2:5");
+        assert_eq!(all_known(&project, &places), [root, root, own, own]);
+    }
+
+    /// `ty` takes the first parameter of every method for the object, and would lead into `patch`.
+    #[test]
+    fn a_static_method() {
+        let text = "class Config:\n    total = 0\nclass Base:\n    def __init__(self):\n        self.total = 1\n\
+                    class App(Base):\n    @staticmethod\n    def patch(config: Config):\n        config.total = 2\n    \
+                    def show(this):\n        this.size = 3\nBase().total, App().size\nApp().total\n";
+        let project = Project::new(&[("a.py", text)]);
+        let places = [
+            ("a.py", "config.|total"),
+            ("a.py", "Base().|total"),
+            ("a.py", "App().|size"),
+            ("a.py", "App().|total"),
+        ];
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["a.py:2:5", "a.py:5:14", "a.py:11:14", ""]);
+        assert_eq!(open, [(13, Why::Untyped)]);
     }
 
     #[test]

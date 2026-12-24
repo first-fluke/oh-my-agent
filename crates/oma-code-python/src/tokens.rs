@@ -198,6 +198,18 @@ impl Tokens {
         ".".repeat(import.dots) + &parts.collect::<Vec<_>>().join(".")
     }
 
+    /// The modules that an import names behind its dots, each with the names that it takes from there.
+    pub fn modules(&self, import: &Import) -> Vec<(Vec<&str>, Vec<&str>)> {
+        let texts = |parts: &[usize]| parts.iter().map(|part| self.text(*part)).collect();
+        if import.is_from() {
+            let names = import.names.iter().map(|(parts, _)| self.text(parts[0]));
+            vec![(texts(&import.module), names.collect())]
+        } else {
+            let modules = import.names.iter();
+            modules.map(|(parts, _)| (texts(parts), vec![])).collect()
+        }
+    }
+
     pub fn role(&self, offset: usize) -> Role {
         let Some(token) = self.at(offset) else {
             return Role::Comment;
@@ -313,7 +325,7 @@ struct Reader<'t> {
 }
 
 /// `$` and the like belong to no name in Python.
-fn in_name(character: char) -> bool {
+pub fn in_name(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
@@ -803,5 +815,24 @@ mod tests {
                 tokens.content(token);
             }
         }
+    }
+
+    #[test]
+    fn the_modules_of_an_import() {
+        let tokens = Tokens::of("from ..a.b import c as d, e\nimport f.g as h, i\nfrom . import j");
+        let all = tokens.imports().iter().flat_map(|one| tokens.modules(one));
+        let all: Vec<_> = all
+            .map(|(module, names)| (module.join("."), names))
+            .collect();
+        let named = |module: &str, names: &[&'static str]| (module.to_owned(), names.to_vec());
+        assert_eq!(
+            all,
+            [
+                named("a.b", &["c", "e"]),
+                named("f.g", &[]),
+                named("i", &[]),
+                named("", &["j"]),
+            ]
+        );
     }
 }

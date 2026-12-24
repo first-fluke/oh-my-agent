@@ -10,7 +10,7 @@ use oma_code_core::{
 use crate::environment::Environments;
 use crate::files::Files;
 use crate::settings::Settings;
-use crate::setup::Setup;
+use crate::setup::{Setup, Step};
 use crate::ty::{Finding, Said, Ty};
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
@@ -42,7 +42,7 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     let mut read = HashSet::new();
     for (folder, numbers) in of_folder {
         let paths: Vec<_> = numbers.iter().map(|at| texts[*at].path.clone()).collect();
-        for (modules, group) in environments.groups(&paths)? {
+        for (modules, group) in environments.groups(&paths, Step::Real)? {
             let setup = Setup::for_checks(&modules)?;
             let mut ty = start(context, setup.environment.as_deref())?;
             ty.begin(&folder, setup)?;
@@ -275,6 +275,26 @@ class Groups:
             assert!(said[0][0].contains("`default_factory`"), "{said:?}");
             assert_eq!(said[0], said[1]);
         }
+    }
+
+    /// The module near the file is meant, as it is when the tests run. `ty` takes the one at the root.
+    #[test]
+    fn a_module_with_the_same_name_elsewhere() {
+        let project = Project::new(&[
+            ("tests/__init__.py", ""),
+            ("tests/utils.py", "def far(): ...\n"),
+            ("my-lib/pyproject.toml", "[project]\nname = 'my-lib'\n"),
+            ("my-lib/src/my_lib/__init__.py", ""),
+            ("my-lib/tests/__init__.py", ""),
+            ("my-lib/tests/utils.py", "def near(): ...\n"),
+            (
+                "my-lib/tests/a.py",
+                "from tests.utils import near\nfrom .utils import near as same\nfrom tests.utils import far\n",
+            ),
+        ]);
+        let (said, open) = say(&project, &[("my-lib/tests/a.py", None)]);
+        assert_eq!(said, ["3 missing-module-member"]);
+        assert_eq!(open, []);
     }
 
     /// Each app of a repository can have settings of its own for `ty`.
