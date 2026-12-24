@@ -66,11 +66,11 @@ Explore user intent, constraints, and alternative approaches before planning or 
 ## Logical Operations
 
 ### Canonical workflow path
-1. Confirm that the request is exploratory or ambiguous rather than ready for implementation, and load enough project context to understand constraints. Ask one clarifying question at a time, starting with intent and constraints, not solutions.
-2. (Optional) If technical/UX contradiction or same-axis approaches only → `resources/triz-lite.md`.
-3. Present viable alternatives as prose briefs and compare them when useful; do not invent extra options to meet a count; reuse an existing selection or delegated choice and resolve only an open material choice. In an active OMA workflow, record the actual approach, rationale, evidence, and design/option revision with `brainstorm.option-selection`; verify with the matching `instanceId` as `--instance` (workflow Step 3 owns the commands).
-4. Design section by section within existing authorization, then blind review: independent lenses suited to the uncertainty and stakes critique the design; consolidate a tiered issue list and resolve Tier 1 issues (fresh-context reviewer subagents for high-stakes designs).
-5. Save the approved approach to `docs/decisions/{NNN}-{name}.md` and update `docs/decisions/index.md` before handing off to planning. Keep this directory versioned. Read `docs/plans/designs/` and `docs/design-docs/` only as legacy fallback until migration; `design` names UI work. Record a coordination summary that links the decision document, then hand off with a summary.
+Follow `.agents/workflows/brainstorm.md`. It owns the questions, the comparison, the blind review, the decision events and the place of the saved design.
+
+Loaded without that file: ask one question at a time, intent and constraints first; compare the approaches; show the design section by section; after the blind review, save the approved approach to `docs/decisions/{NNN}-{name}.md`, update `docs/decisions/index.md` and hand off to planning.
+
+When the approaches differ only in one setting, or the problem is a technical or UX contradiction, seed new ones with `resources/triz-lite.md`.
 
 ### Resource scope and effects
 Reads existing project context when the idea must fit a codebase. Writes the approved design under `docs/decisions/` (the design document may carry an optional TRIZ-lite appendix), updates `docs/decisions/index.md`, and records a coordination summary in project memory. The high-stakes blind review is the only subagent-spawning path in this skill. The saved design feeds downstream planning; this skill does not implement code.
@@ -83,11 +83,11 @@ Reads existing project context when the idea must fit a codebase. Writes the app
 5. **Section-by-section design** - present the design incrementally; reuse existing decisions and delegated authority, asking only for unresolved material choices under the shared execution policy
 6. **Blind review before save** - mandatory unless the design is trivially small (1-2 files, low stakes); lenses critique independently; use fresh-context reviewer subagents for architecturally significant, hard-to-reverse, or security-/compliance-sensitive designs
 7. **YAGNI** - do not over-engineer; design only what is needed for the stated goal
-8. **TRIZ-lite is optional** - only for technical/UX contradictions or same-axis collapse; max 3–5 principles from the curated set; no fake scores, full TRIZ/ARIZ, or classical matrices; seeds feed Step 3 briefs and do not replace user approval
+8. **TRIZ-lite is optional** - only for technical/UX contradictions or same-axis collapse; max 3–5 principles from the curated set; no fake scores, full TRIZ/ARIZ, or classical matrices; seeds feed the approach briefs and do not replace user approval
 9. **Save the selected approach, then transition** - persist it in `docs/decisions/` before handing off to `/plan`. Run-specific critique and `result-*.md` reports belong in `.agents/results/`; leave the destination in the source report when promoting a document into `docs/`
 
 ## References
-- TRIZ-lite (optional Step 3 seeding): `resources/triz-lite.md`
+- TRIZ-lite (optional, for new approaches): `resources/triz-lite.md`
 - Context loading: `../_shared/core/context-loading.md`
 - Clarification protocol: `../_shared/core/clarification-protocol.md`
 - Quality principles: `../_shared/core/quality-principles.md`
