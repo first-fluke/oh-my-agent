@@ -131,3 +131,43 @@ export const twelfth = { two: right, one: left, ...some }.one.total; // use:Left
 const { one: three = left } = some;
 export const thirteenth = three.total; // use:Left/total use:Right/total
 export const last = { one: right, ...maybe }.one.total; // use:Left/total use:Right/total
+=== src/tax.ts
+export const TAX = 2;
+=== src/sums.ts
+import { TAX } from "./tax";
+// Both objects have the same type as soon as somebody knows the sum. Then the compiler keeps the first one.
+export function withTax(price: number, ok: boolean) {
+  if (ok) { return { total: price }; } // is:price/total
+  return { total: price + TAX };
+}
+export const first = withTax(1, true).total; // use:price/total
+export function atMost(price: number, kind: string) {
+  let total;
+  if (kind === "one") { total = price; } else { total = 1 + price + Math.min(price, 5); }
+  if (kind === "two") { return { total: price }; } // is:most/total
+  return { total };
+}
+export const second = atMost(1, "one").total; // use:most/total
+export function added(price: number, ok: boolean) {
+  if (ok) { return { total: price }; } // is:added/total
+  let sum = 1;
+  return { total: (sum += TAX) };
+}
+export const third = added(1, true).total; // use:added/total
+=== src/big.ts
+export declare const price: bigint;
+export declare const amount: bigint;
+=== src/products.ts
+import { amount, price } from "./big";
+declare const sum: bigint;
+export function times(ok: boolean) {
+  if (ok) { return { total: sum }; } // is:times/total
+  return { total: price * amount };
+}
+export const first = times(true).total; // use:times/total
+export function less(ok: boolean) {
+  if (ok) { return { total: sum }; } // is:less/total
+  return { total: -price };
+}
+export const second = less(true).total; // use:less/total
+export const third = (price * amount).toString();

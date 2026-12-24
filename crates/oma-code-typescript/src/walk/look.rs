@@ -1,11 +1,13 @@
 //! One step of the walk: what decides here, and what of it is missing?
 
 mod around;
+mod calculated;
 mod calls;
 mod forms;
 mod joined;
 mod picked;
 
+use calculated::is_calculated;
 pub use forms::called;
 use forms::{findings, returned};
 
@@ -96,6 +98,8 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             }
         }
         Step::Joined(_) => look.joined(node)?,
+        Step::Calculated(_) => look.calculated(node)?,
+        Step::Constant(_) => look.constant(node)?,
         // These are for `Walk::branch`.
         Step::Branch(_) => {}
     }
@@ -151,8 +155,7 @@ const KEYS: [Kind; 7] = [
     Kind::SET_ACCESSOR,
 ];
 
-/// Operators whose result is one of the values beside them. That of the others is a number, a text or a
-/// `boolean`.
+/// Operators whose result is one of the values beside them. With the others it is calculated.
 const HANDING_ON: [Kind; 8] = [
     Kind::EQUALS_TOKEN,
     Kind::COMMA_TOKEN,
@@ -713,7 +716,10 @@ impl<'l> Look<'l, '_> {
             Kind::ARRAY_LITERAL_EXPRESSION | Kind::OBJECT_LITERAL_EXPRESSION => self.join(node),
             Kind::BINARY_EXPRESSION => {
                 self.join(node);
-                return HANDING_ON.contains(&node.child(Part::OperatorToken).kind());
+                if is_calculated(node) {
+                    self.go(Step::Calculated, node);
+                    return false;
+                }
             }
             Kind::CONDITIONAL_EXPRESSION => {
                 self.join(node);
@@ -746,9 +752,11 @@ impl<'l> Look<'l, '_> {
                 self.go(Step::Element, node);
                 return false;
             }
-            Kind::PREFIX_UNARY_EXPRESSION | Kind::TEMPLATE_EXPRESSION | Kind::JS_DOC => {
+            Kind::PREFIX_UNARY_EXPRESSION | Kind::TEMPLATE_EXPRESSION => {
+                self.go(Step::Calculated, node);
                 return false;
             }
+            Kind::JS_DOC => return false,
             _ => {}
         }
         true

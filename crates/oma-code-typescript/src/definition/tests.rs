@@ -114,12 +114,21 @@ fn everywhere_inside_of_a_file() {
 fn everywhere_with_choices() {
     check(include_str!("../../traps/chosen.txt"));
     check(include_str!("../../traps/walk.txt"));
+    each_alone(include_str!("../../traps/chosen.txt"));
 }
 
 #[test]
 fn everywhere_with_comparisons() {
     check(include_str!("../../traps/compared.txt"));
     check(include_str!("../../traps/joined.txt"));
+    each_alone(include_str!("../../traps/compared.txt"));
+    each_alone(include_str!("../../traps/joined.txt"));
+}
+
+#[test]
+fn everywhere_with_types_that_are_alike() {
+    check(include_str!("../../traps/alike.txt"));
+    each_alone(include_str!("../../traps/alike.txt"));
 }
 
 #[test]

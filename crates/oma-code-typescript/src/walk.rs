@@ -111,6 +111,9 @@ pub struct Behind {
     pub can_grow: bool,
     /// The files on the way, as in a [`Handle`].
     pub files: BTreeSet<String>,
+    /// Members from two files that the compiler can take for each other. Which one it finds depends on the order in
+    /// which it reads all files of a project.
+    pub alike: Vec<[Handle; 2]>,
 }
 
 impl Behind {
@@ -177,6 +180,10 @@ enum Step {
     Element(Handle),
     /// `[cart, order]`: the compiler makes one type from several, and drops one that says nothing new.
     Joined(Handle),
+    /// `price + tax`, `-price`: what comes out when nobody knows the price?
+    Calculated(Handle),
+    /// `${SPACE}/add`: the compiler knows which text it is when it finds a constant for each name in it.
+    Constant(Handle),
     /// `T extends Cart ? A : B`: the compiler takes one of two ways. What it compares can be each type that the
     /// walk goes through, so it looks at this at the end.
     Branch(Handle),
@@ -203,6 +210,8 @@ impl Step {
             | Self::Based(at)
             | Self::Element(at)
             | Self::Joined(at)
+            | Self::Calculated(at)
+            | Self::Constant(at)
             | Self::Branch(at) => at,
         }
     }
@@ -235,6 +244,8 @@ struct Seen {
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
+    /// See [`Behind::alike`].
+    alike: Vec<[Handle; 2]>,
 }
 
 pub struct Walk<'q> {
@@ -421,6 +432,7 @@ impl<'q> Walk<'q> {
                 continue;
             };
             out.lacks.extend(seen.lacks.iter().cloned());
+            out.alike.extend(seen.alike.iter().cloned());
             out.is_given |= seen.is_given;
             out.has_own_types |= seen.is_own_type;
             out.can_grow |= seen.can_grow;

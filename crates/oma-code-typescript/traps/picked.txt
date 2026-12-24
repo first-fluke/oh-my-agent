@@ -12,6 +12,9 @@ export interface Ring { ring: string; }
 export interface Deep { deep: number; }
 export declare const NEAR: "near";
 export declare const FAR: "far";
+export declare const KIT = "kit";
+export type Side = "one" | "two";
+export type First = "one";
 === src/kinds.ts
 export type LeftKind = "left";
 export type RightKind = "right";
@@ -302,3 +305,59 @@ export function five(shape: Shape, ok: boolean) { while (ok) { if (shape === rig
 export function six(shape: Shape, ok: boolean) { shape = right; do { shape.total; shape = makeLeft(); } while (ok); } // use:Left/total use:Right/total
 export function seven(one: Shape, two: Shape) { return one.kind === LEFT && one.kind === two.kind ? two.total : 0; } // use:Left/total
 export function eight(shape: Shape | undefined) { return shape?.kind === LEFT ? shape.total : 0; } // use:Left/total
+=== src/ids.ts
+export const LEFT_ID = 1;
+export const RIGHT_ID = 2;
+=== src/sides.ts
+import { LEFT_ID, RIGHT_ID } from "./ids";
+export enum Side { Left = LEFT_ID, Right = RIGHT_ID }
+export interface OnLeft { side: Side.Left; total: number; } // is:OnLeft/total
+export interface OnRight { side: Side.Right; total: number; } // is:OnRight/total
+export type On = OnLeft | OnRight;
+=== src/by-side.ts
+import { type On, Side } from "./sides";
+export function one(on: On) { return on.side === Side.Left ? on.total : 0; } // use:OnLeft/total
+export function two(on: On) { if (on.side === Side.Left) { return 0; } return on.total; } // use:OnRight/total
+export function three(on: On) { switch (on.side) { case Side.Right: return on.total; default: return 0; } } // use:OnRight/total
+=== src/space.ts
+export const SPACE = "cart";
+export enum Spaces { Cart = "cart" }
+export enum Steps { First }
+=== src/actions.ts
+import { SPACE, Spaces, Steps } from "./space";
+export const ADD = `${SPACE}/add`;
+export const DROP = `${SPACE}/drop` as const;
+const MOVES = `${Spaces.Cart}/move`;
+export const MOVE = `${MOVES}/${Steps.First}`;
+export interface Add { type: typeof ADD; total: number; } // is:Add/total
+export interface Drop { type: typeof DROP; total: number; } // is:Drop/total
+export interface Move { type: typeof MOVE; total: number; } // is:Move/total
+export type Action = Add | Drop | Move;
+=== src/by-action.ts
+import { type Action, ADD, DROP, MOVE } from "./actions";
+export function one(action: Action) { return action.type === ADD ? action.total : 0; } // use:Add/total
+export function two(action: Action) { return action.type === DROP ? action.total : 0; } // use:Drop/total
+export function three(action: Action) { return action.type === MOVE ? action.total : 0; } // use:Move/total
+=== src/kit-actions.ts
+import { type Deep, type First, KIT, type Ring, type Screw } from "kit";
+export const OPEN = `${KIT}/open`;
+export const SHUT = `${KIT}/shut`;
+export interface Open { type: typeof OPEN; total: number; } // is:Open/total
+export interface Shut { type: typeof SHUT; total: number; } // is:Shut/total
+export interface HasScrew { by: keyof Screw; total: number; } // is:HasScrew/total
+export interface HasRing { by: keyof Ring; total: number; } // is:HasRing/total
+export interface One { at: `${First}/at`; total: number; } // is:One/total
+export interface Two { at: "two/at"; total: number; } // is:Two/total
+export interface Big { size: { of: keyof Screw }; total: number; } // is:Big/total
+export interface Small { size: { of: keyof Deep }; total: number; } // is:Small/total
+=== src/by-kit.ts
+import type { Big, HasRing, HasScrew, One, Open, Shut, Small, Two } from "./kit-actions";
+import { OPEN, SHUT } from "./kit-actions";
+export function one(action: Open | Shut) { return action.type === OPEN ? action.total : 0; } // use:Open/total
+export function two(action: Open | Shut) { return action.type === SHUT ? action.total : 0; } // use:Shut/total
+export function three(part: HasScrew | HasRing) { return part.by === "screw" ? part.total : 0; } // use:HasScrew/total
+export function four(part: HasScrew | HasRing) { return part.by === "ring" ? part.total : 0; } // use:HasRing/total
+export function five(part: One | Two) { return part.at === "one/at" ? part.total : 0; } // use:One/total
+export function six(part: One | Two) { return part.at === "two/at" ? part.total : 0; } // use:Two/total
+declare const big: Big;
+export function seven(part: Big | Small) { part = big; return part.total; } // use:Big/total

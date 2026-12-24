@@ -163,6 +163,18 @@ declare const kit: Kit;
 declare function pick(one: string): { total: 1 };
 declare function pick(one: Kit): { ^total: 2 };
 pick(kit).~total;
+##### a member of two types that are alike, each in another file
+open: Undecided: two files declare `total` in types that are alike, and the compiler names the one that it reads first
+=== b.ts
+export declare const cart: { ^total: number };
+=== a.ts
+import { cart } from "./b";
+declare const ok: number;
+(ok > 2 ? cart : ok ? { ^total: 1 } : { total: 2 }).~total;
+##### the same when both stand in one file
+declare const cart: { ^total: number };
+declare const ok: boolean;
+(ok ? cart : { total: 1 }).~total;
 ##### a member of what a generator gives
 loads the library
 function* load() { yield { inner: { ^total: 1 } }; }

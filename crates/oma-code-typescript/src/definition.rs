@@ -385,8 +385,9 @@ impl<'q> Search<'q> {
             if !is_enough && !is_last {
                 return Ok(None);
             }
-            let doubt = meaning.doubt;
+            let doubt = meaning.doubt.take();
             let doubt = doubt.map(|doubt| self.explained(doubt, lead, behind));
+            let doubt = doubt.or(add_alike(lead, &mut meaning, behind));
             said.open = said.open.or(doubt);
             for one in &meaning.declared {
                 said.declared.push(places.of(one)?);
@@ -719,6 +720,31 @@ fn chosen(lead: Lead, behind: &Behind) -> Doubt {
     let name = lead.name.text();
     let message = format!("{missing} decides what `{name}` means here, and nobody finds it");
     Doubt::new(Why::Missing, message)
+}
+
+/// Adds the declarations that the compiler can have taken for one of these, see [`Behind::alike`].
+fn add_alike(lead: Lead, meaning: &mut Meaning, behind: &Behind) -> Option<Doubt> {
+    let pairs = behind.alike.iter();
+    let pairs = pairs.flat_map(|[one, other]| [(one, other), (other, one)]);
+    let is_known = |one: &Handle| meaning.declared.contains(one);
+    let others = pairs.filter(|(one, other)| is_known(one) && !is_known(other));
+    // Of those in one file it can only be the first.
+    let mut first = BTreeMap::new();
+    for (_, other) in others {
+        let first = first.entry(other.file()).or_insert(other);
+        if other.index() < first.index() {
+            *first = other;
+        }
+    }
+    if first.is_empty() {
+        return None;
+    }
+    meaning.declared.extend(first.into_values().cloned());
+    let message = format!(
+        "two files declare `{}` in types that are alike, and the compiler names the one that it reads first",
+        lead.name.text()
+    );
+    Some(Doubt::new(Why::Undecided, message))
 }
 
 #[cfg(test)]

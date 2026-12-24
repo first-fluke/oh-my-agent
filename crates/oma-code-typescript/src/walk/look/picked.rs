@@ -8,7 +8,6 @@ use super::{Look, is_single, plain};
 use crate::pinned::{Kind, Part};
 use crate::program::{Reply, Type};
 use crate::tree::Node;
-use crate::walk::compare::is_known;
 use crate::walk::guards::{ASSIGNING, asserting, root, way};
 use crate::walk::{Choice, Lack, Step};
 
@@ -104,12 +103,11 @@ impl<'l> Look<'l, '_> {
             false => self.checker.type_at(self.file, *side),
         });
         let types: Vec<_> = types.collect();
+        // Also a type that is known can be a wrong one: `keyof Cart` is any name when nobody knows the cart.
+        self.choose(Choice::Here);
         let mut known = Vec::new();
         for (side, type_) in sides.iter().zip(types) {
             let type_ = type_?;
-            if !is_known(type_.as_ref()) {
-                self.choose(Choice::Here);
-            }
             if !is_whole(*side) {
                 self.names(*side);
             }

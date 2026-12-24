@@ -3,6 +3,8 @@
 //! Often it chooses by asking whether one type goes with another. It compares them member by member, and one whose
 //! type is missing goes with everything. So it has to be known what the members are that both types have.
 
+mod alike;
+
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ptr;
@@ -231,6 +233,11 @@ impl Walk<'_> {
                 all[*step].next.extend(new);
             }
             same.retain(|(_, sides)| can_differ(sides));
+            // `keyof Cart` is any name when nobody knows the cart, so `keyof Order` is the same then.
+            for (step, _) in &same {
+                let seen = &mut all[*step];
+                seen.choice = seen.choice.max(Choice::Here);
+            }
             same.iter_mut().for_each(|(_, sides)| leave_out(sides));
             let mut known = HashSet::new();
             let new = same.iter().flat_map(|(_, sides)| sides.iter().flatten());
@@ -259,7 +266,6 @@ impl Walk<'_> {
         }
         for step in unsure {
             let seen = &mut all[step];
-            seen.choice = seen.choice.max(Choice::Here);
             // Nobody declares the `any` in `Promise<any>`: it comes from what stands there.
             let values = seen.compared.values.drain(..);
             seen.next.extend(values.map(Step::Inside));

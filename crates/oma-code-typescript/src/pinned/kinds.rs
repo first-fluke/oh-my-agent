@@ -155,6 +155,7 @@ pub mod types {
     pub const UNKNOWN: Flags = Flags(1 << 1);
     pub const UNDEFINED: Flags = Flags(1 << 2);
     pub const NULL: Flags = Flags(1 << 3);
+    pub const STRING: Flags = Flags(1 << 5);
     pub const NUMBER: Flags = Flags(1 << 6);
     pub const ES_SYMBOL: Flags = Flags(1 << 9);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);

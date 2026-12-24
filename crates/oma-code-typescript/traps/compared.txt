@@ -208,7 +208,7 @@ type All = Left | Right | Other;
 export const first = (one: All) => isLeft(one) ? 0 : one.total; // use:Right/total use:Other/total other:Left/total
 export const second = (one: All) => isLeft(one) ? one.total : 0; // use:Left/total other:Right/total other:Other/total
 export const third = (all: { one: All }) => { if (isLeft(all.one)) { return 0; } return all.one.total; }; // use:Right/total use:Other/total other:Left/total
-export const fourth = (one: All) => { if (!isLeft(one)) { const { total } = one; return total; } return 0; }; // use:Right/total use:Other/total other:Left/total
+export const fourth = (one: All) => { if (!isLeft(one)) { const { total: sum } = one; return sum; } return 0; }; // use:Right/total use:Other/total other:Left/total
 === src/spread.ts
 import { thin } from "./thin";
 import { wide } from "./wide";
@@ -260,3 +260,14 @@ import { thin } from "../src/thin";
 import { wide } from "../src/wide";
 declare function Hold<T>(all: { one: T; children: T; show: (one: T) => void }): null;
 export const first = <Hold one={thin} show={(one) => one.width}>{wide}</Hold>; // use:Wide/width other:Thin/width
+=== src/keys.ts
+import type { Ring, Screw } from "kit";
+export interface ByScrew { by: keyof Screw; total: number; } // is:ByScrew/total
+export interface ByRing { by: keyof Ring; total: number; } // is:ByRing/total
+export declare const byScrew: ByScrew;
+export declare const byRing: ByRing;
+=== src/keys-uses.ts
+import { byRing, byScrew } from "./keys";
+// Without the package both keys can be any name, so the compiler takes both types for the same.
+export const first = [byScrew, byRing][0].total; // use:ByScrew/total use:ByRing/total
+export const second = (Math.random() > 1 ? byRing : byScrew).total; // use:ByScrew/total use:ByRing/total

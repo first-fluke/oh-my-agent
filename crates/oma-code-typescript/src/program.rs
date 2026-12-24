@@ -980,6 +980,12 @@ impl<'c> Checker<'c> {
         self.ask("getReturnTypeOfSignature", json!({ "signature": of.id }))
     }
 
+    /// Does the first type go with the other one?
+    pub fn is_assignable(&self, one: &Type, other: &Type) -> Reply<bool> {
+        let both = json!({ "source": one.id, "target": other.id });
+        self.ask("isTypeAssignableTo", both)
+    }
+
     pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
         self.ask("getTypeOfSymbol", json!({ "symbol": symbol.id }))
     }
