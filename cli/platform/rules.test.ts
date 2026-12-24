@@ -343,6 +343,10 @@ describe("mergeRulesIndexForVendor", () => {
     expect(content).not.toContain("| Task | Preferred tool |");
     expect(content).not.toContain("## Auto-Detection");
     expect(content).toContain("## Workflows");
+    // A compaction drops what the agent has read, but loads this file again.
+    expect(content).toContain(
+      "After a context compaction, first read again the file of the workflow or skill",
+    );
     expect(content).toContain("| frontend |");
     expect(content).toContain("| backend |");
     expect(content).toContain(".agents/rules/");
