@@ -287,7 +287,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 
 | Lệnh hoặc skill | Chức năng | Ghi ra |
 |---|---|---|
-| `/review` | Kiểm tra dependency, rồi OWASP Top 10, hiệu suất, WCAG 2.2 AA và chất lượng code. Mọi phát hiện đều có file:line và code sửa lỗi | Báo cáo trong chat cùng một bản ghi memory; không có file báo cáo |
+| `/review` | Kiểm tra dependency, rồi OWASP Top 10, hiệu suất, WCAG 2.2 AA và chất lượng code. Mọi phát hiện đều có file:line và code sửa lỗi | Báo cáo trong chat và trong `.agents/results/result-review-<session>.md` |
 | `/security` | Quét mã nguồn, skill của agent và MCP server của bạn (Cisco Skill and MCP Scanner; Deepsec hoặc Cloudflare `security-audit` khi được yêu cầu), đồng thời xác minh các phát hiện. Pen test chỉ chạy khi được yêu cầu rõ ràng, trên một nền tảng runtime mà bạn cung cấp và đã rà soát. Workflow yêu cầu engine nào không chạy được phải được báo là thất bại, không phải là sạch | `.agents/results/security/<run-id>/` |
 | `/debug` | Tái hiện lỗi, sửa nguyên nhân gốc bằng thay đổi tối thiểu, thêm regression test và quét cùng pattern ở những chỗ khác | Bản sửa và test, cùng một bug report trong `.agents/results/bugs/` |
 | oma-refactor | Thay đổi cấu trúc mà không đổi hành vi: characterization test trước, rồi các bước nhỏ chỉ chứa refactor | `.agents/results/refactor/` |

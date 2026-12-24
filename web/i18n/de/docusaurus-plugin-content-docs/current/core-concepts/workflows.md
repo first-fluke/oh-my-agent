@@ -257,13 +257,13 @@ flowchart TD
 
 **Trigger-Keywords:** Keine. Starten Sie ihn mit `/review`. Der Keyword-Hook öffnet diesen Workflow nicht aus einem Satz heraus.
 
-**Schritte:** Review-Umfang identifizieren -> Automatisierte Sicherheitsprüfungen (`npm audit`, `bandit` oder das Stack-Äquivalent) -> Manuelle Sicherheitsprüfung (OWASP Top 10) -> Performance-Analyse -> Barrierefreiheits-Review (WCAG 2.2 AA) -> Code-Qualitäts-Review -> QA-Bericht generieren.
+**Schritte:** Review-Umfang identifizieren -> Automatisierte Sicherheitsprüfungen (`npm audit`, `bandit` oder das Stack-Äquivalent) -> Manuelle Sicherheitsprüfung (OWASP Top 10) -> Performance-Analyse -> Barrierefreiheits-Review (WCAG 2.2 AA) -> Code-Qualitäts-Review -> QA-Bericht nach `.agents/results/result-review-{sessionId}.md` schreiben.
 
 **Umfang:** Der Umfang ergibt sich aus der Anfrage: bestimmte Dateien, ein Feature-Branch, ein PR oder das gesamte Projekt. Ein PR oder Branch wird gegen seinen Base-Branch verglichen. Ohne angegebenen Umfang prüft der Workflow die aktuellen uncommitteten und Branch-Änderungen und benennt diese Annahme; nachgefragt wird nur, wenn sich kein Umfang ableiten lässt.
 
 **Optionale Fix-Verify-Schleife** (mit `--fix`): Nach dem QA-Bericht Domänenagenten zur Behebung von CRITICAL-/HIGH-Problemen starten, QA erneut durchführen, höchstens 2 Review-Runden.
 
-**Delegation:** Bei großem Umfang werden die Schritte 2-7 an einen gestarteten QA-Agenten-Subagenten delegiert.
+**Delegation:** Bei großem Umfang wird das Review an einen gestarteten QA-Agenten-Subagenten delegiert.
 
 ---
 

@@ -284,7 +284,7 @@ Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promp
 
 | Komenda lub umiejętność | Co robi | Zapisuje |
 |---|---|---|
-| `/review` | Audyt zależności, a potem OWASP Top 10, wydajność, WCAG 2.2 AA i jakość kodu. Każde ustalenie dostaje file:line i kod poprawki | Raport w czacie i wpis w pamięci; bez pliku raportu |
+| `/review` | Audyt zależności, a potem OWASP Top 10, wydajność, WCAG 2.2 AA i jakość kodu. Każde ustalenie dostaje file:line i kod poprawki | Raport w czacie i w `.agents/results/result-review-<session>.md` |
 | `/security` | Skanuje Twój kod źródłowy, umiejętności agentów i serwery MCP (Cisco Skill and MCP Scanner; Deepsec lub Cloudflare `security-audit` na żądanie) i weryfikuje ustalenia. Pentesty uruchamia tylko na wyraźne żądanie i wyłącznie na platformie uruchomieniowej, którą sam dostarczasz i która została sprawdzona. Workflow wymaga, by silnik, który nie zdołał się uruchomić, był zgłaszany jako nieudany, a nie jako czysty | `.agents/results/security/<run-id>/` |
 | `/debug` | Odtwarza błąd, naprawia jego przyczynę minimalną zmianą, dodaje test regresji i szuka tego samego wzorca w innych miejscach | Poprawka i test oraz raport błędu w `.agents/results/bugs/` |
 | oma-refactor | Zmienia strukturę bez zmiany zachowania: najpierw testy charakteryzujące, potem małe kroki zawierające wyłącznie refaktoryzację | `.agents/results/refactor/` |

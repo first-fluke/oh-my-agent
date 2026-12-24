@@ -257,13 +257,13 @@ flowchart TD
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/review`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Xác định phạm vi review -> check bảo mật tự động (`npm audit`, `bandit` hoặc công cụ tương đương của stack) -> review bảo mật thủ công (OWASP Top 10) -> phân tích hiệu suất -> review accessibility (WCAG 2.2 AA) -> review chất lượng mã -> tạo QA report.
+**Các bước:** Xác định phạm vi review -> check bảo mật tự động (`npm audit`, `bandit` hoặc công cụ tương đương của stack) -> review bảo mật thủ công (OWASP Top 10) -> phân tích hiệu suất -> review accessibility (WCAG 2.2 AA) -> review chất lượng mã -> lưu QA report vào `.agents/results/result-review-{sessionId}.md`.
 
 **Phạm vi:** Phạm vi lấy từ yêu cầu: các file cụ thể, một feature branch, một PR hoặc toàn bộ project. PR hoặc branch được diff với base branch của nó. Khi không nêu phạm vi, workflow review các thay đổi chưa commit và thay đổi trên branch hiện tại, đồng thời nêu rõ giả định đó; nó chỉ hỏi khi không có gì để xác định phạm vi.
 
 **Vòng lặp sửa-xác minh tùy chọn** (với `--fix`): Sau QA report, spawn agent lĩnh vực để sửa vấn đề CRITICAL/HIGH, chạy lại QA, tối đa 2 vòng review.
 
-**Ủy quyền:** Với phạm vi lớn, giao Bước 2-7 cho một subagent QA được spawn.
+**Ủy quyền:** Với phạm vi lớn, giao việc review cho một subagent QA được spawn.
 
 ---
 

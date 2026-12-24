@@ -257,13 +257,13 @@ flowchart TD
 
 **Słowa kluczowe wyzwalające:** Brak. Uruchom go przez `/review`. Hook słów kluczowych nie otwiera tego workflowu na podstawie zdania.
 
-**Kroki:** Ustal zakres przeglądu -> automatyczne kontrole bezpieczeństwa (`npm audit`, `bandit` albo odpowiednik dla danego stosu) -> ręczny przegląd bezpieczeństwa (OWASP Top 10) -> analiza wydajności -> przegląd dostępności (WCAG 2.2 AA) -> przegląd jakości kodu -> wygeneruj raport QA.
+**Kroki:** Ustal zakres przeglądu -> automatyczne kontrole bezpieczeństwa (`npm audit`, `bandit` albo odpowiednik dla danego stosu) -> ręczny przegląd bezpieczeństwa (OWASP Top 10) -> analiza wydajności -> przegląd dostępności (WCAG 2.2 AA) -> przegląd jakości kodu -> zapisz raport QA w `.agents/results/result-review-{sessionId}.md`.
 
 **Zakres:** Zakres wynika z żądania: konkretne pliki, branch funkcji, PR albo cały projekt. PR lub branch jest porównywany diffem z branchem bazowym. Gdy zakres nie został podany, workflow przegląda bieżące niezacommitowane zmiany i zmiany na branchu oraz podaje to założenie; pyta tylko wtedy, gdy nie ma z czego wyprowadzić zakresu.
 
 **Opcjonalna pętla poprawka–weryfikacja** (z `--fix`): po raporcie QA uruchom agentów domenowych, aby poprawili problemy CRITICAL/HIGH, ponownie uruchom QA, maksymalnie w 2 rundach przeglądu.
 
-**Delegowanie:** Przy dużym zakresie deleguje kroki 2–7 uruchomionemu subagentowi QA.
+**Delegowanie:** Przy dużym zakresie deleguje przegląd uruchomionemu subagentowi QA.
 
 ---
 

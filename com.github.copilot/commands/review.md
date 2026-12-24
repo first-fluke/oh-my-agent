@@ -1,7 +1,7 @@
 ---
-description: Full QA review pipeline covering security audit (OWASP Top 10),
-  performance analysis, accessibility check (WCAG 2.2 AA), and code quality
-  review
+description: QA review of a change, a branch, a pull request or a whole project
+  for security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA) and code
+  quality
 ---
 
 <!-- oma:generated -->

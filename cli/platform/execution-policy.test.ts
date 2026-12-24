@@ -69,6 +69,17 @@ describe("shared execution policy", () => {
       expect(body).not.toContain("## Progress Notes");
     }
   });
+  // A point added to one of two lists is missed by whoever reads the other.
+  it("keeps the points of a review in the checklist of oma-qa", () => {
+    const list = ".agents/skills/oma-qa/resources/checklist.md";
+    const read = (file: string) => readFileSync(join(root, file), "utf8");
+    const review = read(".agents/workflows/review.md");
+    expect(review).toContain(list);
+    for (const point of [/N\+1/, /injection/i, /contrast/i, /strict/i]) {
+      expect(read(list)).toMatch(point);
+      expect(review).not.toMatch(point);
+    }
+  });
   // Projects receive .agents/ only: a path into cli/ leads nowhere there.
   it("names no source file of the CLI in the texts that projects receive", () => {
     const texts = ["skills", "workflows", "rules", "agents"].flatMap((folder) =>

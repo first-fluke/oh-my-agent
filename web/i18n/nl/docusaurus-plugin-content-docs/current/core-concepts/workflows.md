@@ -257,13 +257,13 @@ flowchart TD
 
 **Trigger-keywords:** Geen. Start de workflow met `/review`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Reviewscope bepalen -> geautomatiseerde securitychecks (`npm audit`, `bandit` of het equivalent voor de stack) -> handmatige securityreview (OWASP Top 10) -> prestatieanalyse -> toegankelijkheidsreview (WCAG 2.2 AA) -> codekwaliteitsreview -> QA-rapport genereren.
+**Stappen:** Reviewscope bepalen -> geautomatiseerde securitychecks (`npm audit`, `bandit` of het equivalent voor de stack) -> handmatige securityreview (OWASP Top 10) -> prestatieanalyse -> toegankelijkheidsreview (WCAG 2.2 AA) -> codekwaliteitsreview -> QA-rapport naar `.agents/results/result-review-{sessionId}.md` schrijven.
 
 **Scope:** De scope komt uit het verzoek: specifieke bestanden, een featurebranch, een PR of het hele project. Een PR of branch wordt gedifft tegen de basisbranch. Zonder opgegeven scope reviewt de workflow de huidige ongecommitte wijzigingen en branchwijzigingen en vermeldt hij die aanname; hij vraagt alleen wanneer er niets is om de scope uit af te leiden.
 
 **Optionele fix-verificatielus** (met `--fix`): na het QA-rapport domeinagenten spawnen om CRITICAL/HIGH-issues te herstellen, QA opnieuw draaien, in maximaal 2 reviewrondes.
 
-**Delegatie:** Bij grote scopes delegeert de workflow stap 2-7 aan een gespawnde QA-subagent.
+**Delegatie:** Bij grote scopes delegeert de workflow de review aan een gespawnde QA-subagent.
 
 ---
 

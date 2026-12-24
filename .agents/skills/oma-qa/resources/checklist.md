@@ -28,6 +28,7 @@ checks that could not run as verification gaps, not passes or defect findings.
 - [ ] Path traversal: File paths validated
 - [ ] LDAP injection: LDAP queries parameterized
 - [ ] XML injection: XML parsing secure
+- [ ] Deserialization: data from outside never reaches a parser that can create objects or run code (`pickle`, `yaml.load`)
 - [ ] Email validation (proper regex/library)
 - [ ] URL validation (allowlist for external requests)
 
@@ -47,6 +48,7 @@ checks that could not run as verification gaps, not passes or defect findings.
 - [ ] API keys/tokens NOT in source code
 - [ ] API compatibility/versioning follows the affected contract's evolution policy
 - [ ] Proper error handling (no stack traces exposed)
+- [ ] Sign-ins, refused access and admin actions are logged, so that an attack can be seen and traced
 
 ### Dependencies
 - [ ] No high/critical vulnerabilities reported by the stack's dependency audit (e.g. `npm audit`, `pip-audit`)
@@ -59,6 +61,7 @@ checks that could not run as verification gaps, not passes or defect findings.
 ## Performance Checklist
 
 - [ ] Every reported number comes from before/after runs under the same recorded conditions, and the delta is attributable to the change under review; otherwise report it as unverified
+- [ ] No memory leaks: listeners, timers, subscriptions and caches end or stay bounded
 
 ### Backend Performance
 - [ ] Affected API latency meets the declared SLO at representative load
@@ -79,12 +82,12 @@ checks that could not run as verification gaps, not passes or defect findings.
 - [ ] Images lazy loaded (loading="lazy")
 - [ ] Fonts optimized (font-display: swap)
 - [ ] No render-blocking resources
+- [ ] No needless re-renders where they can be felt
 - [ ] Service worker for caching (optional)
 
 ### Mobile Performance
 - [ ] Size and startup time meet the supported platform/device budgets
 - [ ] Scrolling and interaction meet the adopted frame-time targets
-- [ ] No memory leaks
 - [ ] Battery usage minimal
 - [ ] Offline support (if required)
 
@@ -159,7 +162,9 @@ Check the changed UI against the WCAG 2.2 AA success criteria the project target
 
 ### Code Metrics
 - [ ] Complexity, size, and nesting meet project rules and allow the affected behavior to be understood and verified
-- [ ] Meaningful variable names
+- [ ] Meaningful variable names, in the style of the code around them
+- [ ] TypeScript: the strictness of the project holds; no new `any`, cast or suppressed error hides a type problem
+- [ ] Public APIs that changed are documented where the project documents them
 
 ### Error Handling
 - [ ] Async failures reach the appropriate handler; no swallowed errors or unhandled rejections
@@ -173,7 +178,7 @@ Check the changed UI against the WCAG 2.2 AA success criteria the project target
 - [ ] No debug output, commented-out code, or leftover feature flags in the diff
 - [ ] No stub or new TODO stands where required behavior belongs
 - [ ] New comments do not restate what the code does
-- [ ] No unused exports or dead branches introduced
+- [ ] No unused imports, variables or exports and no dead branches introduced
 
 ---
 
