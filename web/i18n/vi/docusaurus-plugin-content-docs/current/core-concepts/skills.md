@@ -184,7 +184,7 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 |----------|---------|
 | **`result-contract.md`** | Danh tính run, claim path và contract hoàn tất cho kết quả của agent. Được inject vào mọi prompt `oma agent spawn`; agent native tuân theo nó bằng `oma agent begin`, `oma agent verify` và `oma agent finish`. |
 | **`memory-protocol.md`** | Định dạng và thao tác file memory cho CLI subagent. Định nghĩa protocol On Start, During Execution và On Completion dùng các memory tool có thể cấu hình (read/write/edit), gồm extension theo dõi thử nghiệm. |
-| **`event-spec.md`** | Contract sự kiện workflow bền vững, được nối thêm vào `events.jsonl` trong profile OMA home và kiểm tra bằng `oma state get` hoặc `oma state list`. |
+| **`event-spec.md`** | Cách ghi một quyết định của workflow bằng `oma state emit` và cách nó được kiểm tra. |
 | **`execution-protocols/claude.md`** | Mẫu thực thi dành riêng cho Claude Code, được `oma agent spawn` inject khi vendor là claude. |
 | **`execution-protocols/antigravity.md`** | Mẫu thực thi Antigravity CLI (`agy`). |
 | **`execution-protocols/codex.md`** | Mẫu thực thi dành riêng cho Codex CLI. |

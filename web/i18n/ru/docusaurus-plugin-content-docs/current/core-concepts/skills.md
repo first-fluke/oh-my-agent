@@ -184,7 +184,7 @@ flowchart TD
 |----------|---------|
 | **`result-contract.md`** | Идентичность запуска, путь claim и контракт завершения для результатов агентов. Внедряется в каждый prompt `oma agent spawn`; нативные агенты следуют ему через `oma agent begin`, `oma agent verify` и `oma agent finish`. |
 | **`memory-protocol.md`** | Формат файлов памяти и операции для CLI-субагентов. Определяет протоколы On Start, During Execution и On Completion с настраиваемыми memory tools (read/write/edit), включая расширение для tracking экспериментов. |
-| **`event-spec.md`** | Контракт устойчивых событий рабочего процесса: события дописываются в `events.jsonl` в профиле OMA home и просматриваются через `oma state get` или `oma state list`. |
+| **`event-spec.md`** | Как записать решение рабочего процесса через `oma state emit` и как оно проверяется. |
 | **`execution-protocols/claude.md`** | Паттерны выполнения, специфичные для Claude Code. Внедряются командой `oma agent spawn`, когда вендор — claude. |
 | **`execution-protocols/antigravity.md`** | Паттерны выполнения Antigravity CLI (`agy`). |
 | **`execution-protocols/codex.md`** | Паттерны выполнения, специфичные для Codex CLI. |

@@ -184,7 +184,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 |---------|---------|
 | **`result-contract.md`** | Runidentiteit, claimpad en voltooiingscontract voor agentresultaten. Geïnjecteerd in elke `oma agent spawn`-prompt; native agenten volgen het met `oma agent begin`, `oma agent verify` en `oma agent finish`. |
 | **`memory-protocol.md`** | Formaat en bewerkingen van geheugenbestanden voor CLI-subagenten. Beschrijft On Start, During Execution en On Completion met configureerbare geheugentools (lezen/schrijven/bewerken), plus de extensie voor experimenttracking. |
-| **`event-spec.md`** | Contract voor duurzame workflowevents, toegevoegd aan `events.jsonl` onder het OMA-homeprofiel en te inspecteren met `oma state get` of `oma state list`. |
+| **`event-spec.md`** | Hoe je een workflowbeslissing vastlegt met `oma state emit` en hoe die wordt geverifieerd. |
 | **`execution-protocols/claude.md`** | Claude Code-specifieke uitvoeringspatronen. Wordt door `oma agent spawn` geïnjecteerd wanneer de vendor claude is. |
 | **`execution-protocols/antigravity.md`** | Uitvoeringspatronen voor de Antigravity CLI (`agy`). |
 | **`execution-protocols/codex.md`** | Uitvoeringspatronen voor Codex CLI. |

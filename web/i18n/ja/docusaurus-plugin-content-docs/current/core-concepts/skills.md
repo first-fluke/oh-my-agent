@@ -184,7 +184,7 @@ flowchart TD
 |----------|---------|
 | **`result-contract.md`** | エージェント結果の実行 ID、申告パス、完了コントラクト。すべての `oma agent spawn` プロンプトに注入されます。ネイティブエージェントは `oma agent begin`、`oma agent verify`、`oma agent finish` でこれに従います。 |
 | **`memory-protocol.md`** | CLI サブエージェント向けのメモリファイル形式と操作。設定可能なメモリツール（read / write / edit）を使う On Start、During Execution、On Completion のプロトコルを定義します。実験追跡の拡張も含みます。 |
-| **`event-spec.md`** | 永続的なワークフローイベントのコントラクト。イベントは OMA ホームプロファイル配下の `events.jsonl` に追記され、`oma state get` または `oma state list` で確認できます。 |
+| **`event-spec.md`** | ワークフローの決定を `oma state emit` で記録する方法と、その検証方法。 |
 | **`execution-protocols/claude.md`** | Claude Code 固有の実行パターン。ベンダーが claude のとき、`oma agent spawn` が注入します。 |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）の実行パターン。 |
 | **`execution-protocols/codex.md`** | Codex CLI 固有の実行パターン。 |

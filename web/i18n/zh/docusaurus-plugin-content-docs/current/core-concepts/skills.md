@@ -184,7 +184,7 @@ flowchart TD
 |------|------|
 | **`result-contract.md`** | 智能体结果的运行标识、声明路径和完成契约。注入每个 `oma agent spawn` 提示；原生智能体通过 `oma agent begin`、`oma agent verify` 和 `oma agent finish` 遵循它。 |
 | **`memory-protocol.md`** | CLI 子智能体的记忆文件格式和操作。定义使用可配置记忆工具（read/write/edit）的 On Start、During Execution 和 On Completion 协议，并包含实验追踪扩展。 |
-| **`event-spec.md`** | 持久的工作流事件契约，追加到 OMA 主目录中该配置档下的 `events.jsonl`，可用 `oma state get` 或 `oma state list` 查看。 |
+| **`event-spec.md`** | 如何用 `oma state emit` 记录工作流决策，以及如何验证。 |
 | **`execution-protocols/claude.md`** | Claude Code 专用执行模式。供应商为 claude 时由 `oma agent spawn` 注入。 |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI（`agy`）执行模式。 |
 | **`execution-protocols/codex.md`** | Codex CLI 专用执行模式。 |

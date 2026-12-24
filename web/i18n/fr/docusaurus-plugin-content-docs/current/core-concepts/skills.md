@@ -184,7 +184,7 @@ Tous les agents partagent les fondations de `.agents/skills/_shared/`. Elles son
 |-----------|------|
 | **`result-contract.md`** | Identité du run, chemin des claims et contrat d’achèvement des résultats d’agent. Injecté dans chaque prompt `oma agent spawn` ; les agents natifs le suivent avec `oma agent begin`, `oma agent verify` et `oma agent finish`. |
 | **`memory-protocol.md`** | Format et opérations des fichiers mémoire pour les sous-agents CLI. Définit les protocoles On Start, During Execution et On Completion, avec outils mémoire configurables (lecture/écriture/édition) et extension de suivi d’expériences. |
-| **`event-spec.md`** | Contrat des événements de workflow durables, ajoutés à `events.jsonl` sous le profil home d’OMA et inspectés avec `oma state get` ou `oma state list`. |
+| **`event-spec.md`** | Comment enregistrer une décision de workflow avec `oma state emit`, et comment elle est vérifiée. |
 | **`execution-protocols/claude.md`** | Patterns d’exécution propres à Claude Code, injectés par `oma agent spawn` lorsque le fournisseur est claude. |
 | **`execution-protocols/antigravity.md`** | Patterns d’exécution de l’Antigravity CLI (`agy`). |
 | **`execution-protocols/codex.md`** | Patterns d’exécution du Codex CLI. |

@@ -7,14 +7,7 @@ const repoRoot = join(__dirname, "../..");
 describe("L1 event spec document", () => {
   it("publishes a JSON Schema with required common and decision fields", () => {
     const spec = readFileSync(
-      join(
-        repoRoot,
-        ".agents",
-        "skills",
-        "_shared",
-        "runtime",
-        "event-spec.md",
-      ),
+      join(repoRoot, "cli", "state", "event-spec.md"),
       "utf-8",
     );
     const blocks = [...spec.matchAll(/```json\n([\s\S]*?)\n```/g)];
