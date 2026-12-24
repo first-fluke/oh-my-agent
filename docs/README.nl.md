@@ -213,7 +213,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 
 `/oma-mode`, `/work` en `/ultrawork` zijn **persistent** wanneer je ze bij naam aanroept, als slash command of in gewone tekst ("ultrawork: add rate limiting"). De agent wordt dan weer aan het werk gezet als hij te vroeg probeert te stoppen (maximaal 5 keer na elk bericht van jou), totdat je **"workflow done"** zegt. Dit zijn de enige workflows die een gewone zin kan starten, en alleen bij naam.
 
-**Gemeten, met kanttekeningen.** In de [benchmark](../benchmarks/README.md) (één prompt, Claude Code met vijf verschillende add-on-opstellingen waaronder kaal, `claude-opus-4-6`, één build per opstelling) scoorde oma 80.6 tegenover 70.7 voor kale Claude Code, bij 1.7x de kosten ($4.04 vs $2.37) en 1.8x de tijd.
+**Nog niet gemeten.** Of oma betere resultaten geeft dan kale Claude Code is nog open. Een [proef met één prompt](../benchmarks/README.md) laat zien hoe het werkt en wat het kost: $4.04 tot $8.19 voor elk van de vier builds met oma, $2.37 voor de ene build met kale Claude Code. Met zo weinig builds valt er geen rangorde te maken.
 
 <details>
 <summary>Alle workflows</summary>
@@ -578,7 +578,7 @@ Nee. Zie [Skillpresets](#install); `All` is de veilige standaardkeuze.
 <details>
 <summary><strong>Kost het meer tokens?</strong></summary>
 
-Meestal wel. Skills worden alleen geladen als een taak ze nodig heeft, maar multi-agent workflows en reviews in verse context kosten meer. In de [benchmark met één prompt](../benchmarks/README.md) kostte oma 1.7x zoveel als kale Claude Code.
+Meestal wel. Skills worden alleen geladen als een taak ze nodig heeft, maar multi-agent workflows en reviews in verse context kosten meer. In de [proef met één prompt](../benchmarks/README.md) kostte een build met oma 1.7x tot 3.5x zoveel als kale Claude Code.
 
 </details>
 
@@ -607,7 +607,7 @@ Plannen en het kiezen van de volgende stap blijven bij het model van je agent; o
 
 - **[Docs-site](https://first-fluke.github.io/oh-my-agent/)**: gidsen, tutorials en CLI-referentie. Begin met [Snel starten](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) en [Installatie](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/).
 - **[Waarom oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: wanneer je het kiest en welke trade-offs erbij horen
-- **[Benchmarkrapport](../benchmarks/README.md)**: hoe het zich op één prompt verhoudt tot superpowers, ECC en oh-my-claudecode, met methode, scores, screenshots en kanttekeningen
+- **[Benchmarkrapport](../benchmarks/README.md)**: proefbuilds met oma, kale Claude Code, superpowers, ECC en oh-my-claudecode op één prompt, met methode, scores, screenshots en kanttekeningen
 - **[Ondersteunde agents](./SUPPORTED_AGENTS.md)**: ondersteuningsmatrix over runtimes heen
 - **[Uitgebreide documentatie](./AGENTS_SPEC.md)**: technische spec en architectuur
 - **[Capability-providers](./capability-providers.md)**: experimentele configuratie, routing en beperkingen van Gortex en Honcho

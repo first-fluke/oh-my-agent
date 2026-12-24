@@ -221,7 +221,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 
 `/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times after each of your messages) until you say **"workflow done"**. These are the only workflows a plain sentence can start, and only by name.
 
-**Measured, with caveats.** In the [benchmark](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md) (one prompt, Claude Code with five different add-on setups including plain, `claude-opus-4-6`, one build each), oma scored 80.6 against 70.7 for plain Claude Code, at 1.7x the cost ($4.04 vs $2.37) and 1.8x the time.
+**Not measured yet.** Whether oma gives better results than plain Claude Code is still open. A [trial on one prompt](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md) shows how it works and what it costs: $4.04 to $8.19 for each of four builds with oma, $2.37 for the one build with plain Claude Code. So few builds cannot rank the tools.
 
 <details>
 <summary>All workflows</summary>
@@ -587,7 +587,7 @@ No. See [Skill presets](#install); `All` is the safe default.
 <details>
 <summary><strong>Does it cost more tokens?</strong></summary>
 
-Usually, yes. Skills load only when a task needs them, but multi-agent workflows and fresh-context reviews spend more. In the [one-prompt benchmark](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md), oma cost 1.7x plain Claude Code.
+Usually, yes. Skills load only when a task needs them, but multi-agent workflows and fresh-context reviews spend more. In the [trial on one prompt](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md), a build with oma cost 1.7x to 3.5x plain Claude Code.
 
 </details>
 
@@ -616,7 +616,7 @@ Planning and choosing the next step stay with your agent's model; oma has no fix
 
 - **[Docs site](https://first-fluke.github.io/oh-my-agent/)**: guides, tutorials, and CLI reference. Start with [Quick Start](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) and [Installation](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/).
 - **[Why oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: when to choose it and the trade-offs
-- **[Benchmark Report](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md)**: how it compares with superpowers, ECC, and oh-my-claudecode on one prompt, with method, scores, screenshots, and caveats
+- **[Benchmark Report](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md)**: trial builds with oma, plain Claude Code, superpowers, ECC, and oh-my-claudecode on one prompt, with method, scores, screenshots, and caveats
 - **[Supported Agents](https://github.com/first-fluke/oh-my-agent/blob/main/docs/SUPPORTED_AGENTS.md)**: support matrix across runtimes
 - **[Detailed Documentation](https://github.com/first-fluke/oh-my-agent/blob/main/docs/AGENTS_SPEC.md)**: technical spec and architecture
 - **[Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md)**: experimental Gortex and Honcho configuration, routing, and limits

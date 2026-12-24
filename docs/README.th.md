@@ -213,7 +213,7 @@ oma install --preset frontend --yes
 
 `/oma-mode`, `/work` และ `/ultrawork` เป็นแบบ **persistent** เมื่อคุณเรียกด้วยชื่อ ไม่ว่าจะเป็นคำสั่ง slash หรือข้อความธรรมดา ("ultrawork: add rate limiting") จากนั้นเมื่อเอเจนต์พยายามหยุดก่อนเวลา มันจะถูกส่งกลับไปทำงานต่อ (สูงสุด 5 ครั้งหลังแต่ละข้อความของคุณ) จนกว่าคุณจะพูดว่า **"workflow done"** มีเพียงเวิร์กโฟลว์เหล่านี้เท่านั้นที่ประโยคธรรมดาเริ่มได้ และต้องเรียกด้วยชื่อเท่านั้น
 
-**วัดผลแล้ว แต่มีข้อควรระวัง** ใน[เบนช์มาร์ก](../benchmarks/README.md) (prompt เดียว, Claude Code กับการตั้งค่าส่วนเสริม 5 แบบ รวมถึงแบบไม่มีส่วนเสริม, `claude-opus-4-6`, บิลด์แบบละหนึ่งครั้ง) oma ได้คะแนน 80.6 เทียบกับ 70.7 ของ Claude Code แบบปกติ โดยมีค่าใช้จ่ายสูงกว่า 1.7 เท่า ($4.04 เทียบกับ $2.37) และใช้เวลามากกว่า 1.8 เท่า
+**ยังไม่ได้วัดผล** ยังไม่รู้ว่า oma ให้ผลลัพธ์ดีกว่า Claude Code แบบปกติหรือไม่ [การทดลองด้วย prompt เดียว](../benchmarks/README.md) แสดงให้เห็นว่า oma ทำงานอย่างไรและมีค่าใช้จ่ายเท่าไร: บิลด์ด้วย oma สี่ครั้ง ครั้งละ $4.04 ถึง $8.19 ส่วนบิลด์ด้วย Claude Code แบบปกติเพียงครั้งเดียวใช้ $2.37 จำนวนบิลด์น้อยขนาดนี้ยังใช้จัดอันดับเครื่องมือไม่ได้
 
 <details>
 <summary>เวิร์กโฟลว์ทั้งหมด</summary>
@@ -579,7 +579,7 @@ agents:
 <details>
 <summary><strong>ใช้ token มากขึ้นไหม?</strong></summary>
 
-โดยปกติใช่ skill จะโหลดเฉพาะเมื่องานต้องใช้ แต่เวิร์กโฟลว์แบบหลายเอเจนต์และการรีวิวด้วยคอนเท็กซ์ใหม่ใช้มากกว่า ใน[เบนช์มาร์ก prompt เดียว](../benchmarks/README.md) oma มีค่าใช้จ่ายเป็น 1.7 เท่าของ Claude Code แบบปกติ
+โดยปกติใช่ skill จะโหลดเฉพาะเมื่องานต้องใช้ แต่เวิร์กโฟลว์แบบหลายเอเจนต์และการรีวิวด้วยคอนเท็กซ์ใหม่ใช้มากกว่า ใน[การทดลองด้วย prompt เดียว](../benchmarks/README.md) บิลด์ด้วย oma หนึ่งครั้งมีค่าใช้จ่ายเป็น 1.7 ถึง 3.5 เท่าของ Claude Code แบบปกติ
 
 </details>
 
@@ -608,7 +608,7 @@ agents:
 
 - **[เว็บไซต์เอกสาร](https://first-fluke.github.io/oh-my-agent/)**: คู่มือ บทเรียน และการอ้างอิง CLI เริ่มจาก [Quick Start](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) และ [Installation](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/)
 - **[ทำไมต้อง oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: ควรเลือกใช้เมื่อไรและต้องแลกกับอะไร
-- **[รายงานเบนช์มาร์ก](../benchmarks/README.md)**: เปรียบเทียบกับ superpowers, ECC และ oh-my-claudecode บน prompt เดียว พร้อมวิธีการวัดผล คะแนน ภาพหน้าจอ และข้อควรระวัง
+- **[รายงานเบนช์มาร์ก](../benchmarks/README.md)**: บิลด์ทดลองด้วย oma, Claude Code แบบปกติ, superpowers, ECC และ oh-my-claudecode บน prompt เดียว พร้อมวิธีการวัดผล คะแนน ภาพหน้าจอ และข้อควรระวัง
 - **[เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)**: เมทริกซ์การรองรับแยกตาม runtime
 - **[รายละเอียดสเปก (Docs)](./AGENTS_SPEC.md)**: สเปกทางเทคนิคและสถาปัตยกรรม
 - **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: การตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง

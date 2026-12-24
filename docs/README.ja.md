@@ -216,7 +216,7 @@ oma install --preset frontend --yes
 
 `/oma-mode`、`/work`、`/ultrawork` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」と言うまで作業に戻されます（メッセージを送るたびに最大 5 回）。平文で始められるワークフローはこれらだけで、それも名前で呼び出した場合に限ります。
 
-**計測結果と注意点。** [ベンチマーク](../benchmarks/README.md)（プロンプト 1 つ、素の構成を含むアドオン構成の異なる 5 種類の Claude Code、`claude-opus-4-6`、それぞれ 1 回のビルド）では、oma は素の Claude Code の 70.7 に対して 80.6 を記録しました。コストは 1.7 倍（$4.04 対 $2.37）、時間は 1.8 倍でした。
+**まだ計測していません。** oma が素の Claude Code より良い結果を出すかどうかは、まだ分かっていません。[プロンプト 1 つでの試行](../benchmarks/README.md)から分かるのは、どう動き、いくらかかるかです。oma でのビルド 4 回はそれぞれ $4.04〜$8.19、素の Claude Code でのビルド 1 回は $2.37 でした。この回数ではツールの順位は付けられません。
 
 <details>
 <summary>全ワークフロー</summary>
@@ -581,7 +581,7 @@ agents:
 <details>
 <summary><strong>トークンは多くかかりますか？</strong></summary>
 
-たいていは、かかります。スキルはタスクが必要とするときだけ読み込まれますが、マルチエージェントのワークフローやまっさらなコンテキストでのレビューはそのぶん多く消費します。[プロンプト 1 つのベンチマーク](../benchmarks/README.md) では、oma のコストは素の Claude Code の 1.7 倍でした。
+たいていは、かかります。スキルはタスクが必要とするときだけ読み込まれますが、マルチエージェントのワークフローやまっさらなコンテキストでのレビューはそのぶん多く消費します。[プロンプト 1 つでの試行](../benchmarks/README.md)では、oma でのビルドのコストは素の Claude Code の 1.7〜3.5 倍でした。
 
 </details>
 
@@ -611,7 +611,7 @@ agents:
 
 - **[ドキュメントサイト](https://first-fluke.github.io/oh-my-agent/)**: ガイド、チュートリアル、CLI リファレンス。まずは [Quick Start](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) と [Installation](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/) から。
 - **[なぜ oh-my-agent なのか](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: 選ぶべき場面とトレードオフ
-- **[ベンチマークレポート](../benchmarks/README.md)**: 1 つのプロンプトで superpowers、ECC、oh-my-claudecode と比較した結果。方法論、スコア、スクリーンショット、注意点つき
+- **[ベンチマークレポート](../benchmarks/README.md)**: 1 つのプロンプトで oma、素の Claude Code、superpowers、ECC、oh-my-claudecode を試した結果。方法論、スコア、スクリーンショット、注意点つき
 - **[対応エージェント](./SUPPORTED_AGENTS.md)**: ランタイムごとの対応マトリクス
 - **[詳細ドキュメント](./AGENTS_SPEC.md)**: 技術仕様とアーキテクチャ
 - **[機能プロバイダー](./capability-providers.md)**: 実験的な Gortex と Honcho の設定、ルーティング、制限

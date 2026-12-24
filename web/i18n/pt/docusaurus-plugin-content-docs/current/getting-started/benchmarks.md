@@ -1,11 +1,13 @@
 ---
 title: Benchmarks
-description: "Cinco harnesses do Claude Code construíram o mesmo MVP de plataforma 3D de aprendizagem infantil a partir de um prompt idêntico. O oh-my-agent ficou em primeiro com 80.6/100 nos eixos funcional, de especificação, visual, de engenharia e de eficiência."
+description: "Cinco harnesses do Claude Code construíram o mesmo MVP de plataforma 3D de aprendizagem infantil a partir de um prompt idêntico. O teste mostra como eles trabalham e quanto custam, não qual é o melhor."
 ---
 
 # Benchmarks
 
-Cinco harnesses do Claude Code construíram o mesmo MVP de plataforma 3D criativa de aprendizagem infantil a partir do mesmo prompt bruto. **O oh-my-agent ficou em primeiro lugar, com 80.6/100**, em uma rubrica de 5 eixos (funcional, especificação, visual, engenharia e eficiência).
+Cinco harnesses do Claude Code construíram o mesmo MVP de plataforma 3D criativa de aprendizagem infantil a partir do mesmo prompt bruto. Uma rubrica de 5 eixos pontua os resultados (funcional, especificação, visual, engenharia e eficiência).
+
+**Isto é um teste, não um ranking.** A tabela tem uma build por harness, e uma nova build pode mudar todas as pontuações. Ainda não foi medido se o oh-my-agent dá resultados melhores que o Claude Code puro.
 
 > Condições de execução: `claude-opus-4-6`, esforço `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth pelo CLI `claude` conectado à conta do usuário (sem `ANTHROPIC_API_KEY`).
 
@@ -23,15 +25,15 @@ Cinco harnesses do Claude Code construíram o mesmo MVP de plataforma 3D criativ
 
 ---
 
-## Placar final
+## Pontuações
 
-| Posição | Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harness | **Total** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Economia de execução
 
@@ -72,9 +74,9 @@ Os juízes de especificação e visual executam 3 vezes por harness via `judge-m
 ## Ressalvas
 
 1. **Sobrescrita de prompt do superpowers**: foi necessária para o harness funcionar em modo não interativo (a skill de brainstorming `<HARD-GATE>` bloqueia execuções de uma única rodada). O resultado representa “o que o superpowers consegue fazer depois que o gate é contornado”, e não uma comparação perfeitamente equivalente.
-2. **Média de vários juízes em spec + visual, jornada em uma única execução**: a avaliação da jornada exige um servidor de desenvolvimento ativo, por isso é executada uma única vez. Trate lacunas de jornada menores que aproximadamente 2 pontos como ruído. O tamanho da amostra é 1 build por harness.
-3. **Normalização de custo**: o eixo de eficiência usa o custo por arquivo; o custo absoluto ($1.28–$8.19 entre os 5) não aparece na pontuação.
-4. **A penalidade `lint-clean` do oma é intencional**: o oma deixa deliberadamente a aplicação de lint/typecheck a cargo dos hooks do git (hk) e da CI, em vez de incorporar regras específicas de ESLint às skills dos agentes. O benchmark de uma única execução penaliza isso em -5 em `lint-clean`, mas em um workflow real os mesmos problemas seriam bloqueados pelo pre-push antes de chegar ao remoto.
+2. **Média de vários juízes em spec + visual, jornada em uma única execução**: a avaliação da jornada exige um servidor de desenvolvimento ativo, por isso é executada uma única vez. Trate lacunas de jornada menores que aproximadamente 2 pontos como ruído. O tamanho da amostra é 1 build por harness e, no caso do oma, é a última de 4: elas marcaram 88.0, 75.5, 77.1 e 80.0 pontos e custaram $6.57, $8.19, $6.24 e $4.04. As skills do oma foram alteradas entre essas builds, e um degradê foi removido à mão do título principal antes da última avaliação (80.6).
+3. **Normalização de custo**: o eixo de eficiência usa o custo por arquivo; o custo absoluto ($1.28–$4.04 na tabela) não aparece na pontuação.
+4. **Os pontos de lint do oma foram dados sem verificação**: a build dele tem um script `next lint` sem configuração, então o lint nunca foi executado, e a avaliação dá os 5 pontos completos nesse caso. vanilla, ecc e superpowers receberam 0 porque o lint deles foi executado e falhou.
 
 ---
 

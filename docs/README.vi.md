@@ -216,7 +216,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 
 `/oma-mode`, `/work` và `/ultrawork` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần sau mỗi tin nhắn của bạn) cho đến khi bạn nói **"workflow done"**. Đây là những workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
 
-**Đã đo, kèm lưu ý.** Trong [benchmark](../benchmarks/README.md) (một prompt, Claude Code với năm cấu hình add-on khác nhau, kể cả bản thuần, `claude-opus-4-6`, mỗi cấu hình build một lần), oma đạt 80.6 so với 70.7 của Claude Code thuần, với chi phí gấp 1.7 lần ($4.04 so với $2.37) và thời gian gấp 1.8 lần.
+**Chưa đo.** Chưa rõ oma có cho kết quả tốt hơn Claude Code thuần hay không. Một [lần thử với một prompt](../benchmarks/README.md) cho thấy cách oma làm việc và chi phí: từ $4.04 đến $8.19 cho mỗi lần trong bốn lần build bằng oma, $2.37 cho lần build duy nhất bằng Claude Code thuần. Số lần build ít như vậy không đủ để xếp hạng các công cụ.
 
 <details>
 <summary>Toàn bộ workflow</summary>
@@ -582,7 +582,7 @@ Không. Xem [Skill preset](#install); `All` là lựa chọn mặc định an to
 <details>
 <summary><strong>Nó có tốn nhiều token hơn không?</strong></summary>
 
-Thường là có. Skill chỉ được tải khi task cần đến, nhưng workflow đa agent và các lượt review trong ngữ cảnh mới tiêu tốn nhiều hơn. Trong [benchmark một prompt](../benchmarks/README.md), oma tốn gấp 1.7 lần Claude Code thuần.
+Thường là có. Skill chỉ được tải khi task cần đến, nhưng workflow đa agent và các lượt review trong ngữ cảnh mới tiêu tốn nhiều hơn. Trong [lần thử với một prompt](../benchmarks/README.md), một lần build bằng oma tốn gấp 1.7 đến 3.5 lần Claude Code thuần.
 
 </details>
 
@@ -611,7 +611,7 @@ Việc lập kế hoạch và chọn bước tiếp theo vẫn thuộc về mode
 
 - **[Trang tài liệu](https://first-fluke.github.io/oh-my-agent/)**: hướng dẫn, tutorial và CLI reference. Bắt đầu với [Bắt đầu nhanh](https://first-fluke.github.io/oh-my-agent/docs/getting-started/quick-start/) và [Cài đặt](https://first-fluke.github.io/oh-my-agent/docs/getting-started/installation/).
 - **[Tại sao chọn oh-my-agent](https://first-fluke.github.io/oh-my-agent/docs/getting-started/why-oh-my-agent/)**: khi nào nên chọn nó và những đánh đổi
-- **[Báo cáo benchmark](../benchmarks/README.md)**: so sánh với superpowers, ECC và oh-my-claudecode trên một prompt, kèm phương pháp, điểm số, ảnh chụp màn hình và các lưu ý
+- **[Báo cáo benchmark](../benchmarks/README.md)**: các lần build thử bằng oma, Claude Code thuần, superpowers, ECC và oh-my-claudecode trên một prompt, kèm phương pháp, điểm số, ảnh chụp màn hình và các lưu ý
 - **[Agent được hỗ trợ](./SUPPORTED_AGENTS.md)**: ma trận hỗ trợ theo runtime
 - **[Tài liệu chi tiết](./AGENTS_SPEC.md)**: đặc tả kỹ thuật và kiến trúc
 - **[Capability Provider](./capability-providers.md)**: cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)

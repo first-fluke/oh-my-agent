@@ -5,17 +5,17 @@ same tasks twice through the canonical [Harbor](https://docs.harborframework.com
 runner: once with Harbor's built-in `codex` agent (control) and once with the
 same agent plus a real OMA install (treatment).
 
-Status: **interim**. Four task pairs are scored; the run stopped on the Codex
-subscription usage limit and resumes with the command under
-[Resume](#resume). Four pairs support no conclusion in either direction.
+Status: **stopped**. Four task pairs were scored before the Codex subscription
+limit. They support no conclusion in either direction. The 29 open pairs would
+still leave an error of 15 to 20 points, so they are not run.
 
 ## Why this track exists
 
 | Existing evidence | Problem |
 |---|---|
-| [`benchmarks/README.md`](../../README.md) scoreboard | One self-authored prompt, one build per harness, LLM-judged. The visual rubric scores the anti-patterns that `oma-design` already instructs the agent to avoid |
+| [`benchmarks/README.md`](../../README.md) scoreboard | One self-authored prompt, one build per harness (for OMA the last of four, with its skills changed in between), LLM-judged. The visual rubric scores the anti-patterns that `oma-design` already instructs the agent to avoid |
 | [`skillsbench`](../skillsbench/README.md), [`workbuddy`](../workbuddy/README.md) | Third-party tasks, but OMA arm only. Without a bare-agent arm the scores say nothing about OMA's contribution. Both use a host-agent path, not the canonical runner |
-| `oma skill eval` | Fixtures for 7 of 34 skills; recorded rollouts predate current `SKILL.md` files, so offline replay reports `insufficient` for all 7 |
+| `oma skill eval` | One-question tasks for a few skills. They show whether an agent follows a text, not whether its work gets better |
 
 ## Design
 
@@ -57,7 +57,7 @@ every task with its eligibility.
   with a task-level bootstrap interval, an exact two-sided test on discordant
   tasks, mean verifier test-case fraction, time, tokens, and cost per arm.
 
-## Interim result (2026-11-25)
+## Result (2026-11-25)
 
 [`results/tb41-20261125/summary.json`](results/tb41-20261125/summary.json),
 [`plan.json`](results/tb41-20261125/plan.json).
@@ -84,7 +84,7 @@ every task with its eligibility.
   16.7k input tokens in control and 20.4k in treatment (+3.7k, +22%), and the
   treatment made about 35% more model calls.
 - 12 trials are invalid: 6 hit the usage limit, 6 hit the verifier defect
-  below. They are retried on resume.
+  below. They were not repeated.
 
 ## Local Docker note
 
@@ -136,16 +136,6 @@ without a scored trial, and stops at the first usage-limit failure. Raw jobs
 and trajectories stay under `~/.cache/oma-benchmarks/`; only `plan.json` and
 `summary.json` are tracked. Never pass `--upload`.
 
-### Resume
-
-```bash
-export HARBOR_BIN=~/.cache/oma-benchmarks/harbor-paired/venv/bin/harbor
-python3 benchmarks/external/harbor-paired/run.py run \
-  --run-dir ~/.cache/oma-benchmarks/harbor-paired/tb41-20261125 \
-  --environment local_docker:Umask022Docker \
-  --environment-reason "OrbStack docker exec umask 0000 breaks 4.1 verifiers"
-```
-
 One pass over the 33 eligible tasks is about 66 trials: roughly 6 to 7 hours
 and about $20 to $25 of API-equivalent usage against the subscription limit.
 
@@ -153,7 +143,7 @@ and about $20 to $25 of API-equivalent usage against the subscription limit.
 
 - One trial per task per arm cannot separate OMA's effect from run-to-run
   variance on a single task; only the aggregate is interpretable, and at 33
-  tasks the paired interval will still be roughly ±15 to ±20 points.
+  tasks the paired interval would still be roughly ±15 to ±20 points.
 - Images are `linux/amd64` under emulation on Apple Silicon. Absolute scores
   are not leaderboard-comparable; the paired difference is the result.
 - Half of 4.1.0 is ineligible locally, so this is not a full-benchmark score.

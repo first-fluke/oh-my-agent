@@ -1,11 +1,13 @@
 ---
 title: Benchmarki
-description: Pięć harnessów Claude Code zbudowało ten sam MVP platformy edukacyjnej 3D dla dzieci na podstawie identycznego promptu. oh-my-agent zajął pierwsze miejsce z wynikiem 80.6/100 w osiach funkcjonalnej, zgodności ze specyfikacją, wizualnej, inżynierskiej i wydajnościowej.
+description: Pięć harnessów Claude Code zbudowało ten sam MVP platformy edukacyjnej 3D dla dzieci na podstawie identycznego promptu. Próba pokazuje, jak działają i ile kosztują, a nie który jest lepszy.
 ---
 
 # Benchmarki {#benchmarks}
 
-Pięć harnessów Claude Code zbudowało ten sam MVP kreatywnej platformy edukacyjnej 3D dla dzieci na podstawie identycznego surowego promptu. **oh-my-agent zajął pierwsze miejsce z wynikiem 80.6/100** w 5-osiowej rubryce (funkcjonalność, zgodność ze specyfikacją, warstwa wizualna, inżynieria, wydajność).
+Pięć harnessów Claude Code zbudowało ten sam MVP kreatywnej platformy edukacyjnej 3D dla dzieci na podstawie identycznego surowego promptu. Wyniki ocenia 5-osiowa rubryka (funkcjonalność, zgodność ze specyfikacją, warstwa wizualna, inżynieria, wydajność).
+
+**To próba, a nie ranking.** Tabela zawiera jeden build na harness, a nowy build może zmienić każdy wynik. Nie zmierzono jeszcze, czy oh-my-agent daje lepsze wyniki niż czyste Claude Code.
 
 > Warunki uruchomienia: `claude-opus-4-6`, effort `max`, `--max-budget-usd 20`, `--no-session-persistence`, `--setting-sources project,local`. OAuth przez zalogowane CLI `claude` użytkownika (bez `ANTHROPIC_API_KEY`).
 
@@ -23,15 +25,15 @@ Pięć harnessów Claude Code zbudowało ten sam MVP kreatywnej platformy edukac
 
 ---
 
-## Końcowa tablica wyników {#final-scoreboard}
+## Wyniki {#scores}
 
-| Pozycja | Harness | **Suma** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
-|---|---|---|---|---|---|---|---|
-| 1 | **oma** | **80.6** | 32 | 13.3 | 15.3 | 15 | 5 |
-| 2 | omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
-| 3 | superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
-| 4 | vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
-| 5 | ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| Harness | **Suma** | Func/35 | Spec/15 | Visual/20 | Eng/20 | Eff/10 |
+|---|---|---|---|---|---|---|
+| vanilla | 70.7 | 28.5 | 11.7 | 12 | 12.5 | 6 |
+| oma | 80.6 | 32 | 13.3 | 15.3 | 15 | 5 |
+| omc | 74.1 | 33.5 | 6.7 | 14.4 | 14.5 | 5 |
+| ecc | 70.2 | 28.5 | 9.7 | 13 | 15 | 4 |
+| superpowers | 72.9 | 30 | 9.3 | 11.6 | 14 | 8 |
 
 ### Ekonomia uruchomienia {#run-economics}
 
@@ -72,9 +74,9 @@ Sędziowie spec i visual uruchamiani są 3 razy na każdy harness przez `judge-m
 ## Zastrzeżenia {#caveats}
 
 1. **Nadpisanie promptu superpowers** — niezbędne, by harness zadziałał w trybie nieinteraktywnym (jego umiejętność brainstormingu z `<HARD-GATE>` blokuje pojedyncze uruchomienia). Wynik odzwierciedla "co potrafi superpowers po obejściu bramki", a nie czyste porównanie jeden do jednego.
-2. **Uśrednianie wielu sędziów dla spec + visual, pojedynczy przebieg journey** — sędziowanie ścieżek użytkownika wymaga działającego dev-servera, więc pozostaje jednoprzebiegowe. Różnice w journey poniżej ~2 punktów traktuj jako szum. Liczba próbek to 1 build na harness.
-3. **Normalizacja kosztów** — oś wydajności używa kosztu na plik; absolutny koszt ($1.28–$8.19 dla całej piątki) nie jest odzwierciedlony w wyniku.
-4. **Kara `lint-clean` dla oma jest celowa**: oma świadomie pozostawia egzekwowanie lintu i typecheck hookom git (hk) oraz CI, zamiast wbudowywać reguły specyficzne dla ESLint w umiejętności agentów. Pojedynczy benchmark karze to wynikiem -5 w `lint-clean`, ale w realnym workflow te same problemy zostałyby zablokowane przez pre-push przed dotarciem do zdalnego repozytorium.
+2. **Uśrednianie wielu sędziów dla spec + visual, pojedynczy przebieg journey** — sędziowanie ścieżek użytkownika wymaga działającego dev-servera, więc pozostaje jednoprzebiegowe. Różnice w journey poniżej ~2 punktów traktuj jako szum. Liczba próbek to 1 build na harness, a w przypadku oma jest to ostatni z 4: uzyskały 88.0, 75.5, 77.1 i 80.0 punktów i kosztowały $6.57, $8.19, $6.24 i $4.04. Między tymi buildami zmieniano umiejętności oma, a przed ostatnią oceną (80.6) ręcznie usunięto gradient z tytułu sekcji hero.
+3. **Normalizacja kosztów** — oś wydajności używa kosztu na plik; absolutny koszt ($1.28–$4.04 w tabeli) nie jest odzwierciedlony w wyniku.
+4. **Punkty oma za lint przyznano bez sprawdzenia**: jego build ma skrypt `next lint` bez konfiguracji, więc lint nigdy się nie uruchomił, a ocena daje w takim przypadku pełne 5 punktów. vanilla, ecc i superpowers dostały 0, bo ich lint uruchomił się i zakończył błędem.
 
 ---
 
