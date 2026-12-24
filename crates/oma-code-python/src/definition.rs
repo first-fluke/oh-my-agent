@@ -1,12 +1,13 @@
 //! Where names are declared.
 
 use std::collections::HashSet;
+use std::mem;
 
 use oma_code_core::{
     Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal, Why,
 };
 
-use crate::environment::Environments;
+use crate::environment::{Environments, ROUNDS, next_round};
 use crate::files::Files;
 use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
@@ -49,12 +50,13 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
         states.push(state);
     }
     let environments = Environments::new(&files).about(about, HashSet::new());
-    // First without the installed packages. That answers most questions, and costs a small part of the time. At last
-    // once more what only then turned out to need another order of the folders.
-    for step in [Step::Hidden, Step::Real, Step::Real] {
+    let mut rounds = ROUNDS.map(|_| vec![]);
+    rounds[0] = asked;
+    for (round, way) in ROUNDS.into_iter().enumerate() {
+        let (step, _) = way;
+        let asked = mem::take(&mut rounds[round]);
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
-        let mut again = HashSet::new();
-        for group in environments.groups(&files, &paths, &ProjectPath::root(), step)? {
+        for group in environments.groups(&files, &paths, &ProjectPath::root(), way)? {
             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
             let spots: Vec<_> = spots.collect();
             let setup = Setup::for_names(&group.modules, step)?;
@@ -82,12 +84,9 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 {
                     (*why, *message) = (Why::Missing, better);
                 }
-                let can_change = match step {
-                    Step::Hidden => answer.open.is_some(),
-                    Step::Real => doubt.is_some() && checked.again.contains(&spot.path),
-                };
-                if can_change {
-                    again.insert(*number);
+                let needs_order = doubt.is_some() && checked.again.contains(&spot.path);
+                if let Some(next) = next_round(round, needs_order, answer.open.is_some()) {
+                    rounds[next].push((*number, spot.clone()));
                 }
                 let state = &mut states[*number];
                 // An import that was found without the packages says more than nothing with them.
@@ -96,7 +95,6 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 }
             }
         }
-        asked.retain(|(number, _)| again.contains(number));
     }
 
     let mut open = Vec::new();
