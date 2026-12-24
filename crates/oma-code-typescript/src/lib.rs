@@ -1,6 +1,13 @@
 //! References, definitions and diagnostics for TypeScript and JavaScript, with the compiler of TypeScript 7
 //! started for one question.
 
+// These are only public until the engine uses them. Then the compiler tells what nobody needs.
+pub mod api;
+pub mod pinned;
+#[cfg(test)]
+mod testing;
+pub mod tree;
+
 use oma_code_core::{
     Answer, Context, Declaration, Diagnostic, Engine, Language, Place, Reason, Refusal, Symbol,
     TextToCheck, Use,
