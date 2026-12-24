@@ -171,6 +171,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - AgentMemory, tình trạng state/hooks, chẩn đoán Serena reaper và các bộ đếm issue liên quan.
 - Wrapper vendor mất đích (`danglingWrappers` trong JSON): các liên kết và file wrapper được tạo mà oma đã ghi vào thư mục vendor, dù vendor đó có được chọn hay không, nhưng workflow hoặc skill tương ứng không còn tồn tại trong `.agents/`. Host hiển thị mỗi mục như một lệnh đọc một file không tồn tại. Mỗi mục được tính vào tổng số issue, và báo cáo nêu lệnh để xóa chúng (`oma link`).
 - Skill đã ngừng phát hành (`retiredSkills` trong JSON): các skill oma đã cài mà bản phát hành này không còn cung cấp. Chúng được giữ lại vì không có gì trên đĩa cho biết bạn đã sửa chúng hay chưa, và báo cáo in lệnh để xóa từng skill. Đây là thông báo, không được tính là issue.
+- Skill bị liệt kê hai lần (`pluginDuplicates` trong JSON): plugin oh-my-agent của Claude Code hoặc Codex đang bật trong khi `oma install` cũng cài các skill đó cho dự án hoặc cho bạn. Báo cáo nêu tên các skill và cách tắt plugin cho dự án này. Không có gì bị tắt, và điều này không tính là vấn đề.
 
 **Tự sửa chữa:** Nếu phát hiện thiếu skill, `doctor` đề xuất cài đặt chúng theo cách tương tác. Nếu git config được khuyến nghị bị thiếu hoặc sai, lệnh đề xuất cùng các bản sửa toàn cục dạng opt-in mà install/update sử dụng. Khi không có terminal, hoặc với `CI=true` hay `OMA_YES=1`, lệnh không hỏi gì và báo các mục này kèm command sửa từng mục.
 

@@ -15,6 +15,7 @@ import {
 } from "../../platform/skills-installer.js";
 import type { SkillCheck } from "../../types/index.js";
 import { loadOmaConfig, loadSerenaConfig } from "../../utils/config.js";
+import { resolveProjectRoot as resolveOmaRoot } from "../../utils/fs-utils.js";
 import { auditSkills } from "../skills/audit.js";
 import { MIN_TASKS } from "../skills/eval/types.js";
 import { collectAgentMemoryCheck } from "./agent-memory.js";
@@ -31,6 +32,7 @@ import {
   collectVendorDocChecks,
 } from "./environment-checks.js";
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
+import { collectPluginDuplicates } from "./plugin-duplicates.js";
 import { collectProviderCheck } from "./providers.js";
 import { collectRemovedConfigKeys } from "./removed-config-keys.js";
 import { collectRetiredSkills } from "./retired-skills.js";
@@ -199,6 +201,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   // Vendor commands that read a missing file; `oma link` removes them.
   const danglingWrappers = findDanglingVendorWrappers(root);
   const retiredSkills = collectRetiredSkills(root);
+  // About the project the user stands in, like the dual-install check.
+  const pluginDuplicates = collectPluginDuplicates(resolveOmaRoot(cwd));
 
   const vendorDocIssues = vendorDocs.filter(
     (d) => d.required && (!d.hasOmaBlock || d.shadowedByClaudeMd === true),
@@ -274,6 +278,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     configProblems,
     danglingWrappers,
     retiredSkills,
+    pluginDuplicates,
   };
 }
 

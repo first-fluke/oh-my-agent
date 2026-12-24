@@ -135,7 +135,6 @@ Keep the colors and typefaces that the slide has.
 
 The canvas is always 1920x1080px. Never change the slide dimensions or the
 \`.deck-viewport > .deck-stage > .slide\` DOM contract.
-Honor \`prefers-reduced-motion\`.
 
 ## Action
 Read \`${slideFile}\`, apply the edit targeting the described bbox region, and

@@ -185,6 +185,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - AgentMemory, state/hooks health, Serena reaper diagnostics, and related issue counters.
 - Dangling vendor wrappers (`danglingWrappers` in JSON): links and generated wrapper files that oma wrote into a vendor folder, for a selected vendor or not, whose workflow or skill no longer exists in `.agents/`. The host lists each one as a command that reads a missing file. Each counts toward the issue total, and the report names the command that removes them (`oma link`).
 - Retired skills (`retiredSkills` in JSON): skills oma installed that this release no longer ships. They are kept, because nothing on disk shows whether you changed them, and the report prints the command that removes each one. This is a notice and is not counted as an issue.
+- Skills listed twice (`pluginDuplicates` in JSON): the oh-my-agent plugin of Claude Code or Codex is on while `oma install` gave the same skills to the project or to you. The report names the skills and how to turn the plugin off for this project. Nothing is switched off, and this is not counted as an issue.
 
 **Auto-repair:** If missing skills are detected, `doctor` offers to install them interactively. If recommended git config is missing or wrong, it offers the same opt-in global fixes used by install/update. Without a terminal, or with `CI=true` or `OMA_YES=1`, it asks nothing and reports these findings with the command that fixes each one.
 

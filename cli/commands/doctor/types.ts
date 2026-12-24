@@ -211,4 +211,9 @@ export interface DoctorReport {
    * `totalIssues`.
    */
   retiredSkills?: import("./retired-skills.js").RetiredSkillNotice[];
+  /**
+   * Skills a host lists twice, from the OMA plugin and from `oma install`.
+   * Advisory only: not counted in `totalIssues`.
+   */
+  pluginDuplicates?: import("./plugin-duplicates.js").PluginDuplicate[];
 }

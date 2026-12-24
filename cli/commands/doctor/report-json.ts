@@ -113,6 +113,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
       ...report.serenaReap,
     },
     gitRecommended: report.gitRecommended,
+    pluginDuplicates: report.pluginDuplicates ?? [],
   };
   return JSON.stringify(payload, null, 2);
 }
