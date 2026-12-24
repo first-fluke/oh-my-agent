@@ -1,6 +1,7 @@
 //! References, definitions and diagnostics for TypeScript and JavaScript, with the compiler of TypeScript 7
 //! started for one question.
 
+mod alone;
 mod api;
 mod class;
 #[cfg(test)]

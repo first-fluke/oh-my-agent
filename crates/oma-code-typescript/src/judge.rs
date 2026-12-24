@@ -13,7 +13,7 @@ use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::disk::is_below;
 use crate::graph::Graph;
-use crate::names::Names;
+use crate::names::{Names, Reach};
 use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
@@ -51,9 +51,9 @@ pub enum Verdict {
 /// Looks at places in one of the loaded projects.
 pub struct Judge<'q> {
     pub(crate) checker: Checker<'q>,
-    subject: &'q Subject,
+    pub(crate) subject: &'q Subject,
     pub(crate) names: &'q Names,
-    /// Nothing for a symbol that no import can lead to.
+    /// Nothing for a symbol that no import can lead to, and as long as only its own file is loaded.
     imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
     /// Everything is loaded, so what is missing is not there at all.
     is_complete: bool,
@@ -129,6 +129,18 @@ impl<'q> Judge<'q> {
     }
 
     fn look(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
+        if self.imports.is_none() && self.subject.reach == Reach::Private {
+            let own = self.checker.file(file)?;
+            let name = own.tree.name_at(end);
+            return match name.is_missing() {
+                true => Ok(Verdict::Other),
+                false => self.alone(&own, name, || self.decided(file, end, symbol)),
+            };
+        }
+        self.decided(file, end, symbol)
+    }
+
+    fn decided(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
         if let Some(symbol) = symbol {
             if self.is_it(symbol) {
                 return Ok(self.unless_shared(symbol));
