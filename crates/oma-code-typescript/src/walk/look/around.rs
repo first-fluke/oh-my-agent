@@ -4,6 +4,7 @@ use super::forms::{Form, called};
 use super::{FUNCTIONS, HANDING_ON, Look, is_const, is_element, is_inline};
 use crate::pinned::{Kind, Part};
 use crate::program::Reply;
+use crate::property::is_exports;
 use crate::role::key;
 use crate::tree::Node;
 use crate::walk::{Choice, Lack, Step};
@@ -92,6 +93,8 @@ impl<'l> Look<'l, '_> {
                     self.tag(tag)?;
                     return Ok(true);
                 }
+                // `module.exports = { total }`
+                Kind::BINARY_EXPRESSION if is_exports(outer.child(Part::Left)) => return Ok(false),
                 Kind::BINARY_EXPRESSION => {
                     // Also for `({ total } = cart)`: there it is the pattern that takes something.
                     let operator = outer.child(Part::OperatorToken).kind();
@@ -183,7 +186,10 @@ impl<'l> Look<'l, '_> {
         let written = tag.child(Part::TypeArguments);
         self.names(written);
         if is_element(name) {
-            self.seen.lacks.push(Lack::Tag(name.text().into_owned()));
+            match self.checker.symbol_at(self.file, name.end() - 1)? {
+                Some(_) => self.names(name),
+                None => self.untold(Lack::Tag(name.text().into_owned()))?,
+            }
             return Ok(());
         }
         self.names(name);

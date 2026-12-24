@@ -12,11 +12,13 @@ use std::ops::Range;
 use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::disk::is_below;
+use crate::doubt::{Doubts, unknown};
 use crate::graph::Graph;
 use crate::names::{Names, Reach};
 use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
+use crate::property::Bound;
 use crate::role::{Role, import_path, is_pattern, key};
 use crate::subject::Subject;
 use crate::tree::Node;
@@ -95,6 +97,13 @@ impl<'q> Judge<'q> {
             declarations: symbol.declarations.into_iter().collect(),
             found: OnceCell::new(),
         }))
+    }
+
+    fn doubts(&self) -> Doubts<'q> {
+        Doubts {
+            checker: self.checker,
+            for_everyone: self.names.for_everyone,
+        }
     }
 
     /// What each of these places is, in the same order.
@@ -214,25 +223,7 @@ impl<'q> Judge<'q> {
 
     /// Does a key of `module.exports = { close, shut: close }` stand for the symbol?
     fn is_value_of(&self, file: &File, entry: Node) -> Reply<bool> {
-        let object = entry.parent();
-        let exports = |node: Node| {
-            let left = node.child(Part::Left);
-            let name = left.child(Part::Name);
-            let name = if name.is_missing() { left } else { name };
-            node.kind() == Kind::BINARY_EXPRESSION && name.text() == "exports"
-        };
-        if object.kind() != Kind::OBJECT_LITERAL_EXPRESSION || !exports(object.parent()) {
-            return Ok(false);
-        }
-        let value = entry.child(Part::Initializer);
-        let value = match entry.kind() {
-            Kind::SHORTHAND_PROPERTY_ASSIGNMENT => self.checker.shorthand_value(file, entry)?,
-            _ if value.kind() == Kind::IDENTIFIER => {
-                self.checker.symbol_at(file, value.end() - 1)?
-            }
-            _ => None,
-        };
-        self.leads_here(value)
+        self.leads_here(self.checker.exported_by(file, entry)?)
     }
 
     /// Is it ours, or an import of ours?
@@ -293,7 +284,7 @@ impl<'q> Judge<'q> {
             return Ok(verdict);
         }
         let why = match &left {
-            Some(left) => self.vague_value(left, &name.text())?,
+            Some(left) => self.doubts().vague_value(left, &name.text())?,
             None => Some(Why::Undecided),
         };
         let Some(why) = why else {
@@ -385,7 +376,7 @@ impl<'q> Judge<'q> {
                 let message = "the type that is expected of this object is not known";
                 (
                     None,
-                    self.vague_context(file, object, Some(&text))?,
+                    self.doubts().vague_context(file, object, Some(&text))?,
                     message,
                 )
             }
@@ -397,7 +388,7 @@ impl<'q> Judge<'q> {
                 let message = "the attributes that this tag takes are not known";
                 (
                     None,
-                    self.vague_attribute(file, attributes, &text)?,
+                    self.doubts().vague_attribute(file, attributes, &text)?,
                     message,
                 )
             }
@@ -408,7 +399,8 @@ impl<'q> Judge<'q> {
                     return Ok(verdict);
                 }
                 let message = "the type that this pattern takes apart is not known";
-                (taken, self.vague_pattern(file, pattern, &text)?, message)
+                let why = self.doubts().vague_pattern(file, pattern, &text)?;
+                (taken, why, message)
             }
             _ => return Ok(Verdict::Other),
         };
@@ -469,33 +461,20 @@ impl<'q> Judge<'q> {
     /// `register({ total: 1, run() { this.total } })` with `register<T extends Cart>(cart: T)`: the compiler
     /// makes `T` from the object, so what a key means stands in the constraint of `T`.
     fn by_constraint(&self, file: &File, entry: Node, name: &str) -> Reply<Verdict> {
-        let object = entry.parent();
-        let call = object.parent();
-        let arguments = call.child(Part::Arguments);
-        let Some(position) = arguments.children().position(|one| one == object) else {
-            return Ok(Verdict::Other);
-        };
-        let Some(signature) = self.checker.called_at(file, call)? else {
-            let message = "the function that takes this object is not known";
-            return Ok(Verdict::Open(Why::Undecided, message));
-        };
-        let parameters = self.checker.parameters(&signature)?;
-        let Some(parameter) = parameters.get(position).or(parameters.last()) else {
-            return Ok(Verdict::Other);
-        };
-        let type_ = self.checker.type_of(parameter)?;
-        let Some(type_) = type_.filter(|one| one.flags.has(types::TYPE_PARAMETER)) else {
-            return Ok(Verdict::Other);
-        };
-        let Some(bound) = self.checker.constraint(&type_)? else {
-            return Ok(Verdict::Other);
+        let bound = match self.checker.bound(file, entry.parent())? {
+            Bound::By(bound) => bound,
+            Bound::No => return Ok(Verdict::Other),
+            Bound::Unknown => {
+                let message = "the function that takes this object is not known";
+                return Ok(Verdict::Open(Why::Undecided, message));
+            }
         };
         let found = self.checker.property(&bound, name)?;
         if found.is_some_and(|found| self.is_it(&found)) {
             return Ok(Verdict::Use);
         }
         let message = "the type that this function expects is not known";
-        let why = super::doubt::unknown(&bound);
+        let why = unknown(&bound);
         Ok(why.map_or(Verdict::Other, |why| Verdict::Open(why, message)))
     }
 

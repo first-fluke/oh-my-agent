@@ -1,0 +1,588 @@
+##### a package that is not installed
+open: Missing: `kit` comes from `kit`, and nobody finds it there; there is no `node_modules` here
+lists all files
+=== package.json
+{"dependencies": {"kit": "1"}}
+=== a.ts
+import { ^kit } from "kit";
+~kit();
+##### the same beside others that are
+open: Missing: `kit` comes from `kit`, and nobody finds it there
+lists all files
+loads everything
+=== package.json
+{"dependencies": {"kit": "1"}}
+=== node_modules/other/index.d.ts
+export {};
+=== a.ts
+import { ^kit } from "kit";
+~kit();
+##### a package that nobody asks for
+open: Missing: `kit` comes from `kit`, and nobody finds it there; there is no `node_modules` here
+lists all files
+import { ^~kit } from "kit";
+##### the path of such a package
+open: Missing: there is no module `kit`; there is no `node_modules` here
+lists all files
+import { kit } from "~kit";
+##### a member of something in such a package
+open: Missing: nothing declares `total`; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import { kit } from "kit";
+kit.~total;
+##### a key for such a package
+open: Missing: nobody knows what is expected of this object, or it is nothing with this key; so this is only the name itself; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import { run } from "kit";
+run({ ^~total: 1 });
+##### a name that is taken out of what such a package gives
+open: Missing: nobody knows what this pattern takes apart, or it has nothing with this name; so this is only the name itself; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import { run } from "kit";
+run(({ ^~total }) => 1);
+##### an attribute of a component in such a package
+open: Missing: nobody knows what this tag takes, or it takes nothing with this name; so this is only the name itself; nobody finds `kit`; there is no `node_modules` here
+lists all files
+=== a.tsx
+import { Cart } from "kit";
+<Cart ^~total={1} />;
+##### a package that a file of the repository describes
+lists all files
+loads everything
+=== types.d.ts
+declare module "kit" { export const ^total: number; }
+=== a.ts
+import { total } from "kit";
+~total;
+##### a package of the repository that is not linked and not built
+lists all files
+=== packages/kit/package.json
+{"name": "@own/kit", "main": "./dist/index.js"}
+=== packages/kit/src/index.ts
+export const ^total = 1;
+=== app/a.ts
+import { total } from "@own/kit";
+~total;
+##### a key that nobody expects
+export const cart = { ^~total: 1 };
+##### a key where every key is allowed
+loads the library
+export const cart: Record<string, number> = { ^~total: 1 };
+##### the same where anything is allowed
+loads the library
+export const cart: any = { ^~total: 1 };
+##### a key of a type that nothing declares
+open: Missing: nobody knows what is expected of this object, or it is nothing with this key; so this is only the name itself; nobody finds `Gone`; there is no `node_modules` here
+lists all files
+loads everything
+export const cart: Gone = { ^~total: 1 };
+##### a key that takes its value from a variable
+const ^total = 1;
+export const cart = { ~total };
+##### the same where the key is expected
+interface Cart { ^total: number }
+const ^total = 1;
+export const cart: Cart = { ~total };
+##### the key of one of two objects from which the type is made
+interface Sale { ^total: number }
+declare function make<T extends Sale>(f: () => T): T;
+make(() => {
+  if (Math.random()) { return { total: 1 }; }
+  return { ~total: 2 };
+});
+##### the same where nothing is expected of them
+loads the library
+declare function make<T>(f: () => T): T;
+make(() => {
+  if (Math.random()) { return { total: 1 }; }
+  return { ^~total: 2 };
+});
+##### a key in a call inside of a switch over texts
+open: Undecided: the compiler does not say if anything else declares this key
+loads the library
+declare const kind: "a" | "b";
+declare function make<T extends object>(value: T): T;
+switch (kind) { case "a": make({ ^~total: 2 }); }
+##### a key that is written in another way
+export const cart = { ^"to\u0074al": 1 };
+cart.~total;
+##### an attribute that no tag has to know
+lists all files
+loads everything
+=== a.tsx
+<div ^data-~total="1" />;
+##### an attribute of a tag that nothing declares
+open: Missing: nobody knows what this tag takes, or it takes nothing with this name; so this is only the name itself; nobody finds `div`; there is no `node_modules` here
+lists all files
+loads everything
+=== a.tsx
+<div ^~total="1" />;
+##### a tag that nothing declares
+open: Missing: nothing declares `div`; there is no `node_modules` here
+lists all files
+loads everything
+=== a.tsx
+<~div />;
+##### a member of any
+open: Untyped: nobody knows of which type it is what has `total`
+loads the library
+declare const cart: any;
+cart.~total;
+##### a member of unknown
+open: Undecided: nobody knows of which type it is what has `total`
+lists all files
+loads everything
+declare const cart: unknown;
+cart.~total;
+##### a member of a type that nothing declares
+open: Missing: nothing declares `total`; nobody finds `Gone`; there is no `node_modules` here
+lists all files
+loads everything
+declare const cart: Gone;
+cart.~total;
+##### a member that the type does not have
+open: Missing: nothing declares `total`
+lists all files
+loads everything
+declare const cart: { price: number };
+cart.~total;
+##### a member that one part of a union can have from something that is missing
+open: Missing: one part of a union has no `total`, or nobody knows it; nobody finds `Gone`; there is no `node_modules` here
+lists all files
+loads everything
+interface Full { ^total: number }
+interface Empty extends Gone {}
+declare const cart: Full | Empty;
+cart.~total;
+##### a function with two forms, and nobody knows which one is meant
+open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+lists all files
+loads everything
+import type { Kit } from "kit";
+declare const kit: Kit;
+declare function pick(one: string): { total: 1 };
+declare function pick(one: Kit): { ^total: 2 };
+pick(kit).~total;
+##### a member of what a generator gives
+loads the library
+function* load() { yield { inner: { ^total: 1 } }; }
+for (const cart of load()) cart.inner.~total;
+##### the same where the member comes from another file
+loads the library
+=== b.ts
+export const cart = { ^total: 1 };
+=== a.ts
+import { cart } from "./b";
+function* load() { yield cart; }
+for (const one of load()) one.~total;
+##### what comes back when a generator gives something away
+loads the library
+=== b.ts
+export interface Cart { ^total: number }
+=== a.ts
+import type { Cart } from "./b";
+function* load(): Generator<number, void, Cart> {
+  const cart = yield 1;
+  cart.~total;
+}
+##### a member that another file adds
+lists all files
+loads everything
+=== b.ts
+export interface Cart { price: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface Cart { ^total: number } }
+=== a.ts
+import type { Cart } from "./b";
+declare const cart: Cart;
+cart.~total;
+##### a member of a type that another file registers
+lists all files
+loads everything
+=== b.ts
+export interface Register {}
+export type Current = Register extends { cart: infer C } ? C : any;
+=== more.ts
+import "./b";
+declare module "./b" { interface Register { cart: { ^total: number } } }
+=== a.ts
+import type { Current } from "./b";
+declare const cart: Current;
+cart.~total;
+##### a key for such a type
+lists all files
+loads everything
+=== b.ts
+export interface Register {}
+export type Current = Register extends { cart: infer C } ? C : any;
+=== more.ts
+import "./b";
+declare module "./b" { interface Register { cart: { ^total: number } } }
+=== a.ts
+import type { Current } from "./b";
+export const cart: Current = { ~total: 1 };
+##### a word in a text
+open: Text: no name of the program stands here, but a word of the language, a number, a text or a comment
+export const cart = "~total";
+##### a number
+open: NoName: no name of the program stands here, but a word of the language, a number, a text or a comment
+export const cart = ~12;
+##### a word in a comment
+open: NoName: no name of the program stands here, but a word of the language, a number, a text or a comment
+// ~total
+##### a word of the language that looks like a property
+open: NoName: no name of the program stands here, but a word of the language, a number, a text or a comment
+export const here = import.~meta.url;
+##### a word of the language
+open: NoName: no name of the program stands here, but a word of the language, a number, a text or a comment
+~export const cart = 1;
+##### a name that belongs to the language
+open: NoName: no name of the program stands here, but a word of the language, a number, a text or a comment
+export const cart = ~undefined;
+##### a name that nothing declares
+open: Missing: nothing declares `gone`; there is no `node_modules` here
+lists all files
+loads everything
+~gone();
+##### this, and nobody says what it is
+open: Undecided: nothing declares `this`
+lists all files
+loads everything
+export function show() { return ~this.total; }
+##### a member of it
+open: Untyped: nobody knows of which type it is what has `total`
+lists all files
+loads everything
+export function show() { return this.~total; }
+##### a constructor at its own word
+class Cart { ^~constructor() {} }
+##### a constructor that is called
+class ^Cart { constructor() {} }
+new ~Cart();
+##### a function with several forms
+export function ^pick(a: string): void;
+export function ^pick(a: number): void;
+export function ^pick(): void {}
+~pick(1);
+##### a label
+^outer: for (;;) { continue ~outer; }
+##### a label at its own place
+^~outer: for (;;) { break outer; }
+##### a name in a tuple
+type Span = [start: number, ^~end: number];
+##### a label that is not there
+open: Undecided: nothing declares `outer`
+lists all files
+loads everything
+for (;;) { continue ~outer; }
+##### a file that is not there
+open: Missing: there is no module `./gone`
+lists all files
+import "./~gone";
+##### a name from it
+open: Missing: `cart` comes from `./gone`, and nobody finds it there
+lists all files
+import { ^cart } from "./gone";
+~cart;
+##### a name that a file does not have
+open: Missing: `cart` comes from `./b`, and nobody finds it there
+lists all files
+loads everything
+=== b.ts
+export {};
+=== a.ts
+import { ^cart } from "./b";
+~cart;
+##### the path of a file
+=== b.ts
+^export {};
+=== a.ts
+import("./~b");
+##### the path of a file that is no module
+=== cart.css
+^.cart {}
+=== a.ts
+import styles from "./~cart.css";
+##### a name for such a file
+open: Missing: `styles` comes from `./cart.css`, and nobody finds it there; there is no `node_modules` here
+lists all files
+=== cart.css
+.cart {}
+=== a.ts
+import ^styles from "./cart.css";
+~styles.cart;
+##### a member of such a file
+open: Missing: nothing declares `cart`; nobody finds `./cart.css`; there is no `node_modules` here
+lists all files
+=== cart.css
+.cart {}
+=== a.ts
+import styles from "./cart.css";
+styles.~cart;
+##### such a file with a description beside it
+=== cart.css
+.cart {}
+=== cart.css.d.ts
+declare const styles: { ^cart: string };
+export default styles;
+=== a.ts
+import styles from "./cart.css";
+styles.~cart;
+##### the path of a file for a bundler
+=== b.ts
+^export {};
+=== a.ts
+import raw from "./~b.ts?raw";
+##### a function without a name
+=== b.ts
+export ^default function () {}
+=== a.ts
+import run from "./b";
+~run();
+##### a name that is taken out of a whole module
+=== c.ts
+export const ^total = 1;
+=== b.ts
+export { total } from "./c";
+=== a.ts
+import * as b from "./b";
+const { ~total } = b;
+##### a name of an old module
+=== b.js
+const ^total = 1;
+module.exports = { total };
+=== a.js
+const { total } = require("./b");
+~total;
+##### a name of the browser
+leads to lib.dom.d.ts
+loads the browser
+=== a.ts
+~document.title;
+##### a member of it
+leads to lib.dom.d.ts
+loads the browser
+document.~title;
+##### a type of the browser
+leads to lib.dom.d.ts
+lists all files
+loads everything
+export const click = (event: ~MouseEvent) => event.x;
+##### a member of such a type
+leads to lib.dom.d.ts
+loads the browser
+export const click = (event: MouseEvent) => event.~shiftKey;
+##### the same where the library of the project has no browser
+lists all files
+loads everything
+=== tsconfig.json
+{ "compilerOptions": { "lib": ["es2022"], "types": ["box"] } }
+=== node_modules/@types/box/index.d.ts
+interface MouseEvent { ^shiftKey: string; }
+=== a.ts
+export const click = (event: MouseEvent) => event.~shiftKey;
+##### a key where a type of the browser decides
+loads the browser
+type Made<T> = T extends HTMLElement ? { ^total: number } : { total: string };
+declare function make(from: Made<HTMLDivElement>): void;
+make({ ~total: 1 });
+##### an attribute of a tag that a package describes
+loads the library
+=== tsconfig.json
+{ "compilerOptions": { "jsx": "react-jsx" } }
+=== node_modules/react/index.d.ts
+export interface Attributes { ^total?: number; }
+=== node_modules/react/jsx-runtime.d.ts
+import type { Attributes } from "./index";
+export namespace JSX { interface Element {} interface IntrinsicElements { div: Attributes; } }
+=== a.tsx
+<div ~total={1} />;
+##### the same with what is called React
+loads the library
+=== tsconfig.json
+{ "compilerOptions": { "jsx": "react" } }
+=== node_modules/react/index.d.ts
+export interface Attributes { ^total?: number; }
+export namespace JSX { interface Element {} interface IntrinsicElements { div: Attributes; } }
+=== a.tsx
+import * as React from "react";
+<div ~total={1} />;
+##### the same when another file adds it to all tags
+lists all files
+loads everything
+=== tsconfig.json
+{ "compilerOptions": { "jsx": "react-jsx" } }
+=== node_modules/react/index.d.ts
+export interface Attributes { title?: string; }
+=== node_modules/react/jsx-runtime.d.ts
+import type { Attributes } from "./index";
+export namespace JSX { interface Element {} interface IntrinsicElements { div: Attributes; } }
+=== more.d.ts
+import "react";
+declare module "react" { interface Attributes { ^total?: number; } }
+=== a.tsx
+<div ~total={1} />;
+##### a member of what a tag gives to a function, where the compiler has to choose
+loads the library
+=== tsconfig.json
+{ "compilerOptions": { "jsx": "react-jsx" } }
+=== node_modules/react/index.d.ts
+export interface Shown<T> { ^total: number; at: T; }
+export interface First { title?: string; }
+export interface Second<T> { onShow?: (cart: Shown<T>) => void; }
+export interface Attributes<T> extends First, Second<T> {}
+=== node_modules/react/jsx-runtime.d.ts
+import type { Attributes } from "./index";
+export namespace JSX { interface Element {} interface IntrinsicElements { div: Attributes<HTMLDivElement>; } }
+=== a.tsx
+<div onShow={(cart) => cart.~total} />;
+##### an attribute of a component that a package wraps
+loads the library
+=== tsconfig.json
+{ "compilerOptions": { "jsx": "react-jsx" } }
+=== node_modules/react/index.d.ts
+export interface Element { kind: string; }
+export type Kept<T> = T extends (props: infer P) => Element ? (props: P) => Element : never;
+export declare function memo<T>(component: T): Kept<T>;
+=== node_modules/react/jsx-runtime.d.ts
+import type { Element as Made } from "./index";
+export namespace JSX { interface Element extends Made {} interface IntrinsicElements { div: {}; } }
+=== a.tsx
+import { memo } from "react";
+const Cart = memo((props: { ^total: number }) => <div>{props.total}</div>);
+<Cart ~total={1} />;
+##### a member that another file adds to the browser's window
+lists all files
+loads everything
+=== more.ts
+export {};
+declare global { interface Window { ^total: number } }
+=== a.ts
+export {};
+window.~total;
+##### the same taken out of it
+lists all files
+loads everything
+=== more.ts
+export {};
+declare global { interface Window { ^total: number } }
+=== a.ts
+export {};
+const { ~total } = window;
+##### the same as a key
+lists all files
+loads everything
+=== more.ts
+export {};
+declare global { interface Window { ^total: number } }
+=== a.ts
+export {};
+export const some: Partial<Window> = { ~total: 1 };
+##### a name that an index signature allows, and that another file declares
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Rates { [name: string]: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface Rates { ^total: number } }
+=== a.ts
+import type { Rates } from "./b";
+declare const rates: Rates;
+rates.~total;
+##### the same in a type that no other file can add to
+=== b.ts
+export type Rates = { ^[name: string]: number };
+=== more.ts
+export {};
+declare global { interface Rates { total: number } }
+=== a.ts
+import type { Rates } from "./b";
+declare const rates: Rates;
+rates.~total;
+##### a key that an index signature allows, and that another file declares
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Rates { [name: string]: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface Rates { ^total: number } }
+=== a.ts
+import type { Rates } from "./b";
+export const rates: Rates = { ~total: 1 };
+##### a name taken out of such a type, and another file declares it
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Rates { [name: string]: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface Rates { ^total: number } }
+=== a.ts
+import type { Rates } from "./b";
+declare const rates: Rates;
+const { ~total } = rates;
+##### one more key for a function that takes everything with a price, and another file declares it
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Sale { price: number }
+export declare function make<T extends Sale>(sale: T): T;
+=== more.ts
+import "./b";
+declare module "./b" { interface Sale { ^total?: number } }
+=== a.ts
+import { make } from "./b";
+make({ price: 1, ~total: 2 });
+##### the same when nobody declares it, although a file that adds something has the word
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Sale { price: number }
+export declare function make<T extends Sale>(sale: T): T;
+=== more.ts
+import "./b";
+declare module "./b" { interface Sale { count?: number } }
+export const total = 1;
+=== a.ts
+import { make } from "./b";
+make({ price: 1, ^~total: 2 });
+##### the same when no file adds anything with this name
+searches all files
+loads the library
+=== b.ts
+export interface Sale { price: number }
+export declare function make<T extends Sale>(sale: T): T;
+=== c.ts
+export const total = 1;
+=== a.ts
+import { make } from "./b";
+make({ price: 1, ^~total: 2 });
+##### a key where a part of an interface without properties is expected, and another file declares it
+lists all files
+searches all files
+loads everything
+=== b.ts
+export interface Register {}
+export declare const set: (part: Partial<Register>) => void;
+=== more.ts
+import "./b";
+declare module "./b" { interface Register { ^total: number } }
+=== a.ts
+import { set } from "./b";
+set({ ~total: 1 });
+##### a name that another file adds to all lists
+lists all files
+loads everything
+=== more.ts
+export {};
+declare global { interface Array<T> { ^total: T } }
+=== a.ts
+const { ~total } = [1];

@@ -58,7 +58,6 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
             Reach::Importers | Reach::Holders => Others::scanned(context, Some(&symbol.own_name)),
         });
         let begun = Compiler::start(context, &disk).and_then(|mut compiler| {
-            compiler.know(std::slice::from_ref(path));
             let trees = compiler.trees(BTreeSet::from([path.clone()]))?;
             Ok((compiler, trees))
         });
@@ -126,7 +125,6 @@ impl Others {
 /// needed.
 #[derive(Default)]
 struct Repository<'q> {
-    files: OnceCell<Vec<ProjectPath>>,
     own: OnceCell<Own<'q>>,
     configs: OnceCell<Configs<'q>>,
     graph: OnceCell<Graph<'q>>,
@@ -209,7 +207,8 @@ impl<'q> Search<'q> {
             Some(scanned) => scanned,
             None => graph::scan(self.context, None)?,
         };
-        let (own, configs) = self.configs(compiler)?;
+        compiler.know(self.disk.files());
+        let (own, configs) = self.configs(compiler);
         let new = || Graph::new(self.context, self.disk, own, configs, scanned);
         let graph = known.graph.get_or_init(new);
         let new = || Ways::new(self.disk, own, configs, self.texts);
@@ -223,19 +222,10 @@ impl<'q> Search<'q> {
     }
 
     /// The packages of the repository, and its configs.
-    fn configs(&self, compiler: &mut Compiler) -> Result<(&'q Own<'q>, &'q Configs<'q>), Refusal> {
-        let known = self.known;
-        let files = match known.files.get() {
-            Some(files) => files,
-            None => {
-                let (files, _) = parts(self.context.files()?);
-                compiler.know(&files);
-                known.files.get_or_init(|| files)
-            }
-        };
-        let own = known.own.get_or_init(|| Own::new(self.disk, files));
-        let new = || Configs::new(self.disk, own, compiler.is_exact(), files);
-        Ok((own, known.configs.get_or_init(new)))
+    fn configs(&self, compiler: &Compiler) -> (&'q Own<'q>, &'q Configs<'q>) {
+        let own = self.known.own.get_or_init(|| Own::new(self.disk));
+        let new = || Configs::new(self.disk, own, compiler.is_exact());
+        (own, self.known.configs.get_or_init(new))
     }
 
     fn names(
@@ -278,7 +268,7 @@ impl<'q> Search<'q> {
         compiler.load_only(&subject.file)?;
         let mut known = judge(compiler, None, subject, &names, &places)?;
         let is_mistake = |doubt: &Doubt| doubt.message == MISTAKE;
-        if known.doubts.iter().any(is_mistake) && self.configs(compiler)?.1.covers(&subject.file) {
+        if known.doubts.iter().any(is_mistake) && self.configs(compiler).1.covers(&subject.file) {
             known.doubts.retain(|doubt| !is_mistake(doubt));
         }
         Ok(known)
@@ -298,7 +288,7 @@ impl<'q> Search<'q> {
             if file == subject.file || self.context.is_ignored(&file) {
                 continue;
             }
-            if how == Past::Quiet || !self.configs(compiler)?.1.covers(&file) {
+            if how == Past::Quiet || !self.configs(compiler).1.covers(&file) {
                 files.insert(file);
             }
         }
@@ -420,10 +410,10 @@ impl<'q> Search<'q> {
             let mut packages = Vec::new();
             match level {
                 Level::Files => others.extend(names.through.files().iter().cloned()),
-                Level::Library | Level::Imports => {}
+                Level::Library | Level::Browser | Level::Imports => {}
                 Level::Everything => {
                     let ambient = graph.ambient().iter();
-                    let ambient = ambient.filter(|file| self.has(configs, &config, file));
+                    let ambient = ambient.filter(|file| configs.has(config.as_deref(), file));
                     others.extend(ambient.cloned());
                     if with_packages {
                         let config = config.as_deref();
@@ -441,12 +431,6 @@ impl<'q> Search<'q> {
             });
         }
         Ok(projects)
-    }
-
-    /// Does the project with this config have the file?
-    fn has(&self, configs: &Configs, config: &Option<Rc<str>>, file: &ProjectPath) -> bool {
-        let listed = |config: &Rc<str>| configs.contains(config, &self.disk.full(file));
-        configs.of(file) == *config || config.as_ref().is_some_and(listed)
     }
 
     /// The options that count more than those that the compiler reads in the config.
@@ -634,8 +618,8 @@ mod tests {
 
     use super::*;
 
-    /// Follows what the first of these files declares by each of these names. How many uses are there, was
-    /// anything read about who imports whom, and how much was loaded at last?
+    /// Follows what the first of these files declares by each of these names. How many uses are there, was any
+    /// config read, and how much was loaded at last?
     fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
         let folder = Folder::new(files);
         let context = folder.context();
@@ -644,7 +628,6 @@ mod tests {
         let (text, statements) = (texts.text(&path), texts.statements(&path));
         let mut compiler = Compiler::start(&context, &disk).unwrap();
         let follow = |name: &&str| {
-            compiler.know(std::slice::from_ref(&path));
             let trees = compiler.trees(BTreeSet::from([path.clone()])).unwrap();
             let source = Source {
                 path: &path,
@@ -665,7 +648,7 @@ mod tests {
             let found = search.follow(&mut compiler, subject).unwrap();
             assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
             let uses = found.uses.values().map(Vec::len).sum::<usize>();
-            let is_read = known.files.get().is_some() || known.graph.get().is_some();
+            let is_read = known.configs.get().is_some();
             (uses, is_read, compiler.programs()[0].level)
         };
         names.iter().map(follow).collect()

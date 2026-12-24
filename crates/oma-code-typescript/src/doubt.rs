@@ -8,7 +8,7 @@ use oma_code_core::{Refusal, Why};
 
 use crate::judge::{Judge, Places, Verdict};
 use crate::pinned::{Kind, Part, types};
-use crate::program::{File, Handle, Reply, Type};
+use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::role::{Role, key};
 use crate::tree::Node;
 use crate::walk::{Lack, Walk};
@@ -114,7 +114,18 @@ impl Judge<'_> {
         }
         Ok(())
     }
+}
 
+/// Looks for them in a project that is loaded.
+#[derive(Clone, Copy)]
+pub struct Doubts<'c> {
+    pub checker: Checker<'c>,
+    /// Can something that holds for everyone add to what is in the library, like a list or an element like
+    /// `<div>`?
+    pub for_everyone: bool,
+}
+
+impl Doubts<'_> {
     fn unknown_at(&self, file: &File, node: Node) -> Reply<Option<Why>> {
         let type_ = self.checker.type_at(file, node)?;
         Ok(type_.as_ref().and_then(unknown))
@@ -147,7 +158,10 @@ impl Judge<'_> {
             if let Some(why) = indexes.iter().find_map(|index| unknown(&index.value_type)) {
                 return Ok(Some(why));
             }
-            match !indexes.is_empty() || is_key && self.takes_every_key(&part)? {
+            let mut indexes = indexes.iter();
+            // The small library has only a few of the names that a list has.
+            let takes_it = indexes.any(|index| !self.for_everyone || index.fits(name));
+            match takes_it || is_key && self.takes_every_key(&part)? {
                 true => has = true,
                 false => lacks = true,
             }
@@ -172,7 +186,7 @@ impl Judge<'_> {
 
     /// Why is it not known what this name is in a value? Nobody can take one out of `unknown`: there the
     /// compiler has not found the type, because something is missing.
-    pub(crate) fn vague_value(&self, type_: &Type, name: &str) -> Reply<Option<Why>> {
+    pub fn vague_value(&self, type_: &Type, name: &str) -> Reply<Option<Why>> {
         match type_.flags.has(types::UNKNOWN) {
             true => Ok(Some(Why::Undecided)),
             false => self.vague(type_, name, false),
@@ -181,12 +195,7 @@ impl Judge<'_> {
 
     /// An object or a function gets its type from what stands around it. Why is that not known? `name` is the
     /// key of the object that it is about.
-    pub(crate) fn vague_context(
-        &self,
-        file: &File,
-        node: Node,
-        name: Option<&str>,
-    ) -> Reply<Option<Why>> {
+    pub fn vague_context(&self, file: &File, node: Node, name: Option<&str>) -> Reply<Option<Why>> {
         let mut inner = node;
         // What the type around must have, so that something is expected here: further out this is the key
         // that leads to the object.
@@ -277,17 +286,12 @@ impl Judge<'_> {
     }
 
     /// `<Cart total={1} />`: why is it not known whether the tag takes something with this name?
-    pub(crate) fn vague_attribute(
-        &self,
-        file: &File,
-        attributes: Node,
-        name: &str,
-    ) -> Reply<Option<Why>> {
+    pub fn vague_attribute(&self, file: &File, attributes: Node, name: &str) -> Reply<Option<Why>> {
         let tag = attributes.parent().child(Part::TagName);
         if tag.kind() == Kind::IDENTIFIER && tag.text().starts_with(char::is_lowercase) {
             // What an element like `<div>` takes is declared by a package. Only what holds for everyone can
             // add to it.
-            if !self.names.for_everyone {
+            if !self.for_everyone {
                 return Ok(None);
             }
         } else if let Some(why) = self.unknown_at(file, tag)? {
@@ -300,12 +304,7 @@ impl Judge<'_> {
     }
 
     /// `const { total } = x` and `({ total }) => ...`: why is the type that is taken apart not known?
-    pub(crate) fn vague_pattern(
-        &self,
-        file: &File,
-        pattern: Node,
-        name: &str,
-    ) -> Reply<Option<Why>> {
+    pub fn vague_pattern(&self, file: &File, pattern: Node, name: &str) -> Reply<Option<Why>> {
         let taken = self.checker.type_at(file, pattern)?;
         if let Some(taken) = &taken
             && let Some(why) = self.vague_value(taken, name)?
@@ -341,7 +340,7 @@ fn is_expression(node: Node) -> bool {
     (Kind::ARRAY_LITERAL_EXPRESSION.0..=Kind::SATISFIES_EXPRESSION.0).contains(&node.kind().0)
 }
 
-fn is_function(node: Node) -> bool {
+pub fn is_function(node: Node) -> bool {
     let others = [
         Kind::FUNCTION_DECLARATION,
         Kind::CONSTRUCTOR,
@@ -352,7 +351,7 @@ fn is_function(node: Node) -> bool {
 }
 
 /// Does this function get its type from what stands around it? A method of a class does not.
-fn is_inline(function: Node) -> bool {
+pub fn is_inline(function: Node) -> bool {
     let of_object = function.parent().kind() == Kind::OBJECT_LITERAL_EXPRESSION;
     INLINE.contains(&function.kind()) && (function.kind() != Kind::METHOD_DECLARATION || of_object)
 }

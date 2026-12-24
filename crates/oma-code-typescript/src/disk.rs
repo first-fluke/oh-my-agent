@@ -3,12 +3,14 @@
 //! The compiler names every file by its absolute path, with `/` on all systems and without `.` and `..`.
 //! Configs and packages can lie outside of the project, so everything about them uses such paths.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Root, SourceText};
+
+use crate::parts;
 
 /// The path that `written` means in a folder.
 pub fn join(folder: &str, written: &str) -> String {
@@ -102,6 +104,7 @@ pub struct Disk<'c> {
     root: String,
     kinds: RefCell<HashMap<String, Kind>>,
     links: RefCell<HashMap<String, Option<ProjectPath>>>,
+    files: OnceCell<Vec<ProjectPath>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,7 +121,18 @@ impl<'c> Disk<'c> {
             root: with_slashes(context.root().path()),
             kinds: RefCell::default(),
             links: RefCell::default(),
+            files: OnceCell::new(),
         }
+    }
+
+    /// All files of the project in the order of their paths. To list them costs more than to say where a name
+    /// is declared, so nobody asks for them without need.
+    pub fn files(&self) -> &[ProjectPath] {
+        self.files.get_or_init(|| {
+            // Without a list the question is over, and whoever checks that next says so.
+            let files = self.context.files().map(|files| parts(files).0);
+            files.unwrap_or_default()
+        })
     }
 
     /// The folder of the project.
@@ -163,12 +177,14 @@ impl<'c> Disk<'c> {
         self.kind(full) == Kind::Folder
     }
 
-    /// Does the listing of the project know what is in this folder? It has nothing about packages in
-    /// `node_modules`, and nothing about what lies around the project.
-    pub fn is_listed(&self, folder: &str) -> bool {
+    /// All files of the project, when they are listed already and that says what is in this folder. The list
+    /// has nothing about packages in `node_modules`, and nothing about what lies around the project.
+    pub fn listing(&self, folder: &str) -> Option<&[ProjectPath]> {
         let inside = folder.strip_prefix(&self.root).unwrap_or_default();
-        (folder == self.root || is_below(folder, &self.root))
-            && !inside.split('/').any(|part| part == "node_modules")
+        let is_part = folder == self.root || is_below(folder, &self.root);
+        let is_installed = inside.split('/').any(|part| part == "node_modules");
+        let files = self.files.get().filter(|_| is_part && !is_installed);
+        files.map(Vec::as_slice)
     }
 
     /// Is this file of the listing one that Git ignores?
@@ -277,6 +293,24 @@ mod tests {
         // A file that comes during the question does not change its answer.
         project.write("b.ts", "");
         assert!(!disk.is_file(&missing));
+    }
+
+    #[test]
+    fn files_that_are_listed() {
+        let project = Project::new(&[
+            ("src/b.ts", ""),
+            ("a.ts", ""),
+            ("node_modules/kit/index.d.ts", ""),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let listed = |folder: &str| disk.listing(&join(disk.root(), folder)).map(<[_]>::len);
+        // Nobody has asked for the files yet.
+        assert_eq!(listed(""), None);
+        let files: Vec<_> = disk.files().iter().map(ProjectPath::as_str).collect();
+        assert_eq!(files, ["a.ts", "src/b.ts"]);
+        assert_eq!((listed(""), listed("src")), (Some(2), Some(2)));
+        assert_eq!((listed("node_modules/kit"), listed("..")), (None, None));
     }
 
     #[cfg(unix)]

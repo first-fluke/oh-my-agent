@@ -297,7 +297,7 @@ impl<'l> Look<'l, '_> {
         let Some(way) = way(value) else {
             return Ok(());
         };
-        for test in self.walk.guards(self.file).about(&way, value.end() - 1) {
+        for test in self.file.guards().about(&way, value.end() - 1) {
             let Some(says) = self.says(self.file.tree.node(test))? else {
                 continue;
             };

@@ -90,8 +90,8 @@ export const viaAmbient = globalBox({} as Cart).inner.total; // use:Cart/total
 === apps/shop/src/view.tsx
 import { memo } from "kit";
 import type { Cart } from "./cart";
-declare global { namespace JSX { interface IntrinsicElements { div: { total?: string } } interface Element {} } }
-function Row(props: Cart) { return <div total="x">{props.total}</div>; } // use:Cart/total
+declare global { namespace JSX { interface IntrinsicElements { p: { total?: string } } interface Element {} } }
+function Row(props: Cart) { return <p total="x">{props.total}</p>; } // use:Cart/total
 const Fast = memo(Row);
 export const view = <Fast total={1} lines={[]} />; // use:Cart/total
 export const plain = <Row total={1} lines={[]} />; // use:Cart/total

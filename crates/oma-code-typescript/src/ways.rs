@@ -25,6 +25,9 @@ const ENDINGS: [&str; 11] = [
     ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
 ];
 
+/// In place of a name: only the module itself, whatever it takes from others.
+pub const FILE: &str = "";
+
 /// Conditions in a `package.json` that an import seldom has.
 const SELDOM: [&str; 6] = [
     "require",
@@ -41,7 +44,8 @@ pub struct Import {
     /// The absolute path of the file.
     pub file: String,
     pub path: String,
-    /// The name in the module: [`DEFAULT`] when it has none, [`ALL`] for the module itself.
+    /// The name in the module: [`DEFAULT`] when it has none, [`ALL`] for everything in it, and [`FILE`] for
+    /// nothing of that.
     pub name: String,
 }
 
@@ -134,6 +138,23 @@ impl<'q> Ways<'q> {
         let statements = self.statements(file);
         let (path, there) = imported(&statements, name)?;
         Some(Import::new(file, path, there))
+    }
+
+    /// The import by which a file knows what its tags are. The compiler makes it up when the config says
+    /// `"jsx": "react-jsx"`, and otherwise takes the `JSX` of what is called `React` there.
+    pub fn tags(&self, config: Option<&str>, file: &str) -> Option<Import> {
+        let config = config.map(|config| self.configs.read(config));
+        let option = |name| {
+            let value = config.as_ref()?.options().get(name)?.as_str()?;
+            Some(value.to_owned())
+        };
+        let from = option("jsxImportSource").unwrap_or("react".to_owned());
+        let path = match option("jsx").unwrap_or_default().to_lowercase().as_str() {
+            "react-jsx" => format!("{from}/jsx-runtime"),
+            "react-jsxdev" => format!("{from}/jsx-dev-runtime"),
+            _ => self.imported(file, "React")?.path,
+        };
+        Some(Import::new(file, &path, "JSX"))
     }
 
     /// Is the file with this absolute path one of the repository?
@@ -231,8 +252,11 @@ impl<'q> Ways<'q> {
 
     fn of_own_package(&self, file: &ProjectPath, path: &str) -> Option<String> {
         if path.starts_with('#') {
-            let leads = self.own.leads(path);
+            let leads = self.own.inner(path, file);
             return leads.iter().find_map(|path| self.source(path));
+        }
+        if self.own.is_elsewhere(path, file) {
+            return None;
         }
         let source = self.own.source(bare(path))?;
         let mut paths = self.own_paths.borrow_mut();
@@ -324,6 +348,10 @@ impl<'w, 'q> Trail<'w, 'q> {
 
     /// Can a name be had from this module? The module is on the way also when it only passes the name on.
     fn open(&mut self, file: &str, name: &str) -> bool {
+        if name == FILE {
+            self.way.files.insert(file.to_owned());
+            return true;
+        }
         let (text, statements) = (self.ways.text(file), self.ways.statements(file));
         let (text, exports) = (text.as_str(), &statements.exports);
         let has_default = statements.has_default || exports.iter().any(|one| one.here == DEFAULT);

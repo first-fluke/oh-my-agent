@@ -26,18 +26,17 @@
 //! two types in a union, as in `[a, b]`, the compiler drops one that says nothing new. It can do so because the
 //! type of a member is missing in both.
 
-mod guards;
+pub mod guards;
 mod look;
 
-use std::cell::RefCell;
+pub use look::WITHOUT_DECLARATION;
+
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::rc::Rc;
 
 use oma_code_core::Refusal;
 
-use crate::program::{Checker, File, Handle, Project};
+use crate::program::{Checker, Handle, Project};
 use crate::ways::{Import, Ways};
-use guards::Guards;
 
 /// So many steps are cheaper than a whole project.
 const MOST_STEPS: usize = 9000;
@@ -55,7 +54,7 @@ pub enum Lack {
     Plain(String),
     /// The small library knows this name well enough to choose by it, but the real one has more of it.
     StandIn(String),
-    /// A tag like `<div>`. Only a whole project knows what it takes.
+    /// A tag like `<div>` of which nobody says what it takes, or not all of it.
     Tag(String),
     /// A type has no such property. This follows from something else that is missing.
     Property(String),
@@ -65,8 +64,18 @@ pub enum Lack {
 
 impl Lack {
     /// Can it change what the compiler chooses?
-    fn is_gap(&self) -> bool {
+    pub fn is_gap(&self) -> bool {
         !matches!(self, Self::StandIn(_) | Self::Property(_))
+    }
+
+    /// Is it still missing when everything is loaded? The others say that the walk does not know enough, but
+    /// then the compiler does.
+    fn is_lost(&self) -> bool {
+        match self {
+            Self::File(_) | Self::Package(_) | Self::Tag(_) => true,
+            Self::Global(name) => name != "ImportMeta",
+            _ => false,
+        }
     }
 }
 
@@ -77,12 +86,17 @@ pub struct Behind {
     /// The compiler takes one of several ways here, and something that decides which one is missing. So what
     /// it says can be wrong.
     pub is_chosen: bool,
+    /// The compiler takes one of several ways by a type like `Register extends { cart: infer C } ? C : any`. When
+    /// nothing of it is missing, other files can still add to it.
+    pub is_conditional: bool,
     /// The type comes in through a function that is called with it, or through a tag.
     pub is_given: bool,
     /// The place is a key, and nobody says what the object around it should be. So the key declares itself.
     pub is_free: bool,
     /// A class, an interface or another named type of the repository is on the way.
     pub has_own_types: bool,
+    /// A class or an interface is on the way. Other files can add to these.
+    pub can_grow: bool,
     /// The files on the way, as in a [`Handle`].
     pub files: BTreeSet<String>,
 }
@@ -132,6 +146,8 @@ enum Step {
     Inside(Handle),
     /// `shape instanceof Derived`, `isText(node)`: a test that can say more about a value.
     Test(Handle),
+    /// `<Cart />` as a value: every tag gives the same type.
+    Element(Handle),
 }
 
 impl Step {
@@ -149,7 +165,8 @@ impl Step {
             | Self::Expected(at, _)
             | Self::Around(at)
             | Self::Inside(at)
-            | Self::Test(at) => at,
+            | Self::Test(at)
+            | Self::Element(at) => at,
         }
     }
 }
@@ -174,9 +191,12 @@ struct Seen {
     is_given: bool,
     is_free: bool,
     is_own_type: bool,
+    can_grow: bool,
     /// The compiler had to find out a type for it. So it depends on everything that stands behind the step
     /// from which the walk came here.
     is_typed: bool,
+    /// The import that says what tags are, when that is missing. Nobody writes it.
+    tags: Option<Import>,
 }
 
 pub struct Walk<'q> {
@@ -185,7 +205,6 @@ pub struct Walk<'q> {
     /// The steps with a gap behind them.
     unsure: HashSet<Step>,
     is_whole: bool,
-    guards: RefCell<HashMap<String, Rc<Guards>>>,
 }
 
 impl<'q> Walk<'q> {
@@ -197,7 +216,6 @@ impl<'q> Walk<'q> {
             seen: HashMap::new(),
             unsure: HashSet::new(),
             is_whole: true,
-            guards: RefCell::default(),
         }
     }
 
@@ -207,7 +225,7 @@ impl<'q> Walk<'q> {
     /// The question is over.
     pub fn go(&mut self, checker: Checker, places: &[Handle]) -> Result<(), Refusal> {
         // Only behind these can there be more than before.
-        let mut open = self.before(|lack| !matches!(lack, Lack::Tag(_)));
+        let mut open = self.before(|_| true);
         let next = open.iter().filter_map(|step| self.seen.get(step));
         let next = next.flat_map(|seen| &seen.next);
         let typed = next.filter(|step| self.seen.get(step).is_some_and(|seen| seen.is_typed));
@@ -220,10 +238,13 @@ impl<'q> Walk<'q> {
             let found = checker.decide(&layer, |step| look::look(self, checker, step))?;
             let mut next = Vec::new();
             for (step, found) in layer.into_iter().zip(found) {
-                let seen = found.unwrap_or_else(|_| Seen {
+                let mut seen = found.unwrap_or_else(|_| Seen {
                     lacks: vec![Lack::Unknown],
                     ..Seen::default()
                 });
+                if checker.has_everything() {
+                    seen.lacks.retain(Lack::is_lost);
+                }
                 next.extend(seen.next.iter().cloned());
                 self.seen.insert(step, seen);
             }
@@ -286,11 +307,13 @@ impl<'q> Walk<'q> {
 
     /// The files that would help, by their absolute paths, also those that are loaded already.
     fn wanted(&self, with_packages: bool) -> BTreeSet<String> {
-        let lacks = self.seen.values().flat_map(|seen| &seen.lacks);
-        let imports = lacks.filter_map(|lack| match lack {
-            Lack::File(import) => Some(import),
-            Lack::Package(import) if with_packages => Some(import),
-            _ => None,
+        let imports = self.seen.values().flat_map(|seen| {
+            let lacks = seen.lacks.iter().filter_map(|lack| match lack {
+                Lack::File(import) => Some(import),
+                Lack::Package(import) if with_packages => Some(import),
+                _ => None,
+            });
+            lacks.chain(seen.tags.as_ref().filter(|_| with_packages))
         });
         let ways = imports.map(|import| self.ways.follow(import));
         ways.flat_map(|way| way.files.clone()).collect()
@@ -318,19 +341,14 @@ impl<'q> Walk<'q> {
             out.lacks.extend(seen.lacks.iter().cloned());
             out.is_given |= seen.is_given;
             out.has_own_types |= seen.is_own_type;
+            out.can_grow |= seen.can_grow;
             out.is_chosen |= seen.choice == Choice::Here && self.unsure.contains(step);
             chooses_anywhere |= seen.choice == Choice::Anywhere;
             queue.extend(seen.next.iter().filter(|step| found.insert(step)));
         }
         out.is_chosen |= chooses_anywhere && out.lacks.iter().any(Lack::is_gap);
+        out.is_conditional = chooses_anywhere;
         out
-    }
-
-    fn guards(&self, file: &File) -> Rc<Guards> {
-        let mut guards = self.guards.borrow_mut();
-        let guards = guards.entry(file.key.clone());
-        let guards = guards.or_insert_with(|| Rc::new(Guards::read(&file.tree)));
-        guards.clone()
     }
 }
 

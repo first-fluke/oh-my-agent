@@ -1,7 +1,6 @@
 use oma_code_core::testing::Project;
 
 use super::*;
-use crate::parts;
 
 /// Follows `import { name } from "path"` in a file: the files on the way, and the import paths that lead
 /// nowhere. A link is written as `folder -> folder`.
@@ -14,9 +13,8 @@ fn follow(
     let project = Project::new(files);
     let context = project.context();
     let disk = Disk::new(&context);
-    let (files, _) = parts(context.files().unwrap());
-    let own = Own::new(&disk, &files);
-    let configs = Configs::new(&disk, &own, true, &files);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let way = ways.follow(&Import::new(&join(disk.root(), file), path, name));
@@ -261,9 +259,8 @@ fn out_of_the_repository() {
     ]);
     let context = project.context();
     let disk = Disk::new(&context);
-    let (files, _) = parts(context.files().unwrap());
-    let own = Own::new(&disk, &files);
-    let configs = Configs::new(&disk, &own, true, &files);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let foreign = |path, name| {
@@ -293,8 +290,8 @@ fn a_package_behind_a_link() {
     std::os::unix::fs::symlink(".store/kit@1/node_modules/kit", link).unwrap();
     let context = project.context();
     let disk = Disk::new(&context);
-    let own = Own::new(&disk, &[]);
-    let configs = Configs::new(&disk, &own, true, &[]);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let way = ways.follow(&Import::new(&join(disk.root(), "a.ts"), "kit", "Bolt"));
@@ -312,9 +309,8 @@ fn what_lies_elsewhere() {
     ]);
     let context = project.context();
     let disk = Disk::new(&context);
-    let (files, _) = parts(context.files().unwrap());
-    let own = Own::new(&disk, &files);
-    let configs = Configs::new(&disk, &own, true, &files);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let is_elsewhere =
@@ -333,4 +329,37 @@ fn what_lies_elsewhere() {
     }
     let packed = Import::new(&join(disk.root(), "node_modules/kit/a.d.ts"), "./b", ALL);
     assert!(ways.is_elsewhere(&packed));
+}
+
+#[test]
+fn what_says_what_tags_are() {
+    let project = Project::new(&[
+        ("new.json", r#"{"compilerOptions": {"jsx": "react-jsx"}}"#),
+        (
+            "test.json",
+            r#"{"extends": "./new", "compilerOptions": {"jsx": "react-JSXdev", "jsxImportSource": "tiny"}}"#,
+        ),
+        ("old.json", r#"{"compilerOptions": {"jsx": "react"}}"#),
+        ("with.tsx", "import React from \"react-old\";\n<p />;\n"),
+        ("without.tsx", "<p />;\n"),
+    ]);
+    let context = project.context();
+    let disk = Disk::new(&context);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
+    let texts = Texts::new(&context);
+    let ways = Ways::new(&disk, &own, &configs, &texts);
+    for (config, file, wanted) in [
+        ("new.json", "with.tsx", Some("react/jsx-runtime")),
+        ("test.json", "without.tsx", Some("tiny/jsx-dev-runtime")),
+        ("old.json", "with.tsx", Some("react-old")),
+        ("old.json", "without.tsx", None),
+        ("", "with.tsx", Some("react-old")),
+    ] {
+        let [config_path, file_path] = [config, file].map(|name| join(disk.root(), name));
+        let config = (!config.is_empty()).then_some(config_path.as_str());
+        let import = ways.tags(config, &file_path);
+        let wanted = wanted.map(|path| Import::new(&file_path, path, "JSX"));
+        assert_eq!(import, wanted, "{config:?} {file}");
+    }
 }

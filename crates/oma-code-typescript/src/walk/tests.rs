@@ -6,7 +6,7 @@ use std::fmt::Write;
 use std::time::Duration;
 
 use oma_code_core::testing::Project as Folder;
-use oma_code_core::{Context, Language, Limits, ProjectPath};
+use oma_code_core::{Context, Limits, ProjectPath};
 
 use super::*;
 use crate::complete::Complete;
@@ -14,11 +14,11 @@ use crate::config::Configs;
 use crate::disk::Disk;
 use crate::names::Texts;
 use crate::own::Own;
-use crate::parts;
 use crate::pinned::{Part, symbols, types};
-use crate::program::{Compiler, Level, Project, Reply};
+use crate::program::{Compiler, File, Level, Project, Reply};
 use crate::random::Sample;
 use crate::role::{Role, is_pattern};
+use crate::testing::sources;
 use crate::traps::write;
 
 /// Where the compiler says that a name is declared, in few words.
@@ -100,11 +100,10 @@ fn partly<T>(context: Context, level: Level, run: impl FnOnce(&mut Partial) -> T
         time: Duration::from_secs(3600),
     });
     let disk = Disk::new(&context);
-    let (files, _) = parts(context.files().unwrap());
-    let own = Own::new(&disk, &files);
+    let own = Own::new(&disk);
     let mut compiler = Compiler::start(&context, &disk).unwrap();
-    compiler.know(&files);
-    let configs = Configs::new(&disk, &own, compiler.is_exact(), &files);
+    compiler.know(disk.files());
+    let configs = Configs::new(&disk, &own, compiler.is_exact());
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let mut partial = Partial {
@@ -137,7 +136,7 @@ impl Partial<'_> {
             let checker = Checker::new(&self.compiler, &self.compiler.programs()[0]);
             walk.go(checker, std::slice::from_ref(name)).unwrap();
             assert!(walk.is_whole());
-            if !walk.extend(&mut project, self.level == Level::Library) {
+            if !walk.extend(&mut project, self.level > Level::Files) {
                 let found = checker.decide(&[()], |()| meaning(checker, name)).unwrap();
                 let found = found.into_iter().next().unwrap().unwrap_or_default();
                 return (found, walk.behind(name));
@@ -164,13 +163,6 @@ struct Asked {
     name: Handle,
     line: String,
     truth: Vec<Meaning>,
-}
-
-fn sources(context: &Context) -> Vec<ProjectPath> {
-    let (files, _) = parts(context.files().unwrap());
-    let files = files.into_iter();
-    let files = files.filter(|path| Language::of(path) == Some(Language::TypeScript));
-    files.filter(|path| !context.is_ignored(path)).collect()
 }
 
 /// Names of a repository, as the complete compiler knows them. `pick` says which ones of a file.
@@ -266,9 +258,10 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
 
 type Outcomes = BTreeMap<(Level, Outcome), Vec<String>>;
 
-/// Asks for each of these names with only the files that the walk wants. Four compilers work at it.
-fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked]) -> Outcomes {
-    let halves = [Level::Files, Level::Library].map(|level| [(level, 0), (level, 1)]);
+/// Asks for each of these names with only the files that the walk wants, once with the small library and once with
+/// that of this level. Four compilers work at it.
+fn outcomes(context: impl Fn() -> Context + Sync, asked: &[Asked], library: Level) -> Outcomes {
+    let halves = [Level::Files, library].map(|level| [(level, 0), (level, 1)]);
     std::thread::scope(|scope| {
         let threads = halves.as_flattened().iter().map(|(level, first)| {
             let asked = asked.iter().skip(*first).step_by(2);
@@ -324,22 +317,24 @@ fn say(all: &Outcomes, is_wanted: impl Fn(Level, Outcome, &str) -> bool) -> (Str
     (counts, wanted)
 }
 
-fn check(text: &str) {
+/// `library` is the level with everything that the configs of these files have.
+fn check(text: &str, library: Level) {
     let (folder, _) = write(text);
     let files = sources(&folder.context());
     let asked = truth(folder.context(), &files, |names| names);
-    let all = outcomes(|| folder.context(), &asked);
+    let all = outcomes(|| folder.context(), &asked, library);
     let (counts, bad) = say(&all, |level, outcome, name| match (level, outcome) {
         (_, Outcome::Wrong) => true,
         // With only the small library much is missing.
-        (Level::Library, Outcome::Nothing | Outcome::Missing) => {
+        (Level::Files, _) => false,
+        (_, Outcome::Nothing | Outcome::Missing) => {
             !ONLY_WHOLE.iter().any(|file| name.contains(file))
         }
         _ => false,
     });
     assert!(bad.is_empty(), "{counts}{bad}");
     // It has to be of use, too.
-    let count = |outcome| all.get(&(Level::Library, outcome)).map_or(0, Vec::len);
+    let count = |outcome| all.get(&(library, outcome)).map_or(0, Vec::len);
     let known = asked.len() - count(Outcome::Unknown);
     assert!(count(Outcome::Right) * 5 > known * 4, "{counts}");
 }
@@ -472,19 +467,24 @@ fn calls_that_stand_alone() {
 /// The traps for the choices of the compiler.
 #[test]
 fn choices() {
-    check(include_str!("../../traps/chosen.txt"));
-    check(include_str!("../../traps/walk.txt"));
+    check(include_str!("../../traps/chosen.txt"), Level::Library);
+    check(include_str!("../../traps/walk.txt"), Level::Library);
+}
+
+#[test]
+fn tags() {
+    check(include_str!("../../traps/tags.txt"), Level::Browser);
 }
 
 /// The traps for references.
 #[test]
 fn references() {
-    check(include_str!("../../traps/references.txt"));
+    check(include_str!("../../traps/references.txt"), Level::Library);
 }
 
 #[test]
 fn references_in_a_repository() {
-    check(include_str!("../../traps/repository.txt"));
+    check(include_str!("../../traps/repository.txt"), Level::Library);
 }
 
 /// Random names of a real repository, see `random.rs`.
@@ -502,7 +502,7 @@ fn random_names() {
         0 => names,
         count => vec![names.swap_remove(sample.below(count))],
     });
-    let all = outcomes(context, &asked);
+    let all = outcomes(context, &asked, Level::Browser);
     let (counts, more) = say(&all, |_, outcome, _| outcome != Outcome::Right);
     println!("{counts}{more}");
     let is_wrong = all.keys().any(|(_, outcome)| *outcome == Outcome::Wrong);

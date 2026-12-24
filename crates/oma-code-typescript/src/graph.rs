@@ -758,6 +758,26 @@ pub fn is_script(path: &str) -> bool {
     endings.iter().any(|ending| path.ends_with(ending))
 }
 
+/// The import paths of which a file says with `declare module "name"` what they mean. Each can have a `*`. In a
+/// module that only adds to what is known already.
+pub fn described(path: &str, text: &str) -> Vec<String> {
+    let modules = quoted(text).filter(|(_, front)| *front == Front::Module);
+    let modules: Vec<_> = modules.map(|(name, _)| name.to_owned()).collect();
+    match modules.is_empty() || is_module(path, text) {
+        true => Vec::new(),
+        false => modules,
+    }
+}
+
+/// Is an import path one of those that such a name stands for?
+pub fn fits(name: &str, spec: &str) -> bool {
+    let Some((begin, end)) = name.split_once('*') else {
+        return name == spec;
+    };
+    let rest = spec.strip_prefix(begin);
+    rest.is_some_and(|rest| rest.ends_with(end))
+}
+
 /// `cart.d.ts`, and `cart.d.css.ts` with what `cart.css` has.
 pub fn has_only_declarations(path: &str) -> bool {
     let name = name(path);
@@ -856,10 +876,9 @@ mod tests {
     fn with_graph(project: &Project, word: &str, check: impl FnOnce(&Graph)) {
         let context = project.context();
         let scanned = scan(&context, Some(word)).unwrap();
-        let (files, _) = parts(context.files().unwrap());
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &files);
-        let configs = Configs::new(&disk, &own, true, &files);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         assert_eq!(graph.open(), []);
         check(&graph);
@@ -1137,6 +1156,24 @@ mod tests {
                 BTreeSet::from(importers)
             );
         });
+    }
+
+    #[test]
+    fn what_a_file_describes() {
+        let text = "declare module 'kit' {}\ndeclare module \"*.svg\" {}";
+        assert_eq!(described("a.d.ts", text), ["kit", "*.svg"]);
+        // This adds to a package that is there.
+        let module = format!("import 'kit';\n{text}");
+        assert_eq!(described("a.d.ts", &module), [""; 0]);
+        for (name, spec, expected) in [
+            ("kit", "kit", true),
+            ("kit", "kit/part", false),
+            ("*.svg", "./logo.svg", true),
+            ("*.svg", "./logo.svg?url", false),
+            ("data-*", "data-cart", true),
+        ] {
+            assert_eq!(fits(name, spec), expected, "{name} {spec}");
+        }
     }
 
     #[test]

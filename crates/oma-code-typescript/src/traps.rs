@@ -30,7 +30,7 @@ pub type Line = (ProjectPath, u32);
 /// What the comments say about a declaration.
 #[derive(Default)]
 pub struct Marks {
-    is: Option<Place>,
+    pub is: Option<Place>,
     /// The lines by the word in front of the colon.
     lines: BTreeMap<String, BTreeSet<Line>>,
 }
@@ -40,7 +40,7 @@ impl Marks {
         self.lines(word).any(|marked| marked == line)
     }
 
-    fn lines(&self, word: &str) -> impl Iterator<Item = &Line> {
+    pub fn lines(&self, word: &str) -> impl Iterator<Item = &Line> {
         self.lines.get(word).into_iter().flatten()
     }
 }
