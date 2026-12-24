@@ -100,7 +100,7 @@ A palavra isolada "work" não é um gatilho: é vocabulário comum ("Does this w
 
 **Etapas:**
 1. **Step 0 — É preciso uma equipe?** Quando um único agente consegue terminar a mudança e você não pediu uma equipe, a skill ou o papel responsável faz o trabalho. Nenhuma sessão, plano ou nota é criada.
-2. **Step 1 — Plano:** Reutilize o ID de sessão de quem chamou ou gere um (`YYYYMMDD-HHmmss`). Use `.agents/results/plan-{sessionId}.json`, e outro plano somente se você o indicou ou se o objetivo dele é o desta solicitação. Caso contrário, crie um com `/plan`. Cada tarefa precisa de um agente, um tier de prioridade, suas dependências e critérios de aceitação. O plano é mostrado; só se pergunta por decisões ou permissões que faltam.
+2. **Step 1 — Plano:** Defina o único [ID de sessão](../guide/multi-agent-project.md#session-id-strategy) da execução: o de quem chamou, o de uma execução interrompida, o `sid` do hook ou um novo. Use `.agents/results/plan-{sessionId}.json`, e outro plano somente se você o indicou ou se o objetivo dele é o desta solicitação. Caso contrário, crie um com `/plan`. Cada tarefa precisa de um agente, um tier de prioridade, suas dependências e critérios de aceitação. O plano é mostrado; só se pergunta por decisões ou permissões que faltam.
 3. **Step 2 — Iniciar:** Escolha as referências de skills de cada tarefa, registre as tarefas em `task-board-{sessionId}.md` ou como Orca Tasks e inicie toda tarefa cujas dependências terminaram: como worker do Orca dentro do Orca, como subagente nativo quando esta sessão consegue iniciar um para a CLI do papel e, nos demais casos, com `oma agent spawn`.
 4. **Step 3 — Esperar:** Espere a mensagem de que um agente terminou. Somente quando o host não envia nenhuma, consulte `oma agent status` em intervalos crescentes.
 5. **Step 4 — Verificar:** Para cada tarefa concluída: seu recibo com as verificações obrigatórias do plano, `oma verify agent` para escopo, segredos e verificações do papel, e os contratos de API que ela compartilha.
@@ -531,7 +531,7 @@ Workflows persistentes (oma-mode, ultrawork, work) criam arquivos de estado em `
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` é o ID de sessão do host, portanto sessões concorrentes não compartilham um arquivo. Um arquivo registra o nome do workflow, o ID de sessão, o horário de ativação, a última atividade e a contagem de reforços, além do contrato de objetivo depois de `oma goal set`. O progresso das fases fica em arquivos de memória como `session-ultrawork-{sessionId}.md`, não aqui.
+`{sessionId}` é o ID de sessão do host, portanto sessões concorrentes não compartilham um arquivo. Um arquivo registra o nome do workflow, o ID de sessão, o horário de ativação, a última atividade e a contagem de reforços, além do contrato de objetivo depois de `oma goal set`. O progresso das fases fica em arquivos de memória como `session-ultrawork-*.md`, não aqui.
 
 ### Reforço
 

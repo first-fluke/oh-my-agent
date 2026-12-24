@@ -60,7 +60,7 @@ La sortie `.agents/results/plan-{sessionId}.json` sert d'entrée à `/work`.
 ```
 
 1. Charge `.agents/results/plan-{sessionId}.json`, ou un autre plan que vous avez nommé ou qui a le but de cette demande, et indique lequel. Lorsqu'aucun plan exploitable n'existe, il en crée un via `/plan` avec le même identifiant de session ; vous voyez ce plan avant le démarrage du moindre agent.
-2. Génère l'identifiant de session (`YYYYMMDD-HHmmss`), ou réutilise celui transmis par un appelant tel que `/oma-mode`.
+2. Fixe l'[identifiant de session](#session-id-strategy) de l'exécution.
 3. Sélectionne les références de compétences dont chaque tâche a besoin et enregistre les tâches : dans `task-board-{sessionId}.md` dans le répertoire mémoire, ou comme tâches Orca avec dépendances dans une session Orca. Les références sélectionnées sont des notes du coordinateur ; le lanceur ne les impose pas.
 4. Dispatche les agents par niveau de priorité (niveau 1 d'abord, puis niveau 2, et ainsi de suite), les tâches d'un même niveau s'exécutant en parallèle. Chaque agent reçoit la description de sa tâche, les contrats d'API, le contexte et les références sélectionnées. Dans Orca, chaque agent est un worker Orca ; ailleurs, c'est un sous-agent natif quand le fournisseur correspond, et `oma agent spawn` sinon.
 5. Attend le message indiquant qu'un agent a terminé. Dans Orca, le coordinateur termine son tour et Orca le réveille quand un worker rend compte ou pose une question. Seulement si l'hôte n'envoie pas de messages, il interroge `oma agent status` à intervalles croissants.
@@ -124,13 +124,14 @@ Pour les périmètres importants, le workflow délègue au sous-agent QA. Avec l
 
 ## Stratégie d'identifiants de session {#session-id-strategy}
 
-Chaque session d'orchestration reçoit un identifiant unique au format :
+Un seul identifiant de session nomme toute une exécution : ses décisions, ses notes, son plan, les exécutions d'agents et les rapports. `/work`, `/ultrawork` et `/oma-mode` prennent le premier qui s'applique :
 
-```text
-YYYYMMDD-HHmmss
-```
+1. L'identifiant transmis par un appelant.
+2. L'identifiant de l'exécution interrompue qu'ils reprennent, après une compaction ou dans une nouvelle session.
+3. Le `sid` que le hook OMA signale pour le workflow de ce chat, par exemple `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Sans hook, un nouvel identifiant au format `YYYYMMDD-HHmmss`, par exemple `20260324-143052`.
 
-Exemple : `20260324-143052`
+Quand un autre objectif a déjà un plan ou des notes sous le `sid` ou le nouvel identifiant, par exemple après un second `/work` dans le même chat, l'exécution ajoute `-2`, puis `-3`.
 
 L'identifiant de session sert à :
 
@@ -139,7 +140,7 @@ L'identifiant de session sert à :
 - corréler les fichiers de logs dans le même répertoire : `subagent-{session-id}-{agent-id}.log` ;
 - regrouper les résultats dans `.agents/results/parallel-{timestamp}/`.
 
-L'identifiant de session est généré à l'étape 1 de `/work` et transmis à tous les agents lancés. Ainsi, tous les agents, logs et fichiers PID d'une exécution peuvent être reliés à une même session.
+L'identifiant de session est fixé à l'étape 1 de `/work` et transmis à tous les agents lancés. Ainsi, tous les agents, logs et fichiers PID d'une exécution peuvent être reliés à une même session.
 
 ---
 

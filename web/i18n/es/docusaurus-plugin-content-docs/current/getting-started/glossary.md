@@ -45,7 +45,7 @@ Una puerta de parada es una comprobación de finalización opcional que asocias 
 
 ### Sesión de OMA {#oma-session}
 
-Una sesión de OMA es el trabajo que OMA registra con su propio ID de sesión, independiente de cualquier conversación del proveedor. La orquestación usa ese ID para nombrar el plan, el task board, los archivos de progreso y de resultados, y los registros de ejecución de los agentes; el orquestador lo genera con el formato `YYYYMMDD-HHmmss`. El estado de los flujos usa un ID de sesión de OMA (`sid`) como clave del [registro de eventos](#event-log), que `oma state list` y `oma state get <sid>` permiten inspeccionar. Consulta [Estrategia de ID de sesión](../guide/multi-agent-project.md#session-id-strategy).
+Una sesión de OMA es el trabajo que OMA registra con su propio ID de sesión, independiente de cualquier conversación del proveedor. La orquestación usa ese ID para nombrar el plan, el task board, los archivos de progreso y de resultados, y los registros de ejecución de los agentes; en la ejecución de un flujo es el `sid` que informa el hook de OMA, o sin hook un ID con el formato `YYYYMMDD-HHmmss`. El estado de los flujos usa un ID de sesión de OMA (`sid`) como clave del [registro de eventos](#event-log), que `oma state list` y `oma state get <sid>` permiten inspeccionar. Consulta [Estrategia de ID de sesión](../guide/multi-agent-project.md#session-id-strategy).
 
 ### ID de sesión del proveedor {#vendor-session-id}
 

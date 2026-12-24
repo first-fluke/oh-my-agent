@@ -60,7 +60,7 @@ File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 ```
 
 1. Tải `.agents/results/plan-{sessionId}.json`, hoặc một plan khác mà bạn đã nêu tên hay có mục tiêu của yêu cầu này, và cho biết đó là plan nào. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; bạn thấy plan đó trước khi bất kỳ agent nào bắt đầu.
-2. Tạo session ID (`YYYYMMDD-HHmmss`), hoặc dùng lại ID mà bên gọi như `/oma-mode` đã truyền.
+2. Xác định [session ID](#session-id-strategy) của lần chạy.
 3. Chọn các tham chiếu skill mà mỗi task cần và ghi lại các task: trong `task-board-{sessionId}.md` ở thư mục memory, hoặc dưới dạng Orca Task có dependency bên trong một session Orca. Các tham chiếu đã chọn là ghi chú của coordinator; launcher không ép buộc chúng.
 4. Dispatch agent theo tầng ưu tiên (tầng 1 trước, rồi tầng 2, cứ thế tiếp tục), các task cùng tầng chạy song song. Mỗi agent nhận mô tả task, API contract, ngữ cảnh và các tham chiếu đã chọn. Bên trong Orca mọi agent là một Orca worker; ở nơi khác nó là native subagent khi vendor khớp, còn không thì dùng `oma agent spawn`.
 5. Chờ thông báo agent đã xong. Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Chỉ khi host không gửi thông báo, nó mới hỏi `oma agent status` với khoảng cách tăng dần.
@@ -124,13 +124,14 @@ Với phạm vi lớn, workflow giao cho QA subagent. Với option `--fix`, work
 
 ## Chiến lược Session ID {#session-id-strategy}
 
-Mỗi orchestration session có identifier duy nhất theo định dạng:
+Một session ID đặt tên cho cả một lần chạy: các quyết định, ghi chú, plan, lần chạy agent và báo cáo. `/work`, `/ultrawork` và `/oma-mode` lấy ID đầu tiên phù hợp:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. ID mà bên gọi đã truyền.
+2. ID của lần chạy bị gián đoạn mà chúng làm tiếp, sau khi nén ngữ cảnh hoặc trong session mới.
+3. `sid` mà hook của OMA báo cho workflow của chat này, ví dụ `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Khi không có hook, một ID mới theo định dạng `YYYYMMDD-HHmmss`, ví dụ `20260324-143052`.
 
-Ví dụ: `20260324-143052`
+Khi một mục tiêu khác đã có plan hoặc ghi chú dưới `sid` hay ID mới, như sau lần `/work` thứ hai trong cùng một chat, lần chạy thêm `-2`, rồi `-3`.
 
 Session ID dùng để:
 
@@ -139,7 +140,7 @@ Session ID dùng để:
 - Liên kết log trong cùng thư mục: `subagent-{session-id}-{agent-id}.log`.
 - Nhóm kết quả vào `.agents/results/parallel-{timestamp}/`.
 
-Session ID được tạo ở Step 1 của `/work` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
+Session ID được xác định ở Step 1 của `/work` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
 
 ---
 

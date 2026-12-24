@@ -156,23 +156,22 @@ describe("persistent stop event lifecycle", () => {
 
   it("writes the session summary when the workflow is done", async () => {
     mode();
+    const memories = join(projectDir, ".agents", "state", "memories");
+    mkdirSync(memories, { recursive: true });
+    const notes = join(memories, `session-ultrawork-${omaSid}.md`);
+    writeFileSync(notes, "notes of the run");
     await run(
       { kind: "stop", cwd: projectDir, responseText: "workflow done" },
       context(),
     );
+    expect(readFileSync(notes, "utf-8")).toBe("notes of the run");
     expect(
       readEvents(projectDir, omaSid).find(
         (event) => event.kind === "session.ended",
       )?.payload,
     ).toMatchObject({ status: "completed", reason: "workflow_done" });
     expect(readIndex(projectDir).active).toEqual({ other: "oma-other" });
-    const summary = join(
-      projectDir,
-      ".agents",
-      "state",
-      "memories",
-      "session-ultrawork-oma-current.md",
-    );
+    const summary = join(memories, `session-summary-ultrawork-${omaSid}.md`);
     expect(existsSync(summary)).toBe(true);
     expect(readFileSync(summary, "utf-8")).toContain("workflow_done");
   });
@@ -222,7 +221,7 @@ describe("persistent stop event lifecycle", () => {
         ".agents",
         "state",
         "memories",
-        "session-ultrawork-oma-current.md",
+        "session-summary-ultrawork-oma-current.md",
       ),
       "utf-8",
     );

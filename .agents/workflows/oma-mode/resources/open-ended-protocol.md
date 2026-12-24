@@ -17,7 +17,7 @@ Design only the units needed to resolve the unknowns and reach the criteria, not
 1. **Riskiest unknowns first**: feasibility spikes, compatibility checks and data-shape validations before bulk edits.
 2. **Build the verification harness first**: characterization tests, invariant scripts or baseline metrics before existing behavior changes, so every unit is judged by the same yardstick.
 3. Split into atomic units that can land one by one: one clear outcome, bounded files, a non-emitting check that leaves the repository green, and a mode: **Skill** by default, `work` only across a seam and contract already proven.
-4. Record each sequence decision, tested hypothesis and pivot in the session file. For a material boundary or architecture pivot also run `oma state emit "decision.made" '<json>' --session-id {sid}` (`Emitting Decisions` in `.agents/skills/_shared/runtime/event-spec.md` says what `{sid}` is); a failed emit blocks nothing.
+4. Record each sequence decision, tested hypothesis and pivot in the session file. For a material boundary or architecture pivot also run `oma state emit "decision.made" '<json>' --session-id {sessionId}` (`Emitting Decisions` in `.agents/skills/_shared/runtime/event-spec.md`); a failed emit blocks nothing.
 
 Put the units into the task list in execution order (`oma-mode.md` Step 4), the Step 5 judgment last.
 

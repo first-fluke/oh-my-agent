@@ -195,7 +195,7 @@ Sitzungs-IDs gruppieren Agenten, die am selben Feature arbeiten. Best Practices:
 
 - **Eine Sitzung pro Feature:** Alle Agenten, die an "Benutzerauthentifizierung" arbeiten, teilen `session-auth-01`
 - **Format:** Beschreibende IDs verwenden: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Automatisch generiert:** Der Orchestrator generiert IDs im Format `YYYYMMDD-HHmmss`
+- **Automatisch generiert:** `/work` verwendet die `sid` des Hooks, ohne Hook eine ID im Format `YYYYMMDD-HHmmss`
 - **Wiederverwendbar für Iteration:** Dieselbe Sitzungs-ID verwenden, wenn Agenten mit Verfeinerungen erneut gestartet werden
 
 Sitzungs-IDs bestimmen:

@@ -100,7 +100,7 @@ Das bloße Wort "work" ist kein Trigger — es ist gewöhnliches Vokabular ("Doe
 
 **Schritte:**
 1. **Schritt 0 — Braucht das ein Team?** Kann ein einzelner Agent die Änderung fertigstellen und haben Sie kein Team verlangt, übernimmt sie der zuständige Skill oder die zuständige Rolle. Sitzung, Plan und Notizen entstehen nicht.
-2. **Schritt 1 — Plan:** Die Sitzungs-ID des Aufrufers wiederverwenden oder eine erzeugen (`YYYYMMDD-HHmmss`). `.agents/results/plan-{sessionId}.json` nehmen, einen anderen Plan nur, wenn Sie ihn genannt haben oder sein Ziel das Ziel dieser Anfrage ist. Sonst einen über `/plan` erstellen. Jede Aufgabe braucht einen Agenten, eine Prioritätsstufe, ihre Abhängigkeiten und Akzeptanzkriterien. Der Plan wird gezeigt; gefragt wird nur nach fehlenden Entscheidungen oder Rechten.
+2. **Schritt 1 — Plan:** Die eine [Sitzungs-ID](../guide/multi-agent-project.md#session-id-strategy) des Laufs festlegen: die des Aufrufers, die eines unterbrochenen Laufs, die `sid` des Hooks oder eine neue. `.agents/results/plan-{sessionId}.json` nehmen, einen anderen Plan nur, wenn Sie ihn genannt haben oder sein Ziel das Ziel dieser Anfrage ist. Sonst einen über `/plan` erstellen. Jede Aufgabe braucht einen Agenten, eine Prioritätsstufe, ihre Abhängigkeiten und Akzeptanzkriterien. Der Plan wird gezeigt; gefragt wird nur nach fehlenden Entscheidungen oder Rechten.
 3. **Schritt 2 — Starten:** Die Skill-Referenzen jeder Aufgabe auswählen, die Aufgaben in `task-board-{sessionId}.md` oder als Orca-Tasks festhalten und jede Aufgabe starten, deren Abhängigkeiten erledigt sind: in Orca als Orca-Worker, als nativer Subagent, wenn diese Sitzung einen für die CLI der Rolle starten kann, sonst mit `oma agent spawn`.
 4. **Schritt 3 — Warten:** Auf die Meldung warten, dass ein Agent fertig ist. Nur wo der Host keine sendet, `oma agent status` in wachsenden Abständen abfragen.
 5. **Schritt 4 — Prüfen:** Für jede fertige Aufgabe: ihr Beleg mit den Pflichtprüfungen des Plans, `oma verify agent` für Umfang, Geheimnisse und rollenspezifische Prüfungen sowie die API-Verträge, die sie teilt.
@@ -531,7 +531,7 @@ Persistente Workflows (oma-mode, ultrawork, work) erstellen bei explizitem Aufru
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt, die letzte Aktivität und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork-{sessionId}.md` geführt, nicht hier.
+`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt, die letzte Aktivität und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork-*.md` geführt, nicht hier.
 
 ### Verstärkung
 

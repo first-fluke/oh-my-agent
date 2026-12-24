@@ -573,7 +573,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Có | Mô tả task. Có thể là văn bản inline hoặc đường dẫn tới một file. |
-| `session-id` | Có | Định danh session (định dạng: `YYYYMMDD-HHmmss`) |
+| `session-id` | Có | Định danh session, ví dụ `20260324-143000` hoặc `sid` của một lần chạy workflow |
 
 **Tùy chọn:**
 

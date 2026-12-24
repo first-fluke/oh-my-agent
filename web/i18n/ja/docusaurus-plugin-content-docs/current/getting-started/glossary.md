@@ -45,7 +45,7 @@ OMA では「セッション」に 2 つの意味があります。OMA 自身が
 
 ### OMA セッション {#oma-session}
 
-OMA セッションは、ベンダーの会話とは独立に、OMA が独自のセッション ID で追跡する作業です。オーケストレーションはこの ID を使って、プラン、タスクボード、進捗ファイルと結果ファイル、エージェントの実行記録に名前を付けます。オーケストレーターはこの ID を `YYYYMMDD-HHmmss` の形式で生成します。ワークフローの状態は、OMA セッション ID（`sid`）をキーとして[イベントログ](#event-log)に記録され、`oma state list` と `oma state get <sid>` で確認できます。詳しくは[セッション ID 戦略](../guide/multi-agent-project.md#session-id-strategy)を参照してください。
+OMA セッションは、ベンダーの会話とは独立に、OMA が独自のセッション ID で追跡する作業です。オーケストレーションはこの ID を使って、プラン、タスクボード、進捗ファイルと結果ファイル、エージェントの実行記録に名前を付けます。ワークフローの実行では OMA フックが知らせる `sid` がこの ID になり、フックがなければ `YYYYMMDD-HHmmss` の形式の ID になります。ワークフローの状態は、OMA セッション ID（`sid`）をキーとして[イベントログ](#event-log)に記録され、`oma state list` と `oma state get <sid>` で確認できます。詳しくは[セッション ID 戦略](../guide/multi-agent-project.md#session-id-strategy)を参照してください。
 
 ### ベンダーセッション ID {#vendor-session-id}
 

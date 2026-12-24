@@ -60,7 +60,7 @@ De output `.agents/results/plan-{sessionId}.json` is de input voor `/work`.
 ```
 
 1. Laadt `.agents/results/plan-{sessionId}.json`, of een ander plan dat is genoemd of dat het doel van dit verzoek heeft, en zegt welk plan het is. Als er geen bruikbaar plan is, maakt het er een via `/plan` met dezelfde sessie-ID; dat plan krijg je te zien voordat een agent start.
-2. Genereert de sessie-ID (`YYYYMMDD-HHmmss`), of hergebruikt de ID die een aanroeper zoals `/oma-mode` heeft doorgegeven.
+2. Bepaalt de [sessie-ID](#session-id-strategy) van de run.
 3. Selecteert de skillreferenties die elke taak nodig heeft en legt de taken vast: in `task-board-{sessionId}.md` in de geheugenmap, of als Orca Tasks met afhankelijkheden binnen een Orca-sessie. De geselecteerde referenties zijn notities van de coördinator; de launcher dwingt ze niet af.
 4. Dispatcht agents per prioriteitsniveau (eerst niveau 1, dan niveau 2, enzovoort), met taken van hetzelfde niveau parallel. Elke agent krijgt zijn taakbeschrijving, de API-contracten, de context en de geselecteerde referenties. Binnen Orca is elke agent een Orca-worker; elders is het een native subagent wanneer de vendor overeenkomt, en anders `oma agent spawn`.
 5. Wacht op de melding dat een agent klaar is. Binnen Orca beëindigt de coördinator zijn beurt en wekt Orca hem wanneer een worker rapporteert of een vraag stelt. Alleen als de host geen meldingen stuurt, vraagt hij `oma agent status` op met steeds langere tussenpozen.
@@ -124,13 +124,14 @@ Voor grote scopes delegeert de workflow aan de QA-agent. Met de optie `--fix` st
 
 ## Sessie-ID-strategie {#session-id-strategy}
 
-Elke orchestratiesessie krijgt een unieke identifier in de vorm:
+Eén sessie-ID benoemt een hele run: de besluiten, notities, het plan, de agentruns en de rapporten. `/work`, `/ultrawork` en `/oma-mode` nemen de eerste die van toepassing is:
 
-```text
-YYYYMMDD-HHmmss
-```
+1. De ID die een aanroeper heeft doorgegeven.
+2. De ID van de onderbroken run die ze voortzetten, na een compactie of in een nieuwe sessie.
+3. De `sid` die de OMA-hook meldt voor de workflow van deze chat, bijvoorbeeld `2026-12-24_24b1HUqEpKUFGmAb`.
+4. Zonder hook een nieuwe ID in de vorm `YYYYMMDD-HHmmss`, bijvoorbeeld `20260324-143052`.
 
-Voorbeeld: `20260324-143052`
+Heeft een ander doel al een plan of notities onder de `sid` of de nieuwe ID, zoals na een tweede `/work` in dezelfde chat, dan voegt de run `-2` toe, daarna `-3`.
 
 De sessie-ID wordt gebruikt voor:
 
@@ -139,7 +140,7 @@ De sessie-ID wordt gebruikt voor:
 - Het koppelen van logbestanden in dezelfde map: `subagent-{session-id}-{agent-id}.log`
 - Het groeperen van resultaten in `.agents/results/parallel-{timestamp}/`
 
-De sessie-ID wordt in stap 1 van `/work` gegenereerd en aan alle gestarte agenten doorgegeven. Zo kunnen alle agenten, logs en PID's van één run worden teruggevoerd naar die run.
+De sessie-ID wordt in stap 1 van `/work` bepaald en aan alle gestarte agenten doorgegeven. Zo kunnen alle agenten, logs en PID's van één run worden teruggevoerd naar die run.
 
 ---
 

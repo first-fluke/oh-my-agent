@@ -45,7 +45,7 @@ Stop gate là kiểm tra hoàn thành tùy chọn mà bạn gắn vào workflow 
 
 ### Session OMA {#oma-session}
 
-Session OMA là công việc OMA theo dõi dưới session ID riêng, độc lập với mọi hội thoại của vendor. Orchestration dùng ID này để đặt tên cho plan, task board, file progress và result, cùng run record của agent; orchestrator tạo ID theo dạng `YYYYMMDD-HHmmss`. Trạng thái workflow dùng session ID của OMA (`sid`) làm khóa cho [event log](#event-log), mà `oma state list` và `oma state get <sid>` kiểm tra. Xem [Chiến lược session ID](../guide/multi-agent-project.md#session-id-strategy).
+Session OMA là công việc OMA theo dõi dưới session ID riêng, độc lập với mọi hội thoại của vendor. Orchestration dùng ID này để đặt tên cho plan, task board, file progress và result, cùng run record của agent; với một lần chạy workflow, đó là `sid` do hook của OMA báo, hoặc khi không có hook thì là ID theo dạng `YYYYMMDD-HHmmss`. Trạng thái workflow dùng session ID của OMA (`sid`) làm khóa cho [event log](#event-log), mà `oma state list` và `oma state get <sid>` kiểm tra. Xem [Chiến lược session ID](../guide/multi-agent-project.md#session-id-strategy).
 
 ### Vendor session ID {#vendor-session-id}
 

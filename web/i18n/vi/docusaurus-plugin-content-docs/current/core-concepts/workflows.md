@@ -100,7 +100,7 @@ Từ trần "work" không phải là trigger — đó là từ vựng thông th�
 
 **Các bước:**
 1. **Bước 0, Có cần cả nhóm không?** Khi một agent có thể hoàn tất thay đổi và bạn không yêu cầu cả nhóm, skill hoặc vai trò phụ trách sẽ làm. Không tạo session, plan hay ghi chú.
-2. **Bước 1, Plan:** Dùng lại session ID của bên gọi hoặc tạo mới (`YYYYMMDD-HHmmss`). Lấy `.agents/results/plan-{sessionId}.json`; chỉ lấy plan khác khi bạn đã nêu tên nó hoặc mục tiêu của nó là mục tiêu của yêu cầu này. Nếu không có, tạo plan qua `/plan`. Mỗi task cần có agent, tier ưu tiên, phụ thuộc và tiêu chí chấp nhận. Plan được hiển thị; chỉ hỏi về quyết định hoặc quyền còn thiếu.
+2. **Bước 1, Plan:** Xác định một [session ID](../guide/multi-agent-project.md#session-id-strategy) cho lần chạy: của bên gọi, của một lần chạy bị gián đoạn, `sid` của hook, hoặc tạo mới. Lấy `.agents/results/plan-{sessionId}.json`; chỉ lấy plan khác khi bạn đã nêu tên nó hoặc mục tiêu của nó là mục tiêu của yêu cầu này. Nếu không có, tạo plan qua `/plan`. Mỗi task cần có agent, tier ưu tiên, phụ thuộc và tiêu chí chấp nhận. Plan được hiển thị; chỉ hỏi về quyết định hoặc quyền còn thiếu.
 3. **Bước 2, Bắt đầu:** Chọn skill reference cho từng task, ghi các task vào `task-board-{sessionId}.md` hoặc thành Orca Tasks, rồi bắt đầu mọi task đã xong phụ thuộc: là Orca worker khi ở trong Orca, là subagent native khi session này có thể khởi động cho CLI của vai trò, còn lại dùng `oma agent spawn`.
 4. **Bước 3, Chờ:** Chờ thông báo agent đã xong. Chỉ khi host không gửi thông báo mới hỏi `oma agent status` với khoảng cách tăng dần.
 5. **Bước 4, Kiểm tra:** Với mỗi task đã xong: receipt kèm các kiểm tra bắt buộc của plan, `oma verify agent` cho phạm vi, secret và kiểm tra theo vai trò, cùng các hợp đồng API dùng chung.
@@ -531,7 +531,7 @@ Workflow liên tục (oma-mode, ultrawork, work) tạo file trạng thái trong 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt, hoạt động gần nhất và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork-{sessionId}.md`, không phải ở đây.
+`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt, hoạt động gần nhất và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork-*.md`, không phải ở đây.
 
 ### Tăng cường {#reinforcement}
 

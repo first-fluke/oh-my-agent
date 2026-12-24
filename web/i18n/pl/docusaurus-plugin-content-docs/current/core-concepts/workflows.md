@@ -100,7 +100,7 @@ Samo słowo „work” nie jest wyzwalaczem — to zwykłe słownictwo („Does 
 
 **Kroki:**
 1. **Krok 0, czy potrzebny jest zespół?** Gdy jeden agent może dokończyć zmianę, a nikt nie prosił o zespół, robi to właściwa umiejętność lub rola. Nie powstaje sesja, plan ani notatki.
-2. **Krok 1, plan:** Użyj identyfikatora sesji wywołującego albo wygeneruj nowy (`YYYYMMDD-HHmmss`). Weź `.agents/results/plan-{sessionId}.json`, a inny plan tylko wtedy, gdy został wskazany lub jego cel jest celem tego zlecenia. W przeciwnym razie utwórz plan przez `/plan`. Każde zadanie potrzebuje agenta, poziomu priorytetu, zależności i kryteriów akceptacji. Plan jest pokazywany; pytania dotyczą tylko brakujących decyzji lub uprawnień.
+2. **Krok 1, plan:** Ustal jeden [identyfikator sesji](../guide/multi-agent-project.md#session-id-strategy) przebiegu: identyfikator wywołującego, przerwanego przebiegu, `sid` hooka albo nowy. Weź `.agents/results/plan-{sessionId}.json`, a inny plan tylko wtedy, gdy został wskazany lub jego cel jest celem tego zlecenia. W przeciwnym razie utwórz plan przez `/plan`. Każde zadanie potrzebuje agenta, poziomu priorytetu, zależności i kryteriów akceptacji. Plan jest pokazywany; pytania dotyczą tylko brakujących decyzji lub uprawnień.
 3. **Krok 2, start:** Wybierz referencje umiejętności dla każdego zadania, zapisz zadania w `task-board-{sessionId}.md` lub jako Orca Tasks i uruchom każde zadanie, którego zależności są ukończone: wewnątrz Orca jako workera Orca, jako natywnego subagenta, gdy ta sesja może go uruchomić dla CLI danej roli, a w pozostałych przypadkach przez `oma agent spawn`.
 4. **Krok 3, oczekiwanie:** Czekaj na wiadomość, że agent skończył. Tylko gdy host jej nie wysyła, odpytuj `oma agent status` w coraz dłuższych odstępach.
 5. **Krok 4, sprawdzenie:** Dla każdego ukończonego zadania: jego potwierdzenie z wymaganymi sprawdzeniami planu, `oma verify agent` dla zakresu, sekretów i sprawdzeń roli oraz wspólne kontrakty API.
@@ -529,7 +529,7 @@ Workflowy trwałe (oma-mode, ultrawork, work) tworzą pliki stanu w `.agents/sta
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji, ostatnią aktywność i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork-{sessionId}.md`, a nie tutaj.
+`{sessionId}` to ID sesji hosta, więc równoległe sesje nie współdzielą pliku. Plik zapisuje nazwę workflowu, ID sesji, czas aktywacji, ostatnią aktywność i licznik wzmocnień, a po `oma goal set` także kontrakt celu. Postęp faz jest przechowywany w plikach pamięci, takich jak `session-ultrawork-*.md`, a nie tutaj.
 
 ### Wzmocnienie {#reinforcement}
 

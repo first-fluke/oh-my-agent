@@ -100,7 +100,7 @@ Le simple mot « work » n’est pas un déclencheur — c’est du vocabulaire 
 
 **Étapes :**
 1. **Step 0, Faut-il une équipe ?** Si un seul agent peut terminer le changement et que vous n’avez pas demandé d’équipe, la compétence ou le rôle responsable s’en charge. Aucune session, aucun plan ni aucune note n’est créé.
-2. **Step 1, Plan :** Réutiliser l’identifiant de session de l’appelant ou en générer un (`YYYYMMDD-HHmmss`). Prendre `.agents/results/plan-{sessionId}.json`, et un autre plan seulement si vous l’avez nommé ou si son but est celui de cette demande. Sinon, en créer un via `/plan`. Chaque tâche doit avoir un agent, un niveau de priorité, ses dépendances et des critères d’acceptation. Le plan est affiché ; seules les décisions ou autorisations manquantes sont demandées.
+2. **Step 1, Plan :** Fixer l’unique [identifiant de session](../guide/multi-agent-project.md#session-id-strategy) de l’exécution : celui de l’appelant, celui d’une exécution interrompue, le `sid` du hook ou un nouveau. Prendre `.agents/results/plan-{sessionId}.json`, et un autre plan seulement si vous l’avez nommé ou si son but est celui de cette demande. Sinon, en créer un via `/plan`. Chaque tâche doit avoir un agent, un niveau de priorité, ses dépendances et des critères d’acceptation. Le plan est affiché ; seules les décisions ou autorisations manquantes sont demandées.
 3. **Step 2, Lancer :** Choisir les références de compétences de chaque tâche, enregistrer les tâches dans `task-board-{sessionId}.md` ou comme Orca Tasks, puis lancer chaque tâche dont les dépendances sont terminées : comme worker Orca dans Orca, comme sous-agent natif quand cette session peut en lancer un pour la CLI du rôle, sinon avec `oma agent spawn`.
 4. **Step 3, Attendre :** Attendre le message indiquant qu’un agent a terminé. Seulement si l’hôte n’en envoie pas, interroger `oma agent status` à intervalles croissants.
 5. **Step 4, Contrôler :** Pour chaque tâche terminée : son reçu avec les vérifications obligatoires du plan, `oma verify agent` pour le périmètre, les secrets et les vérifications du rôle, et les contrats d’API qu’elle partage.
@@ -529,7 +529,7 @@ Les workflows persistants (oma-mode, ultrawork, work) créent des fichiers d’�
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` est l’identifiant de session de l’hôte : des sessions concurrentes ne partagent donc pas de fichier. Un fichier consigne le nom du workflow, l’identifiant de session, l’heure d’activation, la dernière activité et le compteur de renforcement, ainsi que le contrat d’objectif après `oma goal set`. La progression des phases est conservée dans des fichiers mémoire comme `session-ultrawork-{sessionId}.md`, pas ici.
+`{sessionId}` est l’identifiant de session de l’hôte : des sessions concurrentes ne partagent donc pas de fichier. Un fichier consigne le nom du workflow, l’identifiant de session, l’heure d’activation, la dernière activité et le compteur de renforcement, ainsi que le contrat d’objectif après `oma goal set`. La progression des phases est conservée dans des fichiers mémoire comme `session-ultrawork-*.md`, pas ici.
 
 ### Renforcement
 

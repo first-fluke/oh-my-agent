@@ -10,16 +10,16 @@ Do not depend on shell functions or helper state carrying across independent too
 
 Name the session in both commands with `--session-id`. Without it they use the active session of the project: they fail when there is none, and with two chats it can be the other chat's.
 
-| Workflow | Session |
+| Workflow | `{sessionId}` |
 |---|---|
-| `/work`, `/ultrawork`, `/oma-mode` | `{sid}`: the session that the hook opened for this chat. It is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot, use `{sessionId}`. |
-| Every other workflow | `{sessionId}`: the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format. |
+| `/work`, `/ultrawork`, `/oma-mode` | The id of the run, which is the `sid` of the hook for a new run (`memory-protocol.md`, "The id of a run"). |
+| Every other workflow | The id that the caller passed; otherwise one for this run, in `YYYYMMDD-HHmmss` format. |
 
 Required decision example:
 
 ```bash
-oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"iteration-1:plan-v2","decision":"Use SQLite for the local append-only retry ledger.","rationale":"The approved scope requires cross-process serialization without a hosted service."}' --session-id {sid}
-oma state verify --workflow ultrawork --checkpoint plan-approved --instance "iteration-1:plan-v2" --session-id {sid}
+oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"iteration-1:plan-v2","decision":"Use SQLite for the local append-only retry ledger.","rationale":"The approved scope requires cross-process serialization without a hosted service."}' --session-id {sessionId}
+oma state verify --workflow ultrawork --checkpoint plan-approved --instance "iteration-1:plan-v2" --session-id {sessionId}
 ```
 
 - `subject`: the fixed name that the workflow gives. Keep it unchanged.

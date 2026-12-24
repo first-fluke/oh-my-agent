@@ -100,7 +100,7 @@ Het losse woord "work" is geen trigger — het is gewone woordenschat ("Does thi
 
 **Stappen:**
 1. **Stap 0, Is er een team nodig?** Kan één agent de wijziging afmaken en is er niet om een team gevraagd, dan doet de verantwoordelijke skill of rol het. Er komen geen sessie, plan of notities.
-2. **Stap 1, Plan:** Hergebruik de sessie-ID van de aanroeper of genereer er een (`YYYYMMDD-HHmmss`). Neem `.agents/results/plan-{sessionId}.json`, en een ander plan alleen als het is genoemd of als het doel gelijk is aan dat van dit verzoek. Maak er anders een via `/plan`. Elke taak heeft een agent, een prioriteitstier, afhankelijkheden en acceptatiecriteria nodig. Het plan wordt getoond; alleen ontbrekende beslissingen of rechten worden gevraagd.
+2. **Stap 1, Plan:** Bepaal de ene [sessie-ID](../guide/multi-agent-project.md#session-id-strategy) van de run: die van de aanroeper, die van een onderbroken run, de `sid` van de hook of een nieuwe. Neem `.agents/results/plan-{sessionId}.json`, en een ander plan alleen als het is genoemd of als het doel gelijk is aan dat van dit verzoek. Maak er anders een via `/plan`. Elke taak heeft een agent, een prioriteitstier, afhankelijkheden en acceptatiecriteria nodig. Het plan wordt getoond; alleen ontbrekende beslissingen of rechten worden gevraagd.
 3. **Stap 2, Starten:** Kies de skillverwijzingen van elke taak, leg de taken vast in `task-board-{sessionId}.md` of als Orca Tasks, en start elke taak waarvan de afhankelijkheden klaar zijn: als Orca-worker binnen Orca, als native subagent wanneer deze sessie er een voor de CLI van de rol kan starten, en anders met `oma agent spawn`.
 4. **Stap 3, Wachten:** Wacht op de melding dat een agent klaar is. Alleen als de host er geen stuurt, vraag `oma agent status` op met steeds langere tussenpozen.
 5. **Stap 4, Controleren:** Voor elke voltooide taak: de receipt met de verplichte controles van het plan, `oma verify agent` voor scope, geheimen en rolspecifieke controles, en de API-contracten die de taak deelt.
@@ -529,7 +529,7 @@ Persistente workflows (oma-mode, ultrawork, work) maken statusbestanden in `.age
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd, laatste activiteit en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork-{sessionId}.md`, niet hier.
+`{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd, laatste activiteit en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork-*.md`, niet hier.
 
 ### Reinforcement
 

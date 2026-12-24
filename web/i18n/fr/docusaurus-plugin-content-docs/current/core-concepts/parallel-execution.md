@@ -195,7 +195,7 @@ Les identifiants de session regroupent les agents qui travaillent sur une même 
 
 - **Une session par fonctionnalité :** tous les agents qui travaillent sur « user authentication » partagent `session-auth-01`.
 - **Format :** utiliser des identifiants descriptifs : `session-auth-01`, `session-payment-v2`, `20260324-143000`.
-- **Génération automatique :** l’orchestrateur crée des identifiants au format `YYYYMMDD-HHmmss`.
+- **Génération automatique :** `/work` prend le `sid` du hook ou, sans hook, un identifiant au format `YYYYMMDD-HHmmss`.
 - **Réutilisation pour une itération :** conserver le même identifiant lors du relancement d’agents avec des corrections.
 
 Les identifiants de session déterminent :

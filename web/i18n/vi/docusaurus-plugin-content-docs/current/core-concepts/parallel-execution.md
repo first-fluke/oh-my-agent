@@ -195,7 +195,7 @@ Session ID nhóm các agent cùng làm một tính năng. Thực hành tốt:
 
 - **Một session cho mỗi tính năng:** Mọi agent làm “user authentication” dùng chung `session-auth-01`
 - **Định dạng:** Dùng ID mô tả: `session-auth-01`, `session-payment-v2`, `20260324-143000`
-- **Tự tạo:** Orchestrator tạo ID theo định dạng `YYYYMMDD-HHmmss`
+- **Tự tạo:** `/work` dùng `sid` của hook, hoặc khi không có hook thì dùng ID theo định dạng `YYYYMMDD-HHmmss`
 - **Tái sử dụng khi lặp:** Dùng cùng session ID khi spawn lại agent với tinh chỉnh
 
 Session ID quyết định:

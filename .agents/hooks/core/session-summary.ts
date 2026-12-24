@@ -14,9 +14,7 @@ export interface SessionSummaryWriter {
 }
 
 export type SessionSummaryExportMethod =
-  | "external-writer"
-  | "direct-fs"
-  | "none";
+  "external-writer" | "direct-fs" | "none";
 
 export interface SessionSummaryExportResult {
   sid: string;
@@ -31,14 +29,17 @@ export interface SessionSummaryExportResult {
 function sanitizeSegment(value: string): string {
   const cleaned = value
     .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return cleaned || "session";
 }
 
+/**
+ * A run keeps its notes in `session-{workflow}-{sid}.md`, in the same folder
+ * and under the same number, so the summary of the hook has a name of its own.
+ */
 export function sessionSummaryName(workflow: string, sid: string): string {
-  return `session-${sanitizeSegment(workflow)}-${sanitizeSegment(sid)}`;
+  return `session-summary-${sanitizeSegment(workflow).toLowerCase()}-${sanitizeSegment(sid)}`;
 }
 
 export function getSessionSummaryPath(

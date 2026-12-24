@@ -45,7 +45,7 @@ Um portão de parada é uma verificação de conclusão opcional que você anexa
 
 ### Sessão do OMA {#oma-session}
 
-Uma sessão do OMA é o trabalho que o OMA acompanha com seu próprio ID de sessão, independentemente de qualquer conversa do vendor. A orquestração usa o ID para nomear o plano, o quadro de tarefas, os arquivos de progresso e de resultado e os registros de execução dos agentes; o orquestrador o gera no formato `YYYYMMDD-HHmmss`. O estado dos workflows usa um ID de sessão do OMA (`sid`) como chave do [log de eventos](#event-log), que `oma state list` e `oma state get <sid>` inspecionam. Consulte [Estratégia de ID de sessão](../guide/multi-agent-project.md#session-id-strategy).
+Uma sessão do OMA é o trabalho que o OMA acompanha com seu próprio ID de sessão, independentemente de qualquer conversa do vendor. A orquestração usa o ID para nomear o plano, o quadro de tarefas, os arquivos de progresso e de resultado e os registros de execução dos agentes; na execução de um workflow ele é o `sid` informado pelo hook do OMA ou, sem hook, um ID no formato `YYYYMMDD-HHmmss`. O estado dos workflows usa um ID de sessão do OMA (`sid`) como chave do [log de eventos](#event-log), que `oma state list` e `oma state get <sid>` inspecionam. Consulte [Estratégia de ID de sessão](../guide/multi-agent-project.md#session-id-strategy).
 
 ### ID de sessão do vendor {#vendor-session-id}
 

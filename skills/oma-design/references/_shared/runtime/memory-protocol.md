@@ -17,9 +17,22 @@ Everyone may read a file, only its owner writes it. Inside Orca there is no task
 
 - The reports are always in `.agents/results/`, the other files in `memoryConfig.basePath` of `.agents/mcp.json` (default `.agents/state/memories/`). Both folders are at the root of the project, also in a monorepo. Create them when they are missing.
 - Use the file tools that `memoryConfig.tools` names (default `Read`, `Write`, `Edit`). The `.mcp.json` at the root of the repository is another file: it lists MCP servers for Claude Code.
-- `{sessionId}` is `YYYYMMDD-HHmmss`, without a prefix. `{taskId}` comes from the plan and `{runId}` from `oma agent begin` or `oma agent spawn`. A run without them takes ids of its own; the workspace or the agent alone never names a file.
+- `{sessionId}` is the id of the run (below). `{taskId}` comes from the plan and `{runId}` from `oma agent begin` or `oma agent spawn`. A run without them takes ids of its own; the workspace or the agent alone never names a file.
 - Do not move or rename the claim at `claimPath`, and do not edit a receipt. Finish a file before a claim names it as an artifact, because the receipt holds its hash.
 - Older reports in the notes folder or in `.serena/memories/` stay readable until `oma docs migrate` moves them. Write new ones only to `.agents/results/`.
+
+## The id of a run
+
+One `{sessionId}` names all of a run: its decisions, notes, plan, agent runs and reports. `/work`, `/ultrawork` and `/oma-mode` take the first of these:
+
+1. The id that the caller passed.
+2. To go on with a run that stopped halfway, after a compaction or in a new session: the id of its notes. `session-{workflow}-{sessionId}.md` holds the request of its run.
+3. The `sid` of the newest `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`. A snapshot with another reason can name the run of another chat.
+4. Without such a snapshot, a new one in the form `YYYYMMDD-HHmmss`, without a prefix.
+
+When a plan or notes under the id of 3 or 4 are for another goal, as after a second `/work` in one chat, add `-2`, then `-3`, and so on. A plan that `/work` loads brings its own id (`work.md`, step 2).
+
+Every other workflow takes the id that the caller passed, or else one in the form of 4.
 
 ## Task board
 
