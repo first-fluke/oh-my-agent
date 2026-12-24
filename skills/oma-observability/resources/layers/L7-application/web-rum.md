@@ -163,7 +163,7 @@ datadogRum.init({
 
 The SDK tracing allowlist controls injection, not server CORS permission. For cross-origin requests, configure the API's OPTIONS/preflight response and `Access-Control-Allow-Headers` for the headers actually sent (`traceparent`, `tracestate`, and `baggage` when used), and `Access-Control-Allow-Origin` for the trusted frontend origin. Credentialed requests require an explicit allowed origin and `Access-Control-Allow-Credentials: true`. Verify browser preflight behavior. The server must extract the propagated context and emit the same `trace_id` in its own spans. When the browser console shows an error, the `trace_id` links directly to the backend trace in Sentry Performance, Datadog APM, or any OTel-compatible backend.
 
-**Anti-pattern to avoid:** client retry loop on 5xx without a circuit breaker. Retrying immediately amplifies server load. Implement exponential backoff + circuit breaker in the fetch layer before enabling distributed tracing; otherwise the correlation data documents a cascading failure, not a single event. Cross-reference: `../../anti-patterns.md §G` and `../../signals/traces.md`.
+**Anti-pattern to avoid:** client retry loop on 5xx without a circuit breaker. Retrying immediately amplifies server load. Implement exponential backoff + circuit breaker in the fetch layer before enabling distributed tracing; otherwise the correlation data documents a cascading failure, not a single event.
 
 ---
 
@@ -202,7 +202,7 @@ Pin the exact hash of any 3rd-party CDN script to detect tampered deliveries:
 
 Use the Resource Timing API (`PerformanceObserver` type `resource`, `buffered: true`) to attribute LCP and INP delays to specific 3rd-party origins by comparing `new URL(entry.name).origin` against `window.location.origin`. Report per-origin `entry.duration` to your RUM backend.
 
-Cross-reference: `../../signals/privacy.md` for 3rd-party cookie and tracking signal rules; `../../anti-patterns.md §G` for the "unmonitored 3rd-party script" anti-pattern.
+Cross-reference: `../../signals/privacy.md` for 3rd-party cookie and tracking signal rules.
 
 ---
 
@@ -211,7 +211,7 @@ Cross-reference: `../../signals/privacy.md` for 3rd-party cookie and tracking si
 Session replay records DOM mutations to reconstruct a visual playback. Vendors include Sentry Session Replay, Datadog Session Replay (both mask all inputs by default), FullStory, Hotjar, and LogRocket.
 
 **Privacy requirements:**
-- Email addresses, credit card fields, and `input[type=password]` MUST be masked client-side before the payload is sent. Do not rely on server-side masking alone.
+- Email addresses, credit card fields, and `input[type=password]` MUST be masked client-side before the payload is sent. Do not rely on server-side masking alone; check the masking with an automated replay test.
 - Session replay consent must be tied to the cookie consent flow (GDPR Article 6(1)(a)).
 - Cross-reference: `../../signals/privacy.md` for replay sanitization rules and PII classification.
 
@@ -254,7 +254,6 @@ Cross-reference: `../../boundaries/release.md` for CI integration patterns; sour
 Internal cross-references:
 - `../../standards.md`: normative semconv stability tiers and W3C Trace Context requirements
 - `../../vendor-categories.md`: vendor category taxonomy and delegation targets
-- `../../anti-patterns.md`: anti-pattern catalog (§G Frontend / Mobile)
 - `../../boundaries/slo.md`: SLO definitions for CWV SLIs and burn-rate alerts
 - `../../boundaries/release.md`: source map upload CI integration and `service.version` tagging
 - `../../boundaries/cross-application.md`: propagator matrix (for `traceparent` CORS allowlist guidance)

@@ -56,7 +56,7 @@ Near-crash experiences that degrade user perception without a fatal signal:
 | Time-to-Symbolication | Duration from crash report ingestion to readable stack trace |
 | Crash Volume | Raw crash event count; use with CFR, not instead of it |
 
-Segment CFR by `device.model`, `os.version`, and network type. A single aggregate target hides regressions confined to low-end devices or one OS version.
+Segment CFR by `device.model`, `os.version`, and network type, and alert per segment. A single aggregate target hides regressions confined to low-end devices or one OS version.
 
 ---
 
@@ -121,7 +121,7 @@ Release tracking is the most commonly omitted step in crash pipelines. Without i
 
 **CI must set `service.version` on every build.** The OTel semconv `service.version` attribute (Stable) is the canonical release identifier. All crash events, spans, and metrics must carry this attribute.
 
-**Symbol upload must be automated per release.** Manual upload is an anti-pattern (see `../../anti-patterns.md §E`). Use:
+**Symbol upload must be automated per release.** Use:
 
 - Sentry CLI: `sentry-cli releases propose-version` + `sentry-cli sourcemaps upload` (JS) / `sentry-cli debug-files upload` (native symbols)
 - Fastlane plugin: `fastlane-plugin-sentry` for iOS/Android
@@ -200,7 +200,7 @@ Stack traces frequently contain PII because exception messages capture method ar
 
 **Common PII leaks in crash reports:**
 
-- SQL query in exception message containing `user.email` or SSN
+- SQL query in exception message containing `user.email`, a password, a card number, or SSN
 - HTTP response body logged in a network error containing `Authorization: Bearer <token>`
 - URL query parameters with `?email=user@example.com`
 - Custom key set with `user.email` directly
@@ -213,11 +213,13 @@ Sentry `beforeSend` callback (JavaScript/TypeScript example):
 Sentry.init({
   dsn: "...",
   beforeSend(event) {
-    // Strip email from exception values
+    // Strip email addresses and card numbers from exception values
     if (event.exception?.values) {
       event.exception.values = event.exception.values.map((ex) => ({
         ...ex,
-        value: ex.value?.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[email]"),
+        value: ex.value
+          ?.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[email]")
+          .replace(/\b(?:\d[ -]?){13,16}\b/g, "[card]"),
       }));
     }
     // Remove auth headers from request context
@@ -233,7 +235,7 @@ Sentry.init({
 - **Firebase Crashlytics**: use `setCustomKey` with an explicit allowlist; never pass user.email or tokens as custom keys.
 - **Datadog**: `beforeSend` callback mirrors Sentry's pattern; apply to both RUM and Error Tracking initializations.
 
-Cross-reference: SDK-layer redaction in `../../signals/privacy.md` and `../../anti-patterns.md §A`.
+Cross-reference: SDK-layer redaction in `../../signals/privacy.md` §7.
 
 ---
 

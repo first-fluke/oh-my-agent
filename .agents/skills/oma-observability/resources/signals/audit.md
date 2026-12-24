@@ -218,7 +218,7 @@ rules:
   - level: Metadata
 ```
 
-Feed Kubernetes audit logs into the audit pipeline separately from operational logs. Tag with `source: k8s_apiserver` for routing. Source: <https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/>.
+Feed Kubernetes audit logs into the audit pipeline, not into the store for operational logs, which can be changed and keeps them too briefly. Tag with `source: k8s_apiserver` for routing. Source: <https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/>.
 
 ---
 
@@ -241,7 +241,7 @@ Database audit events feed the same audit pipeline as application events. Normal
 
 Audit data must be readable by auditors and legal; and not writable by anyone after initial ingest.
 
-- Separate RBAC role: `audit-reader` is distinct from `operations-engineer` and `developer`
+- Separate RBAC role, defined as code: `audit-reader` is distinct from `operations-engineer` and `developer`
 - Auditors have read-only access, scoped to approved time ranges
 - No single engineer can both produce audit events and modify audit storage
 - Cross-ref `privacy.md §11 Backend Access Control (RBAC on Observability Data)` for principle of least privilege patterns

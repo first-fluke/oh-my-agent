@@ -137,7 +137,7 @@ Apply sampling at the collection tier (Fluent Bit throttle filter or OTel Collec
 
 Cross-ref `../meta-observability.md` (Section D: Retention Matrix) for unified policy across all signals.
 
-**Backends.** Selection (Loki, Elasticsearch, OpenSearch, ClickHouse-based stores) is in `../vendor-categories.md`, categories (a) OSS Full-Stack and (e) SIEM / Enterprise Logs. One rule is backend-specific and often missed: in label-indexed stores such as Loki, keep unbounded values (message IDs, request IDs, `trace_id`, user identifiers) in the log body or structured metadata, never in stream labels; each distinct label value creates a stream.
+**Backends.** Selection (Loki, Elasticsearch, OpenSearch, ClickHouse-based stores) is in `../vendor-categories.md`, categories (a) OSS Full-Stack and (e) SIEM / Enterprise Logs. One rule is backend-specific and often missed: in label-indexed stores such as Loki, keep unbounded values (message IDs, request IDs, `trace_id`, user identifiers) in the log body or structured metadata, never in stream labels; each distinct label value creates a stream. Label only with bounded values: `service.name`, environment, severity, namespace.
 
 ---
 

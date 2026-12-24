@@ -34,7 +34,7 @@ Source: <https://opentelemetry.io/docs/specs/otel/metrics/api/>
 
 ### 2.2 Histogram Buckets
 
-The default OTel SDK boundaries are `[0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000]`, sized for millisecond values. A seconds-based duration histogram recorded against these lands almost entirely in the first buckets and `histogram_quantile` becomes meaningless. Override the boundaries with a View for every seconds-based instrument.
+The default OTel SDK boundaries are `[0, 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500, 10000]`, sized for millisecond values. A seconds-based duration histogram recorded against these lands almost entirely in the first buckets and `histogram_quantile` becomes meaningless. Override the boundaries with a View for every seconds-based instrument of your own (HTTP instrumentation brings its own), in Python for example `View(instrument_name="job.duration", aggregation=ExplicitBucketHistogramAggregation([0.01, 0.05, 0.1, 0.5, 1, 2, 5]))`.
 
 ### 2.3 Summary Is Legacy Interoperability Data
 
@@ -167,6 +167,5 @@ Per-tenant metric attribution and isolation are in `../boundaries/multi-tenant.m
 | Cardinality guardrails and remediation | `../meta-observability.md` |
 | Collector two-tier topology (DaemonSet + gateway) | `../transport/collector-topology.md` |
 | OTel spec and semconv stability tiers | `../standards.md` |
-| Metric anti-patterns | `../anti-patterns.md` (Section B) |
 | Long-term metrics storage selection | `../vendor-categories.md` category (i) |
 | Exemplars (metric → trace pivot) | `traces.md` |

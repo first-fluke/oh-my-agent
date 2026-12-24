@@ -246,13 +246,13 @@ Consequences of label explosion:
 
 | Label | Rule | Reason |
 |---|---|---|
-| `user.id` | **NEVER** as metric label | Unbounded; one series per user |
+| `user.id` | **NEVER** as metric label; use a group such as `user.tier` or `user.cohort` | Unbounded; one series per user |
 | `request.id` | **NEVER** as metric label | One series per request; instant explosion |
 | `trace.id` | **NEVER** as metric label | One series per trace |
 | `user.email` | **NEVER** as metric label | PII + cardinality double violation |
 | `tenant.id` | Cap at top-N (e.g., top-1000); overflow → label value `"other"` | Bounded set of known tenants |
 | `endpoint` / `route` | Normalize high-cardinality routes: `/users/42` → `/users/_` | URL parameters are unbounded |
-| `url.full` | **NEVER** raw; use `http.route` (normalized) | Query strings are unbounded |
+| `url.full` | **NEVER** raw; use `http.route` (normalized) | Query strings are unbounded and can hold tokens or e-mail addresses |
 | `error.message` | **NEVER** as label; use error type/code only | Free-text strings are unbounded |
 
 Implement route normalization in the Collector `transform` processor:
@@ -312,9 +312,6 @@ Set a per-service series budget. The 5,000-series figure below is an illustrativ
 # Alert: service approaching cardinality budget (example baseline: 5000 series/service)
 count({job="my-service"}) > 4000
 ```
-
-Cardinality explosion is an anti-pattern. See `resources/anti-patterns.md` §B for
-the full cardinality anti-pattern list.
 
 ---
 
@@ -416,7 +413,6 @@ processors:
 ```
 
 Cross-ref: `resources/checklist.md §7 Recovery` for the full recovery procedure checklist.
-Cross-ref: `resources/anti-patterns.md` §C for pipeline anti-patterns.
 
 ---
 

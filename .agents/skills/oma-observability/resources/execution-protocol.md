@@ -36,7 +36,7 @@
 
 ## Step 3: Validate Against Constraints
 
-1. Consult the relevant category in `resources/anti-patterns.md` when validating the proposed design; do not preload the full catalog
+1. Compare the proposed design with the relevant categories of `resources/anti-patterns.md`. Open the guide that a line names only when the design makes that mistake
 2. Consult only the applicable sections of `resources/checklist.md`; report executed checks separately from proposed checks
 3. For setup, configuration changes, or label/cardinality design, use the relevant preview in `resources/meta-observability.md` and flag unbounded dimensions. For investigation or routing, load it only when pipeline health or cardinality is implicated
 4. If `--strict` flag is set → reject any semconv attribute in Development or Experimental stability tier; cite stable alternative

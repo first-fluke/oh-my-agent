@@ -200,7 +200,7 @@ metadata:
     # or: inject-nodejs, inject-python, inject-dotnet, inject-go
 ```
 
-The Operator injects the SDK agent, sets `OTEL_EXPORTER_OTLP_ENDPOINT`, and configures the propagator list. The sidecar then sees correctly formed `traceparent` headers on all outbound calls, connecting mesh spans to application spans in a single trace.
+The Operator injects the SDK agent, sets `OTEL_EXPORTER_OTLP_ENDPOINT`, and configures the propagator list. The sidecar then sees correctly formed `traceparent` headers on all outbound calls, connecting mesh spans to application spans in a single trace. Check it with one request: its trace must contain every hop.
 
 ---
 
