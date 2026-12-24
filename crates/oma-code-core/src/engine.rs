@@ -1,5 +1,6 @@
 //! What the crate of a language fills.
 
+use std::collections::HashSet;
 use std::fmt;
 
 use serde::Serialize;
@@ -121,6 +122,28 @@ pub struct TextToCheck {
     pub text: Option<String>,
 }
 
+impl TextToCheck {
+    /// In which order these texts are looked at, by their numbers. First the files as they are on disk, then all
+    /// other texts together: when a change goes over several files, the earlier text of one means something only
+    /// beside those of the others. One more text for the same file has to wait for the next round.
+    #[must_use]
+    pub fn rounds(texts: &[Self], numbers: Vec<usize>) -> Vec<Vec<usize>> {
+        let (now, mut others): (Vec<_>, Vec<_>) = numbers
+            .into_iter()
+            .partition(|number| texts[*number].text.is_none());
+        let mut rounds = vec![now];
+        while !others.is_empty() {
+            let mut seen = HashSet::new();
+            let (round, later) = others
+                .into_iter()
+                .partition(|number| seen.insert(&texts[*number].path));
+            rounds.push(round);
+            others = later;
+        }
+        rounds
+    }
+}
+
 /// What a compiler says about one text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Checked {
@@ -133,6 +156,22 @@ pub enum Checked {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_order_of_texts() {
+        let texts = [("a", 0), ("a", 1), ("b", 0), ("a", 2), ("b", 1), ("c", 0)];
+        let texts = texts.map(|(path, number)| TextToCheck {
+            path: ProjectPath::new(path).unwrap(),
+            text: (number > 0).then(|| number.to_string()),
+        });
+        let rounds = |numbers| TextToCheck::rounds(&texts, numbers);
+        assert_eq!(
+            rounds((0..6).collect()),
+            [vec![0, 2, 5], vec![1, 4], vec![3]]
+        );
+        assert_eq!(rounds(vec![0]), [[0]]);
+        assert_eq!(rounds(vec![4, 3]), [vec![], vec![4, 3]]);
+    }
 
     #[test]
     fn the_compiler_that_checks_a_file() {

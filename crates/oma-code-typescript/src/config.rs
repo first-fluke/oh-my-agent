@@ -50,6 +50,18 @@ const VALUES: [&str; 19] = [
 /// What the config of a folder is called for an editor. The first one counts more.
 const OPENED: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
+/// Of files that lie side by side and differ only in their endings, the patterns of a config do not find all.
+/// These are the endings that give way, and those that they give way to. `.d.cts` is none of them.
+const BETTER: [(&str, &[&str]); 7] = [
+    (".tsx", &[".ts"]),
+    (".d.ts", &[".ts", ".tsx"]),
+    (".js", &[".ts", ".tsx"]),
+    (".jsx", &[".ts", ".tsx", ".js"]),
+    (".d.mts", &[".mts"]),
+    (".mjs", &[".mts", ".d.mts"]),
+    (".cjs", &[".cts", ".d.cts"]),
+];
+
 /// In a config it stands for the folder of the project, also when another config is extended.
 const CONFIG_DIR: &str = "${configDir}";
 
@@ -59,12 +71,13 @@ pub type Paths = BTreeMap<String, Vec<String>>;
 /// What a config says together with those that it extends.
 #[derive(Debug, Default)]
 pub struct Config {
+    /// The folder it lies in.
+    home: String,
     /// Files that belong to it whatever the patterns say.
     files: HashSet<String>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
     references: Vec<String>,
-    /// Do JavaScript files belong to it?
     scripts: bool,
     options: Map<String, Value>,
     paths: Paths,
@@ -77,6 +90,11 @@ pub struct Config {
 }
 
 impl Config {
+    /// The folder it lies in.
+    pub fn home(&self) -> &str {
+        &self.home
+    }
+
     /// Where `paths` and `baseUrl` lead.
     pub fn paths(&self) -> &Paths {
         &self.paths
@@ -90,6 +108,11 @@ impl Config {
     /// All options, with the paths absolute.
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
+    }
+
+    /// The configs of the projects that this one builds upon.
+    pub fn references(&self) -> &[String] {
+        &self.references
     }
 
     /// Does it extend a config that the compiler does not find? It lies in a package of the repository that
@@ -287,8 +310,13 @@ impl<'d> Configs<'d> {
             let folders = upward(&full).skip(1);
             folders.filter_map(|folder| self.config_in(folder))
         };
-        above()
-            .find_map(|config| self.holder(config, &full, asked))
+        let found = above().find_map(|config| self.holder(config, &full, asked));
+        found
+            .or_else(|| {
+                // `cart.tsx` beside `cart.ts` is in no project, but it was written for the one of that.
+                let other = self.disk.inside(&self.better(&full).next()?)?;
+                self.of(&other).map(|config| config.to_string())
+            })
             .or_else(|| above().next())
     }
 
@@ -318,13 +346,29 @@ impl<'d> Configs<'d> {
     /// Does a file, given by its absolute path, belong to a config?
     pub fn contains(&self, config: &str, file: &str) -> bool {
         let config = self.read(config);
-        if config.files.contains(&self.spelling(file)) {
-            return true;
-        }
+        let finds = |file: &str| self.finds(&config, file);
+        config.files.contains(&self.spelling(file))
+            || finds(file) && !self.better(file).any(|other| finds(&other))
+    }
+
+    /// The files beside this one that a pattern finds instead of it.
+    fn better(&self, file: &str) -> impl Iterator<Item = String> {
+        let (name, ending) = file.split_at(disk::bare(file).len());
+        let better = BETTER.iter().find(|(this, _)| *this == ending);
+        let better = better.map_or(&[][..], |(_, better)| better).iter();
+        let files = better.map(move |ending| format!("{name}{ending}"));
+        files.filter(|other| self.disk.is_file(other))
+    }
+
+    /// Do the patterns of a config fit a file?
+    fn finds(&self, config: &Config, file: &str) -> bool {
         let ending = &file[disk::bare(file).len()..];
         let readable = ending.contains("ts") || (config.scripts && !ending.is_empty());
-        let fits = |patterns: &[Pattern]| patterns.iter().any(|one| one.fits(file, self.exact));
-        readable && fits(&config.include) && !fits(&config.exclude)
+        let data = file.ends_with(".json");
+        let fits = |one: &Pattern| one.fits(file, self.exact);
+        // Only a pattern that says so means a file with data.
+        let includes = |one: &Pattern| (readable || data && one.names_data()) && fits(one);
+        config.include.iter().any(includes) && !config.exclude.iter().any(fits)
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -405,6 +449,7 @@ impl<'d> Configs<'d> {
             false => folder_of("baseUrl").unwrap_or(home.to_owned()),
         };
         Config {
+            home: home.to_owned(),
             files: files
                 .iter()
                 .map(|file| self.spelling(&absolute(file, home)))
@@ -676,6 +721,12 @@ impl Pattern {
         Some(Self { parts, includes })
     }
 
+    fn names_data(&self) -> bool {
+        self.parts
+            .last()
+            .is_some_and(|last| last.ends_with(".json"))
+    }
+
     fn fits(&self, full: &str, exact: bool) -> bool {
         self.fits_from(&self.parts, full.trim_start_matches('/'), exact)
     }
@@ -748,7 +799,7 @@ fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
 ///
 /// # Errors
 /// The offset at which it is something else.
-fn object(text: &str) -> Result<Map<String, Value>, usize> {
+pub fn object(text: &str) -> Result<Map<String, Value>, usize> {
     let plain = plain(text);
     if plain.trim().is_empty() {
         return Ok(Map::new());
@@ -937,8 +988,54 @@ mod tests {
             ),
             ("node_modules/pack/strict.json", r#"{"include": ["*"]}"#),
         ];
+        have_the_same(&configs, &FILES);
+    }
+
+    /// `cart.tsx` is not in the project when `cart.ts` is, too.
+    #[test]
+    fn of_files_with_one_name_the_compiler_takes_the_first() {
+        let endings = [
+            ("all", ".ts .tsx .d.ts .js .jsx"),
+            ("low", ".tsx .d.ts .js .jsx"),
+            ("old", ".d.ts .js .jsx"),
+            ("new", ".js .jsx"),
+            ("mod", ".mts .d.mts .mjs"),
+            ("made", ".d.mts .mjs"),
+            ("com", ".cts .d.cts .cjs"),
+            ("each", ".ts .mts .cjs .json"),
+        ];
+        let files = endings.iter().flat_map(|(name, endings)| {
+            let endings = endings.split(' ');
+            endings.map(move |ending| format!("src/{name}{ending}"))
+        });
+        let files: Vec<_> = files.collect();
+        let configs = [
+            ("a.json", "{}"),
+            ("b.json", r#"{"compilerOptions": {"allowJs": true}}"#),
+            ("c.json", r#"{"include": ["src/*.tsx", "src/*.d.ts"]}"#),
+            (
+                "d.json",
+                r#"{"compilerOptions": {"allowJs": true}, "exclude": ["src/*.ts"]}"#,
+            ),
+            (
+                "e.json",
+                r#"{"files": ["src/all.tsx", "src/all.d.ts"], "include": ["src"]}"#,
+            ),
+            (
+                "f.json",
+                r#"{"compilerOptions": {"allowJs": true}, "files": ["src/low.tsx"], "include": ["src/*.js"]}"#,
+            ),
+        ];
+        have_the_same(
+            &configs,
+            &files.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+    }
+
+    /// Asks for these files whether each config has them, and the compiler, too.
+    fn have_the_same(configs: &[(&str, &str)], paths: &[&str]) {
         let mut files = configs.to_vec();
-        files.extend(FILES.map(|path| (path, "export {}")));
+        files.extend(paths.iter().map(|path| (*path, "export {}")));
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
@@ -959,8 +1056,9 @@ mod tests {
                 .iter()
                 .map(|file| disk.inside(file.as_str().unwrap()).unwrap().to_string())
                 .collect();
-            let mut found = FILES.map(str::to_owned).to_vec();
-            found.retain(|file| read.contains(&config, &join(disk.root(), file)));
+            let found = paths.iter().map(|path| (*path).to_owned());
+            let has = |file: &String| read.contains(&config, &join(disk.root(), file));
+            let mut found: Vec<_> = found.filter(has).collect();
             expected.sort();
             found.sort();
             assert_eq!(found, expected, "{config}: {text}");

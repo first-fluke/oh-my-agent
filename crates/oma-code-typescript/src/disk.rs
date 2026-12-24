@@ -5,6 +5,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -103,8 +104,23 @@ pub struct Disk<'c> {
     context: &'c Context,
     root: String,
     kinds: RefCell<HashMap<String, Kind>>,
+    folders: RefCell<HashMap<String, Folder>>,
     links: RefCell<HashMap<String, Option<ProjectPath>>>,
     files: OnceCell<Vec<ProjectPath>>,
+}
+
+/// So often somebody can ask for something in a folder before all of it is listed. To list a small folder costs
+/// as much as to look up two or three files.
+const FEW: usize = 2;
+
+enum Folder {
+    /// Somebody has asked so often.
+    Asked(usize),
+    /// What lies in it, by the names in lower case, because many disks do not tell them apart. Nothing where
+    /// only the disk knows more: for a link, and for names that differ in nothing else.
+    Listed(HashMap<String, Option<(String, Kind)>>),
+    /// Nobody may list it.
+    Closed,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -120,6 +136,7 @@ impl<'c> Disk<'c> {
             context,
             root: with_slashes(context.root().path()),
             kinds: RefCell::default(),
+            folders: RefCell::default(),
             links: RefCell::default(),
             files: OnceCell::new(),
         }
@@ -160,13 +177,37 @@ impl<'c> Disk<'c> {
         if let Some(kind) = self.kinds.borrow().get(full) {
             return *kind;
         }
-        let kind = match std::fs::metadata(full) {
+        let kind = self.listed(full);
+        let kind = kind.unwrap_or_else(|| match std::fs::metadata(full) {
             Ok(data) if data.is_dir() => Kind::Folder,
             Ok(_) => Kind::File,
             Err(_) => Kind::Nothing,
-        };
+        });
         self.kinds.borrow_mut().insert(full.to_owned(), kind);
         kind
+    }
+
+    /// What the list of its folder says. Whoever looks for a module asks for many names in one folder.
+    fn listed(&self, full: &str) -> Option<Kind> {
+        let (home, name) = (folder(full)?, name(full));
+        let mut folders = self.folders.borrow_mut();
+        let folder = folders.entry(home.to_owned()).or_insert(Folder::Asked(0));
+        if let Folder::Asked(times) = folder {
+            *times += 1;
+            if *times > FEW {
+                *folder = list(home);
+            }
+        }
+        match folder {
+            // A disk can take another spelling of other letters for the same, too.
+            Folder::Listed(names) if name.is_ascii() => match names.get(&name.to_ascii_lowercase())
+            {
+                Some(Some((spelling, kind))) if spelling == name => Some(*kind),
+                Some(_) => None,
+                None => Some(Kind::Nothing),
+            },
+            _ => None,
+        }
     }
 
     pub fn is_file(&self, full: &str) -> bool {
@@ -175,6 +216,12 @@ impl<'c> Disk<'c> {
 
     pub fn is_folder(&self, full: &str) -> bool {
         self.kind(full) == Kind::Folder
+    }
+
+    /// Is there a folder in which the compiler looks for the packages of this file?
+    pub fn has_packages(&self, file: &str) -> bool {
+        let mut folders = upward(file).skip(1);
+        folders.any(|folder| self.is_folder(&join(folder, "node_modules")))
     }
 
     /// All files of the project, when they are listed already and that says what is in this folder. The list
@@ -204,6 +251,11 @@ impl<'c> Disk<'c> {
         to
     }
 
+    /// The path of a file as the disk has it, also where that does not tell upper from lower case.
+    pub fn spelled(&self, path: &ProjectPath) -> Option<ProjectPath> {
+        self.context.root().locate(path.as_str()).ok()
+    }
+
     /// The path of a folder without links on the way. The compiler knows an installed package by it.
     pub fn real(&self, folder: &str) -> String {
         let real = Root::open(Path::new(folder));
@@ -219,7 +271,35 @@ impl<'c> Disk<'c> {
     }
 }
 
-fn with_slashes(path: &Path) -> String {
+fn list(folder: &str) -> Folder {
+    let entries = match std::fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => {
+            return match error.kind() {
+                ErrorKind::NotFound | ErrorKind::NotADirectory => Folder::Listed(HashMap::new()),
+                _ => Folder::Closed,
+            };
+        }
+    };
+    let mut names = HashMap::new();
+    for entry in entries {
+        let Ok(entry) = entry else {
+            return Folder::Closed;
+        };
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let kind = match entry.file_type() {
+            Ok(kind) if kind.is_dir() => Some(Kind::Folder),
+            Ok(kind) if !kind.is_symlink() => Some(Kind::File),
+            _ => None,
+        };
+        let known = names.entry(name.to_ascii_lowercase());
+        let known = known.and_modify(|known| *known = None);
+        known.or_insert(kind.map(|kind| (name, kind)));
+    }
+    Folder::Listed(names)
+}
+
+pub fn with_slashes(path: &Path) -> String {
     let text = path.to_string_lossy();
     if cfg!(windows) {
         text.replace('\\', "/")
@@ -293,6 +373,51 @@ mod tests {
         // A file that comes during the question does not change its answer.
         project.write("b.ts", "");
         assert!(!disk.is_file(&missing));
+    }
+
+    #[test]
+    fn a_folder_with_many_questions() {
+        let project = Project::new(&[("src/a.ts", ""), ("src/B.ts", ""), ("src/in/c.ts", "")]);
+        let at = |name: &str| project.root().path().join("src").join(name);
+        #[cfg(unix)]
+        for (to, name) in [("a.ts", "file"), ("in", "folder"), ("gone", "gone")] {
+            std::os::unix::fs::symlink(to, at(name)).unwrap();
+        }
+        let context = project.context();
+        // The same, whether somebody asks for one name or for all.
+        let names = [
+            "a.ts", "A.ts", "B.ts", "b.ts", "in", "In", "ä.ts", "file", "folder", "gone", "no.ts",
+        ];
+        let all = Disk::new(&context);
+        for name in names.iter().chain(&names) {
+            let kind = match std::fs::metadata(at(name)) {
+                Ok(data) if data.is_dir() => Kind::Folder,
+                Ok(_) => Kind::File,
+                Err(_) => Kind::Nothing,
+            };
+            let one = Disk::new(&context);
+            let full = join(one.root(), &format!("src/{name}"));
+            assert!(one.kind(&full) == kind && all.kind(&full) == kind, "{name}");
+        }
+        let listed = |disk: &Disk, name: &str| {
+            let folders = disk.folders.borrow();
+            matches!(
+                folders.get(&join(disk.root(), name)),
+                Some(Folder::Listed(_))
+            )
+        };
+        assert!(listed(&all, "src") && !listed(&all, "src/in"));
+        for name in [
+            "gone/a.ts",
+            "gone/b.ts",
+            "gone/c.ts",
+            "src/a.ts/x",
+            "src/a.ts/y",
+            "src/a.ts/z",
+        ] {
+            assert!(all.kind(&join(all.root(), name)) == Kind::Nothing, "{name}");
+        }
+        assert!(listed(&all, "gone") && listed(&all, "src/a.ts"));
     }
 
     #[test]

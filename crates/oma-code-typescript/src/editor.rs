@@ -5,10 +5,13 @@ use std::collections::BTreeSet;
 use std::process::Command;
 
 use oma_code_core::{
-    Context, Declaration, Location, Place, ProjectPath, Protocol, Server, SourceText, Tool, uri,
+    Context, Declaration, Diagnostic, Location, Place, ProjectPath, Protocol, Server, Severity,
+    SourceText, Tool, uri,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::disk::with_slashes;
 
 pub struct Editor<'c> {
     context: &'c Context,
@@ -30,13 +33,33 @@ struct There {
 
 #[derive(Deserialize)]
 struct Range {
-    start: Start,
+    start: Spot,
+    end: Spot,
 }
 
 #[derive(Deserialize)]
-struct Start {
+struct Spot {
     line: u32,
     character: u32,
+}
+
+impl Spot {
+    fn offset(&self, text: &SourceText) -> usize {
+        text.from_lsp(self.line, self.character).unwrap()
+    }
+}
+
+#[derive(Deserialize)]
+struct Report {
+    items: Vec<Wrong>,
+}
+
+#[derive(Deserialize)]
+struct Wrong {
+    range: Range,
+    severity: u32,
+    code: u32,
+    message: String,
 }
 
 impl<'c> Editor<'c> {
@@ -51,8 +74,12 @@ impl<'c> Editor<'c> {
             "capabilities": { "textDocument": { "definition": { "linkSupport": false } } },
             "initializationOptions": {
                 "disablePushDiagnostics": true,
-                // It would load packages from the network.
-                "userPreferences": { "disableAutomaticTypeAcquisition": true },
+                "userPreferences": {
+                    // It would load packages from the network.
+                    "disableAutomaticTypeAcquisition": true,
+                    // What is an error for the project is only a warning for an editor, like an unused name.
+                    "reportStyleChecksAsWarnings": false,
+                },
             },
         });
         let asked = server.ask("initialize", hello).unwrap();
@@ -67,17 +94,51 @@ impl<'c> Editor<'c> {
 
     pub fn open(&mut self, path: &ProjectPath) {
         let text = self.context.read(path).unwrap();
+        self.show(path, text.as_str());
+    }
+
+    /// Opens a file with this text, whatever the disk has.
+    pub fn show(&mut self, path: &ProjectPath, text: &str) {
         let language = match path.extension() {
             Some("tsx") => "typescriptreact",
             Some("jsx") => "javascriptreact",
             Some("js" | "mjs" | "cjs") => "javascript",
+            Some("json") => "json",
             _ => "typescript",
         };
         let document = json!({
-            "uri": self.uri(path), "languageId": language, "version": 1, "text": text.as_str(),
+            "uri": self.uri(path), "languageId": language, "version": 1, "text": text,
         });
         let about = json!({ "textDocument": document });
         self.server.tell("textDocument/didOpen", about).unwrap();
+    }
+
+    pub fn close(&mut self, path: &ProjectPath) {
+        let about = json!({ "textDocument": { "uri": self.uri(path) } });
+        self.server.tell("textDocument/didClose", about).unwrap();
+    }
+
+    /// What is wrong in a file that is open with this text.
+    pub fn diagnostics(&mut self, path: &ProjectPath, text: &SourceText) -> Vec<Diagnostic> {
+        let about = json!({ "textDocument": { "uri": self.uri(path) } });
+        let asked = self.server.ask("textDocument/diagnostic", about).unwrap();
+        let report: Report = self.server.answer(asked).unwrap().unwrap();
+        // On Windows it writes the drive as `c:`.
+        let root = with_slashes(self.context.root().path());
+        let theirs = root[..1].to_lowercase() + &root[1..];
+        let found = report.items.into_iter().map(|one| Diagnostic {
+            path: path.clone(),
+            span: text.span(one.range.start.offset(text), one.range.end.offset(text)),
+            severity: match one.severity {
+                1 => Severity::Error,
+                2 => Severity::Warning,
+                3 => Severity::Info,
+                _ => Severity::Hint,
+            },
+            code: Some(one.code.to_string()),
+            message: one.message.replace(&theirs, &root),
+        });
+        found.collect()
     }
 
     /// Where each of these names is declared. The files have to be open.
@@ -111,8 +172,7 @@ impl<'c> Editor<'c> {
 fn place(context: &Context, found: There) -> Option<Declaration> {
     let full = uri::to_path(&found.uri).expect("a path");
     let text = SourceText::from_bytes(std::fs::read(&full).ok()?);
-    let Start { line, character } = found.range.start;
-    let at = text.position(text.from_lsp(line, character).unwrap());
+    let at = text.position(found.range.start.offset(&text));
     let path = match full.strip_prefix(context.root().path()) {
         Ok(inside) if !inside.iter().any(|name| name == "node_modules") => {
             let inside = inside.to_string_lossy().replace('\\', "/");

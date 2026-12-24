@@ -1,0 +1,572 @@
+use std::fmt::Write;
+use std::ops::Range;
+use std::time::Duration;
+
+use oma_code_core::testing::Project as Folder;
+use oma_code_core::{Limits, Severity};
+
+use super::*;
+use crate::config::object;
+use crate::editor::Editor;
+use crate::parts;
+use crate::random::Sample;
+use crate::testing::sources;
+
+/// The errors in these texts, as `line code`; and the files that are open.
+fn say(project: &Folder, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<String>) {
+    let texts = texts.iter().map(|(file, text)| TextToCheck {
+        path: ProjectPath::new(file).unwrap(),
+        text: text.map(str::to_owned),
+    });
+    let texts: Vec<_> = texts.collect();
+    let (checked, open) = parts(diagnostics(&project.context(), &texts).unwrap());
+    let shown = texts.iter().zip(checked).map(|(asked, checked)| {
+        let Checked::Analysed(found) = checked else {
+            return "excluded".to_owned();
+        };
+        assert!(found.iter().all(|found| found.path == asked.path));
+        let found = found
+            .iter()
+            .filter(|found| found.severity == Severity::Error);
+        let found = found.map(|found| {
+            let code = found.code.as_deref().unwrap_or_default();
+            format!("{} {code}", found.span.from.line())
+        });
+        found.collect::<Vec<_>>().join(", ")
+    });
+    let open = open
+        .iter()
+        .map(|open| format!("{} {:?}", open.path, open.why));
+    (shown.collect(), open.collect())
+}
+
+#[test]
+fn what_is_wrong_in_files() {
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),
+        ("model.ts", "export const size: number = 1;\n"),
+        (
+            "good.ts",
+            "import { size } from './model';\nexport const x: number = size;\n",
+        ),
+        (
+            "bad.ts",
+            "import { size } from './model';\nexport const x: string = size;\nmissing;\n",
+        ),
+        ("broken.ts", "export function f( {\n"),
+    ]);
+    let (said, open) = say(
+        &project,
+        &[
+            ("bad.ts", None),
+            ("good.ts", None),
+            ("gone.ts", None),
+            ("broken.ts", None),
+        ],
+    );
+    assert_eq!(said, ["2 2322, 3 2304", "", "", "1 2391, 1 7010, 2 1005"]);
+    assert_eq!(open, ["gone.ts Unread"]);
+}
+
+/// A file with each text that it had: the first one is on the disk.
+#[test]
+fn earlier_texts_belong_together() {
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),
+        ("cart.ts", "export const total = 1;\n"),
+        (
+            "shop.ts",
+            "import { total } from './cart';\nexport const size: number = total;\n",
+        ),
+    ]);
+    let texts = [
+        ("shop.ts", None),
+        ("cart.ts", None),
+        (
+            "shop.ts",
+            Some("import { sum } from './cart';\nexport const size: number = sum;\n"),
+        ),
+        ("cart.ts", Some("export const sum = '1';\n")),
+        ("shop.ts", Some("export const size: number = missing;\n")),
+    ];
+    let (said, open) = say(&project, &texts);
+    assert_eq!(said, ["", "", "2 2322", "", "1 2304"]);
+    assert_eq!(open, [""; 0]);
+}
+
+/// The compiler here is a 7, but the project has its own, for which a config means something else.
+#[test]
+fn a_project_with_an_older_compiler() {
+    let config = r#"{"compilerOptions": {"baseUrl": "src"}}"#;
+    let text = "import { inner } from 'kit/inner';\n\
+        import './style.css';\n\
+        import parts = require('parts');\n\
+        export const f = (a) => a + shop + inner + parts.one;\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", config),
+        (
+            "node_modules/kit/package.json",
+            r#"{"exports": {".": "./index.js"}}"#,
+        ),
+        (
+            "node_modules/kit/inner.d.ts",
+            "export const inner: number;\n",
+        ),
+        (
+            "node_modules/@types/shop/index.d.ts",
+            "declare var shop: number;\n",
+        ),
+        ("src/parts.ts", "export const one = 1;\n"),
+        ("src/a.ts", text),
+    ]);
+    let ask = || say(&project, &[("src/a.ts", None)]).0.remove(0);
+    let as_it_is = "1 2307, 2 2882, 3 1202, 3 2307, 4 7006, 4 2304";
+    // Nobody says which one it has.
+    assert_eq!(ask(), as_it_is);
+    let installed = "node_modules/typescript/package.json";
+    project.write(installed, r#"{"version": "7.0.2"}"#);
+    assert_eq!(ask(), as_it_is);
+    project.write(installed, r#"{"version": "6.0.3"}"#);
+    assert_eq!(ask(), "1 2307, 2 2882, 3 1202, 4 7006, 4 2304");
+    project.write(installed, r#"{"version": "5.9.3"}"#);
+    assert_eq!(ask(), "");
+}
+
+/// Some disks find `cart.ts` by `./Cart` and others do not. Neither goes well everywhere.
+#[test]
+fn a_name_with_another_spelling() {
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),
+        ("shop/cart.ts", "export const total = 1;\n"),
+        (
+            "a.ts",
+            "import { total } from './shop/Cart';\nexport const x = total;\n",
+        ),
+        (
+            "b.ts",
+            "import { total } from './Shop/cart';\nexport const x = total;\n",
+        ),
+        (
+            "c.ts",
+            "import { total } from './shop/cart';\nexport const x = total;\n",
+        ),
+    ]);
+    let is_found = project.root().path().join("shop/Cart.ts").exists();
+    let wrong = if is_found { "1 1261" } else { "1 2307" };
+    for (file, expected) in [("a.ts", wrong), ("b.ts", wrong), ("c.ts", "")] {
+        let (said, open) = say(&project, &[(file, None)]);
+        assert_eq!((said, open), (vec![expected.to_owned()], vec![]), "{file}");
+    }
+}
+
+/// What nobody asked for is not said to be right.
+#[test]
+fn files_that_nobody_looks_at() {
+    let config = r#"{"compilerOptions": {"skipLibCheck": true, "allowJs": true}}"#;
+    let project = Folder::new(&[
+        ("tsconfig.json", config),
+        ("a.d.ts", "export const a: Missing;\n"),
+        ("b.d.ts", "export const = 1;\n"),
+        ("c.js", "export const c = missing;\n"),
+    ]);
+    let (said, _) = say(
+        &project,
+        &[("a.d.ts", None), ("b.d.ts", None), ("c.js", None)],
+    );
+    // In a script without types a missing name is no error.
+    assert_eq!(said, ["excluded", "1 1134, 1 1134", ""]);
+}
+
+/// These know nothing of each other, although one config is the nearest for all of them.
+#[test]
+fn files_that_no_config_contains() {
+    let project = Folder::new(&[
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+        ),
+        ("src/globals.ts", "var shop = 1;\n"),
+        ("test/setup.ts", "import 'expect';\n"),
+        (
+            "node_modules/expect/index.d.ts",
+            "declare function expect(value: unknown): void;\n",
+        ),
+        (
+            "test/one.ts",
+            "const total = shop;\nexpect(total);\nexport const f = (a) => a;\n",
+        ),
+        (
+            "scripts/one.js",
+            "const { join } = require('path');\nconst x = 1;\n",
+        ),
+        ("scripts/two.js", "const x = 2;\n"),
+        ("src/a.ts", "expect(shop);\n"),
+    ]);
+    let asked = [
+        "test/one.ts",
+        "scripts/one.js",
+        "scripts/two.js",
+        "src/a.ts",
+    ];
+    let (said, open) = say(&project, &asked.map(|file| (file, None)));
+    assert_eq!(said, ["3 7006", "", "", "1 2304"]);
+    assert_eq!(open, [""; 0]);
+
+    let project = Folder::new(&[
+        ("one.ts", "const x = 1;\nexport const y: string = x;\n"),
+        ("two.ts", "const x = 2;\nx.length;\n"),
+        ("three.js", "const x = 3;\n"),
+    ]);
+    let (said, _) = say(
+        &project,
+        &["one.ts", "two.ts", "three.js"].map(|file| (file, None)),
+    );
+    assert_eq!(said, ["2 2322", "2 2339", ""]);
+}
+
+/// A project with `flow.ts` does not have a `flow.tsx` beside it: nobody there knows its names. What is wrong
+/// in it depends on the options of that project all the same.
+#[test]
+fn files_that_give_way_to_another_one() {
+    let project = Folder::new(&[
+        (
+            "tsconfig.json",
+            r#"{"files": [], "references": [{"path": "./app.json"}]}"#,
+        ),
+        (
+            "app.json",
+            r#"{"compilerOptions": {"composite": true, "noUnusedLocals": true}, "include": ["src"]}"#,
+        ),
+        ("src/flow.ts", "export const flow = shop;\n"),
+        (
+            "src/flow.tsx",
+            "var shop = 1;\nfunction flow() {\n  const one = 1;\n}\n",
+        ),
+        ("src/env.ts", "export const mode = env;\n"),
+        ("src/env.d.ts", "declare const env: string;\n"),
+    ]);
+    let asked = ["src/flow.ts", "src/flow.tsx", "src/env.ts", "src/env.d.ts"];
+    let (said, open) = say(&project, &asked.map(|file| (file, None)));
+    assert_eq!(said, ["1 2304", "3 6133", "1 2304", ""]);
+    assert_eq!(open, [""; 0]);
+}
+
+#[test]
+fn what_nobody_can_know() {
+    let import = "import { kit } from 'kit';\nkit();\n";
+    let project = Folder::new(&[
+        ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
+        ("tsconfig.json", r#"{"extends": "./gone.json"}"#),
+        ("a.ts", import),
+        ("other/tsconfig.json", "{"),
+        ("other/b.ts", "export const b: string = 1;\n"),
+    ]);
+    let (said, open) = say(&project, &[("a.ts", None), ("other/b.ts", None)]);
+    assert_eq!(said, ["1 2307", "1 2322"]);
+    assert_eq!(
+        open,
+        [
+            "tsconfig.json Missing",
+            "package.json Missing",
+            "other/tsconfig.json Syntax"
+        ]
+    );
+}
+
+/// Everything that the compiler gets for a question stays in the conversation.
+#[test]
+fn nothing_is_written_into_the_project() {
+    let options = r#""strict": true, "incremental": true, "composite": true, "outDir": "dist""#;
+    let config =
+        format!(r#"{{"compilerOptions": {{{options}, "tsBuildInfoFile": "build/info"}}}}"#);
+    let project = Folder::new(&[
+        ("tsconfig.json", config.as_str()),
+        ("a.ts", "export const a = 1;\n"),
+    ]);
+    let (said, open) = say(
+        &project,
+        &[
+            ("a.ts", None),
+            ("a.ts", Some("export const a: string = 1;")),
+        ],
+    );
+    assert_eq!((said.join("; "), open.len()), ("; 1 2322".to_owned(), 0));
+    let names = std::fs::read_dir(project.root().path()).unwrap();
+    let mut names: Vec<_> = names.map(|one| one.unwrap().file_name()).collect();
+    names.sort();
+    assert_eq!(names, ["a.ts", "tsconfig.json"]);
+}
+
+/// Everything that is wrong in the files of small repositories. Behind `error:` stands each code that a line has.
+/// The judge is the language server of the compiler, which loads the whole project.
+#[test]
+fn errors_in_a_repository() {
+    let cases: Vec<_> = include_str!("../../traps/errors.txt")
+        .split("##### ")
+        .skip(1)
+        .collect();
+    let wrong: String = std::thread::scope(|scope| {
+        let parts = cases
+            .chunks(cases.len().div_ceil(4))
+            .map(|cases| scope.spawn(|| cases.iter().map(|case| check(case)).collect::<String>()));
+        let parts: Vec<_> = parts.collect();
+        parts.into_iter().map(|part| part.join().unwrap()).collect()
+    });
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// A line of a file, and the code of what is wrong there.
+type Error = (String, u32, String);
+
+fn check(case: &str) -> String {
+    let (title, text) = case.split_once('\n').unwrap();
+    let (project, _) = crate::traps::write(text);
+    let context = project.context();
+    let files = sources(&context);
+    let mut marked: BTreeSet<Error> = BTreeSet::new();
+    for file in &files {
+        let text = context.read(file).unwrap();
+        for (number, line) in (1..).zip(text.as_str().lines()) {
+            let codes = line
+                .split_whitespace()
+                .filter_map(|word| word.strip_prefix("error:"));
+            marked.extend(codes.map(|code| (file.to_string(), number, code.to_owned())));
+        }
+    }
+    let mut out = String::new();
+    let errors = |all: &[Diagnostic]| {
+        let all = all.iter().filter(|one| one.severity == Severity::Error);
+        let all = all.map(|one| {
+            let code = one.code.clone().unwrap_or_default();
+            (one.path.to_string(), one.span.from.line(), code)
+        });
+        all.collect::<BTreeSet<Error>>()
+    };
+
+    let mut editor = Editor::start(&context);
+    let mut truth = Vec::new();
+    for file in &files {
+        editor.open(file);
+        let mut said = judge(&mut editor, file, &context.read(file).unwrap());
+        said.sort_by(by_place);
+        truth.push(said);
+    }
+    // The engine has to wait for its memory.
+    drop(editor);
+    context.finish();
+    let judged = errors(&truth.concat());
+    if judged != marked {
+        writeln!(
+            out,
+            "{title}: the server says {judged:?}, and marked is {marked:?}"
+        )
+        .unwrap();
+    }
+
+    // All files at once, and each by itself.
+    let mut questions = vec![files.clone()];
+    questions.extend(files.iter().map(|file| vec![file.clone()]));
+    for asked in questions {
+        let texts = asked.iter().map(|path| TextToCheck {
+            path: path.clone(),
+            text: None,
+        });
+        let context = project.context();
+        let (checked, open) = parts(diagnostics(&context, &texts.collect::<Vec<_>>()).unwrap());
+        for (file, checked) in asked.iter().zip(checked) {
+            let mine = match checked {
+                Checked::Analysed(found) => found,
+                Checked::Excluded => vec![],
+            };
+            let at = files.iter().position(|one| one == file).unwrap();
+            for (who, one) in differences(&mine, &truth[at]) {
+                writeln!(out, "{title}, {} files, {file}: {who} {one:?}", asked.len()).unwrap();
+            }
+        }
+        for gap in open {
+            writeln!(out, "{title}: open, {} {}", gap.path, gap.message).unwrap();
+        }
+        context.finish();
+    }
+    out
+}
+
+/// What the server says about a file that is open. Of some messages the engine shows only the first line.
+fn judge(editor: &mut Editor, path: &ProjectPath, text: &SourceText) -> Vec<Diagnostic> {
+    let mut said = editor.diagnostics(path, text);
+    for one in &mut said {
+        let code = one.code.as_ref().and_then(|code| code.parse().ok());
+        if code.is_some_and(|code| EXPLAINED.contains(&code)) {
+            let end = one.message.find('\n').unwrap_or(one.message.len());
+            one.message.truncate(end);
+        }
+    }
+    said
+}
+
+fn by_place(a: &Diagnostic, b: &Diagnostic) -> std::cmp::Ordering {
+    let key = |one: &Diagnostic| (one.span.from, one.span.to, one.severity);
+    (key(a), &a.code, &a.message).cmp(&(key(b), &b.code, &b.message))
+}
+
+/// What only one of both says.
+fn differences<'d>(
+    mine: &'d [Diagnostic],
+    theirs: &'d [Diagnostic],
+) -> Vec<(&'static str, &'d Diagnostic)> {
+    let more = mine.iter().filter(|one| !theirs.contains(one));
+    let less = theirs.iter().filter(|one| !mine.contains(one));
+    let more = more.map(|one| ("only the engine", one));
+    more.chain(less.map(|one| ("only the server", one)))
+        .collect()
+}
+
+/// The errors of random files of a real repository, and of random edits of them, see `random.rs`.
+#[test]
+#[ignore = "needs a repository in OMA_COMPARE"]
+fn random_errors() {
+    let mut sample = Sample::read();
+    let (root, count) = (sample.root.clone(), sample.count);
+    let folder = Folder::new(&[]);
+    let context = folder.context_in(root.clone());
+    let mut files = sources(&context);
+    let older = {
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        files.retain(|file| configs.covers(file));
+        configs_of_older(&disk, &configs)
+    };
+    let texts = (0..count).map(|number| {
+        let path = files[sample.below(files.len())].clone();
+        let is_edited = number % 2 == 1;
+        let text = is_edited.then(|| edited(&mut sample, context.read(&path).unwrap().as_str()));
+        TextToCheck { path, text }
+    });
+    let texts: Vec<_> = texts.collect();
+    let answers: Vec<_> = std::thread::scope(|scope| {
+        let parts = texts.chunks(count.div_ceil(4)).map(|texts| {
+            let ask = |text| {
+                let context = folder.context_in(root.clone());
+                let answer = parts(diagnostics(&context, std::slice::from_ref(text)).unwrap());
+                context.finish();
+                answer
+            };
+            scope.spawn(move || texts.iter().map(ask).collect::<Vec<_>>())
+        });
+        let parts: Vec<_> = parts.collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().unwrap())
+            .collect()
+    });
+
+    // One conversation about all texts takes longer than a question may.
+    let context = folder.context_in(root);
+    context.set_limits(Limits {
+        memory_mb: 8000,
+        time: Duration::from_secs(3600),
+    });
+    let mut editor = Editor::start(&context);
+    for (config, text) in &older {
+        editor.show(config, text);
+    }
+    let (mut all, mut open, mut wrong) = (0, String::new(), String::new());
+    for (TextToCheck { path, text }, (checked, gaps)) in texts.iter().zip(answers) {
+        let source = match text {
+            Some(text) => Arc::new(SourceText::new(text.as_str())),
+            None => context.read(path).unwrap(),
+        };
+        editor.show(path, source.as_str());
+        let theirs = judge(&mut editor, path, &source);
+        editor.close(path);
+        let mine = match &checked[0] {
+            Checked::Analysed(found) => found.as_slice(),
+            Checked::Excluded => &[],
+        };
+        all += theirs.len();
+        let kind = if text.is_some() { "edited" } else { "as it is" };
+        // An answer may say that it is not complete, but not what the compiler does not.
+        for gap in gaps {
+            writeln!(open, "{path} ({kind}): {}", gap.message).unwrap();
+        }
+        for (who, one) in differences(mine, &theirs) {
+            let Diagnostic {
+                span,
+                severity,
+                code,
+                message,
+                ..
+            } = one;
+            let code = code.as_deref().unwrap_or_default();
+            let at = span.from;
+            writeln!(
+                wrong,
+                "{path}:{}:{} ({kind}): {who} {severity:?} {code} {message}",
+                at.line(),
+                at.column()
+            )
+            .unwrap();
+        }
+    }
+    println!("{count} texts, {all} messages\nThe engine does not call these complete:\n{open}");
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// The configs of projects with an older TypeScript, with everything that this version takes for what they
+/// leave out: the server takes what is usual since version 7.
+fn configs_of_older(disk: &Disk, configs: &Configs) -> Vec<(ProjectPath, String)> {
+    let texts = configs.projects().into_iter().filter_map(|config| {
+        let version = defaults::version(disk, &config)?;
+        let more = defaults::older(version, &configs.read(&config));
+        let mut all = object(disk.text(&config).ok()?.as_str()).ok()?;
+        let options = all.entry("compilerOptions").or_insert(json!({}));
+        options.as_object_mut()?.extend(more);
+        Some((disk.inside(&config)?, Value::Object(all).to_string()))
+    });
+    texts.collect()
+}
+
+/// A text after some careless edits.
+fn edited(sample: &mut Sample, text: &str) -> String {
+    let mut text = text.to_owned();
+    for _ in 0..=sample.below(3) {
+        let words = words(&text);
+        if words.is_empty() {
+            text += "missing;\n";
+            continue;
+        }
+        let word = words[sample.below(words.len())].clone();
+        let other = text[words[sample.below(words.len())].clone()].to_owned();
+        match sample.below(4) {
+            0 => text.replace_range(word, ""),
+            1 => text.replace_range(word, &other),
+            2 => text.insert_str(word.end, "Other"),
+            _ => {
+                let start = text[..word.start].rfind('\n').map_or(0, |at| at + 1);
+                let end = text[word.end..]
+                    .find('\n')
+                    .map_or(text.len(), |at| word.end + at + 1);
+                text.replace_range(start..end, "");
+            }
+        }
+    }
+    text
+}
+
+fn words(text: &str) -> Vec<Range<usize>> {
+    let is_part = |one: char| one.is_alphanumeric() || one == '_' || one == '$';
+    let mut words = Vec::new();
+    let mut start = None;
+    for (at, one) in text.char_indices().chain([(text.len(), ' ')]) {
+        match (start, is_part(one)) {
+            (None, true) => start = Some(at),
+            (Some(from), false) => {
+                words.push(from..at);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    words
+}
