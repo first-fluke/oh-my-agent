@@ -129,5 +129,4 @@ Stack traces expose function names, which may reveal proprietary algorithm struc
 - Polar Signals Cloud: <https://polarsignals.com>
 - async-profiler: <https://github.com/async-profiler/async-profiler>
 - py-spy: <https://github.com/benfred/py-spy>
-- Coverage matrix: `../matrix.md`
 - Anti-patterns catalog: `../anti-patterns.md`

@@ -189,7 +189,6 @@ Anti-pattern: a global rule set with no tenant scoping forces every customer ont
 
 Internal cross-references:
 - `../../standards.md`: stable semconv tiers (`http.*`, `client.*`, `service.*`) used as anchors for the `waf.*` extension
-- `../../matrix.md`: coverage map (L7-application rows)
 - `../../incident-forensics.md`: 6-dim narrowing flow; WAF FP storms invert the order (release marker first)
 - `../../anti-patterns.md`: §F Security & Compliance (WAF entries)
 - `../../vendor-categories.md` category (e) SIEM / Enterprise Logs: WAF event routing as audit records

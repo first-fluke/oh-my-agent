@@ -434,7 +434,7 @@ flowchart TD
 - PII の redaction とサンプリング対応の baggage 制御を収集時点で適用する。対象システムの保持、消去、監査の要件を確認する
 - 動作する設定、または明示的にラベルを付けた提案を提供する。スキャフォールドや未検証のチェックは、完了したセットアップとはみなさない
 
-カバレッジマトリクスには、4 つのレイヤー（L3、L4、mesh、L7）、4 つの境界（multi-tenant、cross-application、SLO、release）、7 つのシグナル（metrics、logs、traces、profiles、cost、audit、privacy）があります。
+ガイドには、4 つのレイヤー（L3、L4、mesh、L7）、4 つの境界（multi-tenant、cross-application、SLO、release）、7 つのシグナル（metrics、logs、traces、profiles、cost、audit、privacy）があります。
 
 ---
 

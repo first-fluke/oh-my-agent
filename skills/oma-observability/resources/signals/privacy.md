@@ -315,4 +315,4 @@ Common vendors requiring DPA review: Datadog, Honeycomb, Grafana Cloud, Sentry, 
 - OTel sensitive data handling: <https://opentelemetry.io/docs/security/handling-sensitive-data/>
 - OTel Collector processors: <https://opentelemetry.io/docs/collector/configuration/>
 - W3C Baggage PII warning: <https://www.w3.org/TR/baggage/>
-- Cross-references: `../standards.md`, `../matrix.md`, `../meta-observability.md`, `../boundaries/cross-application.md`, `../transport/collector-topology.md`, `audit.md`, `cost.md`
+- Cross-references: `../standards.md`, `../meta-observability.md`, `../boundaries/cross-application.md`, `../transport/collector-topology.md`, `audit.md`, `cost.md`

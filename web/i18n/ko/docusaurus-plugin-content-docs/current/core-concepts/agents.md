@@ -434,7 +434,7 @@ flowchart TD
 - PII 마스킹과 샘플링 인식 baggage 제어를 수집 시점에 적용하고, 대상 시스템의 보관·삭제·감사 요구 사항을 확인
 - 동작하는 설정이나 명시적으로 레이블을 붙인 제안을 전달하며, 스캐폴드와 검증되지 않은 검사는 완료된 셋업으로 치지 않음
 
-커버리지 매트릭스는 계층 4개(L3, L4, mesh, L7), 경계 4개(multi-tenant, cross-application, SLO, release), 시그널 7개(metrics, logs, traces, profiles, cost, audit, privacy)로 구성됩니다.
+가이드는 계층 4개(L3, L4, mesh, L7), 경계 4개(multi-tenant, cross-application, SLO, release), 시그널 7개(metrics, logs, traces, profiles, cost, audit, privacy)를 다룹니다.
 
 ---
 

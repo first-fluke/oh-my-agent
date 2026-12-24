@@ -253,7 +253,6 @@ Cross-reference: `../../boundaries/release.md` for CI integration patterns; sour
 
 Internal cross-references:
 - `../../standards.md`: normative semconv stability tiers and W3C Trace Context requirements
-- `../../matrix.md`: coverage map (L7-application rows)
 - `../../vendor-categories.md`: vendor category taxonomy and delegation targets
 - `../../anti-patterns.md`: anti-pattern catalog (§G Frontend / Mobile)
 - `../../boundaries/slo.md`: SLO definitions for CWV SLIs and burn-rate alerts

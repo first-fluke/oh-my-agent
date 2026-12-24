@@ -292,7 +292,6 @@ and <https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opent
 Internal cross-references:
 
 - `../standards.md`: normative semconv stability tiers and W3C spec versions
-- `../matrix.md`: coverage map (cross-application boundary rows)
 - `../layers/mesh.md`: propagator headers per mesh; baggage scrubbing at ingress gateway
 - `../signals/traces.md`: OTel span data model, messaging span links, baggage security
 - `../signals/privacy.md`: PII classification, baggage PII redaction rules

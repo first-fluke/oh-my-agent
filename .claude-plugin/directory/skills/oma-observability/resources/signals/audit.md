@@ -272,4 +272,4 @@ Audit events are the authoritative source of truth for incident timelines; opera
 7. Falco: <https://falco.org>
 8. sigstore rekor: <https://github.com/sigstore/rekor>
 9. OTel semconv attribute registry: <https://opentelemetry.io/docs/specs/semconv/registry/attributes/>
-10. `../standards.md` · `../matrix.md` · `../meta-observability.md` · `../incident-forensics.md` · `privacy.md` · `logs.md`
+10. `../standards.md` · `../meta-observability.md` · `../incident-forensics.md` · `privacy.md` · `logs.md`

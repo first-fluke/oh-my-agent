@@ -434,7 +434,7 @@ Die Stack-Referenz enthält `stack.yaml` (die strukturierte Deklaration und den 
 - PII-Redaction und sampling-bewusste Baggage-Kontrollen bei der Erfassung anwenden; Aufbewahrungs-, Lösch- und Audit-Anforderungen für das Zielsystem prüfen
 - Funktionsfähige Konfiguration oder ausdrücklich gekennzeichnete Vorschläge liefern; Gerüste und unverifizierte Prüfungen gelten nicht als abgeschlossenes Setup
 
-Die Abdeckungsmatrix umfasst vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-Tenant, Cross-Application, SLO, Release) und sieben Signale (Metrics, Logs, Traces, Profiles, Cost, Audit, Privacy).
+Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-Tenant, Cross-Application, SLO, Release) und sieben Signale (Metrics, Logs, Traces, Profiles, Cost, Audit, Privacy).
 
 ---
 

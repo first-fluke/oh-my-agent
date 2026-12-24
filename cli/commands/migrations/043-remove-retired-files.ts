@@ -82,6 +82,16 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     folder: true,
   },
   {
+    path: ".agents/skills/oma-observability/resources/matrix.md",
+    shipped: /^# Observability Coverage Matrix\s*$/m,
+    note: "retired guide; SKILL.md names the guide for each question",
+  },
+  {
+    path: ".agents/skills/oma-observability/resources/intent-rules.md",
+    shipped: /^# Intent Classification Rules\s*$/m,
+    note: "retired guide; SKILL.md names the guide for each question",
+  },
+  {
     path: ".agents/workflows/ralph/resources/judge-protocol.md",
     shipped: /^#\s+JUDGE Protocol:\s+Independent Verifier\b/m,
     note: "file moved to .agents/workflows/oma-mode/resources/judge-protocol.md",

@@ -434,7 +434,7 @@ De stackreferentie bevat `stack.yaml` (de gestructureerde declaratie en het `ver
 - Pas PII-redactie en samplingbewuste baggage-controles toe bij collectie; controleer de eisen voor retentie, wissing en audit van het doelsysteem
 - Lever werkende configuratie of expliciet gelabelde voorstellen; scaffolds en niet-geverifieerde controles tellen niet als voltooide setup
 
-De dekkingsmatrix heeft vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, cross-application, SLO, release) en zeven signalen (metrics, logs, traces, profiles, cost, audit, privacy).
+De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, cross-application, SLO, release) en zeven signalen (metrics, logs, traces, profiles, cost, audit, privacy).
 
 ---
 

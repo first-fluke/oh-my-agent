@@ -434,7 +434,7 @@ Referencja stosu zawiera `stack.yaml` (ustrukturyzowaną deklarację i kontrakt 
 - Redakcję PII i kontrolę baggage uwzględniającą sampling stosuj podczas zbierania; sprawdź wymagania retencji, usuwania danych i audytu dla systemu docelowego
 - Dostarczaj działającą konfigurację albo jawnie oznaczone propozycje; szkielety i niezweryfikowane kontrole nie liczą się jako ukończona konfiguracja
 
-Macierz pokrycia ma cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-tenant, cross-application, SLO, release) i siedem sygnałów (metrics, logs, traces, profiles, cost, audit, privacy).
+Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-tenant, cross-application, SLO, release) i siedem sygnałów (metrics, logs, traces, profiles, cost, audit, privacy).
 
 ---
 

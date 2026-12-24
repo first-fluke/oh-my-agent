@@ -32,7 +32,7 @@
 
 ## Section 2: Pre-production readiness
 
-- [ ] Confirm matrix coverage gaps are identified and acknowledged; every uncovered cell in `matrix.md` has an explicit N/A rationale or a remediation plan (P1)
+- [ ] Name each signal (metrics, logs, traces, profiles, cost, audit, privacy) that the design leaves out, with the reason or a plan to add it (P1)
 - [ ] Set cardinality budget per service; alert at 80% of budget (default 5 000 series/service); configure `count({job="<service>"}) > 4000` alert (P1)
 - [ ] Allow-list metric attributes explicitly in the OTel SDK View; use `attribute_keys` to prevent unbounded label sets; never let raw `url.full`, `user.id`, `request.id`, `trace.id`, or `error.message` appear as metric labels (P0)
 - [ ] Normalize high-cardinality route labels; the `transform` processor replaces UUIDs, then numeric path segments, with `/_` (e.g., `/users/42` → `/users/_`) and adds up the data points that now share a route (`meta-observability.md` C2) (P1)

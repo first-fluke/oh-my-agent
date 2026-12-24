@@ -139,7 +139,6 @@ An L3 event (PMTUD black hole, routing fault) that burns an SLO surfaces first a
 Internal cross-references:
 
 - `../standards.md`: OTel semconv stability tiers and OSI boundary decision
-- `../matrix.md`: coverage map (L3-network rows)
 - `../signals/privacy.md`: IP-address handling rules
 - `../signals/audit.md`: audit evidence retention and integrity controls
 - `../signals/cost.md`: egress byte volume as a cost proxy

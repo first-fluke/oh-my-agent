@@ -259,4 +259,3 @@ Apply rate limits before the data reaches a Collector. A tenant exceeding its qu
 | Role-scoped access to observability data | `../signals/privacy.md` |
 | Audit event schema for offboarding erasure | `../signals/audit.md` |
 | Observability-as-code provisioning for tenant onboarding | `../observability-as-code.md` |
-| Coverage matrix (multi-tenant rows) | `../matrix.md` |

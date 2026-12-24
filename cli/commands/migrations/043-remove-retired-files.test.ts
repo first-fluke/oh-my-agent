@@ -62,6 +62,7 @@ const SKILL = ".agents/skills/oma-coordination/SKILL.md";
 const TOOLS = ".agents/workflows/tools.md";
 const COORDINATE_PATH = ".agents/workflows/coordinate.md";
 const HWP = ".agents/skills/oma-hwp/resources";
+const OBSERVABILITY = ".agents/skills/oma-observability/resources";
 
 let base: string;
 let root: string;
@@ -95,6 +96,15 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [".cursor/rules/commit.mdc", CURSOR_COMMIT_RULE],
     [SKILL, described("fixture", "oma-coordination")],
     [JUDGE, "# JUDGE Protocol: Independent Verifier\n\nLegacy copy.\n"],
+    [
+      `${OBSERVABILITY}/matrix.md`,
+      "# Observability Coverage Matrix\n\n## 1. Purpose\n",
+    ],
+    // Releases before November 2026 carried frontmatter above the title.
+    [
+      `${OBSERVABILITY}/intent-rules.md`,
+      '---\notel_semconv: "1.43.0 (2026-07)"\n---\n\n# Intent Classification Rules\n',
+    ],
     [
       ORCHESTRATE,
       described(
@@ -196,6 +206,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [SKILL, described("fixture", "team-coordination")],
     [JUDGE, "# Custom Project Rubric\n"],
+    [`${OBSERVABILITY}/matrix.md`, "# Who watches which service\n"],
     [
       ORCHESTRATE,
       described("Run the nightly data pipeline stages in order", "orchestrate"),

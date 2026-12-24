@@ -31,6 +31,10 @@ Rule: SLA target < SLO target. Never set SLA = SLO (no operations buffer).
 | RED | Request-serving | Rate, Errors, Duration |
 | USE | Resources | Utilization, Saturation, Errors |
 
+Take the SLI from metrics at L7 or at the mesh proxy. Logs can stand in for a service without metrics, TCP connection
+success only while nothing at L7 is instrumented. IP flows, profiles, and cost feed no error budget. When the SLO is part
+of a contract, keep each breach as an audit record (`../signals/audit.md`).
+
 SLI PromQL for availability and latency is in §4.
 
 ---
