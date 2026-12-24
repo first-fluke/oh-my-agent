@@ -719,7 +719,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 ### oma-image
 
-**Dominio:** Generación de imágenes con IA de varios proveedores y despacho paralelo consciente de la autenticación (Codex `gpt-image-2`, modelos Gemini-family “nano-banana” de Antigravity mediante `agy` con el modelo concreto seleccionado internamente y Pollinations flux/zimage).
+**Dominio:** Generación de imágenes con IA mediante el primer proveedor disponible, o con todos para compararlos: Codex y Antigravity (`agy`), que eligen el modelo por sí mismos, y Pollinations.
 
 **Cuándo usar:** Generar imágenes, recursos visuales, ilustraciones, fotos de producto, concept art o mockups; comparar varios modelos de imagen con el mismo prompt; crear imágenes desde prompts dentro de flujos de edición.
 
@@ -727,8 +727,8 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 **Reglas principales:**
 - Resuelve el brief: usa los detalles proporcionados y valores creativos predeterminados razonables, y pregunta solo cuando una elección que falta cambia de forma relevante el resultado. Un prompt ampliado no necesita una aprobación aparte cuando la generación ya está autorizada
-- Despacho consciente de la autenticación: ejecuta solo proveedores autenticados; con `--vendor all`, todos los proveedores solicitados deben estar disponibles
-- Guardarraíl de costo: confirma antes de ejecuciones cuyo costo estimado sea ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` lo omiten); `pollinations` y `antigravity` son gratuitos por defecto
+- Un proveedor por solicitud: `auto` usa el primero disponible y solo pasa al siguiente si falla; `--vendor all` compara, y todos los proveedores deben estar disponibles
+- Guardarraíl de costo: confirma antes de ejecuciones cuyo costo estimado sea ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` lo omiten); `antigravity` no cobra por imagen y `pollinations` se paga con su saldo de pollen
 - Seguridad de rutas: la salida fuera de `$PWD` requiere `--allow-external-output`; `n` máximo = 5
 - Salidas registradas: cada ejecución escribe `manifest.json` junto a las imágenes con prompt, proveedor/modelo, entradas y metadatos del artefacto. Registra datos de reproducibilidad; no promete imágenes idénticas píxel a píxel.
 - Reenvío automático de imágenes de referencia adjuntas mediante `--reference <path>` (codex/antigravity)

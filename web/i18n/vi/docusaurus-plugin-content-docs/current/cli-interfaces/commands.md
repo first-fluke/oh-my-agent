@@ -1537,7 +1537,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Tạo ảnh AI đa vendor với cơ chế dispatch song song có nhận biết trạng thái xác thực.
+Tạo ảnh AI bằng vendor bạn đã đăng nhập, hoặc bằng nhiều vendor để so sánh.
 
 ```text
 oma image <subcommand> ...
@@ -1547,7 +1547,7 @@ oma image <subcommand> ...
 
 | Lệnh con | Mục đích |
 |:-----------|:--------|
-| `generate <prompt...>` | Tạo ảnh qua `pollinations` (flux/zimage, miễn phí), `codex` (gpt-image-2 qua ChatGPT OAuth) hoặc `antigravity` (nano-banana qua gói Gemini Code Assist, không cần key) |
+| `generate <prompt...>` | Tạo ảnh qua `codex` (gói ChatGPT của bạn), `antigravity` (CLI `agy`, miễn phí khi đăng nhập Gemini Code Assist) hoặc `pollinations` (API key, trả từ số dư pollen) |
 | `doctor` | Kiểm tra trạng thái xác thực và cài đặt của từng vendor |
 | `vendor list` | Liệt kê các vendor đã đăng ký và các model được hỗ trợ |
 
@@ -1555,13 +1555,13 @@ oma image <subcommand> ...
 
 | Flag | Mô tả | Mặc định |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (vendor sẵn sàng đầu tiên) \| `codex` \| `antigravity` \| `pollinations` \| `all` (so sánh) | `image.default_vendor`, nếu không có thì `auto` |
 | `--size <size>` | Bất kỳ `WxH` nào có cạnh chia hết cho 16, trong khoảng 16–3840 và tỷ lệ khung hình 1:3–3:1; cũng chấp nhận `auto`. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Số lượng ảnh (1..5) | `1` |
-| `--output-dir <path>` | Thư mục đầu ra | `.agents/results/images/{timestamp}-{shortid}/` (hậu tố `-compare` khi chạy nhiều vendor) |
+| `--output-dir <path>` | Thư mục đầu ra | `.agents/results/images/{timestamp}-{shortid}/` (hậu tố `-compare` với `--vendor all`) |
 | `--allow-external-output` | Cho phép đường dẫn đầu ra nằm ngoài `$PWD` | `false` |
-| `--model <name>` | Ghi đè model riêng theo vendor; bị `antigravity` bỏ qua vì model của vendor này không được công khai. | mặc định của vendor |
+| `--model <name>` | Model của vendor `pollinations`; `codex` và `antigravity` tự chọn model. | `flux` |
 | `--timeout <duration>` | Timeout cho mỗi ảnh | `180s` |
 | `-r, --reference <path>` | Ảnh tham chiếu; có thể lặp lại flag hoặc phân tách bằng dấu phẩy. Được hỗ trợ trên `codex` và `antigravity`; bị từ chối trên `pollinations`. Mỗi ảnh là PNG/JPEG/GIF/WebP ≤5MB (được xác thực bằng magic byte), tối đa 10 ảnh. | |
 | `-y, --yes` | Bỏ qua bước xác nhận chi phí | `false` |

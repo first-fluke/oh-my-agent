@@ -1,18 +1,9 @@
-# Checklist: before you run `oma image generate`
+# Checklist: before you hand the images over
 
-- [ ] Prompt is specific about scene, subject, and style (see `prompt-tips.md`).
-- [ ] `--vendor` matches available authenticated CLIs. Run `oma image doctor` if unsure.
-- [ ] `-n` is ≤ 5; wall time scales with count.
-- [ ] `--output-dir` is inside the project, or you've set `--allow-external-output`.
-- [ ] Estimated cost is acceptable. Run `--dry-run` first for unfamiliar combinations.
-- [ ] Running non-interactively (agent/CI) with cost ≥ threshold? Confirm with the user first, then pass `-y` — the CLI cannot prompt without a TTY and exits 1.
-- [ ] Secrets are not in the prompt, or `--no-prompt-in-manifest` is set.
-- [ ] For `--vendor all`, every enabled vendor is healthy (strict mode exits 5 otherwise).
+A command or a file in the run folder proves each point.
 
-# Checklist: after the run
-
-- [ ] `manifest.json` was written inside the run folder.
-- [ ] Each recorded run has an `ok` status or a classified error.
-- [ ] Strategy attempts are objects (not compact strings).
-- [ ] Images open without corruption.
-- [ ] If results are consumed downstream, the consumer parses `--output json` stdout rather than re-reading the manifest file.
+- [ ] `manifest.json` exists, and the report names every run in it that is not `ok`, with its error.
+- [ ] Every path in `files` of a run with `ok` exists and opens as an image.
+- [ ] Each run with `ok` has as many `files` as images were asked for.
+- [ ] If the prompt holds a secret, `manifest.json` has `prompt_sha256` instead of `prompt` (`--no-prompt-in-manifest`).
+- [ ] With `--reference`, `reference_images` in `manifest.json` lists each attached image.

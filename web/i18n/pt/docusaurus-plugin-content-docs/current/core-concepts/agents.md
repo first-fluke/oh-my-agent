@@ -719,7 +719,7 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 
 ### oma-image
 
-**Domínio:** Geração de imagens de IA com dispatch paralelo entre vendors e consciência de autenticação (Codex `gpt-image-2`, modelos da família Gemini “nano-banana” do Antigravity via `agy`, com o modelo exato selecionado internamente, Pollinations flux/zimage).
+**Domínio:** Geração de imagens de IA com o primeiro vendor pronto, ou com todos para comparar: Codex e Antigravity (`agy`), que escolhem o modelo por conta própria, e Pollinations.
 
 **Quando usar:** Gerar imagens, assets visuais, ilustrações, fotos de produto, concept art ou mockups; comparar saídas de vários modelos de imagem para o mesmo prompt; produzir imagens a partir de prompts em workflows de edição.
 
@@ -727,8 +727,8 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 
 **Regras principais:**
 - Resolva o brief: use os detalhes fornecidos e padrões criativos razoáveis e pergunte somente quando uma escolha ausente mudar o resultado de forma relevante. Um prompt ampliado não precisa de aprovação separada quando a geração já está autorizada
-- Dispatch com autenticação: execute apenas vendors autenticados; com `--vendor all`, todos os vendors solicitados precisam estar disponíveis
-- Proteção de custo: confirme antes de execuções com custo estimado ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` ignora essa etapa); `pollinations` e `antigravity` são gratuitos por padrão
+- Um vendor por solicitação: `auto` usa o primeiro pronto e só passa ao próximo se ele falhar; `--vendor all` compara, e todos os vendors precisam estar disponíveis
+- Proteção de custo: confirme antes de execuções com custo estimado ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` ignora essa etapa); `antigravity` não cobra por imagem, `pollinations` é pago com o saldo de pollen
 - Segurança de caminho: saídas fora de `$PWD` exigem `--allow-external-output`; `n` máximo = 5
 - Saídas registradas: toda execução grava `manifest.json` junto às imagens com prompt, vendor/modelo, entradas e metadados do artefato. Isso registra dados de reprodutibilidade, mas não promete pixels idênticos.
 - Encaminhe automaticamente imagens de referência anexadas com `--reference <path>` (codex/antigravity)

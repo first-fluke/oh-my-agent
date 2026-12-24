@@ -406,13 +406,13 @@ oma image <subcommand> [...]
 
 | 标志 | 短标志 | 说明 | 默认值 |
 |:-----|:------|:-----------|:--------|
-| `--vendor <name>` | | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all`。`auto` 根据当前的 `image:` 配置和可用的身份验证解析供应商。 | `auto` |
+| `--vendor <name>` | | `auto` \| `codex` \| `antigravity` \| `pollinations` \| `all`。`auto` 使用第一个可用供应商，`all` 比较所有供应商。 | `image.default_vendor`，未设置时为 `auto` |
 | `--size <size>` | | `WxH`，两边都须能被 16 整除，取值 16 到 3840，宽高比在 1:3 到 3:1 之间；也可以是 `auto`。 | 供应商默认值 |
 | `--quality <level>` | | `low` \| `medium` \| `high` \| `auto`。 | 供应商默认值 |
 | `--count <n>` | `-n` | 图像数量，1 到 5。 | `1` |
 | `--output-dir <dir>` | | 输出目录。除非设置了 `--allow-external-output`，否则必须位于 `$PWD` 内。 | `.agents/results/images/{timestamp}/` |
 | `--allow-external-output` | | 允许 `--output-dir` 路径位于 `$PWD` 之外。 | `false` |
-| `--model <name>` | | 覆盖供应商专属的模型。antigravity 的模型由 `agy` 选择。 | 供应商默认值 |
+| `--model <name>` | | `pollinations` 供应商的模型；`codex` 和 `antigravity` 自行选择模型。 | `flux` |
 | `--timeout <duration>` | | 每张图像的超时时间，取值为时长。 | 供应商默认值 |
 | `--reference <path>` | `-r` | 用于迁移风格或主体的参考图像。可重复使用（`-r a.png -r b.png`），也可以用逗号分隔。会校验大小（≤5MB）、格式（通过魔数识别 PNG/JPEG/GIF/WebP）和数量（≤10）。`codex` 和 `antigravity` 支持此选项；`pollinations` 会以退出码 4 拒绝。 | |
 | `--yes` | `-y` | 跳过成本确认提示。 | `false` |
@@ -624,7 +624,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
 | `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
-| `image generate` | `<prompt...>` | `--vendor <name>` (default: `auto`), `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via pollinations (flux/zimage, free), codex (gpt-image-2, ChatGPT OAuth), or antigravity (gemini nano-banana via `agy` CLI, free with Gemini Code Assist sign-in) |
+| `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |
 | `intel suggest` | — | `--config <path>`, `--topic <topic>`, `--target <target>`, `--repos <repos>`, `--since <window>`, `--last-commits <n>`, `--output-dir <path>`, `--dry-run`, `--fixture <path>`, `--create-issue`, `--base-repo <owner/name>`, `--yes`, `--json`, `--output <format>` | Suggest high-value product work from market/code intelligence |

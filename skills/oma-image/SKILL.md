@@ -80,13 +80,13 @@ Generate images and visual assets through authenticated multi-vendor routing whi
    ```
 4. Generate:
    ```bash
-   oma image generate "<prompt>" --vendor auto --size auto --quality auto --output json
+   oma image generate "<prompt>" --output json
    ```
-   With reference images:
+   Add `--vendor`, `--size`, `--quality`, or `-n` only when the request calls for one; otherwise the user's `image:` settings apply. With reference images:
    ```bash
-   oma image generate --reference "<absolute-path>" --vendor codex "<prompt>"
+   oma image generate --reference "<absolute-path>" "<prompt>" --output json
    ```
-5. Confirm the images and `manifest.json` exist in the output directory, run `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status.
+5. Confirm the images and `manifest.json` exist in the output directory, run the checks in `resources/checklist.md`, and report the output paths; on failure, report the exit code and provider status.
 
 ### Resource scope and effects
 Reads attached or reference images. Creates image files and `manifest.json` under `.agents/results/images/` or the requested output directory. Runs the image router and provider CLIs (Codex, `agy`), which call their own backends, and calls the Pollinations API. Uses provider auth and API keys. Provider APIs may be paid or rate-limited.
@@ -94,7 +94,7 @@ Reads attached or reference images. Creates image files and `manifest.json` unde
 ### Guardrails
 
 1. **Resolve the brief**: use supplied details and reasonable creative defaults. Ask only when a missing choice materially changes the requested result. Do not require approval of an expanded prompt when generation is already authorized.
-2. **Authentication-aware dispatch**: detect which vendor CLIs are available and run only those; with `--vendor all`, every requested vendor must be available (strict). Caveat: the `antigravity` health check verifies installation only (`agy --version`) — a signed-out agy passes health and fails at generate time with agy's own error.
+2. **One vendor per request**: `auto` takes the first ready vendor in the order codex, antigravity, pollinations, and goes on to the next one only when it fails. `--vendor all` runs every enabled vendor for a comparison and needs all of them ready. A vendor can pass the check and still fail: a signed-out `agy`, or Codex on the ChatGPT Free plan, which has no image generation.
 3. **Cost guardrail**: confirm before executing runs whose estimated cost is ≥ `$0.20` (configurable). `--yes` / `OMA_IMAGE_YES=1` bypass. Choose generation from the requested outcome, not keyword presence. **Non-interactive contexts** (agents, CI — no TTY on stdin): the CLI cannot prompt, so a run at/over the threshold exits 1 with a message naming `--yes`. Use `--dry-run` to estimate cost. Reuse an existing budget authorization; otherwise confirm the additional spend before re-running with `-y`.
 4. **Path safety**: output paths outside `$PWD` require `--allow-external-output`.
 5. **Cancellable**: SIGINT/SIGTERM aborts in-flight provider calls and the orchestrator.

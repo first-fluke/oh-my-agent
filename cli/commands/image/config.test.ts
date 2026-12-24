@@ -20,8 +20,8 @@ describe("loadConfig", () => {
     const cfg = await loadConfig(tmp);
     expect(cfg.defaultVendor).toBe("auto");
     expect(cfg.defaultSize).toBe("1024x1024");
-    expect(cfg.vendors.codex?.model).toBe("gpt-image-2");
-    // antigravity has no caller-visible model — agy picks one internally.
+    // Codex and agy choose the image model themselves.
+    expect(cfg.vendors.codex?.model).toBe("");
     expect(cfg.vendors.antigravity?.model).toBe("");
     expect(cfg.vendors.antigravity?.enabled).toBe(true);
   });
@@ -117,7 +117,7 @@ image:
       const cfg = await loadConfig(tmp);
       expect(cfg.vendors.codex).toEqual({
         enabled: true,
-        model: "gpt-image-2",
+        model: "",
         extra_args: ["--fast"],
       });
       expect(cfg.compare.folderPattern).toBe("{timestamp}-{shortid}-compare");

@@ -322,7 +322,7 @@ Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 
 |---|---|---|
 | `/video` | Shorts, uitlegvideo's of demo's als afgewerkte MP4; providers die een sleutel vereisen hebben sleutelvrije fallbacks | `.agents/results/videos/<run>/` met een manifest |
 | oma-slide | HTML-decks van 1920×1080, geëxporteerd naar PDF, PNG of PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Afbeeldingen via de vendor-CLI's waarbij je bent ingelogd, naast elkaar vergeleken | `.agents/results/images/<run>/` |
+| oma-image | Afbeeldingen via de vendor-CLI's waarbij je bent ingelogd, naast elkaar als je wilt vergelijken | `.agents/results/images/<run>/` |
 | oma-voice | Lokale text-to-speech en transcriptie via de Voicebox-app | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP of Office naar Markdown; conversie van afbeeldingen, video en audio via ffmpeg | Naast het invoerbestand |
 

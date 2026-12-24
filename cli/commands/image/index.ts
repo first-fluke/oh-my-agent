@@ -21,19 +21,18 @@ export function registerImageCommand(program: Command): void {
   const image = program
     .command("image")
     .description(
-      "Multi-vendor AI image generation — authentication-aware parallel dispatch",
+      "Generate images with the AI vendor you are signed in to, or compare several",
     )
     .alias("img");
 
   image
     .command("generate <prompt...>")
     .description(
-      "Generate images via pollinations (flux/zimage, free), codex (gpt-image-2, ChatGPT OAuth), or antigravity (gemini nano-banana via `agy` CLI, free with Gemini Code Assist sign-in)",
+      "Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance)",
     )
     .option(
       "--vendor <name>",
-      "Vendor: auto | pollinations | codex | antigravity | all",
-      "auto",
+      "Vendor: auto (the first that works) | codex | antigravity | pollinations | all (compare). Default: image.default_vendor, or auto",
     )
     .option(
       "--size <size>",
@@ -43,7 +42,7 @@ export function registerImageCommand(program: Command): void {
     .option("-n, --count <n>", "Number of images (1..5)")
     .option("--out <dir>", "Output directory")
     .option("--allow-external-out", "Allow --out paths outside $PWD")
-    .option("--model <name>", "Vendor-specific model override")
+    .option("--model <name>", "Model of the pollinations vendor")
     .option("--timeout <seconds>", "Per-image timeout")
     .option(
       "-r, --reference <path>",

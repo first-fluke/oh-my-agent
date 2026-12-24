@@ -27,7 +27,6 @@ function baseInput(): Parameters<typeof buildInstruction>[0] {
     size: "1024x1024",
     quality: "high",
     n: 1,
-    model: "gpt-image-2",
     outDir: "/tmp",
     signal: new AbortController().signal,
   };
@@ -49,7 +48,6 @@ describe("buildInstruction", () => {
     const out = buildInstruction(baseInput());
     expect(out).not.toContain("Reference image");
     expect(out).toContain("a red apple");
-    expect(out).toContain("gpt-image-2");
   });
 
   it("adds a reference hint when referenceImages present", () => {
@@ -233,6 +231,24 @@ describe("CodexProvider.generate", () => {
     expect(results.every((r) => path.dirname(r.filePath) === outDir)).toBe(
       true,
     );
+  });
+
+  it("names no model, because Codex chooses it", async () => {
+    fakeCodexRun(jsonl({ type: "thread.started", thread_id: THREAD }), () =>
+      saveImage(THREAD, "exec-own.png", "own"),
+    );
+
+    const [result] = await new CodexProvider().generate({
+      ...bareInput(outDir),
+      model: "gpt-image-1",
+      runShortid: "ab12cd",
+    });
+
+    expect(result).toMatchObject({
+      model: "codex-internal",
+      filePath: path.join(outDir, "codex-ab12cd.png"),
+    });
+    expect(state.spawn.mock.lastCall?.[1].at(-1)).not.toContain("gpt-image");
   });
 
   it("ignores images that concurrent codex runs save meanwhile", async () => {

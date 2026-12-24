@@ -1,7 +1,7 @@
 ---
 title: "가이드: 이미지 생성"
 sidebar_label: 이미지 생성
-description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex(gpt-image-2), Pollinations(flux/zimage, 무료), Gemini Code Assist를 통한 Antigravity로의 멀티 벤더 디스패치, 참조 이미지, 비용 가드레일, 출력 레이아웃, 문제 해결, 공유 호출 패턴을 다룹니다.
+description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex, Pollinations, Gemini Code Assist를 통한 Antigravity로의 멀티 벤더 디스패치, 참조 이미지, 비용 가드레일, 출력 레이아웃, 문제 해결, 공유 호출 패턴을 다룹니다.
 ---
 
 # 이미지 생성
@@ -10,7 +10,7 @@ description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex(gpt-i
 
 이 스킬은 "이미지 생성해줘", "이미지 만들어줘", "그림 만들어줘", "… 그려줘", "… 이미지" 같은 표현이나 벤더 이름(`gpt-image`, `nano-banana`, `pollinations`)에 반응해 활성화되며, 다른 스킬에 부수적으로 이미지가 필요할 때(히어로 샷, 썸네일, 제품 사진)도 활성화됩니다.
 
-> **요약** 다음 중 하나가 필요합니다. `POLLINATIONS_API_KEY`(무료 `flux` / `zimage`), `codex login`(ChatGPT 플랜의 gpt-image-2), 또는 로그인된 `agy`입니다. `oma image doctor`를 실행한 뒤 `oma image generate "<prompt>" --vendor pollinations`를 실행하세요. 이미지와 `manifest.json`은 `.agents/results/images/{timestamp}-{shortid}/`에 저장됩니다.
+> **요약** 다음 중 하나가 필요합니다. `POLLINATIONS_API_KEY`(이미지 비용은 pollen 잔액에서 차감), `codex login`(ChatGPT 플랜 사용), 또는 로그인된 `agy`입니다. `oma image doctor`를 실행한 뒤 `oma image generate "<prompt>"`를 실행하세요. 이미지와 `manifest.json`은 `.agents/results/images/{timestamp}-{shortid}/`에 저장됩니다.
 
 ---
 
@@ -36,19 +36,19 @@ description: oh-my-agent 이미지 생성 종합 가이드입니다. Codex(gpt-i
 
 | 벤더 | 전략 | 모델 | 트리거 | 비용 |
 |---|---|---|---|---|
-| `pollinations` | 직접 HTTP | 무료: `flux`, `zimage`. 크레딧 필요: `qwen-image`, `wan-image`, `gpt-image-2`, `klein`, `kontext`, `gptimage`, `gptimage-large` | `POLLINATIONS_API_KEY` 설정 (무료 가입: [enter.pollinations.ai](https://enter.pollinations.ai)) | `flux` / `zimage`는 무료 |
-| `codex` | CLI 우선 (ChatGPT OAuth로 `codex exec`) | `gpt-image-2` | `codex login` (API 키 불필요) | ChatGPT 플랜에 청구 |
+| `pollinations` | 직접 HTTP | `flux` (기본값), `zimage`, `klein`, `kontext`. 구매한 pollen 전용: `gptimage`, `gptimage-large`, `qwen-image`, `wan-image`, `gpt-image-2` | `POLLINATIONS_API_KEY` 설정 (무료 가입: [enter.pollinations.ai](https://enter.pollinations.ai)) | pollen 잔액에서 차감(1 pollen = 1달러). 이미지당 `flux` 0.002, `zimage` 0.004, 나머지는 약 0.005~0.04 |
+| `codex` | CLI 우선 (ChatGPT OAuth로 `codex exec`) | 모델은 Codex가 내부에서 선택 | `codex login` (API 키 불필요) | ChatGPT 플랜의 사용 한도에 포함. Free 플랜에서는 Codex로 이미지를 만들 수 없음 |
 | `antigravity` | Gemini Code Assist 구독을 사용하는 `agy` CLI | 모델은 `agy`가 내부에서 선택 | `agy` 설치 및 로그인 | Code Assist를 통한 이미지별 추가 요금 없음 |
 
 `--vendor`가 실행할 벤더를 고르는 방식은 다음과 같습니다.
 
 | `--vendor` | 실행되는 벤더 | 출력 폴더 | Exit 5가 되는 경우 |
 |---|---|---|---|
-| `auto` (기본값) | 상태 확인을 통과한 모든 벤더 | 둘 이상 실행되면 `{timestamp}-{shortid}-compare/` | 정상인 벤더가 하나도 없을 때 |
+| `auto` (기본값) | `codex`, `antigravity`, `pollinations` 순서로 처음 준비된 벤더. 실패할 때만 다음 벤더 | `{timestamp}-{shortid}/` | 정상인 벤더가 하나도 없을 때 |
 | `all` | 활성화된 모든 벤더 | 둘 이상 실행되면 `{timestamp}-{shortid}-compare/` | 요청한 벤더 중 하나라도 비정상일 때 |
 | `codex`, `pollinations`, `antigravity` | 해당 벤더 | `{timestamp}-{shortid}/` | 해당 벤더가 비정상일 때 |
 
-내장 벤더 모드는 `auto`이며, 상태 확인을 통과한 프로바이더를 **모두** 병렬로 실행합니다. 무료 경로만 쓰려면 `--vendor pollinations`를 전달하세요. Pollinations의 `flux`와 `zimage` 모델은 이미지별로 무료지만 `POLLINATIONS_API_KEY`가 필요하고, Codex와 Antigravity는 각각 로그인이 필요합니다. 유료로 추정되는 실행에는 여전히 비용 확인 가드레일이 적용됩니다.
+내장 벤더 모드는 `auto`입니다. 벤더 하나가 이미지를 만들고, 그 벤더가 실패할 때만(예: `agy`에 로그인하지 않은 경우) 다음 벤더로 넘어갑니다. 벤더를 비교하려면 `--vendor all`을 쓰고, 항상 같은 벤더를 쓰려면 `.agents/oma-config.yaml`에서 `image.default_vendor`를 설정하세요. Pollinations 키는 무료지만 이미지마다 pollen 잔액에서 비용이 차감됩니다. Codex와 Antigravity는 각각 로그인이 필요합니다. 유료로 추정되는 실행에는 여전히 비용 확인 가드레일이 적용됩니다.
 
 ---
 
@@ -68,10 +68,10 @@ codex login
 ```
 
 ```bash
-# Runs every vendor whose health check passes; cost and auth depend on those vendors.
+# Uses the first ready vendor: codex, antigravity, then pollinations.
 oma image generate "minimalist sunrise over mountains"
 
-# Stay on the free Pollinations path.
+# Choose the vendor yourself.
 oma image generate "minimalist sunrise over mountains" --vendor pollinations
 
 # Run all configured vendors; every selected vendor must be healthy or the command stops.
@@ -110,7 +110,7 @@ CLI 플래그를 외울 필요가 없습니다. 자연어로 말하면 스킬이
 
 | 자연어 | 스킬이 추론 |
 |---|---|
-| "codex로" / "gpt-image-2로" / "무료 flux로" | `--vendor codex` / `--vendor pollinations` |
+| "codex로" / "flux로" | `--vendor codex` / `--vendor pollinations` |
 | "벤더 비교" / "나란히" | `--vendor all` |
 | "세로" / "가로" / "1024×1536" | `--size 1024x1536` / `--size 1536x1024` |
 | "고품질" / "초안" | `--quality high` / `--quality low` |
@@ -170,13 +170,13 @@ oma image vendor list
 
 | 플래그 | 용도 |
 |---|---|
-| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity`, 또는 `all`. `all`을 사용하면 요청한 모든 벤더가 정상이어야 합니다(엄격 모드). |
+| `--vendor <name>` | `auto`, `pollinations`, `codex`, `antigravity`, 또는 `all`. `all`을 사용하면 요청한 모든 벤더가 정상이어야 합니다(엄격 모드). 기본값은 `image.default_vendor`이며, 설정이 없으면 `auto`입니다. |
 | `-n, --count <n>` | 벤더당 이미지 개수, 1–5 (wall-clock 시간 제한). 기본값 1. |
 | `--size <size>` | 각 변이 16에서 3840 사이의 16의 배수이고 종횡비가 1:3에서 3:1 사이인 `WxH`(예: `512x512`, `1024x1024`, `1024x1536`, `1536x1024`), 또는 `auto`. 기본값 `1024x1024`. |
 | `--quality <level>` | `low`, `medium`, `high`, 또는 `auto` (기본값). |
 | `--output-dir <dir>` | 출력 디렉토리이며, 파일이 이 디렉토리에 바로 저장됩니다. 기본값은 `.agents/results/images/{timestamp}-{shortid}/`입니다. `$PWD` 외부 경로에는 `--allow-external-output`이 필요합니다. |
 | `--allow-external-output` | `$PWD` 외부의 출력 디렉토리를 허용합니다. |
-| `--model <name>` | 이 실행의 **모든** 벤더에 적용되는 모델 오버라이드이므로 `--vendor` 하나와 함께 쓰세요(예: `--vendor pollinations --model zimage`). `antigravity`는 `agy`가 모델을 선택하므로 무시합니다. |
+| `--model <name>` | `pollinations` 벤더의 모델입니다(예: `--vendor pollinations --model zimage`). `codex`와 `antigravity`는 모델을 스스로 선택하므로 무시합니다. |
 | `-r, --reference <path>` | 최대 10개의 참조 이미지(PNG/JPEG/GIF/WebP, 각 ≤ 5 MB). 반복하거나 쉼표로 구분합니다. `codex`와 `antigravity`에서 지원하며 `pollinations`에서는 거부됩니다. |
 | `-y, --yes` | `$0.20` 이상으로 추정되는 실행에서 비용 확인 프롬프트를 생략. `OMA_IMAGE_YES=1`로도 가능. |
 | `--no-prompt-in-manifest` | `manifest.json`에 원문 대신 프롬프트의 SHA-256 저장. |
@@ -198,7 +198,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | 벤더 | 참조 지원 | 방식 |
 |---|---|---|
-| `codex` (gpt-image-2) | 예 | `codex exec`에 `-i <path>` 전달 |
+| `codex` | 예 | `codex exec`에 `-i <path>` 전달. Codex는 최대 5장까지 사용 |
 | `antigravity` | 예 | 참조 이미지를 실행별 디렉토리에 복사하고 `agy`가 접근하도록 합니다 |
 | `pollinations` | 아니오 | exit code 4로 거부 (URL 호스팅 필요) |
 
@@ -221,8 +221,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 ├── 20260424-143052-ab12cd/                 # one vendor ran
 │   ├── pollinations-flux-ab12cd.jpg        # -1, -2, ... suffixes when -n > 1
 │   └── manifest.json
-└── 20260424-143122-7z9kqw-compare/         # two or more vendors ran
-    ├── codex-gpt-image-2-7z9kqw.png
+└── 20260424-143122-7z9kqw-compare/         # --vendor all
+    ├── codex-7z9kqw.png                    # no model segment: Codex picks the model
     ├── pollinations-flux-7z9kqw.jpg
     ├── antigravity-7z9kqw.jpg              # no model segment: agy picks the model
     └── manifest.json
@@ -234,7 +234,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 ## 비용, 안전성, 취소
 
-1. **비용 가드레일**: `$0.20` 이상으로 추정되는 실행은 확인을 요청합니다. 대화형 터미널이 없으면 `--yes`를 안내하는 메시지와 함께 exit 1로 종료합니다. `-y` 또는 `OMA_IMAGE_YES=1`로 우회할 수 있습니다. 무료가 보장되는 것은 `flux` / `zimage`를 쓰는 `--vendor pollinations`뿐이며, `auto`에는 로그인된 Codex도 포함될 수 있습니다.
+1. **비용 가드레일**: `$0.20` 이상으로 추정되는 실행은 확인을 요청합니다. 대화형 터미널이 없으면 `--yes`를 안내하는 메시지와 함께 exit 1로 종료합니다. `-y` 또는 `OMA_IMAGE_YES=1`로 우회할 수 있습니다. `auto`에서는 어느 벤더가 이미지를 만들게 될지 정해져 있지 않으므로, 준비된 벤더 중 가장 비싼 벤더의 비용으로 추정합니다.
 2. **경로 안전성**: 예상치 못한 쓰기를 막기 위해 `$PWD` 외부의 출력 경로에는 `--allow-external-output`이 필요합니다.
 3. **취소 가능**: `Ctrl+C` (SIGINT/SIGTERM)는 진행 중인 모든 프로바이더 호출과 오케스트레이터를 함께 중단시킵니다.
 4. **안정적인 실행 기록**: `manifest.json`은 항상 이미지 옆에 작성됩니다.
@@ -261,7 +261,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 - **프로젝트 설정:** `.agents/oma-config.yaml`의 `image:` 섹션입니다. 기본값은 CLI에 들어 있으므로 바꾸려는 키만 적으면 됩니다.
 - **환경 변수:**
-  - `OMA_IMAGE_DEFAULT_VENDOR`: 설정된 기본 벤더(`auto`)를 덮어씁니다. `--vendor` 플래그 자체의 기본값은 `auto`이므로, 특정 벤더가 필요하면 명령마다 `--vendor`를 전달하세요.
+  - `OMA_IMAGE_DEFAULT_VENDOR`: 프로젝트 설정의 `image.default_vendor` 오버라이드. `--vendor`는 둘보다 우선
   - `OMA_IMAGE_DEFAULT_OUT`: 기본 출력 디렉토리 오버라이드
   - `OMA_IMAGE_YES`: 비용 확인을 우회하려면 `1`
   - `POLLINATIONS_API_KEY`: pollinations 벤더에 필요 (무료 가입)
@@ -275,11 +275,11 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 | Exit code `5` (auth-required) | 선택한 벤더가 인증되지 않음 | `oma image doctor`로 로그인이 필요한 벤더를 확인합니다. 그런 다음 `codex login`, `agy` 로그인, 또는 `POLLINATIONS_API_KEY` 설정을 진행합니다. |
 | `--reference`에서 Exit code `4` | `pollinations`가 참조를 거부했거나 파일이 너무 크거나 형식이 잘못됨 | `--vendor codex` 또는 `--vendor antigravity`로 전환합니다. 각 참조는 5 MB 이하이고 PNG/JPEG/GIF/WebP여야 합니다. |
 | `--reference`가 인식되지 않음 | 로컬 CLI가 오래됨 | `oma update`를 실행하고 재시도. 말로 풀어 설명하는 방식으로 되돌아가지 말 것. |
-| 비용 확인이 자동화를 차단 | 실행이 `$0.20` 이상으로 추정됨 | `-y`를 전달하거나 `OMA_IMAGE_YES=1`을 설정합니다. 더 나은 방법은 무료 `pollinations`로 전환하는 것입니다. |
+| 비용 확인이 자동화를 차단 | 실행이 `$0.20` 이상으로 추정됨 | `-y`를 전달하거나 `OMA_IMAGE_YES=1`을 설정합니다. 더 저렴한 벤더를 써도 됩니다. `pollinations`의 `flux`는 이미지당 0.002 pollen입니다. |
 | `--vendor all`이 즉시 중단됨 | 요청한 벤더 중 하나가 정상이 아님 (엄격 모드) | 누락된 벤더를 설치하거나 로그인하고, 또는 특정 `--vendor`를 선택. |
 | 출력이 예상치 못한 디렉토리에 작성됨 | 기본값은 `.agents/results/images/{timestamp}-{shortid}/` | `--output-dir <dir>`를 전달합니다. `$PWD` 외부 경로에는 `--allow-external-output`이 필요합니다. |
 | `--out path "…" is outside $PWD. Use --allow-external-out to override.` (exit 1) | `--output-dir`가 프로젝트 외부를 가리킴 | `--allow-external-output`으로 다시 실행하거나(메시지에는 여전히 예전 플래그 이름이 표시됩니다) 프로젝트 내부 디렉토리를 선택합니다. |
-| 여러 벤더가 실행되고 폴더 이름이 `-compare`로 끝남 | `--vendor auto`는 정상인 벤더를 모두 실행함 | 벤더 하나만 실행하려면 `--vendor`를 하나 지정합니다. |
+| 여러 벤더가 실행되고 폴더 이름이 `-compare`로 끝남 | `--vendor all`을 썼거나 기본 벤더가 `all`로 설정됨 | 벤더 하나만 실행하려면 `--vendor`를 하나 지정합니다. |
 | Antigravity가 상태 확인 후 실패함 | `agy --version`은 설치 여부만 확인하고 로그인을 확인하지 않음 | Gemini Code Assist에 로그인한 뒤 `oma image doctor`와 `--vendor antigravity`로 다시 실행합니다. |
 
 ---

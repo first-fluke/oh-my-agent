@@ -322,7 +322,7 @@ O `/stack-set` lê seus manifests e grava referências específicas da stack par
 |---|---|---|
 | `/video` | Shorts, explicativos ou demos como um MP4 finalizado; provedores que exigem chave têm alternativas sem chave | `.agents/results/videos/<run>/` com um manifest |
 | oma-slide | Decks HTML em 1920×1080, exportados para PDF, PNG ou PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Imagens pelas CLIs de vendors em que você está autenticado, comparadas lado a lado | `.agents/results/images/<run>/` |
+| oma-image | Imagens pelas CLIs de vendors em que você está autenticado, lado a lado se você quiser comparar | `.agents/results/images/<run>/` |
 | oma-voice | Text-to-speech e transcrição locais pelo app Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP ou Office para Markdown; conversão de imagem, vídeo e áudio via ffmpeg | Ao lado do arquivo de entrada |
 

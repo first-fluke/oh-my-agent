@@ -1486,7 +1486,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Génère des images IA avec plusieurs fournisseurs et une délégation parallèle tenant compte de l’authentification.
+Génère des images IA avec le fournisseur auquel vous êtes connecté, ou avec plusieurs pour les comparer.
 
 ```text
 oma image <subcommand> ...
@@ -1496,7 +1496,7 @@ oma image <subcommand> ...
 
 | Sous-commande | Rôle |
 |:-----------|:--------|
-| `generate <prompt...>` | Génère des images via `pollinations` (flux/zimage, gratuit), `codex` (gpt-image-2 via OAuth ChatGPT) ou `antigravity` (nano-banana via l’abonnement Gemini Code Assist, sans clé) |
+| `generate <prompt...>` | Génère des images via `codex` (votre forfait ChatGPT), `antigravity` (CLI `agy`, gratuit avec une connexion Gemini Code Assist) ou `pollinations` (clé API, payé sur son solde de pollen) |
 | `doctor` | Vérifie l’authentification et l’état d’installation pour chaque fournisseur |
 | `vendor list` | Liste les fournisseurs enregistrés et les modèles pris en charge |
 
@@ -1504,13 +1504,13 @@ oma image <subcommand> ...
 
 | Option | Description | Valeur par défaut |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (premier fournisseur prêt) \| `codex` \| `antigravity` \| `pollinations` \| `all` (comparaison) | `image.default_vendor`, sinon `auto` |
 | `--size <size>` | Toute valeur `WxH` dont les bords sont divisibles par 16, de 16 à 3840, et le rapport d’aspect de 1:3 à 3:1 ; `auto` est aussi accepté. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Nombre d’images (1..5) | `1` |
-| `--output-dir <path>` | Répertoire de sortie | `.agents/results/images/{timestamp}-{shortid}/` (suffixe `-compare` lorsque plusieurs fournisseurs s’exécutent) |
+| `--output-dir <path>` | Répertoire de sortie | `.agents/results/images/{timestamp}-{shortid}/` (suffixe `-compare` avec `--vendor all`) |
 | `--allow-external-output` | Autorise les chemins de sortie hors de `$PWD` | `false` |
-| `--model <name>` | Surcharge de modèle propre au fournisseur ; ignorée par `antigravity`, dont le modèle est opaque. | Valeur par défaut du fournisseur |
+| `--model <name>` | Modèle du fournisseur `pollinations` ; `codex` et `antigravity` choisissent eux-mêmes le leur. | `flux` |
 | `--timeout <duration>` | Délai par image | `180s` |
 | `-r, --reference <path>` | Image(s) de référence ; répétable ou séparée par des virgules. Pris en charge par `codex` et `antigravity`, refusé par `pollinations`. Chaque fichier ≤5 Mo en PNG/JPEG/GIF/WebP (validation des octets magiques), 10 au maximum. | |
 | `-y, --yes` | Ignore la confirmation de coût | `false` |

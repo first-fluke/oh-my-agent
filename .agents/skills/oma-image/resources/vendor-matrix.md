@@ -7,13 +7,13 @@ Reference-image support per vendor (`--reference` / `-r`) is in `invocation.md`.
 | Field | Value |
 |-------|-------|
 | Binary | `codex` (npm: `@openai/codex`) |
-| Auth | OAuth via `codex login` |
-| Health check | `codex login status` output contains "Logged in" |
-| Model | `gpt-image-2` |
+| Auth | OAuth via `codex login`. Images count toward the usage limits of the ChatGPT plan |
+| Health check | `codex login status` output contains "Logged in". The ChatGPT Free plan passes it, but has no image generation |
+| Model | Chosen by Codex, not by OMA; the manifest records `codex-internal` |
 | Transport | `codex exec --json "<instruction>"` (internal bridge invokes `image_gen` tool; the first JSONL event carries the thread id) |
 | Image location | `$CODEX_HOME/generated_images/<thread_id>/*.png` (`CODEX_HOME` defaults to `~/.codex`) → copied to `outDir`. Without a thread id, images new since the run started are taken from the whole folder. |
-| Sizes | Any `WxH` passing `size-guard.ts` (each edge ∈ [16, 3840], multiples of 16, aspect 1:3..3:1) or `auto`. Codex CLI clamps to its own gpt-image-2 limits internally. |
-| Qualities | `low`, `medium`, `high`, `auto` |
+| Sizes | Any `WxH` passing `size-guard.ts` (each edge ∈ [16, 3840], multiples of 16, aspect 1:3..3:1) or `auto`. Codex's image tool has no option for it: the size is only a hint in the prompt, so the image can come out in another one. |
+| Qualities | `low`, `medium`, `high`, `auto`; also only a hint |
 
 Codex requires `--skip-git-repo-check` for invocation inside a git worktree; this is inherited from the upstream `codex-image` skill and is a known dependency of the Codex CLI image path.
 
@@ -42,19 +42,19 @@ agy commonly returns JPEG bytes regardless of the requested filename extension. 
 | Binary | (none — direct HTTP) |
 | Auth | `POLLINATIONS_API_KEY` env var (free key at https://enter.pollinations.ai) |
 | Health check | `POLLINATIONS_API_KEY` is set |
-| Models | Free (no pollen credits): `flux`, `zimage`. Credit-gated (positive pollen balance required): `qwen-image`, `wan-image`, `gptimage`, `gptimage-large`, `gpt-image-2`, `klein`, `kontext`. Select via `--model`; default `flux`. |
+| Models | Each image is paid from the pollen balance (1 pollen = $1). Cheapest: `flux` (default, 0.002 pollen per image) and `zimage` (0.004). The others cost about 0.005 to 0.04: `klein`, `kontext`, and, for bought pollen only, `gptimage`, `gptimage-large`, `qwen-image`, `wan-image`, `gpt-image-2`. Select via `--model`. |
 | Transport | `POST https://gen.pollinations.ai/v1/images/generations` (OpenAI-compatible), `response_format: b64_json` |
 | Sizes | Any `WxH` (non-`WxH` or `auto` falls back to `1024x1024`) |
 | Output | PNG or JPEG, sniffed from magic bytes |
 
-A credit-gated model without pollen balance fails as `invalid-input` (exit 4) with a hint to switch to `flux`/`zimage`.
+When the balance does not pay for the model, the run fails as `invalid-input` (exit 4); the message gives the reason and the cheapest models.
 
 ## Strategy Attempt Record
 
 Manifest field `strategy_attempts` is always an array of objects:
 
 ```
-{ "strategy": "codex-exec-oauth" | "agy-acp" | "pollinations-http",
+{ "strategy": "codex-exec-oauth" | "agy-acp" | "pollinations-api",
   "status": "ok" | "skipped" | "failed",
   "reason"?: string,
   "duration_ms"?: number }

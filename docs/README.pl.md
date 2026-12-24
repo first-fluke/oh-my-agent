@@ -322,7 +322,7 @@ Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promp
 |---|---|---|
 | `/video` | Shorty, materiały objaśniające lub dema jako gotowy plik MP4; dostawcy wymagający kluczy mają zamienniki bez kluczy | `.agents/results/videos/<run>/` z manifestem |
 | oma-slide | Decki HTML 1920×1080 eksportowane do PDF, PNG lub PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Obrazy przez CLI dostawców, w których jesteś zalogowany, porównane obok siebie | `.agents/results/images/<run>/` |
+| oma-image | Obrazy przez CLI dostawców, w których jesteś zalogowany, na życzenie obok siebie do porównania | `.agents/results/images/<run>/` |
 | oma-voice | Lokalna synteza mowy i transkrypcja przez aplikację Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP lub Office do Markdown; konwersja obrazów, wideo i audio przez ffmpeg | Obok pliku wejściowego |
 

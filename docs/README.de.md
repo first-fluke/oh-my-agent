@@ -323,7 +323,7 @@ Ein Test bewertet die Trigger-Genauigkeit anhand eines annotierten Korpus aus 21
 |---|---|---|
 | `/video` | Shorts, Explainer oder Demos als fertiges MP4; Provider, die einen Key brauchen, haben Fallbacks ohne Key | `.agents/results/videos/<run>/` mit einem Manifest |
 | oma-slide | HTML-Decks in 1920×1080, exportiert nach PDF, PNG oder PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Bilder über die Vendor-CLIs, bei denen du angemeldet bist, nebeneinander verglichen | `.agents/results/images/<run>/` |
+| oma-image | Bilder über die Vendor-CLIs, bei denen du angemeldet bist, auf Wunsch nebeneinander zum Vergleich | `.agents/results/images/<run>/` |
 | oma-voice | Lokale Sprachsynthese und Transkription über die Voicebox-App | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP oder Office zu Markdown; Bild-, Video- und Audiokonvertierung über ffmpeg | Neben der Eingabedatei |
 

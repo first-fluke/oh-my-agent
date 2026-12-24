@@ -324,7 +324,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | `/video` | 把短视频、讲解视频或演示做成完整的 MP4；需要密钥的提供商都有免密钥的后备方案 | `.agents/results/videos/<run>/`，附带 manifest |
 | oma-slide | 1920×1080 的 HTML 演示文稿，可导出为 PDF、PNG 或 PPTX | `.agents/results/slides/<session>/` |
-| oma-image | 通过你已登录的供应商 CLI 生成图像，并排比较 | `.agents/results/images/<run>/` |
+| oma-image | 通过你已登录的供应商 CLI 生成图像，需要时可并排比较 | `.agents/results/images/<run>/` |
 | oma-voice | 通过 Voicebox 应用在本地进行文本转语音和转写 | `.agents/results/voice/<run>/` |
 | `/convert` | PDF、HWP 或 Office 转 Markdown；通过 ffmpeg 转换图像、视频和音频 | 与输入文件放在一起 |
 

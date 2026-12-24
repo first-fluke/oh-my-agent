@@ -1,0 +1,151 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Command } from "commander";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runGenerate } from "./generate.js";
+import { registerImageCommand } from "./index.js";
+import type { ManifestRun, VendorError, VendorProvider } from "./types.js";
+
+const state = vi.hoisted(() => ({
+  vendors: [] as unknown[],
+  ran: [] as string[],
+}));
+vi.mock("./registry.js", () => ({
+  defaultRegistry: () => ({ list: () => state.vendors }),
+}));
+
+/** Stands in for a vendor that delivers, fails, or is not ready at all. */
+function vendor(
+  name: string,
+  problem?: VendorError | "not ready",
+): VendorProvider {
+  return {
+    name,
+    health: async () =>
+      problem === "not ready"
+        ? { ok: false, reason: "not-authenticated", hint: "log in" }
+        : { ok: true, supportedModels: [] },
+    generate: async () => {
+      state.ran.push(name);
+      if (problem) throw problem;
+      return [
+        {
+          vendor: name,
+          model: "",
+          strategy: "test",
+          strategyAttempts: [],
+          filePath: `${name}.png`,
+          mime: "image/png",
+          durationMs: 1,
+        },
+      ];
+    },
+  };
+}
+
+describe("oma image generate", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), "oma-image-generate-"));
+    state.ran = [];
+    vi.stubEnv("OMA_IMAGE_DEFAULT_VENDOR", "");
+    vi.stubEnv("OMA_IMAGE_DEFAULT_OUT", dir);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function printed() {
+    return JSON.parse(String(vi.mocked(console.log).mock.lastCall?.[0]));
+  }
+
+  async function generate(
+    vendors: VendorProvider[],
+    opts: Record<string, unknown>,
+  ): Promise<{ exitCode: number; statuses: string[] }> {
+    state.vendors = vendors;
+    const exitCode = await runGenerate({
+      prompt: "a red cup",
+      opts: { allowExternalOut: true, format: "json", ...opts },
+    });
+    return {
+      exitCode,
+      statuses: printed().runs.map((run: ManifestRun) => run.status),
+    };
+  }
+
+  it("makes the image with the first vendor that is ready", async () => {
+    const result = await generate(
+      [vendor("a", "not ready"), vendor("b"), vendor("c")],
+      { vendor: "auto" },
+    );
+    expect(result).toEqual({ exitCode: 0, statuses: ["ok"] });
+    expect(state.ran).toEqual(["b"]);
+  });
+
+  it("goes on to the next vendor when one fails", async () => {
+    const result = await generate(
+      [vendor("a", { kind: "other" }), vendor("b"), vendor("c")],
+      { vendor: "auto" },
+    );
+    expect(result).toEqual({ exitCode: 0, statuses: ["failed", "ok"] });
+    expect(state.ran).toEqual(["a", "b"]);
+  });
+
+  it("does not take a refused prompt to the next vendor", async () => {
+    const refused: VendorError = { kind: "safety-refused", message: "no" };
+    const result = await generate([vendor("a", refused), vendor("b")], {
+      vendor: "auto",
+    });
+    expect(result).toEqual({ exitCode: 2, statuses: ["safety-refused"] });
+    expect(state.ran).toEqual(["a"]);
+  });
+
+  it("compares the images of every vendor with --vendor all", async () => {
+    const result = await generate(
+      [vendor("a", { kind: "other" }), vendor("b"), vendor("c")],
+      { vendor: "all" },
+    );
+    expect(result).toEqual({ exitCode: 0, statuses: ["failed", "ok", "ok"] });
+    expect(state.ran).toEqual(["a", "b", "c"]);
+  });
+
+  it("plans one vendor, at the price of the dearest that may have to run", async () => {
+    state.vendors = [vendor("antigravity"), vendor("pollinations")];
+    await runGenerate({
+      prompt: "a red cup",
+      opts: {
+        vendor: "auto",
+        model: "kontext",
+        count: "2",
+        allowExternalOut: true,
+        dryRun: true,
+      },
+    });
+    expect(printed()).toMatchObject({
+      vendors: ["antigravity"],
+      compare: false,
+      outDir: expect.not.stringMatching(/-compare$/),
+      costEstimate: 0.06,
+    });
+  });
+
+  it("uses the default vendor of the user when --vendor is missing", async () => {
+    vi.stubEnv("OMA_IMAGE_DEFAULT_VENDOR", "b");
+    state.vendors = [vendor("a"), vendor("b")];
+    const program = new Command();
+    registerImageCommand(program);
+    await program.parseAsync(
+      ["image", "generate", "a red cup", "--allow-external-out"],
+      { from: "user" },
+    );
+    expect(state.ran).toEqual(["b"]);
+  });
+});

@@ -18,7 +18,10 @@ const stubConfig: ImageConfig = {
     codex: { enabled: true, model: "gpt-image-2" },
     antigravity: { enabled: true, model: "gemini-2.5-flash-image" },
   },
-  costGuardrail: { estimateThresholdUsd: 0.2, perImageUsd: {} },
+  costGuardrail: {
+    estimateThresholdUsd: 0.2,
+    perImageUsd: { pollinations: { flux: { auto: 0.002 } } },
+  },
   compare: { folderPattern: "x", manifest: true },
   naming: { singleFolderPattern: "x" },
   language: "en",
@@ -56,13 +59,14 @@ describe("PollinationsProvider.health", () => {
     });
   });
 
-  it("reports healthy when key is set and exposes both free and credit-gated models", async () => {
+  it("reports healthy when key is set, and says that images cost pollen", async () => {
     process.env.POLLINATIONS_API_KEY = "sk_test";
     const p = new PollinationsProvider(stubConfig);
     const h = await p.health();
     expect(h).toMatchObject({
       ok: true,
       supportedModels: expect.arrayContaining(["flux", "zimage", "qwen-image"]),
+      detail: expect.stringContaining("0.002"),
     });
   });
 });
@@ -109,7 +113,7 @@ describe("PollinationsProvider.generate", () => {
     expect(results[0]?.vendor).toBe("pollinations");
     expect(results[0]?.model).toBe("flux");
     expect(results[0]?.strategy).toBe("pollinations-api");
-    expect(results[0]?.costUsd).toBe(0);
+    expect(results[0]?.costUsd).toBe(0.002);
     const firstPath = results[0]?.filePath;
     expect(firstPath).toBeTruthy();
     if (!firstPath) return;
@@ -117,7 +121,7 @@ describe("PollinationsProvider.generate", () => {
     expect(written.slice(0, 6).equals(jpegMagic)).toBe(true);
   });
 
-  it("classifies pollen/credit errors as invalid-input with model hint", async () => {
+  it("passes on why the balance does not pay for the model", async () => {
     process.env.POLLINATIONS_API_KEY = "sk_test";
     vi.stubGlobal(
       "fetch",
@@ -140,6 +144,7 @@ describe("PollinationsProvider.generate", () => {
     ).rejects.toMatchObject({
       kind: "invalid-input",
       field: "model",
+      reason: expect.stringMatching(/qwen-image.*Insufficient balance.*flux/),
     });
   });
 

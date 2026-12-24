@@ -40,16 +40,10 @@ const DEFAULTS: ImageConfig = {
   defaultCount: 1,
   defaultTimeoutSec: 180,
   vendors: {
-    codex: { enabled: true, model: "gpt-image-2", extra_args: [] },
-    antigravity: {
-      // Antigravity CLI (`agy`) is an agentic CLI that drives its own image
-      // generation tool over the Gemini Code Assist subscription. The exact
-      // model agy chooses internally is opaque to us — we don't pass a model
-      // hint, don't record one in the manifest, and don't embed one in
-      // filenames. No API key, no per-image charge.
-      enabled: true,
-      model: "",
-    },
+    // Codex and Antigravity choose the image model themselves, so none is
+    // named here, in the manifest or in filenames.
+    codex: { enabled: true, model: "", extra_args: [] },
+    antigravity: { enabled: true, model: "" },
     pollinations: {
       enabled: true,
       model: "flux",
@@ -64,19 +58,19 @@ const DEFAULTS: ImageConfig = {
       antigravity: {
         "": { low: 0, medium: 0, high: 0, auto: 0 },
       },
-      // Mirrors FREE_MODELS/CREDIT_MODELS in providers/pollinations.ts.
-      // Credit-gated models bill prepaid pollen credits, not USD, so the
-      // USD guardrail estimate stays 0 for all of them.
+      // https://gen.pollinations.ai/image/models on 2026-12-25. Its currency,
+      // pollen, is the US dollar. The gpt models are billed by the token: here
+      // stands a 1024x1024 image in "medium", the quality they get.
       pollinations: {
-        flux: { low: 0, medium: 0, high: 0, auto: 0 },
-        zimage: { low: 0, medium: 0, high: 0, auto: 0 },
-        "qwen-image": { low: 0, medium: 0, high: 0, auto: 0 },
-        "wan-image": { low: 0, medium: 0, high: 0, auto: 0 },
-        gptimage: { low: 0, medium: 0, high: 0, auto: 0 },
-        "gptimage-large": { low: 0, medium: 0, high: 0, auto: 0 },
-        "gpt-image-2": { low: 0, medium: 0, high: 0, auto: 0 },
-        klein: { low: 0, medium: 0, high: 0, auto: 0 },
-        kontext: { low: 0, medium: 0, high: 0, auto: 0 },
+        flux: { auto: 0.002 },
+        zimage: { auto: 0.004 },
+        klein: { auto: 0.005 },
+        gptimage: { auto: 0.006 },
+        "qwen-image": { auto: 0.025 },
+        "gptimage-large": { auto: 0.025 },
+        "wan-image": { auto: 0.03 },
+        kontext: { auto: 0.03 },
+        "gpt-image-2": { auto: 0.04 },
       },
     },
   },

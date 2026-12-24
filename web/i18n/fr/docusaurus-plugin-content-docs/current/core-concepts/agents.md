@@ -719,7 +719,7 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 ### oma-image
 
-**Domaine :** Génération d’images IA multi-fournisseurs avec dispatch parallèle tenant compte de l’authentification (Codex `gpt-image-2`, modèles de la famille Gemini « nano-banana » d’Antigravity via `agy`, le modèle exact étant sélectionné en interne, Pollinations flux/zimage).
+**Domaine :** Génération d’images IA avec le premier fournisseur prêt, ou avec tous pour les comparer : Codex et Antigravity (`agy`), qui choisissent eux-mêmes le modèle, et Pollinations.
 
 **Quand l’utiliser :** générer des images, des assets visuels, des illustrations, des photos produit, du concept art ou des mockups ; comparer les sorties de plusieurs modèles d’image pour un même prompt ; produire des images à partir de prompts dans des workflows d’éditeur.
 
@@ -727,8 +727,8 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 **Règles fondamentales :**
 - résoudre le brief : utiliser les détails fournis et des choix créatifs par défaut raisonnables, et ne poser de question que lorsqu’un choix manquant change sensiblement le résultat. Un prompt enrichi ne nécessite pas d’approbation distincte lorsque la génération est déjà autorisée ;
-- dispatch tenant compte de l’authentification : ne lancer que les fournisseurs authentifiés ; avec `--vendor all`, chaque fournisseur demandé doit être disponible ;
-- garde de coût : confirmer avant les runs dont le coût estimé est ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` pour contourner) ; `pollinations` et `antigravity`, par défaut, sont gratuits ;
+- un fournisseur par demande : `auto` prend le premier prêt et ne passe au suivant qu’en cas d’échec ; `--vendor all` compare, et chaque fournisseur doit être disponible ;
+- garde de coût : confirmer avant les runs dont le coût estimé est ≥ $0.20 (`--yes`/`OMA_IMAGE_YES=1` pour contourner) ; `antigravity` ne facture rien par image, `pollinations` est payé sur son solde de pollen ;
 - sécurité du chemin : une sortie hors de `$PWD` nécessite `--allow-external-output` ; `n` max = 5 ;
 - sorties consignées : chaque run écrit `manifest.json` à côté des images, avec le prompt, le fournisseur/modèle, les entrées et les métadonnées des artefacts ; il consigne des données de reproductibilité, sans promettre des images identiques au pixel près ;
 - transmettre automatiquement les images de référence jointes via `--reference <path>` (codex/antigravity) ;

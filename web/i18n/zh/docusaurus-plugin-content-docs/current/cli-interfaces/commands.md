@@ -1485,7 +1485,7 @@ oma search rss google "browser automation"
 
 ### image（图像） {#image}
 
-多供应商 AI 图像生成，根据身份验证状态并行调度。
+使用你已登录的供应商生成 AI 图像，也可以用多个供应商生成并比较。
 
 ```text
 oma image <subcommand> ...
@@ -1495,7 +1495,7 @@ oma image <subcommand> ...
 
 | 子命令 | 用途 |
 |:-----------|:--------|
-| `generate <prompt...>` | 通过 `pollinations`（flux/zimage，免费）、`codex`（通过 ChatGPT OAuth 使用 gpt-image-2）或 `antigravity`（通过 Gemini Code Assist 订阅使用 nano-banana，无需密钥）生成图像 |
+| `generate <prompt...>` | 通过 `codex`（你的 ChatGPT 套餐）、`antigravity`（`agy` CLI，登录 Gemini Code Assist 后免费）或 `pollinations`（API 密钥，从 pollen 余额中扣费）生成图像 |
 | `doctor` | 检查每个供应商的身份验证和安装状态 |
 | `vendor list` | 列出已注册的供应商和支持的模型 |
 
@@ -1503,13 +1503,13 @@ oma image <subcommand> ...
 
 | 标志 | 说明 | 默认 |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto`（第一个可用供应商） \| `codex` \| `antigravity` \| `pollinations` \| `all`（比较） | `image.default_vendor`，未设置时为 `auto` |
 | `--size <size>` | 任意 `WxH`，边长须能被 16 整除且介于 16 到 3840 之间，宽高比介于 1:3 到 3:1 之间；也接受 `auto`。 | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | 图像数量（1..5） | `1` |
-| `--output-dir <path>` | 输出目录 | `.agents/results/images/{timestamp}-{shortid}/`（运行多个供应商时带 `-compare` 后缀） |
+| `--output-dir <path>` | 输出目录 | `.agents/results/images/{timestamp}-{shortid}/`（使用 `--vendor all` 时带 `-compare` 后缀） |
 | `--allow-external-output` | 允许输出路径位于 `$PWD` 之外 | `false` |
-| `--model <name>` | 供应商专用的模型覆盖；`antigravity` 会忽略此选项，因为它的模型不对外公开。 | 供应商默认 |
+| `--model <name>` | `pollinations` 供应商的模型；`codex` 和 `antigravity` 自行选择模型。 | `flux` |
 | `--timeout <duration>` | 每张图像的超时时间 | `180s` |
 | `-r, --reference <path>` | 参考图像；可重复指定，也可用逗号分隔。`codex` 和 `antigravity` 支持，`pollinations` 会拒绝。每张须为不超过 5MB 的 PNG/JPEG/GIF/WebP（按魔数字节校验），最多 10 张。 | |
 | `-y, --yes` | 跳过成本确认 | `false` |

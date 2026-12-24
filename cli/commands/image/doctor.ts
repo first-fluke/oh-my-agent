@@ -25,8 +25,9 @@ export async function runDoctor({
     console.log(color.bold("Image vendors:"));
     for (const e of entries) {
       if (e.health.ok) {
+        const models = e.health.supportedModels.join(", ");
         console.log(
-          `  ${color.green("✓")} ${e.provider.name}: ${e.health.detail ?? "ok"} (${e.health.supportedModels.join(", ")})`,
+          `  ${color.green("✓")} ${e.provider.name}: ${e.health.detail ?? "ok"}${models && ` (${models})`}`,
         );
         continue;
       }

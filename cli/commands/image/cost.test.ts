@@ -112,6 +112,27 @@ describe("estimateCost", () => {
     });
     expect(total).toBe(0.03);
   });
+
+  it("counts a model without a price like the dearest one of its vendor", () => {
+    const config = structuredClone(stubConfig);
+    config.costGuardrail.perImageUsd.pollinations = {
+      flux: { auto: 0.002 },
+      kontext: { auto: 0.03 },
+    };
+    const cost = (vendor: string, model: string) =>
+      estimateCost({
+        config,
+        providers: [new StubProvider(vendor)],
+        modelByVendor: { [vendor]: model },
+        quality: "high",
+        count: 1,
+      });
+    expect(cost("pollinations", "flux")).toBe(0.002);
+    expect(cost("pollinations", "unknown")).toBe(0.03);
+    // Codex takes no model, whatever --model says.
+    expect(cost("codex", "")).toBe(0.04);
+    expect(cost("codex", "flux")).toBe(0.04);
+  });
 });
 
 describe("formatCost", () => {

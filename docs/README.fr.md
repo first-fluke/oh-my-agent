@@ -324,7 +324,7 @@ Un test évalue la précision du déclenchement sur un corpus annoté de 212 pro
 |---|---|---|
 | `/video` | Shorts, vidéos explicatives ou démos en MP4 fini ; les fournisseurs à clé ont des solutions de repli sans clé | `.agents/results/videos/<run>/` avec un manifeste |
 | oma-slide | Decks HTML en 1920×1080, exportés en PDF, PNG ou PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Des images via les CLI de vendors auxquelles tu es connecté, comparées côte à côte | `.agents/results/images/<run>/` |
+| oma-image | Des images via les CLI de vendors auxquelles tu es connecté, côte à côte si tu veux comparer | `.agents/results/images/<run>/` |
 | oma-voice | Synthèse vocale et transcription en local via l'app Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP ou Office vers Markdown ; conversion d'images, de vidéo et d'audio via ffmpeg | À côté du fichier d'entrée |
 

@@ -330,7 +330,7 @@ A test evaluates the detector against a labeled English and Korean corpus of 212
 |---|---|---|
 | `/video` | Shorts, explainers or demos as a finished MP4; keyed providers have key-free fallbacks | `.agents/results/videos/<run>/` with a manifest |
 | oma-slide | 1920×1080 HTML decks, exported to PDF, PNG or PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Images through the vendor CLIs you're signed into, compared side by side | `.agents/results/images/<run>/` |
+| oma-image | Images through the vendor CLIs you're signed into, side by side if you want to compare | `.agents/results/images/<run>/` |
 | oma-voice | Local text-to-speech and transcription through the Voicebox app | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP, or Office files to Markdown; image, video and audio conversion through ffmpeg | Next to the input file |
 

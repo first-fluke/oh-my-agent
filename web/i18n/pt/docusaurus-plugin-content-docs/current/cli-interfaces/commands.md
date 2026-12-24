@@ -1497,7 +1497,7 @@ oma search rss google "browser automation"
 
 ### image
 
-Gera imagens de IA com vários vendors e delegação paralela sensível a autenticação.
+Gera imagens de IA com o vendor em que você está conectado, ou com vários para comparar.
 
 ```text
 oma image <subcommand> ...
@@ -1507,7 +1507,7 @@ oma image <subcommand> ...
 
 | Subcomando | Função |
 |:-----------|:--------|
-| `generate <prompt...>` | Gera imagens via `pollinations` (flux/zimage, gratuito), `codex` (gpt-image-2 via OAuth do ChatGPT) ou `antigravity` (nano-banana via assinatura do Gemini Code Assist, sem chave) |
+| `generate <prompt...>` | Gera imagens via `codex` (seu plano do ChatGPT), `antigravity` (CLI `agy`, gratuito com login no Gemini Code Assist) ou `pollinations` (chave de API, pago com o saldo de pollen) |
 | `doctor` | Verifica a autenticação e o estado de instalação para cada vendor |
 | `vendor list` | Lista os vendors registrados e os modelos compatíveis |
 
@@ -1515,13 +1515,13 @@ oma image <subcommand> ...
 
 | Opção | Descrição | Valor padrão |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (primeiro vendor pronto) \| `codex` \| `antigravity` \| `pollinations` \| `all` (comparar) | `image.default_vendor` ou, na falta dele, `auto` |
 | `--size <size>` | Qualquer valor `WxH` cujas bordas sejam divisíveis por 16, de 16 a 3840, e com proporção de 1:3 a 3:1; `auto` também é aceito. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Número de imagens (1..5) | `1` |
-| `--output-dir <path>` | Diretório de saída | `.agents/results/images/{timestamp}-{shortid}/` (sufixo `-compare` quando vários vendors são executados) |
+| `--output-dir <path>` | Diretório de saída | `.agents/results/images/{timestamp}-{shortid}/` (sufixo `-compare` com `--vendor all`) |
 | `--allow-external-output` | Autoriza os caminhos de saída fora de `$PWD` | `false` |
-| `--model <name>` | Substituição de modelo específica do vendor; ignorada por `antigravity`, cujo modelo é opaco. | Valor padrão do vendor |
+| `--model <name>` | Modelo do vendor `pollinations`; `codex` e `antigravity` escolhem o próprio modelo. | `flux` |
 | `--timeout <duration>` | Tempo limite por imagem | `180s` |
 | `-r, --reference <path>` | Imagem(ns) de referência; repetível ou separada por vírgulas. Compatível com `codex` e `antigravity`, recusada por `pollinations`. Cada arquivo ≤5 MB em PNG/JPEG/GIF/WebP (validação por magic bytes), no máximo 10. | |
 | `-y, --yes` | Ignora a confirmação de custo | `false` |

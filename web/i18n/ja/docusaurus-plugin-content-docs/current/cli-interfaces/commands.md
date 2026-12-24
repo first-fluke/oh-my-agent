@@ -1527,7 +1527,7 @@ oma search rss google "browser automation"
 
 ### image {#image}
 
-認証状態を考慮して並列ディスパッチする、複数ベンダー対応の AI 画像生成です。
+サインイン済みのベンダーで AI 画像を生成します。複数のベンダーで生成して比較することもできます。
 
 ```text
 oma image <subcommand> ...
@@ -1537,7 +1537,7 @@ oma image <subcommand> ...
 
 | サブコマンド | 用途 |
 |:-----------|:--------|
-| `generate <prompt...>` | `pollinations`（flux/zimage、無料）、`codex`（ChatGPT OAuth 経由の gpt-image-2）、`antigravity`（Gemini Code Assist サブスクリプションの nano-banana、キー不要）で画像を生成します。 |
+| `generate <prompt...>` | `codex`（ChatGPT プラン）、`antigravity`（`agy` CLI、Gemini Code Assist へのサインインで無料）、`pollinations`（API キー、pollen 残高から支払い）で画像を生成します。 |
 | `doctor` | ベンダーごとの認証とインストール状態を確認します。 |
 | `vendor list` | 登録済みベンダーと対応モデルを一覧表示します。 |
 
@@ -1545,13 +1545,13 @@ oma image <subcommand> ...
 
 | フラグ | 説明 | デフォルト |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto`（最初に使えるベンダー） \| `codex` \| `antigravity` \| `pollinations` \| `all`（比較） | `image.default_vendor`、未設定なら `auto` |
 | `--size <size>` | 両辺が 16 の倍数で 16〜3840、アスペクト比 1:3〜3:1 の `WxH`。`auto` も指定できます。 | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | 画像数（1〜5） | `1` |
-| `--output-dir <path>` | 出力ディレクトリ | `.agents/results/images/{timestamp}-{shortid}/`（複数ベンダーを実行する場合は `-compare` サフィックス付き） |
+| `--output-dir <path>` | 出力ディレクトリ | `.agents/results/images/{timestamp}-{shortid}/`（`--vendor all` の場合は `-compare` サフィックス付き） |
 | `--allow-external-output` | `$PWD` 外の出力パスを許可します。 | `false` |
-| `--model <name>` | ベンダー固有のモデル上書き。モデルが非公開の `antigravity` では無視されます。 | ベンダーのデフォルト |
+| `--model <name>` | `pollinations` ベンダーのモデル。`codex` と `antigravity` は自分でモデルを選びます。 | `flux` |
 | `--timeout <duration>` | 画像ごとのタイムアウト | `180s` |
 | `-r, --reference <path>` | 参照画像。繰り返しまたはカンマ区切りで指定できます。`codex` と `antigravity` が対応し、`pollinations` では拒否されます。各画像は 5MB 以下の PNG/JPEG/GIF/WebP（マジックバイト検証）で、最大 10 枚です。 | |
 | `-y, --yes` | コスト確認を省略 | `false` |

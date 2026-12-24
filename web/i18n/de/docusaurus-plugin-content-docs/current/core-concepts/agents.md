@@ -719,7 +719,7 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 ### oma-image
 
-**Domäne:** Multi-Vendor-KI-Bilderzeugung mit authentifizierungsbewusstem Parallel-Dispatch (Codex `gpt-image-2`, Antigravity-Gemini-Modelle der Familie „nano-banana“ über `agy` mit intern gewähltem Modell, Pollinations flux/zimage).
+**Domäne:** KI-Bilderzeugung mit dem ersten bereiten Vendor oder, zum Vergleich, mit allen: Codex und Antigravity (`agy`), die das Modell selbst wählen, sowie Pollinations.
 
 **Einsatzbereich:** Bilder, visuelle Assets, Illustrationen, Produktfotos, Konzeptkunst oder Mockups erzeugen, die Ausgabe mehrerer Bildmodelle für denselben Prompt vergleichen oder Bilder aus Prompts in Editor-Workflows erzeugen.
 
@@ -727,8 +727,8 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 **Kernregeln:**
 - Brief klären: angegebene Details und sinnvolle gestalterische Standardwerte verwenden und nur nachfragen, wenn eine fehlende Entscheidung das Ergebnis wesentlich verändert. Ein erweiterter Prompt benötigt keine gesonderte Freigabe, wenn die Generierung bereits autorisiert ist
-- Authentifizierungsbewusst dispatchen: nur authentifizierte Vendors ausführen; mit `--vendor all` müssen alle angeforderten Vendors verfügbar sein
-- Kostengrenze: Vor Läufen mit erwarteten Kosten ab $0.20 bestätigen (`--yes`/`OMA_IMAGE_YES=1` umgehen die Bestätigung); `pollinations` und `antigravity` sind standardmäßig kostenlos
+- Ein Vendor pro Auftrag: `auto` nimmt den ersten bereiten und geht nur bei einem Fehlschlag zum nächsten über; `--vendor all` vergleicht, dafür müssen alle Vendors verfügbar sein
+- Kostengrenze: Vor Läufen mit erwarteten Kosten ab $0.20 bestätigen (`--yes`/`OMA_IMAGE_YES=1` umgehen die Bestätigung); `antigravity` berechnet nichts pro Bild, `pollinations` wird aus dem Pollen-Guthaben bezahlt
 - Pfadsicherheit: Ausgabe außerhalb von `$PWD` erfordert `--allow-external-output`; `n` ist auf 5 begrenzt
 - Aufgezeichnete Ausgaben: Jeder Lauf schreibt neben den Bildern ein `manifest.json` mit Prompt, Vendor/Modell, Eingaben und Artefaktmetadaten. Es hält Reproduzierbarkeitsdaten fest, verspricht aber keine pixelidentischen Bilder.
 - Angefügte Referenzbilder automatisch über `--reference <path>` weiterreichen (codex/antigravity)

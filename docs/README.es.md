@@ -322,7 +322,7 @@ Una prueba evalúa la precisión de activación con un corpus etiquetado de 212 
 |---|---|---|
 | `/video` | Shorts, explicadores o demos como MP4 terminado; los proveedores con clave tienen alternativas sin clave | `.agents/results/videos/<run>/` con un manifiesto |
 | oma-slide | Decks HTML de 1920×1080, exportados a PDF, PNG o PPTX | `.agents/results/slides/<session>/` |
-| oma-image | Imágenes a través de las CLI de los vendors en las que tienes sesión iniciada, comparadas lado a lado | `.agents/results/images/<run>/` |
+| oma-image | Imágenes a través de las CLI de los vendors en las que tienes sesión iniciada, una junto a otra si quieres comparar | `.agents/results/images/<run>/` |
 | oma-voice | Texto a voz y transcripción locales a través de la app Voicebox | `.agents/results/voice/<run>/` |
 | `/convert` | PDF, HWP u Office a Markdown; conversión de imagen, video y audio con ffmpeg | Junto al archivo de entrada |
 

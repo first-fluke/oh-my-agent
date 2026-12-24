@@ -1533,7 +1533,7 @@ oma search rss google "browser automation"
 
 ### image
 
-AI-afbeeldingen genereren met meerdere vendors en authenticatiebewuste parallelle dispatch.
+AI-afbeeldingen genereren met de vendor waarbij je bent aangemeld, of met meerdere om ze te vergelijken.
 
 ```text
 oma image <subcommand> ...
@@ -1543,7 +1543,7 @@ oma image <subcommand> ...
 
 | Subcommando | Doel |
 |:-----------|:--------|
-| `generate <prompt...>` | Genereer afbeeldingen via `pollinations` (flux/zimage, gratis), `codex` (gpt-image-2 via ChatGPT OAuth) of `antigravity` (nano-banana via Gemini Code Assist-abonnement, zonder sleutel) |
+| `generate <prompt...>` | Genereer afbeeldingen via `codex` (je ChatGPT-plan), `antigravity` (`agy`-CLI, gratis met aanmelding bij Gemini Code Assist) of `pollinations` (API-sleutel, betaald uit het pollen-tegoed) |
 | `doctor` | Controleer authenticatie en installatiestatus per vendor |
 | `vendor list` | Toon geregistreerde vendors en ondersteunde modellen |
 
@@ -1551,13 +1551,13 @@ oma image <subcommand> ...
 
 | Vlag | Beschrijving | Standaard |
 |:-----|:-----------|:--------|
-| `--vendor <name>` | `auto` \| `pollinations` \| `codex` \| `antigravity` \| `all` | `auto` |
+| `--vendor <name>` | `auto` (eerste beschikbare vendor) \| `codex` \| `antigravity` \| `pollinations` \| `all` (vergelijken) | `image.default_vendor`, anders `auto` |
 | `--size <size>` | Elke `WxH` met randen deelbaar door 16, 16–3840 en beeldverhouding 1:3–3:1; `auto` is ook toegestaan. | `1024x1024` |
 | `--quality <level>` | `low` \| `medium` \| `high` \| `auto` | `auto` |
 | `-n, --count <n>` | Aantal afbeeldingen (1..5) | `1` |
-| `--output-dir <path>` | Uitvoermap | `.agents/results/images/{timestamp}-{shortid}/` (achtervoegsel `-compare` wanneer meerdere vendors draaien) |
+| `--output-dir <path>` | Uitvoermap | `.agents/results/images/{timestamp}-{shortid}/` (achtervoegsel `-compare` bij `--vendor all`) |
 | `--allow-external-output` | Sta uitvoerpaden buiten `$PWD` toe | `false` |
-| `--model <name>` | Vendorspecifieke modeloverschrijving; wordt genegeerd door `antigravity`, waarvan het model ondoorzichtig is. | vendorstandaard |
+| `--model <name>` | Model van de vendor `pollinations`; `codex` en `antigravity` kiezen hun model zelf. | `flux` |
 | `--timeout <duration>` | Time-out per afbeelding | `180s` |
 | `-r, --reference <path>` | Referentieafbeelding(en); herhaalbaar of kommagescheiden. Ondersteund op `codex` en `antigravity`; afgewezen op `pollinations`. Elke afbeelding ≤5MB PNG/JPEG/GIF/WebP (magic bytes gevalideerd), maximaal 10. | |
 | `-y, --yes` | Sla kostenbevestiging over | `false` |
