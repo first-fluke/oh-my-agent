@@ -32,19 +32,26 @@ outputs:
     expect(declared[1]?.required).toBe(false);
   });
 
-  it("stops at the next ### heading", () => {
-    const body = `### Expected outputs
-- nothing structured
+  it("needs no heading, and skips examples of other YAML", () => {
+    const body = `# Planning
 
-### Dependencies
+\`\`\`yaml
+outputs: { url: from another tool }
+\`\`\`
+
+\`\`\`yaml
+unfinished: [
+\`\`\`
 
 \`\`\`yaml
 outputs:
-  - name: should-not-parse
-    artifact: anywhere
+  - name: plan
+    artifact: ".agents/results/plan-*.json"
 \`\`\`
 `;
-    expect(parseExpectedOutputs(body)).toEqual([]);
+    expect(parseExpectedOutputs(body).map(({ name }) => name)).toEqual([
+      "plan",
+    ]);
   });
 });
 

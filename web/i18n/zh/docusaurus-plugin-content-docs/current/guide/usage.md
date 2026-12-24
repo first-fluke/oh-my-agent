@@ -317,7 +317,7 @@ oma stats get
 | **oma-scholar** | 学术搜索和论文 sidecar | 经过验证的 `.knows.yaml` sidecar 操作 |
 | **oma-scm** | Git 分支、工作树、基线和提交规范 | SCM 计划或 Conventional Commit 输出 |
 | **oma-search** | 外部文档、Web 来源、远程代码和已知 URL 读取 | 附带路由、提供商、证据与局限说明的引用来源 |
-| **oma-skill-creation** | 创建和审计 OMA 技能 | SSL-lite 技能文件和 `oma skill audit` 结果 |
+| **oma-skill-creation** | 创建和审计 OMA 技能 | 技能文件和 `oma skill audit` 结果 |
 | **oma-slide** | HTML 演示文稿和导出 | 经过验证的打包 HTML、PDF、PNG 或 PPTX |
 | **oma-tf-infra** | Terraform 基础设施、IAM 和策略即代码 | Terraform 模块、计划和控制措施 |
 | **oma-translation** | UI、文档和营销本地化 | 保留上下文的翻译内容 |

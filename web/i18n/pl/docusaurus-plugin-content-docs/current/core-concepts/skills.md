@@ -31,15 +31,7 @@ flowchart TD
 
 ### Warstwa 1: SKILL.md (odczytywany po wybraniu umiejętności) {#layer-1-skillmd-read-when-the-skill-is-selected}
 
-Każda umiejętność ma w katalogu głównym plik `SKILL.md`. Hook injectora przekazuje **referencję ścieżki**, a nie treść, więc niewybrana umiejętność nie kosztuje nic poza swoim `description`. Każdy `SKILL.md` ma frontmatter YAML i te same cztery sekcje najwyższego poziomu; `oma skill lint` zgłasza umiejętność, w której brakuje którejś z nich lub której treść przekracza 500 wierszy.
-
-| Część | Zawartość |
-|------|----------|
-| Frontmatter | `name` i routingowy `description` (co umiejętność robi i kiedy jej używać) |
-| `## Scheduling` | Cel, sygnatura intencji, kiedy używać, kiedy NIE używać, oczekiwane wejścia i wyjścia, zależności |
-| `## Structural Flow` | Przejścia, niepowodzenia i odzyskiwanie, stany końcowe |
-| `## Logical Operations` | Kanoniczna ścieżka polecenia lub workflowu, zakres zasobów, zabezpieczenia |
-| `## References` | Pliki warstwy 2, każdy z warunkiem uzasadniającym jego odczyt |
+Każda umiejętność ma w katalogu głównym plik `SKILL.md`. Hook injectora przekazuje **referencję ścieżki**, a nie treść, więc niewybrana umiejętność nie kosztuje nic poza swoim `description`. Każdy `SKILL.md` ma frontmatter YAML z `name` i routingowym `description` (co umiejętność robi i kiedy jej używać). Treść nie ma stałych nagłówków. Zawiera to, czego model nie może wiedzieć sam: kroki z ich poleceniami i plikami, reguły i decyzje projektu oraz pliki warstwy 2, każdy z warunkiem uzasadniającym jego odczyt. `oma skill lint` zgłasza treść dłuższą niż 500 wierszy, uszkodzone odwołania i pozostawione symbole zastępcze.
 
 Bieżący frontmatter `oma-frontend`:
 

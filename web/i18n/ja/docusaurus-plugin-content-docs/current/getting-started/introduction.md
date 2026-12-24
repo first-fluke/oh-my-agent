@@ -120,7 +120,7 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 | エージェント | 役割 | 主な機能 |
 |-------|------|-----------------|
 | **oma-docs** | ドキュメントの整合性検出 | `verify` モードは `docs/**/*.md` の壊れた参照（ファイルパス、スクリプト）を決定論的に確認し、0/1 を終了コードとして返します。`sync` モードは Git の差分を候補ドキュメントに対応付け、ホスト LLM によるパッチ案をドキュメントごとに確認してから適用します（自動適用はしません）。URL 確認は `lychee` に委ねます。CLI は構造化 JSON を出力し、ホスト LLM がすべての整理を担います（ベンダー SDK は呼び出しません）。`.agents/` は変更しません。 |
-| **oma-skill-creation** | SSL-lite スキル作成スペシャリスト | SSL-lite 形式で OMA スキルを作成、更新、監査します。必須4セクション（Scheduling / Structural Flow / Logical Operations / References）を検査し、標準パスを1つだけインラインに入れ、`When NOT to use` の相互ルートを設定し、`oma skill audit` で説明の衝突を検出します。TF-IDF コサイン類似度は警告が60%以上、失敗が75%以上です。長い variant の詳細は `resources/` に移します。 |
+| **oma-skill-creation** | スキル作成スペシャリスト | OMA スキルを作成、更新、監査します。モデルが自力では知り得ないことだけを、実在するコマンドとファイルを使った 1 つの手順として書き、引き継ぎ先となる隣接スキルを挙げます。`oma skill lint` と `oma skill audit` で壊れた参照と説明の衝突を検出します。TF-IDF コサイン類似度は警告が60%以上、失敗が75%以上です。長い variant の詳細は `resources/` に移します。 |
 | **oma-explanation** | 変更とトピックの解説 | 差分、PR、ブランチ、コミット範囲を Background、Intuition、Code、Quiz を含む自己完結型オフライン HTML の解説にまとめたり、トピックを1ページ構成のビジュアルシートとして説明したりします。モデルが下書きを作成し、`oma explain render` が `.agents/results/explain/` 配下にページを書き出し、`oma explain validate` が検証し、`oma explain render --open` がページを開きます。 |
 
 ### 市場調査

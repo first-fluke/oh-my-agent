@@ -139,7 +139,7 @@ flowchart TD
 | **Seguridad** | oma-security | Escaneo de código fuente de aplicaciones, paquetes de habilidades de agentes y componentes MCP (revisión del código mediante lectura, escáneres de Cisco; Deepsec o Cloudflare `security-audit` bajo petición), con validación independiente de hallazgos y puertas de CI; pruebas de penetración de un despliegue web de prueba acotado solo en una plataforma ARTEX aportada y revisada por el usuario |
 | **Refactorización** | oma-refactor | Reestructuración incremental preservando comportamiento, con hotspots, redes de seguridad de pruebas de caracterización y pasos pequeños solo de refactorización |
 | **Investigación de mercado** | oma-market | Investigación de señales comunitarias sobre problemas, tendencias, competidores y descubrimiento con marcos SWOT/Porter's 5F/PESTEL elegidos automáticamente según la intención |
-| **Creación de habilidades** | oma-skill-creation | Creación y validación de habilidades OMA en formato SSL-lite |
+| **Creación de habilidades** | oma-skill-creation | Creación y revisión de habilidades OMA |
 | **Generación multimedia** | oma-image, oma-slide, oma-video, oma-voice | Generación de imágenes con IA, presentaciones HTML y PPTX editables, vídeo corto/explainer/demo y TTS/STT local |
 
 ---
@@ -519,7 +519,7 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 **Flujo:** los pasos de [`/work`](./workflows.md#work): planificar → iniciar → esperar → comprobar → fusionar → revisar → corregir → informar.
 
-**Referencias de tarea:** Cada tarea se compara con las firmas de intención de las habilidades instaladas, y el coordinador selecciona las referencias que necesita. Basta una habilidad que coincida con confianza; el conjunto se amplía solo cuando la clasificación es incierta o una dependencia requiere otro dominio. La selección y su motivo se registran en el task board como notas del coordinador; el lanzador no las impone.
+**Referencias de tarea:** Cada tarea se compara con las descripciones de las habilidades instaladas, y el coordinador selecciona las referencias que necesita. Basta una habilidad que coincida con confianza; el conjunto se amplía solo cuando la clasificación es incierta o una dependencia requiere otro dominio. La selección y su motivo se registran en el task board como notas del coordinador; el lanzador no las impone.
 
 **Bucle de revisión agente a agente:** consulta [Flujo de orquestación](#orchestration-flow) para ver las comprobaciones y los límites.
 
@@ -806,20 +806,20 @@ Las guías cubren cuatro capas (L3, L4, mesh, L7), cuatro fronteras (multi-tenan
 
 ### oma-skill-creation
 
-**Dominio:** Crear y validar habilidades OMA en formato Markdown SSL-lite (Scheduling / Structural Flow / Logical Operations / References).
+**Dominio:** Escribir y revisar habilidades OMA.
 
-**Cuándo usar:** Crear una habilidad nueva en `.agents/skills/{name}/SKILL.md`, actualizar una existente al formato SSL-lite, añadir una ruta de comando o flujo canónico a una habilidad con mucha ejecución, auditar si una habilidad tiene suficientes detalles de enrutamiento/ejecución/validación/recuperación o decidir si los ejemplos deben ir inline o en `resources/`.
+**Cuándo usar:** Crear una habilidad nueva en `.agents/skills/{name}/SKILL.md`, revisar una existente, auditar si una habilidad tiene suficientes detalles de enrutamiento/ejecución/validación/recuperación o decidir qué va en `SKILL.md` y qué en `resources/`.
 
 **Cuándo NO usar:** Instalar habilidades de terceros en `$CODEX_HOME/skills` (externo), crear un bundle de plugin Codex (externo), redactar un plan general no relacionado con la autoría de habilidades (usar oma-pm), editar código de producto/infraestructura/frontend/backend/mobile directamente (usar la habilidad especialista correspondiente).
 
 **Reglas principales:**
-- Mantener exactamente las cuatro secciones de nivel superior: Scheduling, Structural Flow, Logical Operations, References
+- Escribir solo lo que un modelo no puede saber por sí mismo: rutas, comandos, marcadores, ajustes, decisiones del proyecto; sin encabezados fijos
 - Mantener frontmatter YAML con `name` y `description` claros; ejecutar `oma skill audit` después de editar la descripción (advertencia ≥ 60%, fallo ≥ 75% de colisión por similitud coseno TF-IDF)
-- Incluir límites concretos de `When NOT to use` con rutas a habilidades adyacentes
-- Añadir exactamente una ruta canónica inline (`Canonical command path` para comandos frágiles/repetibles, `Canonical workflow path` para flujos de juicio/investigación)
-- Colocar los detalles largos específicos de variantes en `resources/`, no en el cuerpo principal; no crear README/changelog/docs de instalación dentro de una habilidad
+- Nombrar la habilidad vecina que toma el relevo
+- Escribir un único procedimiento en el orden en que se ejecuta, con los archivos, comandos y salidas reales
+- Colocar los detalles largos o poco frecuentes en `resources/` y nombrar cada archivo una sola vez, con el caso que lo necesita; no crear README/changelog/docs de instalación dentro de una habilidad
 
-**Flujo:** PREPARE (propósito, disparadores, límites, I/O y dependencias) → ACQUIRE (leer 1-3 habilidades análogas y convenciones) → REASON (inline frente a `resources/`) → ACT (redactar desde la plantilla SSL-lite) → VERIFY (comprobaciones estructurales, de enrutamiento, ejecución y formato) → FINALIZE (archivos modificados e informe de validación).
+**Flujo:** leer la habilidad y lo que carga → escribir `name` y `description` → escribir un procedimiento con sus ramas y fallos → mover los detalles largos a `resources/` → ejecutar `oma skill lint` y `oma skill audit` → informar de los cambios y de lo que queda abierto.
 
 ---
 

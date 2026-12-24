@@ -318,7 +318,7 @@ The installer’s `all` preset follows the live registry. The table groups every
 | **oma-scholar** | Scholarly search and paper sidecars | Validated `.knows.yaml` sidecar operations |
 | **oma-scm** | Git branching, worktrees, baselines, and commit hygiene | SCM plan or Conventional Commit output |
 | **oma-search** | External documentation, web sources, remote code, and known-URL reading | Cited sources with route, provider, evidence, and limitations |
-| **oma-skill-creation** | Creating and auditing OMA skills | SSL-lite skill files and `oma skill audit` results |
+| **oma-skill-creation** | Creating and auditing OMA skills | Skill files and `oma skill audit` results |
 | **oma-slide** | HTML presentation decks and exports | Validated bundled HTML, PDF, PNG, or PPTX |
 | **oma-tf-infra** | Terraform infrastructure, IAM, and policy-as-code | Terraform modules, plans, and controls |
 | **oma-translation** | UI, documentation, and marketing localization | Context-preserving translated content |

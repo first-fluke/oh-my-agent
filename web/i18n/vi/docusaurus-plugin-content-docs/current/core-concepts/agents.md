@@ -139,7 +139,7 @@ flowchart TD
 | **Bảo mật** | oma-security | Quét mã nguồn ứng dụng, gói skill của agent và thành phần MCP (rà soát bằng cách đọc mã, trình quét Cisco; Deepsec hoặc Cloudflare `security-audit` khi được yêu cầu), với xác thực phát hiện độc lập và cổng CI; penetration test trên một bản triển khai web thử nghiệm có phạm vi xác định chỉ chạy trên nền tảng ARTEX do người dùng cung cấp và đã được rà soát |
 | **Tái cấu trúc** | oma-refactor | Tái cấu trúc tăng dần bảo toàn hành vi, nhắm hotspot, có safety net bằng characterization test và các bước nhỏ chỉ refactor |
 | **Nghiên cứu thị trường** | oma-market | Nghiên cứu pain point, xu hướng, đối thủ và discovery từ tín hiệu cộng đồng với khung SWOT/Porter's 5F/PESTEL tự bật theo ý định |
-| **Soạn skill** | oma-skill-creation | Tạo và xác thực skill OMA theo định dạng SSL-lite |
+| **Soạn skill** | oma-skill-creation | Tạo và kiểm tra skill OMA |
 | **Tạo media** | oma-image, oma-slide, oma-video, oma-voice | Tạo ảnh AI, deck trình chiếu HTML và PPTX chỉnh sửa được, video short/explainer/demo và TTS/STT cục bộ |
 
 ---
@@ -519,7 +519,7 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 **Quy trình:** các bước của [`/work`](./workflows.md#work): lập plan → bắt đầu → chờ → kiểm tra → merge → review → sửa → báo cáo.
 
-**Tham chiếu của task:** Mỗi task được so khớp với intent signature của các skill đã cài, và coordinator chọn các tham chiếu mà task cần. Một skill khớp với độ tin cậy cao là đủ; tập này chỉ mở rộng khi việc phân loại chưa chắc chắn hoặc một phụ thuộc đòi hỏi lĩnh vực khác. Lựa chọn và lý do của nó được ghi trong task board dưới dạng ghi chú của coordinator; launcher không cưỡng chế chúng.
+**Tham chiếu của task:** Mỗi task được so khớp với mô tả của các skill đã cài, và coordinator chọn các tham chiếu mà task cần. Một skill khớp với độ tin cậy cao là đủ; tập này chỉ mở rộng khi việc phân loại chưa chắc chắn hoặc một phụ thuộc đòi hỏi lĩnh vực khác. Lựa chọn và lý do của nó được ghi trong task board dưới dạng ghi chú của coordinator; launcher không cưỡng chế chúng.
 
 **Vòng lặp review giữa agent:** xem [Luồng điều phối](#orchestration-flow) để biết các bước kiểm tra và giới hạn.
 
@@ -806,20 +806,20 @@ Các hướng dẫn bao quát bốn tầng (L3, L4, mesh, L7), bốn ranh giới
 
 ### oma-skill-creation
 
-**Lĩnh vực:** Soạn và xác thực skill OMA theo định dạng Markdown SSL-lite (Scheduling / Structural Flow / Logical Operations / References).
+**Lĩnh vực:** Soạn và kiểm tra skill OMA.
 
-**Khi nào sử dụng:** Tạo skill mới trong `.agents/skills/{name}/SKILL.md`, cập nhật skill hiện có sang định dạng SSL-lite, thêm canonical command/workflow path cho skill nhiều thao tác, audit xem skill đủ chi tiết về định tuyến/thực thi/xác thực/khôi phục chưa, quyết định ví dụ nên nằm inline hay trong `resources/`.
+**Khi nào sử dụng:** Tạo skill mới trong `.agents/skills/{name}/SKILL.md`, chỉnh sửa skill hiện có, audit xem skill đủ chi tiết về định tuyến/thực thi/xác thực/khôi phục chưa, quyết định nội dung nào nằm trong `SKILL.md` và nội dung nào nằm trong `resources/`.
 
 **Khi nào KHÔNG sử dụng:** Cài skill bên thứ ba vào `$CODEX_HOME/skills` (bên ngoài), tạo plugin bundle Codex (bên ngoài), viết plan dự án chung không liên quan soạn skill (dùng oma-pm), sửa trực tiếp code sản phẩm/hạ tầng/frontend/backend/mobile (dùng skill chuyên gia tương ứng).
 
 **Quy tắc cốt lõi:**
-- Giữ chính xác bốn section cấp cao: Scheduling, Structural Flow, Logical Operations, References
+- Chỉ viết những gì mô hình không thể tự biết: đường dẫn, lệnh, ký hiệu đánh dấu, thiết lập, quyết định của dự án; không có tiêu đề cố định
 - Giữ YAML frontmatter có `name` và `description` rõ ràng; chạy `oma skill audit` sau khi sửa description (cảnh báo ≥ 60%, fail ≥ 75% TF-IDF cosine collision)
-- Có ranh giới `When NOT to use` cụ thể và route chéo đến skill liền kề
-- Thêm đúng một canonical path inline (`Canonical command path` cho lệnh mong manh/lặp lại, `Canonical workflow path` cho flow nghiên cứu/phán đoán)
-- Đưa chi tiết dài theo variant vào `resources/`, không đặt trong body chính; không tạo README/changelog/install docs trong skill
+- Nêu tên skill liền kề sẽ tiếp nhận công việc
+- Viết đúng một quy trình theo thứ tự thực thi, kèm file, lệnh và đầu ra thật
+- Đưa chi tiết dài hoặc hiếm dùng vào `resources/` và nêu tên mỗi file một lần, kèm trường hợp cần đến nó; không tạo README/changelog/install docs trong skill
 
-**Quy trình:** PREPARE (mục đích, trigger, ranh giới, I/O, dependency) → ACQUIRE (đọc 1-3 skill tương tự + convention) → REASON (inline hay `resources/`) → ACT (soạn theo template SSL-lite) → VERIFY (kiểm tra structural/routing/execution/formatting) → FINALIZE (file thay đổi + report xác thực).
+**Quy trình:** đọc skill và những gì nó tải → viết `name` và `description` → viết một quy trình kèm các nhánh và lỗi → chuyển chi tiết dài vào `resources/` → chạy `oma skill lint` và `oma skill audit` → báo cáo thay đổi và những điểm còn mở.
 
 ---
 

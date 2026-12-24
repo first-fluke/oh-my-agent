@@ -31,15 +31,7 @@ flowchart TD
 
 ### 第一层：SKILL.md（选定技能时读取） {#layer-1-skillmd-read-when-the-skill-is-selected}
 
-每个技能的根目录都有一个 `SKILL.md` 文件。注入器钩子传递的是**路径引用**，而不是文件正文，因此未被选定的技能除了 `description` 外不会产生额外开销。每个 `SKILL.md` 都有 YAML frontmatter 和相同的四个顶层章节；缺少其中某个章节或正文超过 500 行的技能，会被 `oma skill lint` 报告。
-
-| 部分 | 内容 |
-|------|------|
-| Frontmatter | `name` 和用于路由的 `description`（技能做什么、何时使用） |
-| `## Scheduling` | 目标、意图签名、何时使用、何时不使用、预期输入和输出、依赖 |
-| `## Structural Flow` | 状态转换、失败与恢复、退出状态 |
-| `## Logical Operations` | 规范命令或工作流路径、资源范围、护栏 |
-| `## References` | 第二层文件，每个文件都附有读取它的依据条件 |
+每个技能的根目录都有一个 `SKILL.md` 文件。注入器钩子传递的是**路径引用**，而不是文件正文，因此未被选定的技能除了 `description` 外不会产生额外开销。每个 `SKILL.md` 都有 YAML frontmatter，包含 `name` 和用于路由的 `description`（技能做什么、何时使用）。正文没有固定标题，只写模型自己无法知道的内容：带有命令和文件的步骤、项目的规则和决定，以及第二层文件，每个文件都附有读取它的依据条件。正文超过 500 行、引用失效或留有占位符的技能，会被 `oma skill lint` 报告。
 
 当前 `oma-frontend` 的 frontmatter：
 

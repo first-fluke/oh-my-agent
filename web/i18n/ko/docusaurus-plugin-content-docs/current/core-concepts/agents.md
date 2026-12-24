@@ -139,7 +139,7 @@ flowchart TD
 | **보안** | oma-security | 애플리케이션 소스, 에이전트 스킬 패키지, MCP 컴포넌트 스캔(코드를 읽는 검토, Cisco 스캐너, 요청 시 Deepsec 또는 Cloudflare `security-audit`). 발견 사항의 독립 검증과 CI 게이트 포함. 범위가 정해진 웹 테스트 배포의 침투 테스트는 사용자가 제공하고 검토한 ARTEX 플랫폼에서만 실행 |
 | **리팩터링** | oma-refactor | 동작을 보존하는 점진적 구조 개선. 핫스팟 타기팅, 특성화 테스트 안전망, 리팩터링만 하는 작은 단계 |
 | **시장 조사** | oma-market | 커뮤니티 신호 기반 페인·트렌드·경쟁·발견 조사. 의도에 따라 SWOT / Porter's 5F / PESTEL 자동 선택 |
-| **스킬 작성** | oma-skill-creation | SSL-lite 형식으로 OMA 스킬을 만들고 검증 |
+| **스킬 작성** | oma-skill-creation | OMA 스킬을 만들고 점검 |
 | **미디어 생성** | oma-image, oma-slide, oma-video, oma-voice | AI 이미지 생성, HTML과 편집 가능한 PPTX 발표 덱, 숏폼·설명·데모 영상, 로컬 TTS/STT |
 
 ---
@@ -519,7 +519,7 @@ flowchart TD
 
 **흐름:** [`/work`](./workflows.md#work)의 단계를 따릅니다: 계획 → 시작 → 대기 → 검사 → 병합 → 리뷰 → 수정 → 보고.
 
-**태스크 레퍼런스:** 각 태스크를 설치된 스킬의 의도 시그니처와 대조하고, 코디네이터가 태스크에 필요한 레퍼런스를 선택합니다. 확실하게 일치하는 스킬 하나면 충분하며, 분류가 불확실하거나 의존성 때문에 다른 도메인이 필요할 때만 범위를 넓힙니다. 선택 내용과 그 이유는 태스크 보드에 코디네이터 메모로 기록되며, 런처가 이를 강제하지는 않습니다.
+**태스크 레퍼런스:** 각 태스크를 설치된 스킬의 설명(`description`)과 대조하고, 코디네이터가 태스크에 필요한 레퍼런스를 선택합니다. 확실하게 일치하는 스킬 하나면 충분하며, 분류가 불확실하거나 의존성 때문에 다른 도메인이 필요할 때만 범위를 넓힙니다. 선택 내용과 그 이유는 태스크 보드에 코디네이터 메모로 기록되며, 런처가 이를 강제하지는 않습니다.
 
 **에이전트 간 리뷰 루프:** 검사 내용과 한도는 [오케스트레이션 흐름](#orchestration-flow)을 참고하세요.
 
@@ -806,20 +806,20 @@ flowchart TD
 
 ### oma-skill-creation
 
-**도메인:** SSL-lite 마크다운 형식(Scheduling / Structural Flow / Logical Operations / References)으로 OMA 스킬을 작성하고 검증합니다.
+**도메인:** OMA 스킬을 작성하고 점검합니다.
 
-**사용 시기:** `.agents/skills/{name}/SKILL.md`에 새 스킬을 만들 때, 기존 스킬을 SSL-lite 형식으로 갱신할 때, 실행 비중이 큰 스킬에 정규 명령이나 워크플로우 경로를 넣을 때, 스킬에 라우팅·실행·검증·복구 정보가 충분한지 감사할 때, 예시를 본문에 둘지 `resources/`로 뺄지 정할 때.
+**사용 시기:** `.agents/skills/{name}/SKILL.md`에 새 스킬을 만들 때, 기존 스킬을 고칠 때, 스킬에 라우팅·실행·검증·복구 정보가 충분한지 감사할 때, 무엇을 `SKILL.md`에 두고 무엇을 `resources/`로 뺄지 정할 때.
 
 **사용하지 말아야 할 때:** 서드파티 스킬을 `$CODEX_HOME/skills`에 설치할 때(외부 영역), Codex 플러그인 번들을 만들 때(외부 영역), 스킬 작성과 무관한 일반 프로젝트 계획을 세울 때(oma-pm 사용), 제품·인프라·프론트엔드·백엔드·모바일 코드를 직접 고칠 때(해당 전문 스킬 사용).
 
 **핵심 규칙:**
-- 최상위 네 섹션을 그대로 유지: Scheduling, Structural Flow, Logical Operations, References
+- 모델이 스스로 알 수 없는 것만 작성(경로, 명령, 표시, 설정, 프로젝트의 결정). 정해진 헤딩은 없음
 - YAML 프론트매터에 명확한 `name`과 `description`을 두고, description을 수정한 뒤에는 `oma skill audit`을 실행(TF-IDF 코사인 60% 이상 경고, 75% 이상 실패)
-- 인접 스킬로 연결되는 구체적인 `When NOT to use` 경계를 포함
-- 인라인 정규 경로를 정확히 하나만 추가(깨지기 쉽고 반복되는 명령에는 `Canonical command path`, 판단과 조사 흐름에는 `Canonical workflow path`)
-- 변형별 긴 설명은 본문이 아니라 `resources/`에 두고, 스킬 안에 README·체인지로그·설치 문서를 만들지 않음
+- 일을 넘겨받는 인접 스킬의 이름을 명시
+- 절차는 하나만, 실행 순서대로, 실제 파일·명령·출력과 함께 작성
+- 길거나 드물게 쓰는 설명은 `resources/`에 두고, 각 파일은 필요한 경우와 함께 한 번만 언급. 스킬 안에 README·체인지로그·설치 문서를 만들지 않음
 
-**워크플로우:** PREPARE(목적, 트리거, 경계, 입출력, 의존성) → ACQUIRE(비슷한 스킬 1~3개와 관례 읽기) → REASON(본문에 둘지 `resources/`로 뺄지) → ACT(SSL-lite 템플릿으로 초안 작성) → VERIFY(구조·라우팅·실행·형식 검사) → FINALIZE(변경 파일과 검증 보고서).
+**워크플로우:** 스킬과 스킬이 불러오는 파일 읽기 → `name`과 `description` 작성 → 분기와 실패를 포함한 절차 하나 작성 → 긴 설명을 `resources/`로 옮기기 → `oma skill lint`와 `oma skill audit` 실행 → 변경 사항과 남은 문제 보고.
 
 ---
 

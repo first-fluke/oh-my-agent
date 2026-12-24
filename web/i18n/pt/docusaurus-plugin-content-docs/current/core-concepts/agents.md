@@ -139,7 +139,7 @@ flowchart TD
 | **Segurança** | oma-security | Scan de código-fonte de aplicações, pacotes de skills de agentes e componentes MCP (revisão por leitura do código, scanners da Cisco; Deepsec ou Cloudflare `security-audit` sob pedido), com validação independente de achados e gates de CI; testes de penetração de um deploy de teste web com escopo definido somente em uma plataforma ARTEX fornecida e revisada pelo usuário |
 | **Refatoração** | oma-refactor | Reestruturação incremental que preserva comportamento, com foco em hotspots, redes de testes de caracterização e passos pequenos apenas de refatoração |
 | **Pesquisa de mercado** | oma-market | Pesquisa de pain points, tendências, concorrentes e descoberta a partir de sinais comunitários, com frameworks SWOT/Porter 5F/PESTEL escolhidos automaticamente pela intenção |
-| **Criação de skills** | oma-skill-creation | Criação e validação de skills OMA no formato SSL-lite |
+| **Criação de skills** | oma-skill-creation | Criação e verificação de skills OMA |
 | **Geração de mídia** | oma-image, oma-slide, oma-video, oma-voice | Geração de imagens por IA, decks de apresentação em HTML e PPTX editável, vídeo curto, explainer e demo, e TTS/STT local |
 
 ---
@@ -519,7 +519,7 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 
 **Fluxo:** os passos de [`/work`](./workflows.md#work): planejar → iniciar → esperar → verificar → mesclar → revisar → corrigir → relatar.
 
-**Referências de tarefa:** Cada tarefa é comparada com as assinaturas de intenção das skills instaladas, e o coordenador seleciona as referências de que ela precisa. Uma skill correspondida com confiança é suficiente; o conjunto só se amplia quando a classificação é incerta ou quando uma dependência exige outro domínio. A seleção e o motivo são registrados no task board como notas do coordenador; o launcher não os impõe.
+**Referências de tarefa:** Cada tarefa é comparada com as descrições das skills instaladas, e o coordenador seleciona as referências de que ela precisa. Uma skill correspondida com confiança é suficiente; o conjunto só se amplia quando a classificação é incerta ou quando uma dependência exige outro domínio. A seleção e o motivo são registrados no task board como notas do coordenador; o launcher não os impõe.
 
 **Loop de revisão agente-para-agente:** veja [Fluxo de orquestração](#orchestration-flow) para as verificações e os limites.
 
@@ -806,20 +806,20 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 
 ### oma-skill-creation
 
-**Domínio:** Criar e validar skills OMA no formato Markdown SSL-lite (Scheduling / Structural Flow / Logical Operations / References).
+**Domínio:** Escrever e verificar skills OMA.
 
-**Quando usar:** Criar uma skill nova em `.agents/skills/{name}/SKILL.md`, atualizar uma skill existente para o formato SSL-lite, adicionar um caminho canônico de comando ou workflow a uma skill intensiva em execução, auditar se a skill tem roteamento, execução, validação e recuperação suficientes e decidir se exemplos pertencem ao corpo ou a `resources/`.
+**Quando usar:** Criar uma skill nova em `.agents/skills/{name}/SKILL.md`, revisar uma existente, auditar se a skill tem roteamento, execução, validação e recuperação suficientes e decidir o que fica em `SKILL.md` e o que vai para `resources/`.
 
 **Quando NÃO usar:** Instalar skills de terceiros em `$CODEX_HOME/skills` (externo), criar um pacote de plugin Codex (externo), escrever um plano geral de projeto que não seja sobre autoria de skills (use oma-pm) ou editar diretamente código de produto, infraestrutura, frontend, backend ou mobile (use a skill especialista correspondente).
 
 **Regras principais:**
-- Mantenha exatamente as quatro seções de nível superior: Scheduling, Structural Flow, Logical Operations, References
+- Escreva apenas o que um modelo não consegue saber sozinho: caminhos, comandos, marcadores, configurações, decisões do projeto; sem títulos fixos
 - Preserve frontmatter YAML com `name` e `description` claros; execute `oma skill audit` depois de editar a descrição (aviso em ≥ 60%, falha em ≥ 75% de colisão de cosseno TF-IDF)
-- Inclua limites concretos de `When NOT to use` com rotas para skills adjacentes
-- Adicione exatamente um caminho canônico inline (`Canonical command path` para comandos frágeis/repetíveis, `Canonical workflow path` para fluxos de julgamento/pesquisa)
-- Coloque detalhes longos específicos de variantes em `resources/`, não no corpo principal; não crie README/changelog/docs de instalação dentro de uma skill
+- Nomeie a skill vizinha que assume o trabalho
+- Escreva um único procedimento na ordem em que ele é executado, com os arquivos, comandos e saídas reais
+- Coloque detalhes longos ou raros em `resources/` e cite cada arquivo uma vez, com o caso que precisa dele; não crie README/changelog/docs de instalação dentro de uma skill
 
-**Workflow:** PREPARE (propósito, gatilhos, limites, entradas/saídas e dependências) → ACQUIRE (leia 1-3 skills análogas e convenções) → REASON (inline vs `resources/`) → ACT (redija a partir do template SSL-lite) → VERIFY (checagens estruturais, de roteamento, execução e formatação) → FINALIZE (arquivos alterados e relatório de validação).
+**Workflow:** ler a skill e o que ela carrega → escrever `name` e `description` → escrever um procedimento com suas ramificações e falhas → mover detalhes longos para `resources/` → executar `oma skill lint` e `oma skill audit` → relatar as mudanças e o que continua em aberto.
 
 ---
 

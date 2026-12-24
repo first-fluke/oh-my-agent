@@ -1932,7 +1932,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | Xuất dạng JSON cho CI/CD |
 | `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
 
-**Dấu hiệu chung (mọi skill):**
+**Dấu hiệu:**
 
 | Dấu hiệu | Mức độ | Ý nghĩa |
 |:------|:---------|:--------|
@@ -1945,15 +1945,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | description dài hơn 350 ký tự — chỉ giữ trong đó các trigger routing và các trường hợp loại trừ, chuyển chi tiết thao tác sang tài liệu tham chiếu |
 | `malformed-frontmatter` | fail | SKILL.md không bắt đầu bằng một YAML frontmatter mapping hợp lệ |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | skill được chọn bằng `--skill` không phải là thư mục, không có SKILL.md, hoặc không đọc được |
-
-**Dấu hiệu SSL-lite** (việc kiểm tra SSL-lite là bắt buộc khi tên khai báo của skill hoặc tên thư mục/bí danh được công bố bắt đầu bằng `oma-`, kể cả khi không có `## Scheduling`; bí danh không có tiền tố không thể bỏ qua tên khai báo `oma-`. Các skill thông thường không có tiền tố chọn dùng định dạng này bằng cách thêm `## Scheduling`):
-
-| Dấu hiệu | Mức độ | Ý nghĩa |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | các section cấp cao nhất lệch khỏi `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | không có đúng một `### Canonical command path` hoặc `### Canonical workflow path` |
-| `missing-boundaries` | warn | không có `### When NOT to use` — skill không có ranh giới sẽ chiếm quyền routing |
-| `empty-failure-recovery` | warn | `### Failure and recovery` bị thiếu hoặc rỗng (chấp nhận bullet hoặc hàng bảng) — mã hóa các cơ chế thất bại theo SkillLens |
 
 **Mã thoát:** `0` khi không có dấu hiệu mức fail; `1` khi có ít nhất một dấu hiệu mức fail.
 

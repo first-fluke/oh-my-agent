@@ -31,15 +31,7 @@ Nguồn: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/sk
 
 ### Tầng 1: SKILL.md (đọc khi skill được chọn) {#layer-1-skillmd-read-when-the-skill-is-selected}
 
-Mỗi skill có tệp `SKILL.md` ở thư mục gốc. Hook injector truyền một **tham chiếu đường dẫn** chứ không truyền nội dung, nên skill chưa được chọn không tốn gì ngoài trường `description`. Mọi `SKILL.md` đều có frontmatter YAML và cùng bốn section cấp cao; `oma skill lint` báo cáo skill nào bỏ sót một section hoặc có body vượt quá 500 dòng.
-
-| Phần | Nội dung |
-|------|----------|
-| Frontmatter | `name` và `description` dùng để định tuyến (skill làm gì và khi nào dùng) |
-| `## Scheduling` | Mục tiêu, chữ ký ý định, khi nào dùng, khi nào KHÔNG dùng, đầu vào và đầu ra dự kiến, phụ thuộc |
-| `## Structural Flow` | Chuyển tiếp, thất bại và phục hồi, trạng thái kết thúc |
-| `## Logical Operations` | Canonical command hoặc workflow path, phạm vi tài nguyên, guardrail |
-| `## References` | Các file tầng 2, mỗi file kèm điều kiện biện minh cho việc đọc nó |
+Mỗi skill có tệp `SKILL.md` ở thư mục gốc. Hook injector truyền một **tham chiếu đường dẫn** chứ không truyền nội dung, nên skill chưa được chọn không tốn gì ngoài trường `description`. Mọi `SKILL.md` đều có frontmatter YAML với `name` và `description` dùng để định tuyến (skill làm gì và khi nào dùng). Phần thân không có tiêu đề cố định. Nó chứa những gì mô hình không thể tự biết: các bước kèm lệnh và file, các quy tắc và quyết định của dự án, cùng các file tầng 2, mỗi file kèm điều kiện biện minh cho việc đọc nó. `oma skill lint` báo cáo phần thân dài hơn 500 dòng, tham chiếu hỏng và placeholder còn sót lại.
 
 Frontmatter hiện tại của `oma-frontend`:
 

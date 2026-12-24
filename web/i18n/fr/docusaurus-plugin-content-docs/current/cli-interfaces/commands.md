@@ -1881,7 +1881,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | Affiche du JSON pour la CI/CD |
 | `--output <format>` | Format de sortie (`text` ou `json`) |
 
-**Défauts génériques (toutes les compétences) :**
+**Défauts :**
 
 | Défaut | Gravité | Signification |
 |:------|:---------|:--------|
@@ -1894,15 +1894,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | Description de plus de 350 caractères — y garder les déclencheurs et exclusions de routage, et déplacer les détails opérationnels dans les références |
 | `malformed-frontmatter` | fail | SKILL.md ne commence pas par un mapping de frontmatter YAML valide |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | La compétence sélectionnée avec `--skill` n’est pas un répertoire, n’a pas de SKILL.md ou ne peut pas être lue |
-
-**Défauts SSL-lite** (la validation SSL-lite est obligatoire lorsqu’un nom déclaré de compétence ou son nom de répertoire/alias exposé commence par `oma-`, même sans `## Scheduling` ; un alias sans préfixe ne peut pas contourner un nom déclaré en `oma-`. Les compétences ordinaires sans préfixe adoptent le format en incluant `## Scheduling`) :
-
-| Défaut | Gravité | Signification |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | Sections de premier niveau différentes de `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | Il n’existe pas exactement un `### Canonical command path` ou `### Canonical workflow path` |
-| `missing-boundaries` | warn | Aucun `### When NOT to use` — les compétences sans limites détournent le routage |
-| `empty-failure-recovery` | warn | `### Failure and recovery` absent ou vide (les puces et lignes de tableau sont acceptées) — encode les mécanismes d’échec selon SkillLens |
 
 **Codes de sortie :** `0` en l’absence de défaut de gravité fail ; `1` si au moins un défaut fail est présent.
 

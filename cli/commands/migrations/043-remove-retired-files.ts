@@ -176,6 +176,11 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     note: "retired document; use _shared/core/dispatch.md",
   },
   {
+    path: ".agents/skills/oma-skill-creation/resources/ssl-lite-template.md",
+    shipped: /^# SSL-lite Skill Template\s*$/m,
+    note: "retired template; use oma-skill-creation/resources/skill-template.md",
+  },
+  {
     path: ".agents/skills/oma-orchestration/resources/memory-schema.md",
     shipped: /^# MCP Memory Schema for Multi-Agent Orchestration\s*$/m,
     note: "retired document; use _shared/runtime/memory-protocol.md",

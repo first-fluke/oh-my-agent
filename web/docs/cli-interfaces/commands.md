@@ -1962,7 +1962,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | Output as JSON for CI/CD |
 | `--output <format>` | Output format (`text` or `json`) |
 
-**Generic smells (every skill):**
+**Smells:**
 
 | Smell | Severity | Meaning |
 |:------|:---------|:--------|
@@ -1975,15 +1975,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | description over 350 characters — keep routing triggers and exclusions in it and move operation details to references |
 | `malformed-frontmatter` | fail | SKILL.md does not start with a valid YAML frontmatter mapping |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | the skill selected with `--skill` is not a directory, has no SKILL.md, or cannot be read |
-
-**SSL-lite smells** (SSL-lite validation is required when a skill's declared name or exposed directory/alias starts with `oma-`, even without `## Scheduling`; an unprefixed alias cannot bypass a declared `oma-` name. Ordinary unprefixed skills opt in by including `## Scheduling`):
-
-| Smell | Severity | Meaning |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | top-level sections deviate from `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | not exactly one `### Canonical command path` or `### Canonical workflow path` |
-| `missing-boundaries` | warn | no `### When NOT to use` — boundary-less skills hijack routing |
-| `empty-failure-recovery` | warn | `### Failure and recovery` missing or empty (accepts bullets or table rows) — encode failure mechanisms per SkillLens |
 
 **Exit codes:** `0` no fail-severity smells; `1` at least one fail smell.
 

@@ -317,7 +317,7 @@ Le preset `all` de l’installateur suit le registre actif. Cette table regroupe
 | **oma-scholar** | Recherche académique et sidecars d’articles | Opérations `.knows.yaml` validées |
 | **oma-scm** | Branches Git, worktrees, baselines et hygiène de commit | Plan SCM ou Conventional Commit |
 | **oma-search** | Documentation externe, sources web, code distant et lecture d’URL connues | Sources citées avec route, fournisseur, preuves et limites |
-| **oma-skill-creation** | Création et audit de compétences OMA | Fichiers de compétence SSL-lite et résultats `oma skill audit` |
+| **oma-skill-creation** | Création et audit de compétences OMA | Fichiers de compétence et résultats `oma skill audit` |
 | **oma-slide** | Présentations HTML et exports | HTML validé, bundle, PDF, PNG ou PPTX |
 | **oma-tf-infra** | Infrastructure Terraform, IAM et policy-as-code | Modules Terraform, plans et contrôles |
 | **oma-translation** | Localisation UI, documentation et marketing | Contenu traduit en préservant le contexte |

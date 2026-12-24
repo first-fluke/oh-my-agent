@@ -317,7 +317,7 @@ oma stats get
 | **oma-scholar** | 学術検索と論文サイドカー | 検証済み `.knows.yaml` サイドカーの操作 |
 | **oma-scm** | Git ブランチ、ワークツリー、ベースライン、コミット規約 | SCM プランまたは Conventional Commit の出力 |
 | **oma-search** | 外部ドキュメント、Web ソース、リモートコード、既知 URL の読み取り | ルート、プロバイダー、根拠、制約を添えた出典付きソース |
-| **oma-skill-creation** | OMA スキルの作成と監査 | SSL-lite 形式のスキルファイルと `oma skill audit` の結果 |
+| **oma-skill-creation** | OMA スキルの作成と監査 | スキルファイルと `oma skill audit` の結果 |
 | **oma-slide** | HTML プレゼンテーションとエクスポート | 検証済みのバンドル HTML、PDF、PNG、PPTX |
 | **oma-tf-infra** | Terraform インフラ、IAM、Policy-as-Code | Terraform モジュール、プラン、統制 |
 | **oma-translation** | UI、ドキュメント、マーケティングのローカライズ | 文脈を保った翻訳コンテンツ |

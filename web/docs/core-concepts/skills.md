@@ -31,15 +31,7 @@ Sources: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/sk
 
 ### Layer 1: SKILL.md (read when the skill is selected)
 
-Every skill has a `SKILL.md` file at its root. The injector hook passes a **path reference**, not the body, so an unselected skill costs nothing beyond its `description`. Every `SKILL.md` has YAML frontmatter and the same four top-level sections; `oma skill lint` reports a skill that drops one or whose body exceeds 500 lines.
-
-| Part | Contents |
-|------|----------|
-| Frontmatter | `name` and a routing `description` (what the skill does and when to use it) |
-| `## Scheduling` | Goal, intent signature, when to use, when NOT to use, expected inputs and outputs, dependencies |
-| `## Structural Flow` | Transitions, failure and recovery, exit states |
-| `## Logical Operations` | Canonical command or workflow path, resource scope, guardrails |
-| `## References` | Layer 2 files, each with the condition that justifies reading it |
+Every skill has a `SKILL.md` file at its root. The injector hook passes a **path reference**, not the body, so an unselected skill costs nothing beyond its `description`. Every `SKILL.md` has YAML frontmatter with `name` and a routing `description` (what the skill does and when to use it). The body has no fixed headings. It holds what a model cannot know by itself: the steps with their commands and files, the rules and decisions of the project, and the Layer 2 files, each with the condition that justifies reading it. `oma skill lint` reports a body of more than 500 lines, broken references, and leftover placeholders.
 
 Current `oma-frontend` frontmatter:
 

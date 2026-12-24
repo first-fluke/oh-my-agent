@@ -317,7 +317,7 @@ Preset instalatora `all` korzysta z aktywnego rejestru. Tabela grupuje wszystkie
 | **oma-scholar** | Wyszukiwanie naukowe i sidecary artykułów | Zweryfikowane operacje na sidecarze `.knows.yaml` |
 | **oma-scm** | Branche Git, worktree, baseline'y i higiena commitów | Plan SCM albo wynik Conventional Commit |
 | **oma-search** | Dokumentacja zewnętrzna, źródła w sieci, zdalny kod i odczyt znanych adresów URL | Cytowane źródła z trasą, dostawcą, dowodami i ograniczeniami |
-| **oma-skill-creation** | Tworzenie i audyt umiejętności OMA | Pliki umiejętności SSL-lite i wyniki `oma skill audit` |
+| **oma-skill-creation** | Tworzenie i audyt umiejętności OMA | Pliki umiejętności i wyniki `oma skill audit` |
 | **oma-slide** | Prezentacje HTML i eksporty | Zweryfikowany zbundlowany HTML, PDF, PNG albo PPTX |
 | **oma-tf-infra** | Infrastruktura Terraform, IAM i polityka jako kod | Moduły Terraform, plany i kontrole |
 | **oma-translation** | Lokalizacja UI, dokumentacji i marketingu | Tłumaczenie zachowujące kontekst |

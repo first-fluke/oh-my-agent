@@ -14,40 +14,10 @@ import {
   lintSkillPath,
   lintSkills,
   renderSkillLintReport,
-  requiresSslLite,
   runSkillsLint,
 } from "./lint.js";
 
-const SSL_LITE_BODY = `
-# Test Skill
-
-## Scheduling
-
-### Goal
-Do the thing.
-
-### When to use
-- Positive case
-
-### When NOT to use
-- Boundary case -> use other skill
-
-## Structural Flow
-
-### Failure and recovery
-| Failure | Recovery |
-|---------|----------|
-| Command exits non-zero because the fixture is stale | Regenerate the fixture with the seed script |
-
-## Logical Operations
-
-### Canonical workflow path
-1. Step one
-2. Step two
-
-## References
-- Template: \`resources/template.md\`
-`;
+const BODY = "\n# Test skill\n\nStart from `resources/template.md`.\n";
 
 function writeSkill(
   root: string,
@@ -56,7 +26,6 @@ function writeSkill(
     description?: string;
     body?: string;
     resources?: string[];
-    declaredName?: string;
     omitName?: boolean;
   } = {},
 ): void {
@@ -65,12 +34,10 @@ function writeSkill(
   const description =
     options.description ??
     "A routing-grade description long enough to carry trigger phrases and domains";
-  const nameLine = options.omitName
-    ? ""
-    : `name: ${options.declaredName ?? name}\n`;
+  const nameLine = options.omitName ? "" : `name: ${name}\n`;
   writeFileSync(
     join(dir, "SKILL.md"),
-    `---\n${nameLine}description: ${description}\n---\n${options.body ?? SSL_LITE_BODY}`,
+    `---\n${nameLine}description: ${description}\n---\n${options.body ?? BODY}`,
   );
   for (const resource of options.resources ?? []) {
     const resourcePath = join(dir, resource);
@@ -83,7 +50,7 @@ function writeExternalSkill(
   root: string,
   directoryName: string,
   declaredName: string,
-  body = SSL_LITE_BODY,
+  body = BODY,
 ): string {
   const skillDir = join(root, directoryName);
   mkdirSync(join(skillDir, "resources"), { recursive: true });
@@ -110,7 +77,7 @@ describe("lintSkillPath", () => {
     const skillDir = writeExternalSkill(workspace, "verbose", "verbose");
     writeFileSync(
       join(skillDir, "SKILL.md"),
-      `---\nname: verbose\ndescription: ${"Configure providers and run every mode. ".repeat(12)}\n---\n${SSL_LITE_BODY}`,
+      `---\nname: verbose\ndescription: ${"Configure providers and run every mode. ".repeat(12)}\n---\n${BODY}`,
     );
     const report = lintSkillPath(skillDir);
     expect(report.smells).toContainEqual(
@@ -124,118 +91,16 @@ describe("lintSkillPath", () => {
     );
   });
 
-  it("uses a prefixed declared name even when its exposed name is unprefixed", () => {
+  it("passes a short oma- skill without fixed headings or an installation", () => {
     const skillDir = writeExternalSkill(
       workspace,
       "external-skill",
-      "oma-declared",
-      "# No Scheduling heading\n",
+      "oma-short",
     );
 
-    const report = lintSkillPath(`${skillDir}/`, {
-      exposedNames: ["external-skill"],
-    });
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("uses a prefixed alias for an unprefixed declared name", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "external-skill",
-      "external-skill",
-      "# No Scheduling heading\n",
-    );
-
-    const report = lintSkillPath(skillDir, { exposedNames: ["oma-alias"] });
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("uses a prefixed directory name for paths with a trailing slash", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "oma-directory",
-      "external-skill",
-      "# No Scheduling heading\n",
-    );
-
-    const report = lintSkillPath(`${skillDir}/`);
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("does not let requireSslLite false bypass a prefixed name", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "external-skill",
-      "oma-declared",
-      "# No Scheduling heading\n",
-    );
-
-    const report = lintSkillPath(skillDir, { requireSslLite: false });
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("honors explicit SSL-lite enforcement for an unprefixed skill", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "external-skill",
-      "external-skill",
-      "# No Scheduling heading\n",
-    );
-
-    const report = lintSkillPath(skillDir, { requireSslLite: true });
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("passes a valid SSL-lite skill without installation", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "external-skill",
-      "oma-clean",
-    );
-
-    const report = lintSkillPath(skillDir);
-
-    expect(report).toMatchObject({
+    expect(lintSkillPath(`${skillDir}/`)).toEqual({
+      skillsDir: `${skillDir}/`,
       skillCount: 1,
-      sslLiteCount: 1,
-      cleanCount: 1,
-      smells: [],
-    });
-  });
-
-  it("preserves generic-only linting for an unprefixed skill without Scheduling", () => {
-    const skillDir = writeExternalSkill(
-      workspace,
-      "external-skill",
-      "external-skill",
-      "# Ordinary skill\n",
-    );
-
-    const report = lintSkillPath(skillDir);
-
-    expect(report).toMatchObject({
-      skillCount: 1,
-      sslLiteCount: 0,
       cleanCount: 1,
       smells: [],
     });
@@ -289,30 +154,11 @@ describe("lintSkillPath", () => {
     const skillDir = writeExternalSkill(
       workspace,
       "external-skill",
-      "oma-generated",
+      "generated",
       "<!-- oma:generated -->\n# Wrapper\n",
     );
 
-    const report = lintSkillPath(skillDir);
-
-    expect(report.skillCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-});
-
-describe("requiresSslLite", () => {
-  it("requires an oma- declared or exposed name", () => {
-    expect(
-      requiresSslLite({ declaredName: "oma-declared", exposedNames: [] }),
-    ).toBe(true);
-    expect(
-      requiresSslLite({ declaredName: "plain", exposedNames: ["oma-alias"] }),
-    ).toBe(true);
-    expect(
-      requiresSslLite({ declaredName: "plain", exposedNames: ["alias"] }),
-    ).toBe(false);
+    expect(lintSkillPath(skillDir).skillCount).toBe(1);
   });
 });
 
@@ -391,17 +237,6 @@ describe("lintSkills", () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("passes a well-formed ssl-lite skill", () => {
-    writeSkill(workspace, "oma-clean", {
-      resources: ["resources/template.md"],
-    });
-    const report = lintSkills(workspace);
-    expect(report.skillCount).toBe(1);
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells).toHaveLength(0);
-    expect(report.cleanCount).toBe(1);
-  });
-
   it("fails on missing frontmatter name and description", () => {
     writeSkill(workspace, "bare", {
       omitName: true,
@@ -478,52 +313,6 @@ describe("lintSkills", () => {
     expect(report.smells.map((s) => s.smell)).not.toContain("broken-reference");
   });
 
-  it("fails ssl-lite skills with deviant top-level sections", () => {
-    writeSkill(workspace, "oma-deviant", {
-      body: "# D\n\n## Scheduling\n\n### When NOT to use\n- x\n\n## Extra Section\n\n### Canonical workflow path\n1. step\n\n### Failure and recovery\n| Failure | Recovery |\n|---|---|\n| a | b |\n",
-    });
-    const report = lintSkills(workspace);
-    expect(report.smells.map((s) => s.smell)).toContain("ssl-structure");
-  });
-
-  it("fails ssl-lite skills without exactly one canonical path", () => {
-    const body = SSL_LITE_BODY.replace(
-      "### Canonical workflow path\n1. Step one\n2. Step two\n",
-      "",
-    );
-    writeSkill(workspace, "oma-nopath", {
-      body,
-      resources: ["resources/template.md"],
-    });
-    const report = lintSkills(workspace);
-    expect(report.smells.map((s) => s.smell)).toContain("canonical-path");
-  });
-
-  it("accepts bullet-style failure and recovery sections", () => {
-    const body = SSL_LITE_BODY.replace(
-      "### Failure and recovery\n| Failure | Recovery |\n|---------|----------|\n| Command exits non-zero because the fixture is stale | Regenerate the fixture with the seed script |\n",
-      "### Failure and recovery\n- If the fixture is stale, regenerate it with the seed script.\n",
-    );
-    writeSkill(workspace, "oma-bullets", {
-      body,
-      resources: ["resources/template.md"],
-    });
-    const report = lintSkills(workspace);
-    expect(report.smells.map((s) => s.smell)).not.toContain(
-      "empty-failure-recovery",
-    );
-  });
-
-  it("warns when When NOT to use and failure rows are absent", () => {
-    writeSkill(workspace, "oma-noboundary", {
-      body: "# N\n\n## Scheduling\n\n## Structural Flow\n\n## Logical Operations\n\n### Canonical workflow path\n1. step\n\n## References\n",
-    });
-    const report = lintSkills(workspace);
-    const ids = report.smells.map((s) => s.smell);
-    expect(ids).toContain("missing-boundaries");
-    expect(ids).toContain("empty-failure-recovery");
-  });
-
   it("skips unprefixed generated wrappers during normal enumeration", () => {
     const dir = join(workspace, INSTALLED_SKILLS_DIR, "generated-wrapper");
     mkdirSync(dir, { recursive: true });
@@ -531,46 +320,24 @@ describe("lintSkills", () => {
       join(dir, "SKILL.md"),
       "---\nname: docs\ndescription: A generated wrapper that is skipped during normal enumeration\n---\n<!-- oma:generated -->\n# W\n",
     );
-    writeSkill(workspace, "thirdparty", {
-      body: "# Third-party skill\n\nNo SSL-lite sections at all.\n",
-    });
-    const report = lintSkills(workspace);
-    expect(report.skillCount).toBe(1);
-    expect(report.sslLiteCount).toBe(0);
-    expect(report.smells.filter((s) => s.smell.startsWith("ssl"))).toHaveLength(
-      0,
-    );
+    writeSkill(workspace, "thirdparty", { body: "# Third-party skill\n" });
+    expect(lintSkills(workspace)).toMatchObject({ skillCount: 1, smells: [] });
   });
 
-  it("does not let a generated marker bypass a prefixed wrapper", () => {
+  it("lints an oma- skill that mentions the marker of the wrappers", () => {
     const dir = join(workspace, INSTALLED_SKILLS_DIR, "oma-generated");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
-      "---\nname: docs\ndescription: A prefixed generated wrapper must still satisfy SSL-lite\n---\n<!-- oma:generated -->\n# W\n",
+      "---\nname: docs\ndescription: Too thin\n---\n<!-- oma:generated -->\n# W\n",
     );
 
     const report = lintSkills(workspace);
 
     expect(report.skillCount).toBe(1);
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
-  });
-
-  it("enforces SSL-lite for a prefixed declared name during normal enumeration", () => {
-    writeSkill(workspace, "external-source", {
-      declaredName: "oma-source",
-      body: "# No Scheduling heading\n",
-    });
-
-    const report = lintSkills(workspace);
-
-    expect(report.sslLiteCount).toBe(1);
-    expect(report.smells.map((smell) => smell.smell)).toContain(
-      "ssl-structure",
-    );
+    expect(report.smells.map((smell) => smell.smell)).toEqual([
+      "weak-description",
+    ]);
   });
 
   it("filters to a single skill when requested", () => {

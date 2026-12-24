@@ -31,15 +31,7 @@ Fontes: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/ski
 
 ### Camada 1: SKILL.md (lido quando a skill é selecionada)
 
-Toda skill tem um arquivo `SKILL.md` na raiz. O hook injetor transmite uma **referência de caminho**, não o corpo, então uma skill não selecionada não custa nada além de sua `description`. Todo `SKILL.md` tem frontmatter YAML e as mesmas quatro seções de nível superior; `oma skill lint` aponta uma skill que omita alguma delas ou cujo corpo passe de 500 linhas.
-
-| Parte | Conteúdo |
-|------|----------|
-| Frontmatter | `name` e uma `description` de roteamento (o que a skill faz e quando usá-la) |
-| `## Scheduling` | Objetivo, assinatura de intenção, quando usar, quando NÃO usar, entradas e saídas esperadas, dependências |
-| `## Structural Flow` | Transições, falha e recuperação, estados de saída |
-| `## Logical Operations` | Comando canônico ou caminho de workflow, escopo de recursos, guardrails |
-| `## References` | Arquivos da Camada 2, cada um com a condição que justifica sua leitura |
+Toda skill tem um arquivo `SKILL.md` na raiz. O hook injetor transmite uma **referência de caminho**, não o corpo, então uma skill não selecionada não custa nada além de sua `description`. Todo `SKILL.md` tem frontmatter YAML com `name` e uma `description` de roteamento (o que a skill faz e quando usá-la). O corpo não tem títulos fixos. Ele contém o que um modelo não consegue saber sozinho: os passos com seus comandos e arquivos, as regras e decisões do projeto e os arquivos da Camada 2, cada um com a condição que justifica sua leitura. `oma skill lint` aponta um corpo com mais de 500 linhas, referências quebradas e placeholders esquecidos.
 
 Frontmatter atual do `oma-frontend`:
 

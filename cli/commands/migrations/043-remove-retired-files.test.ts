@@ -64,6 +64,8 @@ const SKILL = ".agents/skills/oma-coordination/SKILL.md";
 const DEBUG = ".agents/skills/oma-debug/resources";
 const VENDOR_DETECTION = ".agents/skills/_shared/core/vendor-detection.md";
 const COLLABORATION = ".agents/skills/_shared/core/collaboration-policy.md";
+const SKILL_TEMPLATE =
+  ".agents/skills/oma-skill-creation/resources/ssl-lite-template.md";
 const MEMORY_SCHEMA =
   ".agents/skills/oma-orchestration/resources/memory-schema.md";
 const SHARED = ".agents/skills/_shared";
@@ -162,6 +164,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     ],
     [VENDOR_DETECTION, "# Vendor Detection Protocol\n\nLegacy copy.\n"],
     [COLLABORATION, "# Collaboration Policy\n\nLegacy copy.\n"],
+    [SKILL_TEMPLATE, "# SSL-lite Skill Template\n\nLegacy copy.\n"],
     [
       MEMORY_SCHEMA,
       "# MCP Memory Schema for Multi-Agent Orchestration\n\nLegacy copy.\n",
@@ -318,6 +321,7 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [SKILL, described("fixture", "team-coordination")],
     [`${DEBUG}/checklist.md`, "# Our release checklist\n"],
     [COLLABORATION, "# How our team works together\n"],
+    [SKILL_TEMPLATE, "# Template for the skills of our team\n"],
     [LESSONS_PATH, `${LESSONS}\n### Our own lesson\n`],
     [
       `${SHARED}/runtime/execution-protocols/claude.md`,

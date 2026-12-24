@@ -1932,7 +1932,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | Wyjście JSON dla CI/CD |
 | `--output <format>` | Format wyjścia (`text` lub `json`) |
 
-**Problemy ogólne (każda umiejętność):**
+**Problemy:**
 
 | Problem | Ważność | Znaczenie |
 |:------|:---------|:--------|
@@ -1945,15 +1945,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | opis dłuższy niż 350 znaków — zostaw w nim wyzwalacze routingu i wykluczenia, a szczegóły działania przenieś do referencji |
 | `malformed-frontmatter` | fail | SKILL.md nie zaczyna się od poprawnego mapowania frontmatter YAML |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | umiejętność wybrana przez `--skill` nie jest katalogiem, nie ma SKILL.md lub nie da się jej odczytać |
-
-**Problemy SSL-lite** (walidacja SSL-lite jest wymagana, gdy zadeklarowana nazwa umiejętności albo nazwa jej udostępnionego katalogu/aliasu zaczyna się od `oma-`, nawet bez `## Scheduling`; alias bez prefiksu nie może obejść zadeklarowanej nazwy `oma-`. Zwykłe umiejętności bez prefiksu wybierają ten format przez dodanie `## Scheduling`):
-
-| Problem | Ważność | Znaczenie |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | sekcje najwyższego poziomu odbiegają od `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | brak dokładnie jednej sekcji `### Canonical command path` lub `### Canonical workflow path` |
-| `missing-boundaries` | warn | brak `### When NOT to use` — umiejętności bez granic przejmują routing |
-| `empty-failure-recovery` | warn | Brak `### Failure and recovery` lub pusta sekcja (akceptuje listy i wiersze tabeli) — opisz mechanizmy błędów zgodnie z SkillLens |
 
 **Kody wyjścia:** `0`, gdy nie ma problemu o ważności fail; `1`, gdy występuje co najmniej jeden problem fail.
 

@@ -317,7 +317,7 @@ Preset `all` của installer bám theo registry đang chạy. Bảng nhóm mọi
 | **oma-scholar** | Tìm kiếm học thuật và sidecar bài báo | Thao tác `.knows.yaml` đã xác thực |
 | **oma-scm** | Branch Git, worktree, baseline, vệ sinh commit | Kế hoạch SCM hoặc output Conventional Commit |
 | **oma-search** | Tài liệu bên ngoài, nguồn web, mã từ xa và đọc URL đã biết | Nguồn có trích dẫn kèm route, provider, bằng chứng và giới hạn |
-| **oma-skill-creation** | Tạo và audit skill OMA | File skill SSL-lite và kết quả `oma skill audit` |
+| **oma-skill-creation** | Tạo và audit skill OMA | File skill và kết quả `oma skill audit` |
 | **oma-slide** | Deck HTML và export | HTML bundle đã xác thực, PDF, PNG hoặc PPTX |
 | **oma-tf-infra** | Hạ tầng Terraform, IAM, policy-as-code | Module Terraform, plan và control |
 | **oma-translation** | Bản địa hóa UI, docs, marketing | Nội dung dịch giữ ngữ cảnh |
