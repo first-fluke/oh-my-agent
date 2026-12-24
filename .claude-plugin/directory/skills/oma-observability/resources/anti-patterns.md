@@ -17,6 +17,7 @@ One line each; the reason and the repair stand in the guide. Paths start in this
 | Raw IP addresses in long-term storage | CRITICAL | `signals/privacy.md` §5 |
 | `db.query.text` with the values of the query | CRITICAL | `signals/traces.md` §2 |
 | `tenant.region` taken from input that the client controls | CRITICAL | `boundaries/multi-tenant.md` §8 |
+| Names, IDs, or IP addresses inside the text of a log message | HIGH | `signals/privacy.md` §6.5 |
 | Traces and logs open to every engineer | HIGH | `signals/privacy.md` §11 |
 | Telemetry sent to a vendor before a data processing agreement is signed | HIGH | `signals/privacy.md` §12 |
 | Session replay that does not mask input fields in the browser | HIGH | `layers/L7-application/web-rum.md` §7 |
@@ -158,4 +159,5 @@ One line each; the reason and the repair stand in the guide. Paths start in this
 | Mistake | Severity | Guide |
 |---|---|---|
 | `/debug/pprof` open in production | HIGH | `signals/profiles.md` §3 |
-| Readiness probe that answers 200 while a required dependency is down | MEDIUM | `signals/metrics.md` §3.2 |
+| Readiness probe that fails with a shared dependency: all instances leave the load balancer at once | HIGH | `signals/metrics.md` §3.2 |
+| Shared dependency that is down while no metric and no alert says so | MEDIUM | `signals/metrics.md` §3.2 |

@@ -123,7 +123,7 @@ processors:
     error_mode: ignore
     trace_statements:
       - context: span
-        statements:
+        statements: &mask
           # IPv4: replace last octet with .0
           - replace_pattern(attributes["client.address"], "\\.\\d+$", ".0")
           - replace_pattern(attributes["network.peer.address"], "\\.\\d+$", ".0")
@@ -134,6 +134,16 @@ processors:
           - delete_matching_keys(attributes, "^geo\\.location\\.")
           # Truncate email to domain only
           - replace_pattern(attributes["user.email"], "^[^@]+", "***")
+    log_statements:
+      - context: log
+        statements:
+          # JSON line or structured body: its fields become attributes, its message the body.
+          # From 0.167, ParseJSON(body, parse_ints=true) keeps numeric IDs above 2^53 exact.
+          - set(body, ParseJSON(body)) where IsString(body) and IsMatch(body, "^\\s*\\{")
+          - merge_maps(attributes, body, "upsert") where IsMap(body)
+          - set(body, body["message"]) where IsMap(body)   # pino, zap, slog: "msg"; structlog: "event"
+      - context: log
+        statements: *mask
 ```
 
 ### 6.3 `redaction` Processor: IDs Hashed With a Key
@@ -142,6 +152,7 @@ processors:
 processors:
   redaction/hash_ids:
     allow_all_keys: true
+    redact_all_types: true                    # without it, all numeric IDs get the same hash
     blocked_key_patterns: ["^user\\.id$"]
     hash_function: hmac-sha256
     hmac_key: "${env:REDACTION_SECRET_KEY}"   # from the vault, at least 32 bytes
@@ -157,11 +168,13 @@ processors:
       # where it ran (`../incident-forensics.md` §2.1)
       service.name, service.namespace, service.version, deployment.environment.name,
       cloud.provider, cloud.region, cloud.availability_zone, host.id, container.id,
-      k8s.pod.name, k8s.node.name, k8s.cluster.name,
+      k8s.pod.name, k8s.namespace.name, k8s.node.name, k8s.cluster.name,
       # what happened, and to whom (§2.2, §2.3)
       http.request.method, http.route, http.response.status_code, db.system.name, rpc.system.name,
       server.address, error.type, exception.type, code.function.name, code.file.path, code.line.number,
       request_id, tenant.id, tenant.tier, tenant.region,
+      # fields of a JSON log line
+      trace_id, span_id, level,
       # only behind the steps that mask and hash them
       client.address, user.id,
     ]
@@ -171,7 +184,7 @@ processors:
     summary: debug
 ```
 
-Every other attribute is removed; `redaction.redacted.keys` on the span names it. Add what your dashboards, alerts, sampling policies, and routing rules read. `exception.message` and `exception.stacktrace` are left out because they can quote user data: add them where the SDK scrubs them (§7).
+Every other attribute is removed; `redaction.redacted.keys` on the span or log record names it. Add what your dashboards, alerts, sampling policies, and routing rules read. `exception.message` and `exception.stacktrace` are left out because they can quote user data: add them where the SDK scrubs them (§7).
 
 ### 6.5 Pipeline Assembly
 
@@ -180,13 +193,17 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors:
-        - attributes/minimize
-        - transform/ip_mask
-        - redaction/hash_ids
-        - redaction/allowlist
+      processors: [attributes/minimize, transform/ip_mask, redaction/hash_ids, redaction/allowlist]
+      exporters: [otlp_grpc/backend]
+    logs:
+      receivers: [otlp]
+      processors: [attributes/minimize, transform/ip_mask, redaction/hash_ids, redaction/allowlist]
       exporters: [otlp_grpc/backend]
 ```
+
+- **Text of a log message**: only `blocked_values` masks something in it. A name, an ID, or an IP address inside a sentence stays, so log such values as attributes, and access logs as JSON.
+- **Audit events**: give them a pipeline of their own. The allowlist would remove their fields (`audit.md` §4).
+- **Metrics**: never put personal data on them, hashed or not: a label that the Collector deletes takes counts with it (`../meta-observability.md` §C2), and one that an SDK View drops stays in the exemplars.
 
 ---
 
