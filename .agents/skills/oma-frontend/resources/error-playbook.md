@@ -53,7 +53,7 @@ Use the relevant recovery steps. If required information or authority is missing
 3. Determine: test outdated or implementation wrong?
    - Test expects old behavior → update test
    - Component bug → fix component
-4. Re-run the specific test: `npx vitest run path/to/test.ts`
+4. Re-run the specific test (`npx vitest run path/to/test.ts`) only when the user or the active workflow asked for test runs; otherwise name it in your result
 5. **After 3 failures**: Try a different approach. Record in progress
 
 ---

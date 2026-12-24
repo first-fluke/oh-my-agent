@@ -281,7 +281,7 @@ Flag `--ci` chạy update ở non-interactive mode, bỏ prompt và in text thư
 2. So với version local trong `.agents/skills/_version.json`.
 3. Nếu trùng, thoát với “Already up to date.”
 4. Nếu không trùng, tải asset `agent-skills.tar.gz` của release đó và kiểm tra checksum trước khi giải nén. Release không có asset này sẽ dừng run.
-5. Giữ file user tùy chỉnh, trừ khi có `--force`: `oma-config.yaml`, `mcp.json` và thư mục stack.
+5. Giữ file user tùy chỉnh, trừ khi có `--force`: `oma-config.yaml`, `mcp.json` và thư mục stack. File của preset backend trong `stack/` mà bạn chưa từng sửa sẽ được thay bằng phiên bản hiện tại.
 6. Copy file mới lên thư mục `.agents/` hiện có.
 7. Khôi phục file đã giữ.
 8. Update adaptation (hook, setting, agent definition) cho các vendor trong danh sách `vendors:` của config (danh sách rỗng nghĩa là không vendor nào). Khi không có danh sách `vendors:`, chỉ update các vendor có thư mục project đã tồn tại.

@@ -15,18 +15,23 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { ResourcesService } from './resources.service';
-import { CreateResourceDto, CreateResourceSchema } from './dto/create-resource.dto';
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { UpdateResourceDto, UpdateResourceSchema } from './dto/update-resource.dto';
-import { User } from '../../generated/prisma/client';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { ResourcesService } from './resources.service.js';
+import {
+  CreateResourceSchema,
+  PaginationSchema,
+  UpdateResourceSchema,
+} from './dto/resource.dto.js';
+import type { CreateResourceDto, PaginationDto, UpdateResourceDto } from './dto/resource.dto.js';
+import type { User } from '../../generated/prisma/client.js';
 
 @Controller('api/resources')
 @UseGuards(JwtAuthGuard)
@@ -34,8 +39,11 @@ export class ResourcesController {
   constructor(private readonly resourcesService: ResourcesService) {}
 
   @Get()
-  findAll(@CurrentUser() user: User) {
-    return this.resourcesService.findAll(user.id);
+  findAll(
+    @Query(new ZodValidationPipe(PaginationSchema)) query: PaginationDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.resourcesService.findAll(user.id, query);
   }
 
   @Get(':id')
@@ -75,6 +83,41 @@ export class ResourcesController {
 }
 ```
 
+Rate limit for the sign-in route (`@nestjs/throttler`). Behind a proxy set `trust proxy`, or all clients share one limit; with several instances give `ThrottlerModule` a shared store (Redis).
+
+```typescript
+// auth/auth.controller.ts
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import { AuthService } from './auth.service.js';
+import { LoginSchema } from './dto/login.dto.js';
+import type { LoginDto } from './dto/login.dto.js';
+
+@Controller('api/auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } }) // five attempts a minute for one client
+  login(@Body(new ZodValidationPipe(LoginSchema)) dto: LoginDto) {
+    return this.authService.login(dto);
+  }
+}
+
+// app.module.ts
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
+@Module({
+  imports: [ThrottlerModule.forRoot({ throttlers: [{ limit: 100, ttl: 60_000 }] })],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }], // `@Throttle` needs this guard
+})
+export class AppModule {}
+```
+
 ---
 
 ## 2. Zod Schema Validation
@@ -83,13 +126,19 @@ export class ResourcesController {
 import { z } from 'zod';
 
 // Schema definitions
-export const CreateResourceSchema = z.object({
+const ResourceFields = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(1000).optional(),
-  status: z.enum(['active', 'archived']).default('active'),
+  status: z.enum(['active', 'archived']),
 });
 
-export const UpdateResourceSchema = CreateResourceSchema.partial();
+// Defaults belong to creating only: `.partial()` keeps them, so an update would
+// overwrite every field that the client left out.
+export const CreateResourceSchema = ResourceFields.extend({
+  status: ResourceFields.shape.status.default('active'),
+});
+
+export const UpdateResourceSchema = ResourceFields.partial();
 
 export const PaginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -130,7 +179,7 @@ export class ZodValidationPipe implements PipeTransform {
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
-  moduleFormat = "cjs" // CommonJS project; use "esm" in an ES module project
+  moduleFormat = "esm" // ES module project (default since NestJS 12); use "cjs" in a CommonJS project
 }
 
 datasource db {
@@ -181,10 +230,10 @@ export default defineConfig({
 
 ```typescript
 import { Module } from '@nestjs/common';
-import { ResourcesController } from './resources.controller';
-import { ResourcesService } from './resources.service';
-import { ResourcesRepository } from './resources.repository';
-import { PrismaModule } from '../../prisma/prisma.module';
+import { ResourcesController } from './resources.controller.js';
+import { ResourcesService } from './resources.service.js';
+import { ResourcesRepository } from './resources.repository.js';
+import { PrismaModule } from '../../prisma/prisma.module.js';
 
 @Module({
   imports: [PrismaModule],
@@ -196,7 +245,7 @@ export class ResourcesModule {}
 
 // prisma/prisma.module.ts
 import { Global, Module } from '@nestjs/common';
-import { PrismaService } from './prisma.service';
+import { PrismaService } from './prisma.service.js';
 
 @Global()
 @Module({
@@ -208,7 +257,7 @@ export class PrismaModule {}
 // prisma/prisma.service.ts
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../generated/prisma/client';
+import { PrismaClient } from '../generated/prisma/client.js';
 
 @Injectable()
 export class PrismaService
@@ -236,26 +285,14 @@ export class PrismaService
 ## 5. Repository/Service Pattern
 
 ```typescript
-// resources.repository.ts
+// resources.repository.ts (`findPaginated` is in section 6)
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { Prisma, Resource } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type { Prisma, Resource } from '../../generated/prisma/client.js';
 
 @Injectable()
 export class ResourcesRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  async findMany(
-    where: Prisma.ResourceWhereInput,
-    options?: { skip?: number; take?: number },
-  ): Promise<Resource[]> {
-    return this.prisma.resource.findMany({
-      where,
-      skip: options?.skip,
-      take: options?.take,
-      orderBy: { createdAt: 'desc' },
-    });
-  }
 
   async findOne(id: string, userId: string): Promise<Resource | null> {
     return this.prisma.resource.findFirst({
@@ -281,17 +318,18 @@ export class ResourcesRepository {
 
 // resources.service.ts
 import { Injectable } from '@nestjs/common';
-import { AppError } from '../../common/errors/app-error';
-import { ResourcesRepository } from './resources.repository';
-import { CreateResourceDto, UpdateResourceDto } from './dto/resource.dto';
-import { Resource } from '../../generated/prisma/client';
+import { AppError } from '../../common/errors/app-error.js';
+import { ResourcesRepository } from './resources.repository.js';
+import type { PaginatedResult } from './resources.repository.js';
+import type { CreateResourceDto, PaginationDto, UpdateResourceDto } from './dto/resource.dto.js';
+import type { Resource } from '../../generated/prisma/client.js';
 
 @Injectable()
 export class ResourcesService {
   constructor(private readonly resourcesRepo: ResourcesRepository) {}
 
-  async findAll(userId: string): Promise<Resource[]> {
-    return this.resourcesRepo.findMany({ userId, deletedAt: null });
+  async findAll(userId: string, query: PaginationDto): Promise<PaginatedResult<Resource>> {
+    return this.resourcesRepo.findPaginated(userId, query.page, query.limit, query.search);
   }
 
   async findOne(id: string, userId: string): Promise<Resource> {
@@ -324,8 +362,8 @@ export class ResourcesService {
 
 ```typescript
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { Resource } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type { Resource } from '../../generated/prisma/client.js';
 
 export interface PaginatedResult<T> {
   items: T[];
@@ -419,77 +457,99 @@ ALTER TABLE "resources"
 ## 8. Vitest + Supertest Endpoint Test
 
 ```typescript
-// resources.e2e-spec.ts
-// vitest.config.ts must build test files with SWC (`unplugin-swc`), as in the NestJS SWC recipe
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+// resources.controller.spec.ts
+// Runs without a database, because only the repository is a double. `vitest run` finds *.spec.ts;
+// a test that needs a database goes into *.e2e-spec.ts with a config of its own:
+// `vitest run --config ./vitest.config.e2e.ts` (see the NestJS SWC recipe).
+// Before Vite 8 both configs must build the files with SWC (`unplugin-swc`).
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ExecutionContext, INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { AppErrorFilter } from '../../common/filters/app-error.filter.js';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { ResourcesController } from './resources.controller.js';
+import { ResourcesRepository } from './resources.repository.js';
+import { ResourcesService } from './resources.service.js';
 
-describe('Resources (e2e)', () => {
+const id = '5b2f7a2c-3f0e-4c55-9a53-0d6f1f1d7c11';
+const repository = {
+  create: vi.fn(async (data: object) => ({ id, ...data })),
+  update: vi.fn(async (_id: string, data: object) => ({ id, ...data })),
+  findOne: vi.fn(async (wanted: string) => (wanted === id ? { id, userId: 'user-1' } : null)),
+  findPaginated: vi.fn(async () => ({ items: [{ id }], total: 1, page: 1, limit: 20, totalPages: 1 })),
+};
+
+async function startApp({ signedIn }: { signedIn: boolean }): Promise<INestApplication> {
+  const builder = Test.createTestingModule({
+    imports: [], // the modules that JwtAuthGuard needs
+    controllers: [ResourcesController],
+    providers: [ResourcesService, { provide: ResourcesRepository, useValue: repository }],
+  });
+  if (signedIn) {
+    builder.overrideGuard(JwtAuthGuard).useValue({
+      canActivate: (context: ExecutionContext) => {
+        context.switchToHttp().getRequest().user = { id: 'user-1' };
+        return true;
+      },
+    });
+  }
+  const app = (await builder.compile()).createNestApplication();
+  app.useGlobalFilters(new AppErrorFilter());
+  return app.init();
+}
+
+describe('ResourcesController', () => {
   let app: INestApplication;
-  let prisma: PrismaService;
-  let authToken: string;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-
-    prisma = app.get(PrismaService);
-
-    // Create a test user and obtain JWT
-    const loginRes = await request(app.getHttpServer())
-      .post('/api/auth/login')
-      .send({ email: 'test@example.com', password: 'password123' });
-
-    authToken = loginRes.body.accessToken;
+    app = await startApp({ signedIn: true });
   });
-
-  afterAll(async () => {
-    await prisma.resource.deleteMany({ where: { title: { startsWith: 'Test' } } });
-    await app.close();
-  });
+  afterAll(() => app.close());
 
   it('POST /api/resources - creates a resource', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/resources')
-      .set('Authorization', `Bearer ${authToken}`)
       .send({ title: 'Test Resource', description: 'Test description' });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      id: expect.any(String),
+      id,
       title: 'Test Resource',
       description: 'Test description',
       status: 'active',
     });
   });
 
-  it('GET /api/resources - lists resources', async () => {
+  it('PATCH /api/resources/:id - changes only the fields that were sent', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/resources')
-      .set('Authorization', `Bearer ${authToken}`);
+      .patch(`/api/resources/${id}`)
+      .send({ title: 'New title' });
 
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
+    expect(repository.update).toHaveBeenCalledWith(id, { title: 'New title' });
   });
 
-  it('GET /api/resources/:id - returns 404 for unknown id', async () => {
+  it('GET /api/resources - lists one page', async () => {
+    const res = await request(app.getHttpServer()).get('/api/resources?limit=20');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ items: [{ id }], total: 1 });
+    expect(repository.findPaginated).toHaveBeenCalledWith('user-1', 1, 20, undefined);
+  });
+
+  it('GET /api/resources/:id - returns 404 for an unknown id', async () => {
     const res = await request(app.getHttpServer())
-      .get('/api/resources/00000000-0000-0000-0000-000000000000')
-      .set('Authorization', `Bearer ${authToken}`);
+      .get('/api/resources/00000000-0000-4000-8000-000000000000');
 
     expect(res.status).toBe(404);
   });
 
-  it('GET /api/resources - returns 401 without token', async () => {
-    const res = await request(app.getHttpServer()).get('/api/resources');
+  it('GET /api/resources - returns 401 without a token', async () => {
+    const guarded = await startApp({ signedIn: false });
+    const res = await request(guarded.getHttpServer()).get('/api/resources');
+    await guarded.close();
+
     expect(res.status).toBe(401);
   });
 });

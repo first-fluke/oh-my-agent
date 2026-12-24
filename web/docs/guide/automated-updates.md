@@ -281,7 +281,7 @@ What `oma update --ci` does internally:
 2. Compares with the local version in `.agents/skills/_version.json`.
 3. If versions match, exits with "Already up to date."
 4. Otherwise downloads that release's `agent-skills.tar.gz` asset and verifies its checksum before extracting it. A release without the asset stops the run.
-5. Preserves user-customized files (unless `--force`): `oma-config.yaml`, `mcp.json`, and stack directories.
+5. Preserves user-customized files (unless `--force`): `oma-config.yaml`, `mcp.json`, and stack directories. Files of a backend preset in `stack/` that you never edited are replaced by the current version.
 6. Copies new files over the existing `.agents/` directory.
 7. Restores preserved files.
 8. Updates vendor adaptations (hooks, settings, agent definitions) for the vendors in the config's `vendors:` list (an empty list means none). Without a `vendors:` list, it updates only vendors whose project directories already exist.

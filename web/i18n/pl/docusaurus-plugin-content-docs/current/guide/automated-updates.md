@@ -281,7 +281,7 @@ Polecenie `oma update --ci` wykonuje następujące kroki:
 2. Porównuje go z lokalną wersją w `.agents/skills/_version.json`.
 3. Jeśli wersje są takie same, kończy się komunikatem „Already up to date.”.
 4. W przeciwnym razie pobiera zasób `agent-skills.tar.gz` tego wydania i sprawdza jego sumę kontrolną przed rozpakowaniem. Wydanie bez tego zasobu zatrzymuje uruchomienie.
-5. Zachowuje pliki dostosowane przez użytkownika (o ile nie użyto `--force`): `oma-config.yaml`, `mcp.json` i katalogi stack.
+5. Zachowuje pliki dostosowane przez użytkownika (o ile nie użyto `--force`): `oma-config.yaml`, `mcp.json` i katalogi stack. Pliki presetu backendu w `stack/`, których nigdy nie edytowano, są zastępowane bieżącą wersją.
 6. Kopiuje nowe pliki do istniejącego katalogu `.agents/`.
 7. Przywraca zachowane pliki.
 8. Aktualizuje dostosowania vendorów (hooki, ustawienia, definicje agentów) dla vendorów z listy `vendors:` w konfiguracji (pusta lista oznacza brak vendorów). Bez listy `vendors:` aktualizuje tylko vendorów, których katalogi projektowe już istnieją.

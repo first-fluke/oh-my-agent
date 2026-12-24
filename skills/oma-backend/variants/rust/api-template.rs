@@ -115,6 +115,7 @@ pub struct ResourceUpdate {
 
     /// `None` means "do not change"; `Some(None)` means "set to null"
     #[serde(default, with = "serde_with::rust::double_option")]
+    #[validate(length(max = 2000, message = "description must not exceed 2000 characters"))]
     pub description: Option<Option<String>>,
 }
 
@@ -543,6 +544,8 @@ mod tests {
     use tower::ServiceExt;
     const TEST_JWT_SECRET: &[u8] = b"test-only-jwt-key-with-at-least-32-bytes";
 
+    // Needs a PostgreSQL database, so its tests are ignored by default. Run them with
+    // `DATABASE_URL_TEST=... cargo test -- --ignored`
     async fn build_test_app() -> (Router, PgPool) {
         let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL_TEST").unwrap())
             .await
@@ -576,6 +579,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "needs DATABASE_URL_TEST"]
     async fn create_and_fetch_resource() {
         let (app, _pool) = build_test_app().await;
         let user_id = Uuid::new_v4();
@@ -612,6 +616,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "needs DATABASE_URL_TEST"]
     async fn delete_resource_returns_no_content() {
         let (app, pool) = build_test_app().await;
         let user_id = Uuid::new_v4();

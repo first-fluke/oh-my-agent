@@ -50,6 +50,33 @@ pub async fn get_resource(
 }
 ```
 
+Rate limit for the sign-in route (`tower_governor` 0.8). Behind a proxy that sets `X-Forwarded-For` use `SmartIpKeyExtractor`, or all clients share one limit. Call `limiter().retain_recent()` on a timer, or the table of addresses only grows.
+
+```rust
+use axum::{routing::post, Router};
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+
+pub fn auth_router(state: AppState) -> Router {
+    let login_limit = GovernorConfigBuilder::default()
+        .per_second(12) // one attempt comes back every 12 seconds
+        .burst_size(5) // five attempts at once for one client address
+        .finish()
+        .expect("both values are above zero");
+
+    Router::new()
+        .route("/api/auth/login", post(handlers::auth::login))
+        .layer(GovernorLayer::new(login_limit))
+        .with_state(state)
+}
+
+// main.rs: the limit reads the client address from the connection
+axum::serve(
+    listener,
+    app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+)
+.await?;
+```
+
 ---
 
 ## 2. Serde + Validator Struct
@@ -75,6 +102,7 @@ pub struct ResourceUpdate {
     pub title: Option<String>,
 
     #[serde(default, with = "serde_with::rust::double_option")]
+    #[validate(length(max = 2000))]
     pub description: Option<Option<String>>,
 }
 
@@ -388,7 +416,8 @@ mod tests {
 
     use crate::{create_router, AppState};
 
-    // Helper: build a test app connected to a test database
+    // Needs a PostgreSQL database, so its tests are ignored by default. Run them with
+    // `DATABASE_URL_TEST=... cargo test -- --ignored`
     async fn test_app() -> (axum::Router, sqlx::PgPool) {
         let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL_TEST").unwrap())
             .await
