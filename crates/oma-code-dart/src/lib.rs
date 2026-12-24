@@ -2,7 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+mod definition;
 mod doubt;
+mod meaning;
 mod names;
 mod packages;
 mod paths;
@@ -13,6 +15,7 @@ mod sdk;
 pub mod syntax;
 #[cfg(test)]
 mod testing;
+mod types;
 mod world;
 
 use oma_code_core::{
@@ -47,8 +50,9 @@ impl Engine for Dart {
         deep(|| refs::references(context, symbol, sdk.as_deref()))
     }
 
-    fn definition(&self, _: &Context, _: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-        Err(not_built())
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        let sdk = sdk::named()?;
+        deep(|| definition::definition(context, places, sdk.as_deref()))
     }
 
     fn diagnostics(&self, _: &Context, _: &[TextToCheck]) -> Answer<Vec<Checked>> {

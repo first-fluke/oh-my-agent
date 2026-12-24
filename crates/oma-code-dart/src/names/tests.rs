@@ -3,17 +3,17 @@ use crate::testing::Sources;
 
 /// Every marked name, with all that packages declare.
 fn check(files: &[(&str, &str)]) {
-    Sources::new(files).check(|project, name| {
-        let found = by_scope(project, name, Whose::Anybody);
-        found.and_then(Result::ok).unwrap_or_default().to_vec()
+    Sources::new(files).check(|types, name| {
+        let found = by_scope(&mut types.project, name, Whose::Anybody);
+        Some(found.and_then(Result::ok).unwrap_or_default().to_vec())
     });
 }
 
 /// The same without reading a package.
 fn check_ours(files: &[(&str, &str)]) {
-    Sources::new(files).check(|project, name| {
-        let found = by_scope(project, name, Whose::Ours);
-        found.and_then(Result::ok).unwrap_or_default().to_vec()
+    Sources::new(files).check(|types, name| {
+        let found = by_scope(&mut types.project, name, Whose::Ours);
+        Some(found.and_then(Result::ok).unwrap_or_default().to_vec())
     });
 }
 
@@ -102,7 +102,9 @@ fn primary_constructors() {
         r"
 class Point(var int /*x*/x, int /*hint*/hint) {
   final /*twice*/twice = /*=hint*/hint * 2;
-  late int sum = /*=x*/x + /*=hint*/hint;
+  int sum = /*=x*/x + /*=hint*/hint;
+  late int far = /*=x*/x + /*=*/hint;
+  static int none = /*=*/hint;
   this : assert(/*=hint*/hint > 0) { /*=hint*/hint; /*=x*/x; }
   int get m => /*=x*/x + /*=*/hint;
 }

@@ -38,3 +38,5 @@ class Completer<T> {
 }
 
 void unawaited(Future<void>? future) {}
+
+R runZoned<R>(R body(), {Map<Object?, Object?>? zoneValues}) => body();

@@ -81,6 +81,7 @@ final class bool {
 }
 
 sealed class num implements Comparable<num> {
+  int compareTo(num other);
   num operator +(num other);
   num operator -(num other);
   num operator *(num other);
@@ -97,6 +98,7 @@ sealed class num implements Comparable<num> {
   int toInt();
   double toDouble();
   num clamp(num lowerLimit, num upperLimit);
+  String toStringAsFixed(int fractionDigits);
   static num parse(String input) => 0;
 }
 

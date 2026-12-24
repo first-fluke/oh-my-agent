@@ -1,4 +1,4 @@
-//! What names mean from one file to another, as one project sees it: imports and exports.
+//! What names mean from one file to another, as one project sees it: imports, exports and extensions.
 
 use memchr::memmem;
 use oma_code_core::{Language, Why};
@@ -35,6 +35,8 @@ pub type Found<'a> = Result<Ns<'a>, Doubt<'a>>;
 struct Reach<'a> {
     /// Sorted.
     names: &'a [&'a str],
+    /// The files with extensions, and those with parts that were not understood.
+    extensions: &'a [F<'a>],
     broken: &'a [F<'a>],
     /// An export or a part that leads nowhere.
     missing: Option<N<'a>>,
@@ -50,6 +52,7 @@ pub struct Project<'w, 'a> {
     wholes: Option<FxHashMap<u32, F<'a>>>,
     reaches: FxHashMap<u32, &'a Reach<'a>>,
     exports: FxHashMap<(u32, &'a str, Whose), Found<'a>>,
+    extensions: FxHashMap<(u32, &'a str), Ns<'a>>,
 }
 
 impl<'w, 'a> Project<'w, 'a> {
@@ -61,6 +64,7 @@ impl<'w, 'a> Project<'w, 'a> {
             wholes: None,
             reaches: FxHashMap::default(),
             exports: FxHashMap::default(),
+            extensions: FxHashMap::default(),
         }
     }
 
@@ -139,7 +143,7 @@ impl<'w, 'a> Project<'w, 'a> {
             next += 1;
             for part in world.directives(whole, PARTS) {
                 match self.target(part) {
-                    None => missing = missing.or(Some(part)),
+                    None => missing = missing.or(self.is_missed(part).then_some(part)),
                     Some(file) if !files.contains(&file) => {
                         file.whole.set(Some(whole));
                         files.push(file);
@@ -317,7 +321,7 @@ impl<'w, 'a> Project<'w, 'a> {
                     world.directives(files[at], &[DirectiveKind::Export, DirectiveKind::Part])
                 {
                     match self.target(node) {
-                        None => missing = missing.or(Some(node)),
+                        None => missing = missing.or(self.is_missed(node).then_some(node)),
                         Some(target) if known.insert(target.id) => files.push(target),
                         Some(_) => {}
                     }
@@ -328,10 +332,14 @@ impl<'w, 'a> Project<'w, 'a> {
         let mut names: Vec<&str> = names.filter(|name| !name.starts_with('_')).collect();
         names.sort_unstable();
         names.dedup();
-        files.retain(|file| world.is_broken(file));
+        let those = |has: fn(&World<'a>, F<'a>) -> bool| {
+            let those = files.iter().copied().filter(|file| has(world, file));
+            world.arena.list(&those.collect::<Vec<_>>())
+        };
         let reach = world.arena.alloc(Reach {
             names: world.arena.list(&names),
-            broken: world.arena.list(&files),
+            extensions: those(World::has_extensions),
+            broken: those(World::is_broken),
             missing,
         });
         self.reaches.insert(entry.id, reach);
@@ -366,7 +374,23 @@ impl<'w, 'a> Project<'w, 'a> {
             .and_then(|path| path.split('/').next());
         let is_ours = |name| self.world.own_packages().contains_key(name);
         let by_others = uri.starts_with("dart:") || package.is_some_and(|name| !is_ours(name));
-        (whose == Whose::Anybody || !by_others).then(|| leads_nowhere(node))
+        let matters = (whose == Whose::Anybody || !by_others) && self.is_missed(node);
+        matters.then(|| leads_nowhere(node))
+    }
+
+    /// Does anything miss the file that a directive names in vain? Not in the SDK: it is whole, and names some that only
+    /// those have who make it.
+    fn is_missed(&self, node: N<'a>) -> bool {
+        let file = self.world.file_of(node);
+        self.packages.in_sdk(self.world, file).is_none()
+    }
+
+    /// The class with this name in a library of the SDK.
+    pub fn of_sdk(&mut self, library: &str, name: &'static str) -> Option<N<'a>> {
+        let library = self.packages.sdk_library(self.world, library)?;
+        let found = self.exported(library, name, Whose::Anybody).ok()?;
+        let mut classes = found.iter().copied();
+        classes.find(|node| matches!(node.kind, Kind::Class(_)))
     }
 
     // ---- imports
@@ -469,6 +493,49 @@ impl<'w, 'a> Project<'w, 'a> {
             .iter()
             .copied()
             .find(|&import| prefix_of(import) == Some(name))
+    }
+
+    // ---- extensions
+
+    /// The extensions that a file can use, with or without a prefix, and that have a member with this name.
+    pub fn extensions(&mut self, file: F<'a>, member: &'a str) -> Ns<'a> {
+        let key = (file.id, member);
+        if let Some(known) = self.extensions.get(&key) {
+            return known;
+        }
+        let world = self.world;
+        let library = self.library(file);
+        let own = library
+            .files
+            .iter()
+            .flat_map(|file| world.extensions_with(file, member));
+        let mut found: Vec<N> = own.collect();
+        let imports = self.imports(file);
+        let imported = imports.iter().map(|&node| (self.target(node), Some(node)));
+        let mut libraries: Vec<(Option<F>, Option<N>)> = imported.collect();
+        if !names_core(imports) {
+            libraries.push((self.packages.sdk_library(world, "core"), None));
+        }
+        for (target, import) in libraries {
+            let Some(target) = target else { continue };
+            for other in self.reach(target).extensions {
+                for extension in world.extensions_with(other, member) {
+                    // One without a name cannot be exported.
+                    let name = extension.name();
+                    let known = name.is_empty() || found.contains(&extension);
+                    if known || import.is_some_and(|import| !shows(import, name)) {
+                        continue;
+                    }
+                    let exported = self.exported(target, name, Whose::Anybody);
+                    if exported.is_ok_and(|all| all.contains(&extension)) {
+                        found.push(extension);
+                    }
+                }
+            }
+        }
+        let found = world.arena.list(&found);
+        self.extensions.insert(key, found);
+        found
     }
 
     /// Can the name in this file mean something that another library of the project declares? Its imports say so; also
