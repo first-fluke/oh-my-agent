@@ -142,7 +142,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-领域入口包含 frontend、security 或 research 技能以及匹配的原生智能体选择。它们的会话引导程序会把该预设传给运行时安装器。共享运行时设置和现有已安装技能遵循上述安装器行为。`oma` 入口则保留完整插件。生成的 Codex 市场目录以及 Grok Build 和 ZCode 目录中也声明了相同的领域根入口。Antigravity CLI（对生成目录或 `oma-antigravity-plugin.tar.gz` 发布产物执行 `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode 和 Kimi Code（`/plugins install`）各自读取生成的清单；各宿主的具体步骤见[兼容 Claude 的插件宿主](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts)。
+领域入口包含 frontend、security 或 research 技能以及匹配的原生智能体选择。每个入口还为这些技能能够运行的每个工作流提供命令，例如 `/oma-security:security`。它们的会话引导程序会把该预设传给运行时安装器。共享运行时设置和现有已安装技能遵循上述安装器行为。`oma` 入口则保留完整插件。生成的 Codex 市场目录以及 Grok Build 和 ZCode 目录中也声明了相同的领域根入口。Antigravity CLI（对生成目录或 `oma-antigravity-plugin.tar.gz` 发布产物执行 `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode 和 Kimi Code（`/plugins install`）各自读取生成的清单；各宿主的具体步骤见[兼容 Claude 的插件宿主](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts)。
 
 固定版本的宿主 CI 作业会在全新 runner 上注册本地市场、安装领域入口并检查生成的清单。这些检查不调用模型。运行时凭据、外部提供方以及首个任务的成功执行仍需各自验证。发布检查还要求每个领域根入口中的两份清单都与 CLI 版本一致，并配有 Release Please 版本更新器。
 

@@ -104,7 +104,7 @@ de geïnstalleerde CLI. Pluginhooks vereisen Bash, ook op Windows. Bootstrap hee
 een time-out van 600 seconden; fouten melden handmatige setupstappen en bewaren
 het projectlog op `.agents/state/plugin-bootstrap.last-error.log`. Een receipt
 wordt alleen hergebruikt nadat controles op CLI-versie, projectconfiguratie en
-hooks slagen. Herstart de sessie nadat bootstrap voltooiing meldt.
+hooks slagen. De plugin brengt ook één commando per workflow mee, dus `/oma:work` en de andere zijn er vanaf de eerste sessie (`/oma-frontend:work` in een domeinplugin). Ze lezen `.agents/workflows/` van het project, dat bootstrap op de achtergrond schrijft. Herstart de sessie nadat bootstrap voltooiing meldt om de eigen `/work` van het project te krijgen.
 
 Gebruik voor de configuratie- en afhankelijkheidskeuzes tijdens de setup
 rechtstreeks `oma install`. De onbeheerde bootstrap van de volledige plugin

@@ -120,6 +120,40 @@ describe("emitClaudePlugin", () => {
     }
   });
 
+  it("offers workflows as commands, in a domain only those it can run", () => {
+    outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-commands-"));
+    emitClaudePlugin(path.resolve(import.meta.dirname, "../../.."), outDir);
+    const commandsOf = (manifest: string): string[] =>
+      JSON.parse(readFileSync(manifest, "utf8")).commands;
+
+    // The full entry's paths start at the repository root.
+    const full = commandsOf(path.join(outDir, "plugin.json"));
+    expect(full).toContain("./.claude-plugin/commands/work.md");
+    for (const command of full)
+      expect(
+        existsSync(path.join(outDir, "commands", path.basename(command))),
+        command,
+      ).toBe(true);
+    const work = readFileSync(path.join(outDir, "commands/work.md"), "utf8");
+    // Workflows are started by name, so nothing is added to the model's context.
+    expect(work).toContain("disable-model-invocation: true");
+    expect(work).toContain("`.agents/workflows/work.md`");
+
+    const domain = (name: string) => {
+      const root = path.join(outDir, "domains", name);
+      return commandsOf(path.join(root, ".claude-plugin/plugin.json")).map(
+        (command) => {
+          expect(existsSync(path.join(root, command)), command).toBe(true);
+          return path.basename(command, ".md");
+        },
+      );
+    };
+    expect(domain("frontend")).toContain("work");
+    expect(domain("frontend")).not.toContain("security");
+    expect(domain("security")).toContain("security");
+    expect(domain("research")).not.toContain("plan");
+  });
+
   it("names only files of the package in the agents of packages with skills", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-agent-paths-"));
     emitClaudePlugin(path.resolve(import.meta.dirname, "../../.."), outDir);
@@ -166,6 +200,7 @@ describe("emitClaudePlugin", () => {
     expect(manifest.license).toBe("MIT");
     expect(manifest).not.toHaveProperty("hooks");
     expect(manifest).not.toHaveProperty("mcpServers");
+    expect(manifest).not.toHaveProperty("commands");
     expect(manifest.agents).toEqual(["./agents/fixture-agent.md"]);
     expect(manifest.skills).toHaveLength(4);
     for (const entry of [...manifest.skills, ...manifest.agents]) {
