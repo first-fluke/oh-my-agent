@@ -190,3 +190,37 @@ that asks the program for them. The workflow `code-tool-known.yml` runs it on Li
 The workflow `code-tool-clients.yml` lets the newest official client libraries for MCP, in JavaScript, Python
 and Rust, talk to `oma-code mcp`. It is started by hand: after a change to the server, or when a library has a
 new version.
+
+## Release
+
+`oma-code` has a version of its own and releases of its own, like `oma-code-v0.1.0`, because the CLI is
+released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` names: this version, `tsc` and
+`ty`, each with its address and hash. Nobody edits that file.
+
+1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
+2. Start the workflow "Release oma-code" on main. It builds the program for macOS and Linux (arm64 and x64)
+   and for Windows (x64), asks them the known questions about one repository for each language, and publishes
+   them. Then it installs OMA's new file on each system and opens the pull request with that file. It stops when
+   a version in that file or in `check/tools.json` is not the one that the installed program names.
+3. Compare the hashes and merge it. Users get the three programs with the next release of the CLI.
+
+The program for macOS on arm64 is built on a Mac with Intel, because GitHub has few others, and is not asked.
+Only the job "Install on macos-latest" starts it, and nothing waits for that job. When GitHub had no machine
+for it, try the program on such a Mac before the merge, in this folder:
+
+```sh
+gh release download oma-code-v0.1.0 --pattern oma-code-darwin-arm64 --dir target/arm64
+program=$PWD/target/arm64/oma-code-darwin-arm64
+chmod +x "$program"
+codesign -dv "$program"
+otool -L "$program"
+"$program" --version
+"$program" search 'oma-code mcp' .
+uv run --with 'mcp<2' oma-code/scripts/mcp-client.py "$program" .
+```
+
+`codesign` has to say `Signature=adhoc`, because a Mac with arm64 ends a program without a signature, and
+`otool` may only name libraries in `/usr/lib`. The last command asks over MCP and ends with `fine`.
+
+For another version of `tsc` or `ty`, change `check/tools.json`. It reaches users with the next release of
+`oma-code` and never alone, because a program is only tried with the compilers in that list.
