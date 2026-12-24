@@ -135,7 +135,7 @@ flowchart TD
 | **Explicación** | oma-explanation | Explicaciones HTML offline de un cambio de código (diff, PR, branch, rango de commits) o de un tema, sistema o pregunta |
 | **Redacción académica** | oma-academic-writing, oma-scholar | Redacción/auditoría de prosa académica de calidad editorial e investigación, búsqueda y revisión por pares académicas con sidecars Knows |
 | **Seguridad** | oma-security | Escaneo de código fuente de aplicaciones, paquetes de habilidades de agentes y componentes MCP (revisión del código mediante lectura, escáneres de Cisco; Deepsec o Cloudflare `security-audit` bajo petición), con validación independiente de hallazgos y puertas de CI; pruebas de penetración de un despliegue web de prueba acotado solo en una plataforma ARTEX aportada y revisada por el usuario |
-| **Refactorización** | oma-refactor | Reestructuración incremental preservando comportamiento, con hotspots, redes de seguridad de pruebas de caracterización y commits solo de refactorización |
+| **Refactorización** | oma-refactor | Reestructuración incremental preservando comportamiento, con hotspots, redes de seguridad de pruebas de caracterización y pasos pequeños solo de refactorización |
 | **Investigación de mercado** | oma-market | Investigación de señales comunitarias sobre problemas, tendencias, competidores y descubrimiento con marcos SWOT/Porter's 5F/PESTEL elegidos automáticamente según la intención |
 | **Creación de habilidades** | oma-skill-creation | Creación y validación de habilidades OMA en formato SSL-lite |
 | **Generación multimedia** | oma-image, oma-slide, oma-video, oma-voice | Generación de imágenes con IA, presentaciones HTML y PPTX editables, vídeo corto/explainer/demo y TTS/STT local |

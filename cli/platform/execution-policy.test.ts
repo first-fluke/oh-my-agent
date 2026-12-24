@@ -121,6 +121,27 @@ describe("shared execution policy", () => {
     expect(openEnded).toContain("Build the verification harness first");
     expect(intelligence).toContain("Do not install, initialize, track");
   });
+  it("keeps the rule for native search in code-intelligence.md", () => {
+    const restated = ["skills", "workflows", "agents"]
+      .flatMap((dir) =>
+        readdirSync(join(root, ".agents", dir), {
+          encoding: "utf8",
+          recursive: true,
+        }).map((file) => `${dir}/${file.replaceAll("\\", "/")}`),
+      )
+      .filter(
+        (file) =>
+          file.endsWith(".md") &&
+          file !== "skills/_shared/core/code-intelligence.md" &&
+          /native search (?:is )?only/i.test(
+            readFileSync(join(root, ".agents", file), "utf8").replace(
+              /\s+/g,
+              " ",
+            ),
+          ),
+      );
+    expect(restated).toEqual([]);
+  });
   it("lets agents search the project while the provider does not answer", () => {
     const contract = readFileSync(
       join(root, ".agents/skills/_shared/core/code-intelligence.md"),
