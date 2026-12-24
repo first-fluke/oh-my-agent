@@ -914,7 +914,7 @@ Um subagente iniciado por spawn não pode perguntar diretamente ao usuário. Ele
 
 ## Carregamento de skills {#two-layer-skill-loading}
 
-Um agente lê por inteiro o SKILL.md da skill responsável e lê os arquivos de `resources/` um de cada vez, somente quando a tarefa atende ao gatilho declarado de cada arquivo: seções do checklist para verificações ainda não resolvidas, um playbook de erros somente após uma falha observada, `common-checklist.md` somente para uma revisão ampla entre domínios. A dificuldade define um orçamento flexível de tamanho; ela nunca acrescenta skills nem checklists completos. Consulte [Skills](./skills.md) para o modelo de carregamento e [Carregamento de recursos por tarefa](./skills.md#resource-loading-by-task).
+Um agente lê por inteiro o SKILL.md da skill responsável e lê os arquivos de `resources/` um de cada vez, somente quando a tarefa atende ao gatilho declarado de cada arquivo: seções do checklist para verificações ainda não resolvidas, um playbook de erros somente após uma falha observada, `common-checklist.md` somente para uma revisão ampla entre domínios. Consulte [Skills](./skills.md) para o modelo de carregamento e [Carregamento de recursos por tarefa](./skills.md#resource-loading-by-task).
 
 ---
 

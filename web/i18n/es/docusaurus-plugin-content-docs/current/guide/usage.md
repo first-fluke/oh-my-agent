@@ -333,14 +333,13 @@ El preset `all` del instalador sigue el registro activo. La tabla agrupa cada ha
 
 ### Divulgación progresiva
 
-Las habilidades se cargan en dos capas para ahorrar tokens. La Capa 1 (`SKILL.md`) entra en contexto cuando el host enruta la habilidad; el inyector pasa una ruta, no el contenido. La Capa 2 (`resources/`) solo se lee cuando la tarea lo necesita; la dificultad fija un presupuesto flexible, no una lista de archivos. El ahorro depende de las habilidades y de la tarea, así que mídelo en lugar de suponer una cifra: el [cálculo de ahorro de tokens](../core-concepts/skills.md#token-savings-math) incluye el script y explica qué cubren sus estimaciones.
+Las habilidades se cargan en dos capas para ahorrar tokens. La Capa 1 (`SKILL.md`) entra en contexto cuando el host enruta la habilidad; el inyector pasa una ruta, no el contenido. La Capa 2 (`resources/`) solo se lee cuando la tarea lo necesita. El ahorro depende de las habilidades y de la tarea, así que mídelo en lugar de suponer una cifra: el [cálculo de ahorro de tokens](../core-concepts/skills.md#token-savings-math) incluye el script y explica qué cubren sus estimaciones.
 
 ### Optimización de tokens
 
 Además de la divulgación progresiva, oh-my-agent optimiza los tokens mediante:
 - Usa `s.lsp.find_symbol(..., include_body=True)` para leer el código pertinente para la tarea.
 - **Carga perezosa de recursos:** carga guías de errores solo ante errores y listas de verificación solo durante la verificación.
-- **Ramas según dificultad:** las tareas Simple omiten el análisis y usan listas mínimas.
 - **Seguimiento del progreso:** los agentes registran los archivos leídos para evitar releerlos.
 
 ### Generación mediante CLI

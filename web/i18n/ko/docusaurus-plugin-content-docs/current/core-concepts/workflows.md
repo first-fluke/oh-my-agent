@@ -256,7 +256,7 @@ flowchart TD
 
 **단계:** 준비 -> 코드베이스 분석 (프로젝트 유형, 아키텍처, 암묵적 규칙, 도메인, 경계) -> ARCHITECTURE.md 생성 (도메인 맵, 200줄 미만) -> `docs/` 지식 베이스 생성 (decisions/, plans/, generated/, product-specs/, references/, 도메인 문서) -> 루트 AGENTS.md 생성 (약 100줄, 목차) -> 경계 AGENTS.md 파일 생성 (모노레포 패키지, 각 50줄 미만) -> 기존 하네스 업데이트 (재실행 시) -> 검증 (깨진 링크 없음, 줄 수 제한).
 
-**출력:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md, 그리고 발견된 도메인별 문서.
+**출력:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, 그리고 발견된 도메인별 문서. docs/PLANS.md는 계획 절차가 이미 있을 때, docs/QUALITY-SCORE.md는 사용자가 요청할 때, docs/CODE-REVIEW.md는 리뷰 규칙이 있을 때만 만듭니다.
 
 ---
 
@@ -473,7 +473,7 @@ Cloudflare 감사 방법론은 독립 검증과 로컬 샌드박스 재현에 �
 |--------|--------|-----------|
 | **정의** | 에이전트 전문성 (에이전트가 아는 것) | 오케스트레이션 프로세스 (에이전트가 협업하는 방법) |
 | **위치** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **활성화** | 호스트가 스킬 이름과 설명을 맞추고, skill injector가 힌트를 더할 수 있음 | 슬래시 명령. `oma-mode`, `ultrawork`, `work`는 프롬프트가 모드 이름을 말할 때도 시작 |
+| **활성화** | 호스트가 스킬 이름(대부분은 설명도)을 맞추고, skill injector가 힌트를 더할 수 있음 | 슬래시 명령. `oma-mode`, `ultrawork`, `work`는 프롬프트가 모드 이름을 말할 때도 시작 |
 | **범위** | 단일 도메인 실행 | 다단계, 종종 멀티 에이전트 |
 | **예시** | "React 컴포넌트 만들어줘" | "기능 계획 -> 구현 -> 리뷰 -> 커밋" |
 

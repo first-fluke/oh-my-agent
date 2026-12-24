@@ -255,7 +255,7 @@ flowchart TD
 
 **Các bước:** Chuẩn bị -> phân tích codebase (loại project, kiến trúc, rule ngầm, domain, boundary) -> tạo ARCHITECTURE.md (domain map, dưới 200 dòng) -> tạo knowledge base `docs/` (decisions/, plans/, generated/, product-specs/, references/, domain docs) -> tạo AGENTS.md gốc (~100 dòng, mục lục) -> tạo các file AGENTS.md theo boundary (package monorepo, mỗi file dưới 50 dòng) -> cập nhật harness hiện có (nếu chạy lại) -> xác minh (không dead link, đúng giới hạn dòng).
 
-**Đầu ra:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md và tài liệu theo domain được phát hiện.
+**Đầu ra:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ và tài liệu theo domain được phát hiện. docs/PLANS.md chỉ khi đã có quy trình lập kế hoạch, docs/QUALITY-SCORE.md chỉ khi được yêu cầu, docs/CODE-REVIEW.md chỉ khi có quy tắc review.
 
 ---
 
@@ -462,7 +462,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 |--------|--------|-----------|
 | **Là gì** | Chuyên môn agent (agent biết gì) | Quy trình điều phối (agent làm việc cùng nhau thế nào) |
 | **Vị trí** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Kích hoạt** | Host so khớp tên và mô tả của skill; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi prompt gọi tên chế độ đó |
+| **Kích hoạt** | Host so khớp tên skill, và ở đa số host cả mô tả; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi prompt gọi tên chế độ đó |
 | **Phạm vi** | Thực thi đơn lĩnh vực | Nhiều bước, thường đa agent |
 | **Ví dụ** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 

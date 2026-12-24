@@ -147,7 +147,7 @@ oh-my-agent używa dwuwarstwowej architektury umiejętności, aby nie wyczerpać
 Zawiera tożsamość agenta, warunki routingu, główne reguły oraz wskazówki „kiedy używać / kiedy NIE używać”. To wszystko jest ładowane, gdy agent nie pracuje aktywnie.
 
 **Warstwa 2: resources/ (ładowana na żądanie)**
-Zawiera protokoły wykonania, referencje stosu technologicznego, fragmenty kodu, podręczniki błędów, checklisty i przykłady. Zasoby są ładowane tylko po wywołaniu agenta i tylko te potrzebne dla konkretnego typu zadania (na podstawie oceny trudności i mapowania zadanie–zasób w `context-loading.md`).
+Zawiera protokoły wykonania, referencje stosu technologicznego, fragmenty kodu, podręczniki błędów, checklisty i przykłady. Zasoby są ładowane tylko po wywołaniu agenta i tylko te potrzebne dla konkretnego typu zadania (`context-loading.md` określa, kiedy który zasób jest czytany).
 
 Ile kontekstu to oszczędza, zależy od umiejętności i zadania, więc zmierz to, zamiast zakładać konkretną liczbę. Zobacz [matematykę oszczędności tokenów](../core-concepts/skills.md#token-savings-math), aby poznać skrypt i to, co obejmują jego szacunki.
 
@@ -210,7 +210,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -224,7 +224,7 @@ flowchart TD
 
 ## System routingu umiejętności {#skill-routing-system}
 
-Host wybiera umiejętność na podstawie nazw i opisów zainstalowanych umiejętności. Mapa routingu OMA (`.agents/skills/_shared/core/skill-routing.md`) określa, która umiejętność odpowiada za który rezultat; kieruj według żądanego rezultatu i jego zależności, a nie samego słowa kluczowego. Wybór umiejętności nie uruchamia workflowu ani nie autoryzuje delegowania.
+Host wybiera umiejętność na podstawie nazw zainstalowanych umiejętności, a większość hostów także na podstawie opisów. Mapa routingu OMA (`.agents/skills/_shared/core/skill-routing.md`) określa, która umiejętność odpowiada za który rezultat; kieruj według żądanego rezultatu i jego zależności, a nie samego słowa kluczowego. Wybór umiejętności nie uruchamia workflowu ani nie autoryzuje delegowania.
 
 | Żądany rezultat | Odpowiedzialna umiejętność |
 |---|---|
@@ -241,7 +241,7 @@ Host wybiera umiejętność na podstawie nazw i opisów zainstalowanych umiejęt
 | Żądane równoległe wykonanie przez specjalistów | oma-orchestration |
 | Branche Git, commity, merge, historia repozytorium | oma-scm |
 
-W innych domenach host wybiera spośród opisów zainstalowanych umiejętności. Praca wielodomenowa nie ma stałego łańcucha: nierozstrzygnięta decyzja architektoniczna lub produktowa jest rozwiązywana najpierw, a prace backendowe i klienckie mogą przebiegać równolegle, gdy ich wspólny kontrakt API nadaje się do użycia.
+W innych domenach host wybiera spośród zainstalowanych umiejętności. Praca wielodomenowa nie ma stałego łańcucha: nierozstrzygnięta decyzja architektoniczna lub produktowa jest rozwiązywana najpierw, a prace backendowe i klienckie mogą przebiegać równolegle, gdy ich wspólny kontrakt API nadaje się do użycia.
 
 ---
 

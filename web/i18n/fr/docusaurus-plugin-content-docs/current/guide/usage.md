@@ -333,14 +333,13 @@ Le preset `all` de l’installateur suit le registre actif. Cette table regroupe
 
 ### Divulgation progressive
 
-Les compétences se chargent en deux couches pour économiser des tokens. La couche 1 (`SKILL.md`) entre dans le contexte lorsque l’hôte route la compétence : l’injecteur transmet un chemin, pas le contenu. La couche 2 (`resources/`) n’est lue que lorsque la tâche en a besoin ; la difficulté fixe un budget souple, pas une liste de fichiers. L’économie dépend des compétences et de la tâche : mesurez-la plutôt que de supposer un chiffre. Le [calcul des économies de tokens](../core-concepts/skills.md#token-savings-math) fournit le script et explique ce que couvrent ses estimations.
+Les compétences se chargent en deux couches pour économiser des tokens. La couche 1 (`SKILL.md`) entre dans le contexte lorsque l’hôte route la compétence : l’injecteur transmet un chemin, pas le contenu. La couche 2 (`resources/`) n’est lue que lorsque la tâche en a besoin. L’économie dépend des compétences et de la tâche : mesurez-la plutôt que de supposer un chiffre. Le [calcul des économies de tokens](../core-concepts/skills.md#token-savings-math) fournit le script et explique ce que couvrent ses estimations.
 
 ### Optimisation des tokens
 
 Au-delà de la divulgation progressive, oh-my-agent optimise les tokens avec :
 - Utiliser `s.lsp.find_symbol(..., include_body=True)` pour lire le code utile à la tâche.
 - **chargement paresseux :** charger les guides d’erreurs uniquement en cas d’erreur et les checklists à la vérification ;
-- **embranchement par difficulté :** les tâches Simple ignorent l’analyse et utilisent des checklists minimales ;
 - **suivi de progression :** les agents enregistrent les fichiers lus pour éviter de les relire.
 
 ### Lancement CLI

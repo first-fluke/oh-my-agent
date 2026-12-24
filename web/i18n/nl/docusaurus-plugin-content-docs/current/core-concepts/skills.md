@@ -15,7 +15,7 @@ Een skill komt in fasen in de context. Bij de selectie ziet het model alleen een
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ CLI-dispatch stelt de subagentprompt zelf samen, zodat de subagent start met de 
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ Deze resources worden uitgesteld totdat hun afzonderlijke triggers van toepassin
 
 Drie paden brengen een skill in de context. Geen van die paden start op zichzelf een workflow of geeft toestemming voor delegatie.
 
-1. **Host-native discovery.** Runtimes met skillondersteuning tonen de `name` en `description` van elke skill; het model leest de SKILL.md waarvan de beschrijving past bij het gevraagde resultaat.
+1. **Host-native discovery.** Runtimes met skillondersteuning tonen de geïnstalleerde skills, en het model leest de SKILL.md die bij het gevraagde resultaat past. De meeste tonen de `name` en `description` van elke skill. Codex CLI (0.176.0 en later) laat de beschrijvingen standaard weg; `omit_skill_descriptions = false` onder `[features]` in `~/.codex/config.toml` haalt ze terug.
 2. **OMA-keywordhint.** Waar OMA zijn prompthook installeert, matcht `skill-injector` de prompt met meertalige keywords in `.agents/hooks/core/triggers.json` en voegt een adviserende `[OMA SKILLS DETECTED: ...]`-notitie toe met maximaal drie SKILL.md-paden. Bij "Build a login form with Tailwind CSS" matcht alleen het keyword `tailwind`, dus de notitie stelt `oma-frontend` voor.
 3. **Expliciete invocatie.** Een slash-workflow zoals `/plan`, `/review` of `/debug`, of de skill bij naam noemen in de prompt.
 
@@ -235,6 +234,9 @@ Eén verantwoordelijke skill behandelt een afgebakende taak; voeg alleen een ove
 | Systeemgrenzen, architectuurafwegingen, ADR | oma-architecture |
 | Onjuist gedrag diagnosticeren en oplossen | oma-debug |
 | Correctheid, beveiliging, toegankelijkheid, prestaties reviewen | oma-qa |
+| Kwetsbaarheidsscan van broncode, skills of MCP-servers; penetratietest | oma-security |
+| Logs, metrics, traces, alerts, SLO's, incidentdiagnose | oma-observability |
+| Terraform, cloudresources, IAM, cloudaanmelding voor CI | oma-tf-infra |
 | Visueel systeem, DESIGN.md, herontwerprichting | oma-design |
 | Gevraagde ideevorming of verkenning van alternatieven | oma-brainstorm |
 | Requirements, afhankelijkheden, acceptatiecriteria | oma-pm |
@@ -268,15 +270,12 @@ Al dit gedrag komt uit `.agents/hooks/core/skill-injector.ts`.
 
 ## Tokenbesparingsberekening {#token-savings-math}
 
-Meet contextkosten voordat je besparingen claimt. De woorden simple, medium en complex worden voor twee verschillende dingen gebruikt:
-
-- **Scriptscenario's** (`routed`, `simple`, `medium`, `complex`, `all`) zijn cumulatieve vergelijkingen van bestandsgrootte die `scripts/measure-skill-context.ts` afdrukt. Het zijn geen laadbeleidsregels, en `all` is alleen een bovengrens.
-- **Moeilijkheid in de loader** (Simple, Medium, Complex) kiest het zachte budget voor de context die CLI-dispatch injecteert. Zie [Resources laden per taak](#resource-loading-by-task).
+Meet contextkosten voordat je besparingen claimt. De scenario's die `scripts/measure-skill-context.ts` afdrukt (`routed`, `simple`, `medium`, `complex`, `all`) zijn cumulatieve vergelijkingen van bestandsgrootte, geen laadbeleid, en `all` is alleen een bovengrens.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 Het script rapporteert schattingen als UTF-8-bytes / 4. `routed` is alleen de entry; `simple`, `medium` en `complex` voegen hypothetische protocol-, voorbeeld- en stackbestanden toe ter vergelijking. Hun namen blijven behouden voor scriptcompatibiliteit, niet als instructies om vooraf te laden. Een verse checkout kan één platformseed als proxy voor de omvang gebruiken; er wordt niet elk platform geladen.
@@ -285,11 +284,11 @@ Het contextcommando toont de daadwerkelijke injectie van de taakcontext: een hea
 
 ## Resources laden per taak {#resource-loading-by-task}
 
-Elk moeilijkheidsniveau begint met de verantwoordelijke skill. De graaf is een referentie-index; aangrenzende knopen geven geen toestemming om een andere specialist, een error playbook of een conditionele experimentworkflow te laden.
+Het laden begint met de verantwoordelijke skill. De graaf is een referentie-index; aangrenzende knopen geven geen toestemming om een andere specialist, een error playbook of een conditionele experimentworkflow te laden.
 
-De loader hanteert zachte budgetten van 1.500 / 4.000 / 8.000 geschatte tokens voor Simple / Medium / Complex. Een entry die het budget overschrijdt, blijft behouden en de overschrijding wordt gerapporteerd. Ondersteunende referenties blijven uitgesteld, tenzij ze expliciet worden geselecteerd nadat hun taaktrigger is vastgesteld. Een vereiste entry wordt nooit vervangen door kleinere, niet-gerelateerde documenten.
+De verantwoordelijke SKILL.md wordt volledig geïnjecteerd en de andere referenties staan als uitgestelde paden vermeld, om te lezen wanneer hun trigger geldt. `--difficulty` verandert niet welke bestanden worden geïnjecteerd. Het bepaalt alleen vanaf welke omvang (1.500 / 4.000 / 8.000 geschatte tokens voor Simple / Medium / Complex) de uitvoer meldt dat de skill boven het budget zit.
 
-Verificatie volgt het risico van de taak en de requirements van het project. Een moeilijkheidslabel vereist geen volledige testsuite, geen vast preflightantwoord en geen tweede goedkeuring voor werk waarvoor al toestemming is verleend.
+Verificatie volgt het risico van de taak en de requirements van het project.
 
 ## Context-loading-taakkaarten (per agent) {#context-loading-task-maps-per-agent}
 

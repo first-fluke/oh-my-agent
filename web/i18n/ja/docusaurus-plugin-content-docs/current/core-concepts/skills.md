@@ -15,7 +15,7 @@ description: OMA スキルがどのように選択され、段階的にロード
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ CLI ディスパッチはサブエージェントのプロンプトを自分で�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ flowchart TD
 
 スキルがコンテキストに入る経路は 3 つあります。どの経路も、それ単独ではワークフローを開始せず、委任を承認することもありません。
 
-1. **ホストのネイティブ検出。** スキルをサポートするランタイムは、すべてのスキルの `name` と `description` を一覧にします。モデルは、依頼された成果に description が一致する SKILL.md を読みます。
+1. **ホストのネイティブ検出。** スキルをサポートするランタイムはインストール済みのスキルを一覧にし、モデルは依頼された成果に合う SKILL.md を読みます。ほとんどのランタイムは各スキルの `name` と `description` を表示します。Codex CLI（0.176.0 以降）は既定で description を省きます。`~/.codex/config.toml` の `[features]` に `omit_skill_descriptions = false` を指定すると再び表示されます。
 2. **OMA のキーワードヒント。** OMA がプロンプトフックをインストールしている環境では、`skill-injector` がプロンプトを `.agents/hooks/core/triggers.json` の多言語キーワードと照合します。そして、最大 3 つの SKILL.md パスを挙げた助言の `[OMA SKILLS DETECTED: ...]` ノートを追加します。「Tailwind CSS でログインフォームを作成」の場合、一致するのは `tailwind` キーワードだけなので、ノートは `oma-frontend` を提案します。
 3. **明示的な呼び出し。** `/plan`、`/review`、`/debug` などのスラッシュワークフロー、またはプロンプトでスキル名を指定する方法です。
 
@@ -235,6 +234,9 @@ flowchart TD
 | システム境界、アーキテクチャのトレードオフ、ADR | oma-architecture |
 | 誤った動作の診断と修正 | oma-debug |
 | 正確性、セキュリティ、アクセシビリティ、パフォーマンスのレビュー | oma-qa |
+| ソース、スキル、MCP サーバーの脆弱性スキャン、ペネトレーションテスト | oma-security |
+| ログ、メトリクス、トレース、アラート、SLO、インシデント診断 | oma-observability |
+| Terraform、クラウドリソース、IAM、CI のクラウドログイン | oma-tf-infra |
 | ビジュアルシステム、DESIGN.md、リデザインの方向性 | oma-design |
 | 依頼されたアイデア出しや代替案の検討 | oma-brainstorm |
 | 要件、依存関係、受入基準 | oma-pm |
@@ -268,15 +270,12 @@ flowchart TD
 
 ## トークン節約の計算 {#token-savings-math}
 
-節約を主張する前に、コンテキストのコストを計測してください。simple、medium、complex という言葉は、2 つの異なるものに使われています。
-
-- **スクリプトのシナリオ**（`routed`、`simple`、`medium`、`complex`、`all`）は、`scripts/measure-skill-context.ts` が出力する、累積のファイルサイズ比較です。ロードのポリシーではありません。`all` は上限にすぎません。
-- **ローダーの難易度**（Simple、Medium、Complex）は、CLI ディスパッチが注入するコンテキストのソフトな予算を選びます。[タスクごとのリソースロード](#resource-loading-by-task)を参照してください。
+節約を主張する前に、コンテキストのコストを計測してください。`scripts/measure-skill-context.ts` が出力するシナリオ（`routed`、`simple`、`medium`、`complex`、`all`）は累積のファイルサイズ比較であり、ロードのポリシーではありません。`all` は上限にすぎません。
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 スクリプトは UTF-8 バイト数 / 4 の推定値を報告します。`routed` はエントリのみです。`simple`、`medium`、`complex` は比較用に、想定上のプロトコル、例、スタックの各ファイルを追加します。これらの名前はスクリプトとの互換性のために残してあり、事前ロードの指示ではありません。新しいチェックアウトでは、サイズの目安としてプラットフォームのシードを 1 つ使う場合があります。すべてのプラットフォームをロードするわけではありません。
@@ -285,11 +284,11 @@ context コマンドは、実際に注入されるタスクコンテキストを
 
 ## タスクごとのリソースロード {#resource-loading-by-task}
 
-どの難易度でも、担当スキルから始めます。グラフはリファレンスのインデックスです。隣接関係は、別のスペシャリスト、エラープレイブック、条件付きの実験ワークフローをロードする許可にはなりません。
+ロードは担当スキルから始めます。グラフはリファレンスのインデックスです。隣接関係は、別のスペシャリスト、エラープレイブック、条件付きの実験ワークフローをロードする許可にはなりません。
 
-ローダーは、Simple / Medium / Complex にそれぞれ推定 1,500 / 4,000 / 8,000 トークンのソフトな予算を使います。予算を超えるエントリも保持し、超過を報告します。補助リファレンスは、タスクのトリガーが確定したあとで明示的に選択しない限り、ロードを後回しにしたままです。必須のエントリを、より小さな無関係のドキュメントで置き換えることはありません。
+担当の SKILL.md は全文が注入され、ほかのリファレンスは後回しのパスとして一覧に出ます。各トリガーが当てはまるときに読みます。`--difficulty` を変えても、注入されるファイルは変わりません。出力に予算超過と記すサイズ（Simple / Medium / Complex で推定 1,500 / 4,000 / 8,000 トークン）が変わるだけです。
 
-検証は、タスクのリスクとプロジェクトの要件に従います。難易度のラベルによって、完全なテストスイート、固定のプリフライト応答、承認済みの作業への再度の承認が必要になることはありません。
+検証は、タスクのリスクとプロジェクトの要件に従います。
 
 ## コンテキストロードのタスクマップ（エージェント別）
 

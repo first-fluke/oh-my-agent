@@ -15,7 +15,7 @@ A skill reaches the context in stages. Selection puts only a path or a descripti
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ CLI dispatch assembles the subagent prompt itself, so the subagent starts with t
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ These resources are deferred until their individual triggers apply. Difficulty a
 
 Three paths bring a skill into context. None of them starts a workflow or authorizes delegation on its own.
 
-1. **Host-native discovery.** Runtimes with skill support list every skill's `name` and `description`; the model reads the SKILL.md whose description matches the requested outcome.
+1. **Host-native discovery.** Runtimes with skill support list the installed skills, and the model reads the SKILL.md that matches the requested outcome. Most list each skill's `name` and `description`. Codex CLI (0.176.0 and later) leaves the descriptions out by default; `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml` brings them back.
 2. **OMA keyword hint.** Where OMA installs its prompt hook, `skill-injector` matches the prompt against multilingual keywords in `.agents/hooks/core/triggers.json` and adds an advisory `[OMA SKILLS DETECTED: ...]` note listing up to three SKILL.md paths. For "Build a login form with Tailwind CSS", only the `tailwind` keyword matches, so the note suggests `oma-frontend`.
 3. **Explicit invocation.** A slash workflow such as `/plan`, `/review`, or `/debug`, or naming the skill in the prompt.
 
@@ -235,6 +234,9 @@ One owning skill handles a scoped task; add a handoff only when another skill su
 | System boundaries, architecture tradeoffs, ADR | oma-architecture |
 | Diagnose and fix incorrect behavior | oma-debug |
 | Review correctness, security, accessibility, performance | oma-qa |
+| Vulnerability scan of source, skills, or MCP servers; penetration test | oma-security |
+| Logs, metrics, traces, alerts, SLOs, incident diagnosis | oma-observability |
+| Terraform, cloud resources, IAM, cloud login for CI | oma-tf-infra |
 | Visual system, DESIGN.md, redesign direction | oma-design |
 | Requested ideation or alternative exploration | oma-brainstorm |
 | Requirements, dependencies, acceptance criteria | oma-pm |
@@ -268,15 +270,12 @@ All of these behaviors come from `.agents/hooks/core/skill-injector.ts`.
 
 ## Token savings math
 
-Measure context cost before claiming savings. Two different things use the words simple, medium, and complex:
-
-- **Script scenarios** (`routed`, `simple`, `medium`, `complex`, `all`) are cumulative file-size comparisons printed by `scripts/measure-skill-context.ts`. They are not loading policies, and `all` is only an upper bound.
-- **Loader difficulty** (Simple, Medium, Complex) selects the soft budget for the context that CLI dispatch injects. See [Resource loading by task](#resource-loading-by-task).
+Measure context cost before claiming savings. The scenarios that `scripts/measure-skill-context.ts` prints (`routed`, `simple`, `medium`, `complex`, `all`) are cumulative file-size comparisons, not loading policies, and `all` is only an upper bound.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 The script reports UTF-8 bytes / 4 estimates. `routed` is the entry alone; `simple`, `medium`, and `complex` add hypothetical protocol, example, and stack files for comparison. Their names are retained for script compatibility, not as preload instructions. A fresh checkout may use one platform seed as a size proxy; it does not load every platform.
@@ -285,11 +284,11 @@ The context command prints the actual task-context injection: a `## Task context
 
 ## Resource loading by task
 
-Every difficulty level starts with the owning skill. The graph is a reference index; adjacency does not authorize loading another specialist, an error playbook, or a conditional experiment workflow.
+Loading starts with the owning skill. The graph is a reference index; adjacency does not authorize loading another specialist, an error playbook, or a conditional experiment workflow.
 
-The loader uses soft budgets of 1,500 / 4,000 / 8,000 estimated tokens for Simple / Medium / Complex. An entry that exceeds the budget is retained and the overrun is reported. Supporting references remain deferred unless explicitly selected after their task trigger is resolved. A required entry is never replaced with smaller unrelated documents.
+The owning SKILL.md is injected in full, and its other references are listed as deferred paths, read when their trigger applies. `--difficulty` does not change which files are injected. It only sets the size (1,500 / 4,000 / 8,000 estimated tokens for Simple / Medium / Complex) above which the output notes that the skill is over budget.
 
-Verification follows the task's risk and project requirements. A difficulty label does not require a full test suite, a fixed preflight response, or a second approval of already authorized work.
+Verification follows the task's risk and project requirements.
 
 ## Context-loading task maps (per agent)
 

@@ -148,7 +148,7 @@ oh-my-agent utilise une architecture de compétences en deux couches pour évite
 Contient l'identité de l'agent, les conditions de routage, les règles fondamentales et les indications « quand utiliser / quand NE PAS utiliser ». C'est tout ce qui est chargé lorsque l'agent n'est pas activement sollicité.
 
 **Couche 2 : resources/ (chargées à la demande)**
-Contient les protocoles d'exécution, les références de stack technique, les extraits de code, les guides de résolution d'erreurs, les checklists et les exemples. Ces ressources ne sont chargées que lorsque l'agent est invoqué pour une tâche, et même dans ce cas uniquement celles qui correspondent au type de tâche (selon l'évaluation de difficulté et le mapping tâche-ressource dans `context-loading.md`).
+Contient les protocoles d'exécution, les références de stack technique, les extraits de code, les guides de résolution d'erreurs, les checklists et les exemples. Ces ressources ne sont chargées que lorsque l'agent est invoqué pour une tâche, et même dans ce cas uniquement celles qui correspondent au type de tâche (`context-loading.md` indique quand lire chacune).
 
 La quantité de contexte économisée dépend des compétences et de la tâche : mesurez-la plutôt que de supposer un chiffre. Voir les [mathématiques de l'économie de tokens](../core-concepts/skills.md#token-savings-math) pour le script et ce que couvrent ses estimations.
 
@@ -211,7 +211,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -225,7 +225,7 @@ Sources : `.agents/hooks/core/keyword-detector.ts` (saut des commandes slash, co
 
 ## Système de routage des compétences {#skill-routing-system}
 
-L'hôte choisit une compétence à partir des noms et descriptions des compétences installées. La carte de routage d'OMA (`.agents/skills/_shared/core/skill-routing.md`) définit quelle compétence possède quel résultat ; routez selon le résultat demandé et ses dépendances, pas selon un simple mot-clé. Choisir une compétence ne démarre pas de workflow et n'autorise pas de délégation.
+L'hôte choisit une compétence à partir des noms des compétences installées et, sur la plupart des hôtes, de leurs descriptions. La carte de routage d'OMA (`.agents/skills/_shared/core/skill-routing.md`) définit quelle compétence possède quel résultat ; routez selon le résultat demandé et ses dépendances, pas selon un simple mot-clé. Choisir une compétence ne démarre pas de workflow et n'autorise pas de délégation.
 
 | Résultat demandé | Compétence responsable |
 |---|---|
@@ -242,7 +242,7 @@ L'hôte choisit une compétence à partir des noms et descriptions des compéten
 | Exécution parallèle de spécialistes demandée | oma-orchestration |
 | Branches Git, commits, merges, historique du dépôt | oma-scm |
 
-Pour les autres domaines, l'hôte choisit parmi les descriptions des compétences installées. Le travail multi-domaines n'a pas de chaîne fixe : une décision d'architecture ou de produit non tranchée est résolue en premier, puis le travail backend et client peut avancer en parallèle dès que leur contrat d'API commun est utilisable.
+Pour les autres domaines, l'hôte choisit parmi les compétences installées. Le travail multi-domaines n'a pas de chaîne fixe : une décision d'architecture ou de produit non tranchée est résolue en premier, puis le travail backend et client peut avancer en parallèle dès que leur contrat d'API commun est utilisable.
 
 ---
 

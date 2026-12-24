@@ -255,7 +255,7 @@ flowchart TD
 
 **Etapas:** Preparação -> Analisar codebase (tipo de projeto, arquitetura, regras implícitas, domínios, fronteiras) -> Gerar ARCHITECTURE.md (mapa de domínio, menos de 200 linhas) -> Gerar base de conhecimento `docs/` (decisions/, plans/, generated/, product-specs/, references/, docs de domínio) -> Gerar AGENTS.md raiz (~100 linhas, índice) -> Gerar arquivos AGENTS.md de fronteira (pacotes monorepo, menos de 50 linhas cada) -> Atualizar harness existente (se re-executando) -> Validar (sem links mortos, limites de linhas).
 
-**Saída:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md e docs específicos de domínio conforme descobertos.
+**Saída:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ e docs específicos de domínio conforme descobertos. docs/PLANS.md só quando já existe um processo de planejamento, docs/QUALITY-SCORE.md só a pedido, docs/CODE-REVIEW.md só quando há regras de revisão.
 
 ---
 
@@ -462,7 +462,7 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 |---------|--------|-----------|
 | **O que são** | Expertise do agente (o que um agente sabe) | Processos orquestrados (como agentes trabalham juntos) |
 | **Localização** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Ativação** | O host compara o nome e a descrição da skill; o skill injector pode acrescentar dicas | Comando slash. `oma-mode`, `ultrawork` e `work` também começam quando o prompt nomeia o modo |
+| **Ativação** | O host compara o nome da skill e, na maioria dos hosts, a descrição; o skill injector pode acrescentar dicas | Comando slash. `oma-mode`, `ultrawork` e `work` também começam quando o prompt nomeia o modo |
 | **Escopo** | Execução de domínio único | Multi-etapa, frequentemente multi-agente |
 | **Exemplos** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 

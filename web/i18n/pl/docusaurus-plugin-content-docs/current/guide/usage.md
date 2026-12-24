@@ -333,14 +333,13 @@ Preset instalatora `all` korzysta z aktywnego rejestru. Tabela grupuje wszystkie
 
 ### Progressive disclosure
 
-Umiejętności ładują się w dwóch warstwach, aby oszczędzać tokeny. Warstwa 1 (`SKILL.md`) trafia do kontekstu, gdy host kieruje do umiejętności — injector przekazuje ścieżkę, a nie treść. Warstwa 2 (`resources/`) jest odczytywana dopiero wtedy, gdy wymaga tego zadanie; poziom trudności wyznacza miękki budżet, a nie listę plików. Oszczędność zależy od umiejętności i zadania, więc zmierz ją, zamiast zakładać konkretną liczbę: [matematyka oszczędności tokenów](../core-concepts/skills.md#token-savings-math) zawiera skrypt i wyjaśnia, co obejmują jego szacunki.
+Umiejętności ładują się w dwóch warstwach, aby oszczędzać tokeny. Warstwa 1 (`SKILL.md`) trafia do kontekstu, gdy host kieruje do umiejętności — injector przekazuje ścieżkę, a nie treść. Warstwa 2 (`resources/`) jest odczytywana dopiero wtedy, gdy wymaga tego zadanie. Oszczędność zależy od umiejętności i zadania, więc zmierz ją, zamiast zakładać konkretną liczbę: [matematyka oszczędności tokenów](../core-concepts/skills.md#token-savings-math) zawiera skrypt i wyjaśnia, co obejmują jego szacunki.
 
 ### Optymalizacja tokenów
 
 Poza progressive disclosure oh-my-agent optymalizuje tokeny przez:
 - Użyj `s.lsp.find_symbol(..., include_body=True)`, aby odczytać kod potrzebny do wykonania zadania.
 - **Leniwe ładowanie zasobów:** playbooki błędów ładuj tylko po błędach, a checklisty dopiero podczas weryfikacji
-- **Rozgałęzienia zależne od trudności:** zadania Simple pomijają analizę i używają minimalnych checklist
 - **Śledzenie postępu:** agenci zapisują odczytane pliki, aby nie czytać ich ponownie
 
 ### Uruchamianie CLI

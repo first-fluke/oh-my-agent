@@ -15,7 +15,7 @@ Skill đi vào ngữ cảnh theo từng giai đoạn. Bước chọn chỉ đưa
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ Dispatch qua CLI tự lắp ghép prompt của subagent, nên subagent bắt đ�
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ Các tài nguyên này được hoãn tải cho đến khi trigger riêng của 
 
 Có ba đường đưa một skill vào ngữ cảnh. Không đường nào tự nó khởi động workflow hay cho phép ủy quyền.
 
-1. **Khám phá native của host.** Các runtime hỗ trợ skill liệt kê `name` và `description` của mọi skill; model đọc SKILL.md có description khớp với kết quả được yêu cầu.
+1. **Khám phá native của host.** Các runtime hỗ trợ skill liệt kê những skill đã cài, và model đọc SKILL.md khớp với kết quả được yêu cầu. Đa số hiển thị `name` và `description` của từng skill. Codex CLI (từ 0.176.0) mặc định bỏ phần mô tả; đặt `omit_skill_descriptions = false` trong `[features]` của `~/.codex/config.toml` để hiện lại.
 2. **Gợi ý từ khóa của OMA.** Ở nơi OMA cài prompt hook, `skill-injector` so khớp prompt với các từ khóa đa ngôn ngữ trong `.agents/hooks/core/triggers.json` và thêm ghi chú tư vấn `[OMA SKILLS DETECTED: ...]` liệt kê tối đa ba đường dẫn SKILL.md. Với “Build a login form with Tailwind CSS”, chỉ từ khóa `tailwind` khớp, nên ghi chú gợi ý `oma-frontend`.
 3. **Gọi tường minh.** Một slash workflow như `/plan`, `/review` hoặc `/debug`, hoặc nêu tên skill trong prompt.
 
@@ -235,6 +234,9 @@ Một skill sở hữu xử lý một task có phạm vi; chỉ thêm bàn giao 
 | Ranh giới hệ thống, đánh đổi kiến trúc, ADR | oma-architecture |
 | Chẩn đoán và sửa hành vi sai | oma-debug |
 | Review tính đúng đắn, bảo mật, accessibility, hiệu suất | oma-qa |
+| Quét lỗ hổng của mã nguồn, skill hoặc máy chủ MCP; kiểm thử xâm nhập | oma-security |
+| Log, metric, trace, cảnh báo, SLO, chẩn đoán sự cố | oma-observability |
+| Terraform, tài nguyên đám mây, IAM, đăng nhập đám mây cho CI | oma-tf-infra |
 | Hệ thống trực quan, DESIGN.md, hướng thiết kế lại | oma-design |
 | Lên ý tưởng hoặc khám phá phương án được yêu cầu | oma-brainstorm |
 | Yêu cầu, phụ thuộc, tiêu chí chấp nhận | oma-pm |
@@ -268,15 +270,12 @@ Mọi hành vi dưới đây đều đến từ `.agents/hooks/core/skill-inject
 
 ## Toán tiết kiệm token {#token-savings-math}
 
-Hãy đo chi phí ngữ cảnh trước khi khẳng định mức tiết kiệm. Hai thứ khác nhau cùng dùng các từ simple, medium và complex:
-
-- **Kịch bản của script** (`routed`, `simple`, `medium`, `complex`, `all`) là các phép so sánh kích thước file cộng dồn do `scripts/measure-skill-context.ts` in ra. Chúng không phải chính sách tải, và `all` chỉ là giới hạn trên.
-- **Độ khó của loader** (Simple, Medium, Complex) chọn ngân sách mềm cho ngữ cảnh mà dispatch qua CLI inject. Xem [Tải tài nguyên theo task](#resource-loading-by-task).
+Hãy đo chi phí ngữ cảnh trước khi khẳng định mức tiết kiệm. Các kịch bản do `scripts/measure-skill-context.ts` in ra (`routed`, `simple`, `medium`, `complex`, `all`) là phép so sánh kích thước file cộng dồn, không phải chính sách tải, và `all` chỉ là giới hạn trên.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 Script báo cáo các ước lượng UTF-8 byte / 4. `routed` chỉ gồm entry; `simple`, `medium` và `complex` thêm các file giả định gồm protocol, ví dụ và stack để so sánh. Tên của chúng được giữ lại để tương thích với script, không phải chỉ dẫn tải trước. Checkout mới có thể dùng một seed nền tảng làm proxy kích thước; việc này không tải mọi nền tảng.
@@ -285,11 +284,11 @@ Lệnh context in ra phần ngữ cảnh task thực tế được inject: heade
 
 ## Tải tài nguyên theo task {#resource-loading-by-task}
 
-Mọi mức độ khó đều bắt đầu bằng skill sở hữu. Graph là một chỉ mục tham chiếu; việc kề cận trong graph không cho phép tải specialist khác, playbook lỗi hay workflow thử nghiệm có điều kiện.
+Việc tải bắt đầu từ skill sở hữu. Graph là một chỉ mục tham chiếu; việc kề cận trong graph không cho phép tải specialist khác, playbook lỗi hay workflow thử nghiệm có điều kiện.
 
-Loader dùng ngân sách mềm 1.500 / 4.000 / 8.000 token ước tính cho Simple / Medium / Complex. Entry vượt ngân sách vẫn được giữ lại và phần vượt mức được báo cáo. Các tham chiếu hỗ trợ vẫn bị hoãn tải, trừ khi được chọn tường minh sau khi trigger theo task của chúng đã được xác định. Entry bắt buộc không bao giờ bị thay bằng các tài liệu nhỏ hơn không liên quan.
+SKILL.md sở hữu được inject toàn bộ, còn các tham chiếu khác được liệt kê dưới dạng đường dẫn hoãn tải và được đọc khi trigger của chúng áp dụng. `--difficulty` không thay đổi file nào được inject. Nó chỉ đặt ngưỡng kích thước (1.500 / 4.000 / 8.000 token ước tính cho Simple / Medium / Complex) mà vượt quá thì đầu ra ghi chú rằng skill vượt ngân sách.
 
-Việc xác minh tuân theo rủi ro của task và yêu cầu của project. Nhãn độ khó không đòi hỏi bộ test đầy đủ, phản hồi preflight cố định hay lần phê duyệt thứ hai cho công việc đã được ủy quyền.
+Việc xác minh tuân theo rủi ro của task và yêu cầu của project.
 
 ## Bản đồ task context-loading (theo agent) {#context-loading-task-maps-per-agent}
 

@@ -333,14 +333,13 @@ De `all`-preset van de installer volgt de live registry. De tabel groepeert elke
 
 ### Progressieve onthulling
 
-Skills laden in twee lagen om tokens te besparen. Laag 1 (`SKILL.md`) komt in de context wanneer de host de skill routeert — de injector geeft een pad, niet de inhoud. Laag 2 (`resources/`) wordt alleen gelezen wanneer de taak die nodig heeft; de moeilijkheidsgraad bepaalt een zacht budget, geen lijst met bestanden. Hoeveel dat bespaart, hangt af van de skills en de taak, dus meet het in plaats van een getal aan te nemen: de [tokenbesparingsberekening](../core-concepts/skills.md#token-savings-math) bevat het script en legt uit wat de schattingen dekken.
+Skills laden in twee lagen om tokens te besparen. Laag 1 (`SKILL.md`) komt in de context wanneer de host de skill routeert — de injector geeft een pad, niet de inhoud. Laag 2 (`resources/`) wordt alleen gelezen wanneer de taak die nodig heeft. Hoeveel dat bespaart, hangt af van de skills en de taak, dus meet het in plaats van een getal aan te nemen: de [tokenbesparingsberekening](../core-concepts/skills.md#token-savings-math) bevat het script en legt uit wat de schattingen dekken.
 
 ### Tokenoptimalisatie
 
 Naast progressieve onthulling optimaliseert oh-my-agent tokens via:
 - Gebruik `s.lsp.find_symbol(..., include_body=True)` om de code te lezen die voor de taak relevant is.
 - **Lazy resource loading:** error playbooks alleen bij fouten laden, checklists pas bij verificatie
-- **Vertakking op moeilijkheid:** Simple-taken slaan analyse over en gebruiken minimale checklists
 - **Voortgangstracking:** agenten registreren gelezen bestanden om herlezen te voorkomen
 
 ### CLI-spawning

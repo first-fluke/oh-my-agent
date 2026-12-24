@@ -333,14 +333,13 @@ O preset `all` do instalador segue o registro ativo. A tabela agrupa cada skill 
 
 ### Divulgação progressiva
 
-As skills são carregadas em duas camadas para economizar tokens. A camada 1 (`SKILL.md`) entra no contexto quando o host roteia a skill; o injetor passa um caminho, não o conteúdo. A camada 2 (`resources/`) só é lida quando a tarefa precisa dela; a dificuldade define um orçamento flexível, não uma lista de arquivos. A economia depende das skills e da tarefa, então meça-a em vez de supor um número: a [matemática da economia de tokens](../core-concepts/skills.md#token-savings-math) traz o script e explica o que as estimativas cobrem.
+As skills são carregadas em duas camadas para economizar tokens. A camada 1 (`SKILL.md`) entra no contexto quando o host roteia a skill; o injetor passa um caminho, não o conteúdo. A camada 2 (`resources/`) só é lida quando a tarefa precisa dela. A economia depende das skills e da tarefa, então meça-a em vez de supor um número: a [matemática da economia de tokens](../core-concepts/skills.md#token-savings-math) traz o script e explica o que as estimativas cobrem.
 
 ### Otimização de tokens
 
 Além da divulgação progressiva, o oh-my-agent otimiza tokens por meio de:
 - Use `s.lsp.find_symbol(..., include_body=True)` para ler o código relevante para a tarefa.
 - **Carregamento preguiçoso de recursos:** carregue playbooks de erro somente em erros e checklists somente durante a verificação
-- **Ramificação por dificuldade:** tarefas Simples pulam a análise e usam checklists mínimos
 - **Acompanhamento de progresso:** agentes registram arquivos lidos para evitar releituras
 
 ### Criação via CLI

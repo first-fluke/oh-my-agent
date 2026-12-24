@@ -255,7 +255,7 @@ flowchart TD
 
 **Kroki:** Przygotowanie -> analiza bazy kodu (typ projektu, architektura, niejawne reguły, domeny, granice) -> generowanie ARCHITECTURE.md (mapa domeny, poniżej 200 linii) -> generowanie bazy wiedzy `docs/` (decisions/, plans/, generated/, product-specs/, references/, dokumenty domenowe) -> generowanie głównego AGENTS.md (około 100 linii, spis treści) -> generowanie granicznych plików AGENTS.md (pakiety monorepo, każdy poniżej 50 linii) -> aktualizacja istniejącego harnessu (przy ponownym uruchomieniu) -> walidacja (brak martwych linków, limity linii).
 
-**Wynik:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/, docs/PLANS.md, docs/QUALITY-SCORE.md, docs/CODE-REVIEW.md oraz znalezione dokumenty właściwe dla domen.
+**Wynik:** AGENTS.md, ARCHITECTURE.md, docs/decisions/, docs/plans/ oraz znalezione dokumenty właściwe dla domen. docs/PLANS.md tylko gdy istnieje proces planowania, docs/QUALITY-SCORE.md tylko na życzenie, docs/CODE-REVIEW.md tylko gdy istnieją reguły przeglądu.
 
 ---
 
@@ -462,7 +462,7 @@ Metodyka audytu Cloudflare służy do niezależnej weryfikacji i odtwarzania pro
 |--------|--------|-----------|
 | **Czym są** | Wiedza agenta (co agent wie) | Procesy orkiestracji (jak agenci współpracują) |
 | **Lokalizacja** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Aktywacja** | Host dopasowuje nazwę i opis umiejętności; skill injector może dodać podpowiedzi | Komenda slash. `oma-mode`, `ultrawork` i `work` uruchamiają się też, gdy prompt wymienia nazwę trybu |
+| **Aktywacja** | Host dopasowuje nazwę umiejętności, a większość hostów także opis; skill injector może dodać podpowiedzi | Komenda slash. `oma-mode`, `ultrawork` i `work` uruchamiają się też, gdy prompt wymienia nazwę trybu |
 | **Zakres** | Wykonanie w jednej domenie | Wielokrokowe, często wieloagentowe |
 | **Przykłady** | „Zbuduj komponent React” | „Zaplanuj funkcję -> zbuduj -> przejrzyj -> zatwierdź” |
 

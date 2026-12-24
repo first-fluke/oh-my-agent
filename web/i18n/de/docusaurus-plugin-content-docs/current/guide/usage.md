@@ -333,14 +333,13 @@ Das `all`-Preset des Installers folgt der Live-Registry. Die Tabelle gruppiert a
 
 ### Progressive Offenlegung
 
-Skills werden in zwei Schichten geladen, um Tokens zu sparen. Schicht 1 (`SKILL.md`) gelangt in den Kontext, wenn der Host den Skill routet; der Injector übergibt einen Pfad, nicht den Inhalt. Schicht 2 (`resources/`) wird nur gelesen, wenn die Aufgabe sie braucht; der Schwierigkeitsgrad legt ein weiches Budget fest, keine Dateiliste. Wie viel das spart, hängt von den Skills und der Aufgabe ab; miss es daher, statt eine Zahl anzunehmen. Die [Token-Einsparungsberechnung](../core-concepts/skills.md#token-savings-math) enthält das Skript und erklärt, was seine Schätzungen abdecken.
+Skills werden in zwei Schichten geladen, um Tokens zu sparen. Schicht 1 (`SKILL.md`) gelangt in den Kontext, wenn der Host den Skill routet; der Injector übergibt einen Pfad, nicht den Inhalt. Schicht 2 (`resources/`) wird nur gelesen, wenn die Aufgabe sie braucht. Wie viel das spart, hängt von den Skills und der Aufgabe ab; miss es daher, statt eine Zahl anzunehmen. Die [Token-Einsparungsberechnung](../core-concepts/skills.md#token-savings-math) enthält das Skript und erklärt, was seine Schätzungen abdecken.
 
 ### Token-Optimierung
 
 Zusätzlich zur progressiven Offenlegung spart oh-my-agent Tokens durch:
 - Mit `s.lsp.find_symbol(..., include_body=True)` den für die Aufgabe relevanten Code lesen.
 - **Lazily geladene Ressourcen:** Fehler-Playbooks erst bei Fehlern, Checklisten erst bei der Verifikation laden
-- **Schwierigkeitsabhängige Verzweigung:** Simple-Aufgaben überspringen die Analyse und nutzen minimale Checklisten
 - **Fortschrittsverfolgung:** Agenten halten gelesene Dateien fest, um erneute Lektüre zu vermeiden
 
 ### CLI-Spawning

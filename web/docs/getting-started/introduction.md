@@ -149,7 +149,7 @@ oh-my-agent uses a two-layer skill architecture to prevent context window exhaus
 Contains the agent's identity, routing conditions, core rules, and "when to use / when NOT to use" guidance. This is all that is loaded when the agent is not actively working.
 
 **Layer 2: resources/ (loaded on-demand)**
-Contains execution protocols, tech stack references, code snippets, error playbooks, checklists, and examples. These are loaded only when the agent is invoked for a task, and even then, only the resources relevant to the specific task type are loaded (based on the difficulty assessment and task-resource mapping in `context-loading.md`).
+Contains execution protocols, tech stack references, code snippets, error playbooks, checklists, and examples. These are loaded only when the agent is invoked for a task, and even then, only the resources relevant to the specific task type are loaded (`context-loading.md` says when each is read).
 
 How much context this saves depends on the skills and the task, so measure it instead of assuming a figure. See [token savings math](../core-concepts/skills.md#token-savings-math) for the script and what its estimates cover.
 
@@ -212,7 +212,7 @@ flowchart TD
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
-  SI --> HOST["Host picks skills by name and description"]
+  SI --> HOST["Host picks skills by name, most hosts also by description"]
   WF --> SK["Skills: .agents/skills/*/SKILL.md"]
   HOST --> SK
   WF --> AG["Agents: native subagent or oma agent spawn"]
@@ -226,7 +226,7 @@ Sources: `.agents/hooks/core/keyword-detector.ts` (slash-command skip, explicit 
 
 ## Skill routing system
 
-The host chooses a skill from the installed skills' names and descriptions. OMA's routing map (`.agents/skills/_shared/core/skill-routing.md`) defines which skill owns which outcome; route by the requested outcome and its dependencies, not by a keyword alone. Choosing a skill does not start a workflow or authorize delegation.
+The host chooses a skill from the installed skills' names and, on most hosts, their descriptions. OMA's routing map (`.agents/skills/_shared/core/skill-routing.md`) defines which skill owns which outcome; route by the requested outcome and its dependencies, not by a keyword alone. Choosing a skill does not start a workflow or authorize delegation.
 
 | Requested outcome | Owning skill |
 |---|---|
@@ -243,7 +243,7 @@ The host chooses a skill from the installed skills' names and descriptions. OMA'
 | Requested parallel specialist execution, automated or step by step | oma-orchestration |
 | Git branches, commits, merges, repository history | oma-scm |
 
-For other domains, the host selects from the installed skill descriptions. Multi-domain work has no fixed chain: an unsettled architecture or product decision is resolved first, and backend and client work can proceed in parallel once their shared API contract is usable.
+For other domains, the host selects from the installed skills. Multi-domain work has no fixed chain: an unsettled architecture or product decision is resolved first, and backend and client work can proceed in parallel once their shared API contract is usable.
 
 ---
 

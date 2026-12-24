@@ -15,7 +15,7 @@ Una habilidad llega al contexto por etapas. La selección solo pone ante el mode
 
 ```mermaid
 flowchart TD
-    prompt["User prompt"] --> host["Host skill discovery: name and description of every SKILL.md"]
+    prompt["User prompt"] --> host["Host skill discovery: every SKILL.md by name, on most hosts with its description"]
     prompt --> hook["OMA skill-injector hook: keywords in triggers.json"]
     prompt --> explicit["Slash workflow or named skill"]
     hook -->|"up to 3 matches not yet suggested in this session"| hint["Advisory note with SKILL.md paths, no skill bodies"]
@@ -66,9 +66,8 @@ El despacho mediante CLI ensambla él mismo el prompt del subagente, de modo que
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> diff["Classify difficulty: Simple, Medium, or Complex"]
-    diff --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
-    contracts --> body["Append the owning SKILL.md in full, even above the soft budget"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
@@ -218,7 +217,7 @@ Estos recursos quedan diferidos hasta que se aplica el disparador de cada uno. L
 
 Hay tres vías que llevan una habilidad al contexto. Ninguna de ellas inicia un flujo ni autoriza la delegación por sí sola.
 
-1. **Descubrimiento nativo del host.** Los runtimes con soporte de habilidades enumeran el `name` y la `description` de cada habilidad; el modelo lee el SKILL.md cuya descripción coincide con el resultado solicitado.
+1. **Descubrimiento nativo del host.** Los runtimes con soporte de habilidades enumeran las habilidades instaladas, y el modelo lee el SKILL.md que corresponde al resultado solicitado. La mayoría muestra el `name` y la `description` de cada habilidad. Codex CLI (0.176.0 y posteriores) omite las descripciones de forma predeterminada; `omit_skill_descriptions = false` en `[features]` de `~/.codex/config.toml` las recupera.
 2. **Sugerencia por palabras clave de OMA.** Donde OMA instala su hook de prompt, `skill-injector` compara el prompt con palabras clave multilingües de `.agents/hooks/core/triggers.json` y añade una nota orientativa `[OMA SKILLS DETECTED: ...]` con hasta tres rutas de SKILL.md. Para "Build a login form with Tailwind CSS", solo coincide la palabra clave `tailwind`, así que la nota sugiere `oma-frontend`.
 3. **Invocación explícita.** Un flujo slash como `/plan`, `/review` o `/debug`, o nombrar la habilidad en el prompt.
 
@@ -235,6 +234,9 @@ Una habilidad responsable se encarga de una tarea acotada; añade un traspaso so
 | Límites del sistema, compromisos de arquitectura, ADR | oma-architecture |
 | Diagnosticar y corregir un comportamiento incorrecto | oma-debug |
 | Revisar corrección, seguridad, accesibilidad y rendimiento | oma-qa |
+| Análisis de vulnerabilidades del código, las habilidades o los servidores MCP; pruebas de penetración | oma-security |
+| Logs, métricas, trazas, alertas, SLO, diagnóstico de incidentes | oma-observability |
+| Terraform, recursos en la nube, IAM, inicio de sesión en la nube desde CI | oma-tf-infra |
 | Sistema visual, DESIGN.md, dirección de rediseño | oma-design |
 | Ideación solicitada o exploración de alternativas | oma-brainstorm |
 | Requisitos, dependencias, criterios de aceptación | oma-pm |
@@ -268,15 +270,12 @@ Todos estos comportamientos provienen de `.agents/hooks/core/skill-injector.ts`.
 
 ## Cálculo de ahorro de tokens {#token-savings-math}
 
-Mide el costo del contexto antes de afirmar que hay ahorro. Hay dos cosas distintas que usan las palabras simple, medium y complex:
-
-- **Escenarios del script** (`routed`, `simple`, `medium`, `complex`, `all`): comparaciones acumulativas de tamaño de archivo que imprime `scripts/measure-skill-context.ts`. No son políticas de carga, y `all` es solo un límite superior.
-- **Dificultad del cargador** (Simple, Medium, Complex): selecciona el presupuesto flexible del contexto que inyecta el despacho mediante CLI. Consulta [Carga de recursos por tarea](#resource-loading-by-task).
+Mide el costo del contexto antes de afirmar que hay ahorro. Los escenarios que imprime `scripts/measure-skill-context.ts` (`routed`, `simple`, `medium`, `complex`, `all`) son comparaciones acumulativas de tamaño de archivo, no políticas de carga, y `all` es solo un límite superior.
 
 ```bash
 bun scripts/measure-skill-context.ts
 bun scripts/measure-skill-context.ts --skills oma-pm,oma-backend,oma-frontend --json
-oma agent context backend --difficulty Medium
+oma agent context backend
 ```
 
 El script informa estimaciones (bytes UTF-8 / 4). `routed` es solo el punto de entrada; `simple`, `medium` y `complex` añaden archivos hipotéticos de protocolo, ejemplos y stack para comparar. Sus nombres se conservan por compatibilidad con el script, no como instrucciones de precarga. Un checkout nuevo puede usar una semilla de plataforma como proxy de tamaño; no carga todas las plataformas.
@@ -285,11 +284,11 @@ El comando de contexto muestra la inyección real del contexto de la tarea: un e
 
 ## Carga de recursos por tarea {#resource-loading-by-task}
 
-Todos los niveles de dificultad comienzan con la habilidad responsable. El grafo es un índice de referencias; la adyacencia no autoriza a cargar otro especialista, una guía de errores ni un flujo de experimentos condicional.
+La carga comienza con la habilidad responsable. El grafo es un índice de referencias; la adyacencia no autoriza a cargar otro especialista, una guía de errores ni un flujo de experimentos condicional.
 
-El cargador usa presupuestos flexibles de 1,500 / 4,000 / 8,000 tokens estimados para Simple / Medium / Complex. Un punto de entrada que supera el presupuesto se conserva y se informa del exceso. Las referencias de apoyo siguen diferidas, salvo que se seleccionen de forma explícita una vez resuelto su disparador de tarea. Un punto de entrada requerido nunca se sustituye por documentos más pequeños no relacionados.
+El SKILL.md responsable se inyecta completo y las demás referencias se listan como rutas diferidas, que se leen cuando se cumple su disparador. `--difficulty` no cambia qué archivos se inyectan. Solo fija el tamaño (1,500 / 4,000 / 8,000 tokens estimados para Simple / Medium / Complex) a partir del cual la salida indica que la habilidad excede el presupuesto.
 
-La verificación se ajusta al riesgo de la tarea y a los requisitos del proyecto. Una etiqueta de dificultad no exige una suite de pruebas completa, una respuesta de preflight fija ni una segunda aprobación de un trabajo ya autorizado.
+La verificación se ajusta al riesgo de la tarea y a los requisitos del proyecto.
 
 ## Mapas de carga de contexto por tarea (por agente) {#context-loading-task-maps-per-agent}
 
