@@ -60,7 +60,7 @@ Melivo explicitly noted "this would not solve every form of documentation drift.
                     docs/**/*.md
                           │
                           ▼
-                    [Extractor]                cli/commands/docs/extract.ts
+                    [Extractor]                cli/io/doc-refs/extract.ts
                       - remark + unified AST
                       - escape hatch filter
                       - L2 ref extraction
@@ -91,8 +91,8 @@ Melivo explicitly noted "this would not solve every form of documentation drift.
 ```
 
 ### Component placement
-- `cli/commands/docs/extract.ts`: markdown AST + L2 patterns produce `doc-refs.json`
-- `cli/commands/docs/resolve.ts`: deterministic existence checks
+- `cli/io/doc-refs/extract.ts`: markdown AST + L2 patterns produce `doc-refs.json`
+- `cli/io/doc-refs/resolve.ts`: deterministic existence checks
 - `cli/commands/docs/sync-propose.ts`: git diff intake, reverse lookup, LLM patch proposal
 - `.agents/skills/oma-docs/SKILL.md`: SSL-lite skill definition (validated via `/oma-skill-creator`)
 - `docs/generated/doc-refs.json`: index artifact (git-tracked)

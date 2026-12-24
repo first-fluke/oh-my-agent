@@ -57,7 +57,7 @@ describe("extractDocRefs - ref kinds (basic.md)", () => {
     assert(doc, "expected at least one doc");
     const fileRefs = doc.refs.filter((r) => r.kind === "file");
     const targets = fileRefs.map((r) => r.target);
-    expect(targets).toContain("cli/commands/docs/extract.ts");
+    expect(targets).toContain("cli/io/doc-refs/extract.ts");
   });
 
   it("extracts url ref", async () => {
@@ -289,7 +289,7 @@ describe("extractDocRefs - false positives (false-positives.md)", () => {
       .map((r) => r.target);
     expect(targets).toContain("./relative/setup.md");
     expect(targets).toContain("../shared/common.md");
-    expect(targets).toContain("cli/commands/docs/extract.ts");
+    expect(targets).toContain("cli/io/doc-refs/extract.ts");
   });
 
   it("does NOT extract bunx/pnpm bare-binary commands as script refs", async () => {

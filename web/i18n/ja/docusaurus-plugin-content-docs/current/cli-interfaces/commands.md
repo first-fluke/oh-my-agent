@@ -1071,8 +1071,15 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `qa` | セッションの QA レポート（`.agents/results/result-qa-*.md`）がない場合、または判定（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）が書かれていない場合は失敗します |
 | `debug` | プロジェクト種別に応じて Python またはフロントエンドのテストを実行します。 |
 | `pm` | `.agents/results/plan-{sessionId}.json` の存在と有効な JSON を確認します。 |
+| `refactor` | 以前からあるテストファイルが変更または削除された場合に警告します |
+| `db` | Alembic、Prisma Migrate、SQLx、sea-orm-migration の新しいマイグレーションに、戻す手段もコメント `irreversible: <reason>` もない場合は失敗します |
+| `docs` | このタスクが変更した文書に、`oma docs verify` が検出する壊れた参照があれば失敗します |
+| `tf-infra` | 変更されたファイルに `terraform fmt -check`、そのモジュールに `terraform validate` を実行します。terraform または `terraform init` がない場合はスキップします |
+| `architecture` | `docs/decisions/` と `.agents/results/` の外で変更されたファイルを警告します |
 | その他のロール | 共通チェックのみ |
 <!-- oma-docs:ignore-end -->
+
+`refactor`、`db`、`docs`、`tf-infra`、`architecture` のチェックは、プランが書かれて以降にそのロールが変更した内容（コミット済みを含む）を対象とします。プランがない場合は未コミットの変更が対象です。他のタスクのスコープにあるファイルは、そのタスクに任せます。
 
 **出力形式:**
 各チェックは詳細メッセージ付きで `PASS`、`FAIL`、`WARN`、`SKIP` のいずれかを返します。失敗が 0 件の場合だけ全体結果は `ok: true` です。

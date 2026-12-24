@@ -1,6 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
+import {
+  extractDocRefs,
+  writeDocRefsIndex,
+} from "../../io/doc-refs/extract.js";
+import { resolveRefs } from "../../io/doc-refs/resolve.js";
 import { migrateArtifactLayout } from "../../platform/artifact-layout.js";
 import { runAction } from "../../utils/cli-framework.js";
 import {
@@ -12,11 +17,9 @@ import {
   spawnLycheeBackground,
   urlReportPath,
 } from "./command/url-check.js";
-import { extractDocRefs, writeDocRefsIndex } from "./extract.js";
 import { detectI18nDrift, isSeverity, summarizeDrift } from "./i18n-drift.js";
 import { lintI18nStyle, summarizeStyleIssues } from "./lint-i18n.js";
 import { renderJson, renderMarkdown } from "./reporter.js";
-import { resolveRefs } from "./resolve.js";
 import { proposeSyncPatches } from "./sync-propose.js";
 
 /** With `--json`, a failed check answers with `{ "error": … }` on stdout. */

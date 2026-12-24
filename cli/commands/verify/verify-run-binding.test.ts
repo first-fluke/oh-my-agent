@@ -322,13 +322,13 @@ describe("run-scoped TDD evidence", () => {
     ).toBe("fail");
   });
 
-  it("returns a failing report for invalid or incomplete selection", () => {
+  it("returns a failing report for invalid or incomplete selection", async () => {
     for (const identity of [
       { sessionId: "../other" },
       { taskId: "task-api" },
       { runId: "missing" },
     ]) {
-      const result = collectVerifyReport("backend", workspace, identity);
+      const result = await collectVerifyReport("backend", workspace, identity);
       expect(result.ok).toBe(false);
       expect(result.checks[0]?.name).toBe("Verification Identity");
     }

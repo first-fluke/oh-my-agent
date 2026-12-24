@@ -59,8 +59,8 @@ const syncMock = vi.hoisted(() => ({
 }));
 
 vi.mock("node:fs", () => ({ default: fsMock, ...fsMock }));
-vi.mock("./extract.js", () => extractMock);
-vi.mock("./resolve.js", () => resolveMock);
+vi.mock("../../io/doc-refs/extract.js", () => extractMock);
+vi.mock("../../io/doc-refs/resolve.js", () => resolveMock);
 vi.mock("./reporter.js", () => reporterMock);
 vi.mock("./command/url-check.js", () => urlCheckMock);
 vi.mock("./sync-propose.js", () => syncMock);

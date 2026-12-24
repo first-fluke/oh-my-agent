@@ -1,11 +1,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix, relative } from "node:path";
+import { globToMdFiles } from "../../io/doc-refs/extract/file-walker.js";
 import { listGitIgnoredPaths } from "../../io/gitignore.js";
 import { DocsI18nSchema } from "../../platform/agent-config/schemas.js";
 import type { DocsI18nConfig } from "../../platform/agent-config/types.js";
 import { loadOmaConfig } from "../../utils/config.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
-import { globToMdFiles } from "./extract/file-walker.js";
 
 /** Docs and their translations. Every path is repo-relative and POSIX. */
 export interface TranslatedDocs {

@@ -1036,8 +1036,15 @@ Le chemin enregistré est `verify agent` ; l’ancienne forme au niveau racine `
 | `qa` | Échoue s’il n’y a pas de rapport QA (`.agents/results/result-qa-*.md`) pour la session ou s’il n’indique aucun verdict (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Exécute les tests Python ou frontend selon le type de projet détecté |
 | `pm` | Vérifie que `.agents/results/plan-{sessionId}.json` existe et contient un JSON valide |
+| `refactor` | Avertit lorsqu’un fichier de test déjà présent a été modifié ou supprimé |
+| `db` | Échoue lorsqu’une nouvelle migration Alembic, Prisma Migrate, SQLx ou sea-orm-migration n’a ni retour arrière ni commentaire `irreversible: <reason>` |
+| `docs` | Échoue sur les références cassées des documents modifiés par cette tâche, telles que `oma docs verify` les trouve |
+| `tf-infra` | `terraform fmt -check` sur les fichiers modifiés et `terraform validate` sur leurs modules ; ignoré si terraform ou `terraform init` manque |
+| `architecture` | Avertit des fichiers modifiés en dehors de `docs/decisions/` et `.agents/results/` |
 | autres rôles | Uniquement les vérifications communes |
 <!-- oma-docs:ignore-end -->
+
+Les vérifications de `refactor`, `db`, `docs`, `tf-infra` et `architecture` portent sur ce que ce rôle a modifié depuis l’écriture du plan, commits compris, ou, sans plan, sur ce qui n’est pas commité. Les fichiers du périmètre d’une autre tâche lui sont laissés.
 
 **Format de sortie :**
 Chaque contrôle signale `PASS`, `FAIL`, `WARN` ou `SKIP` avec un message détaillé. Le résultat global est `ok: true` uniquement si aucun contrôle n’échoue.

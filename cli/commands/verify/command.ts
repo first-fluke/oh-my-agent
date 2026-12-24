@@ -37,7 +37,7 @@ export async function verify(
     process.exit(2);
   }
 
-  const report = collectVerifyReport(role, resolvedWorkspace, selection);
+  const report = await collectVerifyReport(role, resolvedWorkspace, selection);
 
   if (jsonMode) {
     console.log(JSON.stringify(report, null, 2));

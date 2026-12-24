@@ -14,9 +14,9 @@ import type { Root } from "mdast";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { listGitIgnoredPaths } from "../../io/gitignore.js";
 import type { DocEntry, DocRef, DocRefsIndex } from "../../types/docs.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
+import { listGitIgnoredPaths } from "../gitignore.js";
 import { extractRefsFromAst } from "./extract/ast-refs.js";
 import { globToMdFiles } from "./extract/file-walker.js";
 import {
@@ -123,12 +123,14 @@ async function extractFromFile(
  * @param repoRoot - Absolute path to the repository root.
  * @param glob - Optional glob pattern (currently only **‌/*.md supported; other patterns walk full tree).
  * @param excludeGlobs - Optional `docs.exclude` patterns; matched docs are not scanned.
+ * @param only - Read these documents alone (repo-root-relative, POSIX) out of those selected.
  * @returns A deterministic DocRefsIndex (no generatedAt).
  */
 export async function extractDocRefs(
   repoRoot: string,
   glob?: string,
   excludeGlobs: readonly string[] = [],
+  only?: ReadonlySet<string>,
 ): Promise<DocRefsIndex> {
   const ignoredSet = listGitIgnoredPaths(repoRoot);
   const mdFiles = globToMdFiles(
@@ -136,6 +138,8 @@ export async function extractDocRefs(
     glob ?? "**/*.md",
     ignoredSet,
     excludeGlobs,
+  ).filter(
+    (file) => !only || only.has(toPosixPath(path.relative(repoRoot, file))),
   );
 
   // Sort files for determinism

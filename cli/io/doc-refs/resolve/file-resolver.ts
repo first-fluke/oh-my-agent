@@ -6,9 +6,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { tryGit } from "../../../io/git.js";
-import { isPathGitIgnored } from "../../../io/gitignore.js";
 import { toPosixPath } from "../../../utils/fs-utils.js";
+import { tryGit } from "../../git.js";
+import { isPathGitIgnored } from "../../gitignore.js";
 
 // ---------------------------------------------------------------------------
 // Internal helpers — file resolution

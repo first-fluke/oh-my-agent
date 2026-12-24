@@ -1117,8 +1117,15 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 | `qa` | Fails when there is no QA report (`.agents/results/result-qa-*.md`) for the session, or it names no verdict (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Runs Python tests or frontend tests based on detected project type |
 | `pm` | Validates `.agents/results/plan-{sessionId}.json` exists and is valid JSON |
+| `refactor` | Warns when a test file that was there before was changed or removed |
+| `db` | Fails when a new migration of Alembic, Prisma Migrate, SQLx or sea-orm-migration has neither a way back nor a comment `irreversible: <reason>` |
+| `docs` | Fails on broken references in the documents this task changed, as `oma docs verify` finds them |
+| `tf-infra` | `terraform fmt -check` on the changed files and `terraform validate` on their modules; skipped when terraform or `terraform init` is missing |
+| `architecture` | Warns about changed files outside `docs/decisions/` and `.agents/results/` |
 | other roles | Only the common checks |
 <!-- oma-docs:ignore-end -->
+
+The checks for `refactor`, `db`, `docs`, `tf-infra` and `architecture` look at what that role changed since the plan was written, commits included, or without a plan at what is not committed. Files in another task's scope are left to that task.
 
 **Output format:**
 Each check reports `PASS`, `FAIL`, `WARN`, or `SKIP` with a detail message. Overall result is `ok: true` only if zero checks fail.

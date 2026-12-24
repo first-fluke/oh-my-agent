@@ -19,8 +19,16 @@ import {
   checkPmPlan,
   checkScopeViolation,
   checkTddEvidence,
+  taskChanges,
 } from "./plan-checks.js";
-import { checkQaReport } from "./role-checks.js";
+import {
+  checkDecisionFiles,
+  checkDocReferences,
+  checkExistingTests,
+  checkMigrations,
+  checkQaReport,
+  checkTerraform,
+} from "./role-checks.js";
 import {
   resolveVerifySelection,
   type VerifySelection,
@@ -44,12 +52,13 @@ export {
 } from "./plan-checks.js";
 export { hasBinary, runManifestCmd } from "./stack-checks.js";
 
-function runAgentChecks(
+async function runAgentChecks(
   agentType: AgentType,
   workspace: string,
   selection: VerifySelection = {},
-): VerifyCheck[] {
+): Promise<VerifyCheck[]> {
   const checks: VerifyCheck[] = [];
+  const changes = () => taskChanges(workspace, agentType, selection);
   switch (agentType) {
     case "backend": {
       const manifest = loadStackManifest(workspace, "oma-backend");
@@ -118,15 +127,30 @@ function runAgentChecks(
     case "pm":
       checks.push(checkPmPlan(workspace, selection));
       break;
+    case "refactor":
+      checks.push(checkExistingTests(changes()));
+      break;
+    case "db":
+      checks.push(checkMigrations(changes()));
+      break;
+    case "docs":
+      checks.push(await checkDocReferences(changes()));
+      break;
+    case "tf-infra":
+      checks.push(...checkTerraform(workspace, changes()));
+      break;
+    case "architecture":
+      checks.push(checkDecisionFiles(changes()));
+      break;
   }
   return checks;
 }
 
-export function collectVerifyReport(
+export async function collectVerifyReport(
   agentType: AgentType,
   workspace: string,
   identity: VerifySelection = {},
-): VerifyResult {
+): Promise<VerifyResult> {
   const checks: VerifyCheck[] = [];
   let selection: VerifySelection;
   try {
@@ -150,7 +174,7 @@ export function collectVerifyReport(
   checks.push(checkTodoComments(workspace));
   checks.push(checkDeclaredOutputs(workspace, agentType));
   checks.push(checkTddEvidence(workspace, agentType, selection));
-  checks.push(...runAgentChecks(agentType, workspace, selection));
+  checks.push(...(await runAgentChecks(agentType, workspace, selection)));
 
   const passed = checks.filter((c) => c.status === "pass").length;
   const failed = checks.filter((c) => c.status === "fail").length;

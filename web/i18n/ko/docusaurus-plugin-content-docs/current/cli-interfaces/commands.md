@@ -1034,7 +1034,14 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `qa` | 세션의 QA 보고서(`.agents/results/result-qa-*.md`)가 없거나 판정(`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`)이 없으면 실패 |
 | `debug` | 감지된 프로젝트 타입에 따라 Python 테스트 또는 프론트엔드 테스트 실행 |
 | `pm` | `.agents/results/plan-{sessionId}.json`이 존재하고 유효한 JSON인지 검증 |
+| `refactor` | 기존 테스트 파일이 수정되거나 삭제되면 경고 |
+| `db` | Alembic, Prisma Migrate, SQLx, sea-orm-migration의 새 마이그레이션에 되돌리는 방법도 `irreversible: <reason>` 주석도 없으면 실패 |
+| `docs` | 이 태스크가 바꾼 문서에 `oma docs verify`가 찾는 깨진 참조가 있으면 실패 |
+| `tf-infra` | 바뀐 파일에 `terraform fmt -check`, 해당 모듈에 `terraform validate` 실행. terraform이나 `terraform init`이 없으면 건너뜀 |
+| `architecture` | `docs/decisions/`와 `.agents/results/` 밖에서 바뀐 파일을 경고 |
 | 그 외 역할 | 공통 체크만 |
+
+`refactor`, `db`, `docs`, `tf-infra`, `architecture` 체크는 플랜이 작성된 뒤 해당 역할이 바꾼 내용(커밋 포함)을 대상으로 하며, 플랜이 없으면 커밋하지 않은 변경을 대상으로 합니다. 다른 태스크 스코프의 파일은 그 태스크에 맡깁니다.
 
 **출력 형식:**
 각 검사는 `PASS`, `FAIL`, `WARN`, `SKIP` 중 하나를 상세 메시지와 함께 보고합니다. 전체 결과는 실패한 검사가 0건일 때만 `ok: true`입니다.

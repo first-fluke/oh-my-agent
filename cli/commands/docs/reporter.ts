@@ -13,7 +13,7 @@
  * Design: docs/plans/designs/008-oma-docs.md § Output formats
  */
 
-import type { BrokenRef, DriftReport } from "./resolve.js";
+import type { BrokenRef, DriftReport } from "../../io/doc-refs/resolve.js";
 
 // ---------------------------------------------------------------------------
 // JSON renderer
