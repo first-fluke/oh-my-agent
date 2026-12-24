@@ -23,8 +23,15 @@ from pathlib import Path
 import psutil
 
 CLI = Path(__file__).resolve().parents[2] / "cli/cli.ts"
-PYTHON_PART = (CLI.parent / "assets/serena/oma_python.py").read_text("utf-8")
-TY = "ty==" + re.search(r'^TY_VERSION = "(.+)"', PYTHON_PART, re.MULTILINE)[1]
+
+
+def default_version(name):
+    """The version that the adapter takes when nobody has set one."""
+    part = (CLI.parent / f"assets/serena/oma_{name}.py").read_text("utf-8")
+    return re.search(r'^[A-Z]+_VERSION = "(.+)"', part, re.MULTILINE)[1]
+
+
+TY = "ty==" + default_version("python")
 CONFIG = """\
 providers:
   code_intelligence: serena
@@ -649,7 +656,8 @@ class BridgeLifecycleTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_finds_every_use_after_a_file_is_gone(self):
-        folder = self.dart_folder("gone")
+        # Dart 3.14 finds them without help.
+        folder = self.dart_folder("gone", sdk="3.7.1")
         # Dart has to read all of these again.
         others = {f"lib/others/other_{n}.dart": "int other = 1;\n" for n in range(400)}
         users = {
@@ -676,12 +684,9 @@ class BridgeLifecycleTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_during_a_checkout_and_right_after_it(self):
-        folder = self.dart_folder("checkout")
-        with (folder / ".serena/project.yml").open("a") as file:
-            # The one that Serena downloads, 3.7.1, can get stuck in a checkout, and
-            # new ones build an analysis so fast that a question seldom meets it.
-            file.write("ls_specific_settings:\n  dart:\n")
-            file.write("    dart_sdk_version: '3.7.3'\n")
+        # 3.7.1 can get stuck in a checkout, and new ones build an analysis so fast
+        # that a question seldom meets it.
+        folder = self.dart_folder("checkout", sdk="3.7.3")
         pubspec = (folder / "pubspec.yaml").read_text()
         (folder / ".git").rmdir()
         self.git(folder, "init", "-q", "-b", "empty")
@@ -747,6 +752,33 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assertLess(self.ask_dart(session, "no answer", DART_USES, error), 30)
         self.assert_ends(silent, 30)
         self.ask_dart(session, "next question", DART_USES, uses)
+
+    @unittest.skipIf(sys.platform == "darwin", "downloads two Dart SDKs")
+    def test_an_older_dart_starts_until_the_default_one_is_there(self):
+        home = self.root / "home/.serena/language_servers/static/DartLanguageServer"
+        new = home / f"dart-sdk-{default_version('dart')}"
+        uses = ["start", "again"]
+        session = self.session(self.dart_folder("before", sdk="3.7.1"))
+        self.ask_dart(session, "with a version of its own", DART_USES, uses)
+
+        self.env["HTTPS_PROXY"] = "http://127.0.0.1:9"
+        folder = self.dart_folder("offline")
+        self.ask_dart(self.session(folder), "without a network", DART_USES, uses)
+        self.assertIn(str(home / "dart-sdk/bin"), names(self.dart_servers(folder)))
+        self.wait_for(lambda: "is still missing" in "\n".join(self.dart_log()))
+        self.assertFalse((new / "dart-sdk").exists())
+        del self.env["HTTPS_PROXY"]
+
+        folder = self.dart_folder("online", language_server=0.1)
+        session = self.session(folder)
+        for sdk in (home, new):
+            self.ask_dart(session, f"with {sdk.name}", DART_USES, uses)
+            servers = self.dart_servers(folder)
+            # On Windows Serena writes both kinds of slashes into this path.
+            command = names(servers).replace("\\", "/")
+            self.assertIn(f"{sdk.name}/dart-sdk/bin/dart", command)
+            self.wait_for(lambda: not (new / "oma-unfinished").exists(), 120)
+            self.assert_ends(servers, 40)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):

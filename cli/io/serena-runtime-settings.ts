@@ -21,10 +21,11 @@ export function detectDartSdkVersion(cwd: string): string | undefined {
 }
 
 /**
- * Serena defaults to Dart 3.7.1 and analyzes every project under the workspace
- * root. In monorepos this starts unrelated analysis contexts before any file
- * is opened. Its supported initialization override limits analysis to the
- * projects containing files requested by the client. Explicit settings win.
+ * Without a version Serena takes the default of the adapter (oma_dart.py), and
+ * it analyzes every project under the workspace root. In monorepos this starts
+ * unrelated analysis contexts before any file is opened. Its supported
+ * initialization override limits analysis to the projects containing files
+ * requested by the client. Explicit settings win.
  */
 export function dartDefaults(
   cwd: string,

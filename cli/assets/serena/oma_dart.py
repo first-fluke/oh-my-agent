@@ -11,7 +11,9 @@ import itertools
 import json
 import logging
 import os
+import platform
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -22,9 +24,11 @@ from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 from urllib.parse import unquote, urljoin, urlsplit
 
+from filelock import FileLock
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 from serena.tools.tools_base import Tool, ToolMarkerSymbolicRead
+from solidlsp.language_servers import dart_language_server
 from solidlsp.language_servers.dart_language_server import DartLanguageServer
 from solidlsp.ls import SolidLanguageServer
 from solidlsp.ls_config import LanguageServerId
@@ -46,6 +50,7 @@ REQUIRED_MEMBERS = (
     "_get_process_launch_info",
     "_create_initialize_params",
     "is_ignored_path",
+    "ls_resources_dir",
     "open_file",
     "request_completions",
     "request_definition",
@@ -59,6 +64,33 @@ REQUIRED_MEMBERS = (
 )
 REQUIRED_NOTIFICATIONS = ("did_change_watched_files", "did_close_text_document")
 REQUIRED_REQUEST_MEMBERS = ("_cancel_pending_requests", "send_request")
+REQUIRED_DEFAULTS = (
+    "DEFAULT_DART_SDK_SHA256_BY_PLATFORM",
+    "DEFAULT_DART_SDK_VERSION",
+    "INITIAL_DART_SDK_VERSION",
+)
+
+# Serena 2.1.0 pins Dart 3.7.1. That one can stop answering for good, and before
+# 3.13 the first answer can lack uses. 3.14 needs much more memory, see the README
+# in integrations/serena. The hashes are published by Dart.
+DART_VERSION = "3.13.7"
+DART_SHA256 = {
+    "linux-x64": "eb99aed266efbcb615c6ae21c12f52cfe935b9f208bccc5fea7f64c21e867229",
+    "win-x64": "3b31d9f90b27861f29842d378f39f98ce9e60910042334f950ef5702f174fb81",
+    "win-arm64": "02d1dcf26438dfd65be6cc3075c3b7f23fdef84d2601b488e59aa8aa8cd742b5",
+    "osx-x64": "44caf063178ac7680060fe14c2247532c652874d38f1016bf45cf475c86e44b5",
+    "osx-arm64": "9f972ee1e1139cb4f845f35c7c77bef269dd2ec727b239fb17a2ebcb66d0fb2f",
+}
+# Since 3.11 Dart notes what each file needs of the others, to analyze less after
+# an edit. For our questions that takes more time and memory than it saves. Only
+# this version gets the option, because Dart does not list it in its help.
+DART_OPTION = "--no-with-fine-dependencies"
+# The oldest macOS for it. 3.7.1 runs on macOS 11 too.
+DART_MACOS = (14,)
+# The program in the folder of an SDK that Serena downloads.
+DART_PROGRAM = "dart-sdk/bin/dart.exe" if os.name == "nt" else "dart-sdk/bin/dart"
+# Marks the folder of an SDK that is not complete.
+UNFINISHED = "oma-unfinished"
 
 log = logging.getLogger(__name__)
 
@@ -125,6 +157,78 @@ def snapshot(root):
             package_config.read_bytes()
         ).hexdigest()
     return result
+
+
+def release(version):
+    """The numbers of a version, to tell which one is newer."""
+    return tuple(map(int, re.findall(r"\d+", version)))
+
+
+def downloaded_sdks(home):
+    """{folder: version} of the SDKs that Serena has downloaded completely."""
+    return {
+        folder: (folder / "dart-sdk/version").read_text().strip()
+        for folder in (home, *home.glob("dart-sdk-*"))
+        if (folder / DART_PROGRAM).is_file()
+        and (folder / "dart-sdk/version").is_file()
+        and not (folder / UNFINISHED).exists()
+    }
+
+
+def download_sdk(folder, setup):
+    """Serena's download, unless the SDK is there, by one process at a time.
+
+    It unpacks the archive in the folder where the next start looks for the SDK.
+    That folder is marked until it is complete, or a part would pass for an SDK.
+    """
+    sdk, unfinished = folder / "dart-sdk", folder / UNFINISHED
+    with FileLock(f"{folder}.lock"):
+        if not folder.exists():
+            folder.mkdir()
+            unfinished.touch()
+        elif unfinished.exists() and sdk.exists():
+            shutil.rmtree(sdk)
+        try:
+            command = setup()
+            unfinished.unlink(missing_ok=True)
+        finally:
+            if unfinished.exists():
+                shutil.rmtree(sdk, ignore_errors=True)
+    return command
+
+
+def sdk_command(home, wanted, setup):
+    """The command for an SDK that Serena downloads, `wanted` or the default one.
+
+    Until the default is there, the newest SDK that is there starts instead. So
+    nobody who has one waits for a new default or needs a network for it.
+    """
+    version = wanted or dart_language_server.DEFAULT_DART_SDK_VERSION
+    if version == dart_language_server.INITIAL_DART_SDK_VERSION:
+        return setup()  # It has no folder of its own.
+    there = downloaded_sdks(home)
+    folder = home / f"dart-sdk-{version}"
+    if wanted or not there or folder in there:
+        command = download_sdk(folder, setup)
+        if version == DART_VERSION:
+            command = launch(folder / DART_PROGRAM, DART_OPTION)
+        return command
+
+    def download():
+        try:
+            download_sdk(folder, setup)
+        except Exception as error:
+            log.warning("Dart %s is still missing: %s", version, error)
+
+    newest = max(there, key=lambda sdk: release(there[sdk]))
+    log.info("Dart %s starts while %s is downloaded", there[newest], version)
+    threading.Thread(target=download, name="oma-dart-sdk", daemon=True).start()
+    return launch(newest / DART_PROGRAM)
+
+
+def launch(program, *options):
+    # An argv list also supports SDK paths containing spaces.
+    return [str(program), "language-server", "--client-id", "oma.serena", *options]
 
 
 def mise_which(tool, root):
@@ -399,8 +503,8 @@ class Workspace:
             notify.did_open_text_document({"textDocument": document})
 
     def set_version(self, server_info):
-        version = map(int, re.findall(r"\d+", server_info.get("version") or ""))
-        self._searches_all_files = tuple(version)[:2] >= SEARCHES_ALL_FILES
+        version = release(server_info.get("version") or "")
+        self._searches_all_files = version[:2] >= SEARCHES_ALL_FILES
 
     def observe(self, method, params, analysis, server):
         """What Dart publishes about a file."""
@@ -695,12 +799,23 @@ def install_dart_adapter():
             (DartLanguageServer, REQUIRED_MEMBERS),
             (LspNotification, REQUIRED_NOTIFICATIONS),
             (LanguageServerInterface, REQUIRED_REQUEST_MEMBERS),
+            (dart_language_server, REQUIRED_DEFAULTS),
         )
         for name in names
         if not hasattr(owner, name)
     ]
     if missing:
         raise RuntimeError("upstream no longer defines: " + ", ".join(missing))
+    pinned = dart_language_server.DEFAULT_DART_SDK_VERSION
+    platforms = dart_language_server.DEFAULT_DART_SDK_SHA256_BY_PLATFORM.keys()
+    old_macos = () < release(platform.mac_ver()[0]) < DART_MACOS
+    if (
+        release(pinned) < release(DART_VERSION)
+        and platforms <= DART_SHA256.keys()
+        and not old_macos
+    ):
+        dart_language_server.DEFAULT_DART_SDK_VERSION = DART_VERSION
+        dart_language_server.DEFAULT_DART_SDK_SHA256_BY_PLATFORM = DART_SHA256
     original_setup = DartLanguageServer._setup_runtime_dependencies
     original_init = DartLanguageServer.__init__
     original_observe = DartLanguageServer._observe_server_notification
@@ -799,18 +914,20 @@ def install_dart_adapter():
             self._oma_workspace.observe(method, params, self._oma_analysis, self.server)
 
     def _setup(cls, settings):
-        executable = settings.get_ls_specific_settings(LanguageServerId.DART).get(
-            "dart_executable"
-        )
+        options = settings.get_ls_specific_settings(LanguageServerId.DART)
+        executable = options.get("dart_executable")
         if not executable:
-            return original_setup(settings)
+            return sdk_command(
+                Path(cls.ls_resources_dir(settings)),
+                options.get("dart_sdk_version"),
+                partial(original_setup, settings),
+            )
         if executable == "mise":
             executable = mise_dart(_sdk_root.get())
         path = Path(executable).expanduser().resolve(strict=True)
         if not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Not an executable Dart SDK: {path}")
-        # An argv list also supports SDK paths containing spaces.
-        return [str(path), "language-server", "--client-id", "oma.serena"]
+        return launch(path)
 
     DartLanguageServer._setup_runtime_dependencies = classmethod(_setup)
     DartLanguageServer.__init__ = _init
