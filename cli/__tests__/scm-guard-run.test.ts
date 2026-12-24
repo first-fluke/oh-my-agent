@@ -22,6 +22,7 @@ vi.mock("node:child_process", () => ({
 }));
 
 const guard = await import("../../.agents/hooks/core/scm-guard.ts");
+const merge = await import("../../.agents/hooks/core/merge-invariants.ts");
 const childProcess = await import("node:child_process");
 const fs = await import("node:fs");
 
@@ -258,13 +259,13 @@ describe("scm-guard merge invariants", () => {
 
   it("matches merge commands and ignores unrelated git operations", () => {
     expect(
-      guard
+      merge
         .extractScmMergeSegments("git merge feature && git status")
         .map((segment) => segment.kind),
     ).toEqual(["git_merge"]);
-    expect(guard.extractScmMergeSegments("git merge --abort")).toHaveLength(0);
+    expect(merge.extractScmMergeSegments("git merge --abort")).toHaveLength(0);
     expect(
-      guard
+      merge
         .extractScmMergeSegments("git push origin main")
         .map((segment) => segment.dstBranch),
     ).toEqual(["main"]);
@@ -272,32 +273,32 @@ describe("scm-guard merge invariants", () => {
 
   it("matches env-prefixed, env, and git -C merge forms", () => {
     expect(
-      guard.extractScmMergeSegments("GIT_TRACE=1 git push origin main")[0],
+      merge.extractScmMergeSegments("GIT_TRACE=1 git push origin main")[0],
     ).toMatchObject({ kind: "git_push", dstBranch: "main" });
     expect(
-      guard.extractScmMergeSegments("git -C ../repo push origin main")[0],
+      merge.extractScmMergeSegments("git -C ../repo push origin main")[0],
     ).toMatchObject({
       kind: "git_push",
       dstBranch: "main",
       cwd: "../repo",
     });
     expect(
-      guard.extractScmMergeSegments("GH_TOKEN=test gh pr merge 42")[0],
+      merge.extractScmMergeSegments("GH_TOKEN=test gh pr merge 42")[0],
     ).toMatchObject({ kind: "gh_pr_merge", pr: "42" });
     expect(
-      guard.extractScmMergeSegments("env gh pr merge 42")[0],
+      merge.extractScmMergeSegments("env gh pr merge 42")[0],
     ).toMatchObject({ kind: "gh_pr_merge", pr: "42" });
   });
 
   it("expands PR number and source branch context in invariant commands", () => {
     expect(
-      guard.expandInvariantCommand(
+      merge.expandInvariantCommand(
         "bash scripts/pre-merge-check.sh <PR number or branch>",
         { OMA_SCM_PR_NUMBER: "42" },
       ),
     ).toBe("bash scripts/pre-merge-check.sh 42");
     expect(
-      guard.expandInvariantCommand(
+      merge.expandInvariantCommand(
         "bash scripts/pre-merge-check.sh {{source_branch}}",
         { OMA_SCM_PUSH_SRC: "feature/topic" },
       ),
@@ -371,7 +372,7 @@ describe("scm-guard merge invariants", () => {
       };
     });
 
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       {
@@ -671,12 +672,12 @@ describe("scm-guard merge invariants", () => {
 
   it("matches gh REST merge endpoints and gh pr merge", () => {
     expect(
-      guard.extractScmMergeSegments(
+      merge.extractScmMergeSegments(
         "gh api --method PUT repos/acme/project/pulls/42/merge",
       )[0],
     ).toMatchObject({ kind: "gh_api_merge", pr: "42", repo: "acme/project" });
     expect(
-      guard.extractScmMergeSegments("gh pr merge 42 --repo acme/project")[0],
+      merge.extractScmMergeSegments("gh pr merge 42 --repo acme/project")[0],
     ).toMatchObject({
       kind: "gh_pr_merge",
       pr: "42",
@@ -826,7 +827,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
 
   it("reports one passed line with the expanded command and exit 0", async () => {
     mockRun(0, "[merge-guard] passed.\n");
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -847,7 +848,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
 
   it("logs a failed invariant with its exit status", async () => {
     mockRun(1, "[merge-guard] two Alembic heads\n");
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -913,7 +914,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
     vi.mocked(fs.mkdtempSync).mockImplementationOnce(() => {
       throw new Error("EBUSY: resource busy or locked");
     });
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -928,7 +929,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
       String(path).includes("oma-scm-invariant-"),
     );
     try {
-      const result = await guard.blockMergeInvariant(
+      const result = await merge.blockMergeInvariant(
         "git merge feature",
         "/tmp/project",
         { scm },
@@ -961,7 +962,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
         code: "ETIMEDOUT",
       }),
     }));
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -981,7 +982,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
       signal: null,
     })) as never);
     vi.mocked(fs.mkdtempSync).mockClear();
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -993,7 +994,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
 
   it("blocks when the budget is already spent", async () => {
     mockRun(0);
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       { scm },
@@ -1021,7 +1022,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
     }));
     vi.mocked(fs.mkdtempSync).mockClear();
     expect(
-      await guard.blockMergeInvariant("git merge origin/main", "/tmp/project", {
+      await merge.blockMergeInvariant("git merge origin/main", "/tmp/project", {
         scm,
       }),
     ).toBeNull();
@@ -1047,7 +1048,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
     }));
     const config = { scm: { ...scm, default_branch: "main" } };
     expect(
-      await guard.blockMergeInvariant(
+      await merge.blockMergeInvariant(
         "git push origin HEAD",
         "/tmp/project",
         config,
@@ -1055,7 +1056,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
     ).toEqual(passed("merge-result", "bash scripts/pre-merge-check.sh HEAD"));
     expect(
       (
-        await guard.blockMergeInvariant(
+        await merge.blockMergeInvariant(
           "git push origin HEAD:refs/heads/main",
           "/tmp/project",
           config,
@@ -1136,7 +1137,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     );
 
     expect(
-      await guard.blockMergeInvariant(
+      await merge.blockMergeInvariant(
         "git merge feature",
         "/tmp/project",
         config,
@@ -1194,7 +1195,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       };
     });
 
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       config,
@@ -1243,7 +1244,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
           },
     );
 
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       config,
@@ -1265,7 +1266,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       [GIT_BIN, pinned].includes(String(path)),
     );
 
-    await guard.blockMergeInvariant("git merge feature", "/tmp/project", {
+    await merge.blockMergeInvariant("git merge feature", "/tmp/project", {
       scm: { ...config.scm, git_bash: pinned },
     });
     expect(invariantSpawns()[0]?.[0]).toBe(pinned);
@@ -1276,7 +1277,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     process.env.OMA_GIT_BASH = "Z:\\missing\\bash.exe";
     mockGit(null);
 
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       config,
@@ -1295,7 +1296,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     setPlatform("linux");
     mockGit(`${GIT_BIN}\r\n`);
 
-    await guard.blockMergeInvariant(
+    await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       config,
@@ -1333,7 +1334,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     }));
     const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
     try {
-      const result = await guard.blockMergeInvariant(
+      const result = await merge.blockMergeInvariant(
         "git merge feature",
         "/tmp/project",
         config,
@@ -1362,7 +1363,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
             code: "ETIMEDOUT",
           }),
         }));
-        const result = await guard.blockMergeInvariant(
+        const result = await merge.blockMergeInvariant(
           "git merge feature",
           "/tmp/project",
           config,
@@ -1388,7 +1389,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       signal: null,
     }));
 
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "git merge feature",
       "/tmp/project",
       config,
@@ -1414,7 +1415,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     }));
 
     const reason = (
-      (await guard.blockMergeInvariant(
+      (await merge.blockMergeInvariant(
         "git merge feature",
         "/tmp/project",
         config,
@@ -1444,7 +1445,7 @@ describe("scm-guard config parsing", () => {
       "      candidate_paths: [scripts]",
       "agents: {}",
     ].join("\n");
-    expect(guard.extractMergeInvariants(yaml)).toEqual([
+    expect(merge.extractMergeInvariants(yaml)).toEqual([
       {
         name: "merge-result",
         baseBranches: ["main"],
@@ -1464,7 +1465,7 @@ describe("scm-guard config parsing", () => {
 
   it("rejects a non-list candidate_paths in parsed config", () => {
     expect(
-      guard.loadMergeInvariants("/tmp/project", {
+      merge.loadMergeInvariants("/tmp/project", {
         scm: {
           merge_invariants: [
             {
@@ -1483,9 +1484,9 @@ describe("scm-guard config parsing", () => {
 describe("scm-guard merge invariant deadline", () => {
   it("keeps a cleanup reserve out of work timeouts and records step laps", () => {
     let clock = 1_000;
-    const deadline = guard.createInvariantDeadline(20_000, () => clock);
-    expect(deadline.workRemaining()).toBe(20_000 - guard.CLEANUP_RESERVE_MS);
-    expect(deadline.workTimeout()).toBe(20_000 - guard.CLEANUP_RESERVE_MS);
+    const deadline = merge.createInvariantDeadline(20_000, () => clock);
+    expect(deadline.workRemaining()).toBe(20_000 - merge.CLEANUP_RESERVE_MS);
+    expect(deadline.workTimeout()).toBe(20_000 - merge.CLEANUP_RESERVE_MS);
     expect(deadline.workTimeout(5_000)).toBe(5_000);
     clock += 1_900;
     deadline.lap("pr lookup");
@@ -1590,7 +1591,7 @@ describe("scm-guard PR merge pinning", () => {
   it("uses gh's OIDs without fetching or pinned refs when both are local commits", async () => {
     const gitCalls = mockPr(true);
     mockInvariant();
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "gh pr merge 42",
       "/tmp/project",
       config,
@@ -1608,7 +1609,7 @@ describe("scm-guard PR merge pinning", () => {
   it("fetches into pinned refs and deletes them in one transaction otherwise", async () => {
     const gitCalls = mockPr(false);
     mockInvariant();
-    const result = await guard.blockMergeInvariant(
+    const result = await merge.blockMergeInvariant(
       "gh pr merge 42",
       "/tmp/project",
       config,

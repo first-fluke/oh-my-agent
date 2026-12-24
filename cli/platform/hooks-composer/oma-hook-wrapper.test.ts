@@ -19,7 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolveGitBash } from "../../../.agents/hooks/core/scm-guard.ts";
+import { resolveGitBash } from "../../../.agents/hooks/core/merge-invariants.ts";
 import {
   generateOmaHookWrapper,
   MISSING_OMA_MERGE_INVARIANT_REASON,
