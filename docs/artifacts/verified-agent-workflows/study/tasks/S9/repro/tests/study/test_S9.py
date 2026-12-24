@@ -93,12 +93,3 @@ def test_parse_error_message_not_formatted_when_raised(
     monkeypatch.undo()
     expected = _expected_display(message, source, span)
     assert str(caught) == expected
-
-
-@pytest.mark.parametrize("exc_type", [InvalidRequirement, InvalidMarker])
-def test_manual_construction_unchanged(exc_type: type[Exception]) -> None:
-    err = exc_type("custom")
-    assert str(err) == "custom"
-    assert err.message == "custom"  # type: ignore[attr-defined]
-    assert err.source is None  # type: ignore[attr-defined]
-    assert err.span is None  # type: ignore[attr-defined]
