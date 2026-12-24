@@ -208,3 +208,45 @@ describe("goal status --check-fresh", () => {
     expect(process.exitCode).toBe(0);
   });
 });
+
+describe("goal set", () => {
+  let projectDir: string;
+  let previousExitCode: typeof process.exitCode;
+  let output: string[];
+
+  async function set() {
+    output.length = 0;
+    const program = new Command().exitOverride();
+    registerGoal(program);
+    const surface = createCommandSurface(program);
+    await program.parseAsync(
+      surface.normalize(["goal", "set", "--gate", "test"]),
+      { from: "user" },
+    );
+    return output.join("\n");
+  }
+
+  beforeEach(() => {
+    previousExitCode = process.exitCode;
+    projectDir = mkdtempSync(join(tmpdir(), "oma-goal-set-"));
+    mkdirSync(join(projectDir, ".agents", "state"), { recursive: true });
+    vi.spyOn(process, "cwd").mockReturnValue(projectDir);
+    output = [];
+    vi.spyOn(console, "error").mockImplementation((...values) => {
+      output.push(values.join(" "));
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = previousExitCode;
+    rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  it("names options that exist when it finds no state file, or several", async () => {
+    expect(await set()).toContain("check --workflow/--session-id.");
+    for (const name of ["work-state-a.json", "work-state-b.json"])
+      writeFileSync(join(projectDir, ".agents", "state", name), "{}");
+    expect(await set()).toContain("disambiguate with --workflow/--session-id:");
+  });
+});

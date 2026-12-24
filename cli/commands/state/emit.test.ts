@@ -53,7 +53,7 @@ describe("emit command helpers", () => {
 
   it("fails loudly when no sid can be resolved", () => {
     expect(() => resolveEmitSid(projectDir, {})).toThrow(
-      /No active L1 session found/,
+      "No active session found. Pass --session-id <id> or run a workflow first.",
     );
   });
 

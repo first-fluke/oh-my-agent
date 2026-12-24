@@ -48,7 +48,7 @@ export function resolveEmitSid(
   const sid = getActiveSid(readIndex(projectDir), options.category ?? "main");
   if (!sid) {
     throw new Error(
-      "No active L1 session found. Pass --sid or run a workflow first.",
+      "No active session found. Pass --session-id <id> or run a workflow first.",
     );
   }
   return sid;
