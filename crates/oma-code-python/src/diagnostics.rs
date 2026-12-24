@@ -64,18 +64,21 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
     Ok(Found::new(all, open))
 }
 
-/// The first text of every file, then the second one, and so on. All texts of a round are there together: when
-/// a change goes over several files, the earlier text of one means something only beside those of the
-/// others.
-fn rounds(texts: &[TextToCheck], mut numbers: Vec<usize>) -> Vec<Vec<usize>> {
-    let mut rounds = Vec::new();
-    while !numbers.is_empty() {
+/// First the files as they are on disk, then all other texts together: when a change goes over several files,
+/// the earlier text of one means something only beside those of the others. One more text for the same
+/// file has to wait for the next round.
+fn rounds(texts: &[TextToCheck], numbers: Vec<usize>) -> Vec<Vec<usize>> {
+    let (now, mut others): (Vec<_>, Vec<_>) = numbers
+        .into_iter()
+        .partition(|number| texts[*number].text.is_none());
+    let mut rounds = vec![now];
+    while !others.is_empty() {
         let mut seen = HashSet::new();
-        let (round, later) = numbers
+        let (round, later) = others
             .into_iter()
             .partition(|number| seen.insert(&texts[*number].path));
         rounds.push(round);
-        numbers = later;
+        others = later;
     }
     rounds
 }
@@ -209,6 +212,13 @@ mod tests {
         );
         assert_eq!(said, ["", "3 missing-attribute", "", ""]);
         assert_eq!(open, []);
+        // A file without a text is asked about as it is on disk, and the texts of others change nothing.
+        let old = ("model.py", Some("def old(): ...\n"));
+        let twice = ("shop.py", Some("import model\nmodel.new()\n"));
+        let once = ("shop.py", Some("import model\nmodel.old()\n"));
+        let (said, _) = say(&project, &[old, ("shop.py", None), once, twice]);
+        let expected = ["", "3 missing-attribute", "", "2 missing-attribute"];
+        assert_eq!(said, expected);
     }
 
     /// Each app of a repository can have settings of its own for `ty`.

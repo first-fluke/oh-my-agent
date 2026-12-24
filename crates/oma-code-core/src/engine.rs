@@ -115,7 +115,9 @@ pub trait Engine: Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextToCheck {
     pub path: ProjectPath,
-    /// This text in place of the one on disk. All other files count as they are on disk.
+    /// This text in place of the one on disk. All entries with a text belong together: each is checked beside
+    /// the texts of the others, because one change can go over several files. An entry without one is
+    /// checked as if the others were not there. Everything else counts as it is on disk.
     pub text: Option<String>,
 }
 
