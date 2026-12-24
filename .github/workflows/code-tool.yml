@@ -96,6 +96,16 @@ jobs:
           target/release/oma-code --version
           echo '{"operation": "search", "pattern": "^fn main"}' | target/release/oma-code ask
 
+      # test.yml does not start for a change of only crates/, but the CLI speaks
+      # the JSON form of oma-code-core/tests/json, and this test reads it there.
+      - name: Test the JSON form with the CLI
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: ${{ github.workspace }}
+        run: |
+          mise install node
+          bun install --frozen-lockfile
+          bun run --cwd cli test io/oma-code.test.ts
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: oma-code-${{ matrix.os }}
