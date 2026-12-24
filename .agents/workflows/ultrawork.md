@@ -244,7 +244,7 @@ Reviews, one `qa-reviewer` each, isolated contexts:
 | 9 | "CCR Step 9 Reusability Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Reusability Review section in multi-review-protocol.md. Write a structured verdict to memory." |
 | 11 | "CCR Step 11 Consistency Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Consistency Review section in multi-review-protocol.md. Write a structured verdict to memory." |
 
-Refactor actions, after the review verdicts are collected — one `refactor-engineer`: "Execute Phase 4 refactor actions. Step 8: Split large files. Step 10: Side Effect analysis (find_referencing_symbols). Step 12: Cleanup dead code. Apply the collected Reusability/Consistency verdicts. Write result-refactor-{sessionId}.md. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules."
+Refactor actions, after the review verdicts are collected — one `refactor-engineer`: "Execute Phase 4 refactor actions. Step 8: Split large files. Step 10: Side Effect analysis (References of every changed symbol). Step 12: Cleanup dead code. Apply the collected Reusability/Consistency verdicts. Write result-refactor-{sessionId}.md. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules."
 
 CLI fallback:
 

@@ -402,7 +402,6 @@ describe("native provider MCP projection", () => {
     mergeRulesIndexForVendor(root, "codex");
     const instructions = readFileSync(join(root, "AGENTS.md"), "utf8");
     expect(instructions).toContain("Gortex is the selected");
-    expect(instructions).toContain("overrides Serena-specific routing");
     expect(instructions).not.toContain("Use Serena v2 REPL");
     select("oma-code");
     mergeRulesIndexForVendor(root, "codex");

@@ -12,7 +12,7 @@ Use the relevant recovery steps. If required information or authority is missing
 1. Check the import path: typo? wrong package name?
 2. Verify the dependency exists in your package manifest
 3. If missing: note it in your result as "requires install the missing dependency"; do NOT install yourself
-4. If it's a local module: inspect its symbols with `s.lsp.get_symbols_overview` in Serena REPL
+4. If it's a local module: look at its outline with the configured code-intelligence provider
 5. If the path changed: search for the class name to find the new location
 
 ---
