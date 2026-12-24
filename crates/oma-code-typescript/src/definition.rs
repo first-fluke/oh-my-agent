@@ -572,20 +572,18 @@ impl<'q> Search<'q> {
         compiler.know(self.disk.files());
         let graph = Graph::new(self.context, self.disk, self.own, self.configs, scanned);
         let paths = self.own.paths(&graph.own_paths());
-        let mut groups: BTreeMap<Option<Rc<str>>, Vec<Asked>> = BTreeMap::new();
+        let mut groups: BTreeMap<_, Vec<Asked>> = BTreeMap::new();
         for one in left {
-            let config = one.project.config.clone();
-            groups.entry(config).or_default().push(one);
+            let group = (one.project.config.clone(), graph.around(&one.file)?);
+            groups.entry(group).or_default().push(one);
         }
-        for (config, open) in groups {
-            let ambient = graph.ambient().iter();
-            let ambient = ambient.filter(|file| self.configs.has(config.as_deref(), file));
+        for ((config, ambient), open) in groups {
             // What a place needs is not always imported: `declare module "./cart"` does not load that file.
             let needed = open.iter().flat_map(|one| &one.project.others);
             let outside = open.iter().flat_map(|one| &one.project.outside);
             let project = Project {
                 files: open.iter().map(|one| one.file.clone()).collect(),
-                others: ambient.chain(needed).cloned().collect(),
+                others: ambient.files.iter().chain(needed).cloned().collect(),
                 outside: outside.cloned().collect(),
                 options: self.configs.told(config.as_deref(), paths.clone()),
                 packages: packages::speaking(self.disk, self.configs, &graph, config.as_deref()),

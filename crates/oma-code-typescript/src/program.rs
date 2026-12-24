@@ -569,21 +569,43 @@ impl<'q> Compiler<'q> {
         Ok(())
     }
 
-    /// Loads the projects of these configs as they are, for tests that compare with everything.
+    /// Loads the projects of these configs as they are, for tests that compare with everything. The options count
+    /// more than what a config says itself.
     #[cfg(test)]
-    pub fn open(&mut self, configs: &[String]) -> Result<(), Failure> {
-        let request = json!({ "openProjects": configs });
-        let request = Request::<Snapshot>::new("updateSnapshot", &request);
-        let answer = self.api.get_mut().ask(&request, |_| None::<&str>)?;
-        self.snapshot = Some(answer.snapshot);
-        let opened = answer.projects.into_iter().map(|one| Program {
-            id: one.id,
-            path: one.config_file_name,
-            level: Level::Everything,
-            project: Project::default(),
-            files: OnceCell::new(),
+    pub fn open(&mut self, configs: &[(String, Map<String, Value>)]) -> Result<(), Failure> {
+        let mut written = HashMap::new();
+        let paths = configs.iter().map(|(config, options)| {
+            if options.is_empty() {
+                return config.clone();
+            }
+            let path = format!("{config}.whole.json");
+            let base = format!("./{}", name(config));
+            let text = json!({ "extends": base, "compilerOptions": options });
+            written.insert(path.clone(), text.to_string());
+            path
         });
-        self.programs = opened.collect();
+        let paths: Vec<_> = paths.collect();
+        let request = json!({ "openProjects": paths });
+        let request = Request::<Snapshot>::new("updateSnapshot", &request);
+        let ask = |path: &str| written.get(path).cloned();
+        let answer = self.api.get_mut().ask(&request, ask)?;
+        self.snapshot = Some(answer.snapshot);
+        let opened = answer.projects.into_iter();
+        let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
+        let programs = paths
+            .into_iter()
+            .zip(configs)
+            .map(|(path, (config, _))| Program {
+                id: ids.remove(&path).expect(&path),
+                path,
+                level: Level::Everything,
+                project: Project {
+                    config: Some(Rc::from(config.as_str())),
+                    ..Project::default()
+                },
+                files: OnceCell::new(),
+            });
+        self.programs = programs.collect();
         Ok(())
     }
 
@@ -1172,6 +1194,11 @@ impl<'c> Checker<'c> {
         }
         let files = self.program.files.get();
         Ok(files.is_some_and(|files| files.contains(&self.key(path))))
+    }
+
+    /// Does the project have this file of the repository?
+    pub fn has_own(&self, file: &ProjectPath) -> Reply<bool> {
+        self.has(&self.compiler.disk.full(file))
     }
 
     /// The tree of a file of the project.

@@ -5,11 +5,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
+use serde_json::{Map, Value};
 
 use crate::api::Talk;
 use crate::class::is_made;
+use crate::config::Configs;
 use crate::disk::Disk;
-use crate::parts;
+use crate::graph::{Graph, is_mixed};
+use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Handle, Reply, Symbol};
 use crate::role::{Role, is_pattern};
@@ -37,19 +40,45 @@ pub struct Complete<'q> {
 }
 
 impl<'q> Complete<'q> {
+    /// All projects as they are.
     pub fn load(context: &'q Context, disk: &'q Disk<'q>) -> Self {
+        let names = ["tsconfig.json", "jsconfig.json"];
+        let configs = disk.files().iter();
+        let configs = configs.filter(|path| names.contains(&path.name()));
+        let configs = configs.map(|path| (disk.full(path), Map::new()));
+        Self::open(context, disk, &configs.collect::<Vec<_>>())
+    }
+
+    /// The same, but an import of a package of the repository leads to its source, whether the package is
+    /// built or not. The engine takes it for that, and tells the compiler so.
+    pub fn with_sources(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        own: &Own,
+        configs: &Configs,
+        graph: &Graph,
+    ) -> Self {
+        let paths = own.paths(&graph.own_paths());
+        let configs = configs.projects().into_iter().map(|config| {
+            let options = configs.told(Some(&config), paths.clone());
+            (config, options)
+        });
+        Self::open(context, disk, &configs.collect::<Vec<_>>())
+    }
+
+    fn open(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        configs: &[(String, Map<String, Value>)],
+    ) -> Self {
         // It may take what it needs.
         context.set_limits(Limits {
             memory_mb: 8000,
             time: Duration::from_secs(3600),
         });
         let mut compiler = Compiler::start(context, disk, Talk::InTurn).unwrap();
-        let (files, _) = parts(context.files().unwrap());
-        compiler.know(&files);
-        let configs = ["tsconfig.json", "jsconfig.json"];
-        let configs = files.iter().filter(|path| configs.contains(&path.name()));
-        let configs: Vec<_> = configs.map(|path| disk.full(path)).collect();
-        compiler.open(&configs).unwrap();
+        compiler.know(disk.files());
+        compiler.open(configs).unwrap();
         let inside = compiler.programs().iter().map(|program| {
             let checker = Checker::new(&compiler, program);
             let names = compiler.decide(&[()], |()| checker.names()).unwrap();
@@ -63,6 +92,37 @@ impl<'q> Complete<'q> {
         }
     }
 
+    /// The files about which the graph says something else: whether a project has them. When nobody can read all
+    /// of its config, it may have too many.
+    pub fn differences(&self, configs: &Configs, graph: &Graph) -> Vec<String> {
+        let mut found = Vec::new();
+        for (program, inside) in self.compiler.programs().iter().zip(&self.inside) {
+            let config = program.project().config.as_deref();
+            let has_gaps = config.is_some_and(|config| configs.read(config).blind().is_some());
+            for file in graph.files().iter().filter(|file| !is_mixed(file)) {
+                let is_inside = graph.has(config, true, file).unwrap();
+                if is_inside != inside.contains(file) && !(is_inside && has_gaps) {
+                    let word = if is_inside { "does not have" } else { "has" };
+                    let config = config.unwrap_or_default();
+                    found.push(format!("{config}: the compiler {word} {file}"));
+                }
+            }
+        }
+        // Not all projects are looked at to find those of a file.
+        for file in graph.files() {
+            let leading = graph.loading([file.clone()]).unwrap();
+            let projects = graph.projects(std::slice::from_ref(file), &leading);
+            let projects = projects.unwrap();
+            for config in configs.projects() {
+                let has = graph.has(Some(&config), true, file).unwrap();
+                if has != projects.contains(config.as_str()) {
+                    found.push(format!("{config}: has {file} or not"));
+                }
+            }
+        }
+        found
+    }
+
     /// The projects that have this file.
     pub fn checkers(&self, file: &ProjectPath) -> impl Iterator<Item = Checker<'_>> {
         let projects = self.compiler.programs().iter().zip(&self.inside);
@@ -73,28 +133,6 @@ impl<'q> Complete<'q> {
     /// Is this file part of a project?
     pub fn has(&self, file: &ProjectPath) -> bool {
         self.inside.iter().any(|files| files.contains(file))
-    }
-
-    /// Does the compiler find all modules from which this file imports names? The engine can know more: it has
-    /// the source of a package that is not built.
-    pub fn sees_all(&self, file: &ProjectPath) -> bool {
-        let projects = self.compiler.programs().iter().zip(&self.inside);
-        let mut projects = projects.filter(|(_, files)| files.contains(file));
-        projects.any(|(program, _)| {
-            let checker = Checker::new(&self.compiler, program);
-            let found = self.compiler.decide(&[file], |file| {
-                let file = checker.file(file)?;
-                for statement in file.tree.root().children() {
-                    let path = statement.child(Part::ModuleSpecifier);
-                    let has_names = !path.is_missing() && statement.children().next() != Some(path);
-                    if has_names && checker.symbol_at(&file, path.end() - 1)?.is_none() {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            });
-            found.unwrap() == [Ok(true)]
-        })
     }
 
     /// Searches from each of these declarations in every project that has it.
@@ -134,14 +172,12 @@ impl<'q> Complete<'q> {
             let file = checker.file(path)?;
             let symbol = match checker.symbol_at(&file, begin)? {
                 Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
-                Some(symbol) => Some(symbol),
-                // `const { "total": sum } = cart`: the compiler has no symbol for this key.
-                None => {
-                    let found = expected(checker, &file, file.tree.around(begin))?;
-                    return Ok(found.unwrap_or_default());
-                }
+                symbol => symbol,
             };
-            Ok(declarations(symbol))
+            // `const { total } = cart` declares a variable and reads a property. The search leaves that out when the
+            // cart can be `null`.
+            let read = expected(checker, &file, file.tree.around(begin))?;
+            Ok([declarations(symbol), read.unwrap_or_default()].concat())
         };
         let mut projects = self.compiler.programs().iter().zip(&self.inside);
         projects.any(|(program, files)| {
@@ -166,6 +202,7 @@ impl<'q> Complete<'q> {
             .as_ref()
             .is_some_and(|own| own.flags.has(symbols::ALIAS));
         let own = declarations(own);
+        let is_taken = is_taken(&own);
         let mut found = Uses::default();
         for node in checker.references(&file, name, begin)? {
             let Some((place, file, node)) = self.place(checker, &node)? else {
@@ -186,7 +223,13 @@ impl<'q> Complete<'q> {
             let is_related = match name.kind() {
                 Kind::CONSTRUCTOR => node.is_word() && !is_made(node),
                 _ => {
-                    let there = declarations(symbol);
+                    let there = match symbol {
+                        // It can be an import of the variable, or of what the pattern reads.
+                        Some(symbol) if is_taken && symbol.flags.has(symbols::ALIAS) => {
+                            declarations(checker.aliased(&symbol)?)
+                        }
+                        symbol => declarations(symbol),
+                    };
                     let there = expected(checker, &file, node)?.unwrap_or(there);
                     is_related(checker, &own, &there)?
                 }
@@ -266,17 +309,21 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
     Ok((!found.is_empty()).then_some(found))
 }
 
+/// `const { total } = cart` declares a variable and reads something else, which the search finds as well: a
+/// property, or what a module exports.
+fn is_taken(own: &[Handle]) -> bool {
+    own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT)
+}
+
 /// Does a name mean something that only has to do with a declaration, by what each of them declares?
 fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool> {
-    // `const { total } = cart` declares a variable and reads a property, like other patterns do.
-    let is_taken = own.iter().any(|one| one.kind() == Kind::BINDING_ELEMENT);
+    let is_taken = is_taken(own);
     for other in there {
         let file = checker.file_by(other.file())?;
         let node = file.tree.node(other.index());
         let is_key = OBJECTS.contains(&node.parent().kind());
         let is_member = is_member(node) && !is_key;
-        let is_read = is_taken && (is_key || other.kind() == Kind::BINDING_ELEMENT);
-        if own.contains(other) || !is_member && !is_read {
+        if own.contains(other) || !is_member && !is_taken {
             return Ok(false);
         }
     }

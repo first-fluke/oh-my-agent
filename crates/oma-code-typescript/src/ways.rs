@@ -6,7 +6,6 @@
 //! to say. This only decides what it gets to see.
 
 use std::cell::RefCell;
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -17,20 +16,17 @@ use serde_json::{Map, Value};
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
 use crate::names::Texts;
-use crate::own::{Own, package};
+use crate::own::{Own, is_usual, package};
 use crate::program::Project;
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
 /// Endings of files with source, in the order in which the compiler tries them.
-const ENDINGS: [&str; 11] = [
+pub const ENDINGS: [&str; 11] = [
     ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
 ];
 
 /// In place of a name: only the module itself, whatever it takes from others.
 pub const FILE: &str = "";
-
-/// Conditions in a `package.json` that the compiler knows by itself.
-const USUAL: [&str; 5] = ["types", "import", "require", "node", "default"];
 
 /// Conditions in a `package.json` that an import seldom has.
 const SELDOM: [&str; 6] = [
@@ -287,22 +283,8 @@ impl<'q> Ways<'q> {
 
     /// What `paths` and `baseUrl` of a project say.
     pub fn by_paths(&self, config: &Config, path: &str) -> Option<String> {
-        let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
-            let (length, star) = match pattern.split_once('*') {
-                Some((begin, end)) => {
-                    let star = path.strip_prefix(begin)?.strip_suffix(end)?;
-                    (begin.len(), star)
-                }
-                None => (pattern == path).then_some((usize::MAX, ""))?,
-            };
-            let targets = targets.iter().map(|target| target.replace('*', star));
-            Some((length, targets.collect::<Vec<_>>()))
-        };
-        let mut fitting: Vec<_> = config.paths().iter().filter_map(fits).collect();
-        // The one that says most counts first.
-        fitting.sort_by_key(|(length, _)| Reverse(*length));
-        let mut targets = fitting.iter().flat_map(|(_, targets)| targets);
-        targets.find_map(|target| self.source(target))
+        let targets = config.leads(path);
+        targets.iter().find_map(|target| self.source(target))
     }
 
     fn of_own_package(&self, file: &ProjectPath, path: &str) -> Option<String> {
@@ -607,9 +589,7 @@ fn collect(
 ) {
     let counts = |name: &str| {
         let is_own = |own: &[Value]| own.iter().any(|one| one == name);
-        // `types@<5.0` is for older compilers.
-        !name.starts_with("types@<")
-            && (name.starts_with("types@") || USUAL.contains(&name) || own.is_none_or(is_own))
+        is_usual(name) || !name.starts_with("types@") && own.is_none_or(is_own)
     };
     match entry {
         Value::String(path) => {

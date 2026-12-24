@@ -14,7 +14,6 @@ use std::sync::Arc;
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
 use crate::config::Configs;
-use crate::disk::Disk;
 use crate::graph::{Graph, Modules, is_mixed};
 use crate::statements::{DEFAULT, Passed, Statements};
 
@@ -78,6 +77,9 @@ pub struct Names {
     pub for_everyone: bool,
     /// The files that see the symbol of a member and declare something for everyone.
     pub speaking: BTreeSet<ProjectPath>,
+    /// For some of the files: modules from which it can be had and that declare something for everyone, while no
+    /// project has both. When they are loaded together, the file sees what it does not see in truth.
+    pub apart: HashMap<ProjectPath, BTreeSet<ProjectPath>>,
     /// What nobody could read, and what can have to do with it: files, and the configs of those in which it
     /// can stand.
     pub open: Vec<Open>,
@@ -94,6 +96,7 @@ impl Names {
             as_property: false,
             for_everyone: false,
             speaking: BTreeSet::new(),
+            apart: HashMap::new(),
             open: Vec::new(),
         }
     }
@@ -103,6 +106,12 @@ impl Names {
         let local = self.local.get(file).into_iter().flatten();
         let all = self.public.iter().chain(local);
         all.map(String::as_str).collect()
+    }
+
+    /// Does no project have this file together with the module, although that holds for everyone?
+    pub fn is_apart(&self, file: &ProjectPath, module: &ProjectPath) -> bool {
+        let apart = self.apart.get(file);
+        apart.is_some_and(|apart| apart.contains(module))
     }
 
     /// How much is known. While this grows there can be more.
@@ -116,7 +125,6 @@ impl Names {
 pub struct Finder<'q> {
     pub graph: &'q Graph<'q>,
     pub configs: &'q Configs<'q>,
-    pub disk: &'q Disk<'q>,
     pub texts: &'q Texts<'q>,
 }
 
@@ -150,8 +158,25 @@ impl Finder<'_> {
         names.files.retain(|file| !context.is_ignored(file));
         if who != Reach::File {
             names.open = self.open(&names);
+            names.apart = self.apart(&names)?;
         }
         Ok(names)
+    }
+
+    /// See [`Names::apart`].
+    fn apart(&self, names: &Names) -> Result<HashMap<ProjectPath, BTreeSet<ProjectPath>>, Refusal> {
+        let mut apart: HashMap<_, BTreeSet<_>> = HashMap::new();
+        let modules = names.through.files().iter();
+        for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
+            let told = Told::new(self, vec![module.clone()])?;
+            for file in names.files.iter().filter(|file| *file != module) {
+                if !told.has(file)? {
+                    let modules = apart.entry(file.clone()).or_default();
+                    modules.insert(module.clone());
+                }
+            }
+        }
+        Ok(apart)
     }
 
     /// What nobody can read. A config counts where it alone says what an import path means. And for a symbol
@@ -177,7 +202,7 @@ impl Finder<'_> {
 
     /// A member goes wherever a value of its type goes.
     fn hold(&self, names: &mut Names) -> Result<(), Refusal> {
-        let mut sight = Sight::new(self, names.files.clone())?;
+        let sight = Sight::new(self, names.files.clone())?;
         names.for_everyone = sight.is_wide();
         let speaks = |file: &&ProjectPath| self.graph.speaks_for_everyone(file);
         names.speaking = sight.reach.iter().filter(speaks).cloned().collect();
@@ -222,7 +247,7 @@ impl Finder<'_> {
         if !speaking.is_empty() {
             // `declare module "./cart"` adds to a module, but only in projects that have the file with it.
             let by_import = self.graph.loading(home)?;
-            let mut sight = Sight::new(self, speaking.clone())?;
+            let sight = Sight::new(self, speaking.clone())?;
             let mut knowing = BTreeSet::new();
             for file in importers {
                 if by_import.contains(&file) || sight.has_in_view(&file)? {
@@ -236,7 +261,7 @@ impl Finder<'_> {
         }
         let objects = self.objects(names, &importers);
         let holds = !objects.is_empty();
-        let mut sight = Sight::new(self, objects)?;
+        let sight = Sight::new(self, objects)?;
         names.as_property = holds || !speaking.is_empty();
         names.for_everyone = sight.is_wide() || !speaking.is_empty();
         let named = self.with_name(names);
@@ -338,12 +363,10 @@ struct Sight<'f> {
     finder: &'f Finder<'f>,
     /// Those files, and who imports them.
     reach: BTreeSet<ProjectPath>,
-    /// Those that declare something for everyone, and who imports them: a project with one of these knows it.
-    around: BTreeSet<ProjectPath>,
-    /// The configs of all projects with one of those; nothing stands for the files that have no config.
-    projects: OnceCell<BTreeSet<Option<Rc<str>>>>,
-    /// Files of which it is known whether they are in such a project.
-    told: HashMap<ProjectPath, bool>,
+    /// Those of them that declare something for everyone.
+    speaking: Vec<ProjectPath>,
+    /// Who hears them, once somebody has asked for it.
+    told: OnceCell<Told<'f>>,
 }
 
 impl<'f> Sight<'f> {
@@ -351,23 +374,21 @@ impl<'f> Sight<'f> {
         let graph = finder.graph;
         let reach = graph.reach(files)?;
         let speaking = reach.iter().filter(|file| graph.speaks_for_everyone(file));
-        let around = graph.loading(speaking.cloned())?;
         Ok(Self {
             finder,
+            speaking: speaking.cloned().collect(),
             reach,
-            around,
-            projects: OnceCell::new(),
-            told: HashMap::new(),
+            told: OnceCell::new(),
         })
     }
 
     /// Does one of the files declare something for everyone?
     fn is_wide(&self) -> bool {
-        !self.around.is_empty()
+        !self.speaking.is_empty()
     }
 
     /// The files with one of the public names that see it.
-    fn with_name(&mut self, names: &Names) -> Result<BTreeSet<ProjectPath>, Refusal> {
+    fn with_name(&self, names: &Names) -> Result<BTreeSet<ProjectPath>, Refusal> {
         let mut out = BTreeSet::new();
         if !self.reach.is_empty() {
             for file in self.finder.with_name(names) {
@@ -379,71 +400,67 @@ impl<'f> Sight<'f> {
         Ok(out)
     }
 
-    fn has_in_view(&mut self, file: &ProjectPath) -> Result<bool, Refusal> {
-        Ok(self.reach.contains(file) || self.is_told(file)?)
-    }
-
-    /// Is this file in a project that has one of those which speak for everyone? It is there as one of the
-    /// project's own files, or because one of them imports it.
-    fn is_told(&mut self, file: &ProjectPath) -> Result<bool, Refusal> {
+    fn has_in_view(&self, file: &ProjectPath) -> Result<bool, Refusal> {
+        if self.reach.contains(file) {
+            return Ok(true);
+        }
         if !self.is_wide() {
             return Ok(false);
         }
-        let graph = self.finder.graph;
-        // From where the way came to each of them.
-        let mut seen = HashMap::from([(file, None)]);
-        let mut queue = vec![file];
-        while let Some(file) = queue.pop() {
-            graph.check()?;
-            let is_told = self.told.get(file).copied();
-            if is_told.unwrap_or_else(|| self.has(file)) {
-                let way = std::iter::successors(Some(file), |file| seen[*file]);
-                self.told.extend(way.map(|file| (file.clone(), true)));
+        if self.told.get().is_none() {
+            let told = Told::new(self.finder, self.speaking.clone())?;
+            self.told.set(told).ok();
+        }
+        let told = self.told.get();
+        told.map_or(Ok(false), |told| told.has(file))
+    }
+}
+
+/// Where does it hold what some files declare for everyone?
+struct Told<'f> {
+    finder: &'f Finder<'f>,
+    files: Vec<ProjectPath>,
+    /// The configs of all projects that have one of these files.
+    projects: BTreeSet<Rc<str>>,
+    /// The nearest configs of all files that can lead to one of them; nothing stands for no config.
+    near: BTreeSet<Option<Rc<str>>>,
+}
+
+impl<'f> Told<'f> {
+    fn new(finder: &'f Finder<'f>, files: Vec<ProjectPath>) -> Result<Self, Refusal> {
+        let Finder { graph, configs, .. } = finder;
+        let leading = graph.loading(files.iter().cloned())?;
+        Ok(Self {
+            finder,
+            projects: graph.projects(&files, &leading)?,
+            near: leading.iter().map(|file| configs.of(file)).collect(),
+            files,
+        })
+    }
+
+    /// Does a project have this file and one of those? The compiler cannot say so later, because it is given
+    /// both.
+    fn has(&self, file: &ProjectPath) -> Result<bool, Refusal> {
+        let Finder { graph, configs, .. } = self.finder;
+        let own = configs.of(file);
+        if let Some(config) = &own
+            // Nobody can say which files a project has when its config cannot be read.
+            && (self.projects.contains(config) || configs.read(config).is_vague())
+        {
+            return Ok(true);
+        }
+        // A file can be in several, like one that a config at the root lists together with those of all
+        // packages.
+        for config in &self.projects {
+            if graph.has(Some(config), true, file)? {
                 return Ok(true);
             }
-            if is_told.is_none() {
-                for importer in graph.loaders(file) {
-                    seen.entry(importer).or_insert_with(|| {
-                        queue.push(importer);
-                        Some(file)
-                    });
-                }
-            }
         }
-        let apart = seen.into_keys().map(|file| (file.clone(), false));
-        self.told.extend(apart);
-        Ok(false)
-    }
-
-    /// Has a project of this file one of those which speak for everyone? A file can be in several, like one
-    /// that a config at the root lists together with those of all packages.
-    fn has(&self, file: &ProjectPath) -> bool {
-        let Finder { configs, disk, .. } = self.finder;
-        let own = configs.of(file);
-        let projects = self.projects.get_or_init(|| self.projects());
-        // Nobody can say it of a config that cannot be read.
-        let is_vague = |config: &Rc<str>| configs.read(config).is_vague();
-        if projects.contains(&own) || own.as_ref().is_some_and(is_vague) {
-            return true;
-        }
-        let file = disk.full(file);
-        let mut others = projects.iter().flatten();
-        others.any(|config| configs.contains(config, &file))
-    }
-
-    fn projects(&self) -> BTreeSet<Option<Rc<str>>> {
-        let Finder { configs, disk, .. } = self.finder;
-        let around = self.around.iter();
-        let mut projects: BTreeSet<_> = around.clone().map(|file| configs.of(file)).collect();
-        let around: Vec<_> = around.map(|file| disk.full(file)).collect();
-        for config in configs.projects() {
-            let has = |file: &String| configs.contains(&config, file);
-            let config = Some(Rc::from(config.as_str()));
-            if !projects.contains(&config) && around.iter().any(has) {
-                projects.insert(config);
-            }
-        }
-        projects
+        // A file that is no part of its project sees also others that are none.
+        let own_path = own.as_deref();
+        Ok(self.near.contains(&own)
+            && !graph.has(own_path, true, file)?
+            && graph.has_one(own_path, false, &self.files)?)
     }
 }
 
@@ -452,6 +469,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+    use crate::disk::Disk;
     use crate::graph::scan;
     use crate::own::Own;
     use crate::parts;
@@ -469,7 +487,6 @@ mod tests {
         let finder = Finder {
             graph: &graph,
             configs: &configs,
-            disk: &disk,
             texts: &texts,
         };
         let file = ProjectPath::new(files[0].0).unwrap();
@@ -676,6 +693,28 @@ mod tests {
             Reach::Importers,
         );
         assert_eq!(files, ["app/globals.d.ts: total", "lib/a.ts: total"]);
+    }
+
+    /// Nobody can say which files a project has when its config cannot be read, so all of them can see it.
+    #[test]
+    fn a_name_that_everyone_sees_beside_a_config_with_a_gap() {
+        let (files, names) = follow(
+            &[
+                ("app/globals.d.ts", "declare var total: number;"),
+                ("app/tsconfig.json", "{}"),
+                ("web/tsconfig.json", r#"{"extends": "../gone.json"}"#),
+                ("web/a.ts", "export {}; total;"),
+                // One that a package lacks says nothing about files.
+                ("lib/tsconfig.json", r#"{"extends": "gone"}"#),
+                ("lib/a.ts", "export {}; total;"),
+            ],
+            "total",
+            Reach::Importers,
+        );
+        assert_eq!(files, ["app/globals.d.ts: total", "web/a.ts: total"]);
+        let open = names.open.iter().map(|open| open.path.as_str());
+        assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        assert!(names.apart.is_empty());
     }
 
     #[test]

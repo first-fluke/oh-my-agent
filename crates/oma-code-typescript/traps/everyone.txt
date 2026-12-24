@@ -1,0 +1,143 @@
+=== .gitignore
+node_modules
+=== base.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "lib": ["es2022"], "types": []
+  }
+}
+=== web/tsconfig.json
+{ "extends": "../base.json", "include": ["src"], "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
+=== web/src/shop.ts
+export interface Cart { weight: number; } // is:Cart/weight
+export interface Shelf { cart: Cart; }
+declare global {
+  interface Shop { total: number; } // is:Shop is:Shop/total
+  var opened: Shop; // is:opened
+  var counter: Cart; // is:counter
+}
+=== web/src/page.ts
+export const total = (shop: Shop) => shop.total; // use:Shop use:Shop/total
+export const first = opened.total; // use:opened use:Shop/total
+=== web/src/counting.ts
+import type { Shelf } from "./shop";
+declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
+declare const shelf: Shelf;
+export const first = get(shelf, "cart").weight; // use:Cart/weight
+export const second = counter.weight; // use:counter use:Cart/weight
+=== web/src/scales.d.ts
+declare var scales: import("./shop").Cart;
+=== web/src/weighing.ts
+export {};
+let kept = 0;
+({ weight: kept } = scales); // use:Cart/weight
+=== web/src/kit.ts
+declare const plain: number; // is:plain
+=== web/src/door.ts
+export const shut = 1; // is:shut
+=== web/src/doors.d.ts
+export { shut } from "./door";
+export as namespace Door;
+=== web/src/hall.ts
+const hall = Door.shut; // use:shut
+=== app/tsconfig.json
+{ "extends": "../base.json", "include": ["src"], "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
+=== app/src/shop.ts
+export {};
+declare global {
+  interface Shop { total: string; }
+  var opened: Shop;
+}
+=== app/src/page.ts
+import "@/shop";
+import "kit";
+import * as missing from "shop";
+/* import "../../web/src/shop"; */
+// import "../../web/src/shop";
+export const text = `
+import "../../web/src/shop";
+`;
+export const total = (shop: Shop) => shop.total; // other:Shop other:Shop/total
+export const first = opened.total; // other:opened other:Shop/total
+export const second = plain; // other:plain
+=== app/src/hall.ts
+import * as missing from "doors";
+export const hall = Door.shut; // other:shut
+=== app/src/kinds.d.ts
+declare const Door: { shut: string };
+=== node_modules/kit/index.d.ts
+export {};
+=== all/tsconfig.json
+{ "extends": "../base.json", "include": ["../web/src/shop.ts", "part"] }
+=== all/part/tsconfig.json
+{ "extends": "../../base.json", "include": ["."] }
+=== all/part/page.ts
+export const total = (shop: Shop) => shop.total; // use:Shop use:Shop/total
+let kept = 0;
+({ weight: kept } = counter); // use:counter use:Cart/weight
+=== tools/tsconfig.json
+{ "extends": "../base.json", "files": ["main.ts"] }
+=== tools/main.ts
+import "./deep/page";
+import "../web/src/shop";
+=== tools/deep/page.ts
+export const total = (shop: Shop) => shop.total; // use:Shop use:Shop/total
+=== tools/deep/beside.ts
+export const total = (shop: Shop) => shop.total; // more:Shop more:Shop/total
+=== old/tsconfig.json
+{ "extends": "../base.json", "files": ["main.ts"] }
+=== old/main.ts
+/// <reference path="./kinds.d.ts" />
+const first: Kind = { size: 1 }; // use:Kind use:Kind/size
+=== old/kinds.d.ts
+interface Kind { size: number; } // is:Kind is:Kind/size
+=== lib/tsconfig.json
+{ "extends": "../base.json", "include": ["src"] }
+=== lib/src/main.ts
+import "./script";
+export const size = (tool: Tool) => tool.size; // other:Tool other:Tool/size
+export const made = script; // other:script
+=== lib/src/script.js
+var script = 1; // is:script
+=== lib/fixtures/tool.ts
+interface Tool { size: number; } // is:Tool is:Tool/size
+=== lib/fixtures/user.ts
+const tool: Tool = { size: 1 }; // more:Tool more:Tool/size
+=== packages/ui/package.json
+{ "name": "@acme/ui", "main": "./dist/index.js", "types": "./dist/index.d.ts" }
+=== packages/ui/tsconfig.json
+{ "extends": "../../base.json", "include": ["src"] }
+=== packages/ui/src/index.ts
+import "./theme";
+export const ui = 1;
+=== packages/ui/src/theme.ts
+export {};
+declare global {
+  interface Theme { dark: boolean; } // is:Theme is:Theme/dark
+}
+=== packages/ui/src/unused.ts
+export {};
+declare global {
+  interface Unused { light: boolean; } // is:Unused is:Unused/light
+}
+=== site/tsconfig.json
+{ "extends": "../base.json", "include": ["."] }
+=== site/main.ts
+import "@acme/ui";
+=== site/page.ts
+export const theme = (one: Theme) => one.dark; // more:Theme more:Theme/dark
+export const unused = (one: Unused) => one.light; // other:Unused other:Unused/light
+=== yard/tsconfig.json
+{ "extends": "../base.json", "include": ["src"] }
+=== yard/src/counting.ts
+// This path looks like one that a tool can import. But the file is in another project.
+export const path = "../../web/src/shop";
+import { gone } from "gone";
+export const first = counter.weight; // other:counter other:Cart/weight
+let kept = "";
+({ weight: kept } = counter); // other:counter other:Cart/weight
+// Nobody knows this one. But it cannot be from a file that the project does not have.
+export const second = gone.weight; // other:Cart/weight
+=== yard/src/counters.d.ts
+declare var counter: { weight: string };

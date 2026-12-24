@@ -8,7 +8,10 @@ use oma_code_core::testing::Project;
 use oma_code_core::{Language, Place, Root};
 
 use crate::complete::Complete;
+use crate::config::Configs;
 use crate::disk::Disk;
+use crate::graph::{Graph, scan};
+use crate::own::Own;
 use crate::parts;
 use crate::traps::{ask, is_named};
 
@@ -70,9 +73,15 @@ fn references_to_random_declarations() {
         asked.push((symbol, answer));
     }
 
-    // Only now, because it needs more memory than all questions together may have.
+    // Only now, because it needs more memory than all questions together may have. The time of the first one is over.
+    let context = project.context_in(root);
     let disk = Disk::new(&context);
-    let complete = Complete::load(&context, &disk);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
+    let scanned = scan(&context, None).unwrap();
+    let graph = Graph::new(&context, &disk, &own, &configs, scanned);
+    let complete = Complete::with_sources(&context, &disk, &own, &configs, &graph);
+    let differences = complete.differences(&configs, &graph);
     asked.retain(|(symbol, _)| complete.has(&symbol.place.path));
     let places: Vec<_> = asked.iter().map(|(symbol, _)| &symbol.place).collect();
     let truth = complete.uses(&places);
@@ -94,7 +103,7 @@ fn references_to_random_declarations() {
         let more = have.difference(&truth.uses);
         let more = more.filter(|place| {
             let is_known = truth.related.contains(place) || complete.leads(place, &symbol.place);
-            !is_known && complete.has(&place.path) && complete.sees_all(&place.path)
+            !is_known && complete.has(&place.path)
         });
         let lost = lost.into_iter().map(|place| ("not a word about", place));
         for (what, place) in lost.chain(more.map(|place| ("the judge does not have", place))) {
@@ -105,5 +114,9 @@ fn references_to_random_declarations() {
     let count = asked.len();
     let summary = format!("{count} declarations, {all} uses, {named} of them open");
     println!("{summary}");
-    assert!(wrong.is_empty(), "{summary}\n{wrong}");
+    let differences = differences.join("\n");
+    assert!(
+        wrong.is_empty() && differences.is_empty(),
+        "{summary}\n{wrong}{differences}"
+    );
 }

@@ -7,7 +7,6 @@
 //! the way, or something that the walk does not follow.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::rc::Rc;
 
 use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
 
@@ -42,8 +41,9 @@ struct Part {
     places: Places,
     /// Keys of objects that say what some of these places mean.
     keys: Vec<Handle>,
-    /// The files that declare something for everyone there, when one of them knows the symbol.
-    speaking: BTreeSet<ProjectPath>,
+    /// The files that hold there without an import: that of the declaration, and those that declare something
+    /// for everyone when one of them knows the symbol.
+    around: BTreeSet<ProjectPath>,
     /// Files of packages that declare something for everyone in the project, once somebody has looked for them.
     packages: Option<Vec<String>>,
     /// Can a package that nobody imports at these places help?
@@ -176,7 +176,7 @@ impl<'q> Narrow<'_, 'q> {
         }
         let project = &part.project;
         let added = project.others.len() + project.outside.len();
-        let is_large = !walk.is_whole() || added > MOST_ADDED + part.speaking.len();
+        let is_large = !walk.is_whole() || added > MOST_ADDED + part.around.len();
         Ok(match (is_large, has_more) {
             (true, _) => Next::Leave,
             (false, true) => Next::More,
@@ -260,8 +260,7 @@ impl<'q> Narrow<'_, 'q> {
         let files = checker.decide(&files, |file| checker.file_by(file))?;
         let files = files.into_iter().filter_map(|file| file.ok()?.path.clone());
         let others = files.filter(|file| !file.as_str().contains("node_modules/"));
-        let others = others.chain([self.subject.file.clone()]);
-        let others = others.chain(part.speaking.iter().cloned());
+        let others = others.chain(part.around.iter().cloned());
         project.others = others
             .filter(|file| !project.files.contains(file))
             .collect();
@@ -326,39 +325,25 @@ impl<'q> Narrow<'_, 'q> {
             ways,
             ..
         } = self.around;
-        // One of them that knows the symbol can declare something that the others name.
-        let mut speaking = Vec::new();
-        if !self.names.speaking.is_empty() {
-            let files = graph.ambient().iter();
-            for file in files.filter(|file| graph.speaks_for_everyone(file)) {
-                speaking.push((file, graph.loading([file.clone()])?));
-            }
-        }
-        let holding = |config: &Option<Rc<str>>| {
-            let holds = |files: &BTreeSet<ProjectPath>| {
-                files.iter().any(|file| configs.of(file) == *config)
-                    || files
-                        .iter()
-                        .any(|file| configs.has(config.as_deref(), file))
-            };
-            let holding = speaking.iter().filter(|(_, files)| holds(files));
-            let holding: BTreeSet<_> = holding.map(|(file, _)| (*file).clone()).collect();
-            match holding.is_disjoint(&self.names.speaking) {
-                true => BTreeSet::new(),
-                false => holding,
-            }
-        };
-        let mut holds = BTreeMap::new();
         let mut parts = BTreeMap::new();
         for (file, places) in wanted {
             let config = configs.of(file);
-            let speaking = holds
-                .entry(config.clone())
-                .or_insert_with(|| holding(&config));
+            let mut around = BTreeSet::new();
+            if !self.names.speaking.is_empty() {
+                let ambient = graph.around(file)?;
+                // One of them that knows the symbol can declare something that the others name.
+                if !ambient.speaking.is_disjoint(&self.names.speaking) {
+                    around.clone_from(&ambient.speaking);
+                }
+            }
+            let home = &self.subject.file;
+            if !self.names.is_apart(file, home) {
+                around.insert(home.clone());
+            }
             let meaning = config.as_ref();
             let meaning = meaning.map(|config| configs.read(config).meaning().to_owned());
             let part = parts
-                .entry((meaning, speaking.clone()))
+                .entry((meaning, around.clone()))
                 .or_insert_with(|| Part {
                     project: Project {
                         options: ways.options(config.as_deref()),
@@ -367,7 +352,7 @@ impl<'q> Narrow<'_, 'q> {
                     },
                     places: Places::new(),
                     keys: Vec::new(),
-                    speaking: speaking.clone(),
+                    around,
                     packages: None,
                     needs_packages: false,
                     needs_browser: false,
@@ -377,11 +362,10 @@ impl<'q> Narrow<'_, 'q> {
         }
         let mut parts: Vec<_> = parts.into_values().collect();
         for Part {
-            project, speaking, ..
+            project, around, ..
         } in &mut parts
         {
-            let others = speaking.iter().chain([&self.subject.file]);
-            let others = others.filter(|file| !project.files.contains(*file));
+            let others = around.iter().filter(|file| !project.files.contains(*file));
             project.others = others.cloned().collect();
         }
         Ok(parts)

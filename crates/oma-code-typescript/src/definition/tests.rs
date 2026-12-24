@@ -357,29 +357,27 @@ fn random_places() {
     let cases = cases(&folder, &root, places, false);
     let count = |is: &dyn Fn(&Case) -> bool| cases.iter().filter(|case| is(case)).count();
     let same = count(&|case| case.mine == case.theirs && case.open.is_none());
-    let whys = cases
-        .iter()
-        .filter_map(|case| Some(case.open.as_ref()?.why));
-    let (nameless, open): (Vec<_>, Vec<_>) =
-        whys.partition(|why| [Why::NoName, Why::Text].contains(why));
+    let open = cases.iter().filter(|case| case.open.is_some());
+    let is_nameless = |case: &&Case| {
+        let open = case.open.as_ref();
+        open.is_some_and(|open| [Why::NoName, Why::Text].contains(&open.why))
+    };
+    let (nameless, open): (Vec<_>, Vec<_>) = open.partition(is_nameless);
     println!(
         "{} places, {same} the same, {} without a name, {} open",
         cases.len(),
         nameless.len(),
         open.len()
     );
+    let show = |cases: Vec<&Case>| cases.into_iter().map(Case::to_string).collect::<String>();
+    println!("These are open:\n{}", show(open));
     // An answer may say that it is not complete, but not where a name stands.
     let is_open = |case: &&Case| {
-        case.open
-            .as_ref()
-            .is_some_and(|open| open.why != Why::NoName)
+        let open = case.open.as_ref();
+        open.is_some_and(|open| open.why != Why::NoName)
     };
-    let (open, wrong): (Vec<_>, Vec<_>) = cases
-        .iter()
-        .filter(|case| !case.is_right(&context))
-        .partition(is_open);
-    let show = |cases: Vec<&Case>| cases.into_iter().map(Case::to_string).collect::<String>();
-    println!("The language server knows more:\n{}", show(open));
+    let wrong = cases.iter().filter(|case| !case.is_right(&context));
+    let wrong: Vec<_> = wrong.filter(|case| !is_open(case)).collect();
     assert!(wrong.is_empty(), "{}", show(wrong));
     context.finish();
 }

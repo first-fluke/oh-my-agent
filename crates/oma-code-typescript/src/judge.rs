@@ -87,6 +87,8 @@ pub struct Judge<'q> {
     is_complete: bool,
     /// The folders with the built files of the package that the symbol belongs to.
     built: Vec<String>,
+    /// None when the project does not have the file with the symbol, see [`Names::apart`]. Nothing there can
+    /// mean it.
     declarations: HashSet<Handle>,
     found: OnceCell<HashSet<Handle>>,
 }
@@ -122,11 +124,15 @@ impl<'q> Judge<'q> {
         is_complete: bool,
     ) -> Result<Option<Self>, Refusal> {
         let look = |subject: &&Subject| {
+            if !checker.has_own(&subject.file)? {
+                return Ok(Some(HashSet::new()));
+            }
             let file = checker.file(&subject.file)?;
-            checker.symbol_at(&file, subject.begin)
+            let symbol = checker.symbol_at(&file, subject.begin)?;
+            Ok(symbol.map(|symbol| symbol.declarations.into_iter().collect()))
         };
-        let symbol = checker.decide(&[subject], look)?.pop();
-        let Some(Ok(Some(symbol))) = symbol else {
+        let declarations = checker.decide(&[subject], look)?.pop();
+        let Some(Ok(Some(declarations))) = declarations else {
             return Ok(None);
         };
         let built = imports.map(|(_, own)| own.outputs(&subject.file));
@@ -138,7 +144,7 @@ impl<'q> Judge<'q> {
             imports,
             is_complete,
             built: built.map(|folder| checker.key(&folder)).collect(),
-            declarations: symbol.declarations.into_iter().collect(),
+            declarations,
             found: OnceCell::new(),
         }))
     }
@@ -146,8 +152,13 @@ impl<'q> Judge<'q> {
     fn doubts(&self) -> Doubts<'q> {
         Doubts {
             checker: self.checker,
-            for_everyone: self.names.for_everyone,
+            for_everyone: self.for_everyone(),
         }
+    }
+
+    /// Can something that holds for everyone in this project know the symbol?
+    fn for_everyone(&self) -> bool {
+        self.names.for_everyone && !self.declarations.is_empty()
     }
 
     /// What each of these places is, in the same order.
@@ -337,7 +348,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if self.subject.is_member && !self.names.for_everyone && self.is_foreign(file, of)? {
+        if self.subject.is_member && !self.for_everyone() && self.is_foreign(file, of)? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";
@@ -381,6 +392,9 @@ impl<'q> Judge<'q> {
 
     /// What the compiler's own search says about a place, once everything is loaded.
     fn searched(&self, file: &File, name: Node) -> Reply<Verdict> {
+        if self.declarations.is_empty() {
+            return Ok(Verdict::Other);
+        }
         if self.found.get().is_none() {
             let home = self.checker.file(&self.subject.file)?;
             let own = home.tree.name_at(self.subject.end);

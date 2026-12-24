@@ -19,16 +19,34 @@ use crate::disk::{Disk, bare, folder, join, upward};
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
 
+/// The same for files that have only declarations, and for those of JavaScript.
+const DECLARATIONS: [&str; 3] = ["d.ts", "d.mts", "d.cts"];
+const SCRIPTS: [&str; 4] = ["js", "jsx", "mjs", "cjs"];
+
 /// What a `package.json` says about import paths.
 #[derive(Debug, Default)]
 pub struct About {
     pub name: Option<String>,
-    /// An import path, and a file or a pattern that some condition gives it. Both can have a `*`.
-    pub targets: Vec<(String, String)>,
+    /// Import paths, and what each of them stands for. Both can have a `*`.
+    targets: Vec<(String, Target)>,
+    /// It says which paths others can import, so the compiler does not look for any more.
+    is_closed: bool,
     /// The packages that it takes from elsewhere.
     pub dependencies: HashSet<String>,
     /// It is there, and nobody can read it.
     pub is_broken: bool,
+}
+
+/// What an import path stands for in a package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    /// A file or a folder, from the folder of the package. It can lack its ending.
+    pub path: String,
+    /// Does `package.json` name it? Otherwise the import path does it itself.
+    is_named: bool,
+    /// Does the compiler go there by itself? It knows nothing of conditions that a repository makes up, nor of
+    /// what is there for bundlers.
+    is_usual: bool,
 }
 
 /// The source file that an import path stands for.
@@ -52,6 +70,8 @@ pub struct Own<'d> {
     modules: RefCell<HashMap<String, Rc<[String]>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
     sources: RefCell<HashMap<String, Option<Source>>>,
+    /// The same with packages that have no source.
+    files: RefCell<HashMap<String, Option<Source>>>,
 }
 
 /// The package that an import path begins with: `@scope/name` of `@scope/name/part`.
@@ -59,6 +79,15 @@ pub fn package(spec: &str) -> &str {
     let parts = if spec.starts_with('@') { 2 } else { 1 };
     let end = spec.match_indices('/').nth(parts - 1);
     end.map_or(spec, |(at, _)| &spec[..at])
+}
+
+/// Does the compiler go by this condition in a `package.json` without being told?
+pub fn is_usual(condition: &str) -> bool {
+    match condition.strip_prefix("types@") {
+        // `types@<5.0` is for older compilers.
+        Some(versions) => !versions.starts_with('<'),
+        None => ["types", "import", "require", "node", "default"].contains(&condition),
+    }
 }
 
 /// Modules that Node has built in.
@@ -84,6 +113,7 @@ impl<'d> Own<'d> {
             modules: RefCell::default(),
             abouts: RefCell::default(),
             sources: RefCell::default(),
+            files: RefCell::default(),
         }
     }
 
@@ -174,10 +204,11 @@ impl<'d> Own<'d> {
         };
         let about = self.about(home);
         let targets = about.targets.iter();
-        let targets = targets.filter(|(key, target)| !key.starts_with('#') && target.contains('.'));
+        let targets =
+            targets.filter(|(key, target)| !key.starts_with('#') && target.path.contains('.'));
         let folders = targets.map(|(_, target)| {
             // `./dist/parts/*.js`
-            let begin = target.split('*').next().unwrap_or_default();
+            let begin = target.path.split('*').next().unwrap_or_default();
             join(
                 home,
                 begin.rsplit_once('/').map_or("", |(folder, _)| folder),
@@ -270,25 +301,22 @@ impl<'d> Own<'d> {
 
     /// The file with source that a path stands for, whatever its ending is, or a folder.
     fn source_at(&self, path: &str) -> Option<String> {
-        let path = self.disk.inside(bare(path))?;
-        let itself = (path != ProjectPath::root()).then(|| format!("{path}."));
-        let mut names = itself.into_iter().chain([join(path.as_str(), "index.")]);
-        names.find_map(|name| {
-            let ending = self.listed_ending(&name);
+        // Perhaps all files are listed already.
+        let files = self.disk.listing(self.disk.root());
+        without_ending(&self.disk.inside(path)?).find_map(|name| {
+            let ending = files.and_then(|files| listed_ending(files, &name, &SOURCES));
             let ending = ending.or_else(|| self.ending_on_disk(&name))?;
             Some(join(self.disk.root(), &(name + ending)))
         })
     }
 
-    /// The ending of a file with source that has this name, when all files are listed already.
-    fn listed_ending(&self, name: &str) -> Option<&'static str> {
-        let files = self.disk.listing(self.disk.root())?;
-        // The files with this name lie side by side.
-        let first = files.partition_point(|file| file.as_str() < name);
-        let near = files[first..].iter();
-        let near = near.map_while(|file| file.as_str().strip_prefix(name));
-        let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
-        SOURCES.iter().find(is_there).copied()
+    /// The same for a file with one of these endings, but not for one that a build has made.
+    fn written_at(&self, path: &str, endings: &[&'static str]) -> Option<String> {
+        without_ending(&self.disk.inside(path)?).find_map(|name| {
+            let ending = listed_ending(self.disk.files(), &name, endings)?;
+            let file = ProjectPath::new(&(name + ending)).ok()?;
+            (!self.disk.is_ignored(&file)).then(|| self.disk.full(&file))
+        })
     }
 
     /// The same without a list. That has no files with source that Git ignores, but the compiler reads them.
@@ -300,14 +328,22 @@ impl<'d> Own<'d> {
         endings.find(|ending| self.disk.is_file(&format!("{full}{ending}")))
     }
 
-    /// What an import path stands for in the package that lies in this folder: paths from there, and
-    /// whether `package.json` names them. The one that it says itself comes last.
-    pub fn ways(&self, home: &str, spec: &str) -> Vec<(String, bool)> {
-        let named = targets(&self.about(home), spec).into_iter();
-        let named = named.map(|way| (join("", &way), true));
-        let inside = &spec[package(spec).len()..];
-        let itself = (!spec.starts_with('#')).then(|| (inside.trim_matches('/').to_owned(), false));
-        named.chain(itself).collect()
+    /// What an import path stands for in the package that lies in this folder. Where the compiler goes by itself
+    /// comes first, and the path that the import says itself comes last.
+    pub fn ways(&self, home: &str, spec: &str) -> Vec<Target> {
+        let about = self.about(home);
+        let mut ways = targets(&about, spec);
+        ways.sort_by_key(|way| !way.is_usual);
+        for way in &mut ways {
+            way.path = join("", &way.path);
+        }
+        let itself = (!spec.starts_with('#')).then(|| Target {
+            path: spec[package(spec).len()..].trim_matches('/').to_owned(),
+            is_named: false,
+            is_usual: !about.is_closed,
+        });
+        ways.extend(itself);
+        ways
     }
 
     /// The source file that an import path of an own package means.
@@ -322,28 +358,52 @@ impl<'d> Own<'d> {
         source
     }
 
-    fn source_of(&self, home: &str, ways: &[(String, bool)]) -> Option<Source> {
-        let built = |(way, _): &(String, bool)| {
+    /// The file that an import path of an own package means, also when that has no source. Then it is one that
+    /// somebody has written with only declarations, or in JavaScript. This is for questions that need a list of
+    /// all files anyway.
+    pub fn file(&self, spec: &str) -> Option<Source> {
+        if let Some(known) = self.files.borrow().get(spec) {
+            return known.clone();
+        }
+        let without_source = || {
+            let home = self.folder(package(spec))?;
+            let ways = self.ways(&home, spec);
+            let at =
+                |endings: &'static [_]| first(&home, &ways, |path| self.written_at(path, endings));
+            // The compiler finds a script in a package, too, but does not read it.
+            let script = || {
+                Some(Source {
+                    plain: false,
+                    ..at(&SCRIPTS)?
+                })
+            };
+            at(&DECLARATIONS).or_else(script)
+        };
+        let file = self.source(spec).or_else(without_source);
+        let mut files = self.files.borrow_mut();
+        files.insert(spec.to_owned(), file.clone());
+        file
+    }
+
+    fn source_of(&self, home: &str, ways: &[Target]) -> Option<Source> {
+        let built = |way: &Target| {
             // Most of the time nothing is built, and then not even the first folder is there.
-            let first = way.split_once('/').map_or("", |(first, _)| first);
-            is_declaration(way)
+            let first = way.path.split_once('/').map_or("", |(first, _)| first);
+            is_declaration(&way.path)
                 && self.disk.is_folder(&join(home, first))
-                && self.disk.is_file(&join(home, way))
+                && self.disk.is_file(&join(home, &way.path))
         };
         // An entry can be source itself.
-        let source = ways
-            .iter()
-            .find_map(|(way, _)| self.source_at(&join(home, way)));
-        if let Some(file) = source {
-            let plain = !ways.iter().any(built);
-            return Some(Source { file, plain });
+        if let Some(mut source) = first(home, ways, |path| self.source_at(path)) {
+            source.plain &= !ways.iter().any(built);
+            return Some(source);
         }
         // `dist/types/a.d.ts` was made from `src/a.ts`, or from `a.ts`.
-        let made_from = |(way, named): &(String, bool)| {
-            let ends = std::iter::successors(Some(way.as_str()), |way| {
+        let made_from = |way: &Target| {
+            let ends = std::iter::successors(Some(way.path.as_str()), |way| {
                 way.split_once('/').map(|(_, rest)| rest)
             });
-            ends.skip(usize::from(*named)).find_map(|end| {
+            ends.skip(usize::from(way.is_named)).find_map(|end| {
                 let folders = ["src", "source", "lib", ""];
                 let mut tries = folders.iter().map(|at| format!("{at}/{end}"));
                 tries.find_map(|path| self.source_at(&join(home, &path)))
@@ -359,9 +419,16 @@ impl<'d> Own<'d> {
             return Vec::new();
         }
         let homes = self.importing().iter();
-        let targets = homes.flat_map(|home| targets(&self.about(home), spec));
-        let elsewhere = |target: &String| !target.starts_with(['.', '#']);
-        targets.filter(elsewhere).collect()
+        homes.flat_map(|home| self.renamed_in(home, spec)).collect()
+    }
+
+    /// The same in one package.
+    fn renamed_in(&self, home: &str, spec: &str) -> Vec<String> {
+        let targets = targets(&self.about(home), spec).into_iter();
+        let targets = targets.map(|target| target.path);
+        targets
+            .filter(|path| !path.starts_with(['.', '#']))
+            .collect()
     }
 
     /// Every path that an import path can lead to in the repository, without its ending: each one that a
@@ -386,7 +453,7 @@ impl<'d> Own<'d> {
             false => self.source(spec),
         };
         let source = source.map(|source| source.file);
-        let named = ways.iter().map(|(way, _)| join(home, way));
+        let named = ways.iter().map(|way| join(home, &way.path));
         let all = named.chain(source).map(|path| bare(&path).to_owned());
         all.collect()
     }
@@ -396,7 +463,13 @@ impl<'d> Own<'d> {
         let folder = self.disk.full(&file.folder());
         let mut above = upward(&folder);
         let home = above.find(|at| self.disk.is_file(&join(at, "package.json")));
-        home.map_or(Vec::new(), |home| self.leads_in(home, spec))
+        home.map_or(Vec::new(), |home| {
+            let mut leads = self.leads_in(home, spec);
+            // `"#ui": "@acme/ui"`
+            let renamed = self.renamed_in(home, spec).into_iter();
+            leads.extend(renamed.flat_map(|target| self.leads(&target)));
+            leads
+        })
     }
 
     /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find
@@ -404,7 +477,7 @@ impl<'d> Own<'d> {
     pub fn paths(&self, specs: &BTreeMap<String, BTreeSet<ProjectPath>>) -> Paths {
         let mut out = Paths::new();
         for (spec, files) in specs {
-            let Some(source) = self.source(spec) else {
+            let Some(source) = self.file(spec) else {
                 continue;
             };
             let name = package(spec);
@@ -422,15 +495,51 @@ impl<'d> Own<'d> {
     }
 }
 
+/// The names, up to the ending, of the files that a path can stand for, whatever its own ending is.
+fn without_ending(path: &ProjectPath) -> impl Iterator<Item = String> + use<> {
+    let path = bare(path.as_str());
+    let itself = (!path.is_empty()).then(|| format!("{path}."));
+    itself.into_iter().chain([join(path, "index.")])
+}
+
+/// The first of these endings with which a file of this name is in the list.
+fn listed_ending(
+    files: &[ProjectPath],
+    name: &str,
+    endings: &[&'static str],
+) -> Option<&'static str> {
+    // The files with this name lie side by side.
+    let first = files.partition_point(|file| file.as_str() < name);
+    let near = files[first..].iter();
+    let near = near.map_while(|file| file.as_str().strip_prefix(name));
+    let is_there = |ending: &&&str| near.clone().any(|other| other == **ending);
+    endings.iter().find(is_there).copied()
+}
+
+/// The first file that is found on one of these ways, and whether the compiler finds the same one by itself.
+fn first(home: &str, ways: &[Target], at: impl Fn(&str) -> Option<String>) -> Option<Source> {
+    let mut found = ways
+        .iter()
+        .filter_map(|way| Some((at(&join(home, &way.path))?, way.is_usual)));
+    let (file, is_usual) = found.next()?;
+    let plain = is_usual || found.any(|(other, is_usual)| is_usual && other == file);
+    Some(Source { file, plain })
+}
+
 /// What a `package.json` gives for an import path.
-fn targets(about: &About, spec: &str) -> Vec<String> {
+fn targets(about: &About, spec: &str) -> Vec<Target> {
     let targets = about.targets.iter().filter_map(|(key, target)| {
-        if let Some((begin, end)) = key.split_once('*') {
+        let path = if let Some((begin, end)) = key.split_once('*') {
             let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
-            return Some(target.replace('*', star));
-        }
-        let rest = spec.strip_prefix(key.as_str())?;
-        (rest.is_empty() || key.ends_with('/')).then(|| target.clone() + rest)
+            target.path.replace('*', star)
+        } else {
+            let rest = spec.strip_prefix(key.as_str())?;
+            (rest.is_empty() || key.ends_with('/')).then(|| target.path.clone() + rest)?
+        };
+        Some(Target {
+            path,
+            ..target.clone()
+        })
     });
     targets.collect()
 }
@@ -439,17 +548,27 @@ fn targets(about: &About, spec: &str) -> Vec<String> {
 /// were made from the same source.
 fn read(json: &Value) -> About {
     let name = json.get("name").and_then(Value::as_str).map(str::to_owned);
+    let is_closed = json
+        .get("exports")
+        .is_some_and(|exports| !exports.is_null());
     let mut targets = Vec::new();
     if let Some(name) = &name {
-        let keys = [
-            "main", "module", "types", "typings", "exports", "source", "tsconfig",
-        ];
-        for key in keys {
-            collect(name, &json[key], &mut targets);
+        for key in ["main", "types", "typings"] {
+            collect(name, &json[key], !is_closed, &mut targets);
         }
+        for key in ["module", "source", "tsconfig"] {
+            collect(name, &json[key], false, &mut targets);
+        }
+        let mut exports = Vec::new();
+        collect(name, &json["exports"], true, &mut exports);
+        for (_, target) in &mut exports {
+            // Here the compiler tries no endings.
+            target.is_usual &= bare(&target.path) != target.path;
+        }
+        targets.extend(exports);
     }
     // These are for the files of the package itself, so it needs no name for them.
-    collect("", &json["imports"], &mut targets);
+    collect("", &json["imports"], true, &mut targets);
     let kinds = [
         "dependencies",
         "devDependencies",
@@ -468,20 +587,30 @@ fn read(json: &Value) -> About {
         dependencies: asked.map(|(name, _)| name.clone()).collect(),
         name,
         targets,
+        is_closed,
         is_broken: false,
     }
 }
 
-fn collect(spec: &str, value: &Value, out: &mut Vec<(String, String)>) {
+fn collect(spec: &str, value: &Value, usual: bool, out: &mut Vec<(String, Target)>) {
     match value {
-        Value::String(target) => out.push((spec.to_owned(), target.clone())),
-        Value::Array(several) => several.iter().for_each(|one| collect(spec, one, out)),
+        Value::String(path) => {
+            let target = Target {
+                path: path.clone(),
+                is_named: true,
+                is_usual: usual,
+            };
+            out.push((spec.to_owned(), target));
+        }
+        Value::Array(several) => several
+            .iter()
+            .for_each(|one| collect(spec, one, usual, out)),
         Value::Object(entries) => {
             for (key, inner) in entries {
                 match key.as_bytes().first() {
-                    Some(b'.') => collect(&format!("{spec}{}", &key[1..]), inner, out),
-                    Some(b'#') => collect(key, inner, out),
-                    _ => collect(spec, inner, out),
+                    Some(b'.') => collect(&format!("{spec}{}", &key[1..]), inner, usual, out),
+                    Some(b'#') => collect(key, inner, usual, out),
+                    _ => collect(spec, inner, usual && is_usual(key), out),
                 }
             }
         }
@@ -500,7 +629,12 @@ mod tests {
             ".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"},
             "./parts/*": "./dist/parts/*.js",
             "./theme": ["./src/theme.ts"],
-            "./shown": {"types": "./dist/shown.d.ts", "source": "./src/shown.ts"},
+            "./shown": {"types": "./dist/shown.d.ts", "default": "./src/shown.ts"},
+            "./ours": {"acme-source": "./src/ours.ts", "types@>=5": {"default": "./dist/ours.d.ts"}},
+            "./both": {"browser": "./src/both.web.ts", "types@>=5": {"default": "./src/both.ts"}},
+            "./older": {"types@<5": "./src/older.ts"},
+            "./kinds/*": {"types": "./dist/kinds/*.d.ts"},
+            "./script": "./script.js",
             "./old/": "./old/"},
         "imports": {"#inner": "./src/inner.ts"}}"##;
 
@@ -513,13 +647,37 @@ mod tests {
             ("packages/ui/src/theme.ts", ""),
             ("packages/ui/src/shown.ts", ""),
             ("packages/ui/dist/shown.d.ts", ""),
+            ("packages/ui/src/ours.ts", ""),
+            ("packages/ui/src/both.ts", ""),
+            ("packages/ui/src/both.web.ts", ""),
+            ("packages/ui/src/older.ts", ""),
+            ("packages/ui/kinds/part.d.ts", ""),
+            ("packages/ui/kinds/part.js", ""),
+            ("packages/ui/script.js", ""),
             ("packages/ui/old/list.ts", ""),
             ("packages/ui/old/list/index.ts", ""),
             ("packages/ui/tools/index.ts", ""),
-            (".gitignore", "made.ts"),
+            (".gitignore", "made.*"),
             ("packages/ui/old/made.ts", ""),
-            ("packages/plain/package.json", r#"{"name": "plain"}"#),
+            ("packages/ui/kinds/made.d.ts", ""),
+            ("packages/ui/kinds/made.js", ""),
+            (
+                "packages/plain/package.json",
+                r#"{"name": "plain", "source": "./index.ts", "types": "./kinds"}"#,
+            ),
             ("packages/plain/index.ts", ""),
+            ("packages/plain/part.d.ts", ""),
+            (
+                "packages/split/package.json",
+                r#"{"name": "split", "source": "./src/index.ts"}"#,
+            ),
+            ("packages/split/src/index.ts", ""),
+            ("packages/split/index.ts", ""),
+            (
+                "packages/closed/package.json",
+                r#"{"name": "closed", "main": "./index.ts", "exports": {"./part": "./part.ts"}}"#,
+            ),
+            ("packages/closed/index.ts", ""),
             ("examples/deep/ui/package.json", r#"{"name": "@acme/ui"}"#),
             ("apps/web/package.json", "{ broken"),
         ]
@@ -549,12 +707,15 @@ mod tests {
     #[test]
     fn a_package_without_a_name() {
         let json = serde_json::json!({"imports": {"#inner": {"default": "./src/inner.ts"}}});
-        let About { name, targets, .. } = read(&json);
-        assert_eq!(name, None);
-        assert_eq!(
-            targets,
-            [("#inner".to_owned(), "./src/inner.ts".to_owned())]
-        );
+        let about = read(&json);
+        assert_eq!(about.name, None);
+        assert_eq!(shown(&about), ["#inner ./src/inner.ts"]);
+    }
+
+    fn shown(about: &About) -> Vec<String> {
+        let targets = about.targets.iter();
+        let targets = targets.map(|(key, target)| format!("{key} {}", target.path));
+        targets.collect()
     }
 
     #[test]
@@ -608,14 +769,28 @@ mod tests {
                 ("@acme/ui/theme", "packages/ui/src/theme.ts", true),
                 // The compiler takes the built file.
                 ("@acme/ui/shown", "packages/ui/src/shown.ts", false),
-                ("@acme/ui/old/list", "packages/ui/old/list.ts", true),
-                ("@acme/ui/tools", "packages/ui/tools/index.ts", true),
+                // It knows nothing of this condition.
+                ("@acme/ui/ours", "packages/ui/src/ours.ts", false),
+                ("@acme/ui/both", "packages/ui/src/both.ts", true),
+                ("@acme/ui/older", "packages/ui/src/older.ts", false),
+                // Only an import with an ending leads it here.
+                ("@acme/ui/old/list", "packages/ui/old/list.ts", false),
+                // These packages do not say that others can import it.
+                ("@acme/ui/tools", "packages/ui/tools/index.ts", false),
+                ("closed", "packages/closed/index.ts", false),
                 // The compiler reads also what Git ignores.
-                ("@acme/ui/old/made", "packages/ui/old/made.ts", true),
+                ("@acme/ui/old/made", "packages/ui/old/made.ts", false),
+                // Two ways lead there, and the compiler knows one of them.
                 ("plain", "packages/plain/index.ts", true),
+                // Here it takes the other file.
+                ("split", "packages/split/src/index.ts", false),
             ] {
-                let file = join(disk.root(), file);
-                assert_eq!(own.source(spec), Some(Source { file, plain }), "{spec}");
+                let source = Source {
+                    file: join(disk.root(), file),
+                    plain,
+                };
+                assert_eq!(own.source(spec), Some(source.clone()), "{spec}");
+                assert_eq!(own.file(spec), Some(source), "{spec}");
             }
             assert_eq!(own.source("@acme/ui/gone"), None);
             assert_eq!(own.source("react"), None);
@@ -637,9 +812,8 @@ mod tests {
                 assert_eq!(found.is_empty(), leads.is_empty(), "{spec}: {found:?}");
             }
             let ui = own.folder("@acme/ui").unwrap();
-            let about = own.about(&ui);
-            let inner = ("#inner".to_owned(), "./src/inner.ts".to_owned());
-            assert!(about.targets.contains(&inner));
+            let inner = "#inner ./src/inner.ts".to_owned();
+            assert!(shown(&own.about(&ui)).contains(&inner));
             assert!(own.about(&join(disk.root(), "apps/web")).name.is_none());
             // Only for the files of its own package such a path means something.
             for (file, count) in [
@@ -654,15 +828,41 @@ mod tests {
     }
 
     #[test]
+    fn the_file_of_an_import_path_without_source() {
+        with_own(&Project::new(&files()), |disk, own| {
+            for (spec, file, plain) in [
+                ("@acme/ui/kinds/part", "packages/ui/kinds/part.d.ts", false),
+                ("plain/part", "packages/plain/part.d.ts", true),
+                // The compiler finds it, but does not read it.
+                ("@acme/ui/script", "packages/ui/script.js", false),
+            ] {
+                let file = join(disk.root(), file);
+                assert_eq!(own.source(spec), None, "{spec}");
+                assert_eq!(own.file(spec), Some(Source { file, plain }), "{spec}");
+            }
+            // A build has made these.
+            assert_eq!(own.file("@acme/ui/kinds/made"), None);
+            assert_eq!(own.file("@acme/ui/gone"), None);
+            assert_eq!(own.file("react"), None);
+        });
+    }
+
+    #[test]
     fn a_worktree_in_which_nothing_is_installed() {
         with_own(&Project::new(&files()), |disk, own| {
             let paths = own.paths(&specs(&[
                 ("@acme/ui", "apps/web/a.ts"),
+                ("@acme/ui/kinds/part", "apps/web/a.ts"),
                 ("@acme/ui/gone", "apps/web/a.ts"),
                 ("react", "apps/web/a.ts"),
             ]));
-            let source = vec![join(disk.root(), "packages/ui/src/index.ts")];
-            let expected = ["@acme/ui", "@acme/ui.js"].map(|spec| (spec.into(), source.clone()));
+            let entry = |spec: &str, file| (spec.to_owned(), vec![join(disk.root(), file)]);
+            let expected = [
+                entry("@acme/ui", "packages/ui/src/index.ts"),
+                entry("@acme/ui.js", "packages/ui/src/index.ts"),
+                entry("@acme/ui/kinds/part", "packages/ui/kinds/part.d.ts"),
+                entry("@acme/ui/kinds/part.js", "packages/ui/kinds/part.d.ts"),
+            ];
             assert_eq!(paths, Paths::from(expected));
         });
     }
@@ -695,6 +895,8 @@ mod tests {
         assert_eq!(count("@acme/ui/theme", "apps/web/a.ts"), 0);
         // Another file does not see the link.
         assert_eq!(count("@acme/ui/theme", "apps/shop/a.ts"), 2);
+        // Only a condition of its own names the source.
+        assert_eq!(count("@acme/ui/ours", "apps/web/a.ts"), 2);
         // `package.json` names a file that nobody has built yet: the compiler would find nothing.
         assert_eq!(count("@acme/ui", "apps/web/a.ts"), 2);
         // When it is built, the compiler finds that and not the source.

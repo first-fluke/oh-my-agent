@@ -899,3 +899,37 @@ type Full = Carts["~full"];
 /** @type {Carts} */
 const carts = JSON.parse("1");
 carts.~full;
+##### a name that holds for everyone, but only beside the project
+open: Missing: nothing declares `Tool`; there is no `node_modules` here
+lists all files
+loads everything
+=== tsconfig.json
+{ "files": ["a.ts"] }
+=== beside.ts
+interface Tool { size: number; }
+=== a.ts
+export const size = (tool: ~Tool) => tool.size;
+##### the same for another file beside it
+lists all files
+loads everything
+=== tsconfig.json
+{ "files": ["a.ts"] }
+=== a.ts
+export {};
+=== beside.ts
+interface ^Tool { size: number; }
+=== test.ts
+export const size = (tool: ~Tool) => tool.size;
+##### a name for everyone from a file that the project gets by an import
+lists all files
+loads everything
+=== tools/tsconfig.json
+{ "files": ["main.ts"] }
+=== tools/main.ts
+import "./page";
+import "../web/shop";
+=== web/shop.ts
+export {};
+declare global { interface ^Shop { total: number; } }
+=== tools/page.ts
+export const total = (shop: ~Shop) => shop.total;

@@ -1,0 +1,133 @@
+=== web/tsconfig.json
+{
+  "include": ["src/app"],
+  "compilerOptions": {
+    "jsx": "preserve",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowArbitraryExtensions": true,
+    "types": ["./no-types", "told", "gone", "@acme/ui"],
+    "typeRoots": ["./roots"],
+    "paths": {
+      "@/*": ["./src/*"], "@/ui/*": ["./gone/*", "./ui/*"], "~cart": ["./src/shopping"], "both/*": ["./src/*", "./ui/*"],
+      "@/only/*": ["./gone/*"]
+    }
+  }
+}
+=== web/src/app/main.tsx
+import "@/cart"; import "@/ui/button"; import "~cart"; import "both/button"; import "@acme/ui"; import "@acme/ui/parts/menu";
+import "./many"; import "./some"; import "./either"; import "./exact.js"; import "./module.mjs"; import "./script";
+import "untyped"; import "./theme.css"; import "../tags"; import "#inner"; import "../../../shared"; import "./cart.vue"; import "./button";
+import "@/only/best"; import "../parts/one"; import "../parts/two"; import "../parts/three";
+=== web/src/app/cart.vue
+<script>import "../only-vue"</script>
+=== web/src/only-vue.txt
+=== web/package.json
+{"name": "web", "imports": {"#inner": "./src/inner.ts"}}
+=== web/src/inner.ts
+=== web/src/cart.ts
+=== web/src/only/best.ts
+=== web/src/parts/one.tsx
+=== web/src/parts/one/index.ts
+=== web/src/parts/two.js
+=== web/src/parts/two/index.ts
+=== web/src/parts/three.ios.ts
+=== web/ui/button.ts
+=== web/src/shopping.ts
+=== web/src/app/many.ts
+=== web/src/app/many.js
+=== web/src/app/many/index.ts
+=== web/src/app/some.d.ts
+=== web/src/app/some.js
+=== web/src/app/either/index.tsx
+=== web/src/app/either/index.d.ts
+=== web/src/app/exact.tsx
+=== web/src/app/exact.js
+=== web/src/app/module.mts
+=== web/src/app/script.js
+=== web/src/app/theme.d.css.ts
+export {};
+=== web/src/app/button.ios.ts
+=== web/src/tags.tsx
+=== web/no-types.d.ts
+=== web/told.d.ts
+=== web/roots/told/index.d.ts
+=== web/roots/other/index.d.ts
+=== web/roots/untyped.d.ts
+export {};
+=== app/tsconfig.json
+{
+  "files": ["a.ts"],
+  "compilerOptions": {
+    "allowJs": true, "module": "esnext", "moduleResolution": "bundler",
+    "moduleSuffixes": [".ios", ".native", ""],
+    "paths": {"@/*": ["./src/*"]}
+  }
+}
+=== app/a.ts
+import "@/cart"; import "./button"; import "./plain"; import "./script"; import "./list"; import "./tags"; import "../shared/part";
+=== app/src/cart.ts
+=== app/button.ts
+=== app/button.ios.ts
+=== app/button.native.ts
+=== app/plain.ts
+=== app/list.native.ts
+=== app/list.ts
+=== app/tags.tsx
+=== app/script.js
+const a = require("./called");
+/** @type {import("./typed").T} */
+let b;
+/** @import { C } from "./typed-import" */
+// import "./comment"; import("./comment");
+/** import "./comment" */
+=== app/called.js
+module.exports = 1;
+=== app/typed.js
+export {};
+=== app/typed-import.js
+export {};
+=== app/comment.js
+=== shared/index.ts
+import "@/cart";
+=== shared/part.ts
+import "@/cart";
+=== packages/ui/package.json
+{"name": "@acme/ui", "type": "module", "exports": {".": "./src/index.ts", "./parts/*": "./src/parts/*.ts"}}
+=== packages/ui/src/index.ts
+export * from "./parts/button";
+=== packages/ui/src/parts/button.ts
+export {};
+=== packages/ui/src/parts/menu.ts
+export {};
+=== packages/ui/src/parts/other.ts
+export {};
+=== node_modules/@acme/ui -> ../../packages/ui
+=== types/tsconfig.json
+{"files": [], "include": ["src"], "compilerOptions": {"types": ["./env", "./deep/all.d.ts", "@acme/types", "missing"]}}
+=== types/package.json
+{"name": "types", "imports": {"#more": "@acme/more/deep", "#types": "@acme/gone"}}
+=== types/src/a.ts
+/// <reference types="@acme/more" />
+/// <reference types="node" />
+/// <reference types="kit" />
+import "#more"; import "#types"; import "kit";
+=== types/node_modules/kit/index.d.ts
+export {};
+=== packages/kit/package.json
+{"name": "kit", "types": "./index.d.ts"}
+=== packages/kit/index.d.ts
+=== types/env.d.ts
+=== types/deep/all.d.ts
+=== types/missing.d.ts
+=== types/node.d.ts
+=== packages/types/package.json
+{"name": "@acme/types", "types": "./all.d.ts"}
+=== packages/types/all.d.ts
+=== packages/more/package.json
+{"name": "@acme/more", "types": "./index.d.ts"}
+=== packages/more/index.d.ts
+=== packages/more/deep.ts
+=== packages/more/other.ts
+=== node_modules/@acme/types -> ../../packages/types
+=== node_modules/@acme/more -> ../../packages/more

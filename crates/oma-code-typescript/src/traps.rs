@@ -4,8 +4,9 @@
 //! the line has to do with a declaration: `is:Cart/total` is the declaration itself, `use:Cart/total` a use
 //! of it, and `other:Cart/total` something else with that name. `more:Cart/total` is a use that only the
 //! engine finds: it knows the source of a package that is not built, follows the `exports` of old modules like
-//! an `export`, and knows that `cart["total"]` gets at a private member from everywhere. `open:Cart/total`
-//! stands behind a line that nobody can decide: an answer has to name it.
+//! an `export`, knows that `cart["total"]` gets at a private member from everywhere, and looks into files that
+//! no project has, like tests. `open:Cart/total` stands behind a line that nobody can decide: an answer has to
+//! name it.
 //!
 //! The judge is the complete compiler, see [`Complete`]. It must agree with the marks, and the engine must
 //! agree with it: nothing else, and nothing less without saying so.
@@ -351,6 +352,13 @@ fn references_behind_a_guess() {
 #[test]
 fn references_behind_a_package() {
     check(include_str!("../traps/handed.txt"), false);
+}
+
+/// What a file declares for everyone, only the files of a project know that has it.
+#[test]
+fn references_to_what_holds_for_everyone() {
+    check(include_str!("../traps/everyone.txt"), false);
+    each_alone(include_str!("../traps/everyone.txt"));
 }
 
 #[test]
