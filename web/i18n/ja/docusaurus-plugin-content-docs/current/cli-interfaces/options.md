@@ -459,7 +459,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | 1 つのタスクのスコープとレポートを選択します。`--session-id` または `--run-id` が必要です。 | |
 | `--run-id <id>` | | 特定の実行レポートを選択します。セッションとタスクはローカルの受領記録から推定します。受領記録がない場合は両方の ID を明示してください。 | |
 
-**エージェント種別:** `backend`、`frontend`、`mobile`、`qa`、`debug`、`pm`。
+**エージェントタイプ：** `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`、またはエージェントの正式名（`db-engineer`）。
 
 `verify judge` は、`--session-id` の `/oma-mode` judge レポートが独立した `qa-reviewer` 実行レシート、または記録済みのインラインフォールバックに紐づいていることを確認します。`--iteration <n>` は最新ではなく指定した judge イテレーションを選び、`--no-emit` は失敗時の `gate.failed` イベントを抑止します。
 
@@ -730,7 +730,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

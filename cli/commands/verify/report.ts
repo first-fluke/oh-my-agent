@@ -20,6 +20,7 @@ import {
   checkScopeViolation,
   checkTddEvidence,
 } from "./plan-checks.js";
+import { checkQaReport } from "./role-checks.js";
 import {
   resolveVerifySelection,
   type VerifySelection,
@@ -33,7 +34,7 @@ import {
 import { checkTestSmells } from "./test-smells.js";
 
 export type { AgentType } from "./agent-types.js";
-export { isValidAgent, VALID_AGENTS } from "./agent-types.js";
+export { parseAgent, VALID_AGENTS } from "./agent-types.js";
 export {
   checkPmPlan,
   checkScopeViolation,
@@ -101,9 +102,7 @@ function runAgentChecks(
       break;
     }
     case "qa":
-      checks.push(
-        createCheck("QA Report", "pass", "No mechanical checks for QA output"),
-      );
+      checks.push(checkQaReport(workspace, selection));
       break;
     case "debug":
       if (existsSync(join(workspace, "pyproject.toml"))) {

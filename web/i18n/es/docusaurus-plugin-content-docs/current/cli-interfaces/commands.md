@@ -1039,7 +1039,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argumento | Obligatorio | Descripción |
 |:---------|:---------|:-----------|
-| `agent-type` | Sí | Uno de: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Sí | Un rol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, o el nombre completo del agente (`db-engineer`) |
 
 **Opciones:**
 
@@ -1061,9 +1061,9 @@ Cuando coinciden varios planes de sesión o registros de verificación de ejecuc
 La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma verify <agent-type>` se rechaza con `Unexpected argument`.
 
 **Comprobaciones comunes (todos los tipos de agente):**
-- **Comprobación de alcance**: Lee los alcances de tarea de `.agents/results/plan-{sessionId}.json`. Compara los archivos modificados por `git diff` con los patrones de alcance definidos. Falla si se modifican archivos fuera del alcance asignado al agente.
+- **Comprobación de alcance**: Lee los alcances de tarea de `.agents/results/plan-{sessionId}.json` en la raíz del proyecto, también cuando `--workspace` es una subcarpeta o un worktree propio. Falla ante un archivo que muestra `git diff`, o uno nuevo sin seguimiento, fuera del alcance del agente. No cuentan los archivos de otra tarea del plan, los archivos nuevos anteriores al plan ni los propios de OMA.
 - **Evidencia TDD**: Requiere que el informe seleccionado de cada tarea aplicable contenga su ID de tarea exacto y sus propias entradas `red:` y `green:` no vacías. Los informes de otra sesión o de un reintento no pueden sustituir al informe seleccionado.
-- **Secretos hardcodeados**: Busca en archivos `.py`, `.ts`, `.tsx`, `.js`, `.dart` patrones como `password = "..."`, `api_key = "..."` (excluye archivos de prueba o ejemplo).
+- **Secretos hardcodeados**: Busca en archivos `.py`, `.ts`, `.tsx`, `.js`, `.dart` patrones como `password = "..."`, `api_key = "..."` (excluye archivos de prueba o ejemplo). Solo se leen los archivos que Git sigue o no ignora.
 - **Test Smells**: Analiza los archivos de test que el árbol de trabajo cambia respecto a `HEAD` (más los no rastreados) sin ejecutar nada, y falla ante tests que pasan haga lo que haga el código. JS/TS con `oxc-parser` (`JS001`–`JS007`), Python con el `ast` de la biblioteca estándar (`TS001`–`TS005`). Un caso deliberado lleva el comentario `test-smell: ignore[CODE] <motivo>`.
 - **Comentarios TODO/FIXME**: Cuenta los comentarios `TODO`, `FIXME`, `HACK`, `XXX` (muestra una advertencia si encuentra alguno).
 
@@ -1076,9 +1076,10 @@ La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma ve
 | `backend` | Validación de sintaxis, búsqueda de posibles inyecciones SQL (en Python con la regla `S608` de ruff mediante `uvx`; en los demás casos, con patrones de texto) y pruebas, todo a partir de los comandos `verify` de `.agents/skills/oma-backend/stack/stack.yaml` (generado por `/stack-set`). Se omiten si ese archivo no existe |
 | `frontend` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-frontend/stack/stack.yaml` (o de `.agents/skills/angular-developer/stack/stack.yaml` si esa habilidad está instalada); sin ese archivo, compilación de TypeScript (`tsc --noEmit`) y pruebas de frontend (`vitest`). Siempre: detección de estilos inline (`style={{`, solo advierte), uso del tipo `any` (falla si supera 3) |
 | `mobile` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-mobile/stack/stack.yaml`; sin ese archivo, análisis de Flutter/Dart (`flutter analyze` o `dart analyze`) y pruebas de Flutter (`flutter test`) |
-| `qa` | Sin chequeos mecánicos; registra un único chequeo `QA Report` como `PASS` |
+| `qa` | Falla si la sesión no tiene informe de QA (`.agents/results/result-qa-*.md`) o si este no indica un veredicto (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Ejecuta pruebas Python o de frontend según el tipo de proyecto detectado |
 | `pm` | Valida que exista `.agents/results/plan-{sessionId}.json` y que sea JSON válido |
+| otros roles | Solo los chequeos comunes |
 <!-- oma-docs:ignore-end -->
 
 **Formato de salida:**

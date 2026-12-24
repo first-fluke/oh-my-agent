@@ -996,7 +996,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 인자 | 필수 | 설명 |
 |:-----|:-----|:-----|
-| `agent-type` | 예 | `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` 중 하나 |
+| `agent-type` | 예 | 역할(`architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`) 또는 에이전트 전체 이름(`db-engineer`) |
 
 **옵션:**
 
@@ -1018,9 +1018,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 등록된 경로는 `verify agent`이며, 예전 최상위 표기인 `oma verify <agent-type>`은 `Unexpected argument`로 거부됩니다.
 
 **공통 검사 (모든 에이전트 타입):**
-- **범위 검사**: `.agents/results/plan-{sessionId}.json`의 태스크 범위를 읽고, `git diff`로 변경된 파일을 정의된 범위 패턴과 비교합니다. 에이전트에 할당된 범위 외의 파일이 수정되면 실패합니다.
+- **범위 검사**: 프로젝트 루트의 `.agents/results/plan-{sessionId}.json`에서 태스크 범위를 읽습니다. `--workspace`가 하위 폴더이거나 별도 worktree여도 같습니다. `git diff`에 나오는 파일이나 추적되지 않는 새 파일이 에이전트의 범위 밖에 있으면 실패합니다. 같은 계획의 다른 태스크 파일, 계획 이전부터 있던 새 파일, OMA 자체 파일은 세지 않습니다.
 - **TDD 증거**: 해당하는 각 태스크의 보고서에 정확한 태스크 ID와 비어 있지 않은 `red:`, `green:` 항목이 모두 있어야 합니다. 다른 세션이나 재시도 보고서로 선택한 보고서를 대신할 수 없습니다.
-- **하드코딩된 시크릿**: `.py`, `.ts`, `.tsx`, `.js`, `.dart` 파일에서 `password = "..."`, `api_key = "..."` 같은 패턴을 스캔합니다 (테스트/예제 파일은 제외).
+- **하드코딩된 시크릿**: `.py`, `.ts`, `.tsx`, `.js`, `.dart` 파일에서 `password = "..."`, `api_key = "..."` 같은 패턴을 스캔합니다 (테스트/예제 파일은 제외). Git이 추적하거나 무시하지 않는 파일만 읽습니다.
 - **Test Smells**: 작업 트리가 `HEAD` 대비 변경한 테스트 파일(추적되지 않는 파일 포함)을 아무것도 실행하지 않고 파싱해, 코드와 무관하게 통과하는 테스트가 있으면 실패합니다. JS/TS는 `oxc-parser`(`JS001`–`JS007`), Python은 표준 라이브러리 `ast`(`TS001`–`TS005`)로 파싱합니다. 의도한 예외에는 `test-smell: ignore[CODE] <사유>` 주석을 답니다.
 - **TODO/FIXME 주석**: `TODO`, `FIXME`, `HACK`, `XXX` 주석 수를 집계합니다 (발견 시 경고).
 
@@ -1031,9 +1031,10 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `backend` | `.agents/skills/oma-backend/stack/stack.yaml` (`/stack-set`이 생성)의 `verify` 커맨드로 실행하는 구문 검증, SQL 인젝션이 의심되는 코드 검색 (Python은 `uvx`로 실행하는 ruff 규칙 `S608`, 그 외에는 텍스트 패턴), 테스트 실행. 이 파일이 없으면 건너뜀 |
 | `frontend` | `.agents/skills/oma-frontend/stack/stack.yaml` (`angular-developer` 스킬이 설치되어 있으면 `.agents/skills/angular-developer/stack/stack.yaml`)의 `verify` 커맨드로 실행하는 구문 검증과 테스트 실행. 이 파일이 없으면 TypeScript 컴파일 (`tsc --noEmit`)과 프론트엔드 테스트 (`vitest`). 항상 실행: 인라인 스타일 감지 (`style={{`, 경고만), `any` 타입 사용 (3개 초과 시 실패) |
 | `mobile` | `.agents/skills/oma-mobile/stack/stack.yaml`의 `verify` 커맨드로 실행하는 구문 검증과 테스트 실행. 이 파일이 없으면 Flutter/Dart 분석 (`flutter analyze` 또는 `dart analyze`)과 Flutter 테스트 (`flutter test`) |
-| `qa` | 기계적 체크 없음. `QA Report` 체크 하나를 `PASS`로 기록 |
+| `qa` | 세션의 QA 보고서(`.agents/results/result-qa-*.md`)가 없거나 판정(`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`)이 없으면 실패 |
 | `debug` | 감지된 프로젝트 타입에 따라 Python 테스트 또는 프론트엔드 테스트 실행 |
 | `pm` | `.agents/results/plan-{sessionId}.json`이 존재하고 유효한 JSON인지 검증 |
+| 그 외 역할 | 공통 체크만 |
 
 **출력 형식:**
 각 검사는 `PASS`, `FAIL`, `WARN`, `SKIP` 중 하나를 상세 메시지와 함께 보고합니다. 전체 결과는 실패한 검사가 0건일 때만 `ok: true`입니다.

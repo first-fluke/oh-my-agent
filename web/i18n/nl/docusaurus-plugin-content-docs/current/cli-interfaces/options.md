@@ -459,7 +459,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | Selecteer het bereik en het rapport van één taak. Vereist `--session-id` of `--run-id`. | |
 | `--run-id <id>` | | Selecteer het exacte runrapport. Sessie en taak worden afgeleid uit de lokale receipt; ontbreekt die, geef dan beide ID's expliciet op. | |
 
-**Agenttypen:** `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm`.
+**Agenttypen:** `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, of de volledige agentnaam (`db-engineer`).
 
 `verify judge` controleert of het `/oma-mode`-judge-rapport voor `--session-id` is gebonden aan een onafhankelijke `qa-reviewer`-run-receipt of aan een vastgelegde inline fallback. `--iteration <n>` kiest één judge-iteratie in plaats van de nieuwste, en `--no-emit` onderdrukt het `gate.failed`-event bij een mislukking.
 
@@ -730,7 +730,7 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

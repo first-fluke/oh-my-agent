@@ -1039,7 +1039,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Erforderlich | Beschreibung |
 |:---------|:---------|:-----------|
-| `agent-type` | Ja | Einer von: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Ja | Eine Rolle: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` oder der vollständige Agentenname (`db-engineer`) |
 
 **Optionen:**
 
@@ -1061,9 +1061,9 @@ Wenn mehrere Sitzungspläne oder Ausführungsbelege passen, schlägt die Verifik
 Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebene `oma verify <agent-type>` wird mit `Unexpected argument` abgelehnt.
 
 **Gemeinsame Prüfungen (alle Agententypen):**
-- **Scope Check**: Liest Aufgabenscopes aus `.agents/results/plan-{sessionId}.json`. Vergleicht geänderte Dateien aus `git diff` mit den definierten Scope-Mustern. Schlägt fehl, wenn Dateien außerhalb des zugewiesenen Agentenscopes geändert wurden.
+- **Scope Check**: Liest die Aufgabenscopes aus `.agents/results/plan-{sessionId}.json` im Projektstamm, auch wenn `--workspace` ein Unterordner oder ein eigener Worktree ist. Schlägt fehl bei einer Datei aus `git diff` oder einer neuen, nicht verfolgten Datei außerhalb des Agentenscopes. Dateien einer anderen Aufgabe des Plans, neue Dateien von vor dem Plan und OMAs eigene Dateien zählen nicht.
 - **TDD Evidence**: Verlangt, dass der ausgewählte Bericht jeder betroffenen Aufgabe deren exakte Task-ID sowie eigene, nicht leere `red:`- und `green:`-Einträge enthält. Berichte aus einer anderen Sitzung oder einem Wiederholungslauf können den ausgewählten Bericht nicht ersetzen.
-- **Hardcoded Secrets**: Durchsucht `.py`, `.ts`, `.tsx`, `.js`, `.dart` nach Mustern wie `password = "..."`, `api_key = "..."` (Test-/Beispieldateien ausgenommen).
+- **Hardcoded Secrets**: Durchsucht `.py`, `.ts`, `.tsx`, `.js`, `.dart` nach Mustern wie `password = "..."`, `api_key = "..."` (Test-/Beispieldateien ausgenommen). Gelesen werden nur Dateien, die Git verfolgt oder nicht ignoriert.
 - **Test Smells**: Parst die Testdateien, die der Working Tree gegenüber `HEAD` ändert (plus unversionierte), ohne etwas auszuführen, und schlägt bei Tests fehl, die unabhängig vom Code bestehen. JS/TS über `oxc-parser` (`JS001`–`JS007`), Python über das `ast` der Standardbibliothek (`TS001`–`TS005`). Eine bewusste Ausnahme erhält den Kommentar `test-smell: ignore[CODE] <Grund>`.
 - **TODO/FIXME Comments**: Zählt Kommentare mit `TODO`, `FIXME`, `HACK`, `XXX` (warnt bei Treffern).
 
@@ -1074,9 +1074,10 @@ Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebe
 | `backend` | Syntaxprüfung, Suche nach möglicher SQL-Injection (bei Python mit der ruff-Regel `S608` über `uvx`, sonst mit Textmustern) und Tests, jeweils aus den `verify`-Befehlen in `.agents/skills/oma-backend/stack/stack.yaml` (geschrieben von `/stack-set`). Werden übersprungen, wenn diese Datei fehlt |
 | `frontend` | Syntaxprüfung und Tests aus den `verify`-Befehlen in `.agents/skills/oma-frontend/stack/stack.yaml` (oder `.agents/skills/angular-developer/stack/stack.yaml`, wenn dieser Skill installiert ist); ohne diese Datei TypeScript-Kompilierung (`tsc --noEmit`) und Frontend-Tests (`vitest`). Immer: Erkennung von Inline-Stilen (`style={{`, nur Warnung), Verwendung des Typs `any` (Fehler bei > 3) |
 | `mobile` | Syntaxprüfung und Tests aus den `verify`-Befehlen in `.agents/skills/oma-mobile/stack/stack.yaml`; ohne diese Datei Flutter-/Dart-Analyse (`flutter analyze` oder `dart analyze`) und Flutter-Tests (`flutter test`) |
-| `qa` | Keine mechanischen Checks; erfasst einen einzigen `QA Report`-Check als `PASS` |
+| `qa` | Schlägt fehl, wenn für die Session kein QA-Bericht (`.agents/results/result-qa-*.md`) existiert oder er kein Verdikt nennt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Führt je nach erkanntem Projekttyp Python- oder Frontend-Tests aus |
 | `pm` | Validiert, dass `.agents/results/plan-{sessionId}.json` existiert und gültiges JSON enthält |
+| andere Rollen | Nur die gemeinsamen Checks |
 
 **Ausgabeformat:**
 Jede Prüfung meldet `PASS`, `FAIL`, `WARN` oder `SKIP` mit einer Detailnachricht. Das Gesamtergebnis ist nur bei null fehlgeschlagenen Prüfungen `ok: true`.

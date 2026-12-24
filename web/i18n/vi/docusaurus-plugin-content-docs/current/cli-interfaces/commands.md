@@ -1039,7 +1039,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-type` | Có | Một trong: `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm` |
+| `agent-type` | Có | Một vai trò: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`) |
 
 **Tùy chọn:**
 
@@ -1061,9 +1061,9 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
 
 **Kiểm tra chung (mọi loại agent):**
-- **Kiểm tra phạm vi**: Đọc phạm vi task trong `.agents/results/plan-{sessionId}.json`. So sánh các file thay đổi theo `git diff` với các mẫu phạm vi đã định nghĩa. Thất bại nếu có file bị sửa ngoài phạm vi được giao cho agent.
+- **Kiểm tra phạm vi**: Đọc phạm vi task trong `.agents/results/plan-{sessionId}.json` ở thư mục gốc dự án, kể cả khi `--workspace` là thư mục con hoặc một worktree riêng. Thất bại khi có file trong `git diff`, hoặc file mới chưa được theo dõi, nằm ngoài phạm vi của agent. Không tính file của task khác trong cùng kế hoạch, file mới có từ trước kế hoạch và file của chính OMA.
 - **Bằng chứng TDD**: Yêu cầu báo cáo đã chọn của mỗi task áp dụng phải chứa chính xác task ID của nó và các mục `red:` và `green:` riêng, không rỗng. Báo cáo từ session khác hoặc lần retry khác không thể thay thế báo cáo đã chọn.
-- **Secret hardcode**: Quét các file `.py`, `.ts`, `.tsx`, `.js`, `.dart` để tìm các mẫu như `password = "..."`, `api_key = "..."` (loại trừ file test/ví dụ).
+- **Secret hardcode**: Quét các file `.py`, `.ts`, `.tsx`, `.js`, `.dart` để tìm các mẫu như `password = "..."`, `api_key = "..."` (loại trừ file test/ví dụ). Chỉ đọc các file mà Git theo dõi hoặc không bỏ qua.
 - **Test Smells**: Phân tích cú pháp các file test mà working tree thay đổi so với `HEAD` (cùng các file chưa được theo dõi) mà không chạy gì, và thất bại với những test luôn pass bất kể code làm gì. JS/TS dùng `oxc-parser` (`JS001`–`JS007`), Python dùng `ast` của thư viện chuẩn (`TS001`–`TS005`). Trường hợp cố ý được đánh dấu bằng comment `test-smell: ignore[CODE] <lý do>`.
 - **Comment TODO/FIXME**: Đếm các comment `TODO`, `FIXME`, `HACK`, `XXX` (cảnh báo nếu tìm thấy).
 
@@ -1076,9 +1076,10 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 | `backend` | Kiểm tra cú pháp, tìm chỗ có thể bị SQL injection (với Python dùng quy tắc `S608` của ruff qua `uvx`, còn lại dùng mẫu văn bản) và test, tất cả lấy từ các lệnh `verify` trong `.agents/skills/oma-backend/stack/stack.yaml` (do `/stack-set` tạo). Bị bỏ qua khi không có file này |
 | `frontend` | Kiểm tra cú pháp và test theo các lệnh `verify` trong `.agents/skills/oma-frontend/stack/stack.yaml` (hoặc `.agents/skills/angular-developer/stack/stack.yaml` khi skill đó đã được cài); không có file này thì biên dịch TypeScript (`tsc --noEmit`) và test frontend (`vitest`). Luôn chạy: phát hiện inline style (`style={{`, chỉ cảnh báo), việc dùng kiểu `any` (thất bại nếu > 3) |
 | `mobile` | Kiểm tra cú pháp và test theo các lệnh `verify` trong `.agents/skills/oma-mobile/stack/stack.yaml`; không có file này thì phân tích Flutter/Dart (`flutter analyze` hoặc `dart analyze`) và test Flutter (`flutter test`) |
-| `qa` | Không có kiểm tra máy móc; ghi nhận một kiểm tra `QA Report` duy nhất là `PASS` |
+| `qa` | Thất bại khi session không có báo cáo QA (`.agents/results/result-qa-*.md`) hoặc báo cáo không nêu kết luận (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Chạy test Python hoặc test frontend tùy theo loại project phát hiện được |
 | `pm` | Xác thực rằng `.agents/results/plan-{sessionId}.json` tồn tại và là JSON hợp lệ |
+| vai trò khác | Chỉ các kiểm tra chung |
 <!-- oma-docs:ignore-end -->
 
 **Định dạng đầu ra:**

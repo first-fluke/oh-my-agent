@@ -1031,7 +1031,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-type` | 必須 | `backend`、`frontend`、`mobile`、`qa`、`debug`、`pm` のいずれか |
+| `agent-type` | 必須 | ロール（`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`）、またはエージェントの正式名（`db-engineer`） |
 
 **オプション:**
 
@@ -1053,9 +1053,9 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 登録パスは `verify agent` で、旧トップレベル表記 `oma verify <agent-type>` は `Unexpected argument` で拒否されます。
 
 **共通チェック（全エージェント種別）:**
-- **Scope Check:** `.agents/results/plan-{sessionId}.json` のタスク範囲を読みます。`git diff` の変更ファイルを定義済みの範囲パターンと比較し、担当範囲外のファイルが変更されていれば失敗します。
+- **Scope Check:** プロジェクトルートの `.agents/results/plan-{sessionId}.json` からタスク範囲を読みます。`--workspace` がサブフォルダーや別の worktree でも同じです。`git diff` に出るファイル、または未追跡の新しいファイルが担当範囲外にあると失敗します。同じ計画の別タスクのファイル、計画より前からある新規ファイル、OMA 自身のファイルは数えません。
 - **TDD Evidence:** 該当する各タスクの選択レポートに、そのタスクの正確なタスク ID と、空でない独自の `red:` と `green:` のエントリがあることを求めます。別のセッションや再試行のレポートで、選択したレポートを置き換えることはできません。
-- **Hardcoded Secrets:** `.py`、`.ts`、`.tsx`、`.js`、`.dart` ファイルを調べ、`password = "..."` や `api_key = "..."` のようなパターンを検出します（テスト/例ファイルは除外）。
+- **Hardcoded Secrets:** `.py`、`.ts`、`.tsx`、`.js`、`.dart` ファイルを調べ、`password = "..."` や `api_key = "..."` のようなパターンを検出します（テスト/例ファイルは除外）。Git が追跡しているファイルと無視していないファイルだけを読みます。
 - **Test Smells:** 作業ツリーが `HEAD` から変更したテストファイル（未追跡ファイルを含む）を、何も実行せずに解析し、コードの内容にかかわらず通ってしまうテストがあれば失敗します。JS/TS は `oxc-parser`（`JS001`〜`JS007`）、Python は標準ライブラリの `ast`（`TS001`〜`TS005`）で解析します。意図的な例外には `test-smell: ignore[CODE] <理由>` コメントを付けます。
 - **TODO/FIXME コメント:** `TODO`、`FIXME`、`HACK`、`XXX` コメントを数え、見つかった場合は警告します。
 
@@ -1068,9 +1068,10 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `backend` | `.agents/skills/oma-backend/stack/stack.yaml`（`/stack-set` が生成）の `verify` コマンドによる構文検証、SQL インジェクションの疑いがある箇所の検索（Python は `uvx` 経由の ruff ルール `S608`、それ以外はテキストパターン）、テスト実行。このファイルがない場合はスキップ |
 | `frontend` | `.agents/skills/oma-frontend/stack/stack.yaml`（`angular-developer` スキルがインストールされていれば `.agents/skills/angular-developer/stack/stack.yaml`）の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は TypeScript コンパイル（`tsc --noEmit`）とフロントエンドテスト（`vitest`）。常に実行: インラインスタイル検出（`style={{`、警告のみ）、`any` 型使用（3 件超で失敗） |
 | `mobile` | `.agents/skills/oma-mobile/stack/stack.yaml` の `verify` コマンドによる構文検証とテスト実行。このファイルがない場合は Flutter/Dart 解析（`flutter analyze` または `dart analyze`）と Flutter テスト（`flutter test`） |
-| `qa` | 機械的なチェックはありません。`QA Report` チェックを 1 件 `PASS` として記録します |
+| `qa` | セッションの QA レポート（`.agents/results/result-qa-*.md`）がない場合、または判定（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）が書かれていない場合は失敗します |
 | `debug` | プロジェクト種別に応じて Python またはフロントエンドのテストを実行します。 |
 | `pm` | `.agents/results/plan-{sessionId}.json` の存在と有効な JSON を確認します。 |
+| その他のロール | 共通チェックのみ |
 <!-- oma-docs:ignore-end -->
 
 **出力形式:**

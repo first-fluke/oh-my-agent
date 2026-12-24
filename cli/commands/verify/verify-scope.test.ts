@@ -47,6 +47,13 @@ import { checkScopeViolation } from "../verify/report.js";
 
 const mockExecFileSync = child_process.execFileSync as ReturnType<typeof vi.fn>;
 
+/** `git diff` lists these files; nothing else answers, so none are new. */
+function diffLists(...files: string[]): void {
+  mockExecFileSync.mockImplementation((_git: string, args: string[]) =>
+    args[0] === "diff" ? files.join("\0") : "",
+  );
+}
+
 describe("checkScopeViolation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -114,7 +121,7 @@ describe("checkScopeViolation", () => {
         tasks: [{ agent: "backend", scope: ["src/api/"] }],
       }),
     );
-    mockExecFileSync.mockReturnValue("");
+    diffLists();
 
     const result = checkScopeViolation("/workspace", "backend");
 
@@ -129,7 +136,7 @@ describe("checkScopeViolation", () => {
         tasks: [{ agent: "backend", scope: ["src/api/", "migrations/"] }],
       }),
     );
-    mockExecFileSync.mockReturnValue("src/api/routes.ts\nmigrations/001.sql");
+    diffLists("src/api/routes.ts", "migrations/001.sql");
 
     const result = checkScopeViolation("/workspace", "backend");
 
@@ -144,9 +151,7 @@ describe("checkScopeViolation", () => {
         tasks: [{ agent: "backend", scope: ["src/api/"] }],
       }),
     );
-    mockExecFileSync.mockReturnValue(
-      "src/api/routes.ts\nsrc/components/Button.tsx",
-    );
+    diffLists("src/api/routes.ts", "src/components/Button.tsx");
 
     const result = checkScopeViolation("/workspace", "backend");
 
@@ -162,8 +167,10 @@ describe("checkScopeViolation", () => {
         tasks: [{ agent: "frontend", scope: ["src/components/"] }],
       }),
     );
-    mockExecFileSync.mockReturnValue(
-      "src/components/Card.tsx\nsrc/api/auth.ts\nmigrations/002.sql",
+    diffLists(
+      "src/components/Card.tsx",
+      "src/api/auth.ts",
+      "migrations/002.sql",
     );
 
     const result = checkScopeViolation("/workspace", "frontend");
@@ -183,7 +190,7 @@ describe("checkScopeViolation", () => {
         ],
       }),
     );
-    mockExecFileSync.mockReturnValue("src/api/routes.ts\nsrc/services/auth.ts");
+    diffLists("src/api/routes.ts", "src/services/auth.ts");
 
     const result = checkScopeViolation("/workspace", "backend");
 
@@ -228,7 +235,7 @@ describe("checkScopeViolation", () => {
     expect(mockExecFileSync).toHaveBeenNthCalledWith(
       2,
       "git",
-      ["diff", "--name-only", "--cached"],
+      ["diff", "--name-only", "-z", "--cached"],
       expect.objectContaining({ cwd: "/workspace" }),
     );
   });
@@ -240,7 +247,7 @@ describe("checkScopeViolation", () => {
         tasks: [{ agent: "Backend", scope: ["src/api/"] }],
       }),
     );
-    mockExecFileSync.mockReturnValue("src/api/routes.ts");
+    diffLists("src/api/routes.ts");
 
     const result = checkScopeViolation("/workspace", "backend");
 

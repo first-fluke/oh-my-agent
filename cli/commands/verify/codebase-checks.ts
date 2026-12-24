@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import {
   type Dirent,
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   statSync,
 } from "node:fs";
 import { createRequire } from "node:module";
-import { join, relative, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import type { VerifyCheck } from "../../types/index.js";
 import {
   checkCommandResult,
@@ -14,6 +16,97 @@ import {
   findBinary,
   runCheckCommand,
 } from "./check-utils.js";
+
+/**
+ * What Git tracks below `workspace` and what it does not ignore, relative to
+ * it. Null without Git, and for a folder that Git ignores as a whole.
+ */
+function gitFiles(workspace: string): string[] | null {
+  const git = (args: string[]) =>
+    execFileSync("git", args, {
+      cwd: workspace,
+      encoding: "utf-8",
+      stdio: "pipe",
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  const list = (...args: string[]) =>
+    String(git(["ls-files", "-z", ...args]))
+      .split("\0")
+      .filter(Boolean);
+  try {
+    const files = [
+      ...list("--cached", "--recurse-submodules"),
+      ...list("--others", "--exclude-standard"),
+    ];
+    if (files.length > 0) return files;
+  } catch {
+    return null;
+  }
+  try {
+    git(["check-ignore", "-q", "."]);
+    return null;
+  } catch {
+    return [];
+  }
+}
+
+/** Every file below `workspace`, for a folder that Git cannot list. */
+function walkedFiles(
+  workspace: string,
+  skipped: ReadonlySet<string>,
+  strict: boolean,
+): string[] {
+  const files: string[] = [];
+  const pending = [""];
+  while (pending.length > 0) {
+    const directory = pending.pop() as string;
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(join(workspace, directory), {
+        withFileTypes: true,
+      });
+    } catch (error) {
+      if (strict) throw error;
+      continue;
+    }
+    for (const entry of entries) {
+      const path = directory ? `${directory}/${entry.name}` : entry.name;
+      if (entry.isFile()) files.push(path);
+      else if (entry.isDirectory() && !skipped.has(entry.name))
+        pending.push(path);
+    }
+  }
+  return files;
+}
+
+function isRegularFile(path: string): boolean {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The project's own files below `workspace`, outside the `skipped` folders.
+ * With `strict` a folder that cannot be read is an error, not an empty one.
+ */
+function projectFiles(
+  workspace: string,
+  skipped: ReadonlySet<string>,
+  strict = false,
+): string[] {
+  const listed = gitFiles(workspace);
+  if (!listed) return walkedFiles(workspace, skipped, strict);
+  return listed.filter(
+    (file) =>
+      !file
+        .split("/")
+        .slice(0, -1)
+        .some((directory) => skipped.has(directory)) &&
+      isRegularFile(join(workspace, file)),
+  );
+}
 
 export function checkHardcodedSecrets(workspace: string): VerifyCheck {
   const excludedDirectories = new Set([
@@ -27,32 +120,19 @@ export function checkHardcodedSecrets(workspace: string): VerifyCheck {
   ]);
   const secretPattern =
     /(?:^|[\s;,.({[])[\w$]*(?:password|secret|api_key|token)\s*=\s*(['"])[^'"\r\n]{8,}\1/;
-  const pending = [workspace];
 
   try {
-    while (pending.length > 0) {
-      const directory = pending.pop() as string;
-      for (const entry of readdirSync(directory, { withFileTypes: true })) {
-        const path = join(directory, entry.name);
-        if (entry.isDirectory()) {
-          if (!excludedDirectories.has(entry.name)) pending.push(path);
-          continue;
-        }
-        // Match fixture names, not substrings in production paths or values.
-        if (
-          !entry.isFile() ||
-          !/\.(py|ts|tsx|js|dart)$/.test(entry.name) ||
-          /(?:^|[._-])(?:test|spec|example)(?:[._-]|$)/.test(entry.name)
-        ) {
-          continue;
-        }
-        if (secretPattern.test(readFileSync(path, "utf8"))) {
-          return createCheck(
-            "Hardcoded Secrets",
-            "fail",
-            `Found in: ${relative(workspace, path)}`,
-          );
-        }
+    for (const file of projectFiles(workspace, excludedDirectories, true)) {
+      const name = file.slice(file.lastIndexOf("/") + 1);
+      // Match fixture names, not substrings in production paths or values.
+      if (
+        !/\.(py|ts|tsx|js|dart)$/.test(name) ||
+        /(?:^|[._-])(?:test|spec|example)(?:[._-]|$)/.test(name)
+      ) {
+        continue;
+      }
+      if (secretPattern.test(readFileSync(join(workspace, file), "utf8"))) {
+        return createCheck("Hardcoded Secrets", "fail", `Found in: ${file}`);
       }
     }
   } catch (error) {
@@ -68,10 +148,10 @@ export function checkHardcodedSecrets(workspace: string): VerifyCheck {
 /**
  * In-process line counting replacing the old POSIX `grep -rn ... | grep -v ...
  * | wc -l` pipelines, which silently no-oped on Windows (no grep → null → 0 →
- * false "pass"). Walks the workspace, keeps the grep --include extension
- * filter, and applies exclude terms with grep -v semantics (matched against
- * the whole path:line:content output line). Unreadable/binary files and
- * symlinks are skipped; node_modules/.git are never descended into.
+ * false "pass"). Reads the project's files with the given extensions and applies
+ * exclude terms with grep -v semantics (matched against the whole
+ * path:line:content output line). Unreadable files and symlinks are skipped;
+ * node_modules/.git never count.
  */
 function countSourceMatches(
   workspace: string,
@@ -80,40 +160,26 @@ function countSourceMatches(
   excludeTerms: string[],
 ): number {
   let count = 0;
-  const walk = (dir: string): void => {
-    let entries: Dirent[];
+  const skipped = new Set(["node_modules", ".git"]);
+  for (const file of projectFiles(workspace, skipped)) {
+    if (!extensions.some((ext) => file.endsWith(ext))) continue;
+    let content: string;
     try {
-      entries = readdirSync(dir, { withFileTypes: true });
+      const full = join(workspace, file);
+      if (statSync(full).size > 5 * 1024 * 1024) continue;
+      content = readFileSync(full, "utf-8");
     } catch {
-      return;
+      continue;
     }
-    for (const entry of entries) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === "node_modules" || entry.name === ".git") continue;
-        walk(full);
-      } else if (entry.isFile()) {
-        if (!extensions.some((ext) => entry.name.endsWith(ext))) continue;
-        let content: string;
-        try {
-          if (statSync(full).size > 5 * 1024 * 1024) continue;
-          content = readFileSync(full, "utf-8");
-        } catch {
-          continue;
-        }
-        const rel = `./${relative(workspace, full).split(sep).join("/")}`;
-        const lines = content.split("\n");
-        for (let i = 0; i < lines.length; i++) {
-          const text = lines[i] ?? "";
-          if (!pattern.test(text)) continue;
-          const grepLine = `${rel}:${i + 1}:${text}`;
-          if (excludeTerms.some((term) => grepLine.includes(term))) continue;
-          count++;
-        }
-      }
+    const lines = content.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const text = lines[i] ?? "";
+      if (!pattern.test(text)) continue;
+      const grepLine = `./${file}:${i + 1}:${text}`;
+      if (excludeTerms.some((term) => grepLine.includes(term))) continue;
+      count++;
     }
-  };
-  walk(workspace);
+  }
   return count;
 }
 
