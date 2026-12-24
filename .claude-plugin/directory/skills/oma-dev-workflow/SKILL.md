@@ -114,7 +114,7 @@ Reads and edits `mise.toml`, CI configs, hook configs, scripts, and env template
 
 | Resource | Load when |
 |----------|-----------|
-| [resources/mise-basics.md](resources/mise-basics.md) | Installing or verifying mise, monorepo layout and root config, task syntax and dependencies, Varlock environment schemas and checks, report templates |
+| [resources/mise-basics.md](resources/mise-basics.md) | Installing mise, monorepo layout and root config, task syntax, Varlock environment schemas and checks |
 | [resources/tooling-profiles.md](resources/tooling-profiles.md) | Configuring or changing Python, JS/TS, Dart/Flutter, Dockerfile, or commitlint tooling |
 | [resources/validation-pipeline.md](resources/validation-pipeline.md) | Git hooks, CI/CD, change-based testing, repeated local validation |
 | [resources/example-task-wiring.md](resources/example-task-wiring.md) | Wiring migrations, optional local Docker infra (not a test dependency), API client generation, or i18n builds into tasks |

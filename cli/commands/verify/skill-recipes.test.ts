@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -386,5 +388,29 @@ describe("token refresh recipe", () => {
     );
     expect(result.error, result.stderr || result.stdout).toBeUndefined();
     expect(result.status, result.stderr || result.stdout).toBe(0);
+  });
+});
+
+describe("release task recipe", () => {
+  it("lists only the commits that make Release Please open a release PR", () => {
+    const guide = readFileSync(
+      join(skillsRoot, "oma-dev-workflow/resources/release-coordination.md"),
+      "utf8",
+    );
+    const releasable = new RegExp(guide.match(/grep -E "(.+)"/)?.[1] ?? "$^");
+    const subjects = [
+      "feat: add export",
+      "fix(auth): refresh the token",
+      "perf(api): cache the list",
+      "revert: add export",
+      "refactor(api)!: drop v1",
+      "chore: update tools",
+      "docs(readme): name the command",
+      "ci: cache packages",
+      "fixture: add a user",
+    ];
+    expect(subjects.filter((subject) => releasable.test(subject))).toEqual(
+      subjects.slice(0, 5),
+    );
   });
 });
