@@ -92,8 +92,11 @@ when the task is to extend this skill.
    wording as **interpret**, **substitute**, or **retain**. Do not add a new metaphor or remove an
    intentional one without a reason.
 2. Choose register from the source, target audience, and sibling translations. Apply
-   `translation_voice` from `.agents/oma-config.yaml` only as a rhythm/formality preference:
-   `formal`, `balanced` (default), or `interpreter`. It never overrides meaning or target norms.
+   `translation_voice` from `.agents/oma-config.yaml` only as a rhythm/formality preference.
+   It never overrides meaning or target norms:
+   - `formal`: complete sentences, no fragments, formal register only.
+   - `balanced` (default): defaults of the content type; fragments only in labels and table cells.
+   - `interpreter`: punchy, audience first, spoken cadence; fragments where they are natural.
 3. Reconstruct in the target language. Change word order, split or merge sentences, and omit
    implied subjects only when the target language calls for it.
 4. Preserve author style only where it belongs: prose, dialogue, adaptation, or explicitly
@@ -185,5 +188,6 @@ intermediate files stay in a writable scratch workspace.
 - Translation exceptions and grammar diagnostics: `resources/anti-ai-patterns.md` (short prose and other target languages, with common diagnostics when prose style needs review)
 - Target profiles: `resources/lang/{ko,ja,zh,en}.md` (load one matching profile)
 - Profile template: `resources/lang/_template.md` (only when adding a profile)
+- UI strings in `*.arb` files: `../../rules/i18n-arb.md` (they are the only source, generated files are not edited)
 - Shared context loading: `../_shared/core/context-loading.md`
 - Shared quality principles: `../_shared/core/quality-principles.md`
