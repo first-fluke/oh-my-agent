@@ -42,18 +42,27 @@ async function checked({ url, sha256, sha512 }: Pin) {
   return { url, sha256: found };
 }
 
-/** A release for the platforms whose program lies in the folder. */
+/**
+ * A release for the platforms whose program lies in the folder. A program for
+ * Linux also runs without glibc, where only `ty` is another one.
+ */
 export async function describeRelease(
   version: string,
   programs: string,
   compilers: Compilers,
   releases = RELEASES,
 ): Promise<OmaCodeRelease> {
-  const files = readdirSync(programs).sort();
-  const platforms = files.map(async (file) => {
-    const platform = file.replace(/^oma-code-|\.exe$/g, "");
-    const pins = compilers.platforms[platform];
-    if (!pins) throw new Error(`no compilers for ${file}`);
+  const builds = readdirSync(programs)
+    .sort()
+    .flatMap((file) => {
+      const name = file.replace(/^oma-code-|\.exe$/g, "");
+      const found = Object.entries(compilers.platforms).filter(
+        ([platform]) => platform === name || platform === `${name}-musl`,
+      );
+      if (found.length === 0) throw new Error(`no compilers for ${file}`);
+      return found.map(([platform, pins]) => ({ file, platform, pins }));
+    });
+  const platforms = builds.map(async ({ file, platform, pins }) => {
     const program = {
       url: `${releases}${version}/${file}`,
       sha256: sha256Hex(readFileSync(join(programs, file))),
