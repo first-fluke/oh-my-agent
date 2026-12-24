@@ -18,7 +18,7 @@ Steps 1-5 execute inline for all vendors. Step 6 (similar pattern scanning) may 
 
 ### L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
 ### Subagent Spawn Criteria
 
@@ -72,8 +72,8 @@ Identify the root cause, not just the symptom. Check:
 When the root cause is confirmed, emit and verify the required diagnosis decision:
 
 ```bash
-oma state emit "decision.made" '{"subject":"debug.root-cause","instanceId":"<bug or reproduction revision>","decision":"<specific causal mechanism at the affected file/symbol and selected fix approach>","rationale":"<how the reproduction and trace establish this cause and reject competing hypotheses>","evidence":["<reproduction/log/test artifact paths>"]}'
-oma state verify --workflow debug --checkpoint root-cause --instance "<bug or reproduction revision>"
+oma state emit "decision.made" '{"subject":"debug.root-cause","instanceId":"<bug or reproduction revision>","decision":"<specific causal mechanism at the affected file/symbol and selected fix approach>","rationale":"<how the reproduction and trace establish this cause and reject competing hypotheses>","evidence":["<reproduction/log/test artifact paths>"]}' --session-id {sessionId}
+oma state verify --workflow debug --checkpoint root-cause --instance "<bug or reproduction revision>" --session-id {sessionId}
 ```
 
 ---

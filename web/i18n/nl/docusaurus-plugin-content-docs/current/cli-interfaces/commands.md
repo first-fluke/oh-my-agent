@@ -1727,7 +1727,7 @@ oma state get <session-id> --json
 oma state trajectory <session-id>
 oma state trajectory <session-id> --open
 oma state decisions list work --json
-oma state verify --workflow work --checkpoint remediation-choice --instance <finding-id> --json
+oma state verify --workflow work --checkpoint remediation-choice --instance <review-round> --session-id <session-id> --json
 oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```

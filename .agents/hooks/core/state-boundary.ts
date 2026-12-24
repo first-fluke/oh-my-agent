@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { recallFacts } from "./agentmemory-client.ts";
 import { writeInjectLog } from "./inject-log.ts";
 import {
@@ -10,7 +11,13 @@ import {
   vendorHomePayload,
 } from "./state-core.ts";
 import { emitEvent } from "./state-emit.ts";
-import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
+import type {
+  HandlerCtx,
+  HandlerResult,
+  HookInput,
+  ModeState,
+  Vendor,
+} from "./types.ts";
 import { type MemoryFact, renderStateSnapshot } from "./vendor-renderer.ts";
 
 /**
@@ -51,6 +58,38 @@ export function buildRecallQuery(
   return terms.slice(0, 8).join(" ").slice(0, 400).trim();
 }
 
+/**
+ * The session that the persistent workflow of this chat opened, or null. The
+ * index names one active session per project, which can be another chat's.
+ * `named` says whether a snapshot has told the agent about it.
+ */
+function readChatWorkflow(
+  projectDir: string,
+  vendorSid: string,
+): { sid: string; named: boolean } | null {
+  const stateDir = join(projectDir, ".agents", "state");
+  if (!existsSync(stateDir)) return null;
+  const states = readdirSync(stateDir)
+    .filter((file) => file.endsWith(`-state-${vendorSid}.json`))
+    .flatMap((file) => {
+      try {
+        const { activatedAt, omaSid } = JSON.parse(
+          readFileSync(join(stateDir, file), "utf-8"),
+        ) as ModeState;
+        return omaSid ? [{ activatedAt, omaSid }] : [];
+      } catch {
+        return []; // a corrupt state file: the workflow is not enforced either
+      }
+    })
+    .sort((a, b) => (a.activatedAt < b.activatedAt ? 1 : -1));
+  for (const { omaSid } of states) {
+    const kinds = readEvents(projectDir, omaSid).map((event) => event.kind);
+    if (kinds.includes("session.ended")) continue;
+    return { sid: omaSid, named: kinds.includes("boundary") };
+  }
+  return null;
+}
+
 export async function onBoundary(
   projectDir: string,
   vendor: Vendor,
@@ -68,71 +107,87 @@ export async function onBoundary(
     previous.vendor !== recorded ||
     previous.vendorSid !== vendorSid;
   const statelessTurnFlush = vendor === "kiro" && vendorSid === "unknown";
+  const own = readChatWorkflow(projectDir, vendorSid);
 
-  // `forced` = post-compaction SessionStart: the session id is unchanged (no
-  // boundary), but the snapshot was just compacted out of context — re-emit.
-  if (!boundary && !statelessTurnFlush && !forced) {
-    setLastSession(projectDir, recorded, vendorSid);
-    return null;
+  // The session this chat continues. `forced` = post-compaction SessionStart:
+  // the session id is unchanged (no boundary), but the snapshot was just
+  // compacted out of context — re-emit.
+  const resumed =
+    boundary || statelessTurnFlush || forced
+      ? own?.named
+        ? own.sid
+        : getActiveSid(idx)
+      : null;
+  // The workflow that starts with this prompt, boundary or not: its commands
+  // take the session id, so the agent has to know it.
+  const opened = own && !own.named ? own.sid : null;
+  const sids = [...new Set([resumed, opened])].filter((sid) => sid !== null);
+
+  for (const sid of sids) {
+    await emitEvent(projectDir, sid, {
+      kind: "boundary",
+      vendor: recorded,
+      vendorSid,
+      payload: {
+        reason:
+          sid !== resumed
+            ? "workflow-started"
+            : !boundary
+              ? statelessTurnFlush
+                ? "stateless-vendor-turn"
+                : "post-compact-rehydration"
+              : previous
+                ? "vendor-session-transition"
+                : "session-created",
+        fromVendor: previous?.vendor ?? null,
+        fromVendorSid: previous?.vendorSid ?? null,
+        toVendor: recorded,
+        toVendorSid: vendorSid,
+        previousSid: sid,
+        ...vendorHomePayload(recorded),
+      },
+    });
   }
-
-  const sid = getActiveSid(idx);
-  if (!sid) {
-    setLastSession(projectDir, recorded, vendorSid);
-    return null;
-  }
-
-  await emitEvent(projectDir, sid, {
-    kind: "boundary",
-    vendor: recorded,
-    vendorSid,
-    payload: {
-      reason: !boundary
-        ? statelessTurnFlush
-          ? "stateless-vendor-turn"
-          : "post-compact-rehydration"
-        : previous
-          ? "vendor-session-transition"
-          : "session-created",
-      fromVendor: previous?.vendor ?? null,
-      fromVendorSid: previous?.vendorSid ?? null,
-      toVendor: recorded,
-      toVendorSid: vendorSid,
-      previousSid: sid,
-      ...vendorHomePayload(recorded),
-    },
-  });
   setLastSession(projectDir, recorded, vendorSid);
 
-  const recentEvents = readEvents(projectDir, sid).slice(-10);
-  // L2/L3 rehydration: recall enriched facts from AgentMemory for this working
-  // context. Best-effort — returns [] when the daemon is down or recall times
-  // out, so the snapshot degrades to local L1 events only (design D33/D34).
-  const recallQuery = buildRecallQuery(projectDir, recentEvents, promptText);
-  const facts: MemoryFact[] = recallQuery
-    ? await recallFacts(recallQuery, 5, projectDir)
-    : [];
-  const rendered = renderStateSnapshot({
-    vendor,
-    sid,
-    reason: "vendor/session boundary",
-    recentEvents,
-    facts,
-  });
+  const snapshots: string[] = [];
+  for (const sid of sids) {
+    const recentEvents = readEvents(projectDir, sid).slice(-10);
+    // L2/L3 rehydration: recall enriched facts from AgentMemory for this working
+    // context. Best-effort — returns [] when the daemon is down or recall times
+    // out, so the snapshot degrades to local L1 events only (design D33/D34).
+    const recallQuery =
+      sid === resumed
+        ? buildRecallQuery(projectDir, recentEvents, promptText)
+        : "";
+    const facts: MemoryFact[] = recallQuery
+      ? await recallFacts(recallQuery, 5, projectDir)
+      : [];
+    const rendered = renderStateSnapshot({
+      vendor,
+      sid,
+      // The workflow texts name this reason: it marks the sid to record under.
+      reason:
+        sid === own?.sid ? "workflow of this chat" : "vendor/session boundary",
+      recentEvents,
+      facts,
+    });
 
-  // D52: forensic inject audit trail (best-effort, redacted, user-only perms).
-  writeInjectLog(projectDir, sid, {
-    boundaryAt: new Date().toISOString(),
-    fromVendor: previous?.vendor ?? null,
-    fromVendorSid: previous?.vendorSid ?? null,
-    toVendor: vendor,
-    toVendorSid: vendorSid,
-    recallQuery: recallQuery || null,
-    facts,
-    rendered,
-  });
+    // D52: forensic inject audit trail (best-effort, redacted, user-only perms).
+    writeInjectLog(projectDir, sid, {
+      boundaryAt: new Date().toISOString(),
+      fromVendor: previous?.vendor ?? null,
+      fromVendorSid: previous?.vendorSid ?? null,
+      toVendor: vendor,
+      toVendorSid: vendorSid,
+      recallQuery: recallQuery || null,
+      facts,
+      rendered,
+    });
+    snapshots.push(rendered);
+  }
 
-  return rendered;
+  return snapshots.join("\n\n") || null;
 }
 
 // ── Pure handler (canonical ABI) ─────────────────────────────
@@ -140,8 +195,9 @@ export async function onBoundary(
 /**
  * Pure decision function — the single logic source for state-boundary injection.
  *
- * Returns a `context` HandlerResult when a boundary snapshot should be injected,
- * or `null` when no boundary is detected (same session, no active L1 sid).
+ * Returns a `context` HandlerResult when a boundary snapshot should be injected
+ * or this chat starts a workflow, or `null` when neither is the case (same
+ * session, no active L1 sid).
  * `ctx.cwd` must be the resolved git-root project directory; `ctx.sid` is the
  * vendor session id (NOT the L1 oma sid — the L1 sid is read from disk).
  */

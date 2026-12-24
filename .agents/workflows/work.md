@@ -34,7 +34,7 @@ Whether the session runs inside Orca, the detected runtime vendor, and each agen
 ## Step 0: Preparation (Lean Pre-Flight)
 
 1. Follow `.agents/skills/_shared/core/context-loading.md` and `.agents/skills/_shared/runtime/memory-protocol.md`. Load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents.
-2. **L1 decisions**: call `oma state emit "decision.made" '<json>'` and `oma state verify --workflow work --checkpoint <name> --instance "<id>"` directly with a concrete `instanceId` — never wrap them in shell helpers. Consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full event schema reference.
+2. **L1 decisions**: call `oma state emit "decision.made" '<json>' --session-id {sid}` and `oma state verify --workflow work --checkpoint <name> --instance "<id>" --session-id {sid}` directly with a concrete `instanceId` — never wrap them in shell helpers. `{sid}` is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot, use `{sessionId}`. Without the option the decision can land in the session of another chat. Consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full event schema reference.
 3. **Session ID**: if a caller workflow (e.g., `/oma-mode`) delegated to `/work` with an existing `sessionId`, reuse it verbatim. Otherwise generate one now in `YYYYMMDD-HHmmss` format. It keys `.agents/results/plan-{sessionId}.json`, `task-board-{sessionId}.md`, and run-scoped `progress-*` / `result-*` artifacts.
 4. Track session state in `session-work.md` and `task-board-{sessionId}.md` in the memory base path (or sync via `oma state sync-views`), recording session start time, session ID, and user request summary. Inside an Orca session, keep `session-work.md` only; Orca Tasks hold task status (Step 2).
 
@@ -87,7 +87,11 @@ Load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching pa
 
 Dispatch each planned agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker when this session runs inside Orca; otherwise the runtime's native role subagent when the agent's target vendor matches the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
 
-- **Orca worker**: one `orca orchestration worker-start --task <id> --agent <vendor>` per ready Task. The spec names the oma role, its skill, the plan task ID, and the `oma agent begin`/`verify`/`finish` receipt commands the worker runs (`.agents/skills/oma-orchestration/SKILL.md`, canonical step 5). A dependent Task becomes ready when the Tasks it depends on succeed.
+- **Orca worker**: one `orca orchestration worker-start --task <id> --agent <vendor>` per ready Task. The spec names the oma role, its skill, the plan task ID, and the commands the worker runs, in this order (`.agents/skills/oma-orchestration/SKILL.md`, canonical step 5):
+  1. In a worktree of its own: `mkdir -p .agents/results && cp {project root}/.agents/results/plan-{sessionId}.json .agents/results/`. Git ignores the plan, so a new worktree does not have it.
+  2. `oma agent begin`, `oma agent verify`, `oma agent finish`.
+
+  The receipt belongs to the worker's folder; read it with `oma agent status {sessionId} {agent-id} --project-root {worktree}`. A dependent Task becomes ready when the Tasks it depends on succeed.
 - **Native**: one call per agent using the role names in `vendor-detection.md` (for example `backend-engineer`, `frontend-engineer`).
 - **CLI fallback**: pass `--task-id {task.id}` on every spawn:
 
@@ -144,8 +148,8 @@ Read each agent's claim and run-scoped report. Collect as `completed` only plan 
 Emit and verify the aggregate verdict before moving on or reporting:
 
 ```bash
-oma state emit "decision.made" '{"subject":"work.qa-verdict","instanceId":"<plan revision and review round>","decision":"<accepted task/run IDs; change requests; remaining findings>","rationale":"<why the cited checks support each acceptance or requested change>","evidence":["<review/result artifact paths>"]}'
-oma state verify --workflow work --checkpoint qa-verdict --instance "<plan revision and review round>"
+oma state emit "decision.made" '{"subject":"work.qa-verdict","instanceId":"<plan revision and review round>","decision":"<accepted task/run IDs; change requests; remaining findings>","rationale":"<why the cited checks support each acceptance or requested change>","evidence":["<review/result artifact paths>"]}' --session-id {sid}
+oma state verify --workflow work --checkpoint qa-verdict --instance "<plan revision and review round>" --session-id {sid}
 ```
 
 ---
@@ -157,10 +161,10 @@ If QA finds CRITICAL or HIGH issues:
 Apply the shared per-task attempt and cost budget in `.agents/skills/oma-orchestration/SKILL.md`. Count the original attempt, each retry, and every exploration hypothesis; the workflow cycle limit never grants additional attempts.
 
 1. Select the action for each finding and identify its current revision/attempt before re-dispatch. **The fix prompt MUST instruct root-cause remediation, not symptom suppression.** Forbid tactical patches (try/catch swallowing, validation bypass, hardcoded values, feature flags hiding the bug, silencing the failing test) unless the agent explicitly justifies why a structural fix is out of scope for this iteration (e.g., upstream library bug, deprecated path, hotfix window).
-2. Emit and verify each finding-specific remediation choice before dispatching its fix or accepting a defer/ignore choice:
+2. Emit and verify one record for the review round, before its first fix and before any finding is deferred or ignored:
    ```bash
-   oma state emit "decision.made" '{"subject":"work.remediation-choice","instanceId":"<finding ID and revision/attempt>","decision":"<fix|defer|ignore> <finding ID>: <specific remedy and owner or accepted residual risk>.","rationale":"<cause, verification evidence, and existing authorization or resolved exception>","evidence":["<finding/review artifact path>"]}'
-   oma state verify --workflow work --checkpoint remediation-choice --instance "<finding ID and revision/attempt>"
+   oma state emit "decision.made" '{"subject":"work.remediation-choice","instanceId":"<plan revision and review round>","decision":"<fix F1 and F2 (backend), F3 (frontend); defer F4>","rationale":"<causes, and for each deferred or ignored finding the authorization and the accepted risk>","evidence":["<review report path>"]}' --session-id {sid}
+   oma state verify --workflow work --checkpoint remediation-choice --instance "<plan revision and review round>" --session-id {sid}
    ```
 3. Dispatch authorized fixes to their owners with the recorded action and evidence. If a defined comparison is active, refresh affected measurements after the fix and verify required checks.
 4. Before each new fix cycle, apply cancellation/deadline precedence from the shared execution policy, then check termination:

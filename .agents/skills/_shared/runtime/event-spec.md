@@ -231,7 +231,7 @@ Optional payload fields:
 
 > **Substitute real content.** Fill `decision` and `rationale` with the actual choice and cause. Preserve the fixed `subject`; use the same concrete `instanceId` in the emitted payload and verifier. Empty or whitespace-only decision fields are rejected. An optional decision without `instanceId` is retained but cannot satisfy a required checkpoint.
 
-Use an instance that changes when the reviewed item changes: iteration plus plan revision, a finding ID plus patch/revalidation revision, or a target path plus patch revision. A single session-wide constant allows old decisions to satisfy later work. Keep IDs identical for emit and verify; do not emit literal angle-bracket placeholders.
+Use an instance that changes when the reviewed item changes: iteration plus plan revision, a review round plus the reviewed revision, a finding ID plus patch/revalidation revision, or a target path plus patch revision. A single session-wide constant allows old decisions to satisfy later work. Keep IDs identical for emit and verify; do not emit literal angle-bracket placeholders.
 
 ### `skill.routed`
 
@@ -285,11 +285,18 @@ Call `oma state emit` **directly** at each required checkpoint — do not wrap i
 
 Do not depend on shell functions or helper state carrying across independent tool calls.
 
+Name the session in both commands with `--session-id`. Without it they use the active session of the project: they fail when there is none, and with two chats it can be the other chat's.
+
+| Workflow | Session |
+|---|---|
+| `/work`, `/ultrawork`, `/oma-mode` | `{sid}`: the session that the hook opened for this chat. It is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot, use `{sessionId}`. |
+| Every other workflow | `{sessionId}`: the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format. |
+
 Required decision example:
 
 ```bash
-oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"iteration-1:plan-v2","decision":"Use SQLite for the local append-only retry ledger.","rationale":"The approved scope requires cross-process serialization without a hosted service."}'
-oma state verify --workflow ultrawork --checkpoint plan-approved --instance "iteration-1:plan-v2"
+oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"iteration-1:plan-v2","decision":"Use SQLite for the local append-only retry ledger.","rationale":"The approved scope requires cross-process serialization without a hosted service."}' --session-id {sid}
+oma state verify --workflow ultrawork --checkpoint plan-approved --instance "iteration-1:plan-v2" --session-id {sid}
 ```
 
 Required verification matches both `subject` and `instanceId` and checks nonblank decision content, including historical records. A decision for an earlier iteration, patch, or finding cannot satisfy the current checkpoint. `oma doctor` reports malformed event envelopes and payloads without rewriting the authoritative log.

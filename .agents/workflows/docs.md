@@ -17,7 +17,7 @@ disable-model-invocation: true
 
 ## L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
 ---
 
@@ -151,8 +151,8 @@ For each candidate doc:
 5. Before applying or skipping each patch, emit and verify its actual action and authorization source. Bind `instanceId` to the doc path plus patch revision (a diff hash or proposal revision); a previous patch for the same file cannot authorize the current patch. Existing scoped edit authorization remains sufficient:
 
    ```bash
-   oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<doc path>@<patch revision>","decision":"<apply|skip>: <doc path>; <specific correction or skip reason>","rationale":"<existing scoped edit authorization or actual unresolved patch choice>","evidence":["<patch proposal/diff artifact path>"]}'
-   oma state verify --workflow docs --checkpoint sync-patch-approval --instance "<doc path>@<patch revision>"
+   oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<doc path>@<patch revision>","decision":"<apply|skip>: <doc path>; <specific correction or skip reason>","rationale":"<existing scoped edit authorization or actual unresolved patch choice>","evidence":["<patch proposal/diff artifact path>"]}' --session-id {sessionId}
+   oma state verify --workflow docs --checkpoint sync-patch-approval --instance "<doc path>@<patch revision>" --session-id {sessionId}
    ```
 
 6. Apply authorized patches via `git apply` or by writing the doc directly. After applying the patch batch, regenerate the index once:

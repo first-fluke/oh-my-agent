@@ -83,6 +83,12 @@ describe("shared execution policy", () => {
     expect(ultraworkSpawns.every((line) => line.includes("--task-id"))).toBe(
       true,
     );
+    // The first run of a session freezes its plan, and these reviews change it.
+    const planReviews = ultrawork.match(/^oma agent .*plan-review-.+$/gm) ?? [];
+    expect(planReviews).toHaveLength(4);
+    expect(
+      planReviews.every((line) => line.includes(" {sessionId}-planreview")),
+    ).toBe(true);
     expect(work).toMatch(/never force-complete/i);
     expect(work).toContain("aggregate recovery budget");
     expect(work).toContain("partial` or `failed");

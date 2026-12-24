@@ -19,7 +19,7 @@ The detected vendor determines how the QA agent is spawned (Step 7).
 
 ### L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
 ---
 
@@ -94,11 +94,11 @@ Compile all findings into a prioritized report:
 Each finding must include: `file:line`, description, and remediation code.
 Use memory write tool to record the final report.
 
-For each classified finding, record its actual severity, impact, and exploitability or failure evidence before report handoff. Use the finding identity and reviewed revision; when there are no findings, record the reviewed scope and checks with that outcome:
+Before report handoff, record the classification once for the review round, with the severity of every finding. When there are no findings, record the reviewed scope and checks with that outcome:
 
 ```bash
-oma state emit "decision.made" '{"subject":"review.severity-classification","instanceId":"<finding ID or empty-review scope>@<reviewed revision>","decision":"<severity>: <identified finding and resulting remediation priority|no findings in the identified scope>","rationale":"<observed impact, prerequisites, and evidence supporting this classification>","evidence":["<review report and relevant check/log paths>"]}'
-oma state verify --workflow review --checkpoint severity-classification --instance "<finding ID or empty-review scope>@<reviewed revision>"
+oma state emit "decision.made" '{"subject":"review.severity-classification","instanceId":"<review round>@<reviewed revision>","decision":"<F1 CRITICAL; F2 and F3 HIGH; F4 LOW|no findings in the identified scope>","rationale":"<observed impact, prerequisites, and evidence that decided the severities>","evidence":["<review report and relevant check/log paths>"]}' --session-id {sessionId}
+oma state verify --workflow review --checkpoint severity-classification --instance "<review round>@<reviewed revision>" --session-id {sessionId}
 ```
 
 ---

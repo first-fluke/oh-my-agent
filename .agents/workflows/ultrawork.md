@@ -12,14 +12,14 @@ disable-model-invocation: true
 
 ## Agent execution evidence
 
-Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result; an Orca worker does the same for its own run. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing the QA/REFINE artifacts; code changes after verification require fresh checks.
+Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan; the two plan reviews are not tasks of it (Steps 2-3). For each native agent, begin a run, record checks, and finalize its structured result; an Orca worker does the same for its own run. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing the QA/REFINE artifacts; code changes after verification require fresh checks.
 
 ## Vendor Detection
 
 Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
 The detected runtime vendor and each agent's target vendor determine how agents are spawned in Phase 2 (IMPL), Phase 3 (VERIFY), Phase 4 (REFINE), and Phase 5 (SHIP).
 
-**Inside an Orca session**, step 2 of that file's Dispatch Rule applies to every dispatch in this workflow: each implementation agent, each reviewer, and the Refactor Agent is its own Orca worker (`orca orchestration worker-start --agent <vendor>`). The `Native`, `Claude-native`, and `CLI fallback` lines in the phases below describe the paths outside Orca. A worker's spec carries the same prompt, names the oma role and its skill, and has the worker run `oma agent begin`/`verify`/`finish` for its plan task; a reviewer's spec also says "do not edit files". After starting workers, end the turn: Orca wakes this session when one sends `worker_done` or asks a question. Do not poll `progress-*` files or `oma agent status` for Orca workers.
+**Inside an Orca session**, step 2 of that file's Dispatch Rule applies to every dispatch in this workflow: each implementation agent, each reviewer, and the Refactor Agent is its own Orca worker (`orca orchestration worker-start --agent <vendor>`). The `Native`, `Claude-native`, and `CLI fallback` lines in the phases below describe the paths outside Orca. A worker's spec carries the same prompt, names the oma role and its skill, and has the worker run `oma agent begin`/`verify`/`finish` for its plan task, in a worktree of its own after copying the plan there (`Orca session` in that file); a reviewer's spec also says "do not edit files". After starting workers, end the turn: Orca wakes this session when one sends `worker_done` or asks a question. Do not poll `progress-*` files or `oma agent status` for Orca workers.
 
 ---
 
@@ -45,7 +45,7 @@ Reviewers are read-only evaluators. Implementation and refactor **actions** (Pha
 
 1. Read `.agents/skills/_shared/core/context-loading.md` and `.agents/workflows/ultrawork/resources/phase-gates.md` (load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents, and `.agents/skills/_shared/core/quality-principles.md` when scoping implementation/review work).
 2. **Do NOT preload all of `.agents/workflows/ultrawork/resources/multi-review-protocol.md`** in the main coordinator session; each CCR reviewer subagent reads only its single assigned review guide section from that file.
-3. **L1 decision checkpoints**: call `oma state emit "decision.made" '<json>'` and `oma state verify --workflow ultrawork --checkpoint <name> --instance "<id>"` directly at `PLAN_GATE` and `REFINE_GATE` (never wrap them in shell helpers; consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full schema).
+3. **L1 decision checkpoints**: call `oma state emit "decision.made" '<json>' --session-id {sid}` and `oma state verify --workflow ultrawork --checkpoint <name> --instance "<id>" --session-id {sid}` directly at `PLAN_GATE` and `REFINE_GATE`. `{sid}` is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot, use `{sessionId}`. Without the option the decision can land in the session of another chat. Never wrap the commands in shell helpers. Consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full schema.
 4. Resolve the session ID:
    - If a caller workflow (e.g. `/oma-mode`) delegated to ultrawork with an existing `sessionId`, **reuse it verbatim** — plan tasks, claims, and receipts must carry that session/task/run identity so artifact verification matches.
    - Otherwise generate one now (format: `YYYYMMDD-HHmmss`).
@@ -75,6 +75,22 @@ The PM Agent MUST NOT review its own plan inline — that is a same-context self
 ### Steps 2-3: Plan Reviews (Cross-Context)
 Dispatch each of Steps 2 and 3 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Each reviewer receives ONLY the plan artifact (`.agents/results/plan-{sessionId}.json`) and the original requirements, plus its own review guide section in `multi-review-protocol.md` — never the PM Agent's reasoning or this session's history. Collect both verdicts into `session-ultrawork.md` before evaluating PLAN_GATE.
 
+Record both runs under the session `{sessionId}-planreview`: the first run of a session freezes its plan, and these reviews have to be able to change it.
+
+```bash
+oma agent begin qa-reviewer plan-review-completeness {sessionId}-planreview
+oma agent begin qa-reviewer plan-review-simplicity {sessionId}-planreview
+```
+
+This session has no plan, so the warning about a missing plan is expected here.
+
+CLI fallback:
+
+```bash
+oma agent spawn qa step-2-prompt.md {sessionId}-planreview --task-id plan-review-completeness -w {workspace}
+oma agent spawn qa step-3-prompt.md {sessionId}-planreview --task-id plan-review-simplicity -w {workspace}
+```
+
 ### Step 2: Plan Review (Completeness)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Ensure requirements are fully mapped.
 
@@ -89,11 +105,11 @@ Evaluate [the canonical PLAN_GATE](ultrawork/resources/phase-gates.md#plan_gate)
 1. Use memory edit tool to record phase completion in `session-ultrawork.md`.
 2. Emit the chosen plan with its actual scope authorization and gate evidence. Use the current plan revision as `instanceId`; inside a caller's iteration loop, include the current iteration in that identity:
    ```bash
-   oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"<iteration and plan revision>","decision":"Implement <chosen plan option and scoped task IDs>.","rationale":"<existing scope authorization and why PLAN_GATE evidence supports this option>","evidence":["<plan artifact path>","<gate/review evidence paths>"]}'
+   oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"<iteration and plan revision>","decision":"Implement <chosen plan option and scoped task IDs>.","rationale":"<existing scope authorization and why PLAN_GATE evidence supports this option>","evidence":["<plan artifact path>","<gate/review evidence paths>"]}' --session-id {sid}
    ```
 3. Verify the required decision before Phase 2:
    ```bash
-   oma state verify --workflow ultrawork --checkpoint plan-approved --instance "<iteration and plan revision>"
+   oma state verify --workflow ultrawork --checkpoint plan-approved --instance "<iteration and plan revision>" --session-id {sid}
    ```
 4. Dispatch the recorded plan using its task IDs and revision. The plan artifact and task claims carry the scope lock; no additional decision acknowledgment is required.
 
@@ -300,8 +316,8 @@ Evaluate [the canonical REFINE_GATE](ultrawork/resources/phase-gates.md#refine_g
 1. Use memory edit tool to record the accepted changes or exact skip condition in `session-ultrawork.md`. A skip bypasses the refactor dispatch, but still records its outcome before SHIP.
 2. Emit and verify the actual REFINE outcome for this iteration and plan revision:
    ```bash
-   oma state emit "decision.made" '{"subject":"ultrawork.refine-outcome","instanceId":"<iteration and plan revision>","decision":"<keep identified refinement changes|skip refinement for the identified scope>","rationale":"<actual gate evidence or exact documented skip condition>","evidence":["<refinement report or recorded skip artifact path>"]}'
-   oma state verify --workflow ultrawork --checkpoint refine-outcome --instance "<iteration and plan revision>"
+   oma state emit "decision.made" '{"subject":"ultrawork.refine-outcome","instanceId":"<iteration and plan revision>","decision":"<keep identified refinement changes|skip refinement for the identified scope>","rationale":"<actual gate evidence or exact documented skip condition>","evidence":["<refinement report or recorded skip artifact path>"]}' --session-id {sid}
+   oma state verify --workflow ultrawork --checkpoint refine-outcome --instance "<iteration and plan revision>" --session-id {sid}
    ```
 
 **Gate failure → Before re-spawning the Refactor Agent, apply the same termination check:**

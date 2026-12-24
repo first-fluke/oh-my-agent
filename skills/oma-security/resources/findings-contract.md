@@ -11,15 +11,15 @@ Before the first consequential paid/runtime action or a change of engine/backend
 Replace placeholders with actual values and use the same current session/instance in each pair:
 
 ```bash
-oma state emit "decision.made" '{"subject":"security.execution-scope","instanceId":"<run ID>:<plan revision>","decision":"<approved|limited|declined>: <engine/model, scope, effects, limits and estimate>","rationale":"<existing authorization source or actual limitation>","evidence":["<scope/calibration artifact>"]}'
-oma state verify --workflow security --checkpoint execution-scope --instance "<run ID>:<plan revision>"
+oma state emit "decision.made" '{"subject":"security.execution-scope","instanceId":"<run ID>:<plan revision>","decision":"<approved|limited|declined>: <engine/model, scope, effects, limits and estimate>","rationale":"<existing authorization source or actual limitation>","evidence":["<scope/calibration artifact>"]}' --session-id {sessionId}
+oma state verify --workflow security --checkpoint execution-scope --instance "<run ID>:<plan revision>" --session-id {sessionId}
 ```
 
 Record every reviewed finding disposition before suppression or export, including rejected claims and unresolved leads. Use the stable normalized finding ID plus target/verdict revision and review attempt as the instance; an earlier proof cannot satisfy a changed finding. Keep native TP/FP/fixed verdicts in provenance rather than treating them as independent confirmation.
 
 ```bash
-oma state emit "decision.made" '{"subject":"security.triage-outcome","instanceId":"<run ID>:<finding ID>@<target/verdict revision>:<review attempt>","findingId":"<finding ID>","decision":"<confirmed|needs_validation|rejected>: <actual claim and disposition>","rationale":"<independent evidence, counterevidence or exact missing fact>","evidence":["<current finding/evidence artifact>"]}'
-oma state verify --workflow security --checkpoint triage-outcome --instance "<run ID>:<finding ID>@<target/verdict revision>:<review attempt>"
+oma state emit "decision.made" '{"subject":"security.triage-outcome","instanceId":"<run ID>:<finding ID>@<target/verdict revision>:<review attempt>","findingId":"<finding ID>","decision":"<confirmed|needs_validation|rejected>: <actual claim and disposition>","rationale":"<independent evidence, counterevidence or exact missing fact>","evidence":["<current finding/evidence artifact>"]}' --session-id {sessionId}
+oma state verify --workflow security --checkpoint triage-outcome --instance "<run ID>:<finding ID>@<target/verdict revision>:<review attempt>" --session-id {sessionId}
 ```
 
 Do not emit literal placeholders or invent decisions for a no-candidate pass. The verifier checks subject/instance and nonblank content; the parent must still check evidence identity and the semantic requirements below.

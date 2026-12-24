@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 ## L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
 ---
 
@@ -98,8 +98,8 @@ If the plan involves cross-boundary work (frontend ↔ backend, service ↔ serv
 3. Reference from the markdown tracker generated in Step 6.
 4. Record the actual endpoint, request/response, authentication, and error-contract choices with their current revision and supporting requirements. Existing scope authorization is sufficient; do not label a proposed contract approved while its user-owned choices remain unresolved:
    ```bash
-   oma state emit "decision.made" '{"subject":"plan.api-contract","instanceId":"<plan and contract revision>","decision":"<chosen endpoint/schema/auth/error behavior and contract path>","rationale":"<caller requirements, tradeoffs, and actual decision authority>","evidence":["<contract and requirement artifact paths>"]}'
-   oma state verify --workflow plan --checkpoint api-contract --instance "<plan and contract revision>"
+   oma state emit "decision.made" '{"subject":"plan.api-contract","instanceId":"<plan and contract revision>","decision":"<chosen endpoint/schema/auth/error behavior and contract path>","rationale":"<caller requirements, tradeoffs, and actual decision authority>","evidence":["<contract and requirement artifact paths>"]}' --session-id {sessionId}
+   oma state verify --workflow plan --checkpoint api-contract --instance "<plan and contract revision>" --session-id {sessionId}
    ```
 
 ---
@@ -134,7 +134,7 @@ Use `.agents/skills/oma-pm/resources/task-template.json`. For executable accepta
 
 - Declare `acceptance_criteria` as `{id, description}` objects and `required_checks` as `{id, criteria, command, cwd}` objects. Cover every criterion with a relevant check. `command` is exact executable/argv and `cwd` is project-relative. Never insert builds unless explicitly requested.
 - Preserve the canonical `dependencies` task-ID array and a self-contained `task` prompt. `retry_policy` defaults to `manual`; choose `safe` only for repeatable work without duplicate external effects.
-- Optional `inputs` lists concrete project-relative source, test, configuration and dependency files/directories that completely determine the task's behavior. Omit it for whole-tree verification. Do not guess a narrow input scope to make evidence reusable.
+- `inputs` lists the project-relative source, test, configuration and dependency files or directories that decide the outcome of the task's checks. Every task that can run at the same time as another one declares it: without it the receipt covers the whole folder, and a file that the other agent saves makes finished work fail as stale. Only a task that runs alone may omit it. Name everything the checks read, also shared types and configuration; a change to a file that is missing here goes unnoticed.
 - Keep the JSON plan fixed after dispatch starts. Record progress in the Markdown tracker and run records. Contract changes require a new run.
 - Set a stable `lineage_id` for the workflow goal and reuse it across resumed sessions. `goal_id` groups alternate task IDs for the same logical work; `max_attempts` defaults to 3 including the original attempt. The runtime pins the complete plan on first dispatch. A changed contract requires a new session and lineage, not another revision in the current run. Do not create recursive plan/review tasks or new remediation plans for `WORKFLOW_EVIDENCE_FAILURE`; follow `result-contract.md` for bounded metadata repair and a partial handoff.
 - Use `oma agent verify RUN_ID --required` to execute pinned checks and `oma agent resume SESSION_ID --dry-run` to inspect recovery decisions.

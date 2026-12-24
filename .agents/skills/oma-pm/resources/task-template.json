@@ -35,6 +35,7 @@
       "retry_policy": "manual",
       "artifacts_expected": [],
       "scope": [],
+      "inputs": ["{file or directory that the checks read; needed when another task can run at the same time}"],
       "test_approach": "tdd|test_after|not_applicable",
       "test_scope": [],
       "tdd_evidence_required": true,
