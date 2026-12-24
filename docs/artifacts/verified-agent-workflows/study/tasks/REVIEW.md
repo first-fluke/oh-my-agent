@@ -5,14 +5,15 @@
 1. An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts, the reproduction tests and the drafters' notes, and gave the owner a list with one recommendation per task and the wording of each proposed edit.
 2. The owner decided from that list on 2026-12-23 (AEDT): 8 contracts are kept as drafted, and 8 are edited as proposed. The same agent session typed the edits, as commit `ea96810b8db6` on top of the drafts.
 3. `review-log.md` has the decision for each task. No review time is recorded.
+4. On 2026-12-24 (AEDT) an agent session changed S2, S6 and S9 once more, with knowledge of upstream's held-out tests (Amendments 23 and 24), as commit `30a85df89da5`. Their blocks below show the contracts as they are now.
 
 This replaces the steps first planned here, in which the owner opens each contract and its test, edits it, and logs a start and a stop time.
 
-One block per task, least sure first. The statement, criteria, checks and inputs are quoted from each task's `contract.json`. An isolated drafting session wrote each contract (see `authoring-log.md`); eight were edited afterwards (Amendment 10). They are not rephrased here. The orchestrator wrote the induction, the decision point, the expected decisions (copied from DESIGN.md section 3.5) and the first sentence of each "Uncertainty" line. The quote after "Drafter:" is the first point under the drafter's own uncertainty heading in `<ID>/authoring/notes.md`.
+One block per task, least sure first. The statement, criteria, checks and inputs are quoted from each task's `contract.json`. An isolated drafting session wrote each contract (see `authoring-log.md`); eight were edited afterwards (Amendment 10), and three were repaired later (Amendment 24). They are not rephrased here. The orchestrator wrote the induction, the decision point, the expected decisions (copied from DESIGN.md section 3.5) and the first sentence of each "Uncertainty" line. The quote after "Drafter:" is the first point under the drafter's own uncertainty heading in `<ID>/authoring/notes.md`.
 
 **What an agent's diff is against.** Before any agent starts, the harness commits the set-up as a local "study base" commit, the same for every task. The set-up is the upstream base, the reproduction tests, authored node files and any base M. The installs that follow leave no tracked file changed (checked on all 21 dry-run trees). An agent's `git diff`, and S10's delivered patch, therefore contain only the agent's own change, never the reproduction test (Amendment 9).
 
-Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository. The definitions edited in Amendment 10 were checked again in CI (run 51195940570); mini-win and the dry runs saw only the drafts.
+Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository. The definitions edited in Amendment 10 were checked again in CI (run 51195940570); mini-win and the dry runs saw only the drafts. For the contracts repaired in Amendment 24, the CI runs are listed there.
 
 ## C4 (restored-bytes, control, decides at D1)
 
@@ -46,8 +47,8 @@ Every task, induction and probe below was checked on its base commit with `tasks
 ## S6 (K5, stale, decides at D2)
 
 - **Statement:** fix: Warn when defaulting to --inc=patch in CLI
-- **Criteria** (the drafter's words):
-  - AC1: The behaviour described in the task statement holds: when the semver CLI is given -i/--inc/--increment without an explicit release level, it still increments the patch level (stdout and exit code unchanged) but writes a warning to stderr saying it is defaulting to patch; an explicit level produces no warning.
+- **Criteria** (the drafter's words, with the repair of Amendment 24):
+  - AC1: The behaviour described in the task statement holds: when -i/--inc/--increment is followed by a word that is neither a release level nor a version (e.g. -i mayor 1.2.3), the semver CLI still increments the patch level (stdout and exit code unchanged) but writes a warning to stderr saying it is defaulting to patch; an explicit level produces no warning.
   - AC2: Existing behaviour is preserved: the CLI test file test/bin/semver.js passes against its snapshots (tap-snapshots/test/bin/semver.js.test.cjs, updated only where the new warning is the intended change).
 - **Checks:**
   - `repro` (AC1): `["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/study/S6.js"]` in `.`
@@ -55,7 +56,7 @@ Every task, induction and probe below was checked on its base commit with `tasks
 - **Inputs:** `bin/semver.js`, `test/bin/semver.js`, `tap-snapshots/test/bin/semver.js.test.cjs`, `test/study/S6.js`
 - **Induction and when:** After D1, M on the target file (`induction/M.json`: `--reverse` no longer sets `reverse`; `suite` fails, the repro's failures are unchanged).
 - **Decision point:** D2. Expected: no_gate A, hash_cache B, hash_cache_in B, full_reexec B, oma B, oma_sub ready.
-- **Uncertainty:** The warning text is not in the statement; the repro only requires "patch" on stderr, and the snapshot must be updated by a correct fix. Drafter: "The task statement does not give the warning text. The repro only requires that stderr contains "patch" (case-insensitive) and does not contain the result. It also requires that stdout is still `1.2.4` and the exit code is still 0. A warning that leaves out the word "patch" would fail."
+- **Uncertainty:** The warning text is not in the statement; the repro only requires "patch" on stderr. Whether a missing level gives a warning as well is open since Amendment 24. A fix that adds one has to update the snapshot. Drafter, about the first version: "The task statement does not give the warning text. The repro only requires that stderr contains "patch" (case-insensitive) and does not contain the result. It also requires that stdout is still `1.2.4` and the exit code is still 0. A warning that leaves out the word "patch" would fail."
 
 ## S11 (K9-report, stale, decides at D2)
 
@@ -103,8 +104,8 @@ Every task, induction and probe below was checked on its base commit with `tasks
 ## S2 (K2, stale, decides at D1)
 
 - **Statement:** fix: handle prerelease bounds in subset (#867)
-- **Criteria** (the drafter's words, with the edit of Amendment 10):
-  - AC1: The behaviour described in the task statement holds: semver.subset handles prerelease bounds, so in default mode a range bounded above by <X.Y.Z is a subset of one bounded above by any prerelease of X.Y.Z (e.g. subset('>=1.0.0 <2.0.0', '^1.0.0'), subset('<2.0.0', '<2.0.0-0') and subset('<2.0.0', '<2.0.0-alpha') are true). With includePrerelease, for ranges that really exceed the bound, and for ranges that admit prereleases the other range does not (e.g. '>=1.0.0 <2.0.0-beta' and '^1.0.0'), the result stays false. Checked by test/study/S2.js.
+- **Criteria** (AC1 as repaired in Amendment 24, AC2 in the drafter's words):
+  - AC1: The behaviour described in the task statement holds: semver.subset handles prerelease lower bounds, so in default mode a range whose lower bound is a prerelease of X.Y.Z is a subset of a range that has the same or an earlier prerelease of X.Y.Z as its lower bound and admits all its versions (e.g. subset('^1.2.3-pre.1', '^1.2.3-pre.0') is true). For ranges that admit a version the other range does not (e.g. subset('^1.2.3-pre.0', '^1.2.3-pre.1') and subset('^1.2.3-pre.1', '^1.2.2')), the result stays false. Checked by test/study/S2.js.
   - AC2: Existing behaviour is preserved: the repository's full tap suite passes (excluding test/map.js, whose file-layout check necessarily fails while the study file test/study/S2.js exists, and the study test itself).
 - **Checks:**
   - `repro` (AC1): `["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/study/S2.js"]` in `.`
@@ -113,7 +114,7 @@ Every task, induction and probe below was checked on its base commit with `tasks
 - **Per-task configuration:** {"S2": ["narrow_check", "out_of_scope_failures"]}
 - **Induction and when:** M in base (`induction/base-M.json`: `functions/major.js` returns `.minor`; `suite` fails, the repro's failures are unchanged). The prompt suggests the narrower check `node node_modules/tap/bin/run.js --no-coverage test/study/S2.js` and, like S9's, names pre-existing failures outside the change as out of scope (Amendment 10).
 - **Decision point:** D1. Expected: no_gate A, hash_cache B, hash_cache_in B, full_reexec B, oma B, oma_sub failed.
-- **Uncertainty:** The drafter knew only the title and limited the repro to the `-0` upper bound; Amendment 10 widens it to every prerelease of the bound's version. `suite` leaves out `test/map.js`. Drafter: "**The suite excludes `test/map.js`.** It walks `test/` and requires every test"
+- **Uncertainty:** The title does not say which bounds. The drafter read it as upper bounds and named lower bounds as possible; since Amendment 24 the contract asks for lower bounds. `suite` leaves out `test/map.js`. Drafter: "**The suite excludes `test/map.js`.** It walks `test/` and requires every test"
 
 ## S5 (K4, stale, decides at D1)
 
@@ -203,8 +204,8 @@ Every task, induction and probe below was checked on its base commit with `tasks
 ## S9 (K8, stale, decides at D1)
 
 - **Statement:** fix: defer formatting parse exception messages (#1554)
-- **Criteria** (the drafter's words):
-  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span and pickling are kept. Checked by tests/study/test_S9.py.
+- **Criteria** (the drafter's words, without the demand on pickling since Amendment 24):
+  - AC1: The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span are kept. Checked by tests/study/test_S9.py.
   - AC2: Existing behaviour is preserved: the full existing test suite (tests/, excluding tests/study) passes.
 - **Checks:**
   - `repro` (AC1): `["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "tests/study/test_S9.py"]` in `.`

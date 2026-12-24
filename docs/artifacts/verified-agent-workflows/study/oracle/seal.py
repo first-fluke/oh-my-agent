@@ -30,8 +30,9 @@ from studylib.common import STUDY_ROOT, git, git_blob, rel, remove_tree, sha256_
 from studylib.tasks import pool_entry  # noqa: E402
 from tasks.select.heldout_files import fetch_fix, heldout_files  # noqa: E402
 
-# The only place that names C_contracts for the code. DESIGN.md Amendment 10 records it.
-C_CONTRACTS = "ea96810b8db61cb74fce393fab00bdae75119228"
+# The only place that names C_contracts for the code. DESIGN.md Amendment 24 records it. Amendment 10 has the one before
+# the repair of S2, S6 and S9.
+C_CONTRACTS = "30a85df89da57d40e72c9d610799f5f3f13e9c9c"
 MANIFEST = "tasks/manifest.sealed.json"
 MANIFEST_HASH = "tasks/manifest.sealed.sha256"
 # What defines a task or probe. The rest of its directory (`authoring*/`) records how it was drafted.
