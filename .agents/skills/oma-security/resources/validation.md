@@ -55,8 +55,8 @@ Never verify only confirmed records: misleading validation leads also waste owne
 
 ## Completion and evidence limits
 
-Use existing validators for native artifacts and the normalized schema where available; syntax/schema success is format evidence, not proof of a vulnerability or scanner accuracy.
-If full validator execution is unavailable, record the exact missing check and perform available syntax/reference/identity checks; do not claim a full schema pass.
+Use existing validators for native artifacts where available; syntax/schema success is format evidence, not proof of a vulnerability or scanner accuracy.
+If a validator is unavailable, record the exact missing check and perform the syntax/reference/identity checks you can; do not claim a full pass.
 Report completed proof, blocked proof, unreviewed candidates, rejected claims, and measured coverage separately. Preserve raw originals in restricted storage and share only redacted derivatives.
 Keep the final result proportional to evidence; zero confirmed findings is valid, with unresolved scope or validation gaps reported explicitly.
 
