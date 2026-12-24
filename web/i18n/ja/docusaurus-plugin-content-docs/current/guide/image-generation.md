@@ -54,7 +54,7 @@ description: oh-my-agentで画像を生成するための完全ガイドです�
 
 ## クイックスタート
 
-最初に生成する前に、どのプロバイダーを利用できるか確認し、対応する方法のいずれかで認証します。
+最初に生成する前に、どのプロバイダーを利用できるか確認し、対応する方法のいずれかで認証します。`oma image doctor`は、各プロバイダーでできること（リファレンス画像、サイズ、モデルの選択）と画像1枚の料金も表示します。`--output json`では、各プロバイダーに`health`と並んで`capabilities`と`cost`のフィールドがあります。
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | 出力ディレクトリ。ファイルはこのディレクトリへ直接保存されます。デフォルトは`.agents/results/images/{timestamp}-{shortid}/`です。`$PWD`外のパスには`--allow-external-output`が必要です。 |
 | `--allow-external-output` | `$PWD`外の出力ディレクトリを許可します。 |
 | `--model <name>` | `pollinations`ベンダーのモデル（例：`--vendor pollinations --model zimage`）。`codex`と`antigravity`は自分でモデルを選ぶため無視します。 |
-| `-r, --reference <path>` | 最大10枚のリファレンス画像（PNG/JPEG/GIF/WebP、各5MB以下）。繰り返し指定またはカンマ区切りで指定できます。`codex`と`antigravity`で対応し、`pollinations`では拒否されます。 |
+| `-r, --reference <path>` | リファレンス画像（PNG/JPEG/GIF/WebP、各5MB以下）。繰り返し指定またはカンマ区切りで指定できます。`codex`は最大5枚、`antigravity`は最大3枚で、`pollinations`は受け付けません。 |
 | `-y, --yes` | `$0.20`以上と見積もられる実行で、コスト確認プロンプトをスキップします。`OMA_IMAGE_YES=1`でも指定できます。 |
 | `--no-prompt-in-manifest` | `manifest.json`にプロンプトの生テキストではなくSHA-256を保存します。 |
 | `--dry-run` | 実費を発生させず、計画とコスト見積もりを表示します。 |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## リファレンス画像
 
-スタイル、被写体の同一性、構図を指定するために、最大10枚のリファレンス画像を添付できます。
+スタイル、被写体の同一性、構図を指定するために、リファレンス画像を添付できます。名前で指定したプロバイダーが受け付ける枚数が足りない、またはまったく受け付けない場合は、終了コード4で拒否されます。`--vendor auto`はそのプロバイダーを除外します。
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | ベンダー | リファレンス対応 | 方法 |
 |---|---|---|
-| `codex` | 対応 | `codex exec`に`-i <path>`を渡す。Codexが使うのは最大5枚 |
-| `antigravity` | 対応 | リファレンスを実行ごとのディレクトリにコピーし、`agy`にアクセス権を付与する |
+| `codex` | 最大5枚 | `codex exec`に`-i <path>`を渡す |
+| `antigravity` | 最大3枚 | リファレンスを実行ごとのディレクトリにコピーし、`agy`にアクセス権を付与する |
 | `pollinations` | 非対応 | 終了コード4で拒否（URLホスティングが必要） |
 
 ### 添付画像の保存場所
@@ -273,7 +273,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 | 症状 | 想定原因 | 対処 |
 |---|---|---|
 | 終了コード`5`（auth-required） | 選択したベンダーが認証されていない | `oma image doctor`でログインが必要なベンダーを確認します。その後、`codex login`、`agy`へのサインイン、または`POLLINATIONS_API_KEY`の設定を行います。 |
-| `--reference`で終了コード`4` | `pollinations`がリファレンスを拒否した、またはファイルが大きすぎるか形式が正しくない | `--vendor codex`または`--vendor antigravity`に切り替えます。各リファレンスは5MB以下で、PNG/JPEG/GIF/WebPである必要があります。 |
+| `--reference`で終了コード`4` | プロバイダーが受け付ける枚数を超えている（`pollinations`は0枚）、またはファイルが大きすぎるか形式が正しくない | 画像を減らすか、`--vendor codex`に切り替えます。各リファレンスは5MB以下で、PNG/JPEG/GIF/WebPである必要があります。 |
 | `--reference`が認識されない | ローカルCLIが古い | `oma update`を実行して再試行します。散文による説明にフォールバックしないでください。 |
 | コスト確認が自動化を止める | 実行見積もりが`$0.20`以上 | `-y`を渡すか`OMA_IMAGE_YES=1`を設定します。より安いベンダーを使う方法もあります。`pollinations`の`flux`は1枚0.002 pollenです。 |
 | `--vendor all`がすぐに中止される | 要求したベンダーの1つが正常でない（strictモード） | 不足しているベンダーをインストールまたはサインインするか、特定の`--vendor`を選択します。 |

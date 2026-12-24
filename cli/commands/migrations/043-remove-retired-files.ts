@@ -357,6 +357,16 @@ const RETIRED_FILES: readonly RetiredFile[] = [
       /^(?:This checklist applies to Voicebox TTS\/STT calls|Run this check before every TTS or STT call)\./m,
     note: "retired checklist; `oma voice` does these checks",
   },
+  {
+    path: ".agents/skills/oma-image/resources/execution-protocol.md",
+    shipped: /^# Image Agent - Execution Protocol\s*$/m,
+    note: "retired document; `oma image` does these steps",
+  },
+  {
+    path: ".agents/skills/oma-image/resources/vendor-matrix.md",
+    shipped: /^# Vendor Matrix\s*$[\s\S]*^## Strategy Attempt Record\s*$/m,
+    note: "retired document; `oma image doctor` says what each vendor does",
+  },
   // kordoc writes GFM tables itself, so oma-hwp ships no script any more.
   ...(
     [

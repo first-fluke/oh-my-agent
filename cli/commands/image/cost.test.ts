@@ -41,6 +41,12 @@ const stubConfig: ImageConfig = {
 };
 
 class StubProvider implements VendorProvider {
+  readonly capabilities = {
+    maxReferences: 0,
+    size: "hint" as const,
+    models: [],
+  };
+  readonly billing = "stub";
   constructor(public readonly name: string) {}
   async health(): Promise<HealthResult> {
     return { ok: true, supportedModels: [] };

@@ -54,7 +54,7 @@ Wbudowany tryb vendora to `auto`: obraz tworzy jeden vendor, a następny przejmu
 
 ## Szybki start
 
-Przed pierwszym generowaniem sprawdź, który dostawca jest gotowy, i uwierzytelnij jedną z obsługiwanych ścieżek:
+Przed pierwszym generowaniem sprawdź, który dostawca jest gotowy, i uwierzytelnij jedną z obsługiwanych ścieżek: `oma image doctor` podaje też dla każdego dostawcy, co potrafi (obrazy referencyjne, rozmiar, wybór modelu) i ile kosztuje obraz; z `--output json` każdy dostawca ma obok `health` pola `capabilities` i `cost`.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | Katalog wyjściowy; pliki trafiają bezpośrednio do niego. Domyślnie `.agents/results/images/{timestamp}-{shortid}/`. Ścieżki poza `$PWD` wymagają `--allow-external-output`. |
 | `--allow-external-output` | Zezwala na katalog wyjściowy poza `$PWD`. |
 | `--model <name>` | Model vendora `pollinations`, na przykład `--vendor pollinations --model zimage`. `codex` i `antigravity` same wybierają model i ignorują tę opcję. |
-| `-r, --reference <path>` | Do 10 obrazów referencyjnych (PNG/JPEG/GIF/WebP, ≤ 5 MB każdy). Powtarzalne lub rozdzielone przecinkami. Obsługiwane przez `codex` i `antigravity`; odrzucane przez `pollinations`. |
+| `-r, --reference <path>` | Obrazy referencyjne (PNG/JPEG/GIF/WebP, ≤ 5 MB każdy). Powtarzalne lub rozdzielone przecinkami. `codex` przyjmuje do 5, `antigravity` do 3, `pollinations` żadnego. |
 | `-y, --yes` | Pomija pytanie o potwierdzenie kosztu dla uruchomień szacowanych na co najmniej `$0.20`. Dostępne także przez `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Zapisuje w `manifest.json` SHA-256 promptu zamiast jego surowego tekstu. |
 | `--dry-run` | Wyświetla plan i szacowany koszt bez wydawania pieniędzy. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## Obrazy referencyjne
 
-Dołącz maksymalnie 10 obrazów referencyjnych, aby pokierować stylem, tożsamością tematu albo kompozycją.
+Dołącz obrazy referencyjne, aby pokierować stylem, tożsamością tematu albo kompozycją. Dostawca wybrany z nazwy, który przyjmuje ich mniej lub wcale, jest odrzucany z kodem wyjścia 4; `--vendor auto` go pomija.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Obsługa referencji | Sposób |
 |---|---|---|
-| `codex` | Tak | Przekazuje `-i <path>` do `codex exec`; Codex używa najwyżej pięciu |
-| `antigravity` | Tak | Kopiuje referencje do katalogu przypisanego do uruchomienia i udostępnia je `agy` |
+| `codex` | Do 5 | Przekazuje `-i <path>` do `codex exec` |
+| `antigravity` | Do 3 | Kopiuje referencje do katalogu przypisanego do uruchomienia i udostępnia je `agy` |
 | `pollinations` | Nie | Odrzucane kodem wyjścia 4 (wymaga hostowania URL) |
 
 ### Gdzie znajdują się dołączone obrazy
@@ -273,7 +273,7 @@ Aby zobaczyć dokładnie, co zostało wysłane do dostawcy, sprawdź pole `promp
 | Objaw | Prawdopodobna przyczyna | Rozwiązanie |
 |---|---|---|
 | Kod wyjścia `5` (wymagane uwierzytelnienie) | Wybrany vendor nie jest uwierzytelniony | Uruchom `oma image doctor`, aby sprawdzić, który vendor wymaga logowania. Następnie wykonaj `codex login`, zaloguj się do `agy` albo ustaw `POLLINATIONS_API_KEY`. |
-| Kod wyjścia `4` przy `--reference` | `pollinations` odrzuca referencje albo plik jest za duży / ma zły format | Przełącz na `--vendor codex` albo `--vendor antigravity`. Każda referencja musi mieć najwyżej 5 MB i format PNG/JPEG/GIF/WebP. |
+| Kod wyjścia `4` przy `--reference` | Więcej obrazów, niż dostawca przyjmuje (`pollinations` nie przyjmuje żadnego), albo plik jest za duży / ma zły format | Dołącz mniej obrazów albo przełącz na `--vendor codex`. Każda referencja musi mieć najwyżej 5 MB i format PNG/JPEG/GIF/WebP. |
 | Nie rozpoznano `--reference` | Lokalne CLI jest nieaktualne | Uruchom `oma update` i spróbuj ponownie. Nie wracaj do opisu prozą. |
 | Potwierdzenie kosztu blokuje automatyzację | Uruchomienie jest szacowane na co najmniej `$0.20` | Przekaż `-y` albo ustaw `OMA_IMAGE_YES=1`. Możesz też użyć tańszego vendora: `flux` w `pollinations` kosztuje 0.002 pollen za obraz. |
 | `--vendor all` natychmiast się zatrzymuje | Jeden z żądanych vendorów nie jest sprawny (tryb ścisły) | Zainstaluj brakującego vendora i zaloguj się do niego albo wybierz konkretny `--vendor`. |

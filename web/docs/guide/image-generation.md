@@ -54,7 +54,7 @@ The built-in vendor mode is `auto`: one vendor makes the image, and the next one
 
 ## Quick start
 
-Before the first generation, check which provider is ready and authenticate one of the supported paths:
+Before the first generation, check which provider is ready and authenticate one of the supported paths. `oma image doctor` also says for each vendor what it can do (reference images, size, choice of the model) and what a picture costs; with `--output json` each vendor has the fields `capabilities` and `cost` beside its `health`.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | Output directory; files go straight into it. Defaults to `.agents/results/images/{timestamp}-{shortid}/`. Paths outside `$PWD` require `--allow-external-output`. |
 | `--allow-external-output` | Permit an output directory outside `$PWD`. |
 | `--model <name>` | Model of the `pollinations` vendor, for example `--vendor pollinations --model zimage`. `codex` and `antigravity` choose their model themselves and ignore it. |
-| `-r, --reference <path>` | Up to 10 reference images (PNG/JPEG/GIF/WebP, ≤ 5 MB each). Repeatable or comma-separated. Supported on `codex` and `antigravity`; rejected on `pollinations`. |
+| `-r, --reference <path>` | Reference images (PNG/JPEG/GIF/WebP, ≤ 5 MB each). Repeatable or comma-separated. `codex` takes up to 5, `antigravity` up to 3, `pollinations` none. |
 | `-y, --yes` | Skip the cost-confirmation prompt for runs estimated at ≥ `$0.20`. Also via `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Store the SHA-256 of the prompt instead of the raw text in `manifest.json`. |
 | `--dry-run` | Print the plan and the cost estimate without spending. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## Reference images
 
-Attach up to 10 reference images to guide style, subject identity, or composition.
+Attach reference images to guide style, subject identity, or composition. A vendor asked for by name that takes fewer images, or none, is refused with exit code 4; `--vendor auto` leaves it out.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Reference support | How |
 |---|---|---|
-| `codex` | Yes | Passes `-i <path>` to `codex exec`; Codex uses at most five references |
-| `antigravity` | Yes | Copies references into a per-run directory and grants `agy` access to them |
+| `codex` | Up to 5 | Passes `-i <path>` to `codex exec` |
+| `antigravity` | Up to 3 | Copies references into a per-run directory and grants `agy` access to them |
 | `pollinations` | No | Rejected with exit code 4 (requires URL hosting) |
 
 ### Where attached images live
@@ -273,7 +273,7 @@ To see exactly what was sent to the provider, check the `prompt` field in `manif
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Exit code `5` (auth-required) | Selected vendor is not authenticated | Run `oma image doctor` to see which vendor needs login. Then `codex login`, sign in to `agy`, or set `POLLINATIONS_API_KEY`. |
-| Exit code `4` on `--reference` | `pollinations` rejects references, or file too large / wrong format | Switch to `--vendor codex` or `--vendor antigravity`. Each reference must be ≤ 5 MB and PNG/JPEG/GIF/WebP. |
+| Exit code `4` on `--reference` | More images than the vendor takes (`pollinations` takes none), or file too large / wrong format | Attach fewer images or switch to `--vendor codex`. Each reference must be ≤ 5 MB and PNG/JPEG/GIF/WebP. |
 | `--reference` not recognized | Local CLI is outdated | Run `oma update` and retry. Do not fall back to prose description. |
 | Cost confirmation blocks automation | Run is estimated at ≥ `$0.20` | Pass `-y` or set `OMA_IMAGE_YES=1`. Or use a cheaper vendor: `flux` on `pollinations` costs 0.002 pollen per image. |
 | `--vendor all` aborts immediately | One of the requested vendors is not healthy (strict mode) | Install/sign in to the missing vendor, or pick a specific `--vendor`. |

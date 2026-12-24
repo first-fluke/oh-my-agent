@@ -54,7 +54,7 @@ De ingebouwde vendormodus is `auto`: één vendor maakt de afbeelding, en de vol
 
 ## Snelle start
 
-Controleer vóór de eerste generatie welke provider klaarstaat en authenticeer een van de ondersteunde paden:
+Controleer vóór de eerste generatie welke provider klaarstaat en authenticeer een van de ondersteunde paden: `oma image doctor` zegt ook per provider wat die kan (referentieafbeeldingen, formaat, keuze van het model) en wat een afbeelding kost; met `--output json` heeft elke provider naast `health` de velden `capabilities` en `cost`.
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | Uitvoermap; bestanden komen er rechtstreeks in. Standaard `.agents/results/images/{timestamp}-{shortid}/`. Paden buiten `$PWD` vereisen `--allow-external-output`. |
 | `--allow-external-output` | Staat een uitvoermap buiten `$PWD` toe. |
 | `--model <name>` | Model van de vendor `pollinations`, bijvoorbeeld `--vendor pollinations --model zimage`. `codex` en `antigravity` kiezen hun model zelf en negeren dit. |
-| `-r, --reference <path>` | Maximaal 10 referentieafbeeldingen (PNG/JPEG/GIF/WebP, elk ≤ 5 MB). Herhaalbaar of kommagescheiden. Ondersteund door `codex` en `antigravity`; afgewezen door `pollinations`. |
+| `-r, --reference <path>` | Referentieafbeeldingen (PNG/JPEG/GIF/WebP, elk ≤ 5 MB). Herhaalbaar of kommagescheiden. `codex` neemt er hoogstens 5, `antigravity` hoogstens 3, `pollinations` geen. |
 | `-y, --yes` | Slaat de kostenbevestiging over voor runs met een schatting van ≥ `$0.20`. Ook via `OMA_IMAGE_YES=1`. |
 | `--no-prompt-in-manifest` | Slaat de SHA-256 van de prompt op in plaats van de ruwe tekst in `manifest.json`. |
 | `--dry-run` | Toont het plan en de kostenraming zonder uitgaven. |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## Referentiebeelden
 
-Voeg maximaal 10 referentieafbeeldingen toe om stijl, identiteit van het onderwerp of compositie te sturen.
+Voeg referentieafbeeldingen toe om stijl, identiteit van het onderwerp of compositie te sturen. Een bij naam gevraagde provider die er minder of geen aanneemt, wordt geweigerd met exitcode 4; `--vendor auto` slaat hem over.
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | Vendor | Ondersteuning voor referenties | Hoe |
 |---|---|---|
-| `codex` | Ja | Geeft `-i <path>` door aan `codex exec`; Codex gebruikt er hoogstens vijf |
-| `antigravity` | Ja | Kopieert referenties naar een directory per run en geeft `agy` er toegang toe |
+| `codex` | Hoogstens 5 | Geeft `-i <path>` door aan `codex exec` |
+| `antigravity` | Hoogstens 3 | Kopieert referenties naar een directory per run en geeft `agy` er toegang toe |
 | `pollinations` | Nee | Afgewezen met exitcode 4 (vereist hosting via een URL) |
 
 ### Waar bijgevoegde afbeeldingen staan
@@ -273,7 +273,7 @@ Wil je precies zien wat naar de provider is gestuurd, controleer dan het veld `p
 | Symptoom | Waarschijnlijke oorzaak | Oplossing |
 |---|---|---|
 | Exitcode `5` (auth vereist) | De geselecteerde vendor is niet geauthenticeerd | Voer `oma image doctor` uit om te zien welke vendor login nodig heeft. Voer daarna `codex login` uit, meld je aan bij `agy` of stel `POLLINATIONS_API_KEY` in. |
-| Exitcode `4` op `--reference` | `pollinations` weigert referenties, of bestand is te groot/verkeerd formaat | Schakel over naar `--vendor codex` of `--vendor antigravity`. Elke referentie moet ≤ 5 MB zijn en PNG/JPEG/GIF/WebP. |
+| Exitcode `4` op `--reference` | Meer afbeeldingen dan de provider aanneemt (`pollinations` neemt er geen), of bestand is te groot/verkeerd formaat | Voeg minder afbeeldingen toe of schakel over naar `--vendor codex`. Elke referentie moet ≤ 5 MB zijn en PNG/JPEG/GIF/WebP. |
 | `--reference` wordt niet herkend | Lokale CLI is verouderd | Voer `oma update` uit en probeer opnieuw. Val niet terug op een beschrijving in proza. |
 | Kostenbevestiging blokkeert automatisering | Run wordt geschat op ≥ `$0.20` | Geef `-y` door of stel `OMA_IMAGE_YES=1` in. Of gebruik een goedkopere vendor: `flux` bij `pollinations` kost 0.002 pollen per afbeelding. |
 | `--vendor all` breekt direct af | Een van de aangevraagde vendors is niet gezond (strikte modus) | Installeer of meld je aan bij de ontbrekende vendor, of kies een specifieke `--vendor`. |

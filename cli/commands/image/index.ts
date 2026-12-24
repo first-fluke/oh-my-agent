@@ -46,7 +46,7 @@ export function registerImageCommand(program: Command): void {
     .option("--timeout <seconds>", "Per-image timeout")
     .option(
       "-r, --reference <path>",
-      "Reference image path; repeatable (-r a.png -r b.png) or comma-separated. Supported on codex and antigravity vendors.",
+      "Reference image path; repeatable (-r a.png -r b.png) or comma-separated. `oma image doctor` shows how many each vendor takes.",
       collectReference,
       [] as string[],
     )
@@ -77,7 +77,9 @@ export function registerImageCommand(program: Command): void {
 
   image
     .command("doctor")
-    .description("Check authentication and install status per vendor")
+    .description(
+      "Show per vendor whether it is ready, what it can do and what a picture costs",
+    )
     .option("--format <format>", "Output format: text | json", "text")
     .action(async (opts: Record<string, unknown>): Promise<void> => {
       try {

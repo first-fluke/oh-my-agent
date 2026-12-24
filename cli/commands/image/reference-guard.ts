@@ -4,6 +4,8 @@ import type { VendorError } from "./types.js";
 
 export const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
 export const MAX_REFERENCE_COUNT = 10;
+/** What a reference file has to be, for the doctor. */
+export const REFERENCE_RULE = `PNG, JPEG, GIF or WebP, up to ${MAX_REFERENCE_BYTES / (1024 * 1024)} MB each`;
 
 export type ReferenceMime =
   "image/png" | "image/jpeg" | "image/gif" | "image/webp";

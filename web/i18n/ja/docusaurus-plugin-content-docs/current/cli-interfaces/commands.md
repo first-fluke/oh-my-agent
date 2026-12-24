@@ -1587,7 +1587,7 @@ oma image <subcommand> ...
 | サブコマンド | 用途 |
 |:-----------|:--------|
 | `generate <prompt...>` | `codex`（ChatGPT プラン）、`antigravity`（`agy` CLI、Gemini Code Assist へのサインインで無料）、`pollinations`（API キー、pollen 残高から支払い）で画像を生成します。 |
-| `doctor` | ベンダーごとの認証とインストール状態を確認します。 |
+| `doctor` | ベンダーごとに、利用できるか、何ができるか、画像1枚の料金を表示します。 |
 | `vendor list` | 登録済みベンダーと対応モデルを一覧表示します。 |
 
 **`image generate` のオプション:**
@@ -1602,7 +1602,7 @@ oma image <subcommand> ...
 | `--allow-external-output` | `$PWD` 外の出力パスを許可します。 | `false` |
 | `--model <name>` | `pollinations` ベンダーのモデル。`codex` と `antigravity` は自分でモデルを選びます。 | `flux` |
 | `--timeout <duration>` | 画像ごとのタイムアウト | `180s` |
-| `-r, --reference <path>` | 参照画像。繰り返しまたはカンマ区切りで指定できます。`codex` と `antigravity` が対応し、`pollinations` では拒否されます。各画像は 5MB 以下の PNG/JPEG/GIF/WebP（マジックバイト検証）で、最大 10 枚です。 | |
+| `-r, --reference <path>` | 参照画像。繰り返しまたはカンマ区切りで指定できます。`codex` は最大 5 枚、`antigravity` は最大 3 枚で、`pollinations` は受け付けません。各画像は 5MB 以下の PNG/JPEG/GIF/WebP（マジックバイト検証）です。 | |
 | `-y, --yes` | コスト確認を省略 | `false` |
 | `--no-prompt-in-manifest` | プロンプト本文の代わりに SHA256 を保存 | `false` |
 | `--dry-run` | 計画とコスト見積もりを表示し、実行しません。 | `false` |

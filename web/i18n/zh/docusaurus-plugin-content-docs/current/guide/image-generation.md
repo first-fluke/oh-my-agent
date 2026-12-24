@@ -54,7 +54,7 @@ description: oh-my-agent 图像生成完整指南，涵盖通过 Codex、Pollina
 
 ## 快速开始 {#quick-start}
 
-第一次生成前，检查哪个供应商就绪，并在支持的路径中完成一个认证：
+第一次生成前，检查哪个供应商就绪，并在支持的路径中完成一个认证：`oma image doctor` 还会列出每个供应商能做什么（参考图像、尺寸、模型选择）以及一张图片的费用；使用 `--output json` 时，每个供应商在 `health` 旁边还有 `capabilities` 和 `cost` 字段。
 
 ```bash
 oma image doctor
@@ -177,7 +177,7 @@ oma image vendor list
 | `--output-dir <dir>` | 输出目录；文件直接写入其中。默认为 `.agents/results/images/{timestamp}-{shortid}/`。`$PWD` 之外的路径需要 `--allow-external-output`。 |
 | `--allow-external-output` | 允许输出目录位于 `$PWD` 之外。 |
 | `--model <name>` | `pollinations` 供应商的模型，例如 `--vendor pollinations --model zimage`。`codex` 和 `antigravity` 自行选择模型，会忽略此项。 |
-| `-r, --reference <path>` | 最多 10 张参考图像（PNG/JPEG/GIF/WebP，每张不超过 5 MB）。可重复指定或用逗号分隔。`codex` 和 `antigravity` 支持，`pollinations` 拒绝。 |
+| `-r, --reference <path>` | 参考图像（PNG/JPEG/GIF/WebP，每张不超过 5 MB）。可重复指定或用逗号分隔。`codex` 最多接受 5 张，`antigravity` 最多 3 张，`pollinations` 不接受。 |
 | `-y, --yes` | 对估算至少为 `$0.20` 的运行跳过成本确认提示。也可通过 `OMA_IMAGE_YES=1` 设置。 |
 | `--no-prompt-in-manifest` | 在 `manifest.json` 中存储提示的 SHA-256，而不是原始文本。 |
 | `--dry-run` | 打印计划和成本估算，不产生费用。 |
@@ -188,7 +188,7 @@ oma image vendor list
 
 ## 参考图像 {#reference-images}
 
-最多附加 10 张参考图像，用于引导风格、主体身份或构图。
+附加参考图像，用于引导风格、主体身份或构图。按名称指定的供应商如果接受的张数不够或根本不接受，会以退出码 4 拒绝；`--vendor auto` 会将其排除。
 
 ```bash
 oma image generate -r ~/Downloads/otter.jpeg "same otter in dramatic lighting" --vendor codex
@@ -198,8 +198,8 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 
 | 供应商 | 参考支持 | 方式 |
 |---|---|---|
-| `codex` | 是 | 向 `codex exec` 传递 `-i <path>`；Codex 最多使用其中五张 |
-| `antigravity` | 是 | 将参考图复制到每次运行的目录，并允许 `agy` 访问 |
+| `codex` | 最多 5 张 | 向 `codex exec` 传递 `-i <path>` |
+| `antigravity` | 最多 3 张 | 将参考图复制到每次运行的目录，并允许 `agy` 访问 |
 | `pollinations` | 否 | 以退出码 4 拒绝（需要托管 URL） |
 
 ### 附件图像存放位置 {#where-attached-images-live}
@@ -273,7 +273,7 @@ oma image generate -r a.png,b.png "blend these styles" --vendor antigravity
 | 症状 | 可能原因 | 修复 |
 |---|---|---|
 | 退出码 `5`（需要认证） | 所选供应商未认证 | 运行 `oma image doctor` 查看哪个供应商需要登录，然后执行 `codex login`、登录 `agy`，或设置 `POLLINATIONS_API_KEY`。 |
-| 使用 `--reference` 时退出码 `4` | `pollinations` 拒绝参考图，或文件过大、格式错误 | 切换到 `--vendor codex` 或 `--vendor antigravity`。每张参考图不得超过 5 MB，格式为 PNG/JPEG/GIF/WebP。 |
+| 使用 `--reference` 时退出码 `4` | 图片数超过供应商的上限（`pollinations` 不接受参考图），或文件过大、格式错误 | 减少参考图，或切换到 `--vendor codex`。每张参考图不得超过 5 MB，格式为 PNG/JPEG/GIF/WebP。 |
 | 无法识别 `--reference` | 本地 CLI 过旧 | 运行 `oma update` 后重试。不要退回到文字描述。 |
 | 成本确认阻塞自动化 | 运行估算至少为 `$0.20` | 传入 `-y` 或设置 `OMA_IMAGE_YES=1`。也可以改用更便宜的供应商：`pollinations` 的 `flux` 每张图 0.002 pollen。 |
 | `--vendor all` 立即中止 | 某个请求的供应商不健康（严格模式） | 安装或登录缺失的供应商，或选择具体的 `--vendor`。 |

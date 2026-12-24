@@ -413,7 +413,7 @@ Le format de sortie est contrôlé par chaque sous-commande via `--output <text|
 | `--allow-external-output` | | Autorise les chemins `--output-dir` hors de `$PWD`. | `false` |
 | `--model <name>` | | Modèle du fournisseur `pollinations` ; `codex` et `antigravity` choisissent eux-mêmes le leur. | `flux` |
 | `--timeout <duration>` | | Délai par image sous forme de durée. | valeur par défaut du fournisseur |
-| `--reference <path>` | `-r` | Image de référence pour le transfert de style/sujet. Répétable (`-r a.png -r b.png`) ou séparée par des virgules. Validée selon la taille (≤5 Mo), le format (PNG/JPEG/GIF/WebP via octets magiques) et la quantité (≤10). Prise en charge par `codex` et `antigravity` ; refusée avec le code de sortie 4 par `pollinations`. | |
+| `--reference <path>` | `-r` | Image de référence pour le transfert de style/sujet. Répétable (`-r a.png -r b.png`) ou séparée par des virgules. Validée selon la taille (≤5 Mo), le format (PNG/JPEG/GIF/WebP via octets magiques) et la quantité : `codex` en prend jusqu'à 5, `antigravity` jusqu'à 3. Davantage, ou une seule avec `pollinations`, est refusé avec le code de sortie 4. | |
 | `--yes` | `-y` | Ignore l’invite de confirmation du coût. | `false` |
 | `--no-prompt-in-manifest` | | Stocke le SHA256 du prompt au lieu du texte brut dans `manifest.json`. | `false` |
 | `--dry-run` | | Affiche le plan et l’estimation du coût ; n’exécute rien. | `false` |
@@ -627,7 +627,7 @@ Ce tableau est généré depuis `oma describe`. Ne le modifiez pas à la main : 
 | `hook cli-update` | — | `--project <dir>` | Internal: background CLI self-update started by oma hook |
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
-| `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
+| `image doctor` | — | `--output <format>` (default: `text`) | Show per vendor whether it is ready, what it can do and what a picture costs |
 | `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |

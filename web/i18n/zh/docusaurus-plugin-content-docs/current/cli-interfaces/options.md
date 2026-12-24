@@ -414,7 +414,7 @@ oma image <subcommand> [...]
 | `--allow-external-output` | | 允许 `--output-dir` 路径位于 `$PWD` 之外。 | `false` |
 | `--model <name>` | | `pollinations` 供应商的模型；`codex` 和 `antigravity` 自行选择模型。 | `flux` |
 | `--timeout <duration>` | | 每张图像的超时时间，取值为时长。 | 供应商默认值 |
-| `--reference <path>` | `-r` | 用于迁移风格或主体的参考图像。可重复使用（`-r a.png -r b.png`），也可以用逗号分隔。会校验大小（≤5MB）、格式（通过魔数识别 PNG/JPEG/GIF/WebP）和数量（≤10）。`codex` 和 `antigravity` 支持此选项；`pollinations` 会以退出码 4 拒绝。 | |
+| `--reference <path>` | `-r` | 用于迁移风格或主体的参考图像。可重复使用（`-r a.png -r b.png`），也可以用逗号分隔。会校验大小（≤5MB）、格式（通过魔数识别 PNG/JPEG/GIF/WebP）和数量：`codex` 最多接受 5 张，`antigravity` 最多 3 张。超过上限，或在 `pollinations` 上指定任何参考图，都会以退出码 4 拒绝。 | |
 | `--yes` | `-y` | 跳过成本确认提示。 | `false` |
 | `--no-prompt-in-manifest` | | 在 `manifest.json` 中存储提示词的 SHA256，而不是原文。 | `false` |
 | `--dry-run` | | 打印计划和成本估算，但不实际执行。 | `false` |
@@ -628,7 +628,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `hook cli-update` | — | `--project <dir>` | Internal: background CLI self-update started by oma hook |
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
-| `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
+| `image doctor` | — | `--output <format>` (default: `text`) | Show per vendor whether it is ready, what it can do and what a picture costs |
 | `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |

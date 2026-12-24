@@ -415,7 +415,7 @@ oma image <subcommand> [...]
 | `--allow-external-output` | | `$PWD` 밖의 `--output-dir` 경로를 허용합니다. | `false` |
 | `--model <name>` | | `pollinations` 벤더의 모델입니다. `codex`와 `antigravity`는 모델을 스스로 선택합니다. | `flux` |
 | `--timeout <duration>` | | duration 값으로 지정하는 이미지당 타임아웃입니다. | 벤더 기본값 |
-| `--reference <path>` | `-r` | 스타일/주제 전이를 위한 참조 이미지입니다. 반복 지정(`-r a.png -r b.png`) 또는 쉼표 구분이 가능합니다. 크기(≤5MB), 형식(매직 바이트로 PNG/JPEG/GIF/WebP), 개수(≤10)를 검증합니다. `codex`와 `antigravity`에서 지원하며 `pollinations`에서는 종료 코드 4로 거부됩니다. | |
+| `--reference <path>` | `-r` | 스타일/주제 전이를 위한 참조 이미지입니다. 반복 지정(`-r a.png -r b.png`) 또는 쉼표 구분이 가능합니다. 크기(≤5MB), 형식(매직 바이트로 PNG/JPEG/GIF/WebP), 개수를 검증합니다. `codex`는 5장까지, `antigravity`는 3장까지 받습니다. 이보다 많거나 `pollinations`에 지정하면 종료 코드 4로 거부됩니다. | |
 | `--yes` | `-y` | 비용 확인 프롬프트를 건너뜁니다. | `false` |
 | `--no-prompt-in-manifest` | | `manifest.json`에 원문 대신 프롬프트의 SHA256을 저장합니다. | `false` |
 | `--dry-run` | | 계획과 비용 추정치만 출력하고 실행하지 않습니다. | `false` |
@@ -629,7 +629,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `hook cli-update` | — | `--project <dir>` | Internal: background CLI self-update started by oma hook |
 | `hook probe` | — | `--vendor <list>`, `--output <format>` (default: `text`), `--hooks-dir <dir>` | Probe per-vendor L1 hook compatibility and print a matrix |
 | `hook run` | — | `--vendor <v>`, `--event <e>`, `--matcher <m>`, `--raw` | Dispatch a vendor hook event through the centralised oma hook router |
-| `image doctor` | — | `--output <format>` (default: `text`) | Check authentication and install status per vendor |
+| `image doctor` | — | `--output <format>` (default: `text`) | Show per vendor whether it is ready, what it can do and what a picture costs |
 | `image generate` | `<prompt...>` | `--vendor <name>`, `--size <size>`, `--quality <level>`, `-n, --count <n>`, `--output-dir <path>`, `--allow-external-output`, `--model <name>`, `--timeout <duration>`, `-r, --reference <path>`, `-y, --yes`, `--no-prompt-in-manifest`, `--dry-run`, `--output <format>` (default: `text`) | Generate images via codex (your ChatGPT plan), antigravity (`agy` CLI, free with Gemini Code Assist sign-in), or pollinations (API key, paid from its pollen balance) |
 | `image vendor list` | — | `--output <format>` (default: `text`) | List registered vendors and supported models |
 | `install` | — | `--target <name>`, `--workflows-dir <path>`, `--preset <name>`, `--web-search <provider>`, `--code-intelligence <provider>`, `--semantic-memory <provider>`, `--honcho-url <url>`, `--honcho-workspace <id>` | Install oh-my-agent skills and configurations |

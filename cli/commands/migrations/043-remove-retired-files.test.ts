@@ -80,6 +80,7 @@ const HOTSPOTS = ".agents/skills/oma-refactor/resources/hotspots.py";
 const HWP = ".agents/skills/oma-hwp/resources";
 const OBSERVABILITY = ".agents/skills/oma-observability/resources";
 const VOICE = ".agents/skills/oma-voice/resources";
+const IMAGE = ".agents/skills/oma-image/resources";
 
 let base: string;
 let root: string;
@@ -298,6 +299,14 @@ describe("migrateRemoveRetiredFiles (043)", () => {
       `${VOICE}/checklist.md`,
       "# Pre-flight Checklist\n\nRun this check before every TTS or STT call. The agent should be able to answer yes.\n",
     ],
+    [
+      `${IMAGE}/execution-protocol.md`,
+      "# Image Agent - Execution Protocol\n\n## Step 0: Parse Request\n",
+    ],
+    [
+      `${IMAGE}/vendor-matrix.md`,
+      "# Vendor Matrix\n\n## Codex\n\n## Strategy Attempt Record\n",
+    ],
   ])("removes the shipped %s once, also from a CRLF checkout", (path, body) => {
     for (const content of [body, body.replace(/\n/g, "\r\n")]) {
       const file = put(path, content);
@@ -354,6 +363,8 @@ describe("migrateRemoveRetiredFiles (043)", () => {
     [`${HWP}/tsconfig.json`, '{ "compilerOptions": { "strict": false } }\n'],
     [`${VOICE}/execution-protocol.md`, "# Execution Protocol\n\nOur studio.\n"],
     [`${VOICE}/checklist.md`, "# Pre-flight Checklist\n\nBooth is quiet.\n"],
+    [`${IMAGE}/execution-protocol.md`, "# Execution Protocol\n\nOur shoots.\n"],
+    [`${IMAGE}/vendor-matrix.md`, "# Vendor Matrix\n\nOur print shops.\n"],
   ])("keeps a project's own or edited %s", (path, body) => {
     const file = put(path, body);
     expect(migrateRemoveRetiredFiles.up(root)).toEqual([]);

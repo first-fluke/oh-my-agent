@@ -23,6 +23,9 @@ const ALIGN = 16;
 const MIN_RATIO = 1 / 3;
 const MAX_RATIO = 3;
 
+/** What `--size` accepts, for the doctor. */
+export const SIZE_RULE = `WxH with each edge a multiple of ${ALIGN} between ${MIN_EDGE} and ${MAX_EDGE} and an aspect between 1:${MAX_RATIO} and ${MAX_RATIO}:1, or auto`;
+
 export function validateSize(raw: string): SizeGuardResult {
   if (raw === "auto") return { ok: true, size: "auto" };
 

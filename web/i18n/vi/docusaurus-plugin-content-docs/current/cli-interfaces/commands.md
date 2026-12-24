@@ -1597,7 +1597,7 @@ oma image <subcommand> ...
 | Lệnh con | Mục đích |
 |:-----------|:--------|
 | `generate <prompt...>` | Tạo ảnh qua `codex` (gói ChatGPT của bạn), `antigravity` (CLI `agy`, miễn phí khi đăng nhập Gemini Code Assist) hoặc `pollinations` (API key, trả từ số dư pollen) |
-| `doctor` | Kiểm tra trạng thái xác thực và cài đặt của từng vendor |
+| `doctor` | Cho biết từng vendor đã sẵn sàng chưa, làm được gì và một ảnh tốn bao nhiêu |
 | `vendor list` | Liệt kê các vendor đã đăng ký và các model được hỗ trợ |
 
 **Tùy chọn của `image generate`:**
@@ -1612,7 +1612,7 @@ oma image <subcommand> ...
 | `--allow-external-output` | Cho phép đường dẫn đầu ra nằm ngoài `$PWD` | `false` |
 | `--model <name>` | Model của vendor `pollinations`; `codex` và `antigravity` tự chọn model. | `flux` |
 | `--timeout <duration>` | Timeout cho mỗi ảnh | `180s` |
-| `-r, --reference <path>` | Ảnh tham chiếu; có thể lặp lại flag hoặc phân tách bằng dấu phẩy. Được hỗ trợ trên `codex` và `antigravity`; bị từ chối trên `pollinations`. Mỗi ảnh là PNG/JPEG/GIF/WebP ≤5MB (được xác thực bằng magic byte), tối đa 10 ảnh. | |
+| `-r, --reference <path>` | Ảnh tham chiếu; có thể lặp lại flag hoặc phân tách bằng dấu phẩy. `codex` nhận tối đa 5, `antigravity` tối đa 3, `pollinations` không nhận. Mỗi ảnh là PNG/JPEG/GIF/WebP ≤5MB (được xác thực bằng magic byte). | |
 | `-y, --yes` | Bỏ qua bước xác nhận chi phí | `false` |
 | `--no-prompt-in-manifest` | Lưu SHA256 của prompt thay vì văn bản gốc | `false` |
 | `--dry-run` | In kế hoạch và ước tính chi phí; không thực thi | `false` |

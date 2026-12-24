@@ -11,6 +11,7 @@ import type {
   GenerateInput,
   GenerateResult,
   HealthResult,
+  VendorCapabilities,
   VendorError,
   VendorProvider,
 } from "../types.js";
@@ -27,6 +28,15 @@ export function codexGeneratedImagesDir(
 
 export class CodexProvider implements VendorProvider {
   readonly name = "codex";
+  // Five is the limit of Codex's image tool (`MAX_EDIT_IMAGES`). The tool takes
+  // no size, so `--size` can only be a sentence of the instruction.
+  readonly capabilities: VendorCapabilities = {
+    maxReferences: 5,
+    size: "hint",
+    models: [],
+  };
+  readonly billing =
+    "counts toward the usage limits of your ChatGPT plan; the Free plan has no image generation";
 
   constructor(private config?: ImageConfig) {}
 
@@ -67,7 +77,11 @@ export class CodexProvider implements VendorProvider {
     return {
       ok: true,
       supportedModels: [],
-      estimatedCostPerImage: { low: 0.02, medium: 0.03, high: 0.04 },
+      estimatedCostPerImage: this.config && {
+        low: imagePrice(this.config, this.name, "", "low"),
+        medium: imagePrice(this.config, this.name, "", "medium"),
+        high: imagePrice(this.config, this.name, "", "high"),
+      },
       detail: "Codex CLI OAuth (model selected by Codex)",
     };
   }
