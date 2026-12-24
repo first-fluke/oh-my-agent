@@ -51,11 +51,25 @@ describe("PM executable plan examples", () => {
 
   it("declares requirement-backed checks and replay prompts for each example task", () => {
     const tasks = plans.flatMap((plan) => plan.tasks ?? []);
-    expect(tasks).toHaveLength(7);
+    expect(tasks).toHaveLength(4);
     for (const task of tasks) {
       expect(TaskContractSchema.safeParse(task).success, task.id).toBe(true);
       expect(task.task, task.id).toEqual(expect.any(String));
       expect(task.task.trim(), task.id).not.toBe("");
     }
+  });
+
+  it("declares inputs for tasks that run at the same time", () => {
+    const parallel = plans.flatMap((plan) =>
+      plan.tasks.filter((task: { id: string; priority: number }) =>
+        plan.tasks.some(
+          (other: { id: string; priority: number }) =>
+            other.id !== task.id && other.priority === task.priority,
+        ),
+      ),
+    );
+    expect(parallel.length).toBeGreaterThan(0);
+    for (const task of parallel)
+      expect(task.inputs, task.id).toEqual(expect.any(Array));
   });
 });
