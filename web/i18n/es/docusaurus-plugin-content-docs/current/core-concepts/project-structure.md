@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ Aquí vive la experiencia de las habilidades. Contiene los directorios de habili
 
 **`_shared/`**: recursos usados por todos los agentes:
 - `core/`: política de ejecución, reglas de inteligencia de código, enrutamiento, carga de contexto, estructura de prompts, protocolo de aclaración, presupuesto de contexto, evaluación de dificultad, principios de calidad, enfoque de pruebas, detección de proveedores, lista común de comprobaciones y plantillas de contratos API.
-- `runtime/`: protocolo de memoria, especificación de eventos, contrato de resultados y protocolos de ejecución específicos del proveedor.
+- `runtime/`: protocolo de memoria, especificación de eventos y contrato de resultados.
 - `conditional/`: experimentos y lecciones aprendidas y motor de diagramas (solo se carga cuando se activa).
 
 **`oma-{skill}/`**: directorios de cada habilidad. Cada uno contiene:

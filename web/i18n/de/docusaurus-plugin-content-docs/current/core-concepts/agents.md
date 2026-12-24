@@ -894,7 +894,7 @@ Anfragen zu vorhandenen Dateien gehen vor dieser Voicebox-Folge an die lokale Ve
 
 ## Autorisierung und Klärung {#charter-preflight-charter_check}
 
-Agenten geben keinen festen Preflight-Block aus. Jede Definition in `.agents/agents/` verweist auf `.agents/skills/_shared/core/execution-policy.md`, das `oma agent spawn` zusammen mit `.agents/skills/_shared/runtime/result-contract.md` in jeden Subagenten-Prompt injiziert.
+Agenten geben keinen festen Preflight-Block aus. Jede Agentendatei, die OMA in ein Projekt schreibt, nennt `.agents/skills/_shared/core/execution-policy.md` und `.agents/skills/_shared/runtime/result-contract.md`, und `oma agent spawn` injiziert beide in jeden Subagenten-Prompt.
 
 | Situation | Was der Agent tut |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ Die Limits stehen in `.agents/skills/_shared/core/dispatch.md`. Eine Aufgabe hat
 
 ## Agentendefinitionen {#agent-definitions}
 
-`.agents/agents/` enthält die eingecheckten Subagentendefinitionen als Quelle der Wahrheit, eine pro Rolle in der Tabelle [Dispatch-Rollen](#dispatch-roles). Jede Datei legt die Identität des Agenten und `skills:` fest, enthält einen Abschnitt zum Ausführungsprotokoll, der auf die gemeinsame Ausführungsrichtlinie und den Ergebnisvertrag verweist, sowie Domänenregeln; einige ergänzen eine Architektur- oder Prozesszusammenfassung. Sie werden beim Starten von Subagenten über das Task-/Agent-Tool (Claude Code) oder die CLI verwendet, und OMA projiziert sie in die [nativen Agentendefinitionen](#native-agent-files) jeder Laufzeit.
+`.agents/agents/` enthält die eingecheckten Subagentendefinitionen als Quelle der Wahrheit, eine pro Rolle in der Tabelle [Dispatch-Rollen](#dispatch-roles). Jede Datei legt die Identität des Agenten und `skills:` fest, nennt, was der Bericht enthält, sowie Domänenregeln; einige ergänzen eine Architektur- oder Prozesszusammenfassung. OMA beendet jede daraus in ein Projekt geschriebene Datei mit der Zeile, die die gemeinsame Ausführungsrichtlinie und den Ergebnisvertrag nennt. Sie werden beim Starten von Subagenten über das Task-/Agent-Tool (Claude Code) oder die CLI verwendet, und OMA projiziert sie in die [nativen Agentendefinitionen](#native-agent-files) jeder Laufzeit.
 
 ---
 

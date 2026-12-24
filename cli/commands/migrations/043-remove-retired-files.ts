@@ -51,7 +51,34 @@ const UNSCOPED_RULES = {
   quality: "Quality assurance standards for security",
 };
 
+/**
+ * The protocol file of each host, by the name in its heading. What only one
+ * host needs is part of its vendor descriptor now.
+ */
+const HOST_PROTOCOLS = {
+  antigravity: "Antigravity",
+  claude: "Claude Code",
+  codex: "Codex",
+  commandcode: "Command Code",
+  copilot: "GitHub Copilot CLI",
+  cursor: "Cursor",
+  gemini: "Gemini",
+  grok: "Grok",
+  kilo: "kilo",
+  kimi: "Kimi Code CLI",
+  kiro: "Kiro CLI",
+  opencode: "opencode",
+  pi: "pi",
+  qwen: "Qwen",
+};
+
 const RETIRED_FILES: readonly RetiredFile[] = [
+  ...Object.entries(HOST_PROTOCOLS).map(([host, name]) => ({
+    path: `.agents/skills/_shared/runtime/execution-protocols/${host}.md`,
+    shipped: new RegExp(`^# Execution Protocol \\(${name}\\)\\s*$`, "m"),
+    note: "retired document; oma adds the shared rules to every role",
+    emptyParents: 1,
+  })),
   {
     path: ".agents/workflows/tools.md",
     shipped: /^name:\s*tools\s*$[\s\S]*available_tools/m,

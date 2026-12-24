@@ -345,7 +345,7 @@ Naast progressieve onthulling optimaliseert oh-my-agent tokens via:
 
 Wanneer je `oma agent spawn` draait, doet de CLI het volgende:
 1. De vendor van de rol oplossen uit expliciete opties, agentoverrides, de modelpreset en de ingestelde fallback
-2. Het vendor-specifieke uitvoeringsprotocol uit `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` injecteren
+2. Het uitvoeringsbeleid, het resultaatcontract en wat alleen die vendor nodig heeft toevoegen
 3. De agentprompt samenstellen met de kernregels van SKILL.md, het uitvoeringsprotocol en taakrelevante resources
 4. De agent als onafhankelijk CLI-proces spawnen
 5. Een gestructureerde receipt onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` schrijven en een claimpad injecteren

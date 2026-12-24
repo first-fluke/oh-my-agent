@@ -151,7 +151,6 @@ export function resolveContextBundle(
             (file.startsWith(skillDir) ||
               file.startsWith(".agents/skills/_shared/")) &&
             file.endsWith(".md") &&
-            !file.includes("/execution-protocols/") &&
             !file.endsWith("/execution-policy.md") &&
             !file.endsWith("/result-contract.md"),
         ),

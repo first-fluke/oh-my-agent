@@ -146,7 +146,7 @@ As entradas de domínio contêm as skills de frontend, de security ou de researc
 
 Os jobs de CI fixados por host registram o marketplace local em runners limpos, instalam as entradas de domínio e inspecionam o inventário resultante. Essas verificações são executadas sem chamadas de modelo. Credenciais de runtime, providers externos e uma primeira tarefa bem-sucedida ainda precisam de verificação própria. As verificações de release também exigem que os dois manifestos em cada raiz de domínio correspondam à versão da CLI e tenham um atualizador de versão do Release Please.
 
-Os recursos compartilhados (`_shared/`) são sempre instalados, independentemente do preset. Isso inclui roteamento central, carregamento de contexto, estrutura de prompt, detecção de vendor, protocolos de execução e protocolo de memória.
+Os recursos compartilhados (`_shared/`) são sempre instalados, independentemente do preset. Isso inclui roteamento central, carregamento de contexto, estrutura de prompt, detecção de vendor, contrato de resultados e protocolo de memória.
 
 ### O que é criado
 
@@ -159,7 +159,7 @@ Após a instalação, seu projeto conterá:
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

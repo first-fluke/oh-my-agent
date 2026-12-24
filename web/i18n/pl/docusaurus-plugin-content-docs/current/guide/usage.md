@@ -345,7 +345,7 @@ Poza progressive disclosure oh-my-agent optymalizuje tokeny przez:
 
 Gdy uruchamiasz `oma agent spawn`, CLI:
 1. Rozstrzyga dostawcę roli na podstawie jawnych opcji, nadpisań agenta, presetu modelu i skonfigurowanego fallbacku
-2. Wstrzykuje protokół wykonania właściwy dla dostawcy z `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
+2. Dołącza politykę wykonywania, kontrakt wyniku i to, czego potrzebuje tylko ten dostawca
 3. Składa prompt agenta z podstawowych reguł SKILL.md, protokołu wykonania i zasobów właściwych dla zadania
 4. Uruchamia agenta jako niezależny proces CLI
 5. Zapisuje ustrukturyzowane potwierdzenie uruchomienia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` i wstrzykuje ścieżkę twierdzenia

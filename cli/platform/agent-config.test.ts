@@ -254,117 +254,40 @@ describe("OmaConfigSchema — docs.auto_verify field", () => {
 });
 
 // ---------------------------------------------------------------------------
-// loadExecutionProtocol — execution-protocol parity
+// loadExecutionProtocol — what every spawned run is told
 //
 // Regression for: antigravity (agy) spawns reported `crashed` despite success.
-// Root cause was a missing `antigravity.md` execution protocol, so agy received
-// no instruction to write `.serena/memories/result-{agent-id}.md` (the artifact
-// `agent:status` reads). Every vendor reachable via external `oma agent:spawn`
-// must resolve a protocol that instructs writing the result artifact.
-// See .agents/results/bugs/bug-20260529-antigravity-spawn-no-result-artifact.md
+// agy got no instruction to write its result artifact, the one file
+// `agent:status` reads. Every host therefore has to get the result contract.
 // ---------------------------------------------------------------------------
 
-describe("loadExecutionProtocol — execution-protocol parity", () => {
+describe("loadExecutionProtocol", () => {
   // Repo root, resolved relative to this test file (cli/platform/*.test.ts).
   const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  // pi dispatches via `oma agent spawn` too, outside the canonical VENDORS set.
+  const HOSTS = [...VENDORS, ...EXTENSION_VENDORS, "does-not-exist"];
 
-  // Vendors that do NOT dispatch via external `oma agent:spawn` and therefore
-  // do not require a `{vendor}.md` execution protocol on this path. Keep this
-  // list — and the justification — tight: anything not listed here is REQUIRED
-  // to have a protocol, derived from the VENDORS source of truth below.
-  //   - claude: runs as a native subagent (Agent tool), not external spawn.
-  //   - cursor: partial-support; result hand-off tracked separately.
-  const PROTOCOL_EXEMPT_VENDORS = new Set(["claude", "cursor"]);
-
-  // Derived from the VENDORS source of truth: adding a vendor there
-  // automatically enrolls it here, so a new vendor cannot be added without
-  // either shipping a protocol or explicitly exempting it above. This is the
-  // guard that prevents the antigravity bug from recurring for future vendors.
-  // EXTENSION_VENDORS (pi) dispatch via external `oma agent:spawn` too, but are
-  // kept out of the canonical VENDORS set. Enroll them explicitly so the result
-  // artifact guard covers them as well.
-  const REQUIRED_PROTOCOL_VENDORS = [
-    ...VENDORS.filter((v) => !PROTOCOL_EXEMPT_VENDORS.has(v)),
-    ...EXTENSION_VENDORS,
-  ];
-
-  it("antigravity protocol documents the headless stdout hand-off", () => {
-    // The crux of the bug: agy `-p` stdout is discarded, so the result file is
-    // the only durable hand-off. The protocol must call this out explicitly.
-    const protocol = loadExecutionProtocol("antigravity", repoRoot);
-    expect(protocol.toLowerCase()).toContain("headless");
-  });
-
-  it.each(REQUIRED_PROTOCOL_VENDORS)(
-    "%s (external-dispatch) protocol resolves and instructs the result artifact write",
-    (vendor) => {
-      const protocol = loadExecutionProtocol(vendor, repoRoot);
-      expect(protocol.length).toBeGreaterThan(0);
-      expect(protocol).toContain(
-        "result-{agentId}-{taskId}-{runId}-{sessionId}.md",
-      );
-    },
-  );
-
-  it.each(REQUIRED_PROTOCOL_VENDORS)(
-    "%s protocol uses the common structured result contract",
-    (vendor) => {
-      const protocol = loadExecutionProtocol(vendor, repoRoot);
-      expect(protocol).toContain("# Agent Result Contract");
-      expect(protocol).toContain("agent verify");
-      expect(protocol).toContain("partial");
-    },
-  );
-
-  it.each(REQUIRED_PROTOCOL_VENDORS)(
-    "%s protocol routes coordination files to the .agents/state/memories store the readers use",
-    (vendor) => {
-      // Path defect found during repro: codex/grok protocols told agents to
-      // write `result-{agent-id}.md` under `.agents/results/`, but every reader
-      // of those coordination files — checkStatus (spawn-status.ts),
-      // findResultFile (verify.ts), and getMemoriesPath (io/memory.ts) — reads
-      // the canonical store. Files written elsewhere are orphaned → `crashed`.
-      const protocol = loadExecutionProtocol(vendor, repoRoot);
-      expect(protocol).toContain(".agents/state/memories");
-      // Coordination artifacts must NOT be routed to `.agents/results/`
-      // (that dir is for human-facing deliverables: plans, bug reports, etc.),
-      // nor to Serena's own memory dir (pinned to `.serena/memories`, which is
-      // now knowledge-only).
-      // Receipts moved to the per-project runtime state directory outside the
-      // repository; the protocol must not send agents to the old in-repo path.
-      expect(protocol).toContain("runtime state directory");
-      expect(protocol).not.toContain(".agents/state/agent-runs/");
-      expect(protocol).not.toContain(".agents/results/progress-");
-      expect(protocol).not.toContain(".agents/results/task-board");
-      expect(protocol).not.toContain(".serena/memories/result-");
-      expect(protocol).not.toContain(".serena/memories/progress-");
-    },
-  );
-
-  it("claude (native) protocol also routes coordination files to .agents/state/memories", () => {
-    // claude is exempt from external-dispatch checks, but the result/progress
-    // readers (io/memory.ts, verify.ts) are shared, so the same path + status
-    // contract applies to the native flow.
-    const protocol = loadExecutionProtocol("claude", repoRoot);
+  it.each(HOSTS)("gives %s the shared policy and result contract", (vendor) => {
+    const protocol = loadExecutionProtocol(vendor, repoRoot);
+    expect(protocol).toContain("# Execution Policy");
+    expect(protocol).toContain("# Agent Result Contract");
+    expect(protocol).toContain("agent verify");
+    expect(protocol).toContain(
+      "result-{agentId}-{taskId}-{runId}-{sessionId}.md",
+    );
+    // Coordination files go to the store the readers use, receipts to the
+    // runtime state directory outside the repository.
     expect(protocol).toContain(".agents/state/memories");
     expect(protocol).toContain("runtime state directory");
     expect(protocol).not.toContain(".agents/state/agent-runs/");
-    expect(protocol).toContain("# Agent Result Contract");
   });
 
-  it("every exempt vendor is still a real VENDOR (no stale exemptions)", () => {
-    // Prevents the exemption list from silently masking a removed/renamed
-    // vendor — keeps the guard honest as VENDORS evolves.
-    const stale = [...PROTOCOL_EXEMPT_VENDORS].filter(
-      (vendor) => !(VENDORS as readonly string[]).includes(vendor),
+  it("tells antigravity that stdout of a headless run is not kept", () => {
+    expect(loadExecutionProtocol("antigravity", repoRoot)).toContain(
+      "## Headless dispatch",
     );
-    expect(PROTOCOL_EXEMPT_VENDORS.size).toBeGreaterThan(0);
-    expect(stale).toEqual([]);
-  });
-
-  it("loads the common policy even for a vendor without a transport protocol", () => {
-    expect(loadExecutionProtocol("does-not-exist", repoRoot)).toContain(
-      "# Execution Policy",
+    expect(loadExecutionProtocol("claude", repoRoot)).not.toContain(
+      "## Headless dispatch",
     );
   });
 });

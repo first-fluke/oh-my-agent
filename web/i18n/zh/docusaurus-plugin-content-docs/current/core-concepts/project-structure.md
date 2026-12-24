@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ your-project/
 
 **`_shared/`**：所有智能体共用的资源：
 - `core/`：执行策略、代码智能规则、路由、上下文加载、提示结构、澄清协议、上下文预算、难度评估、质量原则、测试方法、供应商检测、通用检查清单和 API 契约模板
-- `runtime/`：记忆协议、事件规范、结果契约以及供应商专用执行协议
+- `runtime/`：记忆协议、事件规范和结果契约
 - `conditional/`：实验与经验教训、图表引擎（仅在触发时加载）
 
 **`oma-{skill}/`**：按技能划分的目录。每个目录包含：

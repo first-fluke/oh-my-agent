@@ -18,7 +18,6 @@
     "web",
     "@mcp"
   ],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/kiro.md",
   "agents": {
     "architecture-reviewer": {
       "tools": ["read", "write", "grep", "glob", "code", "web", "@mcp"]

@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ Tu znajdują się specjalistyczne umiejętności. Zawiera katalogi umiejętnośc
 
 **`_shared/`**: zasoby używane przez wszystkich agentów:
 - `core/`: polityka wykonywania, reguły inteligencji kodu, routing, ładowanie kontekstu, struktura promptów, protokół doprecyzowania, budżet kontekstu, ocena trudności, zasady jakości, podejście do testów, wykrywanie dostawcy, wspólna checklista i szablony kontraktów API
-- `runtime/`: protokół pamięci, specyfikacja zdarzeń, kontrakt wyniku i protokoły wykonywania dla dostawców
+- `runtime/`: protokół pamięci, specyfikacja zdarzeń i kontrakt wyniku
 - `conditional/`: eksperymenty i wnioski oraz silnik diagramów (ładowane tylko po wyzwoleniu)
 
 **`oma-{skill}/`**: katalogi poszczególnych umiejętności. Każdy zawiera:

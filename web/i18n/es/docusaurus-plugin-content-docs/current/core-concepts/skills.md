@@ -66,7 +66,7 @@ El despacho mediante CLI ensambla él mismo el prompt del subagente, de modo que
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ Todos los agentes comparten fundamentos comunes de `.agents/skills/_shared/`. Se
 | **`result-contract.md`** | Identidad de la ejecución, ruta de la declaración de resultados y contrato de finalización para los resultados de agentes. Se inyecta en cada prompt de `oma agent spawn`; los agentes nativos lo siguen con `oma agent begin`, `oma agent verify` y `oma agent finish`. |
 | **`memory-protocol.md`** | Las notas de una ejecución: qué archivos hay, quién los escribe y cuándo. Las herramientas de memoria (read/write/edit) son configurables. |
 | **`event-spec.md`** | Cómo registrar una decisión de un flujo con `oma state emit` y cómo se verifica. |
-| **`execution-protocols/claude.md`** | Patrones de ejecución específicos de Claude Code. `oma agent spawn` los inyecta cuando el proveedor es claude. |
-| **`execution-protocols/antigravity.md`** | Patrones de ejecución de Antigravity CLI (`agy`). |
-| **`execution-protocols/codex.md`** | Patrones de ejecución específicos de Codex CLI. |
-| **`execution-protocols/commandcode.md`** | Patrones de ejecución de CommandCode. |
-| **`execution-protocols/grok.md`** | Patrones de ejecución de Grok. |
-| **`execution-protocols/kimi.md`** | Patrones de ejecución de Kimi Code. |
-| **`execution-protocols/kiro.md`** | Patrones de ejecución de Kiro. |
-| **`execution-protocols/opencode.md`** | Patrones de ejecución de la extensión OpenCode. |
-| **`execution-protocols/pi.md`** | Patrones de ejecución de la extensión pi. |
-| **`execution-protocols/qwen.md`** | Patrones de ejecución específicos de Qwen CLI. |
 
-Los protocolos de ejecución específicos del proveedor se inyectan automáticamente en los agentes generados por CLI mediante `oma agent spawn`. Los subagentes nativos usan las reglas de integración del proveedor seleccionado.
+Lo que solo necesita un proveedor, como el uso de su herramienta de preguntas o de archivos, forma parte de OMA: `oma agent spawn` lo añade al prompt, y los archivos de agente que OMA escribe para ese proveedor terminan con ello.
 
 ### Recursos condicionales (`.agents/skills/_shared/conditional/`)
 
@@ -344,7 +334,7 @@ La referencia de stack es complementaria: los manifiestos del proyecto y el cód
 
 Cuando el orquestador escribe el prompt de un subagente (`oma-orchestration/resources/subagent-prompt-template.md`), aporta solo datos de la tarea: rol del agente, ID de la tarea, workspace, rutas permitidas, descripción de la tarea, criterios de aceptación, referencias de la tarea con sus condiciones de carga y restricciones relevantes.
 
-- En el despacho mediante CLI, `oma agent spawn` ya inyecta `execution-policy.md`, `result-contract.md`, el protocolo de ejecución del proveedor y el SKILL.md responsable, así que el prompt no los repite.
+- En el despacho mediante CLI, `oma agent spawn` ya inyecta `execution-policy.md`, `result-contract.md` y el SKILL.md responsable, así que el prompt no los repite.
 - En el despacho nativo, pasa las rutas de esos archivos y de la habilidad responsable si el runtime no los ha proporcionado.
 - Añade una sección de la guía de errores solo después de un fallo observado, y `runtime/memory-protocol.md` solo cuando el agente coordina o reanuda un estado de tarea duradero.
 

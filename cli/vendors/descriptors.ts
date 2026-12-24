@@ -28,7 +28,18 @@ export interface VendorDescriptor {
    * every host that reads that file.
    */
   subagents?: string;
+  /**
+   * What a role on this host needs to know beyond the shared execution policy
+   * and result contract. It ends the spawn prompt and the role's agent file.
+   */
+  protocolNote?: string;
 }
+
+const DESKTOP_MCP_NOTE = `## Desktop MCP timeout recovery
+
+When a long-lived Desktop MCP client is stuck, use the configured code-intelligence fallback in \`.agents/skills/_shared/core/code-intelligence.md\`; file-based state remains available. Repeated calls to the stuck client do not repair it. Report whether a full Desktop relaunch is needed; do not relaunch the app automatically.
+
+\`oma doctor\` says what is wrong with the configured provider. Do not switch providers or initialize/index a repository as an implicit recovery step.`;
 
 /** Tools by server, for a host that knows no wildcard for all of them. */
 const SERVER_TOOLS: Record<string, readonly string[]> = {
@@ -75,6 +86,9 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
       subagents:
         "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A native agent has your permissions: start a reviewer, who must not edit, with `oma agent spawn {agent} {prompt} {sessionId} --vendor codex --read-only`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name. " +
         "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
+      protocolNote: `## User questions
+
+Follow \`.agents/skills/_shared/core/clarification-protocol.md\`. Use an available asynchronous question tool when permitted; do not call Plan-only tools in other modes. A subagent reports missing information to its coordinator, who asks the user if needed.`,
     },
     cursor: {
       subagents: "`@agent-name` (defined in `.cursor/agents/`)",
@@ -98,8 +112,6 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         destDir: ".qwen/agents",
         modelDefault: "inherit",
         toolsDefault: [],
-        protocolPath:
-          ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
         agents: {},
       },
       subagents:
@@ -108,15 +120,22 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
     pi: {
       subagents:
         "pi has no native subagent API; use `oma agent spawn {agent} {prompt} {sessionId} --vendor pi` for CLI subprocess dispatch",
+      protocolNote: `## Native tools
+
+Use pi’s \`read\`, \`write\`, and \`edit\` tools for file operations in headless print mode (\`pi -p\`).`,
     },
     kilo: {
       frontmatter: OPENCODE_FRONTMATTER,
       subagents:
         "Same-vendor native dispatch via the Kilo `task` tool with `subagent_type: {agent-id}` (subagents in `.kilo/agents/{name}.md`); cross-vendor fallback via `oma agent spawn`",
+      protocolNote: DESKTOP_MCP_NOTE,
     },
     antigravity: {
       subagents:
         "Same-vendor native dispatch via `invoke_subagent` tool (with `define_subagent` when needed) when using the session's model; `oma agent spawn ... --vendor antigravity --model-id <model>` (over `agy acp`) when pinning a model or dispatching cross-vendor",
+      protocolNote: `## Headless dispatch
+
+For agy subagents (\`oma agent spawn\` runs them over \`agy acp\`), ordinary stdout is not a durable completion record. Writable runs must produce the injected structured claim; read-only runs return the exact stdout JSON contract. Missing claims or failed checks cannot be reported as completed.`,
     },
     minimax: {
       subagents:
@@ -124,9 +143,22 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
     },
     opencode: {
       frontmatter: OPENCODE_FRONTMATTER,
+      protocolNote: DESKTOP_MCP_NOTE,
     },
-    grok: {},
+    grok: {
+      protocolNote: `## Native tools
+
+Use the available file tools and \`run_terminal_cmd\` for shell operations. Use \`task\` for subagents only when the active task authorizes delegation. Follow the project instructions loaded in the agent definition.`,
+    },
+    kimi: {
+      protocolNote: `## Headless dispatch
+
+Use the injected claim for writable \`kimi\` runs and the exact stdout JSON contract for read-only runs. A conversational stdout summary is not a completion record.`,
+    },
     kiro: {
+      protocolNote: `## Headless dispatch
+
+For \`kiro-cli chat --no-interactive\`, use the injected claim for writable runs and the exact stdout JSON contract for read-only runs. Do not rely on a conversational stdout summary as completion evidence.`,
       codeIntelligenceGrant: (server) => ({
         tools: [`@${server}`],
         frontmatter: { includeMcpJson: true },
@@ -157,10 +189,10 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         destDir: ".github/agents",
         modelDefault: "inherit",
         toolsDefault: [],
-        protocolPath:
-          ".agents/skills/_shared/runtime/execution-protocols/copilot.md",
         agents: {},
       },
+      protocolNote:
+        "Custom agents live in `.github/agents/<name>.md` and skills in `.github/skills/`. Repository instructions come from `AGENTS.md`; oma hooks are registered in `.github/hooks/oma.json`.",
     },
   };
 

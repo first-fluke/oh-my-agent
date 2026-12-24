@@ -120,6 +120,39 @@ describe("emitClaudePlugin", () => {
     }
   });
 
+  it("names only files of the package in the agents of packages with skills", () => {
+    outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-agent-paths-"));
+    emitClaudePlugin(path.resolve(import.meta.dirname, "../../.."), outDir);
+    const packages = [
+      path.join(outDir, "directory"),
+      ...Object.keys(DOMAIN_PRESETS).map((domain) =>
+        path.join(outDir, "domains", domain),
+      ),
+    ];
+    const agents = packages.flatMap((root) =>
+      readdirSync(path.join(root, "agents")).map((name) => ({
+        root,
+        name,
+        text: readFileSync(path.join(root, "agents", name), "utf8"),
+      })),
+    );
+    expect(agents.length).toBeGreaterThan(packages.length);
+    for (const { root, name, text } of agents) {
+      const files = [
+        ...text.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^\s`]+)/g),
+      ].map((match) => match[1] as string);
+      // The project of a plugin may have no `.agents/` folder, and oma started
+      // no run whose result contract the role could follow.
+      expect(text, name).not.toContain(".agents/skills/");
+      expect(text, name).not.toContain("result-contract.md");
+      expect(files, name).toContain("skills/_shared/core/execution-policy.md");
+      for (const file of files)
+        expect(existsSync(path.join(root, file)), `${name}: ${file}`).toBe(
+          true,
+        );
+    }
+  });
+
   it("emits a self-contained directory entry with no executable components", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-directory-"));
     emitClaudePlugin(FIXTURES_REPO, outDir);

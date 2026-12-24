@@ -55,7 +55,7 @@ findings; do not re-check these by hand.
 ## Duplication Checks
 
 - One authoritative place owns each procedure, policy, and output contract.
-- Independently invoked skills/workflows keep a short pointer to shared requirements; injected context is not copied into every vendor protocol.
+- Independently invoked skills/workflows keep a short pointer to shared requirements; injected context is not copied into every agent definition.
 - References list each resource once with a load condition. Do not repeat a prose reading list immediately above the same links.
 - Do not count source/generated distribution copies as removable prompt duplication.
 

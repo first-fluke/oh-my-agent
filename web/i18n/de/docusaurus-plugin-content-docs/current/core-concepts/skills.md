@@ -66,7 +66,7 @@ Der CLI-Dispatch stellt den Subagenten-Prompt selbst zusammen, sodass der Subage
 
 ```mermaid
 flowchart TD
-    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and execution-protocols/VENDOR.md"]
+    task["Task prompt"] --> contracts["Append execution-policy.md, result-contract.md, and what only that vendor needs"]
     contracts --> body["Append the owning SKILL.md in full"]
     body --> deferred["List the skill's other references as deferred paths"]
 ```
@@ -183,18 +183,8 @@ Alle Agenten teilen gemeinsame Grundlagen aus `.agents/skills/_shared/`. Diese s
 | **`result-contract.md`** | Run-Identität, Pfad der Ergebnisdeklaration und Abschlussvertrag für Agentenergebnisse. Wird in jeden `oma agent spawn`-Prompt injiziert; native Agenten befolgen ihn mit `oma agent begin`, `oma agent verify` und `oma agent finish`. |
 | **`memory-protocol.md`** | Die Notizen eines Laufs: welche Dateien es gibt, wer sie schreibt und wann. Die Speicherwerkzeuge (read/write/edit) sind konfigurierbar. |
 | **`event-spec.md`** | Wie eine Workflow-Entscheidung mit `oma state emit` festgehalten und geprüft wird. |
-| **`execution-protocols/claude.md`** | Claude-Code-spezifische Ausführungsmuster. Wird von `oma agent spawn` bei Vendor `claude` injiziert. |
-| **`execution-protocols/antigravity.md`** | Ausführungsmuster für die Antigravity-CLI (`agy`). |
-| **`execution-protocols/codex.md`** | Codex-CLI-spezifische Ausführungsmuster. |
-| **`execution-protocols/commandcode.md`** | Ausführungsmuster für CommandCode. |
-| **`execution-protocols/grok.md`** | Ausführungsmuster für Grok. |
-| **`execution-protocols/kimi.md`** | Ausführungsmuster für Kimi Code. |
-| **`execution-protocols/kiro.md`** | Ausführungsmuster für Kiro. |
-| **`execution-protocols/opencode.md`** | Ausführungsmuster für die OpenCode-Erweiterung. |
-| **`execution-protocols/pi.md`** | Ausführungsmuster für die pi-Erweiterung. |
-| **`execution-protocols/qwen.md`** | Qwen-CLI-spezifische Ausführungsmuster. |
 
-Vendor-spezifische Ausführungsprotokolle werden für per CLI gestartete Agenten automatisch durch `oma agent spawn` injiziert. Native Subagenten verwenden die Integrationsregeln des ausgewählten Vendors.
+Was nur ein Vendor braucht, etwa wie sein Frage- oder Dateiwerkzeug benutzt wird, ist Teil von OMA: `oma agent spawn` hängt es an den Prompt an, und die Agentendateien, die OMA für diesen Vendor schreibt, enden damit.
 
 ### Bedingte Ressourcen (`.agents/skills/_shared/conditional/`) {#conditional-resources-agentsskills_sharedconditional}
 
@@ -344,7 +334,7 @@ Die Stack-Referenz ist ergänzend: Projektmanifeste und bestehender Code gehen v
 
 Wenn der Orchestrator einen Subagenten-Prompt schreibt (`oma-orchestration/resources/subagent-prompt-template.md`), liefert er nur Aufgabendaten: Agentenrolle, Aufgaben-ID, Workspace, erlaubte Pfade, Aufgabenbeschreibung, Akzeptanzkriterien, Aufgabenreferenzen mit ihren Ladebedingungen und wesentliche Einschränkungen.
 
-- Beim CLI-Dispatch injiziert `oma agent spawn` bereits `execution-policy.md`, `result-contract.md`, das Vendor-Ausführungsprotokoll und die SKILL.md des zuständigen Skills, daher wiederholt der Prompt sie nicht.
+- Beim CLI-Dispatch injiziert `oma agent spawn` bereits `execution-policy.md`, `result-contract.md` und die SKILL.md des zuständigen Skills, daher wiederholt der Prompt sie nicht.
 - Beim nativen Dispatch die Pfade dieser Dateien und des zuständigen Skills übergeben, wenn die Laufzeit sie nicht bereitgestellt hat.
 - Einen Abschnitt aus dem Fehler-Playbook erst nach einem beobachteten Fehler hinzufügen und `runtime/memory-protocol.md` nur, wenn der Agent dauerhaften Aufgabenzustand koordiniert oder fortsetzt.
 

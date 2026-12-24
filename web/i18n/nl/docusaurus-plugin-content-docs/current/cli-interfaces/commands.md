@@ -584,7 +584,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Volgorde voor vendorresolutie:** vlag `--vendor` > `agents:`-overschrijving in `oma-config.yaml` > standaardwaarden van agenten in de actieve `model_preset`.
 
-**Promptresolutie:** als het promptargument een pad naar een bestaand bestand is, wordt de bestandsinhoud als prompt gebruikt. Anders wordt het argument als inline tekst gebruikt. Vendorspecifieke uitvoeringsprotocollen worden automatisch toegevoegd.
+**Promptresolutie:** als het promptargument een pad naar een bestaand bestand is, wordt de bestandsinhoud als prompt gebruikt. Anders wordt het argument als inline tekst gebruikt. Het uitvoeringsbeleid, het resultaatcontract en wat alleen die vendor nodig heeft worden automatisch toegevoegd.
 
 **Exitcodes:**
 

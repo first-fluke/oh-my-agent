@@ -894,7 +894,7 @@ Yêu cầu trên file có sẵn được chuyển sang xử lý cục bộ trư�
 
 ## Ủy quyền và làm rõ {#charter-preflight-charter_check}
 
-Agent không xuất một khối preflight cố định. Mọi định nghĩa trong `.agents/agents/` đều tuân theo `.agents/skills/_shared/core/execution-policy.md`, file mà `oma agent spawn` chèn vào prompt của mỗi subagent cùng với `.agents/skills/_shared/runtime/result-contract.md`.
+Agent không xuất một khối preflight cố định. Mọi file agent mà OMA ghi vào project đều chỉ tới `.agents/skills/_shared/core/execution-policy.md` và `.agents/skills/_shared/runtime/result-contract.md`, và `oma agent spawn` chèn cả hai vào prompt của mỗi subagent.
 
 | Tình huống | Agent làm gì |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ Các giới hạn nằm trong `.agents/skills/_shared/core/dispatch.md`. Mỗi t
 
 ## Định nghĩa agent {#agent-definitions}
 
-`.agents/agents/` chứa các định nghĩa subagent đã lưu trong repository và là nguồn sự thật, mỗi file cho một vai trò trong bảng [Vai trò dispatch](#dispatch-roles). Mỗi file thiết lập danh tính và `skills:` của agent, một phần execution-protocol trỏ tới execution policy và result contract dùng chung, cùng các quy tắc lĩnh vực; một số file bổ sung tóm tắt kiến trúc hoặc quy trình. Chúng được dùng khi spawn subagent qua Task/Agent tool (Claude Code) hoặc CLI, và OMA chiếu chúng thành [file agent native](#native-agent-files) cho từng runtime.
+`.agents/agents/` chứa các định nghĩa subagent đã lưu trong repository và là nguồn sự thật, mỗi file cho một vai trò trong bảng [Vai trò dispatch](#dispatch-roles). Mỗi file thiết lập danh tính và `skills:` của agent, nội dung mà báo cáo cần có, cùng các quy tắc lĩnh vực; một số file bổ sung tóm tắt kiến trúc hoặc quy trình. OMA kết thúc mỗi file được ghi vào project từ các định nghĩa này bằng dòng chỉ tới execution policy và result contract dùng chung. Chúng được dùng khi spawn subagent qua Task/Agent tool (Claude Code) hoặc CLI, và OMA chiếu chúng thành [file agent native](#native-agent-files) cho từng runtime.
 
 ---
 

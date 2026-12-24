@@ -894,7 +894,7 @@ flowchart TD
 
 ## 승인과 명확화 {#charter-preflight-charter_check}
 
-에이전트는 고정된 사전 점검 블록을 출력하지 않습니다. `.agents/agents/`의 모든 정의는 `.agents/skills/_shared/core/execution-policy.md`를 따르며, `oma agent spawn`은 이 파일을 `.agents/skills/_shared/runtime/result-contract.md`와 함께 각 서브에이전트 프롬프트에 주입합니다.
+에이전트는 고정된 사전 점검 블록을 출력하지 않습니다. OMA가 프로젝트에 만드는 모든 에이전트 파일은 `.agents/skills/_shared/core/execution-policy.md`와 `.agents/skills/_shared/runtime/result-contract.md`를 읽으라고 지정하며, `oma agent spawn`은 두 파일을 각 서브에이전트 프롬프트에 주입합니다.
 
 | 상황 | 에이전트의 행동 |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## 에이전트 정의 {#agent-definitions}
 
-`.agents/agents/`에는 체크인된 원본 서브에이전트 정의가 [디스패치 역할](#dispatch-roles) 표의 역할마다 하나씩 있습니다. 각 파일은 에이전트의 정체성과 `skills:`, 공유 실행 정책과 결과 컨트랙트를 가리키는 실행 프로토콜 섹션, 도메인 규칙을 정하며, 일부는 아키텍처나 프로세스 요약을 덧붙입니다. Task/Agent 도구(Claude Code)나 CLI로 서브에이전트를 스폰할 때 사용되며, OMA는 이를 런타임별 [네이티브 에이전트 파일](#native-agent-files)로 투사합니다.
+`.agents/agents/`에는 체크인된 원본 서브에이전트 정의가 [디스패치 역할](#dispatch-roles) 표의 역할마다 하나씩 있습니다. 각 파일은 에이전트의 정체성과 `skills:`, 보고서에 담을 내용, 도메인 규칙을 정하며, 일부는 아키텍처나 프로세스 요약을 덧붙입니다. OMA는 이 정의로 프로젝트에 만드는 파일마다 끝에 공유 실행 정책과 결과 컨트랙트를 가리키는 줄을 붙입니다. Task/Agent 도구(Claude Code)나 CLI로 서브에이전트를 스폰할 때 사용되며, OMA는 이를 런타임별 [네이티브 에이전트 파일](#native-agent-files)로 투사합니다.
 
 ---
 

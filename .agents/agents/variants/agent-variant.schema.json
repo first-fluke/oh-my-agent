@@ -3,14 +3,7 @@
   "title": "Agent Variant Configuration",
   "description": "Configuration for vendor-specific agent generation from core agent prompts",
   "type": "object",
-  "required": [
-    "vendor",
-    "destDir",
-    "modelDefault",
-    "toolsDefault",
-    "protocolPath",
-    "agents"
-  ],
+  "required": ["vendor", "destDir", "modelDefault", "toolsDefault", "agents"],
   "properties": {
     "$schema": {
       "type": "string"
@@ -51,10 +44,6 @@
         }
       ],
       "description": "The default set of tools (abstract or vendor-specific) for agents"
-    },
-    "protocolPath": {
-      "type": "string",
-      "description": "The path to the vendor-specific execution protocol markdown file"
     },
     "agents": {
       "type": "object",

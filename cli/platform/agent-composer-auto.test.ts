@@ -36,8 +36,6 @@ describe("native agent configuration with auto", () => {
         modelDefault: "vendor-model",
         effortDefault: "medium",
         toolsDefault: [],
-        protocolPath:
-          ".agents/skills/_shared/runtime/execution-protocols/codex.md",
         agents: {},
       }),
     );

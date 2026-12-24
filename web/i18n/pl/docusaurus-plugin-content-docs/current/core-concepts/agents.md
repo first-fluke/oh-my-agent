@@ -894,7 +894,7 @@ Używaj jej także do dopasowywania istniejącej mowy do żądanego okna, resamp
 
 ## Autoryzacja i doprecyzowanie {#charter-preflight-charter_check}
 
-Agenci nie wypisują stałego bloku preflight. Każda definicja w `.agents/agents/` odsyła do `.agents/skills/_shared/core/execution-policy.md`, który `oma agent spawn` wstrzykuje do promptu każdego subagenta razem z `.agents/skills/_shared/runtime/result-contract.md`.
+Agenci nie wypisują stałego bloku preflight. Każdy plik agenta zapisywany przez OMA w projekcie wskazuje `.agents/skills/_shared/core/execution-policy.md` i `.agents/skills/_shared/runtime/result-contract.md`, a `oma agent spawn` wstrzykuje oba do promptu każdego subagenta.
 
 | Sytuacja | Co robi agent |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ Limity są zapisane w `.agents/skills/_shared/core/dispatch.md`. Zadanie ma 3 pr
 
 ## Definicje agentów {#agent-definitions}
 
-`.agents/agents/` zawiera śledzone, źródłowe definicje subagentów, po jednej dla każdej roli z tabeli [Role dispatchu](#dispatch-roles). Każdy plik ustala tożsamość agenta i `skills:`, zawiera sekcję protokołu wykonywania odsyłającą do współdzielonej polityki wykonywania i kontraktu wyniku oraz reguły domenowe; niektóre dodają podsumowanie architektury lub procesu. Służą do uruchamiania subagentów przez narzędzie Task/Agent (Claude Code) albo CLI, a OMA projektuje je do [natywnych plików agentów](#native-agent-files) każdego runtime'u.
+`.agents/agents/` zawiera śledzone, źródłowe definicje subagentów, po jednej dla każdej roli z tabeli [Role dispatchu](#dispatch-roles). Każdy plik ustala tożsamość agenta i `skills:`, określa zawartość raportu oraz reguły domenowe; niektóre dodają podsumowanie architektury lub procesu. OMA kończy każdy plik zapisany na ich podstawie w projekcie wierszem, który wskazuje współdzieloną politykę wykonywania i kontrakt wyniku. Służą do uruchamiania subagentów przez narzędzie Task/Agent (Claude Code) albo CLI, a OMA projektuje je do [natywnych plików agentów](#native-agent-files) każdego runtime'u.
 
 ---
 

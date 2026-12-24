@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -264,7 +257,7 @@ Where skill expertise lives. It holds the skill directories plus `_shared` resou
 
 **`_shared/`**: Resources used by all agents:
 - `core/`: Execution policy, code-intelligence rules, routing, context loading, prompt structure, clarification protocol, context budget, difficulty assessment, quality principles, test approach, vendor detection, common checklist, API contract templates
-- `runtime/`: Memory protocol, event spec, result contract, and vendor-specific execution protocols
+- `runtime/`: Memory protocol, event spec, and result contract
 - `conditional/`: Experiments and lessons, diagram engine (loaded only when triggered)
 
 **`oma-{skill}/`**: Per-skill directories. Each contains:

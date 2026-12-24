@@ -584,7 +584,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Orden de resolución del proveedor:** flag `--vendor` > sobrescritura `agents:` en `oma-config.yaml` > valores predeterminados de agentes del `model_preset` activo.
 
-**Resolución del prompt:** Si el argumento del prompt es la ruta de un archivo existente, se usa el contenido del archivo como prompt. En caso contrario, el argumento se usa como texto inline. Los protocolos de ejecución específicos del proveedor se añaden automáticamente.
+**Resolución del prompt:** Si el argumento del prompt es la ruta de un archivo existente, se usa el contenido del archivo como prompt. En caso contrario, el argumento se usa como texto inline. La política de ejecución, el contrato de resultados y lo que solo necesita ese proveedor se añaden automáticamente.
 
 **Códigos de salida:**
 

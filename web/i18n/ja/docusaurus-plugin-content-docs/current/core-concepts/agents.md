@@ -894,7 +894,7 @@ flowchart TD
 
 ## 承認と明確化 {#charter-preflight-charter_check}
 
-エージェントは固定のプリフライトブロックを出力しません。`.agents/agents/` のすべての定義は `.agents/skills/_shared/core/execution-policy.md` に従います。`oma agent spawn` はこのファイルを、`.agents/skills/_shared/runtime/result-contract.md` とともに各サブエージェントのプロンプトに注入します。
+エージェントは固定のプリフライトブロックを出力しません。OMA がプロジェクトに生成するすべてのエージェントファイルは `.agents/skills/_shared/core/execution-policy.md` と `.agents/skills/_shared/runtime/result-contract.md` を指し示し、`oma agent spawn` はこの 2 つを各サブエージェントのプロンプトに注入します。
 
 | 状況 | エージェントの対応 |
 |-----------|---------------------|
@@ -975,7 +975,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## エージェント定義 {#agent-definitions}
 
-`.agents/agents/` には、正本となるチェックイン済みのサブエージェント定義があり、[ディスパッチロール](#dispatch-roles)の表のロールに 1 つずつ対応します。各ファイルは、エージェントのアイデンティティと `skills:`、共有の実行ポリシーと結果コントラクトを指す実行プロトコルのセクション、ドメインのルールを定めます。アーキテクチャやプロセスの概要を加えるファイルもあります。これらは Task/Agent ツール（Claude Code）や CLI でサブエージェントをスポーンするときに使われ、OMA は各ランタイム向けの[ネイティブエージェントファイル](#native-agent-files)へ投影します。
+`.agents/agents/` には、正本となるチェックイン済みのサブエージェント定義があり、[ディスパッチロール](#dispatch-roles)の表のロールに 1 つずつ対応します。各ファイルは、エージェントのアイデンティティと `skills:`、レポートに含める内容、ドメインのルールを定めます。アーキテクチャやプロセスの概要を加えるファイルもあります。OMA はこの定義からプロジェクトに生成する各ファイルの末尾に、共有の実行ポリシーと結果コントラクトを示す行を追加します。これらは Task/Agent ツール（Claude Code）や CLI でサブエージェントをスポーンするときに使われ、OMA は各ランタイム向けの[ネイティブエージェントファイル](#native-agent-files)へ投影します。
 
 ---
 

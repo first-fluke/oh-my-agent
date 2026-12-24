@@ -895,7 +895,7 @@ Existing-file requests dispatch to local processing before this Voicebox sequenc
 
 ## Authorization and clarification {#charter-preflight-charter_check}
 
-Agents do not print a fixed preflight block. Every definition in `.agents/agents/` defers to `.agents/skills/_shared/core/execution-policy.md`, which `oma agent spawn` injects into each subagent prompt together with `.agents/skills/_shared/runtime/result-contract.md`.
+Agents do not print a fixed preflight block. Every agent file that OMA writes into a project names `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`, and `oma agent spawn` injects both into each subagent prompt.
 
 | Situation | What the agent does |
 |-----------|---------------------|
@@ -976,7 +976,7 @@ The limits stand in `.agents/skills/_shared/core/dispatch.md`. A task gets 3 att
 
 ## Agent definitions
 
-`.agents/agents/` contains the checked-in, source-of-truth subagent definitions, one per role in the [Dispatch roles](#dispatch-roles) table. Each file sets the agent's identity and `skills:`, an execution-protocol section that points to the shared execution policy and result contract, and domain rules; some add an architecture or process summary. They are used when spawning subagents through the Task/Agent tool (Claude Code) or the CLI, and OMA projects them into the [native agent files](#native-agent-files) for each runtime.
+`.agents/agents/` contains the checked-in, source-of-truth subagent definitions, one per role in the [Dispatch roles](#dispatch-roles) table. Each file sets the agent's identity and `skills:`, what its report includes, and domain rules; some add an architecture or process summary. Each file that OMA writes from them into a project ends with the line that names the shared execution policy and result contract. They are used when spawning subagents through the Task/Agent tool (Claude Code) or the CLI, and OMA projects them into the [native agent files](#native-agent-files) for each runtime.
 
 ---
 

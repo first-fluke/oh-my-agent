@@ -16,7 +16,6 @@
     "grep",
     "glob"
   ],
-  "protocolPath": ".agents/skills/_shared/runtime/execution-protocols/commandcode.md",
   "agents": {
     "architecture-reviewer": {
       "tools": [

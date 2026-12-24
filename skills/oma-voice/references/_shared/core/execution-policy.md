@@ -1,6 +1,6 @@
 # Execution Policy
 
-This is the shared OMA policy for authorization, clarification, verification, and completion. Workflows define steps; skills define domain methods; vendor protocols define transport. They refer here instead of defining different stop/approval rules. System and developer instructions and the user's current request take precedence over OMA defaults.
+This is the shared OMA policy for authorization, clarification, verification, and completion. Workflows define steps and skills define domain methods. They refer here instead of defining different stop/approval rules. System and developer instructions and the user's current request take precedence over OMA defaults.
 
 ## Authorization and clarification
 

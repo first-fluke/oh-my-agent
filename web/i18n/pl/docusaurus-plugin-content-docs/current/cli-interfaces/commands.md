@@ -584,7 +584,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 **Kolejność wyboru dostawcy:** flaga `--vendor` > nadpisanie `agents:` w `oma-config.yaml` > domyślne wartości agenta z aktywnego `model_preset`.
 
-**Rozpoznawanie promptu:** Jeśli argument promptu jest ścieżką do istniejącego pliku, jego zawartość staje się promptem. W przeciwnym razie argument jest traktowany jako tekst inline. Protokoły wykonania właściwe dla dostawcy są dołączane automatycznie.
+**Rozpoznawanie promptu:** Jeśli argument promptu jest ścieżką do istniejącego pliku, jego zawartość staje się promptem. W przeciwnym razie argument jest traktowany jako tekst inline. Polityka wykonywania, kontrakt wyniku i to, czego potrzebuje tylko ten dostawca, są dołączane automatycznie.
 
 **Kody wyjścia:**
 

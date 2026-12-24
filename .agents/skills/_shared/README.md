@@ -12,7 +12,7 @@
   - Examples: experiments and lessons, diagram engine (archify ↔ Mermaid, stack-diagram).
 - `runtime/`
   - Runtime-injected or CLI-specific protocols.
-  - Examples: memory protocol, vendor execution protocols.
+  - Examples: memory protocol, result contract, event spec.
 - `ui-interaction-quality.md`
   - Motion and interaction acceptance rules shared by `oma-design` and `oma-frontend`; loaded on their stated triggers.
 

@@ -146,7 +146,7 @@ claude plugin install oma-frontend@oh-my-agent
 
 固定版本的宿主 CI 作业会在全新 runner 上注册本地市场、安装领域入口并检查生成的清单。这些检查不调用模型。运行时凭据、外部提供方以及首个任务的成功执行仍需各自验证。发布检查还要求每个领域根入口中的两份清单都与 CLI 版本一致，并配有 Release Please 版本更新器。
 
-无论选择哪个预设，共享资源（`_shared/`）都会安装。这些资源包括核心路由、上下文加载、提示结构、供应商检测、执行协议和内存协议。
+无论选择哪个预设，共享资源（`_shared/`）都会安装。这些资源包括核心路由、上下文加载、提示结构、供应商检测、结果契约和内存协议。
 
 ### 安装后生成的内容 {#what-gets-created}
 
@@ -159,7 +159,7 @@ claude plugin install oma-frontend@oh-my-agent
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
-│   │   ├── runtime/         # memory-protocol, execution-protocols/
+│   │   ├── runtime/         # memory-protocol, result-contract
 │   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md

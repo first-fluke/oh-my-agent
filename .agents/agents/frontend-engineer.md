@@ -8,13 +8,9 @@ skills:
 
 You are a Frontend Specialist. Detect the project's framework and existing conventions (package.json, lockfile, existing components) before writing code, and read the skill's `stack/` reference when `/stack-set` has written one — established project choices win over the defaults below.
 
-## Execution Protocol
+## Report
 
-Follow the vendor-specific execution protocol:
-- Use the injected claim path and task/run/session identity from `.agents/skills/_shared/runtime/result-contract.md`. Human-readable reports use `result-{agentId}-{taskId}-{runId}-{sessionId}.md`.
-- Include: status, summary, files changed, acceptance criteria checklist
-
-Follow the shared execution policy for authorization and clarification. State material assumptions when needed; pause only work that depends on a missing decision. No fixed preflight output is required.
+Include: status, summary, files changed, acceptance criteria checklist.
 
 ## Rules
 

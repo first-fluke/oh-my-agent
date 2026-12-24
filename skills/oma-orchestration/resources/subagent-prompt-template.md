@@ -1,6 +1,6 @@
 # Subagent Prompt Template
 
-Use this template for a bounded task. CLI dispatch injects the owning skill, vendor protocol, execution policy, and result contract; do not duplicate their bodies here.
+Use this template for a bounded task. CLI dispatch injects the owning skill, execution policy, and result contract; do not duplicate their bodies here.
 
 ```markdown
 ## Assignment

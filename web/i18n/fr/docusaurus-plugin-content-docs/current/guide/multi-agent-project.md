@@ -100,7 +100,7 @@ Consultez [les modèles par agent](./per-agent-models.md) pour les détails de c
 
 **Dossier par défaut :** sans `-w`, l'agent démarre dans le premier de ses dossiers habituels qui existe, comme `apps/web` ou `frontend` pour l'agent frontend. Utilisez `-w` pour tout autre dossier.
 
-**Résolution du prompt :** l'argument `<prompt>` peut contenir du texte inline ou un chemin de fichier. Si le chemin correspond à un fichier existant, son contenu est lu et utilisé comme prompt. Le CLI injecte également les protocoles d'exécution propres au fournisseur depuis `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+**Résolution du prompt :** l'argument `<prompt>` peut contenir du texte inline ou un chemin de fichier. Si le chemin correspond à un fichier existant, son contenu est lu et utilisé comme prompt. La politique d’exécution, le contrat de résultat et ce dont seul ce fournisseur a besoin sont ajoutés automatiquement.
 
 ### Étape 4 : /review pour la vérification QA
 

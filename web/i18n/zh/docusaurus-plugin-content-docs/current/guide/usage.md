@@ -345,7 +345,7 @@ oma stats get
 
 运行 `oma agent spawn` 时，CLI 会：
 1. 根据显式选项、智能体覆盖项、模型预设和配置的回退项解析角色供应商
-2. 从 `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` 注入供应商专用执行协议
+2. 追加执行策略、结果契约以及仅该供应商需要的内容
 3. 使用 SKILL.md 核心规则、执行协议和任务相关资源组合智能体提示
 4. 将智能体作为独立 CLI 进程启动
 5. 在 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下记录结构化回执，并注入声明路径

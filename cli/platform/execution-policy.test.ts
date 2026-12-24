@@ -5,12 +5,12 @@ import { loadExecutionProtocol, normalizeAgentId } from "./agent-config.js";
 
 const root = join(import.meta.dirname, "../..");
 describe("shared execution policy", () => {
-  it("injects the common policy and result contract exactly once before vendor transport", () => {
+  it("injects the common policy and result contract exactly once before the host note", () => {
     const prompt = loadExecutionProtocol("codex", root);
     expect(prompt.match(/^# Execution Policy$/gm)).toHaveLength(1);
     expect(prompt.match(/^# Agent Result Contract$/gm)).toHaveLength(1);
-    expect(prompt.indexOf("# Execution Policy")).toBeLessThan(
-      prompt.indexOf("# Execution Protocol (Codex)"),
+    expect(prompt.indexOf("## User questions")).toBeGreaterThan(
+      prompt.indexOf("# Agent Result Contract"),
     );
   });
   it("keeps shipping policy copies synchronized", () => {

@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục 
 
 **`_shared/`**: Tài nguyên dùng cho mọi agent:
 - `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, cấu trúc prompt, clarification protocol, context budget, đánh giá độ khó, quality principles, test approach, phát hiện vendor, common checklist và API contract template
-- `runtime/`: Memory protocol, event spec, result contract và execution protocol theo vendor
+- `runtime/`: Memory protocol, event spec và result contract
 - `conditional/`: Thử nghiệm và bài học, diagram engine (chỉ tải khi được kích hoạt)
 
 **`oma-{skill}/`**: Thư mục của từng skill. Mỗi thư mục gồm:

@@ -41,14 +41,7 @@ your-project/
 │   │   │   ├── runtime/
 │   │   │   │   ├── memory-protocol.md
 │   │   │   │   ├── result-contract.md
-│   │   │   │   ├── event-spec.md
-│   │   │   │   └── execution-protocols/
-│   │   │   │       ├── claude.md
-│   │   │   │       ├── antigravity.md
-│   │   │   │       ├── codex.md
-│   │   │   │       ├── commandcode.md / grok.md / kimi.md / kiro.md
-│   │   │   │       ├── opencode.md / pi.md
-│   │   │   │       └── qwen.md
+│   │   │   │   └── event-spec.md
 │   │   │   └── conditional/
 │   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
@@ -265,7 +258,7 @@ Esta lista cobre as chaves mais comuns. Consulte a [referência de configuraçã
 
 **`_shared/`**: recursos usados por todos os agentes:
 - `core/`: política de execução, regras de inteligência de código, roteamento, carregamento de contexto, estrutura de prompt, protocolo de clarificação, orçamento de contexto, avaliação de dificuldade, princípios de qualidade, abordagem de testes, detecção de vendor, checklist comum e templates de contratos de API
-- `runtime/`: protocolo de memória, especificação de eventos, contrato de resultados e protocolos de execução específicos de vendor
+- `runtime/`: protocolo de memória, especificação de eventos e contrato de resultados
 - `conditional/`: experimentos e lições aprendidas e mecanismo de diagramas (carregados somente quando acionados)
 
 **`oma-{skill}/`**: diretórios por skill. Cada um contém:

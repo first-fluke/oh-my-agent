@@ -100,7 +100,7 @@ Consulta [Modelos por agente](./per-agent-models.md) para conocer los detalles d
 
 **Carpeta predeterminada:** sin `-w`, el agente empieza en la primera de sus carpetas habituales que exista, como `apps/web` o `frontend` para el agente de frontend. Usa `-w` para cualquier otra carpeta.
 
-La **resolución del prompt** permite que el argumento `<prompt>` sea texto inline o una ruta de archivo. Si la ruta resuelve a un archivo existente, lee su contenido y lo usa como prompt. La CLI también inyecta los protocolos de ejecución específicos del proveedor desde `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
+La **resolución del prompt** permite que el argumento `<prompt>` sea texto inline o una ruta de archivo. Si la ruta resuelve a un archivo existente, lee su contenido y lo usa como prompt. La política de ejecución, el contrato de resultados y lo que solo necesita ese proveedor se añaden automáticamente.
 
 ### Paso 4: /review para la verificación de QA
 
