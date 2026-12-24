@@ -128,6 +128,21 @@ describe("workflow selective-install requirements", () => {
     }
   });
 
+  it("gives every shipped workflow a row in the route table of /oma-mode", () => {
+    const routes = readFileSync(
+      join(repository, ".agents/workflows/oma-mode.md"),
+      "utf8",
+    )
+      .split("\n")
+      .filter((line) => line.startsWith("|"))
+      .join("\n");
+    expect(
+      Object.keys(WORKFLOW_DEPENDENCIES).filter(
+        (name) => name !== "oma-mode" && !routes.includes(`\`${name}\``),
+      ),
+    ).toEqual([]);
+  });
+
   it("re-enables docs after adding its one missing frontend prerequisite", () => {
     const f = fixture(true);
     const selected = PRESETS.frontend ?? [];

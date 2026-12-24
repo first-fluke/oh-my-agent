@@ -64,7 +64,25 @@ For each criterion requiring execution under Verification Execution Order, execu
 | C4        | REGRESSED | previously PASS at iter 1 — `curl :3000/health` now timeouts; docker-compose.yml modified in iter 2 |
 
 verdict: COMPLETED | PARTIAL | FAIL
+tree: {id from Working Tree Snapshot}
 ```
+
+### Working Tree Snapshot
+
+Before the first check, save the state of the working tree and write the printed id into the `tree` line. This makes no commit and touches neither the files nor the Git index:
+
+```bash
+idx=$(mktemp -u) && cp "$(git rev-parse --git-path index)" "$idx"
+GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree
+```
+
+The files that changed since iteration N, whose id is in `.agents/results/result-judge-{sessionId}-iter{N}.md`:
+
+```bash
+git diff --name-only {tree of iteration N} {tree of now} -- . ':!.agents/results' ':!.agents/state'
+```
+
+When the snapshot fails (no Git repository, or a sandbox that protects `.git`), write `tree: none`. Without both ids the changed files are unknown; say so in the evidence.
 
 ### Criterion State Transitions
 
@@ -148,7 +166,7 @@ When emitting a REGRESSED entry, the evidence cell MUST include:
 
 1. The iteration number where the criterion last passed
 2. The current verification output showing failure
-3. A summary of files modified between the last PASS iteration and now (use `git diff --name-only HEAD~{iterations_since_pass} HEAD`, scoped to the project root)
+3. The files that changed since that iteration (see Working Tree Snapshot)
 
 This gives the next iteration enough context to dispatch a diff-aware diagnosis rather than a from-scratch reimplementation.
 
@@ -171,7 +189,7 @@ A verification is eligible for caching when ALL of:
 
 The cache for criterion C is invalidated when ANY of:
 
-1. Any file matching C's `affected_paths` was modified in the current iteration (use `git diff --name-only` since last PASS)
+1. Any file matching C's `affected_paths` changed since the last PASS, or the changed files are unknown (see Working Tree Snapshot)
 2. The criterion's verification command changed
 3. More than 3 iterations have passed since the cached result (forced re-verification for staleness)
 

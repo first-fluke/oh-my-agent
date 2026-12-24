@@ -38,7 +38,7 @@ Use the first row that matches.
 | Reports incorrect behavior, an error, or a failing test | `debug` workflow | none |
 | Asks to review existing code or a diff | `review` workflow | oma-qa |
 | Asks only for a plan, a breakdown, or an estimate | `plan` workflow | oma-pm |
-| Has an outcome another installed workflow owns: `brainstorm`, `architecture`, `design`, `security`, `scm`, `docs`, `explain`, `recap`, `convert`, `video`, `schedule`, `deepinit`, `stack-set` | That workflow | as that workflow requires |
+| Has an outcome another installed workflow owns: `brainstorm`, `architecture`, `design`, `security`, `scm`, `docs`, `explain`, `recap`, `convert`, `video`, `schedule`, `deepinit`, `stack-set`, `unslop` | That workflow | as that workflow requires |
 | Asks explicitly for the full review process on a change | `ultrawork` workflow | oma-pm, oma-qa |
 | Large, high-uncertainty, or cross-cutting change whose unknowns prevent an upfront plan (major migration, unfamiliar system overhaul, multi-stage investigation-to-fix) | **Open-ended**: frame and sequence via `.agents/workflows/oma-mode/resources/open-ended-protocol.md`, then execute units through **Skill** or `work` | none |
 | Changes the project, and one agent can finish the change | **Skill**: one owner applies the owning skill or skills from `.agents/skills/_shared/core/skill-routing.md`; Step 4 selects the owner | those skills |
