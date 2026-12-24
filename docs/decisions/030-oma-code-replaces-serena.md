@@ -18,7 +18,7 @@
 | `oma serena reap`, `reaper`, `daemon gc` and `setup`, `serena.mode: stdio`, the settings `serena:` and `serena_reaper:` | Nobody needs them once no server stays. |
 | The keys `serena`, `serenaDaemons`, `serenaDaemonCleanup`, `serenaAdapter` and `serenaReap` in `oma doctor --json` | Scripts that read them. |
 
-The test-smell audit is not lost, but it runs inside Serena today, so step 3 of the order of work has to come before the switch.
+The test-smell audit is not lost: the same file runs inside Serena, and as a script that asks `oma-code`.
 
 ## Every place, and what happens to it
 
@@ -137,7 +137,7 @@ Decided on 2026-12-24.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | How do hosts start the program? MCP files are committed, so they cannot hold an absolute path. | `oma-code` is a second command of OMA's npm package: a few lines that start the fetched binary and replace themselves with it where Node can do that (macOS, Linux). The entry is `oma-code mcp` everywhere. If this start costs more than about 60 ms over the bare binary, something better has to come before the switch. Without the binary the command still serves the host, and every answer is one sentence with the command that fetches it. |
+| 1 | How do hosts start the program? MCP files are committed, so they cannot hold an absolute path. | `oma-code` is a second command of OMA's npm package: a few lines that start the fetched binary and replace themselves with it where Node can do that (macOS, Linux). The entry is `oma-code mcp` everywhere. This start costs 25 ms more than the bare binary on Linux and 44 ms on Windows (median of 100 starts in CI), and on a busy Mac 57 ms at best and 89 ms in the median. Nearly all of it is Node's own. A host pays it once per session; the edit hook and the Dart check start the binary directly. Without the binary the command still serves the host, and every answer is one sentence with the command that fetches it. |
 | 2 | Where do the binary, `tsc` and `ty` live, and what fetches them? | `$OMA_HOME/tools/<name>/<version>/`, each with a pinned hash, filled by one function that `oma install` and `oma update` call. A question never fetches. An update removes old versions, except one that a process still runs from; that one goes at the next update. |
 | 3 | Names of the server and its tools | Server `oma-code`, tools `code_search`, `code_files` and so on, because some hosts show a tool without its server. |
 | 4 | What happens to a saved `code_intelligence: serena`? The template writes it into every project, so a choice cannot be told from the default. | It becomes `oma-code`. The update says once that Serena was replaced, which languages lose symbol questions, and how to keep Serena: as an own server of the host, which OMA leaves alone. |
@@ -145,7 +145,7 @@ Decided on 2026-12-24.
 | 6 | Remove the uv tool `serena-agent`? Nothing records whether OMA or the user installed it. | It stays. The update takes OMA's patch out and prints the command that removes the tool. |
 | 7 | Take back what OMA wrote into Serena's own configuration? OMA made Serena trust every project, which also lets each of them run its `activation_command`. | The trust is taken back where it is exactly what OMA writes (`["**"]`). The answer size stays. |
 | 8 | The Dart check in Git hooks | A new name, `oma code check`. `oma serena check` and `oma-dart-check` stay as names for the same thing, with the same exit codes and output. |
-| 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. |
+| 9 | Where does the test-smell audit run? | As a plain `python3` script, like `oma-refactor/resources/hotspots.py`, with a small class that asks `oma-code` instead of Serena. It asks about all places in one question, because every question starts a compiler. Until the removal the same file also runs inside Serena, and its tests run with both. |
 | 10 | Does the search guard stay on for `oma-code`? 78 % of the calls it sends to the provider are plain text searches, which the host can do as well. | It stays on at the switch, so that only one thing changes. It is measured afterwards. |
 
 Every language beyond TypeScript/JavaScript, Python and Dart has `search` and `files`. A question about a symbol in such a file is refused with a message that points to `search`, and the skills for Terraform, Rust, Kotlin and Swift do not name symbol questions as if they worked.
