@@ -1,0 +1,78 @@
+name: Code tool, MCP clients
+
+# Hosts are built on the official client libraries for MCP. Here the newest of
+# them talk to the server of oma-code. Start it by hand after a change to the
+# server, or when a library has a new version. A pull request starts it only
+# when it changes the check itself.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/code-tool-clients.yml
+      - crates/oma-code/scripts/mcp-client.*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  clients:
+    name: MCP clients on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      SCRIPTS: ${{ github.workspace }}/crates/oma-code/scripts
+      PROGRAM: ${{ github.workspace }}/crates/target/debug/oma-code
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - working-directory: crates
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+      - name: Build
+        working-directory: crates
+        run: cargo build --package oma-code --locked
+
+      - name: JavaScript
+        run: |
+          mkdir "$RUNNER_TEMP/javascript" && cd "$RUNNER_TEMP/javascript"
+          cp "$SCRIPTS/mcp-client.mjs" .
+          npm install --ignore-scripts --no-audit --no-fund \
+            @modelcontextprotocol/sdk@1 @modelcontextprotocol/client@2
+          npm ls
+          node mcp-client.mjs "$PROGRAM" "$GITHUB_WORKSPACE"
+
+      - name: Python
+        if: ${{ !cancelled() }}
+        run: |
+          for library in "mcp<2" "mcp>=2,<3"; do
+            pip install --quiet "$library"
+            python "$SCRIPTS/mcp-client.py" "$PROGRAM" "$GITHUB_WORKSPACE"
+          done
+
+      - name: Rust
+        if: ${{ !cancelled() }}
+        run: |
+          cargo init --quiet --vcs none "$RUNNER_TEMP/client" && cd "$RUNNER_TEMP/client"
+          cargo add --quiet rmcp --features client,transport-child-process
+          cargo add --quiet tokio --features macros,process,rt-multi-thread
+          cargo add --quiet serde_json
+          cp "$SCRIPTS/mcp-client.rs" src/main.rs
+          cargo tree --depth 1
+          cargo run --quiet -- "$PROGRAM" "$GITHUB_WORKSPACE"
