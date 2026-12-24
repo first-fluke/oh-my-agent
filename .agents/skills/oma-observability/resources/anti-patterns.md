@@ -24,9 +24,9 @@
 ### A.2 OTel Collector `hash` action on low-entropy user IDs
 
 **Severity**: CRITICAL
-**Why it fails**: The Collector's built-in `hash` action applies SHA-256 without a salt. Numeric user IDs (e.g., 6-digit codes) are reversible via rainbow tables, making the pseudonymization ineffective and constituting a GDPR breach.
-**Remediation**: Perform HMAC-SHA256 with a vault-managed key at the SDK layer before emitting spans. Hold the key in a vault with access control independent of telemetry access (GDPR Art. 32 requires risk-appropriate security; it does not mandate a separate region). Rotate on a defined schedule.
-**See also**: `signals/privacy.md §8 Salted Hashing Caveats`
+**Why it fails**: The `hash` action of the `attributes` processor applies SHA-256 without a salt. Numeric user IDs (e.g., 6-digit codes) are reversible via rainbow tables, making the pseudonymization ineffective and constituting a GDPR breach.
+**Remediation**: Hash with a vault-managed key: `hash_function: hmac-sha256` in the Collector's `redaction` processor, or HMAC-SHA256 at the SDK layer. Hold the key in a vault with access control independent of telemetry access (GDPR Art. 32 requires risk-appropriate security; it does not mandate a separate region). Rotate on a defined schedule.
+**See also**: `signals/privacy.md §6.3`, `signals/privacy.md §8 Salted Hashing Caveats`
 
 ### A.3 Baggage carrying PII across trust boundaries
 
@@ -46,7 +46,7 @@
 
 **Severity**: CRITICAL
 **Why it fails**: IP addresses linked to natural persons are personal data under GDPR Article 4(1) and PIPA. Storing raw `srcaddr` / `client.address` in long-retention backends violates the data minimization principle (GDPR Art. 5(1)(c)) and is grounds for regulatory action.
-**Remediation**: Truncate the last IPv4 octet (e.g., `203.0.113.0`) or apply rotating-salt SHA-256 pseudonymization at pipeline ingestion. Never store raw IPs beyond the 7-day raw retention tier.
+**Remediation**: Truncate the last IPv4 octet (e.g., `203.0.113.0`) and drop IPv6 addresses, or replace both with an HMAC under a rotating key, at pipeline ingestion. Never store raw IPs beyond the 7-day raw retention tier.
 **See also**: `signals/privacy.md §5 PII Handling Rules`, `layers/L3-network.md §3.3 Privacy Note`
 
 ### A.6 `db.query.text` with untrimmed PII
@@ -60,7 +60,7 @@
 
 **Severity**: HIGH
 **Why it fails**: Production traces and logs containing even pseudonymized user data are sensitive. Unrestricted access violates the principle of least privilege, increases PII exposure risk, and fails SOC 2 CC7.2 and ISO/IEC 27001 A.8.15 access controls.
-**Remediation**: Implement role-scoped access: on-call engineers see own-service traces (24h); security analysts see all services (30d); auditors get read-only audit index. Use Grafana folder permissions or Datadog Teams scopes.
+**Remediation**: Implement role-scoped access: on-call engineers see own-service traces (24h); security analysts see all services (30d); auditors get read-only audit index. Use Grafana data source permissions or separate organizations, or Datadog Data Access Control; a Grafana folder permission protects dashboards, not data.
 **See also**: `signals/privacy.md §11`
 
 ### A.8 Routing telemetry to 3rd-party vendor without DPA
@@ -102,7 +102,7 @@
 
 **Severity**: HIGH
 **Why it fails**: Records in a locked (WORM) store cannot be erased until the lock expires. Plain emails, raw IPs, or free-text fields in audit events turn every erasure request into a retention exception that must be documented and defended.
-**Remediation**: Pseudonymize `user.id` before write, decide `ip.address` handling per the privacy rules, and keep free-text fields out of audit events. Record the legal basis and erasure exceptions with the retention schedule.
+**Remediation**: Pseudonymize `user.id` before write, decide `client.address` handling per the privacy rules, and keep free-text fields out of audit events. Record the legal basis and erasure exceptions with the retention schedule.
 **See also**: `signals/audit.md §4 Required Attributes per Audit Event`, `signals/privacy.md §9`
 
 ### A.14 Raw request body captured on error traces
@@ -201,14 +201,14 @@
 
 **Severity**: HIGH
 **Why it fails**: A sidecar Collector only sees spans from its own pod. A trace spanning multiple services has spans on different pods, each with a different sidecar. No single sidecar has the complete trace; sampling decisions are based on incomplete data, producing systematically wrong retention.
-**Remediation**: Run `tail_sampling` processor in the gateway tier (Deployment mode) only, combined with a `loadbalancing` exporter using consistent hash by `trace_id` to ensure trace completeness.
+**Remediation**: Run `tail_sampling` processor in the gateway tier (Deployment mode) only, combined with a `load_balancing` exporter using consistent hash by `trace_id` to ensure trace completeness.
 **See also**: `transport/collector-topology.md §3`, `transport/sampling-recipes.md §2`
 
 ### C.4 Single gateway replica
 
 **Severity**: HIGH
 **Why it fails**: A single gateway Collector is a single point of failure. Under backend backpressure or a rolling restart, all telemetry is lost for the duration. This eliminates observability exactly when it is most needed.
-**Remediation**: Deploy a minimum of 2–3 gateway replicas. Use a PodDisruptionBudget to prevent simultaneous eviction. Add a `loadbalancing` exporter upstream for trace-complete routing.
+**Remediation**: Deploy a minimum of 2–3 gateway replicas. Use a PodDisruptionBudget to prevent simultaneous eviction. Add a `load_balancing` exporter upstream for trace-complete routing.
 **See also**: `transport/collector-topology.md §6 High-Throughput Gateway Scaling`
 
 ### C.5 Log migration based on an unsupported deprecation claim
@@ -243,11 +243,11 @@
 **Remediation**: Use tail-based sampling in the gateway tier for multi-service systems. Propagate `traceparent` on every hop regardless of local sampling decision. The gateway buffers all spans and decides after the trace is complete.
 **See also**: `transport/sampling-recipes.md §1`, `transport/sampling-recipes.md §5 Pitfalls`
 
-### D.2 Missing `loadbalancing` exporter before tail sampler
+### D.2 Missing `load_balancing` exporter before tail sampler
 
 **Severity**: HIGH
 **Why it fails**: Without consistent-hash routing, spans for the same trace arrive at different gateway replicas. Each replica's `tail_sampling` processor sees an incomplete trace and makes wrong retention decisions; high-value traces are dropped, low-value traces are retained.
-**Remediation**: Deploy `loadbalancing` exporter (with `routing_key: traceID`) in the tier upstream of `tail_sampling`. Use a headless Kubernetes Service so the exporter resolves per-pod DNS.
+**Remediation**: Deploy `load_balancing` exporter (with `routing_key: traceID`) in the tier upstream of `tail_sampling`. Use a headless Kubernetes Service so the exporter resolves per-pod DNS.
 **See also**: `transport/sampling-recipes.md §2`, `transport/collector-topology.md §6`
 
 ### D.3 Audit evidence can be altered without detection
@@ -313,7 +313,7 @@
 ### E.3 Symbol upload not automated in CI (mobile / web)
 
 **Severity**: HIGH
-**Why it fails**: Without automated dSYM / ProGuard / source map upload on every release, production crashes produce unreadable minified stack traces. Incident investigation time for mobile/web crashes increases by 30–60 minutes per incident.
+**Why it fails**: Without automated dSYM / ProGuard / source map upload on every release, production crashes produce unreadable minified stack traces.
 **Remediation**: Add symbol upload as a mandatory CI step, gated on the same pipeline step as container image push or app store submission. Use Sentry CLI, `fastlane-plugin-sentry`, or Gradle Sentry plugin. Never store symbols in git LFS.
 **See also**: `layers/L7-application/crash-analytics.md §9 CI Integration`
 
@@ -352,9 +352,9 @@
 ### F.1 `traceparent` stripped at service boundary
 
 **Severity**: HIGH
-**Why it fails**: Stripping `traceparent` on outbound calls silently breaks distributed trace continuity. The downstream service starts a new root trace, making it impossible to correlate a customer-reported request across services. MTTR increases by 15–30 minutes per incident.
-**Remediation**: Every outbound HTTP/gRPC call MUST forward `traceparent`. Configure the OTel SDK auto-instrumentation to inject the header automatically. Test with an integration test that asserts the `traceparent` header on every outbound call.
-**See also**: `standards.md §2.2 W3C Trace Context`
+**Why it fails**: Stripping `traceparent` on outbound calls silently breaks distributed trace continuity. The downstream service starts a new root trace, making it impossible to correlate a customer-reported request across services.
+**Remediation**: Every HTTP/gRPC call between your own services MUST forward `traceparent`; an external vendor gets it only when it is on the allowlist. Configure the OTel SDK auto-instrumentation to inject the header automatically. Test with an integration test that asserts the `traceparent` header on every such call.
+**See also**: `standards.md §2.2 W3C Trace Context`, `boundaries/cross-application.md §9`
 
 ### F.2 Mixed propagators without normalization at ingress
 
@@ -366,7 +366,7 @@
 ### F.3 `request_id` not exposed to frontend users
 
 **Severity**: MEDIUM
-**Why it fails**: Without a user-visible `request_id` in error banners, customer support cannot correlate a user-reported error to backend traces. Support agents must rely on user-provided timestamps and symptoms; escalations that should take 2 minutes take 20.
+**Why it fails**: Without a user-visible `request_id` in error banners, customer support cannot correlate a user-reported error to backend traces. Support agents must rely on user-provided timestamps and symptoms, and escalations take much longer than they should.
 **Remediation**: Return `x-request-id` in every HTTP response header. Display it in frontend error banners. Customer support uses this ID; engineers use it to pivot to `trace_id` in the log system.
 **See also**: `boundaries/cross-application.md §7 request_id to trace_id Integration`
 
@@ -387,7 +387,7 @@
 ### F.6 WAF rule hit / block rate unmonitored
 
 **Severity**: HIGH
-**Why it fails**: When a WAF rule update over-blocks legitimate traffic, the edge returns 403 to users while backend services see request volume drop. Service-level error rate stays flat; the on-call investigates "missing traffic" rather than "WAF blocking my users", and the FP storm is discovered only via customer complaints. MTTR runs into hours.
+**Why it fails**: When a WAF rule update over-blocks legitimate traffic, the edge returns 403 to users while backend services see request volume drop. Service-level error rate stays flat; the on-call investigates "missing traffic" rather than "WAF blocking my users", and the FP storm is discovered only via customer complaints.
 **Remediation**: Emit `waf_action_total{action, rule_id, rule_set_version}` from the edge tier. Alert when the block rate per `rule.id` step-changes more than 3σ above its rolling 24h baseline. Dashboard the action distribution alongside the application 5xx rate so block-vs-error is visible side-by-side.
 **See also**: `layers/L7-application/waf.md §5 False-Positive Surge`
 
@@ -497,7 +497,7 @@
 
 **Severity**: MEDIUM
 **Why it fails**: Without `traceparent` on outbound requests from the mobile app, the mobile user session is invisible in backend distributed traces. Customer-reported mobile errors cannot be linked to backend spans.
-**Remediation**: Configure the mobile SDK's HTTP interceptor at initialization time (not at individual call sites). Verify with a network proxy tool (Charles, mitmproxy) that `traceparent` appears on all outbound API calls.
+**Remediation**: Configure the mobile SDK's HTTP interceptor at initialization time (not at individual call sites). Verify with a network proxy tool (Charles, mitmproxy) that `traceparent` appears on all calls to your own API.
 **See also**: `layers/L7-application/mobile-rum.md §9 W3C Trace Context Propagation`
 
 ### G.6 No event TTL on mobile offline queue
@@ -542,8 +542,8 @@
 ### H.1 NTP drift left unmonitored
 
 **Severity**: HIGH
-**Why it fails**: Distributed traces depend on synchronized clocks. When two nodes diverge by more than 100 ms, waterfall charts show child spans starting before their parent; engineers chase phantom race conditions instead of real bugs. MTTR increases by hours.
-**Remediation**: Emit `node_clock_drift_ms` from every host (chrony textfile collector or node exporter). Alert when drift exceeds 100 ms for 5 minutes. Run `chronyc makestep` to force resync. For financial / telco workloads requiring sub-ms precision, use PTP (IEEE 1588).
+**Why it fails**: Distributed traces depend on synchronized clocks. When two nodes diverge by more than 100 ms, waterfall charts show child spans starting before their parent; engineers chase phantom race conditions instead of real bugs.
+**Remediation**: Collect the clock offset of every host. Alert when a clock is off by more than 100 ms, or not synchronized, for 5 minutes. Run `chronyc makestep` to force resync. For financial / telco workloads requiring sub-ms precision, use PTP (IEEE 1588).
 **See also**: `standards.md §5 Clock Discipline`, `meta-observability.md` Section B
 
 ### H.2 PMTUD black hole left uncorrected
@@ -620,7 +620,7 @@
 ### Z.1 `trace_id` missing from log records
 
 **Severity**: HIGH
-**Why it fails**: Without `trace_id` and `span_id` on every log record, log-trace join during incident forensics fails. Engineers cannot pivot from a log error to the distributed trace waterfall, adding 15–30 minutes to MTTR per incident.
+**Why it fails**: Without `trace_id` and `span_id` on every log record, log-trace join during incident forensics fails. Engineers cannot pivot from a log error to the distributed trace waterfall.
 **Remediation**: Inject `trace_id` and `span_id` into every log record via the OTel SDK context hook (Python: `structlog`; Java: Logback `OpenTelemetryAppender`; Node.js: `pino-opentelemetry-transport`). Assert in integration tests.
 **See also**: `signals/logs.md §5 Trace ID Injection Rules`, `incident-forensics.md §2.3`
 
@@ -656,7 +656,7 @@
 
 **Severity**: MEDIUM
 **Why it fails**: Per-tenant cost data reveals revenue tier, contract value, and resource consumption patterns. Exposing this to all engineers violates least-privilege access principles and may constitute a data breach under GDPR if cost data is linked to identifiable customers.
-**Remediation**: Separate cost dashboards by role: Finance sees full cost by tenant; Platform Engineering sees cost by namespace/workload; Application Engineering sees only their own service. Apply Grafana folder permissions or OPA policies.
+**Remediation**: Separate cost dashboards by role: Finance sees full cost by tenant; Platform Engineering sees cost by namespace/workload; Application Engineering sees only their own service. Apply Grafana data source permissions or OPA policies; a folder permission hides the dashboard, not the data.
 **See also**: `signals/cost.md §7`
 
 ### Z.7 Healthcheck not tied to dependency health

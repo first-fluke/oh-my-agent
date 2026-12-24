@@ -179,7 +179,7 @@ Cross-ref `../transport/collector-topology.md §7 Federated / Multi-Cluster` for
 2. Create per-tenant routing rule if Tier 2+.
 3. Provision per-tenant collector namespace if Tier 3+.
 4. Create per-tenant backend project or organization if Tier 4.
-5. Create per-tenant dashboard folder with RBAC rules (see §10).
+5. Create the tenant's Grafana organization or data source (see §10).
 6. Register tenant in cardinality allowlist (top-N cap enforcement).
 
 Automate steps 1–6 as code; cross-ref `../observability-as-code.md` for provisioning patterns.
@@ -213,10 +213,13 @@ Cross-ref `../signals/audit.md` for audit event schema for offboarding erasure e
 
 | Tier | Dashboard Isolation Mechanism |
 |------|-------------------------------|
-| Tier 1 | Grafana folder per tenant; dashboard variables filter by `tenant.id` label |
-| Tier 2 | Grafana folder per tenant; Grafana RBAC restricts folder access by team |
-| Tier 3 | Grafana organization per tenant; or Honeycomb environment per tenant |
+| Tiers 1 and 2 | Grafana organization per tenant; or data source per tenant with data source permissions (Enterprise and Cloud only) |
+| Tier 3 | Grafana organization per tenant; or restricted Honeycomb environment per tenant |
 | Tier 4 | Dedicated backend instance; tenant admin is org owner in their own account |
+
+The data source must fix the tenant on the server: with the header `X-Scope-OrgID` for Mimir, Loki, and Tempo (the Collector writes with the same header), or through a proxy that adds the tenant label to every query (`prom-label-proxy`) for a shared Prometheus.
+
+A folder or a dashboard variable only sorts dashboards. It protects no data: every user of an organization, a Viewer too, can send any query to its data sources.
 
 **RBAC rule:** a tenant admin identity claim must be mapped to a Grafana or backend role that scopes data access strictly to that tenant's `tenant.id`. Cross-org or cross-tenant data leakage via dashboard query is a compliance violation.
 
@@ -232,12 +235,13 @@ Shared infrastructure (Tier 1 and Tier 2) is vulnerable to one high-volume tenan
 
 | Control | Scope | Mechanism |
 |---------|-------|-----------|
-| Per-tenant ingress rate limit | Collector receiver level | `ratelimiter` extension (alpha) or `filter` processor tied to per-tenant token-bucket state; pair with `memory_limiter` as backpressure |
+| Per-tenant ingress rate limit | Gateway in front of the Collector | The API gateway or Envoy counts per tenant and answers 429; the Collector has no component for this |
+| Per-tenant ingestion limit | Backend | Per-tenant limits of Mimir, Loki, and Tempo (`overrides`) |
 | Per-tenant cardinality quota | Metrics pipeline | Top-N series cap per `tenant.id`; overflow bucketed as `"other"` |
-| Circuit breaker on ingress | Collector pipeline | `memory_limiter` processor per-tenant pipeline; shed load when memory exceeds threshold |
+| Overload protection | Whole Collector | `memory_limiter`; it measures the process, never one tenant |
 | Per-tenant queue depth limit | Exporter queue | `sending_queue` max size per tenant pipeline (Tier 2 routing) |
 
-Apply rate limits at the first collector tier (agent or edge). A tenant exceeding its quota must receive a well-defined error (e.g., OTLP `ResourceExhausted` gRPC status) rather than silently dropping data.
+Apply rate limits before the data reaches a Collector. A tenant exceeding its quota must receive a well-defined error (HTTP 429, gRPC `RESOURCE_EXHAUSTED`) rather than silently dropping data.
 
 ---
 

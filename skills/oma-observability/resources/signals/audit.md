@@ -69,7 +69,7 @@ Every audit event MUST carry these fields. The names below are this skill's audi
 | `resource.type` | string | What was acted on: `order`, `user_record`, `api_key`, `rbac_role` |
 | `resource.id` | string | Identifier of the affected resource |
 | `event.outcome` | enum | `success` \| `failure` \| `denied` |
-| `ip.address` | string | Source IP; may be PII; cross-ref `privacy.md §5 PII Handling Rules by Field` |
+| `client.address` | string | Source IP; may be PII; cross-ref `privacy.md §5 PII Handling Rules by Field` |
 | `timestamp` | ISO 8601 UTC | Event time; required for chain ordering (Section 6) |
 | `trace_id` | 32-char hex | Correlation with operational trace; cross-ref `../incident-forensics.md` |
 
@@ -82,14 +82,14 @@ Every audit event MUST carry these fields. The names below are this skill's audi
   "resource.type": "user_record",
   "resource.id": "rec_9f2k1",
   "event.outcome": "success",
-  "ip.address": "203.0.113.42",
+  "client.address": "203.0.113.42",
   "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
   "service.name": "user-management-api",
   "deployment.environment.name": "production"
 }
 ```
 
-Minimize before write: personal data written to a locked (WORM) store cannot be erased until the lock expires, so an erasure request against it can only be answered with a documented retention exception. Pseudonymize `user.id`, decide `ip.address` handling per `privacy.md`, and keep free-text fields out of audit events.
+Minimize before write: personal data written to a locked (WORM) store cannot be erased until the lock expires, so an erasure request against it can only be answered with a documented retention exception. Pseudonymize `user.id`, decide `client.address` handling per `privacy.md`, and keep free-text fields out of audit events.
 
 ---
 
@@ -159,7 +159,7 @@ Map each record class to its legal/contractual requirement and purpose. HIPAA re
 
 **Legal hold:** when an active investigation or litigation hold is active, suppress automated expiry for all affected records regardless of tier. Implement via S3 Object Lock legal hold or equivalent.
 
-**Lifecycle policy:** apply S3 Lifecycle rules to transition objects automatically. Compliance mode Object Lock must be set at write time; it cannot be applied retroactively.
+**Lifecycle policy:** apply S3 Lifecycle rules to transition objects automatically. Object Lock can be switched on for an existing bucket with versioning, and a retention period can be set on objects that are already stored (S3 Batch Operations for many). In Compliance mode the period can only be extended, never shortened.
 
 ---
 
@@ -174,21 +174,22 @@ Source: [falco.org](https://falco.org)
 Custom Falco rule example (detect secret access in production namespace):
 
 ```yaml
+# falco.yaml must load the plugins: load_plugins: [k8saudit, json]
 - rule: K8s Secret Access in Production
-  desc: Detect any read of a Kubernetes secret in the production namespace
+  desc: Detect reads of Kubernetes secrets in the production namespace, except by system and service accounts
   condition: >
-    ka.verb=get and ka.target.resource=secrets
+    ka.verb in (get, list, watch) and ka.target.resource=secrets
     and ka.target.namespace=production
     and not ka.user.name startswith "system:"
   output: >
     Secret accessed (user=%ka.user.name secret=%ka.target.name
-    ns=%ka.target.namespace ua=%ka.user-agent)
+    ns=%ka.target.namespace ua=%ka.useragent)
   priority: WARNING
-  source: k8saudit
+  source: k8s_audit
   tags: [audit, pci_dss, hipaa]
 ```
 
-**Pipeline integration:** Falco JSON output → `filelogreceiver` (OTel Collector) → audit logs pipeline → the audit evidence store selected in Section 5. Apply the same hash chain enrichment as application audit events before writing.
+**Pipeline integration:** Falco JSON output → `file_log` receiver (OTel Collector) → audit logs pipeline → the audit evidence store selected in Section 5. Apply the same hash chain enrichment as application audit events before writing.
 
 ---
 
