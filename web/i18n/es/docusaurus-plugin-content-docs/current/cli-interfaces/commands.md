@@ -292,10 +292,11 @@ Sin `--global`, link apunta a `<cwd>/.agents/`; con él, apunta a `~/.oma/.agent
 1. Reconstruye los archivos de agentes nativos de los proveedores a partir de `.agents/agents/`.
 2. Refresca los hooks y la configuración local de los proveedores seleccionados.
 3. Regenera el bloque de integración de `AGENTS.md` para cada proveedor configurado, incluido Claude Code. `CLAUDE.md` y `GEMINI.md` nunca se crean ni reciben un bloque OMA. Claude Code ≥ 2.1.277 lee `AGENTS.md` de forma nativa, pero lo ignora siempre que existe un `CLAUDE.md`, así que, cuando hay un `CLAUDE.md` propiedad del usuario, link añade una única línea de importación `@AGENTS.md`; `oma update` también elimina el bloque OMA legacy de `CLAUDE.md` en cuanto se detecta esa versión.
-4. Enlaza las habilidades y los workflows en la carpeta de habilidades de cada proveedor y crea la carpeta si falta; una carpeta en su HOME (Antigravity, Hermes, Kimi) solo se crea para un proveedor que figure en `vendors`. Refresca el enlace MCP de Cursor cuando corresponde.
+4. Enlaza las habilidades y los workflows en la carpeta de habilidades de cada proveedor y crea la carpeta si falta; una carpeta en su HOME (Antigravity, Hermes, Kimi) solo se crea para un proveedor que figure en `vendors`.
 5. Elimina los wrappers huérfanos de oma de todas las carpetas de proveedores, no solo de los proveedores que se enlazan: enlaces hacia `.agents/` y archivos wrapper generados cuyo flujo de trabajo o habilidad ya no existe. Un archivo que escribiste o modificaste se conserva. `--dry-run` lista lo que se eliminaría.
+6. Escribe cada servidor con una dirección (`url`) de `.agents/mcp.json` en el archivo MCP de cada proveedor, en la forma que ese proveedor espera, e indica dónde iniciar sesión en él. Un proveedor conserva el servidor que ya tenga con ese nombre; Cursor y Antigravity siguen el archivo compartido. Un servidor cuyas cabeceras o dirección contienen una clave o una referencia no pasa a ningún otro proveedor; link indica a cuáles les falta.
 
-Úsalo después de editar `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` o las definiciones de hooks.
+Úsalo después de editar `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` o las definiciones de hooks.
 
 **Comportamiento del modelo:**
 - El dispatch nativo del mismo proveedor usa el modelo definido en el archivo de agente generado por el proveedor.

@@ -184,7 +184,7 @@ Exit codes: `0 ok · 4 invalid-input · 1 error` (timeouts surface as `1`).
 ### Resource scope and effects
 - Files: writes `slide-NN.html` and `meta.json` into `.agents/results/slides/<session-id>/`, and generated images to `./assets/` via oma-image. The `oma slide` CLI reads those files for validation, bundling, and export.
 - Network: image generation through the oma-image skill; `oma slide style preview` and `style get` fetch remote style files (cached; treated as untrusted style data); Canva Remote MCP (`https://mcp.canva.com/mcp`) is optional and OAuth-gated.
-- MCP config files, written only for user-approved Canva auto-provisioning — project: `.agents/mcp.json`, `.agents/mcp_config.json` (agy), `.mcp.json` (Claude), `.cursor/mcp.json` (Cursor); global: `~/.gemini/antigravity-cli/mcp_config.json` (agy global).
+- MCP config: `canva` in `.agents/mcp.json`, only after the user agrees; `oma link` carries it to the hosts.
 - `native-pptx` processes: `bunx skills use`, upstream `scripts/*.py`, consented `uv pip install`.
 
 ### Guardrails

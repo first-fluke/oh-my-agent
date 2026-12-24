@@ -58,6 +58,7 @@ import {
   loadOmaConfig,
 } from "../../utils/config.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
+import { syncRemoteMcp } from "../../vendors/remote-mcp.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
 import type { LinkPlanEntry } from "./plan.js";
 import { renderLinkPlan } from "./plan.js";
@@ -225,8 +226,13 @@ export function link(opts: LinkOptions = {}): LinkResult {
         "code intelligence provider selection",
       ],
     ];
+    // After the others: what ZCode gets depends on what they wrote.
+    const remote = syncRemoteMcp(root, vendors, scope);
+    written.push([remote.written, "MCP servers with an address"]);
     for (const [paths, reason] of written)
       for (const path of paths) record(path, "write", reason);
+    if (!quiet && !dryRun)
+      for (const note of remote.notes) console.log(`${pc.blue("●")} ${note}`);
   };
 
   // Capture the user's original entries before the vendor writers refresh

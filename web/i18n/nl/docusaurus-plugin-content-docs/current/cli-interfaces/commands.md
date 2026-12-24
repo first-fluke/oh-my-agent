@@ -292,10 +292,11 @@ Zonder `--global` richt link zich op `<cwd>/.agents/`; met deze vlag op `~/.oma/
 1. Bouwt vendor-native agentbestanden opnieuw op vanuit `.agents/agents/`
 2. Vernieuwt hooks en lokale instellingen voor de geselecteerde vendors
 3. Genereert het integratieblok in `AGENTS.md` opnieuw voor elke geconfigureerde vendor, Claude Code inbegrepen. `CLAUDE.md` en `GEMINI.md` worden nooit aangemaakt of van een OMA-blok voorzien. Claude Code ≥ 2.1.277 leest `AGENTS.md` native, maar negeert het zodra er een `CLAUDE.md` bestaat; daarom voegt link, wanneer er een `CLAUDE.md` van de gebruiker aanwezig is, één importregel `@AGENTS.md` toe; `oma update` verwijdert bovendien het legacy-OMA-blok uit `CLAUDE.md` zodra die versie wordt gedetecteerd
-4. Linkt skills en workflows in de skillmap van elke vendor en maakt de map aan als die ontbreekt; een map in je HOME (Antigravity, Hermes, Kimi) wordt alleen aangemaakt voor een vendor die in `vendors` staat. Vernieuwt de Cursor-MCP-koppeling wanneer dat relevant is
+4. Linkt skills en workflows in de skillmap van elke vendor en maakt de map aan als die ontbreekt; een map in je HOME (Antigravity, Hermes, Kimi) wordt alleen aangemaakt voor een vendor die in `vendors` staat.
 5. Verwijdert oma's verweesde wrappers uit elke vendormap, niet alleen van de vendors die worden gelinkt: links naar `.agents/` en gegenereerde wrapperbestanden waarvan de workflow of skill niet meer bestaat. Een bestand dat je zelf hebt geschreven of gewijzigd blijft staan. `--dry-run` toont wat verwijderd zou worden
+6. Schrijft elke server met een adres (`url`) uit `.agents/mcp.json` naar het MCP-bestand van elke vendor, in de vorm die deze vendor verwacht, en toont waar je je ervoor aanmeldt. Een vendor behoudt een server die hij al onder die naam heeft; Cursor en Antigravity volgen het gedeelde bestand. Een server waarvan de headers of het adres een sleutel of een verwijzing bevatten, gaat naar geen andere vendor; link noemt de vendors die hem missen
 
-Gebruik dit na het bewerken van `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` of hookdefinities.
+Gebruik dit na het bewerken van `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` of hookdefinities.
 
 **Modelgedrag:**
 - Native dispatch naar dezelfde vendor gebruikt het model uit het gegenereerde vendor-agentbestand.

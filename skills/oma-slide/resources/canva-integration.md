@@ -11,34 +11,6 @@
 - **Transport:** Streamable HTTP (remote MCP)
 - **Authentication:** OAuth 2.0 via Canva Connect — user must authorize the MCP connection through their Canva account.
 
-### MCP Client Configuration
-
-The Canva Remote MCP server must be registered in the project's MCP client configuration.
-Canva uses a **remote URL** transport — no local npm package or binary is required.
-
-The config entry shape (inside `mcpServers`):
-
-```json
-"canva": {
-  "type": "http",
-  "url": "https://mcp.canva.com/mcp"
-}
-```
-
-Claude Code skips an entry that has a `url` but no `type`. Antigravity takes the address
-alone, as `"serverUrl": "https://mcp.canva.com/mcp"`.
-
-#### Vendor-specific config file locations
-
-| Vendor | Scope | Config file | Key path |
-|--------|-------|-------------|----------|
-| Claude Code | project | `.mcp.json` | `mcpServers.canva` |
-| Cursor | project | `.cursor/mcp.json` | `mcpServers.canva` |
-| Antigravity CLI (agy) | project | `.agents/mcp_config.json` | `mcpServers.canva` |
-| Antigravity CLI (agy) | user global | `~/.gemini/antigravity-cli/mcp_config.json` | `mcpServers.canva` |
-| Antigravity shared | user global (IDE+CLI) | `~/.gemini/config/mcp_config.json` | `mcpServers.canva` |
-| OMA shared | project | `.agents/mcp.json` | `mcpServers.canva` |
-
 ### Available capabilities
 
 Use the connected server's tool list and parameter schemas as the execution contract.
@@ -118,72 +90,23 @@ with the selected design only within the requested operation's scope.
 
 ## Auto-Provisioning: Canva MCP Setup
 
-When the skill detects that Canva MCP is not configured and the user has requested a Canva
-operation, the skill **offers** to add the Canva MCP entry to the project config files.
+When Canva was requested and its tools are not connected:
 
-### Detection
+1. `.agents/mcp.json` has a `canva` server: go to step 3.
+2. This host has one of its own, for example for all projects: go to step 4. Otherwise ask the user:
+   > "Canva MCP is not configured. May I add the server `https://mcp.canva.com/mcp` for all
+   >  agents of this project? No local packages are installed."
 
-The skill checks for the `canva` key in `mcpServers` across known config files:
-
-```
-Project-level:
-1. .agents/mcp.json                               (OMA shared SSOT)
-2. .agents/mcp_config.json                         (Antigravity CLI project-scoped config)
-3. .mcp.json                                       (Claude Code project config)
-4. .cursor/mcp.json                                (Cursor project config)
-
-User-global (optional, only if project-level is absent):
-5. ~/.gemini/antigravity-cli/mcp_config.json        (agy CLI global config)
-6. ~/.gemini/config/mcp_config.json                 (Antigravity shared IDE+CLI config)
-```
-
-If `canva` is absent from **all** project-level files, the skill surfaces a setup prompt.
-User-global files are checked as a fallback — if Canva is configured globally but not
-in the project, the skill notifies instead of re-provisioning.
-
-### Setup Prompt
-
-Ask the user:
-> "Canva MCP is not configured in this project. Would you like me to add it to your
->  MCP config files? This adds the server `https://mcp.canva.com/mcp` to
->  mcpServers — no local packages are installed."
-
-Options:
-- **Yes, add to all config files** — write to all detected config files
-- **Yes, add to current vendor only** — write to the active vendor's config only
-- **No, skip Canva** — proceed without Canva; use local exports
-
-### Provisioning Steps
-
-For each target config file:
-
-1. **Read** the existing JSON file.
-2. **Parse** and verify it has a `mcpServers` object.
-3. **Add** the `canva` entry in the shape that the host takes (MCP Client Configuration, above).
-4. **Write** the updated JSON back with the same formatting (2-space indent).
-5. **Verify** the file is valid JSON after write.
-
-### Post-Provisioning
-
-After writing config files:
-
-1. **Notify the user** that a session restart may be needed for the MCP client to pick up
-   the new server. Some runtimes require a restart; others hot-reload.
-2. **Attempt a probe** (`search-designs` using the discovered schema) — if it succeeds, continue with the Canva operation.
-   If it fails (expected on first run before OAuth), notify:
-   > "Canva MCP config added. You'll need to authenticate with Canva on first use.
-   >  The OAuth flow will be triggered automatically by your MCP client."
-3. **Record the setup** through the configured session-memory capability when available. If it is
-   unavailable, rely on the existing config file after checking it before any future prompt.
-
-### Config File Safety
-
-- **Never overwrite** an existing `canva` entry — if it exists with different settings, skip.
-  Only add `"type": "http"` where an entry in `.mcp.json` has this `url` and no `type`.
-- **Never modify** non-`mcpServers` fields in any config file.
-- **Backup** is not created (JSON merge is additive and reversible by removing the key).
-- **`.agents/` SSOT rule**: the skill writes to `.agents/mcp.json` and `.agents/mcp_config.json`
-  only when the user explicitly approves. This is a config-level change, not a skill definition change.
+   - **Yes** — add this entry to `mcpServers` in `.agents/mcp.json` and change nothing else there:
+     ```json
+     "canva": { "type": "http", "url": "https://mcp.canva.com/mcp" }
+     ```
+   - **Only this host** — add the server with the host's own MCP command or settings, then go to step 4.
+   - **No** — proceed without Canva; use local exports.
+3. Run `oma link`. It writes the server for every configured host in that host's form.
+   (Global install: the file is `~/.oma/.agents/mcp.json`, the command `oma link --global`.)
+4. Tell the user to sign in where `oma link` says. The host may need a new session first, and may
+   ask there to approve the server. Then probe with `search-designs` and continue.
 
 ---
 
