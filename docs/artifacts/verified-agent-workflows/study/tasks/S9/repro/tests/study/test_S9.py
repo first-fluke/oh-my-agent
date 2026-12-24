@@ -7,6 +7,8 @@ it should only happen when the exception is actually turned into a string.
 
 from __future__ import annotations
 
+import pickle
+
 import pytest
 
 from packaging import _tokenizer
@@ -84,7 +86,28 @@ def test_parse_error_message_not_formatted_when_raised(
     # Raising the public exception must not have formatted the display text.
     assert format_calls == []
 
+    # Structured details are available without formatting.
+    assert caught.message == message  # type: ignore[attr-defined]
+    assert caught.source == source  # type: ignore[attr-defined]
+    assert caught.span == span  # type: ignore[attr-defined]
+
     # Formatting on demand still yields the full display text.
     monkeypatch.undo()
     expected = _expected_display(message, source, span)
     assert str(caught) == expected
+
+    loaded = pickle.loads(pickle.dumps(caught))
+    assert type(loaded) is exc_type
+    assert str(loaded) == expected
+    assert loaded.message == message
+    assert loaded.source == source
+    assert loaded.span == span
+
+
+@pytest.mark.parametrize("exc_type", [InvalidRequirement, InvalidMarker])
+def test_manual_construction_unchanged(exc_type: type[Exception]) -> None:
+    err = exc_type("custom")
+    assert str(err) == "custom"
+    assert err.message == "custom"  # type: ignore[attr-defined]
+    assert err.source is None  # type: ignore[attr-defined]
+    assert err.span is None  # type: ignore[attr-defined]
