@@ -93,7 +93,7 @@ Reads and writes Terraform modules, variables, outputs, CI config, and infrastru
 ### Guardrails
 
 1. **Provider-Agnostic**: Always detect cloud provider from project context before writing any HCL
-2. **Remote State**: Store Terraform state in remote backend (S3, GCS, Azure Blob) with versioning and locking. On S3: `use_lockfile = true`; locking through a DynamoDB table is deprecated
+2. **Remote State**: Store Terraform state in remote backend (S3, GCS, Azure Blob) with versioning, encryption, and locking. On S3: `use_lockfile = true`; locking through a DynamoDB table is deprecated
 3. **OIDC First**: Use OIDC/IAM roles for CI/CD authentication instead of long-lived credentials
 4. **Plan Before Apply**: Always run `terraform validate`, `terraform fmt`, `terraform plan` before apply
 5. **Least Privilege**: IAM policies must follow least privilege; never use overly permissive policies

@@ -73,15 +73,9 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 ## Step 3: Implement
 
 1. Create/modify .tf files in dependency order (provider → backend → networking → compute → outputs)
-2. Use `locals` for environment-specific naming and tags
-3. Apply consistent tags: Environment, Project, Owner, CostCenter
-4. Use `for_each` over `count` for resource collections
-5. Set `depends_on` for explicit resource ordering where needed
-6. Design composable modules with:
-   - Required variables only, sensible defaults for optional
-   - Essential outputs only
-   - Documented inputs/outputs
-7. Run `terraform fmt`, `validate`, `plan` and the scanners only before an apply that was asked for, or when the user or the active workflow asks for checks (`plan` also needs backend credentials); otherwise report them as not run
+2. Hold to the guardrails in `SKILL.md` while you write
+3. Use `locals` for environment-specific naming and tags
+4. Set `depends_on` for explicit resource ordering where needed
 
 ## Infrastructure Testing Levels
 
