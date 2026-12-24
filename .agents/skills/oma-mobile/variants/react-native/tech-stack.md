@@ -2,6 +2,10 @@
 
 Starter reference for the selected platform. Preserve existing project choices. The caching implementation below applies only when caching is required; do not add it for an unrelated screen or widget change.
 
+## Guardrails
+
+1. Preserve the existing server-state layer; for TanStack Query with explicit `staleTime`/`gcTime` — invalidate affected query keys on every mutation, persist account-scoped cache to MMKV only when offline persistence is required; screens consume query/mutation hooks, never call axios directly (see `snippets.md`)
+
 ## Framework: React Native + TypeScript
 
 - **Language**: TypeScript (strict mode; `"strict": true` in `tsconfig.json`)

@@ -2,6 +2,10 @@
 
 Starter reference for the selected platform. Preserve existing project choices. The caching implementation below applies only when caching is required; do not add it for an unrelated screen or widget change.
 
+## Guardrails
+
+1. When offline response caching is required, use the existing repository cache; if adding Drift, read cached entities then revalidate (stale-while-revalidate), and invalidate/refresh affected rows on every write; cache decoded entities at the data layer, never at the Dio transport (see `snippets.md` §3 and the Response Cache rules below)
+
 ## Framework + State Management
 
 - **Language**: Dart 3.13+
