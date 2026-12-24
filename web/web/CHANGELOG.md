@@ -1,5 +1,16 @@
 # Changelog
 
+## [19.0.7](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.6...web-v19.0.7) (2026-12-24)
+
+
+### Bug Fixes
+
+* **hooks:** let a persistent workflow wait for its workers ([cd77de4](https://github.com/first-fluke/oh-my-agent/commit/cd77de41c26a4564d1ae0374926b53893ba020b6))
+* **link:** link skills and commands into a fresh checkout ([6c20d27](https://github.com/first-fluke/oh-my-agent/commit/6c20d275b537ddca0f6af63ba83105616635b2ec))
+* **oma-dev-workflow:** hooks from mise.toml install beside OMA's own hook and stay current ([a159da8](https://github.com/first-fluke/oh-my-agent/commit/a159da832a970c8fea199789920ef305b22f640b))
+* **skills:** keep a week's recap in that week and write papers in their language ([8f3bc9e](https://github.com/first-fluke/oh-my-agent/commit/8f3bc9ec5daa5725007866a7a1913178e5ddc0bc))
+* **slide:** keep titles, lists, tables and notes when a PowerPoint file is imported ([276693b](https://github.com/first-fluke/oh-my-agent/commit/276693be793024907c95a9f9ce6113b0f6006391))
+
 ## [19.0.6](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.5...web-v19.0.6) (2026-12-24)
 
 
