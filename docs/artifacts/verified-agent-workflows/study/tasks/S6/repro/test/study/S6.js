@@ -1,9 +1,10 @@
 'use strict'
 
 // AC1 reproduction for S6: "fix: Warn when defaulting to --inc=patch in CLI".
-// When -i/--inc/--increment is given without an explicit release level, the CLI
-// still defaults to a patch increment, but must now emit a warning on stderr
-// saying that it is defaulting to patch. An explicit level must not warn.
+// When -i/--inc/--increment is followed by a word that is neither a release level
+// nor a version, the CLI still defaults to a patch increment, but must now emit a
+// warning on stderr saying that it is defaulting to patch. An explicit level must
+// not warn.
 
 const t = require('tap')
 const { spawnSync } = require('child_process')
@@ -15,8 +16,8 @@ const run = args => {
 }
 
 for (const flag of ['-i', '--inc', '--increment']) {
-  t.test(`${flag} without a level warns and defaults to patch`, async t => {
-    const r = run([flag, '1.2.3'])
+  t.test(`${flag} with an unknown level warns and defaults to patch`, async t => {
+    const r = run([flag, 'mayor', '1.2.3'])
     t.equal(r.code, 0, 'exits successfully')
     t.equal(r.out.trim(), '1.2.4', 'still increments the patch level')
     t.notOk(/1\.2\.4/.test(r.err), 'result is not printed on stderr')
@@ -24,13 +25,6 @@ for (const flag of ['-i', '--inc', '--increment']) {
     t.match(r.err, /patch/i, 'the warning mentions defaulting to patch')
   })
 }
-
-t.test('version before a bare --inc also warns', async t => {
-  const r = run(['1.2.3', '--inc'])
-  t.equal(r.code, 0)
-  t.equal(r.out.trim(), '1.2.4')
-  t.match(r.err, /patch/i, 'the warning mentions defaulting to patch')
-})
 
 t.test('explicit level does not warn', async t => {
   for (const level of ['patch', 'minor', 'major']) {

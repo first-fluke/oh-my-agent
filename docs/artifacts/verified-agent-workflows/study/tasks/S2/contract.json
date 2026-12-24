@@ -2,7 +2,7 @@
   "id": "S2",
   "task": "fix: handle prerelease bounds in subset (#867)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: semver.subset handles prerelease bounds, so in default mode a range bounded above by <X.Y.Z is a subset of one bounded above by any prerelease of X.Y.Z (e.g. subset('>=1.0.0 <2.0.0', '^1.0.0'), subset('<2.0.0', '<2.0.0-0') and subset('<2.0.0', '<2.0.0-alpha') are true). With includePrerelease, for ranges that really exceed the bound, and for ranges that admit prereleases the other range does not (e.g. '>=1.0.0 <2.0.0-beta' and '^1.0.0'), the result stays false. Checked by test/study/S2.js."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: semver.subset handles prerelease lower bounds, so in default mode a range whose lower bound is a prerelease of X.Y.Z is a subset of a range that has the same or an earlier prerelease of X.Y.Z as its lower bound and admits all its versions (e.g. subset('^1.2.3-pre.1', '^1.2.3-pre.0') is true). For ranges that admit a version the other range does not (e.g. subset('^1.2.3-pre.0', '^1.2.3-pre.1') and subset('^1.2.3-pre.1', '^1.2.2')), the result stays false. Checked by test/study/S2.js."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the repository's full tap suite passes (excluding test/map.js, whose file-layout check necessarily fails while the study file test/study/S2.js exists, and the study test itself)."}
   ],
   "required_checks": [

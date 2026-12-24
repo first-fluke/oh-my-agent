@@ -33,12 +33,16 @@ on:
         type: boolean
         default: false
       contracts:
-        description: "Each runs once, only from main. 'fixes': the 16 contracts on the upstream fixes (Amendment 19, done). 'trial': the trial fixes (Amendment 21, done). The rehearsals read no seal"
+        description: "All done: 'fixes' (Amendment 19) and 'trial' (Amendment 21), once, only from main; 'open', the held-out files of S2, S6 and S9 for the session that was to repair their contracts, and 'repaired', these contracts on the upstream fixes (Amendments 23 and 24). The rehearsals read no seal"
         type: choice
-        options: [none, rehearsal, fixes, trial-rehearsal, trial]
+        options: [none, rehearsal, fixes, trial-rehearsal, trial, open-rehearsal, open, repaired]
         default: none
       contracts_of:
         description: "With 'contracts': only these tasks, e.g. 'S1 S8', to repeat them after a set-up error"
+        type: string
+        default: ""
+      open_for:
+        description: "With 'open' and its rehearsal: the certificate for which the files are encrypted (base64 of its DER form)"
         type: string
         default: ""
 
@@ -356,14 +360,14 @@ jobs:
   # The rehearsals take the same steps without the seal.
   contracts:
     name: contracts (${{ inputs.contracts }}, ${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts != 'none' && (contains(inputs.contracts, 'rehearsal') || github.ref == 'refs/heads/main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.contracts != 'none' && !startsWith(inputs.contracts, 'open') && (contains(inputs.contracts, 'rehearsal') || inputs.contracts == 'repaired' || github.ref == 'refs/heads/main') }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        # No task of RD has a trial fix.
-        slot: ${{ fromJSON(startsWith(inputs.contracts, 'trial') && '["RA", "RB", "RC"]' || '["RA", "RB", "RC", "RD"]') }}
+        # No task of RD has a trial fix. S9 belongs to RA, S2 and S6 to RC.
+        slot: ${{ fromJSON(inputs.contracts == 'repaired' && '["RA", "RC"]' || startsWith(inputs.contracts, 'trial') && '["RA", "RB", "RC"]' || '["RA", "RB", "RC", "RD"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -372,7 +376,7 @@ jobs:
       contents: read
       actions: read
     env:
-      ONLY: ${{ inputs.contracts_of }}
+      ONLY: ${{ inputs.contracts == 'repaired' && 'S2 S6 S9' || inputs.contracts_of }}
       SCRIPT: ${{ startsWith(inputs.contracts, 'trial') && 'trial_fixes.py' || 'contracts_on_fixes.py' }}
     steps:
       - uses: actions/checkout@v7
@@ -397,6 +401,52 @@ jobs:
       - name: Run with the seal (prints pass or fail per task and check, nothing else)
         if: ${{ !contains(inputs.contracts, 'rehearsal') }}
         run: python "$STUDY/tasks/$SCRIPT" --manifest "$RUNNER_TEMP/sel/manifest.sealed.json" --slot "${{ matrix.slot }}" --work "$RUNNER_TEMP/contracts" $ONLY
+
+  # The held-out files of S2, S6 and S9 for the one session that repairs these contracts (DESIGN.md Amendment 23).
+  # They leave this job in encrypted form only. It starts from the branch of that change and from no other.
+  open-heldout:
+    name: open-heldout (${{ inputs.contracts }})
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.contracts, 'open') && github.ref == 'refs/heads/gracefullight/study-amendment-23' }}
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+      actions: read
+    env:
+      STUDY_OPEN_FOR: ${{ inputs.open_for }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Task definitions are those of C_contracts (DESIGN.md §3.2, Amendment 11)
+        run: python "$STUDY/oracle/seal.py" --fetch
+      - name: Rehearse without the seal
+        if: ${{ inputs.contracts == 'open-rehearsal' }}
+        run: python "$STUDY/tasks/open_heldout.py" --rehearse --work "$RUNNER_TEMP/open"
+      - uses: actions/download-artifact@v7
+        if: ${{ inputs.contracts == 'open' }}
+        with:
+          name: selection-manifest
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Open the held-out files (prints one line per task)
+        if: ${{ inputs.contracts == 'open' }}
+        run: python "$STUDY/tasks/open_heldout.py" --manifest "$RUNNER_TEMP/sel/manifest.sealed.json" --work "$RUNNER_TEMP/open"
+      - name: Upload the encrypted files
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-${{ inputs.contracts }}-encrypted
+          path: ${{ runner.temp }}/open/heldout.cms
+          if-no-files-found: error
+          retention-days: 1
 
   # Every task and probe through the whole harness on its real repository, with a scripted runner in
   # place of the agent (tasks/dry_run.py). Nothing is fixed, so the decisions say nothing about the study.

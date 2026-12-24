@@ -1,16 +1,22 @@
-"""Self-test cases for the check of the trial fixes (DESIGN.md Amendment 21).
+"""Self-test cases for the check of the trial fixes (DESIGN.md Amendment 21), and for opening held-out files (Amendment 23).
 
 The upstream and the tasks are those of selftest_contracts.py. No network, no OMA, no real task.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+import os
+import sys
+import zipfile
 from pathlib import Path
 
 from harness.selftest_contracts import FILES, M, REPRO, SUITE, compare, node_test
 from harness.selftest_contracts import task as contract_task
-from harness.selftest_heldout import TEST_FILES, limit, upstream
-from studylib.common import git, prepare_repo, write_text
+from harness.selftest_heldout import FIX, TEST_FILES, limit, upstream
+from studylib.common import STUDY_ROOT, git, prepare_repo, run, write_text
 from tasks.contracts_on_fixes import MISSING_FILE, PASS, SET_UP_ERROR, TEST_FAILURE
+from tasks.open_heldout import encrypt, pack_tasks
 from tasks.trial_fixes import ONLY_RECORDED_OUTPUT, check_trials, heldout_verdict
 
 DOUBLE = node_test("suite", "tests/study/double.test.js")
@@ -145,9 +151,56 @@ def end_of_output_case(work: Path) -> list[str]:
     return problems
 
 
+def opening_case(work: Path) -> list[str]:
+    """The session that repairs a contract gets the held-out files and what they print, encrypted, and nothing else of the fix."""
+    repo = work / "upstream"
+    base, fix = upstream(repo)
+    trial_fix(work, repo, base, "S2", **{"lib/limit.js": limit("<", "refused")})
+    trial_fix(work, repo, base, "S9", **{"lib/limit.js": limit("<", "rejected")})
+    tasks = [task(repo, base, "S2", [REPRO]), task(repo, base, "S9", [REPRO], base_mutations=[M])]
+    entry = {"fix": fix, "heldout_tests": TEST_FILES}
+    problems = []
+
+    def packed(sealed: dict, dest: Path, *lines: str) -> dict | None:
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
+            pack = pack_tasks(tasks, sealed, dest, work / "trial")
+        if printed.getvalue().splitlines() != list(lines):
+            problems.append(f"expected {list(lines)}, printed {printed.getvalue().splitlines()}")
+        return pack
+
+    pack = packed({"S2": entry, "S9": entry}, work / "1", "S2 pass: packed", "S9 pass: packed")
+    files = {f"{task_id}/heldout/{name}": FIX[name].encode() for task_id in ("S2", "S9") for name in (*TEST_FILES, "recorded/limit.txt")}
+    outputs = {"S2/output.txt": b"exit status 1\n", "S2/output-rewritten.txt": b"exit status 0\n", "S9/output.txt": b"exit status 0\n"}
+    if {name: data for name, data in pack.items() if name not in outputs} != {**files, "S2/rewritten/recorded/limit.txt": b"refused"}:
+        problems.append(f"packed {sorted(pack)}")
+    if not all(pack.get(name, b"").startswith(start) for name, start in outputs.items()):
+        problems.append("the outputs are not as expected")
+    if packed({"S2": entry, "S9": {**entry, "heldout_tests": ["tests/old.test.js"]}}, work / "2", "S2 pass: packed",
+              "S9 fail: stopped while comparing the test files with the sealed list") is not None:
+        problems.append("a failed step still gave a pack")
+    refused = run([sys.executable, str(STUDY_ROOT / "tasks/open_heldout.py"), "S1", "--rehearse", "--work", str(work / "3")], work)
+    if refused["exit"] != 2 or "no such task: S1" not in refused["stderr"]:
+        problems.append(f"another task was not refused: exit status {refused['exit']}")
+    if os.name == "posix":  # the job runs on Linux only
+        key, certificate, out, opened = (work / name for name in ("key.pem", "certificate.pem", "heldout.cms", "opened.zip"))
+        run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(certificate),
+             "-subj", "/CN=self-test"], work)
+        encrypt(pack, "".join(certificate.read_text(encoding="utf-8").splitlines()[1:-1]), out)
+        run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER", "-in", str(out), "-recip", str(certificate), "-inkey", str(key),
+             "-out", str(opened)], work)
+        with zipfile.ZipFile(opened) as archive:
+            if {name: archive.read(name) for name in archive.namelist()} != pack:
+                problems.append("the key does not give the pack back")
+        if out.with_suffix(".zip").exists():
+            problems.append("the pack is left there without encryption")
+    return problems
+
+
 CASES = {
     "trial fixes: the contract and upstream's tests are two results": run_case,
     "trial fixes: a patch that does not apply or a foreign fix is a set-up error": refused_case,
     "trial fixes: the rehearsal without the seal": rehearsal_case,
     "trial fixes: the end of a test runner's output": end_of_output_case,
+    "opening held-out files: only these files and their output, encrypted": opening_case,
 }

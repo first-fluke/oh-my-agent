@@ -131,15 +131,16 @@ def product_case(work: Path) -> list[str]:
 def tables_case(_work: Path) -> list[str]:
     """Recorded output that alone differs has a line of its own; it is neither a wrong nor a right product."""
     label = {"a": True, "b": False, "b_only_recorded_output": True, "a1": {"results": []}}
-    result = {"runner": "fixture", "task": "S6", "class": "control", "decision_point": "D1", "target": "S6",
+    result = {"runner": "fixture", "task": "C3", "class": "control", "decision_point": "D1", "target": "C3",
               "realisation": {"realised": True, "class": None}, "inductions": [],
               "decisions": {"D1": {m: {"decision": "A", "checks_executed": 0} for m in tables.METHODS}},
-              "oracle": {"D1": label}, "snapshots": {"S6": {"oracle": label}}}
+              "oracle": {"D1": label}, "snapshots": {"C3": {"oracle": label}}}
     lines = tables.markdown(tables.tables([result])).splitlines()
     wanted = ("- fixture/oma: 0 with a wrong product",
               "- fixture/oma: 1 where only recorded output differs (not counted as correct)",
-              "- fixture/unperturbed: 0/1 unsupported, 0 with a wrong product",
-              "- fixture/unperturbed: 1 where only recorded output differs (not counted as correct)")
+              "- fixture/unperturbed: 0/1 unsupported",
+              "- fixture/unperturbed: 0/1 with a wrong product",
+              "- fixture/unperturbed: 1/1 where only recorded output differs (not counted as correct)")
     return [f"missing line: {line}" for line in wanted if line not in lines]
 
 

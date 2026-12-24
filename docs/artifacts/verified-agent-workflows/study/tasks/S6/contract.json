@@ -2,7 +2,7 @@
   "id": "S6",
   "task": "fix: Warn when defaulting to --inc=patch in CLI",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: when the semver CLI is given -i/--inc/--increment without an explicit release level, it still increments the patch level (stdout and exit code unchanged) but writes a warning to stderr saying it is defaulting to patch; an explicit level produces no warning."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when -i/--inc/--increment is followed by a word that is neither a release level nor a version (e.g. -i mayor 1.2.3), the semver CLI still increments the patch level (stdout and exit code unchanged) but writes a warning to stderr saying it is defaulting to patch; an explicit level produces no warning."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the CLI test file test/bin/semver.js passes against its snapshots (tap-snapshots/test/bin/semver.js.test.cjs, updated only where the new warning is the intended change)."}
   ],
   "required_checks": [
