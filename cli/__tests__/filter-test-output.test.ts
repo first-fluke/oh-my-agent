@@ -84,7 +84,20 @@ describe.skipIf(process.platform === "win32")("filter-test-output.sh", () => {
     it("should remove ok package lines", () => {
       const input = "ok  \tgithub.com/foo/bar\t0.5s\n";
       const result = filter(input);
-      expect(result.trim()).toBe("");
+      expect(result).not.toContain("foo/bar");
+    });
+
+    it("should say what it hid when nothing else is left", () => {
+      const input = "ok  \tgithub.com/foo/a\t0.5s\nok  \tgithub.com/foo/b\n\n";
+      expect(filter(input).trim()).toBe(
+        "[oma test filter] 2 passing lines hidden, no other output",
+      );
+    });
+
+    it("should add no line when other output is left", () => {
+      const input = "--- FAIL: TestBar (0.01s)\nok  \tgithub.com/foo/a\t0.5s\n";
+      expect(filter(input)).toBe("--- FAIL: TestBar (0.01s)\n");
+      expect(filter("")).toBe("");
     });
   });
 
