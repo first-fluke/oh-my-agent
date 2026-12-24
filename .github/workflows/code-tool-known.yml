@@ -2,8 +2,8 @@ name: Code tool, known questions
 
 # Asks the program of crates/ the questions of crates/check, whose answers are
 # known. Each job takes one repository on one system, all at the same time. A
-# pull request asks all six on Linux and one for each language on Windows, main
-# asks all of them on both.
+# pull request asks all six on Linux and four on Windows, main asks all of them
+# on both.
 on:
   push:
     branches: [main]
@@ -93,9 +93,9 @@ jobs:
         repo: ${{ fromJSON(inputs.repos || '["base", "typeorm", "excalidraw", "litestar", "opentelemetry-python", "localsend"]') }}
         pull_request:
           - ${{ github.event_name == 'pull_request' }}
-        # excalidraw, litestar and localsend are left for a pull request.
+        # One for each language is left for a pull request, and base, whose
+        # answers are lost when a cache breaks the links to its packages.
         exclude:
-          - { os: windows-latest, repo: base, pull_request: true }
           - { os: windows-latest, repo: typeorm, pull_request: true }
           - { os: windows-latest, repo: opentelemetry-python, pull_request: true }
     runs-on: ${{ matrix.os }}

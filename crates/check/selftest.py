@@ -2,11 +2,12 @@
 
 Every question gets answers in the form of `oma-code` whose grade is known: the truth, the truth with everything neutral, one line too few with and without a
 word about it, one line too many. The changes on disk are done as in a real run, so this also shows that the repositories are the ones the questions were
-written for: every line and column is looked up in the text. A small program stands in for the binary, the examples of oma-code-core are read, and the rules of
-expected.json are tried.
+written for: every line and column is looked up in the text. A small program stands in for the binary, links are mended as after a cache, the examples of
+oma-code-core are read, and the rules of expected.json are tried.
 """
 import collections
 import json
+import os
 import pathlib
 import sys
 import tempfile
@@ -126,6 +127,26 @@ def program(base):
     return bad
 
 
+def links():
+    """A repository out of an archive, which made the links before the folders"""
+    with tempfile.TemporaryDirectory() as folder:
+        root = pathlib.Path(folder)
+        try:
+            os.symlink("second", root / "first")
+            os.symlink(os.path.join("store", "package"), root / "second")
+        except OSError:
+            return []  # Windows without the right to make links
+        os.symlink("nowhere", root / "lost")
+        (root / "store" / "package").mkdir(parents=True)
+        (root / "store" / "package" / "index.d.ts").write_text("export {};", encoding="utf-8")
+        trees.mend(root)
+        found = {"first": (root / "first" / "index.d.ts").is_file(), "second": (root / "second" / "index.d.ts").is_file(), "lost": (root / "lost").is_symlink()}
+        counted, again = trees.contents(root), trees.mend(root)
+    if found != {"first": True, "second": True, "lost": True} or counted != {"files": 1, "links": 3} or again:
+        return [f"the links out of an archive: {found}, {counted}, {again} mended once more"]
+    return []
+
+
 def examples():
     """The examples that hold `oma-code` to its form: does this check ask like them, and can it read their replies?"""
     bad = []
@@ -173,7 +194,7 @@ def rules():
 
 
 def selftest(by, base, folder):
-    count, bad = collections.Counter(), program(pathlib.Path(folder)) + examples() + rules()
+    count, bad = collections.Counter(), program(pathlib.Path(folder)) + links() + examples() + rules()
 
     def look(question, tree, name):
         wire.form(question, tree)  # finds the column of a definition question

@@ -35,20 +35,40 @@ def fetch(root, address, commit):
     raise RuntimeError(f"cannot fetch {commit} of {address}: {done.stderr.strip()}")
 
 
-def contents(root):
-    """How many files and links lie there. An archive can lose links on its way through a cache, above all on Windows."""
-    files, links, todo = 0, 0, [root]
+def entries(root):
+    """The path of every file and of every link that lies there, and whether it is a link."""
+    todo = [root]
     while todo:
-        with os.scandir(todo.pop()) as entries:
-            for entry in entries:
+        with os.scandir(todo.pop()) as found:
+            for entry in found:
                 if entry.is_symlink() or getattr(entry, "is_junction", bool)():
-                    links += 1
+                    yield entry.path, True
                 elif entry.is_dir():
                     if entry.name != ".git":
                         todo.append(entry.path)
                 else:
-                    files += 1
-    return {"files": files, "links": links}
+                    yield entry.path, False
+
+
+def contents(root):
+    """How many files and links lie there. An archive can lose links on its way through a cache, above all on Windows."""
+    links = [link for _, link in entries(root)]
+    return {"files": links.count(False), "links": links.count(True)}
+
+
+def mend(root):
+    """Windows has one kind of link for files and another one for folders. Whoever unpacks an archive makes a link before its folder is there, so it
+    becomes one for files, and nobody can follow it: neither node nor a compiler. Says how many are right now."""
+    lost, mended = [path for path, link in entries(root) if link and not os.path.exists(path)], 0
+    while True:  # one link can lead through another one
+        found = [path for path in lost if os.path.isdir(os.path.join(os.path.dirname(path), os.readlink(path)))]
+        if not found:
+            return mended
+        for path in found:
+            target = os.readlink(path)
+            os.unlink(path)
+            os.symlink(target, path, target_is_directory=True)
+        lost, mended = [path for path in lost if path not in found], mended + len(found)
 
 
 def prepare(name, base, folder):
@@ -56,6 +76,8 @@ def prepare(name, base, folder):
     pin, root, patches = pins(folder)[name], base / name, pathlib.Path(folder) / "patches"
     stamp = root / ".git" / "oma-check-ready"
     if stamp.is_file():
+        if mended := mend(root):
+            print(f"{name}: {mended} links lead to their folders again")
         done, now = json.loads(stamp.read_text(encoding="utf-8")), contents(root)
         if done == {"pin": pin, **now}:
             print(f"{name}: ready, {now['files']} files and {now['links']} links")
