@@ -3,6 +3,9 @@
 
 // These are only public until the engine uses them. Then the compiler tells what nobody needs.
 pub mod api;
+pub mod config;
+pub mod disk;
+pub mod own;
 pub mod pinned;
 #[cfg(test)]
 mod testing;

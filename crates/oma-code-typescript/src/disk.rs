@@ -1,0 +1,248 @@
+//! Paths as the compiler writes them, and what lies there.
+//!
+//! The compiler names every file by its absolute path, with `/` on all systems and without `.` and `..`.
+//! Configs and packages can lie outside of the project, so everything about them uses such paths.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use oma_code_core::{Context, ProjectPath, SourceText};
+
+/// The path that `written` means in a folder.
+pub fn join(folder: &str, written: &str) -> String {
+    let (drive, rest) = match drive(written) {
+        "" => (folder, written),
+        root => ("", written.strip_prefix(root).unwrap_or(written)),
+    };
+    let root = self::drive(if drive.is_empty() { written } else { drive });
+    let above = drive.strip_prefix(root).unwrap_or(drive);
+    let mut parts: Vec<&str> = Vec::new();
+    for part in above.split('/').chain(rest.split('/')) {
+        match part {
+            "" | "." => {}
+            ".." => drop(parts.pop()),
+            name => parts.push(name),
+        }
+    }
+    format!("{root}{}", parts.join("/"))
+}
+
+/// The beginning of an absolute path: `/`, or `C:/`. Empty for a relative one.
+fn drive(path: &str) -> &str {
+    match path.as_bytes() {
+        [b'/', ..] => &path[..1],
+        [letter, b':', b'/', ..] if letter.is_ascii_alphabetic() => &path[..3],
+        _ => "",
+    }
+}
+
+pub fn is_absolute(path: &str) -> bool {
+    !drive(path).is_empty()
+}
+
+/// The folder a path lies in; nothing for the root of the disk.
+pub fn folder(path: &str) -> Option<&str> {
+    let root = drive(path).len();
+    let (above, name) = path.rsplit_once('/')?;
+    match above.len() {
+        length if length >= root => Some(above),
+        _ if name.is_empty() => None,
+        _ => Some(&path[..root]),
+    }
+}
+
+/// The last part of a path.
+pub fn name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// This path and all folders above it, the nearest first.
+pub fn upward(path: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(path), |path| folder(path))
+}
+
+/// Does it lie in this folder, or somewhere below?
+pub fn is_below(path: &str, folder: &str) -> bool {
+    let rest = path.strip_prefix(folder);
+    rest.is_some_and(|rest| folder.ends_with('/') || rest.starts_with('/'))
+}
+
+/// A path without the ending of a source file: `src/cart` for `src/cart.d.mts`.
+pub fn bare(path: &str) -> &str {
+    let Some((rest, ending)) = path.rsplit_once('.') else {
+        return path;
+    };
+    match ending.strip_prefix(['c', 'm']).unwrap_or(ending) {
+        "ts" | "tsx" | "js" | "jsx" => rest.strip_suffix(".d").unwrap_or(rest),
+        _ => path,
+    }
+}
+
+/// The disk during one question: what was looked up once stays as it was.
+pub struct Disk<'c> {
+    context: &'c Context,
+    root: String,
+    kinds: RefCell<HashMap<String, Kind>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    File,
+    Folder,
+    Nothing,
+}
+
+impl<'c> Disk<'c> {
+    pub fn new(context: &'c Context) -> Self {
+        Self {
+            context,
+            root: with_slashes(context.root().path()),
+            kinds: RefCell::default(),
+        }
+    }
+
+    /// The folder of the project.
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// How the compiler calls a file of the project.
+    pub fn full(&self, path: &ProjectPath) -> String {
+        join(&self.root, path.as_str())
+    }
+
+    /// The file of the project with this absolute path; nothing for one that lies elsewhere.
+    pub fn inside(&self, full: &str) -> Option<ProjectPath> {
+        if full == self.root {
+            return Some(ProjectPath::root());
+        }
+        let inside = is_below(full, &self.root).then(|| &full[self.root.len()..])?;
+        ProjectPath::new(inside.trim_start_matches('/')).ok()
+    }
+
+    fn kind(&self, full: &str) -> Kind {
+        if let Some(kind) = self.kinds.borrow().get(full) {
+            return *kind;
+        }
+        let kind = match std::fs::metadata(full) {
+            Ok(data) if data.is_dir() => Kind::Folder,
+            Ok(_) => Kind::File,
+            Err(_) => Kind::Nothing,
+        };
+        self.kinds.borrow_mut().insert(full.to_owned(), kind);
+        kind
+    }
+
+    pub fn is_file(&self, full: &str) -> bool {
+        self.kind(full) == Kind::File
+    }
+
+    pub fn is_folder(&self, full: &str) -> bool {
+        self.kind(full) == Kind::Folder
+    }
+
+    /// What a link leads to, when that lies in the project. Nothing for what is no link.
+    pub fn link(&self, full: &str) -> Option<ProjectPath> {
+        let is_link = std::fs::symlink_metadata(full).is_ok_and(|data| data.is_symlink());
+        is_link.then(|| self.context.root().locate(full).ok())?
+    }
+
+    /// The text of a file. One of the project is the same for all parts of the question.
+    pub fn text(&self, full: &str) -> Option<Arc<SourceText>> {
+        match self.inside(full) {
+            Some(path) => self.context.read(&path).ok(),
+            None => {
+                let bytes = std::fs::read(full).ok()?;
+                Some(Arc::new(SourceText::from_bytes(bytes)))
+            }
+        }
+    }
+}
+
+fn with_slashes(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.into_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    #[test]
+    fn a_path_in_a_folder() {
+        assert_eq!(join("/r/a", "../b/./c.ts"), "/r/b/c.ts");
+        assert_eq!(join("/r/a", "/x//y/"), "/x/y");
+        assert_eq!(join("/r/a", "."), "/r/a");
+        assert_eq!(join("/", "a"), "/a");
+        assert_eq!(join("/r", "../../.."), "/");
+        assert_eq!(join("C:/r", "../b"), "C:/b");
+        assert_eq!(join("C:/r", "D:/b"), "D:/b");
+        assert_eq!(join("a", "../../b"), "b");
+    }
+
+    #[test]
+    fn parts_of_a_path() {
+        let all: Vec<_> = upward("/r/a/b.ts").collect();
+        assert_eq!(all, ["/r/a/b.ts", "/r/a", "/r", "/"]);
+        let all: Vec<_> = upward("C:/r/a").collect();
+        assert_eq!(all, ["C:/r/a", "C:/r", "C:/"]);
+        assert_eq!(name("/r/a/b.ts"), "b.ts");
+        assert!(is_below("/r/a", "/r") && is_below("/r", "/"));
+        assert!(!is_below("/ra", "/r") && !is_below("/r", "/r"));
+        assert!(is_absolute("C:/a") && is_absolute("/a") && !is_absolute("a:b"));
+    }
+
+    #[test]
+    fn a_path_without_its_ending() {
+        for path in ["a.ts", "a.d.ts", "a.mts", "a.d.cts", "a.tsx", "a.cjs", "a"] {
+            assert_eq!(bare(path), "a", "{path}");
+        }
+        assert_eq!(bare("a.json"), "a.json");
+        assert_eq!(bare("a.test.ts"), "a.test");
+        assert_eq!(bare("../a.b/c"), "../a.b/c");
+    }
+
+    #[test]
+    fn what_lies_on_the_disk() {
+        let project = Project::new(&[("src/a.ts", "one")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let file = disk.full(&ProjectPath::new("src/a.ts").unwrap());
+        assert!(disk.is_file(&file) && !disk.is_folder(&file));
+        assert!(disk.is_folder(folder(&file).unwrap()));
+        assert_eq!(disk.text(&file).unwrap().as_str(), "one");
+        assert_eq!(disk.inside(&file).unwrap().as_str(), "src/a.ts");
+        assert_eq!(disk.inside(disk.root()), Some(ProjectPath::root()));
+        assert_eq!(disk.inside(&format!("{}2/a.ts", disk.root())), None);
+        let missing = join(disk.root(), "b.ts");
+        assert!(!disk.is_file(&missing) && disk.text(&missing).is_none());
+        assert_eq!(disk.link(&file), None);
+        // A file that comes during the question does not change its answer.
+        project.write("b.ts", "");
+        assert!(!disk.is_file(&missing));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_into_the_project() {
+        let project = Project::new(&[("packages/ui/a.ts", ""), ("node_modules/x", "")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let at = |name: &str| format!("{}/node_modules/{name}", disk.root());
+        std::os::unix::fs::symlink("../packages/ui", at("ui")).unwrap();
+        std::os::unix::fs::symlink("/", at("out")).unwrap();
+        std::os::unix::fs::symlink("../gone", at("gone")).unwrap();
+        assert_eq!(disk.link(&at("ui")).unwrap().as_str(), "packages/ui");
+        assert_eq!(disk.link(&at("out")), None);
+        assert_eq!(disk.link(&at("gone")), None);
+        assert_eq!(disk.link(&at("x")), None);
+    }
+}
