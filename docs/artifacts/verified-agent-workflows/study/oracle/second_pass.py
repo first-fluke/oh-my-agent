@@ -19,8 +19,9 @@ Labelled again is every state that has a label in the first pass:
   with the inductions of the schedule. What follows after D1 then has to lead to the recorded end;
 - the state after each resolution run (§6.2).
 
-A state counts as rebuilt only if Git gives every changed file the same id as in the record. The base has to give the
-recorded commit. If a state cannot be rebuilt, the script says so and gives no label for it.
+A state counts as rebuilt only if Git gives every changed file the same id as in the record. A patch has the whole id of a
+binary file and the first digits of that of a text file. The base has to give the recorded commit. If a state cannot be
+rebuilt, the script says so and gives no label for it.
 
 The labels of the first pass are read only when the run has all its new ones. The comparison goes to
 `--out/second-pass/<runtime>/<task>-attempt-<n>.json`, which `analysis/tables.py` reads.
@@ -149,7 +150,8 @@ class Rebuilt(Harness):
         git(self.root, "reset", "-q", "--hard", self.base_sha)
         git(self.root, "clean", "-fdq")  # what the install or the state before left. Ignored files stay, as for an agent
         if patch.stat().st_size:  # `git apply` refuses an empty patch
-            git(self.root, "apply", "--cached", "--binary", "--whitespace=nowarn", str(patch))
+            if git(self.root, "apply", "--cached", "--binary", "--whitespace=nowarn", str(patch), check=False)["exit"] != 0:
+                raise NotRebuilt("the patch of the record does not apply")
             tree = git(self.root, "write-tree")["stdout"].strip()
             git(self.root, "reset", "-q")
             write_changes(self.root, changed_files(self.root, self.base_sha, tree))

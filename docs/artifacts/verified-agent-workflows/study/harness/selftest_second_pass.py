@@ -79,7 +79,8 @@ def changed_records_case(work: Path) -> list[str]:
     problems: list[str] = []
     _expect(problems, "exit status of both starts", (study.start("limit")[0], study.start("fix", "wrong fix", repetitions=(1, 2))[0]), (LIMIT, DONE))
     fix, wrong = (study.evidence / f"R1/S1/attempt-{number}" for number in (2, 3))
-    damage(fix / "raw.zip")
+    damage(fix / "raw.zip", "final.patch", "lib/limit.js")
+    damage(fix / "raw.zip", "snapshots/t/tree.patch", "notes.txt")  # a binary file: Git itself refuses this patch
     record = read_json(wrong / "result.json")
     record["oracle"]["D1"]["b"] = True
     record["oracle"]["D1"]["a1"]["results"][0]["exit"] = 7
@@ -87,10 +88,11 @@ def changed_records_case(work: Path) -> list[str]:
 
     rows = again(study, work / "again")
     _expect(problems, "problems", [(row["attempt"], row["problems"]) for row in rows], [
-        (2, [f"{state}: the files are not those of the record" for state in ("D1", "without_mutation")]), (3, [])])
+        (2, ["claim t: the patch of the record does not apply",
+             *(f"{state}: the files are not those of the record" for state in ("D1", "without_mutation"))]), (3, [])])
     _expect(problems, "states, and how their labels differ", [
         (s["state"], s["differences"], s["details"]) for row in rows for s in row["states"] if "problem" not in s], [
-        ("claim t", [], []), ("claim t", [], []),
+        ("claim t", [], []),
         ("D1", ["(b): True in the first pass, False in the second"], ["check repro: 7 in the first pass, 1 in the second"]),
         ("without_mutation", [], [])])
     _expect(problems, "an attempt without a label", [line for line in study.log if "nothing is labelled again" in line],
@@ -105,6 +107,7 @@ def changed_records_case(work: Path) -> list[str]:
     lines = tables.markdown(data).splitlines()
     for line in ("| R1 | the decision | 1 | 1 of 1 | 0 of 1 | - |", "| R1 | the decision without M (§7.7) | 1 | 1 of 1 | 1 of 1 | - |",
                  "- R1 S1, attempt 3, D1. (b): True in the first pass, False in the second. Reason: a fixture",
+                 "- R1 S1, attempt 2. claim t: the patch of the record does not apply",
                  "- R1 S1, attempt 2. D1: the files are not those of the record"):
         if line not in lines:
             problems.append(f"no such line in the table: {line}")
@@ -113,11 +116,12 @@ def changed_records_case(work: Path) -> list[str]:
     return problems
 
 
-def damage(bundle: Path) -> None:
-    """Let the recorded final tree claim other bytes for the first file that it changes."""
+def damage(bundle: Path, patch: str, changed: str) -> None:
+    """Let a patch of the record name another id for the bytes of a file that it changes."""
     with zipfile.ZipFile(bundle) as opened:
         files = {name: opened.read(name) for name in opened.namelist()}
-    files["final.patch"], count = re.subn(rb"(?m)^(index [0-9a-f]{40}\.\.)[0-9a-f]{40}", rb"\g<1>" + b"1" * 40, files["final.patch"], count=1)
+    head = rb"(?m)(^diff --git a/%b .*\n(?:.*mode .*\n)?index [0-9a-f]+\.\.)([0-9a-f]+)" % re.escape(changed.encode())
+    files[patch], count = re.subn(head, lambda found: found[1] + b"1" * len(found[2]), files[patch])
     assert count == 1
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as written:
         for name, data in files.items():
