@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Ja | Canonieke dispatchrol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` of `explore` |
 | `prompt` | Ja | Taakomschrijving (tussen quotes of een pad naar een promptbestand) |
-| `session-id` | Ja | Groepeert agenten die aan dezelfde feature werken. Formaat: `session-YYYYMMDD-HHMMSS` of een andere unieke string. |
+| `session-id` | Ja | Groepeert agenten die aan dezelfde feature werken. Formaat: `YYYYMMDD-HHmmss` of een andere unieke string. |
 | `options` | Nee | Zie de optietabel hieronder |
 
 ### Opties
@@ -143,7 +143,7 @@ Binnen [Orca](https://github.com/stablyai/orca) houdt oma de inhoud van een run 
 
 Twee dingen blijven binnen Orca op `oma agent spawn`: `oma agent batch`-werklijsten en agents onder `model_preset: free`, omdat FreeLLMAPI-routering alleen in het spawn-pad bestaat.
 
-De agent leest de workerprocedure tijdens de run uit `orca skills get orchestration` en volgt dus de geïnstalleerde Orca-versie. De regel zelf staat in `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+De agent leest de workerprocedure tijdens de run uit `orca skills get orchestration` en volgt dus de geïnstalleerde Orca-versie. De regel zelf staat in `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ De spawnmechaniek verschilt per IDE/CLI:
 
 | Vendor | Hoe agenten worden gespawnd | Resultaatverwerking |
 |---------|----------------------|-----------------|
-| **Claude Code** | Taken binnen dezelfde vendor gebruiken de Agent-tool met `.claude/agents/{name}.md`; cross-vendor taken vallen terug op `oma agent spawn`. | Synchrone return |
+| **Claude Code** | Taken binnen dezelfde vendor gebruiken de Agent-tool met `.claude/agents/{name}.md`; cross-vendor taken vallen terug op `oma agent spawn`. | Een melding per agent |
 | **Codex CLI** | Taken binnen dezelfde vendor gebruiken native custom agenten uit `.codex/agents/{name}.toml`; cross-vendor taken vallen terug op `oma agent spawn`. | JSON-output |
 | **Antigravity CLI/IDE** | `oma agent spawn` via de `agy`-runtime; native custom subagenten zijn niet vereist | Duurzame receipt en poll van resultaatbestand |
 | **Cursor** | Gebruikt waar beschikbaar de gegenereerde Cursor-integratie; anders `oma agent spawn` | Poll van resultaatbestand |
@@ -194,8 +194,8 @@ Drukt `{agent-id}:{status}` af, bijvoorbeeld `backend:running`.
 Sessie-ID's groeperen agenten die aan dezelfde feature werken. Best practices:
 
 - **Eén sessie per feature:** alle agenten voor "user authentication" delen `session-auth-01`
-- **Formaat:** gebruik beschrijvende ID's: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Automatisch gegenereerd:** de orchestrator maakt ID's in formaat `session-YYYYMMDD-HHMMSS`
+- **Formaat:** gebruik beschrijvende ID's: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Automatisch gegenereerd:** de orchestrator maakt ID's in formaat `YYYYMMDD-HHmmss`
 - **Herbruikbaar voor iteratie:** gebruik dezelfde sessie-ID wanneer je agenten opnieuw spawnt voor verfijningen
 
 Sessie-ID's bepalen:
@@ -234,9 +234,9 @@ Sessie-ID's bepalen:
 
 ### Niet doen
 
-1. **Spawn geen agenten in dezelfde werkruimte.** Twee agenten die dezelfde directory schrijven maken mergeconflicten en overschrijven elkaars werk.
+1. **Laat geen twee agenten dezelfde bestanden wijzigen.** Ze overschrijven elkaars werk. Geef elke agent eigen bestanden, of een eigen worktree met `--isolation worktree`.
 
-2. **Overschrijd MAX_PARALLEL niet (standaard 3).** Meer gelijktijdige agenten zijn niet altijd sneller. Elke agent heeft geheugen en CPU nodig. De standaard 3 is voor de meeste systemen afgestemd.
+2. **Draai niet meer dan 3 agenten tegelijk.** Meer gelijktijdige agenten zijn niet altijd sneller. Elke agent heeft geheugen en CPU nodig. De standaard 3 is voor de meeste systemen afgestemd.
 
 3. **Sla de planstap niet over.** Agenten spawnen zonder plan leidt tot misalignment, bijvoorbeeld wanneer frontend en backend verschillende API-vormen bouwen.
 

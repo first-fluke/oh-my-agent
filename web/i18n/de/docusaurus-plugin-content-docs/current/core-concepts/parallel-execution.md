@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Ja | Kanonische Dispatch-Rolle: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` oder `explore` |
 | `prompt` | Ja | Aufgabenbeschreibung (Zeichenkette in Anführungszeichen oder Pfad zu einer Prompt-Datei) |
-| `session-id` | Ja | Gruppiert Agenten, die am selben Feature arbeiten. Format: `session-YYYYMMDD-HHMMSS` oder eine beliebige eindeutige Zeichenkette. |
+| `session-id` | Ja | Gruppiert Agenten, die am selben Feature arbeiten. Format: `YYYYMMDD-HHmmss` oder eine beliebige eindeutige Zeichenkette. |
 | `options` | Nein | Siehe Optionstabelle unten |
 
 ### Optionen
@@ -143,7 +143,7 @@ In [Orca](https://github.com/stablyai/orca) behält oma den Inhalt eines Laufs (
 
 Zwei Dinge bleiben in Orca bei `oma agent spawn`: `oma agent batch`-Arbeitslisten und Agenten unter `model_preset: free`, weil das FreeLLMAPI-Routing nur im Spawn-Pfad existiert.
 
-Der Agent liest das Worker-Verfahren zur Laufzeit aus `orca skills get orchestration` und folgt damit der installierten Orca-Version. Die Regel selbst steht in `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+Der Agent liest das Worker-Verfahren zur Laufzeit aus `orca skills get orchestration` und folgt damit der installierten Orca-Version. Die Regel selbst steht in `.agents/skills/_shared/core/dispatch.md`.
 
 ---
 
@@ -153,7 +153,7 @@ Der Startmechanismus variiert je nach IDE/CLI:
 
 | Vendor | Wie Agenten gestartet werden | Ergebnisbehandlung |
 |--------|----------------------|-----------------|
-| **Claude Code** | Aufgaben desselben Vendors verwenden das Agent-Tool mit `.claude/agents/{name}.md`; vendorübergreifende Aufgaben fallen auf `oma agent spawn` zurück. | Synchrone Rückgabe |
+| **Claude Code** | Aufgaben desselben Vendors verwenden das Agent-Tool mit `.claude/agents/{name}.md`; vendorübergreifende Aufgaben fallen auf `oma agent spawn` zurück. | Eine Benachrichtigung je Agent |
 | **Codex CLI** | Aufgaben desselben Vendors verwenden native Custom-Agents aus `.codex/agents/{name}.toml`; vendorübergreifende Aufgaben fallen auf `oma agent spawn` zurück. | JSON-Ausgabe |
 | **Antigravity CLI/IDE** | `oma agent spawn` über die `agy`-Laufzeit; native Custom-Subagenten sind nicht erforderlich | Dauerhafter Ausführungsbeleg (Receipt) und Abfrage der Ergebnisdatei |
 | **Cursor** | Verwendet, sofern vorhanden, die generierte Cursor-Integration; andernfalls `oma agent spawn` | Abfrage der Ergebnisdatei |
@@ -194,8 +194,8 @@ Gibt `{agent-id}:{status}` aus, zum Beispiel `backend:running`.
 Sitzungs-IDs gruppieren Agenten, die am selben Feature arbeiten. Best Practices:
 
 - **Eine Sitzung pro Feature:** Alle Agenten, die an "Benutzerauthentifizierung" arbeiten, teilen `session-auth-01`
-- **Format:** Beschreibende IDs verwenden: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **Automatisch generiert:** Der Orchestrator generiert IDs im Format `session-YYYYMMDD-HHMMSS`
+- **Format:** Beschreibende IDs verwenden: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **Automatisch generiert:** Der Orchestrator generiert IDs im Format `YYYYMMDD-HHmmss`
 - **Wiederverwendbar für Iteration:** Dieselbe Sitzungs-ID verwenden, wenn Agenten mit Verfeinerungen erneut gestartet werden
 
 Sitzungs-IDs bestimmen:
@@ -234,9 +234,9 @@ Sitzungs-IDs bestimmen:
 
 ### Nicht empfohlen
 
-1. **Keine Agenten im selben Workspace starten.** Zwei Agenten, die in dasselbe Verzeichnis schreiben, erzeugen Merge-Konflikte und überschreiben gegenseitig ihre Arbeit.
+1. **Nicht zwei Agenten dieselben Dateien ändern lassen.** Sie überschreiben gegenseitig ihre Arbeit. Geben Sie jedem Agenten eigene Dateien oder mit `--isolation worktree` einen eigenen Worktree.
 
-2. **MAX_PARALLEL (Standard 3) nicht überschreiten.** Mehr gleichzeitige Agenten bedeuten nicht immer schnellere Ergebnisse. Jeder Agent benötigt Memory- und CPU-Ressourcen. Der Standard von 3 ist für die meisten Systeme optimiert.
+2. **Nicht mehr als 3 Agenten gleichzeitig starten.** Mehr gleichzeitige Agenten bedeuten nicht immer schnellere Ergebnisse. Jeder Agent benötigt Memory- und CPU-Ressourcen. Der Standard von 3 ist für die meisten Systeme optimiert.
 
 3. **Den Planungsschritt nicht überspringen.** Agenten ohne Plan zu starten führt zu nicht abgestimmten Implementierungen — das Frontend baut gegen eine API-Form, während das Backend eine andere baut.
 

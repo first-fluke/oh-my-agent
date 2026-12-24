@@ -512,21 +512,13 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 
 **Kiedy używać:** Złożone funkcje wymagające wielu agentów działających równolegle, automatyczne wykonywanie i implementacja full-stack.
 
-**Domyślna konfiguracja:**
+**Limity:** 3 agentów naraz, 3 próby na zadanie i 2 rundy przeglądu na zmianę. Są zapisane w `.agents/skills/_shared/core/dispatch.md`. Model, dostawca i budżet pochodzą z konfiguracji projektu.
 
-| Ustawienie | Domyślnie | Opis |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | Maksymalna liczba równoczesnych subagentów |
-| MAX_RECOVERY_ATTEMPTS | 3 | Łączna liczba ponowień i hipotez eksploracyjnych na zadanie, wliczając pierwotną próbę |
-| POLL_INTERVAL | ograniczony backoff | Rozwiązanie zapasowe tylko wtedy, gdy powiadomienia o ukończeniu są niedostępne (natywni subagenci Claude Code zwracają wynik synchronicznie) |
-
-To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości i budżetu są rozstrzygane z konfiguracji projektu.
-
-**Fazy workflowu:** Plan → referencje (wybór referencji dla każdego zadania) → konfiguracja (artefakty sesji i task boardu) → wykonanie (dispatch gotowych zadań w ramach MAX_PARALLEL) → monitorowanie → weryfikacja (pętla przeglądu) → zebranie wyników (zgłoszenia i raporty przypisane do uruchomień).
+**Przebieg:** kroki [`/work`](./workflows.md#work): plan → start → oczekiwanie → sprawdzenie → scalanie → przegląd → naprawa → raport.
 
 **Referencje zadań:** Każde zadanie jest dopasowywane do sygnatur intencji zainstalowanych umiejętności, a koordynator wybiera potrzebne mu referencje. Wystarczy jedna pewnie dopasowana umiejętność; zestaw rozszerza się tylko wtedy, gdy klasyfikacja jest niepewna albo zależność wymaga innej domeny. Wybór i jego uzasadnienie są zapisywane w task boardzie jako notatki koordynatora; launcher ich nie wymusza.
 
-**Pętla przeglądu agent-agent:** diagram i limity pętli znajdziesz w sekcji [Przepływ orkiestracji](#orchestration-flow).
+**Pętla przeglądu agent-agent:** sprawdzenia i limity znajdziesz w sekcji [Przepływ orkiestracji](#orchestration-flow).
 
 **Dowody sesji:** Zapisuje istotne korekty i rozstrzygnięte ustalenia przeglądu, gdy jest to pomocne, wraz z przyczyną, wpływem i weryfikacją. Nie obowiązuje żadna punktacja karna ani wstrzymanie sesji wyzwalane punktami.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Podczas workflowu wieloagentowego (`/work`):
 
 1. **Agent PM** rozkłada żądanie na zadania z numerycznymi poziomami priorytetu (`1` = brak zależności; niższe poziomy uruchamiają się najpierw), zależnościami i kryteriami akceptacji. Poprawny istniejący plan jest używany ponownie
-2. **Inicjalizacja sesji:** generowane jest ID sesji, wybierane są referencje dla każdego zadania, a `orchestrator-session-{sessionId}.md` i `task-board-{sessionId}.md` są tworzone w skonfigurowanym magazynie pamięci
-3. **Zadania z poziomu 1** uruchamiają się równolegle (maksymalnie MAX_PARALLEL równoczesnych agentów)
-4. **Monitorowanie postępu:** orkiestrator preferuje powiadomienia hosta o ukończeniu; przy uruchomieniach `oma agent spawn` bez takich powiadomień jeden koordynator odczytuje zmienione, przypisane do uruchomień pliki `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` z ograniczonym backoffem. Natywni subagenci Claude Code zwracają wynik synchronicznie
+2. **Inicjalizacja sesji:** generowane jest ID sesji, wybierane są referencje dla każdego zadania, a `session-work-{sessionId}.md` i `task-board-{sessionId}.md` są tworzone w skonfigurowanym magazynie pamięci
+3. **Zadania z poziomu 1** uruchamiają się równolegle (maksymalnie 3 równoczesnych agentów)
+4. **Oczekiwanie**: koordynator czeka na wiadomość, że agent skończył. Tylko gdy host jej nie wysyła, odpytuje `oma agent status` w coraz dłuższych odstępach
 5. **Kolejne poziomy** uruchamiają się po ukończeniu ich zależności
-6. **Pętla przeglądu** działa dla każdego ukończonego agenta (zobacz niżej)
+6. **Sprawdzenie, scalanie, przegląd**: każdy wynik jest sprawdzany, praca jest scalana, a scalony wynik przechodzi jeden przegląd (zobacz niżej)
 7. **Zebranie wyników** z plików wyników przypisanych do uruchomień i ustrukturyzowanych zgłoszeń
 8. **Raport końcowy** z podsumowaniem sesji, zmienionymi plikami i pozostałymi problemami
 
 ### Pętla przeglądu agent-agent {#agent-to-agent-review-loop}
 
-Źródło: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Każde ukończone zadanie jest najpierw sprawdzane: jego potwierdzenie z wymaganymi sprawdzeniami planu, a potem `oma verify agent` dla zakresu, sekretów i sprawdzeń roli. To sprawdzenia mechaniczne. Jakość projektu i kryteria akceptacji ocenia jeden przegląd QA scalonego wyniku, ponieważ agenci zwykle przeceniają własną pracę. Ustalenia CRITICAL i HIGH wracają do właściciela kodu, a ustalenia MEDIUM trafiają do raportu.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-Samokontrola jest wyłącznie mechaniczna. Jakość projektu i spełnienie kryteriów akceptacji ocenia przegląd krzyżowy QA, ponieważ agenci mają skłonność do przeceniania własnych wyników.
-
-| Licznik | Maks. | Po przekroczeniu |
-|---------|-----|-------------|
-| Cykle samokontroli i poprawek | 3 | Mimo to przejdź do przeglądu krzyżowego |
-| Odrzucenia w przeglądzie krzyżowym | 2 | Zgłoś użytkownikowi wraz z historią przeglądów |
-| Łączna liczba iteracji pętli | 5 | Przerwij odzyskiwanie; zachowaj nieudane kontrole i zwróć `partial` lub `failed` |
+Limity są zapisane w `.agents/skills/_shared/core/dispatch.md`. Zadanie ma 3 próby, a ponowienia i hipotezy eksploracyjne też się liczą: `oma agent begin` i `oma agent spawn` odrzucają następną. Zmiana ma 2 rundy przeglądu; potem uruchomienie składa raport użytkownikowi. Po osiągnięciu limitu zachowuje wyniki i nieudane sprawdzenia oraz zgłasza `partial` lub `failed`. [`/work`](./workflows.md#work) pokazuje kroki na diagramie.
 
 ---
 
@@ -1012,10 +984,10 @@ Podczas sesji orkiestracji agenci koordynują się przez współdzielone pliki p
 
 | Plik | Właściciel | Cel | Inni |
 |------|------------|-----|------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | ID sesji, status, czas rozpoczęcia, śledzenie faz | Tylko odczyt |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | ID sesji, status, czas rozpoczęcia, śledzenie faz | Tylko odczyt |
 | `task-board-{sessionId}.md` | Orchestrator | Przydziały zadań, priorytety, statusy | Tylko odczyt |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | To uruchomienie | Postęp tura po turze: wykonane działania, przeczytane/zmodyfikowane pliki, bieżący status | Orchestrator odczytuje |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | To uruchomienie | Wynik końcowy: status (completed/failed), podsumowanie, zmienione pliki, checklista kryteriów akceptacji | Orchestrator odczytuje |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | To uruchomienie | Wpis, gdy coś się zmieniło: ukończona część, przeszkoda, inne podejście | Orchestrator odczytuje |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | To uruchomienie | Wynik końcowy: status (completed/failed), podsumowanie, zmienione pliki, checklista kryteriów akceptacji | Orchestrator odczytuje |
 | `session-metrics-{sessionId}.md` | Orchestrator | Opcjonalne dowody sesji: istotne korekty, ponowna praca, rozstrzygnięte ustalenia przeglądu | QA odczytuje |
 | `lessons-{sessionId}.md` | Orchestrator | Poparte dowodami wnioski z sesji | Wszyscy odczytują |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Dowody dla rzeczywistych eksperymentów | Wszyscy odczytują |

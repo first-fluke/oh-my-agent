@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadExecutionProtocol } from "./agent-config.js";
+import { loadExecutionProtocol, normalizeAgentId } from "./agent-config.js";
 
 const root = join(import.meta.dirname, "../..");
 describe("shared execution policy", () => {
@@ -18,6 +18,7 @@ describe("shared execution policy", () => {
       "core/execution-policy.md",
       "runtime/result-contract.md",
       "core/clarification-protocol.md",
+      "core/dispatch.md",
     ]) {
       expect(readFileSync(join(root, "skills/_shared", file), "utf8")).toBe(
         readFileSync(join(root, ".agents/skills/_shared", file), "utf8"),
@@ -47,6 +48,10 @@ describe("shared execution policy", () => {
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
     const work = readFileSync(join(root, ".agents/workflows/work.md"), "utf8");
+    const dispatch = readFileSync(
+      join(root, ".agents/skills/_shared/core/dispatch.md"),
+      "utf8",
+    );
     const ultrawork = readFileSync(
       join(root, ".agents/workflows/ultrawork.md"),
       "utf8",
@@ -68,15 +73,15 @@ describe("shared execution policy", () => {
       "utf8",
     );
 
-    expect(work).toContain("--task-id {task.id}");
+    expect(dispatch).toContain("--task-id {task.id}");
     // Retired aliases ship no workflow file; migration 040 removes old copies.
     for (const retired of ["orchestrate", "ralph"])
       expect(existsSync(join(root, `.agents/workflows/${retired}.md`))).toBe(
         false,
       );
-    // Inside Orca the cost cap does not apply; the workflow must say so.
-    expect(work).toContain(
-      "`session.quota_cap` applies to `oma agent spawn` only",
+    // Inside Orca the cost cap does not apply; the limits must say so.
+    expect(dispatch).toMatch(
+      /`session\.quota_cap`.+`oma agent spawn`, for its own runs only/,
     );
     const ultraworkSpawns = ultrawork.match(/^\s*oma agent spawn .+$/gm) ?? [];
     expect(ultraworkSpawns.length).toBeGreaterThan(0);
@@ -89,9 +94,10 @@ describe("shared execution policy", () => {
     expect(
       planReviews.every((line) => line.includes(" {sessionId}-planreview")),
     ).toBe(true);
-    expect(work).toMatch(/never force-complete/i);
-    expect(work).toContain("aggregate recovery budget");
-    expect(work).toContain("partial` or `failed");
+    expect(work).toContain("report `partial` or `failed`, never `completed`");
+    expect(dispatch).toMatch(
+      /the first, retries and exploration together \| 3, or `max_attempts`/,
+    );
     expect(judge).toContain("`COMPLETED`: every criterion is PASS.");
     expect(judge).toContain("`PARTIAL`");
     // The judge gate reads these exact artifacts (cli/state/judge-verifier.ts).
@@ -126,5 +132,36 @@ describe("shared execution policy", () => {
     expect(contract).toContain(
       "search project source with native tools (`rg`, `grep -rn`) as soon as the PreToolUse guard lets them through",
     );
+  });
+  it("names every role, and the short name that the commands take", () => {
+    const dispatch = readFileSync(
+      join(root, ".agents/skills/_shared/core/dispatch.md"),
+      "utf8",
+    );
+    const roles = readdirSync(join(root, ".agents/agents"))
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => file.replace(/\.md$/, ""));
+    expect(roles.length).toBeGreaterThan(0);
+    for (const role of roles) {
+      expect(dispatch, role).toContain(`\`${role}\``);
+      expect(normalizeAgentId(role), role).toBe(
+        role === "research-explorer" ? "explore" : role.replace(/-[^-]+$/, ""),
+      );
+    }
+  });
+  // `oma agent begin` refuses each attempt above the limit, so another number
+  // in a workflow leads into an error.
+  it("keeps the numbers for repeated work in dispatch.md", () => {
+    for (const file of [
+      "workflows/work.md",
+      "workflows/review.md",
+      "skills/oma-orchestration/SKILL.md",
+    ]) {
+      const body = readFileSync(join(root, ".agents", file), "utf8");
+      expect(body, file).toContain("_shared/core/dispatch.md");
+      expect(body, file).not.toMatch(
+        /\b\d+ (?:\w+ )?(?:times|cycles|rounds|attempts)\b|\| *\d+ *\|/i,
+      );
+    }
   });
 });

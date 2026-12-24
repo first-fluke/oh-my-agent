@@ -40,6 +40,8 @@ const RUN_ARTIFACT_AGED = [
   /^progress-.*\.md$/,
   /^result-.*\.md$/,
   /^orchestrator-session.*\.md$/,
+  // The run id is required: a person may have written session-work-notes.md.
+  /^(?:session-(?:work|ultrawork|oma-mode)|task-board)-\d{8}-\d{6}\.md$/,
 ];
 
 function parseNonNegativeInteger(

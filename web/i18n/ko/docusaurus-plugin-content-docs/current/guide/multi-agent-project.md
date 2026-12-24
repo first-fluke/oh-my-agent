@@ -59,13 +59,13 @@ flowchart LR
 /work
 ```
 
-1. `.agents/results/plan-{sessionId}.json` 또는 가장 최근의 `plan-*.json`을 로드합니다. 사용 가능한 계획이 없으면 같은 세션 ID로 `/plan`을 통해 계획을 만듭니다. 이 계획도 에이전트를 시작하기 전에 `/plan`의 검토 게이트를 통과합니다.
+1. `.agents/results/plan-{sessionId}.json`을 로드합니다. 다른 계획은 사용자가 지정했거나 목표가 이 요청과 같을 때만 쓰고, 어느 계획인지 알립니다. 사용 가능한 계획이 없으면 같은 세션 ID로 `/plan`을 통해 계획을 만듭니다. 이 계획도 에이전트를 시작하기 전에 `/plan`의 검토 게이트를 통과합니다.
 2. 세션 ID(`YYYYMMDD-HHmmss`)를 생성하거나, `/oma-mode` 같은 호출자가 넘긴 ID를 그대로 씁니다.
 3. 태스크마다 필요한 스킬 레퍼런스를 선택하고 태스크를 기록합니다. 메모리 디렉토리의 `task-board-{sessionId}.md`에 쓰고, Orca 세션 안에서는 의존성이 있는 Orca Task로 만듭니다. 선택한 레퍼런스는 코디네이터 메모이며, 런처가 강제하지는 않습니다.
 4. 우선순위 티어별로 에이전트를 실행합니다(티어 1 먼저, 그다음 티어 2 순). 같은 티어의 태스크는 병렬로 실행됩니다. 각 에이전트에게 태스크 설명, API 컨트랙트, 컨텍스트, 선택된 레퍼런스를 전달합니다. Orca 안에서는 모든 에이전트가 Orca 워커이고, 그 밖에서는 벤더가 같으면 네이티브 서브에이전트, 다르면 `oma agent spawn`입니다.
-5. 결과를 기다립니다. Orca 안에서는 코디네이터가 턴을 끝내고, 워커가 보고하거나 질문하면 Orca가 코디네이터를 깨웁니다. 그 밖에서는 호스트의 완료 알림을 쓰거나, 변경된 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 상한이 있는 백오프로 폴링합니다.
-6. 완료된 각 에이전트를 검증합니다. 기계적 자체 검사를 실행한 뒤 backend, frontend, mobile, qa, debug, pm 에이전트에는 `verify.sh`를 실행하고(나머지 유형은 `SKIP`으로 기록), 이어서 QA 교차 리뷰(OWASP Top 10, 성능, 접근성, 코드 품질)를 진행합니다. PASS (종료 코드 0)이면 계속 진행하고, FAIL (종료 코드 1)이면 공용 복구 예산(원래 시도를 포함해 태스크당 기본 3회) 안에서 오류 컨텍스트와 함께 다시 실행합니다. 재시도와 탐색 가설은 같은 예산을 사용하며, 예산이 소진되면 태스크는 `partial` 또는 `failed`로 보고됩니다.
-7. CRITICAL과 HIGH 발견 사항은 담당 에이전트에게 돌려보내며, 수정 사이클은 최대 5회입니다. 수정이 계속 실패하고 예산이 남아 있으면 **탐색 루프**를 한 라운드 실행합니다. 2-3개의 대안을 별도 워크스페이스에서 실행하고 QA가 점수를 매겨 최상의 결과를 채택합니다.
+5. 에이전트가 끝났다는 알림을 기다립니다. Orca 안에서는 코디네이터가 턴을 끝내고, 워커가 보고하거나 질문하면 Orca가 코디네이터를 깨웁니다. 호스트가 알림을 보내지 않을 때만 간격을 늘려 가며 `oma agent status`로 확인합니다.
+6. 끝난 태스크마다 계획의 필수 검사가 담긴 receipt, 범위·비밀 값·역할별 항목을 보는 `oma verify agent`, API 계약을 확인합니다. 그다음 별도 worktree에서 한 작업을 병합하고, QA 에이전트 하나가 합친 결과를 리뷰합니다(OWASP Top 10, 성능, 접근성, 코드 품질). `WARNING`은 MEDIUM 지적만 있다는 뜻이며 통과로 봅니다.
+7. CRITICAL과 HIGH 지적은 코드를 맡은 에이전트에게 돌려보냅니다. 시도는 원래 시도, 재시도, 탐색 가설을 합쳐 태스크당 3회, 리뷰는 변경당 2라운드입니다. 원인을 모르면 **탐색 루프**가 두 가지 방법을 나란히 시도해 더 나은 쪽을 채택합니다. 한도에 이른 태스크는 `partial` 또는 `failed`로 보고됩니다.
 8. 모든 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 모아 최종 보고서를 작성합니다.
 
 `/work`는 지속 워크플로우입니다. 세션이 일찍 멈추려 하면 실행이 끝나거나 "workflow done"이라고 말할 때까지 다시 작업으로 돌려보냅니다. 세션이 Orca 안에서 실행될 때 달라지는 점은 [Orca 안에서](../core-concepts/parallel-execution.md#inside-orca)를 참고하세요.
@@ -75,7 +75,7 @@ flowchart LR
 `agent spawn` 명령어는 워크플로우가 내부적으로 호출하는 저수준 메커니즘입니다. 직접 사용할 수도 있습니다:
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **모든 플래그** (`oma agent spawn --help`):
@@ -118,7 +118,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 6. **코드 품질**: 명명 규칙, 오류 처리, 테스트 커버리지, TypeScript strict 모드, 미사용 임포트, async/await 패턴.
 7. **보고서**: 발견 사항을 CRITICAL / HIGH / MEDIUM / LOW로 분류하여 `파일:라인`, 설명, 수정 코드와 함께 제시합니다.
 
-범위가 큰 경우 워크플로우는 QA 에이전트 서브에이전트에 위임합니다. `--fix` 옵션을 사용하면 Fix-Verify 루프에 진입합니다: 도메인 에이전트를 스폰하여 CRITICAL/HIGH 이슈를 수정하고, 다시 리뷰하고, 최대 3회 반복합니다.
+범위가 큰 경우 워크플로우는 QA 에이전트 서브에이전트에 위임합니다. `--fix` 옵션을 사용하면 Fix-Verify 루프에 진입합니다: 도메인 에이전트를 스폰하여 CRITICAL/HIGH 이슈를 수정하고, 다시 리뷰합니다. 리뷰는 최대 2라운드입니다.
 
 ---
 
@@ -127,19 +127,19 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 모든 오케스트레이션 세션은 다음 형식의 고유 식별자를 받습니다:
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-예시: `session-20260324-143052`
+예시: `20260324-143052`
 
 세션 ID는 다음 용도로 사용됩니다:
 
-- 메모리 파일 명명 (`orchestrator-session-{sessionId}.md`, `task-board-{sessionId}.md`)
+- 메모리 파일 명명 (`session-work-{sessionId}.md`, `task-board-{sessionId}.md`)
 - OS 임시 디렉토리(macOS는 `$TMPDIR`, Linux는 보통 `/tmp`, Windows는 `%TEMP%`)의 PID 파일로 에이전트 프로세스 추적: `subagent-{session-id}-{agent-id}.pid`
 - 같은 디렉토리의 로그 파일 상관관계: `subagent-{session-id}-{agent-id}.log`
 - `.agents/results/parallel-{timestamp}/`에 결과 그룹화
 
-세션 ID는 `/work`의 0단계에서 생성되어 모든 생성된 에이전트에 전달됩니다. 이를 통해 단일 실행의 모든 에이전트, 로그, PID 파일을 하나의 세션으로 추적할 수 있습니다.
+세션 ID는 `/work`의 1단계에서 생성되어 모든 생성된 에이전트에 전달됩니다. 이를 통해 단일 실행의 모든 에이전트, 로그, PID 파일을 하나의 세션으로 추적할 수 있습니다.
 
 ---
 
@@ -173,7 +173,7 @@ API 컨트랙트는 에이전트 간의 동기화 메커니즘입니다. 컨트�
 
 1. **구현 시작 전에 컨트랙트가 정의됩니다.** `/plan` 워크플로우의 3단계는 API 컨트랙트를 만들어 `.agents/results/api-contracts/`에 저장합니다. 오래 보존할 사양은 `docs/plans/contracts/`에 둡니다.
 
-2. **모든 에이전트가 관련 컨트랙트를 컨텍스트로 받습니다.** `/work`가 3단계에서 에이전트를 스폰할 때, 각 에이전트에게 "태스크 설명, API 컨트랙트, 관련 컨텍스트"를 전달합니다.
+2. **모든 에이전트가 관련 컨트랙트를 컨텍스트로 받습니다.** `/work`가 2단계에서 에이전트를 스폰할 때, 각 에이전트에게 "태스크 설명, API 컨트랙트, 관련 컨텍스트"를 전달합니다.
 
 3. **컨트랙트는 인터페이스 경계를 정의합니다.** 컨트랙트는 다음을 명시합니다:
    - HTTP 메서드와 경로
@@ -182,7 +182,7 @@ API 컨트랙트는 에이전트 간의 동기화 메커니즘입니다. 컨트�
    - 인증 요구사항
    - 오류 응답 형식
 
-4. **모니터링 중 컨트랙트 위반이 감지됩니다.** `/work`의 5단계에서 설정된 코드 인텔리전스 프로바이더를 사용하여 에이전트 간 API 컨트랙트 정합성을 확인합니다.
+4. **컨트랙트 위반은 병합 전에 감지됩니다.** `/work`의 4단계에서 설정된 코드 인텔리전스 프로바이더를 사용하여 에이전트 간 API 컨트랙트 정합성을 확인합니다.
 
 5. **QA 리뷰가 컨트랙트 준수를 확인합니다.** QA 에이전트의 정합성 리뷰 (ultrawork의 6단계)에서 API 컨트랙트를 포함하여 구현을 계획과 명시적으로 비교합니다.
 
@@ -220,13 +220,13 @@ ultrawork 워크플로우에서 이러한 조건은 진행 전 모든 항목이 
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## 피해야 할 안티패턴

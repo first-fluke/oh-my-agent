@@ -213,7 +213,7 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 |---|---|---|
 | To state a goal and let oma drive | `/oma-mode` | Picks the route, runs it without asking which to use, and continues until a fresh-context judge passes every completion criterion; stops with a partial report when criteria are blocked or after 5 iterations |
 | Just a plan | `/plan` | A plan file for multi-area work, or a direct recommendation for small work |
-| A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 5 cycles) |
+| A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 2 review rounds) |
 | The same build with a review at every stage | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with 10 reviews across 15 steps; every review runs in a fresh reviewer session |
 | The team on a timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | One Markdown log per run in `~/.oma/schedule/runs/<id>/` |
 

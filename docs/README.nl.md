@@ -205,7 +205,7 @@ Elke stap geeft een bestand door aan de volgende. `/brainstorm` slaat een ontwer
 |---|---|---|
 | Een doel opgeven en oma laten sturen | `/oma-mode` | Kiest de route, voert die uit zonder te vragen welke het moet gebruiken, en gaat door totdat een judge met verse context elk voltooiingscriterium goedkeurt; stopt met een gedeeltelijk rapport wanneer criteria geblokkeerd zijn of na 5 iteraties |
 | Alleen een plan | `/plan` | Een planbestand voor werk over meerdere gebieden, of een direct advies voor klein werk |
-| Een feature over meerdere gebieden, of een bestaand `/plan`-bestand uitvoeren | `/work` | Laadt een bestaande `plan-*.json` of laat de PM er een maken, start engineers niveau voor niveau parallel, verifieert de checks van elke taak (maximaal 3 pogingen) en draait QA-review- en fixlussen (CRITICAL- en HIGH-bevindingen, maximaal 5 cycli) |
+| Een feature over meerdere gebieden, of een bestaand `/plan`-bestand uitvoeren | `/work` | Laadt een bestaande `plan-*.json` of laat de PM er een maken, start engineers niveau voor niveau parallel, verifieert de checks van elke taak (maximaal 3 pogingen) en draait QA-review- en fixlussen (CRITICAL- en HIGH-bevindingen, maximaal 2 reviewrondes) |
 | Dezelfde build met een review in elke fase | `/ultrawork` | Vijf fasen met gates (PLAN, IMPL, VERIFY, REFINE, SHIP) en 12 reviews; elke review draait in een verse reviewer-sessie |
 | Het team op een timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Eén Markdown-log per run in `~/.oma/schedule/runs/<id>/` |
 

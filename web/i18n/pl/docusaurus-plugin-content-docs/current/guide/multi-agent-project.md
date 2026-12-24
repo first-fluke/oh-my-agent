@@ -59,13 +59,13 @@ Wynik `.agents/results/plan-{sessionId}.json` jest wejściem dla `/work`.
 /work
 ```
 
-1. Wczytuje `.agents/results/plan-{sessionId}.json` albo najnowszy `plan-*.json`. Gdy nie ma nadającego się do użycia planu, tworzy go przez `/plan` z tym samym identyfikatorem sesji; ten plan nadal przechodzi bramkę przeglądu `/plan`, zanim wystartuje jakikolwiek agent.
+1. Wczytuje `.agents/results/plan-{sessionId}.json` albo inny plan, który został wskazany lub ma cel tego zlecenia, i podaje, który to plan. Gdy nie ma nadającego się do użycia planu, tworzy go przez `/plan` z tym samym identyfikatorem sesji; ten plan nadal przechodzi bramkę przeglądu `/plan`, zanim wystartuje jakikolwiek agent.
 2. Generuje identyfikator sesji (`YYYYMMDD-HHmmss`) albo używa ponownie tego, który przekazał wywołujący, na przykład `/oma-mode`.
 3. Wybiera referencje umiejętności potrzebne każdemu zadaniu i zapisuje zadania: w `task-board-{sessionId}.md` w katalogu pamięci albo, w sesji Orca, jako zadania Orca z zależnościami. Wybrane referencje to notatki koordynatora; launcher ich nie wymusza.
 4. Dispatchuje agentów według poziomu priorytetu (najpierw poziom 1, potem poziom 2 i tak dalej), a zadania z tego samego poziomu działają równolegle. Każdy agent dostaje opis zadania, kontrakty API, kontekst i wybrane referencje. W Orca każdy agent jest workerem Orca; poza nią jest natywnym subagentem, gdy dostawca się zgadza, a w przeciwnym razie używany jest `oma agent spawn`.
-5. Czeka na wyniki. W Orca koordynator kończy turę, a Orca budzi go, gdy worker złoży raport albo zada pytanie. Poza nią korzysta z powiadomień hosta o ukończeniu albo odpytuje zmienione pliki `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` z ograniczonym backoffem.
-6. Weryfikuje każdego ukończonego agenta: mechaniczna samokontrola, następnie `verify.sh` dla agentów backend, frontend, mobile, qa, debug i pm (inne typy zapisują `SKIP`), a potem wzajemny przegląd QA. PASS (kod wyjścia 0) kontynuuje wykonanie; FAIL (kod wyjścia 1) uruchamia agenta ponownie z kontekstem błędu w ramach wspólnego budżetu odzyskiwania (domyślnie 3 próby na zadanie, łącznie z pierwszą). Ponowienia i hipotezy eksploracji korzystają z tego samego budżetu; po jego wyczerpaniu zadanie otrzymuje status `partial` albo `failed`.
-7. Odsyła ustalenia CRITICAL i HIGH do odpowiedzialnego agenta, przez maksymalnie 5 cykli poprawek. Jeśli reaktywne poprawki zawodzą, a budżet jeszcze jest, uruchamia rundę **Exploration Loop**: 2-3 alternatywne podejścia w osobnych workspace'ach, oceniane przez QA, z których przyjmowany jest najlepszy wynik.
+5. Czeka na wiadomość, że agent skończył. W Orca koordynator kończy turę, a Orca budzi go, gdy worker złoży raport albo zada pytanie. Tylko gdy host nie wysyła wiadomości, odpytuje `oma agent status` w coraz dłuższych odstępach.
+6. Sprawdza każde ukończone zadanie: jego potwierdzenie z wymaganymi sprawdzeniami planu, `oma verify agent` dla zakresu, sekretów i sprawdzeń roli oraz kontrakty API. Następnie scala pracę z osobnych worktree, a jeden agent QA ocenia scalony wynik (OWASP Top 10, wydajność, dostępność, jakość kodu). `WARNING` oznacza wyłącznie ustalenia MEDIUM i liczy się jako zaliczone.
+7. Odsyła ustalenia CRITICAL i HIGH do właściciela kodu. Zadanie ma łącznie 3 próby, licząc pierwszą, ponowienia i hipotezy eksploracyjne, a zmiana ma 2 rundy przeglądu. Gdy przyczyna jest nieznana, **Exploration Loop** próbuje dwóch podejść równolegle i zachowuje lepsze. Po osiągnięciu limitu zadanie jest raportowane jako `partial` lub `failed`.
 8. Zbiera wszystkie pliki `result-{agentId}-{taskId}-{runId}-{sessionId}.md` i kompiluje raport końcowy.
 
 `/work` jest trwały: sesja wraca do pracy, gdy próbuje zatrzymać się za wcześnie, aż przebieg się zakończy albo powiesz „workflow done”. Zobacz [W Orca](../core-concepts/parallel-execution.md#inside-orca), aby sprawdzić, co się zmienia, gdy sesja działa w Orca.
@@ -75,7 +75,7 @@ Wynik `.agents/results/plan-{sessionId}.json` jest wejściem dla `/work`.
 Polecenie `agent spawn` jest niskopoziomowym mechanizmem, który workflowy wywołują wewnętrznie. Możesz też użyć go bezpośrednio:
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **Wszystkie flagi** (`oma agent spawn --help`):
@@ -118,7 +118,7 @@ Workflow przeglądu uruchamia pełny potok QA:
 6. **Jakość kodu**: nazewnictwo, obsługa błędów, pokrycie testami, tryb ścisły TypeScript, nieużywane importy, wzorce async/await.
 7. **Raport**: ustalenia są kategoryzowane jako CRITICAL / HIGH / MEDIUM / LOW i zawierają `file:line`, opis oraz kod naprawczy.
 
-Dla dużych zakresów workflow deleguje zadanie do subagenta QA. Z opcją `--fix` przechodzi do pętli naprawa–weryfikacja: uruchamia agentów domenowych, aby naprawili problemy CRITICAL/HIGH, ponownie wykonuje przegląd i powtarza go maksymalnie 3 razy.
+Dla dużych zakresów workflow deleguje zadanie do subagenta QA. Z opcją `--fix` przechodzi do pętli naprawa–weryfikacja: uruchamia agentów domenowych, aby naprawili problemy CRITICAL/HIGH, ponownie wykonuje przegląd, maksymalnie w 2 rundach.
 
 ---
 
@@ -127,19 +127,19 @@ Dla dużych zakresów workflow deleguje zadanie do subagenta QA. Z opcją `--fix
 Każda sesja orkiestracji otrzymuje unikatowy identyfikator w formacie:
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-Przykład: `session-20260324-143052`
+Przykład: `20260324-143052`
 
 Identyfikator sesji służy do:
 
-- nazywania plików pamięci (`orchestrator-session-{sessionId}.md`, `task-board-{sessionId}.md`)
+- nazywania plików pamięci (`session-work-{sessionId}.md`, `task-board-{sessionId}.md`)
 - śledzenia procesów agentów za pomocą plików PID w katalogu tymczasowym systemu operacyjnego (`$TMPDIR` w macOS, zwykle `/tmp` w Linuksie, `%TEMP%` w Windows): `subagent-{session-id}-{agent-id}.pid`
 - korelowania plików logów w tym samym katalogu: `subagent-{session-id}-{agent-id}.log`
 - grupowania wyników w `.agents/results/parallel-{timestamp}/`
 
-Identyfikator sesji jest generowany w Kroku 0 `/work` i przekazywany wszystkim uruchomionym agentom. Dzięki temu wszystkie agenty, logi i pliki PID z jednego uruchomienia można prześledzić w ramach jednej sesji.
+Identyfikator sesji jest generowany w Kroku 1 `/work` i przekazywany wszystkim uruchomionym agentom. Dzięki temu wszystkie agenty, logi i pliki PID z jednego uruchomienia można prześledzić w ramach jednej sesji.
 
 ---
 
@@ -173,7 +173,7 @@ Kontrakty API są mechanizmem synchronizacji między agentami. Reguła contract-
 
 1. **Kontrakty są definiowane przed rozpoczęciem implementacji.** Krok 3 workflow `/plan` tworzy kontrakty API i zapisuje je w `.agents/results/api-contracts/` (albo w `docs/plans/contracts/` dla trwałych specyfikacji).
 
-2. **Każdy agent otrzymuje odpowiednie kontrakty jako kontekst.** Gdy `/work` uruchamia agentów w Kroku 3, każdy dostaje „opis zadania, kontrakty API i odpowiedni kontekst”.
+2. **Każdy agent otrzymuje odpowiednie kontrakty jako kontekst.** Gdy `/work` uruchamia agentów w Kroku 2, każdy dostaje „opis zadania, kontrakty API i odpowiedni kontekst”.
 
 3. **Kontrakty definiują granicę interfejsu.** Kontrakt określa:
    - metodę HTTP i ścieżkę
@@ -182,7 +182,7 @@ Kontrakty API są mechanizmem synchronizacji między agentami. Reguła contract-
    - wymagania uwierzytelniania
    - formaty odpowiedzi błędów
 
-4. **Naruszenia kontraktów są wykrywane podczas monitorowania.** Krok 5 `/work` korzysta ze skonfigurowanego dostawcy inteligencji kodu, aby zweryfikować zgodność API między agentami.
+4. **Naruszenia kontraktów są wykrywane przed scaleniem.** Krok 4 `/work` korzysta ze skonfigurowanego dostawcy inteligencji kodu, aby zweryfikować zgodność API między agentami.
 
 5. **Przegląd QA sprawdza zgodność z kontraktami.** Przegląd Alignment Review agenta QA (Krok 6 w ultrawork) jawnie porównuje implementację z planem, w tym z kontraktami API.
 
@@ -220,13 +220,13 @@ W workflow ultrawork odpowiadają temu jawne **bramki faz** (PLAN_GATE, IMPL_GAT
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## Antywzorce, których należy unikać

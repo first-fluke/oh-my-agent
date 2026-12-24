@@ -99,34 +99,31 @@ Der persistente Modus startet nur bei einem **expliziten Aufruf**: dem Slash Com
 Das bloße Wort "work" ist kein Trigger — es ist gewöhnliches Vokabular ("Does this work on Windows?"). Auch "step by step" und seine Übersetzungen starten diesen Workflow nicht.
 
 **Schritte:**
-1. **Schritt 0 — Vorbereitung:** Context-Loading-Leitfaden, Memory-Protokoll und Kollaborationsrichtlinie lesen. Den Vendor erkennen und feststellen, ob die Sitzung in Orca läuft. Die Sitzungs-ID des Aufrufers wiederverwenden oder eine erzeugen (`YYYYMMDD-HHmmss`).
-2. **Schritt 1 — Plan laden/erstellen:** `.agents/results/plan-{sessionId}.json`, danach den neuesten `plan-*.json` prüfen. Fehlt ein Plan oder ist er nicht ausführungsbereit (Aufgabe ohne Agent, Prioritätsstufe, Abhängigkeiten oder Akzeptanzkriterien), `/plan` inline mit derselben Sitzungs-ID aufrufen. Den Plan vorstellen und die bestehende Autorisierung nutzen; vor der Delegation nur wesentliche fehlende Entscheidungen oder eine neue Autorisierung erfragen.
-3. **Schritt 2 — Sitzung initialisieren:** `oma-config.yaml` laden und für jeden Agenten Vendor und Modell auflösen. Für jede Aufgabe die benötigten Skill-Referenzen auswählen, indem die Aufgabe mit den Intent-Signaturen der installierten Skills abgeglichen wird; ein sicher passender Skill genügt. Die Aufgaben in `task-board-{sessionId}.md` festhalten oder, in einer Orca-Sitzung, als Orca-Tasks mit Abhängigkeiten.
-4. **Schritt 3 — Agenten starten:** Für jede Prioritätsstufe (Stufe 1 zuerst) Agenten nach der Dispatch Rule dispatchen: in einer Orca-Sitzung ein Orca-Worker; sonst ein nativer Subagent, wenn aktuelle Laufzeit und Ziel-Vendor übereinstimmen; andernfalls `oma agent spawn`. Jeder Agent erhält seine Aufgabe, die API-Verträge und seine ausgewählten Referenzen mit ihren Ladebedingungen.
-5. **Schritt 4 — Überwachen:** In Orca beendet der Koordinator seinen Zug, und Orca weckt ihn, wenn ein Worker berichtet oder eine Frage stellt. Sonst bevorzugt er Abschlussbenachrichtigungen des Hosts und fragt andernfalls `oma agent status` und geänderte run-bezogene `progress-*`-Dateien mit begrenztem Backoff ab.
-6. **Schritt 5 — Verifizieren:** Für jeden abgeschlossenen Agenten eine mechanische Selbstprüfung ausführen (Lint, Typecheck, Tests, Diff-Umfang; bis zu 3 Zyklen), danach `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug und pm; andere Agententypen vermerken `SKIP`) und anschließend ein QA-Cross-Review. Schlägt die Verifikation fehl, mit Fehlerkontext erneut starten. Wiederholte Fehlschläge können alternative Hypothesen rechtfertigen, doch der ursprüngliche Versuch, jede Wiederholung und jede Hypothese verbrauchen dasselbe Gesamtbudget für die Wiederherstellung (`max_attempts`, Standard 3 einschließlich des ursprünglichen Versuchs). Ungeklärte Belege sichern, wenn das Budget keine Vergleichsrunde abdeckt.
-7. **Schritt 6 — Iterieren:** Für CRITICAL- und HIGH-Befunde je Befund eine Behebungsentscheidung festhalten und die Korrektur an den Zuständigen schicken, für bis zu 5 Korrekturzyklen. `session.quota_cap` beendet die Schleife nur für `oma agent spawn`-Läufe vorzeitig; Orca-Worker zählt es nicht. Wenn reaktive Korrekturen scheitern und Budget übrig ist, eine Runde der Explorationsschleife ausführen.
-8. **Schritt 7 — Abschlussbericht:** Optional die Dokumentation verifizieren (`docs.auto_verify`), dann die Sitzungszusammenfassung mit abgeschlossenen, teilweise erledigten und fehlgeschlagenen Aufgaben vorlegen.
+1. **Schritt 0 — Braucht das ein Team?** Kann ein einzelner Agent die Änderung fertigstellen und haben Sie kein Team verlangt, übernimmt sie der zuständige Skill oder die zuständige Rolle. Sitzung, Plan und Notizen entstehen nicht.
+2. **Schritt 1 — Plan:** Die Sitzungs-ID des Aufrufers wiederverwenden oder eine erzeugen (`YYYYMMDD-HHmmss`). `.agents/results/plan-{sessionId}.json` nehmen, einen anderen Plan nur, wenn Sie ihn genannt haben oder sein Ziel das Ziel dieser Anfrage ist. Sonst einen über `/plan` erstellen. Jede Aufgabe braucht einen Agenten, eine Prioritätsstufe, ihre Abhängigkeiten und Akzeptanzkriterien. Der Plan wird gezeigt; gefragt wird nur nach fehlenden Entscheidungen oder Rechten.
+3. **Schritt 2 — Starten:** Die Skill-Referenzen jeder Aufgabe auswählen, die Aufgaben in `task-board-{sessionId}.md` oder als Orca-Tasks festhalten und jede Aufgabe starten, deren Abhängigkeiten erledigt sind: in Orca als Orca-Worker, als nativer Subagent, wenn diese Sitzung einen für die CLI der Rolle starten kann, sonst mit `oma agent spawn`.
+4. **Schritt 3 — Warten:** Auf die Meldung warten, dass ein Agent fertig ist. Nur wo der Host keine sendet, `oma agent status` in wachsenden Abständen abfragen.
+5. **Schritt 4 — Prüfen:** Für jede fertige Aufgabe: ihr Beleg mit den Pflichtprüfungen des Plans, `oma verify agent` für Umfang, Geheimnisse und rollenspezifische Prüfungen sowie die API-Verträge, die sie teilt.
+6. **Schritt 5 — Zusammenführen:** Arbeit aus getrennten Worktrees wird in der Reihenfolge der Abhängigkeiten zusammengeführt und einmal als Ganzes geprüft. Die nächste Stufe startet von diesem Commit.
+7. **Schritt 6 — Review:** Ein QA-Agent prüft das zusammengeführte Ergebnis auf Sicherheit (OWASP), Performance, Barrierefreiheit und Codequalität. `WARNING` bedeutet nur MEDIUM-Befunde und gilt als bestanden; die Befunde stehen im Bericht.
+8. **Schritt 7 — Beheben:** Für jeden CRITICAL- und HIGH-Befund eine Entscheidung festhalten und die Korrektur an den Zuständigen für den Code geben. Eine Aufgabe hat insgesamt 3 Versuche (oder `max_attempts`), eine Änderung 2 Review-Runden. `session.quota_cap` zählt nur `oma agent spawn`-Läufe, keine Orca-Worker.
+9. **Schritt 8 — Bericht:** Den Tracker in `docs/plans/work/` aktualisieren, optional die Dokumentation verifizieren (`docs.auto_verify`) und auflisten, was erledigt, teilweise erledigt und fehlgeschlagen ist.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **In Orca:** Wenn die Sitzung in [Orca](https://github.com/stablyai/orca) läuft (die Umgebung enthält `ORCA_CLI_COMMAND` oder `ORCA_TERMINAL_HANDLE`), ist jeder Agent ein Orca-Worker, gestartet mit `orca orchestration worker-start --agent <vendor>`, auf einem beliebigen Vendor, den Orca installiert hat. Jeder Worker hält seinen eigenen `oma agent begin`/`verify`/`finish`-Beleg fest, und QA-Worker sind per Anweisung schreibgeschützt. Siehe [Parallele Ausführung](./parallel-execution.md#inside-orca).
@@ -269,7 +266,7 @@ flowchart TD
 
 **Umfang:** Der Umfang ergibt sich aus der Anfrage: bestimmte Dateien, ein Feature-Branch, ein PR oder das gesamte Projekt. Ein PR oder Branch wird gegen seinen Base-Branch verglichen. Ohne angegebenen Umfang prüft der Workflow die aktuellen uncommitteten und Branch-Änderungen und benennt diese Annahme; nachgefragt wird nur, wenn sich kein Umfang ableiten lässt.
 
-**Optionale Fix-Verify-Schleife** (mit `--fix`): Nach dem QA-Bericht Domänenagenten zur Behebung von CRITICAL-/HIGH-Problemen starten, QA erneut durchführen, bis zu 3-mal wiederholen.
+**Optionale Fix-Verify-Schleife** (mit `--fix`): Nach dem QA-Bericht Domänenagenten zur Behebung von CRITICAL-/HIGH-Problemen starten, QA erneut durchführen, höchstens 2 Review-Runden.
 
 **Delegation:** Bei großem Umfang werden die Schritte 2-7 an einen gestarteten QA-Agenten-Subagenten delegiert.
 
@@ -539,7 +536,7 @@ Persistente Workflows (oma-mode, ultrawork, work) erstellen bei explizitem Aufru
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt, die letzte Aktivität und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork.md` geführt, nicht hier.
+`{sessionId}` ist die Sitzungs-ID des Hosts, sodass sich gleichzeitige Sitzungen keine Datei teilen. Eine Datei hält den Workflow-Namen, die Sitzungs-ID, den Aktivierungszeitpunkt, die letzte Aktivität und den Verstärkungszähler fest, nach `oma goal set` zusätzlich den Goal Contract. Der Phasenfortschritt wird in Memory-Dateien wie `session-ultrawork-{sessionId}.md` geführt, nicht hier.
 
 ### Verstärkung
 

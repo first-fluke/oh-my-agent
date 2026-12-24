@@ -78,7 +78,7 @@ const RETIRED_FILES: readonly RetiredFile[] = [
   {
     path: ".agents/skills/oma-coordination/SKILL.md",
     shipped: /^name:\s*oma-coordination\s*$/m,
-    note: "retired skill; its rules are in _shared/core/collaboration-policy.md",
+    note: "retired skill; its rules are in _shared/core/dispatch.md",
     folder: true,
   },
   {
@@ -90,6 +90,21 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     path: ".agents/skills/oma-observability/resources/intent-rules.md",
     shipped: /^# Intent Classification Rules\s*$/m,
     note: "retired guide; SKILL.md names the guide for each question",
+  },
+  {
+    path: ".agents/skills/_shared/core/vendor-detection.md",
+    shipped: /^# Vendor Detection Protocol\s*$/m,
+    note: "retired document; use _shared/core/dispatch.md",
+  },
+  {
+    path: ".agents/skills/_shared/core/collaboration-policy.md",
+    shipped: /^# Collaboration Policy\s*$/m,
+    note: "retired document; use _shared/core/dispatch.md",
+  },
+  {
+    path: ".agents/skills/oma-orchestration/resources/memory-schema.md",
+    shipped: /^# MCP Memory Schema for Multi-Agent Orchestration\s*$/m,
+    note: "retired document; use _shared/runtime/memory-protocol.md",
   },
   {
     path: ".agents/workflows/ralph/resources/judge-protocol.md",
@@ -114,6 +129,20 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     shipped:
       /^# parallel-run\.sh - (?:Wrapper for oma agent[: ]parallel|Run multiple sub-agents in parallel)\s*$/m,
     note: "retired script; use `oma agent spawn`",
+    emptyParents: 1,
+  },
+  {
+    path: ".agents/skills/oma-orchestration/scripts/spawn-agent.sh",
+    shipped:
+      /^# spawn-agent\.sh - (?:Wrapper for (?:oma|oh-my-ag) agent[: ]spawn|Spawn a sub-agent using configured CLI vendor)\s*$/m,
+    note: "retired script; use `oma agent spawn`",
+    emptyParents: 1,
+  },
+  {
+    path: ".agents/skills/oma-orchestration/scripts/verify.sh",
+    shipped: /^# verify\.sh - Wrapper for (?:oma|oh-my-ag) verify\s*$/m,
+    note: "retired script; use `oma verify agent`",
+    emptyParents: 1,
   },
   {
     path: ".agents/skills/oma-orchestration/templates/tasks-example.yaml",

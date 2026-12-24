@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ---
 
-> **Vendor note:** This workflow executes inline (no subagent spawning). All vendors use their native code analysis tools. Plan artifacts (`.agents/results/plan-{sessionId}.json` and `docs/plans/work/{NNN}-{name}.md`) are consumed by `/work`, which handles its own vendor detection.
+> **Vendor note:** This workflow executes inline (no subagent spawning). All vendors use their native code analysis tools. Plan artifacts (`.agents/results/plan-{sessionId}.json` and `docs/plans/work/{NNN}-{name}.md`) are consumed by `/work`, which starts the agents.
 
 ---
 
@@ -107,7 +107,7 @@ If the plan involves cross-boundary work (frontend ↔ backend, service ↔ serv
 ## Step 5: Decompose into Tasks
 
 Break down the project into actionable tasks. Each task must have:
-- Assigned agent (backend/frontend/mobile/db/qa/debug/architecture/refactor/tf-infra/docs — see the role table in `.agents/skills/_shared/core/vendor-detection.md`)
+- Assigned agent (backend/frontend/mobile/db/qa/debug/architecture/refactor/tf-infra/docs — see Roles in `.agents/skills/_shared/core/dispatch.md`)
 - Title, acceptance criteria
 - Priority tier (1 = independent, ascending; lower runs first), dependencies
 
@@ -136,7 +136,7 @@ Use `.agents/skills/oma-pm/resources/task-template.json`. For executable accepta
 - Preserve the canonical `dependencies` task-ID array and a self-contained `task` prompt. `retry_policy` defaults to `manual`; choose `safe` only for repeatable work without duplicate external effects.
 - `inputs` lists the project-relative source, test, configuration and dependency files or directories that decide the outcome of the task's checks. Every task that can run at the same time as another one declares it: without it the receipt covers the whole folder, and a file that the other agent saves makes finished work fail as stale. Only a task that runs alone may omit it. Name everything the checks read, also shared types and configuration; a change to a file that is missing here goes unnoticed.
 - Keep the JSON plan fixed after dispatch starts. Record progress in the Markdown tracker and run records. Contract changes require a new run.
-- Set a stable `lineage_id` for the workflow goal and reuse it across resumed sessions. `goal_id` groups alternate task IDs for the same logical work; `max_attempts` defaults to 3 including the original attempt. The runtime pins the complete plan on first dispatch. A changed contract requires a new session and lineage, not another revision in the current run. Do not create recursive plan/review tasks or new remediation plans for `WORKFLOW_EVIDENCE_FAILURE`; follow `result-contract.md` for bounded metadata repair and a partial handoff.
+- Set a stable `lineage_id` for the workflow goal and reuse it across resumed sessions. `goal_id` groups alternate task IDs for the same logical work; `max_attempts` replaces the usual number of attempts (Limits in `.agents/skills/_shared/core/dispatch.md`). The runtime pins the complete plan on first dispatch. A changed contract requires a new session and lineage, not another revision in the current run. Do not create recursive plan/review tasks or new remediation plans for `WORKFLOW_EVIDENCE_FAILURE`; follow `result-contract.md` for bounded metadata repair and a partial handoff.
 - Use `oma agent verify RUN_ID --required` to execute pinned checks and `oma agent resume SESSION_ID --dry-run` to inspect recovery decisions.
 
 ### 7b. Human-readable tracker (Medium/Complex only)
@@ -197,20 +197,15 @@ The plan is now ready for `/work` to execute.
 
 ---
 
-## Lifecycle Updates (during execution)
+## Lifecycle Updates
 
-`/work` updates the markdown tracker as work progresses:
+`/work` updates the tracker once, at the end of a run:
 
-- Task status: `TODO` → `WIP` → `DONE` or `BLOCKED`
-- Append timestamped entries to **Progress Notes**
-- Record cross-cutting decisions in the **Decision Log**
-
-When all "Done When" criteria are met:
-
-1. Set the header `Status` field: `Active` → `Completed`.
-2. Append a completion summary to Progress Notes with the date.
-3. The file stays in `docs/plans/work/`; no move required.
-4. If any tech debt was introduced, update `docs/plans/work/tech-debt-tracker.md`.
+- Each task becomes `DONE` or `BLOCKED`.
+- **Progress Notes** get one dated line: what was done, what is open.
+- Decisions that concern several tasks go into the **Decision Log**.
+- The header `Status` becomes `Completed` when every "Done When" criterion is met. The file stays in `docs/plans/work/`; no move required.
+- Tech debt that the work introduced goes into `docs/plans/work/tech-debt-tracker.md`.
 
 To list in-progress plans: `grep -l "^\*\*Status\*\*: Active" docs/plans/work/*.md`.
 

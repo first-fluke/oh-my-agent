@@ -207,7 +207,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | 说出目标，交给 oma 推进 | `/oma-mode` | 选定路由，不问该用哪个就直接运行，并持续到拥有全新上下文的 judge 通过每条完成标准；当标准受阻或满 5 轮后停止，并给出部分完成报告 |
 | 只要一份计划 | `/plan` | 跨领域工作得到一份计划文件，小型工作得到一条直接建议 |
-| 跨多个领域的功能，或执行已有的 `/plan` 文件 | `/work` | 加载已有的 `plan-*.json` 或由 PM 创建，按层级并行启动工程师，验证每项任务的检查（最多 3 次尝试），并运行 QA 审查与修复循环（CRITICAL 和 HIGH 发现，最多 5 个周期） |
+| 跨多个领域的功能，或执行已有的 `/plan` 文件 | `/work` | 加载已有的 `plan-*.json` 或由 PM 创建，按层级并行启动工程师，验证每项任务的检查（最多 3 次尝试），并运行 QA 审查与修复循环（CRITICAL 和 HIGH 发现，最多 2 轮审查） |
 | 同样的构建，但每个阶段都有审查 | `/ultrawork` | 五个带门禁的阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），共 12 次审查；每次审查都在全新的审查者会话中进行 |
 | 定时运行的团队 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 每次运行在 `~/.oma/schedule/runs/<id>/` 中留下一份 Markdown 日志 |
 

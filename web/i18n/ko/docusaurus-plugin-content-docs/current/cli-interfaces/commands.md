@@ -506,7 +506,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:-----|:-----|:-----|
 | `agent-id` | 예 | 에이전트 타입. `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 중 하나 |
 | `prompt` | 예 | 태스크 설명. 인라인 텍스트 또는 파일 경로 가능. |
-| `session-id` | 예 | 세션 식별자 (형식: `session-YYYYMMDD-HHMMSS`) |
+| `session-id` | 예 | 세션 식별자 (형식: `YYYYMMDD-HHmmss`) |
 
 **옵션:**
 
@@ -538,23 +538,23 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 **예시:**
 ```bash
 # Inline prompt, auto-detect workspace
-oma agent spawn backend "Implement /api/users CRUD endpoint" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint" 20260324-143000
 
 # Prompt from file, explicit workspace
-oma agent spawn frontend ./prompts/dashboard.md session-20260324-143000 -w ./apps/web
+oma agent spawn frontend ./prompts/dashboard.md 20260324-143000 -w ./apps/web
 
 # Override vendor to Claude
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude -w ./api
 
 # Allow a prepared task handoff to another configured vendor
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
 
 # Mobile agent with auto-detected workspace
-oma agent spawn mobile "Add biometric login" session-20260324-143000
+oma agent spawn mobile "Add biometric login" 20260324-143000
 
 # Run inside an isolated git worktree (useful for hypothesis spawns or
 # when parallel agents would touch shared files)
-oma agent spawn backend "Try a Drizzle-based rewrite" session-20260324-143000 --isolation worktree
+oma agent spawn backend "Try a Drizzle-based rewrite" 20260324-143000 --isolation worktree
 ```
 
 **벤더 페일오버:** 폴백 후보는 설치된 CLI 설정에 벤더 항목이 있어야 합니다. 각 시도는 대상 벤더의 모델 설정을 사용하며 기존 세션 쿼터 검사를 거칩니다. `pi` 멀티 프로바이더 프록시는 이번 초기 벤더 폴백 기능에서 제외됩니다. 추가 프로바이더 자격 증명이나 유료 API 경로는 만들지 않습니다.
@@ -596,14 +596,14 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 **예시:**
 ```bash
 # Check specific agents
-oma agent status session-20260324-143000 backend frontend
+oma agent status 20260324-143000 backend frontend
 
 # Output:
 # backend:running
 # frontend:completed
 
 # Check another project
-oma agent status session-20260324-143000 qa --project-root /path/to/project
+oma agent status 20260324-143000 qa --project-root /path/to/project
 ```
 
 ### agent review

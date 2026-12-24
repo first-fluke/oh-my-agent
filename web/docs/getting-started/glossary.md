@@ -45,7 +45,7 @@ A stop gate is an optional completion check that you attach to an active persist
 
 ### OMA session
 
-An OMA session is work that OMA tracks under its own session ID, independent of any vendor conversation. Orchestration uses the ID to name the plan, the task board, progress and result files, and agent run records; the orchestrator generates it as `session-YYYYMMDD-HHMMSS`. Workflow state uses an OMA session ID (`sid`) to key the [event log](#event-log), which `oma state list` and `oma state get <sid>` inspect. See [Session ID strategy](../guide/multi-agent-project.md#session-id-strategy).
+An OMA session is work that OMA tracks under its own session ID, independent of any vendor conversation. Orchestration uses the ID to name the plan, the task board, progress and result files, and agent run records; the orchestrator generates it as `YYYYMMDD-HHmmss`. Workflow state uses an OMA session ID (`sid`) to key the [event log](#event-log), which `oma state list` and `oma state get <sid>` inspect. See [Session ID strategy](../guide/multi-agent-project.md#session-id-strategy).
 
 ### Vendor session ID
 

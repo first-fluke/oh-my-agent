@@ -208,7 +208,7 @@ Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu m�
 |---|---|---|
 | Nêu mục tiêu và để oma tự lo | `/oma-mode` | Chọn route, chạy mà không hỏi nên dùng cái nào, và tiếp tục cho đến khi một trọng tài có ngữ cảnh mới đánh pass mọi tiêu chí hoàn thành; dừng kèm báo cáo dở dang khi tiêu chí bị chặn hoặc sau 5 iteration |
 | Chỉ cần một kế hoạch | `/plan` | Một file kế hoạch cho công việc nhiều mảng, hoặc một khuyến nghị trực tiếp cho việc nhỏ |
-| Một tính năng trải trên nhiều mảng, hoặc chạy một file `/plan` có sẵn | `/work` | Tải một `plan-*.json` có sẵn hoặc tạo qua PM, cho các kỹ sư chạy song song theo từng tầng, xác minh check của từng task (tối đa 3 lần thử) và chạy vòng review/sửa lỗi của QA (phát hiện CRITICAL và HIGH, tối đa 5 chu kỳ) |
+| Một tính năng trải trên nhiều mảng, hoặc chạy một file `/plan` có sẵn | `/work` | Tải một `plan-*.json` có sẵn hoặc tạo qua PM, cho các kỹ sư chạy song song theo từng tầng, xác minh check của từng task (tối đa 3 lần thử) và chạy vòng review/sửa lỗi của QA (phát hiện CRITICAL và HIGH, tối đa 2 vòng review) |
 | Cũng lần build đó nhưng có review ở mọi giai đoạn | `/ultrawork` | Năm phase có gate (PLAN, IMPL, VERIFY, REFINE, SHIP) với 12 lượt review; mỗi lượt review chạy trong một phiên reviewer mới |
 | Đội ngũ chạy theo lịch | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Một log Markdown cho mỗi lần chạy, trong `~/.oma/schedule/runs/<id>/` |
 

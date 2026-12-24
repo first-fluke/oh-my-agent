@@ -129,6 +129,30 @@ describe("garbageCollectLocalState — Serena", () => {
     expect(existsSync(join(serenaDir(), "decisions", "d.md"))).toBe(true);
   });
 
+  it("prunes the aged session note and task board of a run, and no other note", () => {
+    mkSerena("session-work-20260504-101500.md", 40);
+    mkSerena("session-ultrawork-20260504-101500.md", 40);
+    mkSerena("session-oma-mode-20260504-101500.md", 40);
+    mkSerena("task-board-20260504-101500.md", 40);
+    mkSerena("session-work-20260608-101500.md", 5); // aged < 30d → keep
+    mkSerena("session-work-notes.md", 999); // no run id: written by a person
+    mkSerena("task-board.md", 999); // the board of `oma memory init`
+
+    const r = garbageCollectLocalState({
+      baseDir: base,
+      scope: "serena",
+      maxAgeDays: 30,
+      nowMs: NOW,
+    });
+
+    expect(r.prunedSerena.map((p) => basename(p)).sort()).toEqual([
+      "session-oma-mode-20260504-101500.md",
+      "session-ultrawork-20260504-101500.md",
+      "session-work-20260504-101500.md",
+      "task-board-20260504-101500.md",
+    ]);
+  });
+
   it("max-age-days 0 disables aged pruning but still sweeps session-cost", () => {
     mkSerena("session-cost-x.md", 0);
     mkSerena("progress-ancient.md", 999);

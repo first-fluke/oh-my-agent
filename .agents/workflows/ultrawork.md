@@ -16,10 +16,9 @@ Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_sh
 
 ## Vendor Detection
 
-Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
-The detected runtime vendor and each agent's target vendor determine how agents are spawned in Phase 2 (IMPL), Phase 3 (VERIFY), Phase 4 (REFINE), and Phase 5 (SHIP).
+Before starting, read `.agents/skills/_shared/core/dispatch.md`. It says where each agent of Phase 2 (IMPL), Phase 3 (VERIFY), Phase 4 (REFINE), and Phase 5 (SHIP) runs and how it starts.
 
-**Inside an Orca session**, step 2 of that file's Dispatch Rule applies to every dispatch in this workflow: each implementation agent, each reviewer, and the Refactor Agent is its own Orca worker (`orca orchestration worker-start --agent <vendor>`). The `Native`, `Claude-native`, and `CLI fallback` lines in the phases below describe the paths outside Orca. A worker's spec carries the same prompt, names the oma role and its skill, and has the worker run `oma agent begin`/`verify`/`finish` for its plan task, in a worktree of its own after copying the plan there (`Orca session` in that file); a reviewer's spec also says "do not edit files". After starting workers, end the turn: Orca wakes this session when one sends `worker_done` or asks a question. Do not poll `progress-*` files or `oma agent status` for Orca workers.
+**Inside an Orca session**, that applies to every dispatch in this workflow: each implementation agent, each reviewer, and the Refactor Agent is its own Orca worker (`orca orchestration worker-start --agent <vendor>`). The `Native`, `Claude-native`, and `CLI fallback` lines in the phases below describe the paths outside Orca. A worker's spec carries the same prompt, names the oma role and its skill, and has the worker run `oma agent begin`/`verify`/`finish` for its plan task, in a worktree of its own after copying the plan there (Receipts in that file); a reviewer's spec also says "do not edit files". After starting workers, end the turn: Orca wakes this session when one sends `worker_done` or asks a question. Do not poll `progress-*` files or `oma agent status` for Orca workers.
 
 ---
 
@@ -27,15 +26,15 @@ The detected runtime vendor and each agent's target vendor determine how agents 
 
 Every review step in this workflow (the 10 reviews in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`) runs as a **fresh, context-isolated reviewer subagent** — never inline in the main session, and never batched with implementation or with another review. This is mandatory; see the **Cross-Context Review (CCR) Mandate** in `multi-review-protocol.md`.
 
-**One review = one fresh reviewer subagent.** The main session is the coordinator: it dispatches each review, waits for its verdict, and aggregates verdicts into the phase's `result-*.md` and `session-ultrawork.md`. For each review:
+**One review = one fresh reviewer subagent.** The main session is the coordinator: it dispatches each review, waits for its verdict, and aggregates verdicts into the phase's `result-*.md` and `session-ultrawork-{sessionId}.md`. For each review:
 
-1. **Resolve the reviewer's target vendor** per the Per-Agent Dispatch rules (`.agents/oma-config.yaml`), then follow the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker inside an Orca session; otherwise the native subagent path when `target_vendor === current_runtime_vendor`; otherwise `oma agent spawn` for that reviewer.
+1. **Resolve the reviewer's target vendor** per the Per-Agent Dispatch rules (`.agents/oma-config.yaml`), then follow `.agents/skills/_shared/core/dispatch.md`: an Orca worker inside an Orca session; otherwise the native subagent path when `target_vendor === current_runtime_vendor`; otherwise `oma agent spawn` for that reviewer.
 2. **Build the reviewer prompt from the isolation contract only** (`multi-review-protocol.md` → CCR Mandate): the durable artifacts under review *referenced by path* (git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, test/lint output) plus a pointer to that single review's guide section in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`. Do **NOT** paste this session's conversation history, the implementation agent's reasoning, or any prior review's verdict into the prompt.
 3. **Dispatch one reviewer per review.**
    - Orca worker: `orca orchestration worker-start --spec-file <review-spec-file> --worktree current --agent <vendor>`, with the same prompt as the spec plus "do not edit files". A worker is a separate session, so it meets the isolation contract.
    - Claude-native: `Agent(subagent_type="qa-reviewer", prompt="CCR <review name> ONLY. Inputs (read fresh, assume no prior context): <artifact paths>. Guide: read <that review's section> in .agents/workflows/ultrawork/resources/multi-review-protocol.md. Write a structured verdict to memory.", run_in_background=true)` — multiple such calls in one message run in parallel, each in its own isolated context.
    - CLI fallback: `oma agent spawn qa <review-prompt-file> {sessionId} --task-id {review_task.id} -w {workspace}`
-4. **Collect** each reviewer's structured verdict from memory and fold it into the phase's `result-*.md` and `session-ultrawork.md`.
+4. **Collect** each reviewer's structured verdict from memory and fold it into the phase's `result-*.md` and `session-ultrawork-{sessionId}.md`.
 
 Reviewers are read-only evaluators. Implementation and refactor **actions** (Phase 2 IMPL, and the structural refactor steps in Phase 4) remain with their action agents and are dispatched as before — only the review passes are isolated.
 
@@ -43,14 +42,14 @@ Reviewers are read-only evaluators. Implementation and refactor **actions** (Pha
 
 ## Phase 0: Initialization (Lean Pre-Flight)
 
-1. Read `.agents/skills/_shared/core/context-loading.md` and `.agents/workflows/ultrawork/resources/phase-gates.md` (load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents, and `.agents/skills/_shared/core/quality-principles.md` when scoping implementation/review work).
+1. Read `.agents/skills/_shared/core/context-loading.md` and `.agents/workflows/ultrawork/resources/phase-gates.md` (and `.agents/skills/_shared/core/quality-principles.md` when scoping implementation/review work).
 2. **Do NOT preload all of `.agents/workflows/ultrawork/resources/multi-review-protocol.md`** in the main coordinator session; each CCR reviewer subagent reads only its single assigned review guide section from that file.
 3. **L1 decision checkpoints**: call `oma state emit "decision.made" '<json>' --session-id {sid}` and `oma state verify --workflow ultrawork --checkpoint <name> --instance "<id>" --session-id {sid}` directly at `PLAN_GATE` and `REFINE_GATE`. `{sid}` is the `sid` of the `[OMA STATE SNAPSHOT]` with the reason `workflow of this chat`; without such a snapshot, use `{sessionId}`. Without the option the decision can land in the session of another chat. Never wrap the commands in shell helpers. Consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full schema.
 4. Resolve the session ID:
    - If a caller workflow (e.g. `/oma-mode`) delegated to ultrawork with an existing `sessionId`, **reuse it verbatim** — plan tasks, claims, and receipts must carry that session/task/run identity so artifact verification matches.
    - Otherwise generate one now (format: `YYYYMMDD-HHmmss`).
 5. Record session start using memory write tool:
-   - Create `session-ultrawork.md` in the memory base path
+   - Create `session-ultrawork-{sessionId}.md` in the memory base path
    - Include: session start time, session ID, user request summary, workflow version (ultrawork)
 6. (Recommended) Attach a mechanical stop gate when the project has a cheap deterministic check:
    - `oma goal set --gate typecheck` (allowlist: `typecheck` | `test` | `lint`; maps to the package.json script)
@@ -73,7 +72,7 @@ Activate PM Agent to author the plan only (reviews are dispatched separately in 
 The PM Agent MUST NOT review its own plan inline — that is a same-context self-review, exactly the anchoring/sycophancy failure the CCR Mandate forbids. Steps 2-3 run in fresh isolated reviewers.
 
 ### Steps 2-3: Plan Reviews (Cross-Context)
-Dispatch each of Steps 2 and 3 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Each reviewer receives ONLY the plan artifact (`.agents/results/plan-{sessionId}.json`) and the original requirements, plus its own review guide section in `multi-review-protocol.md` — never the PM Agent's reasoning or this session's history. Collect both verdicts into `session-ultrawork.md` before evaluating PLAN_GATE.
+Dispatch each of Steps 2 and 3 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Each reviewer receives ONLY the plan artifact (`.agents/results/plan-{sessionId}.json`) and the original requirements, plus its own review guide section in `multi-review-protocol.md` — never the PM Agent's reasoning or this session's history. Collect both verdicts into `session-ultrawork-{sessionId}.md` before evaluating PLAN_GATE.
 
 Record both runs under the session `{sessionId}-planreview`: the first run of a session freezes its plan, and these reviews have to be able to change it.
 
@@ -102,7 +101,7 @@ oma agent spawn qa step-3-prompt.md {sessionId}-planreview --task-id plan-review
 Evaluate [the canonical PLAN_GATE](ultrawork/resources/phase-gates.md#plan_gate).
 
 **On gate pass**:
-1. Use memory edit tool to record phase completion in `session-ultrawork.md`.
+1. Use memory edit tool to record phase completion in `session-ultrawork-{sessionId}.md`.
 2. Emit the chosen plan with its actual scope authorization and gate evidence. Use the current plan revision as `instanceId`; inside a caller's iteration loop, include the current iteration in that identity:
    ```bash
    oma state emit "decision.made" '{"subject":"ultrawork.plan-approved","instanceId":"<iteration and plan revision>","decision":"Implement <chosen plan option and scoped task IDs>.","rationale":"<existing scope authorization and why PLAN_GATE evidence supports this option>","evidence":["<plan artifact path>","<gate/review evidence paths>"]}' --session-id {sid}
@@ -123,7 +122,7 @@ Evaluate [the canonical PLAN_GATE](ultrawork/resources/phase-gates.md#plan_gate)
 Spawn Implementation Agents (Backend/Frontend/Mobile) in parallel.
 
 #### Per-Agent Dispatch
-Dispatch each agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker when this session runs inside Orca; otherwise the runtime's native role subagent when the agent's target vendor is the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
+Dispatch each agent as `.agents/skills/_shared/core/dispatch.md` says: an Orca worker when this session runs inside Orca; otherwise the runtime's native role subagent when the agent's target vendor is the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
 
 - **Orca worker**: one `orca orchestration worker-start --agent <vendor>` per implementation role, in separate workspaces when roles edit the same files.
 - **Native**: one call per implementation role (`backend-engineer`, `frontend-engineer`, `mobile-engineer`) with the prompt "Implement <domain> tasks per plan. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules." plus its task description, API contracts, and relevant context.
@@ -144,7 +143,7 @@ wait
 1. Prefer host completion notifications; otherwise one coordinator reads changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff under the shared execution policy.
 2. Use configured code intelligence or its native fallback to verify implementation alignment
 3. Check the injected claim and `result-{agentId}-{taskId}-{runId}-{sessionId}.md` to confirm completion
-4. Use memory edit tool to record monitoring results in `session-ultrawork.md`
+4. Use memory edit tool to record monitoring results in `session-ultrawork-{sessionId}.md`
 
 **Wait for completion or failure within the shared execution deadline. Cancellation or deadline exhaustion stops new work and starts bounded owned-resource shutdown; do not proceed to verification or recovery.**
 
@@ -162,7 +161,7 @@ Tests or lint being available does not require a composite score or a ledger. Re
 
 Evaluate [the canonical IMPL_GATE](ultrawork/resources/phase-gates.md#impl_gate).
 
-**On gate pass**: Use memory edit tool to record phase completion in `session-ultrawork.md`
+**On gate pass**: Use memory edit tool to record phase completion in `session-ultrawork-{sessionId}.md`
 
 **Gate failure → Return to Step 4, re-spawn failed agents, and repeat monitoring until GATE passes.**
 
@@ -198,7 +197,7 @@ oma agent spawn qa step-7-prompt.md {sessionId} --task-id {qa_regression_task.id
 1. Prefer completion notifications; otherwise use bounded polling of changed reviewer `progress-*` / verdict entries.
 2. Confirm each reviewer wrote its structured verdict to memory.
    - **Claude-native path**: `qa-reviewer` calls dispatched with `run_in_background=true` report via completion notifications — collect each verdict from memory once notified (foreground calls return inline).
-3. **Aggregate** the three verdicts into `.agents/results/result-qa-verify-{sessionId}.md` (this satisfies the VERIFY artifact contract without being overwritten by Phase 5 SHIP) and record the combined VERIFY result in `session-ultrawork.md`.
+3. **Aggregate** the three verdicts into `.agents/results/result-qa-verify-{sessionId}.md` (this satisfies the VERIFY artifact contract without being overwritten by Phase 5 SHIP) and record the combined VERIFY result in `session-ultrawork-{sessionId}.md`.
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops review and recovery and requires bounded owned-resource shutdown.**
 
@@ -222,7 +221,7 @@ If a comparable baseline was recorded at Step 4.2 and subsequent changes affect 
 
 Evaluate [the canonical VERIFY_GATE](ultrawork/resources/phase-gates.md#verify_gate).
 
-**On gate pass**: Use memory edit tool to record phase completion in `session-ultrawork.md`
+**On gate pass**: Use memory edit tool to record phase completion in `session-ultrawork-{sessionId}.md`
 
 **Gate failure (1st time)** → Before re-spawning for the next VERIFY cycle, check the session cost cap:
 
@@ -281,7 +280,7 @@ oma agent spawn refactor refine-prompt.md {sessionId} --task-id {refine_task.id}
 3. Check the `refine_task` claim and its run-scoped result report. The injected
    claim path, not an agent-derived filename, is the completion identity.
    - **Claude-native path**: use the native result and persist it against the same plan task ID/run ID.
-4. Use memory edit tool to record refinement results (reviews + actions) in `session-ultrawork.md`
+4. Use memory edit tool to record refinement results (reviews + actions) in `session-ultrawork-{sessionId}.md`
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops refinement and recovery and requires bounded owned-resource shutdown.**
 
@@ -313,7 +312,7 @@ If a comparable baseline was recorded at Step 4.2 and subsequent changes affect 
 Evaluate [the canonical REFINE_GATE](ultrawork/resources/phase-gates.md#refine_gate).
 
 **On gate pass or a documented skip**:
-1. Use memory edit tool to record the accepted changes or exact skip condition in `session-ultrawork.md`. A skip bypasses the refactor dispatch, but still records its outcome before SHIP.
+1. Use memory edit tool to record the accepted changes or exact skip condition in `session-ultrawork-{sessionId}.md`. A skip bypasses the refactor dispatch, but still records its outcome before SHIP.
 2. Emit and verify the actual REFINE outcome for this iteration and plan revision:
    ```bash
    oma state emit "decision.made" '{"subject":"ultrawork.refine-outcome","instanceId":"<iteration and plan revision>","decision":"<keep identified refinement changes|skip refinement for the identified scope>","rationale":"<actual gate evidence or exact documented skip condition>","evidence":["<refinement report or recorded skip artifact path>"]}' --session-id {sid}
@@ -326,7 +325,7 @@ Evaluate [the canonical REFINE_GATE](ultrawork/resources/phase-gates.md#refine_g
 >
 > If neither condition is met, re-spawn the Refactor Agent with specific issues and repeat until GATE passes.
 
-**Skip handling**: Apply the canonical REFINE_GATE skip conditions and record the reason in `session-ultrawork.md`.
+**Skip handling**: Apply the canonical REFINE_GATE skip conditions and record the reason in `session-ultrawork-{sessionId}.md`.
 
 ---
 
@@ -359,7 +358,7 @@ oma agent spawn qa step-15-prompt.md {sessionId} --task-id {qa_ship_task.id} -w 
 
 1. Confirm each reviewer wrote its structured verdict to memory.
    - **Claude-native path**: `qa-reviewer` calls dispatched with `run_in_background=true` report via completion notifications — collect each verdict from memory once notified (foreground calls return inline).
-2. **Aggregate** the three verdicts into `.agents/results/result-qa-ship-{sessionId}.md` (preserving Phase 3's `.agents/results/result-qa-verify-{sessionId}.md`) and record the combined final result in `session-ultrawork.md`.
+2. **Aggregate** the three verdicts into `.agents/results/result-qa-ship-{sessionId}.md` (preserving Phase 3's `.agents/results/result-qa-verify-{sessionId}.md`) and record the combined final result in `session-ultrawork-{sessionId}.md`.
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops SHIP review and recovery and requires bounded owned-resource shutdown.**
 
@@ -386,7 +385,7 @@ When review findings expose a reusable success or failure pattern, link the find
 
 Evaluate [the canonical SHIP_GATE](ultrawork/resources/phase-gates.md#ship_gate).
 
-**On gate pass**: Use memory write tool to record final results in `session-ultrawork.md`
+**On gate pass**: Use memory write tool to record final results in `session-ultrawork-{sessionId}.md`
 
 **Gate failure → Address issues, re-run affected steps, and repeat until GATE passes.**
 

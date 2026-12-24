@@ -29,7 +29,7 @@ your-project/
 │   │   │   │   ├── clarification-protocol.md
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
-│   │   │   │   ├── vendor-detection.md
+│   │   │   │   ├── dispatch.md
 │   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
@@ -167,11 +167,7 @@ your-project/
 │   │   ├── oma-orchestration/
 │   │   │   ├── SKILL.md
 │   │   │   ├── resources/
-│   │   │   │   ├── subagent-prompt-template.md
-│   │   │   │   └── memory-schema.md
-│   │   │   ├── scripts/
-│   │   │   │   ├── spawn-agent.sh
-│   │   │   │   └── verify.sh
+│   │   │   │   └── subagent-prompt-template.md
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
 │   │   │
@@ -199,7 +195,7 @@ your-project/
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
-│   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
+│   │   ├── db-engineer.md / debug-investigator.md / design-reviewer.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
 │   │   ├── qa-reviewer.md / refactor-engineer.md
 │   │   ├── research-explorer.md / tf-infra-engineer.md
@@ -211,15 +207,13 @@ your-project/
 │   │   ├── ultrawork-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
-│   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
-│   │       ├── result-{agentId}-{taskId}-{runId}-{sessionId}.md   ← Run-scoped final outputs
 │   │       ├── session-metrics.md         ← Session evidence and experiment results
 │   │       ├── experiment-ledger-{sessionId}.md ← Experiment tracking (conditional)
 │   │       ├── lessons-{sessionId}.md     ← Lessons from actual experiments (conditional)
-│   │       ├── session-work.md            ← Work workflow session state
-│   │       ├── session-ultrawork.md       ← Ultrawork workflow session state
+│   │       ├── session-work-{sessionId}.md ← Work workflow session state
+│   │       ├── session-ultrawork-{sessionId}.md ← Ultrawork workflow session state
 │   │       ├── session-oma-mode-{sessionId}.md ← oma-mode session state
 │   │       ├── session-cost-{sessionId}.md ← Per-session spawn cost telemetry
 │   │       └── archive/
@@ -430,15 +424,14 @@ Nơi agent ghi progress trong các session orchestration. Đây là kho memory �
 
 | File | Owner | Mục đích |
 |------|-------|---------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Metadata session: ID, status, thời điểm bắt đầu, phase hiện tại |
 | `task-board-{sessionId}.md` | Orchestrator | Phân công task: agent, task, priority, status, dependency |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Lần chạy đó | Cập nhật từng lượt: hành động, file đã đọc/thay đổi, status hiện tại |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Lần chạy đó | Output cuối: status hoàn tất, summary, file đã thay đổi, tiêu chí chấp nhận |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Lần chạy đó | Một mục khi có thay đổi: một phần đã xong, một trở ngại, một cách làm khác |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Lần chạy đó | Output cuối: status hoàn tất, summary, file đã thay đổi, tiêu chí chấp nhận |
 | `session-metrics.md` | Orchestrator | Các sửa chữa đáng kể và bằng chứng experiment |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Các dòng bằng chứng cho experiment thực sự |
 | `lessons-{sessionId}.md` | Orchestrator | Bài học có bằng chứng experiment hỗ trợ (tùy điều kiện) |
-| `session-work.md` | Work workflow | State session theo Work workflow |
-| `session-ultrawork.md` | Ultrawork workflow | Theo dõi phase theo Ultrawork |
+| `session-work-{sessionId}.md` | Work workflow | State session theo Work workflow |
+| `session-ultrawork-{sessionId}.md` | Ultrawork workflow | Theo dõi phase theo Ultrawork |
 | `session-oma-mode-{sessionId}.md` | oma-mode workflow | Tiêu chí, bản ghi từng lần lặp và kết quả judge cho một lần chạy |
 | `session-cost-{sessionId}.md` | System | Telemetry chi phí spawn theo session |
 | `archive/metrics-{date}.md` | System | Metrics session đã lưu trữ (giữ 30 ngày) |

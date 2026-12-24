@@ -59,13 +59,13 @@ The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 /work
 ```
 
-1. Loads `.agents/results/plan-{sessionId}.json`, or the most recent `plan-*.json`. When no usable plan exists, it creates one through `/plan` with the same session ID; that plan still passes `/plan`'s review gate before any agent starts.
+1. Loads `.agents/results/plan-{sessionId}.json`, or another plan that you named or that has the goal of this request, and says which one. When no usable plan exists, it creates one through `/plan` with the same session ID; that plan still passes `/plan`'s review gate before any agent starts.
 2. Generates the session ID (`YYYYMMDD-HHmmss`), or reuses the one a caller such as `/oma-mode` passed.
 3. Selects the skill references each task needs and records the tasks: `task-board-{sessionId}.md` in the memory directory, or Orca Tasks with dependencies inside an Orca session. The selected references are coordinator notes; the launcher does not enforce them.
 4. Dispatches agents by priority tier (tier 1 first, then tier 2, and so on), with same-tier tasks in parallel. Each agent gets its task description, API contracts, context, and selected references. Inside Orca every agent is an Orca worker; elsewhere it is a native subagent when the vendor matches, and `oma agent spawn` otherwise.
-5. Waits for results. Inside Orca the coordinator ends its turn and Orca wakes it when a worker reports or asks a question. Elsewhere it uses host completion notifications, or polls changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
-6. Verifies each completed agent: a mechanical self-check, then `verify.sh` for backend, frontend, mobile, qa, debug, and pm agents (other types record `SKIP`), then a QA cross-review (OWASP Top 10, performance, accessibility, code quality). PASS (exit 0) continues; FAIL (exit 1) re-dispatches with error context within the shared recovery budget (default 3 attempts per task, including the original). Retries and exploration hypotheses draw on the same budget; when it is exhausted the task is reported `partial` or `failed`.
-7. Sends CRITICAL and HIGH findings back to the responsible agent, for up to 5 fix cycles. If reactive fixes fail and budget remains, it runs an **Exploration Loop** round: 2-3 alternative approaches in separate workspaces, scored by QA, with the best result adopted.
+5. Waits for the message that an agent is finished. Inside Orca the coordinator ends its turn and Orca wakes it when a worker reports or asks a question. Only where the host sends no messages, it asks `oma agent status` at growing intervals.
+6. Checks each finished task: its receipt with the required checks of the plan, `oma verify agent` for scope, secrets, and role checks, and the API contracts. Then it merges the work from separate worktrees, and one QA agent reviews the merged result (OWASP Top 10, performance, accessibility, code quality). `WARNING` means only MEDIUM findings and passes.
+7. Sends CRITICAL and HIGH findings back to the owner of the code. A task gets 3 attempts in total, counting the original one, retries, and exploration hypotheses, and a change gets 2 review rounds. When the cause is unknown, an **Exploration Loop** tries two approaches side by side and keeps the better one. At a limit, the task is reported `partial` or `failed`.
 8. Collects all `result-{agentId}-{taskId}-{runId}-{sessionId}.md` files and compiles a final report.
 
 `/work` is persistent: the session is sent back to work when it tries to stop early, until the run finishes or you say "workflow done". See [Inside Orca](../core-concepts/parallel-execution.md#inside-orca) for what changes when the session runs in Orca.
@@ -75,7 +75,7 @@ The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 The `agent spawn` command is the low-level mechanism that workflows call internally. You can also use it directly:
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **All flags** (`oma agent spawn --help`):
@@ -118,7 +118,7 @@ The review workflow runs a full QA pipeline:
 6. **Code quality**: Naming, error handling, test coverage, TypeScript strict mode, unused imports, async/await patterns.
 7. **Report**: Findings categorized as CRITICAL / HIGH / MEDIUM / LOW with `file:line`, description, and remediation code.
 
-For large scopes, the workflow delegates to the QA agent subagent. With the `--fix` option, it enters a Fix-Verify Loop: spawn domain agents to fix CRITICAL/HIGH issues, re-review, repeat up to 3 times.
+For large scopes, the workflow delegates to the QA agent subagent. With the `--fix` option, it enters a Fix-Verify Loop: spawn domain agents to fix CRITICAL/HIGH issues, re-review, for at most 2 review rounds.
 
 ---
 
@@ -127,19 +127,19 @@ For large scopes, the workflow delegates to the QA agent subagent. With the `--f
 Every orchestration session gets a unique identifier in the format:
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-Example: `session-20260324-143052`
+Example: `20260324-143052`
 
 The session ID is used to:
 
-- Name memory files (`orchestrator-session-{sessionId}.md`, `task-board-{sessionId}.md`)
+- Name memory files (`session-work-{sessionId}.md`, `task-board-{sessionId}.md`)
 - Track agent processes via PID files in the OS temp directory (`$TMPDIR` on macOS, usually `/tmp` on Linux, `%TEMP%` on Windows): `subagent-{session-id}-{agent-id}.pid`
 - Correlate log files in the same directory: `subagent-{session-id}-{agent-id}.log`
 - Group results in `.agents/results/parallel-{timestamp}/`
 
-The session ID is generated at Step 0 of `/work` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
+The session ID is generated at Step 1 of `/work` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
 
 ---
 
@@ -173,7 +173,7 @@ API contracts are the synchronization mechanism between agents. The contract-fir
 
 1. **Contracts are defined before implementation begins.** The `/plan` workflow's Step 3 produces API contracts that are saved to `.agents/results/api-contracts/` (or `docs/plans/contracts/` for durable specs).
 
-2. **Every agent receives its relevant contracts as context.** When `/work` spawns agents in Step 3, each agent gets "task description, API contracts, relevant context."
+2. **Every agent receives its relevant contracts as context.** When `/work` starts agents in Step 2, each agent gets "task description, API contracts, relevant context."
 
 3. **Contracts define the interface boundary.** A contract specifies:
    - HTTP method and path
@@ -182,7 +182,7 @@ API contracts are the synchronization mechanism between agents. The contract-fir
    - Authentication requirements
    - Error response formats
 
-4. **Contract violations are caught during monitoring.** Step 5 of `/work` uses the configured code-intelligence provider to verify API contract alignment between agents.
+4. **Contract violations are caught before the merge.** Step 4 of `/work` uses the configured code-intelligence provider to verify API contract alignment between agents.
 
 5. **QA review checks contract adherence.** The QA agent's Alignment Review (Step 6 in ultrawork) explicitly compares implementation against the plan, including API contracts.
 
@@ -220,13 +220,13 @@ In the ultrawork workflow, these translate into explicit **phase gates** (PLAN_G
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## Anti-patterns to avoid

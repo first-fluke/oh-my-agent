@@ -59,13 +59,13 @@ Die Ausgabe `.agents/results/plan-{sessionId}.json` ist die Eingabe für `/work`
 /work
 ```
 
-1. Lädt `.agents/results/plan-{sessionId}.json` oder das neueste `plan-*.json`. Wenn kein verwendbarer Plan vorhanden ist, erstellt es über `/plan` einen mit derselben Sitzungs-ID; dieser Plan durchläuft weiterhin das Review-Gate von `/plan`, bevor ein Agent startet.
+1. Lädt `.agents/results/plan-{sessionId}.json` oder einen anderen Plan, den Sie genannt haben oder der das Ziel dieser Anfrage hat, und sagt, welcher es ist. Wenn kein verwendbarer Plan vorhanden ist, erstellt es über `/plan` einen mit derselben Sitzungs-ID; dieser Plan durchläuft weiterhin das Review-Gate von `/plan`, bevor ein Agent startet.
 2. Erzeugt die Sitzungs-ID (`YYYYMMDD-HHmmss`) oder verwendet die ID wieder, die ein Aufrufer wie `/oma-mode` übergeben hat.
 3. Wählt die Skill-Referenzen aus, die jede Aufgabe braucht, und hält die Aufgaben fest: in `task-board-{sessionId}.md` im Memory-Verzeichnis oder, in einer Orca-Sitzung, als Orca-Tasks mit Abhängigkeiten. Die ausgewählten Referenzen sind Koordinator-Notizen; der Launcher erzwingt sie nicht.
 4. Dispatcht Agenten nach Prioritätsstufe (zuerst Stufe 1, dann Stufe 2 usw.), wobei Aufgaben derselben Stufe parallel laufen. Jeder Agent erhält seine Aufgabenbeschreibung, die API-Verträge, den Kontext und die ausgewählten Referenzen. In Orca ist jeder Agent ein Orca-Worker; sonst ist er ein nativer Subagent, wenn der Vendor übereinstimmt, und andernfalls `oma agent spawn`.
-5. Wartet auf Ergebnisse. In Orca beendet der Koordinator seinen Zug, und Orca weckt ihn, wenn ein Worker berichtet oder eine Frage stellt. Sonst nutzt er Abschlussbenachrichtigungen des Hosts oder fragt geänderte `progress-{agentId}-{taskId}-{runId}-{sessionId}.md`-Dateien mit begrenztem Backoff ab.
-6. Verifiziert jeden abgeschlossenen Agenten: eine mechanische Selbstprüfung, dann `verify.sh` für backend-, frontend-, mobile-, qa-, debug- und pm-Agenten (andere Typen vermerken `SKIP`), dann ein QA-Cross-Review. PASS (Exit-Code 0) fährt fort; FAIL (Exit-Code 1) startet mit Fehlerkontext erneut, innerhalb des gemeinsamen Wiederherstellungsbudgets (standardmäßig 3 Versuche pro Aufgabe, einschließlich des ursprünglichen). Wiederholungen und Explorationshypothesen zehren vom selben Budget; ist es aufgebraucht, wird die Aufgabe als `partial` oder `failed` gemeldet.
-7. Schickt CRITICAL- und HIGH-Befunde an den zuständigen Agenten zurück, für bis zu 5 Korrekturzyklen. Wenn reaktive Korrekturen scheitern und Budget übrig ist, läuft eine Runde der **Explorationsschleife**: 2-3 alternative Ansätze in separaten Workspaces, von QA bewertet; das beste Ergebnis wird übernommen.
+5. Wartet auf die Meldung, dass ein Agent fertig ist. In Orca beendet der Koordinator seinen Zug, und Orca weckt ihn, wenn ein Worker berichtet oder eine Frage stellt. Nur wo der Host keine Meldungen sendet, fragt er `oma agent status` in wachsenden Abständen ab.
+6. Prüft jede fertige Aufgabe: ihren Beleg mit den Pflichtprüfungen des Plans, `oma verify agent` für Umfang, Geheimnisse und rollenspezifische Prüfungen sowie die API-Verträge. Danach wird die Arbeit aus getrennten Worktrees zusammengeführt, und ein QA-Agent prüft das zusammengeführte Ergebnis (OWASP Top 10, Performance, Barrierefreiheit, Codequalität). `WARNING` bedeutet nur MEDIUM-Befunde und gilt als bestanden.
+7. Schickt CRITICAL- und HIGH-Befunde an den Zuständigen für den Code zurück. Eine Aufgabe hat insgesamt 3 Versuche, wobei der ursprüngliche Versuch, Wiederholungen und Explorationshypothesen zählen, und eine Änderung hat 2 Review-Runden. Ist die Ursache unbekannt, probiert eine **Explorationsschleife** zwei Ansätze nebeneinander und behält den besseren. An einem Limit wird die Aufgabe als `partial` oder `failed` gemeldet.
 8. Sammelt alle `result-{agentId}-{taskId}-{runId}-{sessionId}.md`-Dateien und erstellt einen Abschlussbericht.
 
 `/work` ist persistent: Die Sitzung wird zur Arbeit zurückgeschickt, wenn sie vorzeitig stoppen will, bis der Lauf endet oder Sie „workflow done“ sagen. Was sich ändert, wenn die Sitzung in Orca läuft, steht unter [In Orca](../core-concepts/parallel-execution.md#inside-orca).
@@ -75,7 +75,7 @@ Die Ausgabe `.agents/results/plan-{sessionId}.json` ist die Eingabe für `/work`
 Der `agent spawn`-Befehl ist der Low-Level-Mechanismus, den Workflows intern aufrufen. Sie können ihn auch direkt verwenden:
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **Alle Flags** (`oma agent spawn --help`):
@@ -118,7 +118,7 @@ Der Review-Workflow führt eine vollständige QA-Pipeline durch:
 6. **Code-Qualität** — Benennung, Fehlerbehandlung, Testabdeckung, TypeScript Strict Mode, unbenutzte Imports, async/await-Muster.
 7. **Bericht** — Befunde kategorisiert als CRITICAL / HIGH / MEDIUM / LOW mit `file:line`, Beschreibung und Behebungscode.
 
-Für große Scopes wird an den QA-Agent-Subagenten delegiert. Mit der `--fix`-Option wird eine Fix-Verify-Schleife gestartet: Domänenagenten zur Behebung von CRITICAL-/HIGH-Problemen starten, erneut prüfen, bis zu 3-mal wiederholen.
+Für große Scopes wird an den QA-Agent-Subagenten delegiert. Mit der `--fix`-Option wird eine Fix-Verify-Schleife gestartet: Domänenagenten zur Behebung von CRITICAL-/HIGH-Problemen starten, erneut prüfen, höchstens 2 Review-Runden.
 
 ---
 
@@ -127,19 +127,19 @@ Für große Scopes wird an den QA-Agent-Subagenten delegiert. Mit der `--fix`-Op
 Jede Orchestrierungssitzung erhält eine eindeutige Kennung im Format:
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-Beispiel: `session-20260324-143052`
+Beispiel: `20260324-143052`
 
 Die Sitzungs-ID wird verwendet, um:
 
-- Memory-Dateien zu benennen (`orchestrator-session-{sessionId}.md`, `task-board-{sessionId}.md`)
+- Memory-Dateien zu benennen (`session-work-{sessionId}.md`, `task-board-{sessionId}.md`)
 - Agentenprozesse über PID-Dateien im Temp-Verzeichnis des Betriebssystems zu verfolgen (`$TMPDIR` unter macOS, meist `/tmp` unter Linux, `%TEMP%` unter Windows): `subagent-{session-id}-{agent-id}.pid`
 - Logdateien im selben Verzeichnis zuzuordnen: `subagent-{session-id}-{agent-id}.log`
 - Ergebnisse in `.agents/results/parallel-{timestamp}/` zu gruppieren
 
-Die Sitzungs-ID wird in Schritt 0 von `/work` generiert und an alle gestarteten Agenten übergeben. Dies stellt sicher, dass alle Agenten, Logs und PID-Dateien eines einzelnen Laufs auf eine Sitzung zurückverfolgt werden können.
+Die Sitzungs-ID wird in Schritt 1 von `/work` generiert und an alle gestarteten Agenten übergeben. Dies stellt sicher, dass alle Agenten, Logs und PID-Dateien eines einzelnen Laufs auf eine Sitzung zurückverfolgt werden können.
 
 ---
 
@@ -173,7 +173,7 @@ API-Verträge sind der Synchronisierungsmechanismus zwischen Agenten. Die Contra
 
 1. **Verträge werden definiert, bevor die Implementierung beginnt.** Schritt 3 des `/plan`-Workflows erzeugt API-Verträge, die in `.agents/results/api-contracts/` gespeichert werden (oder in `docs/plans/contracts/` für dauerhafte Spezifikationen).
 
-2. **Jeder Agent erhält seine relevanten Verträge als Kontext.** Wenn `/work` Agenten in Schritt 3 startet, erhält jeder Agent "Aufgabenbeschreibung, API-Verträge, relevanter Kontext."
+2. **Jeder Agent erhält seine relevanten Verträge als Kontext.** Wenn `/work` Agenten in Schritt 2 startet, erhält jeder Agent "Aufgabenbeschreibung, API-Verträge, relevanter Kontext."
 
 3. **Verträge definieren die Schnittstellengrenze.** Ein Vertrag spezifiziert:
    - HTTP-Methode und Pfad
@@ -182,7 +182,7 @@ API-Verträge sind der Synchronisierungsmechanismus zwischen Agenten. Die Contra
    - Authentifizierungsanforderungen
    - Fehlerantwortformate
 
-4. **Vertragsverletzungen werden während der Überwachung erkannt.** Schritt 5 von `/work` verwendet den konfigurierten Code-Intelligence-Anbieter, um die API-Vertrags-Übereinstimmung zwischen Agenten zu verifizieren.
+4. **Vertragsverletzungen werden vor dem Zusammenführen erkannt.** Schritt 4 von `/work` verwendet den konfigurierten Code-Intelligence-Anbieter, um die API-Vertrags-Übereinstimmung zwischen Agenten zu verifizieren.
 
 5. **QA-Review prüft die Vertragseinhaltung.** Das Alignment-Review des QA-Agenten (Schritt 6 in ultrawork) vergleicht explizit die Implementierung mit dem Plan, einschließlich der API-Verträge.
 
@@ -220,13 +220,13 @@ Im ultrawork-Workflow übersetzen sich diese in explizite **Phasen-Gates** (PLAN
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## Zu vermeidende Anti-Patterns

@@ -99,34 +99,31 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 单独的“work”不是触发词，它只是普通词汇（“Does this work on Windows?”）。“step by step”及其各语言译法也不会启动此工作流。
 
 **步骤：**
-1. **步骤 0：准备** 读取上下文加载指南、记忆协议和协作策略。检测供应商以及会话是否在 Orca 中运行。复用调用方的会话 ID 或生成一个（`YYYYMMDD-HHmmss`）。
-2. **步骤 1，加载或创建计划**：先检查 `.agents/results/plan-{sessionId}.json`，再检查最新的 `plan-*.json`。如果没有计划，或计划尚不可执行（任务缺少智能体、优先级层、依赖关系或验收标准），则在当前流程中内联委派 `/plan` 创建计划，并沿用同一会话 ID。展示计划并沿用已有授权；只有缺少关键决策或需要新增授权时，才在委派前询问。
-3. **步骤 2：初始化会话** 加载 `oma-config.yaml` 并解析每个智能体的供应商和模型。针对每个任务，把任务与已安装技能的意图签名匹配，选出它需要的技能参考；有一个确信匹配的技能即可。把任务记录在 `task-board-{sessionId}.md` 中，在 Orca 会话中则记录为带依赖关系的 Orca Task。
-4. **步骤 3：启动智能体** 按优先级层级（先第 1 层）依照 Dispatch Rule 调度智能体：在 Orca 会话中使用 Orca worker；否则当前运行时与目标供应商一致时使用原生子智能体；其余情况使用 `oma agent spawn`。每个智能体会收到自己的任务、API 契约以及所选参考及其加载条件。
-5. **步骤 4：监控** 在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。其他情况下优先使用宿主的完成通知，没有时以有界退避轮询 `oma agent status` 和发生变化的运行级 `progress-*` 文件。
-6. **步骤 5，验证**：对每个完成的智能体，先运行机械自检（lint、类型检查、测试、diff 范围；最多 3 轮），再运行 `verify.sh {agent-type} {workspace}`（支持 backend、frontend、mobile、qa、debug 和 pm；其他智能体类型记录 `SKIP`），然后进行 QA 交叉审查。验证失败时，带上错误上下文重新启动。反复失败时，可以考虑尝试其他假设，但首次尝试、每次重试和每个假设共用同一份恢复总预算（`max_attempts`，默认 3 次，含首次尝试）。如果预算不足以支撑一轮对比，则保留未解决的证据。
-7. **步骤 6：迭代** 对 CRITICAL 和 HIGH 发现，逐条记录修复选择并把修复交给负责人，最多 5 个修复周期。`session.quota_cap` 只会让 `oma agent spawn` 运行提前结束循环；它不统计 Orca worker。如果被动修复失败且仍有预算，运行一轮探索循环。
-8. **步骤 7：最终报告** 可选地验证文档（`docs.auto_verify`），然后给出会话摘要，列出已完成、部分完成和失败的任务。
+1. **步骤 0：是否需要团队** 如果一个智能体就能完成修改，而你没有要求团队，则由负责的技能或角色完成，不创建会话、计划或记录。
+2. **步骤 1：计划** 复用调用方的会话 ID，或生成一个（`YYYYMMDD-HHmmss`）。使用 `.agents/results/plan-{sessionId}.json`；只有你指定了其他计划，或其目标与本次请求相同时，才使用其他计划。否则通过 `/plan` 创建。每个任务都需要智能体、优先级层级、依赖和验收标准。计划会展示出来，只询问缺少的决定或权限。
+3. **步骤 2：启动** 为每个任务选择技能参考资料，把任务记录在 `task-board-{sessionId}.md` 或 Orca Tasks 中，并启动所有依赖已完成的任务：在 Orca 内使用 Orca worker；本会话能为该角色的 CLI 启动原生子智能体时使用原生子智能体；其余情况使用 `oma agent spawn`。
+4. **步骤 3：等待** 等待智能体完成的消息。只有宿主不发送消息时，才以逐渐加长的间隔查询 `oma agent status`。
+5. **步骤 4：检查** 对每个完成的任务检查：带有计划必需检查的回执，用于范围、密钥和角色检查的 `oma verify agent`，以及它共享的 API 契约。
+6. **步骤 5：合并** 各个 worktree 中的工作按依赖顺序合并，并整体检查一次。下一层级从该提交开始。
+7. **步骤 6：审查** 由一个 QA 智能体审查合并后的结果：安全（OWASP）、性能、无障碍和代码质量。`WARNING` 表示只有 MEDIUM 发现，视为通过，发现写入报告。
+8. **步骤 7：修复** 为每个 CRITICAL 和 HIGH 发现记录决定，并把修复交给代码的负责方。每个任务总共有 3 次尝试（或 `max_attempts`），每项变更有 2 轮审查。`session.quota_cap` 只统计 `oma agent spawn` 的运行，不统计 Orca worker。
+9. **步骤 8：报告** 更新 `docs/plans/work/` 中的跟踪表，可选地验证文档（`docs.auto_verify`），并列出已完成、部分完成和失败的内容。
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **在 Orca 中：** 当会话在 [Orca](https://github.com/stablyai/orca) 中运行时（环境中有 `ORCA_CLI_COMMAND` 或 `ORCA_TERMINAL_HANDLE`），每个智能体都是用 `orca orchestration worker-start --agent <vendor>` 启动的 Orca worker，可以运行在 Orca 已安装的任何供应商上。每个 worker 记录自己的 `oma agent begin`/`verify`/`finish` 回执，QA worker 按指令只读。参见[并行执行](./parallel-execution.md#inside-orca)。
@@ -269,7 +266,7 @@ flowchart TD
 
 **范围：** 范围来自请求：特定文件、功能分支、PR 或整个项目。PR 或分支会与其基础分支做 diff。没有给出范围时，工作流会审查当前未提交的变更和分支变更，并说明这一假设；只有在无从确定范围时才询问。
 
-**可选的修复-验证循环**（使用 `--fix`）：QA 报告后，启动领域智能体修复 CRITICAL/HIGH 问题，重新运行 QA，最多重复 3 次。
+**可选的修复-验证循环**（使用 `--fix`）：QA 报告后，启动领域智能体修复 CRITICAL/HIGH 问题，重新运行 QA，最多 2 轮审查。
 
 **委派：** 对于大范围审查，将步骤 2-7 委派给启动的 QA 智能体子智能体。
 
@@ -538,7 +535,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间、最近活动时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork.md` 等记忆文件中，不在这里。
+`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间、最近活动时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork-{sessionId}.md` 等记忆文件中，不在这里。
 
 ### 强化 {#reinforcement}
 

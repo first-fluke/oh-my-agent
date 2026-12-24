@@ -59,13 +59,13 @@ La sortie `.agents/results/plan-{sessionId}.json` sert d'entrée à `/work`.
 /work
 ```
 
-1. Charge `.agents/results/plan-{sessionId}.json`, ou le `plan-*.json` le plus récent. Lorsqu'aucun plan exploitable n'existe, il en crée un via `/plan` avec le même identifiant de session ; ce plan passe toujours la porte de revue de `/plan` avant le démarrage du moindre agent.
+1. Charge `.agents/results/plan-{sessionId}.json`, ou un autre plan que vous avez nommé ou qui a le but de cette demande, et indique lequel. Lorsqu'aucun plan exploitable n'existe, il en crée un via `/plan` avec le même identifiant de session ; ce plan passe toujours la porte de revue de `/plan` avant le démarrage du moindre agent.
 2. Génère l'identifiant de session (`YYYYMMDD-HHmmss`), ou réutilise celui transmis par un appelant tel que `/oma-mode`.
 3. Sélectionne les références de compétences dont chaque tâche a besoin et enregistre les tâches : dans `task-board-{sessionId}.md` dans le répertoire mémoire, ou comme tâches Orca avec dépendances dans une session Orca. Les références sélectionnées sont des notes du coordinateur ; le lanceur ne les impose pas.
 4. Dispatche les agents par niveau de priorité (niveau 1 d'abord, puis niveau 2, et ainsi de suite), les tâches d'un même niveau s'exécutant en parallèle. Chaque agent reçoit la description de sa tâche, les contrats d'API, le contexte et les références sélectionnées. Dans Orca, chaque agent est un worker Orca ; ailleurs, c'est un sous-agent natif quand le fournisseur correspond, et `oma agent spawn` sinon.
-5. Attend les résultats. Dans Orca, le coordinateur termine son tour et Orca le réveille quand un worker rend compte ou pose une question. Ailleurs, il utilise les notifications de fin de l'hôte, ou interroge avec un backoff borné les fichiers `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` modifiés.
-6. Vérifie chaque agent terminé : un auto-contrôle mécanique, puis `verify.sh` pour les agents backend, frontend, mobile, qa, debug et pm (les autres types consignent `SKIP`), puis une revue croisée QA. PASS (code de sortie 0) poursuit ; FAIL (code de sortie 1) relance avec le contexte de l'erreur dans la limite du budget de récupération partagé (3 tentatives par tâche par défaut, tentative initiale comprise). Les reprises et les hypothèses d'exploration puisent dans le même budget ; lorsqu'il est épuisé, la tâche est signalée `partial` ou `failed`.
-7. Renvoie les constats CRITICAL et HIGH à l'agent responsable, pendant au plus 5 cycles de correction. Si les corrections réactives échouent et qu'il reste du budget, il lance un tour de la **boucle d'exploration** : 2 à 3 approches alternatives dans des workspaces séparés, notées par la QA, le meilleur résultat étant adopté.
+5. Attend le message indiquant qu'un agent a terminé. Dans Orca, le coordinateur termine son tour et Orca le réveille quand un worker rend compte ou pose une question. Seulement si l'hôte n'envoie pas de messages, il interroge `oma agent status` à intervalles croissants.
+6. Contrôle chaque tâche terminée : son reçu avec les vérifications obligatoires du plan, `oma verify agent` pour le périmètre, les secrets et les vérifications du rôle, et les contrats d'API. Il fusionne ensuite le travail des worktrees séparés, puis un agent QA examine le résultat fusionné (OWASP Top 10, performance, accessibilité, qualité du code). `WARNING` signifie qu'il n'y a que des constats MEDIUM et vaut réussite.
+7. Renvoie les constats CRITICAL et HIGH au responsable du code. Une tâche a 3 tentatives au total, en comptant la première, les relances et les hypothèses d'exploration, et un changement a 2 tours de revue. Si la cause est inconnue, une **boucle d'exploration** essaie deux approches côte à côte et garde la meilleure. À une limite, la tâche est signalée `partial` ou `failed`.
 8. Collecte tous les fichiers `result-{agentId}-{taskId}-{runId}-{sessionId}.md` et compile un rapport final.
 
 `/work` est persistant : la session est renvoyée au travail lorsqu'elle tente de s'arrêter trop tôt, jusqu'à la fin de l'exécution ou jusqu'à ce que vous disiez « workflow done ». Voir [Dans Orca](../core-concepts/parallel-execution.md#inside-orca) pour ce qui change lorsque la session s'exécute dans Orca.
@@ -75,7 +75,7 @@ La sortie `.agents/results/plan-{sessionId}.json` sert d'entrée à `/work`.
 La commande `agent spawn` est le mécanisme bas niveau appelé en interne par les workflows. Vous pouvez aussi l'utiliser directement :
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **Tous les flags** (`oma agent spawn --help`) :
@@ -118,7 +118,7 @@ Le workflow de revue exécute un pipeline QA complet :
 6. **Qualité du code :** nommage, gestion des erreurs, couverture des tests, mode strict TypeScript, imports inutilisés et motifs async/await.
 7. **Rapport :** constats classés CRITICAL / HIGH / MEDIUM / LOW avec `file:line`, description et code de remédiation.
 
-Pour les périmètres importants, le workflow délègue au sous-agent QA. Avec l'option `--fix`, il entre dans une boucle Fix-Verify : lance des agents de domaine pour corriger les problèmes CRITICAL/HIGH, réexamine le résultat et répète jusqu'à 3 fois.
+Pour les périmètres importants, le workflow délègue au sous-agent QA. Avec l'option `--fix`, il entre dans une boucle Fix-Verify : lance des agents de domaine pour corriger les problèmes CRITICAL/HIGH, réexamine le résultat, avec 2 tours de revue au maximum.
 
 ---
 
@@ -127,19 +127,19 @@ Pour les périmètres importants, le workflow délègue au sous-agent QA. Avec l
 Chaque session d'orchestration reçoit un identifiant unique au format :
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-Exemple : `session-20260324-143052`
+Exemple : `20260324-143052`
 
 L'identifiant de session sert à :
 
-- nommer les fichiers mémoire (`orchestrator-session-{sessionId}.md`, `task-board-{sessionId}.md`) ;
+- nommer les fichiers mémoire (`session-work-{sessionId}.md`, `task-board-{sessionId}.md`) ;
 - suivre les processus d'agents via les fichiers PID dans le répertoire temporaire du système d'exploitation (`$TMPDIR` sur macOS, généralement `/tmp` sur Linux, `%TEMP%` sur Windows) : `subagent-{session-id}-{agent-id}.pid` ;
 - corréler les fichiers de logs dans le même répertoire : `subagent-{session-id}-{agent-id}.log` ;
 - regrouper les résultats dans `.agents/results/parallel-{timestamp}/`.
 
-L'identifiant de session est généré à l'étape 0 de `/work` et transmis à tous les agents lancés. Ainsi, tous les agents, logs et fichiers PID d'une exécution peuvent être reliés à une même session.
+L'identifiant de session est généré à l'étape 1 de `/work` et transmis à tous les agents lancés. Ainsi, tous les agents, logs et fichiers PID d'une exécution peuvent être reliés à une même session.
 
 ---
 
@@ -173,7 +173,7 @@ Les contrats d'API sont le mécanisme de synchronisation entre les agents. La r�
 
 1. **Les contrats sont définis avant le début de l'implémentation.** L'étape 3 du workflow `/plan` produit des contrats d'API enregistrés dans `.agents/results/api-contracts/` (ou dans `docs/plans/contracts/` pour les spécifications durables).
 
-2. **Chaque agent reçoit ses contrats pertinents comme contexte.** Quand `/work` lance les agents à l'étape 3, chacun reçoit « description de la tâche, contrats d'API, contexte pertinent ».
+2. **Chaque agent reçoit ses contrats pertinents comme contexte.** Quand `/work` lance les agents à l'étape 2, chacun reçoit « description de la tâche, contrats d'API, contexte pertinent ».
 
 3. **Les contrats définissent la frontière d'interface.** Un contrat précise :
    - la méthode HTTP et le chemin ;
@@ -182,7 +182,7 @@ Les contrats d'API sont le mécanisme de synchronisation entre les agents. La r�
    - les exigences d'authentification ;
    - les formats des réponses d'erreur.
 
-4. **Les violations de contrat sont détectées pendant la surveillance.** L'étape 5 de `/work` utilise le fournisseur d'intelligence du code configuré pour vérifier l'alignement des contrats d'API entre agents.
+4. **Les violations de contrat sont détectées avant la fusion.** L'étape 4 de `/work` utilise le fournisseur d'intelligence du code configuré pour vérifier l'alignement des contrats d'API entre agents.
 
 5. **La revue QA vérifie le respect des contrats.** La revue d'alignement de l'agent QA (étape 6 d'ultrawork) compare explicitement l'implémentation au plan, y compris les contrats d'API.
 
@@ -220,13 +220,13 @@ Dans le workflow ultrawork, ces conditions deviennent des **portes de phase** ex
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## Anti-patterns à éviter

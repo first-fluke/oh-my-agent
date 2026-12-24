@@ -207,7 +207,7 @@ Chaque étape passe un fichier à la suivante. `/brainstorm` enregistre une conc
 |---|---|---|
 | Énoncer un objectif et laisser oma piloter | `/oma-mode` | Choisit la route, l'exécute sans te demander laquelle utiliser, et continue jusqu'à ce qu'un juge en contexte neuf valide chaque critère de fin ; s'arrête avec un rapport partiel quand des critères sont bloqués ou après 5 itérations |
 | Juste un plan | `/plan` | Un fichier de plan pour un travail multi-domaines, ou une recommandation directe pour un petit travail |
-| Une fonctionnalité qui couvre plusieurs domaines, ou exécuter un fichier `/plan` existant | `/work` | Charge un `plan-*.json` existant ou en fait créer un par le PM, lance les ingénieurs en parallèle niveau par niveau, vérifie les contrôles de chaque tâche (jusqu'à 3 tentatives) et enchaîne les boucles de revue et de correction QA (constats CRITICAL et HIGH, jusqu'à 5 cycles) |
+| Une fonctionnalité qui couvre plusieurs domaines, ou exécuter un fichier `/plan` existant | `/work` | Charge un `plan-*.json` existant ou en fait créer un par le PM, lance les ingénieurs en parallèle niveau par niveau, vérifie les contrôles de chaque tâche (jusqu'à 3 tentatives) et enchaîne les boucles de revue et de correction QA (constats CRITICAL et HIGH, jusqu'à 2 tours de revue) |
 | Le même build, avec une revue à chaque étape | `/ultrawork` | Cinq phases à gates (PLAN, IMPL, VERIFY, REFINE, SHIP) avec 12 revues ; chaque revue s'exécute dans une session de relecteur neuve |
 | L'équipe sur minuterie | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Un log Markdown par exécution dans `~/.oma/schedule/runs/<id>/` |
 

@@ -29,7 +29,7 @@ your-project/
 │   │   │   │   ├── clarification-protocol.md
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
-│   │   │   │   ├── vendor-detection.md
+│   │   │   │   ├── dispatch.md
 │   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
@@ -167,11 +167,7 @@ your-project/
 │   │   ├── oma-orchestration/
 │   │   │   ├── SKILL.md
 │   │   │   ├── resources/
-│   │   │   │   ├── subagent-prompt-template.md
-│   │   │   │   └── memory-schema.md
-│   │   │   ├── scripts/
-│   │   │   │   ├── spawn-agent.sh
-│   │   │   │   └── verify.sh
+│   │   │   │   └── subagent-prompt-template.md
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
 │   │   │
@@ -199,7 +195,7 @@ your-project/
 │   │
 │   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
-│   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
+│   │   ├── db-engineer.md / debug-investigator.md / design-reviewer.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
 │   │   ├── qa-reviewer.md / refactor-engineer.md
 │   │   ├── research-explorer.md / tf-infra-engineer.md
@@ -211,15 +207,13 @@ your-project/
 │   │   ├── ultrawork-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
-│   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
 │   │       ├── progress-{agentId}-{taskId}-{runId}-{sessionId}.md ← Run-scoped progress updates
-│   │       ├── result-{agentId}-{taskId}-{runId}-{sessionId}.md   ← Run-scoped final outputs
 │   │       ├── session-metrics.md         ← Session evidence and experiment results
 │   │       ├── experiment-ledger-{sessionId}.md ← Experiment tracking (conditional)
 │   │       ├── lessons-{sessionId}.md     ← Lessons from actual experiments (conditional)
-│   │       ├── session-work.md            ← Work workflow session state
-│   │       ├── session-ultrawork.md       ← Ultrawork workflow session state
+│   │       ├── session-work-{sessionId}.md ← Work workflow session state
+│   │       ├── session-ultrawork-{sessionId}.md ← Ultrawork workflow session state
 │   │       ├── session-oma-mode-{sessionId}.md ← oma-mode session state
 │   │       ├── session-cost-{sessionId}.md ← Per-session spawn cost telemetry
 │   │       └── archive/
@@ -429,15 +423,14 @@ Hier schreiben Agenten während Orchestrierungssitzungen ihren Fortschritt. Dies
 
 | Datei | Eigentümer | Zweck |
 |------|-------|---------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Sitzungsmetadaten: ID, Status, Startzeit, aktuelle Phase |
 | `task-board-{sessionId}.md` | Orchestrator | Aufgabenzuweisungen: Agent, Aufgabe, Priorität, Status, Abhängigkeiten |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Schrittweise Updates: durchgeführte Aktionen, gelesene/geänderte Dateien, aktueller Status |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Endausgabe: Abschlussstatus, Zusammenfassung, geänderte Dateien, Checkliste der Akzeptanzkriterien |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Ein Eintrag, wenn sich etwas geändert hat: ein fertiger Teil, ein Hindernis, ein anderer Ansatz |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Dieser Lauf | Endausgabe: Abschlussstatus, Zusammenfassung, geänderte Dateien, Checkliste der Akzeptanzkriterien |
 | `session-metrics.md` | Orchestrator | Wesentliche Korrekturen und Versuchsbelege |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Belegzeilen für tatsächliche Versuche |
 | `lessons-{sessionId}.md` | Orchestrator | Durch Versuchsbelege gestützte Erkenntnisse (bedingt) |
-| `session-work.md` | Work-Workflow | Sitzungsstatus des Work-Workflows |
-| `session-ultrawork.md` | Ultrawork-Workflow | Sitzungsstatus des Ultrawork-Workflows |
+| `session-work-{sessionId}.md` | Work-Workflow | Sitzungsstatus des Work-Workflows |
+| `session-ultrawork-{sessionId}.md` | Ultrawork-Workflow | Sitzungsstatus des Ultrawork-Workflows |
 | `session-oma-mode-{sessionId}.md` | oma-mode-Workflow | Kriterien, Iterationsprotokolle und Judge-Ergebnisse für einen Lauf |
 | `session-cost-{sessionId}.md` | System | Spawn-Kostentelemetrie pro Sitzung |
 | `archive/metrics-{date}.md` | System | Archivierte Sitzungsmetriken (Aufbewahrung 30 Tage) |

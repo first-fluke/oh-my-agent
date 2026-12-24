@@ -59,13 +59,13 @@ File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 /work
 ```
 
-1. Tải `.agents/results/plan-{sessionId}.json`, hoặc `plan-*.json` mới nhất. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; plan đó vẫn đi qua cổng review của `/plan` trước khi bất kỳ agent nào bắt đầu.
+1. Tải `.agents/results/plan-{sessionId}.json`, hoặc một plan khác mà bạn đã nêu tên hay có mục tiêu của yêu cầu này, và cho biết đó là plan nào. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; plan đó vẫn đi qua cổng review của `/plan` trước khi bất kỳ agent nào bắt đầu.
 2. Tạo session ID (`YYYYMMDD-HHmmss`), hoặc dùng lại ID mà bên gọi như `/oma-mode` đã truyền.
 3. Chọn các tham chiếu skill mà mỗi task cần và ghi lại các task: trong `task-board-{sessionId}.md` ở thư mục memory, hoặc dưới dạng Orca Task có dependency bên trong một session Orca. Các tham chiếu đã chọn là ghi chú của coordinator; launcher không ép buộc chúng.
 4. Dispatch agent theo tầng ưu tiên (tầng 1 trước, rồi tầng 2, cứ thế tiếp tục), các task cùng tầng chạy song song. Mỗi agent nhận mô tả task, API contract, ngữ cảnh và các tham chiếu đã chọn. Bên trong Orca mọi agent là một Orca worker; ở nơi khác nó là native subagent khi vendor khớp, còn không thì dùng `oma agent spawn`.
-5. Chờ kết quả. Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Ở nơi khác nó dùng thông báo hoàn tất của host, hoặc polling các file `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` đã thay đổi với backoff có giới hạn.
-6. Xác minh từng agent đã hoàn tất: bước tự kiểm tra cơ học, sau đó là `verify.sh` đối với agent backend, frontend, mobile, qa, debug và pm (các loại khác ghi `SKIP`), rồi QA cross-review. PASS (exit 0) đi tiếp; FAIL (exit 1) spawn lại kèm context lỗi trong giới hạn ngân sách phục hồi dùng chung (mặc định 3 lần thử mỗi tác vụ, tính cả lần gốc). Các lần retry và giả thuyết khám phá cùng dùng chung ngân sách này; khi cạn ngân sách, tác vụ được báo cáo là `partial` hoặc `failed`.
-7. Gửi các phát hiện CRITICAL và HIGH về cho agent chịu trách nhiệm, tối đa 5 chu kỳ sửa. Nếu các bản sửa phản ứng thất bại và còn ngân sách, nó chạy một vòng **Exploration Loop**: 2-3 cách tiếp cận thay thế trong các workspace riêng, QA chấm điểm, và kết quả tốt nhất được chọn.
+5. Chờ thông báo agent đã xong. Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Chỉ khi host không gửi thông báo, nó mới hỏi `oma agent status` với khoảng cách tăng dần.
+6. Kiểm tra từng task đã xong: receipt kèm các kiểm tra bắt buộc của plan, `oma verify agent` cho phạm vi, secret và kiểm tra theo vai trò, cùng các hợp đồng API. Sau đó nó merge kết quả từ các worktree riêng, và một QA agent review kết quả đã merge (OWASP Top 10, hiệu năng, khả năng tiếp cận, chất lượng code). `WARNING` nghĩa là chỉ có phát hiện MEDIUM và được tính là đạt.
+7. Gửi các phát hiện CRITICAL và HIGH về cho bên phụ trách code. Mỗi task có tổng cộng 3 lần thử, tính cả lần đầu, các lần retry và giả thuyết khám phá; mỗi thay đổi có 2 vòng review. Khi chưa rõ nguyên nhân, **Exploration Loop** thử hai cách song song và giữ cách tốt hơn. Khi chạm giới hạn, task được báo cáo là `partial` hoặc `failed`.
 8. Thu thập mọi file `result-{agentId}-{taskId}-{runId}-{sessionId}.md` và biên soạn báo cáo cuối.
 
 `/work` là workflow liên tục: session bị đưa trở lại làm việc khi nó cố dừng sớm, cho đến khi lần chạy kết thúc hoặc bạn nói "workflow done". Xem [Bên trong Orca](../core-concepts/parallel-execution.md#inside-orca) để biết điều gì thay đổi khi session chạy trong Orca.
@@ -75,7 +75,7 @@ File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 Lệnh `agent spawn` là cơ chế cấp thấp mà workflow gọi nội bộ. Bạn cũng có thể gọi trực tiếp:
 
 ```bash
-oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
+oma agent spawn backend "Implement user auth API with JWT" 20260324-143000 -w ./api
 ```
 
 **Toàn bộ flag** (`oma agent spawn --help`):
@@ -118,7 +118,7 @@ Workflow review chạy pipeline QA đầy đủ:
 6. **Chất lượng code:** naming, error handling, test coverage, TypeScript strict mode, import thừa và pattern async/await.
 7. **Báo cáo:** phân loại CRITICAL / HIGH / MEDIUM / LOW, kèm `file:line`, mô tả và code remediation.
 
-Với phạm vi lớn, workflow giao cho QA subagent. Với option `--fix`, workflow vào Fix-Verify Loop: spawn agent lĩnh vực để sửa CRITICAL/HIGH, review lại và lặp tối đa 3 lần.
+Với phạm vi lớn, workflow giao cho QA subagent. Với option `--fix`, workflow vào Fix-Verify Loop: spawn agent lĩnh vực để sửa CRITICAL/HIGH, review lại, tối đa 2 vòng.
 
 ---
 
@@ -127,19 +127,19 @@ Với phạm vi lớn, workflow giao cho QA subagent. Với option `--fix`, work
 Mỗi orchestration session có identifier duy nhất theo định dạng:
 
 ```text
-session-YYYYMMDD-HHMMSS
+YYYYMMDD-HHmmss
 ```
 
-Ví dụ: `session-20260324-143052`
+Ví dụ: `20260324-143052`
 
 Session ID dùng để:
 
-- Đặt tên file memory, gồm `orchestrator-session-{sessionId}.md` và `task-board-{sessionId}.md`.
+- Đặt tên file memory, gồm `session-work-{sessionId}.md` và `task-board-{sessionId}.md`.
 - Theo dõi process agent qua PID file trong thư mục temp của OS (`$TMPDIR` trên macOS, thường là `/tmp` trên Linux, `%TEMP%` trên Windows): `subagent-{session-id}-{agent-id}.pid`.
 - Liên kết log trong cùng thư mục: `subagent-{session-id}-{agent-id}.log`.
 - Nhóm kết quả vào `.agents/results/parallel-{timestamp}/`.
 
-Session ID được tạo ở Step 0 của `/work` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
+Session ID được tạo ở Step 1 của `/work` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
 
 ---
 
@@ -173,7 +173,7 @@ API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-fi
 
 1. **Định nghĩa contract trước khi bắt đầu triển khai.** Bước 3 của workflow `/plan` tạo API contract và lưu vào `.agents/results/api-contracts/` (hoặc `docs/plans/contracts/` cho spec lâu dài).
 
-2. **Mỗi agent nhận contract liên quan làm context.** Khi `/work` spawn agent ở Bước 3, mỗi agent nhận "task description, API contracts, relevant context".
+2. **Mỗi agent nhận contract liên quan làm context.** Khi `/work` spawn agent ở Bước 2, mỗi agent nhận "task description, API contracts, relevant context".
 
 3. **Contract định nghĩa boundary giao diện.** Một contract nêu rõ:
    - Method HTTP và path
@@ -182,7 +182,7 @@ API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-fi
    - Yêu cầu authentication
    - Format error response
 
-4. **Vi phạm contract được phát hiện khi monitor.** Bước 5 của `/work` dùng provider code-intelligence đã cấu hình để xác minh các agent khớp API contract với nhau.
+4. **Vi phạm contract được phát hiện trước khi merge.** Bước 4 của `/work` dùng provider code-intelligence đã cấu hình để xác minh các agent khớp API contract với nhau.
 
 5. **QA review kiểm tra tuân thủ contract.** Alignment Review của agent QA (Bước 6 trong ultrawork) đối chiếu trực tiếp triển khai với kế hoạch, bao gồm API contract.
 
@@ -220,13 +220,13 @@ Trong workflow ultrawork, bốn điều kiện này thành các phase gate `PLAN
 
 ```bash
 # Spawn backend agent; the vendor comes from the resolution order above
-oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint per API contract" 20260324-143000
 
 # Spawn frontend agent with Claude, explicit workspace
-oma agent spawn frontend "Build user dashboard with React" session-20260324-143000 --vendor claude -w ./apps/web
+oma agent spawn frontend "Build user dashboard with React" 20260324-143000 --vendor claude -w ./apps/web
 
 # Spawn from a prompt file
-oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
+oma agent spawn backend ./prompts/auth-api.md 20260324-143000 -w ./api
 ```
 
 ## Anti-pattern cần tránh

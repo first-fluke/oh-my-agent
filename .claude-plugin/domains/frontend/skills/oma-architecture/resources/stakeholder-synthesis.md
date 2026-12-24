@@ -18,7 +18,7 @@ Consult 1-3 agents when:
 - tradeoffs are real but bounded
 - specific specialist input is needed
 
-Typical pairings (agent ids, not skill names — see the role table in `../../_shared/core/vendor-detection.md`):
+Typical pairings (agent ids, not skill names — see Roles in `../../_shared/core/dispatch.md`):
 - `pm`: business constraints, scope, product priorities
 - `backend`: service/API/domain concerns
 - `db`: data ownership, schema, consistency
@@ -37,7 +37,7 @@ Use when:
 
 Consultation is a real subagent call, not an imagined persona.
 
-1. Dispatch each agent by the Dispatch Rule in `../../_shared/core/vendor-detection.md`. It covers sessions inside Orca, agents of another vendor, and the free preset.
+1. Start each agent as `../../_shared/core/dispatch.md` says. It covers sessions inside Orca, agents of another vendor, and the free preset.
 2. Give each consulted agent a bounded charter:
    - the decision in one sentence
    - constraints that are already fixed (not up for debate)

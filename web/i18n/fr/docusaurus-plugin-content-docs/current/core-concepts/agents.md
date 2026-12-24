@@ -512,21 +512,13 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 **Quand l’utiliser :** fonctionnalités complexes nécessitant plusieurs agents en parallèle, exécution automatisée et implémentation full-stack.
 
-**Valeurs de configuration par défaut :**
+**Limites :** 3 agents en même temps, 3 tentatives par tâche et 2 tours de revue par changement. Elles se trouvent dans `.agents/skills/_shared/core/dispatch.md`. Le modèle, le fournisseur et le budget viennent de la configuration du projet.
 
-| Réglage | Défaut | Description |
-|---------|--------|-------------|
-| MAX_PARALLEL | 3 | Nombre maximal de sous-agents simultanés |
-| MAX_RECOVERY_ATTEMPTS | 3 | Total des reprises et des hypothèses d’exploration par tâche, tentative initiale comprise |
-| POLL_INTERVAL | backoff borné | Solution de repli uniquement lorsque les notifications de fin sont indisponibles (les sous-agents natifs de Claude Code répondent de façon synchrone) |
-
-Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fournisseur, de parallélisme et de budget sont résolus à partir de la configuration du projet.
-
-**Phases du workflow :** Plan → References (sélection des références par tâche) → Setup (artefacts de session et de task board) → Execute (dispatch des tâches prêtes dans la limite de MAX_PARALLEL) → Monitor → Verify (boucle de revue) → Collect (claims et rapports propres aux runs).
+**Déroulement :** les étapes de [`/work`](./workflows.md#work) : planifier → lancer → attendre → contrôler → fusionner → revoir → corriger → rendre compte.
 
 **Références de tâche :** chaque tâche est confrontée aux signatures d’intention des compétences installées, et le coordinateur sélectionne les références dont elle a besoin. Une seule compétence identifiée avec certitude suffit ; l’ensemble ne s’élargit que lorsque la classification est incertaine ou qu’une dépendance requiert un autre domaine. La sélection et sa raison sont consignées dans le task board comme notes du coordinateur ; le lanceur ne les impose pas.
 
-**Boucle de revue inter-agents :** voir [Flux d’orchestration](#orchestration-flow) pour le diagramme et les limites de la boucle.
+**Boucle de revue inter-agents :** voir [Flux d’orchestration](#orchestration-flow) pour les contrôles et les limites.
 
 **Preuves de session :** consigner, lorsque c’est utile, les corrections importantes et les constats de revue arbitrés, avec cause, impact et vérification. Aucun score de pénalité ni aucune pause déclenchée par un score ne s’applique.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Lors d’un workflow multi-agents (`/work`) :
 
 1. **L’agent PM** décompose la demande en tâches avec des niveaux de priorité numériques (`1` = aucune dépendance ; les niveaux inférieurs s’exécutent en premier), des dépendances et des critères d’acceptation. Un plan existant valide est réutilisé.
-2. **Session initialisée :** ID de session généré, références par tâche sélectionnées, puis `orchestrator-session-{sessionId}.md` et `task-board-{sessionId}.md` créés dans le magasin mémoire configuré.
-3. **Tâches de niveau 1** lancées en parallèle (jusqu’à MAX_PARALLEL agents simultanés).
-4. **Progression surveillée :** l’orchestrateur privilégie les notifications de fin de l’hôte ; pour les runs `oma agent spawn` qui n’en disposent pas, un seul coordinateur interroge, avec un backoff borné, les fichiers `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` propres aux runs qui ont changé. Les sous-agents natifs de Claude Code répondent de façon synchrone.
+2. **Session initialisée :** ID de session généré, références par tâche sélectionnées, puis `session-work-{sessionId}.md` et `task-board-{sessionId}.md` créés dans le magasin mémoire configuré.
+3. **Tâches de niveau 1** lancées en parallèle (jusqu’à 3 agents simultanés).
+4. **Attente** : le coordinateur attend le message indiquant qu’un agent a terminé. Seulement si l’hôte n’en envoie pas, il interroge `oma agent status` à intervalles croissants.
 5. **Niveaux suivants** lancés lorsque leurs dépendances sont terminées.
-6. **Boucle de revue** exécutée pour chaque agent terminé (voir ci-dessous).
+6. **Contrôle, fusion, revue** : chaque résultat est contrôlé, le travail est fusionné et le résultat fusionné passe une seule fois en revue (voir ci-dessous).
 7. **Résultats collectés** dans les fichiers de résultat propres aux runs et les claims structurées.
 8. **Rapport final** avec résumé de session, fichiers modifiés et problèmes restants.
 
 ### Boucle de revue inter-agents {#agent-to-agent-review-loop}
 
-Source : `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Chaque tâche terminée est d’abord contrôlée : son reçu avec les vérifications obligatoires du plan, puis `oma verify agent` pour le périmètre, les secrets et les vérifications du rôle. Ces contrôles sont mécaniques. La qualité de conception et les critères d’acceptation sont jugés dans une seule revue QA du résultat fusionné, car les agents ont tendance à surestimer leur propre travail. Les constats CRITICAL et HIGH reviennent au responsable du code ; les constats MEDIUM figurent dans le rapport.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-L’auto-vérification est uniquement mécanique. La qualité du design et les critères d’acceptation sont jugés lors de la revue croisée QA, car les agents ont tendance à surestimer leur propre production.
-
-| Compteur | Max | En cas de dépassement |
-|----------|-----|-----------------------|
-| Cycles d’auto-vérification et de correction | 3 | Passer malgré tout à la revue croisée |
-| Rejets en revue croisée | 2 | Signaler à l’utilisateur avec l’historique des revues |
-| Itérations totales de la boucle | 5 | Arrêter la récupération ; conserver les contrôles en échec et renvoyer `partial` ou `failed` |
+Les limites se trouvent dans `.agents/skills/_shared/core/dispatch.md`. Une tâche a 3 tentatives, relances et hypothèses d’exploration comprises : `oma agent begin` et `oma agent spawn` refusent la suivante. Un changement a 2 tours de revue ; ensuite, l’exécution vous rend compte. À une limite, elle conserve les résultats et les vérifications en échec et signale `partial` ou `failed`. [`/work`](./workflows.md#work) montre les étapes sous forme de diagramme.
 
 ---
 
@@ -1012,10 +984,10 @@ Pendant une session d’orchestration, les agents se coordonnent par des fichier
 
 | Fichier | Propriétaire | Rôle | Autres |
 |---------|--------------|------|--------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | ID de session, état, heure de début, suivi des phases | Lecture seule |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | ID de session, état, heure de début, suivi des phases | Lecture seule |
 | `task-board-{sessionId}.md` | Orchestrator | Affectations, priorités et mises à jour de statut | Lecture seule |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Ce run | Progression tour par tour : actions, fichiers lus/modifiés, statut | Lu par l’orchestrateur |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Ce run | Sortie finale : statut (completed/failed), résumé, fichiers modifiés, checklist des critères d’acceptation | Lu par l’orchestrateur |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Ce run | Une entrée quand quelque chose a changé : une partie terminée, un blocage, une autre approche | Lu par l’orchestrateur |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Ce run | Sortie finale : statut (completed/failed), résumé, fichiers modifiés, checklist des critères d’acceptation | Lu par l’orchestrateur |
 | `session-metrics-{sessionId}.md` | Orchestrator | Preuves de session facultatives : corrections importantes, reprises de travail, constats de revue arbitrés | Lu par QA |
 | `lessons-{sessionId}.md` | Orchestrator | Leçons de la session étayées par des preuves | Lu par tous |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Preuves pour de véritables expériences | Lu par tous |

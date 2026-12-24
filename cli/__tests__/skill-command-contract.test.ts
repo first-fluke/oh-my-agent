@@ -159,29 +159,23 @@ describe("published skill CLI examples", () => {
     },
   );
 
-  it("dispatches the verification wrapper through the public agent action", {
-    skip: !canTokenize,
-  }, () => {
-    const wrapper = readFileSync(
-      join(skillsRoot, "oma-orchestration/scripts/verify.sh"),
-      "utf8",
-    );
-    const line = wrapper
-      .split("\n")
-      .find((text) => text.startsWith("exec oma "));
-    expect(line).toBeDefined();
-    const tokenized = tokenize([line?.replace(/^exec /, "") ?? ""]);
-    expect(tokenized.status, tokenized.stderr).toBe(0);
-    const [command]: string[][] = JSON.parse(tokenized.stdout);
-    if (!command) throw new Error("Missing tokenized wrapper command");
-    const args = command.slice(1);
-    const populated = args.map((arg) =>
-      arg === "$AGENT_TYPE" ? "qa" : arg === "$WORKSPACE" ? "example" : arg,
-    );
-    expect(() => surface.normalize(populated)).not.toThrow();
-    expect(
-      unknownPublicFlags(surface.help, populated),
-      `Unknown public options for ${populated.join(" ")}`,
-    ).toEqual([]);
-  });
+  it.each(["skills/oma-orchestration/SKILL.md", ".agents/workflows/work.md"])(
+    "checks the result of an agent through the public action in %s",
+    (path) => {
+      const text = readFileSync(
+        new URL(`../../${path}`, import.meta.url),
+        "utf8",
+      );
+      const call = /`oma (verify agent [^`]+)`/.exec(text)?.[1];
+      expect(call).toBeDefined();
+      // A placeholder stands for one value: <role> in a skill, {role} in a workflow.
+      const args = (call ?? "").replace(/<[^>]+>|\{[^}]+\}/g, "qa").split(" ");
+      expect(args).toContain("--session-id");
+      expect(() => surface.normalize(args)).not.toThrow();
+      expect(
+        unknownPublicFlags(surface.help, args),
+        `Unknown public options for ${args.join(" ")}`,
+      ).toEqual([]);
+    },
+  );
 });

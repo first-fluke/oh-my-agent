@@ -168,7 +168,7 @@ flowchart TD
 | **`test-approach.md`** | PM 계획에서 정하는 태스크별 `test_approach`와 `tdd` 태스크용 `TDD_EVIDENCE` 블록. | 계획에 `test_approach`가 지정된 태스크 |
 | **`difficulty-guide.md`** | 의존성과 검증 요구 사항에 따라 계획의 깊이와 산출물을 정합니다. | 태스크 분해에 난이도 추정이 필요할 때 |
 | **`quality-principles.md`** | 범위, 유지보수성, 증거, 적정 수준의 검증을 다루는 지침. | 품질 중심 워크플로우(ultrawork) 시작 시 |
-| **`vendor-detection.md`** | 설정에서 각 에이전트의 대상 벤더를 해석하고, 네이티브 디스패치와 `oma agent spawn` 중 하나를 선택합니다. | 디스패치 세부 사항이 정해지지 않았을 때 |
+| **`dispatch.md`** | 에이전트를 띄우는 방법, 넘겨줄 내용, 작업을 반복하는 횟수, 결과를 합치는 방법. | 첫 에이전트를 시작하기 전 |
 | **`session-metrics.md`** | 대화 페널티 점수나 평가자 페널티 점수가 없는 선택적 세션 증거. | 요청된 회고 또는 중요한 수정 |
 | **`common-checklist.md`** | 해당하는 크로스 도메인 검사 항목이며, 전역 줄 수 제한이나 일괄적인 catch 요구는 없습니다. | 관련이 있을 때의 크로스 도메인 리뷰 |
 | **`runtime-errors.md`** | 프로바이더 사용 한도에 걸렸을 때, 워크플로우 파일을 읽거나 쓰지 못할 때, 같은 실패가 반복될 때의 대처. | 이런 오류가 난 뒤 |
@@ -183,7 +183,7 @@ flowchart TD
 | 리소스 | 목적 |
 |----------|---------|
 | **`result-contract.md`** | 에이전트 결과의 실행 식별자, 클레임 경로, 완료 컨트랙트. 모든 `oma agent spawn` 프롬프트에 주입되며, 네이티브 에이전트는 `oma agent begin`, `oma agent verify`, `oma agent finish`로 이를 따릅니다. |
-| **`memory-protocol.md`** | CLI 서브에이전트용 메모리 파일 형식과 연산. On Start, During Execution, On Completion 프로토콜을 설정 가능한 메모리 도구(read/write/edit)로 정의합니다. 실험 추적 확장 포함. |
+| **`memory-protocol.md`** | 실행의 기록: 어떤 파일이 있고, 누가, 언제 쓰는지. 메모리 도구(read/write/edit)는 설정할 수 있습니다. |
 | **`event-spec.md`** | 워크플로우 결정을 `oma state emit`으로 기록하는 방법과 검증 방식입니다. |
 | **`execution-protocols/claude.md`** | Claude Code 전용 실행 패턴. 벤더가 claude일 때 `oma agent spawn`이 주입합니다. |
 | **`execution-protocols/antigravity.md`** | Antigravity CLI(`agy`) 실행 패턴. |

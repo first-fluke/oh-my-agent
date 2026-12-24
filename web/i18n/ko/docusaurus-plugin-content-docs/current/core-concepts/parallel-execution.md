@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | 예 | 표준 디스패치 역할: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | 예 | 태스크 설명 (따옴표로 감싼 문자열 또는 프롬프트 파일 경로) |
-| `session-id` | 예 | 같은 기능을 작업하는 에이전트를 그룹화합니다. 형식: `session-YYYYMMDD-HHMMSS` 또는 고유 문자열. |
+| `session-id` | 예 | 같은 기능을 작업하는 에이전트를 그룹화합니다. 형식: `YYYYMMDD-HHmmss` 또는 고유 문자열. |
 | `options` | 아니오 | 아래 옵션 표 참조 |
 
 ### 옵션
@@ -143,7 +143,7 @@ agents:
 
 Orca 안에서도 `oma agent spawn`에 남는 것이 두 가지 있습니다. `oma agent batch` 워크리스트와 `model_preset: free`의 에이전트입니다. FreeLLMAPI 라우팅은 spawn 경로에만 있기 때문입니다.
 
-에이전트는 워커 절차를 실행 시점에 `orca skills get orchestration`에서 읽으므로 설치된 Orca 버전을 따릅니다. 규칙 자체는 `.agents/skills/_shared/core/vendor-detection.md`(Dispatch Rule)에 있습니다.
+에이전트는 워커 절차를 실행 시점에 `orca skills get orchestration`에서 읽으므로 설치된 Orca 버전을 따릅니다. 규칙 자체는 `.agents/skills/_shared/core/dispatch.md`에 있습니다.
 
 ---
 
@@ -153,7 +153,7 @@ Orca 안에서도 `oma agent spawn`에 남는 것이 두 가지 있습니다. `o
 
 | 벤더 | 에이전트 스폰 방법 | 결과 처리 |
 |--------|----------------------|-----------------|
-| **Claude Code** | 같은 벤더 태스크는 `.claude/agents/{name}.md`와 함께 `Agent` 도구를 쓰고, 다른 벤더 태스크는 `oma agent spawn`으로 폴백합니다. | 동기 반환 |
+| **Claude Code** | 같은 벤더 태스크는 `.claude/agents/{name}.md`와 함께 `Agent` 도구를 쓰고, 다른 벤더 태스크는 `oma agent spawn`으로 폴백합니다. | 에이전트마다 알림 |
 | **Codex CLI** | 같은 벤더 태스크는 `.codex/agents/{name}.toml`의 네이티브 커스텀 에이전트를 쓰고, 다른 벤더 태스크는 `oma agent spawn`으로 폴백합니다. | JSON 출력 |
 | **Antigravity CLI/IDE** | `agy` 런타임을 통해 `oma agent spawn`을 사용하며 커스텀 네이티브 서브에이전트가 필요하지 않습니다. | 파일로 보존되는 실행 기록과 결과 파일 폴링 |
 | **Cursor** | 가능한 경우 생성된 Cursor 통합을 사용하고, 아니면 `oma agent spawn`을 사용합니다. | 결과 파일 폴링 |
@@ -194,8 +194,8 @@ oma agent status <session-id> <agent-id>
 세션 ID는 같은 기능을 작업하는 에이전트를 그룹화합니다. 모범 사례:
 
 - **기능당 하나의 세션:** "사용자 인증"을 작업하는 에이전트가 모두 `session-auth-01`을 공유
-- **형식:** 설명적 ID 사용: `session-auth-01`, `session-payment-v2`, `session-20260324-143000`
-- **자동 생성:** 오케스트레이터가 `session-YYYYMMDD-HHMMSS` 형식으로 ID 생성
+- **형식:** 설명적 ID 사용: `session-auth-01`, `session-payment-v2`, `20260324-143000`
+- **자동 생성:** 오케스트레이터가 `YYYYMMDD-HHmmss` 형식으로 ID 생성
 - **반복에 재사용:** 수정과 함께 에이전트를 재스폰할 때 같은 세션 ID 사용
 
 세션 ID가 결정하는 것:
@@ -234,9 +234,9 @@ oma agent status <session-id> <agent-id>
 
 ### 하지 말아야 할 것
 
-1. **같은 워크스페이스에 에이전트를 스폰하지 마세요.** 같은 디렉토리에 쓰는 두 에이전트는 머지 충돌을 만들고 서로의 작업을 덮어씁니다.
+1. **두 에이전트가 같은 파일을 고치게 하지 마세요.** 서로의 작업을 덮어씁니다. 에이전트마다 맡을 파일을 나누거나 `--isolation worktree`로 worktree를 따로 주세요.
 
-2. **MAX_PARALLEL(기본 3)을 초과하지 마세요.** 동시 에이전트 수가 많다고 항상 더 빠른 결과를 얻는 것은 아닙니다. 각 에이전트는 메모리와 CPU 리소스가 필요합니다. 기본값 3은 대부분의 시스템에 맞게 조정되어 있습니다.
+2. **에이전트를 동시에 3개보다 많이 띄우지 마세요.** 동시 에이전트 수가 많다고 항상 더 빠른 결과를 얻는 것은 아닙니다. 각 에이전트는 메모리와 CPU 리소스가 필요합니다. 기본값 3은 대부분의 시스템에 맞게 조정되어 있습니다.
 
 3. **계획 단계를 건너뛰지 마세요.** 계획 없이 에이전트를 스폰하면 구현이 서로 어긋납니다. 예를 들어 프론트엔드는 하나의 API 형태를 기반으로 구축하고 백엔드는 다른 형태를 구축합니다.
 

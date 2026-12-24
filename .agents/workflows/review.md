@@ -12,12 +12,7 @@ disable-model-invocation: true
 
 ---
 
-## Vendor Detection
-
-Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
-The detected vendor determines how the QA agent is spawned (Step 7).
-
-### L1 Decision Events
+## L1 Decision Events
 
 Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`. `{sessionId}` is the ID that the caller passed; otherwise generate one for this run, in `YYYYMMDD-HHmmss` format.
 
@@ -107,16 +102,8 @@ oma state verify --workflow review --checkpoint severity-classification --instan
 
 For large review scopes, delegate Steps 2-7 to a QA agent instead of running inline.
 
-Dispatch by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`.
-
-- **Native**: one `qa-reviewer` with the prompt "Review the following files for security, performance, accessibility, and code quality issues: [file list]. Follow .agents/skills/oma-qa/SKILL.md for review standards. Report findings as: CRITICAL / HIGH / MEDIUM / LOW with file:line, description, and remediation code."
-- **CLI fallback**:
-
-```bash
-oma agent spawn qa-agent review-prompt.md {sessionId} --task-id {qa_review_task.id} -w {workspace}
-```
-
-**Wait for the QA agent to complete and collect its findings before compiling the Step 7 report.** On the CLI path, read the injected claim and run-scoped result report.
+Start it as `.agents/skills/_shared/core/dispatch.md` says: one `qa-reviewer` with the prompt "Review the following files for security, performance, accessibility, and code quality issues: [file list]. Follow .agents/skills/oma-qa/SKILL.md for review standards. Report findings as: CRITICAL / HIGH / MEDIUM / LOW with file:line, description, and remediation code."
+**Wait for the QA agent to complete and collect its findings before compiling the Step 7 report.** Read its claim and its result report.
 
 ---
 
@@ -125,15 +112,6 @@ oma agent spawn qa-agent review-prompt.md {sessionId} --task-id {qa_review_task.
 When user wants fixes too, execute review then fix then re-review loop:
 
 1. Spawn QA agent (per the delegation method above) to get issue list.
-2. If CRITICAL/HIGH issues exist, spawn the owning domain agents to fix them:
-   - **Native**: one call per domain role (`backend-engineer`, `frontend-engineer`, …) with "Fix these issues: [issues + fix instructions]".
-   - **CLI fallback**:
-
-     ```bash
-     oma agent spawn backend backend-fix-prompt.md {sessionId} --task-id {backend_fix_task.id} -w ./backend &
-     oma agent spawn frontend frontend-fix-prompt.md {sessionId} --task-id {frontend_fix_task.id} -w ./frontend &
-     wait
-     ```
-
+2. If CRITICAL/HIGH issues exist, start the role that owns the code of each issue (`backend-engineer`, `frontend-engineer`, …) in the same way, with "Fix these issues: [issues + fix instructions]".
 3. Re-spawn QA agent (per the delegation method above) to re-review fixed code.
-4. Repeat up to 3 times until no CRITICAL/HIGH issues remain.
+4. Repeat while CRITICAL/HIGH issues remain and the review rounds in `.agents/skills/_shared/core/dispatch.md` (Limits) allow it.

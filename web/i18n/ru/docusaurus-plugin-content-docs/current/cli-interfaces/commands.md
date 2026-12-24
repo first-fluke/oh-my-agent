@@ -528,7 +528,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 |:---------|:---------|:-----------|
 | `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Да | Описание задачи. Может быть текстом или путём к файлу. |
-| `session-id` | Да | Идентификатор сессии (формат: `session-YYYYMMDD-HHMMSS`) |
+| `session-id` | Да | Идентификатор сессии (формат: `YYYYMMDD-HHmmss`) |
 
 **Параметры:**
 
@@ -560,23 +560,23 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 **Примеры:**
 ```bash
 # Inline prompt, auto-detect workspace
-oma agent spawn backend "Implement /api/users CRUD endpoint" session-20260324-143000
+oma agent spawn backend "Implement /api/users CRUD endpoint" 20260324-143000
 
 # Prompt from file, explicit workspace
-oma agent spawn frontend ./prompts/dashboard.md session-20260324-143000 -w ./apps/web
+oma agent spawn frontend ./prompts/dashboard.md 20260324-143000 -w ./apps/web
 
 # Override vendor to Claude
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude -w ./api
 
 # Allow a prepared task handoff to another configured vendor
-oma agent spawn backend "Implement auth" session-20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
+oma agent spawn backend "Implement auth" 20260324-143000 --vendor claude --fallback-vendors codex,qwen -w ./api
 
 # Mobile agent with auto-detected workspace
-oma agent spawn mobile "Add biometric login" session-20260324-143000
+oma agent spawn mobile "Add biometric login" 20260324-143000
 
 # Run inside an isolated git worktree (useful for hypothesis spawns or
 # when parallel agents would touch shared files)
-oma agent spawn backend "Try a Drizzle-based rewrite" session-20260324-143000 --isolation worktree
+oma agent spawn backend "Try a Drizzle-based rewrite" 20260324-143000 --isolation worktree
 ```
 
 **Переключение вендора:** у fallback-кандидатов должна быть запись вендора в
@@ -631,14 +631,14 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 **Примеры:**
 ```bash
 # Check specific agents
-oma agent status session-20260324-143000 backend frontend
+oma agent status 20260324-143000 backend frontend
 
 # Output:
 # backend:running
 # frontend:completed
 
 # Check another project
-oma agent status session-20260324-143000 qa --project-root /path/to/project
+oma agent status 20260324-143000 qa --project-root /path/to/project
 ```
 
 ### agent review

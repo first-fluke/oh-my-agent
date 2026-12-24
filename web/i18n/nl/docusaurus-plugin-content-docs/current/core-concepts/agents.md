@@ -512,21 +512,13 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 **Wanneer gebruiken:** Complexe features waarvoor meerdere agenten parallel nodig zijn, geautomatiseerde uitvoering en full-stackimplementatie.
 
-**Configuratiestandaarden:**
+**Limieten:** 3 agenten tegelijk, 3 pogingen per taak en 2 reviewrondes per wijziging. Ze staan in `.agents/skills/_shared/core/dispatch.md`. Model, vendor en budget komen uit de projectconfiguratie.
 
-| Instelling | Standaard | Beschrijving |
-|---------|---------|-------------|
-| MAX_PARALLEL | 3 | Maximum aantal gelijktijdige subagenten |
-| MAX_RECOVERY_ATTEMPTS | 3 | Totaal aantal herhaalpogingen en exploratiehypotheses per taak, de oorspronkelijke poging inbegrepen |
-| POLL_INTERVAL | begrensde backoff | Alleen als fallback wanneer voltooiingsmeldingen niet beschikbaar zijn (native subagenten van Claude Code keren synchroon terug) |
-
-Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellingen worden bepaald door de projectconfiguratie.
-
-**Workflowfasen:** Plan → References (referenties per taak selecteren) → Setup (sessie- en task-board-artefacten) → Execute (gereedstaande taken dispatchen binnen MAX_PARALLEL) → Monitor → Verify (reviewlus) → Collect (claims en rungebonden rapporten).
+**Verloop:** de stappen van [`/work`](./workflows.md#work): plannen → starten → wachten → controleren → samenvoegen → reviewen → herstellen → rapporteren.
 
 **Taakreferenties:** Elke taak wordt vergeleken met de intentsignaturen van de geïnstalleerde skills, en de coördinator selecteert de referenties die de taak nodig heeft. Eén skill die met vertrouwen matcht, is voldoende; de set wordt alleen uitgebreid wanneer de classificatie onzeker is of een afhankelijkheid een ander domein vereist. De selectie en de reden ervoor worden als coördinatornotities op het task board vastgelegd; de launcher dwingt ze niet af.
 
-**Reviewlus tussen agenten:** zie [Orchestratiestroom](#orchestration-flow) voor het diagram en de luslimieten.
+**Reviewlus tussen agenten:** zie [Orchestratiestroom](#orchestration-flow) voor de controles en de limieten.
 
 **Sessie-evidence:** Legt waar nuttig wezenlijke correcties en beoordeelde reviewbevindingen vast, met oorzaak, impact en verificatie. Er geldt geen strafscore en geen door een score geactiveerde pauze.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Bij een multi-agentworkflow (`/work`):
 
 1. **PM-agent** splitst het verzoek op in taken met numerieke prioriteitstiers (`1` = geen afhankelijkheden; lagere tiers draaien eerst), afhankelijkheden en acceptatiecriteria. Een geldig bestaand plan wordt hergebruikt
-2. **Sessie geïnitialiseerd:** sessie-ID gegenereerd, referenties per taak geselecteerd, en `orchestrator-session-{sessionId}.md` en `task-board-{sessionId}.md` aangemaakt in de geconfigureerde geheugenopslag
-3. **Tier 1-taken** starten parallel (maximaal MAX_PARALLEL gelijktijdige agenten)
-4. **Voortgang gemonitord:** de orchestrator geeft de voorkeur aan voltooiingsmeldingen van de host; voor `oma agent spawn`-runs zonder die meldingen pollt één coördinator de gewijzigde rungebonden `progress-{agentId}-{taskId}-{runId}-{sessionId}.md`-bestanden met begrensde backoff. Native subagenten van Claude Code keren synchroon terug
+2. **Sessie geïnitialiseerd:** sessie-ID gegenereerd, referenties per taak geselecteerd, en `session-work-{sessionId}.md` en `task-board-{sessionId}.md` aangemaakt in de geconfigureerde geheugenopslag
+3. **Tier 1-taken** starten parallel (maximaal 3 gelijktijdige agenten)
+4. **Wachten**: de coördinator wacht op de melding dat een agent klaar is. Alleen als de host er geen stuurt, vraagt hij `oma agent status` op met steeds langere tussenpozen
 5. **Latere tiers** starten wanneer hun afhankelijkheden zijn voltooid
-6. **Reviewlus** draait voor elke voltooide agent (zie hieronder)
+6. **Controleren, samenvoegen, reviewen**: elk resultaat wordt gecontroleerd, het werk wordt samengevoegd en het samengevoegde resultaat wordt één keer beoordeeld (zie hieronder)
 7. **Resultaten verzameld** uit rungebonden resultaatbestanden en gestructureerde claims
 8. **Eindrapport** met sessiesamenvatting, gewijzigde bestanden en resterende problemen
 
 ### Reviewlus tussen agenten {#agent-to-agent-review-loop}
 
-Bron: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Elke voltooide taak wordt eerst gecontroleerd: de receipt met de verplichte controles van het plan, daarna `oma verify agent` voor scope, geheimen en rolspecifieke controles. Deze controles zijn mechanisch. Ontwerpkwaliteit en acceptatiecriteria worden beoordeeld in één QA-review van het samengevoegde resultaat, omdat agenten hun eigen werk vaak te hoog inschatten. CRITICAL- en HIGH-bevindingen gaan terug naar de eigenaar van de code; MEDIUM-bevindingen komen in het rapport.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-De zelfcontrole is uitsluitend mechanisch. Ontwerpkwaliteit en acceptatiecriteria worden beoordeeld in de QA-cross-review, omdat agenten hun eigen output vaak overschatten.
-
-| Teller | Max | Bij overschrijding |
-|---------|-----|-------------|
-| Cycli van zelfcontrole en fix | 3 | Hoe dan ook escaleren naar cross-review |
-| Afwijzingen in cross-review | 2 | Aan de gebruiker rapporteren met de reviewgeschiedenis |
-| Totaal aantal lusiteraties | 5 | Herstel stoppen; mislukte controles bewaren en `partial` of `failed` teruggeven |
+De limieten staan in `.agents/skills/_shared/core/dispatch.md`. Een taak krijgt 3 pogingen, en herpogingen en verkenningshypothesen tellen mee: `oma agent begin` en `oma agent spawn` weigeren de volgende. Een wijziging krijgt 2 reviewrondes; daarna rapporteert de run aan de gebruiker. Bij een limiet bewaart hij de resultaten en de mislukte controles en meldt hij `partial` of `failed`. [`/work`](./workflows.md#work) toont de stappen als diagram.
 
 ---
 
@@ -1012,10 +984,10 @@ Tijdens orchestratiesessies coördineren agenten via gedeelde geheugenbestanden 
 
 | Bestand | Eigenaar | Doel | Anderen |
 |---------|----------|------|---------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | Sessie-ID, status, starttijd en fasebewaking | Alleen-lezen |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | Sessie-ID, status, starttijd en fasebewaking | Alleen-lezen |
 | `task-board-{sessionId}.md` | Orchestrator | Taaktoewijzingen, prioriteiten en statusupdates | Alleen-lezen |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Die run | Voortgang per beurt: acties, gelezen/gewijzigde bestanden en huidige status | Orchestrator leest |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Die run | Einduitvoer: status (`completed`/`failed`), samenvatting, gewijzigde bestanden en acceptatiecriteria-checklist | Orchestrator leest |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Die run | Een regel wanneer er iets is veranderd: een voltooid deel, een blokkade, een andere aanpak | Orchestrator leest |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Die run | Einduitvoer: status (`completed`/`failed`), samenvatting, gewijzigde bestanden en acceptatiecriteria-checklist | Orchestrator leest |
 | `session-metrics-{sessionId}.md` | Orchestrator | Optioneel sessiebewijs: wezenlijke correcties, herwerk en beoordeelde reviewbevindingen | QA leest |
 | `lessons-{sessionId}.md` | Orchestrator | Op bewijs gebaseerde lessen voor de sessie | Iedereen leest |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Bewijs voor daadwerkelijke experimenten | Iedereen leest |

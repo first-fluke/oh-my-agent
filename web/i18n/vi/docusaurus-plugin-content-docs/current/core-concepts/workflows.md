@@ -99,34 +99,31 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 Từ trần "work" không phải là trigger — đó là từ vựng thông thường ("Does this work on Windows?"). "step by step" và các bản dịch của nó cũng không khởi động workflow này.
 
 **Các bước:**
-1. **Bước 0, Chuẩn bị:** Đọc hướng dẫn context-loading, memory protocol và chính sách cộng tác. Phát hiện vendor và việc session có chạy bên trong Orca hay không. Dùng lại session ID của bên gọi hoặc tạo mới (`YYYYMMDD-HHmmss`).
-2. **Bước 1, Tải/tạo plan:** Kiểm tra `.agents/results/plan-{sessionId}.json` rồi đến `plan-*.json` mới nhất. Nếu không có plan, hoặc plan chưa sẵn sàng để thực thi (task thiếu agent, tier ưu tiên, dependency hoặc acceptance criteria), giao `/plan` inline để tạo plan với cùng session ID. Trình bày plan và dùng lại quyền đã cấp; chỉ hỏi khi thiếu quyết định quan trọng hoặc cần quyền mới trước khi giao.
-3. **Bước 2, Khởi tạo session:** Tải `oma-config.yaml` và resolve vendor cùng model của từng agent. Với mỗi task, chọn các tham chiếu skill cần thiết bằng cách đối chiếu task với intent signature của các skill đã cài; một skill khớp chắc chắn là đủ. Ghi các task vào `task-board-{sessionId}.md`, hoặc dưới dạng Orca Task có dependency bên trong một session Orca.
-4. **Bước 3, Spawn agent:** Với mỗi tầng ưu tiên (tầng 1 trước), dispatch agent theo Dispatch Rule: một Orca worker bên trong session Orca; nếu không thì native subagent khi runtime hiện tại và vendor đích khớp nhau; còn lại dùng `oma agent spawn`. Mỗi agent nhận task của mình, các API contract và những tham chiếu đã chọn kèm điều kiện tải.
-5. **Bước 4, Giám sát:** Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Ở nơi khác nó ưu tiên thông báo hoàn tất của host, nếu không có thì polling `oma agent status` và các file `progress-*` theo run đã thay đổi với backoff có giới hạn.
-6. **Bước 5, Xác minh:** Với mỗi agent hoàn tất, chạy self-check cơ học (lint, typecheck, test, phạm vi diff; tối đa 3 vòng), sau đó `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug và pm; các loại agent khác ghi `SKIP`), rồi QA cross-review. Khi verify thất bại, spawn lại với ngữ cảnh lỗi. Thất bại lặp lại có thể là lý do để thử các giả thuyết thay thế, nhưng lần thử ban đầu, mỗi lần thử lại và mỗi giả thuyết đều tiêu tốn cùng một ngân sách phục hồi tổng (`max_attempts`, mặc định 3 kể cả lần đầu). Giữ lại bằng chứng chưa được giải quyết nếu ngân sách không đủ cho một vòng so sánh.
-7. **Bước 6, Lặp lại:** Với các phát hiện CRITICAL và HIGH, ghi lại lựa chọn khắc phục cho từng phát hiện và gửi bản sửa cho người chịu trách nhiệm, tối đa 5 chu kỳ sửa. `session.quota_cap` chỉ kết thúc vòng lặp sớm đối với các lần chạy `oma agent spawn`; nó không tính Orca worker. Nếu các bản sửa phản ứng thất bại và còn ngân sách, chạy một vòng Exploration Loop.
-8. **Bước 7, Báo cáo cuối:** Tùy chọn xác minh tài liệu (`docs.auto_verify`), rồi trình bày bản tóm tắt session với các task hoàn tất, hoàn tất một phần và thất bại.
+1. **Bước 0, Có cần cả nhóm không?** Khi một agent có thể hoàn tất thay đổi và bạn không yêu cầu cả nhóm, skill hoặc vai trò phụ trách sẽ làm. Không tạo session, plan hay ghi chú.
+2. **Bước 1, Plan:** Dùng lại session ID của bên gọi hoặc tạo mới (`YYYYMMDD-HHmmss`). Lấy `.agents/results/plan-{sessionId}.json`; chỉ lấy plan khác khi bạn đã nêu tên nó hoặc mục tiêu của nó là mục tiêu của yêu cầu này. Nếu không có, tạo plan qua `/plan`. Mỗi task cần có agent, tier ưu tiên, phụ thuộc và tiêu chí chấp nhận. Plan được hiển thị; chỉ hỏi về quyết định hoặc quyền còn thiếu.
+3. **Bước 2, Bắt đầu:** Chọn skill reference cho từng task, ghi các task vào `task-board-{sessionId}.md` hoặc thành Orca Tasks, rồi bắt đầu mọi task đã xong phụ thuộc: là Orca worker khi ở trong Orca, là subagent native khi session này có thể khởi động cho CLI của vai trò, còn lại dùng `oma agent spawn`.
+4. **Bước 3, Chờ:** Chờ thông báo agent đã xong. Chỉ khi host không gửi thông báo mới hỏi `oma agent status` với khoảng cách tăng dần.
+5. **Bước 4, Kiểm tra:** Với mỗi task đã xong: receipt kèm các kiểm tra bắt buộc của plan, `oma verify agent` cho phạm vi, secret và kiểm tra theo vai trò, cùng các hợp đồng API dùng chung.
+6. **Bước 5, Merge:** Kết quả từ các worktree riêng được merge theo thứ tự phụ thuộc và kiểm tra một lần như một tổng thể. Tier tiếp theo bắt đầu từ commit đó.
+7. **Bước 6, Review:** Một QA agent review kết quả đã merge về bảo mật (OWASP), hiệu năng, khả năng tiếp cận và chất lượng code. `WARNING` nghĩa là chỉ có phát hiện MEDIUM và được tính là đạt; các phát hiện được ghi vào báo cáo.
+8. **Bước 7, Sửa:** Ghi lại quyết định cho từng phát hiện CRITICAL và HIGH rồi chuyển việc sửa cho bên phụ trách code. Mỗi task có tổng cộng 3 lần thử (hoặc `max_attempts`), mỗi thay đổi có 2 vòng review. `session.quota_cap` chỉ tính các lần chạy `oma agent spawn`, không tính Orca worker.
+9. **Bước 8, Báo cáo:** Cập nhật tracker trong `docs/plans/work/`, tùy chọn xác minh tài liệu (`docs.auto_verify`), và liệt kê phần đã xong, xong một phần và thất bại.
 
 ```mermaid
 flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
+  T{"Step 0: can one agent finish it?"} -->|yes| SOLO(["Owning skill or role; no session, plan, or notes"])
+  T -->|no| P["Step 1: take the plan of this request, or create it with /plan"]
+  P --> D["Step 2: start every task whose dependencies are done; Orca worker, native subagent, or oma agent spawn --task-id"]
+  D --> W["Step 3: wait for the message of each agent"]
+  W --> C{"Step 4: receipt, oma verify agent, API contracts"}
+  C -->|pass| M["Step 5: merge the worktrees of the tier, check once"]
+  M -->|"tasks left"| D
+  M -->|"no task left"| Q{"Step 6: one QA review of the merged result"}
+  Q -->|"PASS or WARNING"| R(["Step 8: update the tracker, final report"])
+  Q -->|"FAIL: CRITICAL or HIGH"| L{"Step 7: attempt and review round left?"}
+  C -->|fail| L
+  L -->|"yes: fix the cause, or try two hypotheses"| D
+  L -->|no| STOP(["keep the results; report partial or failed"])
 ```
 
 **Bên trong Orca:** khi session chạy trong [Orca](https://github.com/stablyai/orca) (môi trường có `ORCA_CLI_COMMAND` hoặc `ORCA_TERMINAL_HANDLE`), mọi agent là một Orca worker được khởi chạy bằng `orca orchestration worker-start --agent <vendor>`, trên bất kỳ vendor nào Orca đã cài. Mỗi worker ghi biên nhận `oma agent begin`/`verify`/`finish` của riêng mình, và các QA worker chỉ đọc theo chỉ dẫn. Xem [Thực thi song song](./parallel-execution.md#inside-orca).
@@ -269,7 +266,7 @@ flowchart TD
 
 **Phạm vi:** Phạm vi lấy từ yêu cầu: các file cụ thể, một feature branch, một PR hoặc toàn bộ project. PR hoặc branch được diff với base branch của nó. Khi không nêu phạm vi, workflow review các thay đổi chưa commit và thay đổi trên branch hiện tại, đồng thời nêu rõ giả định đó; nó chỉ hỏi khi không có gì để xác định phạm vi.
 
-**Vòng lặp sửa-xác minh tùy chọn** (với `--fix`): Sau QA report, spawn agent lĩnh vực để sửa vấn đề CRITICAL/HIGH, chạy lại QA và lặp tối đa 3 lần.
+**Vòng lặp sửa-xác minh tùy chọn** (với `--fix`): Sau QA report, spawn agent lĩnh vực để sửa vấn đề CRITICAL/HIGH, chạy lại QA, tối đa 2 vòng review.
 
 **Ủy quyền:** Với phạm vi lớn, giao Bước 2-7 cho một subagent QA được spawn.
 
@@ -539,7 +536,7 @@ Workflow liên tục (oma-mode, ultrawork, work) tạo file trạng thái trong 
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt, hoạt động gần nhất và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork.md`, không phải ở đây.
+`{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt, hoạt động gần nhất và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork-{sessionId}.md`, không phải ở đây.
 
 ### Tăng cường {#reinforcement}
 

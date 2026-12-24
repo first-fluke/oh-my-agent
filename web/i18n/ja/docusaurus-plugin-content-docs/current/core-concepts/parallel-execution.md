@@ -23,7 +23,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 |-----------|----------|-------------|
 | `agent-id` | Yes | 正規のディスパッチロール：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | Yes | タスクの説明（引用符で囲んだ文字列またはプロンプトファイルのパス） |
-| `session-id` | Yes | 同じ機能に取り組むエージェントをグループ化します。形式は `session-YYYYMMDD-HHMMSS` または任意の一意な文字列です。 |
+| `session-id` | Yes | 同じ機能に取り組むエージェントをグループ化します。形式は `YYYYMMDD-HHmmss` または任意の一意な文字列です。 |
 | `options` | No | 下のオプション表を参照してください。 |
 
 ### オプション
@@ -143,7 +143,7 @@ agents:
 
 Orca の中でも `oma agent spawn` のままのものが 2 つあります。`oma agent batch` のワークリストと、`model_preset: free` のエージェントです。FreeLLMAPI のルーティングは spawn 経路にしかないためです。
 
-エージェントはワーカーの手順を実行時に `orca skills get orchestration` から読むので、インストール済みの Orca バージョンに従います。ルール本体は `.agents/skills/_shared/core/vendor-detection.md`（Dispatch Rule）にあります。
+エージェントはワーカーの手順を実行時に `orca skills get orchestration` から読むので、インストール済みの Orca バージョンに従います。ルール本体は `.agents/skills/_shared/core/dispatch.md`にあります。
 
 ---
 
@@ -153,7 +153,7 @@ Orca の中でも `oma agent spawn` のままのものが 2 つあります。`o
 
 | ベンダー | エージェントのスポーン方法 | 結果の処理 |
 |--------|----------------------|-----------------|
-| **Claude Code** | 同じベンダーのタスクでは `.claude/agents/{name}.md` を使う Agent ツール、異なるベンダーでは `oma agent spawn` にフォールバックします。 | 同期リターン |
+| **Claude Code** | 同じベンダーのタスクでは `.claude/agents/{name}.md` を使う Agent ツール、異なるベンダーでは `oma agent spawn` にフォールバックします。 | エージェントごとの通知 |
 | **Codex CLI** | 同じベンダーのタスクでは `.codex/agents/{name}.toml` のネイティブカスタムエージェント、異なるベンダーでは `oma agent spawn` にフォールバックします。 | JSON 出力 |
 | **Antigravity CLI/IDE** | `agy` ランタイム経由で `oma agent spawn` を使います。ネイティブサブエージェントは不要です。 | 永続化された受領記録と結果ファイルのポーリング |
 | **Cursor** | 利用可能な場合は生成済みの Cursor 統合を使い、それ以外は `oma agent spawn` を使います。 | 結果ファイルのポーリング |
@@ -194,8 +194,8 @@ oma agent status <session-id> <agent-id>
 セッション ID は、同じ機能に取り組むエージェントをグループ化します。ベストプラクティスは次のとおりです。
 
 - **機能ごとに 1 つのセッション：** 1 つの機能に取り組むすべてのエージェントで ID を共有します。たとえば「ユーザー認証」に取り組むエージェントは、すべて `session-auth-01` を共有します。
-- **説明的な ID：** `session-auth-01`、`session-payment-v2`、`session-20260324-143000` のような ID を使います。
-- **自動生成：** オーケストレーターは `session-YYYYMMDD-HHMMSS` 形式の ID を生成します。
+- **説明的な ID：** `session-auth-01`、`session-payment-v2`、`20260324-143000` のような ID を使います。
+- **自動生成：** オーケストレーターは `YYYYMMDD-HHmmss` 形式の ID を生成します。
 - **反復で再利用：** 修正を加えて再スポーンするときも同じセッション ID を使います。
 
 セッション ID によって次が決まります。
@@ -234,9 +234,9 @@ oma agent status <session-id> <agent-id>
 
 ### してはいけないこと
 
-1. **同じワークスペースにエージェントをスポーンしない。** 同じディレクトリで 2 つのエージェントが書き込むと、マージ競合や上書きが起こります。
+1. **2 つのエージェントに同じファイルを変更させない。** 互いの作業を上書きします。エージェントごとに担当ファイルを分けるか、`--isolation worktree` で専用の worktree を与えます。
 
-2. **MAX_PARALLEL（デフォルト 3）を超えない。** 同時実行数を増やしても、必ずしも速くなるとは限りません。各エージェントにはメモリと CPU リソースが必要です。デフォルトの 3 は、ほとんどのシステムに合わせて調整されています。
+2. **同時に 3 つを超えるエージェントを動かさない。** 同時実行数を増やしても、必ずしも速くなるとは限りません。各エージェントにはメモリと CPU リソースが必要です。デフォルトの 3 は、ほとんどのシステムに合わせて調整されています。
 
 3. **プランの手順を省略しない。** プランなしのスポーンは、実装の不整合につながります。フロントエンドがある API の形に合わせて構築する一方、バックエンドは別の形で構築してしまう、といった状況です。
 

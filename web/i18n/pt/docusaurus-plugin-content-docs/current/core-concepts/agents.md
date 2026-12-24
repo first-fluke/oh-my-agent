@@ -512,21 +512,13 @@ Os guias cobrem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (multi-tena
 
 **Quando usar:** Funcionalidades complexas requerendo múltiplos agentes em paralelo, execução automatizada, implementação full-stack.
 
-**Padrões de configuração:**
+**Limites:** 3 agentes ao mesmo tempo, 3 tentativas por tarefa e 2 rodadas de revisão por mudança. Eles estão em `.agents/skills/_shared/core/dispatch.md`. Modelo, vendor e orçamento vêm da configuração do projeto.
 
-| Configuração | Padrão | Descrição |
-|--------------|--------|-----------|
-| MAX_PARALLEL | 3 | Máximo de subagentes concorrentes |
-| MAX_RECOVERY_ATTEMPTS | 3 | Total de novas tentativas e hipóteses de exploração por tarefa, incluindo a tentativa original |
-| POLL_INTERVAL | backoff limitado | Fallback usado apenas quando as notificações de conclusão não estão disponíveis (subagentes nativos do Claude Code retornam de forma síncrona) |
-
-Estes são padrões do workflow; as configurações de modelo, vendor, paralelismo e orçamento são resolvidas a partir da configuração do projeto.
-
-**Fases do workflow:** Plan → References (selecionar referências por tarefa) → Setup (artefatos de sessão e de task board) → Execute (despachar tarefas prontas dentro de MAX_PARALLEL) → Monitor → Verify (loop de revisão) → Collect (claims e relatórios com escopo de execução).
+**Fluxo:** os passos de [`/work`](./workflows.md#work): planejar → iniciar → esperar → verificar → mesclar → revisar → corrigir → relatar.
 
 **Referências de tarefa:** Cada tarefa é comparada com as assinaturas de intenção das skills instaladas, e o coordenador seleciona as referências de que ela precisa. Uma skill correspondida com confiança é suficiente; o conjunto só se amplia quando a classificação é incerta ou quando uma dependência exige outro domínio. A seleção e o motivo são registrados no task board como notas do coordenador; o launcher não os impõe.
 
-**Loop de revisão agente-para-agente:** veja [Fluxo de orquestração](#orchestration-flow) para o diagrama e os limites do loop.
+**Loop de revisão agente-para-agente:** veja [Fluxo de orquestração](#orchestration-flow) para as verificações e os limites.
 
 **Evidência de sessão:** Registra correções relevantes e achados de revisão julgados quando útil, com causa, impacto e verificação. Não há pontuação de penalidade nem pausa acionada por pontuação.
 
@@ -964,39 +956,19 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 Ao executar um workflow multiagente (`/work`):
 
 1. **O agente PM** decompõe a solicitação em tarefas com tiers numéricos de prioridade (`1` = sem dependências; tiers menores rodam primeiro), dependências e critérios de aceitação. Um plano existente válido é reutilizado
-2. **Sessão inicializada**: ID de sessão gerado, referências por tarefa selecionadas e `orchestrator-session-{sessionId}.md` e `task-board-{sessionId}.md` criados no armazenamento de memória configurado
-3. **Tarefas do tier 1** são iniciadas em paralelo (até MAX_PARALLEL agentes simultâneos)
-4. **Progresso monitorado**: o orquestrador prefere as notificações de conclusão do host; em execuções de `oma agent spawn` sem elas, um coordenador consulta os arquivos com escopo de execução `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` que mudaram, com backoff limitado. Subagentes nativos do Claude Code retornam de forma síncrona
+2. **Sessão inicializada**: ID de sessão gerado, referências por tarefa selecionadas e `session-work-{sessionId}.md` e `task-board-{sessionId}.md` criados no armazenamento de memória configurado
+3. **Tarefas do tier 1** são iniciadas em paralelo (até 3 agentes simultâneos)
+4. **Espera**: o coordenador espera a mensagem de que um agente terminou. Somente quando o host não envia nenhuma, consulta `oma agent status` em intervalos crescentes
 5. **Tiers seguintes** são iniciados quando suas dependências são concluídas
-6. **O loop de revisão** roda para cada agente concluído (veja abaixo)
+6. **Verificar, mesclar, revisar**: cada resultado é verificado, o trabalho é mesclado e o resultado mesclado é revisado uma vez (veja abaixo)
 7. **Resultados coletados** dos arquivos de resultado com escopo de execução e dos claims estruturados
 8. **Relatório final** com resumo da sessão, arquivos alterados e problemas restantes
 
 ### Loop de revisão agente-para-agente {#agent-to-agent-review-loop}
 
-Fonte: `.agents/skills/oma-orchestration/SKILL.md` (PHASE 4.5).
+Cada tarefa concluída é verificada primeiro: seu recibo com as verificações obrigatórias do plano e depois `oma verify agent` para escopo, segredos e verificações do papel. Essas verificações são mecânicas. A qualidade do design e os critérios de aceitação são julgados em uma única revisão de QA do resultado mesclado, porque os agentes tendem a superestimar a própria saída. Achados CRITICAL e HIGH voltam ao responsável pelo código; achados MEDIUM vão para o relatório.
 
-```mermaid
-flowchart TD
-    done["Agent completes work"] --> self["1. Mechanical self-check: lint, type-check, tests, diff scope"]
-    self --> supported{"Automated verify supported for this agent type?"}
-    supported -->|"backend, frontend, mobile, qa, debug, pm"| verify["2. oma verify agent"]
-    supported -->|"db, refactor, architecture, tf-infra, docs"| skip["Record SKIP"]
-    verify -->|PASS| review["3. QA cross-review"]
-    skip --> review
-    verify -->|FAIL| fix["Agent fixes from the feedback"]
-    review -->|FAIL| fix
-    fix --> self
-    review -->|PASS| accept["Accept result"]
-```
-
-A auto-verificação é apenas mecânica. A qualidade do design e os critérios de aceitação são julgados na revisão cruzada do QA, porque os agentes tendem a superestimar a própria saída.
-
-| Contador | Máx. | Ao exceder |
-|---------|-----|-------------|
-| Ciclos de auto-verificação e correção | 3 | Escalar para a revisão cruzada de qualquer forma |
-| Rejeições na revisão cruzada | 2 | Reportar ao usuário com o histórico de revisões |
-| Total de iterações do loop | 5 | Parar a recuperação; preservar as verificações com falha e retornar `partial` ou `failed` |
+Os limites estão em `.agents/skills/_shared/core/dispatch.md`. Uma tarefa tem 3 tentativas, e novas tentativas e hipóteses de exploração contam: `oma agent begin` e `oma agent spawn` recusam a próxima. Uma mudança tem 2 rodadas de revisão; depois disso, a execução reporta a você. Ao atingir um limite, ela mantém os resultados e as verificações que falharam e reporta `partial` ou `failed`. [`/work`](./workflows.md#work) mostra os passos em um diagrama.
 
 ---
 
@@ -1012,10 +984,10 @@ Durante sessões de orquestração, os agentes coordenam por arquivos de memóri
 
 | Arquivo | Proprietário | Finalidade | Outros |
 |------|-------|---------|--------|
-| `orchestrator-session-{sessionId}.md` | Orchestrator | ID da sessão, status, hora de início e rastreamento de fases | Somente leitura |
+| `session-{workflow}-{sessionId}.md` | Orchestrator | ID da sessão, status, hora de início e rastreamento de fases | Somente leitura |
 | `task-board-{sessionId}.md` | Orchestrator | Atribuições de tarefas, prioridades e atualizações de status | Somente leitura |
-| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Essa execução | Progresso turno a turno: ações, arquivos lidos/modificados e status atual | Lido pelo orquestrador |
-| `result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Essa execução | Saída final: status (completed/failed), resumo, arquivos alterados e checklist dos critérios de aceitação | Lido pelo orquestrador |
+| `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` | Essa execução | Uma entrada quando algo mudou: uma parte concluída, um bloqueio, outra abordagem | Lido pelo orquestrador |
+| `.agents/results/result-{agentId}-{taskId}-{runId}-{sessionId}.md` | Essa execução | Saída final: status (completed/failed), resumo, arquivos alterados e checklist dos critérios de aceitação | Lido pelo orquestrador |
 | `session-metrics-{sessionId}.md` | Orchestrator | Evidência de sessão opcional: correções relevantes, retrabalho e achados de revisão julgados | Lido pelo QA |
 | `lessons-{sessionId}.md` | Orchestrator | Lições da sessão baseadas em evidências | Lido por todos |
 | `experiment-ledger-{sessionId}.md` | Orchestrator/QA | Evidências de experimentos reais | Lido por todos |

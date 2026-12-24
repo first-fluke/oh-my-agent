@@ -91,7 +91,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 | 智能体 | 角色 | 主要能力 |
 |-------|------|---------|
 | **oma-translation** | 上下文感知翻译 | 翻译方法分四步：阅读含义与受保护语法、选择语体、用目标语言重构、在适当位置保留作者风格。每种目标语言的配置档（`resources/lang/{code}.md`）记录语体和排版规则。资源：`translation-rubric.md`、`anti-ai-patterns.md`、`style-skills.md`、`lang/{ko,ja,zh,en}.md`。 |
-| **oma-orchestration** | 自动化多智能体协调器 | 并行启动 CLI 子智能体，通过持久的会话、任务板、进度和结果文件进行协调，并监控验证循环。默认值：MAX_PARALLEL 为 3，MAX_RECOVERY_ATTEMPTS 为 3（每个任务的重试和探索假设总数，包括首次尝试）；进度轮询使用有界退避，且仅在没有完成通知时进行。为每个任务选择技能参考资料，并将其记录为协调者备注。包含智能体间审查循环和可选的会话证据。资源：`subagent-prompt-template.md`、`memory-schema.md`。 |
+| **oma-orchestration** | 自动化多智能体协调器 | 并行启动 CLI 子智能体，通过持久的会话、任务板、进度和结果文件进行协调，并监控验证循环。上限：同时 3 个智能体，每个任务 3 次尝试（首次尝试、重试和探索假设合计），每项变更 2 轮审查。为每个任务选择技能参考资料，并将其记录为协调者备注。包含智能体间审查循环和可选的会话证据。资源：`subagent-prompt-template.md`。 |
 | **oma-scm** | 软件配置管理（SCM）与 Git | 处理分支策略、合并/变基/冲突工作流、工作区、基线和发布状态跟踪。还指导使用安全暂存的 Conventional Commit 消息；启用时，共同作者尾注来自有效的 `scm.co_author` 配置。 |
 
 ### 搜索、回顾与文档处理 {#search-retrospective-and-document-processing}
