@@ -419,9 +419,10 @@ flowchart TD
 - Observability-as-code: дашборды Grafana Jsonnet, CRD PrometheusRule, YAML OpenSLO, алерты SLO burn-rate
 - Мета-наблюдаемость: самочувствие конвейера, расхождение часов, ограждения кардинальности, матрица хранения
 - Покрытие сигналов MELT+P: metrics, logs, traces, profiles, cost, audit, privacy
+- Вызовы языковых моделей: время ответа, токены и ошибки, без записи промптов и ответов
 - Миграции лог-конвейеров, оцениваемые с учётом текущей поддержки upstream и требований проекта
 
-**Когда НЕ использовать:** Наблюдаемость LLM ops / gen_ai (использовать Langfuse, Arize Phoenix, LangSmith, Braintrust), происхождение данных в data-конвейерах (OpenLineage + Marquez, dbt test, Airflow lineage), телеметрия физического уровня IoT / дата-центра (Nlyte, Sunbird, Device42), оркестрация chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU- / TPU-инфраструктура (NVIDIA DCGM Exporter), цепочка поставки ПО (sigstore, in-toto, SLSA), рабочий процесс реагирования на инциденты / пейджинг (PagerDuty, Jira Service Management, Grafana Cloud IRM), полная инспекция TLS-пакетов, сканирование безопасности или тесты на проникновение (используйте oma-security; этот навык охватывает только телеметрию безопасности), настройка одного вендора, уже покрываемая его собственным навыком.
+**Когда НЕ использовать:** Версии промптов, оценки (evals) и показатели качества LLM-приложений (использовать Langfuse, Arize Phoenix, LangSmith, Braintrust), происхождение данных в data-конвейерах (OpenLineage + Marquez, dbt test, Airflow lineage), телеметрия физического уровня IoT / дата-центра (Nlyte, Sunbird, Device42), оркестрация chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU- / TPU-инфраструктура (NVIDIA DCGM Exporter), цепочка поставки ПО (sigstore, in-toto, SLSA), рабочий процесс реагирования на инциденты / пейджинг (PagerDuty, Jira Service Management, Grafana Cloud IRM), полная инспекция TLS-пакетов, сканирование безопасности или тесты на проникновение (используйте oma-security; этот навык охватывает только телеметрию безопасности), настройка одного вендора, уже покрываемая его собственным навыком.
 
 **Основные правила:**
 - Классифицировать намерение до маршрутизации: setup | migrate | investigate | alert | trace | tune | route

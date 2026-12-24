@@ -5,7 +5,7 @@
 1. **Extract flags** from the query string:
    - `--setup`, `--migrate`, `--investigate`, `--alert`, `--trace`, `--tune`, `--route`: force the intent
    - `--multi-tenant`, `--multi-cloud`: force the boundary
-   - `--layer=L3|L4|mesh|L7`, `--signal=metrics|logs|traces|profiles|cost|audit|privacy`: open the guide of that name in `resources/layers/` or `resources/signals/`
+   - `--layer=L3|L4|mesh|L7`, `--signal=metrics|logs|traces|profiles|cost|audit|privacy|llm`: open the guide of that name in `resources/layers/` or `resources/signals/`
    - `--strict`: require Stable semconv only; reject Development/Experimental attributes
 2. **Extract ambient context** from user message or project files:
    - Target platform: k8s, serverless (Lambda/Cloud Run), VM, bare metal

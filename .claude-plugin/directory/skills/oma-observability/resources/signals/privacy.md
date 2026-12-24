@@ -67,6 +67,7 @@ Assess whether a person can reasonably be identified, directly or indirectly, us
 | Query string parameters | URL full string | `url.full`, `url.query` |
 | Stack trace with user data | Exception events | `exception.stacktrace` |
 | Request body on error | Trace event attributes | Custom; avoid entirely |
+| Prompts and answers of a language model | Spans and events of the instrumentation library | `gen_ai.input.messages`, `gen_ai.output.messages`; see `llm.md` §3 |
 | Baggage values | W3C Baggage header, propagated downstream | See `../boundaries/cross-application.md` (baggage rules) |
 
 Baggage is especially dangerous: values propagate across service boundaries and can be logged or traced by any downstream collector. Apply trust-boundary filters before injecting user-derived values into baggage.

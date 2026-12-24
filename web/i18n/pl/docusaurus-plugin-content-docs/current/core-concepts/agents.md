@@ -419,9 +419,10 @@ Referencja stosu zawiera `stack.yaml` (ustrukturyzowaną deklarację i kontrakt 
 - Obserwowalność jako kod: dashboardy Grafana Jsonnet, CRD PrometheusRule, OpenSLO YAML, alerty SLO burn-rate
 - Metaobserwowalność: samo‑zdrowie potoku, przesunięcie zegara, ograniczenia cardinality, macierz retencji
 - Pokrycie sygnałów MELT+P: metrics, logs, traces, profiles, cost, audit, privacy
+- Wywołania modeli językowych: czas odpowiedzi, tokeny i błędy, bez zapisywania promptów i odpowiedzi
 - Migracje potoków logów oceniane względem bieżącego wsparcia upstream i wymagań projektu
 
-**Kiedy NIE używać:** Operacje LLM / obserwowalność gen_ai (użyj Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage potoków danych (OpenLineage + Marquez, test dbt, lineage Airflow), telemetria fizycznej warstwy IoT / data center (Nlyte, Sunbird, Device42), orkiestracja chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), infrastruktura GPU / TPU (NVIDIA DCGM Exporter), łańcuch dostaw oprogramowania (sigstore, in-toto, SLSA), workflow reagowania na incydenty / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), pełna inspekcja pakietów TLS, skanowanie bezpieczeństwa lub testy penetracyjne (użyj oma-security; ta umiejętność obejmuje wyłącznie telemetrię bezpieczeństwa), konfiguracja pojedynczego dostawcy już objęta jego własną umiejętnością.
+**Kiedy NIE używać:** Wersje promptów, ewaluacje i oceny jakości aplikacji LLM (użyj Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage potoków danych (OpenLineage + Marquez, test dbt, lineage Airflow), telemetria fizycznej warstwy IoT / data center (Nlyte, Sunbird, Device42), orkiestracja chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), infrastruktura GPU / TPU (NVIDIA DCGM Exporter), łańcuch dostaw oprogramowania (sigstore, in-toto, SLSA), workflow reagowania na incydenty / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), pełna inspekcja pakietów TLS, skanowanie bezpieczeństwa lub testy penetracyjne (użyj oma-security; ta umiejętność obejmuje wyłącznie telemetrię bezpieczeństwa), konfiguracja pojedynczego dostawcy już objęta jego własną umiejętnością.
 
 **Podstawowe reguły:**
 - Najpierw sklasyfikuj intencję: setup | migrate | investigate | alert | trace | tune | route

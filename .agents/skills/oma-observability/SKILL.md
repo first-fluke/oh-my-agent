@@ -26,7 +26,7 @@ Route, design, tune, and review observability work across MELT+P signals, layers
 - Evaluating log-pipeline migrations against current upstream support and project requirements
 
 ### When NOT to use
-- LLM ops (prompt versioning, evals, gen_ai span deep dive); use Langfuse, Arize Phoenix, LangSmith, or Braintrust directly
+- Prompt versions, evaluations, and quality scores of LLM apps: use Langfuse, Arize Phoenix, LangSmith, or Braintrust directly (speed, tokens, and errors of the model calls belong here)
 - Data pipeline lineage: use OpenLineage + Marquez, dbt test, or Airflow lineage backends
 - IoT / hardware / datacenter physical-layer telemetry (IPMI, BMC, SNMP); use vendor DCIM tooling (Nlyte, Sunbird, Device42)
 - Chaos engineering orchestration: use Chaos Mesh, Litmus, Gremlin, or ChaosToolkit (this skill consumes their telemetry; it does not orchestrate chaos)
@@ -147,6 +147,7 @@ This table is the only place that says which guide to open. A flag limits the ch
 | Cost per tenant, namespace, or workload; OpenCost, FinOps unit cost | `resources/signals/cost.md` |
 | Audit trail, compliance evidence, retention schedule, tamper evidence | `resources/signals/audit.md` |
 | Personal data: redaction, pseudonyms, transfer across borders, access to the backend | `resources/signals/privacy.md` |
+| Calls to a language model: slow, failing, tokens used; prompts in telemetry | `resources/signals/llm.md` |
 | Browser: RUM, Core Web Vitals, source maps, session replay | `resources/layers/L7-application/web-rum.md` |
 | Mobile app: RUM, offline queue, app start, ANR | `resources/layers/L7-application/mobile-rum.md` |
 | Crashes: crash-free rate, symbolication, grouping, relation to a release | `resources/layers/L7-application/crash-analytics.md` |

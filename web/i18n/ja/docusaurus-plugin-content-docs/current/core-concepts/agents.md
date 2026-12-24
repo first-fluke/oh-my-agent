@@ -419,9 +419,10 @@ flowchart TD
 - observability-as-code：Grafana Jsonnetダッシュボード、PrometheusRule CRD、OpenSLO YAML、SLO burn-rateアラート
 - メタオブザーバビリティ：パイプラインの自己ヘルス、クロックスキュー、カーディナリティガードレール、保持マトリクス
 - MELT+Pシグナルカバレッジ：metrics、logs、traces、profiles、cost、audit、privacy
+- 言語モデルの呼び出し：応答時間、トークン、エラー（プロンプトと回答は記録しない）
 - 現在の upstream のサポート状況とプロジェクトの要件に照らして評価する、ログパイプラインの移行
 
-**使用すべきでない場合：** LLM ops / gen_aiオブザーバビリティ（Langfuse、Arize Phoenix、LangSmith、Braintrustを使用）、データパイプラインlineage（OpenLineage + Marquez、dbt test、Airflow lineage）、IoT / データセンターの物理層テレメトリ（Nlyte、Sunbird、Device42）、カオスエンジニアリングオーケストレーション（Chaos Mesh、Litmus、Gremlin、ChaosToolkit）、GPU / TPUインフラ（NVIDIA DCGM Exporter）、ソフトウェアサプライチェーン（sigstore、in-toto、SLSA）、インシデントレスポンスワークフロー / ページング（PagerDuty、Jira Service Management、Grafana Cloud IRM）、完全な TLS パケットインスペクション、セキュリティスキャンやペネトレーションテスト（oma-security を使用。このスキルが扱うのはセキュリティテレメトリだけ）、該当ベンダーの固有スキルで既にカバーされている単一ベンダーセットアップ。
+**使用すべきでない場合：** LLMアプリのプロンプトのバージョン管理・評価・品質スコア（Langfuse、Arize Phoenix、LangSmith、Braintrustを使用）、データパイプラインlineage（OpenLineage + Marquez、dbt test、Airflow lineage）、IoT / データセンターの物理層テレメトリ（Nlyte、Sunbird、Device42）、カオスエンジニアリングオーケストレーション（Chaos Mesh、Litmus、Gremlin、ChaosToolkit）、GPU / TPUインフラ（NVIDIA DCGM Exporter）、ソフトウェアサプライチェーン（sigstore、in-toto、SLSA）、インシデントレスポンスワークフロー / ページング（PagerDuty、Jira Service Management、Grafana Cloud IRM）、完全な TLS パケットインスペクション、セキュリティスキャンやペネトレーションテスト（oma-security を使用。このスキルが扱うのはセキュリティテレメトリだけ）、該当ベンダーの固有スキルで既にカバーされている単一ベンダーセットアップ。
 
 **コアルール：**
 - ルーティング前にインテントを分類：setup | migrate | investigate | alert | trace | tune | route

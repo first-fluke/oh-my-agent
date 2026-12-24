@@ -419,9 +419,10 @@ Die Stack-Referenz enthält `stack.yaml` (die strukturierte Deklaration und den 
 - Observability-as-Code: Grafana-Jsonnet-Dashboards, PrometheusRule CRD, OpenSLO YAML, SLO-Burn-Rate-Alerts
 - Meta-Observability: Pipeline-Selbst-Health, Clock-Skew, Cardinality-Guardrails, Retention-Matrix
 - MELT+P-Signalabdeckung: metrics, logs, traces, profiles, cost, audit, privacy
+- Aufrufe von Sprachmodellen: Antwortzeit, Tokens und Fehler, ohne Prompts oder Antworten aufzuzeichnen
 - Migrationen von Log-Pipelines, bewertet anhand der aktuellen Upstream-Unterstützung und der Projektanforderungen
 
-**Nicht verwenden bei:** LLM-Ops / gen_ai-Observability (Langfuse, Arize Phoenix, LangSmith, Braintrust verwenden), Data-Pipeline-Lineage (OpenLineage + Marquez, dbt test, Airflow Lineage), IoT / Rechenzentrums-Physical-Layer-Telemetrie (Nlyte, Sunbird, Device42), Chaos-Engineering-Orchestrierung (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU-/TPU-Infrastruktur (NVIDIA DCGM Exporter), Software-Supply-Chain (sigstore, in-toto, SLSA), Incident-Response-Workflow / Paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), vollständiger TLS-Paketinspektion, Sicherheitsscans oder Penetrationstests (oma-security verwenden; dieser Skill deckt nur Sicherheitstelemetrie ab), Single-Vendor-Setup, das bereits vom vendor-eigenen Skill abgedeckt ist.
+**Nicht verwenden bei:** Prompt-Versionen, Evaluierungen und Qualitätswerten von LLM-Apps (Langfuse, Arize Phoenix, LangSmith, Braintrust verwenden), Data-Pipeline-Lineage (OpenLineage + Marquez, dbt test, Airflow Lineage), IoT / Rechenzentrums-Physical-Layer-Telemetrie (Nlyte, Sunbird, Device42), Chaos-Engineering-Orchestrierung (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), GPU-/TPU-Infrastruktur (NVIDIA DCGM Exporter), Software-Supply-Chain (sigstore, in-toto, SLSA), Incident-Response-Workflow / Paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), vollständiger TLS-Paketinspektion, Sicherheitsscans oder Penetrationstests (oma-security verwenden; dieser Skill deckt nur Sicherheitstelemetrie ab), Single-Vendor-Setup, das bereits vom vendor-eigenen Skill abgedeckt ist.
 
 **Kernregeln:**
 - Intent vor dem Routing klassifizieren: setup | migrate | investigate | alert | trace | tune | route

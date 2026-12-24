@@ -419,9 +419,10 @@ A referência de stack contém `stack.yaml` (a declaração estruturada e o cont
 - Observability-as-code: dashboards Grafana Jsonnet, CRD PrometheusRule, YAML OpenSLO, alertas SLO burn-rate
 - Meta-observabilidade: saúde própria do pipeline, desvio de relógio, guardrails de cardinalidade, matriz de retenção
 - Cobertura de sinais MELT+P: metrics, logs, traces, profiles, cost, audit, privacy
+- Chamadas a modelos de linguagem: tempo de resposta, tokens e erros, sem registrar prompts nem respostas
 - Migrações de pipeline de logs avaliadas com base no suporte upstream atual e nos requisitos do projeto
 
-**Quando NÃO usar:** Observabilidade de LLM ops / gen_ai (use Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage de pipeline de dados (OpenLineage + Marquez, dbt test, Airflow lineage), telemetria de camada física IoT / datacenter (Nlyte, Sunbird, Device42), orquestração de chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), infraestrutura GPU / TPU (NVIDIA DCGM Exporter), cadeia de suprimento de software (sigstore, in-toto, SLSA), workflow de resposta a incidentes / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), inspeção completa de pacotes TLS, scan de segurança ou testes de penetração (use oma-security; esta skill cobre apenas telemetria de segurança), configuração de único vendor já coberta pela skill própria daquele vendor.
+**Quando NÃO usar:** Versões de prompts, avaliações e pontuações de qualidade de aplicações LLM (use Langfuse, Arize Phoenix, LangSmith, Braintrust), lineage de pipeline de dados (OpenLineage + Marquez, dbt test, Airflow lineage), telemetria de camada física IoT / datacenter (Nlyte, Sunbird, Device42), orquestração de chaos engineering (Chaos Mesh, Litmus, Gremlin, ChaosToolkit), infraestrutura GPU / TPU (NVIDIA DCGM Exporter), cadeia de suprimento de software (sigstore, in-toto, SLSA), workflow de resposta a incidentes / paging (PagerDuty, Jira Service Management, Grafana Cloud IRM), inspeção completa de pacotes TLS, scan de segurança ou testes de penetração (use oma-security; esta skill cobre apenas telemetria de segurança), configuração de único vendor já coberta pela skill própria daquele vendor.
 
 **Regras principais:**
 - Classificar intenção antes de rotear: setup | migrate | investigate | alert | trace | tune | route
