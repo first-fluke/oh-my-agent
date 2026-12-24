@@ -48,21 +48,29 @@ async function rewrite(command: string): Promise<string> {
   return result.updatedInput.command as string;
 }
 
-function execBash(command: string) {
-  return spawnSync("bash", ["-c", command], {
+function exec(command: string, shell = "bash") {
+  return spawnSync(shell, ["-c", command], {
     cwd: projectDir,
     encoding: "utf-8",
     timeout: 10_000,
   });
 }
 
+const execBash = (command: string) => exec(command);
+
+const hasZsh = spawnSync("zsh", ["-c", "true"]).status === 0;
+
+// The hook rewrites a command that starts with a test runner, so each case
+// defines a shell function with such a name and calls it.
 // The rewrite is Bash-only and never applied on win32 (#618).
 describe("test-filter rewrite executes under bash", {
   skip: process.platform === "win32",
 }, () => {
   it("keeps working when the command ends with a # comment", async () => {
     const result = execBash(
-      await rewrite("echo vitest-output # run the vitest suite"),
+      await rewrite(
+        "vitest() { echo vitest-output; }\nvitest # run the vitest suite",
+      ),
     );
     expect(result.stderr).not.toContain("syntax error");
     expect(result.status).toBe(0);
@@ -71,16 +79,20 @@ describe("test-filter rewrite executes under bash", {
 
   it("keeps working when the command ends with a heredoc", async () => {
     const result = execBash(
-      await rewrite("cat <<'EOF'\nvitest heredoc body\nEOF"),
+      await rewrite(
+        "vitest() { command cat; }\nvitest <<'EOF'\nheredoc body\nEOF",
+      ),
     );
     expect(result.stderr).not.toContain("syntax error");
     expect(result.stderr).not.toContain("here-document");
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("vitest heredoc body");
+    expect(result.stdout).toContain("heredoc body");
   });
 
   it("propagates the test command's own exit code through the filter", async () => {
-    const result = execBash(await rewrite('echo "vitest: 1 failed"; exit 7'));
+    const result = execBash(
+      await rewrite('vitest() { echo "1 failed"; }\nvitest; exit 7'),
+    );
     expect(result.status).toBe(7);
     expect(result.stdout).toContain("1 failed");
   });
@@ -88,11 +100,26 @@ describe("test-filter rewrite executes under bash", {
   it("still filters passing lines and keeps failures", async () => {
     const result = execBash(
       await rewrite(
-        "printf '%s\\n' ' ✓ passes quietly' 'FAIL src/a.test.ts' # vitest",
+        "vitest() { printf '%s\\n' ' ✓ passes quietly' 'FAIL src/a.test.ts'; }\nvitest",
       ),
     );
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain("passes quietly");
     expect(result.stdout).toContain("FAIL src/a.test.ts");
   });
+
+  for (const shell of ["bash", "zsh"]) {
+    it(`leaves ${shell} in the folder of the command, with its exit code`, {
+      skip: shell === "zsh" && !hasZsh,
+    }, async () => {
+      mkdirSync(join(projectDir, "web dir"), { recursive: true });
+      const rewritten = await rewrite(
+        "npm() { return 5; }\ncd 'web dir' && npm test",
+      );
+      const script = `${rewritten}\necho "code=$? in=\${PWD##*/}"`;
+      const result = exec(script, shell);
+      expect(result.stderr).toBe("");
+      expect(result.stdout).toContain("code=5 in=web dir");
+    });
+  }
 });

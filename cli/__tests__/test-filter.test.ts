@@ -49,6 +49,15 @@ describe("test-filter hook", () => {
     "rspec",
     "mix test",
     "phpunit",
+    "cd web && npm test",
+    "npm install && npm test",
+    "CI=1 npx jest --ci",
+    "./node_modules/.bin/vitest run",
+    "bundle exec rspec",
+    "timeout 300 pytest -q",
+    "(cd api && go test ./...)",
+    ".venv/bin/python -m pytest",
+    "uv run python -m pytest",
   ])("should detect: %s", posix, async (command) => {
     expect((await rewrite({ command }))?.command).toContain(
       ".agents/hooks/core/filter-test-output.sh",
@@ -60,6 +69,14 @@ describe("test-filter hook", () => {
     "bun add jest",
     "pip install pytest",
     "ls -la",
+    // These name a test runner without running it.
+    "git diff vitest.config.ts",
+    "cat vitest.config.ts",
+    "grep jest package.json",
+    'git commit -m "test: move to vitest"',
+    "git commit -F - <<'EOF'\nfix: x\n\nvitest runs now\nEOF",
+    'echo "npm test"',
+    "npx jest --init",
   ])("should NOT trigger for: %s", async (command) => {
     expect(await rewrite({ command })).toBeNull();
   });

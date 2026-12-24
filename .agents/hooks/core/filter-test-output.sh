@@ -14,39 +14,46 @@ fi
 
 awk '
   # vitest/jest/mocha: remove individual passing tests
-  /^[[:space:]]*[✓√✔][[:space:]]/ { next }
+  /^[[:space:]]*[✓√✔][[:space:]]/ { hidden++; next }
 
   # jest: remove PASS file headers
-  /^[[:space:]]*PASS[[:space:]]/ { next }
+  /^[[:space:]]*PASS[[:space:]]/ { hidden++; next }
 
   # go test: remove passing tests and ok package lines
-  /^--- PASS:/ { next }
-  /^[[:space:]]*ok[[:space:]]+[a-zA-Z]/ { next }
+  /^--- PASS:/ { hidden++; next }
+  /^[[:space:]]*ok[[:space:]]+[a-zA-Z]/ { hidden++; next }
 
   # pytest: remove PASSED lines
-  /PASSED[[:space:]]*$/ { next }
+  /PASSED[[:space:]]*$/ { hidden++; next }
 
   # cargo test: remove "test ... ok" lines
-  /^test .+ \.\.\. ok$/ { next }
+  /^test .+ \.\.\. ok$/ { hidden++; next }
 
   # flutter/dart: remove passing tests (+N without -N, excluding summary)
-  /^[0-9][0-9]:[0-9][0-9] \+[0-9]+: / && !/\-[0-9]+/ && !/All tests/ { next }
+  /^[0-9][0-9]:[0-9][0-9] \+[0-9]+: / && !/\-[0-9]+/ && !/All tests/ { hidden++; next }
 
   # swift: remove passed test cases
-  /Test Case .* passed/ { next }
+  /Test Case .* passed/ { hidden++; next }
 
   # dotnet: remove individual Passed lines (keep "Passed!" summary)
-  /^[[:space:]]*Passed[[:space:]]/ && !/Passed!/ { next }
+  /^[[:space:]]*Passed[[:space:]]/ && !/Passed!/ { hidden++; next }
 
   # gradle/mvn: remove individual test pass indicators
-  /^[[:space:]]*Tests run:.*Failures: 0.*Errors: 0/ { next }
+  /^[[:space:]]*Tests run:.*Failures: 0.*Errors: 0/ { hidden++; next }
 
   # phpunit: remove dots-only progress lines
-  /^[.]+$/ { next }
+  /^[.]+$/ { hidden++; next }
 
   # rspec: remove passing example dots (single-char lines)
-  /^[.]+[[:space:]]*$/ { next }
+  /^[.]+[[:space:]]*$/ { hidden++; next }
 
   # keep everything else
   { print }
+  /[^[:space:]]/ { shown = 1 }
+
+  # An empty result does not tell whether the tests ran: say what was hidden.
+  END {
+    if (!shown && hidden)
+      printf "[oma test filter] %d passing lines hidden, no other output\n", hidden
+  }
 '
