@@ -1,14 +1,15 @@
 //! What a file says by itself about the names that it declares.
 //!
 //! What a module does not export stays in its file, and `#total` stays in its class. `private` leaves to
-//! everyone outside of the class only `cart["total"]`, and what no compiler sees, `(cart as any).total`. So
-//! these questions need nothing of other files, or one look into their texts.
+//! everyone outside of the class only `cart["total"]`, what no compiler sees, `(cart as any).total`, and code
+//! that nobody checks. So these questions need nothing of other files, or one look into their texts.
 
 use oma_code_core::{Answer, Context, Flag, Language, ProjectPath, Symbol, SymbolKind, Why, Word};
 
 use crate::class::is_class;
-use crate::graph::{self, has_only_declarations, is_module};
+use crate::graph::{self, has_only_declarations, is_mixed, is_module, is_script};
 use crate::judge::{Judge, Verdict};
+use crate::mixed;
 use crate::names::Reach;
 use crate::pinned::{Kind, Part};
 use crate::program::{self, File, Handle, Reply};
@@ -56,22 +57,75 @@ pub fn guess(symbol: &Symbol, text: &str, statements: &Statements) -> Reach {
     }
 }
 
-/// The files that use a private member with this name in one of the ways that are left to them.
+/// How a file gets past `private`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Past {
+    /// The compiler has nothing to say about it.
+    Quiet,
+    /// The compiler calls it a mistake. So only a file of no project can do this.
+    Loud,
+}
+
+/// The files that use a private member with this name, and how, as far as their texts say it.
 ///
 /// # Errors
 /// The question is over.
-pub fn past(context: &Context, name: &str) -> Answer<Vec<ProjectPath>> {
-    let found = graph::each(context, |_, text| {
-        gets_past(text.as_str(), name).then_some(())
-    });
-    Ok(found?.map(|files| files.into_iter().map(|(file, ())| file).collect()))
+pub fn past(context: &Context, name: &str) -> Answer<Vec<(ProjectPath, Past)>> {
+    graph::each(context, |path, text| gets_past(path, text.as_str(), name))
 }
 
 /// Is a private member used here in a way that the language allows to everyone, `cart["total"]` and the type
-/// `Cart["total"]`, or in one that no compiler sees, `(cart as any).total`?
-pub fn gets_past(text: &str, name: &str) -> bool {
+/// `Cart["total"]`, in one that no compiler sees, `(cart as any).total`, or where nobody checks it?
+fn gets_past(path: &ProjectPath, text: &str, name: &str) -> Option<Past> {
     let word = Word::new(name, Language::TypeScript);
-    word.places(text).any(|at| is_past(&text[..at]))
+    let mut uses = Vec::new();
+    for at in word.places(text) {
+        let (before, behind) = (&text[..at], &text[at + name.len()..]);
+        if is_past(before) {
+            return Some(Past::Quiet);
+        }
+        if can_be_member(before, behind) {
+            uses.push(at);
+        }
+    }
+    let is_mixed = is_mixed(path);
+    if is_mixed && !uses.is_empty() {
+        let code = mixed::code(path, text);
+        uses.retain(|at| code.iter().any(|part| part.contains(at)));
+    }
+    let mut lines = uses.iter().map(|at| &text[..*at]);
+    match uses.is_empty() {
+        true => None,
+        false if is_unchecked(path, text) || lines.any(is_ignored) => Some(Past::Quiet),
+        // Only the tools of the framework check such a file.
+        false => (!is_mixed).then_some(Past::Loud),
+    }
+}
+
+/// Can a name between these two texts be the one of a member: `cart.total`, `{ total: sum }`,
+/// `<Cart total={1} />`? This does not have to be sure.
+fn can_be_member(before: &str, behind: &str) -> bool {
+    let mut attributes = ["={", "=\"", "='"].iter();
+    let is_attribute = attributes.any(|sign| behind.starts_with(sign));
+    // `{ ["total"]: sum }`
+    let is_mark = |sign: char| sign.is_whitespace() || "\"'`[]".contains(sign);
+    let (rest, behind) = (
+        before.trim_end_matches(is_mark),
+        behind.trim_start_matches(is_mark),
+    );
+    // A comment can stand between the name and what is in front of it.
+    let line = rest.rsplit('\n').next().unwrap_or_default();
+    let is_next_line = before[rest.len()..].contains('\n');
+    let is_behind_comment = rest.ends_with("*/") || is_next_line && line.contains("//");
+    // `{ async *total() {} }`
+    let mut object = rest;
+    for word in ["*", "async", "get", "set"] {
+        object = object.strip_suffix(word).unwrap_or(object).trim_end();
+    }
+    let is_key =
+        object.ends_with(['{', ',']) && behind.starts_with([',', '}', ':', '=', '/', '(', '<']);
+    let is_property = rest.ends_with('.') && !rest.ends_with("..");
+    is_attribute || is_behind_comment || is_key || is_property
 }
 
 /// Is a name behind this text one that gets past `private`?
@@ -104,17 +158,27 @@ fn is_past(before: &str) -> bool {
     })
 }
 
-/// Does the compiler say nothing about mistakes in the line that begins like this? So it is in JavaScript, and
-/// behind `// @ts-ignore`.
-fn is_unchecked(path: &ProjectPath, before: &str) -> bool {
-    let is_script = path.extension().is_some_and(|end| end.contains("js"));
+/// Does the compiler say nothing about mistakes in this file? So it is in JavaScript, and in `cart.vue` when
+/// that does not say that it has TypeScript.
+fn is_unchecked(path: &ProjectPath, text: &str) -> bool {
+    let is_typed = || {
+        let says = ["lang=\"ts", "lang='ts"];
+        path.extension() == Some("astro") || says.iter().any(|one| text.contains(one))
+    };
+    let is_mixed = is_mixed(path) && !is_typed();
+    is_mixed || is_script(path.as_str()) || text.contains("@ts-nocheck")
+}
+
+/// Does the compiler say nothing about mistakes in the line that begins like this, because there is a
+/// `// @ts-ignore` above it?
+fn is_ignored(before: &str) -> bool {
     let mut above = before.rsplit('\n').skip(1).map(str::trim);
     // Between that comment and its line there can be others.
     let last = above.find(|line| {
         let is_note = line.is_empty() || line.starts_with("//");
         !is_note || line.contains("@ts-")
     });
-    is_script || before.contains("@ts-nocheck") || last.is_some_and(|line| line.contains("@ts-"))
+    last.is_some_and(|line| line.contains("@ts-"))
 }
 
 /// The class that `#total` belongs to: the nearest one around it that declares this name. No type has a say
@@ -143,20 +207,31 @@ impl Judge<'_> {
         let Some(class) = class else {
             return Ok(OTHERS);
         };
+        // What the compiler calls a mistake, unless it keeps quiet here.
+        let mistake = || {
+            let path = &self.subject.file;
+            let text = self.checker.text(path);
+            let before = &text.as_str()[..text.from_utf16(name.end())];
+            match is_unchecked(path, text.as_str()) || is_ignored(before) {
+                true => OTHERS,
+                false => Verdict::Open(Why::Missing, MISTAKE),
+            }
+        };
         let of = match Role::of(name) {
             Role::Name | Role::Value => return look(),
             // Nobody but the class makes something with this member, so no object that is written out has it.
             // But `{ total }` can be the parameter that is a member, too.
             Role::Key(object) if !is_pattern(object) => {
                 let entry = name.parent();
-                if entry.kind() != Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
-                    return Ok(Verdict::Other);
+                if entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
+                    let value = self.checker.shorthand_value(file, entry)?;
+                    if value.is_some_and(|value| self.is_it(&value)) {
+                        return Ok(Verdict::Use);
+                    }
                 }
-                let value = self.checker.shorthand_value(file, entry)?;
-                let is_it = value.is_some_and(|value| self.is_it(&value));
-                return Ok(if is_it { Verdict::Use } else { Verdict::Other });
+                return Ok(mistake());
             }
-            Role::Attribute(_) => return Ok(Verdict::Other),
+            Role::Attribute(_) => return Ok(mistake()),
             Role::Property(of) | Role::Indexed(of) => of,
             Role::Taken(pattern) => {
                 let from = pattern.parent();
@@ -181,15 +256,11 @@ impl Judge<'_> {
         if is_inside || is_quoted {
             return Ok(OTHERS);
         }
-        // Outside of the class nobody writes `cart.total`, unless the compiler keeps quiet about it.
-        let path = &self.subject.file;
-        let text = self.checker.text(path);
-        if is_unchecked(path, &text.as_str()[..text.from_utf16(name.end())]) {
-            return Ok(OTHERS);
-        }
+        // Outside of the class nobody writes `cart.total`. When it looks like that, the compiler can have taken
+        // another function than it does when it knows the other files.
         Ok(match look()? {
-            Verdict::Open(Why::Missing, _) => Verdict::Other,
-            verdict => verdict,
+            Verdict::Other | Verdict::Open(Why::Missing, _) => mistake(),
+            _ => OTHERS,
         })
     }
 
@@ -239,6 +310,10 @@ impl Judge<'_> {
 }
 
 const OTHERS: Verdict = Verdict::Open(Why::Undecided, "other files can say what this is");
+
+/// What is said about a place where the class does not let anybody use its member. So that is no use when a
+/// project checks the file.
+pub const MISTAKE: &str = "only by mistake this can be the private member";
 
 #[cfg(test)]
 mod tests {
@@ -338,7 +413,7 @@ mod tests {
 
     #[test]
     fn a_way_past_private() {
-        for text in [
+        let quiet = [
             "cart[\"total\"]",
             "cart['total']",
             "cart?.[ `total` ]",
@@ -352,45 +427,101 @@ mod tests {
             "(cart as any).total",
             "(cart as any)?.total",
             "(cart as any)!.total",
-        ] {
-            assert!(gets_past(text, "total"), "{text}");
-        }
-        for text in [
+            "cart.total; cart[\"total\"]",
+        ];
+        let loud = [
             "cart.total",
+            "cart\n  ?.total",
+            "cart. /* a */ total",
+            "cart. // a\n  total",
+            "(cart as Many).total",
+            "const { total } = cart",
+            "const { price, total: sum } = cart",
+            "const {\n  // a\n  total } = cart",
+            "const {\n  // a:\n  [\"total\"]: sum } = cart",
+            "({ total, price }) => total",
+            "({ total = 1 }) => total",
+            "({ total /* a */ }) => total",
+            "const { \"total\": sum } = cart",
+            "const { [\"total\"]: sum } = cart",
+            "const {\n  [ 'total' ]: sum,\n} = cart",
+            "({ price, total() {} })",
+            "({ total<T>() {} })",
+            "({ async *total() {} })",
+            "({ get total() { return 1; } })",
+            "({ set total(value) {} })",
+            "<Cart total={1} />",
+            "<Cart price={1} total=\"1\" />",
+            "<Cart price={1} total='1' />",
+        ];
+        let neither = [
+            "total",
+            "// the total",
+            "price(); // the total",
+            "total = 1",
+            "total(cart)",
+            "get(total)",
+            "add(price, total)",
+            "[price, ...total]",
+            "{ sum: total }",
             "\"total\"",
             "[\"total\"]",
             "const names = [\"total\"]",
             "[\"price\", \"total\"]",
-            "({ [\"total\"]: 1 })",
             "f([\"total\"])",
             "a ? [\"total\"] : b",
             "() => [\"total\"]",
             "Pick<Cart, \"total\">",
-            "(cart as Many).total",
+        ];
+        let path = ProjectPath::new("a.ts").unwrap();
+        for (texts, wanted) in [
+            (&quiet[..], Some(Past::Quiet)),
+            (&loud, Some(Past::Loud)),
+            (&neither, None),
         ] {
-            assert!(!gets_past(text, "total"), "{text}");
+            for text in texts {
+                assert_eq!(gets_past(&path, text, "total"), wanted, "{text}");
+            }
         }
     }
 
     #[test]
-    fn a_line_that_nobody_checks() {
+    fn code_that_nobody_checks() {
+        let (quiet, loud) = (Some(Past::Quiet), Some(Past::Loud));
         for (path, text, wanted) in [
-            ("a.ts", "cart.", false),
-            ("a.js", "cart.", true),
-            ("a.mjs", "cart.", true),
-            ("a.ts", "// @ts-ignore\ncart.", true),
+            ("a.js", "cart.total", quiet),
+            ("a.mjs", "const { total } = cart", quiet),
+            ("a.js", "total", None),
+            ("a.ts", "// @ts-ignore\ncart.total", quiet),
             (
                 "a.ts",
-                "  /* @ts-expect-error */\n  // it is old\n\n  cart.",
-                true,
+                "  /* @ts-expect-error */\n  // it is old\n\n  cart.total",
+                quiet,
             ),
-            ("a.ts", "{/* @ts-ignore */}\n{cart.", true),
-            ("a.ts", "// @ts-ignore\ncart.add();\ncart.", false),
-            ("a.ts", "// @ts-nocheck\nimport a from \"b\";\ncart.", true),
-            ("a.ts", "// a\ncart.", false),
+            ("a.tsx", "{/* @ts-ignore */}\n{cart.total}", quiet),
+            ("a.ts", "// @ts-ignore\ncart.add();\ncart.total", loud),
+            ("a.ts", "cart.total;\n// @ts-ignore\nadd(cart.total)", quiet),
+            (
+                "a.ts",
+                "// @ts-nocheck\nimport a from \"b\";\ncart.total",
+                quiet,
+            ),
+            ("a.ts", "// a\ncart.total", loud),
+            ("a.vue", "<script>\ncart.total\n</script>", quiet),
+            ("a.vue", "<p>the cart.total</p>", None),
+            ("a.vue", "<script lang=\"ts\">\ncart.total\n</script>", None),
+            (
+                "a.vue",
+                "<script lang=\"ts\">\n// @ts-ignore\ncart.total\n</script>",
+                quiet,
+            ),
+            ("a.svelte", "<script lang='ts'>cart.total</script>", None),
+            ("a.astro", "---\ncart.total\n---\n", None),
+            ("a.mdx", "Its cart.total is `cart.total`.", None),
+            ("a.mdx", "It is {cart.total}.", quiet),
         ] {
             let path = ProjectPath::new(path).unwrap();
-            assert_eq!(is_unchecked(&path, text), wanted, "{path}: {text}");
+            assert_eq!(gets_past(&path, text, "total"), wanted, "{path}: {text}");
         }
     }
 

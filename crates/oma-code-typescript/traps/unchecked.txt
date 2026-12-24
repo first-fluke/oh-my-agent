@@ -1,0 +1,110 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "allowJs": true, "jsx": "preserve", "lib": ["es2022", "dom"], "types": [] }, "include": ["src"], "exclude": ["src/loose"] }
+=== src/cart.ts
+export class Cart {
+  private total = 1; // is:Cart/total
+  private size = 1; // is:Cart/size
+  private add() { return this.total; } // is:Cart/add use:Cart/total
+  sum() { return this.add() + this.size; } // use:Cart/add use:Cart/size
+}
+export const cart = new Cart();
+export const View = (cart: Cart) => cart.sum();
+=== src/expected.ts
+import { cart } from "./cart";
+// @ts-expect-error
+cart.total; // more:Cart/total
+=== src/ignored.ts
+import { cart } from "./cart";
+/* @ts-ignore */
+cart.total; // more:Cart/total
+=== src/noted.ts
+import { cart } from "./cart";
+// @ts-ignore
+// because of a test
+
+cart.total; // more:Cart/total
+=== src/unchecked.ts
+// @ts-nocheck
+import { cart } from "./cart";
+cart.total; // more:Cart/total
+=== src/view.tsx
+import { cart } from "./cart";
+export const view = <div>
+  {/* @ts-ignore */}
+  {cart.total} // more:Cart/total
+</div>;
+=== src/untyped.js
+import { cart } from "./cart";
+cart.total; // more:Cart/total
+=== src/taken.js
+import { cart } from "./cart";
+const { total } = cart; // more:Cart/total
+=== src/quoted.js
+import { cart } from "./cart";
+const { "total": sum } = cart; // more:Cart/total
+=== src/computed.js
+import { cart } from "./cart";
+const { ["total"]: sum } = cart; // more:Cart/total
+=== src/made.js
+/** @type {import("./cart").Cart} */
+export const made = {
+  total: 1, // more:Cart/total
+  add() { return 1; }, // more:Cart/add
+};
+=== src/attribute.jsx
+import { View } from "./cart";
+export const view = <View size={1} />; // more:Cart/size
+=== src/loose/test.ts
+import { cart } from "../cart";
+cart.total; // more:Cart/total
+const { size } = cart; // more:Cart/size
+=== tools/build.js
+import { cart } from "../src/cart";
+cart.size; // more:Cart/size
+=== tools/crate.ts
+import { same } from "./same";
+export class Crate {
+  private weight = 1; // is:Crate/weight
+  lift() { return this.weight; } // more:Crate/weight
+}
+same(new Crate()).weight; // more:Crate/weight
+export const made: Crate = { weight: 1, lift: () => 1 }; // more:Crate/weight
+=== tools/same.ts
+export const same = <T>(one: T) => one;
+=== src/box.js
+export const box = { total: 1, size: 1 }; // other:Cart/total other:Cart/size
+=== src/box-user.js
+import { box } from "./box";
+box.total + box.size; // other:Cart/total other:Cart/size
+=== src/both.js
+import { cart } from "./cart";
+import { box } from "./box";
+cart.sum() + box.total + box.size; // other:Cart/total other:Cart/size
+=== src/basket.js
+export class Basket {
+  /** @private */
+  sum = 1; // is:Basket/sum
+  /** @private */
+  add() { return this.sum; } // is:Basket/add use:Basket/sum
+}
+export const basket = new Basket();
+/** @type {Basket} */
+export const made = { sum: 1, add: () => 1 }; // more:Basket/sum more:Basket/add
+=== src/panel.jsx
+export class Panel {
+  /** @private */
+  width = 1; // is:Panel/width
+}
+/** @param {Panel} panel */
+const Show = (panel) => panel;
+export const shown = <Show width={1} />; // more:Panel/width
+=== src/basket-user.js
+import { basket } from "./basket";
+basket.sum; // more:Basket/sum
+basket.add(); // more:Basket/add
+=== src/basket-user.ts
+import { basket } from "./basket";
+// @ts-ignore
+basket.sum; // more:Basket/sum
+// @ts-expect-error
+basket.add(); // more:Basket/add

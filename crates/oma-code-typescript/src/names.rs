@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
 
-use crate::alone::gets_past;
 use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::{Graph, Modules, is_mixed};
@@ -28,7 +27,7 @@ pub enum Reach {
     Importers,
     /// It is a member: whoever has a value of its type.
     Holders,
-    /// The same, but `private` leaves other files only `cart["total"]`.
+    /// The same, but only few files get past `private`.
     Private,
 }
 
@@ -119,11 +118,17 @@ pub struct Finder<'q> {
 }
 
 impl Finder<'_> {
-    /// Follows a symbol that is declared in `file`.
+    /// Follows a symbol that is declared in `file`. `past`: the files that get past `private`.
     ///
     /// # Errors
     /// The question is over.
-    pub fn follow(&self, file: &ProjectPath, name: &str, who: Reach) -> Result<Names, Refusal> {
+    pub fn follow(
+        &self,
+        file: &ProjectPath,
+        name: &str,
+        who: Reach,
+        past: &BTreeSet<ProjectPath>,
+    ) -> Result<Names, Refusal> {
         let mut names = Names::alone(file, name);
         names.as_property = matches!(who, Reach::Holders | Reach::Private);
         self.graph.add(file, &mut names.through);
@@ -133,9 +138,9 @@ impl Finder<'_> {
             Reach::Holders => self.hold(&mut names)?,
             Reach::Private => {
                 self.hold(&mut names)?;
-                names.files.retain(|other| {
-                    other == file || gets_past(self.texts.text(other).as_str(), name)
-                });
+                names
+                    .files
+                    .retain(|other| other == file || past.contains(other));
             }
         }
         let context = self.texts.context;
@@ -456,7 +461,9 @@ mod tests {
             texts: &texts,
         };
         let file = ProjectPath::new(files[0].0).unwrap();
-        let names = finder.follow(&file, name, who).unwrap();
+        let past = crate::alone::past(&context, name).unwrap();
+        let past = parts(past).0.into_iter().map(|(file, _)| file).collect();
+        let names = finder.follow(&file, name, who, &past).unwrap();
         let show = |file: &ProjectPath| {
             let names = names.of(file).into_iter().collect::<Vec<_>>();
             format!("{file}: {}", names.join(" "))
@@ -757,9 +764,10 @@ mod tests {
         let (files, _) = follow(
             &[
                 ("a.ts", "export class Cart { private total = 1 }"),
-                ("b.ts", "import './a'; cart.total"),
+                ("b.ts", "import './a'; total(cart)"),
                 ("c.ts", "import './a'; cart['total']"),
                 ("d.ts", "import './a'; (cart as any).total"),
+                ("e.ts", "cart['total']"),
             ],
             "total",
             Reach::Private,

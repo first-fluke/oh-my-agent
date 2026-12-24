@@ -1,7 +1,7 @@
 === tsconfig.json
 { "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "allowJs": true, "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
 === src/cart.ts
-import { isCart, other, register, type Priced } from "./others";
+import { isCart, other, price, register, type Priced } from "./others";
 interface Item { total: number; price: number }
 export class Cart {
   private total = 1; // is:Cart/total
@@ -29,8 +29,16 @@ export class Cart {
 export function outside(item: Priced, own: Item) { return item.total + own.total; } // other:Cart/total
 // @ts-expect-error
 other.total; // more:Cart/total
+declare function pick(price: string): Cart;
+declare function pick(price: number): Item;
+pick(price).total; // other:Cart/total
+declare function pickCart(price: string): Item;
+declare function pickCart(price: number): Cart;
+// @ts-expect-error
+pickCart(price).total; // more:Cart/total
 === src/others.ts
 import { Cart } from "./cart";
+export const price = 1;
 export interface Priced { total: number }
 export const other = new Cart();
 export function isCart(value: unknown): value is Cart { return value instanceof Cart; }
