@@ -139,7 +139,7 @@ flowchart TD
 | **安全** | oma-security | 扫描应用源码、智能体技能包和 MCP 组件（阅读代码审查、Cisco 扫描器；按要求使用 Deepsec 或 Cloudflare `security-audit`），并进行独立的发现验证和 CI 关卡；对限定范围的 Web 测试部署的渗透测试，只在用户提供并已审查的 ARTEX 平台上运行 |
 | **重构** | oma-refactor | 以保持行为为目标的渐进式重组，定位热点并使用特征测试安全网，每个小步只做重构 |
 | **市场研究** | oma-market | 基于社区信号的痛点、趋势、竞品和发现研究，并使用意图自动选择的 SWOT、Porter 五力和 PESTEL 框架 |
-| **技能编写** | oma-skill-creation | 以 SSL-lite 格式创建并验证 OMA 技能 |
+| **技能编写** | oma-skill-creation | 创建并检查 OMA 技能 |
 | **媒体生成** | oma-image、oma-slide、oma-video、oma-voice | AI 图像生成、HTML 与可编辑 PPTX 演示文稿、短视频/讲解视频/演示视频，以及本地 TTS/STT |
 
 ---
@@ -519,7 +519,7 @@ flowchart TD
 
 **流程：** 按 [`/work`](./workflows.md#work) 的步骤进行：计划 → 启动 → 等待 → 检查 → 合并 → 审查 → 修复 → 报告。
 
-**任务参考资料：** 每个任务都会与已安装技能的意图签名进行匹配，由协调者选出它需要的参考资料。有一个可信匹配的技能就足够；只有分类不确定或某个依赖需要另一个领域时，这个集合才会扩大。选择结果及其原因作为协调者备注记录在任务看板中；启动器不会强制执行它们。
+**任务参考资料：** 每个任务都会与已安装技能的描述进行匹配，由协调者选出它需要的参考资料。有一个可信匹配的技能就足够；只有分类不确定或某个依赖需要另一个领域时，这个集合才会扩大。选择结果及其原因作为协调者备注记录在任务看板中；启动器不会强制执行它们。
 
 **智能体间审查循环：** 检查内容和上限参见[编排流程](#orchestration-flow)。
 
@@ -806,20 +806,20 @@ flowchart TD
 
 ### oma-skill-creation
 
-**领域：** 以 SSL-lite Markdown 格式（Scheduling / Structural Flow / Logical Operations / References）编写并验证 OMA 技能。
+**领域：** 编写并检查 OMA 技能。
 
-**何时使用：** 在 `.agents/skills/{name}/SKILL.md` 下创建新技能，将现有技能更新为 SSL-lite 格式，为执行繁重的技能添加规范命令或工作流路径，审查技能是否具备足够的路由、执行、验证和恢复细节，决定示例应内联还是放在 `resources/`。
+**何时使用：** 在 `.agents/skills/{name}/SKILL.md` 下创建新技能，修订现有技能，审查技能是否具备足够的路由、执行、验证和恢复细节，决定哪些内容放在 `SKILL.md`、哪些放在 `resources/`。
 
 **何时不使用：** 将第三方技能安装到 `$CODEX_HOME/skills`（外部），创建 Codex 插件包（外部），编写与技能编写无关的一般项目计划（使用 oma-pm），直接编辑产品、基础设施、前端、后端或移动代码（使用相应专业技能）。
 
 **核心规则：**
-- 四个顶层部分必须完全保留：Scheduling、Structural Flow、Logical Operations、References
+- 只写模型自己无法知道的内容：路径、命令、标记、设置、项目的决定；没有固定标题
 - 保留 YAML frontmatter，并包含明确的 `name` 和 `description`；修改 description 后运行 `oma skill audit`（TF-IDF 余弦碰撞 ≥ 60% 警告，≥ 75% 失败）
-- 包含具体的 `When NOT to use` 边界，并交叉路由到相邻技能
-- 添加且只添加一条内联规范路径（脆弱或可重复的命令用 `Canonical command path`，判断或研究流程用 `Canonical workflow path`）
-- 将较长的变体专用细节放入 `resources/`，而不是正文；不要在技能内创建 README、变更日志或安装文档
+- 写明接手工作的相邻技能
+- 只写一个流程，按执行顺序排列，使用真实的文件、命令和输出
+- 将较长或少用的细节放入 `resources/`，每个文件只提一次，并说明需要它的情况；不要在技能内创建 README、变更日志或安装文档
 
-**工作流：** PREPARE（目的、触发器、边界、输入输出、依赖）→ ACQUIRE（读取 1 至 3 个相似技能和约定）→ REASON（内联还是 `resources/`）→ ACT（从 SSL-lite 模板起草）→ VERIFY（结构、路由、执行和格式检查）→ FINALIZE（变更文件和验证报告）。
+**工作流：** 读取技能及其加载的内容 → 编写 `name` 和 `description` → 编写一个包含分支和失败情况的流程 → 将较长的细节移到 `resources/` → 运行 `oma skill lint` 和 `oma skill audit` → 报告变更和未解决的问题。
 
 ---
 

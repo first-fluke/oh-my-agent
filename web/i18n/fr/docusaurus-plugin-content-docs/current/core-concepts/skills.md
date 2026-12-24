@@ -31,15 +31,7 @@ Sources : `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/s
 
 ### Couche 1 : SKILL.md (lue lorsque la compétence est sélectionnée)
 
-Chaque compétence possède un fichier `SKILL.md` à sa racine. Le hook d’injection transmet une **référence de chemin**, et non le contenu : une compétence non sélectionnée ne coûte donc rien au-delà de sa `description`. Chaque `SKILL.md` comporte un frontmatter YAML et les mêmes quatre sections de premier niveau ; `oma skill lint` signale une compétence qui en omet une ou dont le corps dépasse 500 lignes.
-
-| Partie | Contenu |
-|--------|---------|
-| Frontmatter | `name` et une `description` de routage (ce que fait la compétence et quand l’utiliser) |
-| `## Scheduling` | Objectif, signature d’intention, quand l’utiliser, quand NE PAS l’utiliser, entrées et sorties attendues, dépendances |
-| `## Structural Flow` | Transitions, échec et récupération, états de sortie |
-| `## Logical Operations` | Chemin canonique de commande ou de workflow, périmètre des ressources, garde-fous |
-| `## References` | Fichiers de la couche 2, chacun avec la condition qui justifie sa lecture |
+Chaque compétence possède un fichier `SKILL.md` à sa racine. Le hook d’injection transmet une **référence de chemin**, et non le contenu : une compétence non sélectionnée ne coûte donc rien au-delà de sa `description`. Chaque `SKILL.md` comporte un frontmatter YAML avec `name` et une `description` de routage (ce que fait la compétence et quand l’utiliser). Le corps n’a pas de titres imposés. Il contient ce qu’un modèle ne peut pas savoir seul : les étapes avec leurs commandes et leurs fichiers, les règles et les décisions du projet, et les fichiers de la couche 2, chacun avec la condition qui justifie sa lecture. `oma skill lint` signale un corps de plus de 500 lignes, les références cassées et les marqueurs oubliés.
 
 Frontmatter actuel d’`oma-frontend` :
 

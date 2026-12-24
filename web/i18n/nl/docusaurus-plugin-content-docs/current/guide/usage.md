@@ -317,7 +317,7 @@ De `all`-preset van de installer volgt de live registry. De tabel groepeert elke
 | **oma-scholar** | Scholarly search en paper-sidecars | Gevalideerde `.knows.yaml`-sidecarbewerkingen |
 | **oma-scm** | Git-branches, worktrees, baselines en commit-hygiëne | SCM-plan of Conventional Commit-output |
 | **oma-search** | Externe documentatie, webbronnen, externe code en het lezen van bekende URL's | Geciteerde bronnen met route, provider, bewijs en beperkingen |
-| **oma-skill-creation** | OMA-skills maken en auditen | SSL-lite-skillbestanden en `oma skill audit`-resultaten |
+| **oma-skill-creation** | OMA-skills maken en auditen | Skillbestanden en `oma skill audit`-resultaten |
 | **oma-slide** | HTML-presentatiedecks en exports | Gevalideerde gebundelde HTML, PDF, PNG of PPTX |
 | **oma-tf-infra** | Terraform-infrastructuur, IAM en policy-as-code | Terraformmodules, plannen en controls |
 | **oma-translation** | UI-, documentatie- en marketinglokalisatie | Contextbehoudende vertaalde content |

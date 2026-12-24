@@ -139,7 +139,7 @@ flowchart TD
 | **Sécurité** | oma-security | Analyse du code source applicatif, des packages de compétences d’agents et des composants MCP (revue du code par lecture, scanners Cisco ; Deepsec ou Cloudflare `security-audit` sur demande), avec validation indépendante des constats et gates CI ; tests d’intrusion d’un déploiement web de test délimité uniquement sur une plateforme ARTEX fournie et vérifiée par l’utilisateur |
 | **Refactoring** | oma-refactor | Restructuration incrémentale préservant le comportement, ciblage de hotspots, filets de tests de caractérisation et petites étapes réservées au refactoring |
 | **Recherche de marché** | oma-market | Recherche de pain points, tendances, concurrents et découverte depuis les signaux communautaires, avec frameworks SWOT/Porter 5F/PESTEL choisis automatiquement selon l’intention |
-| **Création de compétences** | oma-skill-creation | Création et validation de compétences OMA au format SSL-lite |
+| **Création de compétences** | oma-skill-creation | Création et contrôle de compétences OMA |
 | **Génération de médias** | oma-image, oma-slide, oma-video, oma-voice | Images IA, decks HTML, vidéos courtes/explicatives/démonstration et TTS/STT local |
 
 ---
@@ -519,7 +519,7 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 **Déroulement :** les étapes de [`/work`](./workflows.md#work) : planifier → lancer → attendre → contrôler → fusionner → revoir → corriger → rendre compte.
 
-**Références de tâche :** chaque tâche est confrontée aux signatures d’intention des compétences installées, et le coordinateur sélectionne les références dont elle a besoin. Une seule compétence identifiée avec certitude suffit ; l’ensemble ne s’élargit que lorsque la classification est incertaine ou qu’une dépendance requiert un autre domaine. La sélection et sa raison sont consignées dans le task board comme notes du coordinateur ; le lanceur ne les impose pas.
+**Références de tâche :** chaque tâche est confrontée aux descriptions des compétences installées, et le coordinateur sélectionne les références dont elle a besoin. Une seule compétence identifiée avec certitude suffit ; l’ensemble ne s’élargit que lorsque la classification est incertaine ou qu’une dépendance requiert un autre domaine. La sélection et sa raison sont consignées dans le task board comme notes du coordinateur ; le lanceur ne les impose pas.
 
 **Boucle de revue inter-agents :** voir [Flux d’orchestration](#orchestration-flow) pour les contrôles et les limites.
 
@@ -806,20 +806,20 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 
 ### oma-skill-creation
 
-**Domaine :** Créer et valider des compétences OMA au format Markdown SSL-lite (Scheduling / Structural Flow / Logical Operations / References).
+**Domaine :** Écrire et contrôler des compétences OMA.
 
-**Quand l’utiliser :** créer une nouvelle compétence sous `.agents/skills/{name}/SKILL.md`, mettre à jour une compétence existante au format SSL-lite, ajouter un chemin canonique de commande/workflow à une compétence riche en exécution, auditer si une compétence contient assez de détails de routage/exécution/validation/récupération, décider si les exemples vont inline ou dans `resources/`.
+**Quand l’utiliser :** créer une nouvelle compétence sous `.agents/skills/{name}/SKILL.md`, réviser une compétence existante, auditer si une compétence contient assez de détails de routage/exécution/validation/récupération, décider ce qui va dans `SKILL.md` et ce qui va dans `resources/`.
 
 **Quand NE PAS l’utiliser :** installer des compétences tierces dans `$CODEX_HOME/skills` (externe), créer un bundle de plugin Codex (externe), écrire un plan de projet général sans rapport avec la création de compétences (utiliser oma-pm), modifier directement du code produit/infrastructure/frontend/backend/mobile (utiliser la compétence spécialisée correspondante).
 
 **Règles fondamentales :**
-- conserver exactement les quatre sections de premier niveau : Scheduling, Structural Flow, Logical Operations, References ;
+- n’écrire que ce qu’un modèle ne peut pas savoir seul : chemins, commandes, marqueurs, réglages, décisions du projet ; aucun titre imposé ;
 - conserver un frontmatter YAML avec des `name` et `description` clairs ; lancer `oma skill audit` après modification de la description (warning ≥ 60 %, échec ≥ 75 % de collision cosinus TF-IDF) ;
-- inclure des frontières `When NOT to use` concrètes, avec des routes croisées vers les compétences adjacentes ;
-- ajouter exactement un chemin canonique inline (`Canonical command path` pour les commandes fragiles/répétables, `Canonical workflow path` pour les flux de jugement/recherche) ;
-- placer le détail long propre aux variantes dans `resources/`, pas dans le corps principal ; ne pas créer de docs README/changelog/install dans une compétence.
+- nommer la compétence voisine qui prend le relais ;
+- écrire une seule procédure, dans l’ordre d’exécution, avec les vrais fichiers, commandes et sorties ;
+- placer le détail long ou rare dans `resources/` et nommer chaque fichier une seule fois, avec le cas qui en a besoin ; ne pas créer de docs README/changelog/install dans une compétence.
 
-**Workflow :** PREPARE (but, déclencheurs, frontières, entrées/sorties, dépendances) → ACQUIRE (lire 1–3 compétences analogues + conventions) → REASON (inline vs `resources/`) → ACT (rédiger depuis le modèle SSL-lite) → VERIFY (contrôles de structure/routage/exécution/format) → FINALIZE (fichiers modifiés + rapport de validation).
+**Workflow :** lire la compétence et ce qu’elle charge → écrire `name` et `description` → écrire une procédure avec ses branches et ses échecs → déplacer le détail long dans `resources/` → lancer `oma skill lint` et `oma skill audit` → rapporter les changements et ce qui reste ouvert.
 
 ---
 

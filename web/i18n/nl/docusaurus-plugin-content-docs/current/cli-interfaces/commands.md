@@ -1928,7 +1928,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | Geef uitvoer als JSON voor CI/CD |
 | `--output <format>` | Uitvoerformaat (`text` of `json`) |
 
-**Algemene smells (elke skill):**
+**Smells:**
 
 | Smell | Ernst | Betekenis |
 |:------|:---------|:--------|
@@ -1941,15 +1941,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | beschrijving langer dan 350 tekens — houd routingtriggers en uitsluitingen erin en verplaats operationele details naar referenties |
 | `malformed-frontmatter` | fail | SKILL.md begint niet met een geldige YAML-frontmattermapping |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | de met `--skill` geselecteerde skill is geen map, heeft geen SKILL.md of kan niet worden gelezen |
-
-**SSL-lite-smells** (SSL-lite-validatie is verplicht wanneer de gedeclareerde naam van een skill of de zichtbare directory-/aliasnaam met `oma-` begint, ook zonder `## Scheduling`; een alias zonder voorvoegsel kan een gedeclareerde `oma-`-naam niet omzeilen. Gewone skills zonder voorvoegsel kiezen voor het formaat door `## Scheduling` op te nemen):
-
-| Smell | Ernst | Betekenis |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | secties op hoofdniveau wijken af van `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | niet precies één `### Canonical command path` of `### Canonical workflow path` |
-| `missing-boundaries` | warn | geen `### When NOT to use` — skills zonder afbakening kapen routing |
-| `empty-failure-recovery` | warn | `### Failure and recovery` ontbreekt of is leeg (bullets of tabelrijen zijn toegestaan) — leg foutmechanismen vast volgens SkillLens |
 
 **Exitcodes:** `0` geen smells met ernst fail; `1` minstens één fail-smell.
 

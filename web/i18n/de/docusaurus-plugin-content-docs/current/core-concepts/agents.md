@@ -139,7 +139,7 @@ flowchart TD
 | **Sicherheit** | oma-security | Scannen von Anwendungsquellcode, Agenten-Skill-Paketen und MCP-Komponenten (Code-Review durch Lesen, Cisco-Scanner; Deepsec oder Cloudflare `security-audit` auf Anfrage) mit unabhängiger Validierung der Befunde und CI-Gates; Penetrationstests eines abgegrenzten Web-Testdeployments nur auf einer vom Benutzer bereitgestellten, geprüften ARTEX-Plattform |
 | **Refactoring** | oma-refactor | Verhaltenserhaltende, inkrementelle Umstrukturierung mit Hotspot-Fokus, Sicherheitsnetzen aus Charakterisierungstests und kleinen reinen Refactor-Schritten |
 | **Marktforschung** | oma-market | Schmerzpunkte, Trends, Wettbewerber und Entdeckung aus Community-Signalen mit absichtsabhängig automatisch gewählten SWOT-/Porter-5F-/PESTEL-Rahmen untersuchen |
-| **Skill-Autorenschaft** | oma-skill-creation | OMA-Skills im SSL-lite-Format erstellen und validieren |
+| **Skill-Autorenschaft** | oma-skill-creation | OMA-Skills erstellen und prüfen |
 | **Medienerzeugung** | oma-image, oma-slide, oma-video, oma-voice | KI-Bilderzeugung, HTML- und bearbeitbare PPTX-Präsentationsdecks, Kurz-/Erklär-/Demo-Video sowie lokales TTS/STT |
 
 ---
@@ -519,7 +519,7 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 **Ablauf:** die Schritte von [`/work`](./workflows.md#work): planen → starten → warten → prüfen → zusammenführen → Review → beheben → berichten.
 
-**Aufgaben-Referenzen:** Jede Aufgabe wird mit den Intent-Signaturen der installierten Skills abgeglichen, und der Koordinator wählt die benötigten Referenzen aus. Ein eindeutig passender Skill genügt; der Satz wird nur erweitert, wenn die Klassifizierung unsicher ist oder eine Abhängigkeit eine weitere Domäne erfordert. Die Auswahl und ihre Begründung werden als Koordinationsnotizen im Task-Board festgehalten; der Launcher erzwingt sie nicht.
+**Aufgaben-Referenzen:** Jede Aufgabe wird mit den Beschreibungen der installierten Skills abgeglichen, und der Koordinator wählt die benötigten Referenzen aus. Ein eindeutig passender Skill genügt; der Satz wird nur erweitert, wenn die Klassifizierung unsicher ist oder eine Abhängigkeit eine weitere Domäne erfordert. Die Auswahl und ihre Begründung werden als Koordinationsnotizen im Task-Board festgehalten; der Launcher erzwingt sie nicht.
 
 **Agenten-zu-Agenten-Review-Schleife:** siehe [Orchestrierungs-Ablauf](#orchestration-flow) für die Prüfungen und die Limits.
 
@@ -806,20 +806,20 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 
 ### oma-skill-creation
 
-**Domäne:** OMA-Skills im SSL-lite-Markdown-Format (Scheduling / Structural Flow / Logical Operations / References) schreiben und validieren.
+**Domäne:** OMA-Skills schreiben und prüfen.
 
-**Einsatzbereich:** Einen neuen Skill unter `.agents/skills/{name}/SKILL.md` erstellen, einen vorhandenen Skill auf das SSL-lite-Format umstellen, einen kanonischen Befehls-/Workflow-Pfad zu einem ausführungsintensiven Skill hinzufügen, prüfen, ob ein Skill genügend Routing-, Ausführungs-, Validierungs- und Wiederherstellungsdetails enthält, oder entscheiden, ob Beispiele inline oder in `resources/` gehören.
+**Einsatzbereich:** Einen neuen Skill unter `.agents/skills/{name}/SKILL.md` erstellen, einen vorhandenen überarbeiten, prüfen, ob ein Skill genügend Routing-, Ausführungs-, Validierungs- und Wiederherstellungsdetails enthält, oder entscheiden, was in `SKILL.md` und was in `resources/` gehört.
 
 **Nicht verwenden bei:** Drittanbieter-Skills in `$CODEX_HOME/skills` installieren (extern), ein Codex-Plugin-Bundle erstellen (extern), einen allgemeinen Projektplan ohne Skill-Autorenschaft schreiben (oma-pm verwenden) oder Produkt-/Infrastruktur-/Frontend-/Backend-/Mobile-Code direkt bearbeiten (passenden Spezialisten verwenden).
 
 **Kernregeln:**
-- Die vier obersten Abschnitte exakt beibehalten: Scheduling, Structural Flow, Logical Operations, References
+- Nur schreiben, was ein Modell nicht von selbst wissen kann: Pfade, Befehle, Marker, Einstellungen, Entscheidungen des Projekts; keine festen Überschriften
 - YAML-Frontmatter mit eindeutigem `name` und `description` beibehalten; nach dem Bearbeiten der Beschreibung `oma skill audit` ausführen (Warnung ab 60 %, Fehler ab 75 % TF-IDF-Kosinus-Kollision)
-- Konkrete `When NOT to use`-Grenzen mit Verweisen auf benachbarte Skills aufnehmen
-- Genau einen kanonischen Inline-Pfad aufnehmen (`Canonical command path` für fragile/wiederholbare Befehle, `Canonical workflow path` für Ermessens- oder Rechercheabläufe)
-- Lange variantenabhängige Details in `resources/` statt im Haupttext ablegen; keine README-, Changelog- oder Installationsdokumente in einem Skill anlegen
+- Den benachbarten Skill nennen, der übernimmt
+- Einen einzigen Ablauf in der Reihenfolge der Ausführung schreiben, mit den echten Dateien, Befehlen und Ausgaben
+- Lange oder seltene Details in `resources/` ablegen und jede Datei einmal nennen, mit dem Fall, der sie braucht; keine README-, Changelog- oder Installationsdokumente in einem Skill anlegen
 
-**Workflow:** PREPARE (Zweck, Auslöser, Grenzen, Ein-/Ausgaben, Abhängigkeiten) → ACQUIRE (1–3 analoge Skills + Konventionen lesen) → REASON (inline vs. `resources/`) → ACT (aus SSL-lite-Vorlage entwerfen) → VERIFY (Struktur-, Routing-, Ausführungs- und Formatierungsprüfungen) → FINALIZE (geänderte Dateien + Validierungsbericht).
+**Workflow:** den Skill und alles, was er lädt, lesen → `name` und `description` schreiben → einen Ablauf mit Verzweigungen und Fehlerfällen schreiben → lange Details nach `resources/` verschieben → `oma skill lint` und `oma skill audit` ausführen → Änderungen und offene Punkte berichten.
 
 ---
 

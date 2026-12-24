@@ -31,15 +31,7 @@ Bronnen: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/sk
 
 ### Laag 1: SKILL.md (gelezen wanneer de skill wordt geselecteerd) {#layer-1-skillmd-read-when-the-skill-is-selected}
 
-Elke skill heeft een `SKILL.md` in de root. De injector-hook geeft een **padverwijzing** door, niet de inhoud, dus een niet-geselecteerde skill kost niets bovenop zijn `description`. Elke `SKILL.md` heeft YAML-frontmatter en dezelfde vier top-levelsecties; `oma skill lint` meldt een skill waarin er een ontbreekt of waarvan de inhoud langer is dan 500 regels.
-
-| Onderdeel | Inhoud |
-|------|----------|
-| Frontmatter | `name` en een routerende `description` (wat de skill doet en wanneer je hem gebruikt) |
-| `## Scheduling` | Doel, intentsignatuur, wanneer gebruiken, wanneer NIET gebruiken, verwachte invoer en uitvoer, afhankelijkheden |
-| `## Structural Flow` | Overgangen, falen en herstel, eindtoestanden |
-| `## Logical Operations` | Canoniek commando- of workflowpad, resourcescope, guardrails |
-| `## References` | Laag 2-bestanden, elk met de voorwaarde die het lezen ervan rechtvaardigt |
+Elke skill heeft een `SKILL.md` in de root. De injector-hook geeft een **padverwijzing** door, niet de inhoud, dus een niet-geselecteerde skill kost niets bovenop zijn `description`. Elke `SKILL.md` heeft YAML-frontmatter met `name` en een routerende `description` (wat de skill doet en wanneer je hem gebruikt). De inhoud heeft geen vaste koppen. Ze bevat wat een model niet uit zichzelf kan weten: de stappen met hun commando's en bestanden, de regels en beslissingen van het project, en de Laag 2-bestanden, elk met de voorwaarde die het lezen ervan rechtvaardigt. `oma skill lint` meldt een inhoud van meer dan 500 regels, kapotte verwijzingen en achtergebleven placeholders.
 
 Huidige frontmatter van `oma-frontend`:
 

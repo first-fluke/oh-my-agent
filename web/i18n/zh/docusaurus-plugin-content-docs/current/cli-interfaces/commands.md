@@ -1880,7 +1880,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | 以 JSON 格式输出，供 CI/CD 使用 |
 | `--output <format>` | 输出格式（`text` 或 `json`） |
 
-**通用异味**（适用于所有技能）：
+**异味**：
 
 | 异味 | 严重程度 | 含义 |
 |:------|:---------|:--------|
@@ -1893,15 +1893,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | description 超过 350 个字符；只在其中保留路由触发条件和排除条件，把操作细节移到参考文档 |
 | `malformed-frontmatter` | fail | SKILL.md 不是以有效的 YAML frontmatter 映射开头 |
 | `invalid-directory`、`missing-skill-file`、`unreadable-skill-file` | fail | 用 `--skill` 选中的技能不是目录、没有 SKILL.md，或无法读取 |
-
-**SSL-lite 异味**（当技能的声明名称或公开的目录/别名名称以 `oma-` 开头时，即使没有 `## Scheduling` 也必须进行 SSL-lite 校验；没有前缀的别名不能绕过声明为 `oma-` 的名称。普通的无前缀技能通过包含 `## Scheduling` 选择使用该格式）：
-
-| 异味 | 严重程度 | 含义 |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | 顶层章节偏离了 `Scheduling / Structural Flow / Logical Operations / References` |
-| `canonical-path` | fail | `### Canonical command path` 或 `### Canonical workflow path` 并非恰好只有一个 |
-| `missing-boundaries` | warn | 没有 `### When NOT to use`；缺少边界的技能会劫持路由 |
-| `empty-failure-recovery` | warn | `### Failure and recovery` 缺失或为空（列表项或表格行均可）；应按 SkillLens 的做法写明失败机制 |
 
 **退出码**：`0` 表示没有 fail 级别的异味；`1` 表示至少有一个 fail 级别的异味。
 

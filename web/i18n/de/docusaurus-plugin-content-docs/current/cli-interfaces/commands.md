@@ -1929,7 +1929,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | JSON-Ausgabe für CI/CD |
 | `--output <format>` | Ausgabeformat (`text` oder `json`) |
 
-**Allgemeine Smells (jeder Skill):**
+**Smells:**
 
 | Smell | Schweregrad | Bedeutung |
 |:------|:---------|:--------|
@@ -1942,15 +1942,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | Beschreibung mit mehr als 350 Zeichen — Routing-Auslöser und Ausschlüsse darin behalten, Betriebsdetails in Referenzen verschieben |
 | `malformed-frontmatter` | fail | SKILL.md beginnt nicht mit einem gültigen YAML-Frontmatter-Mapping |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | Der mit `--skill` ausgewählte Skill ist kein Verzeichnis, hat keine SKILL.md oder kann nicht gelesen werden |
-
-**SSL-lite-Smells** (die SSL-lite-Validierung ist erforderlich, wenn der deklarierte Name eines Skills oder der bereitgestellte Verzeichnis- bzw. Aliasname mit `oma-` beginnt, auch ohne `## Scheduling`; ein unpräfixiertes Alias kann einen deklarierten `oma-`-Namen nicht umgehen. Gewöhnliche unpräfixierte Skills wählen das Format durch `## Scheduling`):
-
-| Smell | Schweregrad | Bedeutung |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | Top-Level-Abschnitte weichen von `Scheduling / Structural Flow / Logical Operations / References` ab |
-| `canonical-path` | fail | Nicht genau ein `### Canonical command path` oder `### Canonical workflow path` |
-| `missing-boundaries` | warn | Kein `### When NOT to use` — Skills ohne Grenzen übernehmen das Routing |
-| `empty-failure-recovery` | warn | `### Failure and recovery` fehlt oder ist leer (akzeptiert Aufzählungen oder Tabellenzeilen) — Fehlermechanismen gemäß SkillLens beschreiben |
 
 **Exit-Codes:** `0`, wenn keine Smells mit Schweregrad fail vorliegen; `1`, wenn mindestens ein solcher Smell vorliegt.
 

@@ -10,20 +10,22 @@ const OutputSchema = z.object({
 });
 export type DeclaredOutput = z.infer<typeof OutputSchema>;
 
-/** Entries of the first YAML block below `### Expected outputs` in a SKILL.md. */
+/** Entries of the first YAML block with an `outputs:` list in a SKILL.md. */
 export function parseExpectedOutputs(skillBody: string): DeclaredOutput[] {
-  const [, section = ""] = skillBody.split(/^###\s+expected outputs\s*$/im);
-  const block = /^```ya?ml\s*$(.*?)^```\s*$/ms.exec(
-    section.split(/^###\s/m)[0] ?? "",
-  )?.[1];
-  try {
-    const outputs: unknown = parseYaml(block ?? "")?.outputs;
-    return (Array.isArray(outputs) ? outputs : []).flatMap(
-      (entry) => OutputSchema.safeParse(entry).data ?? [],
-    );
-  } catch {
-    return [];
+  for (const [, block = ""] of skillBody.matchAll(
+    /^```ya?ml\s*$(.*?)^```\s*$/gms,
+  )) {
+    try {
+      const outputs: unknown = parseYaml(block)?.outputs;
+      if (Array.isArray(outputs))
+        return outputs.flatMap(
+          (entry) => OutputSchema.safeParse(entry).data ?? [],
+        );
+    } catch {
+      // Not every example is complete YAML.
+    }
   }
+  return [];
 }
 
 export function checkClosure(workspace: string, agentType: string) {

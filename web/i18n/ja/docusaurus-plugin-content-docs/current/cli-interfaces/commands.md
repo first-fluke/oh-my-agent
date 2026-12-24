@@ -1922,7 +1922,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | CI/CD 用 JSON として出力します。 |
 | `--output <format>` | 出力形式（`text` または `json`）です。 |
 
-**一般的な臭い（全スキル共通）:**
+**臭い:**
 
 | 臭い | 重大度 | 意味 |
 |:------|:---------|:--------|
@@ -1935,15 +1935,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | 説明が 350 文字を超えています。ルーティングのトリガーと除外条件は説明に残し、操作の詳細は参照資料へ移します。 |
 | `malformed-frontmatter` | fail | SKILL.md が有効な YAML frontmatter のマッピングで始まっていません。 |
 | `invalid-directory`、`missing-skill-file`、`unreadable-skill-file` | fail | `--skill` で選択したスキルがディレクトリでない、SKILL.md がない、または読み取れません。 |
-
-**SSL-lite の臭い**（スキルの宣言名、または公開されるディレクトリ名・エイリアスが `oma-` で始まる場合、`## Scheduling` がなくても SSL-lite 検証が必須です。プレフィックスのないエイリアスで、宣言名の `oma-` を回避することはできません。通常のプレフィックスなしスキルは、`## Scheduling` を含めることでこの形式をオプトインします）:
-
-| 臭い | 重大度 | 意味 |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | トップレベルセクションが `Scheduling / Structural Flow / Logical Operations / References` から逸脱しています。 |
-| `canonical-path` | fail | `### Canonical command path` または `### Canonical workflow path` が正確に 1 つではありません。 |
-| `missing-boundaries` | warn | `### When NOT to use` がなく、境界のないスキルがルーティングを乗っ取ります。 |
-| `empty-failure-recovery` | warn | `### Failure and recovery` がないか空です（箇条書きまたは表行を受け付けます）。SkillLens に沿う失敗機構を記述します。 |
 
 **終了コード:** `0` は失敗重大度の臭いがない場合、`1` は失敗の臭いが 1 件以上ある場合です。
 

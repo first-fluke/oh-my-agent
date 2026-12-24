@@ -317,7 +317,7 @@ oma stats get
 | **oma-scholar** | 학술 검색과 논문 사이드카 | 검증된 `.knows.yaml` 사이드카 작업 |
 | **oma-scm** | Git 브랜치, 워크트리, 베이스라인, 커밋 위생 | SCM 계획 또는 Conventional Commit 출력 |
 | **oma-search** | 외부 문서, 웹 소스, 원격 코드, 알려진 URL 읽기 | 경로, 프로바이더, 증거, 한계가 표시된 인용 소스 |
-| **oma-skill-creation** | OMA 스킬 생성과 감사 | SSL-lite 스킬 파일과 `oma skill audit` 결과 |
+| **oma-skill-creation** | OMA 스킬 생성과 감사 | 스킬 파일과 `oma skill audit` 결과 |
 | **oma-slide** | HTML 발표 자료와 내보내기 | 검증된 번들 HTML, PDF, PNG, PPTX |
 | **oma-tf-infra** | Terraform 인프라, IAM, 정책 코드 | Terraform 모듈, 계획, 제어 항목 |
 | **oma-translation** | UI, 문서, 마케팅 현지화 | 맥락을 보존한 번역 콘텐츠 |

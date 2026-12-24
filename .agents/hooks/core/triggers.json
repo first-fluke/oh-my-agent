@@ -2000,7 +2000,6 @@
     },
     "oma-skill-creation": {
       "keywords": {
-        "*": ["ssl-lite"],
         "en": [
           "a skill for",
           "a skill that",

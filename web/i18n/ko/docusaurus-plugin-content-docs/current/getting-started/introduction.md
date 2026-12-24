@@ -121,7 +121,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 | 에이전트 | 역할 | 핵심 기능 |
 |-------|------|-----------------|
 | **oma-docs** | 문서 드리프트 탐지기 | `verify` 모드는 `docs/**/*.md`에서 깨진 참조(파일 경로, 스크립트)를 결정론적으로 검사하고 0 또는 1로 종료합니다. `sync` 모드는 git diff를 후보 문서와 연결해 호스트 LLM이 적용할 패치 제안을 문서별 확인과 함께 작성합니다(절대 자동 적용하지 않습니다). URL 검사는 `lychee`에 위임하고, CLI는 구조화된 JSON을 내보내며, 종합은 전부 호스트 LLM이 합니다(벤더 SDK를 호출하지 않습니다). `.agents/`는 절대 수정하지 않습니다. |
-| **oma-skill-creation** | SSL-lite 스킬 작성 전문가 | 네 가지 필수 섹션(Scheduling / Structural Flow / Logical Operations / References)을 갖춘 SSL-lite 형식으로 OMA 스킬을 만들고, 갱신하고, 감사합니다. 스킬 유형을 분류하고, 인라인 정규 경로를 정확히 하나만 넣고, `When NOT to use`의 교차 라우팅을 강제하며, `oma skill audit`으로 설명 충돌을 잡습니다(TF-IDF 코사인 60% 이상 경고, 75% 이상 실패). 긴 변형 설명은 `resources/`로 밀어냅니다. |
+| **oma-skill-creation** | 스킬 작성 전문가 | OMA 스킬을 만들고, 갱신하고, 감사합니다. 모델이 스스로 알 수 없는 것만 실제 명령과 파일이 있는 절차 하나로 쓰고, 일을 넘겨받는 인접 스킬을 밝힙니다. `oma skill lint`와 `oma skill audit`으로 깨진 참조와 설명 충돌을 잡습니다(TF-IDF 코사인 60% 이상 경고, 75% 이상 실패). 긴 변형 설명은 `resources/`로 밀어냅니다. |
 | **oma-explanation** | 변경 및 주제 설명기 | diff, PR, 브랜치, 커밋 범위를 Background, Intuition, Code, Quiz 섹션이 있는 오프라인 HTML 설명서로 변환하거나, 주제를 한 페이지짜리 시각 자료로 설명합니다. 모델이 초안을 작성하면 `oma explain render`가 `.agents/results/explain/` 아래에 페이지를 기록하고, `oma explain validate`가 이를 검사하며, `oma explain render --open`이 페이지를 엽니다. |
 
 ### 시장 조사

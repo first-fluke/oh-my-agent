@@ -139,7 +139,7 @@ flowchart TD
 | **Beveiliging** | oma-security | Applicatiebroncode, agentskillpakketten en MCP-componenten scannen (codereview door te lezen, Cisco-scanners; Deepsec of Cloudflare `security-audit` op verzoek), met onafhankelijke validatie van bevindingen en CI-gates; penetratietests van een afgebakende webtestdeployment alleen op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform |
 | **Refactoring** | oma-refactor | Gedragsbehoudende, stapsgewijze herstructurering met hotspotselectie, karakteriseringstests als vangnet en kleine refactor-only stappen |
 | **Marktonderzoek** | oma-market | Communitysignalen onderzoeken naar pijnpunten, trends, concurrenten en discovery met intentafhankelijke SWOT/Porter's 5F/PESTEL-frameworks |
-| **Skill-auteurschap** | oma-skill-creation | OMA-skills maken en valideren in SSL-lite-formaat |
+| **Skill-auteurschap** | oma-skill-creation | OMA-skills maken en controleren |
 | **Mediageneratie** | oma-image, oma-slide, oma-video, oma-voice | AI-afbeeldingen, HTML- en bewerkbare PPTX-presentatiedecks, korte/uitleg/demo-video's en lokale TTS/STT |
 
 ---
@@ -519,7 +519,7 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 **Verloop:** de stappen van [`/work`](./workflows.md#work): plannen → starten → wachten → controleren → samenvoegen → reviewen → herstellen → rapporteren.
 
-**Taakreferenties:** Elke taak wordt vergeleken met de intentsignaturen van de geïnstalleerde skills, en de coördinator selecteert de referenties die de taak nodig heeft. Eén skill die met vertrouwen matcht, is voldoende; de set wordt alleen uitgebreid wanneer de classificatie onzeker is of een afhankelijkheid een ander domein vereist. De selectie en de reden ervoor worden als coördinatornotities op het task board vastgelegd; de launcher dwingt ze niet af.
+**Taakreferenties:** Elke taak wordt vergeleken met de beschrijvingen van de geïnstalleerde skills, en de coördinator selecteert de referenties die de taak nodig heeft. Eén skill die met vertrouwen matcht, is voldoende; de set wordt alleen uitgebreid wanneer de classificatie onzeker is of een afhankelijkheid een ander domein vereist. De selectie en de reden ervoor worden als coördinatornotities op het task board vastgelegd; de launcher dwingt ze niet af.
 
 **Reviewlus tussen agenten:** zie [Orchestratiestroom](#orchestration-flow) voor de controles en de limieten.
 
@@ -806,20 +806,20 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 
 ### oma-skill-creation
 
-**Domein:** OMA-skills maken en valideren in SSL-lite Markdown-formaat (Scheduling / Structural Flow / Logical Operations / References).
+**Domein:** OMA-skills schrijven en controleren.
 
-**Wanneer gebruiken:** Een nieuwe skill onder `.agents/skills/{name}/SKILL.md` maken, een bestaande skill naar SSL-lite omzetten, een canoniek commando- of workflowpad toevoegen aan een uitvoeringsintensieve skill, auditen of een skill genoeg routerings-, uitvoerings-, validatie- en herstel-detail heeft, of bepalen of voorbeelden inline of in `resources/` horen.
+**Wanneer gebruiken:** Een nieuwe skill onder `.agents/skills/{name}/SKILL.md` maken, een bestaande skill herzien, auditen of een skill genoeg routerings-, uitvoerings-, validatie- en herstel-detail heeft, of bepalen wat in `SKILL.md` en wat in `resources/` hoort.
 
 **Wanneer NIET gebruiken:** Externe skills installeren in `$CODEX_HOME/skills` (extern), een Codex-pluginbundle maken (extern), een algemeen projectplan zonder skill-auteurschap schrijven (gebruik oma-pm) of product-/infrastructuur-/frontend-/backend-/mobilecode direct bewerken (gebruik de passende specialistische skill).
 
 **Kernregels:**
-- Behoud exact de vier top-levelsecties: Scheduling, Structural Flow, Logical Operations, References
+- Schrijf alleen wat een model niet uit zichzelf kan weten: paden, commando's, markeringen, instellingen, beslissingen van het project; geen vaste koppen
 - Houd YAML-frontmatter met duidelijke `name` en `description`; voer `oma skill audit` uit na wijzigingen aan de description (waarschuwt bij ≥ 60%, faalt bij ≥ 75% TF-IDF-cosinecollision)
-- Neem concrete `When NOT to use`-grenzen op met verwijzingen naar aangrenzende skills
-- Voeg precies één inline canoniek pad toe (`Canonical command path` voor kwetsbare/herhaalbare commando's, `Canonical workflow path` voor oordeel-/onderzoeksstromen)
-- Zet lange variantspecifieke details in `resources/`, niet in de hoofdtekst; maak geen README/changelog/install-docs in een skill
+- Noem de aangrenzende skill die het overneemt
+- Schrijf één procedure in de volgorde van uitvoering, met de echte bestanden, commando's en uitvoer
+- Zet lange of zeldzame details in `resources/` en noem elk bestand één keer, met het geval dat het nodig heeft; maak geen README/changelog/install-docs in een skill
 
-**Workflow:** PREPARE (doel, triggers, grenzen, I/O, afhankelijkheden) → ACQUIRE (1-3 vergelijkbare skills + conventies lezen) → REASON (inline versus `resources/`) → ACT (opstellen vanuit het SSL-lite-sjabloon) → VERIFY (structurele/routerings-/uitvoerings-/formattingchecks) → FINALIZE (gewijzigde bestanden + validatierapport).
+**Workflow:** de skill lezen en wat hij laadt → `name` en `description` schrijven → één procedure met vertakkingen en fouten schrijven → lange details naar `resources/` verplaatsen → `oma skill lint` en `oma skill audit` uitvoeren → de wijzigingen en open punten melden.
 
 ---
 

@@ -31,15 +31,7 @@ Quellen: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/sk
 
 ### Schicht 1: SKILL.md (gelesen, wenn der Skill ausgewählt wird) {#layer-1-skillmd-read-when-the-skill-is-selected}
 
-Jeder Skill hat eine `SKILL.md`-Datei im Stammverzeichnis. Der Injector-Hook übergibt eine **Pfadangabe**, nicht den Inhalt; ein nicht ausgewählter Skill kostet daher außer seiner `description` nichts. Jede `SKILL.md` hat YAML-Frontmatter und dieselben vier obersten Abschnitte; `oma skill lint` meldet einen Skill, dem einer davon fehlt oder dessen Hauptteil 500 Zeilen überschreitet.
-
-| Teil | Inhalt |
-|------|----------|
-| Frontmatter | `name` und eine Routing-`description` (was der Skill tut und wann er zu verwenden ist) |
-| `## Scheduling` | Ziel, Intent-Signatur, wann verwenden, wann NICHT verwenden, erwartete Ein- und Ausgaben, Abhängigkeiten |
-| `## Structural Flow` | Übergänge, Fehler und Wiederherstellung, Endzustände |
-| `## Logical Operations` | Kanonischer Befehls- oder Workflow-Pfad, Ressourcenumfang, Guardrails |
-| `## References` | Schicht-2-Dateien, jeweils mit der Bedingung, die ihr Lesen rechtfertigt |
+Jeder Skill hat eine `SKILL.md`-Datei im Stammverzeichnis. Der Injector-Hook übergibt eine **Pfadangabe**, nicht den Inhalt; ein nicht ausgewählter Skill kostet daher außer seiner `description` nichts. Jede `SKILL.md` hat YAML-Frontmatter mit `name` und einer Routing-`description` (was der Skill tut und wann er zu verwenden ist). Der Hauptteil hat keine festen Überschriften. Er enthält, was ein Modell nicht von selbst wissen kann: die Schritte mit ihren Befehlen und Dateien, die Regeln und Entscheidungen des Projekts und die Schicht-2-Dateien, jeweils mit der Bedingung, die ihr Lesen rechtfertigt. `oma skill lint` meldet einen Hauptteil mit mehr als 500 Zeilen, defekte Verweise und übrig gebliebene Platzhalter.
 
 Aktuelles Frontmatter von `oma-frontend`:
 

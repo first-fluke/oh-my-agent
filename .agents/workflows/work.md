@@ -36,7 +36,7 @@ The first start of a task freezes the plan. After that, change no task, criterio
 
 ## 2. Start
 
-1. Choose the references of each task: the installed skill whose `Intent signature` matches it, and a second one only when the match is unsure or a dependency needs it. They are hints for the agent and restrict nothing.
+1. Choose the references of each task: the installed skill whose `description` matches it, and a second one only when the match is unsure or a dependency needs it. They are hints for the agent and restrict nothing.
 2. Write down the tasks with agent, tier and references, in `task-board-{sessionId}.md` or, inside Orca, as Orca Tasks.
 3. Start every task whose dependencies are done, as `dispatch.md` says. `.agents/skills/oma-orchestration/resources/subagent-prompt-template.md` is a form for the prompt. API contracts are in `.agents/results/api-contracts/` or `docs/plans/contracts/`.
 

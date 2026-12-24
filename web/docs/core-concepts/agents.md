@@ -140,7 +140,7 @@ flowchart TD
 | **Security** | oma-security | Scanning application source, agent skill packages, and MCP components (code review by reading, Cisco scanners; Deepsec or Cloudflare `security-audit` on request), with independent finding validation and CI gates; penetration tests of a scoped web test deployment only on a user-supplied, reviewed ARTEX platform |
 | **Refactoring** | oma-refactor | Behavior-preserving incremental restructuring with hotspot targeting, characterization-test safety nets, small refactor-only steps |
 | **Market Research** | oma-market | Community-signal pain/trend/competitor/discovery research with intent-auto SWOT/Porter's 5F/PESTEL frameworks |
-| **Skill Authoring** | oma-skill-creation | Creating and validating OMA skills in the SSL-lite format |
+| **Skill Authoring** | oma-skill-creation | Creating and checking OMA skills |
 | **Media Generation** | oma-image, oma-slide, oma-video, oma-voice | AI image generation, HTML and editable PPTX presentation decks, short-form/explainer/demo video, and local TTS/STT |
 
 ---
@@ -520,7 +520,7 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 **Workflow:** the steps of [`/work`](./workflows.md#work): plan → start → wait → check → merge → review → repair → report.
 
-**Task references:** Each task is matched against the installed skills' intent signatures, and the coordinator selects the references it needs. One confidently matched skill is sufficient; the set expands only when classification is uncertain or a dependency requires another domain. The selection and its reason are recorded in the task board as coordinator notes; the launcher does not enforce them.
+**Task references:** Each task is matched against the descriptions of the installed skills, and the coordinator selects the references it needs. One confidently matched skill is sufficient; the set expands only when classification is uncertain or a dependency requires another domain. The selection and its reason are recorded in the task board as coordinator notes; the launcher does not enforce them.
 
 **Agent-to-agent review loop:** see [Orchestration flow](#orchestration-flow) for the checks and the limits.
 
@@ -807,20 +807,20 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 
 ### oma-skill-creation
 
-**Domain:** Authoring and validating OMA skills in the SSL-lite Markdown format (Scheduling / Structural Flow / Logical Operations / References).
+**Domain:** Writing and checking OMA skills.
 
-**When to use:** Creating a new skill under `.agents/skills/{name}/SKILL.md`, updating an existing skill to the SSL-lite format, adding a canonical command/workflow path to an execution-heavy skill, auditing whether a skill has enough routing/execution/validation/recovery detail, deciding whether examples belong inline or in `resources/`.
+**When to use:** Creating a new skill under `.agents/skills/{name}/SKILL.md`, revising an existing one, auditing whether a skill has enough routing/execution/validation/recovery detail, deciding what belongs in `SKILL.md` and what in `resources/`.
 
 **When NOT to use:** Installing third-party skills into `$CODEX_HOME/skills` (external), creating a Codex plugin bundle (external), writing a general project plan unrelated to skill authoring (use oma-pm), editing product/infrastructure/frontend/backend/mobile code directly (use the matching specialist skill).
 
 **Core rules:**
-- Keep the four top-level sections exactly: Scheduling, Structural Flow, Logical Operations, References
+- Write only what a model cannot know by itself: paths, commands, markers, settings, decisions of the project; no fixed headings
 - Keep YAML frontmatter with clear `name` and `description`; run `oma skill audit` after editing the description (warn ≥ 60%, fail ≥ 75% TF-IDF cosine collision)
-- Include concrete `When NOT to use` boundaries with cross-routes to adjacent skills
-- Add exactly one inline canonical path (`Canonical command path` for fragile/repeatable commands, `Canonical workflow path` for judgment/research flow)
-- Put long variant-specific detail in `resources/`, not the main body; do not create README/changelog/install docs inside a skill
+- Name the neighbouring skill that takes over
+- Write one procedure in the order in which it runs, with the real files, commands, and outputs
+- Put long or rare detail in `resources/` and name each file once, with the case that needs it; no README, changelog, or install docs inside a skill
 
-**Workflow:** PREPARE (purpose, triggers, boundaries, I/O, dependencies) → ACQUIRE (read 1-3 analogous skills + conventions) → REASON (inline vs `resources/`) → ACT (draft from the SSL-lite template) → VERIFY (structural/routing/execution/formatting checks) → FINALIZE (changed files + validation report).
+**Workflow:** read the skill and what it loads → write `name` and `description` → write one procedure with its branches and failures → move long detail to `resources/` → run `oma skill lint` and `oma skill audit` → report the changes and what is still open.
 
 ---
 

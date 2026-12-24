@@ -317,7 +317,7 @@ Das `all`-Preset des Installers folgt der Live-Registry. Die Tabelle gruppiert a
 | **oma-scholar** | Wissenschaftliche Suche und Paper-Sidecars | Validierte `.knows.yaml`-Sidecar-Operationen |
 | **oma-scm** | Git-Branches, Worktrees, Baselines und Commit-Hygiene | SCM-Plan oder Conventional-Commit-Ausgabe |
 | **oma-search** | Externe Dokumentation, Webquellen, Remote-Code und Lesen bekannter URLs | Zitierte Quellen mit Route, Provider, Belegen und Einschränkungen |
-| **oma-skill-creation** | OMA-Skills erstellen und auditieren | SSL-lite-Skill-Dateien und `oma skill audit`-Ergebnisse |
+| **oma-skill-creation** | OMA-Skills erstellen und auditieren | Skill-Dateien und `oma skill audit`-Ergebnisse |
 | **oma-slide** | HTML-Präsentationen und Exporte | Validiertes gebündeltes HTML, PDF, PNG oder PPTX |
 | **oma-tf-infra** | Terraform-Infrastruktur, IAM und Policy-as-Code | Terraform-Module, Pläne und Kontrollen |
 | **oma-translation** | UI-, Dokumentations- und Marketing-Lokalisierung | Kontextwahrender übersetzter Inhalt |

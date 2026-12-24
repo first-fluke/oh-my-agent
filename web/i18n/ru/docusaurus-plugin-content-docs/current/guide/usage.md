@@ -317,7 +317,7 @@ oma stats get
 | **oma-scholar** | Scholarly search и paper sidecars | Validated `.knows.yaml` sidecar operations |
 | **oma-scm** | Git branching, worktrees, baselines и commit hygiene | SCM plan или Conventional Commit output |
 | **oma-search** | Внешняя документация, веб-источники, удалённый код и чтение известных URL | Цитируемые источники с маршрутом, провайдером, доказательствами и ограничениями |
-| **oma-skill-creation** | Создание и аудит OMA skills | SSL-lite skill files и `oma skill audit` results |
+| **oma-skill-creation** | Создание и аудит OMA skills | Skill files и `oma skill audit` results |
 | **oma-slide** | HTML presentation decks и exports | Validated bundled HTML, PDF, PNG или PPTX |
 | **oma-tf-infra** | Terraform infrastructure, IAM и policy-as-code | Terraform modules, plans и controls |
 | **oma-translation** | UI, documentation и marketing localization | Context-preserving translated content |

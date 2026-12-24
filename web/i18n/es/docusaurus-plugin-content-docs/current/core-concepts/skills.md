@@ -31,15 +31,7 @@ Fuentes: `.agents/hooks/core/skill-injector.ts`, `.agents/skills/_shared/core/sk
 
 ### Capa 1: SKILL.md (se lee cuando se selecciona la habilidad)
 
-Cada habilidad tiene un archivo `SKILL.md` en su raíz. El hook inyector pasa una **referencia de ruta**, no el contenido, de modo que una habilidad no seleccionada no cuesta nada más allá de su `description`. Todos los `SKILL.md` tienen frontmatter YAML y las mismas cuatro secciones de nivel superior; `oma skill lint` informa de una habilidad a la que le falte alguna o cuyo cuerpo supere las 500 líneas.
-
-| Parte | Contenido |
-|-------|-----------|
-| Frontmatter | `name` y una `description` de enrutamiento (qué hace la habilidad y cuándo usarla) |
-| `## Scheduling` | Objetivo, firma de intención, cuándo usarla, cuándo NO usarla, entradas y salidas esperadas, dependencias |
-| `## Structural Flow` | Transiciones, fallos y recuperación, estados de salida |
-| `## Logical Operations` | Ruta canónica de comando o de flujo, alcance de recursos, salvaguardas |
-| `## References` | Archivos de la Capa 2, cada uno con la condición que justifica leerlo |
+Cada habilidad tiene un archivo `SKILL.md` en su raíz. El hook inyector pasa una **referencia de ruta**, no el contenido, de modo que una habilidad no seleccionada no cuesta nada más allá de su `description`. Todos los `SKILL.md` tienen frontmatter YAML con `name` y una `description` de enrutamiento (qué hace la habilidad y cuándo usarla). El cuerpo no tiene encabezados fijos. Contiene lo que un modelo no puede saber por sí mismo: los pasos con sus comandos y archivos, las reglas y decisiones del proyecto y los archivos de la Capa 2, cada uno con la condición que justifica leerlo. `oma skill lint` informa de un cuerpo de más de 500 líneas, referencias rotas y marcadores de posición olvidados.
 
 Frontmatter actual de `oma-frontend`:
 

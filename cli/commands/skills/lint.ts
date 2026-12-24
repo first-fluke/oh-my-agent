@@ -7,10 +7,8 @@ import { parseFrontmatter } from "../../utils/frontmatter.js";
 // Skill smell detector (Anatomy-to-Smells — Hong, Imani & Ahmed 2026,
 // arXiv:2607.01456). Authoring-practice violations ("skill smells") are
 // near-universal in the wild (>99% of SKILL.md files) and persist as skills
-// evolve; the paper's remedy is an automated detector. Generic smells apply
-// to every skill; SSL-lite structure smells apply only when the body opts
-// into the format (has a `## Scheduling` heading), so third-party skills
-// are not held to a format they never adopted.
+// evolve; the paper's remedy is an automated detector. No smell asks for a
+// heading or a section: a section that only fills a form costs context.
 
 export const LINT_MIN_DESCRIPTION_CHARS = 40;
 // Routing diagnostic, not a format limit or a model context-window guarantee.
@@ -21,13 +19,6 @@ export const LINT_DESCRIPTION_WARN_CHARS = 350;
 // is measured with frontmatter excluded, since only the body is loaded on
 // trigger.
 export const LINT_MAX_BODY_LINES = 500;
-
-const SSL_LITE_SECTIONS = [
-  "Scheduling",
-  "Structural Flow",
-  "Logical Operations",
-  "References",
-];
 
 const RESOURCE_REF_PATTERN =
   /(?:^|[\s`("'])((?:resources|config|scripts|assets)\/[\w\-./]+\.\w+)/gm;
@@ -42,34 +33,11 @@ export interface SkillLintSmell {
 export interface SkillLintReport {
   skillsDir: string;
   skillCount: number;
-  sslLiteCount: number;
   smells: SkillLintSmell[];
   cleanCount: number;
 }
 
-export interface LintSkillPathOptions {
-  requireSslLite?: boolean;
-  exposedNames?: readonly string[];
-}
-
-interface InternalLintSkillPathOptions extends LintSkillPathOptions {
-  failClosed: boolean;
-  skipGeneratedWrapper: boolean;
-}
-
-export function requiresSslLite({
-  declaredName,
-  exposedNames,
-}: {
-  declaredName: string;
-  exposedNames: readonly string[];
-}): boolean {
-  return [declaredName, ...exposedNames].some((name) =>
-    name.startsWith("oma-"),
-  );
-}
-
-/** Drop fenced code blocks so headings/placeholders inside them are ignored. */
+/** Drop fenced code blocks so placeholders inside them are ignored. */
 function stripFences(body: string): string {
   const out: string[] = [];
   let inFence = false;
@@ -87,15 +55,6 @@ function stripInlineCode(text: string): string {
   return text.replace(/`[^`\n]*`/g, "");
 }
 
-function topLevelHeadings(strippedBody: string): string[] {
-  const headings: string[] = [];
-  for (const line of strippedBody.split("\n")) {
-    const match = /^## (.+?)\s*$/.exec(line);
-    if (match?.[1]) headings.push(match[1]);
-  }
-  return headings;
-}
-
 function smellCollector(skill: string, smells: SkillLintSmell[]) {
   return (
     smell: string,
@@ -106,12 +65,11 @@ function smellCollector(skill: string, smells: SkillLintSmell[]) {
   };
 }
 
-function lintGeneric(
+function lintContent(
   skill: string,
   skillDir: string,
   frontmatter: Record<string, unknown>,
   body: string,
-  stripped: string,
 ): SkillLintSmell[] {
   const smells: SkillLintSmell[] = [];
   const add = smellCollector(skill, smells);
@@ -153,7 +111,7 @@ function lintGeneric(
     );
   }
 
-  const placeholderSource = stripInlineCode(stripped);
+  const placeholderSource = stripInlineCode(stripFences(body));
   const placeholders = placeholderSource.match(/\{[A-Z][^{}\n]{2,60}\}/g);
   if (placeholders && placeholders.length > 0) {
     add(
@@ -180,63 +138,12 @@ function lintGeneric(
   return smells;
 }
 
-function lintSslLite(skill: string, stripped: string): SkillLintSmell[] {
-  const smells: SkillLintSmell[] = [];
-  const add = smellCollector(skill, smells);
-  const headings = topLevelHeadings(stripped);
-  const expected = SSL_LITE_SECTIONS.join(" → ");
-  if (headings.join(" → ") !== expected) {
-    add(
-      "ssl-structure",
-      "fail",
-      `top-level sections are [${headings.join(", ")}]; SSL-lite requires exactly [${SSL_LITE_SECTIONS.join(", ")}]`,
-    );
-  }
-
-  const canonicalCount = (
-    stripped.match(/^### Canonical (command|workflow) path$/gm) ?? []
-  ).length;
-  if (canonicalCount !== 1) {
-    add(
-      "canonical-path",
-      "fail",
-      `found ${canonicalCount} canonical path sections; exactly one \`### Canonical command path\` or \`### Canonical workflow path\` is required`,
-    );
-  }
-
-  if (!/^### When NOT to use$/m.test(stripped)) {
-    add(
-      "missing-boundaries",
-      "warn",
-      "no `### When NOT to use` section — boundary-less skills hijack routing",
-    );
-  }
-
-  // SkillLens failure-mechanism encoding: the section must exist and carry
-  // content in either convention — bullet items, or table rows beyond header.
-  const failureSection =
-    /### Failure and recovery\n([\s\S]*?)(?=\n### |\n## |$)/.exec(stripped);
-  const lines = (failureSection?.[1] ?? "").split("\n");
-  const bulletRows = lines.filter((line) => /^\s*[-*] /.test(line));
-  const tableRows = lines.filter(
-    (line) => /^\|/.test(line) && !/^\|[\s\-|]+\|$/.test(line),
-  );
-  if (!failureSection || (bulletRows.length < 1 && tableRows.length < 2)) {
-    add(
-      "empty-failure-recovery",
-      "warn",
-      "`### Failure and recovery` is missing or has no failure rows — encode why the agent fails here, with an executable remedy",
-    );
-  }
-  return smells;
-}
-
 /** Report for a path that holds no skill to lint. */
 function reportWithoutSkill(
   skillsDir: string,
   smells: SkillLintSmell[] = [],
 ): SkillLintReport {
-  return { skillsDir, skillCount: 0, sslLiteCount: 0, smells, cleanCount: 0 };
+  return { skillsDir, skillCount: 0, smells, cleanCount: 0 };
 }
 
 function isKind(path: string, kind: "isFile" | "isDirectory"): boolean {
@@ -280,14 +187,14 @@ function sortSmells(smells: SkillLintSmell[]): void {
   );
 }
 
-function lintSkillPathInternal(
-  skillDir: string,
-  options: InternalLintSkillPathOptions,
-): SkillLintReport {
-  // A selected path must fail closed; workspace enumeration skips bad entries.
+/**
+ * A `selected` skill fails when it cannot be read. While all skills are listed,
+ * such a folder is no skill, and a generated wrapper is none to repair.
+ */
+function lintSkillFolder(skillDir: string, selected: boolean): SkillLintReport {
   const unusable = (smell: string, detail: string): SkillLintReport => {
     const smells: SkillLintSmell[] = [];
-    if (options.failClosed)
+    if (selected)
       smellCollector(basename(skillDir) || "unknown", smells)(
         smell,
         "fail",
@@ -316,26 +223,16 @@ function lintSkillPathInternal(
     );
   }
 
-  const pathName = basename(resolve(skillDir)) || "unknown";
-  const exposedNames = [pathName, ...(options.exposedNames ?? [])];
+  const skill = basename(resolve(skillDir)) || "unknown";
   const { frontmatter, body } = parseFrontmatter(raw);
-  const declaredName =
-    typeof frontmatter.name === "string" ? frontmatter.name : "";
-  if (
-    options.skipGeneratedWrapper &&
-    raw.includes("<!-- oma:generated -->") &&
-    !requiresSslLite({ declaredName, exposedNames })
-  ) {
+  // OMA's own skills may mention the marker of the wrappers.
+  const own = [skill, frontmatter.name].some((name) =>
+    String(name).startsWith("oma-"),
+  );
+  if (!selected && !own && raw.includes("<!-- oma:generated -->"))
     return reportWithoutSkill(skillDir);
-  }
 
-  const skill = options.exposedNames?.[0] ?? pathName;
-  const stripped = stripFences(body);
-  const requiresStructure =
-    options.requireSslLite === true ||
-    requiresSslLite({ declaredName, exposedNames }) ||
-    /^## Scheduling$/m.test(stripped);
-  const smells = lintGeneric(skill, skillDir, frontmatter, body, stripped);
+  const smells = lintContent(skill, skillDir, frontmatter, body);
 
   if (hasMalformedFrontmatter(raw)) {
     smellCollector(skill, smells)(
@@ -344,28 +241,19 @@ function lintSkillPathInternal(
       "SKILL.md must start with a valid YAML frontmatter mapping",
     );
   }
-  if (requiresStructure) smells.push(...lintSslLite(skill, stripped));
 
   sortSmells(smells);
   return {
     skillsDir: skillDir,
     skillCount: 1,
-    sslLiteCount: requiresStructure ? 1 : 0,
     smells,
     cleanCount: smells.length === 0 ? 1 : 0,
   };
 }
 
 /** Lint one explicitly supplied skill directory without installing it. */
-export function lintSkillPath(
-  skillDir: string,
-  options: LintSkillPathOptions = {},
-): SkillLintReport {
-  return lintSkillPathInternal(skillDir, {
-    ...options,
-    failClosed: true,
-    skipGeneratedWrapper: false,
-  });
+export function lintSkillPath(skillDir: string): SkillLintReport {
+  return lintSkillFolder(skillDir, true);
 }
 
 export function lintSkills(
@@ -375,14 +263,9 @@ export function lintSkills(
   const skillsDir = join(workspace, INSTALLED_SKILLS_DIR);
   const smells: SkillLintSmell[] = [];
   let skillCount = 0;
-  let sslLiteCount = 0;
   let cleanCount = 0;
 
-  if (skillFilter) {
-    return lintSkillPath(join(skillsDir, skillFilter), {
-      exposedNames: [skillFilter],
-    });
-  }
+  if (skillFilter) return lintSkillPath(join(skillsDir, skillFilter));
 
   const entries = existsSync(skillsDir)
     ? readdirSync(skillsDir).filter(
@@ -392,20 +275,14 @@ export function lintSkills(
     : [];
 
   for (const name of entries) {
-    const skillDir = join(skillsDir, name);
-    const report = lintSkillPathInternal(skillDir, {
-      exposedNames: [name],
-      failClosed: false,
-      skipGeneratedWrapper: true,
-    });
+    const report = lintSkillFolder(join(skillsDir, name), false);
     skillCount += report.skillCount;
-    sslLiteCount += report.sslLiteCount;
     cleanCount += report.cleanCount;
     smells.push(...report.smells);
   }
 
   sortSmells(smells);
-  return { skillsDir, skillCount, sslLiteCount, smells, cleanCount };
+  return { skillsDir, skillCount, smells, cleanCount };
 }
 
 export function serializeSkillLintReport(report: SkillLintReport): string {
@@ -414,7 +291,6 @@ export function serializeSkillLintReport(report: SkillLintReport): string {
       ok: !report.smells.some((s) => s.severity === "fail"),
       skillsDir: report.skillsDir,
       skillCount: report.skillCount,
-      sslLiteCount: report.sslLiteCount,
       cleanCount: report.cleanCount,
       smells: report.smells,
     },
@@ -424,9 +300,7 @@ export function serializeSkillLintReport(report: SkillLintReport): string {
 }
 
 export function renderSkillLintReport(report: SkillLintReport): void {
-  console.log(
-    `\nSkill smell lint  (skills: ${report.skillCount}, ssl-lite: ${report.sslLiteCount})`,
-  );
+  console.log(`\nSkill smell lint  (skills: ${report.skillCount})`);
   console.log(`  source: ${report.skillsDir}\n`);
   if (report.smells.length === 0) {
     console.log(

@@ -1878,7 +1878,7 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `--json` | CI/CD용 JSON으로 출력 |
 | `--output <format>` | 출력 형식 (`text` 또는 `json`) |
 
-**일반 스멜 (모든 스킬):**
+**스멜:**
 
 | 스멜 | 심각도 | 의미 |
 |:------|:---------|:--------|
@@ -1891,15 +1891,6 @@ oma skill lint [--skill <id>] [--json] [--output <format>]
 | `verbose-description` | warn | 설명이 350자를 넘음. 라우팅 트리거와 제외 조건만 남기고 동작 세부 사항은 참조 문서로 옮길 것 |
 | `malformed-frontmatter` | fail | SKILL.md가 유효한 YAML 프론트매터 매핑으로 시작하지 않음 |
 | `invalid-directory`, `missing-skill-file`, `unreadable-skill-file` | fail | `--skill`로 선택한 스킬이 디렉토리가 아니거나, SKILL.md가 없거나, 읽을 수 없음 |
-
-**SSL-lite 스멜** (스킬의 선언된 이름이나 노출된 디렉토리/별칭이 `oma-`로 시작하면 `## Scheduling` 헤딩이 없어도 SSL-lite 검증이 필수입니다. 접두사가 없는 별칭으로 선언된 `oma-` 이름을 우회할 수 없습니다. 일반적인 접두사 없는 스킬은 `## Scheduling`을 포함해 형식을 선택합니다):
-
-| 스멜 | 심각도 | 의미 |
-|:------|:---------|:--------|
-| `ssl-structure` | fail | 최상위 섹션이 `Scheduling / Structural Flow / Logical Operations / References`에서 벗어남 |
-| `canonical-path` | fail | `### Canonical command path`나 `### Canonical workflow path`가 정확히 하나가 아님 |
-| `missing-boundaries` | warn | `### When NOT to use`가 없음. 경계 없는 스킬은 라우팅을 가로챔 |
-| `empty-failure-recovery` | warn | `### Failure and recovery`가 없거나 비어 있음(불릿이나 표 행 모두 인정). SkillLens에 따라 실패 메커니즘을 명시할 것 |
 
 **종료 코드:** fail 심각도 스멜이 없으면 `0`, 하나라도 있으면 `1`.
 
