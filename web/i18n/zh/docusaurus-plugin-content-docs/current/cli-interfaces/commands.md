@@ -1035,8 +1035,15 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `qa` | 当前会话没有 QA 报告（`.agents/results/result-qa-*.md`）或报告未写明结论（`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`）时失败 |
 | `debug` | 根据检测到的项目类型运行 Python 测试或前端测试 |
 | `pm` | 校验 `.agents/results/plan-{sessionId}.json` 是否存在且为有效 JSON |
+| `refactor` | 原有的测试文件被修改或删除时给出警告 |
+| `db` | Alembic、Prisma Migrate、SQLx 或 sea-orm-migration 的新迁移既没有回退方式，也没有 `irreversible: <reason>` 注释时失败 |
+| `docs` | 本任务修改的文档中存在 `oma docs verify` 能发现的失效引用时失败 |
+| `tf-infra` | 对改动的文件运行 `terraform fmt -check`，对其模块运行 `terraform validate`；缺少 terraform 或未执行 `terraform init` 时跳过 |
+| `architecture` | 对 `docs/decisions/` 和 `.agents/results/` 之外的改动文件给出警告 |
 | 其他角色 | 仅通用检查 |
 <!-- oma-docs:ignore-end -->
+
+`refactor`、`db`、`docs`、`tf-infra` 和 `architecture` 的检查针对该角色自计划写成以来的改动（包括已提交的部分）；没有计划时针对未提交的改动。其他任务范围内的文件交给那个任务。
 
 **输出格式**：
 每项检查都会报告 `PASS`、`FAIL`、`WARN` 或 `SKIP`，并附带详细信息。只有没有任何检查失败时，总体结果才是 `ok: true`。

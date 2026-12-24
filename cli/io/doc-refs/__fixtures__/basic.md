@@ -10,7 +10,7 @@ This file exercises the reference kinds.
 
 See [auth module](src/auth.ts) for details.
 
-Also refer to `cli/commands/docs/extract.ts` directly.
+Also refer to `cli/io/doc-refs/extract.ts` directly.
 
 ## URL references
 

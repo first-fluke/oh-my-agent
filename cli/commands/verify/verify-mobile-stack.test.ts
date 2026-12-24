@@ -20,7 +20,7 @@ function writeStack(workspace: string, yaml: string): void {
 }
 
 function findCheck(
-  result: ReturnType<typeof collectVerifyReport>,
+  result: Awaited<ReturnType<typeof collectVerifyReport>>,
   namePrefix: string,
 ) {
   return result.checks.find((c) => c.name.startsWith(namePrefix));
@@ -41,7 +41,7 @@ describe.skipIf(process.platform === "win32")(
       rmSync(workspace, { recursive: true, force: true });
     });
 
-    it("swift manifest drives the checks and skips when swift binary is absent", () => {
+    it("swift manifest drives the checks and skips when swift binary is absent", async () => {
       writeStack(
         workspace,
         [
@@ -56,7 +56,7 @@ describe.skipIf(process.platform === "win32")(
           "",
         ].join("\n"),
       );
-      const result = collectVerifyReport("mobile", workspace);
+      const result = await collectVerifyReport("mobile", workspace);
 
       // Manifest-driven checks must be present with Swift names
       const syntax = findCheck(result, "Swift Syntax");
@@ -75,12 +75,12 @@ describe.skipIf(process.platform === "win32")(
       expect(hasFlutter).toBe(false);
     });
 
-    it("no manifest falls back to Flutter checks", () => {
+    it("no manifest falls back to Flutter checks", async () => {
       // Remove the stack directory so no stack.yaml exists
       rmSync(join(workspace, ".agents", "skills", "oma-mobile", "stack"), {
         recursive: true,
       });
-      const result = collectVerifyReport("mobile", workspace);
+      const result = await collectVerifyReport("mobile", workspace);
 
       // Flutter/Dart checks should be present (names include Flutter or Dart)
       const hasFlutterOrDart = result.checks.some(
@@ -93,9 +93,9 @@ describe.skipIf(process.platform === "win32")(
       expect(hasSwift).toBe(false);
     });
 
-    it("manifest with no verify block returns skip checks for syntax and tests", () => {
+    it("manifest with no verify block returns skip checks for syntax and tests", async () => {
       writeStack(workspace, "language: swift\n");
-      const result = collectVerifyReport("mobile", workspace);
+      const result = await collectVerifyReport("mobile", workspace);
 
       // Manifest-driven checks present with Swift names
       const syntax = findCheck(result, "Swift Syntax");

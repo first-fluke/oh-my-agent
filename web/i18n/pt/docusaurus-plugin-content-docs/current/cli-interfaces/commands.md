@@ -1047,8 +1047,15 @@ O caminho registrado é `verify agent`; a antiga forma no nível raiz, `oma veri
 | `qa` | Falha quando a sessão não tem relatório de QA (`.agents/results/result-qa-*.md`) ou ele não declara um veredito (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Executa os testes de Python ou de frontend conforme o tipo de projeto detectado |
 | `pm` | Verifica se `.agents/results/plan-{sessionId}.json` existe e contém um JSON válido |
+| `refactor` | Avisa quando um arquivo de teste que já existia foi alterado ou removido |
+| `db` | Falha quando uma migração nova de Alembic, Prisma Migrate, SQLx ou sea-orm-migration não tem caminho de volta nem um comentário `irreversible: <reason>` |
+| `docs` | Falha quando há referências quebradas nos documentos que esta tarefa alterou, como o `oma docs verify` as encontra |
+| `tf-infra` | `terraform fmt -check` nos arquivos alterados e `terraform validate` nos módulos deles; ignorado quando falta o terraform ou o `terraform init` |
+| `architecture` | Avisa sobre arquivos alterados fora de `docs/decisions/` e `.agents/results/` |
 | outros papéis | Apenas as checagens comuns |
 <!-- oma-docs:ignore-end -->
+
+As checagens de `refactor`, `db`, `docs`, `tf-infra` e `architecture` olham o que esse papel alterou desde que o plano foi escrito, commits incluídos, ou, sem plano, o que não foi commitado. Arquivos no escopo de outra tarefa ficam com essa tarefa.
 
 **Formato de saída:**
 Cada verificação informa `PASS`, `FAIL`, `WARN` ou `SKIP` com uma mensagem detalhada. O resultado global é `ok: true` somente se nenhuma verificação falhar.

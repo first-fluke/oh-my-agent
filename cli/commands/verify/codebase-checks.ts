@@ -91,7 +91,7 @@ function isRegularFile(path: string): boolean {
  * The project's own files below `workspace`, outside the `skipped` folders.
  * With `strict` a folder that cannot be read is an error, not an empty one.
  */
-function projectFiles(
+export function projectFiles(
   workspace: string,
   skipped: ReadonlySet<string>,
   strict = false,

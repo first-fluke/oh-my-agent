@@ -195,9 +195,9 @@ describe("Test Smells check", () => {
       expect(checkTestSmells(app).message).toContain("src/app.test.ts:1");
     });
 
-    it("joins the agent check battery beside Hardcoded Secrets", () => {
+    it("joins the agent check battery beside Hardcoded Secrets", async () => {
       write("src/add.test.ts", SMELLY);
-      const report = collectVerifyReport("debug", workspace);
+      const report = await collectVerifyReport("debug", workspace);
       const names = report.checks.map((check) => check.name);
       expect(names.indexOf("Test Smells")).toBe(
         names.indexOf("Hardcoded Secrets") + 1,
@@ -206,9 +206,9 @@ describe("Test Smells check", () => {
       expect(report.summary.failed).toBe(1);
     });
 
-    it("leaves a clean change passing the battery", () => {
+    it("leaves a clean change passing the battery", async () => {
       write("src/add.test.ts", `${CLEAN}// reviewed\n`);
-      const report = collectVerifyReport("debug", workspace);
+      const report = await collectVerifyReport("debug", workspace);
       expect(
         report.checks.find((check) => check.name === "Test Smells")?.status,
       ).toBe("pass");

@@ -93,18 +93,24 @@ const RUN_OUTPUT =
 /** OMA's own folders. New files there come from installing or running it. */
 const OMA_FOLDER = /(?:^|\/)\.(?:agents|serena)\//;
 
+/** When the plan was written, or 0 without one: then every untracked file is new. */
+function plannedAt(planPath: string | null): number {
+  if (!planPath) return 0;
+  const plan = statSync(planPath);
+  return Math.min(plan.birthtimeMs || plan.mtimeMs, plan.mtimeMs);
+}
+
 /**
  * Files Git does not track yet; `git diff` leaves them out until `git add`.
  * A file last written before the plan was there before this run, so it is
  * nobody's work. Paths are relative to the repository root, like the diff.
  */
-function newFiles(workspace: string, planPath: string): string[] {
+function newFiles(workspace: string, planPath: string | null): string[] {
   const root = tryGit(workspace, ["rev-parse", "--show-toplevel"]);
   if (!root) return [];
   const untracked =
     gitPaths(root, ["ls-files", "-z", "--others", "--exclude-standard"]) ?? [];
-  const plan = statSync(planPath);
-  const planned = Math.min(plan.birthtimeMs || plan.mtimeMs, plan.mtimeMs);
+  const planned = plannedAt(planPath);
   return untracked.filter((file) => {
     // Git names a nested repository or worktree as a folder, not as files.
     if (file.endsWith("/") || OMA_FOLDER.test(file)) return false;
@@ -125,6 +131,102 @@ function changedFiles(workspace: string, planPath: string): string[] {
   return [...new Set([...tracked, ...newFiles(workspace, planPath)])].filter(
     (file) => !RUN_OUTPUT.test(file),
   );
+}
+
+export interface FileChange {
+  /** From the repository root, "/"-separated. */
+  path: string;
+  status: "added" | "modified" | "deleted" | "renamed";
+}
+
+export interface TaskChanges {
+  root: string;
+  files: FileChange[];
+}
+
+/** `--name-status -z` output: a status, then one path, or two for a rename. */
+function parseNameStatus(fields: string[]): FileChange[] {
+  const files: FileChange[] = [];
+  for (let index = 0; index < fields.length; index += 2) {
+    const status = fields[index] as string;
+    if (status.startsWith("R") || status.startsWith("C")) index++;
+    const path = fields[index + 1] as string;
+    // A file that only moved reads as before, so nobody changed it.
+    if (status === "R100") continue;
+    files.push({
+      path,
+      status: status.startsWith("A")
+        ? "added"
+        : status.startsWith("D")
+          ? "deleted"
+          : status.startsWith("R")
+            ? "renamed"
+            : "modified",
+    });
+  }
+  return files;
+}
+
+/**
+ * What this role changed since the plan was written, commits included; without
+ * a plan, what is not committed. A file in another task's scope is that task's.
+ * Null outside Git.
+ */
+export function taskChanges(
+  workspace: string,
+  agentType: AgentType,
+  selection: VerifySelection = {},
+): TaskChanges | null {
+  const root = tryGit(workspace, ["rev-parse", "--show-toplevel"]);
+  if (!root) return null;
+
+  let planPath: string | null = null;
+  let tasks: PlanTask[] = [];
+  try {
+    planPath = findLatestPlan(workspace, selection);
+    if (planPath)
+      tasks = JSON.parse(readFileSync(planPath, "utf-8")).tasks ?? [];
+  } catch {
+    // Several plans or a broken one: the scope check reports that.
+  }
+
+  const planned = plannedAt(planPath);
+  const base =
+    (planned &&
+      tryGit(root, [
+        "rev-list",
+        "-1",
+        `--before=@${Math.floor(planned / 1000)}`,
+        "HEAD",
+      ])) ||
+    "HEAD";
+  const diff = ["diff", "--name-status", "-z", "-M"];
+  const tracked = parseNameStatus(
+    gitPaths(root, [...diff, base]) ??
+      gitPaths(root, [...diff, "--cached"]) ??
+      [],
+  );
+  const untracked: FileChange[] = newFiles(workspace, planPath).map((path) => ({
+    path,
+    status: "added",
+  }));
+
+  const own = tasks.filter(
+    (task) =>
+      isTaskOf(task, agentType) &&
+      (!selection.taskId || task.id === selection.taskId),
+  );
+  const inScope = (of: PlanTask[], path: string) =>
+    of.some((task) => task.scope?.some((prefix) => path.startsWith(prefix)));
+  const others = tasks.filter((task) => !own.includes(task));
+  return {
+    root,
+    files: [...tracked, ...untracked].filter(
+      ({ path }) =>
+        !RUN_OUTPUT.test(path) &&
+        (inScope(own, path) || !inScope(others, path)),
+    ),
+  };
 }
 
 export function checkScopeViolation(

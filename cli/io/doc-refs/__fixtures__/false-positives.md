@@ -18,7 +18,7 @@ Inline-code spans that must NOT become file refs:
 Inline-code spans that MUST stay file refs:
 
 - Explicit relative: `./relative/setup.md` and `../shared/common.md`.
-- Dir + extension: `cli/commands/docs/extract.ts`.
+- Dir + extension: `cli/io/doc-refs/extract.ts`.
 
 Commands that must NOT become script refs:
 

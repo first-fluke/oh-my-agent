@@ -8,8 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { minimatch } from "minimatch";
-import { isInIgnoredSet } from "../../../io/gitignore.js";
 import { toPosixPath } from "../../../utils/fs-utils.js";
+import { isInIgnoredSet } from "../../gitignore.js";
 
 // ---------------------------------------------------------------------------
 // Markdown file walker

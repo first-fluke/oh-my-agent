@@ -89,8 +89,8 @@ describe("hardcoded secret verification", () => {
     });
   });
 
-  it("makes the verification report fail when a secret is found", () => {
+  it("makes the verification report fail when a secret is found", async () => {
     source("src/config.ts", 'const password = "abcdef1234567890";');
-    expect(collectVerifyReport("debug", workspace).ok).toBe(false);
+    expect((await collectVerifyReport("debug", workspace)).ok).toBe(false);
   });
 });

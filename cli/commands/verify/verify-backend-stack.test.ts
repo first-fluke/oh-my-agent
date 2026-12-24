@@ -21,7 +21,7 @@ function writeStack(workspace: string, yaml: string): void {
 }
 
 function findCheck(
-  result: ReturnType<typeof collectVerifyReport>,
+  result: Awaited<ReturnType<typeof collectVerifyReport>>,
   namePrefix: string,
 ) {
   return result.checks.find((c) => c.name.startsWith(namePrefix));
@@ -40,17 +40,17 @@ describe("verify backend — stack.yaml dispatch", () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("skips backend checks when stack.yaml is missing", () => {
+  it("skips backend checks when stack.yaml is missing", async () => {
     rmSync(join(workspace, ".agents", "skills", "oma-backend", "stack"), {
       recursive: true,
     });
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const check = findCheck(result, "Backend Stack");
     expect(check?.status).toBe("skip");
     expect(check?.message).toContain("stack.yaml not found");
   });
 
-  it("flags python f-string SQL injection from python variant patterns", () => {
+  it("flags python f-string SQL injection from python variant patterns", async () => {
     writeStack(
       workspace,
       [
@@ -68,13 +68,13 @@ describe("verify backend — stack.yaml dispatch", () => {
       join(workspace, "app.py"),
       'q = f"SELECT * FROM users WHERE id = {uid}"\n',
     );
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const sql = findCheck(result, "SQL Injection");
     expect(sql?.status).toBe("fail");
     expect(sql?.message).toMatch(/app\.py/);
   });
 
-  it("passes SQL injection when python file uses parameterized query", () => {
+  it("passes SQL injection when python file uses parameterized query", async () => {
     writeStack(
       workspace,
       [
@@ -92,12 +92,12 @@ describe("verify backend — stack.yaml dispatch", () => {
       join(workspace, "app.py"),
       'q = "SELECT * FROM users WHERE id = ?"\n',
     );
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const sql = findCheck(result, "SQL Injection");
     expect(sql?.status).toBe("pass");
   });
 
-  it("flags node Prisma $queryRawUnsafe calls", () => {
+  it("flags node Prisma $queryRawUnsafe calls", async () => {
     writeStack(
       workspace,
       [
@@ -116,13 +116,13 @@ describe("verify backend — stack.yaml dispatch", () => {
       join(workspace, "repo.ts"),
       "const row = await prisma.$queryRawUnsafe(userSuppliedQuery);\n",
     );
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const sql = findCheck(result, "SQL Injection");
     expect(sql?.status).toBe("fail");
     expect(sql?.message).toMatch(/repo\.ts/);
   });
 
-  it("skips tests check when skip_if_missing binary is absent", () => {
+  it("skips tests check when skip_if_missing binary is absent", async () => {
     writeStack(
       workspace,
       [
@@ -134,13 +134,13 @@ describe("verify backend — stack.yaml dispatch", () => {
         "",
       ].join("\n"),
     );
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const tests = findCheck(result, "Rust Tests");
     expect(tests?.status).toBe("skip");
     expect(tests?.message).toMatch(/not available/);
   });
 
-  it("names checks using the variant language", () => {
+  it("names checks using the variant language", async () => {
     writeStack(
       workspace,
       // Cross-platform no-op: `true` is a POSIX binary, and upstream's
@@ -153,18 +153,18 @@ describe("verify backend — stack.yaml dispatch", () => {
         "",
       ].join("\n"),
     );
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     expect(findCheck(result, "Rust Syntax")?.status).toBe("pass");
   });
 
-  it("returns skip for raw_sql when no stack.verify.raw_sql present", () => {
+  it("returns skip for raw_sql when no stack.verify.raw_sql present", async () => {
     writeStack(workspace, "language: python\n");
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const sql = findCheck(result, "SQL Injection");
     expect(sql?.status).toBe("skip");
   });
 
-  it("reproduces PR #265 scenario: f-string pattern no longer mis-escaped", () => {
+  it("reproduces PR #265 scenario: f-string pattern no longer mis-escaped", async () => {
     // Regression guard: the buggy command `f['"].*SELECT...` was swallowed by
     // runCommand's try/catch and always returned PASS. The scan now runs
     // in-process (no grep), applying the pattern verbatim on every platform.
@@ -181,7 +181,7 @@ describe("verify backend — stack.yaml dispatch", () => {
       ].join("\n"),
     );
     writeFileSync(join(workspace, "bad2.py"), "q = f'UPDATE t SET x = {v}'\n");
-    const result = collectVerifyReport("backend", workspace);
+    const result = await collectVerifyReport("backend", workspace);
     const sql = findCheck(result, "SQL Injection");
     expect(sql?.status).toBe("fail");
   });

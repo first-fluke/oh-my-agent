@@ -1079,8 +1079,15 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 | `qa` | Thất bại khi session không có báo cáo QA (`.agents/results/result-qa-*.md`) hoặc báo cáo không nêu kết luận (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Chạy test Python hoặc test frontend tùy theo loại project phát hiện được |
 | `pm` | Xác thực rằng `.agents/results/plan-{sessionId}.json` tồn tại và là JSON hợp lệ |
+| `refactor` | Cảnh báo khi một file test đã có từ trước bị sửa hoặc xóa |
+| `db` | Thất bại khi một migration mới của Alembic, Prisma Migrate, SQLx hoặc sea-orm-migration không có cách quay lại và cũng không có comment `irreversible: <reason>` |
+| `docs` | Thất bại khi tài liệu do task này sửa có tham chiếu hỏng, theo cách `oma docs verify` phát hiện |
+| `tf-infra` | `terraform fmt -check` trên các file đã sửa và `terraform validate` trên module của chúng; bỏ qua khi thiếu terraform hoặc chưa `terraform init` |
+| `architecture` | Cảnh báo về file bị sửa ngoài `docs/decisions/` và `.agents/results/` |
 | vai trò khác | Chỉ các kiểm tra chung |
 <!-- oma-docs:ignore-end -->
+
+Các kiểm tra của `refactor`, `db`, `docs`, `tf-infra` và `architecture` xem những gì vai trò đó đã sửa kể từ khi plan được viết, gồm cả commit; nếu không có plan thì xem phần chưa commit. File thuộc phạm vi của task khác được để cho task đó.
 
 **Định dạng đầu ra:**
 Mỗi kiểm tra báo `PASS`, `FAIL`, `WARN` hoặc `SKIP` kèm thông báo chi tiết. Kết quả tổng thể là `ok: true` chỉ khi không có kiểm tra nào thất bại.

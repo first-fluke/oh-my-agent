@@ -1077,7 +1077,14 @@ Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebe
 | `qa` | Schlägt fehl, wenn für die Session kein QA-Bericht (`.agents/results/result-qa-*.md`) existiert oder er kein Verdikt nennt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Führt je nach erkanntem Projekttyp Python- oder Frontend-Tests aus |
 | `pm` | Validiert, dass `.agents/results/plan-{sessionId}.json` existiert und gültiges JSON enthält |
+| `refactor` | Warnt, wenn eine bereits vorhandene Testdatei geändert oder entfernt wurde |
+| `db` | Schlägt fehl, wenn eine neue Migration von Alembic, Prisma Migrate, SQLx oder sea-orm-migration weder einen Rückweg noch einen Kommentar `irreversible: <reason>` hat |
+| `docs` | Schlägt bei kaputten Verweisen in den von diesem Task geänderten Dokumenten fehl, so wie `oma docs verify` sie findet |
+| `tf-infra` | `terraform fmt -check` für die geänderten Dateien und `terraform validate` für deren Module; wird übersprungen, wenn terraform oder `terraform init` fehlt |
+| `architecture` | Warnt vor geänderten Dateien außerhalb von `docs/decisions/` und `.agents/results/` |
 | andere Rollen | Nur die gemeinsamen Checks |
+
+Die Checks für `refactor`, `db`, `docs`, `tf-infra` und `architecture` betrachten, was diese Rolle seit dem Schreiben des Plans geändert hat, Commits eingeschlossen, ohne Plan das, was nicht committet ist. Dateien im Scope eines anderen Tasks bleiben diesem Task überlassen.
 
 **Ausgabeformat:**
 Jede Prüfung meldet `PASS`, `FAIL`, `WARN` oder `SKIP` mit einer Detailnachricht. Das Gesamtergebnis ist nur bei null fehlgeschlagenen Prüfungen `ok: true`.

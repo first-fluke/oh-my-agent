@@ -19,7 +19,7 @@ function writeStack(
 }
 
 function findCheck(
-  result: ReturnType<typeof collectVerifyReport>,
+  result: Awaited<ReturnType<typeof collectVerifyReport>>,
   namePrefix: string,
 ) {
   return result.checks.find((c) => c.name.startsWith(namePrefix));
@@ -39,8 +39,8 @@ describe.skipIf(process.platform === "win32")(
       rmSync(workspace, { recursive: true, force: true });
     });
 
-    it("no manifest keeps the built-in TypeScript and Vitest checks", () => {
-      const result = collectVerifyReport("frontend", workspace);
+    it("no manifest keeps the built-in TypeScript and Vitest checks", async () => {
+      const result = await collectVerifyReport("frontend", workspace);
 
       const ts = findCheck(result, "TypeScript");
       const tests = findCheck(result, "Frontend Tests");
@@ -53,7 +53,7 @@ describe.skipIf(process.platform === "win32")(
       expect(result.checks.some((c) => c.name.endsWith(" Syntax"))).toBe(false);
     });
 
-    it("manifest verify block replaces the built-in syntax and test runners", () => {
+    it("manifest verify block replaces the built-in syntax and test runners", async () => {
       writeStack(
         workspace,
         [
@@ -68,7 +68,7 @@ describe.skipIf(process.platform === "win32")(
           "",
         ].join("\n"),
       );
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
 
       const syntax = findCheck(result, "Typescript Syntax");
       const tests = findCheck(result, "Typescript Tests");
@@ -87,7 +87,7 @@ describe.skipIf(process.platform === "win32")(
       expect(findCheck(result, "Any Types")).toBeDefined();
     });
 
-    it("falls back to the angular-developer manifest written by /stack-set", () => {
+    it("falls back to the angular-developer manifest written by /stack-set", async () => {
       // /stack-set writes the Angular stack.yaml under angular-developer when
       // that optional external skill is installed.
       writeStack(
@@ -104,7 +104,7 @@ describe.skipIf(process.platform === "win32")(
         ].join("\n"),
         "angular-developer",
       );
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
 
       expect(findCheck(result, "Typescript Syntax")?.status).toBe("pass");
       expect(findCheck(result, "Typescript Tests")?.status).toBe("pass");
@@ -114,7 +114,7 @@ describe.skipIf(process.platform === "win32")(
       );
     });
 
-    it("prefers the oma-frontend manifest over angular-developer", () => {
+    it("prefers the oma-frontend manifest over angular-developer", async () => {
       writeStack(
         workspace,
         [
@@ -136,11 +136,11 @@ describe.skipIf(process.platform === "win32")(
         ].join("\n"),
         "angular-developer",
       );
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
       expect(findCheck(result, "Typescript Tests")?.status).toBe("fail");
     });
 
-    it("honours tests.pass_signal from the manifest", () => {
+    it("honours tests.pass_signal from the manifest", async () => {
       writeStack(
         workspace,
         [
@@ -152,15 +152,15 @@ describe.skipIf(process.platform === "win32")(
           "",
         ].join("\n"),
       );
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
       const tests = findCheck(result, "Typescript Tests");
       expect(tests?.status).toBe("fail");
       expect(tests?.message).toContain("pass signal not found");
     });
 
-    it("manifest without a verify block skips syntax and tests", () => {
+    it("manifest without a verify block skips syntax and tests", async () => {
       writeStack(workspace, "language: typescript\n");
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
 
       const syntax = findCheck(result, "Typescript Syntax");
       const tests = findCheck(result, "Typescript Tests");
@@ -170,9 +170,9 @@ describe.skipIf(process.platform === "win32")(
       expect(tests?.message).toContain("No tests check configured");
     });
 
-    it("invalid manifest (no language) falls back to built-in checks", () => {
+    it("invalid manifest (no language) falls back to built-in checks", async () => {
       writeStack(workspace, "framework: angular\n");
-      const result = collectVerifyReport("frontend", workspace);
+      const result = await collectVerifyReport("frontend", workspace);
       expect(findCheck(result, "TypeScript")?.message).toBe("Not configured");
       expect(findCheck(result, "Frontend Tests")).toBeDefined();
     });

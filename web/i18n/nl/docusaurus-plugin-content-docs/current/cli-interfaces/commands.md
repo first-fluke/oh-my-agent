@@ -1076,8 +1076,15 @@ Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma v
 | `qa` | Faalt als er voor de sessie geen QA-rapport (`.agents/results/result-qa-*.md`) is of als het geen oordeel noemt (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Voert Python- of frontendtests uit op basis van het gedetecteerde projecttype |
 | `pm` | Valideert dat `.agents/results/plan-{sessionId}.json` bestaat en geldige JSON bevat |
+| `refactor` | Waarschuwt wanneer een testbestand dat er al was, is gewijzigd of verwijderd |
+| `db` | Faalt wanneer een nieuwe migratie van Alembic, Prisma Migrate, SQLx of sea-orm-migration geen weg terug en geen commentaar `irreversible: <reason>` heeft |
+| `docs` | Faalt bij kapotte verwijzingen in de documenten die deze taak wijzigde, zoals `oma docs verify` ze vindt |
+| `tf-infra` | `terraform fmt -check` op de gewijzigde bestanden en `terraform validate` op hun modules; overgeslagen als terraform of `terraform init` ontbreekt |
+| `architecture` | Waarschuwt voor gewijzigde bestanden buiten `docs/decisions/` en `.agents/results/` |
 | overige rollen | Alleen de gemeenschappelijke checks |
 <!-- oma-docs:ignore-end -->
+
+De checks voor `refactor`, `db`, `docs`, `tf-infra` en `architecture` kijken naar wat die rol heeft gewijzigd sinds het plan is geschreven, commits inbegrepen, of zonder plan naar wat niet is gecommit. Bestanden in de scope van een andere taak blijven aan die taak.
 
 **Uitvoerformaat:**
 Elke controle meldt `PASS`, `FAIL`, `WARN` of `SKIP` met een detailbericht. Het totaalresultaat is alleen `ok: true` als geen enkele controle faalt.
