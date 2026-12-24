@@ -125,11 +125,11 @@ function removeOlder(versions: string, current: string): void {
   for (const name of older) {
     const folder = join(versions, name);
     if (running.includes(folder + sep)) continue;
-    const gone = join(versions, `.${randomUUID()}`);
     try {
-      // Windows refuses this for a running program, before anything is lost.
-      renameSync(folder, gone);
-      rmSync(gone, { recursive: true, force: true });
+      // First the program: Windows refuses this while it runs, and without it
+      // nobody starts this version any more.
+      rmSync(join(folder, OMA_CODE_PROGRAM), { force: true });
+      rmSync(folder, { recursive: true, force: true });
     } catch {
       // The next update tries again.
     }

@@ -10,6 +10,7 @@ import {
   rmSync,
   symlinkSync,
   utimesSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -162,8 +163,12 @@ describe("installOmaCode", () => {
     );
     await once(running.stdout, "data");
 
+    const compiler = join(versions, "0.1.0", "ty", `ty${EXE}`);
+    mkdirSync(dirname(compiler));
+    writeFileSync(compiler, "ty");
+
     await install();
-    expect(existsSync(program)).toBe(true);
+    expect([program, compiler].filter(existsSync)).toHaveLength(2);
 
     running.kill();
     await once(running, "exit");
