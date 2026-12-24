@@ -1,5 +1,38 @@
 # Changelog
 
+## [19.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.1.0...web-v19.2.0) (2026-12-24)
+
+
+### Features
+
+* **code:** oma code hotspots ranks the code to refactor first ([571684c](https://github.com/first-fluke/oh-my-agent/commit/571684c6e9a7c0ce71b268933008d13c4754e161))
+* **documents:** read Office files, and read Korean and English scans without a server ([9c7cd9d](https://github.com/first-fluke/oh-my-agent/commit/9c7cd9d32faf8f79f4ed2525e94e28c736080713))
+* **observability:** show how slow, how big and how faulty the model calls of an app are ([7ac3062](https://github.com/first-fluke/oh-my-agent/commit/7ac3062f4fe4663233ed1d7f57c5487c87e2e134))
+* **skills:** compare two texts of a skill, also on tasks with real work ([3549129](https://github.com/first-fluke/oh-my-agent/commit/3549129155732b82e0d3c121653301afc82c4eb4))
+* **verify:** check what refactor, db, docs, terraform and architecture work leaves behind ([be00fe0](https://github.com/first-fluke/oh-my-agent/commit/be00fe08fcea62dabdf9ff559ae81da7ca7d8935))
+
+
+### Bug Fixes
+
+* **claude:** ask again before bun run and bunx tsx ([b1f56cb](https://github.com/first-fluke/oh-my-agent/commit/b1f56cb00f3fb691108404372432e43e0b7c3c94))
+* **docs:** say that OMA is not measured yet instead of ranking it first ([fcb522a](https://github.com/first-fluke/oh-my-agent/commit/fcb522ad98745d6b14e7e284b30e6bb18311fecb))
+* **hooks:** end or pause a workflow when the user says so ([5189c8f](https://github.com/first-fluke/oh-my-agent/commit/5189c8f4edb1b837fa616cc6e5e9d7a985ac0279))
+* **hooks:** guards stop filters and quoted text no more, and let reviewers run ([0f5f984](https://github.com/first-fluke/oh-my-agent/commit/0f5f984c71f1808bf4b8d95d187617864d4defef))
+* **hooks:** start, end and hint by what the prompt asks ([4f43369](https://github.com/first-fluke/oh-my-agent/commit/4f433690da833cbe452356cff3f7df01f68fd17f))
+* **skills:** explanations and architecture work also search while the code search tool is down ([5561ca2](https://github.com/first-fluke/oh-my-agent/commit/5561ca2ff8e49b41256290dbcd62d03c85cb8ca9))
+* **skills:** history commands no longer download old files one by one ([350ffb1](https://github.com/first-fluke/oh-my-agent/commit/350ffb13faf29733d5bb7b9bec16472876e558f0))
+* **ultrawork:** every phase ends at a limit, and the workflow is /work plus ten reviews ([783fecc](https://github.com/first-fluke/oh-my-agent/commit/783fecc5107521a9e84cf82dccb36fe69120bc58))
+* **video:** put the narration and the pictures of a run into its video ([b300ef2](https://github.com/first-fluke/oh-my-agent/commit/b300ef2089d31a7931d4133f06cf05000100cc10))
+* **work:** later agents get the finished work of earlier ones, by one set of rules ([4937f19](https://github.com/first-fluke/oh-my-agent/commit/4937f1961ac7d35f26cf60c49a77df5a8d87df13))
+
+
+### Refactoring
+
+* **agents:** each role gets the shared rules from one line that oma adds ([0a4faad](https://github.com/first-fluke/oh-my-agent/commit/0a4faadeab88cf7443b8eec59e6db0748bdae5b9))
+* **oma-scm:** the merge risk guide is about the risk, not about the inside of a hook ([e7cb384](https://github.com/first-fluke/oh-my-agent/commit/e7cb384a7eb2d139fc74167c59880ed361f88ae1))
+* **skills:** one document holds the rules for experiments and lessons ([6fad2d8](https://github.com/first-fluke/oh-my-agent/commit/6fad2d8659258c13139fd33cd57485747ec2d9fa))
+* **skills:** one document says what to do when the run itself is in trouble ([2f13212](https://github.com/first-fluke/oh-my-agent/commit/2f13212475dfa95acafb1caf963cdf07d2f8081e))
+
 ## [19.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.7...web-v19.1.0) (2026-12-24)
 
 
