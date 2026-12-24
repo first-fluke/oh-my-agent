@@ -56,11 +56,12 @@ def task(repo: Path, base: str, task_id: str, checks: list[dict], **other) -> tu
             **other}, POOL
 
 
-def compare(tasks: list[tuple[dict, dict]], sealed: dict, work: Path, status: int, *lines: str) -> list[str]:
+def compare(tasks: list[tuple[dict, dict]], sealed: dict | None, work: Path, status: int, *lines: str,
+            check=check_contracts) -> list[str]:
     """What the job prints has to be `lines` and nothing else."""
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
-        observed = check_contracts(tasks, sealed, work)
+        observed = check(tasks, sealed, work)
     problems = [] if observed == status else [f"exit status {observed}, expected {status}"]
     if printed.getvalue().splitlines() != list(lines):
         problems.append(f"expected {list(lines)}, printed {printed.getvalue().splitlines()}")
