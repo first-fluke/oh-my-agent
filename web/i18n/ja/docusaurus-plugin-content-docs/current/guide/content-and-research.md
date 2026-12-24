@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-1 枚だけ確認するには `--slide <file>` を使い、別のプロセスが結果を必要とする JSON 出力には `--report-file <path>` を使います。`slide import pptx <file>` はインポートワークフローを開始し、`slide asset fetch-video <url>` は動画アセットをダウンロードします。`slide style list|preview|get <slug>` はスタイルを確認します。PPTX 出力はラスターベースなので、編集可能なテキストや図形レイヤーはありません。検証とエクスポートには Chrome／puppeteer が必要です。実行ファイルを検出できない場合は `OMA_CHROME_PATH` を設定します。3 回の自動修正で検証が収束しない場合は、表示されたジオメトリの問題を使って該当フラグメントを編集します。
+1 枚だけ確認するには `--slide <file>` を使い、別のプロセスが結果を必要とする JSON 出力には `--report-file <path>` を使います。`slide import pptx <file>` はインポートワークフローを開始し、`slide asset fetch-video <url>` は動画アセットをダウンロードします。`slide style list|preview|get <slug>` はスタイルを確認します。検証とエクスポートには Chrome／puppeteer が必要です。実行ファイルを検出できない場合は `OMA_CHROME_PATH` を設定します。3 回の自動修正で検証が収束しない場合は、表示されたジオメトリの問題を使って該当フラグメントを編集します。
+
+PPTX では、各スライドの画像の上にテキストボックスとして文字が置かれるため、文字を編集できます。テキストボックスにするとスライドと見た目が変わる文字は、画像に残ります。回転した文字、切れた文字、隠れた文字、影・両端揃え・グラデーションの付いた文字、右から左に書く文字、SVG・canvas・CSS の `content` にある文字がこれに当たります。図形、グラフ、リストの記号は常に画像の一部です。エクスポートは、編集できるテキストの数、画像に残ったテキストの数、使われているフォントを表示します。これらのフォントがないコンピューターでは別のフォントで表示されるため、行が長くなったり、別の位置で改行されたりします。そのコンピューターにフォントをインストールするか、すべての文字を画像に残す `--pictures-only` でエクスポートしてください。
 
 ### 編集可能な PowerPoint（native-pptx ルート） {#editable-powerpoint-native-pptx-route}
 

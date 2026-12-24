@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-Dùng `--slide <file>` cho single-slide check và `--report-file <path>` cùng JSON output khi process khác cần findings. `slide import pptx <file>` bắt đầu import workflow; `slide asset fetch-video <url>` tải video asset; `slide style list|preview|get <slug>` xem style. PPTX output được raster-backed nên không có editable text hoặc shape layer. Validation và export cần Chrome/puppeteer; đặt `OMA_CHROME_PATH` khi executable không tự discover được. Nếu validation không hội tụ sau ba vòng auto-fix, dùng geometry finding đã báo để sửa fragment bị ảnh hưởng.
+Dùng `--slide <file>` cho single-slide check và `--report-file <path>` cùng JSON output khi process khác cần findings. `slide import pptx <file>` bắt đầu import workflow; `slide asset fetch-video <url>` tải video asset; `slide style list|preview|get <slug>` xem style. Validation và export cần Chrome/puppeteer; đặt `OMA_CHROME_PATH` khi executable không tự discover được. Nếu validation không hội tụ sau ba vòng auto-fix, dùng geometry finding đã báo để sửa fragment bị ảnh hưởng.
+
+Trong PPTX, chữ nằm trong các hộp văn bản phía trên ảnh của từng slide nên bạn có thể chỉnh sửa. Một đoạn chữ ở lại trong ảnh khi hộp văn bản không thể trông giống slide: chữ bị xoay, bị cắt, bị che, có bóng, căn đều hai bên hoặc tô gradient, chữ viết từ phải sang trái, và chữ trong SVG, canvas hoặc `content` của CSS. Hình khối, biểu đồ và ký hiệu danh sách luôn là một phần của ảnh. Lệnh export cho biết bao nhiêu đoạn chữ chỉnh sửa được, bao nhiêu đoạn ở lại trong ảnh và chúng dùng font nào. Máy tính không có các font này sẽ hiển thị font khác, nên dòng chữ dài hơn hoặc xuống dòng ở chỗ khác. Hãy cài các font đó trên máy ấy, hoặc export với `--pictures-only` để giữ toàn bộ chữ trong ảnh.
 
 ### PowerPoint chỉnh sửa được (route native-pptx) {#editable-powerpoint-native-pptx-route}
 

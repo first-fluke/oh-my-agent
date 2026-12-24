@@ -1783,7 +1783,7 @@ oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```
 
-PPTX-export is experimenteel en rastergebaseerd. `slide import pptx <file>`, `slide asset fetch-video <url>` en `slide style list|preview|get <slug>` dekken invoerassets en stijldiscovery. Gebruik [oma-slide](../guide/content-and-research.md#slides-and-presentations) voor schrijfkeuzes en de beperkingen van het vaste podium.
+PPTX-export is experimenteel: de tekst staat in tekstvakken boven een afbeelding van elke dia, en met `--pictures-only` blijft alle tekst in de afbeeldingen. `slide import pptx <file>`, `slide asset fetch-video <url>` en `slide style list|preview|get <slug>` dekken invoerassets en stijldiscovery. Gebruik [oma-slide](../guide/content-and-research.md#slides-and-presentations) voor schrijfkeuzes en de beperkingen van het vaste podium.
 
 ### scholar
 

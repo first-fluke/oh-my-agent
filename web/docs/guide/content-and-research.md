@@ -162,7 +162,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-Use `--slide <file>` for a single-slide check and `--report-file <path>` with JSON output when another process needs the findings. `slide import pptx <file>` starts an import workflow; `slide asset fetch-video <url>` downloads a video asset; `slide style list|preview|get <slug>` inspects styles. PPTX output is raster-backed, so it does not provide editable text or shape layers. Validation and export require Chrome/puppeteer; set `OMA_CHROME_PATH` when the executable is not discoverable. If validation cannot converge after three auto-fix iterations, use the reported geometry findings to edit the affected fragment.
+Use `--slide <file>` for a single-slide check and `--report-file <path>` with JSON output when another process needs the findings. `slide import pptx <file>` starts an import workflow; `slide asset fetch-video <url>` downloads a video asset; `slide style list|preview|get <slug>` inspects styles. Validation and export require Chrome/puppeteer; set `OMA_CHROME_PATH` when the executable is not discoverable. If validation cannot converge after three auto-fix iterations, use the reported geometry findings to edit the affected fragment.
+
+In a PPTX, the text lies in text boxes above a picture of each slide, so you can edit it. A text stays in the picture when a text box would not look like the slide: rotated, clipped, covered, shadowed, justified, or gradient text, right-to-left text, and text in SVG, canvas, or CSS `content`. Shapes, charts, and list markers are always part of the picture. The export prints how many texts can be edited, how many stayed in the picture, and which fonts the texts use. A computer without these fonts shows another font, so lines get longer or break elsewhere. Install the fonts there, or export with `--pictures-only`, which leaves all text in the pictures.
 
 ### Editable PowerPoint (native-pptx route)
 

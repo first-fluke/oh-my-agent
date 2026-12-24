@@ -21,7 +21,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import color from "picocolors";
-import { rasterizeSlides } from "../browser.js";
+import { exportSlides, screenshotSlide } from "../browser.js";
 import { resolveWorkspace } from "../workspace.js";
 
 // ─── Resolution presets ───────────────────────────────────────────────────────
@@ -81,12 +81,13 @@ export async function runSlidePng(opts: {
     ),
   );
 
-  const { written, failed } = await rasterizeSlides(
+  const { written, failed } = await exportSlides(
     ws,
     resolution,
-    (png, slideFile) => {
+    async (page, slideFile) => {
       const pngName = slideFile.replace(/\.html?$/i, ".png");
-      writeFileSync(join(outDir, pngName), png);
+      const png = await screenshotSlide(page);
+      writeFileSync(join(outDir, pngName), png, "base64");
       return pngName;
     },
   );

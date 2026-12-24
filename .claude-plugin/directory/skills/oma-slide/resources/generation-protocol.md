@@ -298,11 +298,18 @@ oma slide export pdf --workspace <deck-dir>
 # PNG per slide
 oma slide export png --workspace <deck-dir> [--resolution 2160p]
 
-# PPTX (experimental — raster-backed, gradients rasterized to PNG)
-oma slide export pptx --workspace <deck-dir>
+# PPTX (experimental — text boxes above a picture of each slide)
+oma slide export pptx --workspace <deck-dir> [--pictures-only]
 ```
 
-Announce PPTX as **experimental** in all user-facing output.
+Announce PPTX as **experimental** in all user-facing output, and pass on what the export prints:
+
+- **How many texts can be edited, and how many stayed in the picture.** A text stays there when a text box would not
+  look like the slide: rotated, clipped, covered, shadowed, justified, or gradient text, right-to-left text, and text
+  in SVG, canvas (not counted), or CSS `content`. List markers, shapes, and charts are always part of the picture.
+- **The fonts of the texts.** A computer without them shows another font, so lines get longer or break elsewhere and
+  no longer fit the shapes behind them. Tell the user to install the fonts there, or export with `--pictures-only`,
+  which leaves all text in the pictures.
 
 PDF and PNG use poster frames in place of video elements (video cannot be included in PDF/PNG exports).
 
@@ -325,4 +332,4 @@ PPTX, and use `import-design-from-url` only with an authorized URL Canva can ret
 If only local files exist, deliver the PPTX for manual import or resolve a transfer
 location with the user. Do not pass local paths to URL tools or publish a deck merely
 to make it importable. Report a Canva URL only after the complete import succeeds.
-The current PPTX output is raster-backed; text remains non-editable after import.
+The PPTX has text boxes above a picture of each slide (6b).

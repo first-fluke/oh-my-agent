@@ -160,7 +160,9 @@ oma slide export png --workspace "$DECK_DIR" --output-dir "$DECK_DIR/out/png" --
 oma slide export pptx --workspace "$DECK_DIR" --output-file "$DECK_DIR/out/deck.pptx"
 ```
 
-Используйте `--slide <file>` для проверки одного слайда и `--report-file <path>` с JSON output, когда найденные проблемы нужны другому процессу. `slide import pptx <file>` начинает import workflow; `slide asset fetch-video <url>` скачивает video asset; `slide style list|preview|get <slug>` изучает стили. PPTX output основан на растре и не предоставляет редактируемые текстовые или графические слои. Validation и export требуют Chrome/puppeteer; задайте `OMA_CHROME_PATH`, если executable не найден. Если validation не сходится после трёх auto-fix итераций, по geometry findings исправьте затронутый fragment.
+Используйте `--slide <file>` для проверки одного слайда и `--report-file <path>` с JSON output, когда найденные проблемы нужны другому процессу. `slide import pptx <file>` начинает import workflow; `slide asset fetch-video <url>` скачивает video asset; `slide style list|preview|get <slug>` изучает стили. Validation и export требуют Chrome/puppeteer; задайте `OMA_CHROME_PATH`, если executable не найден. Если validation не сходится после трёх auto-fix итераций, по geometry findings исправьте затронутый fragment.
+
+В PPTX текст находится в текстовых полях поверх изображения каждого слайда, поэтому его можно редактировать. Текст остаётся в изображении, если текстовое поле выглядело бы не так, как слайд: повёрнутый, обрезанный, закрытый текст, текст с тенью, с выравниванием по ширине или с градиентом, текст справа налево, а также текст в SVG, canvas или CSS `content`. Фигуры, диаграммы и маркеры списков всегда остаются частью изображения. Экспорт сообщает, сколько текстов можно редактировать, сколько осталось в изображении и какие шрифты в них используются. Компьютер без этих шрифтов покажет другой шрифт, поэтому строки станут длиннее или разорвутся в другом месте. Установите там эти шрифты или экспортируйте с `--pictures-only`: тогда весь текст останется в изображениях.
 
 ### Редактируемый PowerPoint (маршрут native-pptx) {#editable-powerpoint-native-pptx-route}
 

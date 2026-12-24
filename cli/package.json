@@ -96,6 +96,7 @@
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
+    "jszip": "^3.10.1",
     "pptxgenjs": "^4.0.1"
   },
   "devDependencies": {
