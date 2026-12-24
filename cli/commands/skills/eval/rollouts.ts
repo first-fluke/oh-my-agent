@@ -213,7 +213,7 @@ export async function collectLiveRollouts({
   ): Promise<RolloutEntry> => {
     const { checker, project } = task;
     const runDir = mkdtempSync(join(tmpBase, "work-"));
-    const start = project ? prepareProject(project, runDir) : "";
+    const start = project ? await prepareProject(project, runDir) : "";
     // Trust boundary: SKILL.md and task.prompt are user-authored content from the
     // local workspace, and --live is an explicit opt-in.
     const prompt = version?.body
@@ -232,7 +232,7 @@ export async function collectLiveRollouts({
       ...(version ? { skillBodyHash: version.hash } : {}),
       promptHash: contentHash(task.prompt),
       taskHash: taskFixtureHash(task),
-      ...(project ? { diff: projectDiff(runDir, start) } : {}),
+      ...(project ? { diff: await projectDiff(runDir, start) } : {}),
     };
     if (checker.type === "judge" && judgeFn) {
       const verdict = await judgeVerdict(

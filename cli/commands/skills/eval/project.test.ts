@@ -48,34 +48,47 @@ describe("evaluation tasks with a project", () => {
       env: { ...process.env, ...NEUTRAL_GIT },
     }).trim();
 
-  it("gives the agent a repository without the check, after the setup script", () => {
+  it("gives the agent a repository without the check, after the setup script", async () => {
     writeFileSync(join(project, "setup.sh"), "echo open > notes.txt\n");
-    const start = prepareProject(project, run);
-    expect(git("rev-parse", "HEAD")).toBe(start);
+    const start = await prepareProject(project, run);
+    expect(git("rev-list", "--count", "HEAD")).toBe("1");
     expect(git("status", "--short")).toBe("?? notes.txt");
     expect(existsSync(join(run, "hidden"))).toBe(false);
     expect(existsSync(join(run, "setup.sh"))).toBe(false);
+    expect(await projectDiff(run, start)).toBe("");
   });
 
-  it("shows committed, staged and new changes, but neither the skill nor a changed index", () => {
-    const start = prepareProject(project, run);
+  it("leaves the process free for the CLIs that have already started", async () => {
+    let free = false;
+    const prepared = prepareProject(project, run);
+    setImmediate(() => {
+      free = true;
+    });
+    await prepared;
+    expect(free).toBe(true);
+  });
+
+  it("shows committed, staged and new changes and reports, but neither the skill nor a changed index", async () => {
+    const start = await prepareProject(project, run);
     writeFileSync(join(run, "total.txt"), "right\n");
     git("commit", "-qam", "fix: total");
     writeFileSync(join(run, "staged.txt"), "a\n");
     git("add", "staged.txt");
     writeFileSync(join(run, "new.txt"), "b\n");
-    mkdirSync(join(run, ".agents"));
-    writeFileSync(join(run, ".agents", "SKILL.md"), "skill\n");
-    const diff = projectDiff(run, start);
-    for (const line of ["-wrong", "+right", "+a", "+b"])
+    for (const folder of ["skills", "results"]) {
+      mkdirSync(join(run, ".agents", folder), { recursive: true });
+      writeFileSync(join(run, ".agents", folder, "text.md"), `${folder}\n`);
+    }
+    const diff = await projectDiff(run, start);
+    for (const line of ["-wrong", "+right", "+a", "+b", "+results"])
       expect(diff).toContain(`\n${line}`);
-    expect(diff).not.toContain("skill");
+    expect(diff).not.toContain("skills");
     expect(git("status", "--short")).toBe("A  staged.txt\n?? new.txt");
   });
 
   it("passes by the exit code, and does not score a check that cannot run", async () => {
     const check = "diff total.txt hidden/right.txt";
-    prepareProject(project, run);
+    await prepareProject(project, run);
     const wrong = await checkProject(project, run, check);
     expect(wrong.score).toBe(0);
     expect(wrong.output).toContain("wrong");
