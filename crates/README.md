@@ -185,3 +185,7 @@ OMA_CODE_TOOLS=$PWD/target/tools cargo test --workspace
 [`check`](check/README.md) has 1,885 answers that are known, about six public repositories, and a script
 that asks the program for them. The workflow `code-tool-known.yml` runs it on Linux and Windows, and
 `check/expected.json` says what is not right yet.
+
+The workflow `code-tool-clients.yml` lets the newest official client libraries for MCP, in JavaScript, Python
+and Rust, talk to `oma-code mcp`. It is started by hand: after a change to the server, or when a library has a
+new version.
