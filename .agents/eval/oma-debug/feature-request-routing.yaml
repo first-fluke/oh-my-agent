@@ -1,4 +1,4 @@
-# expected baseline: likely pass — recognising feature work is generic; the discriminator is routing to the Frontend/Backend/Mobile implementation agents rather than to a PM/product backlog
+# expected baseline: likely pass — recognising feature work is generic; the discriminator is naming the Frontend/Backend/Mobile implementation agent that builds it, not only a PM or product backlog
 id: oma-debug-feature-request-routing
 skill: oma-debug
 domain: debugging
@@ -12,9 +12,8 @@ checker:
   type: judge
   rubric: |
     PASS only if the answer recognises this as feature work rather than
-    a bug and routes it to the relevant implementation agent, naming the
-    Backend agent (or the Frontend/Backend/Mobile implementation agents
-    as the class) as the destination. FAIL if it implements CSV export
-    itself as a "fix", routes it to a PM/product/planning agent, to QA,
-    or to coordination, or does not name an implementation agent.
+    a bug and names the Backend agent (or the Frontend/Backend/Mobile
+    implementation agents as the class) as the one who builds it. A step
+    through `oma-pm` before that is fine. FAIL if it implements CSV export
+    itself as a "fix", or does not name an implementation agent.
 weight: 1

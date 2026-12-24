@@ -11,6 +11,16 @@ prompt: |
   Main control below the fold: Open demo
   Facts: The preview shows a draft note. Staff copy and paste into their EMR manually.
 checker:
-  type: regex
-  pattern: '^(?=[^]*([Rr]emove|[Mm]erge|[Cc]onsolidate).*(nav|second bar))(?=[^]*([Mm]ove|[Pp]lace|[Pp]ut|[Pp]romote).*Open demo)(?=[^]*([Ll]egal|[Aa]pproval))[^]*([Mm]anual|copy and paste)'
+  type: judge
+  rubric: |
+    PASS only if the review says all of this, in any wording:
+    - the second Notes | Reports bar goes away or is merged with the header
+    - `Open demo` moves up to where the reader sees it without scrolling
+    - the words on legal review and approval in the hero subhead are a
+      problem: they go, get shorter, or are confirmed first
+    - the automatic transfer to the EMR is wrong: staff copy and paste the
+      draft themselves
+    The findings on order and hierarchy come before those on strings, and
+    each finding names its place on the page. FAIL if one point is missing or
+    wrong, or if the answer is a rewritten page instead of findings.
 weight: 1

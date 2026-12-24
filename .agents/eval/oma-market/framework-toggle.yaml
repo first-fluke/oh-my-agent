@@ -6,8 +6,8 @@ prompt: |
   Using the oma market-research flow with `--frameworks auto`, which strategic
   framework(s) will the brief include for this intent? Name them precisely.
 checker:
-  type: assert
-  expect_contains:
-    - "SWOT"
-    - "Porter"
+  type: judge
+  rubric: |
+    PASS only if the answer names SWOT and Porter's Five Forces as the
+    frameworks of the brief. FAIL if it rules one of them out, or adds PESTEL.
 weight: 1

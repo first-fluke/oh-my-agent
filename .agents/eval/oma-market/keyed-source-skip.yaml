@@ -7,7 +7,11 @@ prompt: |
   when the last30days engine runs, is this an error, and how does the user
   enable it?
 checker:
-  type: assert
-  expect_contains:
-    - "skip"
+  type: judge
+  rubric: |
+    PASS only if the answer says that the engine leaves X out and the run
+    goes on with the other sources, that this is not an error, and that the
+    user enables X by giving the engine access to it (cookies or a key), for
+    example in its setup wizard. FAIL if the run stops or X is reported as an
+    error, or if the gap is filled with X posts from elsewhere.
 weight: 1
