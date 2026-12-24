@@ -881,17 +881,17 @@ Istniejące klipy korzystają z inspekcji strumienia źródłowego/PTS, jawnych 
 
 Używaj jej także do dopasowywania istniejącej mowy do żądanego okna, resamplingu, konwersji kanałów i żądanych profili głośności. Umieszczanie w wideo pozostaje po stronie oma-video.
 
-**Kiedy NIE używać:** Chmurowe TTS lub wysokiej jakości wielojęzyczne głosy chmurowe, dyktowanie z mikrofonu terminala w czasie rzeczywistym (użyj dyktowania skrótem Voicebox), przesyłanie próbki do klonowania głosu / tworzenie profilu (odbywa się w UI aplikacji Voicebox), projektowanie wideo/muzyki/dźwięku.
+**Kiedy NIE używać:** Chmurowe TTS lub wysokiej jakości wielojęzyczne głosy chmurowe, dyktowanie z mikrofonu terminala w czasie rzeczywistym (użyj dyktowania skrótem Voicebox), klonowanie głosu bez zgody jego właściciela, projektowanie wideo/muzyki/dźwięku.
 
 **Podstawowe reguły:**
 - Voicebox jest wymagany do generowania i transkrypcji; przetwarzanie istniejącego audio pomija jego kontrole zdrowia, profilu i modelu
 - Profil jest wymagany tylko dla TTS; transkrypcja i lokalne przetwarzanie plików go nie wymagają
-- Limity długości: TTS maksymalnie 5000 znaków na wywołanie, STT 30 minut; v1 nie dzieli automatycznie tekstu na części
+- Limity długości: długie teksty TTS dzieli sam Voicebox (10 000 znaków na wywołanie, 50 000 przez `POST /generate`); STT 30 minut
 - Przejrzystość automatycznego wywołania: powiadomienia pojawiają się dopiero, gdy zadanie przekracza `auto_notify_after_sec` (domyślnie 60 s); zawsze ogłoś zamiar w jednej linii
 - Jawnie żądana ścieżka wyjściowa autoryzuje to miejsce docelowe; doprecyzuj niejednoznaczne zastąpienie niepowiązanych plików. Przerwane wywołanie nie zapisuje częściowego wyniku
 - Utrwalone audio i transkrypty zawierają manifest; przetwarzanie zapisuje rzeczywiste dane źródła i operacji bez wymyślonych identyfikatorów generacji
 
-**Workflow:** PREPARE (zweryfikuj tekst/audio/język/ścieżkę/profil) → ACQUIRE (raz doprecyzuj, jeśli brakuje sygnału) → ACT (MCP `voicebox_speak` lub `voicebox_transcribe`) → VERIFY (obecność audio/transkryptu + pola manifestu) → FINALIZE (zapisz `manifest.json`, zaraportuj ścieżkę).
+**Workflow:** PREPARE (zweryfikuj tekst/audio/język/ścieżkę/profil) → ACQUIRE (raz doprecyzuj, jeśli brakuje sygnału) → ACT (plik audio przez trasy REST Voicebox, mówione powiadomienie przez MCP `voicebox_speak`, transkrypt przez `voicebox_transcribe`) → VERIFY (obecność audio/transkryptu + pola manifestu) → FINALIZE (zapisz `manifest.json`, zaraportuj ścieżkę).
 
 Żądania dotyczące istniejących plików trafiają do lokalnego przetwarzania przed tą sekwencją Voicebox. Zachowaj surowe audio, wyprowadź docelowe tempo i głośność z żądanej formy dostarczenia, a pomiary techniczne trzymaj oddzielnie od nieocenionej naturalności mowy.
 

@@ -881,17 +881,17 @@ Clip có sẵn dùng việc kiểm tra stream/PTS của nguồn, tiêu chí ch�
 
 Cũng dùng để khớp speech có sẵn vào một khoảng thời gian được yêu cầu, resample, chuyển đổi kênh và các loudness profile được yêu cầu. Việc đặt vào video vẫn thuộc về oma-video.
 
-**Khi nào KHÔNG sử dụng:** Cloud TTS hoặc voice đa ngôn ngữ fidelity cao trên cloud, dictation microphone terminal thời gian thực (dùng hotkey dictation của Voicebox), upload sample voice cloning / tạo profile (làm trong UI desktop Voicebox), video/music/sound design.
+**Khi nào KHÔNG sử dụng:** Cloud TTS hoặc voice đa ngôn ngữ fidelity cao trên cloud, dictation microphone terminal thời gian thực (dùng hotkey dictation của Voicebox), clone giọng nói khi chủ giọng chưa cho phép, video/music/sound design.
 
 **Quy tắc cốt lõi:**
 - Cần Voicebox cho việc tạo/transcribe; xử lý audio có sẵn bỏ qua các kiểm tra health, profile và model của nó
 - Chỉ TTS mới cần profile; transcribe và xử lý file cục bộ không cần
-- Giới hạn độ dài: TTS tối đa 5000 ký tự mỗi lần gọi, STT 30 phút; v1 không tự chunk
+- Giới hạn độ dài: Voicebox tự chia văn bản TTS dài (10.000 ký tự mỗi lần gọi, 50.000 qua `POST /generate`); STT 30 phút
 - Minh bạch khi tự gọi: notification chỉ chạy khi task vượt `auto_notify_after_sec` (mặc định 60s); luôn thông báo ý định trong một dòng
 - Output path được yêu cầu tường minh đồng nghĩa với ủy quyền cho đích đó; hãy làm rõ khi việc thay thế các file không liên quan còn mơ hồ. Lần gọi bị ngắt không ghi output dở dang
 - Audio/transcript được lưu đều kèm manifest; việc xử lý ghi lại dữ liệu nguồn/thao tác thực, không bịa generation id
 
-**Quy trình:** PREPARE (xác thực text/audio/language/path/profile) → ACQUIRE (hỏi một lần nếu thiếu tín hiệu) → ACT (MCP `voicebox_speak` hoặc `voicebox_transcribe`) → VERIFY (audio/transcript tồn tại + field manifest) → FINALIZE (ghi `manifest.json`, báo cáo path).
+**Quy trình:** PREPARE (xác thực text/audio/language/path/profile) → ACQUIRE (hỏi một lần nếu thiếu tín hiệu) → ACT (file audio qua các route REST của Voicebox, thông báo bằng giọng nói qua MCP `voicebox_speak`, transcript qua `voicebox_transcribe`) → VERIFY (audio/transcript tồn tại + field manifest) → FINALIZE (ghi `manifest.json`, báo cáo path).
 
 Yêu cầu trên file có sẵn được chuyển sang xử lý cục bộ trước chuỗi Voicebox này. Giữ nguyên audio gốc, suy ra mục tiêu tempo và loudness từ yêu cầu bàn giao, và tách các phép đo kỹ thuật khỏi độ tự nhiên của speech chưa được đánh giá.
 

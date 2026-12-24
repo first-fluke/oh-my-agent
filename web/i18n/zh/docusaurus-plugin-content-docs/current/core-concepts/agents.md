@@ -881,17 +881,17 @@ flowchart TD
 
 也可用于将现有语音适配到所请求的时间窗口、重采样、声道转换，以及按要求的响度配置处理。视频中的放置仍由 oma-video 负责。
 
-**何时不使用：** 云端 TTS 或高保真多语言云端语音，实时终端麦克风听写（使用 Voicebox 的热键听写），上传语音克隆样本或创建 profile（在 Voicebox 桌面应用界面中完成），视频、音乐或声音设计。
+**何时不使用：** 云端 TTS 或高保真多语言云端语音，实时终端麦克风听写（使用 Voicebox 的热键听写），未经声音主人许可克隆其声音，视频、音乐或声音设计。
 
 **核心规则：**
 - 生成和转录必须使用 Voicebox；处理现有音频时会绕过它的健康检查、profile 检查和模型检查
 - 只有 TTS 需要 profile；转录和本地文件处理不需要
-- 长度限制：每次 TTS 最多 5000 个字符，STT 最长 30 分钟；v1 不会自动分块
+- 长度限制：长 TTS 文本由 Voicebox 自行切分（每次调用 10,000 个字符，经 `POST /generate` 为 50,000）；STT 最长 30 分钟
 - 自动调用透明度：只有任务超过 `auto_notify_after_sec`（默认 60 秒）时才发送通知；始终用一行说明意图
 - 明确请求的输出路径即授权写入该位置；可能替换无关文件且意图不明时先澄清。被中断的调用不写入部分输出
 - 持久化的音频和转录带有清单；处理操作记录真实的来源和操作数据，不编造生成 ID
 
-**工作流：** PREPARE（验证文本、音频、语言、路径和 profile）→ ACQUIRE（缺少信号时仅澄清一次）→ ACT（MCP `voicebox_speak` 或 `voicebox_transcribe`）→ VERIFY（音频或转录存在且清单字段完整）→ FINALIZE（写入 `manifest.json`，报告路径）。
+**工作流：** PREPARE（验证文本、音频、语言、路径和 profile）→ ACQUIRE（缺少信号时仅澄清一次）→ ACT（音频文件走 Voicebox 的 REST 接口，语音通知用 MCP `voicebox_speak`，转录用 `voicebox_transcribe`）→ VERIFY（音频或转录存在且清单字段完整）→ FINALIZE（写入 `manifest.json`，报告路径）。
 
 针对现有文件的请求会先分派到本地处理，而不是进入上述 Voicebox 流程。保留原始音频，根据所请求的交付要求推导速度和响度目标，并将技术测量与未经评估的语音自然度分开。
 

@@ -88,7 +88,7 @@ The default output is Markdown. For a structured AST use `bunx kordoc@latest "<i
 
 ## Generate speech or transcribe audio
 
-`oma-voice` is MCP-native and uses a local Voicebox server. Invoke it in an agent with a slash command:
+`oma-voice` uses a local Voicebox server, over MCP and its REST API. Invoke it in an agent with a slash command:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -96,9 +96,9 @@ The default output is Markdown. For a structured AST use `bunx kordoc@latest "<i
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS accepts up to 5,000 characters per call and needs a Voicebox voice profile. Transcription does not need a TTS profile and accepts audio up to 30 minutes. Persisted TTS and STT work writes under `.agents/results/voice/`; transcription produces `transcript.md` and `manifest.json`. Notification mode normally stays in Voicebox Captures and does not write a local audio file.
+TTS needs a Voicebox voice profile. Voicebox splits long text itself, so up to 50,000 characters can be sent as they are. An audio file is made without playing it; only a notification is spoken aloud. Transcription does not need a TTS profile and accepts audio up to 30 minutes. Persisted TTS and STT work writes under `.agents/results/voice/`; transcription produces `transcript.md` and `manifest.json`. Notification mode normally stays in Voicebox Captures and does not write a local audio file.
 
-The local MCP endpoint is `http://127.0.0.1:17493/mcp`. A first-use setup registers Voicebox with the agent, and the Voicebox desktop app supplies voice profiles. The skill discovers the actual MCP tool names with `tools/list`, then calls `voicebox_speak`, `voicebox_transcribe`, or `voicebox_list_profiles`. If TTS has no profile, create or select one in Voicebox; splitting an overlong request is a user decision because the skill does not auto-chunk it. If the server is unavailable, check the local health endpoint and restart Voicebox before retrying.
+The local MCP endpoint is `http://127.0.0.1:17493/mcp`. A first-use setup registers Voicebox with the agent, and the Voicebox desktop app supplies voice profiles. The skill discovers the actual MCP tool names with `tools/list`, then uses `voicebox_speak`, `voicebox_transcribe`, and `voicebox_list_profiles`; audio files are made over Voicebox's REST routes. If TTS has no profile, create one in Voicebox or have the agent design one (cloning a voice needs its owner's permission). If the server is unavailable, check the local health endpoint and restart Voicebox before retrying.
 
 To use [VoiceStudio](https://github.com/debpalash/VoiceStudio) instead, set `voice.backend` in `.agents/oma-config.yaml` to `voicestudio`, or leave it at `auto` to use VoiceStudio whenever Voicebox is not running. The skill loads the upstream `voicestudio` skill, uses VoiceStudio profile IDs, and asks before cloning or designing a voice or downloading a model. `oma video` narration follows the same setting.
 

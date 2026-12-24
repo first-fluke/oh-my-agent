@@ -2,7 +2,7 @@
 
 This matrix covers the Voicebox backend. On VoiceStudio, discover installed engines and their languages from the running backend instead (`voicestudio.md`).
 
-Voicebox bundles seven engines. All run locally; the user picks one when creating a voice profile in the Voicebox app, and the skill respects that choice. This matrix exists so the agent can recommend a profile-engine pair when the user has not yet decided.
+Voicebox runs its engines locally, and their number changes with releases: read them from `GET /models/status`. The user picks one when creating a voice profile, and the skill respects that choice. This matrix helps to recommend a profile-engine pair when the user has not yet decided.
 
 ## Engine comparison
 
@@ -23,7 +23,8 @@ Voicebox bundles seven engines. All run locally; the user picks one when creatin
 | Korean notification | Qwen3-TTS | Chatterbox Multilingual |
 | English notification | Kokoro | LuxTTS |
 | Japanese or Chinese narration | Qwen3-TTS | Chatterbox Multilingual |
-| Mixed-language sentence | Chatterbox Multilingual | Qwen3-TTS |
+| Korean with English terms | Qwen3-TTS | Chatterbox Multilingual |
+| Other mixed-language sentence | Chatterbox Multilingual | Qwen3-TTS |
 | CPU-only laptop, short clips | LuxTTS | Kokoro |
 | Expressive narration | TADA | Chatterbox Turbo |
 | Character voice or cloned voice | Chatterbox Turbo + cloning | Qwen CustomVoice |

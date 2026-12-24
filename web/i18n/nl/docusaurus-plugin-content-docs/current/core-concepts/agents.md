@@ -881,17 +881,17 @@ Bestaande clips gebruiken inspectie van bronstreams/PTS, expliciete criteria voo
 
 Gebruik de skill ook om bestaande spraak in een gevraagd tijdvenster te passen, voor resampling, kanaalconversie en gevraagde loudnessprofielen. Plaatsing in video blijft bij oma-video.
 
-**Wanneer NIET gebruiken:** Cloud-TTS of meertalige cloudstemmen met hoge fidelity, realtime terminalmicrofoondictatie (gebruik Voicebox' hotkey-dictation), sample-upload voor voice cloning/profielcreatie (doe dat in de UI van de Voicebox-desktopapp) of video-/muziek-/sounddesign.
+**Wanneer NIET gebruiken:** Cloud-TTS of meertalige cloudstemmen met hoge fidelity, realtime terminalmicrofoondictatie (gebruik Voicebox' hotkey-dictation), een stem klonen zonder toestemming van de eigenaar ervan of video-/muziek-/sounddesign.
 
 **Kernregels:**
 - Voicebox is vereist voor generatie en transcriptie; verwerking van bestaande audio slaat de health-, profiel- en modelcontroles ervan over
 - Een profiel is alleen vereist voor TTS; transcriptie en lokale bestandsverwerking hebben er geen nodig
-- Lengtelimieten: TTS maximaal 5000 tekens per call, STT maximaal 30 minuten; v1 chunkt niet automatisch
+- Lengtelimieten: Voicebox splitst lange TTS-teksten zelf (10.000 tekens per call, 50.000 via `POST /generate`); STT maximaal 30 minuten
 - Transparantie bij auto-invocatie: notificaties alleen bij taken langer dan `auto_notify_after_sec` (standaard 60s); kondig de intent altijd in één regel aan
 - Een uitdrukkelijk gevraagd outputpad autoriseert die bestemming; vraag om verduidelijking bij een dubbelzinnige vervanging van niet-gerelateerde bestanden. Een onderbroken call schrijft geen gedeeltelijke output
 - Opgeslagen audio en transcripten bevatten een manifest; verwerking legt echte bron- en operatiegegevens vast zonder verzonnen generatie-ID's
 
-**Workflow:** PREPARE (tekst/audio/taal/pad/profiel valideren) → ACQUIRE (eenmalig verduidelijken als een signaal ontbreekt) → ACT (MCP `voicebox_speak` of `voicebox_transcribe`) → VERIFY (aanwezigheid van audio/transcript + manifestvelden) → FINALIZE (`manifest.json` schrijven, pad rapporteren).
+**Workflow:** PREPARE (tekst/audio/taal/pad/profiel valideren) → ACQUIRE (eenmalig verduidelijken als een signaal ontbreekt) → ACT (audiobestand via de REST-routes van Voicebox, gesproken notificatie met MCP `voicebox_speak`, transcript met `voicebox_transcribe`) → VERIFY (aanwezigheid van audio/transcript + manifestvelden) → FINALIZE (`manifest.json` schrijven, pad rapporteren).
 
 Verzoeken voor bestaande bestanden worden naar lokale verwerking gedispatcht vóór deze Voicebox-reeks. Behoud de ruwe audio, leid tempo- en loudnessdoelen af uit de gevraagde oplevering en houd technische metingen gescheiden van niet-beoordeelde natuurlijkheid van de spraak.
 

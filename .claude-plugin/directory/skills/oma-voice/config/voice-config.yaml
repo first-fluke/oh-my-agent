@@ -25,6 +25,7 @@ output_dir: .agents/results/voice
 # applies this threshold by judgment when a long task completes or blocks.
 auto_notify_after_sec: 60
 
-# Hard limits. Above these the skill asks the user to split or truncate.
-max_tts_chars: 5000
+# Above max_stt_minutes the skill asks before going on. Long TTS text needs no
+# limit here, since the backend splits it; set max_tts_chars to be asked anyway.
+# max_tts_chars: 5000
 max_stt_minutes: 30

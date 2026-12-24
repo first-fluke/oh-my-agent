@@ -33,19 +33,20 @@ steps still apply.
      - Apple Silicon: download Voicebox_<ver>_aarch64.dmg
      - Intel Mac:     download Voicebox_<ver>_x64.dmg
      - Windows:       Voicebox_<ver>_x64-setup.exe
+     - Linux:         Voicebox_<ver>_amd64.AppImage or .deb (0.7.0 and later)
    Then register the MCP server in the host's MCP config
    (Streamable HTTP): http://127.0.0.1:17493/mcp
    ```
 
 ## Step 2: Tool discovery cache
 
-Tool names, their REST backing, and the REST-only endpoints are listed in `SKILL.md` > MCP tool mapping.
+The tools this skill needs and the REST-only routes are listed in `SKILL.md` > MCP tools.
 
 On the first call in this session:
 
 1. Invoke MCP `tools/list` on the `voicebox` server.
-2. Confirm the tool required by the selected mode: `voicebox_transcribe` for `transcribe`, or
-   `voicebox_speak` and `voicebox_list_profiles` for `notify` and `asset`. `voicebox_list_captures` is optional.
+2. Confirm the tool required by the selected mode: `voicebox_transcribe` for `transcribe`,
+   `voicebox_list_profiles` for `notify` and `asset`, and `voicebox_speak` for `notify`.
 3. If a required tool is missing, stop, report `failed`, and name the gap. A missing profile tool
    must not block transcription. Voicebox may have renamed a tool in a newer release.
 
@@ -58,12 +59,14 @@ parameter: skip directly to its audio checks and then `voicebox_transcribe`.
 2. If the list is empty, surface this hint, then stop and report `blocked`:
    ```
    No voice profile found in Voicebox.
-   Create one in the app UI (cloning or preset), then retry.
+   Create one in the app, or ask me to design one from a description
+   (or to clone a voice whose owner permits it), then retry.
    ```
-3. Resolve the target profile in this order:
+3. Resolve the target profile in this order (config: `voice:` in `.agents/oma-config.yaml`,
+   then `config/voice-config.yaml` for keys it does not set):
    1. Explicit `profile` argument from the user.
-   2. `notification_profile` from `voice-config.yaml` when mode is `notify`.
-   3. `asset_profile` from `voice-config.yaml` when mode is `asset` and the user did not specify one.
+   2. `notification_profile` when mode is `notify`.
+   3. `asset_profile` when mode is `asset` and the user did not specify one.
    4. Else ask the user which profile to use.
 
 ## Step 4: Clarification (asset and transcribe modes only)
@@ -75,7 +78,7 @@ Run the checklist from `SKILL.md > Clarification protocol`. Notification mode sk
 | Mode | Check | Action |
 |---|---|---|
 | `notify` | `len(text) <= 240` | Truncate with ellipsis; warn user |
-| `asset` | `len(text) <= 5000` | Ask user to split or truncate if exceeded |
+| `asset` | `len(text) <= 50,000`, or `voice.max_tts_chars` if the user set it | Ask user to split if exceeded |
 | `transcribe` | audio duration <= 30 min | Ask user to confirm if exceeded |
 
 ## Step 6: Model availability (optional)
@@ -85,21 +88,20 @@ For `asset` and `notify` modes only:
 1. Probe `GET http://127.0.0.1:17493/models/status` over loopback REST (model status is not exposed as an MCP tool — see Step 2).
 2. If the selected engine reports `loaded: false`, ask the user before triggering a download. Voicebox owns the download flow; this skill only relays the prompt.
 
-## Step 7: Invoke MCP tool
+## Step 7: Generate or transcribe
 
-Parameters and return values are in `SKILL.md` > MCP tool mapping.
+Calls and parameters are in `SKILL.md` > Canonical command path.
 
-- **TTS**: call `voicebox_speak` with the normalized text and the profile name resolved in Step 3. Keep the returned generation id for Step 8.
-- **STT**: call `voicebox_transcribe` with exactly one of `audio_path` or `audio_base64`.
+- **TTS, file**: `POST /v1/audio/speech` with the profile resolved in Step 3. Over 10,000 characters, for another language than the profile's, or before Voicebox 0.7.0, use `POST /generate`, keep the returned `id`, and read `/generate/{id}/status` until it says `completed`. On `failed`, report the error and write nothing.
+- **TTS, notification**: `voicebox_speak`.
+- **STT**: `voicebox_transcribe` with exactly one of `audio_path` or `audio_base64`.
 
 ## Step 8: Persist output and manifest
 
 ### TTS output
 
-The MCP tool has no save-to-disk: fetch the generated audio over loopback REST
-(`GET /audio/{generation_id}`) and write it as `output.wav` — Voicebox stores
-TTS generations as wav. If the user asked for mp3, transcode locally with
-ffmpeg after the fetch and record `"format": "mp3"` in the manifest.
+Write the wav the speech route answered with, or `GET /audio/{id}` after `completed`, as `output.wav`.
+If the user asked for mp3, transcode locally with ffmpeg and record `"format": "mp3"` in the manifest.
 
 ```text
 .agents/results/voice/<YYYYMMDD-HHMMSS>-<shortid>/
@@ -148,6 +150,8 @@ STT:
 }
 ```
 
+Leave `voicebox_generation_id` out when the call returned none (`/v1/audio/speech`).
+
 For notification mode no manifest is required: Voicebox auto-saves the clip to its Captures panel and that is the system of record.
 
 ## Step 9: Report
@@ -161,7 +165,7 @@ Report to the user in one short message:
 
 ## Outcome mapping
 
-The skill runs MCP calls, not a CLI process, so there is no exit code. Stop and report one status:
+The skill runs MCP and HTTP calls, not a CLI process, so there is no exit code. Stop and report one status:
 
 | Situation | Status |
 |---|---|

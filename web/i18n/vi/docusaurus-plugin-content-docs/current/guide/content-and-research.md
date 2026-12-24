@@ -86,7 +86,7 @@ Output mặc định là Markdown. Để có AST có cấu trúc, dùng `bunx ko
 
 ## Tạo speech hoặc transcript audio {#generate-speech-or-transcribe-audio}
 
-`oma-voice` là MCP-native và dùng local Voicebox server. Gọi trong agent bằng slash command:
+`oma-voice` dùng local Voicebox server, qua MCP và REST API của nó. Gọi trong agent bằng slash command:
 
 ```text
 /oma-voice "The build is ready for review."
@@ -94,9 +94,9 @@ Output mặc định là Markdown. Để có AST có cấu trúc, dùng `bunx ko
 /oma-voice transcribe ~/Downloads/standup.m4a
 ```
 
-TTS nhận tối đa 5.000 ký tự mỗi call và cần Voicebox voice profile. Transcription không cần TTS profile và nhận audio tối đa 30 phút. Công việc TTS và STT được lưu dưới `.agents/results/voice/`; transcription tạo `transcript.md` và `manifest.json`. Notification mode thường nằm trong Voicebox Captures và không ghi audio file cục bộ.
+TTS cần Voicebox voice profile. Voicebox tự chia văn bản dài, nên có thể gửi nguyên tối đa 50.000 ký tự. File audio được tạo mà không phát ra loa; chỉ thông báo mới được đọc thành tiếng. Transcription không cần TTS profile và nhận audio tối đa 30 phút. Công việc TTS và STT được lưu dưới `.agents/results/voice/`; transcription tạo `transcript.md` và `manifest.json`. Notification mode thường nằm trong Voicebox Captures và không ghi audio file cục bộ.
 
-Local MCP endpoint là `http://127.0.0.1:17493/mcp`. Setup lần đầu đăng ký Voicebox với agent, còn Voicebox desktop app cung cấp voice profile. Skill discover tên MCP tool thực tế bằng `tools/list`, rồi gọi `voicebox_speak`, `voicebox_transcribe` hoặc `voicebox_list_profiles`. Nếu TTS không có profile, tạo hoặc chọn một profile trong Voicebox; việc chia request quá dài là quyết định của người dùng vì skill không tự chunk. Nếu server không khả dụng, kiểm tra local health endpoint và restart Voicebox trước khi thử lại.
+Local MCP endpoint là `http://127.0.0.1:17493/mcp`. Setup lần đầu đăng ký Voicebox với agent, còn Voicebox desktop app cung cấp voice profile. Skill discover tên MCP tool thực tế bằng `tools/list`, rồi dùng `voicebox_speak`, `voicebox_transcribe` và `voicebox_list_profiles`; file audio được tạo qua các route REST của Voicebox. Nếu TTS không có profile, hãy tạo một profile trong Voicebox hoặc để agent thiết kế (clone giọng nói cần được chủ giọng cho phép). Nếu server không khả dụng, kiểm tra local health endpoint và restart Voicebox trước khi thử lại.
 
 Để dùng [VoiceStudio](https://github.com/debpalash/VoiceStudio) thay thế, đặt `voice.backend` trong `.agents/oma-config.yaml` thành `voicestudio`, hoặc giữ `auto` để dùng VoiceStudio mỗi khi Voicebox không chạy. Skill tải upstream skill `voicestudio`, dùng profile ID của VoiceStudio và hỏi trước khi clone hoặc thiết kế giọng nói hay tải model. Narration của `oma video` cũng theo cùng thiết lập.
 
