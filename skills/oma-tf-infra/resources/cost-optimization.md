@@ -97,12 +97,13 @@ resource "google_compute_instance" "worker" {
 
 ## Cost estimation before apply
 
-Use Infracost to turn `terraform plan` into a monthly cost estimate, locally or
+Use Infracost to turn the Terraform code into a monthly cost estimate, locally or
 as a CI diff comment:
 
 ```bash
-infracost breakdown --path .          # cost of current config
-infracost diff --path . --compare-to infracost-base.json  # cost delta for a change
+infracost scan .                                     # cost of the current code
+infracost scan --json > infracost-base.json          # on the base branch
+infracost diff . --compare-to infracost-base.json    # what the change adds
 ```
 
 Estimate every plan that adds or resizes resources. When Infracost is

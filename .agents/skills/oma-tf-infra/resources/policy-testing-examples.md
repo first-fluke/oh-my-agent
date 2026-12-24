@@ -1,7 +1,8 @@
 # Policy and Testing Examples
 
-OPA policies, Sentinel rules, and infrastructure testing patterns. Action and
-tool versions in the CI sample are pins to update deliberately, not floating tags.
+OPA policies, Sentinel rules, and infrastructure testing patterns. The CI sample
+pins actions to a commit, because a tag can be moved, and pins tool versions.
+Update the pins deliberately, or let Dependabot or Renovate propose the updates.
 
 ## OPA (Open Policy Agent)
 
@@ -14,12 +15,17 @@ package terraform.tags
 # Extend this allowlist only after validating the exact provider plan schema.
 taggable := {"aws_instance", "aws_s3_bucket"}
 
+# `tags_all` also holds the provider's `default_tags`. Without any tag, both are null.
+tags_of(after) := after.tags_all if is_object(after.tags_all)
+else := after.tags if is_object(after.tags)
+else := {}
+
 deny contains msg if {
     resource := input.resource_changes[_]
     resource.mode == "managed"
     resource.type in taggable
     resource.change.after != null # ignore pure deletions
-    tags := object.get(resource.change.after, "tags", {})
+    tags := tags_of(resource.change.after)
     required := {"Environment", "Project", "Owner", "CostCenter"}
     missing := required - object.keys(tags)
     count(missing) > 0
@@ -60,10 +66,11 @@ deny contains msg if {
     resource := input.resource_changes[_]
     resource.type == "aws_instance"
     resource.change.after != null
-    resource.change.after.tags.Environment == "dev"
+    tags := data.terraform.tags.tags_of(resource.change.after)
+    object.get(tags, "Environment", "dev") == "dev" # no tag counts as dev
     instance_type := resource.change.after.instance_type
     not startswith(instance_type, "t3.")
-    msg := sprintf("Dev EC2 %s uses disallowed type %s", [resource.address, instance_type])
+    msg := sprintf("EC2 %s uses %s; without an Environment tag or with dev, only t3 is allowed", [resource.address, instance_type])
 }
 ```
 
@@ -223,10 +230,12 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.17.3 # the default is `latest`
         
       - name: Terraform Format
         run: terraform fmt -check -recursive
@@ -237,19 +246,19 @@ jobs:
           terraform validate
           
       - name: Run TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
         with:
           tflint_version: v0.52.0 # pin a release; `latest` drifts
       - run: tflint --init && tflint
         
       - name: Run Checkov
-        uses: bridgecrewio/checkov-action@v12
+        uses: bridgecrewio/checkov-action@13f0728da4f4b0f911cd01a766dd929ba15d6604 # v12
         with:
           directory: .
           framework: terraform
           
       - name: Setup OPA
-        uses: open-policy-agent/setup-opa@v2
+        uses: open-policy-agent/setup-opa@34a30e8a924d1b03ce2cf7abe97250bbb1f332b5 # v2
         with:
           version: v1.0.1
 
