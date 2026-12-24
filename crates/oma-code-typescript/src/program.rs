@@ -1,0 +1,839 @@
+//! Projects as the compiler has them loaded for one question, and what it says about them.
+//!
+//! Each project is given to it as a config that exists only in this conversation: it extends the real one
+//! and lists the files that matter. When these do not answer the question, more is loaded. The compiler
+//! stays the same and parses no text twice.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ops::Range;
+use std::rc::Rc;
+
+use oma_code_core::{Context, ProjectPath, Refusal, Tool};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, Value, json};
+
+use crate::api::{Api, Each, Failure, Request};
+use crate::disk::{Disk, folder, is_below, join, name};
+use crate::pinned::{Flags, Kind};
+use crate::tree::{Node, Tree};
+
+/// How much of a project is loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Level {
+    /// The files that the question names, and the small library in `src/library`.
+    Files,
+    /// Also what they import, and the real library. Packages are read as empty files.
+    Imports,
+    /// Everything.
+    Everything,
+}
+
+impl Level {
+    /// The memory that the compiler needs as a rule, in MB.
+    fn usual_mb(self) -> u32 {
+        match self {
+            Self::Files => 25,
+            Self::Imports => 100,
+            Self::Everything => 400,
+        }
+    }
+
+    fn options(self) -> Value {
+        match self {
+            Self::Files => json!({ "noResolve": true, "noLib": true, "types": [] }),
+            Self::Imports => json!({ "types": [] }),
+            Self::Everything => json!({}),
+        }
+    }
+}
+
+/// What the compiler needs instead of the real library when it sees only some files.
+const LIBRARY: [(&str, &str); 2] = [
+    ("oma-basics.d.ts", include_str!("library/basics.d.ts")),
+    ("oma-names.d.ts", include_str!("library/names.d.ts")),
+];
+
+/// A project as a question needs it.
+#[derive(Debug, Clone, Default)]
+pub struct Project {
+    /// The real config, when there is one.
+    pub config: Option<Rc<str>>,
+    /// The files that the question is about in this project.
+    pub files: BTreeSet<ProjectPath>,
+    /// More files without which it cannot be answered.
+    pub others: BTreeSet<ProjectPath>,
+    /// Options that count more than those of the config.
+    pub options: Map<String, Value>,
+    /// Import paths of packages that hold for everyone, although none of these files imports them.
+    pub packages: Vec<String>,
+}
+
+/// A project that is loaded.
+pub struct Program {
+    id: String,
+    /// The path of the config that was written for it.
+    path: String,
+    project: Project,
+}
+
+/// Why a question has no answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoAnswer {
+    /// It is noted, and goes out together with others, see [`Compiler::decide`].
+    Yet,
+    /// The compiler fails at it.
+    Failed(String),
+}
+
+pub type Reply<T> = Result<T, NoAnswer>;
+
+/// An answer as it came.
+type Raw = Result<Vec<u8>, String>;
+
+/// A node as the compiler writes it: its number in the tree, its kind, and the path of the file.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+pub struct Handle(String);
+
+impl Handle {
+    pub fn new(file: &File, node: Node) -> Self {
+        Self(format!("{}.{}.{}", node.index(), node.kind().0, file.key))
+    }
+
+    fn part(&self, which: usize) -> &str {
+        self.0.splitn(3, '.').nth(which).unwrap_or_default()
+    }
+
+    /// Zero for a word that has no node of its own.
+    pub fn index(&self) -> u32 {
+        self.part(0).parse().unwrap_or(0)
+    }
+
+    pub fn kind(&self) -> Kind {
+        Kind(self.part(1).parse().unwrap_or(0))
+    }
+
+    /// The path of the file, see [`File`].
+    pub fn file(&self) -> &str {
+        self.part(2)
+    }
+}
+
+/// What the compiler knows about a name.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Symbol {
+    id: u64,
+    pub flags: Flags,
+    #[serde(default, deserialize_with = "or_nothing")]
+    pub declarations: Vec<Handle>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Type {
+    id: u32,
+    pub flags: Flags,
+    #[serde(default)]
+    pub intrinsic_name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Signature {
+    id: u64,
+    /// The number of the function as it was written, when a call has put types into it.
+    #[serde(default)]
+    target: Option<u64>,
+}
+
+/// `[key: string]: number`
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Index {
+    pub value_type: Type,
+}
+
+/// What the compiler's own search found for one meaning of a name.
+#[derive(Debug, Clone, Deserialize)]
+struct Referenced {
+    #[serde(default, deserialize_with = "or_nothing")]
+    references: Vec<Handle>,
+}
+
+fn or_nothing<'de, D: Deserializer<'de>, T: DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
+    Ok(Option::deserialize(from)?.unwrap_or_default())
+}
+
+/// A file with its syntax tree.
+pub struct File {
+    /// Its absolute path. When the disk does not care about upper and lower case, it is in lower case.
+    pub key: String,
+    /// Nothing for a file that lies elsewhere.
+    pub path: Option<ProjectPath>,
+    pub tree: Tree,
+}
+
+pub struct Compiler<'q> {
+    context: &'q Context,
+    disk: &'q Disk<'q>,
+    api: RefCell<Api>,
+    /// Does the disk tell `A.ts` from `a.ts`?
+    exact: bool,
+    /// The files of the project by their keys.
+    paths: HashMap<String, ProjectPath>,
+    snapshot: Option<u64>,
+    programs: Vec<Program>,
+    /// So many projects were loaded. Each has a config with a name of its own.
+    count: usize,
+    /// The files that the compiler got as empty ones.
+    hidden: Vec<String>,
+    files: RefCell<HashMap<String, Rc<File>>>,
+    /// What it said about the projects that are loaded now, by the bytes of the question.
+    known: RefCell<HashMap<Vec<u8>, Raw>>,
+    wanted: RefCell<Vec<Request<Vec<u8>>>>,
+}
+
+impl<'q> Compiler<'q> {
+    /// Starts the compiler.
+    ///
+    /// # Errors
+    /// The question is over, or there is no compiler.
+    pub fn start(context: &'q Context, disk: &'q Disk<'q>) -> Result<Self, Failure> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Host {
+            use_case_sensitive_file_names: bool,
+        }
+        let mut api = Api::start(context, Level::Files.usual_mb())?;
+        let host = Request::<Host>::new("initialize", &json!({}));
+        let host = api.ask(&host, |_| None::<&str>)?;
+        Ok(Self {
+            context,
+            disk,
+            api: RefCell::new(api),
+            exact: host.use_case_sensitive_file_names,
+            paths: HashMap::new(),
+            snapshot: None,
+            programs: Vec::new(),
+            count: 0,
+            hidden: Vec::new(),
+            files: RefCell::default(),
+            known: RefCell::default(),
+            wanted: RefCell::default(),
+        })
+    }
+
+    /// Does the disk tell `A.ts` from `a.ts`?
+    pub fn is_exact(&self) -> bool {
+        self.exact
+    }
+
+    /// Says which files there are, to recognise them by the paths that the compiler writes.
+    pub fn know(&mut self, files: &[ProjectPath]) {
+        let paths = files.iter().map(|path| (self.key(path), path.clone()));
+        self.paths = paths.collect();
+    }
+
+    fn key(&self, path: &ProjectPath) -> String {
+        self.key_of(&self.disk.full(path))
+    }
+
+    fn key_of(&self, path: &str) -> String {
+        match self.exact {
+            true => path.to_owned(),
+            false => lower(path),
+        }
+    }
+
+    /// Loads these projects in place of those that were loaded before.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
+        if !self.api.get_mut().reserve(level.usual_mb()) {
+            self.restart(level)?;
+        }
+        let gone: Vec<_> = self.programs.drain(..).map(|gone| gone.path).collect();
+
+        let mut written = HashMap::new();
+        let mut configs = Vec::new();
+        for project in &projects {
+            let (path, text) = self.config(level, project, &mut written);
+            self.count += 1;
+            written.insert(path.clone(), text);
+            configs.push(path);
+        }
+        let mut asked = json!({ "openProjects": configs });
+        if !gone.is_empty() {
+            asked["closeProjects"] = json!(gone);
+        }
+        if !self.hidden.is_empty() {
+            asked["fileChanges"] = json!({ "changed": std::mem::take(&mut self.hidden) });
+        }
+
+        let library = self.context.tool(Tool::Tsc)?;
+        let library = library
+            .parent()
+            .map(|at| at.to_string_lossy().replace('\\', "/"));
+        let is_package = |path: &str| {
+            let of_language = library.as_ref().is_some_and(|at| is_below(path, at));
+            path.contains("/node_modules/") && !of_language
+        };
+        let hidden = &mut self.hidden;
+        let text = |path: &str| {
+            if let Some(text) = written.get(path) {
+                return Some(text.clone());
+            }
+            if is_package(path) {
+                let is_code = [".ts", ".tsx", ".mts", ".cts"];
+                let is_code = is_code.iter().any(|ending| path.ends_with(ending));
+                return (level == Level::Imports && is_code).then(|| {
+                    hidden.push(path.to_owned());
+                    String::new()
+                });
+            }
+            // Everybody works with the same texts, so an edit in the meantime moves no place.
+            let text = self.context.read(&self.disk.inside(path)?);
+            text.ok().map(|text| text.as_str().to_owned())
+        };
+        let answer = Request::<Snapshot>::new("updateSnapshot", &asked);
+        let answer = self.api.get_mut().ask(&answer, text)?;
+        let opened = answer.projects.into_iter();
+        let mut ids: HashMap<_, _> = opened.map(|one| (one.config_file_name, one.id)).collect();
+        for (path, project) in configs.into_iter().zip(projects) {
+            let id = ids.remove(&path);
+            let id = id.ok_or_else(|| Failure::Unexpected(format!("tsc has no {path}")))?;
+            self.programs.push(Program { id, path, project });
+        }
+
+        // Its types are of no use any more.
+        let snapshot = self.snapshot.replace(answer.snapshot);
+        if let Some(snapshot) = snapshot {
+            let release = Request::<Value>::new("release", &json!({ "snapshot": snapshot }));
+            self.api.get_mut().ask(&release, |_| None::<&str>)?;
+        }
+        self.known.get_mut().clear();
+        self.wanted.get_mut().clear();
+        // Trees of texts that were hidden and no longer are.
+        let is_ours = |_: &String, file: &mut Rc<File>| file.path.is_some();
+        self.files.get_mut().retain(is_ours);
+        Ok(())
+    }
+
+    /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
+    /// keeps others from ending.
+    fn restart(&mut self, level: Level) -> Result<(), Failure> {
+        let api = self.api.get_mut();
+        api.end();
+        *api = Api::start(self.context, level.usual_mb())?;
+        self.programs.clear();
+        self.hidden.clear();
+        self.snapshot = None;
+        Ok(())
+    }
+
+    /// Loads the projects of these configs as they are, for tests that compare with everything.
+    #[cfg(test)]
+    pub fn open(&mut self, configs: &[String]) -> Result<(), Failure> {
+        let request = json!({ "openProjects": configs });
+        let request = Request::<Snapshot>::new("updateSnapshot", &request);
+        let answer = self.api.get_mut().ask(&request, |_| None::<&str>)?;
+        self.snapshot = Some(answer.snapshot);
+        let opened = answer.projects.into_iter().map(|one| Program {
+            id: one.id,
+            path: one.config_file_name,
+            project: Project::default(),
+        });
+        self.programs = opened.collect();
+        Ok(())
+    }
+
+    /// Writes the config of a project: its path, and its text. Other files that it needs are added.
+    fn config(
+        &self,
+        level: Level,
+        project: &Project,
+        written: &mut HashMap<String, String>,
+    ) -> (String, String) {
+        let config = project.config.as_deref();
+        let home = config.and_then(folder).unwrap_or(self.disk.root());
+        let files = project.files.union(&project.others);
+        let mut files: Vec<_> = files.map(|path| self.disk.full(path)).collect();
+        if level == Level::Files {
+            for (name, text) in LIBRARY {
+                let path = join(self.disk.root(), name);
+                written.insert(path.clone(), text.to_owned());
+                files.push(path);
+            }
+        }
+        if !project.packages.is_empty() {
+            let import = |path: &String| format!("import {};\n", json!(path));
+            let path = join(home, &format!("oma-packages{}.d.ts", self.count));
+            written.insert(path.clone(), project.packages.iter().map(import).collect());
+            files.push(path);
+        }
+        let mut options = json!({
+            "allowJs": true,
+            "composite": false,
+            "disableReferencedProjectLoad": true,
+            "disableSolutionSearching": true,
+            "incremental": false,
+            "noEmit": true,
+            "skipLibCheck": true,
+        });
+        let all = options.as_object_mut().expect("it is written above");
+        all.extend(project.options.clone());
+        all.extend(level.options().as_object().cloned().unwrap_or_default());
+        let mut text = json!({
+            "files": files,
+            "include": [],
+            "references": [],
+            "compilerOptions": options,
+        });
+        if let Some(config) = config {
+            text["extends"] = json!(format!("./{}", name(config)));
+        }
+        let path = join(home, &format!("tsconfig.oma{}.json", self.count));
+        (path, text.to_string())
+    }
+
+    pub fn programs(&self) -> &[Program] {
+        &self.programs
+    }
+
+    /// The syntax trees of some files, which need not have to do with each other.
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn trees(&mut self, files: BTreeSet<ProjectPath>) -> Result<Vec<Rc<File>>, Failure> {
+        let paths: Vec<_> = files.iter().cloned().collect();
+        let project = Project {
+            files,
+            ..Project::default()
+        };
+        self.load(Level::Files, vec![project])?;
+        let checker = Checker::new(self, &self.programs[0]);
+        let trees = self.decide(&paths, |path| checker.file(path))?;
+        let trees: Result<_, _> = trees.into_iter().collect();
+        trees.map_err(Failure::Unexpected)
+    }
+
+    /// Looks at many places at once. `look` asks the compiler what it needs to know about one of them, and
+    /// stops when an answer is not there yet. The questions that came together go out at the same time, and
+    /// then it looks again at what is left. So nobody has to know in advance what a place needs.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn decide<P, T>(
+        &self,
+        places: &[P],
+        look: impl Fn(&P) -> Reply<T>,
+    ) -> Result<Each<T>, Refusal> {
+        let mut found: Vec<_> = places.iter().map(|_| None).collect();
+        while found.iter().any(Option::is_none) {
+            self.context.check()?;
+            for (place, found) in places.iter().zip(&mut found) {
+                if found.is_none() {
+                    *found = match look(place) {
+                        Ok(found) => Some(Ok(found)),
+                        Err(NoAnswer::Failed(why)) => Some(Err(why)),
+                        Err(NoAnswer::Yet) => None,
+                    };
+                }
+            }
+            self.ask_wanted()?;
+        }
+        Ok(found.into_iter().flatten().collect())
+    }
+
+    fn ask_wanted(&self) -> Result<(), Refusal> {
+        let wanted = self.wanted.take();
+        let mut known = self.known.borrow_mut();
+        let mut seen = HashSet::new();
+        let mut new = Vec::new();
+        for request in wanted {
+            if seen.insert(request.bytes().to_vec()) {
+                new.push(request);
+            }
+        }
+        let answers = self.api.borrow_mut().ask_all(&new)?;
+        let questions = new.iter().map(|request| request.bytes().to_vec());
+        known.extend(questions.zip(answers));
+        Ok(())
+    }
+
+    fn get<T>(&self, request: Request<T>) -> Reply<T> {
+        if let Some(answer) = self.known.borrow().get(request.bytes()) {
+            let read = answer.as_ref().map_err(Clone::clone);
+            let read = read.and_then(|answer| request.read_bytes(answer));
+            return read.map_err(NoAnswer::Failed);
+        }
+        self.wanted.borrow_mut().push(request.raw());
+        Err(NoAnswer::Yet)
+    }
+}
+
+/// The compiler as it sees one of the loaded projects.
+#[derive(Clone, Copy)]
+pub struct Checker<'c> {
+    compiler: &'c Compiler<'c>,
+    program: &'c Program,
+}
+
+/// A question about a project, with what every one says.
+#[derive(Serialize)]
+struct Asked<'a> {
+    snapshot: u64,
+    project: &'a str,
+    #[serde(flatten)]
+    more: Value,
+}
+
+impl<'c> Checker<'c> {
+    pub fn new(compiler: &'c Compiler<'c>, program: &'c Program) -> Self {
+        Self { compiler, program }
+    }
+
+    pub fn project(&self) -> &'c Project {
+        &self.program.project
+    }
+
+    fn asked(&self, more: Value) -> Asked<'c> {
+        Asked {
+            snapshot: self.compiler.snapshot.unwrap_or_default(),
+            project: &self.program.id,
+            more,
+        }
+    }
+
+    fn ask<T: DeserializeOwned>(&self, method: &str, more: Value) -> Reply<T> {
+        self.compiler.get(Request::new(method, &self.asked(more)))
+    }
+
+    /// See [`Compiler::decide`].
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn decide<P, T>(
+        &self,
+        places: &[P],
+        look: impl Fn(&P) -> Reply<T>,
+    ) -> Result<Each<T>, Refusal> {
+        self.compiler.decide(places, look)
+    }
+
+    /// What the names at all of these places mean, for each file. Places are UTF-16 units.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn symbols_at(
+        &self,
+        places: &BTreeMap<ProjectPath, Vec<Range<u32>>>,
+    ) -> Result<Each<Vec<Option<Symbol>>>, Refusal> {
+        let requests = places.iter().map(|(path, places)| {
+            let file = self.compiler.disk.full(path);
+            let begins: Vec<_> = places.iter().map(|place| place.start).collect();
+            let asked = self.asked(json!({ "file": file, "positions": begins }));
+            Request::new("getSymbolsAtPositions", &asked)
+        });
+        let requests: Vec<_> = requests.collect();
+        self.compiler.api.borrow_mut().ask_all(&requests)
+    }
+
+    pub fn symbol_at(&self, file: &File, position: u32) -> Reply<Option<Symbol>> {
+        let more = json!({ "file": file.key, "position": position });
+        self.ask("getSymbolAtPosition", more)
+    }
+
+    /// What an import leads to.
+    pub fn aliased(&self, symbol: &Symbol) -> Reply<Option<Symbol>> {
+        self.ask("getAliasedSymbol", json!({ "symbol": symbol.id }))
+    }
+
+    /// The variable that `{ total }` puts into an object.
+    pub fn shorthand_value(&self, file: &File, node: Node) -> Reply<Option<Symbol>> {
+        self.at("getShorthandAssignmentValueSymbol", file, node)
+    }
+
+    pub fn type_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+        self.at("getTypeAtLocation", file, node)
+    }
+
+    /// The type that is expected of an expression by what stands around it.
+    pub fn expected_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+        self.at("getContextualType", file, node)
+    }
+
+    /// The function that a call calls.
+    pub fn called_at(&self, file: &File, node: Node) -> Reply<Option<Signature>> {
+        self.at("getResolvedSignature", file, node)
+    }
+
+    fn at<T: DeserializeOwned>(&self, method: &str, file: &File, node: Node) -> Reply<T> {
+        self.ask(method, json!({ "location": Handle::new(file, node).0 }))
+    }
+
+    pub fn property(&self, of: &Type, name: &str) -> Reply<Option<Symbol>> {
+        self.ask("getPropertyOfType", json!({ "type": of.id, "name": name }))
+    }
+
+    pub fn indexes(&self, of: &Type) -> Reply<Vec<Index>> {
+        let found = self.ask::<Option<_>>("getIndexInfosOfType", json!({ "type": of.id }));
+        Ok(found?.unwrap_or_default())
+    }
+
+    /// The parts of a union or an intersection.
+    pub fn parts(&self, of: &Type) -> Reply<Vec<Type>> {
+        let found = self.ask::<Option<_>>("getTypesOfType", json!({ "objectId": of.id }));
+        Ok(found?.unwrap_or_default())
+    }
+
+    pub fn type_of(&self, symbol: &Symbol) -> Reply<Option<Type>> {
+        self.ask("getTypeOfSymbol", json!({ "symbol": symbol.id }))
+    }
+
+    /// What `T extends Action` says about `T`.
+    pub fn constraint(&self, of: &Type) -> Reply<Option<Type>> {
+        self.ask("getConstraintOfTypeParameter", json!({ "type": of.id }))
+    }
+
+    /// The parameters as the function was written, before a call put types into it.
+    pub fn parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
+        let mut written = of.id;
+        if of.target.is_some() {
+            // The compiler knows it by its number only after it has been asked for it.
+            let target =
+                self.ask::<Signature>("getTargetOfSignature", json!({ "objectId": of.id }));
+            written = target?.id;
+        }
+        let found =
+            self.ask::<Option<_>>("getParametersOfSignature", json!({ "objectId": written }));
+        Ok(found?.unwrap_or_default())
+    }
+
+    /// Everything that the compiler's own search finds for the name at a node.
+    pub fn references(&self, file: &File, node: Node, position: u32) -> Reply<Vec<Handle>> {
+        let more = json!({ "node": Handle::new(file, node).0, "position": position });
+        let found = self.ask::<Option<Vec<Referenced>>>("getReferencedSymbolsForNode", more)?;
+        let found = found.unwrap_or_default().into_iter();
+        Ok(found.flat_map(|meaning| meaning.references).collect())
+    }
+
+    /// An absolute path as it is in a [`Handle`].
+    pub fn key(&self, path: &str) -> String {
+        self.compiler.key_of(path)
+    }
+
+    /// Is the file with this key made by a program? Git ignores it then.
+    pub fn is_made(&self, key: &str) -> bool {
+        let path = self.compiler.paths.get(key);
+        path.is_some_and(|path| self.compiler.context.is_ignored(path))
+    }
+
+    /// The paths of all files that the project has.
+    #[cfg(test)]
+    pub fn names(&self) -> Reply<Vec<String>> {
+        self.ask("getSourceFileNames", json!({}))
+    }
+
+    /// The tree of a file of the project.
+    pub fn file(&self, path: &ProjectPath) -> Reply<Rc<File>> {
+        self.file_by(&self.compiler.key(path))
+    }
+
+    /// The tree of the file with this key.
+    pub fn file_by(&self, key: &str) -> Reply<Rc<File>> {
+        let compiler = self.compiler;
+        if let Some(known) = compiler.files.borrow().get(key) {
+            return Ok(known.clone());
+        }
+        let asked = self.asked(json!({ "file": key }));
+        let tree = Request::with("getSourceFile", &asked, |bytes| {
+            Tree::read(bytes).ok_or("this file is not in the project".to_owned())
+        });
+        let file = Rc::new(File {
+            tree: compiler.get(tree)?,
+            key: key.to_owned(),
+            path: compiler.paths.get(key).cloned(),
+        });
+        let mut files = compiler.files.borrow_mut();
+        files.insert(key.to_owned(), file.clone());
+        Ok(file)
+    }
+}
+
+/// How the compiler writes the path of a file when the disk does not care about upper and lower case.
+fn lower(path: &str) -> String {
+    let one = |sign: char| {
+        let mut lower = sign.to_lowercase();
+        match (lower.next(), lower.next()) {
+            (Some(lower), None) => lower,
+            // Only `İ` has a longer one, and the compiler leaves it as it is.
+            _ => sign,
+        }
+    };
+    path.chars().map(one).collect()
+}
+
+#[derive(Deserialize)]
+struct Snapshot {
+    snapshot: u64,
+    projects: Vec<Opened>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Opened {
+    id: String,
+    config_file_name: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use oma_code_core::testing::Project as Folder;
+
+    use super::*;
+    use crate::pinned::Part;
+    use crate::testing::tree;
+
+    fn path(text: &str) -> ProjectPath {
+        ProjectPath::new(text).unwrap()
+    }
+
+    /// When the small library has fewer forms of a function than the real one, or one without its guard
+    /// (`value is S`), the compiler takes another form and does not say so.
+    #[test]
+    fn the_small_library_has_every_form() {
+        let mut probe = String::from("export {};\n");
+        let mut names = Vec::new();
+        let mut places = Vec::new();
+        for (_, text) in LIBRARY {
+            let tree = tree("a.d.ts", text);
+            for member in tree.root().below() {
+                let owner = member.parent();
+                let is_named = [Kind::METHOD_SIGNATURE, Kind::PROPERTY_SIGNATURE];
+                let (of, name) = (owner.child(Part::Name), member.child(Part::Name));
+                if !is_named.contains(&member.kind()) || of.is_missing() {
+                    continue;
+                }
+                let (of, name) = (of.text(), name.text());
+                let types = owner
+                    .below()
+                    .filter(|node| node.kind() == Kind::TYPE_PARAMETER && node.parent() == owner);
+                let types = vec!["any"; types.count()].join(", ");
+                let types = if types.is_empty() {
+                    types
+                } else {
+                    format!("<{types}>")
+                };
+                let number = names.len();
+                probe += &format!("declare const a{number}: {of}{types}; a{number}.");
+                let begin = u32::try_from(probe.len()).unwrap();
+                places.push(begin..begin + u32::try_from(name.len()).unwrap());
+                probe += &format!("{name};\n");
+                names.push(format!("{of}/{name}"));
+            }
+        }
+        let folder = Folder::new(&[("a.ts", &probe)]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let mut forms = |level, options: Value| {
+            let project = Project {
+                files: BTreeSet::from([path("a.ts")]),
+                options: options.as_object().unwrap().clone(),
+                ..Project::default()
+            };
+            compiler.load(level, vec![project]).unwrap();
+            let checker = Checker::new(&compiler, &compiler.programs()[0]);
+            let places = BTreeMap::from([(path("a.ts"), places.clone())]);
+            let found = checker.symbols_at(&places).unwrap().remove(0).unwrap();
+            let count = |symbol: &Option<Symbol>| {
+                let symbol = symbol.as_ref();
+                let forms = symbol.map_or(&[][..], |symbol| &symbol.declarations);
+                let mut guards = 0;
+                for form in forms {
+                    let file = checker.file_by(form.file())?;
+                    let node = file.tree.node(form.index());
+                    let text = file.tree.root().text();
+                    // Not the comment in front of it.
+                    let begin = node.child(Part::Name).end();
+                    let text = &text[begin as usize..node.end() as usize];
+                    guards += usize::from(text.contains(" is "));
+                }
+                Ok((forms.len(), guards))
+            };
+            let found = compiler.decide(&found, count).unwrap();
+            found.into_iter().map(Result::unwrap).collect::<Vec<_>>()
+        };
+        let small = forms(Level::Files, json!({}));
+        let real = forms(Level::Imports, json!({ "lib": ["esnext"] }));
+        let all = names.iter().zip(small.iter().zip(&real));
+        for (name, (small, real)) in all {
+            // The other form takes an `Iterable`, which is no name of the small library. Such a call has the
+            // type `unknown` there, and then the question goes on.
+            let less = usize::from(name == "PromiseConstructor/all");
+            assert_eq!(
+                (small.0 + less, small.1),
+                *real,
+                "forms and guards of {name}"
+            );
+        }
+    }
+
+    /// The compiler gets every text as the question has read it.
+    #[test]
+    fn a_file_that_changes_during_the_question() {
+        let folder = Folder::new(&[("a.ts", "export const total = 1;")]);
+        let context = folder.context();
+        context.read(&path("a.ts")).unwrap();
+        folder.write("a.ts", "\n\nexport const total = 1;");
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let trees = compiler.trees(BTreeSet::from([path("a.ts")])).unwrap();
+        assert_eq!(trees[0].tree.root().text(), "export const total = 1;");
+    }
+
+    /// Packages are empty files until everything is loaded, and nothing of that stays. In between another
+    /// compiler can take over.
+    #[test]
+    fn a_package_from_level_to_level() {
+        let folder = Folder::new(&[
+            ("a.ts", "import { cart } from 'kit';\ncart.total;"),
+            (
+                "node_modules/kit/index.d.ts",
+                "export declare const cart: { total: 1 };",
+            ),
+        ]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let mut total = |(level, restart)| {
+            if restart {
+                compiler.restart(level).unwrap();
+            }
+            let project = Project {
+                files: BTreeSet::from([path("a.ts")]),
+                options: json!({ "moduleResolution": "bundler" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                ..Project::default()
+            };
+            compiler.load(level, vec![project]).unwrap();
+            let checker = Checker::new(&compiler, &compiler.programs()[0]);
+            let place = 33..38;
+            let places = BTreeMap::from([(path("a.ts"), vec![place])]);
+            let found = checker.symbols_at(&places).unwrap().remove(0);
+            found.unwrap()[0].is_some()
+        };
+        let steps = [
+            (Level::Imports, false),
+            (Level::Everything, false),
+            (Level::Imports, true),
+            (Level::Files, false),
+            (Level::Everything, true),
+        ];
+        assert_eq!(steps.map(&mut total), [false, true, false, false, true]);
+    }
+}

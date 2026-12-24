@@ -13,10 +13,83 @@ impl Kind {
     pub const SOURCE_FILE: Kind = Kind(307);
     pub const IDENTIFIER: Kind = Kind(79);
     pub const PRIVATE_IDENTIFIER: Kind = Kind(80);
-    pub const JSX_TEXT: Kind = Kind(11);
+    pub const NUMERIC_LITERAL: Kind = Kind(8);
     pub const STRING_LITERAL: Kind = Kind(10);
     pub const NO_SUBSTITUTION_TEMPLATE_LITERAL: Kind = Kind(14);
+    pub const EQUALS_TOKEN: Kind = Kind(63);
+    pub const DEFAULT_KEYWORD: Kind = Kind(89);
+    pub const EXPORT_KEYWORD: Kind = Kind(94);
+    pub const PRIVATE_KEYWORD: Kind = Kind(122);
+    pub const STATIC_KEYWORD: Kind = Kind(125);
+    pub const SUPER_KEYWORD: Kind = Kind(107);
+    pub const IMPORT_KEYWORD: Kind = Kind(101);
+    pub const THIS_KEYWORD: Kind = Kind(109);
+    pub const QUALIFIED_NAME: Kind = Kind(167);
+    pub const COMPUTED_PROPERTY_NAME: Kind = Kind(168);
+    pub const TYPE_PARAMETER: Kind = Kind(169);
+    pub const PARAMETER: Kind = Kind(170);
+    pub const PROPERTY_SIGNATURE: Kind = Kind(172);
+    pub const PROPERTY_DECLARATION: Kind = Kind(173);
+    pub const METHOD_SIGNATURE: Kind = Kind(174);
+    pub const METHOD_DECLARATION: Kind = Kind(175);
+    pub const CLASS_STATIC_BLOCK_DECLARATION: Kind = Kind(176);
+    pub const CONSTRUCTOR: Kind = Kind(177);
+    pub const GET_ACCESSOR: Kind = Kind(178);
+    pub const SET_ACCESSOR: Kind = Kind(179);
+    pub const UNION_TYPE: Kind = Kind(193);
+    pub const PARENTHESIZED_TYPE: Kind = Kind(197);
+    pub const LITERAL_TYPE: Kind = Kind(202);
+    pub const OBJECT_BINDING_PATTERN: Kind = Kind(207);
+    pub const BINDING_ELEMENT: Kind = Kind(209);
+    pub const ARRAY_LITERAL_EXPRESSION: Kind = Kind(210);
+    pub const OBJECT_LITERAL_EXPRESSION: Kind = Kind(211);
+    pub const PROPERTY_ACCESS_EXPRESSION: Kind = Kind(212);
+    pub const ELEMENT_ACCESS_EXPRESSION: Kind = Kind(213);
+    pub const CALL_EXPRESSION: Kind = Kind(214);
+    pub const NEW_EXPRESSION: Kind = Kind(215);
+    pub const TYPE_ASSERTION_EXPRESSION: Kind = Kind(217);
+    pub const PARENTHESIZED_EXPRESSION: Kind = Kind(218);
+    pub const FUNCTION_EXPRESSION: Kind = Kind(219);
+    pub const ARROW_FUNCTION: Kind = Kind(220);
+    pub const AWAIT_EXPRESSION: Kind = Kind(224);
+    pub const BINARY_EXPRESSION: Kind = Kind(227);
+    pub const CONDITIONAL_EXPRESSION: Kind = Kind(228);
+    pub const TEMPLATE_EXPRESSION: Kind = Kind(229);
+    pub const SPREAD_ELEMENT: Kind = Kind(231);
+    pub const CLASS_EXPRESSION: Kind = Kind(232);
+    pub const AS_EXPRESSION: Kind = Kind(235);
+    pub const NON_NULL_EXPRESSION: Kind = Kind(236);
+    pub const SATISFIES_EXPRESSION: Kind = Kind(239);
+    pub const TEMPLATE_SPAN: Kind = Kind(240);
+    pub const BLOCK: Kind = Kind(242);
+    pub const EXPRESSION_STATEMENT: Kind = Kind(245);
+    pub const FOR_IN_STATEMENT: Kind = Kind(250);
+    pub const FOR_OF_STATEMENT: Kind = Kind(251);
+    pub const RETURN_STATEMENT: Kind = Kind(254);
+    pub const VARIABLE_DECLARATION: Kind = Kind(261);
+    pub const FUNCTION_DECLARATION: Kind = Kind(263);
+    pub const CLASS_DECLARATION: Kind = Kind(264);
+    pub const MODULE_DECLARATION: Kind = Kind(268);
+    pub const MODULE_BLOCK: Kind = Kind(269);
+    pub const IMPORT_EQUALS_DECLARATION: Kind = Kind(272);
+    pub const IMPORT_DECLARATION: Kind = Kind(273);
+    pub const JS_IMPORT_DECLARATION: Kind = Kind(346);
+    pub const IMPORT_SPECIFIER: Kind = Kind(277);
+    pub const EXPORT_ASSIGNMENT: Kind = Kind(278);
+    pub const EXPORT_DECLARATION: Kind = Kind(279);
+    pub const EXPORT_SPECIFIER: Kind = Kind(282);
+    pub const HERITAGE_CLAUSE: Kind = Kind(299);
+    pub const JSX_ELEMENT: Kind = Kind(285);
+    pub const JSX_ATTRIBUTE: Kind = Kind(292);
+    pub const JSX_ATTRIBUTES: Kind = Kind(293);
+    pub const JSX_EXPRESSION: Kind = Kind(295);
+    pub const PROPERTY_ASSIGNMENT: Kind = Kind(303);
+    pub const SHORTHAND_PROPERTY_ASSIGNMENT: Kind = Kind(304);
+    pub const SPREAD_ASSIGNMENT: Kind = Kind(305);
+    pub const ENUM_MEMBER: Kind = Kind(306);
     pub const JS_DOC: Kind = Kind(315);
+    pub const JS_DOC_PARAMETER_TAG: Kind = Kind(333);
+    pub const JS_DOC_PROPERTY_TAG: Kind = Kind(340);
 }
 
 /// `TypeFlags` of the compiler.
@@ -25,6 +98,8 @@ pub mod types {
 
     pub const ANY: Flags = Flags(1 << 0);
     pub const UNKNOWN: Flags = Flags(1 << 1);
+    pub const TYPE_PARAMETER: Flags = Flags(1 << 19);
+    pub const UNION: Flags = Flags(1 << 27);
 }
 
 /// `SymbolFlags` of the compiler.
@@ -41,6 +116,20 @@ pub enum Part {
     Type,
     Initializer,
     Body,
+    Modifiers,
+    Expression,
+    Arguments,
+    Left,
+    OperatorToken,
+    Right,
+    ArgumentExpression,
+    ObjectType,
+    IndexType,
+    PropertyName,
+    ModuleSpecifier,
+    ModuleReference,
+    OpeningElement,
+    TagName,
 }
 
 /// Which of the children that a node of this kind can have is this one? They stand in the tree in this
@@ -72,6 +161,41 @@ pub fn place(kind: Kind, part: Part) -> Option<u32> {
         (Part::Body, 178 | 179 | 220) => 5,
         (Part::Body, 263 | 219) => 6,
         (Part::Body, 175) => 7,
+        (
+            Part::Modifiers,
+            244 | 170 | 283 | 263 | 264 | 232 | 265 | 266 | 345 | 267 | 273 | 346 | 278 | 271 | 177
+            | 178 | 179 | 182 | 174 | 175 | 172 | 173 | 176 | 227 | 220 | 219 | 303 | 304 | 186
+            | 268 | 272 | 279 | 169,
+        ) => 0,
+        (
+            Part::Expression,
+            168 | 171 | 246 | 248 | 254 | 255 | 256 | 297 | 298 | 258 | 245 | 284 | 235 | 239 | 212
+            | 213 | 214 | 215 | 236 | 231 | 240 | 218 | 305 | 221 | 222 | 223 | 224 | 234 | 348
+            | 294 | 349,
+        ) => 0,
+        (Part::Expression, 247 | 230 | 217 | 295) => 1,
+        (Part::Expression, 250 | 251 | 278) => 2,
+        (Part::Expression, 169) => 3,
+        (Part::Arguments, 215) => 2,
+        (Part::Arguments, 214) => 3,
+        (Part::Left, 167) => 0,
+        (Part::Left, 227) => 1,
+        (Part::OperatorToken, 227) => 3,
+        (Part::Right, 167) => 1,
+        (Part::Right, 227) => 4,
+        (Part::ArgumentExpression, 213) => 2,
+        (Part::ObjectType, 200) => 0,
+        (Part::IndexType, 200) => 1,
+        (Part::PropertyName, 282 | 277) => 0,
+        (Part::PropertyName, 209) => 1,
+        (Part::ModuleSpecifier, 273 | 346 | 343 | 279) => 2,
+        (Part::ModuleReference, 272) => 2,
+        (Part::OpeningElement, 285) => 0,
+        (
+            Part::TagName,
+            287 | 286 | 288 | 336 | 322 | 337 | 334 | 326 | 327 | 328 | 329 | 330 | 325 | 339 | 324
+            | 323 | 342 | 341 | 335 | 343 | 331 | 332 | 338 | 333 | 340,
+        ) => 0,
         _ => return None,
     })
 }

@@ -1,0 +1,312 @@
+//! What a name is for the code around it, as far as the syntax tree says it.
+
+use crate::pinned::{Kind, Part};
+use crate::tree::Node;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Role<'t> {
+    /// A property of this: `cart.total`, `cart["total"]`, `Shop.Cart`.
+    Property(Node<'t>),
+    /// A property of this type: `Cart["total"]`.
+    Indexed(Node<'t>),
+    /// A key of this object: `{ total: 1 }`, `{ total }`, `{ total() {} }`.
+    Key(Node<'t>),
+    /// One of these attributes: `<Cart total={1} />`.
+    Attribute(Node<'t>),
+    /// This pattern takes it out of something: `const { total } = cart`, `({ total: sum }) => sum`.
+    Taken(Node<'t>),
+    /// It is found by its name alone, like a variable, or it is the name of a declaration.
+    Name,
+    /// It is no name, but a text or a number.
+    Value,
+}
+
+/// What can stand in an object with a name in front.
+const ENTRIES: [Kind; 5] = [
+    Kind::PROPERTY_ASSIGNMENT,
+    Kind::SHORTHAND_PROPERTY_ASSIGNMENT,
+    Kind::METHOD_DECLARATION,
+    Kind::GET_ACCESSOR,
+    Kind::SET_ACCESSOR,
+];
+
+impl<'t> Role<'t> {
+    pub fn of(name: Node<'t>) -> Self {
+        let parent = name.parent();
+        let is_value = name.is_quoted() || name.kind() == Kind::NUMERIC_LITERAL;
+        // `{ ["total"]: 1 }` is the same as `{ total: 1 }`.
+        let is_computed = is_value && parent.kind() == Kind::COMPUTED_PROPERTY_NAME;
+        let (entry, own) = match is_computed {
+            true => (parent.parent(), parent),
+            false => (parent, name),
+        };
+        let is = |part| entry.child(part) == own;
+        match entry.kind() {
+            Kind::PROPERTY_ACCESS_EXPRESSION if is(Part::Name) => {
+                Self::Property(entry.child(Part::Expression))
+            }
+            Kind::QUALIFIED_NAME if is(Part::Right) && !is_documented(entry) => {
+                Self::Property(entry.child(Part::Left))
+            }
+            Kind::ELEMENT_ACCESS_EXPRESSION if is_value && is(Part::ArgumentExpression) => {
+                Self::Property(entry.child(Part::Expression))
+            }
+            Kind::LITERAL_TYPE => indexed(entry).map_or(Self::Value, Self::Indexed),
+            Kind::JSX_ATTRIBUTE if is(Part::Name) => Self::Attribute(entry.parent()),
+            Kind::BINDING_ELEMENT if key(entry) == own => Self::Taken(entry.parent()),
+            kind if ENTRIES.contains(&kind) && is(Part::Name) && is_object(entry.parent()) => {
+                Self::Key(entry.parent())
+            }
+            Kind::IMPORT_SPECIFIER | Kind::EXPORT_SPECIFIER => Self::Name,
+            _ if is_value && !is(Part::Name) => Self::Value,
+            _ => Self::Name,
+        }
+    }
+}
+
+/// `@param cart.total`: this is the name of what is documented.
+fn is_documented(name: Node) -> bool {
+    let tags = [Kind::JS_DOC_PARAMETER_TAG, Kind::JS_DOC_PROPERTY_TAG];
+    let mut above = name.above();
+    let outer = above.find(|at| at.kind() != Kind::QUALIFIED_NAME);
+    outer.is_some_and(|outer| tags.contains(&outer.kind()))
+}
+
+fn is_object(node: Node) -> bool {
+    node.kind() == Kind::OBJECT_LITERAL_EXPRESSION
+}
+
+/// The name of the property that a part of `{ total, price: sum }` is about. A list has no such names.
+pub fn key(entry: Node) -> Node {
+    if entry.kind() != Kind::BINDING_ELEMENT {
+        return entry.child(Part::Name);
+    }
+    let property = entry.child(Part::PropertyName);
+    match (entry.parent().kind(), property.is_missing()) {
+        (Kind::OBJECT_BINDING_PATTERN, true) => entry.child(Part::Name),
+        (Kind::OBJECT_BINDING_PATTERN, false) => property,
+        _ => entry.missing(),
+    }
+}
+
+/// The type `Cart` when this is the text in `Cart["total"]`, or one of those in `Cart["total" | "price"]`.
+fn indexed(literal: Node) -> Option<Node> {
+    let inside = [Kind::UNION_TYPE, Kind::PARENTHESIZED_TYPE];
+    let mut part = literal;
+    while inside.contains(&part.parent().kind()) {
+        part = part.parent();
+    }
+    let access = part.parent();
+    (access.child(Part::IndexType) == part && !part.is_missing())
+        .then(|| access.child(Part::ObjectType))
+}
+
+/// Is this object a pattern without a declaration: `({ total } = cart)`, `for ({ total } of carts)`, also
+/// inside of another one?
+pub fn is_pattern(object: Node) -> bool {
+    let mut inner = object;
+    for outer in object.above() {
+        match outer.kind() {
+            Kind::BINARY_EXPRESSION => {
+                let assigns = outer.child(Part::OperatorToken).kind() == Kind::EQUALS_TOKEN;
+                return assigns && outer.child(Part::Left) == inner;
+            }
+            Kind::FOR_IN_STATEMENT | Kind::FOR_OF_STATEMENT => {
+                return outer.child(Part::Initializer) == inner;
+            }
+            Kind::PROPERTY_ASSIGNMENT if outer.child(Part::Initializer) == inner => {}
+            Kind::OBJECT_LITERAL_EXPRESSION
+            | Kind::ARRAY_LITERAL_EXPRESSION
+            | Kind::SPREAD_ASSIGNMENT
+            | Kind::SPREAD_ELEMENT => {}
+            _ => return false,
+        }
+        inner = outer;
+    }
+    false
+}
+
+/// The import path of the statement in which a name stands: of an import, of an export, or of
+/// `const { total } = await import("./cart")`.
+pub fn import_path(name: Node) -> Option<String> {
+    let statement = [
+        Kind::IMPORT_DECLARATION,
+        Kind::JS_IMPORT_DECLARATION,
+        Kind::EXPORT_DECLARATION,
+        Kind::IMPORT_EQUALS_DECLARATION,
+        Kind::VARIABLE_DECLARATION,
+    ];
+    let own = std::iter::once(name).chain(name.above());
+    let statement = own.take(6).find(|at| statement.contains(&at.kind()))?;
+    let path = match statement.kind() {
+        Kind::IMPORT_EQUALS_DECLARATION => {
+            let module = statement.child(Part::ModuleReference);
+            module.child(Part::Expression)
+        }
+        Kind::VARIABLE_DECLARATION => {
+            // `require("./cart").Cart`, too.
+            let value = statement.child(Part::Initializer);
+            let loads = |node: &Node| {
+                let called = node.child(Part::Expression);
+                called.kind() == Kind::IMPORT_KEYWORD || called.text() == "require"
+            };
+            let mut inside = std::iter::once(value).chain(value.below());
+            let call = inside.find(loads)?;
+            call.child(Part::Arguments).children().next()?
+        }
+        _ => statement.child(Part::ModuleSpecifier),
+    };
+    path.is_quoted().then(|| path.text().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::tree;
+    use crate::tree::Tree;
+
+    /// The name in front of the only `|` of a text.
+    fn marked(text: &str) -> (Tree, u32) {
+        let (before, behind) = text.split_once('|').expect("a place is marked");
+        let end = u32::try_from(before.encode_utf16().count()).unwrap();
+        (tree("a.tsx", &format!("{before}{behind}")), end)
+    }
+
+    /// What the name is, and the text of what it belongs to.
+    fn role(text: &str) -> String {
+        let (tree, end) = marked(text);
+        let name = tree.name_at(end);
+        assert!(!name.is_missing(), "{text}");
+        let of = |node: Node| {
+            let source: Vec<_> = tree.root().text().encode_utf16().collect();
+            let range = node.begin() as usize..node.end() as usize;
+            String::from_utf16(&source[range])
+                .unwrap()
+                .trim()
+                .to_owned()
+        };
+        match Role::of(name) {
+            Role::Property(node) => format!("property {}", of(node)),
+            Role::Indexed(node) => format!("indexed {}", of(node)),
+            Role::Key(node) => format!("key {}", of(node)),
+            Role::Attribute(node) => format!("attribute {}", of(node)),
+            Role::Taken(node) => format!("taken {}", of(node)),
+            Role::Name => "name".to_owned(),
+            Role::Value => "value".to_owned(),
+        }
+    }
+
+    #[test]
+    fn what_a_name_is_for() {
+        for (text, wanted) in [
+            ("cart.total|", "property cart"),
+            ("cart?.total|", "property cart"),
+            ("a.cart.total|", "property a.cart"),
+            ("cart|.total", "name"),
+            ("cart[\"total|\"]", "property cart"),
+            ("cart?.[`total|`]", "property cart"),
+            ("cart[1|]", "property cart"),
+            ("cart[total|]", "name"),
+            (
+                "class A { #b = 1; c() { return this.#b| } }",
+                "property this",
+            ),
+            ("let a: Shop.Cart|;", "property Shop"),
+            ("let a: Shop|.Cart;", "name"),
+            ("let a: Cart[\"total|\"];", "indexed Cart"),
+            ("let a: Cart[(\"total|\" | \"price\")];", "indexed Cart"),
+            (
+                "let a: Cart[\"total\"][\"sum|\"];",
+                "indexed Cart[\"total\"]",
+            ),
+            ("let a: \"total|\";", "value"),
+            ("let a = { total|: 1 };", "key { total: 1 }"),
+            ("let a = { \"total|\": 1 };", "key { \"total\": 1 }"),
+            ("let a = { [\"total|\"]: 1 };", "key { [\"total\"]: 1 }"),
+            ("let a = { [total|]: 1 };", "name"),
+            ("let a = { total| };", "key { total }"),
+            ("let a = { total|() {} };", "key { total() {} }"),
+            (
+                "let a = { get total|() { return 1 } };",
+                "key { get total() { return 1 } }",
+            ),
+            ("let a = { b: total| };", "name"),
+            ("let a = { b: \"total|\" };", "value"),
+            ("let a = <Cart total|={1} />;", "attribute total={1}"),
+            ("let a = <Cart total=\"total|\" />;", "value"),
+            ("let a = <Cart| total={1} />;", "name"),
+            ("let a = <Shop.Cart| />;", "property Shop"),
+            ("let { total| } = cart;", "taken { total }"),
+            ("let { total|: sum } = cart;", "taken { total: sum }"),
+            ("let { total: sum| } = cart;", "name"),
+            (
+                "let { \"total|\": sum } = cart;",
+                "taken { \"total\": sum }",
+            ),
+            ("let { a: { total| } } = cart;", "taken { total }"),
+            ("let [total|] = cart;", "name"),
+            ("let { ...total| } = cart;", "taken { ...total }"),
+            ("class A { total| = 1 }", "name"),
+            ("class A { \"total|\" = 1 }", "name"),
+            ("import { \"a b|\" as c } from \"./d\";", "name"),
+            ("run(\"total|\");", "value"),
+            ("run(total|);", "name"),
+        ] {
+            assert_eq!(role(text), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_is_a_pattern() {
+        for (text, wanted) in [
+            ("({ total| } = cart);", true),
+            ("({ total|: sum } = cart);", true),
+            ("({ a: { total| } } = cart);", true),
+            ("[{ total| }] = carts;", true),
+            ("for ({ total| } of carts) {}", true),
+            ("a = { total| };", false),
+            ("a = [{ total| }];", false),
+            ("a = b ?? { total| };", false),
+            ("for (const a of [{ total| }]) {}", false),
+            ("run({ total| });", false),
+        ] {
+            let (tree, end) = marked(text);
+            let Role::Key(object) = Role::of(tree.name_at(end)) else {
+                panic!("{text}");
+            };
+            assert_eq!(is_pattern(object), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_import_path_around_a_name() {
+        for (text, wanted) in [
+            ("import { total| } from \"./cart\";", Some("./cart")),
+            ("import { a as total| } from \"./cart\";", Some("./cart")),
+            ("import total| from \"./cart\";", Some("./cart")),
+            ("import * as total| from \"./cart\";", Some("./cart")),
+            ("export { total| } from \"./cart\";", Some("./cart")),
+            ("export * as total| from \"./cart\";", Some("./cart")),
+            ("import total| = require(\"./cart\");", Some("./cart")),
+            ("import total| = Shop.total;", None),
+            ("export { total| };", None),
+            ("const { total| } = require(\"./cart\");", Some("./cart")),
+            ("const { a: total| } = require(\"./cart\");", Some("./cart")),
+            ("const total| = require(\"./cart\").total;", Some("./cart")),
+            (
+                "const { total| } = await import(\"./cart\");",
+                Some("./cart"),
+            ),
+            (
+                "const total = (await import(\"./cart\")).total|;",
+                Some("./cart"),
+            ),
+            ("const total| = load(\"./cart\");", None),
+            ("total|();", None),
+        ] {
+            let (tree, end) = marked(text);
+            let path = import_path(tree.name_at(end));
+            assert_eq!(path.as_deref(), wanted, "{text}");
+        }
+    }
+}

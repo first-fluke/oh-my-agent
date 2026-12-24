@@ -6,6 +6,7 @@
 use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::ops::Range;
 
 use crate::pinned::{ENCODING, Kind, Part, place};
 
@@ -33,6 +34,12 @@ const IS_STRING: u32 = 0b01 << 30;
 const IS_EXTENDED: u32 = 0b10 << 30;
 const CHILDREN: u32 = 0xFF;
 const INDEX: u32 = 0xFF_FFFF;
+
+/// In the data of the part of a class that names others: it says `implements`, not `extends`.
+const IMPLEMENTS: u32 = 1 << 24;
+
+/// Where the data of a file says by which node it is a module.
+const MODULE: usize = 44;
 
 pub struct Tree {
     bytes: Vec<u8>,
@@ -78,9 +85,17 @@ impl Tree {
         }
     }
 
-    /// The text of the file.
-    pub fn text(&self) -> Cow<'_, str> {
-        self.root().text()
+    /// Is the file an ES module? Then only those who import it know what it declares.
+    pub fn is_module(&self) -> bool {
+        let sign = self.extended(self.number(1, DATA), MODULE);
+        sign.is_some_and(|node| node != 0)
+    }
+
+    /// The smallest node that covers this place, with the space and the comments in front of it.
+    pub fn around(&self, at: u32) -> Node<'_> {
+        let covers = |node: &Node| node.begin() <= at && at < node.end();
+        let nodes = self.root().below().filter(covers);
+        nodes.last().unwrap_or(self.node(0))
     }
 
     /// The name that ends at this place, or the string whose text does. Nothing inside of comments and text.
@@ -88,15 +103,11 @@ impl Tree {
         let names = self.names.get_or_init(|| {
             let mut names = HashMap::new();
             for node in self.root().below() {
-                match node.kind() {
-                    Kind::IDENTIFIER | Kind::PRIVATE_IDENTIFIER => {
-                        names.insert(node.end(), node.at);
-                    }
+                if node.is_word() {
+                    names.insert(node.end(), node.at);
+                } else if node.is_quoted() {
                     // Its end lies behind the quote.
-                    Kind::STRING_LITERAL | Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL => {
-                        names.entry(node.end() - 1).or_insert(node.at);
-                    }
-                    _ => {}
+                    names.entry(node.end() - 1).or_insert(node.at);
                 }
             }
             names
@@ -110,6 +121,12 @@ impl Tree {
             self.nodes + 4 * (NUMBERS * at as usize + which),
         )
         .unwrap_or(0)
+    }
+
+    /// More data of a node, for which its own number has no room.
+    fn extended(&self, data: u32, offset: usize) -> Option<u32> {
+        let extended = number(&self.bytes, EXTENDED)? as usize;
+        number(&self.bytes, extended + (data & INDEX) as usize + offset)
     }
 
     fn string(&self, index: u32) -> Cow<'_, str> {
@@ -171,6 +188,16 @@ impl<'t> Node<'t> {
         self.number(END)
     }
 
+    /// Where a word like `this` stands. Before it there is no space, unlike before the node.
+    pub fn word(self) -> Range<u32> {
+        let length = match self.kind() {
+            Kind::THIS_KEYWORD => 4,
+            Kind::SUPER_KEYWORD => 5,
+            _ => self.end() - self.begin(),
+        };
+        self.end() - length..self.end()
+    }
+
     /// The node that this one is part of. A list is none.
     pub fn parent(self) -> Self {
         let mut above = self.with(self.number(PARENT));
@@ -178,6 +205,39 @@ impl<'t> Node<'t> {
             above = above.with(above.number(PARENT));
         }
         above
+    }
+
+    /// A missing node of the same tree.
+    pub fn missing(self) -> Self {
+        self.with(0)
+    }
+
+    /// All nodes that this one is part of, the nearest first.
+    pub fn above(self) -> impl Iterator<Item = Self> + use<'t> {
+        let next = |node: &Self| Some(node.parent());
+        let all = std::iter::successors(Some(self), next).skip(1);
+        all.take_while(|node| !node.is_missing())
+    }
+
+    /// Is it a name, or a number that stands for one?
+    pub fn is_word(self) -> bool {
+        let words = [
+            Kind::IDENTIFIER,
+            Kind::PRIVATE_IDENTIFIER,
+            Kind::NUMERIC_LITERAL,
+        ];
+        words.contains(&self.kind())
+    }
+
+    /// Is it a text in quotation marks?
+    pub fn is_quoted(self) -> bool {
+        let texts = [Kind::STRING_LITERAL, Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL];
+        texts.contains(&self.kind())
+    }
+
+    /// Does this part of a class begin with `implements`? Else it begins with `extends`.
+    pub fn implements(self) -> bool {
+        self.number(DATA) & IMPLEMENTS != 0
     }
 
     /// What stands directly in this node, in the order of the encoding. A list counts as one.
@@ -236,8 +296,7 @@ impl<'t> Node<'t> {
         match data & FORM {
             IS_STRING => self.tree.string(data & INDEX),
             IS_EXTENDED => {
-                let extended = number(&self.tree.bytes, EXTENDED).unwrap_or(0) as usize;
-                let first = number(&self.tree.bytes, extended + (data & INDEX) as usize);
+                let first = self.tree.extended(data, 0);
                 first.map_or(Cow::Borrowed(""), |index| self.tree.string(index))
             }
             _ => Cow::Borrowed(""),
@@ -261,7 +320,7 @@ mod tests {
     fn a_name_by_its_end() {
         let text = "/* é🚀 a */ let a = \"b\", c = `d`; // a";
         let tree = tree("a.ts", text);
-        assert_eq!(tree.text(), text);
+        assert_eq!(tree.root().text(), text);
         let units = |text: &str| u32::try_from(text.encode_utf16().count()).unwrap();
         let end = |before: &str| units(&text[..text.find(before).unwrap() + before.len()]);
         assert_eq!(tree.name_at(end("let a")).text(), "a");
@@ -271,6 +330,39 @@ mod tests {
         assert!(tree.name_at(end("🚀 a")).is_missing(), "in a comment");
         assert!(tree.name_at(units(text)).is_missing(), "in a comment");
         assert!(tree.name_at(end("let")).is_missing(), "a keyword");
+    }
+
+    #[test]
+    fn what_covers_a_place() {
+        let text = "const cart = { total: 1 };";
+        let tree = tree("a.ts", text);
+        let around = |word: &str| tree.around(u32::try_from(text.find(word).unwrap()).unwrap());
+        assert_eq!(around("total").text(), "total");
+        assert_eq!(around("1").kind(), Kind::NUMERIC_LITERAL);
+        assert_eq!(
+            tree.name_at(u32::try_from(text.find(" }").unwrap()).unwrap())
+                .text(),
+            "1"
+        );
+        assert_eq!(around("};").kind(), Kind::OBJECT_LITERAL_EXPRESSION);
+        assert!(tree.around(1000).is_missing());
+    }
+
+    #[test]
+    fn what_makes_a_module() {
+        for (name, text, module) in [
+            ("a.ts", "export const a = 1;", true),
+            ("a.ts", "import \"./b\";", true),
+            ("a.ts", "const a = 1;", false),
+            (
+                "a.d.ts",
+                "declare module \"a\" { export const b: 1 }",
+                false,
+            ),
+            ("a.js", "exports.a = 1;", false),
+        ] {
+            assert_eq!(tree(name, text).is_module(), module, "{text}");
+        }
     }
 
     #[test]

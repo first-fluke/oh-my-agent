@@ -22,15 +22,12 @@ const WANTS_TEXT: u8 = 6;
 /// So much fits into an empty pipe on every system.
 const FITS: usize = 4096;
 
-/// The memory that the compiler needs for a question as a rule.
-const USUAL_MB: u32 = 25;
-
 /// Why a step has no result.
 #[derive(Debug)]
 pub enum Failure {
-    /// The question is over: a limit is reached, or there is no compiler.
+    /// The question is over: a limit is reached, or the compiler is not there or ended.
     Refused(Refusal),
-    /// This should not happen. Another way to the answer can still work.
+    /// The compiler fails at this. It can still answer others.
     Unexpected(String),
 }
 
@@ -48,6 +45,9 @@ impl From<Failure> for Refusal {
         }
     }
 }
+
+/// A result for each of many questions. A text says why the compiler has no answer to one of them.
+pub type Each<T> = Vec<Result<T, String>>;
 
 /// A question to the compiler, ready to send, and how its answer is read.
 pub struct Request<T> {
@@ -84,9 +84,22 @@ impl<T> Request<T> {
         &self.message
     }
 
-    fn read(&self, answer: Message) -> Result<T, Failure> {
+    /// What an answer says that came to the same request without being read.
+    pub fn read_bytes(&self, answer: &[u8]) -> Result<T, String> {
+        (self.read)(answer.to_vec())
+    }
+
+    /// The same request for whoever wants the answer as it came.
+    pub fn raw(self) -> Request<Vec<u8>> {
+        Request {
+            message: self.message,
+            read: Ok,
+        }
+    }
+
+    fn read(&self, answer: Message) -> Result<T, String> {
         let method = String::from_utf8_lossy(&answer.method).into_owned();
-        let failed = |why: &str| Failure::Unexpected(format!("tsc, {method}: {why}"));
+        let failed = |why: &str| format!("tsc, {method}: {why}");
         match answer.kind {
             ANSWER => (self.read)(answer.payload).map_err(|why| failed(&why)),
             ERROR => {
@@ -100,17 +113,17 @@ impl<T> Request<T> {
 }
 
 /// The running compiler. It ends when this is dropped.
-pub struct Api<'c> {
-    context: &'c Context,
-    /// Nothing after a mistake in the conversation: nobody knows then what the next message means.
-    process: Option<Process>,
+pub struct Api {
+    /// What became of it, after a mistake in the conversation: nobody knows then what the next message means.
+    process: Result<Process, Refusal>,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
 }
 
-impl<'c> Api<'c> {
+impl Api {
     /// Starts the compiler in the root of the project. It loads nothing yet, and nobody waits for it.
-    pub fn start(context: &'c Context) -> Result<Self, Refusal> {
+    /// `usual_mb` is the memory that it normally needs for what it will load.
+    pub fn start(context: &Context, usual_mb: u32) -> Result<Self, Refusal> {
         let mut command = Command::new(context.tool(Tool::Tsc)?);
         command
             .args(["--api", "--callbacks", "readFile", "--cwd"])
@@ -122,13 +135,25 @@ impl<'c> Api<'c> {
                 ("GOGC", "off"),
                 ("GOMEMLIMIT", "600MiB"),
             ]);
-        let started = context.start(command, USUAL_MB)?;
+        let started = context.start(command, usual_mb)?;
         Ok(Self {
-            context,
-            process: Some(started.process),
+            process: Ok(started.process),
             input: started.input,
             output: BufReader::with_capacity(1 << 16, started.output),
         })
+    }
+
+    /// Memory for a step that needs more than the compiler was started for. `false`: others wait for it, so
+    /// this one has to end and a new one has to wait, too.
+    pub fn reserve(&self, usual_mb: u32) -> bool {
+        let process = self.process.as_ref();
+        process.is_ok_and(|process| process.reserve(usual_mb))
+    }
+
+    /// Ends the compiler before its time.
+    pub fn end(&mut self) {
+        let nobody = Refusal::new(Reason::Internal, "the compiler was ended before its time");
+        self.process = Err(nobody);
     }
 
     /// Asks one question. `text` gives the texts of files that are not as on the disk for this compiler.
@@ -156,11 +181,12 @@ impl<'c> Api<'c> {
             }
         };
         let answer = talk();
-        request.read(answer.map_err(|error| self.broken(&error))?)
+        let answer = answer.map_err(|error| self.broken(&error))?;
+        request.read(answer).map_err(Failure::Unexpected)
     }
 
-    /// Asks many questions that make the compiler read no file.
-    pub fn ask_all<T>(&mut self, requests: &[Request<T>]) -> Result<Vec<T>, Failure> {
+    /// Asks many questions that make the compiler read no file. Each has a result of its own.
+    pub fn ask_all<T>(&mut self, requests: &[Request<T>]) -> Result<Each<T>, Refusal> {
         let messages: Vec<_> = requests.iter().map(|request| &*request.message).collect();
         let messages = messages.concat();
         let Self {
@@ -171,9 +197,10 @@ impl<'c> Api<'c> {
         } = self;
         let mut receive_all = || -> io::Result<Vec<_>> {
             let answers = requests.iter().map(|_| receive(output));
+            // When the compiler stays while nobody reads, whoever writes to it waits forever.
             answers
                 .collect::<Result<_, _>>()
-                .inspect_err(|_| *process = None)
+                .inspect_err(|error| end(process, error))
         };
         let answers = if messages.len() <= FITS {
             input.write_all(&messages).and_then(|()| receive_all())
@@ -188,19 +215,27 @@ impl<'c> Api<'c> {
         };
         let answers = answers.map_err(|error| self.broken(&error))?;
         let pairs = requests.iter().zip(answers);
-        pairs
+        Ok(pairs
             .map(|(request, answer)| request.read(answer))
-            .collect()
+            .collect())
     }
 
-    /// The conversation cannot go on. When a limit of the question ended the compiler, that is the reason.
-    fn broken(&mut self, error: &io::Error) -> Failure {
-        self.process = None;
-        match self.context.check() {
-            Err(refusal) => refusal.into(),
-            Ok(()) => Failure::Unexpected(format!("tsc does not answer: {error}")),
-        }
+    /// The conversation cannot go on, and this is why.
+    fn broken(&mut self, error: &io::Error) -> Refusal {
+        end(&mut self.process, error);
+        let known = self.process.as_ref().err();
+        known.expect("it has just been ended").clone()
     }
+}
+
+/// Ends the compiler because of a mistake in the conversation. The first reason counts.
+fn end(process: &mut Result<Process, Refusal>, error: &io::Error) {
+    let Ok(running) = process else { return };
+    *process = Err(match error.kind() {
+        ErrorKind::InvalidData => Refusal::new(Reason::EngineFailed, format!("tsc: {error}")),
+        // It ended by itself, or at a limit of the question.
+        _ => running.failure(),
+    });
 }
 
 #[derive(Serialize)]
@@ -296,7 +331,7 @@ mod tests {
     fn a_question_and_its_answer() {
         let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "export const total = 1;")]);
         let context = project.context();
-        let mut api = Api::start(&context).unwrap();
+        let mut api = Api::start(&context, 25).unwrap();
         let file = format!("{}/a.ts", context.root().path().display());
         let program = open(&mut api, &context, |path| {
             // The compiler gets a text that is not the one on the disk.
@@ -316,55 +351,71 @@ mod tests {
         let text: String = names.iter().map(|name| format!("let {name};\n")).collect();
         let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", &text)]);
         let context = project.context();
-        let mut api = Api::start(&context).unwrap();
+        let mut api = Api::start(&context, 25).unwrap();
         let file = format!("{}/a.ts", context.root().path().display());
         let program = open(&mut api, &context, |_| None);
         let requests: Vec<_> = (0..names.len())
             .map(|n| symbol_at(&program, &file, 14 * n + 4))
             .collect();
         let found = api.ask_all(&requests).unwrap();
-        assert!(found.iter().map(|symbol| &symbol["name"]).eq(&names));
+        let symbols = found.iter().map(|symbol| symbol.as_ref().unwrap());
+        assert!(symbols.map(|symbol| &symbol["name"]).eq(&names));
         assert_eq!(api.ask_all(&requests[..3]).unwrap(), found[..3]);
-        assert_eq!(api.ask_all::<Value>(&[]).unwrap(), Vec::<Value>::new());
+        assert_eq!(api.ask_all::<Value>(&[]).unwrap(), []);
     }
 
     #[test]
     fn a_question_that_fails() {
         let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "let a;")]);
         let context = project.context();
-        let mut api = Api::start(&context).unwrap();
+        let mut api = Api::start(&context, 25).unwrap();
         let program = open(&mut api, &context, |_| None);
         let wrong = Request::<Value>::new("noSuchMethod", &program);
         let Failure::Unexpected(message) = api.ask(&wrong, NOTHING).unwrap_err() else {
             panic!("no limit is reached");
         };
         assert!(message.contains("noSuchMethod"), "{message}");
-        // The conversation goes on, also when one of many failed.
+        // The conversation goes on, and the others have their answers.
         let file = format!("{}/a.ts", context.root().path().display());
         let right = symbol_at(&program, &file, 4);
-        assert!(
-            api.ask_all(&[wrong, symbol_at(&program, &file, 4)])
-                .is_err()
-        );
-        assert_eq!(api.ask(&right, NOTHING).unwrap()["name"], "a");
+        let both = api.ask_all(&[wrong, right]).unwrap();
+        assert!(both[0].as_ref().unwrap_err().contains("noSuchMethod"));
+        assert_eq!(both[1].as_ref().unwrap()["name"], "a");
     }
 
     #[test]
     fn a_compiler_that_is_gone() {
         let project = Project::new(&[("tsconfig.json", "{}"), ("a.ts", "let a;")]);
         let context = project.context();
-        let mut api = Api::start(&context).unwrap();
+        let mut api = Api::start(&context, 25).unwrap();
         let program = open(&mut api, &context, |_| None);
-        api.process = None;
+        assert!(api.reserve(25));
+        kill(api.process.as_ref().unwrap().id());
         let requests = vec![0; 5000];
         let requests: Vec<_> = requests
             .iter()
             .map(|_| symbol_at(&program, "/a.ts", 4))
             .collect();
-        for few in [1, 5000] {
-            let failure = api.ask_all(&requests[..few]).unwrap_err();
-            assert!(matches!(failure, Failure::Unexpected(_)), "{failure:?}");
+        for few in [5000, 1] {
+            let refusal = api.ask_all(&requests[..few]).unwrap_err();
+            assert_eq!(refusal.reason, Reason::EngineFailed);
+            assert!(refusal.message.contains("`tsc` ended"), "{refusal:?}");
         }
+        assert!(!api.reserve(25));
+    }
+
+    /// As the system does when it needs the memory.
+    fn kill(id: u32) {
+        let mut command = if cfg!(windows) {
+            let mut command = Command::new("taskkill");
+            command.args(["/F", "/PID"]);
+            command
+        } else {
+            let mut command = Command::new("kill");
+            command.arg("-KILL");
+            command
+        };
+        assert!(command.arg(id.to_string()).status().unwrap().success());
     }
 
     #[test]

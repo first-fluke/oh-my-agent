@@ -828,7 +828,7 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         let disk = Disk::new(&context);
-        let mut api = Api::start(&context).unwrap();
+        let mut api = Api::start(&context, 25).unwrap();
         let on_disk = |_: &str| None::<&str>;
         let about = Request::<Value>::new("initialize", &Value::Null);
         let about = api.ask(&about, on_disk).unwrap();
