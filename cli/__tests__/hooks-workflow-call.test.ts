@@ -73,6 +73,7 @@ describe("a workflow starts only when it is called", () => {
           "ultrawork로 한 번 더 고쳐줘",
           "로그인 버그 고쳐줘 ultrawork로",
           "work 모드 말고 ultrawork로 해줘",
+          "울트라워크로 해줘",
         ],
         "ultrawork",
       ),

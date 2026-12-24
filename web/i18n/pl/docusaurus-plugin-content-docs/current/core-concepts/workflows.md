@@ -60,7 +60,7 @@ Przegląd planu korzysta z autoryzacji już udzielonej dla zadania. Agenci pytaj
 
 Workflowy trwałe działają do czasu ukończenia wszystkich zadań. Utrzymują stan w `.agents/state/`, a hook Stop odsyła agenta do pracy, gdy próbuje on zatrzymać się zbyt wcześnie.
 
-Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash commandzie workflowu (`/ultrawork` albo formie z przestrzenią nazw, np. `/oma:ultrawork`) lub zdaniu, które wywołuje workflow jego własną nazwą: „oma-mode”, „ultrawork”/„ulw”, „work mode”/„work workflow” (także „work 모드”, „oma 모드”). Zdanie, które tylko wspomina nazwę („Add a work mode toggle”, „Delete the oma-mode state file”), niczego nie uruchamia, podobnie jak każde inne zdanie.
+Tryb trwały uruchamia się wyłącznie przy **jawnym wywołaniu**: slash commandzie workflowu (`/ultrawork` albo formie z przestrzenią nazw, np. `/oma:ultrawork`) lub zdaniu, które wywołuje workflow jego własną nazwą: „oma-mode”, „ultrawork”/„ulw”, „work mode”/„work workflow” (także „work 모드”, „oma 모드”, „울트라워크”). Zdanie, które tylko wspomina nazwę („Add a work mode toggle”, „Delete the oma-mode state file”), niczego nie uruchamia, podobnie jak każde inne zdanie.
 
 ### /oma-mode {#oma-mode}
 
@@ -144,7 +144,7 @@ flowchart TD
 **Słowa kluczowe wyzwalające:**
 | Język | Słowa kluczowe |
 |----------|----------|
-| Jawne (trwałe) | "ultrawork", "ulw" |
+| Jawne (trwałe) | "ultrawork", "ulw", "울트라워크" |
 
 **Fazy i kroki:**
 
@@ -536,7 +536,7 @@ Workflowy trwałe (oma-mode, ultrawork, work) tworzą pliki stanu w `.agents/sta
 
 Gdy aktywny jest workflow trwały, hook `persistent-mode.ts` blokuje zatrzymanie i odpowiada komunikatem `[OMA PERSISTENT MODE: {workflow-name}]`: przeczytaj workflow ponownie i kontynuuj od pierwszego kroku bez wyniku. Po 5 blokadach bez wiadomości od Ciebie pozwala sesji się zatrzymać i zapisuje workflow jako nieudany.
 
-Nie blokuje ani nie liczy, dopóki sesja czeka: jej subagenci lub polecenia w tle jeszcze działają albo sesja działa [w Orca](./parallel-execution.md#inside-orca), gdzie workery są osobnymi sesjami.
+Nie blokuje ani nie liczy, dopóki sesja czeka: jej subagenci lub polecenia w tle jeszcze działają, sesja ustawiła sobie jednorazowe wybudzenie, użytkownik poprosił ją, żeby poczekała, albo sesja działa [w Orca](./parallel-execution.md#inside-orca), gdzie workery są osobnymi sesjami.
 
 ### Kontrakt celu (opcjonalna bramka zatrzymania + budżet) {#goal-contract-optional-stop-gate-budget}
 
@@ -549,7 +549,7 @@ Bez kontraktu tryb trwały zachowuje się jak opisano wyżej — kontrakt jest o
 
 ### Dezaktywacja {#deactivation}
 
-Aby dezaktywować workflow trwały, użytkownik wysyła wiadomość, która nie zawiera nic innego: „stop”, „cancel”, „workflow done” albo to samo w dowolnym obsługiwanym języku. „Stop the dev server” prosi o coś innego i pozostawia workflow aktywny. Dezaktywacja:
+Aby dezaktywować workflow trwały, użytkownik wysyła „stop”, „cancel”, „workflow done” albo to samo w dowolnym obsługiwanym języku, samo lub z ostatnim krokiem („stop and commit”). „Stop the dev server” prosi o coś innego i pozostawia workflow aktywny. „Wait”, „hold on” lub „pause” wstrzymuje go tylko do następnej wiadomości. Dezaktywacja:
 1. Usuwa plik stanu z `.agents/state/`
 2. Pozwala sesji znów się zatrzymać
 3. Przywraca zwykłe działanie

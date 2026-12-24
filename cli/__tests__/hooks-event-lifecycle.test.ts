@@ -405,6 +405,44 @@ describe("persistent stop event lifecycle", () => {
     }
   });
 
+  describe("when the user stops the agent", () => {
+    const say = (prompt: string) =>
+      runPromptHook({ kind: "prompt", prompt, cwd: projectDir }, context());
+    const stop = () => run({ kind: "stop", cwd: projectDir }, context());
+
+    it("lets it wait until the next message", async () => {
+      const stateFile = mode({ goal: undefined, reinforcementCount: 2 });
+      await say("잠깐만");
+      expect(await stop()).toBeNull();
+      expect(await stop()).toBeNull();
+      expect(readMode(stateFile).reinforcementCount).toBe(0);
+      expect(readEvents(projectDir, omaSid).map((event) => event.kind)).toEqual(
+        ["session.created"],
+      );
+
+      await say("use the second approach");
+      expect((await stop())?.type).toBe("block");
+    });
+
+    it("ends the workflow, also when a last step is asked for", async () => {
+      for (const prompt of ["그만", "stop and commit"]) {
+        const stateFile = mode({ goal: undefined });
+        await say(prompt);
+        expect(existsSync(stateFile), prompt).toBe(false);
+        expect(await stop(), prompt).toBeNull();
+      }
+    });
+
+    it("starts the workflow that the rest of the message calls", async () => {
+      const stateFile = mode({ goal: undefined });
+      const result = await say("ultrawork 그만하고 oma 모드로 이거 고쳐줘");
+      expect(existsSync(stateFile)).toBe(false);
+      expect(result).toMatchObject({
+        additionalContext: expect.stringContaining("[OMA WORKFLOW: OMA-MODE]"),
+      });
+    });
+  });
+
   it("does not end a shared session while another workflow still needs a retry", async () => {
     mode();
     mode({ workflow: "work", goal: undefined });

@@ -242,13 +242,20 @@ export function normalizeInput(
       ]
         .filter((v): v is string => typeof v === "string")
         .join(" ");
-      // Claude Code lists the subagents and background commands that still run.
+      // Claude Code lists what wakes the session: subagents and background
+      // commands that still run, and wake-ups. A recurring one is a timetable,
+      // nothing that the session waits for.
       const tasks = payload.background_tasks;
+      const wakeUps = Array.isArray(payload.session_crons)
+        ? payload.session_crons.filter((cron) => cron?.recurring === false)
+        : [];
       return {
         kind,
         cwd,
         responseText: responseText || undefined,
-        ...(Array.isArray(tasks) ? { backgroundWork: tasks.length > 0 } : {}),
+        ...(Array.isArray(tasks)
+          ? { backgroundWork: tasks.length + wakeUps.length > 0 }
+          : {}),
       };
     }
   }

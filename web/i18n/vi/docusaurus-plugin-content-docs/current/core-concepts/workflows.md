@@ -60,7 +60,7 @@ Việc đánh giá kế hoạch kế thừa quyền đã được cấp cho task
 
 Workflow liên tục tiếp tục chạy cho đến khi tất cả task hoàn thành. Chúng duy trì trạng thái trong `.agents/state/`, và Stop hook đưa agent quay lại làm việc khi nó cố dừng sớm.
 
-Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc một câu gọi workflow bằng chính tên của nó: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (cả "work 모드", "oma 모드"). Một câu chỉ nhắc đến tên ("Add a work mode toggle", "Delete the oma-mode state file") không khởi động gì, và mọi câu khác cũng vậy.
+Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc một câu gọi workflow bằng chính tên của nó: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (cả "work 모드", "oma 모드", "울트라워크"). Một câu chỉ nhắc đến tên ("Add a work mode toggle", "Delete the oma-mode state file") không khởi động gì, và mọi câu khác cũng vậy.
 
 ### /oma-mode
 
@@ -144,7 +144,7 @@ flowchart TD
 **Từ khóa trigger:**
 | Ngôn ngữ | Từ khóa |
 |----------|----------|
-| Tường minh (liên tục) | "ultrawork", "ulw" |
+| Tường minh (liên tục) | "ultrawork", "ulw", "울트라워크" |
 
 **Phase và bước:**
 
@@ -538,7 +538,7 @@ Workflow liên tục (oma-mode, ultrawork, work) tạo file trạng thái trong 
 
 Trong khi workflow liên tục đang hoạt động, hook `persistent-mode.ts` chặn việc dừng và trả lời bằng `[OMA PERSISTENT MODE: {workflow-name}]`: đọc lại workflow và tiếp tục ở bước đầu tiên chưa có kết quả. Sau 5 lần chặn mà không có tin nhắn nào của bạn, nó cho session dừng và ghi nhận workflow là thất bại.
 
-Nó không chặn và không đếm trong khi session đang chờ: subagent hoặc lệnh chạy nền của session còn đang chạy, hoặc session chạy [bên trong Orca](./parallel-execution.md#inside-orca), nơi mỗi worker là một session riêng.
+Nó không chặn và không đếm trong khi session đang chờ: subagent hoặc lệnh chạy nền của session còn đang chạy, session đã tự hẹn một lần đánh thức, bạn đã bảo nó đợi, hoặc session chạy [bên trong Orca](./parallel-execution.md#inside-orca), nơi mỗi worker là một session riêng.
 
 ### Goal contract (stop gate tùy chọn + ngân sách) {#goal-contract-optional-stop-gate--budget}
 
@@ -551,7 +551,7 @@ Không có contract, chế độ liên tục hoạt động như mô tả ở tr
 
 ### Vô hiệu hóa {#deactivation}
 
-Để vô hiệu hóa workflow liên tục, người dùng gửi một tin nhắn không nói gì khác: "stop", "cancel", "workflow done" hoặc câu tương đương trong bất kỳ ngôn ngữ được hỗ trợ nào. "Stop the dev server" yêu cầu việc khác nên workflow vẫn hoạt động. Khi vô hiệu hóa:
+Để vô hiệu hóa workflow liên tục, người dùng gửi "stop", "cancel", "workflow done" hoặc câu tương đương trong bất kỳ ngôn ngữ được hỗ trợ nào, đứng một mình hoặc kèm một bước cuối ("stop and commit"). "Stop the dev server" yêu cầu việc khác nên workflow vẫn hoạt động. "Wait", "hold on" hoặc "pause" chỉ tạm dừng cho đến tin nhắn tiếp theo. Khi vô hiệu hóa:
 1. Xóa file trạng thái khỏi `.agents/state/`
 2. Cho phép session dừng trở lại
 3. Trở về hoạt động bình thường

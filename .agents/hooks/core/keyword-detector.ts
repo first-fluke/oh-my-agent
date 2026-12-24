@@ -28,6 +28,7 @@ import type {
   ModeState,
 } from "./types.ts";
 import { callsWorkflow } from "./workflow-call.ts";
+import { stopWish } from "./workflow-stop.ts";
 
 // ── Unicode normalization ─────────────────────────────────────
 
@@ -522,9 +523,14 @@ function activateMode(
 
 /**
  * A message from the user is a sign of life for the session's persistent
- * workflows, and the Stop hook counts its blocks anew.
+ * workflows, and the Stop hook counts its blocks anew. `paused` says whether
+ * the message asks the agent to wait.
  */
-function noteUserMessage(projectDir: string, sessionId: string): void {
+function noteUserMessage(
+  projectDir: string,
+  sessionId: string,
+  paused: boolean,
+): void {
   const stateDir = join(projectDir, ".agents", "state");
   if (!existsSync(stateDir)) return;
   try {
@@ -534,6 +540,7 @@ function noteUserMessage(projectDir: string, sessionId: string): void {
       const state = JSON.parse(readFileSync(path, "utf-8")) as ModeState;
       state.lastActiveAt = new Date().toISOString();
       state.reinforcementCount = 0;
+      state.paused = paused || undefined;
       writeFileSync(path, JSON.stringify(state, null, 2));
     }
   } catch {
@@ -615,111 +622,7 @@ async function activateL1WorkflowSession(
   }
 }
 
-// ── Deactivation Detection ───────────────────────────────────
-
-export const DEACTIVATION_PHRASES: Record<string, string[]> = {
-  en: ["workflow done", "workflow complete", "workflow finished"],
-  ko: ["워크플로우 완료", "워크플로우 종료", "워크플로우 끝"],
-  ja: ["ワークフロー完了", "ワークフロー終了"],
-  zh: ["工作流完成", "工作流结束"],
-  es: ["flujo completado", "flujo terminado"],
-  fr: ["flux terminé", "flux complété"],
-  de: ["workflow abgeschlossen", "workflow fertig"],
-  pt: ["fluxo concluído", "fluxo terminado"],
-  ru: ["воркфлоу завершён", "рабочий процесс завершён"],
-  nl: ["workflow voltooid", "workflow klaar"],
-  pl: ["workflow zakończony", "workflow ukończony"],
-};
-
-/**
- * Per language: words that end a mode, and words that may stand beside them.
- * A message with any other word is a request of its own: "Stop the dev server",
- * "취소 버튼 추가해줘".
- */
-const STOP_WORDS: Record<string, [stop: string, beside: string]> = {
-  en: [
-    "stop|cancel|quit|abort|halt|exit|end|enough|turn off",
-    "please|ok|okay|no|now|just|and|it|this|that's|that|the|all|everything|here|right|work|working|workflow|mode|task|let's|can you|could you|will you|would you|you can|great|thanks",
-  ],
-  ko: [
-    "그만|취소|중단|중지|종료|멈춰|멈추자|스톱|스탑|여기까지|해제|꺼|끄자|끝내자|stop|cancel",
-    "이제|제발|일단|그냥|지금|바로|당장|여기서|작업|워크플로우|워크플로|모드|전부|모두|좋아|오케이|고마워|됐어|아니|하자|할게|하세요|하고|해|줘|주세요|줄래|두자|둬|요|을|를|은|는|만|좀|다|야|workflow|mode",
-  ],
-  ja: [
-    "やめて|やめよう|止めて|とめて|中止|キャンセル|ストップ|停止|終了|終わり",
-    "ワークフロー|モード|作業|もう|ここで|今すぐ|全部|して|しよう|ください|お願いします|を|は",
-  ],
-  zh: [
-    "停止|停下来|停下|停|取消|终止|中止|结束|退出|算了|到此为止",
-    "工作流|模式|任务|请|先|现在|马上|全部|吧|了|一下",
-  ],
-  es: [
-    "para|detente|detén|cancela|termina|basta|alto|stop",
-    "el|la|lo|por favor|ahora|flujo|de trabajo|esto|todo|aquí|ya|y|ok",
-  ],
-  fr: [
-    "arrête|arrêtez|annule|annulez|stop",
-    "le|la|ça|tout|maintenant|s'il te plaît|s'il vous plaît|flux|de travail|workflow|et|ici|ok",
-  ],
-  de: [
-    "stopp|stop|halt|abbrechen|brich|beende|beenden|aufhören|hör auf",
-    "den|das|es|ab|bitte|jetzt|sofort|alles|workflow|und|hier|ok",
-  ],
-  pt: [
-    "pare|para|cancele|cancela|encerre|chega|stop",
-    "o|isso|tudo|agora|por favor|fluxo|de trabalho|e|aqui|ok",
-  ],
-  ru: [
-    "стоп|остановись|останови|остановите|отмени|отмена|прекрати|хватит",
-    "воркфлоу|рабочий процесс|это|всё|все|сейчас|пожалуйста|и|здесь|ок",
-  ],
-  nl: [
-    "stop|stoppen|annuleer|beëindig",
-    "de|het|dit|workflow|nu|alles|alsjeblieft|en|hier|ermee|ok",
-  ],
-  pl: [
-    "stop|zatrzymaj|przestań|anuluj|zakończ|przerwij",
-    "workflow|to|teraz|wszystko|proszę|i|tutaj|się|ok",
-  ],
-};
-
-const WORKFLOW_NAMES = Object.values(TRIGGERS.workflows)
-  .flatMap(({ keywords }) => collectLangEntries(keywords))
-  .map(escapeRegex);
-
-const STOP_MESSAGES = Object.entries(STOP_WORDS).map(
-  ([language, [stop, beside]]) => {
-    const ends = [...(DEACTIVATION_PHRASES[language] ?? []), stop].join("|");
-    // Korean, Japanese and Chinese join particles and endings to the word.
-    const joined = ["ko", "ja", "zh"].includes(language);
-    const word = (words: string) =>
-      joined
-        ? `(?:${words})`
-        : `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`;
-    return {
-      ends: new RegExp(word(ends), "u"),
-      words: new RegExp(
-        `${word([ends, ...WORKFLOW_NAMES, beside].join("|"))}|[\\s,.!~、。…"'“”‘’]+`,
-        "gu",
-      ),
-    };
-  },
-);
-
-/**
- * True when the whole message asks to end the workflow. All languages count,
- * whatever the configured one is: users prompt in the language they think in.
- */
-export function isDeactivationRequest(prompt: string): boolean {
-  if (prompt.length > MATCH_LIMIT) return false;
-  let text = normalizeForMatching(prompt);
-  // "workflow done?" asks, but "can you stop?" and "그만해줄래?" do not.
-  if (/^\s*(?:can|could|will|would) you |줄래/.test(text))
-    text = text.replaceAll("?", " ");
-  return STOP_MESSAGES.some(
-    ({ ends, words }) => ends.test(text) && text.replace(words, "") === "",
-  );
-}
+// ── Deactivation ──────────────────────────────────────────────
 
 /** Delete all of a session's persistent-workflow state files. */
 export function deactivateAllPersistentModes(
@@ -835,7 +738,9 @@ export async function run(
   // back as a prompt. It names the phrase that ends the workflow.
   if (prompt.trimStart().startsWith("[OMA PERSISTENT MODE:")) return null;
 
-  noteUserMessage(projectDir, sessionId);
+  const wish = stopWish(prompt);
+  if (wish?.kind === "end") deactivateAllPersistentModes(projectDir, sessionId);
+  noteUserMessage(projectDir, sessionId, wish?.kind === "wait");
 
   if (startsWithSlashCommand(prompt)) {
     // The command itself loads the workflow; the hook only makes a
@@ -854,13 +759,8 @@ export async function run(
     return null;
   }
 
-  // Check for deactivation request before workflow detection
-  if (isDeactivationRequest(prompt)) {
-    deactivateAllPersistentModes(projectDir, sessionId);
-    return null;
-  }
-
-  const called = calledWorkflow(prompt);
+  // "stop ultrawork and commit" does not call ultrawork.
+  const called = calledWorkflow(wish ? wish.rest : prompt);
   if (!called) return null;
 
   // Activate the L1 session first so its sid can be recorded in the

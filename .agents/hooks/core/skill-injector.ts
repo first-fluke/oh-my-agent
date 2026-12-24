@@ -59,7 +59,8 @@ export function buildTriggerPatterns(triggers: string[]): RegExp[] {
     if (/[^\p{ASCII}]/u.test(kw)) {
       return new RegExp(/^\w/.test(kw) ? `\\b${escaped}` : escaped, "i");
     }
-    return new RegExp(`\\b${escaped}\\b`, "i");
+    // "TypeError:" ends in a sign, and no word boundary follows one.
+    return new RegExp(`\\b${escaped}${/\w$/.test(kw) ? "\\b" : ""}`, "i");
   });
 }
 

@@ -68,6 +68,12 @@ describe("skill-injector", () => {
       expect(api?.test("OpenAPI 추가해줘")).toBe(false);
     });
 
+    it("matches a trigger that ends in a sign", () => {
+      const [pat] = buildTriggerPatterns(["TypeError:"]);
+      expect(pat?.test("TypeError: x is not a function")).toBe(true);
+      expect(pat?.test("Throw a TypeError when x is empty")).toBe(false);
+    });
+
     it("is case-insensitive", () => {
       const [pat] = buildTriggerPatterns(["React Component"]);
       expect(pat?.test("build a react component")).toBe(true);
@@ -130,6 +136,19 @@ describe("skill-injector", () => {
       ["Make a short video about the release", "oma-video"],
       ["경쟁사 가격 조사해줘", "oma-market"],
       ["논문 초록 다듬어줘", "oma-academic-writing"],
+      ["로그인하면 하얀 화면만 나와", "oma-debug"],
+      ["After the login the page is blank", "oma-debug"],
+      ["TypeError: Cannot read properties of undefined", "oma-debug"],
+      ["회원가입 화면 만들어줘", "oma-frontend"],
+      ["Build a settings page with a form", "oma-frontend"],
+      ["Add an index for the orders table", "oma-db"],
+      ["리뷰 부탁해", "oma-qa"],
+      ["PR 하나 만들어서 올려줘", "oma-scm"],
+      ["Draw an icon for the app", "oma-image"],
+      ["아이콘 그려줘", "oma-image"],
+      ["update README to match the new options", "oma-docs"],
+      ["지난주에 뭐 했는지 알려줘", "oma-recap"],
+      ["기획안 써줘", "oma-pm"],
     ])("recommends the owning skill for %s", (prompt, expected) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)[0]?.name).toBe(
         expected,

@@ -61,7 +61,7 @@ Plan review reuses authorization already given for the task. Agents ask only for
 
 Persistent workflows keep running until all tasks are done. They maintain state in `.agents/state/`, and the Stop hook sends the agent back to work when it tries to stop early.
 
-Persistent mode starts only on an **explicit invocation**: the workflow's slash command (`/ultrawork`, or a namespaced form such as `/oma:ultrawork`), or a sentence that calls the workflow by its own name: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (also "work 모드", "oma 모드"). A sentence that only mentions the name ("Add a work mode toggle", "Delete the oma-mode state file") starts nothing, and neither does any other sentence.
+Persistent mode starts only on an **explicit invocation**: the workflow's slash command (`/ultrawork`, or a namespaced form such as `/oma:ultrawork`), or a sentence that calls the workflow by its own name: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow" (also "work 모드", "oma 모드", "울트라워크"). A sentence that only mentions the name ("Add a work mode toggle", "Delete the oma-mode state file") starts nothing, and neither does any other sentence.
 
 ### /oma-mode
 
@@ -145,7 +145,7 @@ flowchart TD
 **Trigger keywords:**
 | Language | Keywords |
 |----------|----------|
-| Explicit (persistent) | "ultrawork", "ulw" |
+| Explicit (persistent) | "ultrawork", "ulw", "울트라워크" |
 
 **Phases and steps:**
 
@@ -551,7 +551,7 @@ Persistent workflows (oma-mode, ultrawork, work) create state files in `.agents/
 
 While a persistent workflow is active, the `persistent-mode.ts` hook blocks a stop and answers with `[OMA PERSISTENT MODE: {workflow-name}]`: read the workflow again and continue at the first step that has no result. After 5 blocks without a message from you, it lets the session stop and records the workflow as failed.
 
-It neither blocks nor counts while the session waits: its subagents or background commands still run, or it runs [inside Orca](./parallel-execution.md#inside-orca), where workers are sessions of their own.
+It neither blocks nor counts while the session waits: its subagents or background commands still run, it has set itself a one-time wake-up, you have asked it to wait, or it runs [inside Orca](./parallel-execution.md#inside-orca), where workers are sessions of their own.
 
 ### Goal contract (optional stop gate + budget)
 
@@ -564,7 +564,7 @@ Without a contract, persistent mode behaves as described above — the contract 
 
 ### Deactivation
 
-To deactivate a persistent workflow, the user sends a message that says nothing else: "stop", "cancel", "workflow done", or the same in any supported language. "Stop the dev server" asks for something else and leaves the workflow on. Deactivation:
+To deactivate a persistent workflow, the user sends "stop", "cancel", "workflow done", or the same in any supported language, alone or followed by a last step ("stop and commit"). "Stop the dev server" asks for something else and leaves the workflow on. "Wait", "hold on" or "pause" only holds it until the next message. Deactivation:
 1. Deletes the state file from `.agents/state/`
 2. Lets the session stop again
 3. Returns to normal operation
