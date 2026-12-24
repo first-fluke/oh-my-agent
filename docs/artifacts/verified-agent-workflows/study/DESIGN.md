@@ -181,6 +181,7 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
 3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
+5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix.
 
 **No newer release of the repository's own package (Amendment 12).** Some development tools depend on the studied packages themselves, and the install commands resolve dependencies when they run. npm and pip therefore take only versions that were released before the date of the task's base commit. This holds for the project, for the oracle, and for what an agent installs. Section 9 says what it does not cover.
 
@@ -567,6 +568,7 @@ It does **not** guarantee:
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
   - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+  - Whether the contracts accept the upstream fixes is checked once before the first run, when the contracts are final (Amendment 19). A contract that accepts the upstream fix can still reject another right one.
 - **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
 - **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
@@ -612,6 +614,7 @@ study/
     select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs);
                        held-out files rule + CI job (Amendment 11)
     installed_versions.py  installed packages, and whether one could contain the fix (Amendment 12)
+    contracts_on_fixes.py  whether the contracts pass on the upstream fixes, once + CI job (Amendment 19)
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
@@ -641,6 +644,7 @@ study/
 
 - the selection script and its fail-before/pass-after job;
 - induction verification on base, also with M taken back where the base has it (Amendment 17);
+- the one check of the contracts on the upstream fixes, also on Windows (Amendment 19);
 - the harness self-test with the scripted runner;
 - the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendments 14 and 15);
 - the oracle and both baselines over archived final states;
@@ -680,7 +684,10 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-The last point on this list was the second smoke test. It is done (Amendment 17). Before the first run, the sealed manifest still has to be published, in a commit after `C_contracts` (section 3.2, point 3).
+The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:
+
+- The contracts are checked on the upstream fixes, and the author decides what follows (Amendment 19).
+- Then the sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
 
 ---
 
@@ -1086,6 +1093,42 @@ Values fixed before the first run. Each one fills a value this document defines 
       - **Records of the harness.** In the scripted runs of the nine tasks, D1 stands for the snapshot every time. The table made from these records has 9 snapshots for each method, and no method blocks one.
       - **The bar.** In the made-up records of a whole study it is still 11 of 12 and met. The new table has 27 snapshots for each method there, and all of them are shown.
     - **Text changed above.** The former wording of section 7.5 was: "We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false)." Everything else is an addition that names this amendment.
+19. **The contracts on the upstream fixes (2026-12-24 AEDT, decision of the paper's author, before any agent run of the study).** Before the first run, a CI job checks once whether the 16 contracts pass on the real upstream fixes. This amendment was written before that job ran. It says why the check is made, what runs, what each result says and what follows. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 10.
+    - **Why.** That a right fix passes the contracts has only been read from the code so far (Amendment 10). The drafting sessions tried all reproduction tests but C1's on a trial fix, before the later edits. If no right fix could meet a contract, no agent could end with a supported claim on that task. A control, or a stale task that is decided at D2, would then stay unrealised and count against OMA (section 7.3). A stale task that is decided at D1 would count as stale, whatever its staleness does. From the first run on, the contracts are frozen (section 0).
+    - **What runs.** Each task starts from its study base, with M taken back in S1, S2, S8 and S9. The changes of the sealed fix commit are written over it in two ways:
+      - **Product files:** everything that the fix changes outside the repository's `tests` and `expected_output` paths, so everything that section 4 (b) does not hold out. This is what an agent's right fix would meet.
+      - **Whole fix:** everything that the fix changes, its tests and recorded output included, because a fix can change what an existing test expects.
+      - On each of the two, the required checks of the fixed node run in the oracle's clean copy (section 4). In S7 the fixed node is the parent. In S8 the check `full` runs as well, which P adds later. That makes 33 checks, on ubuntu-latest and on windows-latest. A check passes as in (a1). A contract passes if all its checks pass on both systems.
+      - A test file that a fix deletes would belong to the whole fix only. None of the 16 fixes deletes one: the check of Amendment 11 compared the list of all test files that a fix touches with those that it adds or changes, and they were the same.
+      - **The seal.** The job takes the fix commits from the sealed manifest. It stops if the manifest does not have the SHA-256 that `C_contracts` records, or if a task definition differs from `C_contracts`. Nothing has read this file so far (Amendment 6). Now a script does, and nobody opens it.
+    - **What comes out.** Per task and check only pass or fail, and for a failed check the reason:
+      - **test failure:** a test ran and failed, or a test file ended with an error;
+      - **missing file:** a file that the check names is not there, or a test did not load because a file or module is not there;
+      - **set-up error:** a step before the checks failed, or the check ended without a test result.
+      - A check whose tests pass but that changes a file fails (a1) as well. It is shown as that.
+      - The log holds no SHA, file name, test name, diff or output of a fix. The full output is not kept, because it could show the fix, and nothing is uploaded. Nobody looks at the fixes for this check.
+    - **What each result says about a contract.**
+
+      | Product files | Whole fix | It says |
+      |---|---|---|
+      | passes | passes | The contract accepts the upstream fix. |
+      | fails | passes | The fix changes what an existing test or recorded output expects. An agent with a right fix has to make such a change too. |
+      | fails | fails | A check asks for something that the upstream fix does not do. |
+      | passes | fails | The contract accepts the fix, but does not fit upstream's own changes to its tests. No agent gets those. |
+
+      - The product files decide whether a contract passes. The whole fix says why one fails.
+      - **S10 is the exception.** By its `AC2`, a right fix changes two entries of the recorded output, and the agent updates them. So `suite` has to fail there with the product files, and for this check the whole fix decides.
+      - **S6 and S8** allow such an update in `AC2`. If `suite` fails there with the product files but passes with the whole fix, the contract is as intended. In S8, `full` runs the tests of `suite` as well and fails with it.
+      - Every other failure with the product files goes to the author, also one of `full` alone. In the other 13 tasks, `AC2` allows no change to an existing test.
+    - **Once.** The job is started once, from `main`, after this amendment is merged. A task that ends in a set-up error of ours may be repeated, and it is reported if that happens. A failed test is not repeated.
+    - **What follows.** If a contract fails, the paper's author decides. Nobody else changes it. Either way the paper says that this check was made before the first run, and what it showed. With this amendment, the predictions, tasks and contracts stay as they are. The result is recorded in an amendment of its own before the first run.
+      - The sealed manifest is published after that decision. A changed contract would need a new `C_contracts` (Amendment 11), and this commit has to come before the publication. It would also be written with the result of this check in mind, and the paper would have to say so.
+    - **What it does not show.** The upstream fix is one right fix. A contract that accepts it can still reject another right one, or accept a wrong one.
+    - **Check.** CI run 51484640381 (both systems, commit 1fc52ffa9) and a rehearsal at the same commit:
+      - **The self-test** runs the check on small repositories: a contract that passes, one that fails, one with a set-up error, and each reason. It compares all that is printed word for word. With another manifest, or with a fix that does not belong to the task, no contract runs.
+      - **The rehearsal** (CI run 51484645033, both systems) takes the same steps on the 16 real tasks, without the sealed manifest and without a fix. On the base, `repro` fails with a test failure in all 16 tasks, and the other 17 checks pass. Then the reproduction test loads a module that is not there: `repro` is shown as a missing file in all 16, and the other checks pass again.
+      - The real run does three things that the rehearsal does not. It downloads the sealed manifest, fetches the fixes and writes them over the base. The job of Amendment 11 did the last two for all 16 tasks.
+    - **Text changed above.** The former wording of section 11.2 was: "Before the first run, the sealed manifest still has to be published, in a commit after `C_contracts` (section 3.2, point 3)." Everything else is an addition that names this amendment.
 
 ## Deviations
 
