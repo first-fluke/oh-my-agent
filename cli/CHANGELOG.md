@@ -1,5 +1,36 @@
 # Changelog
 
+## [28.2.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.4...cli-v28.2.0) (2026-12-24)
+
+
+### Features
+
+* **design:** write DESIGN.md in the format Google published ([b0aaa48](https://github.com/first-fluke/oh-my-agent/commit/b0aaa4899047ee817caafcc36d04cb9fee3e51e3))
+* **recap:** recap the days from --since to --until ([773e22b](https://github.com/first-fluke/oh-my-agent/commit/773e22bf2a57312d4df1dfe5a845d2b071d83e9b))
+* **scholar:** cite a paper and hand sources to a draft in one table ([7aee5d9](https://github.com/first-fluke/oh-my-agent/commit/7aee5d90de06f695f897cbc32ffd41d8230cce6a))
+* **security:** connect Cloudflare's security-audit skill at one reviewed commit ([0a968ef](https://github.com/first-fluke/oh-my-agent/commit/0a968ef75518fe2c9e72330ac99e47c46d81be41))
+
+
+### Bug Fixes
+
+* **oma-refactor:** refactoring goes on to the end and starts with the code that needs it most ([1a95067](https://github.com/first-fluke/oh-my-agent/commit/1a9506740782509995f2448d0972c8a7d67e24b4))
+* **skills:** agents can search the project while the code search tool is down ([5e8e7f1](https://github.com/first-fluke/oh-my-agent/commit/5e8e7f14e6f1a87a65d3efb09d6660773c58049a))
+* **skills:** evaluation tasks accept every right answer and no wrong one ([94bb556](https://github.com/first-fluke/oh-my-agent/commit/94bb556bbab28b0fce35e1f14e1daca0b5baec8c))
+* **skills:** evaluations say how sure they are and which model ran ([45860f0](https://github.com/first-fluke/oh-my-agent/commit/45860f0f82a8f754ed22f4b165c67e22ad9a717b))
+* **skills:** name correctness in qa-reviewer and update the CI sample versions ([32052d0](https://github.com/first-fluke/oh-my-agent/commit/32052d01d2ed46d749cdbbc1a190c71dd462ff6a))
+* **verify:** check every role and blame no agent for another's files ([928dc8b](https://github.com/first-fluke/oh-my-agent/commit/928dc8b732436c60888e2db10b00359bc377a922))
+
+
+### Refactoring
+
+* **agents:** refactor-engineer leaves the procedure to oma-refactor ([5b8a2ff](https://github.com/first-fluke/oh-my-agent/commit/5b8a2fff12f22d7f3d6f79fc00d601d93fd40eb8))
+* **architecture:** each analysis method is explained in one place ([02db67d](https://github.com/first-fluke/oh-my-agent/commit/02db67db27d4c106980b075691c997eba6f63c05))
+* **architecture:** the workflow names the documents instead of repeating them ([2701105](https://github.com/first-fluke/oh-my-agent/commit/2701105938c4096b059ba60354c520d9701f06aa))
+* **observability:** one table names the guide for a question ([98ac776](https://github.com/first-fluke/oh-my-agent/commit/98ac776df01262579a98fc9802ca4a98fb19edc2))
+* **observability:** the list of mistakes has one line for each mistake ([b7c2bbe](https://github.com/first-fluke/oh-my-agent/commit/b7c2bbe9bb03279010d3f2c4d59af6f8c26f8982))
+* **oma-debug:** one document holds the debug steps ([08e6ed9](https://github.com/first-fluke/oh-my-agent/commit/08e6ed9de520016bec1d8d141a3e5c0b8e30258f))
+* **video:** the workflow keeps the order and leaves formats and tables to oma-video ([cbac084](https://github.com/first-fluke/oh-my-agent/commit/cbac084572307be3eb7c3327ffb5929e5d1b16a7))
+
 ## [28.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.1.3...cli-v28.1.4) (2026-12-24)
 
 
