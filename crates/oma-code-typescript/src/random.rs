@@ -73,7 +73,8 @@ fn references_to_random_declarations() {
         asked.push((symbol, answer));
     }
 
-    // Only now, because it needs more memory than all questions together may have.
+    // Only now, because it needs more memory than all questions together may have. The time of the first one is over.
+    let context = project.context_in(root);
     let disk = Disk::new(&context);
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, true);

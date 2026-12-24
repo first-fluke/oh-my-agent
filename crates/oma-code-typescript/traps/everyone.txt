@@ -10,14 +10,22 @@ node_modules
 === web/tsconfig.json
 { "extends": "../base.json", "include": ["src"], "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
 === web/src/shop.ts
-export {};
+export interface Cart { weight: number; } // is:Cart/weight
+export interface Shelf { cart: Cart; }
 declare global {
   interface Shop { total: number; } // is:Shop is:Shop/total
   var opened: Shop; // is:opened
+  var counter: Cart; // is:counter
 }
 === web/src/page.ts
 export const total = (shop: Shop) => shop.total; // use:Shop use:Shop/total
 export const first = opened.total; // use:opened use:Shop/total
+=== web/src/counting.ts
+import type { Shelf } from "./shop";
+declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
+declare const shelf: Shelf;
+export const first = get(shelf, "cart").weight; // use:Cart/weight
+export const second = counter.weight; // use:counter use:Cart/weight
 === web/src/kit.ts
 declare const plain: number; // is:plain
 === web/src/door.ts
@@ -112,3 +120,13 @@ import "@acme/ui";
 === site/page.ts
 export const theme = (one: Theme) => one.dark; // more:Theme more:Theme/dark
 export const unused = (one: Unused) => one.light; // other:Unused other:Unused/light
+=== yard/tsconfig.json
+{ "extends": "../base.json", "include": ["src"] }
+=== yard/src/counting.ts
+// This file looks like one of those that import "../../web/src/shop". But it is in another project.
+import { gone } from "gone";
+export const first = counter.weight; // other:counter other:Cart/weight
+// Nobody knows this one. But it cannot be from a file that the project does not have.
+export const second = gone.weight; // other:Cart/weight
+=== yard/src/counters.d.ts
+declare var counter: { weight: string };

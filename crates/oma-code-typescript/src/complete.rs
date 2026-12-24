@@ -172,14 +172,12 @@ impl<'q> Complete<'q> {
             let file = checker.file(path)?;
             let symbol = match checker.symbol_at(&file, begin)? {
                 Some(symbol) if symbol.flags.has(symbols::ALIAS) => checker.aliased(&symbol)?,
-                Some(symbol) => Some(symbol),
-                // `const { "total": sum } = cart`: the compiler has no symbol for this key.
-                None => {
-                    let found = expected(checker, &file, file.tree.around(begin))?;
-                    return Ok(found.unwrap_or_default());
-                }
+                symbol => symbol,
             };
-            Ok(declarations(symbol))
+            // `const { total } = cart` declares a variable and reads a property. The search leaves that out when the
+            // cart can be `null`.
+            let read = expected(checker, &file, file.tree.around(begin))?;
+            Ok([declarations(symbol), read.unwrap_or_default()].concat())
         };
         let mut projects = self.compiler.programs().iter().zip(&self.inside);
         projects.any(|(program, files)| {
