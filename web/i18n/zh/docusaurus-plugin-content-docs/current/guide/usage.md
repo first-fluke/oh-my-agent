@@ -253,7 +253,7 @@ oma stats get
 | `/scm` | 非持久化 | Git 的 SCM 工作流（分支、合并、冲突、工作树、基线）以及自动类型和范围检测、功能拆分的 Conventional Commit 生成 | 完成代码变更后，或处理仓库配置管理任务时 |
 | `/stack-set` | 非持久化 | 自动检测项目技术栈并生成 backend、frontend 或 mobile（Swift、Kotlin、Flutter、RN）参考 | 设置语言专用编码约定 |
 | `/architecture` | 非持久化 | 架构诊断、方案比较和决策记录 | 审查边界或选择架构 |
-| `/convert` | 非持久化 | 将文档转换路由到适当技能 | 转换 HWP/HWPX 或 PDF 源文件 |
+| `/convert` | 非持久化 | 将文档转换路由到适当技能 | 转换 PDF、HWP/HWPX 或 Office 源文件 |
 | `/docs` | 非持久化 | 文档验证和面向 diff 的同步提案 | 检查文档是否与当前代码库一致 |
 | `/explain` | 非持久化 | 为代码变更或主题生成离线 HTML 讲解，使用 `oma explain validate` 验证，并用 `oma explain render --open` 打开 | 讲解 diff、PR、分支、提交范围或某个主题 |
 | `/recap` | 非持久化 | 汇总受支持的 AI 工具历史中的工作 | 每日或周期回顾 |
@@ -305,7 +305,7 @@ oma stats get
 | **oma-docs** | 损坏引用和文档漂移 | 验证报告或面向 diff 的同步候选 |
 | **oma-explanation** | diff、PR、分支或提交讲解；主题讲解 | 离线 HTML 讲解（针对变更包含 Background、Intuition、Code 和 Quiz） |
 | **oma-frontend** | UI 组件、表单、页面、Angular 或 React 样式 | 前端变更和相关检查 |
-| **oma-hwp** | HWP/HWPX/HWPML 转换 | 带标题、表格、图像和链接的 Markdown |
+| **oma-hwp** | HWP/HWPX/HWPML 和 Office 转换 | 带标题、表格、图像和链接的 Markdown |
 | **oma-image** | 图像生成和视觉素材 | 带清单的可复现图像运行 |
 | **oma-market** | 痛点、趋势、竞品和发现研究 | 遵循 LAW 的研究简报及框架 |
 | **oma-mobile** | Flutter、React Native、Swift iOS 与 Kotlin Android 工作 | 移动端界面、状态、平台集成和测试 |

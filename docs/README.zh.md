@@ -61,7 +61,7 @@ oh-my-agent（`oma`）把 Claude Code、Codex CLI、Cursor 以及其他编码 ag
 | **工作流** | 斜杠命令，从 `/brainstorm`、`/plan` 到 `/review`、`/debug` 和 `/scm`。持久型模式在普通请求点名时也会启动 | “ultrawork: add rate limiting” |
 | **技能** | 只在任务需要时加载的领域知识：UI、API、schema、Terraform、CI、安全、git、可观测性 | 自动加载，例如“add a Terraform S3 bucket” |
 | **能打开的文件** | 计划、设计文档、API 契约、ADR、bug 笔记、各 agent 的结果、安全证据、HTML 讲解文档、回顾总结 | `ls .agents/results` |
-| **研究与内容** | 带引用的搜索、市场研究、论文、幻灯片、MP4 视频、图像、本地语音、PDF/HWP 转 Markdown | `/video`、`/convert` |
+| **研究与内容** | 带引用的搜索、市场研究、论文、幻灯片、MP4 视频、图像、本地语音、PDF/HWP/Office 转 Markdown | `/video`、`/convert` |
 | **一个目录，多个运行时** | 一个可移植的 `.agents/` 目录，写入每个运行时自己的配置文件 | `oma link cursor` |
 
 **[安装](#install)** · **[最初 5 分钟](#your-first-5-minutes)** · **[团队](#meet-the-team)** · **[选哪个工作流？](#how-the-team-works-together)** · **[全部功能](#everything-in-the-box)** · **[兼容的运行时](#works-with)** · **[常见问题](#faq)** · **[文档](https://firstfluke.com/oh-my-agent/)**
@@ -225,7 +225,7 @@ oma install --preset frontend --yes
 |---------|--------------|
 | `/architecture` | 权衡设计取舍，给出建议、评审或 ADR |
 | `/brainstorm` | 探索想法与约束，在规划前产出一份经过确认的设计 |
-| `/convert` | 把 PDF/HWP 转成 Markdown，或用 ffmpeg 转码图像、视频和音频 |
+| `/convert` | 把 PDF/HWP/Office 转成 Markdown，或用 ffmpeg 转码图像、视频和音频 |
 | `/debug` | 复现 bug、修复根因、编写回归测试，并扫描类似模式 |
 | `/deepinit` | 为现有代码库编写所需的 AGENTS.md（其他文档按需生成） |
 | `/design` | 界定设计任务的范围，并通过 oma-design 交付发现、DESIGN.md 或设计 token |
@@ -326,7 +326,7 @@ oma install --preset frontend --yes
 | oma-slide | 1920×1080 的 HTML 演示文稿，可导出为 PDF、PNG 或 PPTX | `.agents/results/slides/<session>/` |
 | oma-image | 通过你已登录的供应商 CLI 生成图像，并排比较 | `.agents/results/images/<run>/` |
 | oma-voice | 通过 Voicebox 应用在本地进行文本转语音和转写 | `.agents/results/voice/<run>/` |
-| `/convert` | PDF 或 HWP 转 Markdown；通过 ffmpeg 转换图像、视频和音频 | 与输入文件放在一起 |
+| `/convert` | PDF、HWP 或 Office 转 Markdown；通过 ffmpeg 转换图像、视频和音频 | 与输入文件放在一起 |
 
 这些流水线在缺少来源或供应商密钥时会如实报告，而不是悄悄返回一份缩水的结果。
 
@@ -411,7 +411,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | **oma-docs** | 检查文档中的失效引用，随代码变更同步文档，并标出翻译漂移 |
 | **oma-explanation** | 把 diff、PR、分支或某个主题做成自包含的 HTML 讲解文档，代码变更还会附带测验 |
 | **oma-frontend** | 用 React/Next.js 或 Angular 构建 UI |
-| **oma-hwp** | 将 HWP、HWPX 和 HWPML 文件转换为 Markdown |
+| **oma-hwp** | 把 HWP、HWPX、HWPML、Word、Excel 和 PowerPoint 文件读成 Markdown |
 | **oma-image** | 生成图像及基于参考图的变体，也能并排比较多家 AI 供应商 |
 | **oma-market** | 从社区信号研究你的市场，并用 SWOT、5F 和 PESTEL 框架梳理 |
 | **oma-mobile** | 用 Flutter、React Native 或原生 Swift 构建移动应用 |

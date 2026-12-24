@@ -96,7 +96,7 @@ bunx oh-my-agent@latest
 | **mobile** | モバイルアプリのみ | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | インフラ、CI/CD、オブザーバビリティの作業 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | セキュリティスキャン、コードレビュー、修正 | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | 論文、市場調査、PDF/HWP の変換 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | 論文、市場調査、PDF/HWP/Office の変換 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | デザインアセット、画像、音声、文章コンテンツ | design, image, voice, academic-writing, translation, scm | 6 |
 
 プリセットはスキルのまとまりです。スキルごとにサブエージェント定義を1つ作るものではありません。`all` プリセットは実行時のスキルレジストリから展開されるため、リポジトリに追加されたスキルも一覧に反映されます。ドメインプリセットには、その用途のスキルだけが含まれます。

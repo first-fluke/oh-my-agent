@@ -1,6 +1,6 @@
 ---
 name: convert
-description: Convert a file from one format to another, routed by media category. Documents (PDF/HWP/HWPX/HWPML) extract to Markdown via oma-pdf/oma-hwp; images, video, and audio transcode to a target format via ffmpeg.
+description: Convert a file from one format to another, routed by media category. Documents (PDF, HWP/HWPX/HWPML, DOCX, XLSX, PPTX) extract to Markdown via oma-pdf/oma-hwp; images, video, and audio transcode to a target format via ffmpeg.
 disable-model-invocation: true
 ---
 
@@ -11,7 +11,7 @@ Run this inline, without subagents. Route each file by its extension:
 | File | Command | Flags, OCR and recovery |
 |---|---|---|
 | `.pdf` | `uvx opendataloader-pdf "{in}" --format markdown --output-dir "{dir}"` | `.agents/skills/oma-pdf/SKILL.md` |
-| `.hwp`, `.hwpx`, `.hwpml` | `bunx kordoc@latest "{in}" -o "{out}" --table-format gfm` | `.agents/skills/oma-hwp/SKILL.md` |
+| `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx`, `.pptx` | `bunx kordoc@latest "{in}" -o "{out}" --table-format gfm` | `.agents/skills/oma-hwp/SKILL.md` |
 | image, video, audio | `ffmpeg -i "{in}" "{out}"` | |
 
 Any other type is out of scope: stop and name the skill that fits.

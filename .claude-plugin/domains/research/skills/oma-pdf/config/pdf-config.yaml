@@ -7,12 +7,13 @@
 # falls back to. Migration 022 moves anything you changed here for you.
 #
 
-format: markdown
+format: markdown          # what opendataloader-pdf writes; kordoc writes Markdown
 image_output: "off"       # "off", "embedded" (base64), "external"
 image_format: png         # "png" or "jpeg"
 use_struct_tree: false    # Use Tagged PDF structure when available
 
-# OCR settings (hybrid mode only)
+# OCR settings. kordoc reads Korean and English scans without a server;
+# `languages` and `hybrid_port` are for the hybrid server (other scripts).
 ocr:
   enabled: false
   languages: "en"         # Comma-separated: "ko,en", "ja,en", etc.

@@ -253,7 +253,7 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 | `/scm` | No persistente | Flujo SCM para Git (branch/merge/conflict/worktree/baseline) más Conventional Commits con detección automática de tipo/alcance y división por funcionalidad | Después de cambios o al gestionar la configuración del repositorio |
 | `/stack-set` | No persistente | Detectar el stack y generar referencias backend, frontend o mobile (Swift/Kotlin/Flutter/RN) | Configurar convenciones de código específicas del lenguaje |
 | `/architecture` | No persistente | Diagnóstico, comparación y registros de decisiones de arquitectura | Revisar límites o elegir una arquitectura |
-| `/convert` | No persistente | Enrutar la conversión de documentos a la habilidad adecuada | Convertir fuentes HWP/HWPX o PDF |
+| `/convert` | No persistente | Enrutar la conversión de documentos a la habilidad adecuada | Convertir fuentes PDF, HWP/HWPX u Office |
 | `/docs` | No persistente | Verificación documental y propuestas de sincronización dirigidas por diff | Comprobar docs contra el código actual |
 | `/explain` | No persistente | Generar un explainer HTML offline de un cambio de código o de un tema, validarlo con `oma explain validate` y abrirlo con `oma explain render --open` | Enseñar un diff, PR, branch o rango de commits, o explicar un tema |
 | `/recap` | No persistente | Resumir trabajo de historiales de herramientas de IA compatibles | Recaps diarios o de períodos |
@@ -305,7 +305,7 @@ El preset `all` del instalador sigue el registro activo. La tabla agrupa cada ha
 | **oma-docs** | Referencias rotas y drift documental | Informe verify o candidatos de sync dirigidos por diff |
 | **oma-explanation** | Recorridos de diffs, PRs, branches o commits; explicaciones de temas | Explainer HTML offline (Background, Intuition, Code y Quiz para un cambio) |
 | **oma-frontend** | Componentes UI, formularios, páginas y estilos Angular o React | Cambios frontend y comprobaciones relevantes |
-| **oma-hwp** | Conversión HWP/HWPX/HWPML | Markdown con encabezados, tablas, imágenes y enlaces |
+| **oma-hwp** | Conversión HWP/HWPX/HWPML y Office | Markdown con encabezados, tablas, imágenes y enlaces |
 | **oma-image** | Generación de imágenes y recursos visuales | Ejecución reproducible con manifest |
 | **oma-market** | Problemas, tendencias, competidores e investigación de descubrimiento | Brief de investigación conforme a LAW con marcos |
 | **oma-mobile** | Trabajo Flutter, React Native, Swift iOS y Kotlin Android | Pantallas mobile, estado, integración de plataforma y pruebas |

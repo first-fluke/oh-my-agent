@@ -253,7 +253,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 | `/scm` | Không liên tục | Workflow SCM cho Git (branch/merge/conflict/worktree/baseline) và tạo Conventional Commit với tự động phát hiện type/scope, tách feature | Sau thay đổi code hoặc task quản lý cấu hình repository |
 | `/stack-set` | Không liên tục | Tự phát hiện tech stack và tạo tham chiếu backend, frontend hoặc mobile (Swift/Kotlin/Flutter/RN) | Thiết lập quy ước code theo ngôn ngữ |
 | `/architecture` | Không liên tục | Chẩn đoán kiến trúc, so sánh và ghi quyết định | Review ranh giới hoặc chọn kiến trúc |
-| `/convert` | Không liên tục | Định tuyến chuyển đổi tài liệu tới skill phù hợp | Chuyển đổi file HWP/HWPX hoặc PDF |
+| `/convert` | Không liên tục | Định tuyến chuyển đổi tài liệu tới skill phù hợp | Chuyển đổi file PDF, HWP/HWPX hoặc Office |
 | `/docs` | Không liên tục | Xác minh tài liệu và đề xuất sync theo diff | Kiểm tra docs theo codebase hiện tại |
 | `/explain` | Không liên tục | Tạo explainer HTML offline cho thay đổi code hoặc chủ đề, xác minh bằng `oma explain validate` và mở bằng `oma explain render --open` | Giải thích diff, PR, branch, commit range hoặc một chủ đề |
 | `/recap` | Không liên tục | Tóm tắt công việc qua lịch sử các tool AI được hỗ trợ | Retrospective theo ngày hoặc kỳ |
@@ -305,7 +305,7 @@ Preset `all` của installer bám theo registry đang chạy. Bảng nhóm mọi
 | **oma-docs** | Ref hỏng và drift tài liệu | Báo cáo verify hoặc ứng viên sync theo diff |
 | **oma-explanation** | Walkthrough diff, PR, branch hoặc commit; giải thích chủ đề | HTML explainer offline (Background, Intuition, Code và Quiz cho một thay đổi) |
 | **oma-frontend** | Component UI, form, page, style Angular hoặc React | Thay đổi frontend và kiểm tra liên quan |
-| **oma-hwp** | Chuyển đổi HWP/HWPX/HWPML | Markdown có heading, bảng, hình và link |
+| **oma-hwp** | Chuyển đổi HWP/HWPX/HWPML và Office | Markdown có heading, bảng, hình và link |
 | **oma-image** | Tạo hình ảnh và visual | Image run tái lập với manifest |
 | **oma-market** | Nghiên cứu pain point, trend, competitor, discovery | Brief nghiên cứu tuân thủ LAW với framework |
 | **oma-mobile** | Flutter, React Native, Swift iOS và Kotlin Android | Màn hình mobile, state, tích hợp platform và test |

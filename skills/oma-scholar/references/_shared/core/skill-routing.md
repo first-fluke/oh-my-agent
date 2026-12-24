@@ -19,6 +19,9 @@ The host lists the installed skills; some (Codex CLI by default) list names with
 | Logs, metrics, traces, alerts, SLOs, incident diagnosis | `oma-observability` |
 | Terraform, cloud resources, IAM, cloud login for CI | `oma-tf-infra` |
 | Visual system, DESIGN.md, redesign direction | `oma-design` |
+| PDF to Markdown or text | `oma-pdf` |
+| Read HWP, Word, Excel, or PowerPoint files | `oma-hwp` |
+| Make or change a slide deck | `oma-slide` |
 | Requested ideation or alternative exploration | `oma-brainstorm` |
 | Requirements, dependencies, acceptance criteria | `oma-pm` |
 | Requested parallel specialist execution | `oma-orchestration` |

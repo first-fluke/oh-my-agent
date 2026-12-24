@@ -253,7 +253,7 @@ oma stats get
 | `/scm` | 비지속 | Git의 SCM 워크플로우(브랜치·머지·충돌·워크트리·베이스라인)와 type/scope 자동 감지 및 기능별 분할을 갖춘 Conventional Commit 생성 | 코드 변경 후 또는 저장소 형상 관리 태스크를 처리할 때 |
 | `/stack-set` | 비지속 | 프로젝트 기술 스택을 자동 감지해 백엔드, 프론트엔드 또는 모바일(Swift/Kotlin/Flutter/RN) 레퍼런스를 생성합니다 | 언어별 코딩 규칙을 설정할 때 |
 | `/architecture` | 비지속 | 아키텍처 진단, 비교, 결정 기록을 수행합니다 | 경계를 검토하거나 아키텍처를 선택할 때 |
-| `/convert` | 비지속 | 문서 변환을 알맞은 스킬로 전달합니다 | HWP/HWPX 또는 PDF 원본 파일을 변환할 때 |
+| `/convert` | 비지속 | 문서 변환을 알맞은 스킬로 전달합니다 | PDF, HWP/HWPX, Office 원본 파일을 변환할 때 |
 | `/docs` | 비지속 | 문서 검증과 diff 대상 동기화 제안을 수행합니다 | 문서를 현재 코드베이스와 대조할 때 |
 | `/explain` | 비지속 | 코드 변경이나 주제를 다루는 오프라인 HTML 설명서를 만들고, `oma explain validate`로 검증한 뒤 `oma explain render --open`으로 엽니다 | diff, PR, 브랜치 또는 커밋 범위를 설명하거나 주제를 설명할 때 |
 | `/recap` | 비지속 | 지원되는 AI 도구 이력에서 작업을 요약합니다 | 일일 또는 기간별 회고 |
@@ -305,7 +305,7 @@ oma stats get
 | **oma-docs** | 깨진 참조와 문서 드리프트 | 검증 보고서 또는 diff 대상 동기화 후보 |
 | **oma-explanation** | diff, PR, 브랜치, 커밋 설명과 주제 설명 | 오프라인 HTML 설명서(변경의 경우 Background, Intuition, Code, Quiz) |
 | **oma-frontend** | UI 컴포넌트, 폼, 페이지, Angular/React 스타일링 | 프론트엔드 변경과 관련 검사 |
-| **oma-hwp** | HWP/HWPX/HWPML 변환 | 헤딩, 표, 이미지, 링크가 있는 Markdown |
+| **oma-hwp** | HWP/HWPX/HWPML·Office 변환 | 헤딩, 표, 이미지, 링크가 있는 Markdown |
 | **oma-image** | 이미지 생성과 시각 자료 | 매니페스트가 포함된 재현 가능한 이미지 실행 |
 | **oma-market** | 문제점, 트렌드, 경쟁사, 발견 조사 | 프레임워크가 포함된 LAW 준수 조사 브리프 |
 | **oma-mobile** | Flutter, React Native, Swift iOS, Kotlin Android 작업 | 모바일 화면, 상태, 플랫폼 통합, 테스트 |

@@ -3,9 +3,9 @@
 ## Step 0: Validate Input
 
 1. Confirm the input file path exists
-2. Check extension is one of `.hwp`, `.hwpx`, `.hwpml`
+2. Check extension is one of `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx`, `.pptx`
    - If `.pdf` -> hand off to `oma-pdf`
-   - If `.xlsx` / `.docx` -> not in scope; advise user to run `bunx kordoc@latest <file>` directly
+   - If a `.pptx` is meant to become a deck -> hand off to `oma-slide`
 3. Check file size (`wc -c` or `ls -lh`); warn if >100MB
 4. Determine output location:
    - If user specified output path (`-o` or `-d`) → use it
@@ -43,13 +43,13 @@ bunx kordoc@latest "{input_path}" --table-format gfm
 # No file written; useful when piping to another tool
 ```
 
-### Page / section range
+### Page / section / slide range
 ```bash
 bunx kordoc@latest "{input_path}" -p "{range}" --table-format gfm
 ```
 
-### Password-protected document
-Ask the user for the password. The environment variable keeps it out of the process list.
+### Password-protected document (HWP family)
+kordoc opens no locked Office file: ask for an unlocked copy. For HWP, ask the user for the password. The environment variable keeps it out of the process list.
 ```bash
 KORDOC_PASSWORD="<password>" bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm
 ```
@@ -57,7 +57,7 @@ KORDOC_PASSWORD="<password>" bunx kordoc@latest "{input_path}" -o "{output_path}
 ### Scanned pages (images without text)
 ```bash
 bunx kordoc@latest "{input_path}" -o "{output_path}" --table-format gfm --ocr-mode on
-# Built-in Korean OCR; the first use downloads a model of about 18 MB
+# Built-in OCR, Korean and English only; the first use downloads a model of about 18 MB
 ```
 
 ### JSON output (structured intermediate form)
@@ -99,7 +99,7 @@ Notes:
 
 Tell the user:
 - Output file path
-- Source format detected (HWP5 / HWPX / HWPML)
+- Source format detected (HWP5 / HWPX / HWPML / DOCX / XLSX / PPTX)
 - Any issues encountered (encrypted segments, missing tables, best-effort DRM extraction)
 - Page/section count if available
 
@@ -109,7 +109,7 @@ Tell the user:
 |-------|----------|
 | `bunx` / `bun` not found | Ask user to install Bun: `curl -fsSL https://bun.sh/install \| bash` |
 | `지원하지 않는 파일 형식` / `unsupported file format` | Confirm extension matches actual content; check magic bytes |
-| `암호로 보호된 … 문서` / code `ENCRYPTED` | Ask the user for the password and retry with it in `KORDOC_PASSWORD` |
+| `암호로 보호된 … 문서` / code `ENCRYPTED` | HWP family: ask the user for the password and retry with it in `KORDOC_PASSWORD`. Office files: ask for an unlocked copy |
 | Empty output, or only image links | Scanned pages: retry with `--ocr-mode on` |
 | Broken / missing tables | Rerun without `--table-format gfm` to see the merged cells as HTML; report what differs |
 | kordoc crash or stack trace | Ensure `@latest` is passed (bunx cache can be stale); if persistent, capture fixture and file issue upstream at https://github.com/chrisryugj/kordoc/issues |

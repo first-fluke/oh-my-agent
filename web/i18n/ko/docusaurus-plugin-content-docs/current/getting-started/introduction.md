@@ -100,8 +100,8 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 |-------|------|-----------------|
 | **oma-search** | 외부 소스 검색 라우터 | 요청마다 주 경로 하나를 선택합니다: `docs`(Context7, 필요하면 공식 사이트 탐색), `web`(설정된 `native`, `brave`, `exa` 프로바이더), `code`(`gh`/`glab`를 통한 `oma search code`), `fetch`(이미 알고 있는 URL). 경로, 실제 프로바이더, 콘텐츠를 읽었는지 여부, 뒷받침하는 증거, 한계와 함께 소스를 반환하며 숫자 신뢰도 점수는 매기지 않습니다. 다른 경로는 증거 공백을 메워야 할 때만 추가하고, 명시적으로 지정한 프로바이더가 실패하면 조용히 대체하지 않고 보고합니다. 플래그: `--docs`, `--code`, `--web`, `--strict`, `--wide`, `--gitlab`. 로컬 코드 탐색은 설정된 코드 도구를 사용합니다. |
 | **oma-recap** | 크로스 도구 작업 회고 | Grok, Claude, Codex, Qwen, Cursor, Antigravity의 대화 이력을 분석합니다. 자연어 날짜/범위 입력을 해석하고, 작업 내용별로 그룹화하며(3일 이상의 범위는 프로젝트별), 테마를 추출하고, 일/기간 요약을 렌더링하며 CLI가 요청 범위를 30일로 제한한 경우 이를 기록합니다. |
-| **oma-hwp** | HWP/HWPX/HWPML → Markdown | `bunx kordoc@latest`를 통한 한글 워드프로세서 문서 변환. 헤딩, 표(중첩 포함), 각주, 하이퍼링크, 이미지 보존. 표는 GFM 파이프 표로 출력. |
-| **oma-pdf** | PDF → Markdown | `uvx opendataloader-pdf`를 통한 PDF 문서 변환. 헤딩, 표, 목록, 이미지 보존; 스캔된 PDF용 OCR 하이브리드 모드; Java 11 이상 필요. |
+| **oma-hwp** | HWP·Office → Markdown | `bunx kordoc@latest`를 통한 HWP/HWPX/HWPML, DOCX, XLSX, PPTX 문서 변환. 헤딩, 표(중첩 포함), 각주, 하이퍼링크, 이미지 보존. 표는 GFM 파이프 표로 출력. 읽기 전용. |
+| **oma-pdf** | PDF → Markdown | `uvx opendataloader-pdf`를 통한 PDF 문서 변환. 헤딩, 표, 목록, 이미지 보존; 한국어·영어 스캔은 `kordoc`, 다른 문자는 OCR 하이브리드 모드; Java 11 이상 필요. |
 
 ### 학술 및 연구 글쓰기
 

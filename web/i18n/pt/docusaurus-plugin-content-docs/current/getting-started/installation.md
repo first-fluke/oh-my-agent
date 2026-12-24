@@ -95,7 +95,7 @@ Escolha o preset que corresponde ao trabalho de que o repositório precisa. Os n
 | **mobile** | Somente um app mobile | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Trabalho de infraestrutura, CI/CD e observabilidade | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Varredura de segurança, revisão de código e remediação | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Artigos científicos, pesquisa de mercado e conversão de PDF/HWP | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Artigos científicos, pesquisa de mercado e conversão de PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Ativos de design, imagens, voz e conteúdo escrito | design, image, voice, academic-writing, translation, scm | 6 |
 
 Presets são conjuntos de skills; eles não criam uma definição de subagente para cada skill. O preset `all` é expandido a partir do registro ativo de skills, então a lista pode crescer com o repositório. Presets de domínio incluem apenas as skills daquele foco.

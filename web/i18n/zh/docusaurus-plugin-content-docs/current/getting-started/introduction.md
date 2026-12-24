@@ -100,8 +100,8 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 |-------|------|---------|
 | **oma-search** | 面向外部来源的搜索路由器 | 为每个请求选择一条主路由：`docs`（Context7，需要时查找官方站点）、`web`（配置的 `native`、`brave` 或 `exa` 提供商）、`code`（基于 `gh`/`glab` 的 `oma search code`）或 `fetch`（已知 URL）。返回的来源带有路由、实际使用的提供商、内容读取状态、支持证据和局限；它不分配数值化的可信度评分。只有证据缺口需要时才增加另一条路由，明确选定的提供商失败时会如实报告，不会被悄悄替换。标志：`--docs`、`--code`、`--web`、`--strict`、`--wide`、`--gitlab`。本地代码导航使用配置的代码工具。 |
 | **oma-recap** | 跨工具工作回顾 | 分析 Grok、Claude、Codex、Qwen、Cursor 和 Antigravity 的对话历史。解析自然语言日期或时间窗口，按工作内容分组（3 天或更长的窗口按项目分组），提取主题，渲染每日或时段摘要，并记录 CLI 将请求窗口限制为 30 天的情况。 |
-| **oma-hwp** | HWP/HWPX/HWPML → Markdown | 通过 `bunx kordoc@latest` 转换韩文文字处理文档。保留标题、表格（包括嵌套表格）、脚注、超链接和图片。表格写成 GFM 管道表格。 |
-| **oma-pdf** | PDF → Markdown | 通过 `uvx opendataloader-pdf` 转换 PDF。保留标题、表格、列表和图片；扫描文档使用 OCR 混合模式；需要 Java 11+。 |
+| **oma-hwp** | HWP 和 Office → Markdown | 通过 `bunx kordoc@latest` 转换 HWP/HWPX/HWPML、DOCX、XLSX 和 PPTX。保留标题、表格（包括嵌套表格）、脚注、超链接和图片。表格写成 GFM 管道表格。只读。 |
+| **oma-pdf** | PDF → Markdown | 通过 `uvx opendataloader-pdf` 转换 PDF。保留标题、表格、列表和图片；韩语和英语扫描件用 `kordoc`，其他文字用 OCR 混合模式；需要 Java 11+。 |
 
 ### 学术与研究写作 {#academic-and-research-writing}
 

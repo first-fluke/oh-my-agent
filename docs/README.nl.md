@@ -60,7 +60,7 @@ Draai na de installatie `oma doctor`. [Je eerste 5 minuten](#your-first-5-minute
 | **Workflows** | Slash commands van `/brainstorm` en `/plan` tot `/review`, `/debug` en `/scm`. De persistente modi starten ook wanneer een gewoon verzoek ze bij naam noemt | "ultrawork: add rate limiting" |
 | **Skills** | Domeinkennis die alleen laadt wanneer een taak die nodig heeft: UI, API's, schema's, Terraform, CI, beveiliging, git, observability | laadt vanzelf, bijv. "add a Terraform S3 bucket" |
 | **Bestanden die je kunt openen** | Plannen, ontwerpdocumenten, API-contracten, ADR's, bugnotities, resultaten per agent, beveiligingsbewijs, HTML-uitleg, recaps | `ls .agents/results` |
-| **Onderzoek en content** | Zoeken met bronvermelding, marktonderzoek, papers, slidedecks, MP4-video's, afbeeldingen, lokale spraak, PDF/HWP naar Markdown | `/video`, `/convert` |
+| **Onderzoek en content** | Zoeken met bronvermelding, marktonderzoek, papers, slidedecks, MP4-video's, afbeeldingen, lokale spraak, PDF/HWP/Office naar Markdown | `/video`, `/convert` |
 | **Eén map, veel runtimes** | Eén draagbare `.agents/`-map, weggeschreven naar de eigen configuratiebestanden van elke runtime | `oma link cursor` |
 
 **[Installatie](#install)** · **[Eerste 5 minuten](#your-first-5-minutes)** · **[Het team](#meet-the-team)** · **[Welke workflow?](#how-the-team-works-together)** · **[Alles wat erin zit](#everything-in-the-box)** · **[Werkt met](#works-with)** · **[FAQ](#faq)** · **[Docs](https://firstfluke.com/oh-my-agent/)**
@@ -223,7 +223,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 |---------|--------------|
 | `/architecture` | Weegt design-trade-offs af en levert een aanbeveling, review of ADR op |
 | `/brainstorm` | Verkent ideeën en randvoorwaarden en levert een goedgekeurd ontwerp op vóór de planning |
-| `/convert` | Converteert PDF/HWP naar Markdown, of transcodeert afbeeldingen, video en audio met ffmpeg |
+| `/convert` | Converteert PDF/HWP/Office naar Markdown, of transcodeert afbeeldingen, video en audio met ffmpeg |
 | `/debug` | Reproduceert een bug, fixt de root cause, schrijft een regressietest en zoekt naar vergelijkbare patronen |
 | `/deepinit` | Schrijft de AGENTS.md die een bestaande codebase nodig heeft; andere documenten op verzoek |
 | `/design` | Bakent een designtaak af en levert via oma-design bevindingen, DESIGN.md of tokens op |
@@ -324,7 +324,7 @@ Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 
 | oma-slide | HTML-decks van 1920×1080, geëxporteerd naar PDF, PNG of PPTX | `.agents/results/slides/<session>/` |
 | oma-image | Afbeeldingen via de vendor-CLI's waarbij je bent ingelogd, naast elkaar vergeleken | `.agents/results/images/<run>/` |
 | oma-voice | Lokale text-to-speech en transcriptie via de Voicebox-app | `.agents/results/voice/<run>/` |
-| `/convert` | PDF of HWP naar Markdown; conversie van afbeeldingen, video en audio via ffmpeg | Naast het invoerbestand |
+| `/convert` | PDF, HWP of Office naar Markdown; conversie van afbeeldingen, video en audio via ffmpeg | Naast het invoerbestand |
 
 Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stilletjes een magerder resultaat terug te geven.
 
@@ -409,7 +409,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 | **oma-docs** | Controleert docs op gebroken verwijzingen, houdt ze in sync met codewijzigingen en signaleert vertaaldrift |
 | **oma-explanation** | Zet een diff, PR, branch of onderwerp om in een zelfstandige HTML-uitleg, met een quiz bij codewijzigingen |
 | **oma-frontend** | Bouwt UI in React/Next.js of Angular |
-| **oma-hwp** | Converteert HWP-, HWPX- en HWPML-bestanden naar Markdown |
+| **oma-hwp** | Leest HWP-, HWPX-, HWPML-, Word-, Excel- en PowerPoint-bestanden als Markdown |
 | **oma-image** | Genereert afbeeldingen en variaties op basis van referenties, en kan AI-providers naast elkaar vergelijken |
 | **oma-market** | Onderzoekt je markt op basis van community-signalen en structureert dit met SWOT, 5F en PESTEL |
 | **oma-mobile** | Bouwt mobiele apps met Flutter, React Native of native Swift |

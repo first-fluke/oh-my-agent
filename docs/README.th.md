@@ -60,7 +60,7 @@ oh-my-agent (`oma`) เปลี่ยน Claude Code, Codex CLI, Cursor แล�
 | **เวิร์กโฟลว์** | คำสั่ง slash ตั้งแต่ `/brainstorm` และ `/plan` ไปจนถึง `/review`, `/debug` และ `/scm` ส่วนโหมด persistent ยังเริ่มได้เมื่อคำขอธรรมดาเรียกชื่อโหมดนั้น | "ultrawork: add rate limiting" |
 | **Skill** | ความรู้เฉพาะโดเมนที่โหลดเฉพาะเมื่องานต้องใช้: UI, API, schema, Terraform, CI, ความปลอดภัย, git, observability | โหลดเอง เช่น "add a Terraform S3 bucket" |
 | **ไฟล์ที่คุณเปิดดูได้** | แผนงาน เอกสารดีไซน์ API contract, ADR บันทึกบัค ผลลัพธ์รายเอเจนต์ หลักฐานด้านความปลอดภัย เอกสารอธิบาย HTML และสรุปงาน | `ls .agents/results` |
-| **งานวิจัยและคอนเทนต์** | การค้นหาพร้อมแหล่งอ้างอิง วิจัยตลาด งานวิจัยวิชาการ สไลด์ วิดีโอ MP4 ภาพ เสียงบนเครื่อง และการแปลง PDF/HWP เป็น Markdown | `/video`, `/convert` |
+| **งานวิจัยและคอนเทนต์** | การค้นหาพร้อมแหล่งอ้างอิง วิจัยตลาด งานวิจัยวิชาการ สไลด์ วิดีโอ MP4 ภาพ เสียงบนเครื่อง และการแปลง PDF/HWP/Office เป็น Markdown | `/video`, `/convert` |
 | **โฟลเดอร์เดียว หลาย runtime** | ไดเรกทอรี `.agents/` ที่พกพาไปได้เพียงชุดเดียว ซึ่งถูกเขียนลงไฟล์คอนฟิกของแต่ละ runtime เอง | `oma link cursor` |
 
 **[ติดตั้ง](#install)** · **[5 นาทีแรก](#your-first-5-minutes)** · **[ทีม](#meet-the-team)** · **[ใช้เวิร์กโฟลว์ไหนดี?](#how-the-team-works-together)** · **[ทุกอย่างในชุด](#everything-in-the-box)** · **[ใช้งานร่วมกับ](#works-with)** · **[FAQ](#faq)** · **[เอกสาร](https://firstfluke.com/oh-my-agent/)**
@@ -223,7 +223,7 @@ oma install --preset frontend --yes
 |---------|--------------|
 | `/architecture` | ชั่งน้ำหนัก tradeoff ด้านดีไซน์ และให้คำแนะนำ รีวิว หรือ ADR |
 | `/brainstorm` | สำรวจไอเดียและข้อจำกัด แล้วได้ดีไซน์ที่อนุมัติแล้วก่อนเริ่มวางแผน |
-| `/convert` | แปลง PDF/HWP เป็น Markdown หรือแปลงไฟล์ภาพ วิดีโอ และเสียงด้วย ffmpeg |
+| `/convert` | แปลง PDF/HWP/Office เป็น Markdown หรือแปลงไฟล์ภาพ วิดีโอ และเสียงด้วย ffmpeg |
 | `/debug` | ทำให้บัคเกิดซ้ำ แก้ที่สาเหตุต้นตอ เขียน regression test และสแกนหารูปแบบที่คล้ายกัน |
 | `/deepinit` | เขียน AGENTS.md ที่โค้ดเบสที่มีอยู่ต้องใช้ ส่วนเอกสารอื่นเขียนเมื่อร้องขอ |
 | `/design` | กำหนดขอบเขตงานดีไซน์ แล้วส่งมอบผลการตรวจ, DESIGN.md หรือ tokens ผ่าน oma-design |
@@ -324,7 +324,7 @@ oma install --preset frontend --yes
 | oma-slide | เด็ค HTML ขนาด 1920×1080 ส่งออกเป็น PDF, PNG หรือ PPTX | `.agents/results/slides/<session>/` |
 | oma-image | สร้างภาพผ่าน CLI ของผู้ให้บริการที่คุณล็อกอินไว้ แล้วเทียบกันแบบเคียงข้าง | `.agents/results/images/<run>/` |
 | oma-voice | แปลงข้อความเป็นเสียงและถอดเสียงบนเครื่องผ่านแอป Voicebox | `.agents/results/voice/<run>/` |
-| `/convert` | แปลง PDF หรือ HWP เป็น Markdown และแปลงภาพ วิดีโอ และเสียงผ่าน ffmpeg | วางไว้ข้างไฟล์อินพุต |
+| `/convert` | แปลง PDF, HWP หรือไฟล์ Office เป็น Markdown และแปลงภาพ วิดีโอ และเสียงผ่าน ffmpeg | วางไว้ข้างไฟล์อินพุต |
 
 ไปป์ไลน์เหล่านี้จะรายงานเมื่อไม่มีแหล่งข้อมูลหรือคีย์ของผู้ให้บริการ แทนที่จะคืนผลลัพธ์ที่บางลงอย่างเงียบๆ
 
@@ -409,7 +409,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 | **oma-docs** | ตรวจหาการอ้างอิงที่เสียในเอกสาร ซิงก์เอกสารให้ตรงกับการเปลี่ยนแปลงโค้ด และแจ้ง translation drift |
 | **oma-explanation** | แปลง diff, PR, branch หรือหัวข้อเป็นเอกสารอธิบาย HTML ในไฟล์เดียว พร้อมแบบทดสอบสำหรับการเปลี่ยนแปลงโค้ด |
 | **oma-frontend** | สร้าง UI ด้วย React/Next.js หรือ Angular |
-| **oma-hwp** | แปลงไฟล์ HWP, HWPX และ HWPML ให้เป็น Markdown |
+| **oma-hwp** | อ่านไฟล์ HWP, HWPX, HWPML, Word, Excel และ PowerPoint เป็น Markdown |
 | **oma-image** | สร้างภาพและภาพแปรผันจากภาพอ้างอิง และเปรียบเทียบผู้ให้บริการ AI แบบเคียงข้างกันได้ |
 | **oma-market** | วิจัยตลาดจากสัญญาณในคอมมิวนิตี้ และวิเคราะห์ด้วยกรอบ SWOT, 5F และ PESTEL |
 | **oma-mobile** | สร้างแอปมือถือด้วย Flutter, React Native หรือ Swift แบบเนทีฟ |

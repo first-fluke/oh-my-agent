@@ -159,6 +159,11 @@ describe("skill-injector", () => {
       ["설정 페이지 열면 앱이 죽어 원인 찾아줘", "oma-debug"],
       ["I need a hero picture of a lighthouse at dusk, 16:9.", "oma-image"],
       ["커밋 전에 린트 돌게 해줘", "oma-dev-workflow"],
+      ["read this docx and list the headings", "oma-hwp"],
+      ["report.xlsx 내용 정리해줘", "oma-hwp"],
+      ["convert pptx to markdown", "oma-hwp"],
+      ["이 파워포인트 읽어줘", "oma-hwp"],
+      ["convert pptx", "oma-slide"],
     ])("recommends one skill only for %s", (prompt, expected) => {
       expect(
         matchSkills(prompt, installedSkills, triggerConfig).map(
@@ -181,6 +186,7 @@ describe("skill-injector", () => {
       "IAM what I am, write a poem",
       "디버그 모드로 빌드해줘",
       "크레딧 차감 로직 바꿔줘",
+      "회의록을 워드 파일로 만들어줘",
     ])("ignores generic nouns in %s", (prompt) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
     });

@@ -95,7 +95,7 @@ Wybierz preset odpowiadający pracy, której potrzebuje repozytorium. Nazwy umie
 | **mobile** | Tylko aplikacja mobilna | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Praca nad infrastrukturą, CI/CD i obserwowalnością | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Skanowanie bezpieczeństwa, przegląd kodu i remediacja | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Artykuły naukowe, badania rynku i konwersja PDF/HWP | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Artykuły naukowe, badania rynku i konwersja PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Zasoby designu, obrazy, głos i treści pisane | design, image, voice, academic-writing, translation, scm | 6 |
 
 Presety są pakietami umiejętności; nie tworzą jednej definicji subagenta dla każdej umiejętności. Preset `all` rozwija się na podstawie aktywnego rejestru umiejętności, więc lista może rosnąć wraz z repozytorium. Presety domenowe zawierają tylko umiejętności dla danego obszaru.

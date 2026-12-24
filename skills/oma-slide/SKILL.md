@@ -36,6 +36,7 @@ exportable to PDF, PNG, and PPTX.
 
 ### When NOT to use
 - Plain document creation (no slides needed) → direct output, or oma-explanation for a visual HTML walkthrough
+- Reading a PPTX as Markdown, with no deck to make or change → use oma-hwp
 - Image generation alone → use oma-image directly
 - Brand/design-system definition → defer to oma-design
 - Deterministic CLI ops (validate/bundle/export) without generation → call `oma slide` CLI directly

@@ -1,5 +1,5 @@
 # oma-hwp configuration
-# HWP / HWPX / HWPML to Markdown conversion settings
+# HWP, HWPX, HWPML, DOCX, XLSX, PPTX to Markdown conversion settings
 #
 # NOT the place to put your settings: `oma update` overwrites this file. Put
 # overrides under `hwp:` in .agents/oma-config.yaml, which is preserved —
@@ -24,12 +24,13 @@ output:
   # "cwd" = output in current working directory
   default_location: same_dir
 
-# Officially supported formats (advertised scope).
-# kordoc supports more formats, but this skill only covers the Korean word
-# processor family. Route other inputs to the appropriate skill:
-# - .pdf  -> oma-pdf
-# - .xlsx / .docx -> out of scope (run `bunx kordoc ...` manually; oma-docs is the doc-drift skill, not a converter)
+# Officially supported formats (advertised scope). Route other inputs:
+# - .pdf -> oma-pdf
+# - a .pptx that is to become a deck -> oma-slide
 supported_formats:
   - hwp
   - hwpx
   - hwpml
+  - docx
+  - xlsx
+  - pptx

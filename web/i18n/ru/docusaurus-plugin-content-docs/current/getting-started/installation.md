@@ -95,7 +95,7 @@ bunx oh-my-agent@latest
 | **mobile** | Только мобильное приложение | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Работа с инфраструктурой, CI/CD и observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Сканирование безопасности, ревью кода и исправления | security, architecture, qa, debug, refactor, scm | 6 |
-| **research** | Научные статьи, исследование рынка и конвертация PDF/HWP | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
+| **research** | Научные статьи, исследование рынка и конвертация PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
 | **content** | Дизайн-ассеты, изображения, голос и текстовый контент | design, image, voice, academic-writing, translation, scm | 6 |
 
 Пресеты — это наборы навыков; они не создают отдельное определение субагента для каждого навыка. Пресет `all` строится из актуального реестра навыков, поэтому список может расти вместе с репозиторием. Предметные пресеты включают только навыки для соответствующего фокуса.

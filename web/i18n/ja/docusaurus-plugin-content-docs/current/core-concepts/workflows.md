@@ -354,15 +354,15 @@ Cloudflare の `security-audit` スキルは、確認済みの 1 つのコミッ
 
 ### /convert
 
-**説明：** メディアのカテゴリに応じてルーティングし、ファイルを別の形式に変換します。**ドキュメント**（PDF は `opendataloader-pdf` / `oma-pdf`、HWP / HWPX / HWPML は `kordoc` / `oma-hwp`）は Markdown に抽出します。**画像**、**動画**、**音声**は `oma-video` 用に導入済みの `ffmpeg` でトランスコードします。
+**説明：** メディアのカテゴリに応じてルーティングし、ファイルを別の形式に変換します。**ドキュメント**（PDF は `opendataloader-pdf` / `oma-pdf`、HWP / HWPX / HWPML / DOCX / XLSX / PPTX は `kordoc` / `oma-hwp`）は Markdown に抽出します。**画像**、**動画**、**音声**は `oma-video` 用に導入済みの `ffmpeg` でトランスコードします。
 
 **トリガーキーワード：** なし（入力ファイルパスを明示して起動）。
 
-**ステップ：** 入力を検証してカテゴリでルーティング（ドキュメント `.pdf` / `.hwp*`、画像 `.jpg` / `.png` / `.webp` / …、動画 `.mp4` / `.mov` / …、音声 `.mp3` / `.wav` / …） -> ターゲット形式を決定（ドキュメントのデフォルトは Markdown、メディアは明示的な `--to`） -> 変換（PDF：`uvx opendataloader-pdf`、スキャン PDF はハイブリッド OCR、HWP：`bunx kordoc@latest --table-format gfm`、メディア：`ffmpeg`） -> 検証（Markdown を読み取り、メディアは `ffprobe`） -> 変換元から変換先の形式と画質・コーデックの選択を報告します。
+**ステップ：** 入力を検証してカテゴリでルーティング（ドキュメント `.pdf` / `.hwp*` / `.docx` / `.xlsx` / `.pptx`、画像 `.jpg` / `.png` / `.webp` / …、動画 `.mp4` / `.mov` / …、音声 `.mp3` / `.wav` / …） -> ターゲット形式を決定（ドキュメントのデフォルトは Markdown、メディアは明示的な `--to`） -> 変換（PDF：`uvx opendataloader-pdf`、スキャン PDF は kordoc またはハイブリッド OCR、HWP/Office：`bunx kordoc@latest --table-format gfm`、メディア：`ffmpeg`） -> 検証（Markdown を読み取り、メディアは `ffprobe`） -> 変換元から変換先の形式と画質・コーデックの選択を報告します。
 
 **ルール：** カテゴリでルーティングし、ドキュメント変換器をメディアに、またはその逆に使いません。出力先のデフォルトは入力と同じディレクトリです。メディアでは画質・コーデックの選択を報告します（トランスコードは可逆ではありません）。ステップを省略しません。応答言語は `.agents/oma-config.yaml` に従います。
 
-**使用すべき場合：** LLM / RAG の取り込み用に PDF や韓国語 HWP 系の文書を Markdown へ変換する場合、または画像（jpg→webp/png）、動画（mov→mp4、mp4→gif）、音声（wav→mp3）をトランスコードする場合。
+**使用すべき場合：** LLM / RAG の取り込み用に PDF、HWP 系、Office の文書を Markdown へ変換する場合、または画像（jpg→webp/png）、動画（mov→mp4、mp4→gif）、音声（wav→mp3）をトランスコードする場合。
 
 ---
 

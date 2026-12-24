@@ -60,7 +60,7 @@ Po instalacji uruchom `oma doctor`. [Pierwsze 5 minut](#your-first-5-minutes) za
 | **Workflowy** | Slash commands od `/brainstorm` i `/plan` po `/review`, `/debug` i `/scm`. Tryby persystentne uruchamiają się też wtedy, gdy zwykła prośba wymienia je po nazwie | „ultrawork: add rate limiting” |
 | **Umiejętności** | Wiedza domenowa ładowana tylko wtedy, gdy zadanie jej potrzebuje: UI, API, schematy, Terraform, CI, bezpieczeństwo, git, obserwowalność | ładuje się sama, np. „add a Terraform S3 bucket” |
 | **Pliki, które możesz otworzyć** | Plany, dokumenty projektowe, kontrakty API, ADR-y, notatki o błędach, wyniki per agent, dowody z audytu bezpieczeństwa, objaśniacze HTML, podsumowania | `ls .agents/results` |
-| **Research i treści** | Wyszukiwanie ze wskazaniem źródeł, badania rynku, publikacje naukowe, prezentacje, filmy MP4, obrazy, lokalny głos, PDF/HWP do Markdown | `/video`, `/convert` |
+| **Research i treści** | Wyszukiwanie ze wskazaniem źródeł, badania rynku, publikacje naukowe, prezentacje, filmy MP4, obrazy, lokalny głos, PDF/HWP/Office do Markdown | `/video`, `/convert` |
 | **Jeden katalog, wiele środowisk** | Jeden przenośny katalog `.agents/`, zapisywany do własnych plików konfiguracyjnych każdego środowiska | `oma link cursor` |
 
 **[Instalacja](#install)** · **[Pierwsze 5 minut](#your-first-5-minutes)** · **[Zespół](#meet-the-team)** · **[Który workflow?](#how-the-team-works-together)** · **[Wszystko w zestawie](#everything-in-the-box)** · **[Działa z](#works-with)** · **[FAQ](#faq)** · **[Dokumentacja](https://firstfluke.com/oh-my-agent/)**
@@ -223,7 +223,7 @@ Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środo
 |---------|--------------|
 | `/architecture` | Waży kompromisy projektowe i przygotowuje rekomendację, przegląd lub ADR |
 | `/brainstorm` | Bada pomysły i ograniczenia, a przed planowaniem przygotowuje zatwierdzony projekt |
-| `/convert` | Konwertuje PDF/HWP do Markdown albo transkoduje obrazy, wideo i audio przez ffmpeg |
+| `/convert` | Konwertuje PDF/HWP/Office do Markdown albo transkoduje obrazy, wideo i audio przez ffmpeg |
 | `/debug` | Odtwarza błąd, naprawia jego przyczynę, pisze test regresji i szuka podobnych wzorców |
 | `/deepinit` | Pisze AGENTS.md, którego potrzebuje istniejąca baza kodu; inne dokumenty na życzenie |
 | `/design` | Określa zakres zadania projektowego i dostarcza ustalenia, DESIGN.md lub tokeny za pomocą oma-design |
@@ -324,7 +324,7 @@ Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promp
 | oma-slide | Decki HTML 1920×1080 eksportowane do PDF, PNG lub PPTX | `.agents/results/slides/<session>/` |
 | oma-image | Obrazy przez CLI dostawców, w których jesteś zalogowany, porównane obok siebie | `.agents/results/images/<run>/` |
 | oma-voice | Lokalna synteza mowy i transkrypcja przez aplikację Voicebox | `.agents/results/voice/<run>/` |
-| `/convert` | PDF lub HWP do Markdown; konwersja obrazów, wideo i audio przez ffmpeg | Obok pliku wejściowego |
+| `/convert` | PDF, HWP lub Office do Markdown; konwersja obrazów, wideo i audio przez ffmpeg | Obok pliku wejściowego |
 
 Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu zwracać uboższy wynik.
 
@@ -409,7 +409,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 | **oma-docs** | Sprawdza dokumentację pod kątem zepsutych odwołań, synchronizuje ją ze zmianami w kodzie i wykrywa rozjazdy tłumaczeń |
 | **oma-explanation** | Zamienia diff, PR, gałąź lub temat w samodzielny objaśniacz HTML, z quizem dla zmian w kodzie |
 | **oma-frontend** | Buduje UI w React/Next.js lub Angular |
-| **oma-hwp** | Konwertuje pliki HWP, HWPX i HWPML do Markdown |
+| **oma-hwp** | Odczytuje pliki HWP, HWPX, HWPML, Word, Excel i PowerPoint jako Markdown |
 | **oma-image** | Generuje obrazy i warianty na podstawie referencji oraz pozwala porównać dostawców AI obok siebie |
 | **oma-market** | Bada Twój rynek na podstawie sygnałów ze społeczności i ujmuje go w ramy SWOT, 5F i PESTEL |
 | **oma-mobile** | Buduje aplikacje mobilne we Flutter, React Native lub natywnym Swift |

@@ -1,7 +1,7 @@
 ---
 title: "Guide: Content and Research Workflows"
 sidebar_label: Overview
-description: Choose the right oh-my-agent pathway, with its prerequisites, for PDF and HWP extraction, voice, scholarly and web research, slides, images, video, code explainers, diagrams, market research, recaps, translation, and academic writing.
+description: Choose the right oh-my-agent pathway, with its prerequisites, for PDF, HWP, and Office extraction, voice, scholarly and web research, slides, images, video, code explainers, diagrams, market research, recaps, translation, and academic writing.
 ---
 
 # Content and Research Workflows
@@ -10,8 +10,8 @@ Choose by the artifact you need, then use the smallest command or skill entry po
 
 | Need | Entry point | Prerequisites | First result | Guide |
 |---|---|---|---|---|
-| Extract a PDF | `oma-pdf` skill, or the `uvx opendataloader-pdf` commands below | `uv` (for `uvx`), Java 11+ | Markdown, text, JSON, or a short extraction report | [below](#extract-pdf-content) |
-| Extract HWP/HWPX/HWPML | `oma-hwp` skill and `bunx kordoc@latest` | Bun | Markdown or structured JSON/chunks | [below](#extract-hwp-family-documents) |
+| Extract a PDF | `oma-pdf` skill, or the `uvx opendataloader-pdf` commands below | `uv` (for `uvx`), Java 11+; Bun for Korean and English scans | Markdown, text, JSON, or a short extraction report | [below](#extract-pdf-content) |
+| Extract HWP, Word, Excel, or PowerPoint files | `oma-hwp` skill and `bunx kordoc@latest` | Bun | Markdown or structured JSON/chunks | [below](#extract-hwp-family-documents) |
 | Speak or transcribe audio | `/oma-voice` | Voicebox app on `127.0.0.1:17493`, or VoiceStudio on `127.0.0.1:3900` | Audio plus a manifest, or `transcript.md` plus a manifest | [below](#generate-speech-or-transcribe-audio) |
 | Find and validate papers | `oma scholar` | none; optional `S2_API_KEY`, `OPENALEX_API_KEY` | Search results, a fetched sidecar, or a lint report | [below](#search-and-validate-scholarly-material) |
 | Search the web or fetch a page | `oma-search` skill, `oma search` | optional Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (check with `oma search doctor`) | JSON on stdout | [CLI Commands: search](../cli-interfaces/commands.md#search) |
@@ -32,7 +32,7 @@ Every `oma` command named below is a registered public command. `uvx`, `bunx`, a
 
 ## Extract PDF content
 
-Use the `oma-pdf` skill when the input is a PDF and the output needs readable structure for a person, an LLM, or a retrieval pipeline. The skill probes the text layer before choosing standard, tagged, or hybrid OCR extraction.
+Use the `oma-pdf` skill when the input is a PDF and the output needs readable structure for a person, an LLM, or a retrieval pipeline. The skill probes the text layer before choosing standard or tagged extraction, or an OCR route for a scan.
 
 For a quick text-layer check, print a small page range without creating an output file:
 
@@ -47,14 +47,26 @@ OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
 ```
 
-Choose a page range with `--pages` for large documents. If the text layer is readable, stay with standard extraction. If tagged structure is present but the reading order is poor, retry with `--use-struct-tree`; for broken tables, try `--table-method cluster` or `--markdown-with-html` before switching to OCR.
+Choose a page range with `--pages` for large documents. If the text layer is readable, stay with standard extraction. If tagged structure is present but the reading order is poor, retry with `--use-struct-tree`; for broken tables, try kordoc (`--ocr-mode off`), `--table-method cluster` or `--markdown-with-html` before switching to OCR.
 
-For a scanned or image-based PDF, start the hybrid server and then run the hybrid converter:
+Without Java or `uv`, a text PDF still converts with kordoc. It can lose some headings and mix up the order of the text on pages with several columns and boxes, so use the Java route when you can. Keep `--ocr-mode off`: once the OCR model is downloaded, the default also reads pictures and can take 100 seconds instead of 1.5.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode off
+```
+
+For a scanned or image-based PDF, check the language first. kordoc reads Korean and English scans without a server. For other scripts it prints garbage and still exits successfully. Korean text loses many spaces between words.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode on
+```
+
+For any other script, or for formulas and picture descriptions, start the hybrid server and then run the hybrid converter:
 
 ```bash
 # Terminal 1: leave this local server running while the conversion runs.
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid \
-  --port 5002 --force-ocr --ocr-lang "ko,en"
+  --port 5002 --force-ocr --ocr-lang "ja,en"
 ```
 
 In a second terminal, define the output directory and run the converter:
@@ -67,9 +79,9 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 The successful artifact is the Markdown or text file in the selected output directory, accompanied by the page count and any quality notes. Encrypted PDFs require an unlocked copy or a password. Large files may need separate page ranges and output directories so repeated runs do not overwrite the same basename. Do not treat OCR guesses as source facts; report uncertain or missing tables.
 
-## Extract HWP-family documents
+## Extract HWP and Office documents {#extract-hwp-family-documents}
 
-Use `oma-hwp` for `.hwp`, `.hwpx`, and `.hwpml` files. It runs `kordoc` through Bun and writes every table as a GFM pipe table.
+Use `oma-hwp` for `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx`, and `.pptx` files. It runs `kordoc` through Bun and writes every table as a GFM pipe table. It reads these files and does not create or edit them; a PPTX that is to become a deck belongs to `oma-slide`.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
@@ -84,7 +96,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 The default output is Markdown. For a structured AST use `bunx kordoc@latest "<input.hwp>" --format json`; for retrieval-oriented chunks use `--format chunks`. The conversion options `--dedupe-headers`, `--keep-empty-cols`, and `--inline-images` control common table and image cases. Check headings, nested or merged tables, lists, images, footnotes, and links in the result before passing it to another skill.
 
-`bun` and `bunx` are prerequisites. Empty output can indicate scanned image content; rerun with `--ocr-mode on`, which has built-in Korean OCR and downloads a model of about 18 MB on first use. For a password-protected document, pass the password in `KORDOC_PASSWORD`. DRM-limited material may remain incomplete. PDF, DOCX, and XLSX inputs belong to their matching skills even though `kordoc` has other authoring and parsing subcommands.
+`bun` and `bunx` are prerequisites; the first run installs about 400 MB. Empty output can indicate scanned image content; rerun with `--ocr-mode on`, which has built-in OCR for Korean and English and downloads a model of about 18 MB on first use. For a password-protected HWP document, pass the password in `KORDOC_PASSWORD`; a locked Office file cannot be opened. DRM-limited material may remain incomplete. PDF inputs belong to `oma-pdf`.
 
 ## Generate speech or transcribe audio
 
@@ -205,7 +217,7 @@ Use `oma scholar` for source discovery and sidecar evidence before drafting. If 
 
 | Symptom | Next action |
 |---|---|
-| Output is empty or structurally garbled | Check the input type, then choose tagged, table, or OCR mode for PDFs; for HWP, verify Bun and rerun image-only pages with `--ocr-mode on`. |
+| Output is empty or structurally garbled | Check the input type, then choose tagged, table, or OCR mode for PDFs; for HWP and Office files, verify Bun and rerun image-only pages with `--ocr-mode on`. |
 | A local skill cannot connect | Check the owning local service or CLI (`Voicebox`, `Chrome`, `uvx`, `bunx`) before changing the content request. |
 | A research result is thin | Broaden the query, inspect the fallback/source status, and preserve the uncertainty in the report. |
 | A slide export fails | Run `oma slide validate --workspace <dir> --output json`, fix geometry or font findings, then export again. |

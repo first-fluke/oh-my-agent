@@ -253,7 +253,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 | `/scm` | Não persistente | Workflow de SCM para Git (branch/merge/conflito/worktree/baseline) e geração de Conventional Commit com detecção automática de tipo/escopo e divisão por funcionalidade | Depois de concluir mudanças de código ou ao tratar tarefas de gerenciamento de configuração do repositório |
 | `/stack-set` | Não persistente | Detecta automaticamente a stack do projeto e gera referências para backend, frontend ou mobile (Swift/Kotlin/Flutter/RN) | Configurar convenções de código específicas da linguagem |
 | `/architecture` | Não persistente | Diagnóstico de arquitetura, comparação e registros de decisão | Revisar fronteiras ou escolher uma arquitetura |
-| `/convert` | Não persistente | Encaminha a conversão de documentos para a skill apropriada | Converter fontes HWP/HWPX ou PDF |
+| `/convert` | Não persistente | Encaminha a conversão de documentos para a skill apropriada | Converter fontes PDF, HWP/HWPX ou Office |
 | `/docs` | Não persistente | Verificação da documentação e propostas de sincronização direcionadas ao diff | Conferir a documentação contra o codebase atual |
 | `/explain` | Não persistente | Gera um explainer HTML offline para uma mudança de código ou um tópico, valida-o com `oma explain validate` e o abre com `oma explain render --open` | Ensinar um diff, PR, branch ou intervalo de commits, ou explicar um tópico |
 | `/recap` | Não persistente | Resume o trabalho nos históricos das ferramentas de IA compatíveis | Retrospectivas diárias ou por período |
@@ -305,7 +305,7 @@ O preset `all` do instalador segue o registro ativo. A tabela agrupa cada skill 
 | **oma-docs** | Referências quebradas e deriva documental | Relatório de verificação ou candidatos de sync por diff |
 | **oma-explanation** | Walkthroughs de diff, PR, branch ou commits; explicações de tópicos | Explainer HTML offline (Background, Intuition, Code e Quiz para uma mudança) |
 | **oma-frontend** | Componentes UI, formulários, páginas e estilização Angular ou React | Alterações frontend e verificações relevantes |
-| **oma-hwp** | Conversão HWP/HWPX/HWPML | Markdown com headings, tabelas, imagens e links |
+| **oma-hwp** | Conversão HWP/HWPX/HWPML e Office | Markdown com headings, tabelas, imagens e links |
 | **oma-image** | Geração de imagens e assets visuais | Execução de imagem reproduzível com manifest |
 | **oma-market** | Pain points, tendências, concorrentes e pesquisa de descoberta | Brief de pesquisa compatível com LAW e frameworks |
 | **oma-mobile** | Trabalho Flutter, React Native, Swift iOS e Kotlin Android | Telas mobile, estado, integração de plataforma e testes |

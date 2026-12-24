@@ -1,7 +1,7 @@
 ---
 title: "Gids: Inhouds- en onderzoeksworkflows"
 sidebar_label: Overzicht
-description: Kies het juiste oh-my-agent-pad, met de bijbehorende vereisten, voor PDF- en HWP-extractie, spraak, wetenschappelijk en webonderzoek, dia's, afbeeldingen, video, code-uitleggers, diagrammen, marktonderzoek, recaps, vertaling en academisch schrijven.
+description: Kies het juiste oh-my-agent-pad, met de bijbehorende vereisten, voor PDF-, HWP- en Office-extractie, spraak, wetenschappelijk en webonderzoek, dia's, afbeeldingen, video, code-uitleggers, diagrammen, marktonderzoek, recaps, vertaling en academisch schrijven.
 ---
 
 # Inhouds- en onderzoeksworkflows {#content-and-research-workflows}
@@ -10,8 +10,8 @@ Kies op basis van het artefact dat je nodig hebt en gebruik daarna het kleinste 
 
 | Behoefte | Entry point | Vereisten | Eerste resultaat | Gids |
 |---|---|---|---|---|
-| Een PDF extraheren | Skill `oma-pdf` of de onderstaande commando's van `uvx opendataloader-pdf` | `uv` (voor `uvx`), Java 11+ | Markdown, tekst, JSON of een kort extractierapport | [hieronder](#extract-pdf-content) |
-| HWP/HWPX/HWPML extraheren | Skill `oma-hwp` en `bunx kordoc@latest` | Bun | Markdown of gestructureerde JSON/chunks | [hieronder](#extract-hwp-family-documents) |
+| Een PDF extraheren | Skill `oma-pdf` of de onderstaande commando's van `uvx opendataloader-pdf` | `uv` (voor `uvx`), Java 11+; Bun voor Koreaanse en Engelse scans | Markdown, tekst, JSON of een kort extractierapport | [hieronder](#extract-pdf-content) |
+| HWP-, Word-, Excel- of PowerPoint-bestanden extraheren | Skill `oma-hwp` en `bunx kordoc@latest` | Bun | Markdown of gestructureerde JSON/chunks | [hieronder](#extract-hwp-family-documents) |
 | Audio inspreken of transcriberen | `/oma-voice` | Voicebox-app op `127.0.0.1:17493`, of VoiceStudio op `127.0.0.1:3900` | Audio plus een manifest, of `transcript.md` plus een manifest | [hieronder](#generate-speech-or-transcribe-audio) |
 | Papers vinden en valideren | `oma scholar` | geen; optioneel `S2_API_KEY`, `OPENALEX_API_KEY` | Zoekresultaten, een opgehaald sidecar-bestand of een lint-rapport | [hieronder](#search-and-validate-scholarly-material) |
 | Het web doorzoeken of een pagina ophalen | Skill `oma-search`, `oma search` | optioneel Chrome, Python `curl_cffi`, `yt-dlp`, `gh` (controleer met `oma search doctor`) | JSON op stdout | [CLI-commando's: search](../cli-interfaces/commands.md#search) |
@@ -30,7 +30,7 @@ De `oma`-commandonamen op deze pagina zijn geregistreerde publieke commando's. `
 
 ## PDF-inhoud extraheren {#extract-pdf-content}
 
-Gebruik de skill `oma-pdf` wanneer de invoer een PDF is en de uitvoer leesbare structuur nodig heeft voor een persoon, een LLM of een retrieval-pipeline. De skill onderzoekt eerst de tekstlaag en kiest daarna standaard-, getagde of hybride OCR-extractie.
+Gebruik de skill `oma-pdf` wanneer de invoer een PDF is en de uitvoer leesbare structuur nodig heeft voor een persoon, een LLM of een retrieval-pipeline. De skill onderzoekt eerst de tekstlaag en kiest daarna standaard- of getagde extractie, of een OCR-route voor een scan.
 
 Voer voor een snelle controle van de tekstlaag een klein paginabereik uit zonder een uitvoerbestand te maken:
 
@@ -45,14 +45,26 @@ OUT=".agents/results/pdf/<document>"
 uvx opendataloader-pdf "<input.pdf>" --format markdown --output-dir "$OUT"
 ```
 
-Kies voor grote documenten een paginabereik met `--pages`. Als de tekstlaag leesbaar is, blijf je bij standaardextractie. Als er getagde structuur aanwezig is maar de leesvolgorde slecht is, probeer je opnieuw met `--use-struct-tree`; probeer voor kapotte tabellen `--table-method cluster` of `--markdown-with-html` voordat je naar OCR overschakelt.
+Kies voor grote documenten een paginabereik met `--pages`. Als de tekstlaag leesbaar is, blijf je bij standaardextractie. Als er getagde structuur aanwezig is maar de leesvolgorde slecht is, probeer je opnieuw met `--use-struct-tree`; probeer voor kapotte tabellen kordoc (`--ocr-mode off`), `--table-method cluster` of `--markdown-with-html` voordat je naar OCR overschakelt.
 
-Start voor een gescande of op afbeeldingen gebaseerde PDF eerst de hybride server en voer daarna de hybride converter uit:
+Zonder Java of `uv` kun je een PDF met tekst toch met kordoc converteren. Daarbij kunnen koppen verloren gaan en kan de tekstvolgorde op pagina's met meerdere kolommen en kaders door elkaar raken, dus gebruik de Java-route als dat kan. Houd `--ocr-mode off` erbij: als het OCR-model is gedownload, leest de standaardinstelling ook afbeeldingen en kan het 100 seconden duren in plaats van 1,5.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode off
+```
+
+Controleer bij een gescande of op afbeeldingen gebaseerde PDF eerst de taal. kordoc leest Koreaanse en Engelse scans zonder server. Bij andere schriften geeft het onzin terug en eindigt het toch succesvol. Koreaanse tekst verliest veel spaties tussen woorden.
+
+```bash
+bunx kordoc@latest "<input.pdf>" -o "<output.md>" --table-format gfm --ocr-mode on
+```
+
+Start voor elk ander schrift, of voor formules en beeldbeschrijvingen, eerst de hybride server en voer daarna de hybride converter uit:
 
 ```bash
 # Terminal 1: leave this local server running while the conversion runs.
 uvx --from "opendataloader-pdf[hybrid]" opendataloader-pdf-hybrid \
-  --port 5002 --force-ocr --ocr-lang "ko,en"
+  --port 5002 --force-ocr --ocr-lang "ja,en"
 ```
 
 Definieer in een tweede terminal de uitvoermap en voer de converter uit:
@@ -65,9 +77,9 @@ uvx opendataloader-pdf --hybrid docling-fast --hybrid-mode full \
 
 Het geslaagde artefact is het Markdown- of tekstbestand in de gekozen map, samen met het aantal pagina's en eventuele kwaliteitsnotities. Voor versleutelde PDF's heb je een ontgrendelde kopie of een wachtwoord nodig. Grote bestanden kunnen afzonderlijke paginabereiken en uitvoermappen vereisen, zodat herhaalde runs niet dezelfde basename overschrijven. Behandel OCR-gissingen niet als bronfeiten; rapporteer onzekere of ontbrekende tabellen.
 
-## Documenten uit de HWP-familie extraheren {#extract-hwp-family-documents}
+## HWP- en Office-documenten extraheren {#extract-hwp-family-documents}
 
-Gebruik `oma-hwp` voor `.hwp`, `.hwpx` en `.hwpml`. De skill voert `kordoc` via Bun uit en schrijft elke tabel als GFM-pipetabel.
+Gebruik `oma-hwp` voor `.hwp`, `.hwpx`, `.hwpml`, `.docx`, `.xlsx` en `.pptx`. De skill voert `kordoc` via Bun uit en schrijft elke tabel als GFM-pipetabel. Hij leest deze bestanden en maakt of bewerkt ze niet; een PPTX die een deck moet worden hoort bij `oma-slide`.
 
 ```bash
 OUT=".agents/results/hwp/<document>.md"
@@ -82,7 +94,7 @@ bunx kordoc@latest "./incoming/*.hwpx" -d ".agents/results/hwp" --table-format g
 
 De standaarduitvoer is Markdown. Gebruik voor een gestructureerde AST `bunx kordoc@latest "<input.hwp>" --format json`; gebruik voor retrievalgerichte chunks `--format chunks`. De conversieopties `--dedupe-headers`, `--keep-empty-cols` en `--inline-images` sturen veelvoorkomende gevallen van tabellen en afbeeldingen. Controleer koppen, geneste of samengevoegde tabellen, lijsten, afbeeldingen, voetnoten en links in het resultaat voordat je het aan een andere skill doorgeeft.
 
-`bun` en `bunx` zijn vereisten. Lege uitvoer kan betekenen dat de inhoud alleen uit gescande afbeeldingen bestaat; voer de opdracht dan opnieuw uit met `--ocr-mode on`. De Koreaanse OCR is ingebouwd en downloadt bij het eerste gebruik een model van ongeveer 18 MB. Geef bij een document met een wachtwoord dat wachtwoord door in `KORDOC_PASSWORD`. Door DRM beperkte inhoud kan onvolledig blijven. PDF-, DOCX- en XLSX-invoer hoort bij de bijbehorende skills, ook al heeft `kordoc` andere commando's voor schrijven en parseren.
+`bun` en `bunx` zijn vereisten; de eerste uitvoering installeert ongeveer 400 MB. Lege uitvoer kan betekenen dat de inhoud alleen uit gescande afbeeldingen bestaat; voer de opdracht dan opnieuw uit met `--ocr-mode on`. OCR voor Koreaans en Engels is ingebouwd en downloadt bij het eerste gebruik een model van ongeveer 18 MB. Geef bij een HWP-document met een wachtwoord dat wachtwoord door in `KORDOC_PASSWORD`; een vergrendeld Office-bestand kan niet worden geopend. Door DRM beperkte inhoud kan onvolledig blijven. PDF-invoer hoort bij `oma-pdf`.
 
 ## Spraak genereren of audio transcriberen {#generate-speech-or-transcribe-audio}
 
@@ -203,7 +215,7 @@ Gebruik `oma scholar` voor bronontdekking en sidecar-bewijs voordat je schrijft.
 
 | Situatie | Volgende actie |
 |---|---|
-| Uitvoer is leeg of structureel verminkt | Controleer het invoertype en kies voor PDF's de getagde, tabel- of OCR-modus; controleer bij HWP of Bun werkt en verwerk pagina's die alleen uit afbeeldingen bestaan opnieuw met `--ocr-mode on`. |
+| Uitvoer is leeg of structureel verminkt | Controleer het invoertype en kies voor PDF's de getagde, tabel- of OCR-modus; controleer bij HWP- en Office-bestanden of Bun werkt en verwerk pagina's die alleen uit afbeeldingen bestaan opnieuw met `--ocr-mode on`. |
 | Een lokale skill kan geen verbinding maken | Controleer de lokale service of CLI van de eigenaar (`Voicebox`, `Chrome`, `uvx`, `bunx`) voordat je het contentverzoek wijzigt. |
 | Een onderzoeksresultaat is mager | Maak de query breder, inspecteer de fallback-/bronstatus en bewaar de onzekerheid in het rapport. |
 | Een slide-export faalt | Voer `oma slide validate --workspace <dir> --output json` uit, herstel geometrie- of fontbevindingen en exporteer daarna opnieuw. |

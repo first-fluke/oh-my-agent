@@ -100,8 +100,8 @@ Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime,
 |-------|------|-----------------|
 | **oma-search** | Bộ định tuyến tìm kiếm nguồn bên ngoài | Chọn một route chính cho mỗi yêu cầu: `docs` (Context7, tìm trang chính thức khi cần), `web` (provider `native`, `brave` hoặc `exa` đã cấu hình), `code` (`oma search code` trên `gh`/`glab`), hoặc `fetch` (URL đã biết). Trả về nguồn kèm route, provider thực tế, trạng thái đã đọc nội dung, bằng chứng hỗ trợ và giới hạn; không gán điểm tin cậy dạng số. Chỉ thêm route khác khi thiếu bằng chứng cần bổ sung, và provider chỉ định gặp lỗi sẽ được báo cáo thay vì thay thế âm thầm. Flags: `--docs`, `--code`, `--web`, `--strict`, `--wide`, `--gitlab`. Điều hướng mã cục bộ dùng các công cụ mã đã cấu hình. |
 | **oma-recap** | Hồi tưởng công việc đa công cụ | Phân tích lịch sử hội thoại từ Grok, Claude, Codex, Qwen, Cursor và Antigravity. Giải quyết đầu vào ngày/cửa sổ bằng ngôn ngữ tự nhiên, nhóm theo nội dung công việc (theo project đối với cửa sổ từ 3 ngày trở lên), trích xuất chủ đề, dựng tóm tắt theo ngày/kỳ và ghi lại khi CLI giới hạn cửa sổ yêu cầu ở 30 ngày. |
-| **oma-hwp** | HWP/HWPX/HWPML → Markdown | Chuyển đổi tài liệu trình xử lý văn bản Hàn Quốc qua `bunx kordoc@latest`. Giữ tiêu đề, bảng (kể cả bảng lồng), footnote, hyperlink và hình ảnh. Ghi bảng thành bảng pipe GFM. |
-| **oma-pdf** | PDF → Markdown | Chuyển đổi tài liệu PDF qua `uvx opendataloader-pdf`. Giữ tiêu đề, bảng, danh sách, hình ảnh; chế độ hybrid OCR cho PDF quét; cần Java 11+. |
+| **oma-hwp** | HWP và Office → Markdown | Chuyển đổi HWP/HWPX/HWPML, DOCX, XLSX và PPTX qua `bunx kordoc@latest`. Giữ tiêu đề, bảng (kể cả bảng lồng), footnote, hyperlink và hình ảnh. Ghi bảng thành bảng pipe GFM. Chỉ đọc. |
+| **oma-pdf** | PDF → Markdown | Chuyển đổi tài liệu PDF qua `uvx opendataloader-pdf`. Giữ tiêu đề, bảng, danh sách, hình ảnh; bản scan tiếng Hàn và tiếng Anh dùng `kordoc`, chữ viết khác dùng chế độ hybrid OCR; cần Java 11+. |
 
 ### Viết học thuật và nghiên cứu
 

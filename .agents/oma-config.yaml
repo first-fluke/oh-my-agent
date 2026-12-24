@@ -527,7 +527,7 @@ scm:
 #   max_stt_minutes: 30
 
 # ── hwp (oma-hwp) ────────────────────────────────────────────────────────────
-# HWP / HWPX / HWPML → Markdown via kordoc. The advertised input formats stay
+# HWP / HWPX / HWPML / DOCX / XLSX / PPTX → Markdown via kordoc. The advertised input formats stay
 # in the skill config; they are scope, not preference.
 # hwp:
 #   format: markdown                # markdown | json | chunks
@@ -538,7 +538,7 @@ scm:
 #     default_location: same_dir    # same_dir | cwd
 
 # ── pdf (oma-pdf) ────────────────────────────────────────────────────────────
-# PDF → Markdown via opendataloader-pdf.
+# PDF → Markdown via opendataloader-pdf; kordoc reads Korean and English scans.
 # pdf:
 #   format: markdown
 #   image_output: "off"             # off | embedded | external

@@ -253,7 +253,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 | `/scm` | Non persistant | Workflow SCM Git (branche/fusion/conflit/worktree/baseline) et génération de Conventional Commit avec détection automatique type/scope et découpage | Après des changements de code ou pour les tâches de gestion de configuration du dépôt |
 | `/stack-set` | Non persistant | Détecter la stack et générer les références backend, frontend ou mobile (Swift/Kotlin/Flutter/RN) | Configurer les conventions propres au langage |
 | `/architecture` | Non persistant | Diagnostiquer, comparer et consigner les décisions d’architecture | Revoir des frontières ou choisir une architecture |
-| `/convert` | Non persistant | Router la conversion vers la compétence appropriée | Convertir des fichiers HWP/HWPX ou PDF |
+| `/convert` | Non persistant | Router la conversion vers la compétence appropriée | Convertir des fichiers PDF, HWP/HWPX ou Office |
 | `/docs` | Non persistant | Vérifier la documentation et proposer des synchronisations ciblées par diff | Comparer les docs au code actuel |
 | `/explain` | Non persistant | Générer une explication HTML hors ligne d’un changement de code ou d’un sujet, la valider avec `oma explain validate` et l’ouvrir avec `oma explain render --open` | Enseigner un diff, une PR, une branche ou une plage de commits, ou expliquer un sujet |
 | `/recap` | Non persistant | Résumer le travail dans les historiques des outils IA pris en charge | Récapitulatif quotidien ou périodique |
@@ -305,7 +305,7 @@ Le preset `all` de l’installateur suit le registre actif. Cette table regroupe
 | **oma-docs** | Références cassées et dérive documentaire | Rapport de vérification ou candidats sync ciblés par diff |
 | **oma-explanation** | Parcours de diff, PR, branche ou commits ; explications de sujets | Explicateur HTML hors ligne (Background, Intuition, Code et Quiz pour un changement) |
 | **oma-frontend** | Composants UI, formulaires, pages, styling Angular ou React | Changements frontend et contrôles pertinents |
-| **oma-hwp** | Conversion HWP/HWPX/HWPML | Markdown avec titres, tableaux, images et liens |
+| **oma-hwp** | Conversion HWP/HWPX/HWPML et Office | Markdown avec titres, tableaux, images et liens |
 | **oma-image** | Génération d’images et assets visuels | Run d’image reproductible avec manifeste |
 | **oma-market** | Pain points, tendances, concurrents et recherche de découverte | Brief conforme LAW avec frameworks |
 | **oma-mobile** | Flutter, React Native, Swift iOS et Kotlin Android | Écrans mobiles, état, intégration plateforme et tests |

@@ -29,13 +29,13 @@ OMA 将[技能](../getting-started/glossary.md#skill)、调度角色和[智能�
 | [`oma-docs`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-docs/SKILL.md) | Check documentation references, sync docs to code changes, and detect translation drift. Use for documentation maintenance in a repository. |
 | [`oma-explanation`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-explanation/SKILL.md) | Create an offline HTML explanation of a code change (diff, PR, branch) or topic, or route codebase knowledge-graph, interactive dashboard, onboarding, domain-flow, and wiki-graph requests to Understand-Anything. |
 | [`oma-frontend`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-frontend/SKILL.md) | Implement or modify web UI in React, Next.js, or Angular. Use for components, pages, styles, forms, and frontend state or data flows. |
-| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Convert Hangul HWP, HWPX, or HWPML documents to Markdown with kordoc. Use for text, table, and image extraction from these formats. |
+| [`oma-hwp`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-hwp/SKILL.md) | Read HWP, HWPX, HWPML, DOCX, XLSX, and PPTX files as Markdown with kordoc: text, tables, images. Reads only, never creates or edits these files; a PPTX that is to become a deck belongs to oma-slide. |
 | [`oma-image`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-image/SKILL.md) | Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor. |
 | [`oma-market`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-market/SKILL.md) | Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis. |
 | [`oma-mobile`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-mobile/SKILL.md) | Implement Flutter, React Native, native Swift, or native Kotlin Android apps. Use for mobile screens, widgets, platform integrations, and application data flows. |
 | [`oma-observability`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-observability/SKILL.md) | Design or troubleshoot telemetry, SLOs, and incident diagnostics. Route to the relevant signal, system boundary, or vendor guide. |
 | [`oma-orchestration`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-orchestration/SKILL.md) | Dispatch and supervise parallel specialist agents with durable task state. Use for automated multi-agent execution, to coordinate agents step by step, or to hand a task to a named vendor or model. |
-| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation. |
+| [`oma-pdf`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pdf/SKILL.md) | Extract PDF text, headings, tables, and images into Markdown with opendataloader-pdf; Korean and English scans with kordoc. Use for PDF parsing, not PDF layout creation. |
 | [`oma-pm`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-pm/SKILL.md) | Turn product requirements into scoped tasks with dependencies and acceptance criteria. Use for implementation planning and prioritization. |
 | [`oma-qa`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-qa/SKILL.md) | Review changes for correctness, security, accessibility, and performance. Use for scoped quality reviews or verification plans; bug fixes use oma-debug. |
 | [`oma-recap`](https://github.com/first-fluke/oh-my-agent/blob/main/.agents/skills/oma-recap/SKILL.md) | Summarize AI conversation histories for a specified date or period. Use for daily work recaps and cross-tool activity summaries. |
@@ -130,7 +130,7 @@ flowchart TD
 | **Git** | oma-scm | Conventional Commits 生成、按功能拆分提交 |
 | **搜索与检索** | oma-search | 面向外部来源并附带引用的搜索路由（Context7 文档、网络提供商、`gh`/`glab` 远程代码、已知 URL 抓取） |
 | **回顾** | oma-recap | 跨工具对话历史分析与主题化工作摘要 |
-| **文档处理** | oma-hwp、oma-pdf | 将 HWP/HWPX/HWPML 和 PDF 转为 Markdown，供 LLM/RAG 摄取 |
+| **文档处理** | oma-hwp、oma-pdf | 将 HWP、Office（DOCX/XLSX/PPTX）和 PDF 转为 Markdown，供 LLM/RAG 摄取 |
 | **文档** | oma-docs | 文档维护：损坏引用、受 diff 影响的文档、翻译漂移，以及译文文档 lint |
 | **讲解** | oma-explanation | 为代码变更（diff、PR、分支、提交范围）或主题、系统、问题生成离线 HTML 讲解 |
 | **学术写作** | oma-academic-writing、oma-scholar | 面向发表的学术写作起草与审查，以及 Knows sidecar 学术研究、搜索和同行评审 |
@@ -595,11 +595,11 @@ flowchart TD
 
 ### oma-hwp
 
-**领域：** 使用 `kordoc` 将 HWP / HWPX / HWPML（韩文字处理器）转换为 Markdown。
+**领域：** 使用 `kordoc` 将 HWP / HWPX / HWPML（韩文字处理器）以及 DOCX / XLSX / PPTX 转换为 Markdown。
 
-**何时使用：** 将韩文 HWP 文档（`.hwp`、`.hwpx`、`.hwpml`）转换为 Markdown，为 LLM 上下文或 RAG 准备韩国政府/企业文档，从 HWP 中提取结构化内容（表格、标题、列表、图像、脚注、超链接）。
+**何时使用：** 将 HWP（`.hwp`、`.hwpx`、`.hwpml`）和 Office（`.docx`、`.xlsx`、`.pptx`）文档转换为 Markdown，为 LLM 上下文或 RAG 准备韩国政府/企业文档，从这些文件中提取结构化内容（表格、标题、列表、图像、脚注、超链接）。
 
-**何时不使用：** PDF 文件（使用 oma-pdf），XLSX/DOCX（超出范围），生成/编辑 HWP（超出范围），已是文本的文件（直接使用 Read 工具）。
+**何时不使用：** PDF 文件（使用 oma-pdf），创建/编辑这些文件（超出范围），要做成幻灯片的 PPTX（使用 oma-slide），已是文本的文件（直接使用 Read 工具）。
 
 **核心规则：**
 - 使用 `bunx kordoc@latest` 运行（无需安装）；始终传递 `@latest` 或固定版本
@@ -614,18 +614,18 @@ flowchart TD
 
 ### oma-pdf
 
-**领域：** 使用 `opendataloader-pdf` 将 PDF 转换为 Markdown。
+**领域：** 使用 `opendataloader-pdf` 将 PDF 转换为 Markdown；韩语和英语扫描件使用 `kordoc`。
 
 **何时使用：** 将 PDF 文档转换为 Markdown 以用于 LLM 上下文或 RAG，从 PDF 中提取结构化内容（表格、标题、列表），为 AI 消费准备 PDF 数据。
 
 **何时不使用：** 生成/创建 PDF（使用合适的文档工具），编辑现有 PDF（超出范围），简单读取已是文本的文件（直接使用 Read 工具）。
 
 **核心规则：**
-- 使用 `uvx opendataloader-pdf` 运行；需要 `uv` 和 Java 11 或更高版本
+- 使用 `uvx opendataloader-pdf` 运行；需要 `uv` 和 Java 11 或更高版本。缺少时，带文本的 PDF 用 `kordoc` 转换，可能丢失标题和多栏页面的阅读顺序
 - 默认输出格式为 Markdown
 - 若未指定输出目录，则输出到与输入 PDF 相同的目录
 - 保留文档结构（标题、表格、列表、图像）
-- 对扫描 PDF，使用带 OCR 的混合模式
+- 对扫描 PDF，先确认语言：韩语和英语使用 `kordoc --ocr-mode on`，其他文字使用混合模式
 - 验证输出 Markdown 是否可读且结构良好
 - 向用户报告任何转换问题（缺失表格、乱码文本）
 
