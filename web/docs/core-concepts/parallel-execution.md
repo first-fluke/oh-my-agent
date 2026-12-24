@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | Link a retry to the preceding evidence-backed run. |
 | `--fallback-vendors <vendors>` | | Ordered comma-separated vendor fallbacks when the primary cannot run. |
 | `--task-id <id>` | | Bind the spawn to a task ID from the session plan. |
-| `--isolation <mode>` | | `worktree` creates a fresh git worktree under the temporary OMA worktree directory. The worktree remains for review and merge/discard. |
+| `--isolation <mode>` | | `worktree` creates a fresh git worktree under the temporary OMA worktree directory. The worktree remains, with the agent's changes uncommitted, so that you can review, commit, and merge them or discard them. |
 | `--read-only` | | Restrict the spawned agent to non-destructive tools. |
 | `--edit-only` | | Approve file edits and nothing else. The agent runs no commands, so the parent runs the checks. A vendor without such a mode refuses the launch. |
 | `--model-id <id>` | | Run on this model, spelled as the target CLI expects it. Replaces the configured plan for this spawn, including its effort and provider route. |
@@ -243,7 +243,7 @@ The same dispatch rule applies across vendors:
 oma agent status <session-id> <agent-id>
 ```
 
-Returns the current status of a specific agent: running, completed, or failed, along with turn count and last activity.
+Prints `{agent-id}:{status}`, for example `backend:running`.
 
 ---
 

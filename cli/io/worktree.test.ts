@@ -148,7 +148,7 @@ describe("createWorktree", () => {
 });
 
 describe("formatWorktreeSummary", () => {
-  it("returns a multi-line summary with merge and discard commands", () => {
+  it("lists review, commit, merge and discard in the order to run them", () => {
     const summary = formatWorktreeSummary({
       path: "/tmp/wt/foo",
       branch: "oma/s/a",
@@ -156,9 +156,13 @@ describe("formatWorktreeSummary", () => {
     });
     expect(summary).toContain("worktree: /tmp/wt/foo");
     expect(summary).toContain("branch: oma/s/a (from main)");
-    expect(summary).toContain("git merge oma/s/a");
-    expect(summary).toContain("git worktree remove");
-    // verified worktree summary format
-    expect(summary).toContain("git branch -D oma/s/a");
+    // The agent leaves its work uncommitted: without the commit, the merge says
+    // "Already up to date." and the discard deletes the work.
+    expect(summary.split("\n").slice(2)).toEqual([
+      'review: git -C "/tmp/wt/foo" status --short',
+      `commit: git -C "/tmp/wt/foo" add <the task's files> && git -C "/tmp/wt/foo" commit`,
+      "merge (after the commit): git merge oma/s/a",
+      'discard (loses uncommitted work): git worktree remove "/tmp/wt/foo" --force && git branch -D oma/s/a',
+    ]);
   });
 });

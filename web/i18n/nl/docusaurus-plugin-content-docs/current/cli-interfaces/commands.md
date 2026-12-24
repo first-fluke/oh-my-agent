@@ -535,7 +535,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | Werkmap voor de agent. Zonder waarde of met `.` de eerste gebruikelijke map van de rol die bestaat, zoals `apps/web`, en anders de huidige map. |
 | `--resumed-from <run-id>` | Koppelt een nieuwe poging aan de run-ID van de vorige run. |
 | `--task-id <id>` | Taak-ID uit het sessieplan. Standaard de agent-ID. |
-| `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden; merge- of discard-commando's worden afgedrukt voor handmatige beoordeling (geen automatische merge). |
+| `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden, met de niet-gecommitte wijzigingen van de agent; de commando's om ze te bekijken, te committen, te mergen of weg te gooien worden afgedrukt (geen automatische merge). |
 | `--read-only` | Beperk de gespawnde agent tot niet-destructieve tools (onderdrukt auto-approve-vlaggen). Intern gebruikt door `oma skill eval --live` voor beide evalarmen. |
 | `--fallback-vendors <vendors>` | Kies expliciet voor een geordende, kommagescheiden keten van maximaal drie geconfigureerde CLI-vendors. Doorgaan vereist een herkende quota-, rate-limit- of tijdelijke fout en een nieuw safe-handoff-checkpoint. |
 
@@ -548,7 +548,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Code | Betekenis |
 |:-----|:--------|
 | `0` | Het runrecord is geëindigd als `completed`. |
-| `3` | Het vendorproces eindigde met 0, maar de run eindigde niet als geverifieerde `completed`-run (bijvoorbeeld `partial`, `blocked` of `failed`), en er wordt een `blocker.raised`-event met code `spawn.incomplete-result` vastgelegd. Wordt ook teruggegeven wanneer een opvolger uit `--fallback-vendors` niet kan starten. Beschouw de spawn niet als voltooid. |
+| `3` | Het vendorproces eindigde met 0, maar de run eindigde niet als geverifieerde `completed`-run (bijvoorbeeld `partial`, `blocked` of `failed`), en er wordt een `blocker.raised`-event met code `spawn.incomplete-result` vastgelegd. Wordt ook teruggegeven wanneer een opvolger uit `--fallback-vendors` niet kan starten. Beschouw de spawn niet als voltooid. De redenen en het pad van het resultaatbestand worden afgedrukt. |
 | `130` | Onderbroken (Ctrl+C of SIGTERM). |
 | overige | Het vendorproces zelf is mislukt; de exitcode wordt doorgegeven. |
 
@@ -616,11 +616,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Project waarvan runrecords, memories en PID-bestanden worden gecontroleerd | Huidige map |
 
 **Statuswaarden:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`.
+- `running`, `completed`, `partial`, `blocked`, `failed`: de status van het nieuwste runrecord voor die agent in de sessie. Een `running`-record waarvan het runnerproces is verdwenen, wordt gemeld als `failed`. De korte en de lange naam van een rol (`backend`, `backend-engineer`) vinden dezelfde runs.
 - `stale`: de run is vastgelegd als `completed`, maar het bewijs ervan valideert niet meer.
 - `legacy-<status>`, `unverified`, `legacy-completed`: gelezen uit een ouder `result-<agent>.md`-bestand of een tijdelijk statusbestand wanneer er geen runrecord bestaat.
 - `running` / `crashed` uit een PID-bestand: het proces leeft, of het is verdwenen.
-- `crashed`: er is geen runrecord, resultaatbestand, statusbestand of PID-bestand gevonden.
+- `not-found`: er is geen runrecord, resultaatbestand, statusbestand of PID-bestand gevonden.
 
 **Uitvoerformaat:** één regel per agent: `{agent-id}:{status}`
 
@@ -1764,7 +1764,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` laadt grafiekgeselecteerde context; `begin` start een run en print een gegenereerd run-ID plus claimpad; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
+`agent context` laadt grafiekgeselecteerde context; `begin` start een run, print een gegenereerd run-ID plus claimpad en waarschuwt als er in deze checkout geen plan voor de sessie is; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
 
 ### memory
 

@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` |  | Liên kết lần retry với run trước đó có evidence. |
 | `--fallback-vendors <vendors>` |  | Các vendor fallback theo thứ tự, phân tách bằng dấu phẩy, khi vendor chính không chạy được. |
 | `--task-id <id>` |  | Gắn spawn với task ID trong session plan. |
-| `--isolation <mode>` |  | `worktree` tạo git worktree mới trong thư mục worktree tạm OMA. Worktree được giữ lại để review và merge/discard. |
+| `--isolation <mode>` |  | `worktree` tạo git worktree mới trong thư mục worktree tạm OMA. Worktree được giữ lại cùng các thay đổi chưa commit của agent, để bạn review, commit và merge hoặc discard. |
 | `--read-only` |  | Giới hạn agent ở các tool không phá hủy. |
 
 ### Ví dụ
@@ -184,7 +184,7 @@ Quy tắc dispatch áp dụng tương tự giữa các vendor:
 oma agent status <session-id> <agent-id>
 ```
 
-Trả về trạng thái hiện tại của agent cụ thể: running, completed hoặc failed, cùng số lượt và hoạt động cuối.
+In ra `{agent-id}:{status}`, ví dụ `backend:running`.
 
 ---
 

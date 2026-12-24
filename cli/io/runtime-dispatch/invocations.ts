@@ -1,5 +1,6 @@
 import { OPENCODE_FAMILY_HOSTS } from "../../constants/opencode-family.js";
 import { splitArgs, type VendorConfig } from "../../platform/agent-config.js";
+import { cursorCommand } from "../../vendors/cursor/command.js";
 import { resolveCodexAutoApproveArgs } from "./codex-flags.js";
 import {
   type RestrictionOptions,
@@ -42,6 +43,11 @@ const BINARY: Record<string, string> = {
   kilo: OPENCODE_FAMILY_HOSTS.kilo.binary,
 };
 
+const programOf = (vendor: string, config: VendorConfig): string =>
+  vendor === "cursor"
+    ? cursorCommand(config.command).command
+    : config.command || BINARY[vendor] || vendor;
+
 const codexPermission = (p: Parts) => [
   ...(p.restricted ??
     resolveCodexAutoApproveArgs(p.config.auto_approve_flag, {
@@ -62,7 +68,7 @@ const subcommand = (p: Parts) =>
 
 /** `-p` is boolean; the prompt is positional. https://cursor.com/docs/cli/using */
 const cursor: ArgOrder = (p) => [
-  "agent",
+  ...cursorCommand(p.config.command).args,
   "-p",
   ...p.output,
   ...p.permission("--yolo"),
@@ -241,7 +247,7 @@ export function buildExternalInvocation(
   );
   const dedicated = Object.hasOwn(EXTERNAL, vendor) && EXTERNAL[vendor];
   return {
-    command: vendorConfig.command || BINARY[vendor] || vendor,
+    command: programOf(vendor, vendorConfig),
     args: (dedicated || generic(vendor))(parts),
     env: {
       ...process.env,
@@ -264,7 +270,7 @@ export function buildNativeInvocation(
     ? `@${agentId}\n\n${promptContent}`
     : promptContent;
   return {
-    command: vendorConfig.command || BINARY[vendor] || vendor,
+    command: programOf(vendor, vendorConfig),
     args: native.args(
       partsOf(vendor, vendorConfig, prompt, null, agentId, options),
     ),

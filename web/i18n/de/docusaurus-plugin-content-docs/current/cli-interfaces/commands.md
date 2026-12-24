@@ -535,7 +535,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | Arbeitsverzeichnis für den Agenten. Ohne Angabe oder mit `.` der erste vorhandene übliche Ordner der Rolle, zum Beispiel `apps/web`, sonst das aktuelle Verzeichnis. |
 | `--resumed-from <run-id>` | Verknüpft einen Wiederholungslauf mit der Run-ID seines Vorgängers. |
 | `--task-id <id>` | Task-ID aus dem Sitzungsplan. Standardmäßig die Agent-ID. |
-| `--isolation <mode>` | Isolationsmodus pro Start. Derzeit wird `worktree` unterstützt: Erstellt ein neues Git-Worktree unter `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` auf dem Branch `oma/{sessionId}/{agentId}` und führt den Agenten dort aus. Das Worktree bleibt nach dem Beenden erhalten; Befehle zum Zusammenführen oder Verwerfen werden zur manuellen Prüfung ausgegeben (kein automatisches Zusammenführen). |
+| `--isolation <mode>` | Isolationsmodus pro Start. Derzeit wird `worktree` unterstützt: Erstellt ein neues Git-Worktree unter `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` auf dem Branch `oma/{sessionId}/{agentId}` und führt den Agenten dort aus. Das Worktree bleibt nach dem Beenden erhalten, mit den nicht committeten Änderungen des Agenten; die Befehle zum Prüfen, Committen, Zusammenführen oder Verwerfen werden ausgegeben (kein automatisches Zusammenführen). |
 | `--read-only` | Beschränkt den gestarteten Agenten auf nicht-destruktive Tools (unterdrückt Auto-Approve-Flags). Wird intern von `oma skill eval --live` für beide Eval-Arme verwendet. |
 | `--fallback-vendors <vendors>` | Aktiviert eine geordnete, durch Kommas getrennte Kette von bis zu drei konfigurierten CLI-Vendors. Die Fortsetzung erfordert einen erkannten Quoten-/Rate-Limit-/vorübergehenden Fehler und einen neuen sicheren Handoff-Checkpoint. |
 
@@ -548,7 +548,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Code | Bedeutung |
 |:-----|:--------|
 | `0` | Der Laufdatensatz wurde als `completed` abgeschlossen. |
-| `3` | Der Vendor-Prozess wurde mit 0 beendet, aber der Lauf endete nicht als verifizierter `completed`-Lauf (zum Beispiel `partial`, `blocked` oder `failed`), und ein `blocker.raised`-Event mit dem Code `spawn.incomplete-result` wird aufgezeichnet. Wird auch zurückgegeben, wenn ein Nachfolger aus `--fallback-vendors` nicht starten kann. Behandle den Start nicht als abgeschlossen. |
+| `3` | Der Vendor-Prozess wurde mit 0 beendet, aber der Lauf endete nicht als verifizierter `completed`-Lauf (zum Beispiel `partial`, `blocked` oder `failed`), und ein `blocker.raised`-Event mit dem Code `spawn.incomplete-result` wird aufgezeichnet. Wird auch zurückgegeben, wenn ein Nachfolger aus `--fallback-vendors` nicht starten kann. Behandle den Start nicht als abgeschlossen. Die Gründe und der Pfad der Ergebnisdatei werden ausgegeben. |
 | `130` | Unterbrochen (Ctrl+C oder SIGTERM). |
 | other | Der Vendor-Prozess selbst ist fehlgeschlagen; sein Exit-Code wird weitergereicht. |
 
@@ -617,11 +617,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | Projekt, dessen Laufdatensätze, Memories und PID-Dateien geprüft werden | Aktuelles Verzeichnis |
 
 **Statuswerte:**
-- `running`, `completed`, `partial`, `blocked`, `failed`: der Status des neuesten Laufdatensatzes dieses Agenten in der Sitzung. Ein `running`-Laufdatensatz, dessen Runner-Prozess nicht mehr existiert, wird als `failed` gemeldet.
+- `running`, `completed`, `partial`, `blocked`, `failed`: der Status des neuesten Laufdatensatzes dieses Agenten in der Sitzung. Ein `running`-Laufdatensatz, dessen Runner-Prozess nicht mehr existiert, wird als `failed` gemeldet. Der kurze und der lange Name einer Rolle (`backend`, `backend-engineer`) finden dieselben Läufe.
 - `stale`: Der Lauf ist als `completed` aufgezeichnet, aber seine Evidenz lässt sich nicht mehr validieren.
 - `legacy-<status>`, `unverified`, `legacy-completed`: aus einer älteren `result-<agent>.md`-Datei oder einer temporären Statusdatei gelesen, wenn kein Laufdatensatz existiert.
 - `running` / `crashed` aus einer PID-Datei: Der Prozess läuft noch bzw. existiert nicht mehr.
-- `crashed`: Es wurde weder ein Laufdatensatz noch eine Ergebnis-, Status- oder PID-Datei gefunden.
+- `not-found`: Es wurde weder ein Laufdatensatz noch eine Ergebnis-, Status- oder PID-Datei gefunden.
 
 **Ausgabeformat:** Eine Zeile pro Agent: `{agent-id}:{status}`
 
@@ -1765,7 +1765,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` lädt graphausgewählten Kontext; `begin` startet einen Lauf und gibt eine generierte Lauf-ID sowie einen Pfad zur Ergebnisdeklaration aus; `verify` erhält diese Lauf-ID und führt die festgelegten Prüfungen aus (`--required`), grenzt sie mit `--affected` ein oder führt den Befehl nach `--` aus und zeichnet dessen Exit-Code auf; `finish` erhält Lauf-ID und Pfad zur Ergebnisdeklarationsdatei. `agent resume <session-id> --dry-run` meldet bereite und wiederverwendbare Aufgaben, und `agent resume <session-id> --max-attempts <n>` (Standard `3`) wiederholt nur Aufgaben, die der Plan zulässt. `agent verify` und `agent resume` akzeptieren `--project-root <path>`, um ein anderes Projekt anzusprechen. Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md) für Plan- und Ergebnisdeklarationsform. Diese Befehle gehören zum OMA-Ausführungsvertrag; für gewöhnliche Nutzerarbeit können stattdessen `agent spawn` oder `agent review` verwendet werden.
+`agent context` lädt graphausgewählten Kontext; `begin` startet einen Lauf, gibt eine generierte Lauf-ID sowie einen Pfad zur Ergebnisdeklaration aus und warnt, wenn es in diesem Checkout keinen Plan für die Sitzung findet; `verify` erhält diese Lauf-ID und führt die festgelegten Prüfungen aus (`--required`), grenzt sie mit `--affected` ein oder führt den Befehl nach `--` aus und zeichnet dessen Exit-Code auf; `finish` erhält Lauf-ID und Pfad zur Ergebnisdeklarationsdatei. `agent resume <session-id> --dry-run` meldet bereite und wiederverwendbare Aufgaben, und `agent resume <session-id> --max-attempts <n>` (Standard `3`) wiederholt nur Aufgaben, die der Plan zulässt. `agent verify` und `agent resume` akzeptieren `--project-root <path>`, um ein anderes Projekt anzusprechen. Siehe [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md) für Plan- und Ergebnisdeklarationsform. Diese Befehle gehören zum OMA-Ausführungsvertrag; für gewöhnliche Nutzerarbeit können stattdessen `agent spawn` oder `agent review` verwendet werden.
 
 ### memory
 

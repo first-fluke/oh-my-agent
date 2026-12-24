@@ -79,6 +79,15 @@ describe("agent/check-status.ts", () => {
     expect(consoleSpy).toHaveBeenCalledWith("agent1:crashed");
   });
 
+  it("reports not-found for an agent that left no trace", async () => {
+    mockFsFunctions.existsSync.mockReturnValue(false);
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await checkStatus("session1", ["agent1"]);
+
+    expect(consoleSpy).toHaveBeenCalledWith("agent1:not-found");
+  });
+
   // Regression for #583: a short-lived agent that exits 0 without writing a
   // result memory must report completed, not crashed. spawnAgent persists a
   // session-specific `.status` artifact on exit; checkStatus reads it after the

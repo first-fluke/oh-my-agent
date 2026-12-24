@@ -13,9 +13,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VendorConfig } from "../../platform/agent-config.js";
 import {
   buildExternalInvocation,
+  buildNativeInvocation,
   type InvocationOptions,
   isSafeIsolationEnvKey,
 } from "./invocations.js";
+
+const programs = vi.hoisted(() => ({ missing: [] as string[] }));
+
+vi.mock("../../utils/find-executable.js", async (original) => ({
+  ...(await original<typeof import("../../utils/find-executable.js")>()),
+  findExecutable: (name: string) =>
+    programs.missing.includes(name) ? undefined : `/usr/bin/${name}`,
+}));
 
 // Base cursor vendorConfig used across tests
 const cursorConfig = (): VendorConfig => ({
@@ -515,6 +524,30 @@ describe("buildExternalInvocation — cursor regression (byte-identical check)",
     );
     expect(inv.command).toBe("cursor");
     expect(inv.args).toEqual(["agent", "-p", "--yolo", "--trust", "do work"]);
+  });
+});
+
+describe("Cursor's CLI without the editor", () => {
+  afterEach(() => {
+    programs.missing = [];
+  });
+
+  it.each([
+    [
+      "another host",
+      () => buildExternalInvocation("cursor", cursorConfig(), null, "do work"),
+    ],
+    [
+      "Cursor",
+      () =>
+        buildNativeInvocation("cursor", "backend", "do work", cursorConfig()),
+    ],
+  ])("starts `cursor-agent -p` from %s", (_host, build) => {
+    programs.missing = ["cursor"];
+    const { command, args } = build();
+    expect(command).toBe("cursor-agent");
+    expect(args[0]).toBe("-p");
+    expect(args).not.toContain("agent");
   });
 });
 

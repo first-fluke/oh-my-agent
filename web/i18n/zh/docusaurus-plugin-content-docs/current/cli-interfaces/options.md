@@ -303,7 +303,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | （无） | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | （无；提示词为位置参数） |
-| cursor | `cursor-agent` | 因供应商而异 | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | 因供应商而异 | `-p` |
 | opencode | `opencode` | 因供应商而异 | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | 因供应商而异 | `-p` |
@@ -333,9 +333,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | 状态 | 含义 |
@@ -346,7 +348,8 @@ flowchart TD
 | `legacy-<status>` | 没有已注册的运行；`result-{agent}.md` 带有 `## Status: <status>` 标题 |
 | `unverified` | 没有已注册的运行；`result-{agent}.md` 没有状态标题 |
 | `legacy-completed` | 没有运行记录或结果文件；会话的 `.status` 文件写着 `completed`（其他值原样打印） |
-| `crashed` | 什么都没找到，或旧版 PID 文件指向已终止的进程 |
+| `crashed` | 旧版 PID 文件指向已终止的进程 |
+| `not-found` | 没有运行、结果文件、状态文件或 PID 文件 |
 
 运行的记录方式参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。
 

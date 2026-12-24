@@ -43,6 +43,7 @@ import {
   formatWorktreeSummary,
   type WorktreeHandle,
 } from "../../io/worktree.js";
+import { normalizeAgentId } from "../../platform/agent-config/agent-ids.js";
 import {
   loadAgentPersona,
   loadExecutionProtocol,
@@ -58,6 +59,7 @@ import {
 import {
   agentResultInstructions,
   beginAgentRun,
+  claimPath,
   finishAgentRun,
   listAgentRuns,
   readOnlyClaim,
@@ -541,11 +543,16 @@ export async function spawnAgent(
     // skipping emergencyCleanup after a normal cleanup avoids double-closing
     // the log fds. process.exit prevents a later close handler from re-entering.
     child.on("error", (error) => {
-      console.error(color.red(`[${agentId}] Spawn error: ${error.message}`));
+      console.error(
+        color.red(
+          `[${agentId}] Could not start \`${command}\`: ${error.message}`,
+        ),
+      );
       if (!cleaned) emergencyCleanup?.(false);
       process.exit(1);
     });
     if (!child.pid) {
+      emergencyCleanup = undefined;
       finishAgentRun(runRoot, run.runId, null);
       prepared.cleanup();
       fs.closeSync(logStream);
@@ -557,7 +564,11 @@ export async function spawnAgent(
           ),
         );
       }
-      console.error(color.red(`[${agentId}] Failed to spawn process`));
+      console.error(
+        color.red(
+          `[${agentId}] Could not start \`${command}\`. Is it installed and on PATH?`,
+        ),
+      );
       await Promise.allSettled(pendingMemoryDeliveries);
       process.exit(1);
     }
@@ -767,6 +778,20 @@ export async function spawnAgent(
           logPath: logFile,
         });
         fs.writeFileSync(statusFile, `${result.status}\n`);
+        // The vendor's own error is in the log, which follows for another code.
+        if (code === 0 && result.status !== "completed") {
+          const reason =
+            result.unresolved.join("; ") || "the agent gave no reason";
+          // A restricted run writes no result file; its answer is in the log.
+          const evidence = restricted
+            ? `Log: ${logFile}`
+            : `Result file: ${claimPath(runRoot, run.runId)}`;
+          console.error(
+            color.red(
+              `[${agentId}] The task is ${result.status}: ${reason}\n  ${evidence}`,
+            ),
+          );
+        }
 
         if (code !== 0 && fs.existsSync(logFile)) {
           const log = fs.readFileSync(logFile, "utf-8").trim();
@@ -940,6 +965,8 @@ export async function checkStatus(
   rootPath: string = process.cwd(),
 ) {
   const results: Record<string, string> = {};
+  // `backend` in a plan and `backend-engineer` on the host are one role.
+  const role = (id: string) => normalizeAgentId(id) ?? id;
 
   const runs = listAgentRuns(resolveProjectRoot(rootPath)).filter(
     (run) => run.sessionId === sessionId,
@@ -963,7 +990,9 @@ export async function checkStatus(
       `subagent-${sessionId}-${agent}.status`,
     );
 
-    const latest = runs.filter((run) => run.agentId === agent).at(-1);
+    const latest = runs
+      .filter((run) => role(run.agentId) === role(agent))
+      .at(-1);
     if (latest && executionStop && latest.status !== "completed") {
       results[agent] = executionStop;
       continue;
@@ -994,7 +1023,7 @@ export async function checkStatus(
       results[agent] =
         !Number.isNaN(pid) && isProcessRunning(pid) ? "running" : "crashed";
     } else {
-      results[agent] = "crashed";
+      results[agent] = "not-found";
     }
   }
 

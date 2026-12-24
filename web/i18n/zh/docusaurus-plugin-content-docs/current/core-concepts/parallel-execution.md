@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` |  | 将重试关联到之前有证据支持的运行。 |
 | `--fallback-vendors <vendors>` |  | 主供应商无法运行时使用的、有序逗号分隔供应商回退列表。 |
 | `--task-id <id>` |  | 将启动绑定到会话计划中的任务 ID。 |
-| `--isolation <mode>` |  | `worktree` 会在临时 OMA 工作树目录下创建新的 Git 工作树。工作树会保留，以便审查和合并或丢弃。 |
+| `--isolation <mode>` |  | `worktree` 会在临时 OMA 工作树目录下创建新的 Git 工作树。工作树会保留，智能体的改动尚未提交，你可以审查后提交并合并，或者丢弃。 |
 | `--read-only` |  | 将启动的智能体限制为非破坏性工具。 |
 
 ### 示例 {#examples}
@@ -184,7 +184,7 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 oma agent status <session-id> <agent-id>
 ```
 
-返回指定智能体的当前状态：running、completed 或 failed，以及回合数和最近活动。
+输出 `{agent-id}:{status}`，例如 `backend:running`。
 
 ---
 

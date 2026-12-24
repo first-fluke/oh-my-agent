@@ -304,7 +304,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | antigravity | `agy` | `--dangerously-skip-permissions` | `-p` |
 | claude | `claude` | (없음) | `-p` |
 | codex | `codex` | `--sandbox workspace-write` | (없음, 프롬프트는 위치 인자) |
-| cursor | `cursor-agent` | 벤더별 | `-p` |
+| cursor | `cursor agent`, `cursor-agent` | 벤더별 | `-p` |
 | opencode | `opencode` | 벤더별 | `-p` |
 | qwen | `qwen` | `--yolo` | `-p` |
 | grok | `grok` | 벤더별 | `-p` |
@@ -334,9 +334,11 @@ flowchart TD
   result -->|yes| legacy["legacy-STATUS, or unverified without a header"]
   result -->|no| statusFile{"subagent-SESSION-AGENT.status in the OS temp dir?"}
   statusFile -->|yes| exited["legacy-completed, or the status in the file"]
-  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid alive?"}
-  pidFile -->|yes| running["running"]
-  pidFile -->|"no, or no PID file"| crashed["crashed"]
+  statusFile -->|no| pidFile{"subagent-SESSION-AGENT.pid in the OS temp dir?"}
+  pidFile -->|no| notFound["not-found"]
+  pidFile -->|yes| alive{"Process alive?"}
+  alive -->|yes| running["running"]
+  alive -->|no| crashed["crashed"]
 ```
 
 | 상태 | 의미 |
@@ -347,7 +349,8 @@ flowchart TD
 | `legacy-<status>` | 등록된 실행이 없고, `result-{agent}.md`에 `## Status: <status>` 헤더가 있음 |
 | `unverified` | 등록된 실행이 없고, `result-{agent}.md`에 상태 헤더가 없음 |
 | `legacy-completed` | 실행도 결과 파일도 없고, 세션의 `.status` 파일이 `completed`라고 기록함 (다른 값은 그대로 출력) |
-| `crashed` | 아무것도 찾지 못했거나, 레거시 PID 파일이 죽은 프로세스를 가리킴 |
+| `crashed` | 레거시 PID 파일이 죽은 프로세스를 가리킴 |
+| `not-found` | 실행, 결과 파일, 상태 파일, PID 파일이 하나도 없음 |
 
 실행이 기록되는 방식은 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고하세요.
 

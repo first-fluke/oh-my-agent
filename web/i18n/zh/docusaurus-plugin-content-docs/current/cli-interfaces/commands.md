@@ -513,7 +513,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `-w, --workspace <path>` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 |
 | `--resumed-from <run-id>` | 将这次重试关联到前一次运行的 ID。 |
 | `--task-id <id>` | 会话计划中的任务 ID。默认为智能体 ID。 |
-| `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，并打印合并或丢弃命令供人工审查（不会自动合并）。 |
+| `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，智能体的改动尚未提交；会打印用于审查、提交、合并或丢弃的命令（不会自动合并）。 |
 | `--read-only` | 将启动的智能体限制为只能使用非破坏性工具（不附加自动批准标志）。`oma skill eval --live` 在内部为两个评估分支都使用此选项。 |
 | `--fallback-vendors <vendors>` | 选择启用一条有序的回退链，以逗号分隔，最多包含三个已配置的 CLI 供应商。只有出现可识别的配额、速率限制或暂时性故障，并且有新的安全交接检查点时，才会继续执行。 |
 
@@ -526,7 +526,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | 代码 | 含义 |
 |:-----|:--------|
 | `0` | 运行记录以 `completed` 结束。 |
-| `3` | 供应商进程以 0 退出，但这次运行没有以经过验证的 `completed` 结束（例如 `partial`、`blocked` 或 `failed`），并记录一条代码为 `spawn.incomplete-result` 的 `blocker.raised` 事件。`--fallback-vendors` 的后继供应商无法启动时，也会返回此代码。不要把这次启动视为已完成。 |
+| `3` | 供应商进程以 0 退出，但这次运行没有以经过验证的 `completed` 结束（例如 `partial`、`blocked` 或 `failed`），并记录一条代码为 `spawn.incomplete-result` 的 `blocker.raised` 事件。`--fallback-vendors` 的后继供应商无法启动时，也会返回此代码。不要把这次启动视为已完成。会打印原因和结果文件的路径。 |
 | `130` | 被中断（Ctrl+C 或 SIGTERM）。 |
 | 其他 | 供应商进程本身失败，其退出码会原样传出。 |
 
@@ -582,11 +582,11 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 要检查其运行记录、记忆和 PID 文件的项目 | 当前目录 |
 
 **状态值**：
-- `running`、`completed`、`partial`、`blocked`、`failed`：该智能体在本会话中最新一条运行记录的状态。如果一条 `running` 记录的运行进程已经不存在，则报告为 `failed`。
+- `running`、`completed`、`partial`、`blocked`、`failed`：该智能体在本会话中最新一条运行记录的状态。如果一条 `running` 记录的运行进程已经不存在，则报告为 `failed`。角色的短名和长名（`backend`、`backend-engineer`）会找到相同的运行。
 - `stale`：运行被记录为 `completed`，但其证据已无法通过验证。
 - `legacy-<status>`、`unverified`、`legacy-completed`：没有运行记录时，从较旧的 `result-<agent>.md` 文件或临时状态文件中读取。
 - 来自 PID 文件的 `running` / `crashed`：进程仍在运行，或已经不存在。
-- `crashed`：找不到运行记录、结果文件、状态文件或 PID 文件。
+- `not-found`：找不到运行记录、结果文件、状态文件或 PID 文件。
 
 **输出格式**：每个智能体一行：`{agent-id}:{status}`
 
@@ -1716,7 +1716,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` 加载按图选出的上下文；`begin` 启动一次运行，并打印生成的运行 ID 和声明文件路径；`verify` 接收这个运行 ID，执行固定的检查（`--required`）、用 `--affected` 缩小检查范围，或者运行 `--` 之后的命令并记录其退出码；`finish` 接收运行 ID 和声明文件路径。`agent resume <session-id> --dry-run` 报告已就绪和可复用的任务，`agent resume <session-id> --max-attempts <n>`（默认 `3`）只重试计划允许的任务。`agent verify` 和 `agent resume` 接受 `--project-root <path>`，用于指定其他项目。计划和声明的结构参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn` 或 `agent review`。
+`agent context` 加载按图选出的上下文；`begin` 启动一次运行，打印生成的运行 ID 和声明文件路径，并在当前检出中找不到会话计划时发出警告；`verify` 接收这个运行 ID，执行固定的检查（`--required`）、用 `--affected` 缩小检查范围，或者运行 `--` 之后的命令并记录其退出码；`finish` 接收运行 ID 和声明文件路径。`agent resume <session-id> --dry-run` 报告已就绪和可复用的任务，`agent resume <session-id> --max-attempts <n>`（默认 `3`）只重试计划允许的任务。`agent verify` 和 `agent resume` 接受 `--project-root <path>`，用于指定其他项目。计划和声明的结构参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn` 或 `agent review`。
 
 ### memory（记忆） {#memory}
 

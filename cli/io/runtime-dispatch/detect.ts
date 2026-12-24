@@ -77,7 +77,8 @@ export function detectRuntimeVendor(
 
   /**
    * Cursor IDE integrated terminal / agent-exec sandbox / explicit CLI shim.
-   * Headless invocation is always `cursor agent -p …` — not top-level `cursor -p`.
+   * Headless invocation is `cursor agent -p …`, or `cursor-agent -p …` when only the
+   * CLI is installed. Never top-level `cursor -p`.
    */
   if (
     env.CURSOR_AGENT === "1" ||

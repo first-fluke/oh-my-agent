@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | Koppel een retry aan de voorafgaande run met evidence. |
 | `--fallback-vendors <vendors>` | | Geordende, komma-gescheiden vendor-fallbacks wanneer de primaire vendor niet kan draaien. |
 | `--task-id <id>` | | Koppel de spawn aan een task-ID uit het sessieplan. |
-| `--isolation <mode>` | | `worktree` maakt een verse git-worktree onder de tijdelijke OMA-worktreemap. De worktree blijft beschikbaar voor review en samenvoegen/weggooien. |
+| `--isolation <mode>` | | `worktree` maakt een verse git-worktree onder de tijdelijke OMA-worktreemap. De worktree blijft beschikbaar, met de niet-gecommitte wijzigingen van de agent, om ze te bekijken, te committen en te mergen of weg te gooien. |
 | `--read-only` | | Beperk de gespawnde agent tot niet-destructieve tools. |
 
 ### Voorbeelden
@@ -184,7 +184,7 @@ Dezelfde dispatchregel geldt voor alle vendors:
 oma agent status <session-id> <agent-id>
 ```
 
-Geeft de actuele status van een agent: running, completed of failed, plus het aantal beurten en de laatste activiteit.
+Drukt `{agent-id}:{status}` af, bijvoorbeeld `backend:running`.
 
 ---
 

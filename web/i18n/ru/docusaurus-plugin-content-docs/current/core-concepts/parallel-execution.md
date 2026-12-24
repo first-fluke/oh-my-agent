@@ -35,7 +35,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--resumed-from <run-id>` | | Связывает повторный запуск с предыдущим запуском, подтверждённым evidence |
 | `--fallback-vendors <vendors>` | | Упорядоченные fallback-вендоры через запятую, если основной запуск невозможен |
 | `--task-id <id>` | | Привязывает запуск к ID задачи из плана сессии |
-| `--isolation <mode>` | | `worktree` создаёт новый git worktree во временном каталоге OMA; он остаётся для review и merge/discard |
+| `--isolation <mode>` | | `worktree` создаёт новый git worktree во временном каталоге OMA; он остаётся с незакоммиченными изменениями агента, чтобы их можно было просмотреть, закоммитить и слить или отбросить |
 | `--read-only` | | Ограничивает запущенного агента неразрушающими инструментами |
 
 ### Примеры
@@ -184,7 +184,7 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 oma agent status <session-id> <agent-id>
 ```
 
-Возвращает текущий статус конкретного агента: running, completed или failed, а также количество ходов и последнюю активность.
+Выводит `{agent-id}:{status}`, например `backend:running`.
 
 ---
 
