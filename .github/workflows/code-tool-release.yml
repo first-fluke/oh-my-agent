@@ -62,9 +62,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # GitHub has few Macs with arm64, so one with Intel builds for them. It
+          # cannot start that program.
           - platform: darwin-arm64
-            os: macos-latest
+            os: macos-26-intel
             target: aarch64-apple-darwin
+            starts-on: macos-latest
           - platform: darwin-x64
             os: macos-26-intel
             target: x86_64-apple-darwin
@@ -120,10 +123,16 @@ jobs:
           mkdir ../programs
           cp "target/$TARGET/release/oma-code$exe" "../programs/$PROGRAM$exe"
           ls -l ../programs
-          [ "$("../programs/$PROGRAM$exe" --version)" = "oma-code $VERSION" ]
+
+      # The linker signs for arm64. A Mac ends an unsigned program at once.
+      - name: Signature
+        if: matrix.starts-on
+        run: codesign --verify --strict --verbose "programs/$PROGRAM"
 
       - name: Size and start
+        if: ${{ !matrix.starts-on }}
         run: |
+          [ "$(programs/* --version)" = "oma-code $VERSION" ]
           node -e '
             const { spawnSync } = require("node:child_process");
             const { readdirSync, statSync } = require("node:fs");
@@ -145,7 +154,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: program-${{ matrix.os }}
+          name: program-${{ matrix.starts-on || matrix.os }}
           path: programs/
           if-no-files-found: error
           retention-days: 7
@@ -156,7 +165,7 @@ jobs:
     uses: ./.github/workflows/code-tool-known.yml
     with:
       programs: program-
-      os: '["macos-latest", "macos-26-intel", "ubuntu-latest", "ubuntu-26.04-arm", "windows-latest"]'
+      os: '["macos-26-intel", "ubuntu-latest", "ubuntu-26.04-arm", "windows-latest"]'
       # One for each language.
       repos: '["excalidraw", "litestar", "localsend"]'
 
@@ -234,13 +243,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          [macos-latest, macos-26-intel, ubuntu-latest, ubuntu-26.04-arm, windows-latest]
+        os: [macos-26-intel, ubuntu-latest, ubuntu-26.04-arm, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
       VERSION: ${{ needs.version.outputs.version }}
-    steps:
+    steps: &install
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -272,6 +280,17 @@ jobs:
             echo "::error::These have to be the same."
             exit 1
           fi
+
+  # No other job waits for this one, because GitHub can give up looking for a
+  # Mac with arm64. Then crates/README.md says how to try the program by hand.
+  install-arm64:
+    name: Install on macos-latest
+    needs: [version, file]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps: *install
 
   pull-request:
     name: Pull request
@@ -318,7 +337,7 @@ jobs:
           cat > "$RUNNER_TEMP/body.md" <<BODY
           With this, \`oma install\` and \`oma update\` fetch oma-code $VERSION and the compilers that it was tried with.
 
-          [The run that built the programs]($RUN) has installed them with this file on each of the five systems. GitHub starts no checks for a pull request that a workflow opens, so the same run also checks commit $COMMIT on Linux and Windows. Merge this when the run is green and the hashes are right:
+          [The run that built the programs]($RUN) has installed them with this file on Linux, Windows and a Mac with Intel. Its job "Install on macos-latest" does it on a Mac with arm64, if GitHub has one; if not, [try that program by hand]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/crates/README.md#release). GitHub starts no checks for a pull request that a workflow opens, so the same run also checks commit $COMMIT on Linux and Windows. Merge this when all of that is green and the hashes are right:
 
           \`\`\`sh
           gh release download oma-code-v$VERSION --repo $GITHUB_REPOSITORY --dir programs
