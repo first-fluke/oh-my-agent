@@ -183,7 +183,7 @@ oma recap --window 7d --tool claude,codex --json
 
 ## 起草或审计学术写作 {#draft-or-audit-academic-writing}
 
-使用 `oma-academic-writing` 处理英文论文、报告、文献综述、分析、执行摘要、结论和修订。选择一种模式，并提供评分标准或源文本约束：
+使用 `oma-academic-writing` 处理论文、报告、文献综述、分析、执行摘要、结论和修订，并以提交语言写作。选择一种模式，并提供评分标准或源文本约束：
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

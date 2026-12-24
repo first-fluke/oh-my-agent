@@ -7,7 +7,7 @@ default for PR/diff/branch walkthroughs with a quiz and for one-page visual
 topic sheets.
 
 The route delegates to upstream
-[Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything)
+[KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)
 (MIT). OMA owns route selection, language and secret hygiene, consent gates,
 and delivery reporting. Upstream owns graph schemas, multi-agent analysis
 phases, bundled scripts, and the interactive dashboard.
@@ -52,7 +52,7 @@ explanation.
    `understand-knowledge`, `understand-figma`).
 2. **Check the runtime skill catalog and existing plugin installs.** Look for
    the selected `understand*` skill from
-   `https://github.com/Egonex-AI/Understand-Anything`. Reuse an installed skill
+   `https://github.com/KnowifyLab/Understand-Anything`. Reuse an installed skill
    and read its complete `SKILL.md` when present.
    For operations that need `PLUGIN_ROOT`, resolve it in upstream's order:
    `CLAUDE_PLUGIN_ROOT`, `DEVIN_PLUGIN_ROOT`, physical path two levels above
@@ -65,7 +65,7 @@ explanation.
    another agent:
 
    ```bash
-   bunx skills use https://github.com/Egonex-AI/Understand-Anything/tree/main/understand-anything-plugin/skills/<skill>
+   bunx skills use https://github.com/KnowifyLab/Understand-Anything/tree/main/understand-anything-plugin/skills/<skill>
    ```
 
    Omit `--agent`. Read the emitted `SKILL.md` and use the returned
@@ -78,7 +78,7 @@ explanation.
    `understand-onboard`) when a graph already exists. For operations that
    require `PLUGIN_ROOT`, do **not** run `curl | bash` installers, `git clone`,
    `bun install`, or workspace builds silently. Report the missing plugin root and
-   ask the user before cloning `https://github.com/Egonex-AI/Understand-Anything`
+   ask the user before cloning `https://github.com/KnowifyLab/Understand-Anything`
    (or running upstream's installer) and building `@understand-anything/core`.
 5. **Never copy, vendor, or edit upstream files.** Keep upstream skills, agents,
    and packages unmodified outside OMA-managed definitions.
@@ -153,7 +153,7 @@ Report:
 
 ## References
 
-- [Upstream Understand-Anything](https://github.com/Egonex-AI/Understand-Anything):
+- [Upstream Understand-Anything](https://github.com/KnowifyLab/Understand-Anything):
   `understand-anything-plugin/skills/`, `understand-anything-plugin/agents/`,
   and `understand-anything-plugin/packages/mcp/README.md`
 - [Skills CLI use](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-use):

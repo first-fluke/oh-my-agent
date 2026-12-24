@@ -183,7 +183,7 @@ Para documentación, traduce la página estable en inglés después de fijar sus
 
 ## Redactar o auditar prosa académica {#draft-or-audit-academic-writing}
 
-Usa `oma-academic-writing` para ensayos, informes, revisiones bibliográficas, análisis, resúmenes ejecutivos, conclusiones y revisiones en inglés. Selecciona un modo y proporciona la rúbrica o las restricciones de la fuente:
+Usa `oma-academic-writing` para ensayos, informes, revisiones bibliográficas, análisis, resúmenes ejecutivos, conclusiones y revisiones, escritos en el idioma en que se entregan. Selecciona un modo y proporciona la rúbrica o las restricciones de la fuente:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

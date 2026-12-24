@@ -593,7 +593,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 **Prozess:**
 1. Datum oder Zeitfenster aus natürlichsprachiger Eingabe auflösen (today, yesterday, last Monday, explizites Datum)
-2. Konversationsdaten mit `oma recap --date YYYY-MM-DD --json` für einen Kalendertag oder mit `oma recap --window 7d --json` für ein gleitendes Zeitfenster (`1d`, `3d`, `7d`, `2w`, `30d`) abrufen; mit `--tool` eingrenzen
+2. Konversationsdaten mit `oma recap --date YYYY-MM-DD --json` für einen Kalendertag, mit je einem solchen Aufruf für jeden Tag eines Kalenderzeitraums wie dieser Woche, oder mit `oma recap --window 7d --json` für ein gleitendes Zeitfenster (`1d`, `3d`, `7d`, `2w`, `30d`) abrufen; mit `--tool` eingrenzen
 3. Nach Inhalt (Projekten und Themen) gruppieren, nicht nach Tool; ein Zeitfenster von 3 Tagen oder mehr wird nach Projekt statt nach Tag gruppiert
 4. Themen extrahieren (bearbeitete Features, behobene Bugs, erkundete Tools)
 5. Themenbezogene Tages-/Zeitraumzusammenfassung rendern
@@ -640,11 +640,11 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 ### oma-academic-writing
 
-**Domäne:** Publikationsreife akademische englische Prosa: Essays, Berichte, Analyseabschnitte, Executive Summaries, Schlussfolgerungen und Literaturüberblicke entwerfen, überarbeiten und prüfen.
+**Domäne:** Publikationsreife akademische Prosa in der Sprache, in der die Arbeit eingereicht wird: Essays, Berichte, Analyseabschnitte, Executive Summaries, Schlussfolgerungen und Literaturüberblicke entwerfen, überarbeiten und prüfen.
 
-**Einsatzbereich:** Akademische Berichte, Essays und Analyseabschnitte entwerfen oder überarbeiten, Executive Summaries, Schlussfolgerungen oder Literaturüberblicke schreiben, KI-typische Prosa in natürliche akademische englische Prosa umformulieren, Entwürfe auf Spitzenqualität nach einer Bewertungsrubrik (HD, A, Top-Band) bringen sowie Satzvariation, Verbqualität, Hedging und Anti-KI-Konformität prüfen.
+**Einsatzbereich:** Akademische Berichte, Essays und Analyseabschnitte entwerfen oder überarbeiten, Executive Summaries, Schlussfolgerungen oder Literaturüberblicke schreiben, KI-typische Prosa in natürliche akademische Prosa umformulieren, Entwürfe auf Spitzenqualität nach einer Bewertungsrubrik (HD, A, Top-Band) bringen sowie Satzvariation, Verbqualität, Hedging und Anti-KI-Konformität prüfen.
 
-**Nicht verwenden bei:** Übersetzungen (oma-translation verwenden), Quellenfindung, Zitataufbereitung oder Literaturrecherche (oma-scholar verwenden), Code-Dokumentation, README- oder API-Referenztexten (passenden Domänen-Skill verwenden), informeller oder Marketingprosa sowie nichtenglischem akademischem Schreiben (zuerst auf Englisch verfassen, dann an oma-translation übergeben).
+**Nicht verwenden bei:** Übersetzungen (oma-translation verwenden), Quellenfindung, Zitataufbereitung oder Literaturrecherche (oma-scholar verwenden), Code-Dokumentation, README- oder API-Referenztexten (passenden Domänen-Skill verwenden), informeller oder Marketingprosa.
 
 **Modi:** `draft` (Überschrift + Prosa + Writing Notes + Claim-Evidence Map), `revise` (Original + Überarbeitung + Änderungsliste), `review` (PASS/FAIL-Bericht über Satzstruktur, Verbqualität, Anti-KI, Spezifität, Hedging, Absatzklarheit, Rhythmus und Claim-Evidence-Zuordnung).
 

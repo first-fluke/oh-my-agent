@@ -262,9 +262,12 @@ Good: 推出这个功能后，反馈不错
 
 See [Cleft Sentence Calques](../anti-ai-patterns.md#cleft-sentence-calques).
 
+`重要的是…` is natural once. Rewrite it where it repeats.
+
 ```
-Bad:  重要的是用户体验
-Good: 用户体验重要
+Fine: 重要的是用户体验
+Bad:  重要的是速度。重要的是稳定。重要的是价格。
+Good: 速度、稳定和价格都重要
 ```
 
 ---

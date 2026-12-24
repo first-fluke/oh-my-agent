@@ -183,7 +183,7 @@ Với documentation, dịch stable English page sau khi anchor và command examp
 
 ## Soạn hoặc audit academic writing {#draft-or-audit-academic-writing}
 
-Dùng `oma-academic-writing` cho essay, report, literature review, analysis, executive summary, conclusion và revision tiếng Anh. Chọn một mode và cung cấp rubric hoặc source constraint:
+Dùng `oma-academic-writing` cho essay, report, literature review, analysis, executive summary, conclusion và revision, viết bằng ngôn ngữ nộp bài. Chọn một mode và cung cấp rubric hoặc source constraint:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

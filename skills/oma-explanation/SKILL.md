@@ -23,7 +23,7 @@ Deliver clear, educational explanations through two routes:
 - **Knowledge-graph route (`understand-anything`)** — delegate whole-codebase interactive
   knowledge graphs, graph dashboards, onboarding tours, business domain flows, LLM wiki graphs,
   and graph-backed Q&A / deep-dives / blast-radius diff overlays to upstream
-  [Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything)
+  [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)
   (`resources/understand-anything.md`).
 
 ### Intent signature
@@ -111,7 +111,7 @@ outputs:
 - `resources/document-structure.md` — WHAT a change explainer contains (sections, diagrams, style)
 - `resources/html-contract.md` — HOW the HTML is validated (`oma explain validate`, secret gates)
   and, for hand-written HTML only, how it must behave (self-contained rules, quiz JS)
-- `resources/understand-anything.md` — upstream [Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything)
+- `resources/understand-anything.md` — upstream [KnowifyLab/Understand-Anything](https://github.com/KnowifyLab/Understand-Anything)
   (MIT) skill routing, `PLUGIN_ROOT` / MCP resolution, consent gates, and delivery (`understand-anything` route)
 - `references/_shared/runtime/route-selection.md` — record route choices with subject `explain.route-selection`
 - `git`; optional `gh` CLI for PR refs

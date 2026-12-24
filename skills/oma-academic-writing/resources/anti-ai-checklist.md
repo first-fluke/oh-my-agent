@@ -29,10 +29,10 @@ frequency alone neither establishes a defect nor identifies the author.
 ## Formatting
 
 - Use sentence-case headings except for proper nouns or a required publication style.
-- Limit em dashes to one per paragraph and semicolons to two per 1000 words.
+- Use em dashes, semicolons, and colons where the sentence needs them. Revise only
+  where the same mark repeats and makes the text hard to read; a required
+  publication style wins.
 - Prefer grammatical connections to decorative punctuation.
-- Under the default academic style, reserve colons for formal definitions, block
-  quotations, ratios, and times; express inline lists and explanations in prose.
 - Use tables for quantitative comparisons or reference data, not short prose.
 - Apply shared formatting and chatbot-artifact diagnostics.
 

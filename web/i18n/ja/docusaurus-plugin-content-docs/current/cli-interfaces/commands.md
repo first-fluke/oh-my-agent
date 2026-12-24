@@ -382,7 +382,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 
 ```bash
 oma recap                                     # Today (1d)
-oma recap --window 7d                         # Last week
+oma recap --window 7d                         # 直近 7 日
 oma recap --date 2026-04-20 --tool grok,claude
 oma recap --window 7d --mermaid > week.mmd
 oma recap --window 30d --graph                # Interactive browser graph

@@ -183,7 +183,7 @@ Voor documentatie vertaal je de stabiele Engelse pagina nadat anchors en command
 
 ## Academische tekst opstellen of auditen {#draft-or-audit-academic-writing}
 
-Gebruik `oma-academic-writing` voor Engelse essays, rapporten, literatuuroverzichten, analyses, executive summaries, conclusies en revisies. Kies één modus en geef de rubric of bronbeperkingen mee:
+Gebruik `oma-academic-writing` voor essays, rapporten, literatuuroverzichten, analyses, executive summaries, conclusies en revisies, geschreven in de taal waarin ze worden ingeleverd. Kies één modus en geef de rubric of bronbeperkingen mee:
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

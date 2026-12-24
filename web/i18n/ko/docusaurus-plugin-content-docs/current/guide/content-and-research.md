@@ -183,7 +183,7 @@ UI 문자열, 문서, 보고서, 마케팅 문구, 학술 산문에는 `oma-tran
 
 ## 학술 글쓰기 초안 또는 검토 {#draft-or-audit-academic-writing}
 
-영어 에세이, 보고서, 문헌 검토, 분석, 경영진 요약, 결론, 수정에는 `oma-academic-writing`을 사용합니다. 하나의 모드를 선택하고 루브릭 또는 원문 제약을 제공합니다.
+에세이, 보고서, 문헌 검토, 분석, 경영진 요약, 결론, 수정에는 `oma-academic-writing`을 사용하며, 글은 제출할 언어로 씁니다. 하나의 모드를 선택하고 루브릭 또는 원문 제약을 제공합니다.
 
 ```text
 Draft a literature review in draft mode from these sources. Include a Claim-Evidence Map.

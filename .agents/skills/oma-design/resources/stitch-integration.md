@@ -68,8 +68,8 @@ installed client's active configuration.
 }
 ```
 
-Antigravity uses `serverUrl` for remote MCP connections; `url` and
-`httpUrl` are not supported. Its Google credential provider manages ADC
+Antigravity takes `serverUrl` or `url` for remote MCP connections; `httpUrl`
+is not supported. Its Google credential provider manages ADC
 access tokens. For other clients, verify their documented Google OAuth/ADC
 support before choosing this route. Do not save a one-time bearer token
 as a permanent MCP header or assume generic DCR OAuth works for Stitch.

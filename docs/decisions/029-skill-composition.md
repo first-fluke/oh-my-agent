@@ -337,16 +337,16 @@ OMA는 route 선택, 인터프리터·`init --dir`·이미지 경로·원본 전
 
 ## oma-explanation
 
-근거: [SKILL.md](../../skills/oma-explanation/SKILL.md), [초안 규약](../../skills/oma-explanation/resources/draft-format.md), [HTML 계약](../../skills/oma-explanation/resources/html-contract.md), [Understand-Anything 라우트](../../skills/oma-explanation/resources/understand-anything.md), [upstream Understand-Anything](https://github.com/Egonex-AI/Understand-Anything).
+근거: [SKILL.md](../../skills/oma-explanation/SKILL.md), [초안 규약](../../skills/oma-explanation/resources/draft-format.md), [HTML 계약](../../skills/oma-explanation/resources/html-contract.md), [Understand-Anything 라우트](../../skills/oma-explanation/resources/understand-anything.md), [upstream Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
 ```text
 oma-explanation
 ├── skills
-│   ├── Egonex-AI/Understand-Anything (understand*): conditional knowledge-graph route (load-and-follow)
+│   ├── KnowifyLab/Understand-Anything (understand*): conditional knowledge-graph route (load-and-follow)
 │   └── tt-a1i/archify@archify: optional opt-in interactive diagram sidecar (load-and-follow)
 ├── CLI
 │   ├── oma explain render / lint / components / patch / validate
-│   ├── bunx skills use https://github.com/Egonex-AI/Understand-Anything/tree/main/understand-anything-plugin/skills/<skill>: catalog fallback
+│   ├── bunx skills use https://github.com/KnowifyLab/Understand-Anything/tree/main/understand-anything-plugin/skills/<skill>: catalog fallback
 │   ├── bunx skills use tt-a1i/archify@archify: catalog fallback for opt-in archify sidecar
 │   └── git / gh: conditional change and PR input
 ├── MCP
@@ -423,8 +423,8 @@ oma-translation
 │   ├── blader/humanizer: conditional English prose-style pass
 │   └── epoko77-ai/im-not-ai / humanize-korean: conditional Korean prose-style pass
 ├── CLI
-│   ├── bunx skills use: retrieve selected English or Korean skill instructions
-│   ├── git clone: fallback for incomplete Korean execution resources
+│   ├── bunx skills use: retrieve the selected English skill instructions
+│   ├── git clone: the complete Korean upstream repository
 │   └── upstream Korean Python scripts: runtime-specific routing and gates
 ├── MCP
 │   └── no translation-specific server selected
@@ -443,7 +443,7 @@ oma-translation
 
 영어 문체 교정에는 [blader/humanizer](https://github.com/blader/humanizer), 한국어 문체 교정에는 [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai)를 선택했다. 대상 언어의 primary subtag로 선택하며 짧은 독립 UI 문자열은 기존 경량 경로를 유지한다. OMA는 번역 의미·용어·placeholder·구조·수정 범위를 검증한다. 다른 언어는 기존 프로필과 공유 진단을 사용한다.
 
-두 언어 모두 `bunx skills use`로 지침을 로딩한다. 한국어는 runtime별 하위 경로를 명시하고 참조·역할·검증 스크립트가 실행 가능한지 확인한다. 현재 upstream의 일부 launcher는 원래 저장소 루트를 참조하므로, 임시 bundle에 실행 자원이 부족할 때 전체 checkout으로 보완한다. 선택과 로딩 기록이 실제 윤문·게이트 통과를 뜻하지 않는다.
+영어 지침은 `bunx skills use`로 로딩한다. 한국어 runtime package는 모두 자기 폴더 밖의 스크립트나 참조를 읽으므로 저장소 전체를 한 번 clone하고 거기에서 runtime별 항목을 읽는다. 선택과 로딩 기록이 실제 윤문·게이트 통과를 뜻하지 않는다.
 
 ## oma-academic-writing
 
@@ -453,7 +453,7 @@ oma-translation
 oma-academic-writing
 ├── skills
 │   ├── oma-scholar: conditional source-discovery handoff
-│   └── oma-translation: conditional agreed non-English handoff
+│   └── oma-translation: language profiles for non-English prose; handoff to translate an existing English draft
 ├── CLI
 │   └── no academic-writing-specific CLI selected
 ├── MCP
