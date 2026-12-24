@@ -177,6 +177,10 @@ enum Step {
     Element(Handle),
     /// `[cart, order]`: the compiler makes one type from several, and drops one that says nothing new.
     Joined(Handle),
+    /// `price + tax`, `-price`: what comes out when nobody knows the price?
+    Calculated(Handle),
+    /// `${SPACE}/add`: the compiler knows which text it is when it finds a constant for each name in it.
+    Constant(Handle),
     /// `T extends Cart ? A : B`: the compiler takes one of two ways. What it compares can be each type that the
     /// walk goes through, so it looks at this at the end.
     Branch(Handle),
@@ -203,6 +207,8 @@ impl Step {
             | Self::Based(at)
             | Self::Element(at)
             | Self::Joined(at)
+            | Self::Calculated(at)
+            | Self::Constant(at)
             | Self::Branch(at) => at,
         }
     }

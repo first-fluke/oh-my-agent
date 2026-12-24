@@ -216,6 +216,7 @@ const TYPE_FLAGS = [
   "Unknown",
   "Undefined",
   "Null",
+  "String",
   "Number",
   "ESSymbol",
   "TypeParameter",
