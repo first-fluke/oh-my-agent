@@ -63,7 +63,7 @@ Every audit event MUST carry these fields. The names below are this skill's audi
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
-| `user.id` | string | Authenticated identity; pseudonymized or hashed; never plain email (PII) |
+| `user.id` | string | Authenticated identity, hashed with a key (`privacy.md` §6.3); never plain email (PII) |
 | `actor.type` | enum | `user` \| `service_account` \| `system` |
 | `action` | string | Verb: `read`, `write`, `delete`, `approve`, `login`, `logout` |
 | `resource.type` | string | What was acted on: `order`, `user_record`, `api_key`, `rbac_role` |
@@ -77,7 +77,7 @@ Every audit event MUST carry these fields. The names below are this skill's audi
 {
   "timestamp": "2026-04-21T09:15:32.847Z",
   "actor.type": "user",
-  "user.id": "sha256:a3f8c2...",
+  "user.id": "a3f8c2...",
   "action": "delete",
   "resource.type": "user_record",
   "resource.id": "rec_9f2k1",
