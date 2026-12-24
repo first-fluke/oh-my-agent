@@ -4,7 +4,7 @@
 //! all folders of it, and a question can touch every project of a repository. So the patterns are matched
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
@@ -46,6 +46,9 @@ const VALUES: [&str; 19] = [
     "strict",
     "strictNullChecks",
 ];
+
+/// What the config of a folder is called for an editor. The first one counts more.
+const OPENED: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
 /// In a config it stands for the folder of the project, also when another config is extended.
 const CONFIG_DIR: &str = "${configDir}";
@@ -133,13 +136,15 @@ pub struct Configs<'d> {
     own: &'d Own<'d>,
     /// All configs of the repository.
     all: Vec<ProjectPath>,
+    /// The folders of the project with a config that an editor opens for the files in them, and which.
+    opened: HashMap<String, String>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
     configs: RefCell<HashMap<String, Rc<Config>>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
-    /// Could one of them not be read completely?
-    has_gaps: Cell<bool>,
+    /// Folders, and whether a config for the files in them could not be read completely.
+    near_gaps: RefCell<HashMap<String, bool>>,
 }
 
 impl<'d> Configs<'d> {
@@ -150,15 +155,28 @@ impl<'d> Configs<'d> {
             let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
             begins && path.extension() == Some("json")
         };
+        let mut opened = HashMap::new();
+        for name in OPENED.iter().rev() {
+            let is_it = |path: &&ProjectPath| match exact {
+                true => path.name() == *name,
+                false => path.name().eq_ignore_ascii_case(name),
+            };
+            let folders = files.iter().filter(is_it).map(ProjectPath::folder);
+            let folders = folders.map(|folder| disk.full(&folder));
+            opened.extend(folders.map(|folder| (folder.clone(), join(&folder, name))));
+        }
+        let all = files.iter().filter(is_config);
         Self {
             disk,
             own,
-            all: files.iter().filter(is_config).cloned().collect(),
+            // Those that Git ignores are for the files around them, and no projects that somebody opens.
+            all: all.filter(|path| !disk.is_ignored(path)).cloned().collect(),
+            opened,
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
             owners: RefCell::default(),
-            has_gaps: Cell::default(),
+            near_gaps: RefCell::default(),
         }
     }
 
@@ -189,8 +207,12 @@ impl<'d> Configs<'d> {
         projects
     }
 
+    /// The config that an editor opens for the files in a folder, when it lies there.
     fn config_in(&self, folder: &str) -> Option<String> {
-        let configs = ["tsconfig.json", "jsconfig.json"].map(|name| join(folder, name));
+        if self.disk.is_listed(folder) {
+            return self.opened.get(folder).cloned();
+        }
+        let configs = OPENED.map(|name| join(folder, name));
         configs.into_iter().find(|config| self.disk.is_file(config))
     }
 
@@ -214,14 +236,39 @@ impl<'d> Configs<'d> {
 
     /// The configs with a say in what this file imports that nobody could read completely.
     pub fn with_gaps(&self, file: &ProjectPath) -> Vec<Rc<Config>> {
-        // This reads all configs that have to do with the file.
-        self.of(file);
-        let mut asked = Vec::new();
-        if self.has_gaps.get() {
-            self.look(file, &mut asked);
+        if !self.is_near_gap(&self.disk.full(&file.folder())) {
+            return Vec::new();
         }
+        let mut asked = Vec::new();
+        self.look(file, &mut asked);
         let configs = asked.iter().map(|config| self.read(config));
         configs.filter(|config| !config.open.is_empty()).collect()
+    }
+
+    /// Can a config that nobody could read completely have a say in the files of this folder? That is
+    /// certain only file by file, but nearly every folder is far away from such a config.
+    fn is_near_gap(&self, folder: &str) -> bool {
+        if let Some(known) = self.near_gaps.borrow().get(folder) {
+            return *known;
+        }
+        let mut configs = Vec::from_iter(self.config_in(folder));
+        let mut at = 0;
+        let mut is_near = false;
+        while let Some(path) = configs.get(at) {
+            let config = self.read(path);
+            is_near |= !config.open.is_empty();
+            for other in &config.references {
+                if !configs.contains(other) {
+                    configs.push(other.clone());
+                }
+            }
+            at += 1;
+        }
+        let above = disk::folder(folder);
+        is_near |= above.is_some_and(|above| self.is_near_gap(above));
+        let mut known = self.near_gaps.borrow_mut();
+        known.insert(folder.to_owned(), is_near);
+        is_near
     }
 
     /// Finds the config of a file. `asked` gets every config that had a say in it.
@@ -451,7 +498,6 @@ impl<'d> Configs<'d> {
 
     /// Says what is not known about a config. One outside of the project has no path in it.
     fn gap(&self, config: &str, at: Option<Position>, why: Why, what: &str) -> Open {
-        self.has_gaps.set(true);
         let message = format!("{what}, so imports in this project can lead elsewhere");
         match (self.disk.inside(config), at) {
             (Some(path), Some(at)) => Open::at(path, at, why, message),
@@ -743,6 +789,7 @@ mod tests {
 
     use super::*;
     use crate::api::{Api, Request};
+    use crate::parts;
 
     /// Files with every ending, in every place that patterns treat in a special way.
     const FILES: [&str; 27] = [
@@ -928,11 +975,15 @@ mod tests {
             ("lib/tsconfig.json", r#"{"include": ["src"]}"#),
             ("lib/jsconfig.json", r#"{"include": ["test"]}"#),
             ("scripts/jsconfig.json", "{}"),
+            (".gitignore", "gen/"),
+            ("gen/tsconfig.json", "{}"),
+            ("node_modules/tool/tsconfig.json", "{}"),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &[]);
-        let configs = Configs::new(&disk, &own, true, &[]);
+        let (files, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         for (file, config) in [
             ("apps/web/src/a.ts", "apps/web/tsconfig.app.json"),
             ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
@@ -944,14 +995,21 @@ mod tests {
             ("lib/test/a.ts", "lib/tsconfig.json"),
             ("scripts/a.js", "scripts/jsconfig.json"),
             ("a.ts", "tsconfig.json"),
+            ("gen/deep/a.d.ts", "gen/tsconfig.json"),
+            ("node_modules/lib/a.ts", "tsconfig.json"),
+            ("node_modules/tool/a.ts", "node_modules/tool/tsconfig.json"),
         ] {
             assert_eq!(owner(&configs, file), config, "{file}");
         }
+        // A project that a tool has made is for its own files. Nobody opens it.
+        let generated = join(disk.root(), "gen/tsconfig.json");
+        assert!(configs.all().all(|config| config != generated));
         let project = Project::new(&[("a.ts", "")]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &[]);
-        let configs = Configs::new(&disk, &own, true, &[]);
+        let (files, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         assert_eq!(owner(&configs, "a.ts"), "none");
     }
 
@@ -974,8 +1032,9 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &[]);
-        let configs = Configs::new(&disk, &own, true, &[]);
+        let (files, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         let paths = |config: &str| {
             let config = configs.read(&join(disk.root(), config));
             let paths = config.paths().iter().map(|(spec, targets)| {
@@ -1013,8 +1072,9 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &[]);
-        let configs = Configs::new(&disk, &own, true, &[]);
+        let (files, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         let [a, b, c, d] = ["a", "b", "c", "d"]
             .map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
         assert_eq!(a.meaning(), b.meaning());
@@ -1065,8 +1125,9 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let own = Own::new(&disk, &[]);
-        let configs = Configs::new(&disk, &own, true, &[]);
+        let (files, _) = parts(context.files().unwrap());
+        let own = Own::new(&disk, &files);
+        let configs = Configs::new(&disk, &own, true, &files);
         let open = |file: &str| {
             let open = configs.open(&ProjectPath::new(file).unwrap()).into_iter();
             let open = open.map(|open| {
@@ -1123,7 +1184,7 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let (files, _) = crate::parts(context.files().unwrap());
+        let (files, _) = parts(context.files().unwrap());
         let own = Own::new(&disk, &files);
         let configs = Configs::new(&disk, &own, true, &files);
         for path in ["web/tsconfig.json", "web/tsconfig.test.json"] {

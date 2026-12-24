@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use memchr::memchr3_iter;
 use oma_code_core::{
     Answer, Context, Found, Language, Open, ProjectPath, Reason, Refusal, SourceText, Word,
     parallel,
@@ -20,7 +21,7 @@ use crate::config::Configs;
 use crate::disk::{Disk, bare, folder, join, name};
 use crate::own::{Own, package};
 use crate::parts;
-use crate::statements::{Reader, Token};
+use crate::statements::{Reader, Token, in_name};
 
 /// No import path is longer.
 const LONGEST: usize = 300;
@@ -58,7 +59,10 @@ enum Written {
 impl Written {
     fn new(spec: &str, file: &ProjectPath) -> Self {
         match spec.starts_with('.') {
-            true => Self::Relative(key(&join(file.folder().as_str(), spec))),
+            true => {
+                let folder = folder(file.as_str()).unwrap_or_default();
+                Self::Relative(key(&join(folder, spec)))
+            }
             false => Self::Other(spec.trim_end_matches('/').to_owned()),
         }
     }
@@ -66,15 +70,24 @@ impl Written {
 
 impl Seen {
     fn new(path: &ProjectPath, text: &str, word: Option<&Word>) -> Self {
-        let written = |spec| Written::new(spec, path);
-        let paths = import_paths(text).map(|(spec, imported)| (written(spec), imported));
-        let for_everyone = !is_mixed(path) && speaks_for_everyone(path.as_str(), text);
+        let (mut paths, mut describes) = (Vec::new(), Vec::new());
+        for (spec, front) in quoted(text) {
+            if front == Front::Module {
+                describes.push(Written::new(spec, path));
+            }
+            // `declare module "./cart"` does not import it, but it is about this file.
+            if front != Front::Module || looks_like_path(spec) {
+                paths.push((Written::new(spec, path), front == Front::Import));
+            }
+        }
+        let for_everyone =
+            !is_mixed(path) && (!describes.is_empty() || is_for_everyone(path.as_str(), text));
         Self {
-            paths: paths.collect(),
-            describes: described(text).into_iter().map(written).collect(),
+            paths,
+            describes,
             named: word.is_some_and(|word| word.is_in(text)),
             for_everyone,
-            ambient: for_everyone || has_only_declarations(path) || refers(text),
+            ambient: for_everyone || has_only_declarations(path.as_str()) || refers(text),
         }
     }
 }
@@ -184,25 +197,25 @@ impl<'q> Graph<'q> {
         configs: &Configs,
         Scanned { name, files, open }: Scanned,
     ) -> Self {
-        // This reads all configs.
-        let aliases = aliases(disk, configs);
-        let blind = |path: &ProjectPath| {
+        let blind = |(path, seen): &(ProjectPath, Seen)| {
             let gaps = configs.with_gaps(path);
             let folders = gaps.iter().filter_map(|config| config.blind());
             let folders = folders.map(|folder| disk.inside(folder).unwrap_or(ProjectPath::root()));
-            folders.map(|folder| within(folder.as_str())).collect()
+            let keys: Vec<_> = folders.map(|folder| within(folder.as_str())).collect();
+            let has_free = || {
+                seen.paths.iter().any(|(written, imported)| {
+                    matches!(written, Written::Other(spec) if *imported && is_free(own, spec, path))
+                })
+            };
+            (!keys.is_empty() && has_free()).then(|| (path.clone(), keys))
         };
-        let mut unsure: BTreeMap<_, Vec<_>> = files
-            .iter()
-            .map(|(path, _)| (path.clone(), blind(path)))
-            .collect();
-        unsure.retain(|_, keys| !keys.is_empty());
+        let unsure = files.iter().filter_map(blind).collect();
         let mut graph = Self {
             context,
             disk,
             own,
-            aliases,
-            unsure: BTreeMap::new(),
+            aliases: aliases(disk, configs),
+            unsure,
             files: Vec::with_capacity(files.len()),
             known: HashMap::new(),
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
@@ -269,20 +282,12 @@ impl<'q> Graph<'q> {
             }
             graph.others.insert(spec, files);
         }
-        unsure.retain(|file, _| {
-            let text = context.read(file);
-            text.is_ok_and(|text| {
-                let mut paths = import_paths(text.as_str());
-                paths.any(|(path, imported)| imported && graph.is_free(path, file))
-            })
-        });
-        for (file, keys) in &unsure {
+        for (file, keys) in &graph.unsure {
             for key in keys {
                 let importers = graph.importers.entry(key.clone()).or_default();
                 importers.insert(file.clone(), true);
             }
         }
-        graph.unsure = unsure;
         graph
     }
 
@@ -356,12 +361,6 @@ impl<'q> Graph<'q> {
         keys
     }
 
-    /// Can only a config say what this import path means in this file?
-    fn is_free(&self, spec: &str, file: &ProjectPath) -> bool {
-        let is_own = spec.starts_with('.') || self.own.folder(package(spec)).is_some();
-        !is_own && !self.own.is_elsewhere(spec, file)
-    }
-
     /// Does the file have an import path of which nobody knows what it means, because its config cannot be
     /// read?
     pub fn is_unsure(&self, file: &ProjectPath) -> bool {
@@ -408,7 +407,7 @@ impl<'q> Graph<'q> {
         let written = Written::new(spec, importer);
         let mut keys = self.keys(&written);
         if let (Written::Other(spec), Some(blind)) = (&written, self.unsure.get(importer))
-            && self.is_free(spec, importer)
+            && is_free(self.own, spec, importer)
         {
             keys.extend(blind.iter().cloned());
         }
@@ -516,6 +515,12 @@ impl<'q> Graph<'q> {
     }
 }
 
+/// Can only a config say what this import path means in this file?
+fn is_free(own: &Own, spec: &str, file: &ProjectPath) -> bool {
+    let is_own = spec.starts_with('.') || own.folder(package(spec)).is_some();
+    !is_own && !own.is_elsewhere(spec, file)
+}
+
 /// `paths` and `baseUrl` of every config that has them. Which of them holds for a file does not matter: a
 /// file can be part of several projects.
 fn aliases(disk: &Disk, configs: &Configs) -> BTreeSet<(String, String)> {
@@ -582,44 +587,117 @@ fn keys_of(file: &str) -> Vec<String> {
     keys
 }
 
-/// Every import path in a text, and whatever else in quotation marks looks like one. With each comes whether
-/// it is really an import: an `import`, `from` or `require` stands in front of it, or `/// <reference path=`.
-fn import_paths(text: &str) -> impl Iterator<Item = (&str, bool)> {
+/// What stands in front of a text in quotation marks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Front {
+    /// `import`, `from`, `require`, or `/// <reference path=`.
+    Import,
+    /// `declare module`.
+    Module,
+    Other,
+}
+
+impl Front {
+    fn new(before: &str) -> Self {
+        let before = before.trim_end();
+        let called = before.strip_suffix('(').map_or(before, str::trim_end);
+        // The last sign alone rules out nearly everything.
+        match called.as_bytes().last() {
+            Some(b'm') if called.ends_with("from") => Self::Import,
+            Some(b't') if called.ends_with("import") => Self::Import,
+            Some(b'e') if called.ends_with("require") => Self::Import,
+            Some(b'e') if before.strip_suffix("module").is_some_and(ends_with_no_name) => {
+                Self::Module
+            }
+            Some(b'/') if called.ends_with("*/") => {
+                let comment = called.rfind("/*").unwrap_or_default();
+                match Self::new(&called[..comment]) {
+                    Self::Module => Self::Module,
+                    // `import(/* webpackChunkName: "cart" */ "./cart")`, or whatever stands there.
+                    _ => Self::Import,
+                }
+            }
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Is what follows a word of its own, and not a part of a longer one or the beginning of a text?
+fn ends_with_no_name(before: &str) -> bool {
+    !before.ends_with(|sign| in_name(sign) || matches!(sign, '\'' | '"' | '`'))
+}
+
+/// Every import path in a text, every name behind `declare module`, and whatever else in quotation marks
+/// looks like an import path.
+fn quoted(text: &str) -> impl Iterator<Item = (&str, Front)> {
     let bytes = text.as_bytes();
-    let is_mark = |byte: &u8| matches!(byte, b'\'' | b'"' | b'`');
-    let mut at = 0;
-    std::iter::from_fn(move || {
-        while let Some(offset) = bytes[at..].iter().position(is_mark) {
-            let mark = at + offset;
-            at = mark + 1;
-            let rest = &bytes[at..];
-            let imports = is_imported(&text[..mark]);
-            let end = rest.iter().take(LONGEST).position(|byte| match imports {
+    // Nobody knows here which marks are the first of a pair: `'` stands in comments, too.
+    let marks = memchr3_iter(b'\'', b'"', b'`', bytes);
+    marks.filter_map(|mark| {
+        let (before, rest) = (&text[..mark], &text[mark + 1..]);
+        match Front::new(before) {
+            Front::Other => {
+                let front = |_| match is_referred(before) {
+                    true => Front::Import,
+                    false => Front::Other,
+                };
+                path_until_mark(rest).map(|path| (path, front(path)))
+            }
+            front => {
                 // `from "./my file"`
-                true => *byte == bytes[mark] || *byte == b'\n',
-                false => is_mark(byte) || byte.is_ascii_whitespace(),
-            });
-            let Some(end) = end.filter(|end| *end > 0 && is_mark(&rest[*end])) else {
-                continue;
-            };
-            let path = &text[at..at + end];
-            if imports || looks_like_path(path) {
-                at += end + 1;
-                return Some((path, imports || is_referred(&text[..mark])));
+                let mut near = rest.bytes().take(LONGEST);
+                let end = near.position(|byte| byte == bytes[mark] || byte == b'\n')?;
+                (end > 0 && !rest[end..].starts_with('\n')).then(|| (&rest[..end], front))
             }
         }
-        None
     })
 }
 
-/// Does a text in quotation marks behind this one belong to `from`, `import` or `require`?
-fn is_imported(before: &str) -> bool {
-    let before = before.trim_end();
-    let before = before.strip_suffix('(').map_or(before, str::trim_end);
-    // Whatever stands in front of a comment there.
-    ["from", "import", "require", "*/"]
+/// What stands in front of the next quotation mark, if it looks like an import path.
+fn path_until_mark(text: &str) -> Option<&str> {
+    let bytes = text.as_bytes();
+    let first = bytes.first()?;
+    if !b"@#~".contains(first) {
+        // Most texts have something in front of the first slash that no path has there.
+        let name = bytes.iter().position(|byte| of(*byte) != Byte::Name)?;
+        if bytes[name] != b'/' && !(*first == b'.' && name < 3) {
+            return None;
+        }
+    }
+    let end = bytes
         .iter()
-        .any(|word| before.ends_with(word))
+        .take(LONGEST)
+        .position(|byte| of(*byte) == Byte::End)?;
+    let path = &text[..end];
+    (!bytes[end].is_ascii_whitespace() && looks_like_path(path)).then_some(path)
+}
+
+/// What a byte can be in something that looks like an import path.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Byte {
+    Name,
+    /// A quotation mark or a blank.
+    End,
+    Other,
+}
+
+fn of(byte: u8) -> Byte {
+    static ALL: [Byte; 256] = {
+        let mut all = [Byte::Other; 256];
+        let mut at = 0;
+        while at < all.len() {
+            all[at] = match at as u8 {
+                b'\'' | b'"' | b'`' => Byte::End,
+                byte if byte.is_ascii_whitespace() => Byte::End,
+                b'_' | b'.' | b'-' | 0x80.. => Byte::Name,
+                byte if byte.is_ascii_alphanumeric() => Byte::Name,
+                _ => Byte::Other,
+            };
+            at += 1;
+        }
+        all
+    };
+    ALL[usize::from(byte)]
 }
 
 /// Does a text in quotation marks behind this one belong to `/// <reference path=`?
@@ -656,36 +734,54 @@ fn behind<'t>(text: &'t str, word: &str) -> Vec<(Token<'t>, Token<'t>)> {
     places.collect()
 }
 
-/// The names in `declare module "name"`.
-fn described(text: &str) -> Vec<&str> {
-    let names = behind(text, "module").into_iter();
-    let names = names.filter_map(|(name, _)| match name {
-        Token::Text(name) => Some(name),
-        _ => None,
-    });
-    names.collect()
-}
-
 /// With `declare global`, `declare module "name"`, a name for the whole module, or because it is no module.
 pub fn speaks_for_everyone(path: &str, text: &str) -> bool {
+    quoted(text).any(|(_, front)| front == Front::Module) || is_for_everyone(path, text)
+}
+
+/// The same for a file that describes no module.
+fn is_for_everyone(path: &str, text: &str) -> bool {
     let global = |(next, _): &(Token, Token)| *next == Token::Sign('{');
-    // `export as namespace Total`
+    // `export as namespace Total` counts only here. Many of these files have a lot of exports, and hardly
+    // one has this word.
+    let namespace = Word::new("namespace", Language::TypeScript);
+    let can_be_named = has_only_declarations(path) && namespace.is_in(text);
     let named = |next: &(Token, Token)| *next == (Token::Word("as"), Token::Word("namespace"));
-    !described(text).is_empty()
-        || behind(text, "global").iter().any(global)
-        || behind(text, "export").iter().any(named)
+    behind(text, "global").iter().any(global)
+        || can_be_named && behind(text, "export").iter().any(named)
         || !is_module(path, text)
 }
 
-pub fn has_only_declarations(path: &ProjectPath) -> bool {
-    let mut endings = [".d.ts", ".d.mts", ".d.cts"].iter();
-    endings.any(|end| path.as_str().ends_with(end))
+/// `cart.d.ts`, and `cart.d.css.ts` with what `cart.css` has.
+pub fn has_only_declarations(path: &str) -> bool {
+    let name = name(path);
+    [".d.mts", ".d.cts"].iter().any(|end| name.ends_with(end))
+        || name.ends_with(".ts") && name.contains(".d.")
 }
 
-/// Does it ask for the declarations of others with `/// <reference`?
+/// Does it ask for the declarations of others with `/// <reference`? This counts only in the comments at the
+/// beginning.
 fn refers(text: &str) -> bool {
-    let mut references = text.match_indices("<reference");
-    references.any(|(at, _)| text[..at].trim_end().ends_with("///"))
+    let mut rest = text.trim_start_matches('\u{feff}');
+    if rest.starts_with("#!") {
+        rest = rest.split_once('\n').unwrap_or_default().1;
+    }
+    loop {
+        rest = rest.trim_start();
+        if let Some(comment) = rest.strip_prefix("/*") {
+            rest = comment.split_once("*/").unwrap_or_default().1;
+            continue;
+        }
+        let Some(comment) = rest.strip_prefix("//") else {
+            return false;
+        };
+        let (line, behind) = comment.split_once('\n').unwrap_or((comment, ""));
+        let tag = line.strip_prefix('/').map(str::trim_start);
+        if tag.is_some_and(|tag| tag.starts_with("<reference")) {
+            return true;
+        }
+        rest = behind;
+    }
 }
 
 /// Is there an `import` or `export` outside of everything? What a file without one declares, everyone sees.
@@ -785,14 +881,24 @@ mod tests {
             ("import(/* x */ 'a'); import b from 'c d'", vec!["a", "c d"]),
             ("require ( 'd' ) + 'e'", vec!["d"]),
             ("jest.mock('../f', () => ({ g: 'g' }))", vec!["../f"]),
+            ("jest.mock('..'); x('...', '.f')", vec![".."]),
             ("don't './h' it's", vec!["./h"]),
             ("<a href=\"/i\">text/html</a>", vec![]),
             ("fetch('src/j'); x('#k', '~', 'l m/n')", vec!["src/j", "#k"]),
             ("import '.'; import '..'", vec![".", ".."]),
+            // The first one is nothing, and must not hide the second.
+            (
+                "case 'import': return import('./n')",
+                vec![": return import(", "./n"],
+            ),
+            (
+                "import a from './from'; import 'o'",
+                vec!["./from", "; import ", "o"],
+            ),
             ("import o from ''", vec![]),
             ("import p from '", vec![]),
         ] {
-            let found: Vec<_> = import_paths(text).map(|(path, _)| path).collect();
+            let found: Vec<_> = quoted(text).map(|(path, _)| path).collect();
             assert_eq!(found, paths, "{text}");
         }
     }
@@ -805,10 +911,10 @@ mod tests {
             import './d'; import('./e'); require('./f');
             build({ entries: ['./g.ts', \"h/i\"] });
             /* <reference path=\"./j\" /> */";
-        let real = import_paths(text).filter(|(_, imported)| *imported);
+        let real = quoted(text).filter(|(_, front)| *front == Front::Import);
         let real: Vec<_> = real.map(|(path, _)| path).collect();
         assert_eq!(real, ["./a.d.ts", "./d", "./e", "./f"]);
-        assert_eq!(import_paths(text).count(), 8);
+        assert_eq!(quoted(text).count(), 8);
     }
 
     #[test]
@@ -821,6 +927,7 @@ mod tests {
             ("a.ts", "const a = import('x')", true),
             ("a.ts", "export {}; declare global { }", true),
             ("a.ts", "export {}; declare module 'x' { }", true),
+            ("a.ts", "export {}; declare module /* y */ 'x' { }", true),
             ("a.ts", "export {}; declare module X { }", false),
             (
                 "a.ts",
@@ -844,10 +951,23 @@ mod tests {
         ] {
             assert_eq!(speaks_for_everyone(file, text), expected, "{text}");
         }
-        assert!(refers("/// <reference types='x' />\nexport {}"));
-        assert!(!refers("// <reference types='x' />\nexport {}"));
-        assert!(has_only_declarations(&path("a.d.mts")));
-        assert!(!has_only_declarations(&path("a.mts")));
+        for (text, expected) in [
+            ("/// <reference types='x' />\nexport {}", true),
+            (
+                "#!/usr/bin/node\r\n/* one */ // two\r\n///<reference path='x' />",
+                true,
+            ),
+            ("\u{feff}\n/* one */ /// <reference path='x' />", true),
+            ("// <reference types='x' />\nexport {}", false),
+            ("/* /// <reference types='x' /> */ export {}", false),
+            // The compiler reads none behind the first statement.
+            ("export {}\n/// <reference types='x' />", false),
+            ("'use strict'; /// <reference types='x' />", false),
+        ] {
+            assert_eq!(refers(text), expected, "{text}");
+        }
+        assert!(has_only_declarations("a.d.mts"));
+        assert!(!has_only_declarations("a.mts"));
     }
 
     #[test]
@@ -1005,6 +1125,12 @@ mod tests {
             let users = ["src/c.ts", "src/d.ts", "src/e.ts", "src/f.ts"].map(path);
             assert_eq!(graph.users(&path("src/all.d.ts")), BTreeSet::from(users));
             assert!(graph.importers(&path("src/all.d.ts")).is_empty());
+            // It sees the names of the module, too.
+            let importers = ["src/all.d.ts", "src/f.ts"].map(path);
+            assert_eq!(
+                graph.importers(&path("src/b.ts")),
+                BTreeSet::from(importers)
+            );
         });
     }
 

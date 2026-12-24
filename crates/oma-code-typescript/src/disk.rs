@@ -12,21 +12,37 @@ use oma_code_core::{Context, ProjectPath, Refusal, Root, SourceText};
 
 /// The path that `written` means in a folder.
 pub fn join(folder: &str, written: &str) -> String {
-    let (drive, rest) = match drive(written) {
-        "" => (folder, written),
-        root => ("", written.strip_prefix(root).unwrap_or(written)),
+    let folder = if is_absolute(written) { "" } else { folder };
+    let root = drive(if folder.is_empty() { written } else { folder });
+    let mut out = String::with_capacity(folder.len() + 1 + written.len());
+    let above = if is_plain(folder) {
+        out.push_str(folder);
+        ""
+    } else {
+        out.push_str(root);
+        folder.strip_prefix(root).unwrap_or(folder)
     };
-    let root = self::drive(if drive.is_empty() { written } else { drive });
-    let above = drive.strip_prefix(root).unwrap_or(drive);
-    let mut parts: Vec<&str> = Vec::new();
-    for part in above.split('/').chain(rest.split('/')) {
+    let inside = written.strip_prefix(root).unwrap_or(written);
+    for part in above.split('/').chain(inside.split('/')) {
         match part {
             "" | "." => {}
-            ".." => drop(parts.pop()),
-            name => parts.push(name),
+            ".." => out.truncate(out.rfind('/').unwrap_or(0).max(root.len())),
+            name => {
+                if out.len() > root.len() {
+                    out.push('/');
+                }
+                out.push_str(name);
+            }
         }
     }
-    format!("{root}{}", parts.join("/"))
+    out
+}
+
+/// Is it certain that this path is as [`join`] would write it? Nearly every folder is.
+fn is_plain(folder: &str) -> bool {
+    let mut pairs = folder.as_bytes().windows(2);
+    let is_odd = |pair: &[u8]| pair[0] == b'/' && matches!(pair[1], b'/' | b'.');
+    !folder.is_empty() && !folder.starts_with('.') && !folder.ends_with('/') && !pairs.any(is_odd)
 }
 
 /// The beginning of an absolute path: `/`, or `C:/`. Empty for a relative one.
@@ -85,6 +101,7 @@ pub struct Disk<'c> {
     context: &'c Context,
     root: String,
     kinds: RefCell<HashMap<String, Kind>>,
+    links: RefCell<HashMap<String, Option<ProjectPath>>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -100,6 +117,7 @@ impl<'c> Disk<'c> {
             context,
             root: with_slashes(context.root().path()),
             kinds: RefCell::default(),
+            links: RefCell::default(),
         }
     }
 
@@ -110,7 +128,9 @@ impl<'c> Disk<'c> {
 
     /// How the compiler calls a file of the project.
     pub fn full(&self, path: &ProjectPath) -> String {
-        join(&self.root, path.as_str())
+        let is_apart = !path.as_str().is_empty() && !self.root.ends_with('/');
+        let slash = if is_apart { "/" } else { "" };
+        [&self.root, slash, path.as_str()].concat()
     }
 
     /// The file of the project with this absolute path; nothing for one that lies elsewhere.
@@ -143,10 +163,29 @@ impl<'c> Disk<'c> {
         self.kind(full) == Kind::Folder
     }
 
+    /// Does the listing of the project know what is in this folder? It has nothing about packages in
+    /// `node_modules`, and nothing about what lies around the project.
+    pub fn is_listed(&self, folder: &str) -> bool {
+        let inside = folder.strip_prefix(&self.root).unwrap_or_default();
+        (folder == self.root || is_below(folder, &self.root))
+            && !inside.split('/').any(|part| part == "node_modules")
+    }
+
+    /// Is this file of the listing one that Git ignores?
+    pub fn is_ignored(&self, path: &ProjectPath) -> bool {
+        self.context.is_ignored(path)
+    }
+
     /// What a link leads to, when that lies in the project. Nothing for what is no link.
     pub fn link(&self, full: &str) -> Option<ProjectPath> {
+        if let Some(known) = self.links.borrow().get(full) {
+            return known.clone();
+        }
         let is_link = std::fs::symlink_metadata(full).is_ok_and(|data| data.is_symlink());
-        is_link.then(|| self.context.root().locate(full).ok())?
+        let to = is_link.then(|| self.context.root().locate(full).ok());
+        let to = to.flatten();
+        self.links.borrow_mut().insert(full.to_owned(), to.clone());
+        to
     }
 
     /// The path of a folder without links on the way. The compiler knows an installed package by it.
@@ -189,6 +228,13 @@ mod tests {
         assert_eq!(join("C:/r", "../b"), "C:/b");
         assert_eq!(join("C:/r", "D:/b"), "D:/b");
         assert_eq!(join("a", "../../b"), "b");
+        assert_eq!(join("/r/../a/", "b"), "/a/b");
+        assert_eq!(join("/r/.a//b", "../c"), "/r/.a/c");
+        assert_eq!(join("./a", "b"), "a/b");
+        assert_eq!(join("", "./b/"), "b");
+        assert_eq!(join("a/..", ""), "");
+        assert_eq!(join("C:/", "../b"), "C:/b");
+        assert_eq!(join("C:/r", ".."), "C:/");
     }
 
     #[test]

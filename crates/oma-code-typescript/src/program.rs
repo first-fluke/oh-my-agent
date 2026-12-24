@@ -846,6 +846,9 @@ fn key_of(path: &str, exact: bool) -> String {
     if exact {
         return path.to_owned();
     }
+    if path.is_ascii() {
+        return path.to_ascii_lowercase();
+    }
     let one = |sign: char| {
         let mut lower = sign.to_lowercase();
         match (lower.next(), lower.next()) {
