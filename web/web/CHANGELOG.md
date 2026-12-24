@@ -1,5 +1,29 @@
 # Changelog
 
+## [19.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.7...web-v19.1.0) (2026-12-24)
+
+
+### Features
+
+* **design:** write DESIGN.md in the format Google published ([b0aaa48](https://github.com/first-fluke/oh-my-agent/commit/b0aaa4899047ee817caafcc36d04cb9fee3e51e3))
+* **recap:** recap the days from --since to --until ([773e22b](https://github.com/first-fluke/oh-my-agent/commit/773e22bf2a57312d4df1dfe5a845d2b071d83e9b))
+* **scholar:** cite a paper and hand sources to a draft in one table ([7aee5d9](https://github.com/first-fluke/oh-my-agent/commit/7aee5d90de06f695f897cbc32ffd41d8230cce6a))
+* **security:** connect Cloudflare's security-audit skill at one reviewed commit ([0a968ef](https://github.com/first-fluke/oh-my-agent/commit/0a968ef75518fe2c9e72330ac99e47c46d81be41))
+
+
+### Bug Fixes
+
+* **oma-refactor:** refactoring goes on to the end and starts with the code that needs it most ([1a95067](https://github.com/first-fluke/oh-my-agent/commit/1a9506740782509995f2448d0972c8a7d67e24b4))
+* **skills:** agents can search the project while the code search tool is down ([5e8e7f1](https://github.com/first-fluke/oh-my-agent/commit/5e8e7f14e6f1a87a65d3efb09d6660773c58049a))
+* **skills:** evaluations say how sure they are and which model ran ([45860f0](https://github.com/first-fluke/oh-my-agent/commit/45860f0f82a8f754ed22f4b165c67e22ad9a717b))
+* **verify:** check every role and blame no agent for another's files ([928dc8b](https://github.com/first-fluke/oh-my-agent/commit/928dc8b732436c60888e2db10b00359bc377a922))
+
+
+### Refactoring
+
+* **observability:** one table names the guide for a question ([98ac776](https://github.com/first-fluke/oh-my-agent/commit/98ac776df01262579a98fc9802ca4a98fb19edc2))
+* **oma-debug:** one document holds the debug steps ([08e6ed9](https://github.com/first-fluke/oh-my-agent/commit/08e6ed9de520016bec1d8d141a3e5c0b8e30258f))
+
 ## [19.0.7](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.6...web-v19.0.7) (2026-12-24)
 
 
