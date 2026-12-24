@@ -201,10 +201,10 @@ released far more often. OMA fetches what `.agents/hooks/core/oma-code.json` nam
 `ty`, each with its address and hash. Nobody edits that file.
 
 1. Raise `version` in `Cargo.toml`, run `cargo check` for `Cargo.lock`, and merge both.
-2. Start the workflow "Release oma-code" on main. It builds the program for macOS and Linux (arm64 and x64)
-   and for Windows (x64), asks them the known questions about one repository for each language, and publishes
-   them. Then it installs OMA's new file on each system and opens the pull request with that file. It stops when
-   a version in that file or in `check/tools.json` is not the one that the installed programs name.
+2. Start the workflow "Release oma-code" on main. It builds the program for macOS, Linux and Windows (arm64 and
+   x64), asks them the known questions about one repository for each language, and publishes them. Then it
+   installs OMA's new file on each system and opens the pull request with that file. It stops when a version in
+   that file or in `check/tools.json` is not the one that the installed programs name.
 3. Compare the hashes and merge it. Users get the three programs with the next release of the CLI.
 
 The program for macOS on arm64 is built on a Mac with Intel, because GitHub has few others, and is not asked.

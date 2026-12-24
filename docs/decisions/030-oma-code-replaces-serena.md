@@ -12,7 +12,6 @@
 | Lost | Who notices it |
 |---|---|
 | Symbols, definitions, references and diagnostics for every language except TypeScript/JavaScript, Python and Dart | Projects in any other language. OMA itself sets up Terraform, Rust, Kotlin and Swift in Serena, because its skills cover them. Users can add the rest of Serena's about 80 languages, such as Go or Java. `search` and `files` work in every file. |
-| Code intelligence on Windows on ARM | No `oma-code` is built for it yet. `oma install` and `oma update` say so. It keeps Serena until the switch. |
 | Serena's rename, safe delete, symbol edits, file edits and shell | Agents use their host's tools. Of 2,670 counted calls, none renamed, deleted safely or searched for implementations; about 110 edited a file or ran a shell command. |
 | Python in the server, with results kept between calls | Agents that collect a long result and read it in parts. `oma-code` keeps nothing between questions, and an answer for an agent has at most 32,000 bytes. A longer list of uses gives the places without their lines, so it stays complete. Any other list says how much is missing and how to ask for less. |
 | `ignored_paths` in `.serena/project.yml` as exceptions of the search guard | Projects that listed tracked folders there to search them natively. |
