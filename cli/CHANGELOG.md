@@ -1,5 +1,17 @@
 # Changelog
 
+## [28.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.18...cli-v28.1.0) (2026-12-24)
+
+
+### Features
+
+* **serena:** start Dart 3.13 when no version is set ([#1332](https://github.com/first-fluke/oh-my-agent/issues/1332)) ([a49a75c](https://github.com/first-fluke/oh-my-agent/commit/a49a75c6bd24e601a956cc16aba2b175e399ce30))
+
+
+### Bug Fixes
+
+* **serena:** tell Dart only about files that have changed ([#1331](https://github.com/first-fluke/oh-my-agent/issues/1331)) ([48462b0](https://github.com/first-fluke/oh-my-agent/commit/48462b0cd3f74aa833cc4494ef5ec0c08a60b098))
+
 ## [28.0.18](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.17...cli-v28.0.18) (2026-12-23)
 
 
