@@ -284,8 +284,14 @@ fn attributes<'a>(
         let bound = match node.kind() {
             "assignment" | "for_statement" => node.child_by_field_name("left"),
             "as_pattern" => node.child_by_field_name("alias"),
-            "class_definition" => return false, // has a `self` of its own
-            _ => None,
+            "expression_statement" | "block" | "function_definition" | "decorated_definition" => {
+                None
+            }
+            // `with (open(a) as self.a, open(b) as self.b):`
+            "with_clause" | "with_item" | "tuple" | "parenthesized_expression" | "ERROR" => None,
+            kind if is_compound(kind) => None,
+            // A class has a `self` of its own. In all others, and that is most of a method, nothing is declared.
+            _ => return false,
         };
         let mut parts = Vec::new();
         if let Some(bound) = bound {
@@ -386,6 +392,14 @@ class Order(Base, metaclass=Meta):  #: Class Order Decorated
             self.typed: int = 1  #: Field Order/typed Heritage SelfAttribute
         for self.each in late: pass  #: Field Order/each Heritage SelfAttribute
         with late as self.handle: pass  #: Field Order/handle Heritage SelfAttribute
+        with (open(late) as self.a, late as self.b): pass  #: Field Order/a Heritage SelfAttribute; Field Order/b Heritage SelfAttribute
+        match late:
+            case 1: self.case = 1  #: Field Order/case Heritage SelfAttribute
+            case _:
+                try: pass
+                except* Error: self.failed = 1  #: Field Order/failed Heritage SelfAttribute
+                else: self.fine = 1  #: Field Order/fine Heritage SelfAttribute
+                finally: self.done = 1  #: Field Order/done Heritage SelfAttribute
         def nested():  #: Function Order/__init__/nested Local
             self.from_nested = 1  #: Field Order/from_nested Heritage SelfAttribute
         class Other:  #: Class Order/__init__/Other Local

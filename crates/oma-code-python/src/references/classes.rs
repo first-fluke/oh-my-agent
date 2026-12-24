@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use oma_code_core::{Flag, Refusal};
+use oma_code_core::{Flag, Refusal, SourceText, SymbolKind};
+use oma_code_syntax::Outline;
 
 use super::Search;
 use crate::mentions::Scope;
@@ -189,24 +190,24 @@ impl Search<'_> {
         if let Some(known) = self.classes.own.get(class) {
             return Ok(*known);
         }
-        let outline = self.files.outline(&class.path)?;
-        let tokens = self.files.tokens(&class.path)?;
-        let at = tokens.source().position(class.offset);
         let mut own = Own::default();
         if let Scope::Member(owner) = &self.asked.scope {
             own.is_owner = owner.is(&Target::Inside(class.clone()));
         }
-        if let Some(class) = outline.all().iter().find(|one| one.place.at == at) {
-            let lines = class.start_line..=class.end_line;
-            for member in outline.all() {
-                let name = member.name.strip_prefix(&*class.name);
+        let tokens = self.files.tokens(&class.path)?;
+        if let Some(name) = tokens.at(class.offset) {
+            // The class alone, and not its file, which can be large.
+            let text = tokens.block(name);
+            let is_inside = text.starts_with([' ', '\t']);
+            let around = if is_inside { "if around:\n" } else { "" };
+            let outline = Outline::read(&class.path, &SourceText::new(format!("{around}{text}")))?;
+            let mut all = outline.all().iter();
+            let class = all.find(|one| one.kind == SymbolKind::Class);
+            for member in all {
+                let name = class.and_then(|class| member.name.strip_prefix(&*class.name));
                 let Some(name) = name.and_then(|name| name.strip_prefix('/')) else {
                     continue;
                 };
-                // A file can declare a class with the same name twice.
-                if !lines.contains(&member.place.at.line()) {
-                    continue;
-                }
                 if name == self.asked.name {
                     let is_set = member.flags.contains(&Flag::SelfAttribute);
                     own.sets |= is_set;

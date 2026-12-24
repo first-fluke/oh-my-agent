@@ -359,15 +359,34 @@ impl Tokens {
         end.map_or(0, |end| end + 1)
     }
 
+    /// How far to the right a token begins.
+    fn column(&self, token: usize) -> u32 {
+        self.source.position(self.range(token).start).column()
+    }
+
+    /// The whole lines of a `class` or `def` with everything in it, from a token in its first line. What belongs to
+    /// it starts further right.
+    pub fn block(&self, token: usize) -> &str {
+        let start = self.statement(token);
+        let ends = (start..self.len()).filter(|at| self.kind(*at) == Some(Kind::End));
+        let mut statements = ends.map(|end| end + 1).filter(|next| *next < self.len());
+        let next = statements.find(|next| self.column(*next) <= self.column(start));
+        let text = self.source.as_str();
+        let line = |token: usize| {
+            let before = &text[..self.range(token).start];
+            before.rfind(['\n', '\r']).map_or(0, |end| end + 1)
+        };
+        &text[line(start)..next.map_or(text.len(), line)]
+    }
+
     /// The name of the class in whose methods a token stands. What is around a line starts further left than it.
     pub fn class_around(&self, token: usize) -> Option<usize> {
-        let column = |token: usize| self.source.position(self.range(token).start).column();
         let mut at = self.statement(token);
-        let mut limit = column(at);
+        let mut limit = self.column(at);
         while let Some(end) = at.checked_sub(1) {
             at = self.statement(end);
-            if column(at) < limit {
-                limit = column(at);
+            if self.column(at) < limit {
+                limit = self.column(at);
                 if self.is(at, "class") {
                     return Some(at + 1);
                 }
@@ -1121,6 +1140,25 @@ mod tests {
                 .map(|name| name.map_or("?", |name| tokens.text(name)))
                 .collect();
             assert_eq!(bases.join(" "), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_class_with_everything_in_it() {
+        let text = "@first\nclass A(\n  one,\n):\n  '''\ntwo\n'''\n# three\n  four; five\n\n  class B: six\n\n\
+                    \x20 seven\neight\nclass C: nine; ten\n";
+        for text in [text.to_owned(), text.replace('\n', "\r\n")] {
+            let tokens = Tokens::of(&text);
+            let (a, b, c) = ("class A(", "class B", "class C");
+            let at = |name: &str| text.find(name).unwrap();
+            for (name, begin, end) in [
+                (a, at(a), at("eight")),
+                (b, at("  class B"), at("  seven")),
+                (c, at(c), text.len()),
+            ] {
+                let token = tokens.at(at(name) + "class ".len()).unwrap();
+                assert_eq!(tokens.block(token), &text[begin..end]);
+            }
         }
     }
 
