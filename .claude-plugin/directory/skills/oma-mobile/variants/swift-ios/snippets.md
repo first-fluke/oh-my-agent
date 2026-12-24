@@ -117,7 +117,11 @@ final class TodosViewModel {
     func load() async {
         // Cancel any in-flight task before starting a new one.
         loadTask?.cancel()
-        viewState = .loading
+        // Keep what is on the screen while a refresh runs.
+        switch viewState {
+        case .loaded, .empty: break
+        case .idle, .loading, .error: viewState = .loading
+        }
 
         let task = Task { [weak self] in
             guard let self else { return }
