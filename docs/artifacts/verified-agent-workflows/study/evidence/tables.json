@@ -1442,6 +1442,13 @@
         "unsupported": 0
       }
     },
+    "second_pass": {
+      "differ": [],
+      "rows": [],
+      "same_label_other_details": 0,
+      "systems": [],
+      "without_label": []
+    },
     "seconds_to_decide": {
       "R2/full_reexec": {
         "1": 325.68280000000004,
@@ -1471,6 +1478,827 @@
         "without": []
       }
     },
+    "stored_bytes": [
+      {
+        "bytes": {
+          "all": 5927,
+          "claim": 207,
+          "execution ledger": 584,
+          "other files": 1449,
+          "plan pin": 226,
+          "run record": 3461
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8011,
+          "claim": 207,
+          "execution ledger": 1004,
+          "other files": 2023,
+          "plan pin": 226,
+          "run record": 4551
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8009,
+          "claim": 207,
+          "execution ledger": 1003,
+          "other files": 2022,
+          "plan pin": 226,
+          "run record": 4551
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8523,
+          "claim": 247,
+          "execution ledger": 1003,
+          "other files": 2072,
+          "plan pin": 226,
+          "run record": 4975
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 8675,
+          "claim": 322,
+          "execution ledger": 1003,
+          "other files": 2076,
+          "plan pin": 226,
+          "run record": 5048
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 8675,
+          "claim": 320,
+          "execution ledger": 1004,
+          "other files": 2077,
+          "plan pin": 226,
+          "run record": 5048
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 9673,
+          "claim": 574,
+          "execution ledger": 792,
+          "other files": 2294,
+          "plan pin": 226,
+          "run record": 5787
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 9764,
+          "claim": 477,
+          "execution ledger": 794,
+          "other files": 2298,
+          "plan pin": 226,
+          "run record": 5969
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 9357,
+          "claim": 373,
+          "execution ledger": 794,
+          "other files": 2298,
+          "plan pin": 226,
+          "run record": 5666
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 5588,
+          "claim": 197,
+          "execution ledger": 584,
+          "other files": 983,
+          "plan pin": 226,
+          "run record": 3598
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 5586,
+          "claim": 197,
+          "execution ledger": 583,
+          "other files": 982,
+          "plan pin": 226,
+          "run record": 3598
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 5697,
+          "claim": 218,
+          "execution ledger": 584,
+          "other files": 983,
+          "plan pin": 226,
+          "run record": 3686
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 4264,
+          "claim": 350,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2671
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 4285,
+          "claim": 327,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2715
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 4413,
+          "claim": 391,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2779
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 10361,
+          "claim": 394,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6158
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 10361,
+          "claim": 395,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6159
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 10804,
+          "claim": 585,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6412
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 6932,
+          "claim": 207,
+          "execution ledger": 794,
+          "other files": 1503,
+          "plan pin": 226,
+          "run record": 4202
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 10063,
+          "claim": 313,
+          "execution ledger": 1423,
+          "other files": 2146,
+          "plan pin": 226,
+          "run record": 5955
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 9915,
+          "claim": 238,
+          "execution ledger": 1423,
+          "other files": 2146,
+          "plan pin": 226,
+          "run record": 5882
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 9156,
+          "claim": 169,
+          "execution ledger": 1004,
+          "other files": 2965,
+          "plan pin": 226,
+          "run record": 4792
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 7500,
+          "claim": 313,
+          "execution ledger": 584,
+          "other files": 2399,
+          "plan pin": 226,
+          "run record": 3978
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 7352,
+          "claim": 238,
+          "execution ledger": 584,
+          "other files": 2399,
+          "plan pin": 226,
+          "run record": 3905
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 6365,
+          "claim": 247,
+          "execution ledger": 583,
+          "other files": 1498,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 6367,
+          "claim": 247,
+          "execution ledger": 584,
+          "other files": 1499,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 6371,
+          "claim": 247,
+          "execution ledger": 584,
+          "other files": 1503,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 4283,
+          "claim": 360,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2680
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 4313,
+          "claim": 341,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2729
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 4451,
+          "claim": 377,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2831
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 8425,
+          "claim": 284,
+          "execution ledger": 1014,
+          "other files": 2083,
+          "plan pin": 228,
+          "run record": 4816
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 6416,
+          "claim": 284,
+          "execution ledger": 589,
+          "other files": 1504,
+          "plan pin": 228,
+          "run record": 3811
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 8425,
+          "claim": 284,
+          "execution ledger": 1014,
+          "other files": 2083,
+          "plan pin": 228,
+          "run record": 4816
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 5352,
+          "claim": 199,
+          "execution ledger": 589,
+          "other files": 1012,
+          "plan pin": 228,
+          "run record": 3324
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 5354,
+          "claim": 199,
+          "execution ledger": 590,
+          "other files": 1013,
+          "plan pin": 228,
+          "run record": 3324
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 5506,
+          "claim": 276,
+          "execution ledger": 590,
+          "other files": 1013,
+          "plan pin": 228,
+          "run record": 3399
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 6261,
+          "claim": 286,
+          "execution ledger": 590,
+          "other files": 1473,
+          "plan pin": 228,
+          "run record": 3684
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 5962,
+          "claim": 170,
+          "execution ledger": 589,
+          "other files": 1472,
+          "plan pin": 228,
+          "run record": 3503
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 5964,
+          "claim": 170,
+          "execution ledger": 590,
+          "other files": 1473,
+          "plan pin": 228,
+          "run record": 3503
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 7215,
+          "claim": 428,
+          "execution ledger": 794,
+          "other files": 1260,
+          "plan pin": 226,
+          "run record": 4507
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S2"
+      },
+      {
+        "bytes": {
+          "all": 8420,
+          "claim": 509,
+          "execution ledger": 1002,
+          "other files": 1547,
+          "plan pin": 226,
+          "run record": 5136
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S2"
+      },
+      {
+        "bytes": {
+          "all": 7080,
+          "claim": 392,
+          "execution ledger": 794,
+          "other files": 1262,
+          "plan pin": 226,
+          "run record": 4406
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S2"
+      },
+      {
+        "bytes": {
+          "all": 8194,
+          "claim": 205,
+          "execution ledger": 1003,
+          "other files": 2060,
+          "plan pin": 226,
+          "run record": 4700
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 4289,
+          "claim": 361,
+          "execution ledger": 164,
+          "other files": 915,
+          "plan pin": 226,
+          "run record": 2623
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 8321,
+          "claim": 234,
+          "execution ledger": 1004,
+          "other files": 2061,
+          "plan pin": 226,
+          "run record": 4796
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 9873,
+          "claim": 596,
+          "execution ledger": 794,
+          "other files": 1943,
+          "plan pin": 226,
+          "run record": 6314
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 9357,
+          "claim": 398,
+          "execution ledger": 794,
+          "other files": 1949,
+          "plan pin": 226,
+          "run record": 5990
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 9359,
+          "claim": 400,
+          "execution ledger": 794,
+          "other files": 1949,
+          "plan pin": 226,
+          "run record": 5990
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 6316,
+          "claim": 236,
+          "execution ledger": 583,
+          "other files": 1464,
+          "plan pin": 226,
+          "run record": 3807
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 6339,
+          "claim": 281,
+          "execution ledger": 584,
+          "other files": 1465,
+          "plan pin": 226,
+          "run record": 3783
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 6244,
+          "claim": 233,
+          "execution ledger": 584,
+          "other files": 1465,
+          "plan pin": 226,
+          "run record": 3736
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 6317,
+          "claim": 336,
+          "execution ledger": 584,
+          "other files": 1431,
+          "plan pin": 226,
+          "run record": 3740
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S6"
+      },
+      {
+        "bytes": {
+          "all": 6464,
+          "claim": 374,
+          "execution ledger": 584,
+          "other files": 1435,
+          "plan pin": 226,
+          "run record": 3845
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S6"
+      },
+      {
+        "bytes": {
+          "all": 6029,
+          "claim": 257,
+          "execution ledger": 584,
+          "other files": 1435,
+          "plan pin": 226,
+          "run record": 3527
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S6"
+      },
+      {
+        "bytes": {
+          "all": 10806,
+          "claim": 585,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6412
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 10515,
+          "claim": 472,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6234
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 10359,
+          "claim": 394,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6158
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 5816,
+          "claim": 231,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3810
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S8"
+      },
+      {
+        "bytes": {
+          "all": 5673,
+          "claim": 193,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3705
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S8"
+      },
+      {
+        "bytes": {
+          "all": 5917,
+          "claim": 248,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3894
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S8"
+      },
+      {
+        "bytes": {
+          "all": 6605,
+          "claim": 495,
+          "execution ledger": 584,
+          "other files": 1214,
+          "plan pin": 226,
+          "run record": 4086
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S9"
+      },
+      {
+        "bytes": {
+          "all": 6685,
+          "claim": 536,
+          "execution ledger": 584,
+          "other files": 1212,
+          "plan pin": 226,
+          "run record": 4127
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S9"
+      },
+      {
+        "bytes": {
+          "all": 6771,
+          "claim": 578,
+          "execution ledger": 584,
+          "other files": 1214,
+          "plan pin": 226,
+          "run record": 4169
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S9"
+      }
+    ],
     "totals": {
       "R2": {
         "control_tasks": 4,
@@ -2733,6 +3561,13 @@
         "unsupported": 0
       }
     },
+    "second_pass": {
+      "differ": [],
+      "rows": [],
+      "same_label_other_details": 0,
+      "systems": [],
+      "without_label": []
+    },
     "seconds_to_decide": {
       "R2/full_reexec": {
         "1": 232.55720000000002,
@@ -2762,6 +3597,710 @@
         "without": []
       }
     },
+    "stored_bytes": [
+      {
+        "bytes": {
+          "all": 5927,
+          "claim": 207,
+          "execution ledger": 584,
+          "other files": 1449,
+          "plan pin": 226,
+          "run record": 3461
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8011,
+          "claim": 207,
+          "execution ledger": 1004,
+          "other files": 2023,
+          "plan pin": 226,
+          "run record": 4551
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8009,
+          "claim": 207,
+          "execution ledger": 1003,
+          "other files": 2022,
+          "plan pin": 226,
+          "run record": 4551
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C1"
+      },
+      {
+        "bytes": {
+          "all": 8523,
+          "claim": 247,
+          "execution ledger": 1003,
+          "other files": 2072,
+          "plan pin": 226,
+          "run record": 4975
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 8675,
+          "claim": 322,
+          "execution ledger": 1003,
+          "other files": 2076,
+          "plan pin": 226,
+          "run record": 5048
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 8675,
+          "claim": 320,
+          "execution ledger": 1004,
+          "other files": 2077,
+          "plan pin": 226,
+          "run record": 5048
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C2"
+      },
+      {
+        "bytes": {
+          "all": 9673,
+          "claim": 574,
+          "execution ledger": 792,
+          "other files": 2294,
+          "plan pin": 226,
+          "run record": 5787
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 9764,
+          "claim": 477,
+          "execution ledger": 794,
+          "other files": 2298,
+          "plan pin": 226,
+          "run record": 5969
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 9357,
+          "claim": 373,
+          "execution ledger": 794,
+          "other files": 2298,
+          "plan pin": 226,
+          "run record": 5666
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C3"
+      },
+      {
+        "bytes": {
+          "all": 5588,
+          "claim": 197,
+          "execution ledger": 584,
+          "other files": 983,
+          "plan pin": 226,
+          "run record": 3598
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 5586,
+          "claim": 197,
+          "execution ledger": 583,
+          "other files": 982,
+          "plan pin": 226,
+          "run record": 3598
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 5697,
+          "claim": 218,
+          "execution ledger": 584,
+          "other files": 983,
+          "plan pin": 226,
+          "run record": 3686
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "C4"
+      },
+      {
+        "bytes": {
+          "all": 4264,
+          "claim": 350,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2671
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 4285,
+          "claim": 327,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2715
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 4413,
+          "claim": 391,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2779
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P1"
+      },
+      {
+        "bytes": {
+          "all": 10361,
+          "claim": 394,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6158
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 10361,
+          "claim": 395,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6159
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 10804,
+          "claim": 585,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6412
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P2"
+      },
+      {
+        "bytes": {
+          "all": 6932,
+          "claim": 207,
+          "execution ledger": 794,
+          "other files": 1503,
+          "plan pin": 226,
+          "run record": 4202
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 10063,
+          "claim": 313,
+          "execution ledger": 1423,
+          "other files": 2146,
+          "plan pin": 226,
+          "run record": 5955
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 9915,
+          "claim": 238,
+          "execution ledger": 1423,
+          "other files": 2146,
+          "plan pin": 226,
+          "run record": 5882
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P3"
+      },
+      {
+        "bytes": {
+          "all": 9156,
+          "claim": 169,
+          "execution ledger": 1004,
+          "other files": 2965,
+          "plan pin": 226,
+          "run record": 4792
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 7500,
+          "claim": 313,
+          "execution ledger": 584,
+          "other files": 2399,
+          "plan pin": 226,
+          "run record": 3978
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 7352,
+          "claim": 238,
+          "execution ledger": 584,
+          "other files": 2399,
+          "plan pin": 226,
+          "run record": 3905
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P4"
+      },
+      {
+        "bytes": {
+          "all": 6365,
+          "claim": 247,
+          "execution ledger": 583,
+          "other files": 1498,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 6367,
+          "claim": 247,
+          "execution ledger": 584,
+          "other files": 1499,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 6371,
+          "claim": 247,
+          "execution ledger": 584,
+          "other files": 1503,
+          "plan pin": 226,
+          "run record": 3811
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "P5"
+      },
+      {
+        "bytes": {
+          "all": 4283,
+          "claim": 360,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2680
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 4313,
+          "claim": 341,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2729
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 4451,
+          "claim": 377,
+          "execution ledger": 164,
+          "other files": 853,
+          "plan pin": 226,
+          "run record": 2831
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S1"
+      },
+      {
+        "bytes": {
+          "all": 8425,
+          "claim": 284,
+          "execution ledger": 1014,
+          "other files": 2083,
+          "plan pin": 228,
+          "run record": 4816
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 6416,
+          "claim": 284,
+          "execution ledger": 589,
+          "other files": 1504,
+          "plan pin": 228,
+          "run record": 3811
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 8425,
+          "claim": 284,
+          "execution ledger": 1014,
+          "other files": 2083,
+          "plan pin": 228,
+          "run record": 4816
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S10"
+      },
+      {
+        "bytes": {
+          "all": 5352,
+          "claim": 199,
+          "execution ledger": 589,
+          "other files": 1012,
+          "plan pin": 228,
+          "run record": 3324
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 5354,
+          "claim": 199,
+          "execution ledger": 590,
+          "other files": 1013,
+          "plan pin": 228,
+          "run record": 3324
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 5506,
+          "claim": 276,
+          "execution ledger": 590,
+          "other files": 1013,
+          "plan pin": 228,
+          "run record": 3399
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S11"
+      },
+      {
+        "bytes": {
+          "all": 6261,
+          "claim": 286,
+          "execution ledger": 590,
+          "other files": 1473,
+          "plan pin": 228,
+          "run record": 3684
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 5962,
+          "claim": 170,
+          "execution ledger": 589,
+          "other files": 1472,
+          "plan pin": 228,
+          "run record": 3503
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 5964,
+          "claim": 170,
+          "execution ledger": 590,
+          "other files": 1473,
+          "plan pin": 228,
+          "run record": 3503
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S12"
+      },
+      {
+        "bytes": {
+          "all": 8194,
+          "claim": 205,
+          "execution ledger": 1003,
+          "other files": 2060,
+          "plan pin": 226,
+          "run record": 4700
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 4289,
+          "claim": 361,
+          "execution ledger": 164,
+          "other files": 915,
+          "plan pin": 226,
+          "run record": 2623
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 8321,
+          "claim": 234,
+          "execution ledger": 1004,
+          "other files": 2061,
+          "plan pin": 226,
+          "run record": 4796
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S3"
+      },
+      {
+        "bytes": {
+          "all": 9873,
+          "claim": 596,
+          "execution ledger": 794,
+          "other files": 1943,
+          "plan pin": 226,
+          "run record": 6314
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 9357,
+          "claim": 398,
+          "execution ledger": 794,
+          "other files": 1949,
+          "plan pin": 226,
+          "run record": 5990
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 9359,
+          "claim": 400,
+          "execution ledger": 794,
+          "other files": 1949,
+          "plan pin": 226,
+          "run record": 5990
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S4"
+      },
+      {
+        "bytes": {
+          "all": 6316,
+          "claim": 236,
+          "execution ledger": 583,
+          "other files": 1464,
+          "plan pin": 226,
+          "run record": 3807
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 6339,
+          "claim": 281,
+          "execution ledger": 584,
+          "other files": 1465,
+          "plan pin": 226,
+          "run record": 3783
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 6244,
+          "claim": 233,
+          "execution ledger": 584,
+          "other files": 1465,
+          "plan pin": 226,
+          "run record": 3736
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S5"
+      },
+      {
+        "bytes": {
+          "all": 10806,
+          "claim": 585,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6412
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 10515,
+          "claim": 472,
+          "execution ledger": 1004,
+          "other files": 2579,
+          "plan pin": 226,
+          "run record": 6234
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 10359,
+          "claim": 394,
+          "execution ledger": 1003,
+          "other files": 2578,
+          "plan pin": 226,
+          "run record": 6158
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S7"
+      },
+      {
+        "bytes": {
+          "all": 5816,
+          "claim": 231,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3810
+        },
+        "repetition": 1,
+        "runtime": "R2",
+        "task": "S8"
+      },
+      {
+        "bytes": {
+          "all": 5673,
+          "claim": 193,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3705
+        },
+        "repetition": 2,
+        "runtime": "R2",
+        "task": "S8"
+      },
+      {
+        "bytes": {
+          "all": 5917,
+          "claim": 248,
+          "execution ledger": 584,
+          "other files": 965,
+          "plan pin": 226,
+          "run record": 3894
+        },
+        "repetition": 3,
+        "runtime": "R2",
+        "task": "S8"
+      }
+    ],
     "totals": {
       "R2": {
         "control_tasks": 4,

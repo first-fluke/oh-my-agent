@@ -1605,6 +1605,7 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
 - **What is measured:** the time of the bare check, and then of `begin`, `verify --required`, `finish` and `resume --dry-run` around the same check. The overhead of `verify` is its time minus that of the bare check right before it. The tables have the median and the quartiles.
 - **The file cache of the system is not emptied.** So most files come from memory, as they do when an agent has just worked on them. With a cold disk it would take longer. The probe does not show how much.
 - **Stored records (section 8.3).** Their sizes come from the same runs. Their growth is measured with 1, 2, 5, 10, 20 and 50 receipts in one run.
+  - **Added on 25 December.** The probe has a small contract with one check. So the results tables also say how many bytes OMA stored in the real runs. These sizes come from the raw output of the repetitions that count.
 - **The computers.**
   - **Linux:** one CI job on ubuntu-latest, so that all numbers come from one machine.
   - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.

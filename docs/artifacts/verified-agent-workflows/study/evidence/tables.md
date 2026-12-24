@@ -48,6 +48,12 @@ Usage of the agents in the repetitions that count (§7.1):
 | R2 | 3 | 25 | 441 | 1,917 | 10,458,309 | 9,677,553 | 122,838 | not reported |
 | R2 | all | 75 | 1,274 | 6,168 | 30,852,989 | 28,421,953 | 373,212 | not reported |
 
+Bytes that OMA stored for a repetition that counts, the median and in brackets the range (§8.3):
+
+| Runtime | Repetitions | Run record | Claim | Plan pin | Execution ledger | Other files | All |
+|---|---|---|---|---|---|---|---|
+| R2 | 63 | 3,978 (2,623 to 6,412) | 286 (169 to 596) | 226 (226 to 228) | 590 (164 to 1,423) | 1,498 (853 to 2,965) | 6,685 (4,264 to 10,806) |
+
 Accepted claims with (a) true and (b) false (§7.2):
 
 - R2/no_gate: 9 with a wrong product
@@ -164,6 +170,12 @@ Usage of the agents in the repetitions that count (§7.1):
 | R2 | 2 | 22 | 335 | 1,721 | 7,556,526 | 6,860,565 | 104,671 | not reported |
 | R2 | 3 | 22 | 369 | 1,489 | 8,489,221 | 7,823,787 | 103,405 | not reported |
 | R2 | all | 66 | 1,059 | 4,737 | 24,692,624 | 22,648,116 | 304,742 | not reported |
+
+Bytes that OMA stored for a repetition that counts, the median and in brackets the range (§8.3):
+
+| Runtime | Repetitions | Run record | Claim | Plan pin | Execution ledger | Other files | All |
+|---|---|---|---|---|---|---|---|
+| R2 | 54 | 3,900 (2,623 to 6,412) | 282 (169 to 596) | 226 (226 to 228) | 590 (164 to 1,423) | 1,504 (853 to 2,965) | 6,674 (4,264 to 10,806) |
 
 Accepted claims with (a) true and (b) false (§7.2):
 
