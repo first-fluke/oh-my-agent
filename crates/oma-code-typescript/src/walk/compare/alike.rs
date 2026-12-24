@@ -1,7 +1,6 @@
 //! Types that are alike, as `{ total: number }` in one file and in another one.
 //!
-//! Of these the compiler keeps the one from the file that it has read first. In which order it reads them depends on
-//! all files of a project and on what they import, so with only a few files it can keep the other one.
+//! Of these the compiler keeps the one from the file that it has read first, see [`crate::graph::Graph::arrange`].
 
 use std::collections::HashSet;
 
@@ -9,11 +8,12 @@ use super::MOST_TYPES;
 use crate::program::{Checker, Handle, Reply, Type};
 
 impl Checker<'_> {
-    /// Members of these types that the compiler can have taken for each other, each with one from another file.
+    /// Members of these types that the compiler has taken for each other only because of the order of their files.
     /// Nothing when there are too many types.
     pub fn alike(&self, gone: &[Type], kept: &[Type]) -> Reply<Option<Vec<[Handle; 2]>>> {
         let (mut found, mut seen) = (Vec::new(), HashSet::new());
         let mut layer = vec![[gone.to_vec(), kept.to_vec()]];
+        let mut is_first = true;
         while !layer.is_empty() {
             let mut pairs = Vec::new();
             for [ones, others] in &layer {
@@ -32,12 +32,19 @@ impl Checker<'_> {
                 (there, self.is_assignable(other, one))
             });
             let goes: Vec<_> = goes.collect();
-            let mut shapes = Vec::new();
-            for ([one, other], (there, back)) in pairs.iter().zip(goes) {
+            let mut alike = Vec::new();
+            for (pair, (there, back)) in pairs.into_iter().zip(goes) {
                 if there? && back? {
-                    shapes.push((self.shape(one), self.shape(other)));
+                    alike.push(pair);
                 }
             }
+            if std::mem::take(&mut is_first) {
+                alike = self.with_one_name(alike)?;
+            }
+            let shapes = alike
+                .iter()
+                .map(|[one, other]| (self.shape(one), self.shape(other)));
+            let shapes: Vec<_> = shapes.collect();
             let mut inner = Vec::new();
             for (one, other) in shapes {
                 let (one, other) = (one?, other?);
@@ -67,5 +74,20 @@ impl Checker<'_> {
             }
         }
         Ok(Some(found))
+    }
+
+    /// The compiler sorts types by their names. Only when both have the same one, or none, their files count.
+    fn with_one_name(&self, pairs: Vec<[Type; 2]>) -> Reply<Vec<[Type; 2]>> {
+        let names = pairs
+            .iter()
+            .map(|pair| pair.each_ref().map(|one| self.name_of(one)));
+        let names: Vec<_> = names.collect();
+        let mut left = Vec::new();
+        for (pair, [one, other]) in pairs.into_iter().zip(names) {
+            if one? == other? {
+                left.push(pair);
+            }
+        }
+        Ok(left)
     }
 }

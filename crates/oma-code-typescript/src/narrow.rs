@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
 
 use crate::api::Failure;
+use crate::doubt::MOVED;
 use crate::judge::{Judge, Places, Verdict, members};
 use crate::names::Names;
 use crate::program::{Checker, Compiler, Handle, Level, Project};
@@ -49,6 +50,9 @@ struct Part {
     /// Can a package that nobody imports at these places help?
     needs_packages: bool,
     needs_browser: bool,
+    /// Does something here depend on the order in which the compiler reads the files? That is rare, and it takes time
+    /// to find out the right one. So at first they come by their names.
+    needs_order: bool,
 }
 
 /// What to do with a part after the walk went through it.
@@ -137,6 +141,10 @@ impl<'q> Narrow<'_, 'q> {
         let mut loaded: Vec<_> = parts.into_iter().map(new).collect();
         let mut left = Vec::new();
         while !loaded.is_empty() {
+            for (part, _) in loaded.iter_mut().filter(|(part, _)| part.needs_order) {
+                let Project { files, others, .. } = &part.project;
+                part.project.order = self.around.graph.arrange(files, others, false)?;
+            }
             let projects = loaded.iter().map(|(part, _)| part.project.clone());
             compiler.load(level, projects.collect())?;
             for (number, (mut part, mut walk)) in
@@ -147,9 +155,14 @@ impl<'q> Narrow<'_, 'q> {
                     Next::More => loaded.push((part, walk)),
                     Next::Leave => all.leave(part.places),
                     Next::Judge => {
+                        let has_order = part.needs_order;
                         self.judged(checker, &mut part, &mut walk, all)?;
-                        if !part.places.is_empty() {
-                            left.push(part);
+                        if part.places.is_empty() {
+                            continue;
+                        }
+                        match part.needs_order && !has_order {
+                            true => loaded.push(new(part)),
+                            false => left.push(part),
                         }
                     }
                 }
@@ -212,10 +225,21 @@ impl<'q> Narrow<'_, 'q> {
             walk.go(checker, &new)?;
         }
 
-        for (member, verdict) in members.iter().zip(&mut verdicts) {
+        let has_order = part.needs_order;
+        let files = part.places.iter();
+        let files = files.flat_map(|(file, places)| places.iter().map(move |_| file));
+        let mut moved = Vec::new();
+        for (file, (member, verdict)) in files.zip(members.iter().zip(&mut verdicts)) {
+            let mut is_moved = false;
             if let Some(member) = member {
-                settle(verdict, &walk.behind(member), walk);
+                let behind = walk.behind(member);
+                settle(verdict, &behind, walk);
+                is_moved = judge.is_moved(graph, file, &behind)?;
             }
+            if is_moved {
+                *verdict = Verdict::Open(Why::Undecided, MOVED);
+            }
+            moved.push(is_moved);
         }
         let has_browser = match part.project.config.as_deref() {
             Some(config) => self.around.configs.read(config).has_browser(),
@@ -225,8 +249,9 @@ impl<'q> Narrow<'_, 'q> {
         let (mut left, mut left_keys) = (Vec::new(), Vec::new());
         let spots = part.places.iter();
         let spots = spots.flat_map(|(file, places)| places.iter().map(move |place| (file, place)));
-        for (((file, place), member), (keys, verdict)) in
-            spots.zip(&members).zip(keys.into_iter().zip(&verdicts))
+        let spots = spots.zip(&members).zip(moved);
+        for ((((file, place), member), is_moved), (keys, verdict)) in
+            spots.zip(keys.into_iter().zip(&verdicts))
         {
             if !verdict.is_open() {
                 continue;
@@ -234,7 +259,8 @@ impl<'q> Narrow<'_, 'q> {
             let behind = walk.behind_all(member.iter().chain(&keys));
             // Also the small library can be the reason, or the small part of the browser.
             let is_small = !checker.has_library() || has_browser && is_of_browser(checker, &behind);
-            let is_beyond = !is_small && behind.is_beyond();
+            let is_beyond = is_moved && has_order || !is_small && behind.is_beyond();
+            part.needs_order |= is_moved;
             let places = if is_beyond { &mut beyond } else { &mut open };
             let places = places.entry(file.clone()).or_default();
             places.push(place.clone());
@@ -248,7 +274,7 @@ impl<'q> Narrow<'_, 'q> {
         let mut found = Known::default();
         found.collect(places, verdicts);
         // Those that are open get asked again.
-        found.doubts.clear();
+        found.doubts.retain(|doubt| has_order && doubt.is_moved());
         all.known.join(found);
         part.keys = left_keys;
 
@@ -356,6 +382,7 @@ impl<'q> Narrow<'_, 'q> {
                     packages: None,
                     needs_packages: false,
                     needs_browser: false,
+                    needs_order: false,
                 });
             part.project.files.insert(file.clone());
             part.places.insert(file.clone(), places.clone());

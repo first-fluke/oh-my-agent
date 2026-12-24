@@ -217,6 +217,16 @@ declare const many: { one?: typeof wide };
 export const first = { ...{ one: wide }, ...some }.one.width; // use:Wide/width other:Thin/width
 export const second = { ...{ one: thin }, ...many }.one.width; // use:Wide/width other:Thin/width
 export const third = { one: thin, ...many }.one.width; // use:Wide/width other:Thin/width
+=== src/part.ts
+export const part = { weight: 1 };
+=== src/weighed.ts
+// Without the other file `total` is `any` for the compiler. But nobody has written that, so it says nothing.
+import { part } from "./part";
+interface Light { size: string; } // is:Light/size
+interface Heavy { size: string; } // is:Heavy/size
+declare function weigh(one: { total: { weight: string } }): Light;
+declare function weigh(one: { total: { weight: number } }): Heavy;
+export const first = weigh({ total: { ...part } }).size; // use:Heavy/size
 === src/lists.ts
 import { left, type Left } from "./left";
 import { type Right, right } from "./right";

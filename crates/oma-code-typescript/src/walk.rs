@@ -231,8 +231,8 @@ struct Seen {
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
-    /// See [`Behind::alike`].
-    alike: Vec<[Handle; 2]>,
+    /// See [`Behind::ordered`].
+    ordered: Vec<[Handle; 2]>,
 }
 
 impl Seen {

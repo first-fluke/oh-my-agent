@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 pub use kinds::VERSION;
-pub use kinds::{ENCODING, Part, place, symbols, types};
+pub use kinds::{ENCODING, Part, objects, place, symbols, types};
 
 /// The kind of a node in a syntax tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

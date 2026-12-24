@@ -103,6 +103,24 @@ export {};
 === packages/ui/src/parts/other.ts
 export {};
 === node_modules/@acme/ui -> ../../packages/ui
+=== tags/tsconfig.json
+{"files": ["b.tsx"], "compilerOptions": {"jsx": "react-jsx", "jsxImportSource": "@acme/tags", "module": "esnext", "moduleResolution": "bundler"}}
+=== tags/a.ts
+=== tags/b.tsx
+import "./a";
+=== tags/dev/tsconfig.json
+{"files": ["c.tsx", "d.ts"], "compilerOptions": {"jsx": "react-jsxdev", "jsxImportSource": "@acme/tags", "module": "esnext", "moduleResolution": "bundler"}}
+=== tags/dev/c.tsx
+=== tags/dev/d.ts
+=== packages/tags/package.json
+{"name": "@acme/tags", "exports": {"./jsx-runtime": "./src/z.ts", "./jsx-dev-runtime": "./src/dev.ts"}}
+=== packages/tags/src/z.ts
+export {};
+=== packages/tags/src/dev.ts
+import "./deep";
+=== packages/tags/src/deep.ts
+export {};
+=== node_modules/@acme/tags -> ../../packages/tags
 === types/tsconfig.json
 {"files": [], "include": ["src"], "compilerOptions": {"types": ["./env", "./deep/all.d.ts", "@acme/types", "missing"]}}
 === types/package.json

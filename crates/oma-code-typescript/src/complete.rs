@@ -37,6 +37,8 @@ pub struct Complete<'q> {
     compiler: Compiler<'q>,
     /// The files of each project.
     inside: Vec<BTreeSet<ProjectPath>>,
+    /// The same in the order in which the compiler has read them.
+    orders: Vec<Vec<ProjectPath>>,
 }
 
 impl<'q> Complete<'q> {
@@ -79,32 +81,51 @@ impl<'q> Complete<'q> {
         let mut compiler = Compiler::start(context, disk, Talk::InTurn).unwrap();
         compiler.know(disk.files());
         compiler.open(configs).unwrap();
-        let inside = compiler.programs().iter().map(|program| {
+        let orders = compiler.programs().iter().map(|program| {
             let checker = Checker::new(&compiler, program);
             let names = compiler.decide(&[()], |()| checker.names()).unwrap();
             let names = names.into_iter().flat_map(Result::unwrap);
             names.filter_map(|name| disk.inside(&name)).collect()
         });
+        let orders: Vec<Vec<ProjectPath>> = orders.collect();
+        let sets = orders.iter().map(|files| files.iter().cloned().collect());
         Self {
             context,
-            inside: inside.collect(),
+            inside: sets.collect(),
+            orders,
             compiler,
         }
     }
 
-    /// The files about which the graph says something else: whether a project has them. When nobody can read all
-    /// of its config, it may have too many.
+    /// The files about which the graph says something else: whether a project has them, and in which order. When
+    /// nobody can read all of its config, it may have too many.
     pub fn differences(&self, configs: &Configs, graph: &Graph) -> Vec<String> {
         let mut found = Vec::new();
-        for (program, inside) in self.compiler.programs().iter().zip(&self.inside) {
+        let programs = self.compiler.programs().iter();
+        for ((program, inside), order) in programs.zip(&self.inside).zip(&self.orders) {
             let config = program.project().config.as_deref();
             let has_gaps = config.is_some_and(|config| configs.read(config).blind().is_some());
+            let mut is_same = true;
             for file in graph.files().iter().filter(|file| !is_mixed(file)) {
                 let is_inside = graph.has(config, true, file).unwrap();
                 if is_inside != inside.contains(file) && !(is_inside && has_gaps) {
                     let word = if is_inside { "does not have" } else { "has" };
                     let config = config.unwrap_or_default();
                     found.push(format!("{config}: the compiler {word} {file}"));
+                    is_same = false;
+                }
+            }
+            if is_same && !has_gaps {
+                let order = order
+                    .iter()
+                    .filter(|file| graph.files().binary_search(file).is_ok());
+                let read = graph.read_by(config).unwrap();
+                let mut pairs = order.zip(&read);
+                if let Some((there, here)) = pairs.find(|(there, here)| there != here) {
+                    let config = config.unwrap_or_default();
+                    found.push(format!(
+                        "{config}: the compiler reads {there} before {here}"
+                    ));
                 }
             }
         }

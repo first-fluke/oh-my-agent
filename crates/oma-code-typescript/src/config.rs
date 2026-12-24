@@ -5,8 +5,8 @@
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
 use std::cell::{OnceCell, RefCell};
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::cmp::{Ordering, Reverse};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
 
@@ -74,8 +74,8 @@ pub type Paths = BTreeMap<String, Vec<String>>;
 pub struct Config {
     /// The folder it lies in.
     home: String,
-    /// Files that belong to it whatever the patterns say.
-    files: HashSet<String>,
+    /// Files that belong to it whatever the patterns say, each with its place in the list.
+    files: HashMap<String, usize>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
     references: Vec<String>,
@@ -167,6 +167,19 @@ impl Config {
         let fitting = self.paths.iter().filter_map(fits);
         let best = fitting.min_by_key(|(length, _)| Reverse(*length));
         best.map_or(Vec::new(), |(_, targets)| targets)
+    }
+
+    /// The import that the compiler adds to every file with tags like `<Cart />`, when the config says from where
+    /// these come.
+    pub fn runtime(&self) -> Option<String> {
+        let text = |option| self.options.get(option)?.as_str();
+        let is_dev = text("jsx").is_some_and(|jsx| jsx.eq_ignore_ascii_case("react-jsxdev"));
+        let part = if is_dev {
+            "jsx-dev-runtime"
+        } else {
+            "jsx-runtime"
+        };
+        Some(format!("{}/{part}", text("jsxImportSource")?))
     }
 
     /// Does its library have the part of the browser? So it is when it says nothing about that.
@@ -381,10 +394,22 @@ impl<'d> Configs<'d> {
 
     /// Does a file, given by its absolute path, belong to a config?
     pub fn contains(&self, config: &str, file: &str) -> bool {
+        self.place(config, file).is_some()
+    }
+
+    /// Where a file stands among those that belong to a config. The compiler takes first the files that the config
+    /// lists itself, and then what one pattern after the other finds: at first in the folder of the config, and
+    /// then outside of it. For files with the same place see [`as_found`].
+    pub fn place(&self, config: &str, file: &str) -> Option<(usize, bool)> {
         let config = self.read(config);
-        let finds = |file: &str| self.finds(&config, file);
-        config.files.contains(&self.spelling(file))
-            || finds(file) && !self.better(file).any(|other| finds(&other))
+        if let Some(listed) = config.files.get(&self.spelling(file)) {
+            return Some((*listed, false));
+        }
+        let pattern = self.finds(&config, file)?;
+        let mut better = self.better(file);
+        let gives_way = better.any(|other| self.finds(&config, &other).is_some());
+        let is_outside = !disk::is_below(file, &config.home);
+        (!gives_way).then_some((config.files.len() + pattern, is_outside))
     }
 
     /// The files beside this one that a pattern finds instead of it.
@@ -396,15 +421,16 @@ impl<'d> Configs<'d> {
         files.filter(|other| self.disk.is_file(other))
     }
 
-    /// Do the patterns of a config fit a file?
-    fn finds(&self, config: &Config, file: &str) -> bool {
+    /// The number of the pattern by which a config finds a file.
+    fn finds(&self, config: &Config, file: &str) -> Option<usize> {
         let ending = &file[disk::bare(file).len()..];
         let readable = ending.contains("ts") || (config.scripts && !ending.is_empty());
         let data = file.ends_with(".json");
         let fits = |one: &Pattern| one.fits(file, self.exact);
         // Only a pattern that says so means a file with data.
         let includes = |one: &Pattern| (readable || data && one.names_data()) && fits(one);
-        config.include.iter().any(includes) && !config.exclude.iter().any(fits)
+        let found = config.include.iter().position(includes)?;
+        (!config.exclude.iter().any(fits)).then_some(found)
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -479,17 +505,19 @@ impl<'d> Configs<'d> {
                 .filter_map(|text| Pattern::new(&text, includes))
                 .collect()
         };
-        let files = written.files.unwrap_or_default();
+        let mut files = HashMap::new();
+        for file in written.files.unwrap_or_default() {
+            let place = files.len();
+            let file = self.spelling(&absolute(&file, home));
+            files.entry(file).or_insert(place);
+        }
         let blind = match written.is_vague {
             true => self.disk.root().to_owned(),
             false => folder_of("baseUrl").unwrap_or(home.to_owned()),
         };
         Config {
             home: home.to_owned(),
-            files: files
-                .iter()
-                .map(|file| self.spelling(&absolute(file, home)))
-                .collect(),
+            files,
             include: patterns(include, true),
             exclude: patterns(exclude, false),
             references: written.references,
@@ -815,6 +843,22 @@ impl Pattern {
     }
 }
 
+/// In which order does the compiler find two files with a pattern? First come all files in a folder, and then
+/// those in one folder of it after the other.
+pub fn as_found(one: &str, other: &str) -> Ordering {
+    let (mut ones, mut others) = (one.split('/'), other.split('/'));
+    loop {
+        let (Some(one), Some(other)) = (ones.next(), others.next()) else {
+            return Ordering::Equal;
+        };
+        if one != other {
+            let is_inside = |rest: &std::str::Split<char>| rest.clone().next().is_some();
+            let is_inside = is_inside(&ones).cmp(&is_inside(&others));
+            return is_inside.then(one.cmp(other));
+        }
+    }
+}
+
 fn is_package_folder(name: &str) -> bool {
     ["node_modules", "bower_components", "jspm_packages"]
         .iter()
@@ -925,7 +969,7 @@ mod tests {
     use crate::api::{Api, Request, Talk};
 
     /// Files with every ending, in every place that patterns treat in a special way.
-    const FILES: [&str; 28] = [
+    const FILES: [&str; 29] = [
         "src/a.ts",
         "src/a.d.mts",
         "src/b.tsx",
@@ -933,6 +977,7 @@ mod tests {
         "src/c.min.js",
         "src/deep/d.cts",
         "src/deep/deeper/e.ts",
+        "src/deep-er/w.ts",
         "src/.hidden.ts",
         "src/.hidden/f.ts",
         "src/.hidden/shown/g.ts",
@@ -975,7 +1020,10 @@ mod tests {
                 r#"{"include": ["src/**/?.ts", "src/.hidden/**/*"]}"#,
             ),
             ("f.json", r#"{"include": ["src/**", "other/m*"]}"#),
-            ("g.json", r#"{"files": ["o.ts", "src/.hidden.ts"]}"#),
+            (
+                "g.json",
+                r#"{"files": ["src/.hidden.ts", "o.ts", "./src/a.ts", "src/../o.ts", "Src2/j.ts"]}"#,
+            ),
             (
                 "h.json",
                 r#"{"files": ["o.ts"], "include": ["packages/*/src"]}"#,
@@ -989,6 +1037,10 @@ mod tests {
                 r#"{"compilerOptions": {"outDir": "dist"}, "exclude": ["other"]}"#,
             ),
             ("k.json", r#"{"include": ["src/v1.2", "src/v1.2/*"]}"#),
+            (
+                "ka.json",
+                r#"{"files": ["src/deep/d.cts"], "include": ["src/deep", "other", "src", "*.ts"]}"#,
+            ),
             (
                 "l.json",
                 r#"{"include": ["src/*.min.js"], "compilerOptions": {"allowJs": true}}"#,
@@ -1106,7 +1158,7 @@ mod tests {
         );
     }
 
-    /// Asks for these files whether each config has them, and the compiler, too.
+    /// Asks for these files whether each config has them, and in which order, and the compiler, too.
     fn have_the_same(configs: &[(&str, &str)], paths: &[&str]) {
         let mut files = configs.to_vec();
         files.extend(paths.iter().map(|path| (*path, "export {}")));
@@ -1124,17 +1176,23 @@ mod tests {
             let config = join(disk.root(), config);
             let request = Request::<Value>::new("parseConfigFile", &json!({ "file": config }));
             let expected = api.ask(&request, on_disk).unwrap();
-            let mut expected: Vec<_> = expected["fileNames"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|file| disk.inside(file.as_str().unwrap()).unwrap().to_string())
-                .collect();
-            let found = paths.iter().map(|path| (*path).to_owned());
-            let has = |file: &String| read.contains(&config, &join(disk.root(), file));
-            let mut found: Vec<_> = found.filter(has).collect();
-            expected.sort();
-            found.sort();
+            let expected = expected["fileNames"].as_array().unwrap().iter();
+            let expected = expected.map(|file| disk.inside(file.as_str().unwrap()).unwrap());
+            let mut expected: Vec<_> = expected.map(|path| path.to_string()).collect();
+            // One that is listed twice counts where it stands first.
+            let mut seen = BTreeSet::new();
+            expected.retain(|path| seen.insert(path.clone()));
+            let found = paths.iter().filter_map(|path| {
+                let place = read.place(&config, &join(disk.root(), path))?;
+                // What has only data comes after all others.
+                Some((path.ends_with(".json"), place, (*path).to_owned()))
+            });
+            let mut found: Vec<_> = found.collect();
+            found.sort_by(|one, other| {
+                let by_place = (one.0, one.1).cmp(&(other.0, other.1));
+                by_place.then_with(|| as_found(&one.2, &other.2))
+            });
+            let found: Vec<_> = found.into_iter().map(|(.., path)| path).collect();
             assert_eq!(found, expected, "{config}: {text}");
         }
     }

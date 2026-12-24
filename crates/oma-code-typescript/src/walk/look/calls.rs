@@ -106,10 +106,11 @@ impl<'l> Look<'l, '_> {
             }
         }
         // Nobody declares `first` in a `Record<"first", Load>`.
-        match declarations.is_empty() && !function.is_word() {
-            true => self.signed(call),
-            false => Ok(forms),
+        if declarations.is_empty() && !function.is_word() {
+            return self.signed(call);
         }
+        self.in_order(forms.all.iter().map(Form::handle).collect())?;
+        Ok(forms)
     }
 
     /// The same by the type of what is called: `const run: Runner = …`, `load()(cart)`.
@@ -125,6 +126,7 @@ impl<'l> Look<'l, '_> {
                 _ => forms.has_more = true,
             }
         }
+        self.in_order(forms.all.iter().map(Form::handle).collect())?;
         Ok(forms)
     }
 

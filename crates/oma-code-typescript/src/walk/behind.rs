@@ -98,7 +98,7 @@ struct Sum {
     lacks: Numbers,
     files: Numbers,
     tags: Numbers,
-    alike: Numbers,
+    ordered: Numbers,
     has_gap: bool,
     /// There is a gap that is more than a plain type of the library.
     is_vague: bool,
@@ -120,7 +120,7 @@ impl Sum {
         self.lacks.join(&other.lacks);
         self.files.join(&other.files);
         self.tags.join(&other.tags);
-        self.alike.join(&other.alike);
+        self.ordered.join(&other.ordered);
         self.has_gap |= other.has_gap;
         self.is_vague |= other.is_vague;
         self.is_chosen |= other.is_chosen;
@@ -137,7 +137,7 @@ pub struct Sums {
     lacks: Numbered<Lack>,
     files: Numbered<str>,
     tags: Numbered<Import>,
-    alike: Numbered<[Handle; 2]>,
+    ordered: Numbered<[Handle; 2]>,
     /// The ring of each step.
     rings: Vec<usize>,
     /// By the numbers of the rings.
@@ -169,8 +169,8 @@ impl Sums {
                 if let Some(tags) = &kept.seen.tags {
                     sum.tags.insert(self.tags.number(tags));
                 }
-                for alike in &kept.seen.alike {
-                    sum.alike.insert(self.alike.number(alike));
+                for pair in &kept.seen.ordered {
+                    sum.ordered.insert(self.ordered.number(pair));
                 }
                 sum.is_given |= kept.seen.is_given;
                 sum.has_own_types |= kept.seen.is_own_type;
@@ -318,10 +318,11 @@ impl<'w> Behind<'w> {
         self.sums.files.those(&self.sum.files)
     }
 
-    /// Members from two files that the compiler can take for each other. Which one it finds depends on the order in
-    /// which it reads all files of a project.
-    pub fn alike(&self) -> impl Iterator<Item = &[Handle; 2]> {
-        self.sums.alike.those(&self.sum.alike)
+    /// Declarations in two files of which the compiler takes one, or the first one. Which one that is depends on the
+    /// order in which it reads the files. They are members of types that it takes for each other, or two of one name
+    /// that holds for everyone.
+    pub fn ordered(&self) -> impl Iterator<Item = &[Handle; 2]> {
+        self.sums.ordered.those(&self.sum.ordered)
     }
 
     /// Is it certain what the compiler finds here? Nothing of the repository is missing, and it had no choice
@@ -475,21 +476,21 @@ mod tests {
         let pair = [0, 1].map(|number| {
             serde_json::from_value::<Handle>(json!(format!("{number}.80.b.ts"))).unwrap()
         });
-        let alike = Seen {
-            alike: vec![pair.clone()],
+        let ordered = Seen {
+            ordered: vec![pair.clone()],
             ..Seen::default()
         };
         let sums = sums(vec![
-            (alike, &[2]),
+            (ordered, &[2]),
             (lacking(missing()), &[2]),
             (Seen::default(), &[]),
         ]);
         let both = sums.behind([Some(0), Some(1)].into_iter());
-        assert_eq!(both.alike().collect::<Vec<_>>(), [&pair]);
+        assert_eq!(both.ordered().collect::<Vec<_>>(), [&pair]);
         assert_eq!(both.lacks().collect::<Vec<_>>(), [&missing()]);
         assert_eq!(both.imports().count(), 1);
         let one = sums.behind([Some(2)].into_iter());
-        assert!(one.is_certain() && one.alike().next().is_none() && one.lacks().next().is_none());
+        assert!(one.is_certain() && one.ordered().next().is_none() && one.lacks().next().is_none());
         // Nobody has looked at a step that has no number.
         assert!(sums.behind([Some(2), None].into_iter()).is_beyond());
     }

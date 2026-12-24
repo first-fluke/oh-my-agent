@@ -84,7 +84,7 @@ pub struct Judge<'q> {
     /// Nothing for a symbol that no import can lead to, and as long as only its own file is loaded.
     imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
     /// Everything is loaded, so what is missing is not there at all.
-    is_complete: bool,
+    pub(crate) is_complete: bool,
     /// The folders with the built files of the package that the symbol belongs to.
     built: Vec<String>,
     /// None when the project does not have the file with the symbol, see [`Names::apart`]. Nothing there can

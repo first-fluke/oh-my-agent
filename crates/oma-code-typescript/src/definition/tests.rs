@@ -129,6 +129,8 @@ fn everywhere_with_comparisons() {
 fn everywhere_with_types_that_are_alike() {
     check(include_str!("../../traps/alike.txt"));
     each_alone(include_str!("../../traps/alike.txt"));
+    check(include_str!("../../traps/order.txt"));
+    each_alone(include_str!("../../traps/order.txt"));
 }
 
 #[test]

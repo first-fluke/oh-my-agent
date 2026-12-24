@@ -178,6 +178,15 @@ pub mod types {
     pub const INTERSECTION: Flags = Flags(1 << 28);
 }
 
+/// `ObjectFlags` of the compiler.
+pub mod objects {
+    use super::Flags;
+
+    pub const CLASS: Flags = Flags(1 << 0);
+    pub const INTERFACE: Flags = Flags(1 << 1);
+    pub const REFERENCE: Flags = Flags(1 << 2);
+}
+
 /// `SymbolFlags` of the compiler.
 pub mod symbols {
     use super::Flags;

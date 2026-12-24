@@ -174,13 +174,27 @@ declare function pick(one: string): { total: 1 };
 declare function pick(one: Kit): { ^total: 2 };
 pick(kit).~total;
 ##### a member of two types that are alike, each in another file
-open: Undecided: two files declare `total` in types that are alike, and the compiler names the one that it reads first
+lists all files
+loads everything
 === b.ts
 export declare const cart: { ^total: number };
 === a.ts
 import { cart } from "./b";
 declare const ok: number;
-(ok > 2 ? cart : ok ? { ^total: 1 } : { total: 2 }).~total;
+(ok > 2 ? cart : ok ? { total: 1 } : { total: 2 }).~total;
+##### the same when one of them is in a package, and nobody knows who imports it first
+open: Undecided: what this means depends on which file the compiler reads first
+lists all files
+loads everything
+=== node_modules/kit/index.d.ts
+export declare const kit: { ^total: number };
+=== b.ts
+export declare const cart: { ^total: number };
+=== a.ts
+import { cart } from "./b";
+import { kit } from "kit";
+declare const ok: boolean;
+(ok ? cart : kit).~total;
 ##### the same when both stand in one file
 declare const cart: { ^total: number };
 declare const ok: boolean;
@@ -933,3 +947,9 @@ export {};
 declare global { interface ^Shop { total: number; } }
 === tools/page.ts
 export const total = (shop: ~Shop) => shop.total;
+##### of two places with the same type the one that is nearest
+type Cart = { total: number };
+declare function pick<T>(of: T): T;
+declare const far: Record<"full" | "empty", Cart>;
+const near = pick<Record<^"full" | "empty", Cart>>(far);
+near.~full;

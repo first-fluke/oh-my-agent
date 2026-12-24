@@ -517,6 +517,7 @@ impl<'l> Look<'l, '_> {
     /// Goes on at the declarations of a symbol. Those of the library are the end: everything there is loaded.
     fn declarations(&mut self, symbol: &Symbol, is_called: bool) -> Reply<()> {
         let (mut forms, mut bases) = (0, 0);
+        let mut ordered = Vec::new();
         if symbol.declarations.len() > MOST_DECLARATIONS {
             self.seen.lacks.push(Lack::Unknown);
         }
@@ -533,9 +534,15 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::StandIn(name.into_owned()));
                 continue;
             }
+            let mut is_ordered = VALUES.contains(&kind) || is_function && !is_called;
             if TYPES.contains(&kind) {
                 let file = self.checker.file_by(one.file())?;
-                bases += extended(file.tree.node(one.index())).count();
+                let own = extended(file.tree.node(one.index())).count();
+                bases += own;
+                is_ordered = own > 0;
+            }
+            if is_ordered {
+                ordered.push(one.clone());
             }
             self.seen.next.push(Step::Declared(one.clone()));
             if is_function && !is_called {
@@ -549,7 +556,52 @@ impl<'l> Look<'l, '_> {
         if forms > 1 && !is_called {
             self.choose(Choice::Anywhere);
         }
+        self.in_order(ordered)
+    }
+
+    /// Several files can declare one thing. Of variables the first one says the type, of types that extend others
+    /// the first one hides what the next ones have, and functions are tried one after the other. The library comes
+    /// before all of them.
+    fn in_order(&mut self, declarations: Vec<Handle>) -> Reply<()> {
+        let is_own = |one: &Handle| !self.checker.is_library(one.file());
+        let declarations: Vec<_> = declarations.into_iter().filter(is_own).collect();
+        let pairs = declarations.windows(2);
+        let pairs = pairs.filter(|pair| pair[0].file() != pair[1].file());
+        // All of them are asked at once.
+        let pairs = pairs.map(|pair| (pair, self.is_ordered(&pair[0], &pair[1])));
+        for (pair, is_ordered) in pairs.collect::<Vec<_>>() {
+            if is_ordered? {
+                self.seen.ordered.push([pair[0].clone(), pair[1].clone()]);
+            }
+        }
         Ok(())
+    }
+
+    /// Does it count which of these two comes first? What a union has can be declared twice, too, but these are two
+    /// things. And variables of one name have the same type as a rule.
+    fn is_ordered(&self, one: &Handle, other: &Handle) -> Reply<bool> {
+        let declared = |at: &Handle| {
+            let file = self.checker.file_by(at.file())?;
+            let mut node = file.tree.node(at.index());
+            if [Kind::CALL_SIGNATURE, Kind::CONSTRUCT_SIGNATURE].contains(&node.kind()) {
+                // `interface Load { (name: string): Cart }`
+                node = node.parent();
+            }
+            let (name, type_) = (node.child(Part::Name), node.child(Part::Type));
+            let symbol = match name.is_missing() {
+                true => Ok(None),
+                false => self.checker.symbol_at(&file, name.end() - 1),
+            };
+            let type_ = match VALUES.contains(&node.kind()) && !type_.is_missing() {
+                true => self.checker.type_at(&file, type_),
+                false => Ok(None),
+            };
+            Ok((symbol?, type_?.filter(|type_| is_known(Some(type_)))))
+        };
+        let (one, other) = (declared(one), declared(other));
+        let ((one, type_), (other, other_type)) = (one?, other?);
+        let is_one = one.zip(other).is_some_and(|(one, other)| one.is(&other));
+        Ok(is_one && (type_.is_none() || type_ != other_type))
     }
 
     /// Nobody knows this name.
