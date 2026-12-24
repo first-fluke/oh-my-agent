@@ -274,7 +274,7 @@ Avec `--neg-transfer`, chaque tâche voisine sélectionnée s’exécute deux fo
 
 Utilisez `--live --neg-transfer --record` pour enregistrer des comparaisons propres au candidat sous `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Le rejeu mock exige que l’identité du candidat, le hachage du corps et le hachage complet de la tâche et du vérificateur correspondent, et que les deux bras partagent un même ID de comparaison. Les enregistrements d’évaluation ordinaires d’une tâche voisine ne peuvent pas se substituer à cette mesure.
 
-Chaque entrée `negativeTransfer` porte `trials` (les comparaisons appariées derrière `delta`). L’optimisation re-mesure une fois une tâche voisine en régression avant de rejeter un candidat et ajoute `confirmed` (`true` lorsque la répétition a aussi régressé, `false` dans le cas contraire) ; `oma skill eval --neg-transfer` rapporte la comparaison unique. Le rapport inclut `negativeTransferCoverage` avec `status`, `expected` et `scored`. `status` vaut `not-requested` lorsque l’option est absente, `measured` lorsque chaque tâche voisine sélectionnée a un résultat apparié valide et que l’échantillon n’est pas vide, et `insufficient` pour zéro tâche voisine ou toute comparaison manquante. Un tableau `negativeTransfer` vide n’établit donc pas l’absence de régressions. Le `ok` du JSON est faux lorsque la couverture demandée du transfert négatif est insuffisante.
+Chaque entrée `negativeTransfer` porte `trials` (les comparaisons appariées derrière `delta`). `oma skill eval --neg-transfer` rapporte la comparaison unique. Le rapport inclut `negativeTransferCoverage` avec `status`, `expected` et `scored`. `status` vaut `not-requested` lorsque l’option est absente, `measured` lorsque chaque tâche voisine sélectionnée a un résultat apparié valide et que l’échantillon n’est pas vide, et `insufficient` pour zéro tâche voisine ou toute comparaison manquante. Un tableau `negativeTransfer` vide n’établit donc pas l’absence de régressions. Le `ok` du JSON est faux lorsque la couverture demandée du transfert négatif est insuffisante.
 
 #### Isolation de la compétence (garder la référence honnête) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ Un répertoire de travail propre masque la découverte de compétences locale au
 
 D’autres profils d’exécution restent disponibles pour l’évaluation exploratoire. Le fournisseur d’évaluation suit le rôle d’agent `eval`. Codex s’exécute via `codex exec` dans son bac à sable en lecture seule, avec votre connexion, votre modèle et votre fournisseur. Il charge toujours les instructions et compétences de HOME ; son statut est donc `best-effort`.
 
-Les juges s’exécutent dans de nouveaux répertoires temporaires, avec la mémoire d’optimisation désactivée. Ils utilisent le même transport que les bras d’évaluation. La configuration du fournisseur du juge est figée pour l’exécution.
+Les juges s’exécutent dans de nouveaux répertoires temporaires, avec AgentMemory désactivé. Ils utilisent le même transport que les bras d’évaluation. La configuration du fournisseur du juge est figée pour l’exécution.
 
 ### --live --record
 
@@ -315,7 +315,7 @@ Les sorties des bras sont enregistrées sous forme de texte de réponse. Lorsqu�
 
 Le bras de référence ne reçoit pas la compétence, donc la seule modification de SKILL.md n’invalide pas son enregistrement. Les modifications du contrat de tâche ou d’évaluateur invalident les deux bras. L’enregistrement live exécute à nouveau les deux bras.
 
-Les enregistrements antérieurs à la provenance complète de la tâche et de l’évaluateur doivent être régénérés avec `--live --record` (et `--neg-transfer` pour les comparaisons de tâches voisines) ; ajouter de nouveaux hachages à d’anciens scores ne permet pas de les vérifier. Le même contrat participe à l’identité de la suite d’optimisation, de sorte que les connaissances antérieures limitées à la suite ne sont pas réutilisées sous le contrat mis à jour. Maintenez `SKILL_EVAL_PROTOCOL_REVISION` en l’incrémentant lorsque le comportement de notation, les invites du juge ou l’analyse des verdicts, ou tout autre comportement implicite de l’évaluateur change.
+Les enregistrements antérieurs à la provenance complète de la tâche et de l’évaluateur doivent être régénérés avec `--live --record` (et `--neg-transfer` pour les comparaisons de tâches voisines) ; ajouter de nouveaux hachages à d’anciens scores ne permet pas de les vérifier. Maintenez `SKILL_EVAL_PROTOCOL_REVISION` en l’incrémentant lorsque le comportement de notation, les invites du juge ou l’analyse des verdicts, ou tout autre comportement implicite de l’évaluateur change.
 
 :::caution `_rollouts/` est local uniquement — ne le commitez pas
 Un enregistrement ne se rejoue que pour le corps SKILL.md exact qui l’a produit. Modifiez une compétence et ses enregistrements de traitement sont supprimés lors de la prochaine exécution `--mock` ; un enregistrement commité deviendrait obsolète à la prochaine modification de SKILL.md et afficherait des avertissements pour toute personne qui le récupère. Le répertoire est ignoré par Git ; enregistrez localement.
@@ -333,7 +333,7 @@ Après une exécution live réussie, le rapport contient les comptes de référe
 
 Les bras live, les bras de tâches voisines, les appels de juge et les sondes d’acheminement passent par un pool borné de sous-processus dont la taille est fixée par `OMA_SKILL_EVAL_CONCURRENCY` (4 par défaut, 16 au maximum). Les deux bras d’un essai s’exécutent toujours ensemble dans des répertoires vides distincts, le bras démarré en premier alternant entre les essais, et les résultats conservent l’ordre des tâches ; les enregistrements et les scores sont donc identiques à ceux d’une exécution en série. Définissez la variable à 1 pour exécuter en série.
 
-Chaque bras live et chaque appel de juge est arrêté de force après `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 par défaut). Une répartition ayant dépassé son délai est relancée une fois avant que la tâche soit exclue du rapport, car une réponse lente est une défaillance de transport plutôt qu’une réponse ; un second dépassement exclut la tâche (et, en optimisation, fait échouer la couverture de la partition). Augmentez la limite pour les fixtures qui nécessitent légitimement de longues réponses.
+Chaque bras live et chaque appel de juge est arrêté de force après `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 par défaut). Une répartition ayant dépassé son délai est relancée une fois avant que la tâche soit exclue du rapport, car une réponse lente est une défaillance de transport plutôt qu’une réponse ; un second dépassement exclut la tâche. Augmentez la limite pour les fixtures qui nécessitent légitimement de longues réponses.
 
 ## Acheminement : la compétence est-elle sélectionnée ?
 

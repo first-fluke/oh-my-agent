@@ -274,7 +274,7 @@ Z `--neg-transfer` każde wybrane zadanie sąsiednie jest uruchamiane dwukrotnie
 
 Użyj `--live --neg-transfer --record`, aby zapisać porównania specyficzne dla kandydata w `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Odtwarzanie mock wymaga zgodnej tożsamości kandydata, skrótu ciała, pełnego skrótu zadania/checkera oraz wspólnego ID porównania dla obu wariantów. Zwykłe nagrania ewaluacji sąsiada nie mogą zastąpić tego pomiaru.
 
-Każdy wpis `negativeTransfer` zawiera `trials` (sparowane porównania stojące za `delta`). Optymalizacja ponownie mierzy sąsiada z regresją raz, zanim odrzuci kandydata, i dodaje `confirmed` (`true`, gdy powtórzenie również wykazało regresję, `false`, gdy nie); `oma skill eval --neg-transfer` raportuje pojedyncze porównanie. Raport zawiera `negativeTransferCoverage` z polami `status`, `expected` i `scored`. Status to `not-requested`, gdy brak flagi, `measured`, gdy każdy wybrany sąsiad ma prawidłowy sparowany wynik, a próbka nie jest pusta, oraz `insufficient` przy zerowej liczbie sąsiadów lub braku któregokolwiek porównania. Pusta tablica `negativeTransfer` nie dowodzi więc braku regresji. JSON `ok` ma wartość false, gdy żądane pokrycie negative transfer jest niewystarczające.
+Każdy wpis `negativeTransfer` zawiera `trials` (sparowane porównania stojące za `delta`). `oma skill eval --neg-transfer` raportuje pojedyncze porównanie. Raport zawiera `negativeTransferCoverage` z polami `status`, `expected` i `scored`. Status to `not-requested`, gdy brak flagi, `measured`, gdy każdy wybrany sąsiad ma prawidłowy sparowany wynik, a próbka nie jest pusta, oraz `insufficient` przy zerowej liczbie sąsiadów lub braku któregokolwiek porównania. Pusta tablica `negativeTransfer` nie dowodzi więc braku regresji. JSON `ok` ma wartość false, gdy żądane pokrycie negative transfer jest niewystarczające.
 
 #### Izolacja umiejętności (uczciwa baza) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -295,7 +295,7 @@ Czysty katalog roboczy ukrywa lokalne dla projektu wykrywanie umiejętności, al
 
 Inne profile runtime pozostają dostępne do ewaluacji eksploracyjnej. Dostawca ewaluacji podąża za rolą agenta `eval`. Codex działa jako `codex exec` w swoim sandboxie tylko do odczytu, z Twoim logowaniem, modelem i dostawcą. Nadal wczytuje instrukcje i umiejętności z HOME, więc jego status to `best-effort`.
 
-Sędziowie działają w świeżych katalogach tymczasowych z wyłączoną pamięcią optymalizacji. Używają tego samego transportu co warianty ewaluacji. Konfiguracja dostawcy sędziego jest stała na czas uruchomienia.
+Sędziowie działają w świeżych katalogach tymczasowych z wyłączonym AgentMemory. Używają tego samego transportu co warianty ewaluacji. Konfiguracja dostawcy sędziego jest stała na czas uruchomienia.
 
 ### --live --record
 
@@ -317,7 +317,7 @@ Wyniki wariantów są zapisywane jako tekst odpowiedzi. Gdy CLI dostawcy zwraca 
 
 Wariant bazowy ukrywa umiejętność, więc sama edycja SKILL.md nie unieważnia jego nagrania. Zmiany kontraktu zadania lub ewaluatora unieważniają oba warianty. Nagrywanie live uruchamia oba warianty ponownie.
 
-Nagrania sprzed pełnego pochodzenia zadania/ewaluatora trzeba wygenerować ponownie przez `--live --record` (oraz `--neg-transfer` dla porównań sąsiadów); dodanie nowych skrótów do starych wyników nie pozwala ich zweryfikować. Ten sam kontrakt uczestniczy w tożsamości zestawu optymalizacji, więc wcześniejsza wiedza o zakresie zestawu nie jest ponownie używana przy zaktualizowanym kontrakcie. Utrzymuj `SKILL_EVAL_PROTOCOL_REVISION`, podbijając go, gdy zmienia się zachowanie scorera, prompty sędziego/parsowanie werdyktów lub inne niejawne zachowanie ewaluatora.
+Nagrania sprzed pełnego pochodzenia zadania/ewaluatora trzeba wygenerować ponownie przez `--live --record` (oraz `--neg-transfer` dla porównań sąsiadów); dodanie nowych skrótów do starych wyników nie pozwala ich zweryfikować. Utrzymuj `SKILL_EVAL_PROTOCOL_REVISION`, podbijając go, gdy zmienia się zachowanie scorera, prompty sędziego/parsowanie werdyktów lub inne niejawne zachowanie ewaluatora.
 
 :::caution `_rollouts/` jest tylko lokalne — nie commituj go
 Nagranie odtwarza się tylko dla dokładnego ciała SKILL.md, z którego powstało. Po edycji
@@ -338,7 +338,7 @@ Po udanym uruchomieniu live raport zawiera liczbę wyników bazowych i badanych,
 
 Warianty live, warianty sąsiadów, wywołania sędziów i sondy kierowania działają w ograniczonej puli podprocesów, której rozmiar określa `OMA_SKILL_EVAL_CONCURRENCY` (domyślnie 4, maksymalnie 16). Dwa warianty jednej próby zawsze działają razem w oddzielnych pustych katalogach, przy czym wariant uruchamiany jako pierwszy zmienia się naprzemiennie między próbami, a wyniki zachowują kolejność zadań, więc nagrania i wyniki są takie same jak przy uruchomieniu szeregowym. Ustaw zmienną na 1, aby wymusić wykonanie szeregowe.
 
-Każde uruchomienie wariantu live i każde wywołanie sędziego jest przerywane po `OMA_SKILL_EVAL_TIMEOUT_MS` (domyślnie 180000). Dispatch, który przekroczył limit czasu, jest ponawiany raz, zanim zadanie zostanie wyłączone z raportu, ponieważ jedna wolna odpowiedź jest awarią transportu, a nie odpowiedzią; drugie przekroczenie limitu wyłącza zadanie (a w optymalizacji powoduje niepowodzenie pokrycia dla danego podziału). Zwiększ limit dla fixture’ów, które zasadnie wymagają długich odpowiedzi.
+Każde uruchomienie wariantu live i każde wywołanie sędziego jest przerywane po `OMA_SKILL_EVAL_TIMEOUT_MS` (domyślnie 180000). Dispatch, który przekroczył limit czasu, jest ponawiany raz, zanim zadanie zostanie wyłączone z raportu, ponieważ jedna wolna odpowiedź jest awarią transportu, a nie odpowiedzią; drugie przekroczenie limitu wyłącza zadanie. Zwiększ limit dla fixture’ów, które zasadnie wymagają długich odpowiedzi.
 
 ## Kierowanie: czy umiejętność zostaje wybrana?
 

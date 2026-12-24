@@ -274,7 +274,7 @@ Mit `--neg-transfer` läuft jede ausgewählte Nachbaraufgabe zweimal: zuerst ein
 
 Verwenden Sie `--live --neg-transfer --record`, um kandidatenspezifische Vergleiche unter `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` zu speichern. Die Mock-Wiedergabe erfordert übereinstimmende Kandidaten-Identität, übereinstimmenden Text-Hash und vollständigen Aufgaben-/Prüfer-Hash sowie eine gemeinsame Vergleichs-ID für beide Arme. Die gewöhnlichen Evaluierungsaufzeichnungen einer Nachbaraufgabe können diese Messung nicht ersetzen.
 
-Jeder Eintrag in `negativeTransfer` enthält `trials` (die gepaarten Vergleiche hinter `delta`). Die Optimierung misst einen regressierten Nachbarn vor der Ablehnung eines Kandidaten einmal erneut und ergänzt `confirmed` (`true`, wenn auch die Wiederholung regressierte, `false`, wenn nicht); `oma skill eval --neg-transfer` meldet den einzelnen Vergleich. Der Bericht enthält `negativeTransferCoverage` mit `status`, `expected` und `scored`. Der Status ist `not-requested`, wenn das Flag fehlt, `measured`, wenn jeder ausgewählte Nachbar ein gültiges gepaartes Ergebnis hat und die Stichprobe nicht leer ist, und `insufficient` bei null Nachbarn oder jedem fehlenden Vergleich. Ein leeres `negativeTransfer`-Array belegt daher nicht, dass keine Regressionen vorliegen. Das JSON-Feld `ok` ist false, wenn die angeforderte Coverage für negative Übertragung unzureichend ist.
+Jeder Eintrag in `negativeTransfer` enthält `trials` (die gepaarten Vergleiche hinter `delta`). `oma skill eval --neg-transfer` meldet den einzelnen Vergleich. Der Bericht enthält `negativeTransferCoverage` mit `status`, `expected` und `scored`. Der Status ist `not-requested`, wenn das Flag fehlt, `measured`, wenn jeder ausgewählte Nachbar ein gültiges gepaartes Ergebnis hat und die Stichprobe nicht leer ist, und `insufficient` bei null Nachbarn oder jedem fehlenden Vergleich. Ein leeres `negativeTransfer`-Array belegt daher nicht, dass keine Regressionen vorliegen. Das JSON-Feld `ok` ist false, wenn die angeforderte Coverage für negative Übertragung unzureichend ist.
 
 #### Skill-Isolierung (Baseline ehrlich halten) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ Ein sauberes Arbeitsverzeichnis verbirgt die projektlokale Skill-Erkennung, doch
 
 Andere Laufzeitprofile bleiben für die explorative Evaluierung verfügbar. Der Evaluations-Vendor folgt der Agentenrolle `eval`. Codex läuft als `codex exec` in seiner schreibgeschützten Sandbox mit Ihrem Login, Modell und Provider. Es lädt weiterhin Anweisungen und Skills aus HOME, daher ist sein Status `best-effort`.
 
-Judges laufen in frischen temporären Verzeichnissen mit deaktiviertem Optimierungsspeicher. Sie verwenden denselben Transport wie die Evaluierungsarme. Die Vendor-Konfiguration des Judges ist für den Lauf fest.
+Judges laufen in frischen temporären Verzeichnissen mit deaktiviertem AgentMemory. Sie verwenden denselben Transport wie die Evaluierungsarme. Die Vendor-Konfiguration des Judges ist für den Lauf fest.
 
 ### --live --record
 
@@ -315,7 +315,7 @@ Arm-Ausgaben werden als Antworttext aufgezeichnet. Gibt eine Vendor-CLI einen JS
 
 Der Baseline-Arm enthält den Skill nicht; eine alleinige Änderung von SKILL.md macht seine Aufzeichnung nicht ungültig. Änderungen am Aufgaben- oder Evaluator-Vertrag machen beide Arme ungültig. Die Live-Aufzeichnung führt beide Arme erneut aus.
 
-Aufzeichnungen aus der Zeit vor der vollständigen Provenance von Aufgabe und Evaluator müssen mit `--live --record` neu erzeugt werden (und mit `--neg-transfer` für Nachbarvergleiche); das Hinzufügen neuer Hashes zu alten Scores kann diese nicht verifizieren. Derselbe Vertrag fließt in die Identität der Optimierungs-Suite ein, daher wird früheres suite-bezogenes Wissen unter dem aktualisierten Vertrag nicht wiederverwendet. Pflegen Sie `SKILL_EVAL_PROTOCOL_REVISION`, indem Sie die Revision erhöhen, wenn sich das Verhalten des Scorers, die Judge-Prompts bzw. das Parsen der Urteile oder anderes implizites Evaluator-Verhalten ändert.
+Aufzeichnungen aus der Zeit vor der vollständigen Provenance von Aufgabe und Evaluator müssen mit `--live --record` neu erzeugt werden (und mit `--neg-transfer` für Nachbarvergleiche); das Hinzufügen neuer Hashes zu alten Scores kann diese nicht verifizieren. Pflegen Sie `SKILL_EVAL_PROTOCOL_REVISION`, indem Sie die Revision erhöhen, wenn sich das Verhalten des Scorers, die Judge-Prompts bzw. das Parsen der Urteile oder anderes implizites Evaluator-Verhalten ändert.
 
 :::caution `_rollouts/` ist nur lokal — nicht committen
 Eine Aufzeichnung wird nur für genau den SKILL.md-Text wiedergegeben, für den sie erstellt wurde. Bearbeiten Sie einen Skill, werden seine Treatment-Aufzeichnungen beim nächsten `--mock`-Lauf verworfen. Eine committete Aufzeichnung wäre nach der nächsten Änderung an SKILL.md veraltet und würde bei allen, die das Repository abrufen, Warnungen auslösen. Das Verzeichnis ist gitignored; zeichnen Sie lokal auf.
@@ -333,7 +333,7 @@ Nach einem erfolgreichen Live-Lauf enthält der Bericht Baseline- und Treatment-
 
 Live-Arme, Nachbararme, Judge-Aufrufe und Routing-Sonden laufen über einen begrenzten Pool von `OMA_SKILL_EVAL_CONCURRENCY` Subprozessen (Standard 4, höchstens 16). Die beiden Arme eines Durchlaufs laufen immer gemeinsam in getrennten leeren Verzeichnissen, wobei der zuerst gestartete Arm zwischen den Durchläufen wechselt, und die Ergebnisse behalten die Aufgabenreihenfolge, sodass Aufzeichnungen und Scores denen eines seriellen Laufs entsprechen. Setzen Sie die Variable auf 1, um zu serialisieren.
 
-Jeder Live-Arm und jeder Judge-Aufruf wird nach `OMA_SKILL_EVAL_TIMEOUT_MS` abgebrochen (Standard 180000). Ein Dispatch mit Timeout wird einmal wiederholt, bevor die Aufgabe aus dem Bericht ausgeschlossen wird, weil eine einzelne langsame Antwort ein Transportfehler und keine Antwort ist; ein zweites Timeout schließt die Aufgabe aus (und verfehlt bei der Optimierung die Coverage des Splits). Erhöhen Sie das Limit für Fixtures, die berechtigterweise lange Antworten benötigen.
+Jeder Live-Arm und jeder Judge-Aufruf wird nach `OMA_SKILL_EVAL_TIMEOUT_MS` abgebrochen (Standard 180000). Ein Dispatch mit Timeout wird einmal wiederholt, bevor die Aufgabe aus dem Bericht ausgeschlossen wird, weil eine einzelne langsame Antwort ein Transportfehler und keine Antwort ist; ein zweites Timeout schließt die Aufgabe aus. Erhöhen Sie das Limit für Fixtures, die berechtigterweise lange Antworten benötigen.
 
 ## Routing: Wird der Skill ausgewählt?
 

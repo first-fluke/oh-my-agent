@@ -274,7 +274,7 @@ agents:
 
 후보별 비교를 `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/` 아래에 저장하려면 `--live --neg-transfer --record`를 쓰세요. mock 재생에는 후보 식별 정보, 본문 해시, 전체 태스크/체커 해시가 일치해야 하고 두 갈래가 비교 ID를 공유해야 합니다. 이웃 태스크의 일반 평가 기록으로는 이 측정을 대신할 수 없습니다.
 
-각 `negativeTransfer` 항목에는 `trials`(`delta`의 근거가 되는 짝지은 비교 횟수)가 들어 있습니다. 최적화는 후보를 거부하기 전에 퇴행한 이웃 태스크를 한 번 다시 측정하고 `confirmed`를 추가합니다(반복에서도 퇴행하면 `true`, 아니면 `false`). `oma skill eval --neg-transfer`는 비교를 한 번만 하고 그 결과를 보고합니다. 보고서에는 `status`, `expected`, `scored`를 담은 `negativeTransferCoverage`가 포함됩니다. `status`는 플래그가 없으면 `not-requested`, 선택한 모든 이웃 태스크에 유효한 짝지은 결과가 있고 샘플이 비어 있지 않으면 `measured`, 이웃이 0개이거나 비교가 하나라도 빠졌으면 `insufficient`입니다. 따라서 `negativeTransfer` 배열이 비어 있다고 해서 퇴행이 없다는 사실이 입증되지는 않습니다. 요청한 음의 전이 커버리지가 불충분하면 JSON `ok`가 false입니다.
+각 `negativeTransfer` 항목에는 `trials`(`delta`의 근거가 되는 짝지은 비교 횟수)가 들어 있습니다. `oma skill eval --neg-transfer`는 비교를 한 번만 하고 그 결과를 보고합니다. 보고서에는 `status`, `expected`, `scored`를 담은 `negativeTransferCoverage`가 포함됩니다. `status`는 플래그가 없으면 `not-requested`, 선택한 모든 이웃 태스크에 유효한 짝지은 결과가 있고 샘플이 비어 있지 않으면 `measured`, 이웃이 0개이거나 비교가 하나라도 빠졌으면 `insufficient`입니다. 따라서 `negativeTransfer` 배열이 비어 있다고 해서 퇴행이 없다는 사실이 입증되지는 않습니다. 요청한 음의 전이 커버리지가 불충분하면 JSON `ok`가 false입니다.
 
 #### 스킬 격리 (baseline을 정직하게 유지하기) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ agents:
 
 다른 런타임 프로필은 탐색용 평가에 계속 쓸 수 있습니다. 평가 벤더는 `eval` 에이전트 역할을 따릅니다. Codex는 읽기 전용 샌드박스에서 `codex exec`로 실행되며, 기존 로그인, 모델, 프로바이더를 사용합니다. HOME의 지시와 스킬은 그대로 불러오므로 상태는 `best-effort`입니다.
 
-judge는 새 임시 디렉토리에서 최적화 메모리를 끈 채 실행됩니다. judge는 평가 갈래와 같은 전송 경로를 씁니다. judge 벤더 설정은 그 실행 동안 고정됩니다.
+judge는 새 임시 디렉토리에서 AgentMemory를 끈 채 실행됩니다. judge는 평가 갈래와 같은 전송 경로를 씁니다. judge 벤더 설정은 그 실행 동안 고정됩니다.
 
 ### --live --record
 
@@ -315,7 +315,7 @@ judge는 새 임시 디렉토리에서 최적화 메모리를 끈 채 실행됩�
 
 baseline 갈래는 스킬을 빼고 돌리므로 SKILL.md만 고쳐서는 그 기록이 무효화되지 않습니다. 태스크나 평가자 계약이 바뀌면 두 갈래 모두 무효가 됩니다. live 기록은 두 갈래를 다시 모두 실행합니다.
 
-전체 태스크/평가자 출처 정보가 도입되기 전의 기록은 `--live --record`(이웃 비교는 `--neg-transfer`도 함께)로 다시 만들어야 합니다. 옛 점수에 새 해시를 붙여도 그 점수를 검증할 수는 없습니다. 같은 계약이 최적화 스위트의 식별 정보에도 반영되므로, 갱신된 계약에서는 이전의 스위트 범위 지식을 재사용하지 않습니다. 채점기 동작, judge 프롬프트/판정 파싱, 그 밖의 암묵적인 평가자 동작이 바뀌면 `SKILL_EVAL_PROTOCOL_REVISION`을 올려 두세요.
+전체 태스크/평가자 출처 정보가 도입되기 전의 기록은 `--live --record`(이웃 비교는 `--neg-transfer`도 함께)로 다시 만들어야 합니다. 옛 점수에 새 해시를 붙여도 그 점수를 검증할 수는 없습니다. 채점기 동작, judge 프롬프트/판정 파싱, 그 밖의 암묵적인 평가자 동작이 바뀌면 `SKILL_EVAL_PROTOCOL_REVISION`을 올려 두세요.
 
 :::caution `_rollouts/`는 로컬 전용입니다. 커밋하지 마세요
 기록은 그것이 만들어진 정확한 SKILL.md 본문에만 재생됩니다. 스킬을 고치면 다음 `--mock` 실행에서 treatment 기록이 버려지므로, 커밋해 둔 기록은 SKILL.md가 바뀔 때마다 낡아지고 받아 가는 모두에게 경고를 띄웁니다. 이 디렉토리는 gitignore 대상이니 로컬에서만 기록하세요.
@@ -333,7 +333,7 @@ oma skill eval --skill oma-scholar --live --record --yes
 
 live 갈래, 이웃 갈래, judge 호출, 라우팅 프로브는 `OMA_SKILL_EVAL_CONCURRENCY`가 정하는 크기(기본 4, 최대 16)의 서브프로세스 풀에서 실행됩니다. 한 시행의 두 갈래는 항상 서로 분리된 빈 디렉토리에서 함께 실행되고, 먼저 시작하는 갈래는 시행마다 번갈아 바뀌며, 결과는 태스크 순서를 유지하므로 기록과 점수는 직렬 실행과 같습니다. 직렬로 실행하려면 이 변수를 1로 설정하세요.
 
-각 live 갈래와 judge 호출은 `OMA_SKILL_EVAL_TIMEOUT_MS`(기본 180000)가 지나면 강제 종료됩니다. 한 번의 느린 응답은 답이 아니라 전송 실패이므로, 시간 초과된 디스패치는 태스크를 보고서에서 제외하기 전에 한 번 재시도합니다. 두 번째 시간 초과는 그 태스크를 제외합니다(최적화에서는 해당 분할의 커버리지가 실패합니다). 정당하게 긴 답이 필요한 픽스처에는 한도를 높이세요.
+각 live 갈래와 judge 호출은 `OMA_SKILL_EVAL_TIMEOUT_MS`(기본 180000)가 지나면 강제 종료됩니다. 한 번의 느린 응답은 답이 아니라 전송 실패이므로, 시간 초과된 디스패치는 태스크를 보고서에서 제외하기 전에 한 번 재시도합니다. 두 번째 시간 초과는 그 태스크를 제외합니다. 정당하게 긴 답이 필요한 픽스처에는 한도를 높이세요.
 
 ## 라우팅: 스킬이 선택되는가? {#routing-does-the-skill-get-selected}
 

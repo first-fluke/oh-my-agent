@@ -274,7 +274,7 @@ Com `--neg-transfer`, cada tarefa vizinha selecionada é executada duas vezes: u
 
 Use `--live --neg-transfer --record` para salvar comparações específicas do candidato em `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. A reprodução mock exige correspondência da identidade do candidato, do hash do corpo e do hash completo de tarefa/verificador, além de um ID de comparação compartilhado pelos dois braços. As gravações de avaliação comuns de uma tarefa vizinha não podem substituir esta medição.
 
-Cada entrada de `negativeTransfer` carrega `trials` (as comparações emparelhadas por trás de `delta`). A otimização mede de novo uma tarefa vizinha que regrediu, uma vez, antes de rejeitar um candidato, e adiciona `confirmed` (`true` quando a repetição também regrediu, `false` quando não regrediu); `oma skill eval --neg-transfer` reporta a comparação única. O relatório inclui `negativeTransferCoverage` com `status`, `expected` e `scored`. O status é `not-requested` quando a flag está ausente, `measured` quando toda tarefa vizinha selecionada tem um resultado emparelhado válido e a amostra não está vazia, e `insufficient` para zero vizinhas ou qualquer comparação ausente. Um array `negativeTransfer` vazio, portanto, não estabelece a ausência de regressões. O `ok` do JSON é falso quando a cobertura de transferência negativa solicitada é insuficiente.
+Cada entrada de `negativeTransfer` carrega `trials` (as comparações emparelhadas por trás de `delta`). `oma skill eval --neg-transfer` reporta a comparação única. O relatório inclui `negativeTransferCoverage` com `status`, `expected` e `scored`. O status é `not-requested` quando a flag está ausente, `measured` quando toda tarefa vizinha selecionada tem um resultado emparelhado válido e a amostra não está vazia, e `insufficient` para zero vizinhas ou qualquer comparação ausente. Um array `negativeTransfer` vazio, portanto, não estabelece a ausência de regressões. O `ok` do JSON é falso quando a cobertura de transferência negativa solicitada é insuficiente.
 
 #### Isolamento da skill (mantendo o baseline honesto) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ Um diretório de trabalho limpo oculta a descoberta de skills locais do projeto,
 
 Outros perfis de runtime continuam disponíveis para avaliação exploratória. O vendor da avaliação segue o papel de agente `eval`. O Codex é executado como `codex exec` em seu sandbox somente leitura, com seu login, modelo e provider. Ele ainda carrega instruções e skills de HOME, portanto seu status é `best-effort`.
 
-Os juízes são executados em diretórios temporários novos, com a memória de otimização desativada. Eles usam o mesmo transporte dos braços de avaliação. A configuração de vendor do juiz é fixa durante a execução.
+Os juízes são executados em diretórios temporários novos, com a AgentMemory desativado. Eles usam o mesmo transporte dos braços de avaliação. A configuração de vendor do juiz é fixa durante a execução.
 
 ### --live --record
 
@@ -315,7 +315,7 @@ As saídas dos braços são registradas como o texto da resposta. Quando uma CLI
 
 O braço de baseline não recebe a skill, portanto editar apenas SKILL.md não invalida a respectiva gravação. Alterações no contrato da tarefa ou do avaliador invalidam os dois braços. A gravação live executa os dois braços novamente.
 
-As gravações anteriores à proveniência completa de tarefa/avaliador precisam ser regeneradas com `--live --record` (e `--neg-transfer` para as comparações de tarefas vizinhas); acrescentar novos hashes a pontuações antigas não permite verificá-las. O mesmo contrato participa da identidade da suíte de otimização, portanto o conhecimento anterior com escopo de suíte não é reutilizado sob o contrato atualizado. Mantenha `SKILL_EVAL_PROTOCOL_REVISION` incrementando-o quando o comportamento do pontuador, os prompts e a análise de veredicto do juiz ou outro comportamento implícito do avaliador mudar.
+As gravações anteriores à proveniência completa de tarefa/avaliador precisam ser regeneradas com `--live --record` (e `--neg-transfer` para as comparações de tarefas vizinhas); acrescentar novos hashes a pontuações antigas não permite verificá-las. Mantenha `SKILL_EVAL_PROTOCOL_REVISION` incrementando-o quando o comportamento do pontuador, os prompts e a análise de veredicto do juiz ou outro comportamento implícito do avaliador mudar.
 
 :::caution `_rollouts/` é somente local — não faça commit
 Uma gravação só é reproduzida para o corpo exato de SKILL.md a partir do qual foi criada. Edite uma skill e suas gravações de tratamento serão descartadas na próxima execução `--mock`; um arquivo gravado em Git ficaria obsoleto na próxima alteração do SKILL.md e emitiria avisos para todas as pessoas que o baixassem. O diretório é ignorado pelo Git; grave localmente.
@@ -333,7 +333,7 @@ Depois de uma execução live bem-sucedida, o relatório inclui as contagens de 
 
 Braços live, braços de tarefas vizinhas, chamadas do juiz e sondas de roteamento são executados por meio de um pool limitado de `OMA_SKILL_EVAL_CONCURRENCY` subprocessos (padrão 4, no máximo 16). Os dois braços de uma tentativa sempre são executados juntos, em diretórios vazios separados, com o braço iniciado primeiro alternando entre as tentativas, e os resultados mantêm a ordem das tarefas, de modo que as gravações e as pontuações são as mesmas de uma execução serial. Defina a variável como 1 para serializar.
 
-Os braços live e as chamadas do juiz são encerrados após `OMA_SKILL_EVAL_TIMEOUT_MS` (padrão 180000). Um dispatch que excede o tempo limite é tentado novamente uma vez antes de a tarefa ser excluída do relatório, porque uma resposta lenta é uma falha de transporte, não uma resposta; um segundo timeout exclui a tarefa (e, na otimização, faz a cobertura da divisão falhar). Aumente o limite para fixtures que legitimamente precisam de respostas longas.
+Os braços live e as chamadas do juiz são encerrados após `OMA_SKILL_EVAL_TIMEOUT_MS` (padrão 180000). Um dispatch que excede o tempo limite é tentado novamente uma vez antes de a tarefa ser excluída do relatório, porque uma resposta lenta é uma falha de transporte, não uma resposta; um segundo timeout exclui a tarefa. Aumente o limite para fixtures que legitimamente precisam de respostas longas.
 
 ## Roteamento: a skill é selecionada?
 

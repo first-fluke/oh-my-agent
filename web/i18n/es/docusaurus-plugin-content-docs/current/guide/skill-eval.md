@@ -274,7 +274,7 @@ Con `--neg-transfer`, cada tarea vecina seleccionada se ejecuta dos veces: prime
 
 Usa `--live --neg-transfer --record` para guardar comparaciones específicas del candidato bajo `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. La reproducción mock requiere que coincidan la identidad del candidato, el hash del cuerpo, el hash completo de tarea y comprobador, y un ID de comparación compartido por ambos brazos. Las grabaciones de evaluación ordinarias de un vecino no pueden sustituir esta medición.
 
-Cada entrada de `negativeTransfer` incluye `trials` (las comparaciones emparejadas que respaldan `delta`). La optimización vuelve a medir una vez un vecino con regresión antes de rechazar un candidato y añade `confirmed` (`true` cuando la repetición también mostró regresión, `false` cuando no); `oma skill eval --neg-transfer` informa la comparación única. El informe incluye `negativeTransferCoverage` con `status`, `expected` y `scored`. El estado es `not-requested` cuando no se pasa el flag, `measured` cuando todos los vecinos seleccionados tienen un resultado emparejado válido y la muestra no está vacía, e `insufficient` cuando hay cero vecinos o falta alguna comparación. Por tanto, un array `negativeTransfer` vacío no establece la ausencia de regresiones. El `ok` del JSON es false cuando la cobertura de transferencia negativa solicitada es insuficiente.
+Cada entrada de `negativeTransfer` incluye `trials` (las comparaciones emparejadas que respaldan `delta`). `oma skill eval --neg-transfer` informa la comparación única. El informe incluye `negativeTransferCoverage` con `status`, `expected` y `scored`. El estado es `not-requested` cuando no se pasa el flag, `measured` cuando todos los vecinos seleccionados tienen un resultado emparejado válido y la muestra no está vacía, e `insufficient` cuando hay cero vecinos o falta alguna comparación. Por tanto, un array `negativeTransfer` vacío no establece la ausencia de regresiones. El `ok` del JSON es false cuando la cobertura de transferencia negativa solicitada es insuficiente.
 
 #### Aislamiento de la habilidad (mantener honesta la base) {#skill-isolation-keeping-the-baseline-honest}
 
@@ -293,7 +293,7 @@ Un directorio de trabajo limpio oculta el descubrimiento de habilidades local de
 
 Otros perfiles de runtime siguen disponibles para la evaluación exploratoria. El proveedor de evaluación sigue el rol de agente `eval`. Codex se ejecuta como `codex exec` en su sandbox de solo lectura con tu inicio de sesión, modelo y proveedor. Sigue cargando las instrucciones y habilidades de HOME, por lo que su estado es `best-effort`.
 
-Los jueces se ejecutan en directorios temporales nuevos con la memoria de optimización desactivada. Usan el mismo transporte que los brazos de evaluación. La configuración del proveedor del juez queda fija durante la ejecución.
+Los jueces se ejecutan en directorios temporales nuevos con AgentMemory desactivado. Usan el mismo transporte que los brazos de evaluación. La configuración del proveedor del juez queda fija durante la ejecución.
 
 ### --live --record {#--live---record}
 
@@ -315,7 +315,7 @@ Las salidas de los brazos se registran como el texto de la respuesta. Cuando una
 
 El brazo base oculta la habilidad, así que editar solo SKILL.md no invalida su grabación. Los cambios en el contrato de la tarea o del evaluador invalidan ambos brazos. La grabación live vuelve a ejecutar ambos brazos.
 
-Las grabaciones anteriores a la procedencia completa de tarea y evaluador deben regenerarse con `--live --record` (y `--neg-transfer` para las comparaciones de vecinos); añadir hashes nuevos a puntuaciones antiguas no permite verificarlas. El mismo contrato participa en la identidad de la suite de optimización, de modo que el conocimiento anterior acotado a la suite no se reutiliza bajo el contrato actualizado. Mantén `SKILL_EVAL_PROTOCOL_REVISION` incrementándolo cuando cambie el comportamiento del puntuador, los prompts y el análisis de veredictos del juez, u otro comportamiento implícito del evaluador.
+Las grabaciones anteriores a la procedencia completa de tarea y evaluador deben regenerarse con `--live --record` (y `--neg-transfer` para las comparaciones de vecinos); añadir hashes nuevos a puntuaciones antiguas no permite verificarlas. Mantén `SKILL_EVAL_PROTOCOL_REVISION` incrementándolo cuando cambie el comportamiento del puntuador, los prompts y el análisis de veredictos del juez, u otro comportamiento implícito del evaluador.
 
 :::caution `_rollouts/` es solo local: no lo confirmes
 Una grabación solo se reproduce para el cuerpo exacto de SKILL.md con el que se creó. Si editas una habilidad, sus grabaciones de tratamiento se descartan en la siguiente ejecución `--mock`, así que una grabación confirmada en el repositorio quedaría obsoleta con el siguiente cambio de SKILL.md y mostraría advertencias a todos los que la descarguen. El directorio está en gitignore; graba localmente.
@@ -333,7 +333,7 @@ Después de una ejecución live correcta, el informe incluye recuentos de base y
 
 Los brazos live, los brazos vecinos, las llamadas al juez y las sondas de enrutamiento se ejecutan mediante un pool acotado de `OMA_SKILL_EVAL_CONCURRENCY` subprocesos (4 de forma predeterminada, 16 como máximo). Los dos brazos de un ensayo siempre se ejecutan juntos en directorios vacíos separados, y el brazo que se inicia primero alterna entre ensayos; los resultados conservan el orden de las tareas, de modo que las grabaciones y las puntuaciones son las mismas que en una ejecución en serie. Define la variable en 1 para serializar.
 
-Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir la tarea del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye la tarea (y, en la optimización, hace fallar la cobertura de la división). Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas.
+Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir la tarea del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye la tarea. Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas.
 
 ## Enrutamiento: ¿se selecciona la habilidad? {#routing-does-the-skill-get-selected}
 

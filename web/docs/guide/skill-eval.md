@@ -274,7 +274,7 @@ With `--neg-transfer`, each selected neighbor task runs twice: a fresh baseline 
 
 Use `--live --neg-transfer --record` to save candidate-specific comparisons under `.agents/eval/<candidate>/_negative-transfer/<neighbor>/<body-hash>/_rollouts/`. Mock replay requires matching candidate identity, body hash, full task/checker hash, and a shared comparison ID for both arms. A neighbor's ordinary evaluation recordings cannot substitute for this measurement.
 
-Each `negativeTransfer` entry carries `trials` (paired comparisons behind `delta`). Optimization re-measures a regressed neighbor once before rejecting a candidate and adds `confirmed` (`true` when the repeat also regressed, `false` when it did not); `oma skill eval --neg-transfer` reports the single comparison. The report includes `negativeTransferCoverage` with `status`, `expected`, and `scored`. Status is `not-requested` when the flag is absent, `measured` when every selected neighbor has a valid paired result and the sample is nonempty, and `insufficient` for zero neighbors or any missing comparison. An empty `negativeTransfer` array therefore does not establish absence of regressions. JSON `ok` is false when requested negative-transfer coverage is insufficient.
+Each `negativeTransfer` entry carries `trials` (paired comparisons behind `delta`). `oma skill eval --neg-transfer` reports the single comparison. The report includes `negativeTransferCoverage` with `status`, `expected`, and `scored`. Status is `not-requested` when the flag is absent, `measured` when every selected neighbor has a valid paired result and the sample is nonempty, and `insufficient` for zero neighbors or any missing comparison. An empty `negativeTransfer` array therefore does not establish absence of regressions. JSON `ok` is false when requested negative-transfer coverage is insufficient.
 
 #### Skill isolation (keeping the baseline honest)
 
@@ -295,7 +295,7 @@ A clean working directory hides project-local skill discovery, but runtime isola
 
 Other runtime profiles remain available for exploratory evaluation. The eval vendor follows the `eval` agent role. Codex runs as `codex exec` in its read-only sandbox with your login, model, and provider. It still loads HOME instructions and skills, so its status is `best-effort`.
 
-Judges run in fresh temporary directories with optimization memory disabled. They use the same transport as the evaluation arms. The judge vendor configuration is fixed for the run.
+Judges run in fresh temporary directories with AgentMemory disabled. They use the same transport as the evaluation arms. The judge vendor configuration is fixed for the run.
 
 ### --live --record
 
@@ -317,7 +317,7 @@ Arm outputs are recorded as the answer text. When a vendor CLI returns a JSON re
 
 The baseline arm withholds the skill, so editing SKILL.md alone does not invalidate its recording. Changes to the task or evaluator contract invalidate both arms. Live recording runs both arms again.
 
-Recordings from before full task/evaluator provenance must be regenerated with `--live --record` (and `--neg-transfer` for neighbor comparisons); adding new hashes to old scores cannot verify them. The same contract participates in optimization suite identity, so prior suite-scoped knowledge is not reused under the updated contract. Maintain `SKILL_EVAL_PROTOCOL_REVISION` by bumping it when scorer behavior, judge prompts/verdict parsing, or other implicit evaluator behavior changes.
+Recordings from before full task/evaluator provenance must be regenerated with `--live --record` (and `--neg-transfer` for neighbor comparisons); adding new hashes to old scores cannot verify them. Maintain `SKILL_EVAL_PROTOCOL_REVISION` by bumping it when scorer behavior, judge prompts/verdict parsing, or other implicit evaluator behavior changes.
 
 :::caution `_rollouts/` is local-only — do not commit it
 A recording replays only for the exact SKILL.md body it was made from. Edit a
@@ -339,7 +339,7 @@ After a successful live run, the report includes baseline and treatment counts, 
 Live arms, neighbor arms, judge calls, and routing probes run through a bounded pool of `OMA_SKILL_EVAL_CONCURRENCY` subprocesses (default 4, at most 16). The two arms of a trial always run together in separate empty directories, with the arm started first alternating between trials, and results keep task order, so recordings and scores are the same as a serial run. Set the variable to 1 to serialize.
 
 
-Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the task is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the task (and, in optimization, fails the split's coverage). Raise the limit for fixtures that legitimately need long answers.
+Each live arm and judge call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` (default 180000). A timed-out dispatch is retried once before the task is excluded from the report, because one slow response is a transport failure rather than an answer; a second timeout excludes the task. Raise the limit for fixtures that legitimately need long answers.
 
 ## Routing: does the skill get selected?
 

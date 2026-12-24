@@ -328,7 +328,7 @@ export function setupIsolatedSkillsDir(
 }
 
 /**
- * Evaluation arms must not receive persistent optimization knowledge. The OMA
+ * Evaluation arms must not receive persistent memory. The OMA
  * boundary hook honors this environment variable and degrades to local L1-only
  * context, so no AgentMemory recall reaches an arm.
  */
