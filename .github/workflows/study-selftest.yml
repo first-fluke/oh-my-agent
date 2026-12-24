@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: "Run every task and probe through the harness with a scripted runner (no agent, no fix)"
+        description: "Run every task and probe through the harness with the published seal and a scripted runner (no agent, no fix)"
         type: boolean
         default: false
       contracts:
@@ -452,8 +452,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Every task and probe through the whole harness on its real repository, with a scripted runner in
-  # place of the agent (tasks/dry_run.py). Nothing is fixed, so the decisions say nothing about the study.
+  # Every task and probe through the whole harness on its real repository and with the published seal, as in
+  # a study run, with a scripted runner in place of the agent (tasks/dry_run.py, DESIGN.md Amendment 25).
+  # Nothing is fixed, so the decisions say nothing about the study.
   dry-run:
     name: dry-run (${{ matrix.os }}, ${{ matrix.slot }})
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -469,6 +470,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the seal rests on the order of commits
       - uses: actions/setup-node@v7
         with:
           node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
