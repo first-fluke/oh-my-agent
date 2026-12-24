@@ -197,7 +197,9 @@ The `@riverpod` notifier calls the repository directly — there is no use-case/
 ## Navigation: GoRouter with Typed Routes
 
 <!-- oma-docs:ignore-start -->
-`go_router` 17.x with `go_router_builder` (typed route classes generated at build time via `build_runner`) is the navigation layer. Define route classes annotated with `@TypedGoRoute`; the generator emits `.g.dart` files with `push()` / `go()` helpers. `go_router_builder` is a dev-only builder — the `@TypedGoRoute` annotation and `GoRouteData` base class are imported from `package:go_router/go_router.dart`, never from `go_router_builder`.
+`go_router` 18.x with `go_router_builder` (typed route classes generated at build time via `build_runner`) is the navigation layer. Define route classes annotated with `@TypedGoRoute`; the generator emits `.g.dart` files with `push()` / `go()` helpers. `go_router_builder` is a dev-only builder — the `@TypedGoRoute` annotation and `GoRouteData` base class are imported from `package:go_router/go_router.dart`, never from `go_router_builder`.
+
+go_router 18 knows the app and page types of `package:material_ui` only: under the `MaterialApp` of `package:flutter/material.dart`, routes get no transition and errors a bare screen. Move an existing app with `dart fix --apply --code=migrate_design_widgets`, and wrap a package that still imports the old library in `MaterialUiCompatibilityBridge`.
 <!-- oma-docs:ignore-end -->
 
 Route guards (auth checks, onboarding redirects) are handled by `GoRouter.redirect` callbacks, not inside screens. Deep links are declared in `GoRoute.path` and handled by the platform-level `AndroidManifest.xml` / `Info.plist` intent filters.
