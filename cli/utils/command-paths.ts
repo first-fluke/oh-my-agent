@@ -155,6 +155,7 @@ export const EXPANDED_COMMANDS = [
  * supervisors). They stay runnable but are hidden from help and describe.
  */
 export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
+  "code", // until oma-code is the default provider
   "hook script",
   "schedule inspect",
 ]);

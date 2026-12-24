@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { currentOmaInvocation } from "./oma-invocation.js";
+import { startOmaDetached } from "./oma-invocation.js";
 
 /** Internal: stores what Serena answers when a host connects. */
 export const HANDSHAKE_COMMAND = "handshake";
@@ -16,14 +15,8 @@ export function storeSerenaHandshakeDetached(
   root: string,
   { wait = true }: { wait?: boolean } = {},
 ): Promise<void> {
-  const [command = "oma", ...args] = currentOmaInvocation();
   return new Promise((resolve) => {
-    const child = spawn(command, [...args, "serena", HANDSHAKE_COMMAND], {
-      cwd: root,
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
-    });
+    const child = startOmaDetached(["serena", HANDSHAKE_COMMAND], root);
     child.once("error", () => resolve());
     child.once("exit", () => resolve());
     if (!wait) {

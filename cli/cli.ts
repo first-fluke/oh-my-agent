@@ -123,6 +123,7 @@ async function registerFullCli(): Promise<void> {
     import("./commands/serena/command.js").then(
       (m) => m.registerSerenaCommands,
     ),
+    import("./commands/code/command.js").then((m) => m.registerCodeCommands),
     import("./commands/schedule/command.js").then((m) => m.registerSchedule),
     import("./commands/explain/command.js").then(
       (m) => m.registerExplainCommand,

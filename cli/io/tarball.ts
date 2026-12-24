@@ -110,7 +110,8 @@ export function readExtractedVersion(dir: string): string | null {
   }
 }
 
-function describeError(error: unknown): string {
+/** Why a download failed, in a few words. */
+export function describeError(error: unknown): string {
   if (isAxiosError(error)) {
     return error.response?.status
       ? `HTTP ${error.response.status}`
@@ -119,7 +120,7 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function fetchBinary(url: string): Promise<Buffer> {
+export async function fetchBinary(url: string): Promise<Buffer> {
   const res = await http.get<ArrayBuffer>(url, {
     responseType: "arraybuffer",
     timeout: TIMEOUT_MS,

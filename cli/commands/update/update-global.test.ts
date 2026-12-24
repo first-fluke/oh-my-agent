@@ -108,6 +108,17 @@ const handshakeState = vi.hoisted(() => ({
 }));
 vi.mock("../../platform/serena-handshake.js", () => handshakeState);
 
+const omaCodeState = vi.hoisted(() => ({
+  setUpOmaCode: vi.fn(async () => ({ ready: true, notes: [] as string[] })),
+  installOmaCodeDetached: vi.fn(),
+}));
+vi.mock("../../platform/install-lifecycle.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../platform/install-lifecycle.js")
+  >()),
+  ...omaCodeState,
+}));
+
 const serenaState = vi.hoisted(() => ({
   ensureSerenaProject: vi.fn(() => ({
     configured: "unchanged",
@@ -1050,6 +1061,28 @@ describe("update --global: _install.json lifecycle", () => {
       "8.0.5",
     );
   });
+
+  it.each<{ cli: SelfUpdateResult; detached: number }>([
+    { cli: { triggered: false, reason: "up-to-date" }, detached: 0 },
+    { cli: { triggered: true, latest: "8.2.0" }, detached: 1 },
+  ])(
+    "gets oma-code, and lets only a CLI that it updated get another one ($cli)",
+    async ({ cli, detached }) => {
+      configState.loadOmaConfig.mockReturnValue({
+        language: "en",
+        model_preset: "claude",
+        providers: { code_intelligence: "oma-code" },
+      });
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue(cli);
+
+      await update({ global: true, ci: true });
+
+      expect(omaCodeState.setUpOmaCode).toHaveBeenCalledOnce();
+      expect(omaCodeState.installOmaCodeDetached).toHaveBeenCalledTimes(
+        detached,
+      );
+    },
+  );
 
   it("skips the download when the installed assets match the running CLI", async () => {
     tarballState.resolveReleaseVersion.mockReturnValue("8.0.0");

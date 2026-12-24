@@ -41,8 +41,8 @@ export interface ProviderDoctorCheck {
 async function omaCodeProblem(): Promise<string | undefined> {
   const program = findOmaCode();
   if (!program)
-    return "oma-code is selected but not installed; native search fallback applies";
-  const { installed } = await checkCLI("oma-code", program, "oma update");
+    return "oma-code is selected but not installed; run `oma code install`. Until then native search fallback applies";
+  const { installed } = await checkCLI("oma-code", program, "oma code install");
   return installed ? undefined : `oma-code does not run: ${program}`;
 }
 

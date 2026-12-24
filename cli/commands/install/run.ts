@@ -623,7 +623,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             else p.log.warn(note);
         }
       } else {
-        for (const note of setUpOmaCode().notes) p.log.warn(note);
+        const { notes } = await setUpOmaCode((message) => p.log.info(message));
+        for (const note of notes) p.log.warn(note);
       }
 
       // Recommended global git settings (opt-in; skipped in CI / --yes).
