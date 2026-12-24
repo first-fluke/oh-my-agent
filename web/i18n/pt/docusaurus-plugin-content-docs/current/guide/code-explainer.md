@@ -133,7 +133,7 @@ O arquivo gerado deve abrir corretamente offline via `file://` com **zero carreg
 - Responsivo a partir de 375px, contraste WCAG AA nos temas claro e escuro, suporte a `prefers-color-scheme: dark` e respeito a `prefers-reduced-motion`.
 - O quiz é JavaScript vanilla: opções como elementos `<button>`, feedback imediato de certo/errado anunciado por uma região `aria-live="polite"`, respostas corretas distribuídas aleatoriamente entre posições, resumo de pontuação final e navegação completa por teclado.
 
-Especificação comportamental completa: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Especificação comportamental completa: `.agents/skills/oma-explanation/resources/html-by-hand.md`; as verificações de cada página estão em `html-contract.md`.
 
 ---
 

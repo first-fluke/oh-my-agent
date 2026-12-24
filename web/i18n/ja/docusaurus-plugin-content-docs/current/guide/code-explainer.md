@@ -133,7 +133,7 @@ Change モードの解説は、タブや複数ページのナビゲーション�
 - 375px からレスポンシブにし、ライトとダークの両テーマで WCAG AA のコントラストを保ち、`prefers-color-scheme: dark` に対応し、`prefers-reduced-motion` を尊重します
 - クイズは vanilla JS です。選択肢を `<button>` として置き、`aria-live="polite"` の領域で正誤のフィードバックを即時に知らせます。正解の位置はランダムに分散させ、最終スコアを表示し、キーボードで全操作できるようにします
 
-完全な動作仕様は `.agents/skills/oma-explanation/resources/html-contract.md` にあります。
+完全な動作仕様は `.agents/skills/oma-explanation/resources/html-by-hand.md` に、すべてのページの検査は `html-contract.md` にあります。
 
 ---
 

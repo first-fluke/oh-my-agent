@@ -133,7 +133,7 @@ Die erzeugte Datei muss offline über `file://` korrekt geöffnet werden und **k
 - Responsiv ab 375px, WCAG-AA-Kontrast in hellen und dunklen Themes, Unterstützung für `prefers-color-scheme: dark` und Beachtung von `prefers-reduced-motion`.
 - Das Quiz verwendet Vanilla-JS: Optionen als `<button>`-Elemente, sofortiges Richtig/Falsch-Feedback in einer `aria-live="polite"`-Region, zufällig auf Positionen verteilte richtige Antworten, abschließende Punkteübersicht und vollständige Tastaturnavigation.
 
-Die vollständige Verhaltensspezifikation steht in `.agents/skills/oma-explanation/resources/html-contract.md`.
+Die vollständige Verhaltensspezifikation steht in `.agents/skills/oma-explanation/resources/html-by-hand.md`; die Prüfungen jeder Seite in `html-contract.md`.
 
 ---
 

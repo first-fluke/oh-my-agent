@@ -133,7 +133,7 @@ flowchart TD
 - 从 375px 起响应式布局，浅色和深色主题都满足 WCAG AA 对比度，支持 `prefers-color-scheme: dark`，并遵守 `prefers-reduced-motion`。
 - 测验使用原生 JS：选项使用 `<button>` 元素，通过 `aria-live="polite"` 区域即时播报对错反馈，将正确答案随机分配到不同位置，显示最终得分摘要，并支持完整键盘导航。
 
-完整行为规范：`.agents/skills/oma-explanation/resources/html-contract.md`。
+完整行为规范：`.agents/skills/oma-explanation/resources/html-by-hand.md`；每个页面都要通过的检查见 `html-contract.md`。
 
 ---
 

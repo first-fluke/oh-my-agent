@@ -2,7 +2,7 @@
 
 > The structural and rhetorical contract for all generated HTML explainer documents.
 > Read this document to understand WHAT content is generated and in what tone.
-> For HOW the HTML is styled and behaves, see `html-contract.md`.
+> For HOW hand-written HTML is styled and behaves, see `html-by-hand.md`.
 
 > **Authoring path**: write a draft and render it with `oma explain render` (see
 > `draft-format.md`). The four sections below become panels in the same order; the renderer
@@ -55,7 +55,7 @@ The Code section is a high-level walkthrough of the changes.
 
 ## 5. Quiz
 
-The Quiz verifies understanding. While `html-contract.md` defines the interaction and JS behavior, this document governs question quality:
+The Quiz verifies understanding. While `html-by-hand.md` defines the interaction and JS behavior, this document governs question quality:
 
 - **Count**: 5 questions by default (this count is parameterizable).
 - **Difficulty**: Medium. Questions must be answerable only if the reader understood the substance of the change. No trick questions or gotchas.

@@ -133,7 +133,7 @@ Agent пишет черновик в Markdown, а `oma explain render` прев�
 - Responsive от 375px, WCAG AA contrast в light и dark theme, поддержка `prefers-color-scheme: dark` и уважение `prefers-reduced-motion`.
 - Quiz — vanilla JS: options — элементы `<button>`, мгновенная информация right/wrong объявляется через region `aria-live="polite"`, правильные ответы распределяются по позициям случайно, выводится итоговый score summary и полностью поддерживается keyboard navigation.
 
-Полная behavioral spec: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Полная behavioral spec: `.agents/skills/oma-explanation/resources/html-by-hand.md`; проверки каждой страницы — в `html-contract.md`.
 
 ---
 

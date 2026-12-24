@@ -133,7 +133,7 @@ El archivo generado debe abrirse correctamente sin conexión mediante `file://`,
 - Debe responder desde 375 px, cumplir el contraste WCAG AA en temas claro y oscuro, admitir `prefers-color-scheme: dark` y respetar `prefers-reduced-motion`.
 - El cuestionario usa JavaScript vanilla: las opciones son elementos `<button>`, el feedback inmediato de acierto o error se anuncia mediante una región `aria-live="polite"`, las respuestas correctas se distribuyen aleatoriamente entre las posiciones, se muestra un resumen de puntuación final y toda la navegación es posible con teclado.
 
-Especificación completa del comportamiento: `.agents/skills/oma-explanation/resources/html-contract.md`.
+Especificación completa del comportamiento: `.agents/skills/oma-explanation/resources/html-by-hand.md`; las comprobaciones de cada página están en `html-contract.md`.
 
 ---
 

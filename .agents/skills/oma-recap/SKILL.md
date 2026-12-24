@@ -54,6 +54,7 @@ Collect AI tool conversation history for a date or window and synthesize it into
 - If history is unavailable, report missing source and requested range.
 - If timestamps are ambiguous, use configured timezone and state assumption.
 - If extracted data is sparse, produce a concise recap and note limited coverage.
+- If the range has no records at all, write "no activity recorded" in the recap and save it.
 
 ### Exit
 - Success: recap file exists and summary is displayed.
@@ -102,6 +103,7 @@ Determine the target date or window from the user's natural language input. Defa
 - Calendar periods (this week, last week, this month, etc.) → one `--date YYYY-MM-DD` call for each day of the period up to today, merged into one recap; a week starts on Monday
 - Rolling periods (last 3 days, past 2 weeks, etc.) → convert to `--window Nd`
 - No date specified → today, resolved to `--date YYYY-MM-DD`
+- Conflicting signals ("지난주 어제") → take the more specific one and say which you assumed
 - The CLI caps windows at 30 days (longer values are trimmed with a warning) — when a requested period gets capped, say so in the recap
 
 ### 2. Collect Data
@@ -116,31 +118,7 @@ oma recap --date $(date +%F) --json
 oma recap --tool claude,codex --json
 ```
 
-**Fallback when CLI is not installed**: process Claude history only via inline jq. The fallback returns prompts only, so every item is **requested** unless a separate artifact or receipt supports more; state that limit in the recap.
-
-```bash
-# Uses the system timezone; export TZ=<zone> first to override, and state the
-# timezone assumption in the recap (per the Failure and recovery rules).
-TARGET_DATE=$(date +%Y-%m-%d)
-# macOS/BSD date: advance the calendar date, then parse both local midnights.
-next_date=$(date -j -v+1d -f "%Y-%m-%d %H:%M:%S" "${TARGET_DATE} 12:00:00" +%Y-%m-%d)
-start_ts=$(date -j -f "%Y-%m-%d %H:%M:%S" "${TARGET_DATE} 00:00:00" +%s)000
-end_ts=$(date -j -f "%Y-%m-%d %H:%M:%S" "${next_date} 00:00:00" +%s)000
-# Linux/GNU date alternatives (replace all three lines above):
-# next_date=$(date -d "${TARGET_DATE} 12:00:00 tomorrow" +%Y-%m-%d)
-# start_ts=$(date -d "${TARGET_DATE} 00:00:00" +%s)000
-# end_ts=$(date -d "${next_date} 00:00:00" +%s)000
-# Do not add a fixed 24 hours: DST calendar days can have 23 or 25 hours.
-
-jq -r --argjson start "$start_ts" --argjson end "$end_ts" '
-  select(.timestamp >= $start and .timestamp < $end and .display != null and .display != "") |
-  {
-    time: (.timestamp / 1000 | localtime | strftime("%H:%M")),
-    project: (.project | split("/") | .[-1]),
-    prompt: (.display | gsub("\n"; " ") | if length > 150 then .[0:150] + "..." else . end)
-  }
-' ~/.claude/history.jsonl
-```
+**Without the CLI**: follow `resources/without-cli.md`. It reads only Claude's history.
 
 ### 3. Theme Analysis and Grouping
 
@@ -183,6 +161,7 @@ For periods of more than one day, use `{start-date}~{end-date}.md` format.
 ## References
 
 - Output format templates: `resources/output-formats.md`
+- Recap without the `oma` CLI: `resources/without-cli.md`
 - Recap CLI: `oma recap --json`
 - Language config: `.agents/oma-config.yaml`
 - Claude fallback history: `~/.claude/history.jsonl`
