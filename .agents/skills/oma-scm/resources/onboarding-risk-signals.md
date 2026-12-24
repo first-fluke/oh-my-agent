@@ -1,63 +1,12 @@
 # Onboarding Risk Signals (SCM)
 
-Use these lightweight SCM metrics to quickly estimate maintenance risk in an unfamiliar repository.
+Estimate the maintenance risk of an unfamiliar repository. Run the commands in `../../_shared/core/git-signals.md` and read them like this:
 
-## 1) High-Churn Files
-
-Frequent edits often indicate maintenance hotspots or unstable boundaries.
-
-```bash
-git log --format=format: --name-only --since="1 year ago" | sort | uniq -c | sort -nr | head -20
-```
-
-## 2) Ownership / Bus Factor
-
-Detect concentration risk and potential knowledge silos.
-
-```bash
-git shortlog -sn --no-merges HEAD
-```
-
-Heuristic:
-- One author > 60% of commits can indicate bus-factor risk.
-- If top contributors are inactive for 6+ months, flag continuity risk.
-- With squash-merge-heavy teams, treat commit-count ownership as approximate.
-
-## 3) Bug Hotspots
-
-Approximate bug-prone files from bug-fix commit history.
-
-```bash
-git log -i -E --grep="fix|bug|broken" --name-only --format='' | sort | uniq -c | sort -nr | head -20
-```
-
-Cross-reference with high-churn list to identify high-risk files.
-
-## 4) Development Velocity Trend
-
-Inspect monthly activity and momentum shifts.
-
-```bash
-git log --format='%ad' --date=format:'%Y-%m' | sort | uniq -c
-```
-
-Heuristic:
-- Stable/increasing trend suggests healthy delivery cadence.
-- 50%+ sudden drop can indicate staffing or ownership disruption.
-- 6-12 month steady decline can indicate project stagnation.
-
-## 5) Revert / Hotfix / Firefighting Signal
-
-Estimate operational reliability from emergency recovery patterns.
-
-```bash
-git log --oneline --since="1 year ago" -i -E --grep="revert|hotfix|emergency|rollback"
-```
-
-Heuristic:
-- A few incidents per year can be normal.
-- Incidents every ~2 weeks suggest unstable release/testing process.
-- Zero incidents may mean stable delivery or poor commit labeling.
+- **Files that change most**: maintenance hotspots or unstable boundaries.
+- **Commits per author**: one author with more than 60% can indicate bus-factor risk. If top contributors are inactive for 6+ months, flag continuity risk. In teams that squash merges, the numbers are approximate.
+- **Files that bug fixes touch most**: a file that is also among the most changed ones is high risk.
+- **Commits per month**: stable or rising suggests a healthy delivery cadence. A sudden drop of 50% or more can indicate staffing or ownership disruption, a steady decline over 6-12 months stagnation.
+- **Reverts and emergency fixes**: a few per year can be normal. One every ~2 weeks suggests an unstable release or testing process. None may mean stable delivery or poor commit labeling.
 
 ## Practical Output Template
 

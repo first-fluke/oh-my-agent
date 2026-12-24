@@ -177,7 +177,7 @@ oma install --preset frontend --yes
 
 | ผู้เชี่ยวชาญของคุณ | skill ที่ใช้ | เรียกใช้ด้วย | สิ่งที่ทิ้งไว้ |
 |---|---|---|---|
-| **ผู้รีแฟกเตอร์** (`refactor-engineer`) | oma-refactor | เฟส REFINE ของ `/ultrawork` | คอมมิต `refactor:` ที่คงพฤติกรรมเดิม และรายงาน `result-refactor-<session>.md` |
+| **ผู้รีแฟกเตอร์** (`refactor-engineer`) | oma-refactor | เฟส REFINE ของ `/ultrawork` | การเปลี่ยนแปลงทีละขั้นเล็ก ๆ ที่คงพฤติกรรมเดิม และรายงาน `result-refactor-<session>.md` |
 | **ผู้ดูแลเอกสาร** (`docs-curator`) | oma-docs | `/docs` หรือ "verify docs" | `docs/generated/doc-refs.json` และแพตช์เอกสารที่คุณอนุมัติ |
 | **นักวิจัย** (`research-explorer`) | oma-search, oma-market, oma-scholar | คำขอด้านการวิจัย | แหล่งอ้างอิงพร้อมที่มาของแต่ละแหล่ง และสรุปตลาดใน `.agents/results/market/` |
 
@@ -284,7 +284,7 @@ oma install --preset frontend --yes
 | `/review` | ตรวจ dependency ก่อน จากนั้นตรวจ OWASP Top 10 ประสิทธิภาพ WCAG 2.2 AA และคุณภาพโค้ด ผลการตรวจทุกข้อมี file:line และโค้ดแก้ไข | รายงานในแชตพร้อมบันทึก memory ไม่มีไฟล์รายงาน |
 | `/security` | สแกนซอร์สโค้ด skill ของเอเจนต์ และเซิร์ฟเวอร์ MCP ของคุณ (Cisco Skill and MCP Scanner; Deepsec เมื่อร้องขอ) แล้วตรวจสอบผลที่พบ ส่วน pen test จะรันเฉพาะเมื่อร้องขออย่างชัดเจน และรันกับแพลตฟอร์ม runtime ที่คุณจัดเตรียมและตรวจทานแล้วเท่านั้น เวิร์กโฟลว์กำหนดให้รายงาน engine ที่รันไม่สำเร็จว่าล้มเหลว ไม่ใช่ว่าสะอาด | `.agents/results/security/<run-id>/` |
 | `/debug` | ทำให้ความผิดพลาดเกิดซ้ำ แก้ที่สาเหตุต้นตอด้วยการเปลี่ยนแปลงขั้นต่ำ เพิ่ม regression test และสแกนหารูปแบบเดียวกันในที่อื่น | การแก้ไขและเทสต์ พร้อมบันทึกบัคใน `.agents/results/bugs/` เมื่อจำเป็น |
-| oma-refactor | เปลี่ยนโครงสร้างโดยไม่เปลี่ยนพฤติกรรม: เขียน characterization test ก่อน แล้วจึงคอมมิตเฉพาะ refactor | `.agents/results/refactor/` |
+| oma-refactor | เปลี่ยนโครงสร้างโดยไม่เปลี่ยนพฤติกรรม: เขียน characterization test ก่อน แล้วจึง refactor ทีละขั้นเล็ก ๆ | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits ที่แยกตามการเปลี่ยนแปลงเชิงตรรกะ รวมถึง branch, merge, rebase และ worktree | คอมมิตและ branch |
 
 </details>
@@ -418,7 +418,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 | **oma-pm** | วางแผนงาน แตกย่อย requirements และกำหนด API contracts |
 | **oma-qa** | รีวิวการเปลี่ยนแปลงด้านความถูกต้อง ความปลอดภัยตาม OWASP ประสิทธิภาพ และ accessibility |
 | **oma-recap** | สรุปประวัติการสนทนาของคุณเป็นสรุปงานแยกตามธีม |
-| **oma-refactor** | รีแฟกเตอร์โค้ดโดยไม่เปลี่ยนพฤติกรรม ด้วยการเลือก hotspot, characterization test และคอมมิตที่มีเฉพาะการ refactor |
+| **oma-refactor** | รีแฟกเตอร์โค้ดโดยไม่เปลี่ยนพฤติกรรม ด้วยการเลือก hotspot, characterization test และขั้นตอนเล็ก ๆ ที่มีเฉพาะการ refactor |
 | **oma-scholar** | ค้นหาวรรณกรรมเชิงวิชาการ และสร้าง Knows paper sidecar สำหรับข้อกล่าวอ้าง หลักฐาน และ peer review |
 | **oma-scm** | จัดการ branch, merge, worktree และ Conventional Commits |
 | **oma-search** | ส่งแต่ละคำค้นไปยังแหล่งที่เหมาะที่สุด และรายงานว่าผลลัพธ์แต่ละรายการมาจากไหนและได้อ่านจริงหรือไม่ |

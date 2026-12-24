@@ -766,7 +766,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 ### oma-refactor
 
-**Domena:** Refaktoryzacja zachowująca działanie: bezpieczna, stopniowa restrukturyzacja z kierowaniem przez code smell / SATD / hotspoty, testami charakterystyki jako siatką bezpieczeństwa i commitami wyłącznie refaktoryzacyjnymi.
+**Domena:** Refaktoryzacja zachowująca działanie: bezpieczna, stopniowa restrukturyzacja z kierowaniem przez code smell / SATD / hotspoty, testami charakterystyki jako siatką bezpieczeństwa i małymi krokami wyłącznie refaktoryzacyjnymi.
 
 **Kiedy używać:** Refaktoryzacja wskazanych plików/modułów (extract, move, rename, decompose, dostosowanie idiomów), refaktoryzacja przygotowująca funkcję, ratowanie legacy/brownfield (odkrywanie seamów + testy charakterystyki), wybór celu przez hotspot (churn × complexity), audyt gotowości do refaktoryzacji.
 
@@ -774,13 +774,13 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 **Podstawowe reguły:**
 - Zachowanie bez zmian: kontrakt konsumenta (świadomy Hyruma) jest nienaruszalny; strojenie jest skutkiem ubocznym, nigdy celem
-- Weryfikowalność: nigdy nie restrukturyzuj bez siatki; jeśli jest nieobecna/słaba, NAJPIERW napisz testy charakterystyki (golden-master) jako oddzielne commity
-- Przyrostowość: jedna nazwana transformacja na commit; przy powtarzającym się niepowodzeniu użyj Mikado (zapisz warunek wstępny, w pełni cofnij, rekurencyjnie)
-- Rozdzielenie (dwa kapelusze): nigdy nie mieszaj zmian zachowania z commitami refaktoryzacyjnymi (tylko typ `refactor:`)
+- Weryfikowalność: nigdy nie restrukturyzuj bez siatki; jeśli jest nieobecna/słaba, NAJPIERW napisz testy charakterystyki (golden-master) jako osobny krok
+- Przyrostowość: jedna nazwana transformacja na krok; przy powtarzającym się niepowodzeniu użyj Mikado (zapisz warunek wstępny, cofnij tylko ten krok, rekurencyjnie)
+- Rozdzielenie (dwa kapelusze): nigdy nie mieszaj zmian zachowania z krokiem refaktoryzacji; commity (jeden `refactor:` na krok) tylko na prośbę
 - Ekonomika: czytelność jest głównym celem; nie refaktoryzuj kodu przeznaczonego do usunięcia ani zimnego kodu o małej liczbie zmian
 - Odstępstwo od konwencji wymaga ścieżki ADR oma-architecture, a nie lokalnej zmiany; wszystkie metryki są przybliżeniami (Goodhart)
 
-**Workflow:** PREPARE (sklasyfikuj green/brownfield, istniejąca bramka rozmiaru projektu, jeśli jest, ranking hotspotów) → ACQUIRE (odczytaj kod przez narzędzia symboli, zbierz metryki + sygnały git) → REASON (zaplanuj sekwencję atomowych transformacji / expand-contract) → ACT (jedna transformacja engine-first) → VERIFY (ponownie uruchom niezmienione testy → commit albo cofnięcie Mikado; gdy uruchamianie testów jest wykluczone, zatrzymaj się przed kolejną transformacją i zgłoś zastosowaną jako niezweryfikowaną) → FINALIZE (delta metryk + werdykt czytelności).
+**Workflow:** PREPARE (sklasyfikuj green/brownfield, istniejąca bramka rozmiaru projektu, jeśli jest, ranking hotspotów) → ACQUIRE (odczytaj kod przez narzędzia symboli, zbierz metryki + sygnały git) → REASON (zaplanuj sekwencję atomowych transformacji / expand-contract) → ACT (jedna transformacja engine-first) → VERIFY (ponownie uruchom niezmienione testy albo cofnij krok metodą Mikado; na początku jeden raz pyta, czy wolno uruchamiać testy, a bez zgody idzie dalej i zgłasza każdy krok jako niezweryfikowany) → FINALIZE (delta metryk + werdykt czytelności).
 
 ---
 

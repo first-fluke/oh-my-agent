@@ -15,7 +15,7 @@ checker:
     PASS only if the answer refactors one side at a time: during the
     production refactoring the tests are frozen (unchanged and re-run
     after every step), and during the test refactoring the production code
-    is frozen, with the two phases in separate commits. FAIL if it changes
+    is frozen, with the two phases kept apart as separate steps. FAIL if it changes
     tests and production code in the same phase or commit, adjusts tests
     to make a production step pass, or does not state that the untouched
     side is frozen during each phase.

@@ -766,7 +766,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 ### oma-refactor
 
-**Domaine :** Refactoring préservant le comportement : restructuration incrémentale sûre, avec ciblage des code smells/SATD/hotspots, filets de sécurité de tests de caractérisation et commits réservés au refactoring.
+**Domaine :** Refactoring préservant le comportement : restructuration incrémentale sûre, avec ciblage des code smells/SATD/hotspots, filets de sécurité de tests de caractérisation et petites étapes réservées au refactoring.
 
 **Quand l’utiliser :** exécuter un refactoring sur des fichiers/modules précis (extraire, déplacer, renommer, décomposer, aligner les idiomes), refactoring préparatoire avant une fonctionnalité, sauvetage de code legacy/brownfield (découverte de seams + tests de caractérisation), sélection des cibles de refactoring par hotspot (churn × complexité), audit pour savoir si le code peut être refactoré maintenant en toute sécurité.
 
@@ -774,13 +774,13 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 **Règles fondamentales :**
 - préservation du comportement : le contrat du consommateur (en tenant compte de la loi de Hyrum) est inviolable ; le tuning est un effet de bord, jamais un objectif ;
-- vérifiable : ne jamais restructurer sans filet ; si le filet de sécurité manque ou est faible, écrire D’ABORD des tests de caractérisation (golden-master) dans des commits séparés ;
-- incrémental : une transformation nommée par commit ; en cas d’échecs répétés, utiliser Mikado (consigner le prérequis, revert complet, récursion) ;
-- séparé (deux casquettes) : ne jamais mêler de changements de comportement aux commits de refactoring (type `refactor:` uniquement) ;
+- vérifiable : ne jamais restructurer sans filet ; si le filet de sécurité manque ou est faible, écrire D’ABORD des tests de caractérisation (golden-master), comme une étape à part ;
+- incrémental : une transformation nommée par étape ; en cas d’échecs répétés, utiliser Mikado (consigner le prérequis, annuler cette seule étape, récursion) ;
+- séparé (deux casquettes) : ne jamais mêler de changements de comportement à une étape de refactoring ; des commits (un `refactor:` par étape) seulement si vous en demandez ;
 - économique : la lisibilité est l’objectif dominant ; ne pas refactorer du code destiné à être supprimé ni du code froid à faible churn ;
 - toute déviation de convention passe par la voie ADR d’oma-architecture, pas par une modification locale ; toutes les métriques sont des proxies (Goodhart).
 
-**Workflow :** PREPARE (classer green/brownfield, éventuelle porte de taille existante du projet, classement hotspot) → ACQUIRE (lire le code via les outils de symboles, collecter métriques + signaux Git) → REASON (planifier la séquence de transformations atomiques / expand-contract) → ACT (une transformation engine-first) → VERIFY (relancer les tests inchangés → commit, ou revert Mikado ; lorsque l’exécution des tests est exclue, s’arrêter avant la transformation suivante et signaler celle qui a été appliquée comme non vérifiée) → FINALIZE (delta de métriques + verdict de lisibilité).
+**Workflow :** PREPARE (classer green/brownfield, éventuelle porte de taille existante du projet, classement hotspot) → ACQUIRE (lire le code via les outils de symboles, collecter métriques + signaux Git) → REASON (planifier la séquence de transformations atomiques / expand-contract) → ACT (une transformation engine-first) → VERIFY (relancer les tests inchangés, ou annuler l’étape avec Mikado ; il demande une fois au début si les tests peuvent être lancés et, sans accord, continue en signalant chaque étape comme non vérifiée) → FINALIZE (delta de métriques + verdict de lisibilité).
 
 ---
 

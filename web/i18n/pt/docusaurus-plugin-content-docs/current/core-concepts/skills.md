@@ -173,6 +173,7 @@ Todos os agentes compartilham fundamentos comuns de `.agents/skills/_shared/`. E
 | **`common-checklist.md`** | Verificações aplicáveis entre domínios; sem limites globais de contagem de linhas nem exigência generalizada de catch. | Revisão entre domínios, quando relevante |
 | **`lessons-learned.md`** | Registra e aplica lições baseadas em evidências, com condições de versão/gatilho; sem limiar automático de RCA. | Consultado após erros e no fim da sessão |
 | **`anti-ai-prose.md`** | Diagnósticos de prosa compartilhados. | Auditorias de prosa acadêmica e revisões de estilo de tradução |
+| **`git-signals.md`** | Comandos que leem do histórico do Git os arquivos que mais mudam, a autoria, os arquivos com bugs, a tendência e os reverts. | Ao escolher alvos de refatoração ou avaliar um repositório desconhecido |
 | **`stack-verify.schema.json`** | Definições `verify:` compartilhadas, reutilizadas pelos schemas de stack do backend e do mobile. | Validação de schema de stack |
 | **`api-contracts/`** | Template de contrato opcional. Reutilize os schemas do projeto; os contratos gerados ficam fora do código-fonte da skill. | Quando há trabalho planejado que atravessa fronteiras |
 

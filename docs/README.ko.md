@@ -184,7 +184,7 @@ oma install --preset marketing --yes
 
 | 전문가 | 갖춘 스킬 | 부르는 방법 | 남기는 것 |
 |---|---|---|---|
-| **리팩터러** (`refactor-engineer`) | oma-refactor | `/ultrawork`의 REFINE phase | 동작을 보존하는 `refactor:` 커밋과 `result-refactor-<session>.md` 보고서 |
+| **리팩터러** (`refactor-engineer`) | oma-refactor | `/ultrawork`의 REFINE phase | 동작을 보존하는 작은 단계의 변경과 `result-refactor-<session>.md` 보고서 |
 | **문서 큐레이터** (`docs-curator`) | oma-docs | `/docs`, 또는 "verify docs" | `docs/generated/doc-refs.json`과 승인한 문서 패치 |
 | **리서처** (`research-explorer`) | oma-search, oma-market, oma-scholar | 리서치 요청 | 어디서 어떻게 얻었는지가 표시된 출처, `.agents/results/market/`의 시장 브리프 |
 
@@ -292,7 +292,7 @@ oma install --preset marketing --yes
 | `/review` | 의존성 감사를 한 뒤 OWASP Top 10, 성능, WCAG 2.2 AA, 코드 품질을 리뷰합니다. 모든 발견 사항에 file:line과 수정 코드가 붙습니다 | 채팅의 보고서와 메모리 기록. 보고서 파일은 없음 |
 | `/security` | 소스, 에이전트 스킬, MCP 서버를 스캔하고(Cisco Skill and MCP Scanner, 요청 시 Deepsec) 발견 사항을 검증합니다. 펜테스트는 명시적으로 요청한 경우에만, 사용자가 제공하고 검토한 런타임 플랫폼을 대상으로 실행합니다. 워크플로우는 실행에 실패한 엔진을 깨끗하다고 보고하지 말고 실패로 보고하도록 요구합니다 | `.agents/results/security/<run-id>/` |
 | `/debug` | 실패를 재현하고, 최소한의 변경으로 근본 원인을 고치고, 회귀 테스트를 추가한 뒤, 같은 패턴이 다른 곳에도 있는지 찾아봅니다 | 수정과 테스트. 필요할 때 `.agents/results/bugs/`의 버그 노트 |
-| oma-refactor | 동작은 그대로 두고 구조만 바꿉니다. 특성화 테스트를 먼저 쓰고, 그다음 리팩토링만 담은 커밋을 만듭니다 | `.agents/results/refactor/` |
+| oma-refactor | 동작은 그대로 두고 구조만 바꿉니다. 특성화 테스트를 먼저 쓰고, 그다음 리팩토링만 작은 단계로 진행합니다 | `.agents/results/refactor/` |
 | `/scm` | 논리적 변경 단위로 나눈 Conventional Commits. 브랜치, 머지, 리베이스, 워크트리 | 커밋과 브랜치 |
 
 </details>
@@ -426,7 +426,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 | **oma-pm** | 태스크를 계획하고 요구사항을 분해하며 API 계약을 정의 |
 | **oma-qa** | 변경 사항을 정확성, OWASP 보안, 성능, 접근성 관점에서 리뷰 |
 | **oma-recap** | 대화 이력을 주제별 작업 요약으로 정리 |
-| **oma-refactor** | 핫스팟 선정, 특성화 테스트, 리팩토링 전용 커밋으로 동작을 바꾸지 않고 리팩토링 |
+| **oma-refactor** | 핫스팟 선정, 특성화 테스트, 리팩토링만 하는 작은 단계로 동작을 바꾸지 않고 리팩토링 |
 | **oma-scholar** | 학술 문헌을 검색하고, 주장·근거·동료 평가를 담은 Knows 논문 sidecar를 생성 |
 | **oma-scm** | 브랜치, 머지, 워크트리, Conventional Commits 관리 |
 | **oma-search** | 각 쿼리를 가장 적합한 소스로 라우팅하고, 결과마다 출처와 실제로 읽었는지 여부를 보고 |

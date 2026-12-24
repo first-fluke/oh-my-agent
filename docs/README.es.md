@@ -177,7 +177,7 @@ Tu propio agente dirige el equipo. En `/work` y `/ultrawork` asigna cada trabajo
 
 | Tu especialista | Lleva | Llámalo con | Deja |
 |---|---|---|---|
-| **Refactorizador** (`refactor-engineer`) | oma-refactor | la fase REFINE de `/ultrawork` | Commits `refactor:` que preservan el comportamiento y un informe `result-refactor-<session>.md` |
+| **Refactorizador** (`refactor-engineer`) | oma-refactor | la fase REFINE de `/ultrawork` | Cambios en pasos pequeños que preservan el comportamiento y un informe `result-refactor-<session>.md` |
 | **Curador de docs** (`docs-curator`) | oma-docs | `/docs`, o "verify docs" | `docs/generated/doc-refs.json` y los parches de documentación que apruebes |
 | **Investigador** (`research-explorer`) | oma-search, oma-market, oma-scholar | una petición de investigación | Fuentes citadas con su procedencia; informes de mercado en `.agents/results/market/` |
 
@@ -284,7 +284,7 @@ Una prueba evalúa la precisión de activación con un corpus etiquetado de 212 
 | `/review` | Una auditoría de dependencias y después OWASP Top 10, rendimiento, WCAG 2.2 AA y calidad del código. Cada hallazgo lleva file:line y código de corrección | El informe en el chat más un registro en memoria; ningún archivo de informe |
 | `/security` | Escanea tu código fuente, skills de agentes y servidores MCP (Cisco Skill and MCP Scanner; Deepsec bajo petición) y valida los hallazgos. Las pruebas de penetración solo se ejecutan a petición explícita y contra una plataforma de ejecución que tú aportas y has revisado. El workflow exige que un motor que no llegó a ejecutarse se informe como fallido, no como limpio | `.agents/results/security/<run-id>/` |
 | `/debug` | Reproduce el fallo, corrige la causa raíz con un cambio mínimo, añade un test de regresión y busca el mismo patrón en otras partes | La corrección y el test; una nota del bug en `.agents/results/bugs/` cuando se justifica |
-| oma-refactor | Cambia la estructura sin cambiar el comportamiento: primero tests de caracterización, después commits solo de refactor | `.agents/results/refactor/` |
+| oma-refactor | Cambia la estructura sin cambiar el comportamiento: primero tests de caracterización, después pasos pequeños solo de refactor | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits divididos por cambio lógico; ramas, merges, rebases y worktrees | Commits y ramas |
 
 </details>
@@ -418,7 +418,7 @@ Los agentes se coordinan mediante archivos simples en `.agents/state/`, sin ning
 | **oma-pm** | Planifica tareas, desglosa requisitos y define contratos de API |
 | **oma-qa** | Revisa los cambios en cuanto a corrección, seguridad OWASP, rendimiento y accesibilidad |
 | **oma-recap** | Convierte tu historial de conversaciones en resúmenes de trabajo organizados por tema |
-| **oma-refactor** | Refactoriza sin cambiar el comportamiento, con selección de hotspots, pruebas de caracterización y commits solo de refactor |
+| **oma-refactor** | Refactoriza sin cambiar el comportamiento, con selección de hotspots, pruebas de caracterización y pasos pequeños solo de refactor |
 | **oma-scholar** | Busca literatura académica y genera sidecars de artículos Knows para afirmaciones, evidencias y revisión por pares |
 | **oma-scm** | Gestiona ramas, fusiones, worktrees y Conventional Commits |
 | **oma-search** | Dirige cada consulta a la mejor fuente e informa de dónde procede cada resultado y de si realmente se leyó |

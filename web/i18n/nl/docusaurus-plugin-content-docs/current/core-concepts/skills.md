@@ -173,6 +173,7 @@ Alle agenten delen gemeenschappelijke fundamenten uit `.agents/skills/_shared/`.
 | **`common-checklist.md`** | Toepasselijke domeinoverstijgende controles; geen globale limieten op het aantal regels en geen algemene catch-verplichting. | Domeinoverstijgende review wanneer relevant |
 | **`lessons-learned.md`** | Op bewijs gebaseerde lessen vastleggen en toepassen, met versie-/triggervoorwaarden; geen automatische RCA-drempel. | Na fouten en aan het einde van een sessie |
 | **`anti-ai-prose.md`** | Gedeelde diagnostiek voor proza. | Audits van academische tekst en stijlreviews van vertalingen |
+| **`git-signals.md`** | Commando's die churn, auteurs, bugbestanden, trend en reverts uit de Git-geschiedenis lezen. | Refactoringdoelen kiezen, een onbekende repository beoordelen |
 | **`stack-verify.schema.json`** | Gedeelde `verify:`-definities die de stackschema's van backend en mobile hergebruiken. | Validatie van stackschema's |
 | **`api-contracts/`** | Optioneel contractsjabloon. Hergebruik projectschema's; gegenereerde contracten staan buiten de skillbron. | Wanneer werk over grenzen heen wordt gepland |
 

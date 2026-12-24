@@ -18,7 +18,7 @@ This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only w
 - **mobile-engineer** Flutter/React Native/Swift native/Kotlin Android native mobile implementation. Use for mobile app, widgets, SwiftUI, Jetpack Compose, platform feature work.
 - **pm-planner** PM requirements analysis, task decomposition, API contract definition agent
 - **qa-reviewer** OWASP security, performance, accessibility, code quality review agent
-- **refactor-engineer** Behavior-preserving refactoring specialist. Hotspot repayment, characterization-test safety nets, atomic refactor-only commits. Never changes observable behavior.
+- **refactor-engineer** Behavior-preserving refactoring specialist. Hotspot repayment, characterization-test safety nets, atomic refactor-only steps. Never changes observable behavior.
 - **research-explorer** Cross-source research specialist. Freely traverses web/docs/code search, community/market signals, and academic literature to answer open questions with cited, provenance-labeled, triangulated findings.
 - **tf-infra-engineer** Terraform infrastructure implementation and review. Use for cloud provisioning, IAM/OIDC, networking, and terraform plan review.
 

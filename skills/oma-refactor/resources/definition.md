@@ -14,7 +14,7 @@ If any property is missing, the activity is not refactoring.
 | 2 | Verifiable | Preservation guaranteed by tests/tools/types | Risky edit |
 | 3 | Incremental | Composition of small named transformations | Rewrite |
 | 4 | Economically motivated | Lowers future change cost (~= comprehension cost) | Vanity polishing |
-| 5 | Separated | Never mixed with behavior changes in a commit | Unreviewable tangle |
+| 5 | Separated | Never mixed with behavior changes in one step | Unreviewable tangle |
 
 ### 1. Behavior preservation - the boundary is contractual, not technical
 - Preserved: input/output equivalence, public interface semantics, the *meaning* of side effects (records written, events emitted).
@@ -102,7 +102,7 @@ Rename discipline:
 - Generic names (`data`, `result`, `temp`, `value`) outside the temporary role fail the role check; lying names (name promises X, body does Y) outrank them as targets.
 - One variable, one role: a variable that switches roles mid-scope is a **Split Variable** trigger, not a rename target.
 - Functions are named for intent (what), not mechanism (how); command = verb, query = noun/predicate.
-- Renames are engine-executed (LSP/IDE rename or a configured provider’s semantic rename tool), never find-replace; tests re-run regardless.
+- Renames are engine-executed (LSP/IDE rename or a configured provider’s semantic rename tool), never find-replace; verify them like any other step.
 - Goodhart applies here too: role vocabulary diagnoses; the terminal check is still "does the next reader understand this cheaper".
 
 Comments in the touched scope:

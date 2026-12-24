@@ -766,7 +766,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 ### oma-refactor
 
-**Domäne:** Verhaltenserhaltendes Refactoring: sichere inkrementelle Umstrukturierung mit Code-Smell-, SATD- und Hotspot-Fokus, Sicherheitsnetzen aus Charakterisierungstests und reinen Refactor-Commits.
+**Domäne:** Verhaltenserhaltendes Refactoring: sichere inkrementelle Umstrukturierung mit Code-Smell-, SATD- und Hotspot-Fokus, Sicherheitsnetzen aus Charakterisierungstests und kleinen reinen Refactor-Schritten.
 
 **Einsatzbereich:** Refactoring bestimmter Dateien oder Module ausführen (extrahieren, verschieben, umbenennen, zerlegen, Idiome angleichen), vorbereitendes Refactoring vor einem Feature, Legacy-/Brownfield-Rettung (Seam-Findung + Charakterisierungstests), Refactoring-Ziele nach Hotspot (Churn × Komplexität) auswählen oder prüfen, ob Code jetzt sicher refaktoriert werden kann.
 
@@ -774,13 +774,13 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 **Kernregeln:**
 - Verhalten erhalten: Der Verbrauchervertrag (Hyrum-bewusst) ist unverletzlich; Tuning ist Nebenwirkung, nie Ziel
-- Überprüfbar: Nie ohne Sicherheitsnetz umstrukturieren; fehlt es oder ist es schwach, zuerst Charakterisierungstests (Golden Master) als getrennte Commits schreiben
-- Inkrementell: Eine benannte Transformation pro Commit; bei wiederholtem Fehlschlag Mikado verwenden (Voraussetzung notieren, vollständig zurücksetzen, rekursiv fortfahren)
-- Getrennt (zwei Hüte): Verhaltensänderungen nie mit Refactor-Commits mischen (nur `refactor:`-Typ)
+- Überprüfbar: Nie ohne Sicherheitsnetz umstrukturieren; fehlt es oder ist es schwach, zuerst Charakterisierungstests (Golden Master) als eigenen Schritt schreiben
+- Inkrementell: Eine benannte Transformation pro Schritt; bei wiederholtem Fehlschlag Mikado verwenden (Voraussetzung notieren, nur diesen Schritt zurücknehmen, rekursiv fortfahren)
+- Getrennt (zwei Hüte): Verhaltensänderungen nie in einen Refactor-Schritt mischen; Commits (ein `refactor:` pro Schritt) nur auf Wunsch
 - Wirtschaftlich: Lesbarkeit ist das Hauptziel; Code, der gelöscht werden soll, oder kalter Code mit wenig Änderungsaktivität wird nicht refaktoriert
 - Abweichungen von Konventionen über den ADR-Weg von oma-architecture klären, nicht lokal ändern; alle Metriken sind nur Näherungen (Goodhart)
 
-**Workflow:** PREPARE (Greenfield/Brownfield klassifizieren, bestehende Projektgrößen-Gates prüfen, Hotspots ordnen) → ACQUIRE (Code mit Symboltools lesen, Metriken und Git-Signale sammeln) → REASON (atomare Transformationsfolge / Expand-Contract planen) → ACT (eine Engine-first-Transformation) → VERIFY (Tests unverändert erneut ausführen → committen oder Mikado-Rücksetzung; wenn keine Testausführung möglich ist, vor der nächsten Transformation anhalten und die angewendete als unverifiziert melden) → FINALIZE (Metrikdelta + Lesbarkeitsurteil).
+**Workflow:** PREPARE (Greenfield/Brownfield klassifizieren, bestehende Projektgrößen-Gates prüfen, Hotspots ordnen) → ACQUIRE (Code mit Symboltools lesen, Metriken und Git-Signale sammeln) → REASON (atomare Transformationsfolge / Expand-Contract planen) → ACT (eine Engine-first-Transformation) → VERIFY (Tests unverändert erneut ausführen oder den Schritt mit Mikado zurücknehmen; am Anfang wird einmal gefragt, ob Tests laufen dürfen, ohne Zustimmung geht es weiter und jeder Schritt wird als unverifiziert gemeldet) → FINALIZE (Metrikdelta + Lesbarkeitsurteil).
 
 ---
 

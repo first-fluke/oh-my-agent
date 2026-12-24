@@ -180,7 +180,7 @@ oma install --preset frontend --yes
 
 | 専門家 | 持っているスキル | 呼び出し方 | 残すもの |
 |---|---|---|---|
-| **リファクタラー** (`refactor-engineer`) | oma-refactor | `/ultrawork` の REFINE フェーズ | 挙動を保つ `refactor:` コミットと `result-refactor-<session>.md` レポート |
+| **リファクタラー** (`refactor-engineer`) | oma-refactor | `/ultrawork` の REFINE フェーズ | 挙動を保つ小さなステップの変更と `result-refactor-<session>.md` レポート |
 | **ドキュメントキュレーター** (`docs-curator`) | oma-docs | `/docs`、または "verify docs" | `docs/generated/doc-refs.json` と、承認したドキュメントパッチ |
 | **リサーチャー** (`research-explorer`) | oma-search, oma-market, oma-scholar | リサーチの依頼 | 出所つきの出典。市場ブリーフは `.agents/results/market/` |
 
@@ -287,7 +287,7 @@ oma install --preset frontend --yes
 | `/review` | 依存関係の監査のあと、OWASP Top 10、パフォーマンス、WCAG 2.2 AA、コード品質をレビューします。すべての指摘に file:line と修正コードが付きます | チャット上のレポートとメモリ記録。レポートファイルはなし |
 | `/security` | ソース、エージェントスキル、MCP サーバーをスキャンし（Cisco Skill and MCP Scanner。Deepsec は依頼された場合）、指摘を検証します。ペネトレーションテストは、明示的に依頼された場合に限り、ユーザーが用意してレビュー済みの実行プラットフォームに対してのみ実行します。ワークフローは、実行に失敗したエンジンを問題なしではなく失敗として報告するよう求めます | `.agents/results/security/<run-id>/` |
 | `/debug` | 失敗を再現し、最小限の変更で根本原因を修正し、リグレッションテストを追加し、同じパターンがほかにないかスキャンします | 修正とテスト。必要に応じて `.agents/results/bugs/` のバグノート |
-| oma-refactor | 挙動を変えずに構造を変えます。先に特性化テストを書き、それからリファクタリング専用のコミットを作ります | `.agents/results/refactor/` |
+| oma-refactor | 挙動を変えずに構造を変えます。先に特性化テストを書き、それからリファクタリングだけを小さなステップで進めます | `.agents/results/refactor/` |
 | `/scm` | 論理的な変更ごとに分けた Conventional Commits。ブランチ、マージ、リベース、ワークツリー | コミットとブランチ |
 
 </details>
@@ -421,7 +421,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 | **oma-pm** | タスクを計画し、要件を分解し、APIコントラクトを定義する |
 | **oma-qa** | 変更内容を正確性、OWASPセキュリティ、パフォーマンス、アクセシビリティの観点でレビューする |
 | **oma-recap** | 会話履歴をテーマ別の作業サマリーにまとめる |
-| **oma-refactor** | ホットスポットの絞り込み、特性化テスト、リファクタリング専用コミットで、挙動を変えずにリファクタリングする |
+| **oma-refactor** | ホットスポットの絞り込み、特性化テスト、リファクタリングだけの小さなステップで、挙動を変えずにリファクタリングする |
 | **oma-scholar** | 学術文献を検索し、主張・根拠・ピアレビューをまとめたKnows論文サイドカーを作成する |
 | **oma-scm** | ブランチ、マージ、ワークツリー、Conventional Commitsを管理する |
 | **oma-search** | クエリごとに最適なソースへルーティングし、各結果の出所と、実際に読んだかどうかを報告する |

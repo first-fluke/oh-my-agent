@@ -180,7 +180,7 @@ Chính agent của bạn dẫn dắt đội ngũ. Trong `/work` và `/ultrawork`
 
 | Chuyên gia của bạn | Mang theo | Gọi bằng | Để lại |
 |---|---|---|---|
-| **Refactorer** (`refactor-engineer`) | oma-refactor | phase REFINE của `/ultrawork` | Các commit `refactor:` giữ nguyên hành vi và một báo cáo `result-refactor-<session>.md` |
+| **Refactorer** (`refactor-engineer`) | oma-refactor | phase REFINE của `/ultrawork` | Các thay đổi theo từng bước nhỏ, giữ nguyên hành vi, và một báo cáo `result-refactor-<session>.md` |
 | **Docs curator** (`docs-curator`) | oma-docs | `/docs`, hoặc "verify docs" | `docs/generated/doc-refs.json` và các bản vá tài liệu bạn duyệt |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | một yêu cầu nghiên cứu | Nguồn có trích dẫn kèm xuất xứ của chúng; báo cáo thị trường trong `.agents/results/market/` |
 
@@ -287,7 +287,7 @@ Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt ti�
 | `/review` | Kiểm tra dependency, rồi OWASP Top 10, hiệu suất, WCAG 2.2 AA và chất lượng code. Mọi phát hiện đều có file:line và code sửa lỗi | Báo cáo trong chat cùng một bản ghi memory; không có file báo cáo |
 | `/security` | Quét mã nguồn, skill của agent và MCP server của bạn (Cisco Skill and MCP Scanner; Deepsec khi được yêu cầu), đồng thời xác minh các phát hiện. Pen test chỉ chạy khi được yêu cầu rõ ràng, trên một nền tảng runtime mà bạn cung cấp và đã rà soát. Workflow yêu cầu engine nào không chạy được phải được báo là thất bại, không phải là sạch | `.agents/results/security/<run-id>/` |
 | `/debug` | Tái hiện lỗi, sửa nguyên nhân gốc bằng thay đổi tối thiểu, thêm regression test và quét cùng pattern ở những chỗ khác | Bản sửa và test; một ghi chú bug trong `.agents/results/bugs/` khi cần thiết |
-| oma-refactor | Thay đổi cấu trúc mà không đổi hành vi: characterization test trước, rồi các commit chỉ chứa refactor | `.agents/results/refactor/` |
+| oma-refactor | Thay đổi cấu trúc mà không đổi hành vi: characterization test trước, rồi các bước nhỏ chỉ chứa refactor | `.agents/results/refactor/` |
 | `/scm` | Conventional Commits tách theo thay đổi logic; branch, merge, rebase và worktree | Commit và branch |
 
 </details>
@@ -421,7 +421,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 | **oma-pm** | Lập kế hoạch tác vụ, phân tích yêu cầu và định nghĩa API contract |
 | **oma-qa** | Rà soát thay đổi về tính đúng đắn, bảo mật OWASP, hiệu suất và accessibility |
 | **oma-recap** | Tóm tắt lịch sử hội thoại thành báo cáo công việc theo chủ đề |
-| **oma-refactor** | Tái cấu trúc mã mà không đổi hành vi, dùng hotspot, characterization test và commit chỉ chứa refactor |
+| **oma-refactor** | Tái cấu trúc mã mà không đổi hành vi, dùng hotspot, characterization test và các bước nhỏ chỉ chứa refactor |
 | **oma-scholar** | Tìm kiếm tài liệu học thuật và tạo sidecar bài báo Knows cho luận điểm, bằng chứng và bình duyệt |
 | **oma-scm** | Quản lý nhánh, merge, worktree và Conventional Commits |
 | **oma-search** | Định tuyến mỗi truy vấn đến nguồn tốt nhất và cho biết mỗi kết quả đến từ đâu, đã thực sự được đọc hay chưa |

@@ -766,7 +766,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 ### oma-refactor
 
-**Lĩnh vực:** Tái cấu trúc bảo toàn hành vi: tái tổ chức tăng dần an toàn với định vị code smell / SATD / hotspot, safety net bằng characterization test và commit chỉ refactor.
+**Lĩnh vực:** Tái cấu trúc bảo toàn hành vi: tái tổ chức tăng dần an toàn với định vị code smell / SATD / hotspot, safety net bằng characterization test và các bước nhỏ chỉ refactor.
 
 **Khi nào sử dụng:** Tái cấu trúc trên file/module cụ thể (extract, move, rename, decompose, căn chỉnh idiom), refactor chuẩn bị trước feature, cứu code legacy/brownfield (khám phá seam + characterization test), chọn mục tiêu theo hotspot (churn × complexity), audit xem code đã an toàn để refactor chưa.
 
@@ -774,13 +774,13 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 **Quy tắc cốt lõi:**
 - Bảo toàn hành vi: consumer contract (nhận biết Hyrum) là bất khả xâm phạm; tuning chỉ là hệ quả, không phải mục tiêu
-- Có thể kiểm chứng: không tái cấu trúc khi thiếu net; nếu safety net thiếu/yếu, trước tiên viết characterization (golden-master) test trong commit riêng
-- Tăng dần: mỗi commit một transformation có tên; thất bại lặp lại thì dùng Mikado (ghi prerequisite, revert đầy đủ, đệ quy)
-- Tách biệt (hai vai): không trộn thay đổi hành vi vào commit refactor (chỉ commit kiểu `refactor:`)
+- Có thể kiểm chứng: không tái cấu trúc khi thiếu net; nếu safety net thiếu/yếu, trước tiên viết characterization (golden-master) test thành một bước riêng
+- Tăng dần: mỗi bước một transformation có tên; thất bại lặp lại thì dùng Mikado (ghi prerequisite, chỉ hoàn tác bước này, đệ quy)
+- Tách biệt (hai vai): không trộn thay đổi hành vi vào một bước refactor; chỉ commit (mỗi bước một `refactor:`) khi bạn yêu cầu
 - Kinh tế: khả năng đọc là mục tiêu chính; không refactor code sắp xóa hoặc code lạnh ít churn
 - Lệch convention cần route ADR của oma-architecture, không sửa cục bộ; mọi metric chỉ là proxy (Goodhart)
 
-**Quy trình:** PREPARE (phân loại green/brownfield, gate kích thước sẵn có của dự án nếu có, xếp hạng hotspot) → ACQUIRE (đọc code bằng symbol tool, thu metric + tín hiệu git) → REASON (lập chuỗi transformation nguyên tử / expand-contract) → ACT (một transformation engine-first) → VERIFY (chạy lại test không đổi rồi commit, hoặc Mikado revert; khi việc chạy test bị loại trừ, dừng trước transformation tiếp theo và báo cáo transformation đã áp dụng là chưa được xác minh) → FINALIZE (delta metric + kết luận khả năng đọc).
+**Quy trình:** PREPARE (phân loại green/brownfield, gate kích thước sẵn có của dự án nếu có, xếp hạng hotspot) → ACQUIRE (đọc code bằng symbol tool, thu metric + tín hiệu git) → REASON (lập chuỗi transformation nguyên tử / expand-contract) → ACT (một transformation engine-first) → VERIFY (chạy lại test không đổi, hoặc hoàn tác bước đó bằng Mikado; lúc bắt đầu hỏi một lần xem có được chạy test không, nếu không được đồng ý thì vẫn làm tiếp và báo cáo từng bước là chưa được xác minh) → FINALIZE (delta metric + kết luận khả năng đọc).
 
 ---
 

@@ -767,7 +767,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 ### oma-refactor
 
-**Domain:** Behavior-preserving refactoring: safe incremental restructuring with code-smell / SATD / hotspot targeting, characterization-test safety nets, and refactor-only commits.
+**Domain:** Behavior-preserving refactoring: safe incremental restructuring with code-smell / SATD / hotspot targeting, characterization-test safety nets, and small refactor-only steps.
 
 **When to use:** Executing a refactoring on specific files/modules (extract, move, rename, decompose, idiom alignment), preparatory refactoring before a feature, legacy/brownfield rescue (seam discovery + characterization tests), refactoring target selection by hotspot (churn × complexity), auditing whether code is safe to refactor now.
 
@@ -775,13 +775,13 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 **Core rules:**
 - Behavior-preserving: the consumer contract (Hyrum-aware) is inviolable; tuning is a side effect, never a goal
-- Verifiable: never restructure without a net; if the safety net is missing/weak, write characterization (golden-master) tests FIRST as separate commits
-- Incremental: one named transformation per commit; on repeated failure use Mikado (record prerequisite, revert fully, recurse)
-- Separated (two hats): never mix behavior changes into refactor commits (`refactor:`-typed only)
+- Verifiable: never restructure without a net; if the safety net is missing/weak, write characterization (golden-master) tests FIRST, as a step of their own
+- Incremental: one named transformation per step; on repeated failure use Mikado (record the prerequisite, undo only this step, recurse)
+- Separated (two hats): never mix behavior changes into a refactoring step; commits (one `refactor:` per step) only when you ask for them
 - Economic: readability is the dominant objective; don't refactor code slated for deletion or cold low-churn code
 - Convention deviation requires the oma-architecture ADR route, not a local edit; all metrics are proxies (Goodhart)
 
-**Workflow:** PREPARE (classify green/brownfield, any existing project size gate, hotspot rank) → ACQUIRE (read code via symbol tools, collect metrics + git signals) → REASON (plan atomic transformation sequence / expand-contract) → ACT (one engine-first transformation) → VERIFY (re-run tests unchanged → commit, or Mikado revert; when test execution is ruled out, stop before the next transformation and report the applied one as unverified) → FINALIZE (metric delta + readability verdict).
+**Workflow:** PREPARE (classify green/brownfield, any existing project size gate, hotspot rank) → ACQUIRE (read code via symbol tools, collect metrics + git signals) → REASON (plan atomic transformation sequence / expand-contract) → ACT (one engine-first transformation) → VERIFY (re-run the tests unchanged, or undo the step with Mikado; it asks once at the start whether tests may run, and without a yes it goes on and reports each step as unverified) → FINALIZE (metric delta + readability verdict).
 
 ---
 
