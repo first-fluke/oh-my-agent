@@ -3,13 +3,18 @@
 
 // These are only public until the engine uses them. Then the compiler tells what nobody needs.
 pub mod api;
+pub mod class;
 pub mod config;
 pub mod disk;
 pub mod graph;
+pub mod mixed;
 pub mod names;
 pub mod own;
 pub mod pinned;
+pub mod program;
+pub mod role;
 pub mod statements;
+pub mod subject;
 #[cfg(test)]
 mod testing;
 pub mod tree;

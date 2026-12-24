@@ -330,7 +330,8 @@ impl<'t> Reader<'t> {
         self.clone().token()
     }
 
-    fn skip(&mut self) {
+    /// Goes to the next token.
+    pub fn skip(&mut self) {
         loop {
             let rest = self.text[self.at..].trim_start_matches(|sign: char| {
                 // A byte order mark can stand in the middle, where files were put together.

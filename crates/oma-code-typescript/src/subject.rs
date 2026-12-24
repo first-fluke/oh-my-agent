@@ -1,0 +1,439 @@
+//! What a question is about: a declaration, and who can use it. Read from the syntax tree of its file.
+
+use oma_code_core::{Position, ProjectPath, Reason, Refusal, SourceText};
+
+use crate::names::Reach;
+use crate::pinned::{Kind, Part};
+use crate::statements::{DEFAULT, Reader, Statements};
+use crate::tree::{Node, Tree};
+
+/// Declarations that others get to by a value of a type.
+const MEMBERS: [Kind; 10] = [
+    Kind::PROPERTY_SIGNATURE,
+    Kind::PROPERTY_DECLARATION,
+    Kind::METHOD_SIGNATURE,
+    Kind::METHOD_DECLARATION,
+    Kind::GET_ACCESSOR,
+    Kind::SET_ACCESSOR,
+    Kind::PROPERTY_ASSIGNMENT,
+    Kind::SHORTHAND_PROPERTY_ASSIGNMENT,
+    Kind::ENUM_MEMBER,
+    Kind::JSX_ATTRIBUTE,
+];
+
+/// Declarations that only the text inside of their function, class or type knows.
+const INNER: [Kind; 4] = [
+    Kind::PARAMETER,
+    Kind::TYPE_PARAMETER,
+    Kind::FUNCTION_EXPRESSION,
+    Kind::CLASS_EXPRESSION,
+];
+
+/// Whatever is declared in one of these belongs to it.
+const HOMES: [Kind; 10] = [
+    Kind::SOURCE_FILE,
+    Kind::MODULE_BLOCK,
+    Kind::FUNCTION_DECLARATION,
+    Kind::FUNCTION_EXPRESSION,
+    Kind::ARROW_FUNCTION,
+    Kind::METHOD_DECLARATION,
+    Kind::CONSTRUCTOR,
+    Kind::GET_ACCESSOR,
+    Kind::SET_ACCESSOR,
+    Kind::CLASS_STATIC_BLOCK_DECLARATION,
+];
+
+/// A declaration, by a name that other places use for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subject {
+    pub file: ProjectPath,
+    /// Where this name begins and ends, in UTF-16 units and without quotes.
+    pub begin: u32,
+    pub end: u32,
+    pub name: String,
+    pub reach: Reach,
+    /// Others get to it by a value of its type, as to a property, a method or a key of an object.
+    pub is_member: bool,
+    /// It adds something to another module, or to what everyone has.
+    pub adds: bool,
+}
+
+/// What a question asks for.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// One declaration. For a constructor each name of its class.
+    pub subjects: Vec<Subject>,
+    /// Only `new Cart()` and `super()` are uses then.
+    pub is_constructor: bool,
+}
+
+/// A file as far as it is known without its imports.
+#[derive(Clone, Copy)]
+pub struct Source<'s> {
+    pub path: &'s ProjectPath,
+    pub text: &'s SourceText,
+    pub tree: &'s Tree,
+    pub statements: &'s Statements,
+}
+
+impl<'s> Source<'s> {
+    /// Finds the declaration whose name stands at a place.
+    ///
+    /// # Errors
+    /// There is none, or nobody can find its uses by a name.
+    pub fn asked(&self, at: Position) -> Result<Asked, Refusal> {
+        let refuse = |reason, message: &str| {
+            let (path, line, column) = (self.path, at.line(), at.column());
+            Refusal::new(reason, format!("{path}:{line}:{column}: {message}"))
+        };
+        let nothing = || refuse(Reason::NoSymbol, "no declaration has its name here");
+        let begin = self.text.offset(at).ok_or_else(nothing)?;
+        let begin = self.text.to_utf16(begin);
+        let node = self.tree.around(begin);
+
+        let is_constructor = node.kind() == Kind::CONSTRUCTOR;
+        if is_constructor || node.kind() == Kind::CLASS_EXPRESSION {
+            let class = if is_constructor { node.parent() } else { node };
+            let subjects = self.class(class);
+            if subjects.is_empty() {
+                let nameless = "this class has no name by which its uses could be found";
+                return Err(refuse(Reason::Unsupported, nameless));
+            }
+            return Ok(Asked {
+                subjects,
+                is_constructor,
+            });
+        }
+        let computed = node.kind() == Kind::COMPUTED_PROPERTY_NAME;
+        let name = match node.kind() {
+            Kind::COMPUTED_PROPERTY_NAME => node.child(Part::Expression),
+            _ => node,
+        };
+        let subject = match name.kind() {
+            // `export default () => 1` has no node for the word.
+            Kind::EXPORT_ASSIGNMENT => Some(self.default(name, begin)),
+            Kind::DEFAULT_KEYWORD => Some(self.default(name.parent(), begin)),
+            Kind::IDENTIFIER if computed => None,
+            _ => self.named(name),
+        };
+        match subject {
+            Some(subject) => Ok(Asked {
+                subjects: vec![subject],
+                is_constructor,
+            }),
+            None if computed => {
+                let message = "the name is computed, so its uses cannot be found by it";
+                Err(refuse(Reason::Unsupported, message))
+            }
+            None => Err(nothing()),
+        }
+    }
+
+    /// The names by which others call a class: its own, that of a variable which holds it, or `default`.
+    pub fn class(&self, class: Node<'s>) -> Vec<Subject> {
+        let holder = class.parent();
+        let holds =
+            class.kind() == Kind::CLASS_EXPRESSION && holder.kind() == Kind::VARIABLE_DECLARATION;
+        let variable = holds.then(|| self.named(holder.child(Part::Name)));
+        let mut names: Vec<_> = self.named(class.child(Part::Name)).into_iter().collect();
+        names.extend(variable.flatten());
+        let modifiers = class.child(Part::Modifiers);
+        let mut modifiers = modifiers.children();
+        if names.is_empty()
+            && let Some(word) = modifiers.find(|word| word.kind() == Kind::DEFAULT_KEYWORD)
+        {
+            names.push(self.default(class, self.begin(word)));
+        }
+        names
+    }
+
+    /// What is exported without a name is called by the word that says so.
+    fn default(&self, declared: Node<'s>, begin: u32) -> Subject {
+        self.subject(declared, DEFAULT, begin..begin + 7)
+    }
+
+    /// The declaration with this name; nothing when the name only uses something.
+    fn named(&self, name: Node<'s>) -> Option<Subject> {
+        let quoted = u32::from(name.is_quoted());
+        if quoted == 0 && !name.is_word() {
+            return None;
+        }
+        let mut declared = name.parent();
+        let mut own = name;
+        if declared.kind() == Kind::COMPUTED_PROPERTY_NAME {
+            (declared, own) = (declared.parent(), declared);
+        }
+        let place = self.begin(name) + quoted..name.end() - quoted;
+        (declared.child(Part::Name) == own).then(|| self.subject(declared, &name.text(), place))
+    }
+
+    /// Where the text of a node begins, behind the space and the comments in front of it.
+    fn begin(&self, node: Node) -> u32 {
+        let (text, at) = (self.text.as_str(), self.text.from_utf16(node.begin()));
+        let mut reader = Reader { text, at };
+        reader.skip();
+        self.text.to_utf16(reader.at)
+    }
+
+    fn subject(&self, declared: Node<'s>, name: &str, place: std::ops::Range<u32>) -> Subject {
+        let mut modules = declared
+            .above()
+            .filter(|at| at.kind() == Kind::MODULE_DECLARATION);
+        Subject {
+            file: self.path.clone(),
+            begin: place.start,
+            end: place.end,
+            name: name.to_owned(),
+            reach: self.reach(declared, name),
+            is_member: is_member(declared),
+            adds: modules.any(is_addition),
+        }
+    }
+
+    fn reach(&self, declared: Node<'s>, name: &str) -> Reach {
+        if is_member(declared) {
+            return match declared.child(Part::Name).kind() {
+                Kind::PRIVATE_IDENTIFIER => Reach::File,
+                _ if has_modifier(declared, Kind::PRIVATE_KEYWORD) => Reach::Private,
+                _ => Reach::Holders,
+            };
+        }
+        if INNER.contains(&declared.kind()) {
+            return Reach::File;
+        }
+        let home = declared.above().find(|at| HOMES.contains(&at.kind()));
+        let Some(home) = home else {
+            return Reach::File;
+        };
+        let is_module = self.tree.is_module() || self.statements.is_common;
+        match home.kind() {
+            // A script gives everyone what it declares.
+            Kind::SOURCE_FILE if !is_module => Reach::Importers,
+            Kind::SOURCE_FILE if self.is_exported(declared, name) => Reach::Importers,
+            Kind::MODULE_BLOCK if is_addition(home.parent()) => Reach::Importers,
+            // `Shop.total`
+            Kind::MODULE_BLOCK if self.is_exported(declared, name) => Reach::Holders,
+            _ => Reach::File,
+        }
+    }
+
+    /// Can others import this? In a file that only describes, all is exported if nothing says what is.
+    fn is_exported(&self, declared: Node<'s>, name: &str) -> bool {
+        let mut passed = self.statements.exports.iter();
+        let passes = passed.any(|passed| passed.from.is_none() && passed.there == name);
+        let mut statement = std::iter::once(declared).chain(declared.above());
+        let mut statement = statement
+            .by_ref()
+            .take_while(|at| *at == declared || !HOMES.contains(&at.kind()));
+        let says = |at: Node| {
+            let exports = [Kind::EXPORT_ASSIGNMENT, Kind::EXPORT_DECLARATION];
+            exports.contains(&at.kind()) || has_modifier(at, Kind::EXPORT_KEYWORD)
+        };
+        let describes = [".d.ts", ".d.mts", ".d.cts"];
+        let describes = describes.iter().any(|end| self.path.name().ends_with(end));
+        passes || describes || statement.any(says)
+    }
+}
+
+fn is_member(declared: Node) -> bool {
+    // `constructor(private total: number)`
+    let is_property = declared.kind() == Kind::PARAMETER
+        && declared.parent().kind() == Kind::CONSTRUCTOR
+        && !declared.child(Part::Modifiers).is_missing();
+    is_property || MEMBERS.contains(&declared.kind())
+}
+
+fn has_modifier(declared: Node, kind: Kind) -> bool {
+    let words = declared.child(Part::Modifiers);
+    words.children().any(|word| word.kind() == kind)
+}
+
+/// `declare module "x"` or `declare global`
+fn is_addition(module: Node) -> bool {
+    let name = module.child(Part::Name);
+    name.is_quoted() || name.text() == "global"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::tree;
+
+    /// What is asked for at the only `|` of a text.
+    fn asked(name: &str, marked: &str) -> Result<Asked, Refusal> {
+        let at = marked.find('|').expect("a place is marked");
+        let text = SourceText::new(marked.replacen('|', "", 1));
+        let source = Source {
+            path: &ProjectPath::new(name).unwrap(),
+            text: &text,
+            tree: &tree(name, text.as_str()),
+            statements: &Statements::read(text.as_str()),
+        };
+        let asked = source.asked(text.position(at))?;
+        for subject in &asked.subjects {
+            let from = text.from_utf16(subject.begin);
+            let written = &text.as_str()[from..text.from_utf16(subject.end)];
+            assert_eq!(written, subject.name, "{marked}");
+        }
+        Ok(asked)
+    }
+
+    fn reach(name: &str, marked: &str) -> Reach {
+        let asked = asked(name, marked).unwrap();
+        let [subject] = asked.subjects.as_slice() else {
+            panic!("{asked:?}");
+        };
+        subject.reach
+    }
+
+    #[test]
+    fn who_can_use_a_name_of_a_module() {
+        for (marked, wanted) in [
+            ("export const |total = 1;", Reach::Importers),
+            ("export const { a: [|total] } = b;", Reach::Importers),
+            (
+                "const |total = 1; export { total as sum };",
+                Reach::Importers,
+            ),
+            ("export default class |Cart {}", Reach::Importers),
+            ("class |Cart {} export default Cart;", Reach::Importers),
+            ("export import |total = Shop.total;", Reach::Importers),
+            ("export * as |shop from \"./shop\";", Reach::Importers),
+            ("export {}; const |total = 1;", Reach::File),
+            ("import { |total } from \"./gone\";", Reach::File),
+            ("export function f(|total: number) {}", Reach::File),
+            ("export function f({ |total }) {}", Reach::File),
+            ("export function f() { const |total = 1; }", Reach::File),
+            ("export const f = () => { class |Cart {} };", Reach::File),
+            ("export type A<|Total> = Total;", Reach::File),
+            ("export const f = function |total() {};", Reach::File),
+        ] {
+            assert_eq!(reach("a.ts", marked), wanted, "{marked}");
+        }
+        assert_eq!(reach("a.d.ts", "export {}; type |A = 1;"), Reach::Importers);
+        let common = "function |close() {} module.exports = { close };";
+        assert_eq!(reach("a.js", common), Reach::Importers);
+        let common = "function |close() {} exports.open = 1;";
+        assert_eq!(reach("a.js", common), Reach::File);
+    }
+
+    #[test]
+    fn who_can_use_a_name_of_a_script() {
+        for marked in [
+            "const |total = 1;",
+            "interface |Cart {}",
+            "if (a) { var |total = 1; }",
+        ] {
+            assert_eq!(reach("a.ts", marked), Reach::Importers, "{marked}");
+        }
+        assert_eq!(reach("a.ts", "function f(|total: 1) {}"), Reach::File);
+        assert_eq!(reach("a.ts", "function f() { let |total; }"), Reach::File);
+    }
+
+    #[test]
+    fn who_can_use_a_name_of_a_namespace() {
+        let shop = "export namespace Shop { export const |total = 1; }";
+        assert_eq!(reach("a.ts", shop), Reach::Holders);
+        let shop = "export namespace Shop { const |total = 1; }";
+        assert_eq!(reach("a.ts", shop), Reach::File);
+        let shop = "export declare namespace Shop { const |total: 1; }";
+        assert_eq!(reach("a.d.ts", shop), Reach::Holders);
+        for (marked, wanted) in [
+            (
+                "declare global { interface |Cart {} } export {};",
+                Reach::Importers,
+            ),
+            (
+                "declare module \"x\" { const |total: 1; }",
+                Reach::Importers,
+            ),
+            (
+                "declare module \"x\" { interface Cart { |total: 1 } }",
+                Reach::Holders,
+            ),
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            assert_eq!(asked.subjects[0].reach, wanted, "{marked}");
+            assert!(asked.subjects[0].adds, "{marked}");
+        }
+    }
+
+    #[test]
+    fn who_can_use_a_member() {
+        for (marked, wanted) in [
+            ("class Cart { |total = 1 }", Reach::Holders),
+            ("class Cart { get |total() { return 1 } }", Reach::Holders),
+            ("class Cart { \"|total\" = 1 }", Reach::Holders),
+            ("class Cart { |\"total\" = 1 }", Reach::Holders),
+            ("class Cart { [|\"total\"] = 1 }", Reach::Holders),
+            ("class Cart { |[\"total\"] = 1 }", Reach::Holders),
+            ("class Cart { private |total = 1 }", Reach::Private),
+            ("class Cart { |#total = 1 }", Reach::File),
+            (
+                "class Cart { constructor(private |total: 1) {} }",
+                Reach::Private,
+            ),
+            (
+                "class Cart { constructor(readonly |total: 1) {} }",
+                Reach::Holders,
+            ),
+            ("enum Color { |red }", Reach::Holders),
+            ("interface Cart { |total(): 1 }", Reach::Holders),
+            ("const cart = { |total: 1 };", Reach::Holders),
+            ("const cart = { |1: 1 };", Reach::Holders),
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            assert_eq!(asked.subjects[0].reach, wanted, "{marked}");
+            assert!(asked.subjects[0].is_member, "{marked}");
+            assert!(!asked.is_constructor, "{marked}");
+        }
+        let plain = asked("a.ts", "class A { constructor(|total: 1) {} }").unwrap();
+        assert!(!plain.subjects[0].is_member);
+    }
+
+    #[test]
+    fn a_constructor_goes_by_the_names_of_its_class() {
+        for (marked, wanted) in [
+            ("export class Cart { |constructor() {} }", &["Cart"][..]),
+            ("export class Cart { private |constructor() {} }", &["Cart"]),
+            ("export default class { |constructor() {} }", &["default"]),
+            ("const A = class { |constructor() {} };", &["A"]),
+            ("const A = class B { |constructor() {} };", &["B", "A"]),
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            let names: Vec<_> = asked.subjects.iter().map(|one| &one.name).collect();
+            assert_eq!(names, wanted, "{marked}");
+            assert!(asked.is_constructor, "{marked}");
+        }
+    }
+
+    #[test]
+    fn what_is_exported_without_a_name() {
+        for marked in [
+            "export |default function () {}",
+            "export |default class {}",
+            "export |default () => 1;",
+            "/** says it */ export /* a */ |default async () => 1;",
+        ] {
+            let asked = asked("a.ts", marked).unwrap();
+            assert_eq!(asked.subjects[0].name, "default", "{marked}");
+            assert_eq!(asked.subjects[0].reach, Reach::Importers, "{marked}");
+        }
+    }
+
+    #[test]
+    fn where_nothing_is_declared() {
+        for (marked, reason) in [
+            ("let a = |b;", Reason::NoSymbol),
+            ("let a = b|;", Reason::NoSymbol),
+            ("|let a;", Reason::NoSymbol),
+            ("let a = \"|b\";", Reason::NoSymbol),
+            ("class A { |[b] = 1 }", Reason::Unsupported),
+            ("class A { |[Symbol.iterator]() {} }", Reason::Unsupported),
+            ("run(class { |constructor() {} });", Reason::Unsupported),
+        ] {
+            let refusal = asked("a.ts", marked).unwrap_err();
+            assert_eq!(refusal.reason, reason, "{marked}: {refusal:?}");
+        }
+    }
+}
