@@ -837,7 +837,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 **Regras principais:**
 - A skill escreve o HTML; a CLI faz todo o resto (scaffold, validate, bundle, export)
 - Use somente assets locais: sem URLs remotas em `<img src>`/`<video src>`, apenas `./assets/<file>`
-- Para CJK, a fonte Pretendard é obrigatória em qualquer slide coreano, japonês ou chinês
+- Para CJK, uma fonte do idioma do slide é obrigatória: Pretendard para coreano, Pretendard JP ou Noto Sans JP para japonês, Noto Sans SC ou TC para chinês
 - O wrapper `prefers-reduced-motion`, estados de foco visíveis e a estrutura canônica de slide são obrigatórios em todos os slides: `oma slide validate` mede cada `.slide` dentro de `.deck-stage` como o quadro de 1920×1080, sem opt-out por slide ou por elemento
 - No máximo 3 iterações de auto-fix na validação; depois apresente o diff ao usuário
 - Encaminhe geração de imagens para oma-image; o Canva MCP é opcional e só é provisionado automaticamente com consentimento explícito do usuário

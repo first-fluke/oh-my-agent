@@ -1666,7 +1666,7 @@ oma slide bundle --workspace .agents/results/slides/demo
 La puerta de calidad informa de desbordamientos, solapamientos y problemas de tamaño de fuente. Usa `--slide <file>` para comprobar una sola diapositiva y `--report-file <path>` con salida JSON. Exporta solo después de validar:
 
 ```text
-oma slide export pdf --workspace <dir> --output-file <file> --mode capture
+oma slide export pdf --workspace <dir> --output-file <file>
 oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```

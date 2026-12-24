@@ -1662,7 +1662,7 @@ oma slide bundle --workspace .agents/results/slides/demo
 De kwaliteitsgate rapporteert bevindingen over overflow, overlap en lettergrootte. Gebruik `--slide <file>` voor controle van één slide en `--report-file <path>` met JSON-uitvoer. Exporteer pas na validatie:
 
 ```text
-oma slide export pdf --workspace <dir> --output-file <file> --mode capture
+oma slide export pdf --workspace <dir> --output-file <file>
 oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```

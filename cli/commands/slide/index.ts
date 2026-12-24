@@ -44,7 +44,10 @@ export function registerSlideCommand(program: Command): void {
       "Working directory name (default: my-deck)",
       "my-deck",
     )
-    .option("--force", "Overwrite existing directory without confirmation")
+    .option(
+      "--force",
+      "Renew the stage files of an existing deck (slides and meta.json are kept)",
+    )
     .action(
       action((opts: { dir?: string; force?: boolean }) => runSlideNew(opts)),
     );
@@ -214,7 +217,7 @@ export function registerSlideCommand(program: Command): void {
   styles
     .command("get <slug>")
     .description(
-      "Fetch a bold template design.md (always-latest main; cached for offline fallback)",
+      "Fetch a bold template's design.md at its pinned commit (cached for offline use)",
     )
     .option("--refresh", "Force re-fetch ignoring local cache")
     .action(

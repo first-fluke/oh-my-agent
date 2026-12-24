@@ -1612,7 +1612,7 @@ oma slide bundle --workspace .agents/results/slides/demo
 품질 게이트는 overflow, overlap, 글꼴 크기 문제를 보고합니다. 단일 슬라이드 검사에는 `--slide <file>`을 사용하고, JSON 출력과 함께 `--report-file <path>`를 사용합니다. 검증 후에만 내보냅니다.
 
 ```text
-oma slide export pdf --workspace <dir> --output-file <file> --mode capture
+oma slide export pdf --workspace <dir> --output-file <file>
 oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```

@@ -1,30 +1,34 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   extractPresetSection,
   FALLBACK_PRESET_SLUG,
   getCachedStylePath,
   parsePresetsFromMd,
+  runStylesPreview,
   slugToName,
   VENDORED_PRESET_SLUGS,
 } from "./styles.js";
 
+const RESOURCES = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+  ".agents",
+  "skills",
+  "oma-slide",
+  "resources",
+);
 const STYLE_PRESETS_MD = readFileSync(
-  join(
-    dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "..",
-    "..",
-    ".agents",
-    "skills",
-    "oma-slide",
-    "resources",
-    "style-presets.md",
-  ),
+  join(RESOURCES, "style-presets.md"),
   "utf8",
 );
+const TEMPLATES: Array<{ slug: string; source: string }> = JSON.parse(
+  readFileSync(join(RESOURCES, "selection-index.json"), "utf8"),
+).templates;
 
 describe("slugToName", () => {
   it("title-cases a hyphenated slug", () => {
@@ -71,6 +75,13 @@ describe("parsePresetsFromMd", () => {
     expect(presets[1]).toMatchObject({ slug: "paper-ink", scheme: "light" });
   });
 
+  it("reads mood and scheme of every preset in the shipped file", () => {
+    const unread = parsePresetsFromMd(STYLE_PRESETS_MD).filter(
+      ({ mood, scheme }) => !mood || !/^(light|dark)/.test(scheme),
+    );
+    expect(unread).toEqual([]);
+  });
+
   it("returns empty array when no preset headings exist", () => {
     expect(parsePresetsFromMd("# nothing here")).toEqual([]);
   });
@@ -97,11 +108,79 @@ describe("vendored preset fallbacks stay in sync with style-presets.md", () => {
   });
 });
 
-describe("getCachedStylePath", () => {
-  it("places the cached design.md under the oma-slide styles cache", () => {
-    const p = getCachedStylePath("8-bit-orbit");
-    expect(p).toMatch(
-      /[/\\]\.cache[/\\]oma-slide[/\\]styles[/\\]8-bit-orbit\.md$/,
+describe("bold templates", () => {
+  it("come from one upstream commit, not from a branch", () => {
+    const commits = TEMPLATES.map(({ source }) => source.split("/")[5]);
+    expect(new Set(commits).size).toBe(1);
+    expect(commits[0]).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("are cached per commit", () => {
+    const [pinned, moved] = ["a1", "b2"].map((commit) =>
+      getCachedStylePath(
+        `https://raw.githubusercontent.com/owner/repo/${commit}/x/design.md`,
+      ),
     );
+    expect(pinned).toMatch(
+      /[/\\]\.cache[/\\]oma-slide[/\\]styles[/\\]a1[/\\]x[/\\]design\.md$/,
+    );
+    expect(moved).not.toBe(pinned);
+  });
+});
+
+describe("runStylesPreview", () => {
+  const template = TEMPLATES[0] as (typeof TEMPLATES)[number];
+  const sample = new URL("preview.md", template.source).href;
+  let printed: string[];
+
+  beforeEach(() => {
+    printed = [];
+    for (const method of ["log", "warn", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation((line = "") => {
+        printed.push(String(line));
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    rmSync(getCachedStylePath(sample), { force: true });
+  });
+
+  it("prints a preset with its colors and fonts", async () => {
+    expect(await runStylesPreview("night-signal")).toBe(0);
+    const output = printed.join("\n");
+    expect(output).toContain("#0d1b2a");
+    expect(output).toContain("DM Serif Display");
+    expect(output).not.toContain("### `studio-electric`");
+  });
+
+  it("prints a bold template's look from its upstream sample, once fetched from the cache", async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          "# Card\n\n## Visual Snapshot\n\nPixel art.\n\n## Preview Ingredients\n\n- Palette: void #0A0E27\n\n## Preview Rules\n\n- Do something else.\n",
+        ),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    expect(await runStylesPreview(template.slug)).toBe(0);
+    expect(await runStylesPreview(template.slug)).toBe(0);
+
+    expect(fetch.mock.calls.map(([url]: unknown[]) => url)).toEqual([sample]);
+    const output = printed.join("\n");
+    expect(output).toContain("Pixel art.");
+    expect(output).toContain("- Palette: void #0A0E27");
+    expect(output).not.toContain("Do something else.");
+  });
+
+  it("fails when a bold template's colors are out of reach", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 404 })),
+    );
+    expect(await runStylesPreview(template.slug)).toBe(1);
+    expect(printed.at(-1)).toContain("No colors or fonts");
   });
 });

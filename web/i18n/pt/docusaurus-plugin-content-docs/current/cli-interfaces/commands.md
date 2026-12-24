@@ -1626,7 +1626,7 @@ oma slide bundle --workspace .agents/results/slides/demo
 O gate de qualidade sinaliza estouros, sobreposições e problemas de tamanho de fonte. Use `--slide <file>` para verificar um único slide e `--report-file <path>` com a saída JSON. Exporte somente após validar:
 
 ```text
-oma slide export pdf --workspace <dir> --output-file <file> --mode capture
+oma slide export pdf --workspace <dir> --output-file <file>
 oma slide export png --workspace <dir> --output-dir <dir> --resolution 1080p
 oma slide export pptx --workspace <dir> --output-file <file>
 ```

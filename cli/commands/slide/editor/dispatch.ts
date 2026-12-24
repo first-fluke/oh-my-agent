@@ -71,6 +71,7 @@ export function assertSafeSlideFile(slideFile: string): void {
 
 const DOCTRINE_REF = `.agents/skills/oma-slide/resources/design-doctrine.md`;
 const ANIMATION_REF = `.agents/skills/oma-slide/resources/animation-patterns.md`;
+const STAGE_REF = `.agents/skills/oma-slide/resources/fixed-stage.md`;
 
 /**
  * Build the edit prompt passed to the agent.
@@ -128,14 +129,14 @@ ${screenshotNote}
 ${userPrompt}
 
 ## Aesthetic guidance
-Consult the design doctrine for anti-"AI slop" aesthetics, CJK font rules, and
-animation patterns before making changes:
-- ${DOCTRINE_REF}
-- ${ANIMATION_REF}
+Consult these before making changes:
+- ${DOCTRINE_REF} (anti-"AI slop" aesthetics)
+- ${ANIMATION_REF} (motion)
+- ${STAGE_REF} §7 (font for Korean, Japanese, or Chinese text)
 
 The canvas is always 1920x1080px. Never change the slide dimensions or the
 \`.deck-viewport > .deck-stage > .slide\` DOM contract.
-Preserve \`data-om-validate\` attributes. Honor \`prefers-reduced-motion\`.
+Honor \`prefers-reduced-motion\`.
 
 ## Action
 Read \`${slideFile}\`, apply the edit targeting the described bbox region, and

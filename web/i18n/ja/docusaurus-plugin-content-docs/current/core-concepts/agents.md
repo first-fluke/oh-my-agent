@@ -837,7 +837,7 @@ flowchart TD
 **コアルール：**
 - HTML はスキルが作成し、CLI はその他（足場、検証、バンドル、出力）を行う
 - ローカルアセットだけを使い、`<img src>`/`<video src>` にリモート URL を置かず、`./assets/<file>` だけを使う
-- CJK のスライドでは Pretendard フォントを必須とする
+- CJK のスライドでは、その言語のフォントを必須とする（韓国語は Pretendard、日本語は Pretendard JP または Noto Sans JP、中国語は Noto Sans SC または TC）
 - `prefers-reduced-motion` ラッパー、見えるフォーカス状態、正規のスライド構造をすべてのスライドに必須とする：`oma slide validate` は `.deck-stage` 内の各 `.slide` を 1920×1080 のフレームとして測定し、スライド単位や要素単位のオプトアウトはない
 - 検証の自動修正は最大 3 回。その後は差分をユーザーに示す
 - 画像生成は oma-image に委譲し、Canva MCP は明示的な同意がある場合だけ任意で自動提供する

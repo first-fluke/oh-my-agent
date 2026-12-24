@@ -1,5 +1,5 @@
 /**
- * import-pptx.ts — oma slide import pptx <file.pptx> --dir
+ * import-pptx.ts — oma slide import pptx <file.pptx> --workspace <dir>
  *
  * Best-effort .pptx → per-slide HTML scaffolds, in pure TypeScript.
  *
@@ -7,10 +7,10 @@
  * run on demand via `bunx` — officeparser is intentionally NOT a declared
  * dependency, so its heavy transitive deps (pdfjs-dist, tesseract.js) are only
  * fetched + cached by bunx when a user actually imports a deck. Its default
- * (no --format) output is the full AST as JSON; the top-level `slide` nodes
- * carry a 1-based `slideNumber` and `paragraph` children — we map one slide
- * node to one `slide-NN.html` in the canonical DOM
- * (.deck-viewport > .deck-stage > .slide).
+ * output is the document tree as JSON. A `slide` node holds the text in reading
+ * order (`heading`, `list` for one list item, `table`, `paragraph`) and the
+ * speaker notes in `notes`; we map one slide node to one `slide-NN.html` in the
+ * canonical DOM (.deck-viewport > .deck-stage > .slide).
  *
  * Security / robustness:
  *   - File size capped at 50 MB (statSync gate before parse).
@@ -23,9 +23,10 @@
  *     (graceful skip, not a hard fail).
  *
  * Output (best-effort / lossy — TEXT ONLY; layout, fonts, colors, images NOT preserved):
- *   - <dir>/slide-NN.html  (first paragraph → <h1>, remaining → <p>)
+ *   - <dir>/slide-NN.html  (title → <h1>, lists → <ul>/<ol>, tables → <table>, other text → <p>)
  *   - <dir>/{viewport-base.css, deck-stage.js}  (copied from skill resources)
  *   - <dir>/meta.json  (order[] + per-slide speaker notes when present)
+ * A directory that already holds a deck (meta.json) is refused, not overwritten.
  *
  * Exit codes: 0 ok (incl. graceful skip) · 1 error · 4 invalid-input
  */
@@ -46,16 +47,29 @@ const MAX_PPTX_BYTES = 50 * 1024 * 1024; // 50 MB
 
 // ─── officeparser via bunx (on-demand CLI, NOT a declared dependency) ────────
 
-interface OfficeNode {
+/** The version whose answer extractSlides() reads. */
+const OFFICEPARSER = "officeparser@8.9.1";
+
+/** The part of an officeparser node that the import reads. */
+export interface OfficeNode {
   type?: string;
   text?: string;
-  value?: string;
-  slideNumber?: number;
+  /** Box of the shape on the slide: the same for all text of one shape. */
+  bounds?: unknown;
   children?: OfficeNode[];
-  content?: OfficeNode[];
+  notes?: OfficeNode[];
+  metadata?: {
+    slideNumber?: number;
+    hidden?: boolean;
+    listType?: string;
+    indentation?: number;
+    paragraphIndentation?: unknown;
+    colSpan?: number;
+    rowSpan?: number;
+  };
 }
 
-interface OfficeAst {
+export interface OfficeAst {
   content?: OfficeNode[];
 }
 
@@ -66,21 +80,22 @@ interface ParseResult {
 }
 
 /**
- * Parse a .pptx by shelling out to the `officeparser` CLI via `bunx`. The
- * default (no --format) output is the full AST as JSON on stdout.
+ * Parse a .pptx by shelling out to the `officeparser` CLI via `bunx`. Its
+ * default output is the full AST as JSON on stdout.
  */
 function parsePptxViaCli(pptxPath: string): Promise<ParseResult> {
   return new Promise((res) => {
-    const child = spawn("bunx", ["officeparser", pptxPath], {
+    const child = spawn("bunx", [OFFICEPARSER, pptxPath], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (c: Buffer) => {
-      stdout += c.toString();
+    // Decoded by the stream: a chunk may end in the middle of a character.
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      stdout += chunk;
     });
-    child.stderr.on("data", (c: Buffer) => {
-      stderr += c.toString();
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
     });
     child.on("error", (err) => res({ ok: false, error: err.message }));
     child.on("close", (code) => {
@@ -124,57 +139,29 @@ function validatePptxPath(filePath: string): { ok: boolean; reason?: string } {
 // ─── AST → slides ─────────────────────────────────────────────────────────────
 
 interface ExtractedSlide {
+  /** Place in the .pptx, 1-based. */
   slideNumber: number;
-  /** Paragraph texts in document order; [0] is treated as the heading. */
-  lines: string[];
+  hidden: boolean;
+  /** The slide's text as HTML elements, in document order. */
+  blocks: string[];
+  notes: string;
 }
 
-/** Collect paragraph texts under a slide node (document order). */
-function collectParagraphs(node: OfficeNode): string[] {
-  const out: string[] = [];
-  const walk = (n: OfficeNode | undefined): void => {
-    if (!n) return;
-    if (n.type === "paragraph") {
-      const t = (n.text ?? n.value ?? "").toString().trim();
-      if (t) out.push(t);
-      return; // paragraph text already aggregates its child runs
-    }
-    for (const c of n.children ?? n.content ?? []) walk(c);
-  };
-  for (const c of node.children ?? node.content ?? []) walk(c);
-  // Fallback: a slide node may carry text directly.
-  if (out.length === 0) {
-    const t = (node.text ?? "").toString().trim();
-    if (t) out.push(t);
-  }
-  return out;
+interface ListItem {
+  html: string;
+  ordered: boolean;
+  level: number;
+  shape: string;
 }
 
-function extractSlides(ast: OfficeAst): {
-  slides: ExtractedSlide[];
-  notes: Map<number, string>;
-} {
-  const slides: ExtractedSlide[] = [];
-  const notes = new Map<number, string>();
-  let fallbackNum = 0;
-
-  for (const node of ast.content ?? []) {
-    if (node.type === "slide") {
-      fallbackNum += 1;
-      slides.push({
-        slideNumber: node.slideNumber ?? fallbackNum,
-        lines: collectParagraphs(node),
-      });
-    } else if (node.type === "note") {
-      const num = node.slideNumber ?? fallbackNum;
-      const text = collectParagraphs(node).join("\n").trim();
-      if (text) notes.set(num, text);
-    }
-  }
-  return { slides, notes };
+/** Text at or below the given nodes, one line per paragraph. */
+function linesOf(nodes: OfficeNode[] = []): string[] {
+  return nodes
+    .flatMap((node) =>
+      node.text ? [node.text.trim()] : linesOf(node.children),
+    )
+    .filter(Boolean);
 }
-
-// ─── HTML generation ────────────────────────────────────────────────────────
 
 function escapeHtml(s: string): string {
   return s
@@ -184,32 +171,126 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function buildSlideHtml(lines: string[]): string {
-  const [heading, ...rest] = lines;
-  const headingHtml = heading
-    ? `      <h1 style="font-size: 96px; line-height: 1.1;">${escapeHtml(heading)}</h1>\n`
-    : "";
-  const bodyHtml = rest
-    .map(
-      (l) =>
-        `      <p style="font-size: 40px; line-height: 1.4;">${escapeHtml(l)}</p>`,
-    )
-    .join("\n");
+function toHtml(nodes: OfficeNode[] = []): string {
+  return escapeHtml(linesOf(nodes).join("\n")).replace(/\s*\n\s*/g, "<br />");
+}
 
+/** Consecutive list items as (nested) lists. */
+function listHtml(items: ListItem[]): string {
+  const [first] = items;
+  if (!first) return "";
+  const tag = first.ordered ? "ol" : "ul";
+  let html = "";
+  let rest = items;
+  while (rest[0] && rest[0].ordered === first.ordered) {
+    const item = rest[0];
+    const next = rest.findIndex((it, i) => i > 0 && it.level <= first.level);
+    const end = next === -1 ? rest.length : next;
+    html += `<li>${item.html}${listHtml(rest.slice(1, end))}</li>`;
+    rest = rest.slice(end);
+  }
+  return `<${tag}>${html}</${tag}>${listHtml(rest)}`;
+}
+
+function tableHtml(table: OfficeNode): string {
+  if (linesOf([table]).length === 0) return "";
+  const span = (name: string, count = 1) =>
+    count > 1 ? ` ${name}="${Number(count)}"` : "";
+  const rows = (table.children ?? []).map((row) => {
+    const cells = (row.children ?? []).map(
+      // A cell's own text runs its paragraphs together.
+      ({ children, metadata }) =>
+        `<td${span("colspan", metadata?.colSpan)}${span("rowspan", metadata?.rowSpan)}>${toHtml(children)}</td>`,
+    );
+    return `<tr>${cells.join("")}</tr>`;
+  });
+  return `<table>${rows.join("")}</table>`;
+}
+
+/** Title, lists, tables and paragraphs of a slide, in document order. */
+function collectBlocks(slide: OfficeNode): string[] {
+  const blocks: string[] = [];
+  let items: ListItem[] = [];
+  const closeList = () => {
+    if (items.length > 0) blocks.push(listHtml(items));
+    items = [];
+  };
+  for (const node of slide.children ?? []) {
+    const html = node.type === "table" ? tableHtml(node) : toHtml([node]);
+    if (!html) continue;
+    const shape = JSON.stringify(node.bounds);
+    if (items.at(-1)?.shape !== shape) closeList();
+    const last = items.at(-1);
+    if (node.type === "list") {
+      items.push({
+        html,
+        ordered: node.metadata?.listType === "ordered",
+        level: node.metadata?.indentation ?? 0,
+        shape,
+      });
+    } else if (last && node.metadata?.paragraphIndentation) {
+      // officeparser cuts a list item in two at a line break.
+      last.html += `<br />${html}`;
+    } else {
+      closeList();
+      blocks.push(
+        node.type === "table"
+          ? html
+          : node.type === "heading"
+            ? `<h1>${html}</h1>`
+            : `<p>${html}</p>`,
+      );
+    }
+  }
+  closeList();
+  return blocks;
+}
+
+export function extractSlides(ast: OfficeAst): ExtractedSlide[] {
+  return (ast.content ?? [])
+    .filter((node) => node.type === "slide")
+    .map((node, idx) => ({
+      slideNumber: node.metadata?.slideNumber ?? idx + 1,
+      hidden: node.metadata?.hidden === true,
+      blocks: collectBlocks(node),
+      notes: linesOf(node.notes).join("\n"),
+    }));
+}
+
+// ─── HTML generation ────────────────────────────────────────────────────────
+
+function buildSlideHtml(id: string, blocks: string[]): string {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <link rel="stylesheet" href="./viewport-base.css" />
+  <style>
+    .slide {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 32px;
+      padding: 96px;
+      font-size: 40px;
+      line-height: 1.4;
+    }
+    h1 { font-size: 96px; line-height: 1.1; }
+    ul, ol { padding-left: 56px; }
+    table { border-collapse: collapse; }
+    td { padding: 16px 24px; border: 2px solid currentColor; }
+  </style>
 </head>
 <body>
-  <div class="deck-viewport">
-    <div class="deck-stage">
-      <section class="slide" data-om-validate="no_overflowing_text,no_overlapping_text,slide_sized_text" style="display: flex; flex-direction: column; justify-content: center; gap: 32px; padding: 96px;">
-${headingHtml}${bodyHtml}
-      </section>
+  <deck-stage>
+    <div class="deck-viewport">
+      <div class="deck-stage">
+        <section class="slide" id="${id}">
+${blocks.map((block) => `          ${block}`).join("\n")}
+        </section>
+      </div>
     </div>
-  </div>
+  </deck-stage>
   <script src="./deck-stage.js"></script>
 </body>
 </html>
@@ -274,6 +355,15 @@ export async function runSlideImportPptx(
         file.replace(/\.pptx$/i, "").replace(/.*[/\\]/, "") || "imported-deck",
       );
 
+  if (existsSync(join(outDir, "meta.json"))) {
+    console.error(
+      color.red(
+        `"${outDir}" already holds a deck. Import into another directory with --workspace.`,
+      ),
+    );
+    return 4;
+  }
+
   console.log(color.bold(`Importing PPTX: ${pptxPath}`));
   console.log(color.dim(`  Output directory: ${outDir}`));
   console.log(
@@ -287,7 +377,7 @@ export async function runSlideImportPptx(
   if (!parsed.ok || !parsed.ast) {
     console.warn(
       color.yellow(
-        `\n  Could not read the .pptx via 'bunx officeparser': ${parsed.error ?? "unknown error"}`,
+        `\n  Could not read the .pptx via 'bunx ${OFFICEPARSER}': ${parsed.error ?? "unknown error"}`,
       ),
     );
     console.warn(
@@ -302,8 +392,8 @@ export async function runSlideImportPptx(
     return 0;
   }
 
-  const { slides, notes } = extractSlides(parsed.ast);
-  if (slides.length === 0) {
+  const slides = extractSlides(parsed.ast);
+  if (slides.every(({ blocks, notes }) => blocks.length === 0 && !notes)) {
     console.warn(
       color.yellow(
         "\n  No slide text extracted (deck may be image-only). Nothing written.",
@@ -316,25 +406,41 @@ export async function runSlideImportPptx(
   if (!copyStageAssets(outDir)) {
     console.warn(
       color.yellow(
-        "  Stage assets not found — run `oma slide create --output-dir <dir> --force` to add viewport-base.css / deck-stage.js.",
+        `  Stage assets not found — run \`oma slide create --output-dir "${outDir}" --force\` to add viewport-base.css / deck-stage.js.`,
       ),
     );
   }
 
   const order: string[] = [];
   const speakerNotes: Record<string, string> = {};
-  slides.forEach((slide, idx) => {
-    const fileName = `slide-${String(idx + 1).padStart(2, "0")}.html`;
-    writeFileSync(join(outDir, fileName), buildSlideHtml(slide.lines), "utf8");
+  slides.forEach(({ slideNumber, hidden, blocks, notes }, idx) => {
+    const id = `slide-${String(idx + 1).padStart(2, "0")}`;
+    const fileName = `${id}.html`;
+    writeFileSync(join(outDir, fileName), buildSlideHtml(id, blocks), "utf8");
     order.push(fileName);
-    const note = notes.get(slide.slideNumber);
     // speakerNotes contract: keyed by 0-based slide index as a string
     // ("0", "1", …) — deck-stage.js looks notes up by index, not filename.
-    if (note) speakerNotes[String(idx)] = note;
+    if (notes) speakerNotes[String(idx)] = notes;
     console.log(
       color.green(`  ✓ ${fileName}`) +
-        color.dim(` (${slide.lines.length} text block(s))`),
+        color.dim(
+          ` (${blocks.length} text block(s)${notes ? ", speaker notes" : ""})`,
+        ),
     );
+    if (blocks.length === 0) {
+      console.warn(
+        color.yellow(
+          `    No text on slide ${slideNumber} of the .pptx: ${fileName} is empty (images and charts are not imported).`,
+        ),
+      );
+    }
+    if (hidden) {
+      console.warn(
+        color.yellow(
+          `    Slide ${slideNumber} is hidden in the .pptx, but not in this deck.`,
+        ),
+      );
+    }
   });
 
   const meta = {
@@ -358,10 +464,10 @@ export async function runSlideImportPptx(
   console.log(color.bold("Next steps:"));
   console.log(`  1. Restyle the extracted slides (text-only, lossy import).`);
   console.log(
-    `  2. Validate: ${color.cyan(`oma slide validate --dir ${outDir}`)}`,
+    `  2. Validate: ${color.cyan(`oma slide validate --workspace "${outDir}"`)}`,
   );
   console.log(
-    `  3. Preview: ${color.cyan(`oma slide preview --dir ${outDir}`)}`,
+    `  3. Preview: ${color.cyan(`oma slide preview --workspace "${outDir}"`)}`,
   );
   return 0;
 }

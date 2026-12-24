@@ -1,8 +1,18 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveAssetsSourceDir, resolveWorkspace } from "./workspace.js";
+import {
+  resolveAssetsSourceDir,
+  resolveWorkspace,
+  runSlideNew,
+} from "./workspace.js";
 
 describe("resolveWorkspace", () => {
   let tmpDir: string;
@@ -127,6 +137,63 @@ describe("resolveWorkspace", () => {
     expect(ws.meta.style).toBe("default");
     expect(ws.meta.density).toBe("balanced");
     expect(ws.meta.speakerNotes).toEqual({});
+  });
+});
+
+describe("runSlideNew", () => {
+  let dir: string;
+  let printed: string[];
+
+  beforeEach(() => {
+    dir = join(tmpdir(), `oma-slide-new-test-${Date.now()}`);
+    printed = [];
+    for (const method of ["log", "error"] as const) {
+      vi.spyOn(console, method).mockImplementation((line = "") => {
+        printed.push(String(line));
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("scaffolds a deck that validates, and names a next command that runs", async () => {
+    expect(await runSlideNew({ dir })).toBe(0);
+    expect(resolveWorkspace(dir).meta.order).toEqual(["slide-01.html"]);
+    expect(printed.at(-1)).toContain("oma slide validate --workspace ");
+  });
+
+  it("--force renews the stage files and keeps slides, order and notes", async () => {
+    await runSlideNew({ dir });
+    const meta = JSON.stringify({
+      title: "My Deck",
+      order: ["slide-02.html", "slide-01.html"],
+      speakerNotes: { "0": "Hello" },
+    });
+    writeFileSync(join(dir, "slide-01.html"), "written by hand", "utf8");
+    writeFileSync(join(dir, "slide-02.html"), "second", "utf8");
+    writeFileSync(join(dir, "meta.json"), meta, "utf8");
+    writeFileSync(join(dir, "deck-stage.js"), "// old", "utf8");
+
+    expect(await runSlideNew({ dir })).toBe(4);
+    expect(await runSlideNew({ dir, force: true })).toBe(0);
+
+    const read = (name: string) => readFileSync(join(dir, name), "utf8");
+    expect(read("slide-01.html")).toBe("written by hand");
+    expect(read("meta.json")).toBe(meta);
+    expect(read("deck-stage.js")).toContain("customElements.define");
+  });
+
+  it("--force keeps slides that have no meta.json yet", async () => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "slide-01.html"), "written by hand", "utf8");
+    expect(await runSlideNew({ dir, force: true })).toBe(0);
+    expect(readFileSync(join(dir, "slide-01.html"), "utf8")).toBe(
+      "written by hand",
+    );
+    expect(resolveWorkspace(dir).meta.order).toEqual(["slide-01.html"]);
   });
 });
 

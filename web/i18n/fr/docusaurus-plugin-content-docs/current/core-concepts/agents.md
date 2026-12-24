@@ -837,7 +837,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 **Règles fondamentales :**
 - la compétence rédige le HTML ; le CLI fait tout le reste (scaffold, validate, bundle, export) ;
 - assets locaux uniquement : aucune URL distante dans `<img src>`/`<video src>`, seulement `./assets/<file>` ;
-- CJK → police Pretendard requise sur toute slide en coréen/japonais/chinois ;
+- CJK → police de la langue de la slide requise : Pretendard pour le coréen, Pretendard JP ou Noto Sans JP pour le japonais, Noto Sans SC ou TC pour le chinois ;
 - wrapper `prefers-reduced-motion`, états de focus visibles et structure de slide canonique sur chaque slide : `oma slide validate` mesure chaque `.slide` dans `.deck-stage` comme le cadre 1920×1080, sans dérogation par slide ni par élément ;
 - 3 itérations d’auto-correction au maximum lors de la validation, puis présenter le diff à l’utilisateur ;
 - déléguer la génération d’images à oma-image ; Canva MCP est facultatif et n’est provisionné automatiquement qu’avec le consentement explicite de l’utilisateur ;

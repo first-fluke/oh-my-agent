@@ -119,7 +119,7 @@ When previews are needed, write three self-contained `preview-*.html` files (cov
 | Preview | Source | Guidance |
 |---|---|---|
 | `preview-safe.html` | One of the 12 vendored presets | Choose the best-fit safe preset for the stated purpose. |
-| `preview-bold.html` | One bold template from the index | Pick the most suitable from the shortlist; **do NOT call `oma slide style get`** yet — use the tagline and palette metadata to compose a representative preview. |
+| `preview-bold.html` | One bold template from the index | Pick the most suitable from the shortlist. Run `oma slide style preview <slug>` and use the colors and fonts it prints; **do NOT call `oma slide style get`** yet. |
 | `preview-wildcard.html` | Skill-authored original | Combine palette + typography outside both the presets and bold index — an unexpected interpretation of the brief. |
 
 Each preview must:
@@ -149,7 +149,7 @@ If the user picks the bold preview: run `oma slide style get <slug>` to fetch th
 
 ### 3a. Scaffold the Workdir
 
-If not yet done: `oma slide create --output-dir <deck-dir>` to create the workdir with `viewport-base.css`, `deck-stage.js`, and a starter `meta.json`.
+For a new deck, run `oma slide create --output-dir <deck-dir>` to create the workdir with `viewport-base.css`, `deck-stage.js`, a starter slide, and `meta.json`. An imported or existing deck already has them.
 
 ### 3b. Canonical Slide Structure
 
@@ -162,7 +162,7 @@ Every slide fragment must follow this exact structure:
   <meta charset="UTF-8" />
   <title>Slide NN — <Deck Title></title>
   <link rel="stylesheet" href="./viewport-base.css" />
-  <!-- CJK decks: insert Pretendard CDN link here (see fixed-stage.md §7) -->
+  <!-- Korean, Japanese, or Chinese text: font <link> from fixed-stage.md §7 -->
   <style>
     /* Slide-specific styles */
     .slide { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; }
@@ -173,11 +173,7 @@ Every slide fragment must follow this exact structure:
   <deck-stage>
     <div class="deck-viewport">
       <div class="deck-stage">
-        <section
-          class="slide"
-          id="slide-NN"
-          data-om-validate="no_overflowing_text,no_overlapping_text,slide_sized_text"
-        >
+        <section class="slide" id="slide-NN">
           <!-- 1920×1080 content -->
         </section>
       </div>
@@ -194,11 +190,10 @@ Key rules (full spec in `resources/fixed-stage.md`):
 - Body text ≥ 28 px; headings 64–120 px.
 - All spacing on the 8-px grid.
 - Keep every `<section class="slide">` inside `.deck-stage`: the validator measures each one as a 1920×1080 frame and runs all checks on it. No attribute switches a check off, so decorative or clipped text is checked like any other text.
-- Leave the `data-om-validate` marker as written; it labels the slide with the gate's check names and has no effect on what is checked.
 
 ### 3c. CJK Content Check
 
-Before writing any slide with Korean, Japanese, or Chinese characters: inject the Pretendard CDN `<link>` into the slide `<head>`. See `resources/fixed-stage.md` §7 for the exact markup and CSS variables.
+Before writing any slide with Korean, Japanese, or Chinese characters: add the font of that language to the slide `<head>`, with the markup and CSS variables of `resources/fixed-stage.md` §7.
 
 ### 3d. Image Handling
 
@@ -257,7 +252,7 @@ Issue codes and typical fixes:
 | `no_overflowing_text` | critical | A text element's box extends past the 1920×1080 frame | Reduce font size, truncate, split to a new slide, or move the element inside the frame; clipping it with an ancestor's `overflow: hidden` does not clear the finding |
 | `no_overlapping_text` | critical | Two text elements overlap | Adjust `top/left` positions so the boxes no longer intersect |
 | `slide_sized_text` | critical | Text is too small to read at 1920×1080 | Raise font size to ≥ 28 px per doctrine (the validator hard-fails only below 18 px) |
-| `remote_asset_ref` | warning | An `http(s)` URL in `src`, `srcset`, `<link href>`, `<script src>`, `<iframe src>`, or CSS `url()` | Expected for the font CDN links this skill mandates (Pretendard, a preset's Google Fonts link, their `preconnect`): leave those. Move any other remote asset into `./assets/` |
+| `remote_asset_ref` | warning | An `http(s)` URL in `src`, `srcset`, `<link href>`, `<script src>`, `<iframe src>`, or CSS `url()` | Expected for font CDN links (`fixed-stage.md` §7, a preset's Google Fonts link, their `preconnect`): leave those. Move any other remote asset into `./assets/` |
 
 ### 4c. Auto-Fix Rewrite
 
@@ -318,8 +313,8 @@ Inlines `viewport-base.css` and `deck-stage.js`; embeds all `./assets/` images a
 ### 6b. Optional Exports (on user request)
 
 ```bash
-# PDF (two modes: capture = screenshot, print = browser print)
-oma slide export pdf --workspace <deck-dir> [--mode capture|print]
+# PDF
+oma slide export pdf --workspace <deck-dir>
 
 # PNG per slide
 oma slide export png --workspace <deck-dir> [--resolution 2160p]

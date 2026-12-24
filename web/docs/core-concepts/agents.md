@@ -838,7 +838,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 **Core rules:**
 - Skill authors the HTML; the CLI does everything else (scaffold, validate, bundle, export)
 - Local assets only: no remote URLs in `<img src>`/`<video src>`, only `./assets/<file>`
-- CJK → Pretendard font required on any Korean/Japanese/Chinese slide
+- CJK → a font of the slide's language is required: Pretendard for Korean, Pretendard JP or Noto Sans JP for Japanese, Noto Sans SC or TC for Chinese
 - `prefers-reduced-motion` wrapper, visible focus states, and the canonical slide structure on every slide: `oma slide validate` measures each `.slide` inside `.deck-stage` as the 1920×1080 frame, with no per-slide or per-element opt-out
 - Max 3 auto-fix iterations on validation, then surface the diff to the user
 - Defers image generation to oma-image; Canva MCP is optional and auto-provisioned only with explicit user consent

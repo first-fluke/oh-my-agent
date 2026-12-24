@@ -20,26 +20,24 @@ The config entry shape (inside `mcpServers`):
 
 ```json
 "canva": {
+  "type": "http",
   "url": "https://mcp.canva.com/mcp"
 }
 ```
 
-> **Note (Antigravity CLI):** Some agy versions use `serverUrl` instead of `url` for
-> remote MCP servers. The auto-provisioning step detects the existing convention in
-> the target config file and matches it.
+Claude Code skips an entry that has a `url` but no `type`. Antigravity takes the address
+alone, as `"serverUrl": "https://mcp.canva.com/mcp"`.
 
 #### Vendor-specific config file locations
 
 | Vendor | Scope | Config file | Key path |
 |--------|-------|-------------|----------|
-| Claude / Cursor | project | `.mcp.json` | `mcpServers.canva` |
+| Claude Code | project | `.mcp.json` | `mcpServers.canva` |
+| Cursor | project | `.cursor/mcp.json` | `mcpServers.canva` |
 | Antigravity CLI (agy) | project | `.agents/mcp_config.json` | `mcpServers.canva` |
 | Antigravity CLI (agy) | user global | `~/.gemini/antigravity-cli/mcp_config.json` | `mcpServers.canva` |
 | Antigravity shared | user global (IDE+CLI) | `~/.gemini/config/mcp_config.json` | `mcpServers.canva` |
 | OMA shared | project | `.agents/mcp.json` | `mcpServers.canva` |
-
-All config files use the same `{ "url": "https://mcp.canva.com/mcp" }` shape
-(or `{ "serverUrl": ... }` for Antigravity if that convention is detected).
 
 ### Available capabilities
 
@@ -131,11 +129,12 @@ The skill checks for the `canva` key in `mcpServers` across known config files:
 Project-level:
 1. .agents/mcp.json                               (OMA shared SSOT)
 2. .agents/mcp_config.json                         (Antigravity CLI project-scoped config)
-3. .mcp.json                                       (Claude / Cursor project config)
+3. .mcp.json                                       (Claude Code project config)
+4. .cursor/mcp.json                                (Cursor project config)
 
 User-global (optional, only if project-level is absent):
-4. ~/.gemini/antigravity-cli/mcp_config.json        (agy CLI global config)
-5. ~/.gemini/config/mcp_config.json                 (Antigravity shared IDE+CLI config)
+5. ~/.gemini/antigravity-cli/mcp_config.json        (agy CLI global config)
+6. ~/.gemini/config/mcp_config.json                 (Antigravity shared IDE+CLI config)
 ```
 
 If `canva` is absent from **all** project-level files, the skill surfaces a setup prompt.
@@ -146,7 +145,7 @@ in the project, the skill notifies instead of re-provisioning.
 
 Ask the user:
 > "Canva MCP is not configured in this project. Would you like me to add it to your
->  MCP config files? This adds `{ "url": "https://mcp.canva.com/mcp" }` to
+>  MCP config files? This adds the server `https://mcp.canva.com/mcp` to
 >  mcpServers — no local packages are installed."
 
 Options:
@@ -160,12 +159,7 @@ For each target config file:
 
 1. **Read** the existing JSON file.
 2. **Parse** and verify it has a `mcpServers` object.
-3. **Add** the `canva` entry:
-   ```json
-   "canva": {
-     "url": "https://mcp.canva.com/mcp"
-   }
-   ```
+3. **Add** the `canva` entry in the shape that the host takes (MCP Client Configuration, above).
 4. **Write** the updated JSON back with the same formatting (2-space indent).
 5. **Verify** the file is valid JSON after write.
 
@@ -185,6 +179,7 @@ After writing config files:
 ### Config File Safety
 
 - **Never overwrite** an existing `canva` entry — if it exists with different settings, skip.
+  Only add `"type": "http"` where an entry in `.mcp.json` has this `url` and no `type`.
 - **Never modify** non-`mcpServers` fields in any config file.
 - **Backup** is not created (JSON merge is additive and reversible by removing the key).
 - **`.agents/` SSOT rule**: the skill writes to `.agents/mcp.json` and `.agents/mcp_config.json`
