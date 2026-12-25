@@ -67,10 +67,12 @@ oma docs i18n --json --min-severity HIGH
 **lint mode** checks translated docs for content-level style anti-patterns (report-only, no auto-fix):
 
 ```bash
-# --locales narrows the CJK em-dash rule (default: every ko, ja, zh locale)
+# --locales narrows the CJK rules (default: every ko, ja, zh locale)
 oma docs lint
 oma docs lint --json --locales ko,ja
 ```
+
+Rules: `cjk-em-dash` (em-dash in CJK prose), `wrong-language` (an untranslated English copy) and `broken-bold` (a `**` that cannot close bold text, so the reader sees the asterisks; put the link outside the bold text, or move the punctuation out of it).
 
 i18n and lint read `web/docs` and `web/i18n/{lang}/docusaurus-plugin-content-docs/current`. They fail with `Nothing compared` or `Nothing checked` when no doc is there. Other places go into `oma-config.yaml`:
 

@@ -15,6 +15,10 @@
  *   language of its prose body doesn't match <lang>. Catches untranslated
  *   placeholder copies (most common: EN copied as bootstrap for every locale
  *   and the translator never came back to fill it in).
+ * - broken-bold: a `**` that cannot close bold text, so the reader sees the
+ *   asterisks. In CJK targets (ko/ja/zh) a closing `**` after a punctuation
+ *   mark is not taken when a letter follows it (`**[스킬](x)**은`). Follows the
+ *   CommonMark right-flanking rule.
  *
  * The CLI never auto-fixes; it only reports. The host LLM (oma-translation
  * runtime) consumes the issue list and applies restructuring or translation.
@@ -26,7 +30,7 @@ import { eld } from "eld/medium";
 import { isMdx, stripMdxSyntax } from "../../io/doc-refs/extract/mdx.js";
 import { findTranslatedDocs, nothingFound } from "./i18n-files.js";
 
-export type I18nStyleRule = "cjk-em-dash" | "wrong-language";
+export type I18nStyleRule = "cjk-em-dash" | "wrong-language" | "broken-bold";
 
 export interface I18nStyleIssue {
   file: string;
@@ -41,6 +45,14 @@ const CJK_LOCALE = /^(ko|ja|zh)([-_]|$)/i;
 /** Language detection is unreliable on shorter bodies. */
 const MIN_DETECTION_CHARS = 200;
 const EM_DASH = "—";
+/** Unicode punctuation (P) or symbol (S), per CommonMark 0.31.2. */
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+/** Unicode whitespace: Zs, tab, line feed, form feed, carriage return. */
+const WHITESPACE = /[\p{Zs}\t\n\f\r]/u;
+/** A `**` run of exactly two asterisks. */
+const BOLD_RUN = /(?<!\*)\*\*(?!\*)/g;
+/** A line that starts a new block, so bold text cannot run over it. */
+const BLOCK_START = /^\s*(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\||<!--|:::)/;
 
 /**
  * Strip fenced code blocks from text so em-dash inside code (e.g., flag
@@ -165,6 +177,86 @@ function checkCjkEmDash(
   return issues;
 }
 
+const isSpace = (char: string | undefined): boolean =>
+  char === undefined || char === "" || WHITESPACE.test(char);
+
+/**
+ * A `**` run can open strong emphasis when it is left-flanking, and close it
+ * when it is right-flanking (CommonMark 0.31.2, "emphasis and strong
+ * emphasis").
+ */
+function canOpenBold(before: string, after: string): boolean {
+  if (isSpace(after)) return false;
+  return (
+    !PUNCTUATION.test(after) || isSpace(before) || PUNCTUATION.test(before)
+  );
+}
+
+function canCloseBold(before: string, after: string): boolean {
+  if (isSpace(before)) return false;
+  return !PUNCTUATION.test(before) || isSpace(after) || PUNCTUATION.test(after);
+}
+
+/**
+ * Fenced code becomes blank lines. An inline code span keeps its backticks
+ * and its content becomes one letter, so the characters next to a `**` stay
+ * what they were for the flanking rule.
+ */
+function maskCode(text: string): string[] {
+  let inFence = false;
+  return text.split("\n").map((line) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return "";
+    }
+    return inFence ? "" : line.replace(/(`)[^`\n]+(`)/g, "$1x$2");
+  });
+}
+
+/**
+ * Report every `**` that cannot close a bold text opened before it, so the
+ * reader sees the asterisks. Bold text may go over a line break inside one
+ * paragraph; a blank line, a generator region or a line that starts a new
+ * block (list item, heading, table row, quote) ends it.
+ */
+function checkBrokenBold(
+  fileRel: string,
+  lang: string,
+  text: string,
+): I18nStyleIssue[] {
+  const issues: I18nStyleIssue[] = [];
+  const rawLines = text.split("\n");
+  const lines = maskCode(text);
+  const generated = generatedRegionLines(lines);
+  let open = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (line.trim() === "" || generated.has(i) || BLOCK_START.test(line))
+      open = 0;
+    for (const match of line.matchAll(BOLD_RUN)) {
+      const at = match.index;
+      const before = line[at - 1] ?? "";
+      const after = line[at + 2] ?? "";
+      const closes = canCloseBold(before, after);
+      if (closes && open > 0) {
+        open--;
+        continue;
+      }
+      if (!closes && open > 0) {
+        issues.push({
+          file: fileRel,
+          lang,
+          line: i + 1,
+          rule: "broken-bold",
+          match: (rawLines[i] ?? "").trim().slice(0, 120),
+        });
+      }
+      if (canOpenBold(before, after)) open++;
+    }
+  }
+  return issues;
+}
+
 /**
  * Strip frontmatter, headings (which often contain English proper nouns/code),
  * and markdown link/image syntax. Leaves prose body for language detection.
@@ -264,6 +356,7 @@ export function lintI18nStyle(opts: {
       });
   return [
     ...scan(cjkLocales, checkCjkEmDash),
+    ...scan(cjkLocales, checkBrokenBold),
     ...scan(locales, checkWrongLanguage),
   ];
 }
@@ -277,6 +370,7 @@ export function summarizeStyleIssues(issues: I18nStyleIssue[]): {
   const byRule: Record<I18nStyleRule, number> = {
     "cjk-em-dash": 0,
     "wrong-language": 0,
+    "broken-bold": 0,
   };
   const byLang: Record<string, number> = {};
   const fileCounts = new Map<string, { lang: string; count: number }>();

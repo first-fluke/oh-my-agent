@@ -39,9 +39,9 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 
 该目录将三个容易混淆的概念分开：
 
-- **[技能](./glossary.md#skill)**是 `.agents/skills/*/SKILL.md` 下的领域知识包。它们根据自然语言意图路由，并逐步加载资源。
-- **[智能体定义](./glossary.md#agent-definition)**是 `.agents/agents/` 下的文件。它们提供供应商原生的子智能体角色，并引用一个或多个技能。
-- **[工作流](./glossary.md#workflow)**是 `.agents/workflows/` 下的流程定义。`oma-mode`、`work` 和 `ultrawork` 是[持久化工作流](./glossary.md#persistent-workflow)，其余工作流只生成报告，不会保持持久化模式。
+- [**技能**](./glossary.md#skill)是 `.agents/skills/*/SKILL.md` 下的领域知识包。它们根据自然语言意图路由，并逐步加载资源。
+- [**智能体定义**](./glossary.md#agent-definition)是 `.agents/agents/` 下的文件。它们提供供应商原生的子智能体角色，并引用一个或多个技能。
+- [**工作流**](./glossary.md#workflow)是 `.agents/workflows/` 下的流程定义。`oma-mode`、`work` 和 `ultrawork` 是[持久化工作流](./glossary.md#persistent-workflow)，其余工作流只生成报告，不会保持持久化模式。
 
 以下各节保留详细的技能目录。名称或描述发生变化时，以实时 `SKILL.md` 前置元数据为准。
 
