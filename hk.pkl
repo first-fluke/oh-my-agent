@@ -50,8 +50,13 @@ hooks {
 
   ["pre-push"] {
     steps {
+      // Which module may import which. CI runs it too; it takes under a second.
+      ["boundaries"] {
+        check = "bun run --cwd cli check:boundaries"
+      }
       ["typecheck"] {
         check = "bun run typecheck"
+        depends = "boundaries"
       }
       ["docs-drift"] {
         check = "bun run docs:check"
