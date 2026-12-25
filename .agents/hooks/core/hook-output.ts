@@ -95,8 +95,9 @@ const claudeFamily = (sessionStart: Json = {}): HostOutput => ({
 export const HOST_OUTPUT: Readonly<Record<Vendor | "copilot", HostOutput>> = {
   codex,
   qwen: codex,
+  // MiniMax Code throws an answer away that has another key at the top.
+  minimax: codex,
   commandcode: claudeFamily(),
-  minimax: claudeFamily(),
   // Claude Code scans the skill and command directories again when a
   // SessionStart hook sets `reloadSkills`.
   claude: claudeFamily({ reloadSkills: true }),

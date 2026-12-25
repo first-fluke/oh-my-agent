@@ -159,8 +159,8 @@ export const VENDOR_CASES: Record<ProbeVendor, VendorCase> = {
     // payload plus MINIMAX_PROJECT_DIR (and CLAUDE_PROJECT_DIR) in the env.
     promptEvent: "UserPromptSubmit",
     expectedHookEvent: "UserPromptSubmit",
-    injectionFields: ["additionalContext"],
-    usesHookSpecificOutput: false,
+    injectionFields: ["hookSpecificOutput.additionalContext"],
+    usesHookSpecificOutput: true,
     build: (projectDir, vendorSid, prompt) => ({
       input: {
         hook_event_name: "UserPromptSubmit",

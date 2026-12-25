@@ -123,6 +123,15 @@ describe("hook-output golden — context (context/prompt)", () => {
     expect(hso.additionalContext).toBe(ctx);
   });
 
+  it.each(["SessionStart", "UserPromptSubmit"])(
+    "minimax %s -> hookSpecificOutput alone (mcode refuses any other key)",
+    (event) => {
+      expect(JSON.parse(HOST_OUTPUT.minimax.context(ctx, event))).toEqual({
+        hookSpecificOutput: { hookEventName: event, additionalContext: ctx },
+      });
+    },
+  );
+
   it("cursor sessionStart -> additional_context + hookEventName='SessionStart'", () => {
     const out = JSON.parse(
       HOST_OUTPUT.cursor.context(ctx, "SessionStart"),
