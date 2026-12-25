@@ -1,5 +1,23 @@
 # Changelog
 
+## [28.7.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.3...cli-v28.7.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent:** review the committed changes of the branch with --no-uncommitted ([04d60ef](https://github.com/first-fluke/oh-my-agent/commit/04d60eff25bf938c2a218a7eb1c3febd9e6a780b))
+* **agent:** start reviewers in a mode that changes no file ([b18086c](https://github.com/first-fluke/oh-my-agent/commit/b18086ce0dc950a1765d916f2f29c21e06fb07cc))
+* **agent:** start spawned reviewers in a mode that changes no file ([8c634d9](https://github.com/first-fluke/oh-my-agent/commit/8c634d9eefe15207e52654c74fffc581de60b546))
+* **codex:** name the setting for reports in a Codex session of the user ([905fd5e](https://github.com/first-fluke/oh-my-agent/commit/905fd5e23b34f3c3b1e16a928a3071cb3f2ea8aa))
+* **install:** put a global installation where Claude Code and Codex look for it ([4d3ac3b](https://github.com/first-fluke/oh-my-agent/commit/4d3ac3bed8be775ff6ed89f32ab7884e560a9abd))
+* **minimax:** give MiniMax Code answers that it accepts ([a0b4bf0](https://github.com/first-fluke/oh-my-agent/commit/a0b4bf0b21a840889135ec5c26aa99bca7c1dd09))
+* **minimax:** start the hooks of MiniMax Code on macOS and Linux ([450aa55](https://github.com/first-fluke/oh-my-agent/commit/450aa5580c307cdf5aaab04a43a9a41b853c22d6))
+* name the right settings file and commands in a global installation ([2621924](https://github.com/first-fluke/oh-my-agent/commit/26219241d4e3c968d23fdaf4aad9966e8bed430f))
+* **state:** keep the order of events written in the same millisecond ([86230d3](https://github.com/first-fluke/oh-my-agent/commit/86230d34cda071d21f6b9b1e1c9257bfedf94cd1))
+* **uninstall:** remove every rule of a global installation from Claude Code ([589f5b1](https://github.com/first-fluke/oh-my-agent/commit/589f5b1908d383343b3b5632f244273e3dc2ab8c))
+* **uninstall:** remove the hook copies of a global installation from Antigravity ([ef34cdd](https://github.com/first-fluke/oh-my-agent/commit/ef34cdd3756c39ac190adfbdf7b095209d072036))
+* **windows:** let a host find the skills through the link of its mirror ([53213c3](https://github.com/first-fluke/oh-my-agent/commit/53213c38ae4360522571200150657c0c101ef7d0))
+
 ## [28.7.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.2...cli-v28.7.3) (2026-12-25)
 
 
