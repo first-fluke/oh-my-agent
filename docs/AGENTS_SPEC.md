@@ -114,33 +114,35 @@ These are distinct from skills:
 
 ## Config
 
-Project-level defaults live under:
-
-```text
-.agents/config/
-```
+Project-level settings live in `.agents/oma-config.yaml`. A local overlay for one machine, `.agents/oma-config.local.yaml`, sits next to it and is merged over it; install, link and update add the local file to `.gitignore`. Objects merge; arrays, scalars and `null` replace.
 
 Typical examples:
 
 - user preferences
-- CLI mappings
-- MCP bridge settings
+- the model preset
+- per-agent model overrides
 
-### `agent_cli_mapping`: dual format
+### `model_preset` and `agents`
 
-`agent_cli_mapping` in `.agents/oma-config.yaml` accepts two value shapes so legacy configs keep working:
+`model_preset` picks the model of every role: `auto` follows the runtime, a built-in preset (`claude`, `codex`, `antigravity`, `qwen`, `kiro`, `cursor`, `mixed`) pins it.
 
 ```yaml
-agent_cli_mapping:
-  pm: "claude"                         # legacy string — vendor only
-  backend:                             # AgentSpec object
-    model: "openai/gpt-5.5"
-    effort: high
-    thinking: false
-    memory: default
+# .agents/oma-config.yaml
+language: en
+model_preset: mixed
 ```
 
-Unspecified agents fall back to the active `runtime_profile` defined in `defaults.yaml` (`antigravity`, `claude`, `codex`, `qwen`, `cursor`, `mixed`). See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md) for the full resolution order.
+`agents` overrides single roles on top of the preset; `agents.default` fills `effort`, `thinking` and `memory` for every role that sets none of its own.
+
+```yaml
+# .agents/oma-config.local.yaml
+agents:
+  backend:
+    model: openai/gpt-6.1-terra
+    effort: high
+```
+
+See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md) for the full resolution order.
 
 ## Interoperability Model
 
