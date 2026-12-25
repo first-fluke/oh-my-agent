@@ -201,7 +201,7 @@ Jedes Akzeptanzkriterium hat eine passende Prüfung, und die im Plan deklarierte
 
 ### 2. Tests bestehen
 
-Alle vorhandenen Tests bestehen weiterhin, und neue Tests decken die implementierte Funktionalität ab. Der QA-Agent prüft die Testabdeckung als Teil seines Code-Qualitäts-Reviews.
+Die Tests, die der Plan als Prüfungen nennt, bestehen: vorhandene, die die Änderung brechen kann, und neue für neues Verhalten. Andere Tests startet `/work` nicht von sich aus. Der QA-Agent prüft die Testabdeckung als Teil seines Code-Qualitäts-Reviews.
 
 ### 3. Nur geplante Dateien modifiziert
 
@@ -285,10 +285,10 @@ Das Alignment-Review des QA-Agenten (Phase VERIFY in ultrawork, Schritt 6 in wor
 Ein Multi-Agenten-Projekt ist abgeschlossen, wenn:
 
 - Alle Agenten in allen Prioritätsstufen erfolgreich abgeschlossen haben.
-- Verifikationsskripte für jeden Agenten bestehen (Exit-Code 0).
+- Jede fertige Aufgabe ihre Pflichtprüfungen und `oma verify agent` bestanden hat.
 - QA-Review null CRITICAL- und null HIGH-Befunde meldet.
 - Domänenübergreifende API-Vertrags-Übereinstimmung bestätigt ist.
-- Build erfolgreich ist und alle Tests bestehen.
+- Nach der Arbeit in getrennten Worktrees die Prüfungen des Plans auch auf dem zusammengeführten Stand bestehen.
 - Der Abschlussbericht im Memory geschrieben und dem Benutzer präsentiert wurde.
 
 ---

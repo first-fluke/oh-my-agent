@@ -287,7 +287,7 @@ After applying the fix and regression test, verify:
 
 - [ ] **Regression test fails without the fix**: Revert the fix temporarily and confirm the test catches the bug.
 - [ ] **Regression test passes with the fix**: Apply the fix and confirm the test passes.
-- [ ] **Relevant existing checks still pass**: Run the project checks that cover the changed behavior. Run a build only when the task explicitly requires one.
+- [ ] **The bug is gone**: Run the command that reproduced it again. `/debug` runs other checks only when you ask for them.
 - [ ] **Similar patterns scanned**: Step 6 has been completed and all found instances are either fixed or documented.
 - [ ] **Fix is minimal**: Only the necessary lines were changed. No unrelated refactoring was included.
 - [ ] **Root cause documented**: The bug report records the symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
@@ -303,7 +303,7 @@ The debug workflow is complete when:
 3. A regression test exists that fails without the fix and passes with it.
 4. The codebase has been scanned for similar patterns, and all confirmed instances are addressed.
 5. A bug report is saved in `.agents/results/bugs/` with: symptom, root cause, fix applied, files changed, regression test location, and similar patterns found.
-6. All existing tests continue to pass after the fix.
+6. The command that reproduced the bug no longer shows it.
 
 ---
 

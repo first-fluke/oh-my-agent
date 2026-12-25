@@ -201,7 +201,7 @@ Every acceptance criterion has a relevant check, and the checks declared by the 
 
 ### 2. Tests pass
 
-All existing tests continue to pass, and new tests cover the implemented functionality. The QA agent reviews test coverage as part of its Code Quality Review.
+The tests that the plan names as checks pass: existing ones that the change can break, and new ones for new behavior. `/work` runs no other tests on its own. The QA agent reviews test coverage as part of its Code Quality Review.
 
 ### 3. Only planned files modified
 
@@ -285,10 +285,10 @@ The QA agent's Alignment Review (VERIFY phase in ultrawork, Step 6 in work) perf
 A multi-agent project is complete when:
 
 - All agents in all priority tiers have completed successfully.
-- Verification scripts pass for every agent (exit code 0).
+- Every finished task has passed its required checks and `oma verify agent`.
 - QA review reports zero CRITICAL and zero HIGH findings.
 - Cross-domain API contract alignment is confirmed.
-- Build succeeds and all tests pass.
+- After work in separate worktrees, the checks of the plan also pass on the merged result.
 - The final report is written to memory and presented to the user.
 
 ---

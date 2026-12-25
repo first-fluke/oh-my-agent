@@ -287,7 +287,7 @@ Après avoir appliqué la correction et le test de régression, vérifiez :
 
 - [ ] **Le test de régression échoue sans la correction :** annulez temporairement la correction et confirmez que le test détecte le bug.
 - [ ] **Le test de régression réussit avec la correction :** réappliquez la correction et confirmez la réussite du test.
-- [ ] **Les vérifications existantes pertinentes passent :** exécutez les vérifications du projet qui couvrent le comportement modifié. N'exécutez un build que si la tâche l'exige explicitement.
+- [ ] **Le bug a disparu :** relancez la commande qui l'a reproduit. `/debug` n'exécute d'autres vérifications que si vous le demandez.
 - [ ] **Les motifs similaires ont été recherchés :** l'étape 6 est terminée et toutes les occurrences trouvées sont corrigées ou documentées.
 - [ ] **La correction est minimale :** seules les lignes nécessaires ont changé. Aucun refactoring sans rapport n'a été inclus.
 - [ ] **La cause racine est documentée :** le rapport de bug consigne le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés.
@@ -303,7 +303,7 @@ Le workflow de débogage est terminé lorsque :
 3. un test de régression existe, échoue sans la correction et réussit avec elle ;
 4. le dépôt a été recherché pour les motifs similaires et toutes les occurrences confirmées sont traitées ;
 5. un rapport de bug est enregistré dans `.agents/results/bugs/` avec le symptôme, la cause racine, la correction appliquée, les fichiers modifiés, l'emplacement du test de régression et les motifs similaires trouvés ;
-6. tous les tests existants continuent de passer après la correction.
+6. la commande qui a reproduit le bug ne le montre plus.
 
 ---
 

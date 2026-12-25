@@ -201,7 +201,7 @@ Elk acceptatiecriterium heeft een passende controle en de controles uit het plan
 
 ### 2. Tests slagen
 
-Alle bestaande tests blijven slagen en nieuwe tests dekken de geïmplementeerde functionaliteit. De QA-agent beoordeelt de testdekking als onderdeel van de Code Quality Review.
+De tests die het plan als controles noemt, slagen: bestaande die de wijziging kan breken en nieuwe voor nieuw gedrag. `/work` voert uit zichzelf geen andere tests uit. De QA-agent beoordeelt de testdekking als onderdeel van de Code Quality Review.
 
 ### 3. Alleen geplande bestanden gewijzigd
 
@@ -285,10 +285,10 @@ De Alignment Review van de QA-agent (fase VERIFY in ultrawork en stap 6 in work)
 Een multi-agentproject is klaar wanneer:
 
 - Alle agenten in alle prioriteitstiers succesvol zijn afgerond.
-- Verificatiescripts voor elke agent slagen (exitcode 0).
+- Elke voltooide taak de verplichte controles en `oma verify agent` heeft doorstaan.
 - De QA-review nul CRITICAL- en nul HIGH-bevindingen meldt.
 - De afstemming van cross-domein-API-contracten is bevestigd.
-- De build slaagt en alle tests slagen.
+- Na werk in aparte worktrees de controles van het plan ook op het samengevoegde resultaat slagen.
 - Het eindrapport in memory is geschreven en aan de gebruiker is gepresenteerd.
 
 ---

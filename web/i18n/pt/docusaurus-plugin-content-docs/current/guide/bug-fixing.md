@@ -287,7 +287,7 @@ Depois de aplicar a correção e o teste de regressão, verifique:
 
 - [ ] **O teste de regressão falha sem a correção:** reverta temporariamente a correção e confirme que o teste detecta o bug.
 - [ ] **O teste de regressão passa com a correção:** aplique a correção e confirme que o teste passa.
-- [ ] **As verificações existentes relevantes continuam passando:** execute as verificações do projeto que cobrem o comportamento alterado. Execute um build somente quando a tarefa exigir explicitamente.
+- [ ] **O bug não aparece mais:** execute novamente o comando que o reproduziu. O `/debug` executa outras verificações somente quando você pede.
 - [ ] **Os padrões similares foram procurados:** a Etapa 6 foi concluída e todas as instâncias encontradas foram corrigidas ou documentadas.
 - [ ] **A correção é mínima:** somente as linhas necessárias foram alteradas. Nenhuma refatoração não relacionada foi incluída.
 - [ ] **A causa raiz foi documentada:** o relatório de bug registra sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
@@ -303,7 +303,7 @@ O workflow de debug está concluído quando:
 3. Existe um teste de regressão que falha sem a correção e passa com ela.
 4. O codebase foi procurado por padrões similares, e todas as instâncias confirmadas foram tratadas.
 5. Um relatório de bug está salvo em `.agents/results/bugs/` com sintoma, causa raiz, correção aplicada, arquivos alterados, localização do teste de regressão e padrões similares encontrados.
-6. Todos os testes existentes continuam passando após a correção.
+6. O comando que reproduziu o bug não o mostra mais.
 
 ---
 
