@@ -310,7 +310,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 Có thể ghi đè các mặc định này trong `.agents/skills/oma-orchestration/config/cli-config.yaml`.
 
-Codex giữ nguyên sandbox workspace-write của nó. oma bật quyền truy cập mạng và thêm project root, OMA state home (`~/.oma`) cùng các cache package-manager hiện có làm thư mục có thể ghi. `oma update` thay thế `cli-config.yaml`, nên hãy đặt chế độ lâu dài bằng `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (mặc định) hoặc `danger-full-access` (không sandbox và không cần approval).
+Codex giữ nguyên sandbox workspace-write của nó. oma bật quyền truy cập mạng và thêm project root, OMA state home (`~/.oma`) cùng các cache package-manager hiện có làm thư mục có thể ghi. Codex giữ `.agents/` ở chế độ chỉ đọc, nên oma chỉ mở `.agents/results` và `.agents/state` trong đó, nơi agent ghi báo cáo và ghi chú. `oma update` thay thế `cli-config.yaml`, nên hãy đặt chế độ lâu dài bằng `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (mặc định) hoặc `danger-full-access` (không sandbox và không cần approval).
 
 ### agent status
 

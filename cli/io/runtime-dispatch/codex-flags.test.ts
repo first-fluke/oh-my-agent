@@ -2,8 +2,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +24,12 @@ const SANDBOX_PREFIX = [
   "sandbox_workspace_write.network_access=true",
 ];
 
+/** Codex keeps the rest of `.agents` read-only. */
+const outputDirs = (project: string) => [
+  join(project, ".agents", "results"),
+  join(project, ".agents", "state"),
+];
+
 describe("resolveCodexAutoApproveArgs", () => {
   let base: string;
   let home: string;
@@ -34,7 +42,7 @@ describe("resolveCodexAutoApproveArgs", () => {
   ];
 
   beforeEach(() => {
-    base = mkdtempSync(join(tmpdir(), "oma-codex-flags-"));
+    base = realpathSync(mkdtempSync(join(tmpdir(), "oma-codex-flags-")));
     home = join(base, "home");
     mkdirSync(home);
   });
@@ -121,6 +129,26 @@ describe("resolveCodexAutoApproveArgs", () => {
       join(home, ".npm"),
     ]);
   });
+
+  it("opens the project only when it runs in the sandbox", () => {
+    const workspace = join(base, "repo");
+    mkdirSync(workspace);
+    for (const mode of ["read-only", "danger-full-access"])
+      resolveCodexAutoApproveArgs(undefined, {
+        workspace,
+        env: { OMA_CODEX_SANDBOX: mode },
+        home,
+      });
+    expect(existsSync(join(workspace, ".agents"))).toBe(false);
+
+    const args = resolveCodexAutoApproveArgs(undefined, {
+      workspace,
+      env,
+      home,
+    });
+    for (const dir of outputDirs(workspace))
+      expect(args[args.indexOf(dir) - 1]).toBe("--add-dir");
+  });
 });
 
 describe("codexWritableRoots", () => {
@@ -128,7 +156,7 @@ describe("codexWritableRoots", () => {
   let home: string;
 
   beforeEach(() => {
-    base = mkdtempSync(join(tmpdir(), "oma-codex-roots-"));
+    base = realpathSync(mkdtempSync(join(tmpdir(), "oma-codex-roots-")));
     home = join(base, "home");
     mkdirSync(home);
   });
@@ -179,51 +207,83 @@ describe("codexWritableRoots", () => {
     expect(existsSync(root)).toBe(true);
   });
 
-  it("grants the project root when the workspace is a subdirectory", () => {
+  /** A project with OMA in it, and a workspace below its root. */
+  const createProject = () => {
     const project = join(base, "repo");
     const workspace = join(project, "apps", "api");
-    mkdirSync(join(project, ".agents"), { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    mkdirSync(join(project, ".agents"));
     writeFileSync(
       join(project, ".agents", "oma-config.yaml"),
       "language: en\n",
     );
-    mkdirSync(workspace, { recursive: true });
-    expect(codexWritableRoots({ workspace, env: {}, home })).toEqual([
-      project,
+    return { project, workspace };
+  };
+
+  it("creates and grants the folders in .agents that an agent writes to", () => {
+    const { project } = createProject();
+    expect(codexWritableRoots({ workspace: project, env: {}, home })).toEqual([
+      ...outputDirs(project),
       join(home, ".oma"),
     ]);
-    expect(codexWritableRoots({ workspace: project, env: {}, home })).toEqual([
+    for (const dir of outputDirs(project))
+      expect(statSync(dir).isDirectory()).toBe(true);
+  });
+
+  it("grants the project root when the workspace is a subdirectory", () => {
+    const { project, workspace } = createProject();
+    expect(codexWritableRoots({ workspace, env: {}, home })).toEqual([
+      project,
+      ...outputDirs(project),
       join(home, ".oma"),
     ]);
   });
 
-  it("does not repeat roots inside the workspace or another granted root", () => {
-    const project = join(base, "repo");
-    const workspace = join(project, "apps", "api");
-    mkdirSync(join(project, ".agents"), { recursive: true });
-    writeFileSync(
-      join(project, ".agents", "oma-config.yaml"),
-      "language: en\n",
-    );
-    mkdirSync(workspace, { recursive: true });
-    const nestedState = join(project, ".agents", "state-home");
-    mkdirSync(nestedState);
-    const insideWorkspace = join(workspace, ".oma-state");
-    mkdirSync(insideWorkspace);
-    expect(
+  it("does not repeat a root that another one covers", () => {
+    const { project, workspace } = createProject();
+    const roots = (stateHome: string) =>
       codexWritableRoots({
         workspace,
-        env: { OMA_STATE_HOME: nestedState },
+        env: { OMA_STATE_HOME: stateHome },
         home,
-      }),
-    ).toEqual([project]);
-    expect(
-      codexWritableRoots({
-        workspace,
-        env: { OMA_STATE_HOME: insideWorkspace },
-        home,
-      }),
-    ).toEqual([project]);
+      });
+    const granted = [project, ...outputDirs(project)];
+    expect(roots(join(workspace, ".oma-state"))).toEqual(granted);
+    expect(roots(join(project, ".oma-state"))).toEqual(granted);
+    expect(roots(join(project, ".agents", "state", "home"))).toEqual(granted);
+    // The project root does not cover the rest of its `.agents`.
+    const inAgents = join(project, ".agents", "home");
+    expect(roots(inAgents)).toEqual([...granted, inAgents]);
+  });
+
+  // Codex refuses every command when a writable root has a link in its path.
+  it("grants the real folder behind a link", () => {
+    const { project } = createProject();
+    const elsewhere = join(base, "elsewhere");
+    for (const [link, target] of [
+      [join(project, ".agents", "results"), "results"],
+      [join(home, ".oma"), "oma"],
+      [join(home, ".cache"), "cache"],
+    ] as const) {
+      mkdirSync(join(elsewhere, target), { recursive: true });
+      symlinkSync(join(elsewhere, target), link, "junction");
+    }
+    expect(codexWritableRoots({ workspace: project, env: {}, home })).toEqual([
+      join(elsewhere, "results"),
+      join(project, ".agents", "state"),
+      join(elsewhere, "oma"),
+      join(elsewhere, "cache"),
+    ]);
+  });
+
+  it("grants the real project when the workspace is given through a link", () => {
+    const { project, workspace } = createProject();
+    const link = join(base, "link");
+    symlinkSync(project, link, "junction");
+    const roots = (path: string) =>
+      codexWritableRoots({ workspace: path, env: {}, home });
+    expect(roots(link)).toEqual(roots(project));
+    expect(roots(join(link, "apps", "api"))).toEqual(roots(workspace));
   });
 
   it("grants the common git directory of a linked worktree", () => {
@@ -235,6 +295,7 @@ describe("codexWritableRoots", () => {
     mkdirSync(join(worktree, ".agents"), { recursive: true });
     writeFileSync(join(worktree, ".git"), `gitdir: ${worktreeGitDir}\n`);
     expect(codexWritableRoots({ workspace: worktree, env: {}, home })).toEqual([
+      ...outputDirs(worktree),
       commonGit,
       join(home, ".oma"),
     ]);
@@ -247,7 +308,7 @@ describe("codexWritableRoots", () => {
     mkdirSync(submodule, { recursive: true });
     writeFileSync(join(submodule, ".git"), "gitdir: ../.git/modules/lib\n");
     expect(codexWritableRoots({ workspace: submodule, env: {}, home })).toEqual(
-      [moduleGitDir, join(home, ".oma")],
+      [...outputDirs(submodule), moduleGitDir, join(home, ".oma")],
     );
   });
 });

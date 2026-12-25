@@ -319,7 +319,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 Esses valores padrão podem ser substituídos em `.agents/skills/oma-orchestration/config/cli-config.yaml`.
 
-O Codex mantém seu sandbox workspace-write. O oma habilita o acesso à rede e adiciona a raiz do projeto, o diretório de estado do OMA (`~/.oma`) e os caches existentes de gerenciadores de pacotes como diretórios graváveis. `oma update` substitui `cli-config.yaml`; portanto, defina um modo duradouro com `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (padrão) ou `danger-full-access` (sem sandbox e sem aprovações).
+O Codex mantém seu sandbox workspace-write. O oma habilita o acesso à rede e adiciona a raiz do projeto, o diretório de estado do OMA (`~/.oma`) e os caches existentes de gerenciadores de pacotes como diretórios graváveis. O Codex mantém `.agents/` somente leitura; por isso, o oma abre ali apenas `.agents/results` e `.agents/state`, onde um agente grava seu relatório e suas notas. `oma update` substitui `cli-config.yaml`; portanto, defina um modo duradouro com `OMA_CODEX_SANDBOX`: `read-only`, `workspace-write` (padrão) ou `danger-full-access` (sem sandbox e sem aprovações).
 
 ### agent status
 
