@@ -221,7 +221,9 @@ describe("a global installation when a host has two folders", () => {
     expect(folders.flatMap(snapshot).join()).not.toContain("oma-hook.sh");
     for (const folder of folders)
       expect(
-        names(folder).filter((name) => /^(agents|hooks|skills)/.test(name)),
+        names(folder).filter((name) =>
+          /^(agents|hooks|rules|skills)/.test(name),
+        ),
       ).toEqual([mine]);
     expect(existsSync(join(root, HOST_FOLDERS_PATH))).toBe(false);
   });
