@@ -89,14 +89,71 @@ export function showsWorkflow(file: string, workflow: string): boolean {
 }
 
 /**
- * Whether the folder `name` in a project's `.agents/skills` is there to show the
- * workflow of that name to the hosts. Such a folder is no skill.
+ * Whether `file` is a workflow manifest (`metadata.oma-kind: workflow` in its
+ * YAML frontmatter). Zero-dependency so standalone hooks can import it.
  */
-export function isWorkflowFolder(skillsDir: string, name: string): boolean {
+export function hasWorkflowKindFrontmatter(file: string): boolean {
+  let text: string;
+  try {
+    const stat = lstatSync(file);
+    if (stat.isDirectory()) return false;
+    text = readFileSync(file, "utf-8");
+  } catch {
+    return false;
+  }
+  const fm = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(
+    text,
+  )?.[1];
+  if (!fm) return false;
+  if (
+    /^metadata:\s*\{[^}]*\boma-kind\s*:\s*['"]?workflow['"]?(?:\s*[,}])/m.test(
+      fm,
+    )
+  )
+    return true;
+  let inMetadata = false;
+  for (const line of fm.split(/\r?\n/)) {
+    if (/^metadata:[ \t]*(?:#.*)?$/.test(line)) {
+      inMetadata = true;
+      continue;
+    }
+    if (!inMetadata) continue;
+    if (/^[ \t]*$|^[ \t]*#/.test(line)) continue;
+    if (!/^[ \t]+/.test(line)) {
+      inMetadata = false;
+      continue;
+    }
+    if (/^[ \t]+oma-kind:[ \t]*['"]?workflow['"]?[ \t]*(?:#.*)?$/.test(line))
+      return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `<skillsDir>/<name>/SKILL.md` is a link or copy showing a legacy or
+ * user-created `.agents/workflows/<name>.md` file.
+ */
+export function isLegacyWorkflowLinkFolder(
+  skillsDir: string,
+  name: string,
+): boolean {
   const workflow = resolve(skillsDir, "..", "workflows", `${name}.md`);
   return (
     existsSync(workflow) &&
     showsWorkflow(join(skillsDir, name, "SKILL.md"), workflow)
+  );
+}
+
+/**
+ * Whether the folder `name` in a project's `.agents/skills` holds a workflow
+ * rather than a skill: either a workflow manifest (`metadata.oma-kind:
+ * workflow`) or a link showing `.agents/workflows/<name>.md`. Such a folder is
+ * no skill.
+ */
+export function isWorkflowFolder(skillsDir: string, name: string): boolean {
+  return (
+    isLegacyWorkflowLinkFolder(skillsDir, name) ||
+    hasWorkflowKindFrontmatter(join(skillsDir, name, "SKILL.md"))
   );
 }
 

@@ -67,7 +67,7 @@ Explore user intent, constraints, and alternative approaches before planning or 
 ## Logical Operations
 
 ### Canonical workflow path
-Follow `.agents/workflows/brainstorm.md`. It owns the questions, the comparison, the blind review, the decision events and the place of the saved design.
+Follow `.agents/skills/brainstorm/SKILL.md`. It owns the questions, the comparison, the blind review, the decision events and the place of the saved design.
 
 Loaded without that file: ask one question at a time, intent and constraints first; compare the approaches; show the design section by section; after the blind review, save the approved approach to `docs/decisions/{NNN}-{name}.md`, update `docs/decisions/index.md` and hand off to planning.
 

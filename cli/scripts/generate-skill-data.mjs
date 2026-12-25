@@ -1,6 +1,7 @@
-import { readdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.ts";
 import { DOMAIN_PRESETS } from "../platform/domain-presets.ts";
 import { collectSkills } from "./generate-skill-catalog.mjs";
 
@@ -201,17 +202,40 @@ function formatDefinitions() {
   const lines = [
     "export const SHIPPED_DEFINITIONS: Record<string, readonly string[]> = {",
   ];
-  for (const kind of ["agents", "hooks", "rules", "workflows"]) {
-    const names = readdirSync(resolve(repoRoot, ".agents", kind))
-      .filter((name) => !name.startsWith("."))
-      .sort()
-      .map((name) => JSON.stringify(name));
+  for (const kind of ["agents", "hooks", "rules"]) {
+    const dir = resolve(repoRoot, ".agents", kind);
+    const names = existsSync(dir)
+      ? readdirSync(dir)
+          .filter((name) => !name.startsWith("."))
+          .sort()
+          .map((name) => JSON.stringify(name))
+      : [];
     const inline = `  ${kind}: [${names.join(", ")}],`;
     if (inline.length <= 80) lines.push(inline);
     else lines.push(`  ${kind}: [`, ...names.map((n) => `    ${n},`), "  ],");
   }
   lines.push("};");
   return lines.join("\n");
+}
+
+/** Workflow folder names shipped under `.agents/skills/` (`oma-kind: workflow`). */
+function formatWorkflows() {
+  const names = readdirSync(skillsDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        !entry.name.startsWith("_") &&
+        !entry.name.startsWith(".") &&
+        hasWorkflowKindFrontmatter(join(skillsDir, entry.name, "SKILL.md")),
+    )
+    .map((entry) => entry.name)
+    .sort()
+    .map((name) => JSON.stringify(name));
+  return [
+    "export const SHIPPED_WORKFLOWS: readonly string[] = [",
+    ...names.map((n) => `  ${n},`),
+    "];",
+  ].join("\n");
 }
 
 const skills = discoverSkills();
@@ -228,6 +252,8 @@ ${formatRegistry(registry)}
 ${formatPresets()}
 
 ${formatDefinitions()}
+
+${formatWorkflows()}
 `;
 
 writeFileSync(outputPath, output);

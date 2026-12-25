@@ -319,7 +319,7 @@ Without `--global`, link targets `<cwd>/.agents/`; with it, `~/.oma/.agents/` (o
 5. Removes oma's old entries from every vendor folder, not only the vendors being linked: links and generated files whose workflow or skill no longer exists, and all of them where the vendor reads `.agents/skills` itself. A file you wrote or changed is kept. `--dry-run` lists what would be removed.
 6. Writes each server with an address (`url`) from `.agents/mcp.json` into the MCP file of every vendor, in the form that vendor expects, and prints where you sign in to it. A vendor keeps a server it already has under that name; Cursor and Antigravity follow the shared file. A server OMA copied to Claude Code, Cursor or Antigravity is taken out when it leaves the shared file, unless you changed its entry. A server whose headers or address hold a key or a reference goes to no further vendor; link names the vendors that lack it
 
-Use this after editing `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json`, or hook definitions.
+Use this after editing `.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json`, or hook definitions.
 
 **Model behavior:**
 - Same-vendor native dispatch uses the model defined in the generated vendor agent file.

@@ -138,7 +138,7 @@ describe("emitClaudePlugin", () => {
     const work = readFileSync(path.join(outDir, "commands/work.md"), "utf8");
     // Workflows are started by name, so nothing is added to the model's context.
     expect(work).toContain("disable-model-invocation: true");
-    expect(work).toContain("`.agents/workflows/work.md`");
+    expect(work).toContain("`.agents/skills/work/SKILL.md`");
 
     const domain = (name: string) => {
       const root = path.join(outDir, "domains", name);

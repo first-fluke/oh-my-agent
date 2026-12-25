@@ -19,7 +19,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 - For a regression, find the commit that introduced it with `git bisect`
 - For a bug in the UI, reproduce it in the browser (§Browser Checks)
 
-Before fixing a confirmed cause in an active OMA debug workflow, record `debug.root-cause` with the actual causal mechanism, selected remedy, bug/reproduction revision as `instanceId`, and reproduction/trace evidence. Verify the same instance using the command pair in `.agents/workflows/debug.md`; a matching subject from an older diagnosis is insufficient.
+Before fixing a confirmed cause in an active OMA debug workflow, record `debug.root-cause` with the actual causal mechanism, selected remedy, bug/reproduction revision as `instanceId`, and reproduction/trace evidence. Verify the same instance using the command pair in `.agents/skills/debug/SKILL.md`; a matching subject from an older diagnosis is insufficient.
 
 ## Step 3: Fix & Test
 - Write a regression test that:

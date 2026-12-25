@@ -4,6 +4,10 @@ import { INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
 import { seededStackManifest } from "./stack-manifest.js";
+import {
+  clearLegacyWorkflowLinks,
+  getNativeWorkflowNames,
+} from "./workflow-links.js";
 
 /** Copy one folder of `.agents/`; false when the release does not hold it. */
 function copyDefinitions(
@@ -69,8 +73,21 @@ export function installShared(sourceDir: string, installRoot: string): void {
     recordManagedSkills(installRoot, ["_shared"]);
 }
 
-export function installWorkflows(sourceDir: string, installRoot: string): void {
+export function installWorkflows(
+  sourceDir: string,
+  installRoot: string,
+  retiredFiles?: Record<string, readonly string[]>,
+): void {
   copyDefinitions(sourceDir, installRoot, "workflows");
+  const nativeWorkflows = getNativeWorkflowNames(sourceDir);
+  if (nativeWorkflows.length === 0) return;
+  const collisions = new Set(
+    clearLegacyWorkflowLinks(installRoot, nativeWorkflows, retiredFiles),
+  );
+  for (const name of nativeWorkflows) {
+    if (collisions.has(name)) continue;
+    copyDefinitions(sourceDir, installRoot, join("skills", name));
+  }
 }
 
 /**

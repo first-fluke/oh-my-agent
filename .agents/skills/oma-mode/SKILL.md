@@ -2,6 +2,8 @@
 name: oma-mode
 description: Autonomous mode that takes a goal, selects the route, hands a change to one owner or to a team when the work needs one, verifies the result, and keeps going until the goal is met or a real blocker remains
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
@@ -36,11 +38,11 @@ Use the first row that matches.
 | Asks only for a plan, a breakdown or an estimate | `plan` workflow | oma-pm |
 | Has an outcome another installed workflow owns: `brainstorm`, `architecture`, `design`, `security`, `scm`, `docs`, `explain`, `recap`, `convert`, `video`, `schedule`, `deepinit`, `stack-set`, `unslop` | That workflow | as that workflow requires |
 | Asks explicitly for the full review process on a change | `ultrawork` workflow | oma-pm, oma-qa |
-| A change whose unknowns or migration risk would invalidate an upfront plan (major migration, unfamiliar system overhaul, multi-stage investigation-to-fix); size or several domains alone do not count | **Open-ended** (`.agents/workflows/oma-mode/resources/open-ended-protocol.md`), its units run through **Skill** or `work` | none |
+| A change whose unknowns or migration risk would invalidate an upfront plan (major migration, unfamiliar system overhaul, multi-stage investigation-to-fix); size or several domains alone do not count | **Open-ended** (`.agents/skills/oma-mode/resources/open-ended-protocol.md`), its units run through **Skill** or `work` | none |
 | A change for which the request asks for a team or a parallel run, or that one agent cannot finish: it will not fit in one agent's context, or it needs separate owners who work in parallel against a usable contract | `work` workflow | oma-pm, oma-qa |
 | Any other change to the project: one agent can finish it, however many files or domains it touches | **Skill**: one owner applies the owning skill or skills from `.agents/skills/_shared/core/skill-routing.md` | those skills |
 
-- **Availability.** A workflow route needs `.agents/workflows/<name>.md` and `.agents/skills/<skill>/SKILL.md` for each entry skill. When `work` lacks one, take **Skill** and name it in the route line; for any other route report it and stop. Install nothing.
+- **Availability.** A workflow route needs `.agents/skills/<name>/SKILL.md` and `.agents/skills/<skill>/SKILL.md` for each entry skill. When `work` lacks one, take **Skill** and name it in the route line; for any other route report it and stop. Install nothing.
 - **Unclear request.** Ask one question only when no outcome is stated, or candidate routes differ in whether the project is modified. Otherwise choose; a wrong route is corrected in Step 4.
 
 ## Step 3: State and record the route
@@ -56,7 +58,7 @@ Before any other work, say in the user's language `Route: <route> (<matched row,
   - Work here, reading each owning skill's `SKILL.md`, only when dispatch is unavailable or the request states the whole edit (a typo, one value, one rename).
   - Never split it between two owners; a change that needs two in parallel belongs to `work`: re-route.
   - An owner's success report is a claim: compare the diff and recorded checks with the finish condition and write your own summary. Send a correction to a fresh dispatch of the same role with the brief, the finding and the prior result; after three attempts in total, stop and report partial.
-- **Workflow**: follow `.agents/workflows/<name>.md` from its first step with the goal and this `{sessionId}` as input; its preparation, gates, budgets and report apply unchanged. Presenting a plan is not a pause.
+- **Workflow**: follow `.agents/skills/<name>/SKILL.md` from its first step with the goal and this `{sessionId}` as input; its preparation, gates, budgets and report apply unchanged. Presenting a plan is not a pause.
 
 **Before the route runs, list its steps in the host's task list** (else a checklist in the session file): a workflow's step or phase headings in order and under their names, then the Step 5 judgment; for a dispatched owner the brief, dispatch and review; here, the skill's steps. Mark a step done only when it is. A skipped one stays with its skip condition; never drop, merge or rename one. A re-route appends. After the Stop hook returns, resume at the first open item.
 
@@ -66,7 +68,7 @@ Settle routine choices from repository conventions, state material assumptions i
 
 An independent judge verifies the criteria after a route that changed the project; this session cannot judge its own result. An edit the request states completely and this session made needs none: check it directly.
 
-1. **Dispatch the `judge` role with fresh context** as `dispatch.md` says (inside Orca, a worker told "do not edit files"; CLI fallback: `oma agent spawn {agent_id} "{judge_brief}" {sessionId}-judge --task-id judge-iter{N} -w {workspace}`). The brief holds only the criteria with their states and earlier evidence and a pointer to `.agents/workflows/oma-mode/resources/judge-protocol.md`, no account of what was done. The judge runs every check and writes `.agents/results/result-judge-{sessionId}-iter{N}.md`.
+1. **Dispatch the `judge` role with fresh context** as `dispatch.md` says (inside Orca, a worker told "do not edit files"; CLI fallback: `oma agent spawn {agent_id} "{judge_brief}" {sessionId}-judge --task-id judge-iter{N} -w {workspace}`). The brief holds only the criteria with their states and earlier evidence and a pointer to `.agents/skills/oma-mode/resources/judge-protocol.md`, no account of what was done. The judge runs every check and writes `.agents/results/result-judge-{sessionId}-iter{N}.md`.
    - The judge's run, in session `{sessionId}-judge` and outside the route's plan and budget, binds the report. `oma agent spawn` starts it. Before a native dispatch run `oma agent begin judge judge-iter{N} {sessionId}-judge` and put `runId` and `claimPath` in the brief; an Orca worker judge runs that itself first (so the receipt records its vendor) and finishes its own run.
    - Only when the runtime cannot dispatch a subagent, run the protocol here, record `judge-inline-fallback at iteration {N}` in the session file and say so in the report.
 2. Before changing anything else, run `oma verify judge --session-id {sessionId}`. On a nonzero exit the iteration is not judged: do what the output names, usually dispatch again. Never edit the report, claim or receipt to pass it.

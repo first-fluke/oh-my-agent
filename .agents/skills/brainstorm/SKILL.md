@@ -2,6 +2,8 @@
 name: brainstorm
 description: Design-first ideation workflow that explores user intent, clarifies constraints, proposes approaches, and produces an approved design document before planning
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Read `.agents/skills/oma-brainstorm/SKILL.md` first, when the skill is installed. Its guardrails hold in every step.
@@ -133,7 +135,7 @@ Invite feedback on material decisions; reuse existing authorization under the ex
 Review the design before you save it. Skip this only for a trivially small design: one or two files and little at stake.
 
 1. Choose the viewpoints that fit the scope and the risk, for example security, operations and the end user.
-2. Give each viewpoint to a new reviewer (`qa-reviewer` or `architecture-reviewer`), started as `.agents/skills/_shared/core/dispatch.md` says. The isolation contract in `.agents/workflows/ultrawork/resources/multi-review-protocol.md` applies, with the viewpoint in place of a guide section: the reviewer gets the design and the limits it has to meet, never this conversation, your reasons or the approvals. It reports gaps it can support and invents none to fill a list. If no reviewer can be started, check the viewpoints here one by one and say so.
+2. Give each viewpoint to a new reviewer (`qa-reviewer` or `architecture-reviewer`), started as `.agents/skills/_shared/core/dispatch.md` says. The isolation contract in `.agents/skills/ultrawork/resources/multi-review-protocol.md` applies, with the viewpoint in place of a guide section: the reviewer gets the design and the limits it has to meet, never this conversation, your reasons or the approvals. It reports gaps it can support and invents none to fill a list. If no reviewer can be started, check the viewpoints here one by one and say so.
 3. Merge the findings. Repair what is critical before you save. For each of the rest, write down: now, later or not at all.
 4. Look again at every point of Steps 2 to 4 where a concern was raised and the design went on anyway. Settle it on its merits (rules, users, architecture) or put the objection back.
 5. Show the repaired design and what changed. Ask only about material decisions or authorization that are still open.

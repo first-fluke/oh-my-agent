@@ -649,6 +649,44 @@ describe("the skills and workflows in the shared folder", () => {
     expect(fs.readFileSync(mine, "utf-8")).toBe("# Mine\n");
     expect(fs.existsSync(old)).toBe(false);
   });
+
+  it("removes shipped native workflows in .agents/skills/ and keeps user-authored ones", async () => {
+    const root = makeTmpDir();
+    mock.home = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "global" });
+    seedOmaLayout(root);
+    fs.rmSync(path.join(root, ".agents", "workflows"), { recursive: true });
+    const native = (name: string) =>
+      write(
+        path.join(root, ".agents", "skills", name, "SKILL.md"),
+        `---\nname: ${name}\ndescription: ${name}\ndisable-model-invocation: true\nmetadata:\n  oma-kind: workflow\n---\n`,
+      );
+    native("work");
+    const userWf = native("my-workflow");
+    const shared = path.join(mock.home, ".agents", "skills");
+    fs.mkdirSync(shared, { recursive: true });
+    fs.symlinkSync(
+      path.join(root, ".agents", "skills", "work"),
+      path.join(shared, "work"),
+      "junction",
+    );
+    fs.symlinkSync(
+      path.join(root, ".agents", "skills", "my-workflow"),
+      path.join(shared, "my-workflow"),
+      "junction",
+    );
+
+    await uninstall({ yes: true });
+
+    expect(fs.existsSync(path.join(root, ".agents", "skills", "work"))).toBe(
+      false,
+    );
+    expect(fs.existsSync(path.join(shared, "work"))).toBe(false);
+    expect(fs.existsSync(userWf)).toBe(true);
+    expect(
+      fs.lstatSync(path.join(shared, "my-workflow")).isSymbolicLink(),
+    ).toBe(true);
+  });
 });
 
 describe("uninstall extended — .github/prompts marker handling", () => {

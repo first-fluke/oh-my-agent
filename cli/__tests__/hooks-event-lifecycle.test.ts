@@ -533,7 +533,7 @@ describe("persistent stop event lifecycle", () => {
       const { reason } = question as { reason: string };
       expect(reason).toContain("ultrawork.plan-approved: the approved plan");
       expect(reason).toContain("ultrawork.refine-outcome: the REFINE phase");
-      expect(reason).toContain(".agents/workflows/ultrawork.md");
+      expect(reason).toContain(".agents/skills/ultrawork/SKILL.md");
       expect(readMode(stateFile).reinforcementCount).toBe(0);
       expect(recorded("session.ended")).toEqual([]);
 

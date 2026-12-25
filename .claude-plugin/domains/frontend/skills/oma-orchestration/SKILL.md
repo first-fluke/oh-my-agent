@@ -40,7 +40,7 @@ Get one request done by several agents, or one task done by the agent, vendor or
 ## Structural Flow
 
 ### Transitions
-- Several agents: follow `.agents/workflows/work.md`.
+- Several agents: follow `.agents/skills/work/SKILL.md`.
 - Step by step: the same way, one agent at a time. Show the next task that is ready, start it when the user says go, and report its result before the next one.
 - A named vendor or model, or a worklist: Delegating to a named vendor.
 
@@ -55,7 +55,7 @@ Get one request done by several agents, or one task done by the agent, vendor or
 ## Logical Operations
 
 ### Canonical command path
-Follow `.agents/workflows/work.md`. It owns the steps, the records and the report.
+Follow `.agents/skills/work/SKILL.md`. It owns the steps, the records and the report.
 
 Loaded without that file:
 

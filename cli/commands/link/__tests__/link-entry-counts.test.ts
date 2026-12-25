@@ -11,6 +11,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasWorkflowKindFrontmatter } from "../../../../.agents/hooks/core/fs-utils.js";
 import { ALL_CLI_VENDORS } from "../../../constants/vendors.js";
 import { createLink } from "../../../platform/fs-link.js";
 import {
@@ -42,12 +43,14 @@ vi.mock("../../../io/git-hooks.js", () => ({
 }));
 
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
-const SKILLS = readdirSync(join(REPOSITORY, ".agents/skills")).filter(
+const REPO_SKILLS_DIR = join(REPOSITORY, ".agents/skills");
+const REPO_SKILL_ENTRIES = readdirSync(REPO_SKILLS_DIR).filter(
   (name) => !name.startsWith("_"),
 );
-const WORKFLOWS = readdirSync(join(REPOSITORY, ".agents/workflows"))
-  .filter((name) => name.endsWith(".md"))
-  .map((name) => name.slice(0, -".md".length));
+const WORKFLOWS = REPO_SKILL_ENTRIES.filter((name) =>
+  hasWorkflowKindFrontmatter(join(REPO_SKILLS_DIR, name, "SKILL.md")),
+);
+const SKILLS = REPO_SKILL_ENTRIES.filter((name) => !WORKFLOWS.includes(name));
 const ALL = SKILLS.length + WORKFLOWS.length;
 
 /**
@@ -104,10 +107,10 @@ beforeEach(() => {
   vi.stubEnv("OMA_STATE_HOME", join(scratch, "state"));
   vi.spyOn(console, "log").mockImplementation(() => {});
   for (const path of [
-    "workflows",
     "agents",
     "hooks/variants",
     ...SKILLS.map((name) => `skills/${name}/SKILL.md`),
+    ...WORKFLOWS.map((name) => `skills/${name}`),
   ])
     cpSync(join(REPOSITORY, ".agents", path), join(root, ".agents", path), {
       recursive: true,
@@ -189,7 +192,7 @@ describe.each(["project", "global"] as const)("a %s installation", (mode) => {
         const file = join(dir, `${name}${suffix ?? "/SKILL.md"}`);
         mkdirSync(dirname(file), { recursive: true });
         createLink(
-          join(root, ".agents", "workflows", `${name}.md`),
+          join(root, ".agents", "skills", name, "SKILL.md"),
           file,
           "file",
         );

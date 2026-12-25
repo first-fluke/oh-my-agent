@@ -2,6 +2,8 @@
 name: review
 description: QA review of a change, a branch, a pull request or a whole project for security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA) and code quality
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 # /review

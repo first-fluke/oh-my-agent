@@ -22,6 +22,7 @@ import {
   WorkflowLinkLedger,
 } from "./skills-installer/workflow-link-ledger.js";
 import {
+  clearLegacyWorkflowLinks,
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
   linkSharedWorkflows,
@@ -342,5 +343,116 @@ describe("linkSharedWorkflows", () => {
 
     expect(linkSharedWorkflows(root)).toEqual({ created: [], skipped: [] });
     expect(readdirSync(shared())).toEqual(["oma-qa"]);
+  });
+});
+
+describe("native workflows under .agents/skills/<name>/SKILL.md", () => {
+  let root: string;
+  const nativeBody = (name: string) =>
+    `---\nname: ${name}\ndescription: Native ${name} workflow\ndisable-model-invocation: true\nmetadata:\n  oma-kind: workflow\n---\n\n# /${name}\n`;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "oma-native-wf-"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const writeNative = (name: string, body = nativeBody(name)) => {
+    const dir = join(root, ".agents", "skills", name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), body);
+    return dir;
+  };
+
+  it("discovers native workflows alongside user custom .agents/workflows/*.md", () => {
+    writeNative("plan");
+    writeNative("oma-mode");
+    writeWorkflow(root, "custom", "---\nname: custom\n---\n");
+
+    expect(getInstalledWorkflowNames(root)).toEqual([
+      "custom",
+      "oma-mode",
+      "plan",
+    ]);
+  });
+
+  it("links native workflows into vendor dirs as directory symlinks and upgrades Stage 1 file links", () => {
+    const nativeDir = writeNative("deepinit");
+    // Simulate Stage 1 layout in .claude/skills/deepinit/SKILL.md -> legacy workflow file
+    writeWorkflow(root, "deepinit", "---\nname: deepinit\n---\nold\n");
+    const claudeDir = join(root, ".claude", "skills", "deepinit");
+    mkdirSync(claudeDir, { recursive: true });
+    symlinkSync(
+      join(root, ".agents", "workflows", "deepinit.md"),
+      join(claudeDir, "SKILL.md"),
+      "file",
+    );
+    rmSync(join(root, ".agents", "workflows"), { recursive: true });
+
+    const res = createVendorWorkflowSymlinks(root, ["claude"], ["deepinit"]);
+    expect(res.created.map(toPosixPath)).toEqual([".claude/skills/deepinit"]);
+    expect(lstatSync(claudeDir).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(claudeDir, "SKILL.md"), "utf-8")).toBe(
+      readFileSync(join(nativeDir, "SKILL.md"), "utf-8"),
+    );
+
+    // Idempotent on second run.
+    const second = createVendorWorkflowSymlinks(root, ["claude"], ["deepinit"]);
+    expect(second.created).toEqual([]);
+    expect(second.skipped.map(toPosixPath)).toEqual([
+      ".claude/skills/deepinit (already linked)",
+    ]);
+  });
+
+  it("clearLegacyWorkflowLinks unlinks symlinks and hardlinks before cpSync without mutating .agents/workflows/", () => {
+    const oldBody = "---\nname: plan\ndescription: Old\n---\nold\n";
+    writeWorkflow(root, "plan", oldBody);
+    writeWorkflow(root, "work", oldBody);
+    // Hardlink in .agents/skills/plan/SKILL.md -> .agents/workflows/plan.md
+    mkdirSync(join(root, ".agents", "skills", "plan"), { recursive: true });
+    linkSync(
+      join(root, ".agents", "workflows", "plan.md"),
+      join(root, ".agents", "skills", "plan", "SKILL.md"),
+    );
+    // Symlink in .agents/skills/work/SKILL.md -> ../../workflows/work.md
+    mkdirSync(join(root, ".agents", "skills", "work"), { recursive: true });
+    symlinkSync(
+      "../../workflows/work.md",
+      join(root, ".agents", "skills", "work", "SKILL.md"),
+      "file",
+    );
+    // User's own custom skill with the name of a workflow (`review`)
+    mkdirSync(join(root, ".agents", "skills", "review"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "skills", "review", "SKILL.md"),
+      "---\nname: review\ndescription: My custom skill\n---\n",
+    );
+
+    const collisions = clearLegacyWorkflowLinks(root, [
+      "plan",
+      "work",
+      "review",
+    ]);
+
+    expect(collisions).toEqual(["review"]);
+    expect(
+      existsSync(join(root, ".agents", "skills", "plan", "SKILL.md")),
+    ).toBe(false);
+    expect(
+      existsSync(join(root, ".agents", "skills", "work", "SKILL.md")),
+    ).toBe(false);
+    // Writing new SKILL.md never mutates .agents/workflows/plan.md or work.md
+    writeFileSync(
+      join(root, ".agents", "skills", "plan", "SKILL.md"),
+      nativeBody("plan"),
+    );
+    expect(
+      readFileSync(join(root, ".agents", "workflows", "plan.md"), "utf-8"),
+    ).toBe(oldBody);
+    expect(
+      readFileSync(
+        join(root, ".agents", "skills", "review", "SKILL.md"),
+        "utf-8",
+      ),
+    ).toContain("My custom skill");
   });
 });

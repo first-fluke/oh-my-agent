@@ -1,7 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import pc from "picocolors";
-import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
+import {
+  hasWorkflowKindFrontmatter,
+  isLegacyWorkflowLinkFolder,
+  isWorkflowFolder,
+} from "../../.agents/hooks/core/fs-utils.js";
 import { SKILLS } from "../constants/index.js";
 import { getCoordinationStorePath } from "../io/memory.js";
 
@@ -178,10 +182,32 @@ export function buildGraph(
     }
   }
 
-  // Workflows
+  // Workflows (both native .agents/skills/<name>/SKILL.md and custom/legacy .agents/workflows/*.md)
+  const seenWorkflows = new Set<string>();
+  for (const name of tryDir(skillsBase)) {
+    if (name.startsWith("_") || name.startsWith(".")) continue;
+    const skillMd = join(skillsBase, name, "SKILL.md");
+    if (
+      isLegacyWorkflowLinkFolder(skillsBase, name) ||
+      !hasWorkflowKindFrontmatter(skillMd)
+    )
+      continue;
+    seenWorkflows.add(name);
+    const id = `workflow:${name}`;
+    nodes.push({
+      id,
+      label: name,
+      category: "workflow",
+      group: "Workflows",
+      paths: [`.agents/skills/${name}/SKILL.md`],
+    });
+    for (const ref of findSharedRefs(tryRead(skillMd)))
+      edge(id, `shared:${ref}`, "references");
+  }
   const wfDir = join(root, ".agents", "workflows");
   for (const f of tryDir(wfDir).filter((f) => f.endsWith(".md"))) {
     const name = f.replace(".md", "");
+    if (seenWorkflows.has(name)) continue;
     const id = `workflow:${name}`;
     nodes.push({
       id,

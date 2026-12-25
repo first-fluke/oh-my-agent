@@ -1,6 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import {
+  hasWorkflowKindFrontmatter,
+  isLegacyWorkflowLinkFolder,
+} from "../../../.agents/hooks/core/fs-utils.js";
 
 export interface WorkflowDependencies {
   required: readonly string[];
@@ -92,6 +96,41 @@ export interface WorkflowAvailability extends WorkflowDependencies {
   issue?: string;
 }
 
+export type WorkflowSource =
+  | { kind: "skill-dir"; dir: string; file: string }
+  | { kind: "legacy-file"; file: string };
+
+/**
+ * Resolve the canonical source of workflow `name` under `root`.
+ * Prefers a native workflow folder (`.agents/skills/<name>/SKILL.md` carrying
+ * `metadata.oma-kind: workflow`, not a legacy link), then falls back to a
+ * user-created or legacy `.agents/workflows/<name>.md` file.
+ */
+export function resolveWorkflowSource(
+  root: string,
+  name: string,
+): WorkflowSource | undefined {
+  if (!IDENTIFIER.test(name)) return undefined;
+  const skillsDir = join(root, ".agents", "skills");
+  const skillDir = join(skillsDir, name);
+  const skillFile = join(skillDir, "SKILL.md");
+  if (
+    !isLegacyWorkflowLinkFolder(skillsDir, name) &&
+    hasWorkflowKindFrontmatter(skillFile)
+  ) {
+    return { kind: "skill-dir", dir: skillDir, file: skillFile };
+  }
+  const legacyFile = join(root, ".agents", "workflows", `${name}.md`);
+  try {
+    if (existsSync(legacyFile) && lstatSync(legacyFile).isFile()) {
+      return { kind: "legacy-file", file: legacyFile };
+    }
+  } catch {
+    // unreadable
+  }
+  return undefined;
+}
+
 /** Custom workflows can declare dependencies: { required: [], conditional: [] }. */
 export function inspectWorkflowAvailability(
   root: string,
@@ -104,8 +143,9 @@ export function inspectWorkflowAvailability(
   };
   try {
     if (!IDENTIFIER.test(name)) throw new Error("invalid workflow name");
+    const source = resolveWorkflowSource(root, name);
     const metadata = frontmatter(
-      join(root, ".agents", "workflows", `${name}.md`),
+      source?.file ?? join(root, ".agents", "workflows", `${name}.md`),
     );
     // Built-in requirements cannot be weakened by a stale/custom manifest.
     if (!builtIn && metadata.dependencies !== undefined) {

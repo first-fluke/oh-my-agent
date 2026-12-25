@@ -2,8 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 import { readRules } from "../rules.js";
+import { resolveWorkflowSource } from "../skills-installer/workflow-dependencies.js";
+import { getInstalledWorkflowNames } from "../skills-installer/workflow-links.js";
 import { discoverSkillDirs, SKILLS_DIR } from "./agent-skills.js";
-import { listMarkdownFiles, writePackageFile } from "./files.js";
+import { writePackageFile } from "./files.js";
 import { descriptionOf } from "./native-manifest.js";
 
 /** Existing root AGENTS.md — never overwritten by emit (see platform/rules.ts, which owns it). */
@@ -28,18 +30,20 @@ function skillRows(repoRoot: string): string[] {
   });
 }
 
-/** Top-level `.agents/workflows/*.md` files (skips subdirectories like `oma-mode/`, `ultrawork/`). */
+/** Native `.agents/skills/<name>/SKILL.md` workflows and legacy `.agents/workflows/*.md` files. */
 function workflowRows(repoRoot: string): string[] {
-  return listMarkdownFiles(join(repoRoot, WORKFLOWS_DIR))
+  return getInstalledWorkflowNames(repoRoot)
     .map((entry) => {
-      const file = `${WORKFLOWS_DIR}/${entry}`;
+      const source = resolveWorkflowSource(repoRoot, entry);
+      const file =
+        source?.kind === "legacy-file"
+          ? `${WORKFLOWS_DIR}/${entry}.md`
+          : `${SKILLS_DIR}/${entry}/SKILL.md`;
       const { frontmatter } = parseFrontmatter(
         readFileSync(join(repoRoot, file), "utf-8"),
       );
       const name =
-        typeof frontmatter.name === "string"
-          ? frontmatter.name
-          : entry.replace(/\.md$/, "");
+        typeof frontmatter.name === "string" ? frontmatter.name : entry;
       return { name, row: indexRow(name, file, frontmatter) };
     })
     .sort((a, b) => a.name.localeCompare(b.name))

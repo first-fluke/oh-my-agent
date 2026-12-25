@@ -26,7 +26,7 @@ const firstText = (event: OmaEvent, keys: string[]) =>
   keys.map((key) => eventPayloadText(event, key).trim()).find(Boolean) ?? "";
 
 function suggestFor(kind: string, key: string, workflow = "workflow") {
-  const file = `.agents/workflows/${workflow}.md`;
+  const file = `.agents/skills/${workflow}/SKILL.md`;
   const lessons = ".agents/skills/_shared/conditional/experiments.md";
   if (kind === "decision.missing")
     return [

@@ -350,6 +350,29 @@ describe("old entries in a project", () => {
     expect(existsSync(generated)).toBe(true);
   });
 
+  it("removes dangling .agents/workflows/ links once native workflows live in .agents/skills/", () => {
+    const codex = workflowLink(".codex/skills", "work");
+    const claude = workflowLink(".claude/skills", "work");
+    const prompt = write(
+      join(root, ".github/prompts/work.prompt.md"),
+      copilotPrompt("work"),
+    );
+    rmSync(join(root, ".agents", "workflows"), { recursive: true });
+    write(
+      join(root, ".agents", "skills", "work", "SKILL.md"),
+      "---\nname: work\ndescription: work\ndisable-model-invocation: true\nmetadata:\n  oma-kind: workflow\n---\n",
+    );
+
+    expect(removeOldEntries(root).map(label)).toEqual([
+      ".claude/skills/work/SKILL.md",
+      ".codex/skills/work/SKILL.md",
+      ".github/prompts/work.prompt.md",
+    ]);
+    expect(present(codex)).toBe(false);
+    expect(present(claude)).toBe(false);
+    expect(present(prompt)).toBe(false);
+  });
+
   it("never reaches the originals or a host's own entries through a link", () => {
     // Codex and Qwen Code read the originals here, Cursor what Claude Code has.
     symlinkSync(join(root, ".agents"), join(root, ".codex"), "junction");

@@ -2,6 +2,8 @@
 name: deepinit
 description: Write the AGENTS.md a project needs (commands, decisions with their reasons, what is forbidden), and other harness documents when asked
 disable-model-invocation: true
+metadata:
+  oma-kind: workflow
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.

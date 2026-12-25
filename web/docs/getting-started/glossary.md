@@ -13,7 +13,7 @@ A skill is a domain knowledge package in `.agents/skills/oma-<name>/`. Its `SKIL
 
 ### Workflow
 
-A workflow is a multi-step process defined in `.agents/workflows/<name>.md`. You start one with its slash command, such as `/plan` or `/work`; where the keyword-detection hook is enabled, a matching trigger phrase can also inject it. Workflows coordinate one or more skills and agents. See [Workflows](../core-concepts/workflows.md) and [Choosing a skill or workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+A workflow is a multi-step process defined in `.agents/skills/<name>/SKILL.md` (with `metadata.oma-kind: workflow`, or a custom `.agents/workflows/<name>.md` file). You start one with its slash command, such as `/plan` or `/work`; where the keyword-detection hook is enabled, a matching trigger phrase can also inject it. Workflows coordinate one or more skills and agents. See [Workflows](../core-concepts/workflows.md) and [Choosing a skill or workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agent definition
 

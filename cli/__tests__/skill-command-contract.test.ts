@@ -159,7 +159,10 @@ describe("published skill CLI examples", () => {
     },
   );
 
-  it.each(["skills/oma-orchestration/SKILL.md", ".agents/workflows/work.md"])(
+  it.each([
+    "skills/oma-orchestration/SKILL.md",
+    ".agents/skills/work/SKILL.md",
+  ])(
     "checks the result of an agent through the public action in %s",
     (path) => {
       const text = readFileSync(

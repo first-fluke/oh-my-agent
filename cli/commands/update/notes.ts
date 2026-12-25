@@ -1,8 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { oldEntryNotes } from "../../platform/old-host-entries.js";
 import type { HostEntry } from "../../platform/skills-installer/host-entries.js";
+import { resolveWorkflowSource } from "../../platform/skills-installer/workflow-dependencies.js";
+import { getInstalledWorkflowNames } from "../../platform/skills-installer/workflow-links.js";
 import {
   findUnlistedRoleFiles,
   unlistedRoleFilesMessage,
@@ -19,15 +22,18 @@ export function readArtifacts(root: string): {
   skills: string[];
   workflows: string[];
 } {
+  const skillsDir = join(root, ".agents", "skills");
   return {
-    skills: listDir(join(root, ".agents", "skills"))
-      .filter((entry) => entry.isDirectory() && entry.name.startsWith("oma-"))
+    skills: listDir(skillsDir)
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          entry.name.startsWith("oma-") &&
+          !isWorkflowFolder(skillsDir, entry.name),
+      )
       .map((entry) => entry.name)
       .sort(),
-    workflows: listDir(join(root, ".agents", "workflows"))
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name.replace(/\.md$/, ""))
-      .sort(),
+    workflows: getInstalledWorkflowNames(root),
   };
 }
 
@@ -37,12 +43,11 @@ export function describeArtifact(
   kind: "skills" | "workflows",
   name: string,
 ): string {
-  const file = join(
-    root,
-    ".agents",
-    kind,
-    kind === "skills" ? join(name, "SKILL.md") : `${name}.md`,
-  );
+  const file =
+    kind === "skills"
+      ? join(root, ".agents", "skills", name, "SKILL.md")
+      : (resolveWorkflowSource(root, name)?.file ??
+        join(root, ".agents", "workflows", `${name}.md`));
   const description = existsSync(file)
     ? parseFrontmatter(readFileSync(file, "utf-8")).frontmatter.description
     : undefined;

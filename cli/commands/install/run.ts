@@ -61,6 +61,7 @@ import { loadProviders } from "../../utils/providers.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
 import { link } from "../link/run.js";
+import olderReleases from "../migrations/043-retired-files.json";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import {
   detectWsl,
@@ -354,7 +355,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         installShared(repoDir, installRoot);
         installHooks(repoDir, installRoot);
         installAgents(repoDir, installRoot);
-        installWorkflows(repoDir, installRoot);
+        installWorkflows(repoDir, installRoot, olderReleases);
         installRules(repoDir, installRoot);
         installConfigs(repoDir, installRoot, false);
 

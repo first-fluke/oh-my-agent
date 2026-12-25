@@ -27,7 +27,10 @@ import {
 } from "./skills-installer/skill-symlinks.js";
 import { sharedSkillsDir } from "./skills-installer/vendor-dirs.js";
 import { VendorLinks } from "./skills-installer/vendor-links.js";
-import { linkSharedWorkflows } from "./skills-installer/workflow-links.js";
+import {
+  getNativeWorkflowNames,
+  linkSharedWorkflows,
+} from "./skills-installer/workflow-links.js";
 
 /** Command that removes every entry that {@link findOldEntries} finds. */
 export const OLD_ENTRIES_FIX_COMMAND = "oma link";
@@ -55,6 +58,9 @@ export function findOldEntries(installRoot: string): HostEntry[] {
   const managed = readManagedSkills(root);
   const originals = join(root, INSTALLED_SKILLS_DIR);
   const shared = sharedSkillsDir(root);
+  let nativeWorkflows: boolean | undefined;
+  const hasNativeWorkflows = (): boolean =>
+    (nativeWorkflows ??= getNativeWorkflowNames(root).length > 0);
 
   const entries = new Map<string, HostEntry>();
   for (const folders of hostLayouts(root))
@@ -67,12 +73,20 @@ export function findOldEntries(installRoot: string): HostEntry[] {
 
   const isOld = ({ name, folder, kind, target, live }: HostEntry): boolean => {
     // Without that folder the installation is broken, and nothing in it is gone.
-    if (!live) return existsSync(join(root, ...target.split("/").slice(0, 2)));
+    // Once workflows moved into `.agents/skills/`, a dead link to the retired
+    // `.agents/workflows/` folder is old even after `.agents/workflows/` is gone.
+    if (!live) {
+      return (
+        existsSync(join(root, ...target.split("/").slice(0, 2))) ||
+        (target.startsWith(".agents/workflows/") && hasNativeWorkflows())
+      );
+    }
     if (!folder.retired) return false;
     if (!hasUsableSharedEntry(shared, name)) return false;
     return (
       kind !== "link" ||
       target === `.agents/workflows/${name}.md` ||
+      target === `${INSTALLED_SKILLS_DIR}/${name}/SKILL.md` ||
       target.startsWith(`${SKILL_OVERLAYS_DIR}/${name}/`) ||
       (target === `${INSTALLED_SKILLS_DIR}/${name}` &&
         (name.startsWith("oma-") ||

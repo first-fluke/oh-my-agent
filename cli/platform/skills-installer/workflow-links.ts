@@ -1,8 +1,14 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
+import {
+  hasWorkflowKindFrontmatter,
+  isLegacyWorkflowLinkFolder,
+} from "../../../.agents/hooks/core/fs-utils.js";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
 import { tildePath } from "../../utils/display-path.js";
+import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
+import { sameFolder } from "../../utils/host-folder.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 import {
@@ -13,22 +19,123 @@ import {
   vendorSkillsDir,
 } from "./vendor-dirs.js";
 import { lstat, readDir, VendorLinks } from "./vendor-links.js";
-import { inspectWorkflowAvailability } from "./workflow-dependencies.js";
+import {
+  inspectWorkflowAvailability,
+  resolveWorkflowSource,
+} from "./workflow-dependencies.js";
 
 interface LinkOutcome {
   created: string[];
   skipped: string[];
 }
 
-/** Names of the workflows in `<installRoot>/.agents/workflows/*.md`. */
-export function getInstalledWorkflowNames(installRoot: string): string[] {
+/**
+ * Names of native workflows living directly under
+ * `<installRoot>/.agents/skills/<name>/SKILL.md` (with `metadata.oma-kind:
+ * workflow`, excluding legacy symlinks/copies pointing to `.agents/workflows/`).
+ */
+export function getNativeWorkflowNames(installRoot: string): string[] {
+  const skillsDir = join(installRoot, INSTALLED_SKILLS_DIR);
+  if (!fs.existsSync(skillsDir)) return [];
+  return (fs.readdirSync(skillsDir, { withFileTypes: true }) ?? [])
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        !entry.name.startsWith("_") &&
+        !entry.name.startsWith(".") &&
+        !isLegacyWorkflowLinkFolder(skillsDir, entry.name) &&
+        hasWorkflowKindFrontmatter(join(skillsDir, entry.name, "SKILL.md")),
+    )
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/** Names of user-created or legacy workflows in `<installRoot>/.agents/workflows/*.md`. */
+export function getLegacyWorkflowNames(installRoot: string): string[] {
   const dir = join(installRoot, ".agents", "workflows");
   if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
+  return (fs.readdirSync(dir, { withFileTypes: true }) ?? [])
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .map((entry) => entry.name.slice(0, -".md".length))
     .sort();
+}
+
+/**
+ * Names of all workflows installed under `<installRoot>`: both native
+ * `.agents/skills/<name>/SKILL.md` workflows and custom/legacy
+ * `.agents/workflows/<name>.md` workflows.
+ */
+export function getInstalledWorkflowNames(installRoot: string): string[] {
+  return [
+    ...new Set([
+      ...getNativeWorkflowNames(installRoot),
+      ...getLegacyWorkflowNames(installRoot),
+    ]),
+  ].sort();
+}
+
+/**
+ * Remove existing OMA-managed workflow links/hardlinks/copies/wrappers in
+ * `<installRoot>/.agents/skills/<name>/SKILL.md` BEFORE copying release files,
+ * so `cpSync` never writes through a symlink or mutates `.agents/workflows/`
+ * through a hardlink.
+ *
+ * Returns any names in `incomingWorkflows` where the user already keeps a
+ * non-workflow skill at `.agents/skills/<name>/SKILL.md`; callers must skip
+ * overwriting those folders so user skills are preserved.
+ */
+export function clearLegacyWorkflowLinks(
+  installRoot: string,
+  incomingWorkflows: Iterable<string>,
+  retiredFiles?: Record<string, readonly string[]>,
+): string[] {
+  const skillsDir = join(installRoot, INSTALLED_SKILLS_DIR);
+  if (!fs.existsSync(skillsDir)) return [];
+  const links = new VendorLinks(installRoot);
+  const collisions: string[] = [];
+  try {
+    for (const name of incomingWorkflows) {
+      const folder = join(skillsDir, name);
+      const stat = lstat(folder);
+      if (!stat) continue;
+      if (stat.isSymbolicLink()) {
+        if (links.entry(folder)) links.remove(folder);
+        else collisions.push(name);
+        continue;
+      }
+      if (!stat.isDirectory()) {
+        collisions.push(name);
+        continue;
+      }
+      const skillFile = join(folder, "SKILL.md");
+      const fileStat = lstat(skillFile);
+      if (!fileStat) continue;
+      if (links.entry(skillFile, name)) {
+        links.remove(skillFile);
+        continue;
+      }
+      if (fileStat.isFile() && retiredFiles) {
+        const hashes = retiredFiles[`.agents/workflows/${name}.md`];
+        if (hashes?.length) {
+          try {
+            const hash = sha256Hex(
+              normalizeLineEndings(fs.readFileSync(skillFile, "utf-8")),
+            ).slice(0, 16);
+            if (hashes.includes(hash)) {
+              links.remove(skillFile);
+              continue;
+            }
+          } catch {
+            // unreadable — treat conservatively below
+          }
+        }
+      }
+      if (!hasWorkflowKindFrontmatter(skillFile)) collisions.push(name);
+    }
+  } finally {
+    links.ledger.save();
+  }
+  return collisions;
 }
 
 /** The workflows that can run, and why each other one cannot. */
@@ -57,10 +164,13 @@ export function getAvailableWorkflowNames(installRoot: string): string[] {
 
 /**
  * Make oma's workflow entries in `dir` equal to `names`: remove the ones of
- * other workflows, then link each name as `<name>/SKILL.md`. The workflow file
- * is its own manifest. `whole` is that of {@link VendorLinks.place}.
+ * other workflows, then link each native workflow as a directory link `<name>`
+ * (so hosts like Codex see a real `SKILL.md` file inside it) and each legacy
+ * `.agents/workflows/<name>.md` as `<name>/SKILL.md`. `whole` is that of
+ * {@link VendorLinks.place}.
  */
 function syncWorkflowLinks(
+  installRoot: string,
   links: VendorLinks,
   dir: string,
   label: string,
@@ -69,38 +179,53 @@ function syncWorkflowLinks(
 ): LinkOutcome {
   const outcome: LinkOutcome = { created: [], skipped: [] };
   const skills = join(links.agentsDir, "skills");
+  const holdsOriginals = sameFolder(dir, skills);
 
   for (const entry of readDir(dir)) {
     const { name } = entry;
     const folder = join(dir, name);
     const wanted = names.includes(name);
+    const source = wanted
+      ? resolveWorkflowSource(installRoot, name)
+      : undefined;
     if (entry.isDirectory()) {
-      if (!wanted && links.isWorkflow(dir, name))
+      if (
+        links.isWorkflowLink(dir, name) &&
+        (!wanted || (!holdsOriginals && source?.kind === "skill-dir"))
+      )
         links.remove(join(folder, "SKILL.md"), folder);
       continue;
     }
-    // Older releases linked the whole folder. A link to a skill stays.
+    if (holdsOriginals) continue;
     const link = links.entry(folder);
+    const isOwnedWorkflowDir = link?.live
+      ? link.source === join(skills, name) && links.isWorkflow(skills, name)
+      : Boolean(link && wanted);
     if (
-      link?.live
-        ? link.source === join(skills, name) && links.isWorkflow(skills, name)
-        : link && wanted
+      isOwnedWorkflowDir &&
+      (!wanted || source?.kind === "legacy-file" || !link?.live)
     )
       links.remove(folder);
   }
 
   for (const name of names) {
+    const source = resolveWorkflowSource(installRoot, name);
+    if (!source) continue;
+    if (holdsOriginals && source.kind === "skill-dir") continue;
     const folder = join(dir, name);
     const stat = lstat(folder);
-    const reason =
-      stat && !stat.isDirectory()
-        ? "unexpected entry"
-        : links.place(
-            join(folder, "SKILL.md"),
-            links.workflow(name),
-            "file",
-            whole,
-          );
+    let reason: string | undefined;
+    if (source.kind === "skill-dir") {
+      // Preserve extra user files if a real folder already sits here.
+      reason = stat?.isDirectory()
+        ? links.place(join(folder, "SKILL.md"), source.file, "file", whole)
+        : links.place(folder, source.dir, "dir", whole);
+    } else {
+      reason =
+        stat && !stat.isDirectory()
+          ? "unexpected entry"
+          : links.place(join(folder, "SKILL.md"), source.file, "file", whole);
+    }
     if (reason) outcome.skipped.push(`${join(label, name)} (${reason})`);
     else outcome.created.push(join(label, name));
   }
@@ -115,18 +240,27 @@ export function linkSharedWorkflows(installRoot: string): LinkOutcome {
   const global = safeGetInstallMode() === "global";
   const links = new VendorLinks(installRoot);
   const workflows = join(links.agentsDir, "workflows");
-  // Without that folder the installation is broken, and no workflow is gone.
-  if (!fs.existsSync(workflows)) return { created: [], skipped: [] };
+  const skills = join(links.agentsDir, "skills");
+  // Without either folder the installation is broken, and no workflow is gone.
+  if (!fs.existsSync(workflows) && !fs.existsSync(skills))
+    return { created: [], skipped: [] };
   const dir = sharedSkillsDir(installRoot);
   const label = global ? tildePath(dir) : INSTALLED_SKILLS_DIR;
-  if (!canProjectSource(installRoot, dir, workflows, global))
+  const sourceBase = fs.existsSync(skills) ? skills : workflows;
+  if (!canProjectSource(installRoot, dir, sourceBase, global))
     return { created: [], skipped: [`${label} (transient source)`] };
   const { available, unavailable } = checkWorkflows(
     installRoot,
     getInstalledWorkflowNames(installRoot),
   );
   try {
-    const outcome = syncWorkflowLinks(links, dir, label, available);
+    const outcome = syncWorkflowLinks(
+      installRoot,
+      links,
+      dir,
+      label,
+      available,
+    );
     outcome.skipped.push(...unavailable.map((reason) => join(label, reason)));
     return outcome;
   } finally {
@@ -147,23 +281,26 @@ export function createVendorWorkflowSymlinks(
   const skipped: string[] = [];
   const links = new VendorLinks(installRoot);
   const { available, unavailable } = checkWorkflows(installRoot, workflowNames);
+  const skills = join(links.agentsDir, "skills");
+  const workflows = join(links.agentsDir, "workflows");
+  const sourceBase = fs.existsSync(skills) ? skills : workflows;
 
   try {
     for (const cli of cliTools) {
       if (CLI_SKILLS_DIR[cli].native) continue;
       const label = getVendorDisplayPath(cli);
-      const sources = workflowNames.map((name) => links.workflow(name));
-      if (
-        !canLinkSkills(installRoot, cli, [
-          join(links.agentsDir, "workflows"),
-          ...sources,
-        ])
-      ) {
+      const sources = workflowNames.map(
+        (name) =>
+          resolveWorkflowSource(installRoot, name)?.file ??
+          links.workflow(name),
+      );
+      if (!canLinkSkills(installRoot, cli, [sourceBase, ...sources])) {
         skipped.push(`${label} (transient source; global links preserved)`);
         continue;
       }
       skipped.push(...unavailable.map((reason) => join(label, reason)));
       const outcome = syncWorkflowLinks(
+        installRoot,
         links,
         vendorSkillsDir(cli, installRoot),
         label,

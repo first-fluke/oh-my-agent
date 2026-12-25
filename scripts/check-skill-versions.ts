@@ -91,7 +91,7 @@ const CHECKED: Record<string, string> = {
   "oma-mobile npm:react-native-nitro-modules": "0.37",
 };
 
-const FOLDERS = ["agents", "rules", "skills", "workflows"];
+const FOLDERS = ["agents", "rules", "skills"];
 const ISSUE_TITLE = "Outdated versions in the texts for agents";
 const ISSUE_MARK = "<!-- check-skill-versions -->";
 

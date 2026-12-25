@@ -46,7 +46,7 @@ Each skill lives at:
 .agents/skills/<skill-name>/SKILL.md
 ```
 
-A folder whose `SKILL.md` links to `.agents/workflows/` is no skill. It shows a workflow to the runtimes, which list it beside the skills.
+A folder whose `SKILL.md` declares `metadata.oma-kind: workflow` (or links to a user-created `.agents/workflows/<name>.md`) is no skill. It shows a workflow to the runtimes, which list it beside the skills.
 
 ### Required file
 
@@ -108,8 +108,10 @@ Antigravity CLI gets no generated agent files; it dispatches natively by sending
 Multi-step orchestration flows live under:
 
 ```text
-.agents/workflows/*.md
+.agents/skills/<workflow-name>/SKILL.md   (with metadata.oma-kind: workflow)
 ```
+
+User-created custom workflows may also live under `.agents/workflows/*.md` and are linked into `.agents/skills/<name>/SKILL.md`.
 
 These are distinct from skills:
 
@@ -157,7 +159,7 @@ Compatibility directories are projections, not separate sources of truth:
 - `.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/` (links to the skills and workflows)
 - `.codex/agents/` and the other agent folders (generated from `.agents/agents/`)
 
-Most runtimes read `.agents/skills/` themselves and get no skills in a folder of their own. A workflow is shown through a link, `<skills dir>/<workflow>/SKILL.md`, to `.agents/workflows/<workflow>.md`, so the workflow file is its own skill manifest and no wrapper is generated (`cli/platform/skills-installer/workflow-links.ts`).
+Most runtimes read `.agents/skills/` themselves and get no skills in a folder of their own. OMA's workflows live directly at `.agents/skills/<workflow>/SKILL.md` as real files (with `metadata.oma-kind: workflow`), so every host—including Codex, which skips symlinked `SKILL.md` files—lists them directly, and no wrapper is generated (`cli/platform/skills-installer/workflow-links.ts`). In global installs and for hosts that read their own folder (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`), OMA links the workflow directory `<workflow>/`.
 
 ### Claude Code Native Adapter
 
@@ -167,7 +169,7 @@ Claude Code uses a hybrid model beyond simple symlinks:
 .claude/
 ├── skills/
 │   ├── oma-backend/  → ../../.agents/skills/oma-backend  (symlink, domain skill, language-agnostic)
-│   ├── work/SKILL.md  → ../../../.agents/workflows/work.md  (symlink, workflow slash command)
+│   ├── work/         → ../../.agents/skills/work         (symlink, workflow slash command)
 │   └── ...
 ├── agents/
 │   ├── backend-engineer.md         (generated from .agents/agents/backend-engineer.md)
@@ -177,7 +179,7 @@ Claude Code uses a hybrid model beyond simple symlinks:
 ```
 
 - **Domain skills**: symlinked from `.agents/skills/` (unchanged)
-- **Workflow skills**: each `.claude/skills/<workflow>/SKILL.md` is a symlink to `.agents/workflows/<workflow>.md`, invoked as a slash command (not keyword-auto-activated)
+- **Workflow skills**: each `.claude/skills/<workflow>` is a directory symlink to `.agents/skills/<workflow>` (user-created `.agents/workflows/<name>.md` files are linked at `<workflow>/SKILL.md`), invoked as a slash command (not keyword-auto-activated)
 - **Subagents**: `.claude/agents/*.md` definitions generated from `.agents/agents/*.md` abstractions, spawned via Agent tool
 - **CLAUDE.md**: project-level integration file auto-loaded by Claude Code
 

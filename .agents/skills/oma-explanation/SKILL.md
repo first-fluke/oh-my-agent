@@ -162,7 +162,7 @@ outputs:
 ## Logical Operations
 
 ### Canonical workflow path
-Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-invocation: true`).
+Driven end-to-end by `.agents/skills/explain/SKILL.md` (slash-only; `disable-model-invocation: true`).
 
 1. Select the route (`html` default vs `understand-anything`) from Expected inputs and record
    the decision with subject `explain.route-selection` per

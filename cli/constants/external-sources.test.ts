@@ -11,7 +11,6 @@ const TEXT_DIRS = [
   ".agents/hooks",
   ".agents/rules",
   ".agents/skills",
-  ".agents/workflows",
   "web/docs",
 ];
 

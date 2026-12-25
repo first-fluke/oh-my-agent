@@ -103,7 +103,7 @@ Writes `.agents/results/plan-{sessionId}.json`, the task/run-scoped report, and 
 - ISO planning guide: `resources/iso-planning.md` (standards-based planning, risk, or governance framing requested)
 - Error recovery: `resources/error-playbook.md` (ambiguous requirements, unknown codebase, dependency cycle, or unclear stack choice)
 - Task schema: `resources/task-template.json`
-- Ultrawork PLAN gate and review guides: `.agents/workflows/ultrawork/resources/phase-gates.md`, `.agents/workflows/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
+- Ultrawork PLAN gate and review guides: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
 - Tracker of a medium or complex plan, and the tech debt tracker: `resources/tracker-template.md`
 - API contract template (SSOT): `references/_shared/core/api-contracts/template.md`; write generated contracts to `.agents/results/api-contracts/` (run artifact) or `docs/plans/contracts/` (durable spec)
 - Context loading: `references/_shared/core/context-loading.md`

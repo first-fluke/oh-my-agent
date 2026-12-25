@@ -120,7 +120,7 @@ describe("oma-architecture skill", () => {
     ]);
 
     const workflow = readFileSync(
-      join(PROJECT_ROOT, ".agents/workflows/architecture.md"),
+      join(PROJECT_ROOT, ".agents/skills/architecture/SKILL.md"),
       "utf-8",
     );
     expect(workflow).toContain("Software architecture workflow");

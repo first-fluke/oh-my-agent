@@ -3,7 +3,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -16,6 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PRESETS } from "../constants/index.js";
 import { canCreateFileSymlink } from "../test/link-assertions.js";
 import { toPosixPath } from "../utils/fs-utils.js";
+import { getInstalledSkillNames } from "./skills-installer/skill-symlinks.js";
 import {
   inspectWorkflowAvailability,
   WORKFLOW_DEPENDENCIES,
@@ -23,6 +23,7 @@ import {
 import {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
+  getNativeWorkflowNames,
 } from "./skills-installer/workflow-links.js";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -43,13 +44,15 @@ function fixture(shipped = false) {
     name: string,
     body = `---\nname: ${name}\ndescription: Fixture skill\n---\n`,
   ) => write(`.agents/skills/${name}/SKILL.md`, body);
-  if (shipped)
-    cpSync(
-      join(repository, ".agents", "workflows"),
-      join(root, ".agents", "workflows"),
-      { recursive: true },
-    );
-  else
+  if (shipped) {
+    for (const name of getNativeWorkflowNames(repository)) {
+      cpSync(
+        join(repository, ".agents", "skills", name),
+        join(root, ".agents", "skills", name),
+        { recursive: true },
+      );
+    }
+  } else
     write(
       ".agents/workflows/custom.md",
       "---\nname: custom\ndependencies:\n  required: [oma-qa]\n  conditional: [oma-backend]\n---\n# Custom workflow\n",
@@ -80,9 +83,7 @@ describe("workflow selective-install requirements", () => {
     expect(existsSync(join(f.root, ".claude/skills/docs/SKILL.md"))).toBe(
       false,
     );
-    expect(readdirSync(join(f.root, ".agents/skills")).sort()).toEqual(
-      selected.sort(),
-    );
+    expect(getInstalledSkillNames(f.root).sort()).toEqual(selected.sort());
   });
 
   it("exposes every shipped workflow with a complete valid install", () => {
@@ -101,7 +102,7 @@ describe("workflow selective-install requirements", () => {
 
   it("exposes /unslop only where its review skill is installed", () => {
     const f = fixture(true);
-    const source = ".agents/workflows/unslop.md";
+    const source = ".agents/skills/unslop/SKILL.md";
     expect(
       inspectWorkflowAvailability(f.root, "unslop").missingRequired,
     ).toEqual(["oma-unslop"]);
@@ -131,7 +132,7 @@ describe("workflow selective-install requirements", () => {
 
   it("gives every shipped workflow a row in the route table of /oma-mode", () => {
     const routes = readFileSync(
-      join(repository, ".agents/workflows/oma-mode.md"),
+      join(repository, ".agents/skills/oma-mode/SKILL.md"),
       "utf8",
     )
       .split("\n")
@@ -158,9 +159,7 @@ describe("workflow selective-install requirements", () => {
         toPosixPath,
       ),
     ).toEqual([".claude/skills/docs"]);
-    expect(readdirSync(join(f.root, ".agents/skills"))).toHaveLength(
-      selected.length + 1,
-    );
+    expect(getInstalledSkillNames(f.root)).toHaveLength(selected.length + 1);
   });
 
   it.each([

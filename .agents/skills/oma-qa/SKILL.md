@@ -90,7 +90,7 @@ Reads the reviewed source, tests, configs, and diff. Runs read-heavy or diagnost
 - QA checklist: `resources/checklist.md` (check the items that apply to the review scope)
 - Test-smell audit: `resources/test-smell-audit.md` and `resources/test-smell-audit.py` (Vitest, pytest or Dart tests in scope; the first says which code providers can run it)
 - Error recovery: `resources/error-playbook.md` (a tool, source access, or quota failure during review)
-- Ultrawork VERIFY/SHIP gates and review guides: `.agents/workflows/ultrawork/resources/phase-gates.md`, `.agents/workflows/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
+- Ultrawork VERIFY/SHIP gates and review guides: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
 - Context loading: `../_shared/core/context-loading.md`
 - Session evidence: `../_shared/conditional/experiments.md` (requested retrospective, or a correction or review finding worth preserving)
 - Code intelligence: `../_shared/core/code-intelligence.md`

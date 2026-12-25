@@ -314,7 +314,7 @@ function buildVendorBlock(
       : []),
     "## Workflows",
     "",
-    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read and follow `.agents/workflows/{name}.md`. Continue active workflows until complete or explicitly cancelled. After a context compaction, first read again the file of the workflow or skill that you are following, and the files it tells you to read.",
+    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read and follow `.agents/skills/{name}/SKILL.md`. Continue active workflows until complete or explicitly cancelled. After a context compaction, first read again the file of the workflow or skill that you are following, and the files it tells you to read.",
     "",
   ];
 
@@ -433,7 +433,7 @@ export function renderCliVendorDoc(
     "",
     "## Workflows",
     "",
-    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read `.agents/workflows/{name}.md` for the selected workflow.",
+    "Run workflows only when explicitly requested or detected by a hook; never self-initiate. Read `.agents/skills/{name}/SKILL.md` for the selected workflow.",
     "",
     OMA_END,
   ].join("\n");

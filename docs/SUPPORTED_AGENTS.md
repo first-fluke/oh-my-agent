@@ -33,7 +33,7 @@ Opt-in vendors appear in the installer but are not preselected; neither are the 
 
 ## Skills and Workflows
 
-`.agents/skills/` holds each skill as a folder, and each workflow as `<workflow>/SKILL.md`, a link to `.agents/workflows/<workflow>.md`. In a global installation the originals lie in `~/.oma/.agents/`, and `~/.agents/skills/` holds a link to each of them. OMA puts nothing into a skill folder of a runtime that reads this one, so the runtime shows each skill and each workflow once.
+`.agents/skills/` holds each skill as `<skill>/SKILL.md` and each OMA workflow as `<workflow>/SKILL.md` (marked with `metadata.oma-kind: workflow` so OMA does not count it as a skill). User-created custom workflows placed in `.agents/workflows/<workflow>.md` are also linked into `.agents/skills/<workflow>/SKILL.md`. In a global installation the originals lie in `~/.oma/.agents/skills/`, and `~/.agents/skills/` holds a directory link to each skill and available workflow. OMA puts nothing into a skill folder of a runtime that reads this one, so the runtime shows each skill and each workflow once.
 
 Three runtimes get a link to each skill and workflow in a folder of their own:
 
@@ -41,7 +41,7 @@ Three runtimes get a link to each skill and workflow in a folder of their own:
 - Hermes reads the shared folder only when `skills.external_dirs` in its settings names it.
 - Kiro CLI reads both folders from 3.7.1 on, but the documents of the Kiro IDE name only `.kiro/skills/`.
 
-A workflow gets no entry while a skill that it needs is not installed. When you have a skill with the name of a workflow, yours stays, and the runtimes show it in place of the workflow. Where Windows allows no links, the entry is a hard link or a copy of the workflow file: run `oma link` after you edit a workflow.
+A workflow gets no link while a skill that it needs is not installed. When you have a skill with the name of a workflow, yours stays, and the runtimes show it in place of the workflow.
 
 `oma install`, `oma update`, and `oma link` remove entries that OMA made in a skill, prompt, or command folder of a runtime that needs none there. Your own files in these folders stay.
 
@@ -53,7 +53,7 @@ How you start the workflow `work`:
 | Kimi Code, pi | `/skill:work` |
 | OpenCode | `@work` |
 | ZCode | `$work`, or choose it in the `/` menu |
-| Codex CLI | Name it in your message: "Run the work workflow". Codex leaves a `SKILL.md` that is a link out of its list. On Windows without the right to make links the entry is a real file, and `$work` works too |
+| Codex CLI | `$work`, or choose it in the `/` menu |
 
 ## Folders of a Global Installation
 
@@ -135,7 +135,7 @@ Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, descri
 Claude Code gets more than skill symlinks:
 
 - **`AGENTS.md`**: oma writes its managed block into `AGENTS.md`. It never creates `CLAUDE.md`; when a user-owned `CLAUDE.md` exists, oma appends one `@AGENTS.md` import line so the block is not shadowed.
-- **`.claude/skills/`**: domain skills are directory symlinks to `.agents/skills/`. Each workflow is a `.claude/skills/<workflow>/SKILL.md` symlink to `.agents/workflows/<workflow>.md`, invoked as a slash command, not keyword-auto-activated.
+- **`.claude/skills/`**: domain skills and workflows are directory symlinks to `.agents/skills/`. Workflows carry `disable-model-invocation: true`, so they are invoked as slash commands, not keyword-auto-activated.
 - **`.claude/agents/`**: subagent definitions generated from `.agents/agents/*.md`
 - **`.claude/rules/`**: rules generated from `.agents/rules/`, with `globs` mapped to `paths`
 - **`.claude/settings.json`**: hook registrations, the HUD status line, and permission entries; project installs also mark the workspace trusted in `~/.claude.json`
