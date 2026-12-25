@@ -18,13 +18,15 @@ export function placeOmaCode(
 /**
  * Put a program into `folder` that speaks like oma-code, and let `OMA_CODE_BIN`
  * name it. It gives the reply for the operation of the question, never answers
- * for `"never"`, and fails when there is none. Returns what it was asked so far.
+ * for `"never"`, and fails when there is none. With `stays` it does not end after
+ * a reply. Returns what it was asked so far.
  *
  * Not on Windows, which starts no script by its first line.
  */
 export function answeringOmaCode(
   folder: string,
   replies: { [operation: string]: unknown },
+  { stays = false } = {},
 ) {
   const program = join(folder, "oma-code");
   const log = join(folder, "asked.jsonl");
@@ -41,9 +43,9 @@ const asked = {
 };
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(asked) + "\\n");
 const reply = ${JSON.stringify(replies)}[question.operation];
-if (reply === "never") setInterval(() => {}, 1000);
-else if (reply) process.stdout.write(JSON.stringify(reply));
-else throw new Error("no reply for " + question.operation);
+if (!reply) throw new Error("no reply for " + question.operation);
+if (reply !== "never") console.log(JSON.stringify(reply));
+if (reply === "never" || ${stays}) setTimeout(() => {}, 60_000);
 `,
     { mode: 0o755 },
   );

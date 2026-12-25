@@ -70,6 +70,33 @@ describe.skipIf(process.platform === "win32")("askOmaCode", () => {
     expect(await diagnose()).toEqual(reply);
   });
 
+  it("reads a long reply", async () => {
+    // Longer than what a pipe holds, with a character that ends lines elsewhere.
+    const result = Array.from(
+      { length: 9_000 },
+      (_, at) => `src/${at}\u2028.ts`,
+    );
+    answeringOmaCode(folder, { files: { status: "complete", result } });
+
+    expect(await askOmaCode(folder, { operation: "files" })).toEqual({
+      status: "complete",
+      result,
+    });
+  });
+
+  it("does not wait for the end of the program", async () => {
+    const { reply } = example("diagnostics");
+    const asked = answeringOmaCode(
+      folder,
+      { diagnostics: reply },
+      { stays: true },
+    );
+
+    expect(await diagnose()).toEqual(reply);
+    // It is still there, or this would throw.
+    process.kill(asked()[0]?.pid ?? Number.NaN);
+  });
+
   it("fails with the program's own words when it gives no reply", async () => {
     answeringOmaCode(folder, {});
 

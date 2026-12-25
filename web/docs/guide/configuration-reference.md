@@ -63,7 +63,7 @@ The following keys are read by the current runtime schema or by shipped OMA cons
 | `vendors` | `string[]` of selected vendor IDs | absent: `oma link` uses every linkable vendor, `oma update` uses vendors whose project directories exist | Selects which vendor integrations `oma install` and `oma update` project. The dispatch capability map lives in the managed orchestration config; see [Vendor selection and dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | unset | Legacy spelling of `agents.default.cli`; still read, and `oma update` moves it. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | each omitted dimension is uncapped | Recorded token usage and spawn limits checked before the next `oma agent spawn`; native subagents and Orca workers are not counted. See [Session quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatic for supported terminal hosts, `false`, `1400` | Compare `oma-code` diagnostics before and after native file edits; see [Diagnostic feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatic for supported terminal hosts, `false`, `3000` | Compare `oma-code` diagnostics before and after native file edits; see [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, Docusaurus folders in `web/` | `oma docs verify` behavior and scan exclusions. `i18n` tells `oma docs i18n` and `oma docs lint` where the docs and their translations are, for example `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox`, or `[]` | unset = leave existing setup alone | Browser DevTools MCP selection during reconciliation. An explicit empty list removes selected browser entries. |
 | `video` | sparse skill-owned map | skill default; see [Video Generation](/docs/guide/video-generation) | Video routing, provider order, output, cost, limits, and HyperFrames refresh settings. |
@@ -206,7 +206,7 @@ For supported terminal hosts, OMA asks `oma-code` after a native file edit which
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 Set `enabled: false` to disable this feedback. Set `host_diagnostics: true` when the host already supplies edit diagnostics; Cursor and Antigravity are skipped automatically. Project-local overrides follow the normal configuration layers. Environment overrides are `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS`, and `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.

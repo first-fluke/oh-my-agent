@@ -61,7 +61,7 @@ oma doctor --profile
 | `vendors` | `string[]` выбранных ID vendor | при отсутствии: `oma link` использует все vendor, доступные для link, `oma update` — vendor, у которых есть каталоги проекта | Выбор интеграций vendor, которые проектируют `oma install` и `oma update`. Карта capabilities dispatch находится в управляемой конфигурации orchestration; см. [выбор vendor и метаданные dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID vendor | не задано | Устаревшее написание `agents.default.cli`; всё ещё читается, и `oma update` переносит его. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | каждый пропущенный размер не ограничен | Записанное использование token и лимиты spawn, проверяемые перед следующим `oma agent spawn`; нативные субагенты и воркеры Orca не учитываются. См. [лимиты квоты сессии](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `1400` | Сравнение диагностики `oma-code` до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `3000` | Сравнение диагностики `oma-code` до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, папки Docusaurus в `web/` | Поведение `oma docs verify` и исключения сканирования. `i18n` указывает командам `oma docs i18n` и `oma docs lint`, где лежат документы и их переводы, например `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` или `[]` | не задано = оставить существующую настройку | Выбор Browser DevTools MCP при reconciliation. Явный пустой список удаляет выбранные записи browser. |
 | `video` | sparse-карта, принадлежащая skill | default skill; см. [Генерация видео](/docs/guide/video-generation) | Маршрутизация видео, порядок provider, output, стоимость, лимиты и настройки обновления HyperFrames. |
@@ -204,7 +204,7 @@ session:
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 Задайте `enabled: false`, чтобы отключить эту обратную связь. Задайте `host_diagnostics: true`, когда host уже предоставляет диагностику правок; Cursor и Antigravity пропускаются автоматически. Локальные переопределения проекта следуют обычным слоям конфигурации. Переопределения окружения: `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` и `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.

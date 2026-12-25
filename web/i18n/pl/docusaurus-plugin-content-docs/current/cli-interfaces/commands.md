@@ -2109,6 +2109,7 @@ Starsze formy zapisu są odrzucane z błędem `Unknown command`, `Unexpected arg
 | `recap --tool gemini`, `memory import --source gemini` | Brak zamiennika: usunięto odczyt historii Gemini CLI; Antigravity ma własny (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Podaj URL bezpośrednio w kliencie MCP |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

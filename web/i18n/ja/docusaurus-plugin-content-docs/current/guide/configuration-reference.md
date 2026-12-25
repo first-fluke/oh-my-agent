@@ -61,7 +61,7 @@ oma doctor --profile
 | `vendors` | 選択したベンダー ID の `string[]` | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次の `oma agent spawn` の前に確認する、記録されたトークン使用量と起動数の上限。ネイティブサブエージェントと Orca ワーカーは数えません。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
-| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で `oma-code` の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
+| `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`3000` | ネイティブなファイル編集の前後で `oma-code` の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude`、`i18n` | `false`、`true`、`[]`、`web/` の Docusaurus フォルダー | `oma docs verify` の動作とスキャン除外。`i18n` は、`oma docs i18n` と `oma docs lint` が読む原文と翻訳の場所を指定します。例: `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`。 |
 | `mcp.devtools_browsers` | `aside`、`chrome`、`ego`、`firefox`、または `[]` | 未設定 = 既存の設定をそのままにする | 調整時に使うブラウザー DevTools MCP の選択。空のリストを明示すると、選択したブラウザーのエントリを削除します。 |
 | `video` | スキルが所有する部分的なマップ | スキルのデフォルト。[動画生成](/docs/guide/video-generation)を参照 | 動画のルーティング、プロバイダー順、出力、コスト、上限、HyperFrames の更新設定。 |
@@ -204,7 +204,7 @@ session:
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 このフィードバックを止めるには `enabled: false` にします。ホストがすでに編集診断を渡す場合は `host_diagnostics: true` にします。Cursor と Antigravity は自動でスキップされます。プロジェクトローカルの上書きは、通常の設定レイヤーに従います。環境変数の上書きは `OMA_DIAGNOSTIC_FEEDBACK`、`OMA_HOST_DIAGNOSTICS`、`OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS` です。

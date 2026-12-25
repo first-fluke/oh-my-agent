@@ -2109,6 +2109,7 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 | `recap --tool gemini`, `memory import --source gemini` | Không có thay thế: đã bỏ phần đọc lịch sử Gemini CLI; Antigravity có phần đọc riêng (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Trỏ thẳng MCP client tới URL |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

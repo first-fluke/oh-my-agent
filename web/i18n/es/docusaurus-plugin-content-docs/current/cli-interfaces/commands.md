@@ -2109,6 +2109,7 @@ Las formas antiguas se rechazan con `Unknown command`, `Unexpected argument` o `
 | `recap --tool gemini`, `memory import --source gemini` | Sin sustituto: se eliminó la lectura del historial de Gemini CLI; Antigravity tiene la suya (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Indica la URL directamente en el cliente MCP |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

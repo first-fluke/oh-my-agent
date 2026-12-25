@@ -61,7 +61,7 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `vendors` | `string[]` met geselecteerde vendor-ID’s | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor-ID | niet ingesteld | Verouderde spelling van `agents.default.cli`; wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende `oma agent spawn` worden gecontroleerd; native subagents en Orca-workers worden niet meegeteld. Zie [Sessie-quota caps](#session-quota-caps). |
-| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `1400` | Vergelijkt de diagnostiek van `oma-code` vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
+| `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `3000` | Vergelijkt de diagnostiek van `oma-code` vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude`, `i18n` | `false`, `true`, `[]`, Docusaurus-mappen onder `web/` | Gedrag en scanuitsluitingen van `oma docs verify`. `i18n` vertelt `oma docs i18n` en `oma docs lint` waar documenten en vertalingen staan, bijvoorbeeld `{ locales: [ko], paths: { docs/en: "docs/{lang}", README.md: "README.{lang}.md" } }`. |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` of `[]` | niet ingesteld = bestaande setup behouden | Selectie van Browser DevTools MCP tijdens reconciliatie. Een expliciete lege lijst verwijdert geselecteerde browservermeldingen. |
 | `video` | sparse skill-owned map | standaard van de skill; zie [Video Generation](/docs/guide/video-generation) | Videorouting, providervolgorde, uitvoer, kosten, limieten en HyperFrames-verversingsinstellingen. |
@@ -204,7 +204,7 @@ Op ondersteunde terminalhosts vraagt OMA na een native bestandsbewerking aan `om
 diagnostic_feedback:
   enabled: true
   host_diagnostics: false
-  timeout_ms: 1400
+  timeout_ms: 3000
 ```
 
 Stel `enabled: false` in om deze feedback uit te schakelen. Stel `host_diagnostics: true` in wanneer de host al bewerkingsdiagnostiek levert; Cursor en Antigravity worden automatisch overgeslagen. Projectlokale overrides volgen de normale configuratielagen. Omgevingsoverschrijvingen zijn `OMA_DIAGNOSTIC_FEEDBACK`, `OMA_HOST_DIAGNOSTICS` en `OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS`.

@@ -2136,6 +2136,7 @@ Older spellings are rejected with `Unknown command`, `Unexpected argument`, or `
 | `recap --tool gemini`, `memory import --source gemini` | No replacement: the Gemini CLI history reader was removed; Antigravity has its own (`--tool antigravity`) |
 | `bridge <url>`, `OMA_BRIDGE_URL` | Point the MCP client at the URL itself |
 | `serena check`, `serena setup` | `code check`, `code install` |
+| `oma-dart-check` | `oma code check` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |
