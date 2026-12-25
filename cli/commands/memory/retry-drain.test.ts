@@ -275,12 +275,16 @@ describe("memory retry drain concurrency", () => {
           async observe(payload) {
             if (JSON.parse(payload.content).eventId === "first" || ${JSON.stringify(dimension === "remember")}) return true;
             process.stdout.write("blocked\\n");
-            await new Promise(() => {});
+            await new Promise(() => {
+              setInterval(() => {}, 60_000);
+            });
           },
           async remember(payload) {
             if (payload.content.includes(": first ")) return true;
             process.stdout.write("blocked\\n");
-            await new Promise(() => {});
+            await new Promise(() => {
+              setInterval(() => {}, 60_000);
+            });
           }
         }
       });`,
