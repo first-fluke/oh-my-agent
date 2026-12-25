@@ -33,6 +33,7 @@ mod references;
 mod role;
 mod statements;
 mod subject;
+mod templates;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

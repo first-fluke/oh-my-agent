@@ -580,6 +580,14 @@ fn references_in_files_of_frameworks() {
     check(include_str!("../traps/frameworks.txt"), false);
 }
 
+/// Templates of Angular, and templates that are texts in a file. Nobody can say what a name in them means, so
+/// each place with it is open. The lines with `<!-- crlf -->` end with `CRLF`.
+#[test]
+fn references_in_templates_of_angular() {
+    let text = include_str!("../traps/angular.txt");
+    check(&text.replace("<!-- crlf -->\n", "<!-- crlf -->\r\n"), false);
+}
+
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.
 #[test]
 fn references_to_members_of_types_that_are_alike() {

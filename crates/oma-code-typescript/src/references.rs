@@ -33,7 +33,7 @@ use crate::program::{Checker, Compiler, File, Level, Project};
 use crate::subject::{Source, Subject};
 use crate::tree::Node;
 use crate::ways::{Decided, Ways};
-use crate::{alone, mixed, packages, parts};
+use crate::{alone, mixed, packages, parts, templates};
 
 /// What is loaded, one step after the other.
 const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
@@ -416,6 +416,17 @@ impl<'q> Search<'q> {
         }
         known.open.extend(names.open);
         known.open.extend(mixed);
+        if subject.is_member && subject.reach == Reach::Holders {
+            // What a template says is not for this compiler.
+            let graph = around.graph;
+            let open = templates::open(
+                self.context,
+                graph.templates(),
+                graph.components(),
+                &subject.name,
+            );
+            known.open.extend(open);
+        }
         Ok(known)
     }
 
