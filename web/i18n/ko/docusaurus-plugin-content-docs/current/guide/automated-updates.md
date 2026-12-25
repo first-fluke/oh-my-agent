@@ -49,7 +49,7 @@ jobs:
 |:-----|:-----|:-----|:-------|:-----|
 | `mode` | string | 아니요 | `"pr"` | 변경 적용 방법. `"pr"`은 풀 리퀘스트를 생성합니다. `"commit"`은 베이스 브랜치에 직접 푸시합니다. |
 | `base-branch` | string | 아니요 | `"main"` | PR의 베이스 브랜치(`pr` 모드) 또는 직접 커밋의 대상 브랜치(`commit` 모드). 체크아웃 대상은 바꾸지 않으므로 `actions/checkout`의 `ref:`를 같은 브랜치로 설정하세요. |
-| `force` | string | 아니요 | `"false"` | `oma update`에 `--force`를 전달합니다. `"true"`이면 사용자가 커스터마이즈한 설정 파일(`oma-config.yaml`, `mcp.json`)과 `stack/` 디렉토리를 덮어씁니다. 평소에는 그대로 보존합니다. |
+| `force` | string | 아니요 | `"false"` | `oma update`에 `--force`를 전달합니다. `"true"`이면 사용자가 커스터마이즈한 설정 파일(`oma-config.yaml`, `mcp.json`)을 덮어씁니다. 평소에는 그대로 보존합니다. `stack/` 디렉토리는 항상 보존합니다. |
 | `pr-title` | string | 아니요 | `"chore(deps): update oh-my-agent skills"` | 풀 리퀘스트의 커스텀 제목. `pr` 모드에서만 사용됩니다. |
 | `pr-labels` | string | 아니요 | `"dependencies,automated"` | PR에 추가할 쉼표로 구분된 라벨. `pr` 모드에서만 사용됩니다. |
 | `commit-message` | string | 아니요 | `"chore(deps): update oh-my-agent skills"` | 커스텀 커밋 메시지. 두 모드 모두에서 사용됩니다(PR 커밋 메시지 또는 직접 커밋 메시지). |
@@ -221,7 +221,7 @@ jobs:
           commit-message: "chore(deps): force-update oh-my-agent skills"
 ```
 
-**경고:** 강제 모드는 `oma-config.yaml`, `mcp.json`, `stack/` 디렉토리를 덮어씁니다. 모든 커스터마이징을 기본값으로 리셋하려는 경우에만 사용하세요. 일반 업데이트에서는 `force` 입력을 생략하세요.
+**경고:** 강제 모드는 `oma-config.yaml`과 `mcp.json`을 덮어씁니다. 이 두 파일을 기본값으로 되돌리려는 경우에만 사용하세요. `stack/` 디렉토리는 바꾸지 않습니다. 일반 업데이트에서는 `force` 입력을 생략하세요.
 
 ---
 
@@ -281,7 +281,7 @@ npm 레지스트리에서 CLI를 전역으로 설치합니다. `oma` 명령에 �
 2. `.agents/skills/_version.json`의 로컬 버전과 비교합니다.
 3. 버전이 일치하면 "Already up to date."로 종료합니다.
 4. 일치하지 않으면 해당 릴리스의 `agent-skills.tar.gz` 에셋을 다운로드하고, 체크섬을 검증한 뒤 추출합니다. 이 에셋이 없는 릴리스는 실행을 중단합니다.
-5. 사용자가 커스터마이즈한 파일을 보존합니다(`--force` 제외): `oma-config.yaml`, `mcp.json`, stack 디렉토리. `stack/`에 있는 백엔드 프리셋 파일 가운데 한 번도 고치지 않은 파일은 최신 버전으로 바꿉니다.
+5. 사용자가 커스터마이즈한 파일을 보존합니다. `oma-config.yaml`과 `mcp.json`은 `--force`가 없을 때 보존하고, stack 디렉토리는 `--force`를 써도 보존합니다. `stack/`에 있는 백엔드 프리셋 파일 가운데 한 번도 고치지 않은 파일은 최신 버전으로 바꿉니다.
 6. 기존 `.agents/` 디렉토리 위에 새 파일을 복사합니다.
 7. 보존된 파일을 복원합니다.
 8. 설정의 `vendors:` 목록에 있는 벤더의 벤더 적응(훅, 설정, 에이전트 정의)을 업데이트합니다(빈 목록이면 아무 벤더도 업데이트하지 않습니다). `vendors:` 목록이 없으면 프로젝트 디렉토리가 이미 있는 벤더만 업데이트합니다.

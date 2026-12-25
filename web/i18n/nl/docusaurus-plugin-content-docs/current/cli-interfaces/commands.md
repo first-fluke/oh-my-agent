@@ -202,7 +202,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | Vlag | Beschrijving |
 |:-----|:-----------|
-| `-f, --force` | Overschrijf door de gebruiker aangepaste configuratiebestanden (`oma-config.yaml`, `mcp.json`, `stack/`-mappen) |
+| `-f, --force` | Overschrijf door de gebruiker aangepaste configuratiebestanden (`oma-config.yaml`, `mcp.json`) |
 | `--with-new-skills` | Installeer skills die nieuw zijn in deze release; zonder deze vlag worden alleen al geïnstalleerde skills vernieuwd. |
 | `--ci` | Voer uit in niet-interactieve CI-modus (vragen overslaan, gewone tekstuitvoer) |
 | `-y, --yes` | Sla vragen over. Het vendorbereik blijft gelijk: alleen bestaande vendormappen worden bijgewerkt, tenzij `--all` of `--vendor` is opgegeven. |

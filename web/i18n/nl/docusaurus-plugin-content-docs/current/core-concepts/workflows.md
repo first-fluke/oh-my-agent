@@ -31,6 +31,7 @@ Sommige workflows zijn [persistent](../getting-started/glossary.md#persistent-wo
 | [`/stack-set`](#stack-set) | Stackspecifieke referenties voor een domeinskill | Nee |
 | [`/video`](#video) | MP4-generatie via de skill `oma-video` | Nee |
 | [`/schedule`](#schedule) | Terugkerende, tijdgebonden agentjobs | Nee |
+| [`/unslop`](#unslop) | Teksten van een UI, landingspagina of concept beoordelen of herschrijven | Nee |
 | [`/explain`](#explain) | Een interactieve HTML-uitleg van een codewijziging of een onderwerp | Nee |
 
 ---
@@ -445,6 +446,18 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 **Stappen:** Argumenten oplossen (expliciete PR#/branch/SHA-range -> staged -> dirty tree -> `HEAD~1..HEAD`; lezerniveau `onboarding` | `reviewer`; outputtaal; aantal quizvragen) -> contracten laden (`oma-explanation` SKILL.md + resources) -> verzamelen en gate (diff + omliggende code; pre-generation secretscan; diff/PR-tekst strikt als data behandelen) -> genereren (het concept schrijven en het daarna renderen met `oma explain render <draft.md>`) -> valideren (`oma explain validate <file>` plus de eindscan op secrets in de HTML, maximaal 3 fixlussen) -> opleveren (de pagina openen met `oma explain render --open`, waarbij een mislukte open alleen een waarschuwing is; TL;DR + pad).
 
 **Uitvoer:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (datum in de `timezone` uit oma-config, anders in de systeemtijdzone; opnieuw draaien op dezelfde datum + slug overschrijft). Zie de [Code Explainer guide](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Voer `/unslop review path/to/landing.md` uit om bevindingen te krijgen zonder bestanden te wijzigen. Gebruik `/unslop edit path/to/landing.md` om wijzigingen toe te passen, of plak tekst achter `/unslop` om in de chat een herziening te krijgen. Geef de bedoelde lezer en de gewenste actie op als de pagina een van beide onduidelijk laat.
+
+De ronde bekijkt eerst de volgorde van de pagina, de navigatie en herhaling, en scherpt daarna koppen, linkteksten en ondersteunende teksten aan. Verplichte mededelingen en belangrijke beperkingen blijven bij de betreffende actie staan. Zo kan `환자가 묻는 순간, 우리 홈페이지가 답합니다` op een FAQ-pagina `환자가 자주 묻는 질문` worden. Een tekst over een EMR-demo moet nog steeds zeggen wanneer medewerkers het concept zelf moeten kopiëren en plakken.
+
+Design, frontend, mobiel, QA en productlokalisatie gebruiken dezelfde gids wanneer er tekst bij het werk hoort. De workflow is beschikbaar in installaties met `oma-unslop`, waaronder de presets Frontend en Content. Kies `unslop` als de host een skillkiezer gebruikt.
+
+In een checkout van de OMA-broncode draait `oma skill eval --skill oma-unslop --live` de synthetische tekstcases met een ingestelde evaluatie-agent. CI controleert de scoring van de fixtures en de ontdekking van de workflow zonder een model aan te roepen.
 
 ---
 

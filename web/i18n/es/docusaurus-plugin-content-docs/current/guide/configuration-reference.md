@@ -283,7 +283,7 @@ mcp:
 
 ## Reglas de actualización y propiedad {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` pertenece al usuario. `oma update` conserva el contenido existente y puede añadir nuevas claves de nivel superior de la plantilla bajo un marcador `# Added by oma update`. `oma update --force` puede sustituir la configuración del usuario, la configuración MCP y los directorios de stack; úsalo solo cuando pretendas restablecer esas personalizaciones. Los archivos de sobrecarga local siguen siendo el lugar privado para valores específicos de la máquina.
+`.agents/oma-config.yaml` pertenece al usuario. `oma update` conserva el contenido existente y puede añadir nuevas claves de nivel superior de la plantilla bajo un marcador `# Added by oma update`. `oma update --force` puede sustituir la configuración del usuario y la configuración MCP; úsalo solo cuando pretendas restablecer esas personalizaciones. Conserva los directorios de stack. Los archivos de sobrecarga local siguen siendo el lugar privado para valores específicos de la máquina.
 
 No pongas claves API en este archivo. Usa campos `api_key_env` o `api_key_vault` y conserva la credencial real en el almacén de secretos o entorno referenciado.
 

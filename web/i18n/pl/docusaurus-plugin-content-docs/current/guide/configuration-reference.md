@@ -283,7 +283,7 @@ mcp:
 
 ## Zasady aktualizacji i własności {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` należy do użytkownika. `oma update` zachowuje istniejącą treść i może dopisać nowo dostarczone klucze najwyższego poziomu szablonu pod znacznikiem `# Added by oma update`. `oma update --force` może zastąpić konfigurację użytkownika, konfigurację MCP i katalogi stosu; używaj go tylko wtedy, gdy chcesz zresetować te dostosowania. Lokalne pliki nakładek pozostają prywatnym miejscem na wartości właściwe dla komputera.
+`.agents/oma-config.yaml` należy do użytkownika. `oma update` zachowuje istniejącą treść i może dopisać nowo dostarczone klucze najwyższego poziomu szablonu pod znacznikiem `# Added by oma update`. `oma update --force` może zastąpić konfigurację użytkownika i konfigurację MCP; używaj go tylko wtedy, gdy chcesz zresetować te dostosowania. Katalogi stosu zachowuje. Lokalne pliki nakładek pozostają prywatnym miejscem na wartości właściwe dla komputera.
 
 Nie umieszczaj kluczy API w tym pliku. Używaj pól `api_key_env` albo `api_key_vault`, a właściwe poświadczenie przechowuj we wskazanym magazynie sekretów albo w środowisku.
 

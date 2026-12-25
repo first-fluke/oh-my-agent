@@ -5,7 +5,7 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 
 # Vendorcapabilities en pakketten
 
-`cli/constants/vendor-capabilities.ts` legt voor elke ondersteunde host de skillontdekking, de agentmap, de hookbrug en het pakketmanifest vast. De vendorsleutels komen overeen met `ALL_CLI_VENDORS`; de projectiepaden van skills komen uit `CLI_SKILLS_DIR`, zodat project- en globale installaties hun bestaande bestemmingen houden.
+`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` legt vast waar elke host skills vindt, en markeert met `native` de hosts die de gedeelde skills lezen. De agentmap komt uit `.agents/agents/variants/` en `cli/vendors/descriptors.ts`, de hookbrug uit `.agents/hooks/variants/` en het pakketmanifest van de emitters in `cli/platform/emit/`. Project- en globale installaties halen hun skillpaden uit `CLI_SKILLS_DIR`, zodat beide hun bestaande bestemmingen houden.
 
 | Host | Gedeelde skills zonder vendorlinks | Agentmap | Hookbrug | Pakketmanifest |
 | --- | --- | --- | --- | --- |

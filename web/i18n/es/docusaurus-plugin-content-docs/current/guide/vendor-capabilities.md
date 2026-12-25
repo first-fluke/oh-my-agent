@@ -5,7 +5,7 @@ description: Descubrimiento de habilidades, definiciones de agentes, hooks y for
 
 # Capacidades y paquetes de los proveedores
 
-`cli/constants/vendor-capabilities.ts` registra el descubrimiento de habilidades, el directorio de agentes, el puente de hooks y el manifiesto de paquete de cada host soportado. Sus claves de proveedor coinciden con `ALL_CLI_VENDORS`; las rutas de proyección de habilidades salen de `CLI_SKILLS_DIR`, así que las instalaciones de proyecto y globales conservan sus destinos actuales.
+`CLI_SKILLS_DIR` en `cli/constants/vendors.ts` registra dónde encuentra las habilidades cada host y marca con `native` los hosts que leen las compartidas. El directorio de agentes sale de `.agents/agents/variants/` y `cli/vendors/descriptors.ts`, el puente de hooks de `.agents/hooks/variants/` y el manifiesto de paquete de los emisores de `cli/platform/emit/`. Las instalaciones de proyecto y globales toman sus rutas de habilidades de `CLI_SKILLS_DIR`, así que ambas conservan sus destinos actuales.
 
 | Host | Habilidades compartidas sin enlaces de proveedor | Directorio de agentes | Puente de hooks | Manifiesto del paquete |
 | --- | --- | --- | --- | --- |

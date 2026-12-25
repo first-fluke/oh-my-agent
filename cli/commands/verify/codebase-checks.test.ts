@@ -144,6 +144,13 @@ describe("checkHardcodedSecrets (H2: must work without POSIX grep)", () => {
     expect(checkHardcodedSecrets(workspace).status).toBe("pass");
   });
 
+  it("says what it searched when it finds nothing", () => {
+    write("src/a.ts", "const x = 1;\n");
+    expect(checkHardcodedSecrets(workspace).message).toBe(
+      "No quoted value assigned to a name ending in password, secret, api_key or token (.py, .ts, .tsx, .js, .dart outside tests and examples)",
+    );
+  });
+
   it("preserves the grep -v test/example exclusions", () => {
     write("src/config.test.ts", 'const password = "supersecret123";\n');
     write("examples/demo.ts", 'const token = "abcdefgh12345678";\n');
@@ -174,13 +181,25 @@ describe("checkTodoComments", () => {
     expect(checkTodoComments(workspace).status).toBe("pass");
   });
 
-  it("preserves the .agents/ exclusion", () => {
+  it("leaves out the files under .agents/", () => {
     write(".agents/skills/x.ts", "// TODO: hidden\n");
+    write("packages/app/.agents/y.ts", "// TODO: hidden\n");
     expect(checkTodoComments(workspace).status).toBe("pass");
+  });
+
+  it("counts a line that only mentions .agents/", () => {
+    write("src/a.ts", "// TODO: read .agents/rules/backend.md\n");
+    expect(checkTodoComments(workspace).message).toBe("1 found");
   });
 });
 
 describe("checkAnyTypes", () => {
+  it("leaves out declaration files, not lines that mention one", () => {
+    write("src/types.d.ts", "declare const a: any;\n");
+    write("src/a.ts", "const b: any = 1; // as in types.d.ts\n");
+    expect(checkAnyTypes(workspace).message).toBe("1 found");
+  });
+
   it("fails above the limit of 3", () => {
     write(
       "src/a.ts",

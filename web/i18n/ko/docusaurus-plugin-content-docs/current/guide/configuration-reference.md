@@ -293,7 +293,7 @@ mcp:
 
 ## 업데이트와 파일 소유권 규칙 {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml`은 사용자 소유입니다. `oma update`는 기존 내용을 보존하며, 새로 배포된 최상위 템플릿 키를 `# Added by oma update` 표시 아래에 덧붙일 수 있습니다. `oma update --force`는 사용자 설정, MCP 설정, 스택 디렉토리를 교체할 수 있으므로 해당 설정을 초기화하려는 경우에만 사용합니다. 로컬 오버레이 파일에는 계속 컴퓨터별 비공개 값을 둘 수 있습니다.
+`.agents/oma-config.yaml`은 사용자 소유입니다. `oma update`는 기존 내용을 보존하며, 새로 배포된 최상위 템플릿 키를 `# Added by oma update` 표시 아래에 덧붙일 수 있습니다. `oma update --force`는 사용자 설정과 MCP 설정을 교체할 수 있으므로 해당 설정을 초기화하려는 경우에만 사용합니다. 스택 디렉토리는 그대로 둡니다. 로컬 오버레이 파일에는 계속 컴퓨터별 비공개 값을 둘 수 있습니다.
 
 API 키를 이 파일에 직접 넣지 않습니다. `api_key_env` 또는 `api_key_vault`에는 참조할 이름을 지정하고, 실제 인증정보는 해당 비밀정보 저장소나 환경 변수에 둡니다.
 

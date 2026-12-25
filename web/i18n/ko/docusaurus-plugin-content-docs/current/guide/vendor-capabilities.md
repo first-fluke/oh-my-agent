@@ -6,7 +6,7 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 
 # 벤더 기능과 패키지 {#vendor-capabilities-and-packages}
 
-`cli/constants/vendor-capabilities.ts`는 지원하는 각 호스트의 스킬 탐색, 에이전트 디렉토리, 훅 브리지, 패키지 매니페스트를 기록합니다. 벤더 키는 `ALL_CLI_VENDORS`와 일치하고, 스킬 프로젝션 경로는 `CLI_SKILLS_DIR`에서 오므로 프로젝트 설치와 글로벌 설치는 기존 대상을 유지합니다.
+`cli/constants/vendors.ts`의 `CLI_SKILLS_DIR`는 각 호스트가 스킬을 찾는 위치를 기록하고, 공유 스킬을 직접 읽는 호스트에는 `native`를 표시합니다. 에이전트 디렉토리는 `.agents/agents/variants/`와 `cli/vendors/descriptors.ts`에서, 훅 브리지는 `.agents/hooks/variants/`에서, 패키지 매니페스트는 `cli/platform/emit/`의 에미터에서 정해집니다. 프로젝트 설치와 글로벌 설치는 스킬 경로를 `CLI_SKILLS_DIR`에서 가져오므로 둘 다 기존 대상을 유지합니다.
 
 | 호스트 | 벤더 링크 없는 공유 스킬 | 에이전트 디렉토리 | 훅 브리지 | 패키지 매니페스트 |
 | --- | --- | --- | --- | --- |

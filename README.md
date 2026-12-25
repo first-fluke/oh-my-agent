@@ -545,7 +545,8 @@ native = oma writes the runtime's own config files; adapter = oma also adds hook
 | CommandCode | no prompt hook | yes |
 | MiniMax Code | yes | no: mcode caps a handler at 10s, below the persistent-mode gate |
 | Qoder CLI | yes | yes |
-| GitHub Copilot, Hermes, ZCode | no hooks | no hooks |
+| GitHub Copilot | partly: Copilot drops the text of the prompt hook | yes |
+| Hermes, ZCode | no hooks | no hooks |
 
 </details>
 

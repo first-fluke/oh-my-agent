@@ -5,7 +5,7 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 
 # 供应商能力与包
 
-`cli/constants/vendor-capabilities.ts` 记录每个受支持宿主的技能发现、智能体目录、钩子桥接和包清单。它的供应商键与 `ALL_CLI_VENDORS` 一致；技能投影路径来自 `CLI_SKILLS_DIR`，因此项目安装和全局安装仍使用各自已有的目标位置。
+`cli/constants/vendors.ts` 中的 `CLI_SKILLS_DIR` 记录每个宿主查找技能的位置，并用 `native` 标记直接读取共享技能的宿主。智能体目录来自 `.agents/agents/variants/` 和 `cli/vendors/descriptors.ts`，钩子桥接来自 `.agents/hooks/variants/`，包清单来自 `cli/platform/emit/` 中的生成器。项目安装和全局安装都从 `CLI_SKILLS_DIR` 读取技能路径，因此两者仍使用各自已有的目标位置。
 
 | 宿主 | 不经供应商链接的共享技能 | 智能体目录 | 钩子桥接 | 包清单 |
 | --- | --- | --- | --- | --- |

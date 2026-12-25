@@ -75,7 +75,7 @@ Slow queries surface as `CLIENT` spans with duration above the p99 threshold.
 1. Index `db.query.text` + `db.operation.name` against a `span.duration` histogram in the trace backend.
 2. Flag spans where `span.duration > 100ms` at p99 (adjust threshold per SLO).
 3. Correlate `db.query.text` with `pg_stat_statements` / MySQL `slow_query_log` to obtain execution plans.
-4. Apply `EXPLAIN ANALYZE` and add the missing index or rewrite the query.
+4. Apply `EXPLAIN ANALYZE` and add the missing index or rewrite the query. It runs the statement, so for a statement that writes, use plain `EXPLAIN` or run it in a transaction that you roll back.
 
 Privacy: if `db.query.text` captures literal values, redact before export; see `privacy.md §6 OTel Collector Processors for Redaction`.
 

@@ -202,7 +202,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | Flag | Descripción |
 |:-----|:-----------|
-| `-f, --force` | Sobrescribe los archivos de configuración personalizados (`oma-config.yaml`, `mcp.json`, directorios `stack/`) |
+| `-f, --force` | Sobrescribe los archivos de configuración personalizados (`oma-config.yaml`, `mcp.json`) |
 | `--with-new-skills` | Instala las habilidades nuevas de esta versión; sin este flag, solo actualiza las habilidades ya instaladas. |
 | `--ci` | Ejecuta en modo CI no interactivo (omite prompts y usa salida de texto plano) |
 | `-y, --yes` | Omite los prompts. El alcance de proveedores no cambia: solo se actualizan los directorios de proveedores existentes, salvo que se indique `--all` o `--vendor`. |

@@ -31,6 +31,7 @@ Certains workflows sont [persistants](../getting-started/glossary.md#persistent-
 | [`/stack-set`](#stack-set) | Références propres à une stack pour une compétence de domaine | Non |
 | [`/video`](#video) | Génération de MP4 via la compétence `oma-video` | Non |
 | [`/schedule`](#schedule) | Tâches d’agent récurrentes et planifiées dans le temps | Non |
+| [`/unslop`](#unslop) | Relire ou réécrire les textes d’une interface, d’une page de destination ou d’un brouillon | Non |
 | [`/explain`](#explain) | Une explication HTML interactive d’une modification de code ou d’un sujet | Non |
 
 ---
@@ -445,6 +446,18 @@ La compétence `security-audit` de Cloudflare est un moteur sur demande, utilis�
 **Étapes :** résoudre les arguments (référence explicite PR# / branche / plage SHA -> staged -> arbre sale -> `HEAD~1..HEAD` ; niveau `onboarding` | `reviewer` ; langue de sortie ; nombre de questions) -> charger les contrats (`oma-explanation` SKILL.md + ressources) -> collecter et filtrer (diff + code voisin ; scan de secrets avant génération ; texte du diff/PR traité strictement comme données) -> générer (rédiger le brouillon, puis le rendre avec `oma explain render <draft.md>`) -> valider (`oma explain validate <file>` plus le scan final de secrets dans le HTML, au plus 3 boucles de correction) -> livrer (ouvrir la page avec `oma explain render --open`, un échec d’ouverture n’étant qu’un avertissement ; TL;DR + chemin).
 
 **Sortie :** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (date dans la `timezone` d’oma-config, sinon dans le fuseau horaire du système ; relancer le même jour avec le même slug écrase le fichier). Voir le [guide de l’explicateur de code](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Exécutez `/unslop review path/to/landing.md` pour obtenir des remarques sans modifier de fichiers. Utilisez `/unslop edit path/to/landing.md` pour appliquer les changements, ou collez du texte après `/unslop` pour recevoir une version révisée dans le chat. Indiquez le lecteur visé et l’action qu’il doit accomplir si la page ne le montre pas clairement.
+
+La passe examine l’ordre de la page, la navigation et les répétitions avant de resserrer les titres, les libellés de liens et les textes d’appoint. Elle garde les mentions obligatoires et les limites importantes près de l’action concernée. Par exemple, `환자가 묻는 순간, 우리 홈페이지가 답합니다` peut devenir `환자가 자주 묻는 질문` dans une FAQ. Un texte sur une démonstration de dossier médical électronique doit toujours dire quand le personnel doit copier et coller lui-même le brouillon.
+
+Le design, le frontend, le mobile, la QA et la localisation de produit suivent le même guide quand le travail comprend des textes. Le workflow est disponible dans les installations qui incluent `oma-unslop`, notamment les presets Frontend et Content. Si l’hôte propose un sélecteur de compétences, choisissez `unslop`.
+
+Dans un checkout du code source d’OMA, `oma skill eval --skill oma-unslop --live` exécute les cas rédactionnels synthétiques avec un agent d’évaluation configuré. La CI vérifie la notation des fixtures et la découverte du workflow sans appeler de modèle.
 
 ---
 

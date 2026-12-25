@@ -31,6 +31,7 @@ Một số workflow là [liên tục](../getting-started/glossary.md#persistent-
 | [`/stack-set`](#stack-set) | Tham chiếu theo stack cho một skill lĩnh vực | Không |
 | [`/video`](#video) | Tạo MP4 qua skill `oma-video` | Không |
 | [`/schedule`](#schedule) | Job agent định kỳ theo thời gian | Không |
+| [`/unslop`](#unslop) | Rà soát hoặc viết lại nội dung giao diện, landing page hay bản nháp | Không |
 | [`/explain`](#explain) | Explainer HTML tương tác cho một thay đổi code hoặc một chủ đề | Không |
 
 ---
@@ -445,6 +446,18 @@ Skill `security-audit` của Cloudflare là engine tùy chọn, chỉ dùng tạ
 **Các bước:** Xác định đối số (target ref: PR# / branch / SHA range tường minh → staged → dirty tree → `HEAD~1..HEAD`; mức người đọc `onboarding` | `reviewer`; ngôn ngữ đầu ra; số câu quiz) -> tải contract (SKILL.md của `oma-explanation` + resources) -> thu thập & kiểm soát (diff + code xung quanh; quét secret trước khi tạo; văn bản diff/PR được coi thuần túy là dữ liệu) -> tạo (viết bản nháp, rồi render bằng `oma explain render <draft.md>`) -> xác minh (`oma explain validate <file>` cùng bước quét secret trên HTML cuối, tối đa 3 vòng sửa) -> bàn giao (mở trang bằng `oma explain render --open`, trong đó mở không thành công chỉ là cảnh báo; TL;DR + path).
 
 **Đầu ra:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (ngày theo `timezone` trong oma-config, nếu không có thì theo timezone của hệ thống; chạy lại cùng ngày + slug sẽ ghi đè). Xem [hướng dẫn giải thích code](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Chạy `/unslop review path/to/landing.md` để nhận nhận xét mà không sửa tệp. Dùng `/unslop edit path/to/landing.md` để áp dụng thay đổi, hoặc dán văn bản sau `/unslop` để nhận bản sửa ngay trong chat. Nếu trang chưa cho thấy rõ người đọc là ai và họ cần làm gì, hãy cho biết.
+
+Lượt rà soát xem thứ tự trang, điều hướng và nội dung lặp trước, rồi mới gọt lại tiêu đề, nhãn liên kết và phần chữ bổ trợ. Các thông báo bắt buộc và giới hạn quan trọng vẫn nằm gần thao tác liên quan. Ví dụ, `환자가 묻는 순간, 우리 홈페이지가 답합니다` có thể đổi thành `환자가 자주 묻는 질문` trên trang FAQ. Nội dung về bản demo EMR vẫn phải nói rõ khi nào nhân viên phải tự sao chép và dán bản nháp.
+
+Thiết kế, frontend, mobile, QA và bản địa hóa sản phẩm dùng cùng hướng dẫn này khi công việc có phần chữ. Workflow có trong các bản cài đặt gồm `oma-unslop`, kể cả các preset Frontend và Content. Nếu host có trình chọn skill, hãy chọn `unslop`.
+
+Trong bản checkout mã nguồn OMA, `oma skill eval --skill oma-unslop --live` chạy các trường hợp nội dung tổng hợp bằng một agent đánh giá đã cấu hình. CI kiểm tra việc chấm điểm fixture và việc phát hiện workflow mà không gọi model.
 
 ---
 

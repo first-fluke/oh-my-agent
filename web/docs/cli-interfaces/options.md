@@ -210,7 +210,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Flag | Short | Description | Default |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Overwrite user-customized config files during update. Affects: `oma-config.yaml`, `mcp.json`, `stack/` directories. Without this flag, these files are backed up before the update and restored afterward. | `false` |
+| `--force` | `-f` | Overwrite user-customized config files during update. Affects: `oma-config.yaml`, `mcp.json`. Without this flag these files are kept as they are. The `stack/` directories are kept with or without it. | `false` |
 | `--with-new-skills` | | Install skills added to the registry since the current installation. When absent, the saved install preset decides (`all` keeps new skills; the curated role bundles do not). | `false` unless the saved preset is `all` |
 | `--ci` | | Run in non-interactive CI mode. Skips all confirmation prompts, uses plain console output instead of spinners and animations. Required for CI/CD pipelines where stdin is not available. | `false` |
 | `--yes` | `-y` | Skip prompts. Does not create missing vendor directories unless paired with `--all` or `--vendor`. | `false` |

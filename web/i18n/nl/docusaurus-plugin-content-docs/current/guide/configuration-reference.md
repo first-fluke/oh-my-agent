@@ -283,7 +283,7 @@ mcp:
 
 ## Regels voor updates en eigenaarschap {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` is eigendom van de gebruiker. `oma update` behoudt bestaande inhoud en kan nieuw meegeleverde top-level-templatesleutels toevoegen onder een marker `# Added by oma update`. `oma update --force` kan gebruikersconfiguratie, MCP-configuratie en stackmappen vervangen; gebruik dit alleen als je die aanpassingen bewust wilt resetten. Lokale overlaybestanden blijven de privéplek voor machinespecifieke waarden.
+`.agents/oma-config.yaml` is eigendom van de gebruiker. `oma update` behoudt bestaande inhoud en kan nieuw meegeleverde top-level-templatesleutels toevoegen onder een marker `# Added by oma update`. `oma update --force` kan gebruikersconfiguratie en MCP-configuratie vervangen; gebruik dit alleen als je die aanpassingen bewust wilt resetten. De stackmappen blijven behouden. Lokale overlaybestanden blijven de privéplek voor machinespecifieke waarden.
 
 Zet geen API-sleutels in dit bestand. Gebruik de velden `api_key_env` of `api_key_vault` en bewaar de eigenlijke credential in de genoemde geheime opslag of in de omgeving.
 

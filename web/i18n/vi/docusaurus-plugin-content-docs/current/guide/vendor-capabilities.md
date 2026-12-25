@@ -5,7 +5,7 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 
 # Khả năng của vendor và các package {#vendor-capabilities-and-packages}
 
-`cli/constants/vendor-capabilities.ts` ghi khám phá skill, thư mục agent, cầu nối hook và manifest package của từng host được hỗ trợ. Khóa vendor khớp `ALL_CLI_VENDORS`; đường chiếu skill lấy từ `CLI_SKILLS_DIR` để bản cài project và global giữ nguyên đích hiện có.
+`CLI_SKILLS_DIR` trong `cli/constants/vendors.ts` ghi nơi mỗi host tìm skill, và đánh dấu `native` cho những host đọc các skill dùng chung. Thư mục agent lấy từ `.agents/agents/variants/` và `cli/vendors/descriptors.ts`, cầu nối hook lấy từ `.agents/hooks/variants/`, còn manifest package lấy từ các emitter trong `cli/platform/emit/`. Bản cài project và global lấy đường dẫn skill từ `CLI_SKILLS_DIR` nên cả hai giữ nguyên đích hiện có.
 
 | Host | Skill dùng chung không có vendor link | Thư mục agent | Cầu nối hook | Manifest package |
 | --- | --- | --- | --- | --- |

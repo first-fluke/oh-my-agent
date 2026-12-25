@@ -49,7 +49,7 @@ Das ist die Minimalkonfiguration. Wenn sich eine installierte Komponente ändert
 |:------|:-----|:---------|:--------|:-----------|
 | `mode` | string | Nein | `"pr"` | Gibt an, wie Änderungen angewendet werden. `"pr"` erstellt einen Pull Request. `"commit"` pusht direkt in den Basis-Branch. |
 | `base-branch` | string | Nein | `"main"` | Basis-Branch für den PR (im `pr`-Modus) oder Ziel-Branch für direkte Commits (im `commit`-Modus). Die Eingabe ändert nicht, was ausgecheckt wird; setzen Sie `ref:` von `actions/checkout` auf denselben Branch. |
-| `force` | string | Nein | `"false"` | Übergibt `--force` an `oma update`. Bei `"true"` werden benutzerdefinierte Konfigurationsdateien (`oma-config.yaml`, `mcp.json`) und `stack/`-Verzeichnisse überschrieben. Normalerweise bleiben diese erhalten. |
+| `force` | string | Nein | `"false"` | Übergibt `--force` an `oma update`. Bei `"true"` werden benutzerdefinierte Konfigurationsdateien (`oma-config.yaml`, `mcp.json`) überschrieben. Normalerweise bleiben diese erhalten. Die `stack/`-Verzeichnisse bleiben immer erhalten. |
 | `pr-title` | string | Nein | `"chore(deps): update oh-my-agent skills"` | Benutzerdefinierter Titel für den Pull Request. Wird nur im `pr`-Modus verwendet. |
 | `pr-labels` | string | Nein | `"dependencies,automated"` | Durch Kommas getrennte Labels für den PR. Wird nur im `pr`-Modus verwendet. |
 | `commit-message` | string | Nein | `"chore(deps): update oh-my-agent skills"` | Benutzerdefinierte Commit-Nachricht. Wird in beiden Modi verwendet (als PR-Commit-Nachricht oder als direkte Commit-Nachricht). |
@@ -221,7 +221,7 @@ jobs:
           commit-message: "chore(deps): force-update oh-my-agent skills"
 ```
 
-**Warnung:** Der Force-Modus überschreibt `oma-config.yaml`, `mcp.json` und `stack/`-Verzeichnisse. Verwenden Sie ihn nur, wenn Sie alle Anpassungen auf die Standardwerte zurücksetzen möchten. Für reguläre Updates lassen Sie die Eingabe `force` weg.
+**Warnung:** Der Force-Modus überschreibt `oma-config.yaml` und `mcp.json`. Verwenden Sie ihn nur, wenn Sie diese beiden Dateien auf die Standardwerte zurücksetzen möchten. Die `stack/`-Verzeichnisse ersetzt er nicht. Für reguläre Updates lassen Sie die Eingabe `force` weg.
 
 ---
 
@@ -281,7 +281,7 @@ Was `oma update --ci` intern tut:
 2. Vergleicht sie mit der lokalen Version in `.agents/skills/_version.json`.
 3. Bei übereinstimmenden Versionen wird mit „Already up to date.“ beendet.
 4. Andernfalls wird das Asset `agent-skills.tar.gz` dieses Releases heruntergeladen und seine Prüfsumme vor dem Entpacken verifiziert. Ein Release ohne dieses Asset beendet den Lauf.
-5. Bewahrt benutzerdefinierte Dateien auf (außer bei `--force`): `oma-config.yaml`, `mcp.json` und Stack-Verzeichnisse. Dateien eines Backend-Presets in `stack/`, die nie bearbeitet wurden, werden durch die aktuelle Version ersetzt.
+5. Bewahrt benutzerdefinierte Dateien auf: `oma-config.yaml` und `mcp.json` (außer bei `--force`) sowie die Stack-Verzeichnisse (auch bei `--force`). Dateien eines Backend-Presets in `stack/`, die nie bearbeitet wurden, werden durch die aktuelle Version ersetzt.
 6. Kopiert neue Dateien über das vorhandene `.agents/`-Verzeichnis.
 7. Stellt die aufbewahrten Dateien wieder her.
 8. Aktualisiert Vendor-Anpassungen (Hooks, Einstellungen, Agentendefinitionen) für die Vendors in der Liste `vendors:` der Konfiguration (eine leere Liste bedeutet keine). Ohne Liste `vendors:` werden nur Vendors aktualisiert, deren Projektverzeichnisse bereits existieren.

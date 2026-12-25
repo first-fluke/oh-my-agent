@@ -537,7 +537,8 @@ nativ = oma schreibt die eigenen Konfigurationsdateien der Runtime; Adapter = om
 | OpenCode, Pi | ja | Best-Effort (Pi braucht einen Build mit `agent_settled`) |
 | Kiro | ja | nein: Kiro ignoriert die Ausgabe des Stop-Hooks |
 | CommandCode | kein Prompt-Hook | ja |
-| GitHub Copilot, Hermes, ZCode | keine Hooks | keine Hooks |
+| GitHub Copilot | teilweise: Copilot verwirft den Text des Prompt-Hooks | ja |
+| Hermes, ZCode | keine Hooks | keine Hooks |
 
 </details>
 

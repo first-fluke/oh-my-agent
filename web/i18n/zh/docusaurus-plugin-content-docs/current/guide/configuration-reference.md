@@ -278,7 +278,7 @@ mcp:
 
 ## 更新和所有权规则 {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` 由用户拥有。`oma update` 会保留现有内容，并可能在 `# Added by oma update` 标记下追加新发布的顶层模板键。`oma update --force` 可以替换用户配置、MCP 配置和 stack 目录；只有在确实要重置这些自定义内容时才使用它。本地覆盖文件仍是存放机器专属值的私有位置。
+`.agents/oma-config.yaml` 由用户拥有。`oma update` 会保留现有内容，并可能在 `# Added by oma update` 标记下追加新发布的顶层模板键。`oma update --force` 可以替换用户配置和 MCP 配置；只有在确实要重置这些自定义内容时才使用它。stack 目录会保留。本地覆盖文件仍是存放机器专属值的私有位置。
 
 不要将 API 密钥放进此文件。使用 `api_key_env` 或 `api_key_vault` 字段，并将实际凭据保留在引用的密钥存储或环境中。
 

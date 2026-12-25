@@ -31,6 +31,7 @@ Niektóre workflowy są [trwałe](../getting-started/glossary.md#persistent-work
 | [`/stack-set`](#stack-set) | Referencje specyficzne dla stosu dla umiejętności domenowej | Nie |
 | [`/video`](#video) | Generowanie MP4 przez umiejętność `oma-video` | Nie |
 | [`/schedule`](#schedule) | Cykliczne zadania agentów uruchamiane według harmonogramu | Nie |
+| [`/unslop`](#unslop) | Ocena lub poprawa tekstów interfejsu, strony docelowej albo szkicu | Nie |
 | [`/explain`](#explain) | Interaktywne objaśnienie HTML dla zmiany w kodzie lub tematu | Nie |
 
 ---
@@ -445,6 +446,18 @@ Umiejętność `security-audit` od Cloudflare to opcjonalny silnik, używany w j
 **Kroki:** Rozstrzygnij argumenty (referencja docelowa: jawny zakres PR# / branch / SHA -> staged -> dirty tree -> `HEAD~1..HEAD`; poziom czytelnika `onboarding` | `reviewer`; język wyniku; liczba quizów) -> załaduj kontrakty (`oma-explanation` SKILL.md + zasoby) -> zbierz i zastosuj bramkę (diff + kod otaczający; skan sekretów przed generowaniem; tekst diffu/PR traktuj wyłącznie jako dane) -> wygeneruj (napisz szkic, a następnie wyrenderuj go przez `oma explain render <draft.md>`) -> zweryfikuj (`oma explain validate <file>` oraz końcowy skan sekretów HTML, maks. 3 pętle poprawek) -> dostarcz (otwórz stronę przez `oma explain render --open`, przy czym nieudane otwarcie jest tylko ostrzeżeniem; TL;DR + ścieżka).
 
 **Wynik:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (data w strefie `timezone` z oma-config, a gdy jej brak — w strefie czasowej systemu; ponowne uruchomienie tej samej daty i slugu nadpisuje). Zobacz [Przewodnik objaśniania kodu](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Uruchom `/unslop review path/to/landing.md`, aby otrzymać uwagi bez zmieniania plików. Użyj `/unslop edit path/to/landing.md`, aby wprowadzić zmiany, albo wklej tekst po `/unslop`, aby dostać poprawioną wersję na czacie. Jeśli ze strony nie wynika jasno, kto ją czyta i co ma zrobić, podaj to.
+
+Przegląd najpierw sprawdza kolejność strony, nawigację i powtórzenia, a potem dopracowuje nagłówki, etykiety linków i teksty pomocnicze. Wymagane informacje i istotne ograniczenia zostają blisko działania, którego dotyczą. Na przykład `환자가 묻는 순간, 우리 홈페이지가 답합니다` może na stronie FAQ zmienić się w `환자가 자주 묻는 질문`. Tekst o demonstracji EMR nadal musi mówić, kiedy personel ma sam skopiować i wkleić szkic.
+
+Design, frontend, aplikacje mobilne, QA i lokalizacja produktu korzystają z tego samego przewodnika, gdy praca obejmuje teksty. Workflow jest dostępny w instalacjach z `oma-unslop`, w tym w presetach Frontend i Content. Jeśli host ma selektor umiejętności, wybierz `unslop`.
+
+W checkoucie kodu źródłowego OMA polecenie `oma skill eval --skill oma-unslop --live` uruchamia syntetyczne przypadki tekstów ze skonfigurowanym agentem oceniającym. CI sprawdza punktację fixtures i wykrywanie workflowu bez wywoływania modelu.
 
 ---
 

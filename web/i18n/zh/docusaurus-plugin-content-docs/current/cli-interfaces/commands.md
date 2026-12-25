@@ -203,7 +203,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | 标志 | 说明 |
 |:-----|:-----------|
-| `-f, --force` | 覆盖用户自定义的配置文件（`oma-config.yaml`、`mcp.json`、`stack/` 目录） |
+| `-f, --force` | 覆盖用户自定义的配置文件（`oma-config.yaml`、`mcp.json`） |
 | `--with-new-skills` | 安装此版本新增的技能；不使用时，只刷新已安装的技能。 |
 | `--ci` | 以非交互式 CI 模式运行（跳过提示，输出纯文本） |
 | `-y, --yes` | 跳过提示。供应商范围不变：除非提供 `--all` 或 `--vendor`，否则只更新已存在的供应商目录。 |

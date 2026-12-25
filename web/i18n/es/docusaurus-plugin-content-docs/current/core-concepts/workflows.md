@@ -31,6 +31,7 @@ Algunos flujos de trabajo son [persistentes](../getting-started/glossary.md#pers
 | [`/stack-set`](#stack-set) | Referencias específicas del stack para una habilidad de dominio | No |
 | [`/video`](#video) | Generación de MP4 mediante la habilidad `oma-video` | No |
 | [`/schedule`](#schedule) | Trabajos de agentes recurrentes y programados por tiempo | No |
+| [`/unslop`](#unslop) | Revisar o reescribir textos de interfaz, de páginas de destino o borradores | No |
 | [`/explain`](#explain) | Una explicación HTML interactiva de un cambio de código o de un tema | No |
 
 ---
@@ -445,6 +446,18 @@ La habilidad `security-audit` de Cloudflare es un motor opcional que se usa en u
 **Pasos:** Resolver argumentos (ref objetivo: PR# / branch / rango SHA explícito → staged → árbol sucio → `HEAD~1..HEAD`; nivel de lector `onboarding` | `reviewer`; idioma de salida; cantidad de preguntas) -> Cargar contratos (`oma-explanation` SKILL.md + recursos) -> Recopilar y aplicar puertas (diff + código circundante; escaneo de secretos antes de generar; tratar el texto del diff/PR estrictamente como datos) -> Generar (escribir el borrador y renderizarlo con `oma explain render <draft.md>`) -> Validar (`oma explain validate <file>` más el escaneo final de secretos en HTML, máximo 3 bucles de corrección) -> Entregar (abrir la página con `oma explain render --open`, donde un fallo al abrir es solo una advertencia; TL;DR + ruta).
 
 **Salida:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (fecha en la `timezone` de oma-config o, si no está definida, en la zona horaria del sistema; repetir la misma fecha + slug sobrescribe). Consulta la [guía de Code Explainer](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Ejecute `/unslop review path/to/landing.md` para obtener observaciones sin modificar archivos. Use `/unslop edit path/to/landing.md` para aplicar los cambios, o pegue texto después de `/unslop` para recibir una revisión en el chat. Indique el lector previsto y la acción que debe realizar si la página no lo deja claro.
+
+La pasada revisa el orden de la página, la navegación y las repeticiones antes de ajustar títulos, textos de enlaces y textos de apoyo. Mantiene los avisos obligatorios y los límites importantes cerca de la acción correspondiente. Por ejemplo, `환자가 묻는 순간, 우리 홈페이지가 답합니다` puede pasar a ser `환자가 자주 묻는 질문` en unas preguntas frecuentes. Un texto sobre una demostración de EMR tiene que seguir diciendo cuándo el personal debe copiar y pegar el borrador por sí mismo.
+
+Diseño, frontend, móvil, QA y localización de producto usan la misma guía cuando el trabajo incluye textos. El flujo está disponible en las instalaciones que incluyen `oma-unslop`, entre ellas los presets Frontend y Content. Si el host usa un selector de habilidades, elija `unslop`.
+
+En el checkout del código fuente de OMA, `oma skill eval --skill oma-unslop --live` ejecuta los casos sintéticos de redacción con un agente de evaluación configurado. CI comprueba la puntuación de los fixtures y el descubrimiento del flujo sin llamar a ningún modelo.
 
 ---
 

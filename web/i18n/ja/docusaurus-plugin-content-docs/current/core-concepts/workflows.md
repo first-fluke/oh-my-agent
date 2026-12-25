@@ -31,6 +31,7 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 | [`/stack-set`](#stack-set) | ドメインスキル向けのスタック固有リファレンス | いいえ |
 | [`/video`](#video) | `oma-video` スキルによる MP4 生成 | いいえ |
 | [`/schedule`](#schedule) | 定期的・時間ベースのエージェントジョブ | いいえ |
+| [`/unslop`](#unslop) | UI、ランディングページ、下書きの文章をレビューまたは改稿する | いいえ |
 | [`/explain`](#explain) | コード変更またはトピックのインタラクティブな HTML 解説 | いいえ |
 
 ---
@@ -452,6 +453,18 @@ Cloudflare の `security-audit` スキルは、確認済みの 1 つのコミッ
 **ステップ：** 引数を解決（対象 ref：明示的な PR# / ブランチ / SHA 範囲 -> staged -> dirty tree -> `HEAD~1..HEAD`、読者レベル `onboarding` | `reviewer`、出力言語、問題数） -> コントラクトをロード（`oma-explanation` SKILL.md + resources） -> 収集とゲート（差分と周辺コード、生成前のシークレットスキャン、差分/PR テキストを厳密にデータとして扱う） -> 生成（下書きを書き、`oma explain render <draft.md>` でレンダリング） -> 検証（`oma explain validate <file>` と最終 HTML のシークレットスキャン、最大 3 回の修正ループ） -> 配布（`oma explain render --open` でページを開く。開くのに失敗しても警告のみ。TL;DR + パス）。
 
 **出力：** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`（日付は oma-config の `timezone`、未設定ならシステムのタイムゾーン。同じ日付と slug で再実行すると上書き）。[コード解説ガイド](../guide/code-explainer.md)を参照してください。
+
+---
+
+### /unslop
+
+ファイルを編集せずに指摘を受けるには `/unslop review path/to/landing.md` を実行します。変更を適用するには `/unslop edit path/to/landing.md` を使います。`/unslop` の後ろに文章を貼り付けると、チャットで改稿案を受け取れます。ページから想定読者や読者に取ってほしい行動が読み取れない場合は、あわせて伝えてください。
+
+まずページの順序、ナビゲーション、重複を確認してから、見出し、リンクの文言、補足の文章を整えます。必要な注意書きや重要な制限は、関係する操作の近くに残します。たとえば FAQ では `환자가 묻는 순간, 우리 홈페이지가 답합니다` を `환자가 자주 묻는 질문` に変えられます。EMR のデモに関する文章では、スタッフがいつ下書きを自分でコピーして貼り付ける必要があるかを引き続き説明します。
+
+デザイン、フロントエンド、モバイル、QA、製品のローカライズでも、作業に文章が含まれる場合は同じガイドを使います。このワークフローは `oma-unslop` を含むインストールで利用でき、Frontend と Content のプリセットにも含まれます。ホストがスキルの選択メニューを使う場合は `unslop` を選んでください。
+
+OMA のソースをチェックアウトした環境では、`oma skill eval --skill oma-unslop --live` が、設定した評価エージェントで合成した文章のケースを実行します。CI はモデルを呼び出さずに、フィクスチャの採点とワークフローの検出を確認します。
 
 ---
 

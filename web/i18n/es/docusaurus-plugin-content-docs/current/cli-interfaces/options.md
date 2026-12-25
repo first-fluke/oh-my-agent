@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Flag | Corto | Descripción | Predeterminado |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Sobrescribe los archivos de configuración personalizados durante la actualización. Afecta a `oma-config.yaml`, `mcp.json` y los directorios `stack/`. Sin este flag, estos archivos se respaldan antes de actualizar y se restauran después. | `false` |
+| `--force` | `-f` | Sobrescribe los archivos de configuración personalizados durante la actualización. Afecta a `oma-config.yaml` y `mcp.json`. Sin este flag, estos archivos se conservan tal como están. Los directorios `stack/` se conservan con o sin él. | `false` |
 | `--with-new-skills` | | Instala las habilidades añadidas al registro desde la instalación actual. | `false` |
 | `--ci` | | Ejecuta en modo CI no interactivo. Omite todos los prompts de confirmación y usa salida de consola plana en lugar de spinners y animaciones. Es necesario para pipelines de CI/CD donde stdin no está disponible. | `false` |
 | `--yes` | `-y` | Omite los prompts. No crea directorios de proveedores ausentes salvo que se combine con `--all` o `--vendor`. | `false` |

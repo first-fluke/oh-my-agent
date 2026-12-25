@@ -536,7 +536,8 @@ Serena ให้บริการนำทางโค้ดและวิน�
 | OpenCode, Pi | ได้ | best-effort (Pi ต้องใช้บิลด์ที่มี `agent_settled`) |
 | Kiro | ได้ | ไม่ได้: Kiro ไม่สนใจเอาต์พุตของ Stop hook |
 | CommandCode | ไม่มี prompt hook | ได้ |
-| GitHub Copilot, Hermes, ZCode | ไม่มี hook | ไม่มี hook |
+| GitHub Copilot | บางส่วน: Copilot ทิ้งข้อความจาก prompt hook | ได้ |
+| Hermes, ZCode | ไม่มี hook | ไม่มี hook |
 
 </details>
 

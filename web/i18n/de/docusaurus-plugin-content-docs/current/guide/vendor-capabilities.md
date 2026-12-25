@@ -5,7 +5,7 @@ description: Skill-Erkennung, Agentendefinitionen, Hooks und Paketformate über 
 
 # Vendor-Fähigkeiten und Pakete
 
-`cli/constants/vendor-capabilities.ts` hält für jeden unterstützten Host die Skill-Erkennung, das Agentenverzeichnis, die Hook-Bridge und das Paketmanifest fest. Die Vendor-Schlüssel entsprechen `ALL_CLI_VENDORS`; die Pfade der Skill-Projektion kommen aus `CLI_SKILLS_DIR`, damit Projekt- und globale Installationen ihre bestehenden Ziele behalten.
+`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` hält fest, wo jeder Host Skills findet, und kennzeichnet mit `native` die Hosts, die die gemeinsamen Skills lesen. Das Agentenverzeichnis kommt aus `.agents/agents/variants/` und `cli/vendors/descriptors.ts`, die Hook-Bridge aus `.agents/hooks/variants/` und das Paketmanifest von den Emittern in `cli/platform/emit/`. Projekt- und globale Installationen nehmen ihre Skill-Pfade aus `CLI_SKILLS_DIR`, daher behalten beide ihre bestehenden Ziele.
 
 | Host | Gemeinsame Skills ohne Vendor-Links | Agentenverzeichnis | Hook-Bridge | Paketmanifest |
 | --- | --- | --- | --- | --- |

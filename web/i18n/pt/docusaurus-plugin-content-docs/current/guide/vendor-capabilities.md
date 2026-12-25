@@ -5,7 +5,7 @@ description: Descoberta de skills, definições de agentes, hooks e formatos de 
 
 # Capacidades e pacotes dos vendors
 
-`cli/constants/vendor-capabilities.ts` registra a descoberta de skills, o diretório de agentes, a bridge de hooks e o manifesto de pacote de cada host compatível. As chaves de vendor coincidem com `ALL_CLI_VENDORS`; os caminhos de projeção de skills vêm de `CLI_SKILLS_DIR`, para que instalações de projeto e globais mantenham os destinos existentes.
+`CLI_SKILLS_DIR` em `cli/constants/vendors.ts` registra onde cada host encontra as skills e marca com `native` os hosts que leem as compartilhadas. O diretório de agentes vem de `.agents/agents/variants/` e `cli/vendors/descriptors.ts`, a bridge de hooks de `.agents/hooks/variants/` e o manifesto de pacote dos emissores em `cli/platform/emit/`. As instalações de projeto e globais obtêm os caminhos de skills de `CLI_SKILLS_DIR`, portanto ambas mantêm os destinos existentes.
 
 | Host | Skills compartilhadas sem links de vendor | Diretório de agentes | Bridge de hooks | Manifesto do pacote |
 | --- | --- | --- | --- | --- |

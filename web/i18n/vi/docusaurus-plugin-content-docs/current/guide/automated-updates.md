@@ -49,7 +49,7 @@ jobs:
 |:------|:-----|:---------|:--------|:-----------|
 | `mode` | string | Không | `"pr"` | Cách áp dụng thay đổi. `"pr"` tạo pull request. `"commit"` push trực tiếp vào base branch. |
 | `base-branch` | string | Không | `"main"` | Base branch cho PR ở mode `pr` hoặc branch đích cho direct commit ở mode `commit`. Input này không thay đổi branch được checkout; hãy đặt `ref:` của `actions/checkout` thành cùng branch đó. |
-| `force` | string | Không | `"false"` | Truyền `--force` cho `oma update`. Khi `"true"`, ghi đè config user tùy chỉnh, gồm `oma-config.yaml`, `mcp.json` và thư mục `stack/`. Bình thường các file này được giữ. |
+| `force` | string | Không | `"false"` | Truyền `--force` cho `oma update`. Khi `"true"`, ghi đè config user tùy chỉnh, gồm `oma-config.yaml` và `mcp.json`. Bình thường các file này được giữ. Thư mục `stack/` luôn được giữ. |
 | `pr-title` | string | Không | `"chore(deps): update oh-my-agent skills"` | Tiêu đề PR tùy chỉnh, chỉ dùng ở mode `pr`. |
 | `pr-labels` | string | Không | `"dependencies,automated"` | Label phân tách bằng comma thêm vào PR, chỉ dùng ở mode `pr`. |
 | `commit-message` | string | Không | `"chore(deps): update oh-my-agent skills"` | Commit message tùy chỉnh, dùng ở cả hai mode, làm message PR commit hoặc direct commit. |
@@ -221,7 +221,7 @@ jobs:
           commit-message: "chore(deps): force-update oh-my-agent skills"
 ```
 
-**Cảnh báo:** Force mode ghi đè `oma-config.yaml`, `mcp.json` và thư mục `stack/`. Chỉ dùng khi muốn reset mọi tùy biến; update bình thường thì bỏ input `force`.
+**Cảnh báo:** Force mode ghi đè `oma-config.yaml` và `mcp.json`. Nó không thay thư mục `stack/`. Chỉ dùng khi muốn reset hai file này; update bình thường thì bỏ input `force`.
 
 ---
 
@@ -281,7 +281,7 @@ Flag `--ci` chạy update ở non-interactive mode, bỏ prompt và in text thư
 2. So với version local trong `.agents/skills/_version.json`.
 3. Nếu trùng, thoát với “Already up to date.”
 4. Nếu không trùng, tải asset `agent-skills.tar.gz` của release đó và kiểm tra checksum trước khi giải nén. Release không có asset này sẽ dừng run.
-5. Giữ file user tùy chỉnh, trừ khi có `--force`: `oma-config.yaml`, `mcp.json` và thư mục stack. File của preset backend trong `stack/` mà bạn chưa từng sửa sẽ được thay bằng phiên bản hiện tại.
+5. Giữ file user tùy chỉnh: `oma-config.yaml` và `mcp.json` (trừ khi có `--force`), và thư mục stack (kể cả khi có `--force`). File của preset backend trong `stack/` mà bạn chưa từng sửa sẽ được thay bằng phiên bản hiện tại.
 6. Copy file mới lên thư mục `.agents/` hiện có.
 7. Khôi phục file đã giữ.
 8. Update adaptation (hook, setting, agent definition) cho các vendor trong danh sách `vendors:` của config (danh sách rỗng nghĩa là không vendor nào). Khi không có danh sách `vendors:`, chỉ update các vendor có thư mục project đã tồn tại.

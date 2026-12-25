@@ -49,7 +49,7 @@ Dit is de minimale configuratie. Wanneer een geïnstalleerd component verandert,
 |:------|:-----|:---------|:--------|:-----------|
 | `mode` | string | Nee | `"pr"` | Hoe wijzigingen worden toegepast. `"pr"` maakt een pull request. `"commit"` pusht rechtstreeks naar de basisbranch. |
 | `base-branch` | string | Nee | `"main"` | Basisbranch voor de PR (in `pr`-modus) of doelbranch voor directe commits (in `commit`-modus). Dit verandert niet wat er wordt uitgecheckt; stel `ref:` van `actions/checkout` in op dezelfde branch. |
-| `force` | string | Nee | `"false"` | Geeft `--force` door aan `oma update`. Bij `"true"` worden door de gebruiker aangepaste configuratiebestanden (`oma-config.yaml`, `mcp.json`) en mappen onder `stack/` overschreven. Normaal blijven deze behouden. |
+| `force` | string | Nee | `"false"` | Geeft `--force` door aan `oma update`. Bij `"true"` worden door de gebruiker aangepaste configuratiebestanden (`oma-config.yaml`, `mcp.json`) overschreven. Normaal blijven deze behouden. De mappen onder `stack/` blijven altijd behouden. |
 | `pr-title` | string | Nee | `"chore(deps): update oh-my-agent skills"` | Aangepaste titel voor de pull request. Alleen gebruikt in `pr`-modus. |
 | `pr-labels` | string | Nee | `"dependencies,automated"` | Door komma’s gescheiden labels die aan de PR worden toegevoegd. Alleen gebruikt in `pr`-modus. |
 | `commit-message` | string | Nee | `"chore(deps): update oh-my-agent skills"` | Aangepast commitbericht. Gebruikt in beide modi, als commitbericht van de PR of als direct commitbericht. |
@@ -223,7 +223,7 @@ jobs:
           commit-message: "chore(deps): force-update oh-my-agent skills"
 ```
 
-**Waarschuwing:** force-modus overschrijft `oma-config.yaml`, `mcp.json` en mappen onder `stack/`. Gebruik deze modus alleen als je alle aanpassingen naar de standaard wilt terugzetten. Laat de input `force` bij gewone updates weg.
+**Waarschuwing:** force-modus overschrijft `oma-config.yaml` en `mcp.json`. Gebruik deze modus alleen als je deze twee bestanden naar de standaard wilt terugzetten. De mappen onder `stack/` vervangt hij niet. Laat de input `force` bij gewone updates weg.
 
 ---
 
@@ -284,7 +284,7 @@ Wat `oma update --ci` intern doet:
 2. Vergelijkt dat met de lokale versie in `.agents/skills/_version.json`.
 3. Als de versies gelijk zijn, sluit het af met "Already up to date.".
 4. Anders downloadt het het asset `agent-skills.tar.gz` van die release en controleert het de checksum voordat het wordt uitgepakt. Een release zonder dat asset stopt de run.
-5. Behoudt aangepaste bestanden (zonder `--force`): `oma-config.yaml`, `mcp.json` en mappen onder stack/. Bestanden van een backend-preset in `stack/` die je nooit hebt bewerkt, worden vervangen door de huidige versie.
+5. Behoudt aangepaste bestanden: `oma-config.yaml` en `mcp.json` (zonder `--force`), en de mappen onder stack/ (ook met `--force`). Bestanden van een backend-preset in `stack/` die je nooit hebt bewerkt, worden vervangen door de huidige versie.
 6. Kopieert nieuwe bestanden over de bestaande map `.agents/`.
 7. Zet de bewaarde bestanden terug.
 8. Werkt vendor-aanpassingen bij (hooks, settings en agentdefinities) voor de vendors in de lijst `vendors:` van de configuratie (een lege lijst betekent geen enkele). Zonder lijst `vendors:` worden alleen vendors bijgewerkt waarvan de projectmappen al bestaan.

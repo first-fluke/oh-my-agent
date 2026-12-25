@@ -536,7 +536,8 @@ natywne = oma zapisuje własne pliki konfiguracyjne środowiska; adapter = oma d
 | OpenCode, Pi | tak | best-effort (Pi wymaga buildu z `agent_settled`) |
 | Kiro | tak | nie: Kiro ignoruje wyjście hooka Stop |
 | CommandCode | brak prompt hooka | tak |
-| GitHub Copilot, Hermes, ZCode | brak hooków | brak hooków |
+| GitHub Copilot | częściowo: Copilot odrzuca tekst prompt hooka | tak |
+| Hermes, ZCode | brak hooków | brak hooków |
 
 </details>
 

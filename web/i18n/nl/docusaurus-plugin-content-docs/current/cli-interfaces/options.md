@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Vlag | Kort | Beschrijving | Standaard |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Overschrijf tijdens de update door de gebruiker aangepaste configuratiebestanden. Dit betreft `oma-config.yaml`, `mcp.json` en `stack/`-mappen. Zonder deze vlag worden deze bestanden vóór de update geback-upt en daarna teruggezet. | `false` |
+| `--force` | `-f` | Overschrijf tijdens de update door de gebruiker aangepaste configuratiebestanden. Dit betreft `oma-config.yaml` en `mcp.json`. Zonder deze vlag blijven deze bestanden zoals ze zijn. De `stack/`-mappen blijven met en zonder deze vlag behouden. | `false` |
 | `--with-new-skills` | | Installeer skills die sinds de huidige installatie aan het register zijn toegevoegd. | `false` |
 | `--ci` | | Voer uit in niet-interactieve CI-modus. Sla alle bevestigingsvragen over en gebruik gewone console-uitvoer in plaats van spinners en animaties. Vereist voor CI/CD-pipelines zonder stdin. | `false` |
 | `--yes` | `-y` | Sla bevestigingsvragen over. Maakt geen ontbrekende vendormappen aan tenzij dit wordt gecombineerd met `--all` of `--vendor`. | `false` |

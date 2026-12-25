@@ -5,7 +5,7 @@ description: Odkrywanie umiejętności, definicje agentów, hooki i formaty paki
 
 # Możliwości dostawców i pakiety {#vendor-capabilities-and-packages}
 
-`cli/constants/vendor-capabilities.ts` zapisuje dla każdego obsługiwanego hosta odkrywanie umiejętności, katalog agentów, mostek hooków i manifest pakietu. Klucze dostawców zgadzają się z `ALL_CLI_VENDORS`; ścieżki projekcji umiejętności pochodzą z `CLI_SKILLS_DIR`, aby instalacje projektowe i globalne zachowały istniejące miejsca docelowe.
+`CLI_SKILLS_DIR` w `cli/constants/vendors.ts` zapisuje, gdzie każdy host znajduje umiejętności, i oznacza przez `native` hosty, które czytają umiejętności wspólne. Katalog agentów pochodzi z `.agents/agents/variants/` i `cli/vendors/descriptors.ts`, mostek hooków z `.agents/hooks/variants/`, a manifest pakietu z emiterów w `cli/platform/emit/`. Instalacje projektowe i globalne biorą ścieżki umiejętności z `CLI_SKILLS_DIR`, więc obie zachowują istniejące miejsca docelowe.
 
 | Host | Współdzielone umiejętności bez dowiązań dostawcy | Katalog agentów | Mostek hooków | Manifest pakietu |
 | --- | --- | --- | --- | --- |

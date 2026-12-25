@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Flag | Viết tắt | Mô tả | Mặc định |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Ghi đè các file config do người dùng tùy chỉnh trong lúc cập nhật. Ảnh hưởng tới: `oma-config.yaml`, `mcp.json`, các thư mục `stack/`. Nếu không có flag này, các file đó được sao lưu trước khi cập nhật và khôi phục sau đó. | `false` |
+| `--force` | `-f` | Ghi đè các file config do người dùng tùy chỉnh trong lúc cập nhật. Ảnh hưởng tới: `oma-config.yaml`, `mcp.json`. Nếu không có flag này, các file đó được giữ nguyên. Các thư mục `stack/` được giữ lại dù có flag hay không. | `false` |
 | `--with-new-skills` | | Cài các skill được thêm vào registry kể từ lần cài đặt hiện tại. | `false` |
 | `--ci` | | Chạy ở chế độ CI không tương tác. Bỏ qua mọi prompt xác nhận, dùng output console thuần thay vì spinner và animation. Bắt buộc cho pipeline CI/CD khi không có stdin. | `false` |
 | `--yes` | `-y` | Bỏ qua prompt. Không tạo các thư mục vendor còn thiếu trừ khi dùng kèm `--all` hoặc `--vendor`. | `false` |

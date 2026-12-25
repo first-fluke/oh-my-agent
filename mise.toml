@@ -9,7 +9,7 @@ task.auto_infer = ["node"]
 [tools]
 bun = "1.4.5"
 node = "26"
-hk = "2.17.0"
+hk = "2.18.0"
 
 [tasks.hooks]
 description = "Install hk git hooks into this repository"

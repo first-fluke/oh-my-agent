@@ -5,7 +5,7 @@ description: Découverte des compétences, définitions d’agents, hooks et for
 
 # Capacités et paquets des fournisseurs
 
-`cli/constants/vendor-capabilities.ts` enregistre la découverte de compétences, le répertoire d’agents, le pont de hooks et le manifeste de paquet de chaque hôte pris en charge. Ses clés de fournisseur correspondent à `ALL_CLI_VENDORS` ; les chemins de projection des compétences viennent de `CLI_SKILLS_DIR`, afin que les installations de projet et globales conservent leurs destinations existantes.
+`CLI_SKILLS_DIR` dans `cli/constants/vendors.ts` enregistre l’endroit où chaque hôte trouve les compétences et marque avec `native` les hôtes qui lisent les compétences partagées. Le répertoire d’agents vient de `.agents/agents/variants/` et de `cli/vendors/descriptors.ts`, le pont de hooks de `.agents/hooks/variants/` et le manifeste de paquet des émetteurs de `cli/platform/emit/`. Les installations de projet et globales prennent leurs chemins de compétences dans `CLI_SKILLS_DIR`, si bien que les deux conservent leurs destinations existantes.
 
 | Hôte | Compétences partagées sans liens fournisseur | Répertoire d’agents | Pont de hooks | Manifeste de paquet |
 | --- | --- | --- | --- | --- |
