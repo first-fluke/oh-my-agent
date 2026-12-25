@@ -47,7 +47,6 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   unlinkSync,
 } from "node:fs";
 import { homedir } from "node:os";
