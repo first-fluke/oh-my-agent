@@ -1,5 +1,16 @@
 # Changelog
 
+## [19.6.3](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.2...web-v19.6.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent:** review the committed changes of the branch with --no-uncommitted ([04d60ef](https://github.com/first-fluke/oh-my-agent/commit/04d60eff25bf938c2a218a7eb1c3febd9e6a780b))
+* **agent:** start reviewers in a mode that changes no file ([b18086c](https://github.com/first-fluke/oh-my-agent/commit/b18086ce0dc950a1765d916f2f29c21e06fb07cc))
+* **agent:** start spawned reviewers in a mode that changes no file ([8c634d9](https://github.com/first-fluke/oh-my-agent/commit/8c634d9eefe15207e52654c74fffc581de60b546))
+* **codex:** name the setting for reports in a Codex session of the user ([905fd5e](https://github.com/first-fluke/oh-my-agent/commit/905fd5e23b34f3c3b1e16a928a3071cb3f2ea8aa))
+* **install:** put a global installation where Claude Code and Codex look for it ([4d3ac3b](https://github.com/first-fluke/oh-my-agent/commit/4d3ac3bed8be775ff6ed89f32ab7884e560a9abd))
+
 ## [19.6.2](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.1...web-v19.6.2) (2026-12-25)
 
 
