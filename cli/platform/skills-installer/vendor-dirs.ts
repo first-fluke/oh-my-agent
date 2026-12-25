@@ -7,7 +7,11 @@ import {
 } from "../../constants/index.js";
 import type { CliTool, CliVendor, VendorType } from "../../types/index.js";
 import { tildePath } from "../../utils/display-path.js";
-import { type HostFolders, hostPath } from "../../utils/host-folder.js";
+import {
+  type HostFolders,
+  hostPath,
+  readFolders,
+} from "../../utils/host-folder.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 
@@ -60,6 +64,22 @@ export function vendorSkillsDir(
 
 function inUserFolder(cli: CliTool): boolean {
   return vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
+}
+
+/**
+ * Whether the host reads its skill folder through a link, as a mirror does. Only
+ * Windows counts the `..` of a relative link from the path it came by, so only
+ * there a link has to hold the whole path. macOS and Linux count from the place
+ * where the link really lies, and there a relative link is better, because it
+ * survives a home folder that is moved or mounted elsewhere.
+ */
+export function readsThroughLink(cli: CliTool): boolean {
+  if (process.platform !== "win32" || !inUserFolder(cli)) return false;
+  const { homePath } = CLI_SKILLS_DIR[cli];
+  return (
+    hostPath(homedir(), homePath, true) !==
+    hostPath(homedir(), homePath, true, readFolders(homedir()))
+  );
 }
 
 /**
