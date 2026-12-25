@@ -1,5 +1,6 @@
 import * as child_process from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { committedChangesCommand } from "../../io/git.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import { probeFreeProvider } from "../../utils/free-provider.js";
 import { reviewAgent } from "./review.js";
@@ -34,7 +35,11 @@ vi.mock("node:fs", async () => ({
 
 vi.mock("node:child_process", () => ({
   spawn: vi.fn(),
-  execSync: vi.fn(),
+}));
+
+vi.mock("../../io/git.js", async (original) => ({
+  ...(await original<typeof import("../../io/git.js")>()),
+  committedChangesCommand: vi.fn(),
 }));
 
 vi.mock("../../io/runtime-dispatch/config-loader.js", () => ({
@@ -100,9 +105,10 @@ describe("agent/review.ts", () => {
     expect(session).not.toContain("20260101-000000");
   });
 
-  it("spawns codex review without --uncommitted when disabled", async () => {
+  it("asks codex for the committed changes only without --uncommitted", async () => {
     mockFsFunctions.existsSync.mockReturnValue(false);
     mockFsFunctions.openSync.mockReturnValue(123);
+    vi.mocked(committedChangesCommand).mockReturnValue("git diff base head");
 
     const mockChild = { pid: 44445, on: vi.fn(), unref: vi.fn() };
     vi.mocked(child_process.spawn).mockReturnValue(
@@ -114,11 +120,17 @@ describe("agent/review.ts", () => {
       model: "codex",
       workspace: "/tmp",
       uncommitted: false,
+      prompt: "Look at security.",
     });
 
+    // Without a target `codex review` fails, and `--base` includes uncommitted
+    // changes.
     expect(child_process.spawn).toHaveBeenCalledWith(
       "codex",
-      ["review"],
+      [
+        "review",
+        "Review only the committed changes that `git diff base head` shows. Look at security.",
+      ],
       expect.objectContaining({
         cwd: expect.stringMatching(/[\\/]tmp(?:[\\/]|$)/),
       }),
@@ -222,13 +234,10 @@ describe("agent/review.ts", () => {
     expect(args).not.toContain("--output-format");
   });
 
-  it("inlines git diff for committed-only claude review", async () => {
+  it("names the committed changes in a claude review", async () => {
     mockFsFunctions.existsSync.mockReturnValue(false);
     mockFsFunctions.openSync.mockReturnValue(123);
-
-    vi.mocked(child_process.execSync).mockReturnValue(
-      "diff --git a/file.ts\n+added line\n",
-    );
+    vi.mocked(committedChangesCommand).mockReturnValue("git diff base head");
 
     const mockChild = { pid: 44449, on: vi.fn(), unref: vi.fn() };
     vi.mocked(child_process.spawn).mockReturnValue(
@@ -242,17 +251,23 @@ describe("agent/review.ts", () => {
       uncommitted: false,
     });
 
-    expect(child_process.execSync).toHaveBeenCalledWith(
-      "git --no-pager diff --no-ext-diff HEAD~1",
-      expect.objectContaining({ encoding: "utf-8" }),
-    );
-
     const args = vi.mocked(child_process.spawn).mock.calls[0]?.[1] as
       | string[]
       | undefined;
-    const prompt = args?.find((arg) => arg.includes("committed diff"));
-    expect(prompt).toContain("```diff");
-    expect(prompt).toContain("+added line");
+    expect(args?.[1]).toMatch(
+      /^Review only the committed changes that `git diff base head` shows\. /,
+    );
+  });
+
+  it("starts no review of committed changes without a commit", async () => {
+    mockFsFunctions.existsSync.mockReturnValue(false);
+    vi.mocked(committedChangesCommand).mockReturnValue(null);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await expect(
+      reviewAgent({ model: "codex", workspace: "/tmp", uncommitted: false }),
+    ).rejects.toThrow("There is no commit to review in");
+    expect(child_process.spawn).not.toHaveBeenCalled();
   });
 
   it("prints review output on exit", async () => {

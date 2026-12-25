@@ -703,14 +703,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | Zu verwendender CLI-Vendor: `codex`, `claude`, `qwen` oder `grok`. Standard ist `codex`, wenn der aufgelöste Konfigurations-Vendor nicht unterstützt wird. |
 | `-p, --prompt <prompt>` | Benutzerdefinierter Review-Prompt. Wenn weggelassen, wird ein Standard-Code-Review-Prompt verwendet. |
 | `-w, --workspace <path>` | Zu prüfender Pfad. Standard ist das aktuelle Arbeitsverzeichnis. |
-| `--no-uncommitted` | Review nicht committeter Änderungen überspringen. Dann werden nur innerhalb der aktuellen Sitzung committete Änderungen geprüft. |
+| `--no-uncommitted` | Nur committete Änderungen prüfen: die Commits, die der Standardbranch nicht hat, oder den letzten Commit, wenn es keine gibt. |
 
 **Funktionsweise:**
 - Läuft in einer neuen Sitzung oder in der mit `--session-id` angegebenen.
 - Für `codex`: verwendet den nativen Unterbefehl `codex review`.
 - Für `claude`, `qwen`: erstellt eine promptbasierte Review-Anfrage und ruft die CLI mit dem Review-Prompt auf.
 - Standardmäßig werden nicht committete Änderungen im Arbeitsverzeichnis geprüft.
-- Mit `--no-uncommitted` wird das Review auf innerhalb der aktuellen Sitzung committete Änderungen beschränkt.
+- Mit `--no-uncommitted` werden die Commits geprüft, die seit dem Abzweigen vom Standardbranch (`origin/HEAD`, sonst `main` oder `master`) dazugekommen sind. Ohne solche Commits, etwa auf dem Standardbranch nach einem Push, wird der letzte Commit geprüft. Nicht committete Änderungen bleiben außen vor.
 
 **Beispiele:**
 ```bash

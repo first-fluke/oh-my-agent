@@ -703,14 +703,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | CLI vendor cần dùng: `codex`, `claude`, `qwen` hoặc `grok`. Mặc định là `codex` khi vendor phân giải từ config không được hỗ trợ. |
 | `-p, --prompt <prompt>` | Prompt review tùy chỉnh. Nếu bỏ qua, prompt code review mặc định được dùng. |
 | `-w, --workspace <path>` | Đường dẫn cần review. Mặc định là thư mục làm việc hiện tại. |
-| `--no-uncommitted` | Bỏ qua việc review các thay đổi chưa commit. Khi được đặt, chỉ các thay đổi đã commit trong session được review. |
+| `--no-uncommitted` | Chỉ review các thay đổi đã commit: những commit mà branch mặc định chưa có, hoặc commit cuối cùng nếu không có commit nào như vậy. |
 
 **Hoạt động:**
 - Chạy trong một session mới, hoặc trong session được chỉ định bằng `--session-id`.
 - Với `codex`: dùng lệnh con native `codex review`.
 - Với `claude`, `qwen`: tạo một yêu cầu review dựa trên prompt và gọi CLI với prompt review đó.
 - Theo mặc định, review các thay đổi chưa commit trong thư mục làm việc.
-- Với `--no-uncommitted`, chỉ review các thay đổi đã commit trong session hiện tại.
+- Với `--no-uncommitted`, review các commit được tạo từ khi branch tách khỏi branch mặc định (`origin/HEAD`, nếu không có thì `main` hoặc `master`). Khi không có commit nào như vậy, ví dụ trên branch mặc định sau khi push, review commit cuối cùng. Các thay đổi chưa commit được bỏ qua.
 
 **Ví dụ:**
 ```bash

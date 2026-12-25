@@ -53,6 +53,32 @@ export function getHeadCommit(cwd: string): string | null {
   return tryGit(cwd, ["rev-parse", "HEAD"]);
 }
 
+/** Names that the default branch may have here, the surest first. */
+const DEFAULT_BRANCHES = [
+  "origin/HEAD",
+  "origin/main",
+  "origin/master",
+  "main",
+  "master",
+];
+
+/**
+ * The Git command that shows the commits which the default branch does not
+ * have, or else the last commit, without anything uncommitted. Null without a
+ * commit.
+ */
+export function committedChangesCommand(cwd: string): string | null {
+  const head = getHeadCommit(cwd);
+  if (!head) return null;
+  let base: string | null = null;
+  for (const branch of DEFAULT_BRANCHES)
+    base ??= tryGit(cwd, ["merge-base", branch, head]);
+  if (!base || base === head)
+    base = tryGit(cwd, ["rev-parse", "--verify", "--quiet", `${head}~1`]);
+  // The first commit of a repository has nothing to be compared with.
+  return base ? `git diff ${base} ${head}` : `git show ${head}`;
+}
+
 /** Changes committed after `since`, or the last ten commits and the worktree. */
 export function getGitStats(
   cwd: string,

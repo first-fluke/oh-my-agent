@@ -366,12 +366,12 @@ Cloudflare의 `security-audit` 스킬은 검토한 커밋 하나로만 쓰는 �
 
 **트리거 키워드:** 없음. `/docs`로 시작합니다. 키워드 훅은 문장만으로 이 워크플로우를 열지 않습니다.
 
-**단계:** 모드 감지(기본은 `verify`이며, 프롬프트에 sync가 언급되거나 git diff 범위가 주어지면 `sync`) -> 사전 점검(`command -v oma`. sync에서는 쓸 만한 diff를 확인하고 없으면 `HEAD~1..HEAD`로 폴백) -> verify는 `oma docs verify --json`(문제가 없으면 종료 코드 `0`, 깨진 참조가 있으면 `1`), sync는 해당 범위에 `oma docs sync --json` -> 호스트 LLM 계약에 따라 발견 사항 종합(verify는 CRITICAL/HIGH/MEDIUM/LOW로 묶어 구체적인 수정안 제시, sync는 최소 unified-diff 패치 작성) -> 각 sync 패치를 대화형으로 제시(`[y] 적용 [n] 건너뛰기 [d] diff 보기 [s] 전체 제안 보기`. 절대 자동 적용하지 않습니다) -> 적용하면 `oma docs verify --json`으로 인덱스 재생성 -> 모드, 종류별 건수, `docs/generated/doc-refs.json`과 `url-drift.json` 위치 보고.
+**단계:** 모드 감지(기본은 `verify`이며, 프롬프트에 sync가 언급되거나 git diff 범위가 주어지면 `sync`) -> 사전 점검(`command -v oma`. sync에서는 쓸 만한 diff를 확인하고 없으면 `HEAD~1..HEAD`로 폴백) -> verify는 `oma docs verify --json`(문제가 없으면 종료 코드 `0`, 깨진 참조가 있으면 `1`), sync는 해당 범위에 `oma docs sync --json` -> 호스트 LLM 계약에 따라 발견 사항 종합(verify는 CRITICAL/HIGH/MEDIUM/LOW로 묶어 구체적인 수정안 제시, sync는 최소 unified-diff 패치 작성) -> 먼저 모든 sync 패치의 처리를 결정. 문서 업데이트 요청은 그 범위 안의 패치를 포함하며, 나머지 패치와 선택이 필요한 사항은 사용자에게 확인(`[y] 적용 [n] 건너뛰기 [d] diff 보기 [s] 전체 제안 보기`) -> 실행 전체에 대한 결정 하나를 기록하고, 패치를 적용한 뒤 `oma docs verify --json`으로 인덱스를 한 번 재생성 -> 모드, 종류별 건수, `docs/generated/doc-refs.json`과 `url-drift.json` 위치 보고.
 
-**규칙:** sync 패치를 절대 자동 적용하지 않습니다(문서마다 `[y]` 확인 필요). `.agents/`를 절대 수정하지 않습니다(SSOT). `oma docs`가 없으면 설치 힌트를 출력하고 종료합니다. 수동 grep으로 대체하지 않습니다.
+**규칙:** sync 패치는 요청 범위에 포함되거나 사용자가 승인한 경우에만 적용합니다. `.agents/`를 절대 수정하지 않습니다(SSOT). `oma docs`가 없으면 설치 힌트를 출력하고 종료합니다. 수동 grep으로 대체하지 않습니다.
 
 **읽는 파일:** 대상 마크다운(`**/*.{md,mdx}` 또는 요청한 글롭), sync의 `changedFiles`를 위한 `git diff`.
-**쓰는 파일:** `docs/generated/doc-refs.json`(verify가 항상 재생성), `docs/generated/url-drift.json`(URL 검사를 돌릴 때), 승인된 문서 패치(sync에서 `[y]`를 누를 때).
+**쓰는 파일:** `docs/generated/doc-refs.json`(verify가 항상 재생성), `docs/generated/url-drift.json`(URL 검사를 돌릴 때), 승인된 문서 패치(sync를 실행할 때).
 
 **사용 시기:** 문서가 아직 코드베이스와 맞는지 확인할 때(깨진 파일 경로, CLI 명령, 설정 키, 환경 변수), 또는 코드 변경 후 문서 패치를 제안할 때.
 

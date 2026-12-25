@@ -366,12 +366,12 @@ De skill `security-audit` van Cloudflare is een opt-in engine op één beoordeel
 
 **Trigger-keywords:** Geen. Start de workflow met `/docs`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Modus detecteren (`verify` standaard; `sync` wanneer de prompt sync noemt of een git-diffbereik levert) -> preflight (`command -v oma`; bij sync bruikbare diff bevestigen, terugvallen op `HEAD~1..HEAD`) -> Verify: `oma docs verify --json` (exit `0` schoon, `1` kapotte refs) of Sync: `oma docs sync --json` op het bereik -> bevindingen synthetiseren volgens het host-LLM-contract (verify: groeperen op CRITICAL/HIGH/MEDIUM/LOW met concrete fixes; sync: minimale unified-diff-patches opstellen) -> elke sync-patch interactief presenteren (`[y] apply [n] skip [d] show diff [s] show full proposal`; nooit automatisch toepassen) -> na apply de index regenereren via `oma docs verify --json` -> modus, aantallen per type en verwijzingen naar `docs/generated/doc-refs.json` / `url-drift.json` rapporteren.
+**Stappen:** Modus detecteren (`verify` standaard; `sync` wanneer de prompt sync noemt of een git-diffbereik levert) -> preflight (`command -v oma`; bij sync bruikbare diff bevestigen, terugvallen op `HEAD~1..HEAD`) -> Verify: `oma docs verify --json` (exit `0` schoon, `1` kapotte refs) of Sync: `oma docs sync --json` op het bereik -> bevindingen synthetiseren volgens het host-LLM-contract (verify: groeperen op CRITICAL/HIGH/MEDIUM/LOW met concrete fixes; sync: minimale unified-diff-patches opstellen) -> eerst over elke sync-patch beslissen: een verzoek om de docs bij te werken dekt de patches binnen zijn bereik; bij alle andere en bij open keuzes vragen (`[y] apply [n] skip [d] show diff [s] show full proposal`) -> één beslissing voor de hele run vastleggen, de patches toepassen en de index eenmaal regenereren via `oma docs verify --json` -> modus, aantallen per type en verwijzingen naar `docs/generated/doc-refs.json` / `url-drift.json` rapporteren.
 
-**Regels:** Pas sync-patches nooit automatisch toe (per document is `[y]` vereist). Wijzig `.agents/` nooit (SSOT). Ontbreekt `oma docs`, toon dan een installatiehint en stop — val niet terug op handmatige greps.
+**Regels:** Pas een sync-patch alleen toe als het verzoek die dekt of de gebruiker ermee instemt. Wijzig `.agents/` nooit (SSOT). Ontbreekt `oma docs`, toon dan een installatiehint en stop — val niet terug op handmatige greps.
 
 **Bestanden gelezen:** doel-Markdown (`**/*.{md,mdx}` of gevraagde glob), `git diff` voor sync-`changedFiles`.
-**Bestanden geschreven:** `docs/generated/doc-refs.json` (altijd opnieuw gegenereerd door verify), `docs/generated/url-drift.json` (wanneer URL-check draait), goedgekeurde doc-patches (bij sync `[y]`).
+**Bestanden geschreven:** `docs/generated/doc-refs.json` (altijd opnieuw gegenereerd door verify), `docs/generated/url-drift.json` (wanneer URL-check draait), goedgekeurde doc-patches (bij sync).
 
 **Wanneer gebruiken:** Controleren of docs bij de codebase passen (kapotte bestandspaden, CLI-commando's, configkeys, env-vars), of patches voorstellen na een codewijziging.
 

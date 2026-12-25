@@ -703,14 +703,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | Używany dostawca CLI: `codex`, `claude`, `qwen` lub `grok`. Gdy dostawca z konfiguracji nie jest obsługiwany, domyślnie używany jest `codex`. |
 | `-p, --prompt <prompt>` | Własny prompt przeglądu. Jeśli go pominiesz, używany jest domyślny prompt przeglądu kodu. |
 | `-w, --workspace <path>` | Ścieżka do przeglądu. Domyślnie bieżący katalog roboczy. |
-| `--no-uncommitted` | Pomija przegląd niezacommitowanych zmian. Po ustawieniu przeglądane są tylko zmiany zacommitowane w sesji. |
+| `--no-uncommitted` | Przegląda tylko zacommitowane zmiany: commity, których nie ma domyślna gałąź, a gdy takich nie ma, ostatni commit. |
 
 **Co robi:**
 - Działa w nowej sesji albo w tej wskazanej przez `--session-id`.
 - Dla `codex`: używa natywnego podpolecenia `codex review`.
 - Dla `claude`, `qwen`: buduje żądanie przeglądu na podstawie promptu i wywołuje CLI z promptem przeglądu.
 - Domyślnie przegląda niezacommitowane zmiany w katalogu roboczym.
-- Z `--no-uncommitted` ogranicza przegląd do zmian zacommitowanych w bieżącej sesji.
+- Z `--no-uncommitted` przegląda commity dodane od chwili, gdy gałąź odeszła od domyślnej gałęzi (`origin/HEAD`, a gdy jej nie ma, `main` lub `master`). Gdy takich commitów nie ma, na przykład na domyślnej gałęzi po pushu, przegląda ostatni commit. Niezacommitowane zmiany są pomijane.
 
 **Przykłady:**
 ```bash

@@ -703,14 +703,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | Proveedor CLI que se usará: `codex`, `claude`, `qwen` o `grok`. Usa `codex` cuando el proveedor resuelto en la configuración no es compatible. |
 | `-p, --prompt <prompt>` | Prompt de revisión personalizado. Si se omite, se usa un prompt de revisión de código predeterminado. |
 | `-w, --workspace <path>` | Ruta que se revisará. De forma predeterminada es el directorio de trabajo actual. |
-| `--no-uncommitted` | Omite la revisión de cambios sin commit. Al indicarlo, solo se revisan los cambios confirmados de la sesión. |
+| `--no-uncommitted` | Revisa solo los cambios confirmados: los commits que la rama predeterminada no tiene o, si no hay ninguno, el último commit. |
 
 **Qué hace:**
 - Se ejecuta en una sesión nueva o en la que se indique con `--session-id`.
 - Para `codex`: usa el subcomando nativo `codex review`.
 - Para `claude`, `qwen`: construye una solicitud de revisión basada en un prompt e invoca el CLI con el prompt de revisión.
 - De forma predeterminada, revisa los cambios sin commit del directorio de trabajo.
-- Con `--no-uncommitted`, limita la revisión a los cambios confirmados durante la sesión actual.
+- Con `--no-uncommitted`, revisa los commits hechos desde que la rama se separó de la rama predeterminada (`origin/HEAD` o, en su defecto, `main` o `master`). Si no hay ninguno, por ejemplo en la rama predeterminada después de un push, revisa el último commit. Los cambios sin commit quedan fuera.
 
 **Ejemplos:**
 ```bash

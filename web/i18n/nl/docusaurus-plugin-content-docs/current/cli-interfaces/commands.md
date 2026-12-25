@@ -702,14 +702,14 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `--vendor <vendor>` | Te gebruiken CLI-vendor: `codex`, `claude`, `qwen` of `grok`. Valt terug op `codex` wanneer de opgeloste configuratievendor niet wordt ondersteund. |
 | `-p, --prompt <prompt>` | Aangepaste reviewprompt. Zonder deze optie wordt een standaardcodereviewprompt gebruikt. |
 | `-w, --workspace <path>` | Te reviewen pad. Standaard de huidige werkmap. |
-| `--no-uncommitted` | Sla de review van niet-vastgelegde wijzigingen over. Dan worden alleen wijzigingen uit de huidige sessie beoordeeld die al zijn vastgelegd. |
+| `--no-uncommitted` | Beoordeel alleen vastgelegde wijzigingen: de commits die de standaardbranch niet heeft, of de laatste commit als die er niet zijn. |
 
 **Wat het doet:**
 - Draait in een nieuwe sessie, of in de sessie die met `--session-id` is opgegeven.
 - Voor `codex`: gebruikt het native subcommando `codex review`.
 - Voor `claude` en `qwen`: stelt een reviewaanvraag met prompt samen en roept de CLI aan met de reviewprompt.
 - Beoordeelt standaard niet-vastgelegde wijzigingen in de werkmap.
-- Met `--no-uncommitted` beperkt de review zich tot wijzigingen die in de huidige sessie zijn vastgelegd.
+- Met `--no-uncommitted` worden de commits beoordeeld die zijn gemaakt sinds de branch zich van de standaardbranch (`origin/HEAD`, anders `main` of `master`) afsplitste. Zijn die er niet, bijvoorbeeld op de standaardbranch na een push, dan wordt de laatste commit beoordeeld. Niet-vastgelegde wijzigingen blijven buiten beschouwing.
 
 **Voorbeelden:**
 ```bash
