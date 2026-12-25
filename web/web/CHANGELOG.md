@@ -1,5 +1,29 @@
 # Changelog
 
+## [19.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.5.0...web-v19.6.0) (2026-12-25)
+
+
+### Features
+
+* **hooks:** the Stop hook asks once for the decisions a run has not recorded ([970e734](https://github.com/first-fluke/oh-my-agent/commit/970e734125bed25ea92fe2ee4612b15a78e1f250))
+* **image:** change one thing in a picture with oma image edit ([d050681](https://github.com/first-fluke/oh-my-agent/commit/d050681b27ad3ec41d83beb28b4adefa4f28a386))
+* **market:** ask before last30days is installed ([31111d5](https://github.com/first-fluke/oh-my-agent/commit/31111d51292fd230ad51fc7ef6e8bc1b0828698b))
+* **run:** give each task of a plan a folder, and merge the finished ones after a yes ([fd2bee1](https://github.com/first-fluke/oh-my-agent/commit/fd2bee13163358860d3494559bbeb2fb3ddbc290))
+* **verify:** run the stack checks of what an engineer changed ([6033fbb](https://github.com/first-fluke/oh-my-agent/commit/6033fbb4b34e288524616668907569de7f955bbc))
+
+
+### Bug Fixes
+
+* **image:** a run never replaces a manifest.json that is already there ([8f4280c](https://github.com/first-fluke/oh-my-agent/commit/8f4280c8b97bb5603dae2d91ab268b809d14b464))
+* repair more small faults found beside the review ([593696d](https://github.com/first-fluke/oh-my-agent/commit/593696d2834baf4005b9dcba8a80d731e58ab26a))
+
+
+### Documentation
+
+* **i18n:** the translations no longer describe the removed oma diagram ([3a4b1a3](https://github.com/first-fluke/oh-my-agent/commit/3a4b1a3dc0c4dbc7c2bfd20efe6f4197af5ddb10))
+* **models:** the full example works, and the guide names the required fields ([ee789ea](https://github.com/first-fluke/oh-my-agent/commit/ee789ea373333ced7c1b9ca3797ab387308cb457))
+* **work:** say which checks finish a multi-agent project or a bug fix ([26d9844](https://github.com/first-fluke/oh-my-agent/commit/26d984466ebe867db06587e925088f785a1ec5b9))
+
 ## [19.5.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.4.0...web-v19.5.0) (2026-12-25)
 
 
