@@ -1,8 +1,8 @@
 import { existsSync, realpathSync, unlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { warnUnmergeable } from "../utils/merge-read.js";
 import { safeReadJson } from "../utils/safe-json.js";
-import { safeWriteFile } from "../utils/safe-write.js";
+import { atomicWriteFileSync, safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
 import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/browser-mcp.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
@@ -79,7 +79,9 @@ export function unlinkFromTemplate(root: string, path: string): void {
 /**
  * Register what the selected hosts get beside the code server: chrome-devtools
  * and, for some hosts, the servers of `.agents/mcp.json`. A server the user
- * configured stays. Returns the files that changed.
+ * configured stays. A server oma copied is taken out when it leaves
+ * `.agents/mcp.json`, unless the user changed its entry. Returns the files
+ * that changed.
  */
 export function seedHostMcp(
   root: string,
@@ -92,6 +94,10 @@ export function seedHostMcp(
   const catalog = isRecord(template?.mcpServers) ? template.mcpServers : {};
   const targets = browserMcpTargets(root, vendors, options);
   const written: string[] = [];
+  // What oma copied into each host file, by path relative to the project.
+  const ledgerPath = join(root, ".agents", "state", "host-mcp.json");
+  const saved: unknown = safeReadJson(ledgerPath);
+  const copied: Record<string, unknown> = isRecord(saved) ? { ...saved } : {};
 
   for (const target of targets) {
     const { seed } = target;
@@ -100,12 +106,29 @@ export function seedHostMcp(
     const doc = openConfig(target);
     if (!doc) continue;
 
+    const file = relative(root, target.path);
+    const mine: Record<string, unknown> = {};
+    for (const [name, entry] of Object.entries(
+      isRecord(copied[file]) ? copied[file] : {},
+    )) {
+      const key = [...target.keys, name];
+      // The user changed it: it stays, and oma forgets it.
+      if (JSON.stringify(doc.get(key)) !== JSON.stringify(entry)) continue;
+      if (Object.hasOwn(catalog, name)) mine[name] = entry;
+      else doc.set(key, undefined);
+    }
+
     for (const [name, server] of Object.entries(seed.catalog ? catalog : {})) {
       const key = [...target.keys, name];
       // A Context7 entry in the host's file is the user's.
       const keep = seed.catalog === "missing" || name === "context7";
-      if (!CODE_SERVERS.includes(name) && !(keep && doc.get(key) !== undefined))
+      if (
+        !CODE_SERVERS.includes(name) &&
+        !(keep && doc.get(key) !== undefined)
+      ) {
         doc.set(key, catalogEntry(target, server));
+        mine[name] = doc.get(key);
+      }
     }
 
     // Entries earlier releases wrote to a file the host does not read (Kiro).
@@ -145,6 +168,13 @@ export function seedHostMcp(
       if (!options.dryRun) safeWriteFile(change.path, change.content);
       written.push(change.path);
     }
+    if (Object.keys(mine).length > 0) copied[file] = mine;
+    else delete copied[file];
   }
+  if (
+    !options.dryRun &&
+    JSON.stringify(copied) !== JSON.stringify(isRecord(saved) ? saved : {})
+  )
+    atomicWriteFileSync(ledgerPath, `${JSON.stringify(copied, null, 2)}\n`);
   return written;
 }
