@@ -1,18 +1,7 @@
 """Test-smell audit for Vitest (TS/JS), pytest and Dart tests.
 
-With the program `oma-code` it is a script:
-
     python3 <skill dir>/resources/test-smell-audit.py --base origin/main   # test files changed against a ref
     python3 <skill dir>/resources/test-smell-audit.py                      # every test file
-
-With Serena it runs inside the REPL. Load it from `serena_repl` (no import
-machinery, so no bytecode is written next to the skill) and pass the REPL's `s`
-object at call time:
-
-    tsa = {"__name__": "oma_test_smell_audit"}
-    exec(compile(open("<skill dir>/resources/test-smell-audit.py", encoding="utf-8").read(), "test-smell-audit.py", "exec"), tsa)
-    tsa["audit_json"](s, base="origin/main")
-    tsa["audit_json"](s)
 
 Standard library only; nothing under test is imported or executed, and no file
 is written.
@@ -20,10 +9,11 @@ is written.
 Smells: general-fixture, eager-test, lazy-test, dependent-test, verbose-test,
 overcommented-test, complex-snapshot. Structure (tests, hooks, fixtures,
 comments, snapshots) is read from the source; which callee is production code,
-and whether two sites name the same declaration, is answered by `oma-code` or by
-Serena's language server. Dart files (`*_test.dart`, package:test and flutter_test) get the same
-seven and, because no Dart lint reports them, `DART_SMELLS` as well. `DEFAULT_OPTIONS` lists every threshold. A finding is a candidate that
-a reader judges; there is no option that hides or downgrades one.
+and whether two sites name the same declaration, is answered by the program
+`oma-code`. Dart files (`*_test.dart`, package:test and flutter_test) get the same
+seven and, because no Dart lint reports them, `DART_SMELLS` as well. `DEFAULT_OPTIONS`
+lists every threshold. A finding is a candidate that a reader judges; there is no
+option that hides or downgrades one.
 """
 
 from __future__ import annotations
@@ -163,72 +153,6 @@ def _options(overrides):
     if options["lazy_min_tests"] < 2:
         raise AuditError("option 'lazy_min_tests' must be at least 2")
     return options
-
-
-class _Serena:
-    """The code of a project through the object `s` of Serena's REPL.
-
-    Only documented facades are used: `s.fs.read_file`, `s.fs.find_file`,
-    `s.shell.execute_shell_command` (git, changed-files mode only),
-    `s.lsp.find_declaration`, `s.lsp.find_referencing_symbols` and
-    `s.lsp.find_symbol`.
-    """
-
-    def __init__(self, s):
-        self.s = s
-
-    def ask_missed(self):
-        """Nothing is ever missed: every answer comes at once."""
-        return False
-
-    def read(self, path):
-        return self.s.fs.read_file(path).text
-
-    def find(self, masks, root):
-        return [path for mask in masks for path in self.s.fs.find_file(mask, root, skip_ignored_files=True)]
-
-    def run(self, command, root):
-        if not hasattr(self.s, "shell"):
-            raise AuditError("the shell facade is unavailable; pass files=[...] instead of base")
-        output = self.s.shell.execute_shell_command(command, cwd=None if root == "." else root, capture_stderr=True)
-        return output.return_code, output.stdout, output.stderr
-
-    def _find_declaration(self, path, line, col, name):
-        regex = r"\A(?:[^\n]*\n){%d}[^\n]{%d}(%s)" % (line, col, re.escape(name))
-        return self.s.lsp.find_declaration(path, regex)
-
-    def declaration(self, path, line, col, name):
-        found = self._find_declaration(path, line, col, name)
-        symbol = getattr(found, "symbol", found)
-        if symbol is None or not getattr(symbol, "relative_path", None):
-            return None
-        return {
-            "path": symbol.relative_path.replace("\\", "/"),
-            "name_path": symbol.get_name_path(),
-            "kind": symbol.symbol_kind_name,
-            "line": symbol.line,
-        }
-
-    def reference_lines(self, declaration):
-        path = declaration["path"]
-        lines = set()
-        for reference in self.s.lsp.find_referencing_symbols(declaration["name_path"], path).references:
-            where = getattr(reference.symbol, "relative_path", None)
-            if where is None or where.replace("\\", "/") == path:
-                lines.add(reference.line)
-        return sorted(lines)
-
-    def resolves_imports(self, path, line, col, name):
-        try:
-            self._find_declaration(path, line, col, name)
-        except ValueError as error:
-            # Serena refuses a declaration outside the workspace and says so; an import
-            # the server could not resolve leaves no declaration to refuse.
-            return "outside" in str(error)
-        return True
-
-    def has_symbol(self, name_path, path):
-        return len(self.s.lsp.find_symbol("/" + name_path.lstrip("/"), relative_path=path)) > 0
 
 
 # How the rules below name the kinds of `oma-code` that have another name there. Every type
@@ -428,8 +352,8 @@ class _Lsp:
             self.calls += 1
             try:
                 self._cache[key] = run()
-            except (ValueError, KeyError, LookupError):
-                # Serena raises ValueError when the server has no declaration in the workspace.
+            except (ValueError, LookupError):
+                # The file is not in the project, or this name does not stand there.
                 self._cache[key] = None
             except _Open as left_open:
                 self._cache[key] = left_open
@@ -1369,10 +1293,6 @@ class _Js(object):
         """True when identifier token `index` is the name in a declaration."""
         return self.tx(index - 1) in self.DECL_WORDS
 
-    def named(self, declaration, name):
-        """True when a language-server declaration is the symbol of `name` itself."""
-        return True
-
     def call_open(self, index):
         """Token of the "(" that opens the arguments of a call to identifier `index`, or None."""
         return index + 1 if self.tx(index + 1) == "(" else None
@@ -1777,7 +1697,7 @@ def _js_confirm_unused(ctx, js, field, tests):
     tok = js.toks[field["tok"]]
     declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
     lines = None
-    if declaration and declaration["path"] == js.path and js.named(declaration, tok.text):
+    if declaration and declaration["path"] == js.path:
         lines = ctx.lsp.reference_lines(declaration)
     if lines is None:
         field["resolution"] = "source"
@@ -1926,8 +1846,6 @@ def _js_dependent(ctx, js):
         except _Unresolved as error:
             ctx.unresolve("dependent-test", js.path, reader["symbol"] + " :: " + name, str(error))
             continue
-        one = one if one and js.named(one, name) else None
-        two = two if two and js.named(two, name) else None
         if one and two:
             if (one["path"], one["name_path"], one["line"]) != (two["path"], two["name_path"], two["line"]):
                 continue
@@ -3310,11 +3228,6 @@ class _Dart(_Js):
     def declares(self, index):
         return index in self.decl_toks
 
-    def named(self, declaration, name):
-        # For a variable local to a function (the usual `late` fixture in `main`), the
-        # Dart server has no symbol; Serena answers with the enclosing function.
-        return declaration["name_path"].rsplit("/", 1)[-1] == name
-
     # ---- structure
 
     def _annotation(self, index, top_level):
@@ -4274,18 +4187,16 @@ def _audit_files(code, options, prefix, selected):
     return ctx, checked, unchecked
 
 
-def audit(s, files=None, base=None, root=".", options=None):
+def audit(code, files=None, base=None, root=".", options=None):
     """Audit test files and return the result as a dict.
 
-    `s`: the object of Serena's REPL, or an `OmaCode`. `files`: explicit test files,
-    relative to `root`. `base`: a git ref; audits the test files changed against it.
-    Neither: every test file under `root`. `root`: directory of the checkout,
-    relative to the root of the project.
+    `code`: an `OmaCode`. `files`: explicit test files, relative to `root`. `base`: a
+    git ref; audits the test files changed against it. Neither: every test file under
+    `root`. `root`: directory of the checkout, relative to the root of the project.
     """
     effective = _options(options)
     if files is not None and base is not None:
         raise AuditError("pass files or base, not both")
-    code = s if isinstance(s, OmaCode) else _Serena(s)
     root = posixpath.normpath((root or ".").replace("\\", "/").strip("/"))
     prefix = "" if root == "." else root + "/"
     if files is not None:
@@ -4318,9 +4229,9 @@ def audit(s, files=None, base=None, root=".", options=None):
     }
 
 
-def audit_json(s, files=None, base=None, root=".", options=None):
-    """`audit` rendered as JSON text, which the REPL returns unchanged."""
-    return json.dumps(audit(s, files=files, base=base, root=root, options=options), indent=2, sort_keys=True, ensure_ascii=False)
+def audit_json(code, files=None, base=None, root=".", options=None):
+    """`audit` rendered as JSON text."""
+    return json.dumps(audit(code, files=files, base=base, root=root, options=options), indent=2, sort_keys=True, ensure_ascii=False)
 
 
 def _project(folder):
@@ -4351,9 +4262,9 @@ use is read from the test's parameters and body. Vitest setup fields are confirm
 provider's references (`resolution: "lsp"`); factories and pytest setups are read from source.
 Dart: covers variables that setUp/setUpAll assign and that are declared outside it, and named
 record fields (`final (:a, b: _) = make()` leaves `b` unused); positional records, maps and
-classes that a factory returns are not followed. Serena has no symbol for a variable local to
-a Dart function, like a `late` one in `main()`, so its use is read from source
-(`resolution: "source"`, string interpolation included); `oma-code` confirms it.
+classes that a factory returns are not followed. Variables, also `late` ones in `main()`, are
+confirmed with `oma-code`. Record fields, and what it finds no declaration for, are read from
+source (`resolution: "source"`, string interpolation included).
 Fix: move the unused part to the tests that need it, or request a pytest fixture that is only
 there for its side effect with @pytest.mark.usefixtures.""",
     ),
@@ -4521,9 +4432,7 @@ call whose root name the test file does not declare is sent to the provider when
 imports a library beyond the SDK and the test packages: about one request per distinct call.
 Dart smells that very_good_analysis 11.1.0 already reports are left to it: print (avoid_print),
 try { ...; fail(); } catch (use_test_throws_matchers, with the assertions in that catch), and
-a variable that is never read (unused_local_variable).
-With Serena, Flutter types resolve only when its Dart server runs with a Flutter SDK; without
-one, calls through them stay unresolved or count as not production.""",
+a variable that is never read (unused_local_variable).""",
     ),
 }
 

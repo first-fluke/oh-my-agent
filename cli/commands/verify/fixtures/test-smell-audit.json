@@ -1,5 +1,5 @@
 {
-  "comment": "Fixture project for cli/commands/verify/skill-test-smell-audit.test.ts. `files` is a small Vitest + pytest project (`src/`, `tests/`) and a small Dart package (`lib/`, `test/`) with an offending and a clean case per smell; `declarations`, `untyped` and `symbols` replay the answers Serena 2.1.0's language servers gave for it (TypeScript, Python, and the Dart analysis server of SDK 3.7.1 and 3.13.4, which answered alike); `expected` is what the live audit reported. `test/widget_test.dart` imports flutter_test, which the pure Dart package does not have: the server answers nothing for it, as the doubles do.",
+  "comment": "Fixture project for cli/commands/verify/skill-test-smell-audit.test.ts. `files` is a small Vitest + pytest project (`src/`, `tests/`) and a small Dart package (`lib/`, `test/`) with an offending and a clean case per smell; `declarations` and `untyped` are the answers that language servers gave for it (TypeScript, Python, and the Dart analysis server of SDK 3.7.1 and 3.13.4, which answered alike), `@self` being the file that asks; `expected` is what the live audit reported. `test/widget_test.dart` imports flutter_test, which the pure Dart package does not have: the server answers nothing for it, as the double does.",
   "declarations": {
     "ts": {
       "Cart": ["src/cart.ts", "Cart", "Class", 0],
@@ -30,12 +30,7 @@
     "dart": {
       "Cart": ["lib/cart.dart", "Cart", "Class", 0],
       "add": ["lib/cart.dart", "Cart/add", "Method", 3],
-      "backup": [
-        "@self",
-        "main/group(\"general fixture offending\")",
-        "Method",
-        28
-      ],
+      "backup": ["@self", "backup", "Variable", 30],
       "buildReport": ["lib/cart.dart", "buildReport", "Function", 12],
       "cartHasTotal": [
         "test/support/expectations.dart",
@@ -50,7 +45,7 @@
       "formatPrice": ["lib/cart.dart", "formatPrice", "Function", 10],
       "registry": ["lib/cart.dart", "registry", "Variable", 25],
       "renderReport": ["lib/cart.dart", "renderReport", "Function", 17],
-      "seen": ["@self", "main", "Function", 5],
+      "seen": ["@self", "seen", "Variable", 6],
       "spareCart": ["@self", "spareCart", "Variable", 10],
       "stampOf": ["lib/cart.dart", "stampOf", "Function", 31],
       "total": ["lib/cart.dart", "Cart/total", "Method", 5]
@@ -74,9 +69,6 @@
       "receiver": "log"
     }
   ],
-  "symbols": {
-    "src/cartpy.py": ["Cart/add", "Cart/total", "Cart/count"]
-  },
   "expected": [
     [
       "test/assertions_test.dart",

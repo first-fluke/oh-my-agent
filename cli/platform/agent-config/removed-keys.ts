@@ -31,6 +31,16 @@ export const REMOVED_CONFIG_KEYS: readonly RemovedConfigKey[] = [
     replacement:
       "delete it; Pixelle only ever produced placeholders, use `--visual generate` or `--visual stock`",
   },
+  {
+    key: "serena",
+    replacement:
+      "delete it; `oma-code` took the place of Serena and needs no settings",
+  },
+  {
+    key: "serena_reaper",
+    replacement:
+      "delete it; oma starts no Serena any more, so nothing is left to stop",
+  },
 ];
 
 function parentOf(
