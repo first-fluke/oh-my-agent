@@ -32,6 +32,9 @@ pub struct Statements {
     /// `export { there as here }`, with and without `from`; the same for `export default`, `export =` and
     /// the `exports` of a CommonJS module.
     pub exports: Vec<Passed>,
+    /// Names that stand for one of another module by their type: `const here: typeof import("from")["there"]` and
+    /// `type here = import("from").there`. Where a tool brings names in, it says for everyone what they are like that.
+    pub typed: Vec<Passed>,
     /// Paths of modules that are passed on with all they have.
     pub stars: Vec<String>,
     /// Paths of modules that are used as an object which can go anywhere, as in `load(import("./cart"))`.
@@ -61,6 +64,14 @@ impl Statements {
             }
         }
         out
+    }
+
+    /// Every import path that says where something comes from.
+    pub fn paths(&self) -> impl Iterator<Item = &String> {
+        let passed = self.imports.iter().chain(&self.exports);
+        let passed = passed.chain(&self.typed);
+        let paths = passed.filter_map(|passed| passed.from.as_ref());
+        paths.chain(&self.stars).chain(&self.objects)
     }
 
     /// Does this offset lie in an import, or in an export that passes a name on?
@@ -132,6 +143,10 @@ impl Statements {
         };
         let from = Some(path);
         let before = text[..at].trim_end();
+        if let Some((there, here)) = typed(before, read.clone()) {
+            self.typed.push(passed(there, here, from));
+            return;
+        }
         let awaited = before.strip_suffix("await");
         let is_promise = awaited.is_none() && text[at..].starts_with("import");
         let before = awaited.unwrap_or(before).trim_end();
@@ -288,11 +303,7 @@ fn assigned(before: &str) -> Option<(usize, Target<'_>)> {
             .any(|word| before.ends_with(word))
     };
     if before.ends_with('}') {
-        let mut depth = 0;
-        let begin = before.rfind(|sign| {
-            depth += i32::from(sign == '}') - i32::from(sign == '{');
-            depth == 0
-        })?;
+        let begin = opening(before, '{', '}')?;
         return declares(begin).then(|| (begin, Target::Pattern(&before[begin + 1..])));
     }
     let begin = before.trim_end_matches(in_name).len();
@@ -302,6 +313,41 @@ fn assigned(before: &str) -> Option<(usize, Target<'_>)> {
         _ if !name.is_empty() && declares(begin) => Some((begin, Target::Name(name))),
         _ => None,
     }
+}
+
+/// Where the bracket begins that ends with a text.
+fn opening(text: &str, open: char, close: char) -> Option<usize> {
+    let mut depth = 0;
+    text.rfind(|sign| {
+        depth += i32::from(sign == close) - i32::from(sign == open);
+        depth == 0
+    })
+}
+
+/// The names `there` and `here` in `const here: typeof import("./cart")["there"]` and in
+/// `type here = import("./cart").there`. `before` ends in front of the `import`, and `read` stands behind the path.
+fn typed<'t>(before: &'t str, mut read: Reader<'t>) -> Option<(&'t str, &'t str)> {
+    let (words, before) = match before.strip_suffix("typeof") {
+        Some(before) => (
+            &["const", "let", "var"][..],
+            before.trim_end().strip_suffix(':')?,
+        ),
+        None => (&["type"][..], before.strip_suffix('=')?),
+    };
+    let mut before = before.trim_end();
+    if before.ends_with('>') {
+        // `type Cart<T = any> = import("./cart").Cart<T>`
+        before = before[..opening(before, '<', '>')?].trim_end();
+    }
+    let begin = before.trim_end_matches(in_name).len();
+    let (front, here) = (before[..begin].trim_end(), &before[begin..]);
+    let is_declared = words.iter().any(|word| front.ends_with(word));
+    read.token();
+    let there = match (read.token(), read.token()) {
+        (Token::Sign('.'), Token::Word(there)) | (Token::Sign('['), Token::Text(there)) => there,
+        _ => return None,
+    };
+    (is_declared && !here.is_empty()).then_some((there, here))
 }
 
 pub fn in_name(sign: char) -> bool {
@@ -678,6 +724,36 @@ mod tests {
             ("a === require('x')", vec![]),
         ] {
             assert_eq!(imports(text), names, "{text}");
+        }
+    }
+
+    #[test]
+    fn names_that_stand_for_others() {
+        for (text, names) in [
+            ("const a: typeof import('x')['b']", vec!["b>a<x"]),
+            (
+                "const a: typeof import('x').b\nlet c: typeof import('y').d;",
+                vec!["b>a<x", "d>c<y"],
+            ),
+            (
+                "export const a: typeof import(\"x\")['default']",
+                vec!["default>a<x"],
+            ),
+            ("type A = import('x').B", vec!["B>A<x"]),
+            (
+                "type A<T = Set<any>, U = 1> = import('x').B<T, U>",
+                vec!["B>A<x"],
+            ),
+            ("const a: typeof import('x')", vec![]),
+            ("const a: Ref<typeof import('x')['b']>", vec![]),
+            ("type A = typeof import('x')['b']", vec![]),
+            ("interface A { b: typeof import('x')['b'] }", vec![]),
+            ("const a = import('x').b", vec![]),
+            ("const a: import('x').B = 1", vec![]),
+        ] {
+            let Statements { typed, objects, .. } = Statements::read(text);
+            assert_eq!(shown(&typed), names, "{text}");
+            assert!(typed.is_empty() || objects.is_empty(), "{text}");
         }
     }
 

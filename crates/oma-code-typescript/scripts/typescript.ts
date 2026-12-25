@@ -235,6 +235,7 @@ const PARTS = [
   "trueType",
   "falseType",
 ];
+const NODE_FLAGS = ["ThisNodeOrAnySubNodesHasError"];
 const TYPE_FLAGS = [
   "Any",
   "Unknown",
@@ -372,6 +373,13 @@ async function kinds(files: Files): Promise<string> {
       "Kind",
       (n) => `Kind(${n})`,
     ),
+    "}",
+    "",
+    "/// `NodeFlags` of the compiler.",
+    "pub mod nodes {",
+    "    use super::Flags;",
+    "",
+    ...constants(members(files, "nodeFlags"), NODE_FLAGS, "Flags", bits),
     "}",
     "",
     "/// `TypeFlags` of the compiler.",

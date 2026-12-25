@@ -23,7 +23,7 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
 use crate::property::{Bound, Proposed, UNSAID};
 use crate::references::Around;
-use crate::role::{Role, bare_key, import_path, import_type, is_pattern};
+use crate::role::{Role, bare_key, import_path, import_type, is_component, is_pattern, stands_for};
 use crate::statements::ALL;
 use crate::subject::Subject;
 use crate::tree::Node;
@@ -280,7 +280,18 @@ impl<'q> Judge<'q> {
                 }
             } else if self.is_built(symbol) {
                 return Ok(BUILT);
-            } else if !symbol.is_combined() && !symbol.declarations.iter().any(is_key) {
+            } else if let Some(verdict) = self.by_type(symbol)? {
+                let own = self.checker.file(file)?;
+                // Where it is declared it only gets the name.
+                let declared = Handle::new(&own, own.tree.name_at(end).parent());
+                return Ok(match symbol.declarations.contains(&declared) {
+                    true => Verdict::Other,
+                    false => verdict,
+                });
+            } else if !symbol.is_combined()
+                && !symbol.declarations.iter().any(is_key)
+                && !self.can_be_supplied(Some(file), Some(symbol))
+            {
                 return Ok(Verdict::Other);
             }
         }
@@ -378,6 +389,9 @@ impl<'q> Judge<'q> {
         if self.is_it(target) {
             return Ok(Verdict::Use);
         }
+        if let Some(verdict) = self.by_type(target)? {
+            return Ok(verdict);
+        }
         for key in target.declarations.iter().filter(|one| is_key(one)) {
             let file = self.checker.file_by(key.file())?;
             if self.is_value_of(&file, file.tree.node(key.index()))? {
@@ -405,6 +419,43 @@ impl<'q> Judge<'q> {
         Ok(symbol.is_some_and(|symbol| self.is_it(&symbol)))
     }
 
+    /// `declare global { const total: typeof import("./cart")["total"] }`: so a tool like Nuxt says which names it
+    /// brings into every file without an import. Such a name means what its type names. Nothing for all others.
+    fn by_type(&self, symbol: &Symbol) -> Reply<Option<Verdict>> {
+        let through = self.names.through.files();
+        for one in &symbol.declarations {
+            let Some(path) = self.checker.path(one.file()) else {
+                continue;
+            };
+            if !through.contains(path) {
+                continue;
+            }
+            let home = self.checker.file_by(one.file())?;
+            let declared = home.tree.node(one.index());
+            let Some(name) = stands_for(declared) else {
+                continue;
+            };
+            let meant = self.checker.symbol_at(&home, name.word().start)?;
+            if self.leads_here(meant.clone())? {
+                return Ok(Some(Verdict::Use));
+            }
+            return Ok(Some(self.follow(&home, name, meant.as_ref())?));
+        }
+        Ok(None)
+    }
+
+    /// Can a tool bring the symbol in where the compiler knows this one? It brings in what nothing declares, and its
+    /// names count more than those of the library.
+    fn can_be_supplied(&self, file: Option<&ProjectPath>, symbol: Option<&Symbol>) -> bool {
+        let is_built_in = |symbol: &Symbol| {
+            let mut declarations = symbol.declarations.iter();
+            declarations.all(|one| self.checker.is_built_in(one.file()))
+        };
+        !self.subject.is_member
+            && file.is_some_and(|file| self.names.supplied.contains(file))
+            && symbol.is_none_or(is_built_in)
+    }
+
     /// Looks at a place whose symbol does not say it.
     fn follow(&self, file: &File, name: Node, symbol: Option<&Symbol>) -> Reply<Verdict> {
         let role = Role::of(name);
@@ -415,6 +466,14 @@ impl<'q> Judge<'q> {
                 let value = self.checker.shorthand_value(file, entry)?;
                 if value.is_none() && self.is_known_to_all() {
                     return Ok(UNKNOWN);
+                }
+                if self.can_be_supplied(file.path.as_ref(), value.as_ref()) {
+                    return Ok(BROUGHT);
+                }
+                if let Some(value) = &value
+                    && let Some(verdict) = self.by_type(value)?
+                {
+                    return Ok(verdict);
                 }
                 if self.leads_here(value)? {
                     return Ok(Verdict::Use);
@@ -430,6 +489,9 @@ impl<'q> Judge<'q> {
             || is_taken
             || file.path.as_ref().is_some_and(is_behind);
         match role {
+            Role::Value if is_component(name) && self.can_be_supplied(file.path.as_ref(), None) => {
+                Ok(BROUGHT)
+            }
             Role::Value => Ok(Verdict::Other),
             Role::Name if self.subject.is_member => Ok(Verdict::Other),
             Role::Name => self.by_import(file, name, symbol),
@@ -781,6 +843,8 @@ impl<'q> Judge<'q> {
         if self.around.is_none() {
             return Ok(Verdict::Other);
         }
+        let can_be_supplied = |symbol| self.can_be_supplied(file.path.as_ref(), symbol);
+        let symbol = symbol.filter(|symbol| !can_be_supplied(Some(*symbol)));
         let Some(symbol) = symbol else {
             let is_passed = [Kind::IMPORT_SPECIFIER, Kind::EXPORT_SPECIFIER];
             let is_passed =
@@ -789,7 +853,9 @@ impl<'q> Judge<'q> {
             return Ok(match comes.flatten() {
                 Some(true) => NOWHERE,
                 Some(false) => Verdict::Other,
-                None if self.is_known_to_all() && !is_element(name) && !is_label(name) => UNKNOWN,
+                None if is_element(name) || is_label(name) => Verdict::Other,
+                None if self.is_known_to_all() => UNKNOWN,
+                None if can_be_supplied(None) => BROUGHT,
                 None => Verdict::Other,
             });
         };
@@ -828,6 +894,10 @@ impl<'q> Judge<'q> {
         let Around { graph, own, .. } = self.around?;
         let file = file.path.as_ref()?;
         let path = import_path(name)?;
+        if path.starts_with('#') && self.names.supplied.contains(file) {
+            // Behind `#imports` a tool like Nuxt has whatever it brings in without an import, too.
+            return Some(true);
+        }
         let through = &self.names.through;
         // What somebody adds to a package, others can pass on, and packages are the last to be loaded.
         if self.for_everyone() && graph.adds_elsewhere(through) {
@@ -868,8 +938,13 @@ impl<'q> Judge<'q> {
         }
         let symbol = self.checker.symbol_at(file, first.end() - 1)?;
         let Some(symbol) = symbol.filter(|symbol| !symbol.is_made_up()) else {
+            let supplied = &self.names.supplied;
+            let is_supplied = file
+                .path
+                .as_ref()
+                .is_some_and(|path| supplied.contains(path));
             // `import("kit").Shop.Cart`
-            return Ok(self.can_hold_it(file, first) != Some(true));
+            return Ok(!is_supplied && self.can_hold_it(file, first) != Some(true));
         };
         if !symbol.flags.has(symbols::ALIAS) {
             return Ok(false);
@@ -892,6 +967,11 @@ const LOOSE: Verdict = Verdict::Undecided(
 const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
 
 pub const UNSEEN: &str = "the type from which this name is taken is not known";
+
+pub const SUPPLIED: &str =
+    "nothing here declares this name, and a tool like Nuxt can have brought it in";
+
+const BROUGHT: Verdict = Verdict::Open(Why::Missing, SUPPLIED);
 
 const NOWHERE: Verdict = Verdict::Open(
     Why::Missing,
@@ -928,7 +1008,7 @@ fn is_lost(checker: Checker, file: &File, begin: u32) -> Reply<bool> {
 }
 
 /// Is it the name of a loop, as in `continue outer`?
-fn is_label(name: Node) -> bool {
+pub fn is_label(name: Node) -> bool {
     let owners = [
         Kind::LABELED_STATEMENT,
         Kind::BREAK_STATEMENT,

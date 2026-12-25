@@ -8,7 +8,7 @@ use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::ops::Range;
 
-use crate::pinned::{ENCODING, Kind, Part, place};
+use crate::pinned::{ENCODING, Flags, Kind, Part, nodes, place};
 
 /// Where the parts of the encoding begin is written at these bytes.
 const STRING_OFFSETS: usize = 24;
@@ -23,6 +23,7 @@ const END: usize = 2;
 const NEXT: usize = 3;
 const PARENT: usize = 4;
 const DATA: usize = 5;
+const FLAGS: usize = 6;
 const NUMBERS: usize = 7;
 
 /// A list of nodes is no node of the language, but it has a place in the encoding.
@@ -35,8 +36,10 @@ const IS_EXTENDED: u32 = 0b10 << 30;
 const CHILDREN: u32 = 0xFF;
 const INDEX: u32 = 0xFF_FFFF;
 
-/// In the data of the part of a class that names others: it says `implements`, not `extends`.
+/// In the data of the part of a class that names others: it says `implements`, not `extends`. In that of the type
+/// `import("./cart").total`: it has `typeof` in front.
 const IMPLEMENTS: u32 = 1 << 24;
+const TYPEOF: u32 = 1 << 24;
 
 /// Where the data of a file says by which node it is a module.
 const MODULE: usize = 44;
@@ -244,6 +247,16 @@ impl<'t> Node<'t> {
     /// Does this part of a class begin with `implements`? Else it begins with `extends`.
     pub fn implements(self) -> bool {
         self.number(DATA) & IMPLEMENTS != 0
+    }
+
+    /// Does this type begin with `typeof`, as in `typeof import("./cart").total`?
+    pub fn is_typeof(self) -> bool {
+        self.kind() == Kind::IMPORT_TYPE && self.number(DATA) & TYPEOF != 0
+    }
+
+    /// Could the compiler not read a part of this node?
+    pub fn has_mistake(self) -> bool {
+        Flags(self.number(FLAGS)).has(nodes::THIS_NODE_OR_ANY_SUB_NODES_HAS_ERROR)
     }
 
     /// What stands directly in this node, in the order of the encoding. A list counts as one.
@@ -468,6 +481,38 @@ mod tests {
         assert!(tree.root().parent().is_missing());
         assert!(tree.node(0).parent().is_missing());
         assert!(tree.node(u32::MAX).is_missing());
+    }
+
+    #[test]
+    fn what_a_node_says_beside_its_children() {
+        let text = "let a: typeof import(\"b\").c, d: import(\"b\").C, e; class F extends G implements H {}";
+        let tree = tree("a.ts", text);
+        for (name, is_typeof) in [("a", true), ("d", false), ("e", false)] {
+            let variable = named(&tree, name);
+            assert_eq!(variable.child(Part::Type).is_typeof(), is_typeof, "{name}");
+            assert!(!variable.is_typeof(), "{name}");
+        }
+        let parts = tree.root().below();
+        let parts = parts.filter(|node| node.kind() == Kind::HERITAGE_CLAUSE);
+        let parts: Vec<_> = parts
+            .map(|part| (part.implements(), part.is_typeof()))
+            .collect();
+        assert_eq!(parts, [(false, false), (true, false)]);
+    }
+
+    #[test]
+    fn a_mistake() {
+        for (text, has_mistake) in [
+            ("f(a, b); let c", false),
+            ("f(a b); let c", true),
+            ("const a = ; let c", true),
+            ("(a in b, d); let c", false),
+            ("{ a: ) } let c", true),
+        ] {
+            let tree = tree("a.ts", text);
+            assert_eq!(tree.root().has_mistake(), has_mistake, "{text}");
+            assert!(!named(&tree, "c").has_mistake(), "{text}");
+        }
     }
 
     /// The types in the comments of a JavaScript file are types of the tree.

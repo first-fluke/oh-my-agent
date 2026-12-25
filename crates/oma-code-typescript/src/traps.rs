@@ -595,6 +595,12 @@ fn references_in_templates_of_angular() {
     check(&text.replace("<!-- crlf -->\n", "<!-- crlf -->\r\n"), false);
 }
 
+/// A tool like Nuxt brings names into files that import nothing.
+#[test]
+fn references_without_an_import() {
+    check(include_str!("../traps/unimported.txt"), false);
+}
+
 /// Of two types that are alike the compiler keeps the one from the file that it has read first.
 #[test]
 fn references_to_members_of_types_that_are_alike() {

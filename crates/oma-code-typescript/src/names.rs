@@ -16,7 +16,9 @@ use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, W
 use crate::config::Configs;
 use crate::graph::{Graph, Modules, is_mixed};
 use crate::mixed::other_name;
-use crate::statements::{DEFAULT, Passed, Statements};
+use crate::statements::{ALL, DEFAULT, Passed, Statements};
+
+mod supplied;
 
 /// Who can use a declaration?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,6 +73,10 @@ pub struct Names {
     pub through: Modules,
     /// The files in which it can stand. Git ignores none of them.
     pub files: BTreeSet<ProjectPath>,
+    /// Those into which a tool like Nuxt can bring it without an import, see `supplied.rs`.
+    pub supplied: BTreeSet<ProjectPath>,
+    /// Those of them that only the compiler of a framework understands, and that import it from nowhere.
+    pub unimported: BTreeSet<ProjectPath>,
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
     /// The same only in these files. They see something from a file that is not there, and that can use the module
@@ -98,6 +104,8 @@ impl Names {
             local: HashMap::new(),
             through: Modules::default(),
             files: BTreeSet::from([file.clone()]),
+            supplied: BTreeSet::new(),
+            unimported: BTreeSet::new(),
             as_property: false,
             behind_lost: BTreeSet::new(),
             for_everyone: false,
@@ -166,6 +174,7 @@ impl Finder<'_> {
         names
             .files
             .retain(|at| !context.is_ignored(at) && !is_left_out(at));
+        names.unimported.retain(|at| names.files.contains(at));
         if who != Reach::File {
             let mut unsure = BTreeSet::new();
             names.apart = self.apart(&names, &mut unsure)?;
@@ -229,6 +238,7 @@ impl Finder<'_> {
         let speaks = |file: &&ProjectPath| self.graph.speaks_for_everyone(file);
         names.speaking = sight.reach.iter().filter(speaks).cloned().collect();
         names.files.extend(sight.with_name(names)?);
+        self.supply_values(names, &sight.reach);
         Ok(())
     }
 
@@ -297,6 +307,11 @@ impl Finder<'_> {
         names.files.extend(everyone);
         names.files.extend(names.local.keys().cloned());
         names.files.extend(names.through.files().iter().cloned());
+        self.supply(names, &defaults);
+        if holds {
+            // `cart.total` can be it, too, when a tool brings the whole module in as `cart`.
+            names.unimported.clear();
+        }
         Ok(())
     }
 
@@ -327,7 +342,10 @@ impl Finder<'_> {
                 local.insert(passed.here.clone());
             }
         }
-        for passed in &statements.exports {
+        // `declare global { const sum: typeof import("./cart")["total"] }`
+        let is_told = self.graph.speaks_for_everyone(file);
+        let typed = statements.typed.iter().filter(|_| is_told);
+        for passed in statements.exports.iter().chain(typed) {
             if comes(passed, names, defaults) {
                 self.graph.add(file, &mut names.through);
                 if passed.here == DEFAULT {
@@ -346,9 +364,7 @@ impl Finder<'_> {
     /// Does a file import something from a path at which nothing is?
     fn sees_lost(&self, file: &ProjectPath) -> bool {
         let statements = self.texts.statements(file);
-        let passed = statements.imports.iter().chain(&statements.exports);
-        let paths = passed.filter_map(|passed| passed.from.as_ref());
-        let mut paths = paths.chain(&statements.stars).chain(&statements.objects);
+        let mut paths = statements.paths();
         paths.any(|path| self.graph.is_lost(path, file))
     }
 
@@ -369,7 +385,11 @@ impl Finder<'_> {
                 passed.there == DEFAULT
                     && from.is_some_and(|path| self.graph.means(path, file, &common))
             };
-            statements.objects.iter().any(object) || statements.imports.iter().any(whole)
+            // `export * as cart from "./cart"`
+            let named = |passed: &Passed| passed.there == ALL && passed.from.iter().any(object);
+            statements.objects.iter().any(object)
+                || statements.imports.iter().any(whole)
+                || statements.exports.iter().any(named)
         };
         importers.iter().filter(takes).cloned().collect()
     }

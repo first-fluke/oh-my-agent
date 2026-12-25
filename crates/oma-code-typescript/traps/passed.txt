@@ -92,6 +92,16 @@ export const a = shelf.cart.total; // use:total
 export const b = 1;
 /** @type {import("./shelf").cart.Cart | undefined} */ // use:Cart
 export const c = undefined;
+=== src/price/price.ts
+export const price = 1; // is:price
+=== src/price/index.ts
+export * as prices from "./price";
+=== src/price/made.ts
+import { prices } from "./index";
+export const made = { prices };
+=== src/price/use.ts
+import { made } from "./made";
+export const a = made.prices.price; // use:price
 === old/tsconfig.json
 {
   "compilerOptions": {

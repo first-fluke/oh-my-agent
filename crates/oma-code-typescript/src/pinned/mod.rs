@@ -9,16 +9,16 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 pub use kinds::VERSION;
-pub use kinds::{ENCODING, Part, checks, objects, place, symbols, types};
+pub use kinds::{ENCODING, Part, checks, nodes, objects, place, symbols, types};
 
 /// The kind of a node in a syntax tree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Kind(pub u32);
 
-/// Flags of a type or a symbol.
+/// Flags of a node, a type or a symbol.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(transparent)]
-pub struct Flags(u32);
+pub struct Flags(pub u32);
 
 impl Flags {
     pub fn has(self, other: Self) -> bool {

@@ -1,0 +1,203 @@
+=== .gitignore
+node_modules
+.nuxt
+=== package.json
+{ "name": "acme", "private": true, "workspaces": ["apps/*", "packages/*"] }
+=== base.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [] } }
+=== apps/shop/package.json
+{ "name": "shop", "private": true, "dependencies": { "nuxt": "4" } }
+=== apps/shop/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/shop/nuxt.config.ts
+export default { extends: ["../../packages/layer"] };
+=== apps/shop/composables/useCart.ts
+export interface Cart { total: number } // is:Cart/total
+export const useCart = (): Cart => ({ total: 1 }); // is:useCart use:Cart/total
+=== apps/shop/composables/use-order.ts
+export default function () { return 1; }
+=== apps/shop/composables/more.ts
+export const one = () => useCart(); // open:useCart
+export const two = () => useCart().total; // open:useCart open:Cart/total
+export const three = () => ({ useCart }); // open:useCart
+export const four = (useCart: () => number) => useCart(); // other:useCart
+export const five = (of: { useCart: number }) => of.useCart + ({ useCart: 1 }).useCart; // other:useCart
+export const six = () => { useCart: for (;;) break useCart; }; // other:useCart
+export const seven = () => resolveComponent("CartItem"); // open:Item
+export const eight = () => find("CartItem", "Item"); // other:Item
+=== apps/shop/composables/from.ts
+import { useCart } from "#imports"; // open:useCart
+export const cart = useCart(); // open:useCart
+=== apps/shop/composables/whole.ts
+import * as all from "#imports";
+export const one = () => all.useCart(); // open:useCart
+export const two = async () => (await import("#imports")).useCart(); // open:useCart
+export const three = async () => { const { useCart } = await import("#imports"); return useCart; }; // open:useCart
+=== apps/shop/pages/whole.vue
+<script setup lang="ts">
+import * as all from "#imports";
+import { useCart as mine } from "#imports"; // open:useCart
+const { useCart: other } = await import("#imports"); // open:useCart
+all.useCart(); // open:useCart
+other.useCart();
+</script>
+<template>
+  <b>{{ all.useCart() }}</b> <!-- open:useCart -->
+</template>
+=== apps/shop/composables/again.ts
+export { useCart } from "./useCart"; // use:useCart
+=== apps/shop/utils/close.ts
+export function close() {} // is:close
+=== apps/shop/utils/run.ts
+export const run = () => close(); // open:close
+export const other = () => open(); // other:close
+=== apps/shop/components/cart/Item.tsx
+export default function Item() { return null; } // is:Item
+=== apps/shop/pages/cart.vue
+<script setup lang="ts">
+const cart = useCart(); // open:useCart
+// Here useCart() stands in a comment.
+const text = "useCart", label = 'the useCart', html = `<b>${useCart()}</b>`; // open:useCart
+const own = { useCart: cart.useCart, total: cart.total }; // open:Cart/total
+const shown = [cart].map((useCart) => useCart);
+const item = resolveComponent("CartItem"), nothing = find("CartItem"); // open:Item
+</script>
+<template>
+  <b :title="useCart().total" title="useCart" /> <!-- open:useCart open:Cart/total -->
+  <b v-if="useCart" @click="useCart(); close()" /> <!-- open:useCart open:close -->
+  <b v-bind:useCart /> <!-- open:useCart -->
+  <b :useCart="1" useCart="1" :title="{ useCart: 1 }.useCart" />
+  <b>{{ useCart() }} useCart {{ 'useCart' }}</b> <!-- open:useCart -->
+  <CartItem :total="1" /> <!-- open:Item open:Cart/total -->
+  <cart-item></cart-item> <!-- open:Item -->
+  <LazyCartItem /> <!-- open:Item -->
+  <component is="CartItem" /> <!-- open:Item -->
+  <component :is="CartItem" /> <!-- open:Item -->
+</template>
+=== apps/shop/pages/other.ts
+export default function Other() {}
+export type close = 1; // other:close
+=== apps/shop/pages/own.vue
+<script setup lang="ts">
+import CartItem from "./other";
+import { type close } from "./other";
+const { a: useCart, ...rest } = cart;
+useCart();
+</script>
+<template>
+  <b :title="useCart()" />
+  <CartItem /><cart-item />
+</template>
+=== apps/shop/pages/options.vue
+<script>
+const useCart = () => 1;
+export default { setup: () => ({ sum: useCart() }) };
+</script>
+<template>
+  <b :title="useCart()" /> <!-- open:useCart -->
+</template>
+<style>
+.useCart { width: v-bind(useCart); } /* open:useCart */
+</style>
+=== apps/shop/pages/pug.vue
+<template lang="pug">
+p= useCart() // open:useCart
+</template>
+=== apps/shop/lib/order.ts
+export const sumUp = () => 1; // is:sumUp
+=== apps/shop/composables/orders.ts
+export * as orders from "../lib/order";
+=== apps/shop/composables/sum.ts
+export const one = () => orders.sumUp(); // open:sumUp
+=== apps/shop/pages/sum.vue
+<template>{{ orders.sumUp() }}</template> <!-- open:sumUp -->
+=== apps/admin/package.json
+{ "name": "admin", "private": true, "devDependencies": { "nuxt": "4" } }
+=== apps/admin/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/admin/composables/useCart.ts
+export const useCart = () => 1; // other:useCart
+=== apps/admin/composables/more.ts
+export const one = () => useCart(); // other:useCart
+=== apps/admin/pages/cart.vue
+<template>{{ useCart() }}</template>
+=== packages/layer/package.json
+{ "name": "layer", "private": true, "devDependencies": { "nuxt": "4" } }
+=== packages/layer/tsconfig.json
+{ "extends": "../../base.json" }
+=== packages/layer/composables/useLayer.ts
+export interface Layer { depth: number } // is:Layer/depth
+export const useLayer = (): Layer => ({ depth: 1 }); // is:useLayer use:Layer/depth
+=== apps/shop/composables/layer.ts
+export const one = () => useLayer().depth; // open:useLayer open:Layer/depth
+=== apps/shop/server/layer.ts
+export const useLayer = 1; // other:useLayer
+=== apps/shop/pages/layer.vue
+<template>{{ useLayer().depth }}</template> <!-- open:useLayer open:Layer/depth -->
+=== packages/plain/package.json
+{ "name": "plain", "private": true }
+=== packages/plain/tsconfig.json
+{ "extends": "../../base.json" }
+=== packages/plain/src/use.ts
+export const one = () => useCart() + useLayer(); // other:useCart other:useLayer
+=== packages/plain/src/use.vue
+<template>{{ useCart() }}</template>
+=== apps/site/package.json
+{ "name": "site", "private": true, "dependencies": { "nuxt": "4" } }
+=== apps/site/tsconfig.json
+{ "extends": "./.nuxt/tsconfig.json" }
+=== apps/site/.nuxt/tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "dom"], "types": [],
+    "paths": { "#imports": ["./imports"], "~/*": ["../*"] }
+  },
+  "include": ["./types/*.d.ts", "../**/*"]
+}
+=== apps/site/.nuxt/imports.d.ts
+export { useSite, type Site } from "../composables/useSite";
+=== apps/site/.nuxt/types/imports.d.ts
+export {}
+declare global {
+  const useSite: typeof import('../../composables/useSite')['useSite']
+  const useWeb: typeof import('../../composables/useSite')['useSite']
+  const usePage: typeof import('../../composables/useSite').useSite
+  const useMenu: typeof import('../../composables/useMenu')['default']
+}
+declare global {
+  type Site = import('../../composables/useSite').Site
+}
+=== apps/site/composables/useSite.ts
+export interface Site { width: number } // is:Site/width is:Site
+export const useSite = (): Site => ({ width: 1 }); // is:useSite use:Site use:Site/width
+=== apps/site/composables/useMenu.ts
+export default function useMenu() { return 1; } // is:useMenu
+=== apps/site/composables/more.ts
+export const one = () => useSite(); // more:useSite
+export const two = () => useWeb().width; // more:useSite use:Site/width
+export const three = () => usePage(); // more:useSite
+export const four = () => ({ useSite }); // more:useSite
+export const five = () => useMenu(); // more:useMenu
+export const six = (of: Site) => of.width; // more:Site use:Site/width
+export const seven = (useSite: number) => useSite; // other:useSite
+=== apps/site/composables/from.ts
+import { useSite } from "#imports"; // use:useSite
+export const site = useSite(); // use:useSite
+=== apps/site/pages/site.vue
+<script setup lang="ts">
+const site = useSite(), web = useWeb(); // open:useSite
+</script>
+<template>{{ useSite().width }}</template> <!-- open:useSite open:Site/width -->
+=== apps/web/package.json
+{ "name": "web", "private": true, "devDependencies": { "unplugin-auto-import": "20" } }
+=== apps/web/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/web/auto-imports.d.ts
+export {}
+declare global {
+  const useWide: typeof import('./src/useWide')['useWide'] // more:useWide
+}
+=== apps/web/src/useWide.ts
+export const useWide = () => 1; // is:useWide
+=== apps/web/src/more.ts
+export const one = () => useWide(); // more:useWide

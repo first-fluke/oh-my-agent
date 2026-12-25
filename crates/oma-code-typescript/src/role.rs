@@ -161,6 +161,42 @@ pub fn import_type(name: Node) -> Option<Node> {
     outer.filter(|outer| outer.kind() == Kind::IMPORT_TYPE)
 }
 
+/// Does this text name a component, as in `resolveComponent("CartItem")`? Nuxt puts the component in its place.
+pub fn is_component(text: Node) -> bool {
+    let call = text.parent();
+    call.kind() == Kind::CALL_EXPRESSION
+        && call.child(Part::Expression).text() == "resolveComponent"
+}
+
+/// The name in another module that a declaration stands for by its type alone: `total` in
+/// `const sum: typeof import("./cart")["total"]`, and `Cart` in `type Row = import("./cart").Cart`. So a tool that
+/// brings names in says what they are.
+pub fn stands_for<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
+    let of = declaration.child(Part::Type);
+    let is_module = |node: Node| node.kind() == Kind::IMPORT_TYPE;
+    let last = |module: Node<'t>| {
+        let kinds = [Kind::IDENTIFIER, Kind::QUALIFIED_NAME];
+        let mut names = module.children().filter(|one| kinds.contains(&one.kind()));
+        match names.next() {
+            Some(name) if name.kind() == Kind::QUALIFIED_NAME => name.child(Part::Right),
+            name => name.unwrap_or(module.missing()),
+        }
+    };
+    let name = match (declaration.kind(), of.kind()) {
+        (Kind::VARIABLE_DECLARATION, Kind::INDEXED_ACCESS_TYPE) => {
+            let module = of.child(Part::ObjectType);
+            let is_whole = is_module(module) && module.is_typeof() && last(module).is_missing();
+            let name = of.child(Part::IndexType).children().next()?;
+            name.is_quoted().then_some(name).filter(|_| is_whole)?
+        }
+        (Kind::VARIABLE_DECLARATION, Kind::IMPORT_TYPE) if of.is_typeof() => last(of),
+        (Kind::TYPE_ALIAS_DECLARATION, Kind::IMPORT_TYPE) if !of.is_typeof() => last(of),
+        _ => return None,
+    };
+    let is_value = !declaration.child(Part::Initializer).is_missing();
+    (!name.is_missing() && !is_value).then_some(name)
+}
+
 /// The import path of the statement in which a name stands: of an import, of an export, or of
 /// `const { total } = await import("./cart")`. And that of `import("./cart").Cart`.
 pub fn import_path(name: Node) -> Option<String> {
@@ -292,6 +328,29 @@ mod tests {
             ("run(total|);", "name"),
         ] {
             assert_eq!(role(text), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_stands_for_a_name_of_a_module() {
+        for (text, wanted) in [
+            ("const a|: typeof import(\"b\")[\"c\"];", "c"),
+            ("const a|: typeof import(\"b\").c;", "c"),
+            ("const a|: typeof import(\"b\").c.d;", "d"),
+            ("type A| = import(\"b\").C;", "C"),
+            ("type A|<T> = import(\"b\").C<T>;", "C"),
+            ("const a|: typeof import(\"b\");", ""),
+            ("const a|: typeof import(\"b\").c[\"d\"];", ""),
+            ("const a|: typeof import(\"b\")[c];", ""),
+            ("const a|: import(\"b\").C;", ""),
+            ("const a|: typeof import(\"b\").c = 1;", ""),
+            ("type A| = typeof import(\"b\").c;", ""),
+            ("type A| = import(\"b\").C[];", ""),
+        ] {
+            let (tree, end) = marked(text);
+            let name = stands_for(tree.name_at(end).parent());
+            let name = name.map(|name| name.text().into_owned());
+            assert_eq!(name.unwrap_or_default(), wanted, "{text}");
         }
     }
 

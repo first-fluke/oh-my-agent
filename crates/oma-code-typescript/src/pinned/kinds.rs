@@ -161,6 +161,13 @@ impl Kind {
     pub const JS_DOC_PROPERTY_TAG: Kind = Kind(340);
 }
 
+/// `NodeFlags` of the compiler.
+pub mod nodes {
+    use super::Flags;
+
+    pub const THIS_NODE_OR_ANY_SUB_NODES_HAS_ERROR: Flags = Flags(1 << 17);
+}
+
 /// `TypeFlags` of the compiler.
 pub mod types {
     use super::Flags;

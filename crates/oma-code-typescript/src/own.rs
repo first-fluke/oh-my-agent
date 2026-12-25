@@ -35,6 +35,8 @@ pub struct About {
     is_closed: bool,
     /// The packages that it takes from elsewhere.
     pub dependencies: HashSet<String>,
+    /// One of the packages that it asks for is a tool that brings names into its files, see [`Own::is_supplied`].
+    has_supplier: bool,
     /// It is there, and nobody can read it.
     pub is_broken: bool,
 }
@@ -75,6 +77,8 @@ pub struct Own<'d> {
     /// By folder, each `node_modules` that a file in it can use, the nearest first.
     modules: RefCell<HashMap<String, Rc<[String]>>>,
     abouts: RefCell<HashMap<String, Rc<About>>>,
+    /// Does any `package.json` ask for a tool that brings names in?
+    has_suppliers: OnceCell<bool>,
     sources: RefCell<HashMap<String, Option<Source>>>,
     /// The same with packages that have no source.
     files: RefCell<HashMap<String, Option<Source>>>,
@@ -112,6 +116,14 @@ pub fn is_usual(condition: &str) -> bool {
     }
 }
 
+/// Does this package bring names into files that do not import them? Nuxt does so with whatever lies in folders like
+/// `composables`, and some plugins for bundlers do it, too.
+fn is_supplier(package: &str) -> bool {
+    let names = ["nitro", "nitropack", "unplugin-vue-components", "wxt"];
+    let parts = ["auto-import", "autoimport", "nuxt", "unimport"];
+    names.contains(&package) || parts.iter().any(|part| package.contains(part))
+}
+
 /// Modules that Node has built in.
 const BUILT_IN: &str = " assert async_hooks buffer child_process cluster console constants crypto dgram \
     diagnostics_channel dns domain events fs http http2 https inspector module net os path perf_hooks \
@@ -130,6 +142,7 @@ impl<'d> Own<'d> {
             built: RefCell::default(),
             modules: RefCell::default(),
             abouts: RefCell::default(),
+            has_suppliers: OnceCell::new(),
             sources: RefCell::default(),
             files: RefCell::default(),
         }
@@ -359,6 +372,33 @@ impl<'d> Own<'d> {
         self.folder(name).is_none()
             && self.above(&folder).any(asks)
             && self.nameless(name).is_empty()
+    }
+
+    /// Can this file have names that a tool like Nuxt brings in, so that nothing there says where they come from? Its
+    /// own `package.json` asks for the tool, or that of the whole workspace.
+    pub fn is_supplied(&self, file: &ProjectPath) -> bool {
+        let has_supplier = |at: &str| self.about(at).has_supplier;
+        // Most repositories have no such tool.
+        let is_anywhere = self.has_suppliers.get_or_init(|| {
+            let mut homes = self.packages().map(|home| self.disk.full(&home));
+            homes.any(|home| has_supplier(&home))
+        });
+        let folder = self.disk.full(&file.folder());
+        *is_anywhere && self.above(&folder).any(has_supplier)
+    }
+
+    /// The nearest folder around a file that has a `package.json`, whether that says a name or not.
+    pub fn app(&self, file: &ProjectPath) -> ProjectPath {
+        let folder = self.disk.full(&file.folder());
+        let is_app = |at: &&str| self.disk.is_file(&join(at, "package.json"));
+        let app = self.above(&folder).find(is_app);
+        let app = app.and_then(|app| self.disk.inside(app));
+        app.unwrap_or(ProjectPath::root())
+    }
+
+    /// The name that the `package.json` in a folder says.
+    pub fn called(&self, folder: &ProjectPath) -> Option<String> {
+        self.about(&self.disk.full(folder)).name.clone()
     }
 
     /// This folder and those above it, up to the root of the project.
@@ -704,7 +744,9 @@ fn read(json: &Value) -> About {
         "optionalDependencies",
     ];
     let asked = kinds.iter().filter_map(|kind| json[kind].as_object());
-    let asked = asked.flatten().filter(|(_, version)| {
+    let asked = asked.flatten();
+    let has_supplier = asked.clone().any(|(name, _)| is_supplier(name));
+    let asked = asked.filter(|(_, version)| {
         // The other ones are folders of the repository.
         let version = version.as_str().unwrap_or_default();
         !["workspace:", "file:", "link:", "portal:"]
@@ -713,6 +755,7 @@ fn read(json: &Value) -> About {
     });
     About {
         dependencies: asked.map(|(name, _)| name.clone()).collect(),
+        has_supplier,
         name,
         targets,
         is_closed,
@@ -1116,6 +1159,50 @@ mod tests {
             assert_eq!(own.file("@acme/ui/gone"), None);
             assert_eq!(own.file("react"), None);
         });
+    }
+
+    #[test]
+    fn a_tool_that_brings_names_in() {
+        let nuxt = r#"{"name": "shop", "devDependencies": {"nuxt": "workspace:*"}}"#;
+        let project = Project::new(&[
+            ("package.json", r#"{"name": "acme"}"#),
+            ("apps/shop/package.json", nuxt),
+            ("apps/shop/pages/cart.vue", ""),
+            ("apps/plain/package.json", r#"{"private": true}"#),
+            ("apps/plain/src/cart.ts", ""),
+            ("tools/cart.ts", ""),
+        ]);
+        let file = |path| ProjectPath::new(path).unwrap();
+        with_own(&project, |_, own| {
+            for (path, is_supplied, app) in [
+                ("apps/shop/pages/cart.vue", true, "apps/shop"),
+                ("apps/plain/src/cart.ts", false, "apps/plain"),
+                ("tools/cart.ts", false, ""),
+            ] {
+                assert_eq!(own.is_supplied(&file(path)), is_supplied, "{path}");
+                assert_eq!(own.app(&file(path)).as_str(), app, "{path}");
+            }
+        });
+        // The whole workspace asks for the tool.
+        let root = r#"{"dependencies": {"unplugin-auto-import": "1"}}"#;
+        project.write("package.json", root);
+        with_own(&project, |_, own| {
+            assert!(own.is_supplied(&file("apps/plain/src/cart.ts")));
+        });
+        for (package, wanted) in [
+            ("nuxt", true),
+            ("nuxt-nightly", true),
+            ("@nuxt/kit", true),
+            ("nitropack", true),
+            ("unplugin-auto-import", true),
+            ("unplugin-vue-components", true),
+            ("wxt", true),
+            ("vue", false),
+            ("next", false),
+            ("react-native-nitro-modules", false),
+        ] {
+            assert_eq!(is_supplier(package), wanted, "{package}");
+        }
     }
 
     #[test]
