@@ -104,10 +104,22 @@ export function defaultIndex(): StateIndex {
   return { schemaVersion: INDEX_SCHEMA_VERSION, active: {} };
 }
 
+/** The newest id of this process; events are read in the order of their ids. */
+let lastEventId = "";
+
 export function createEventId(now = Date.now()): string {
   const time = now.toString(36).padStart(10, "0");
-  const random = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
-  return `${time}${random}`;
+  let random = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  // Two events of one millisecond must not swap: the second one counts up.
+  if (lastEventId.startsWith(time) && random <= lastEventId.slice(10)) {
+    random = (Number.parseInt(lastEventId.slice(10), 36) + 1)
+      .toString(36)
+      .padStart(8, "0")
+      .slice(-8);
+  }
+  const id = `${time}${random}`;
+  if (id > lastEventId) lastEventId = id;
+  return id;
 }
 
 export function ensureParent(path: string): void {
