@@ -41,6 +41,46 @@ fn say(project: &Folder, texts: &[(&str, Option<&str>)]) -> (Vec<String>, Vec<St
 }
 
 #[test]
+fn is_listed_handles_apostrophes_in_paths() {
+    let project = Folder::new(&[
+        (
+            "O'Connor/tsconfig.json",
+            r#"{"compilerOptions": {"composite": true}, "include": ["src"]}"#,
+        ),
+        ("O'Connor/src/cart.ts", "export const total = 1;\n"),
+        ("O'Connor/lib/outside.ts", "export const out = 1;\n"),
+    ]);
+    let context = project.context();
+    let disk = Disk::new(&context);
+    let own = Own::new(&disk);
+    let configs = Configs::new(&disk, &own, true);
+    let config = disk.full(&ProjectPath::new("O'Connor/tsconfig.json").unwrap());
+    let listed = disk.full(&ProjectPath::new("O'Connor/src/cart.ts").unwrap());
+    let unlisted = disk.full(&ProjectPath::new("O'Connor/lib/outside.ts").unwrap());
+    let finding = |file: &str| -> Finding {
+        let text = format!(
+            "File '{file}' is not listed within the file list of project '{config}'. \
+             Projects must list all files or use an 'include' pattern."
+        );
+        serde_json::from_value(json!({
+            "pos": 0,
+            "end": 1,
+            "code": NOT_LISTED,
+            "category": 1,
+            "text": text,
+        }))
+        .unwrap()
+    };
+    assert_eq!(
+        unlisted_file(&finding(&listed).message.text),
+        Some(listed.as_str())
+    );
+    assert!(is_listed(&configs, Some(&config), &finding(&listed)));
+    assert!(!is_listed(&configs, Some(&config), &finding(&unlisted)));
+    assert_eq!(unlisted_file("unrelated message"), None);
+}
+
+#[test]
 fn what_is_wrong_in_files() {
     let project = Folder::new(&[
         ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),

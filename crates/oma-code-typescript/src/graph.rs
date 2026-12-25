@@ -2251,6 +2251,27 @@ mod tests {
     }
 
     #[test]
+    fn made_file_found_when_another_package_tracks_same_alias() {
+        let config = r#"{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}"#;
+        let files = [
+            (".gitignore", "pkg-b/src/gen\n"),
+            ("pkg-a/tsconfig.json", config),
+            ("pkg-a/src/gen/api.ts", "export const a = 1;"),
+            ("pkg-b/tsconfig.json", config),
+            ("pkg-b/src/cart.ts", "export const total = 1;"),
+            ("pkg-b/src/gen/api.ts", "export { total } from '../cart';"),
+            ("pkg-b/src/app.ts", "import { total } from '@/gen/api';"),
+        ];
+        assert_eq!(
+            importers(&files, "pkg-b/src/cart.ts"),
+            ["pkg-b/src/gen/api.ts"]
+        );
+        with_graph(&Project::new(&files), "", |graph| {
+            assert!(graph.is_made(&path("pkg-b/src/gen/api.ts")));
+        });
+    }
+
+    #[test]
     fn a_file_that_describes_modules() {
         let text = "declare module 'x' {}\ndeclare module '*.svg' {}\ndeclare module './b' {}";
         let files = [

@@ -3,6 +3,7 @@
 //! It gets its settings, the texts and all places at once, and answers in any order. One place that it
 //! cannot answer does not spoil the others.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::File;
@@ -301,9 +302,7 @@ impl<'c> Ty<'c> {
             }
         }
         // `ty` does not say when the disk is full. Then places are missing in its answers, and lines in its log.
-        let more = File::options().append(true).open(self.log());
-        more.and_then(|mut log| log.write_all(&vec![0; typeshed::LARGEST]))
-            .map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))?;
+        probe_space(self.folder.path())?;
         Ok(Seen {
             asked: self.asked.clone(),
             names: self.names.clone(),
@@ -712,8 +711,9 @@ fn named_by(context: &Context, installed: Option<&Installed>, uri: &str) -> Name
 /// them the one counts that has the most folders with the same names around it.
 fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
     let is_own = |path: &ProjectPath| {
-        // setuptools leaves its own copies there.
-        let is_built = format!("/{path}").contains("/build/lib");
+        // setuptools leaves its own copies in `build/lib/` or `build/lib.<platform>/`.
+        let folder = format!("/{}/", path.folder());
+        let is_built = folder.contains("/build/lib/") || folder.contains("/build/lib.");
         let path = Path::new(path.as_str());
         !is_built && !is_among_links(path) && among_packages(path).is_none()
     };
@@ -722,6 +722,7 @@ fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
         return Some(path);
     }
     let text = context.read_outside(copy).ok()?;
+    let expected = normalize_newlines(text.as_str());
     let alike = |path: &ProjectPath| {
         let names = copy.iter().rev().map(OsStr::to_str);
         let own = path.as_str().rsplit('/').map(Some);
@@ -732,7 +733,7 @@ fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
         let has_text = || {
             context
                 .read(path)
-                .is_ok_and(|own| own.as_str() == text.as_str())
+                .is_ok_and(|own| normalize_newlines(own.as_str()) == expected)
         };
         alike(path) > 0 && is_own(path) && has_text()
     });
@@ -740,6 +741,26 @@ fn original(context: &Context, copy: &Path) -> Option<ProjectPath> {
     let path = same.pop()?;
     let is_only = same.last().is_none_or(|next| alike(next) < alike(&path));
     is_only.then_some(path)
+}
+
+fn normalize_newlines(text: &str) -> Cow<'_, str> {
+    if text.contains("\r\n") {
+        Cow::Owned(text.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Checks that the temporary folder can still take a typeshed file, without touching `ty`'s log.
+fn probe_space(folder: &Path) -> Result<(), Refusal> {
+    let probe = folder.join("probe");
+    let written = File::create(&probe).and_then(|mut file| {
+        let written = file.write_all(&vec![0; typeshed::LARGEST]);
+        drop(file);
+        let _ = std::fs::remove_file(&probe);
+        written
+    });
+    written.map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))
 }
 
 pub fn is_stub(path: &ProjectPath) -> bool {
@@ -900,12 +921,66 @@ mod tests {
         let mut ty = begun(&context);
         ty.definitions(&[Spot::new(&path("a.py"), 0)]).unwrap();
         ty.seen().unwrap();
-        let mut access = ty.log().metadata().unwrap().permissions();
-        access.set_readonly(true);
-        std::fs::set_permissions(ty.log(), access).unwrap();
+        assert!(!std::fs::read(ty.log()).unwrap().contains(&0));
+        assert!(!ty.folder.path().join("probe").exists());
+        std::fs::create_dir(ty.folder.path().join("probe")).unwrap();
         let refusal = ty.seen().unwrap_err();
         assert_eq!(refusal.reason, Reason::EngineFailed);
         assert!(refusal.message.starts_with("cannot write into "));
+    }
+
+    #[test]
+    fn probe_space_uses_temporary_file() {
+        let folder = Temporary::new(|dir| std::fs::write(dir.join("log"), "line\n")).unwrap();
+        probe_space(folder.path()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(folder.path().join("log")).unwrap(),
+            "line\n"
+        );
+        assert!(!folder.path().join("probe").exists());
+        std::fs::create_dir(folder.path().join("probe")).unwrap();
+        let refusal = probe_space(folder.path()).unwrap_err();
+        assert_eq!(refusal.reason, Reason::EngineFailed);
+        assert!(refusal.message.starts_with("cannot write into "));
+    }
+
+    #[test]
+    fn original_matches_crlf_and_real_build_paths() {
+        let lf = "def total():\n    return 1\n";
+        let crlf = "def total():\r\n    return 1\r\n";
+        let project = Project::new(&[
+            ("src/shop/cart.py", crlf),
+            ("build/lib/shop/cart.py", lf),
+            ("build/lib.linux-x86_64-cpython-312/shop/cart.py", lf),
+            ("src/build/library.py", lf),
+            ("src/build/lib.py", lf),
+        ]);
+        let wheel = Temporary::new(|dir| {
+            std::fs::create_dir_all(dir.join("shop"))?;
+            std::fs::create_dir_all(dir.join("build"))?;
+            std::fs::write(dir.join("shop/cart.py"), lf)?;
+            std::fs::write(dir.join("build/library.py"), crlf)?;
+            std::fs::write(dir.join("build/lib.py"), lf)?;
+            std::fs::write(dir.join("shop/other.py"), "def other():\n    return 2\n")
+        })
+        .unwrap();
+        let context = project.context();
+        assert_eq!(
+            original(&context, &wheel.path().join("shop/cart.py")),
+            Some(path("src/shop/cart.py"))
+        );
+        assert_eq!(
+            original(&context, &wheel.path().join("build/library.py")),
+            Some(path("src/build/library.py"))
+        );
+        assert_eq!(
+            original(&context, &wheel.path().join("build/lib.py")),
+            Some(path("src/build/lib.py"))
+        );
+        assert_eq!(
+            original(&context, &wheel.path().join("shop/other.py")),
+            None
+        );
     }
 
     /// The answers are only as good as this list, so another `ty` must not word it otherwise.

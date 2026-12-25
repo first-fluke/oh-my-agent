@@ -6,7 +6,7 @@
 //! answer names have to stay, and lie in one folder for all.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::{fs, io};
 
 use oma_code_core::own_folder;
@@ -42,9 +42,30 @@ pub fn lasting(ty: &Path) -> io::Result<PathBuf> {
 
 /// Copies a file that `ty` has written into its folder to where it stays, and says where that is.
 pub fn keep(own: &Path, folder: &Path, lasting: &Path) -> io::Result<PathBuf> {
+    let parts: Vec<_> = own
+        .components()
+        .filter_map(|part| match part {
+            Component::Normal(part) => Some(part),
+            _ => None,
+        })
+        .collect();
     // Before its name stands `vendored/typeshed`, and a version that says less than ours.
-    let name = own.iter().skip_while(|part| *part != "typeshed").skip(2);
-    let kept = lasting.join(name.collect::<PathBuf>());
+    let mut name: PathBuf = parts
+        .iter()
+        .copied()
+        .skip_while(|part| *part != "typeshed")
+        .skip(2)
+        .collect();
+    if name.as_os_str().is_empty() {
+        name = parts.iter().copied().collect();
+    }
+    if name.as_os_str().is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "empty typeshed path",
+        ));
+    }
+    let kept = lasting.join(name);
     let text = fs::read(folder.join(own))?;
     let is_there = || fs::read(&kept).is_ok_and(|there| there == text);
     if !is_there() {
@@ -140,6 +161,31 @@ mod tests {
                 });
             }
         });
+    }
+
+    #[test]
+    fn keep_handles_paths_without_typeshed_prefix() {
+        for relative in [
+            "ty/other/stdlib/abc.pyi",
+            "ty/vendored/typeshed/abc.pyi",
+            "ty/vendored/typeshed",
+        ] {
+            let lasting = Temporary::new(|_| Ok(())).unwrap();
+            let folder = Temporary::new(|dir| {
+                let target = dir.join(relative);
+                fs::create_dir_all(target.parent().unwrap())?;
+                fs::write(&target, relative)
+            })
+            .unwrap();
+            let kept = keep(Path::new(relative), folder.path(), lasting.path()).unwrap();
+            assert_ne!(kept, lasting.path());
+            assert_eq!(kept, lasting.path().join(relative));
+            assert_eq!(fs::read_to_string(&kept).unwrap(), relative);
+        }
+        let lasting = Temporary::new(|_| Ok(())).unwrap();
+        let empty = Temporary::new(|_| Ok(())).unwrap();
+        let error = keep(Path::new(""), empty.path(), lasting.path()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
     #[test]
