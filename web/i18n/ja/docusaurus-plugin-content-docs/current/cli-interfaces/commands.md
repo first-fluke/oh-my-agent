@@ -71,7 +71,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -83,7 +83,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`schedule inspect`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
+OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`hook cli-update`、`schedule inspect`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
 
 コマンドが残りの引数を別のツールに渡す場合、レジストリでは意図的にオプションを限定していません。`market run` と `profile run` が該当します。状態を変更する操作やネットワーク操作の前に、解決された上流ツールのヘルプを確認してください。
 

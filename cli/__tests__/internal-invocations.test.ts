@@ -14,6 +14,24 @@ const internal: Array<[string, string[]]> = [
   ["serena idle-daemon timer", GC_ARGS.filter((arg) => arg !== "--quiet")],
   // Timers registered by 15.x before the canonical spelling.
   ["legacy serena timer", ["serena", "daemon:gc"]],
+  // The detached child of the version gate.
+  ["background CLI update", ["hook", "cli-update"]],
+  // The wrapper every vendor hook event runs.
+  ["installed hook wrapper", ["hook", "run"]],
+  // The bridges of the extension hosts.
+  ["standalone hook bridge", ["hook", "script"]],
+  ["serena handshake child", ["serena", "handshake"]],
+  ["serena reaper task", ["serena", "reap", "--quiet"]],
+  ["oma-code install child", ["code", "install"]],
+  ["serena check launcher", ["serena", "check"]],
+  ["scheduled job", ["schedule", "run", "probe"]],
+  // Jobs registered before the canonical spelling.
+  ["legacy scheduled job", ["schedule:run", "probe"]],
+  ["retired scheduled job", ["schedule", "delete", "probe"]],
+  [
+    "scheduled agent spawn",
+    ["agent", "spawn", "agent", "prompt", "session", "--workspace", "."],
+  ],
 ];
 
 describe("internal oma invocations", () => {

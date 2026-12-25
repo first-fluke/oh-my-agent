@@ -13,6 +13,7 @@ import { isOutdated } from "../../io/self-update.js";
 import { VERSION_FILE_SCHEMA_VERSION } from "../../platform/manifest.js";
 import { acquireLock } from "../../utils/install-lock.js";
 import {
+  backgroundUpdateArgv,
   CLI_SUPPORTED_SCHEMA_VERSION,
   type CliVersionGap,
   deliversPromptContext,
@@ -22,6 +23,7 @@ import {
   NOTICE_INTERVAL_MS,
   readUpdateOutcome,
   runBackgroundCliUpdate,
+  STALE_ATTEMPT_MS,
   takeCliVersionNotice,
   UPDATE_ATTEMPT_INTERVAL_MS,
 } from "./cli-version.js";
@@ -275,6 +277,44 @@ describe("takeCliVersionNotice", () => {
     expect(notice).toContain("bun add -g oh-my-agent@2.0.0");
   });
 
+  function writeUpdateStamp(stamp: Record<string, unknown>): void {
+    mkdirSync(join(root, ".agents", "state"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "state", "cli-self-update.json"),
+      JSON.stringify(stamp),
+    );
+  }
+
+  it("says when the last background update left no result", () => {
+    writeUpdateStamp({
+      attemptedAt: new Date(now - STALE_ATTEMPT_MS - 1).toISOString(),
+    });
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).toContain(
+      "The last background update left no result.",
+    );
+  });
+
+  it("stays quiet while a recent attempt may still run", () => {
+    writeUpdateStamp({ attemptedAt: new Date(now - 60_000).toISOString() });
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toContain(
+      "left no result",
+    );
+  });
+
+  it("keeps the reason of an attempt that wrote its outcome", () => {
+    writeUpdateStamp({
+      attemptedAt: new Date(now - STALE_ATTEMPT_MS - 1).toISOString(),
+      outcome: {
+        at: new Date(now).toISOString(),
+        cliVersion: "1.0.0",
+        reason: "fetch-failed",
+      },
+    });
+    const notice = takeCliVersionNotice(gap(), { sid: "s1", now });
+    expect(notice).toContain("npm registry could not be reached");
+    expect(notice).not.toContain("left no result");
+  });
+
   it("describes a schema gap", () => {
     expect(
       takeCliVersionNotice(
@@ -286,6 +326,18 @@ describe("takeCliVersionNotice", () => {
         { sid: "s1", now },
       ),
     ).toContain("schema 3");
+  });
+});
+
+describe("backgroundUpdateArgv", () => {
+  it("runs the child as `hook cli-update`", () => {
+    expect(backgroundUpdateArgv("/opt/oma/bin/cli.js", "/repo")).toEqual([
+      "/opt/oma/bin/cli.js",
+      "hook",
+      "cli-update",
+      "--project",
+      "/repo",
+    ]);
   });
 });
 
@@ -361,6 +413,39 @@ describe("maybeStartBackgroundCliUpdate", () => {
     ).resolves.toBe("unsupported");
     expect(spawnChild).not.toHaveBeenCalled();
     expect(readUpdateOutcome(root)?.reason).toBe("unsupported-platform");
+  });
+
+  it("starts a new attempt without the outcome of the one before", async () => {
+    mkdirSync(join(root, ".agents", "state"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "state", "cli-self-update.json"),
+      JSON.stringify({
+        attemptedAt: new Date(
+          now - UPDATE_ATTEMPT_INTERVAL_MS - 1,
+        ).toISOString(),
+        outcome: {
+          at: new Date(now).toISOString(),
+          cliVersion: "1.0.0",
+          reason: "fetch-failed",
+        },
+      }),
+    );
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        now,
+        env,
+        platform: "darwin",
+        resolveAutoUpdate: () => true,
+        spawnChild: () => true,
+      }),
+    ).resolves.toBe("started");
+    expect(readUpdateOutcome(root)).toBeNull();
+    const notice = takeCliVersionNotice(gap(), {
+      sid: "s1",
+      now: now + 11 * 60_000,
+    });
+    expect(notice).toContain("The last background update left no result.");
+    expect(notice).not.toContain("npm registry could not be reached");
   });
 
   it("records a child that could not be started", async () => {

@@ -71,7 +71,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `help` | `help` |
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
-| `hook` | `hook`, `hook run`, `hook cli-update`, `hook probe` |
+| `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state sync-views`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set`, `goal status`, `goal cycle` |
 | `run` | `run`, `run worktrees`, `run merge` |
@@ -83,7 +83,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Other OMA processes call a few internal entry points (`hook script`, `schedule inspect`). They still run, but help and `oma describe` hide them; you do not need them by hand.
+Other OMA processes call a few internal entry points (`hook script`, `hook cli-update`, `schedule inspect`). They still run, but help and `oma describe` hide them; you do not need them by hand.
 
 When a command delegates its remaining arguments to another tool, the registry intentionally leaves its options open. This applies to `market run` and `profile run`; read the resolved upstream help before running a mutating or networked operation.
 
