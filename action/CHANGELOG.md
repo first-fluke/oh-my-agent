@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.6](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.5...action-v1.2.6) (2026-12-25)
+
+
+### Bug Fixes
+
+* **action:** make the release page where the action is published ([b992827](https://github.com/first-fluke/oh-my-agent/commit/b992827f3e21b7d77007f58db4b933465a6181f7))
+
 ## [1.2.5](https://github.com/first-fluke/oh-my-agent/compare/action-v1.2.4...action-v1.2.5) (2026-12-25)
 
 
