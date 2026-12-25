@@ -673,9 +673,26 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 **Ce que fait la commande :**
 - S’exécute dans une nouvelle session, ou dans celle indiquée avec `--session-id`.
 - Pour `codex`, utilise la sous-commande native `codex review`.
-- Pour `claude` et `qwen`, construit une demande de revue fondée sur un prompt et lance le CLI avec le prompt de revue.
-- Par défaut, examine les modifications non commitées dans le répertoire de travail.
+- Pour `claude`, `qwen` et `grok`, construit une demande de revue fondée sur un prompt et lance le CLI avec le prompt de revue.
+- Par défaut, examine les modifications non commitées dans le répertoire de travail, y compris les fichiers que Git ne suit pas encore.
 - Avec `--no-uncommitted`, examine les commits créés depuis que la branche a quitté la branche par défaut (`origin/HEAD`, sinon `main` ou `master`). S’il n’y en a pas, par exemple sur la branche par défaut après un push, examine le dernier commit. Les modifications non commitées sont laissées de côté.
+
+**Ce qu’un relecteur peut faire :**
+
+Une revue ne modifie aucun fichier. Chaque CLI démarre dans le mode le plus restreint où il lit encore tout le dépôt et exécute `git diff`, `git show`, `git log` et `git status` sans confirmation. Le `auto_approve_flag` du fournisseur n’est jamais utilisé. Une version plus ancienne que celle du tableau est refusée avec une erreur.
+
+| Fournisseur | À partir de la version | Ce qui empêche l’écriture |
+|:-----|:-----|:-----------|
+| `codex` | 0.163.0 | Le sandbox en lecture seule, quels que soient les réglages de Codex. Les apps et les plugins sont désactivés. |
+| `claude` | 2.1.323 | Il n’y a pas d’outils d’édition. Les commandes s’exécutent dans le sandbox de Claude Code, où le dépôt est en lecture seule et le réseau fermé. |
+| `qwen` | 0.21.5 | Le mode plan sans outils d’édition, où seules les commandes de lecture s’exécutent. |
+| `grok` | 1.0.114 | Le sandbox en lecture seule. Il n’y a pas d’outils d’édition. C’est la version de npm, que le Grok de l’installateur affiche comme `public`. |
+
+- Les seuls outils MCP sont ceux du fournisseur d’intelligence du code qui ne font que lire. `serena` et `gortex` n’en ont pas ; le relecteur cherche donc avec `rg`, `grep` et `find`.
+- Sous Linux, le sandbox de `claude` a besoin de `bubblewrap` et de `socat`, celui de `grok` de `bubblewrap`. Sans `bubblewrap`, Grok ne démarre pas. Claude Code signale que son sandbox est désactivé, puis n’exécute que les commandes de lecture et celles que les réglages de l’utilisateur autorisent.
+- Sous Windows, `claude` et `grok` n’ont pas de tel sandbox : une commande que les réglages de l’utilisateur autorisent peut encore modifier des fichiers. OMA le signale au démarrage de la revue.
+- Il reste deux lacunes. Claude Code exécute une commande hors de son sandbox lorsque les réglages de l’utilisateur la nomment dans `sandbox.excludedCommands` et qu’une règle l’autorise. Sous Linux, une commande de Grok peut encore changer les droits d’accès d’un fichier.
+- Grok met fin à la revue à la première commande qui demande une confirmation, par exemple une commande qui écrit dans un fichier avec `>`. OMA indique alors que la revue est incomplète et se termine avec le code de sortie 1.
 
 **Exemples :**
 ```bash

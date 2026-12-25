@@ -232,7 +232,7 @@ Het beheerde `.agents/skills/oma-orchestration/config/cli-config.yaml` bevat die
 | `command` | uitvoerbare string | Binary dat wordt gestart. |
 | `subcommand` | string | Subcommando dat vóór de opties wordt ingevoegd, zoals `codex exec`. |
 | `prompt_flag` | string, of `none`/`null` om uit te schakelen | Vlag die bij de prompt hoort; als die is uitgeschakeld, wordt een positionele prompt gebruikt. |
-| `auto_approve_flag` | string | Vendorvlag die de toestemming voor schrijfbare runs omzeilt. Onderdrukt in read-onlymodus. |
+| `auto_approve_flag` | string | Vendorvlag die de toestemming voor schrijfbare runs omzeilt. Onderdrukt in read-onlymodus en nooit gebruikt door `oma agent review`. |
 | `read_only_flag` | string | Vendorvlag voor read-only. Als die ontbreekt, gebruikt de builder de vendorfallback of geeft een waarschuwing. |
 | `edit_only_flag` | string | Vendorvlag die bestandsbewerkingen goedkeurt en verder niets, gebruikt door `--edit-only`. Als die ontbreekt, gebruikt de builder zijn ingebouwde modus; een vendor zonder zo'n modus weigert de start. Een vlag die elke tool goedkeurt, wordt geweigerd. |
 | `output_format_flag` | string | Vlag die machineleesbare uitvoer selecteert. |
