@@ -1,113 +1,157 @@
 # Backend Agent - Code Snippets (Rust / Axum)
 
-Copy-paste ready patterns. Use these as starting points, adapt to the specific task.
+Copy-paste ready patterns. Use these as starting points, adapt to the specific task. Every file starts with a comment that names its path.
 
 ---
 
 ## 1. Axum Handler with Auth Middleware
 
 ```rust
+// src/handlers/resource.rs
 use axum::{
-    extract::{Path, State},
-    http::StatusCode,
     Json,
+    extract::{Path, Query, State},
+    http::StatusCode,
 };
 use uuid::Uuid;
 
 use crate::{
-    error::AppError,
-    extractors::AuthUser,
-    models::resource::{ResourceCreate, ResourceResponse},
-    services::ResourceService,
     AppState,
+    error::AppError,
+    extractors::auth::AuthUser,
+    models::resource::{
+        PaginatedResponse, PaginationParams, Resource, ResourceCreate, ResourceUpdate,
+    },
 };
 
-pub async fn create_resource(
+/// GET /api/resources?page=1&size=20
+pub async fn list_resources(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(payload): Json<ResourceCreate>,
-) -> Result<(StatusCode, Json<ResourceResponse>), AppError> {
-    let resource = state
+    Query(params): Query<PaginationParams>,
+) -> Result<Json<PaginatedResponse<Resource>>, AppError> {
+    let result = state
         .resource_service
-        .create(&state.db, user.id, payload)
+        .list(&state.db, user.id, &params)
         .await?;
-
-    Ok((StatusCode::CREATED, Json(resource)))
+    Ok(Json(result))
 }
 
+/// GET /api/resources/{id}
 pub async fn get_resource(
     State(state): State<AppState>,
     user: AuthUser,
     Path(resource_id): Path<Uuid>,
-) -> Result<Json<ResourceResponse>, AppError> {
+) -> Result<Json<Resource>, AppError> {
     // The service owns the ownership check and returns NotFound/Forbidden.
     let resource = state
         .resource_service
         .get_for_user(&state.db, resource_id, user.id)
         .await?;
-
     Ok(Json(resource))
 }
-```
 
-Rate limit for the sign-in route (`tower_governor` 0.8). Behind a proxy that sets `X-Forwarded-For` use `SmartIpKeyExtractor`, or all clients share one limit. Call `limiter().retain_recent()` on a timer, or the table of addresses only grows.
-
-```rust
-use axum::{routing::post, Router};
-use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
-
-pub fn auth_router(state: AppState) -> Router {
-    let login_limit = GovernorConfigBuilder::default()
-        .per_second(12) // one attempt comes back every 12 seconds
-        .burst_size(5) // five attempts at once for one client address
-        .finish()
-        .expect("both values are above zero");
-
-    Router::new()
-        .route("/api/auth/login", post(handlers::auth::login))
-        .layer(GovernorLayer::new(login_limit))
-        .with_state(state)
+/// POST /api/resources
+pub async fn create_resource(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Json(payload): Json<ResourceCreate>,
+) -> Result<(StatusCode, Json<Resource>), AppError> {
+    let resource = state
+        .resource_service
+        .create(&state.db, user.id, payload)
+        .await?;
+    Ok((StatusCode::CREATED, Json(resource)))
 }
 
-// main.rs: the limit reads the client address from the connection
-axum::serve(
-    listener,
-    app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-)
-.await?;
+/// PATCH /api/resources/{id}
+pub async fn update_resource(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(resource_id): Path<Uuid>,
+    Json(payload): Json<ResourceUpdate>,
+) -> Result<Json<Resource>, AppError> {
+    let resource = state
+        .resource_service
+        .update(&state.db, resource_id, user.id, payload)
+        .await?;
+    Ok(Json(resource))
+}
+
+/// DELETE /api/resources/{id}
+pub async fn delete_resource(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(resource_id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    state
+        .resource_service
+        .delete(&state.db, resource_id, user.id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// src/extractors/auth.rs
+use axum::{extract::FromRequestParts, http::request::Parts};
+use jsonwebtoken::{Validation, decode};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::{AppState, error::AppError};
+
+/// The claims of an access token. `decode` checks `exp`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Claims {
+    pub sub: Uuid,
+    pub exp: i64,
+}
+
+/// Authenticated user injected by the JWT extractor.
+#[derive(Debug, Clone)]
+pub struct AuthUser {
+    pub id: Uuid,
+}
+
+impl FromRequestParts<AppState> for AuthUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let token = parts
+            .headers
+            .get("Authorization")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .ok_or(AppError::Unauthorized)?;
+
+        let token_data = decode::<Claims>(token, &state.jwt_decoding_key, &Validation::default())
+            .map_err(|_| AppError::Unauthorized)?;
+
+        Ok(AuthUser {
+            id: token_data.claims.sub,
+        })
+    }
+}
 ```
+
+Rate limit for the sign-in route (`tower_governor` 0.8): `auth_router` in section 4. Behind a proxy that sets `X-Forwarded-For` use `SmartIpKeyExtractor`, or all clients share one limit.
 
 ---
 
 ## 2. Serde + Validator Struct
 
 ```rust
+// src/models/resource.rs
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
 use validator::Validate;
 
-#[derive(Debug, Deserialize, Validate)]
-pub struct ResourceCreate {
-    #[validate(length(min = 1, max = 200))]
-    pub title: String,
-
-    #[validate(length(max = 2000))]
-    pub description: Option<String>,
-}
-
-#[derive(Debug, Deserialize, Validate)]
-pub struct ResourceUpdate {
-    #[validate(length(min = 1, max = 200))]
-    pub title: Option<String>,
-
-    #[serde(default, with = "serde_with::rust::double_option")]
-    #[validate(length(max = 2000))]
-    pub description: Option<Option<String>>,
-}
-
-#[derive(Debug, Serialize, sqlx::FromRow)]
-pub struct ResourceResponse {
+/// Represents a row in the `resources` table.
+#[derive(Debug, Clone, Serialize)]
+pub struct Resource {
     pub id: Uuid,
     pub title: String,
     pub description: Option<String>,
@@ -115,195 +159,47 @@ pub struct ResourceResponse {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
-```
 
----
+/// Request body for POST /api/resources
+#[derive(Debug, Deserialize, Validate)]
+pub struct ResourceCreate {
+    #[validate(length(min = 1, max = 200, message = "title must be 1-200 characters"))]
+    pub title: String,
 
-## 3. SQLx Query Example (Compile-Time Checked)
-
-```rust
-use sqlx::PgPool;
-use uuid::Uuid;
-
-use crate::{error::AppError, models::resource::ResourceResponse};
-
-// sqlx::query_as! performs compile-time SQL verification against DATABASE_URL
-pub async fn find_by_id(
-    pool: &PgPool,
-    id: Uuid,
-) -> Result<Option<ResourceResponse>, AppError> {
-    let resource = sqlx::query_as!(
-        ResourceResponse,
-        r#"
-        SELECT id, title, description, user_id, created_at, updated_at
-        FROM resources
-        WHERE id = $1 AND deleted_at IS NULL
-        "#,
-        id
-    )
-    .fetch_optional(pool)
-    .await?;
-
-    Ok(resource)
+    #[validate(length(max = 2000, message = "description must not exceed 2000 characters"))]
+    pub description: Option<String>,
 }
 
-pub async fn insert(
-    pool: &PgPool,
-    user_id: Uuid,
-    title: &str,
-    description: Option<&str>,
-) -> Result<ResourceResponse, AppError> {
-    let resource = sqlx::query_as!(
-        ResourceResponse,
-        r#"
-        INSERT INTO resources (id, title, description, user_id, created_at, updated_at)
-        VALUES (gen_random_uuid(), $1, $2, $3, NOW(), NOW())
-        RETURNING id, title, description, user_id, created_at, updated_at
-        "#,
-        title,
-        description,
-        user_id,
-    )
-    .fetch_one(pool)
-    .await?;
+/// Request body for PATCH /api/resources/{id}
+#[derive(Debug, Deserialize, Validate)]
+pub struct ResourceUpdate {
+    #[validate(length(min = 1, max = 200, message = "title must be 1-200 characters"))]
+    pub title: Option<String>,
 
-    Ok(resource)
-}
-```
-
----
-
-## 4. Axum State-Based Dependency Injection
-
-```rust
-use axum::{routing::get, Router};
-use sqlx::PgPool;
-use std::sync::Arc;
-
-use crate::services::{ResourceService, UserService};
-
-#[derive(Clone)]
-pub struct AppState {
-    pub db: PgPool,
-    pub resource_service: Arc<ResourceService>,
-    pub user_service: Arc<UserService>,
-    pub jwt_decoding_key: Arc<jsonwebtoken::DecodingKey>,
+    /// `None` means "do not change"; `Some(None)` means "set to null"
+    #[serde(default, with = "serde_with::rust::double_option")]
+    #[validate(length(max = 2000, message = "description must not exceed 2000 characters"))]
+    pub description: Option<Option<String>>,
 }
 
-// Validate the required JWT_SECRET at production startup before constructing state.
-impl AppState {
-    pub fn new(db: PgPool, jwt_secret: &[u8]) -> Self {
-        Self {
-            db: db.clone(),
-            resource_service: Arc::new(ResourceService::new()),
-            user_service: Arc::new(UserService::new()),
-            jwt_decoding_key: Arc::new(jsonwebtoken::DecodingKey::from_secret(jwt_secret)),
-        }
-    }
+/// Paginated list query params
+#[derive(Debug, Deserialize)]
+pub struct PaginationParams {
+    #[serde(default = "default_page")]
+    pub page: i64,
+    #[serde(default = "default_size")]
+    pub size: i64,
 }
 
-pub fn create_router(state: AppState) -> Router {
-    Router::new()
-        .route("/api/resources", get(handlers::resource::list).post(handlers::resource::create))
-        .route(
-            "/api/resources/{id}",
-            get(handlers::resource::get_resource)
-                .patch(handlers::resource::update)
-                .delete(handlers::resource::delete),
-        )
-        .with_state(state)
-}
-```
-
----
-
-## 5. Repository Pattern with SQLx
-
-```rust
-use async_trait::async_trait;
-use sqlx::PgPool;
-use uuid::Uuid;
-
-use crate::{error::AppError, models::resource::{ResourceCreate, ResourceResponse}};
-
-#[async_trait]
-pub trait ResourceRepository: Send + Sync {
-    async fn find_by_id(&self, pool: &PgPool, id: Uuid) -> Result<Option<ResourceResponse>, AppError>;
-    async fn find_all_by_user(&self, pool: &PgPool, user_id: Uuid, limit: i64, offset: i64) -> Result<Vec<ResourceResponse>, AppError>;
-    async fn create(&self, pool: &PgPool, user_id: Uuid, data: &ResourceCreate) -> Result<ResourceResponse, AppError>;
-    async fn delete(&self, pool: &PgPool, id: Uuid) -> Result<(), AppError>;
+fn default_page() -> i64 {
+    1
 }
 
-pub struct PgResourceRepository;
-
-#[async_trait]
-impl ResourceRepository for PgResourceRepository {
-    async fn find_by_id(&self, pool: &PgPool, id: Uuid) -> Result<Option<ResourceResponse>, AppError> {
-        let row = sqlx::query_as!(
-            ResourceResponse,
-            "SELECT id, title, description, user_id, created_at, updated_at FROM resources WHERE id = $1 AND deleted_at IS NULL",
-            id
-        )
-        .fetch_optional(pool)
-        .await?;
-        Ok(row)
-    }
-
-    async fn find_all_by_user(
-        &self,
-        pool: &PgPool,
-        user_id: Uuid,
-        limit: i64,
-        offset: i64,
-    ) -> Result<Vec<ResourceResponse>, AppError> {
-        let rows = sqlx::query_as!(
-            ResourceResponse,
-            "SELECT id, title, description, user_id, created_at, updated_at FROM resources WHERE user_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-            user_id,
-            limit,
-            offset,
-        )
-        .fetch_all(pool)
-        .await?;
-        Ok(rows)
-    }
-
-    async fn create(&self, pool: &PgPool, user_id: Uuid, data: &ResourceCreate) -> Result<ResourceResponse, AppError> {
-        let row = sqlx::query_as!(
-            ResourceResponse,
-            "INSERT INTO resources (id, title, description, user_id, created_at, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, NOW(), NOW()) RETURNING id, title, description, user_id, created_at, updated_at",
-            data.title,
-            data.description,
-            user_id,
-        )
-        .fetch_one(pool)
-        .await?;
-        Ok(row)
-    }
-
-    async fn delete(&self, pool: &PgPool, id: Uuid) -> Result<(), AppError> {
-        sqlx::query!(
-            "UPDATE resources SET deleted_at = NOW() WHERE id = $1",
-            id
-        )
-        .execute(pool)
-        .await?;
-        Ok(())
-    }
+fn default_size() -> i64 {
+    20
 }
-```
 
----
-
-## 6. Paginated Query
-
-```rust
-use serde::Serialize;
-use sqlx::PgPool;
-use uuid::Uuid;
-
-use crate::{error::AppError, models::resource::ResourceResponse};
-
+/// Generic paginated response envelope
 #[derive(Debug, Serialize)]
 pub struct PaginatedResponse<T> {
     pub items: Vec<T>,
@@ -312,53 +208,397 @@ pub struct PaginatedResponse<T> {
     pub size: i64,
 }
 
-pub async fn list_resources_paginated(
-    pool: &PgPool,
-    user_id: Uuid,
-    page: i64,
-    size: i64,
-) -> Result<PaginatedResponse<ResourceResponse>, AppError> {
-    let offset = (page - 1) * size;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    // Run count and data queries concurrently
-    let (total, items) = tokio::try_join!(
-        async {
+    #[test]
+    fn patch_description_distinguishes_missing_null_and_value() {
+        let missing: ResourceUpdate = serde_json::from_str(r#"{}"#).unwrap();
+        let cleared: ResourceUpdate = serde_json::from_str(r#"{"description":null}"#).unwrap();
+        let value: ResourceUpdate = serde_json::from_str(r#"{"description":"new"}"#).unwrap();
+        assert_eq!(missing.description, None);
+        assert_eq!(cleared.description, Some(None));
+        assert_eq!(value.description, Some(Some("new".to_owned())));
+    }
+}
+```
+
+---
+
+## 3. SQLx Query Example (Compile-Time Checked)
+
+```rust
+// src/repositories/resource.rs
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::{error::AppError, models::resource::Resource};
+
+// `query_as!` checks the SQL against the database in DATABASE_URL at compile time
+pub struct ResourceRepository;
+
+impl ResourceRepository {
+    pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<Resource>, AppError> {
+        let row = sqlx::query_as!(
+            Resource,
+            r#"
+            SELECT id, title, description, user_id, created_at, updated_at
+            FROM resources
+            WHERE id = $1
+              AND deleted_at IS NULL
+            "#,
+            id
+        )
+        .fetch_optional(pool)
+        .await?;
+
+        Ok(row)
+    }
+
+    pub async fn find_all_by_user(
+        pool: &PgPool,
+        user_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<(Vec<Resource>, i64), AppError> {
+        // Run count and data queries concurrently
+        let (rows, total) = tokio::try_join!(
+            sqlx::query_as!(
+                Resource,
+                r#"
+                SELECT id, title, description, user_id, created_at, updated_at
+                FROM resources
+                WHERE user_id = $1
+                  AND deleted_at IS NULL
+                ORDER BY created_at DESC, id DESC
+                LIMIT $2 OFFSET $3
+                "#,
+                user_id,
+                limit,
+                offset,
+            )
+            .fetch_all(pool),
             sqlx::query_scalar!(
                 "SELECT COUNT(*) FROM resources WHERE user_id = $1 AND deleted_at IS NULL",
                 user_id
             )
-            .fetch_one(pool)
-            .await
-            .map_err(AppError::from)
-        },
-        async {
-            sqlx::query_as!(
-                ResourceResponse,
-                r#"
-                SELECT id, title, description, user_id, created_at, updated_at
-                FROM resources
-                WHERE user_id = $1 AND deleted_at IS NULL
-                ORDER BY created_at DESC
-                LIMIT $2 OFFSET $3
-                "#,
-                user_id,
-                size,
-                offset,
-            )
-            .fetch_all(pool)
-            .await
-            .map_err(AppError::from)
-        }
-    )?;
+            .fetch_one(pool),
+        )?;
 
-    Ok(PaginatedResponse {
-        items,
-        total: total.unwrap_or(0),
-        page,
-        size,
-    })
+        Ok((rows, total.unwrap_or(0)))
+    }
+
+    pub async fn insert(
+        pool: &PgPool,
+        user_id: Uuid,
+        title: &str,
+        description: Option<&str>,
+    ) -> Result<Resource, AppError> {
+        let row = sqlx::query_as!(
+            Resource,
+            r#"
+            INSERT INTO resources (title, description, user_id)
+            VALUES ($1, $2, $3)
+            RETURNING id, title, description, user_id, created_at, updated_at
+            "#,
+            title,
+            description,
+            user_id,
+        )
+        .fetch_one(pool)
+        .await?;
+
+        Ok(row)
+    }
+
+    pub async fn update(
+        pool: &PgPool,
+        id: Uuid,
+        title: Option<&str>,
+        description: Option<Option<&str>>,
+    ) -> Result<Resource, AppError> {
+        // Build a targeted update; only changed fields are written
+        let row = sqlx::query_as!(
+            Resource,
+            r#"
+            UPDATE resources
+            SET title       = COALESCE($2, title),
+                description = CASE WHEN $3 THEN $4 ELSE description END
+            WHERE id = $1
+              AND deleted_at IS NULL
+            RETURNING id, title, description, user_id, created_at, updated_at
+            "#,
+            id,
+            title,
+            description.is_some(), // $3: whether to touch the column
+            description.flatten(), // $4: the new value (may be NULL)
+        )
+        .fetch_optional(pool)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+        Ok(row)
+    }
+
+    pub async fn soft_delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
+        let result = sqlx::query!(
+            "UPDATE resources SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+            id
+        )
+        .execute(pool)
+        .await?;
+
+        if result.rows_affected() == 0 {
+            return Err(AppError::NotFound);
+        }
+
+        Ok(())
+    }
 }
 ```
+
+---
+
+## 4. Axum State-Based Dependency Injection
+
+```rust
+// src/lib.rs
+pub mod error;
+pub mod extractors;
+pub mod handlers;
+pub mod models;
+pub mod repositories;
+pub mod services;
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    Router,
+    routing::{get, post},
+};
+use jsonwebtoken::{DecodingKey, EncodingKey};
+use sqlx::PgPool;
+use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
+
+use crate::{
+    handlers::{auth, resource},
+    services::{ResourceService, UserService},
+};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: PgPool,
+    pub resource_service: Arc<ResourceService>,
+    pub user_service: Arc<UserService>,
+    pub jwt_encoding_key: Arc<EncodingKey>,
+    pub jwt_decoding_key: Arc<DecodingKey>,
+}
+
+impl AppState {
+    pub fn new(db: PgPool, jwt_secret: &[u8]) -> jsonwebtoken::errors::Result<Self> {
+        Ok(Self {
+            db,
+            resource_service: Arc::new(ResourceService),
+            user_service: Arc::new(UserService),
+            jwt_encoding_key: Arc::new(EncodingKey::from_secret(jwt_secret)?),
+            jwt_decoding_key: Arc::new(DecodingKey::from_secret(jwt_secret)?),
+        })
+    }
+}
+
+pub fn create_router(state: AppState) -> Router {
+    Router::new()
+        .route(
+            "/api/resources",
+            get(resource::list_resources).post(resource::create_resource),
+        )
+        .route(
+            "/api/resources/{id}",
+            get(resource::get_resource)
+                .patch(resource::update_resource)
+                .delete(resource::delete_resource),
+        )
+        .merge(auth_router())
+        .with_state(state)
+}
+
+fn auth_router() -> Router<AppState> {
+    let login_limit = GovernorConfigBuilder::default()
+        .per_second(12) // one attempt comes back every 12 seconds
+        .burst_size(5) // five attempts at once for one client address
+        .finish()
+        .expect("both values are above zero");
+
+    // Without this the table of addresses only grows
+    let limiter = login_limit.limiter().clone();
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            timer.tick().await;
+            limiter.retain_recent();
+        }
+    });
+
+    Router::new()
+        .route("/api/auth/login", post(auth::login))
+        .layer(GovernorLayer::new(login_limit))
+}
+
+// src/main.rs
+use std::net::SocketAddr;
+
+use anyhow::Context;
+use backend::{AppState, create_router};
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt::init();
+
+    let jwt_secret = std::env::var("JWT_SECRET").context("JWT_SECRET")?;
+    anyhow::ensure!(
+        jwt_secret.len() >= 32,
+        "JWT_SECRET must contain at least 32 bytes"
+    );
+    let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL")?;
+    let pool = sqlx::PgPool::connect(&database_url).await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
+
+    let app = create_router(AppState::new(pool, jwt_secret.as_bytes())?);
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await?;
+
+    tracing::info!("listening on {}", listener.local_addr()?);
+    // The limit for the sign-in reads the client address from the connection
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
+
+    Ok(())
+}
+```
+
+---
+
+## 5. Repository Pattern with SQLx
+
+The repository is in section 3. Its service:
+
+```rust
+// src/services/resource.rs
+use sqlx::PgPool;
+use uuid::Uuid;
+use validator::Validate;
+
+use crate::{
+    error::AppError,
+    models::resource::{
+        PaginatedResponse, PaginationParams, Resource, ResourceCreate, ResourceUpdate,
+    },
+    repositories::resource::ResourceRepository,
+};
+
+pub struct ResourceService;
+
+impl ResourceService {
+    pub async fn list(
+        &self,
+        pool: &PgPool,
+        user_id: Uuid,
+        params: &PaginationParams,
+    ) -> Result<PaginatedResponse<Resource>, AppError> {
+        let size = params.size.clamp(1, 100);
+        let page = params.page.max(1);
+        let offset = (page - 1).saturating_mul(size);
+
+        let (items, total) =
+            ResourceRepository::find_all_by_user(pool, user_id, size, offset).await?;
+
+        Ok(PaginatedResponse {
+            items,
+            total,
+            page,
+            size,
+        })
+    }
+
+    pub async fn get_for_user(
+        &self,
+        pool: &PgPool,
+        resource_id: Uuid,
+        user_id: Uuid,
+    ) -> Result<Resource, AppError> {
+        let resource = ResourceRepository::find_by_id(pool, resource_id)
+            .await?
+            .ok_or(AppError::NotFound)?;
+
+        if resource.user_id != user_id {
+            return Err(AppError::Forbidden);
+        }
+
+        Ok(resource)
+    }
+
+    pub async fn create(
+        &self,
+        pool: &PgPool,
+        user_id: Uuid,
+        payload: ResourceCreate,
+    ) -> Result<Resource, AppError> {
+        payload
+            .validate()
+            .map_err(|e| AppError::Validation(e.to_string()))?;
+
+        ResourceRepository::insert(
+            pool,
+            user_id,
+            &payload.title,
+            payload.description.as_deref(),
+        )
+        .await
+    }
+
+    pub async fn update(
+        &self,
+        pool: &PgPool,
+        resource_id: Uuid,
+        user_id: Uuid,
+        payload: ResourceUpdate,
+    ) -> Result<Resource, AppError> {
+        payload
+            .validate()
+            .map_err(|e| AppError::Validation(e.to_string()))?;
+
+        // Confirm ownership before mutating
+        self.get_for_user(pool, resource_id, user_id).await?;
+
+        ResourceRepository::update(
+            pool,
+            resource_id,
+            payload.title.as_deref(),
+            payload.description.as_ref().map(|opt| opt.as_deref()),
+        )
+        .await
+    }
+
+    pub async fn delete(
+        &self,
+        pool: &PgPool,
+        resource_id: Uuid,
+        user_id: Uuid,
+    ) -> Result<(), AppError> {
+        self.get_for_user(pool, resource_id, user_id).await?;
+        ResourceRepository::soft_delete(pool, resource_id).await
+    }
+}
+```
+
+---
+
+## 6. Paginated Query
+
+`find_all_by_user` in section 3 and `list` in section 5.
 
 ---
 
@@ -366,7 +606,6 @@ pub async fn list_resources_paginated(
 
 ```sql
 -- migrations/20240101000001_create_resources.sql
-
 CREATE TABLE resources (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title       VARCHAR(200) NOT NULL,
@@ -396,6 +635,7 @@ CREATE TRIGGER resources_set_updated_at
 ```
 
 Run migrations via:
+
 ```bash
 sqlx migrate run
 ```
@@ -405,93 +645,115 @@ sqlx migrate run
 ## 8. Integration Test with axum::test
 
 ```rust
-#[cfg(test)]
-mod tests {
-    use axum::{
-        body::Body,
-        http::{header, Method, Request, StatusCode},
+// tests/api/main.rs
+// `#[sqlx::test]` gives every test an empty database of its own with the migrations
+// applied. It needs PostgreSQL, and DATABASE_URL with a user who may create databases.
+mod auth;
+mod common;
+mod resources;
+mod rules;
+
+// tests/api/common.rs
+use std::net::SocketAddr;
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    extract::ConnectInfo,
+    http::{Method, Request, StatusCode, header},
+};
+use backend::{AppState, create_router, extractors::auth::Claims};
+use chrono::{Duration, Utc};
+use jsonwebtoken::{EncodingKey, Header, encode};
+use serde_json::Value;
+use sqlx::PgPool;
+use tower::ServiceExt; // for `oneshot`
+use uuid::Uuid;
+
+const JWT_SECRET: &[u8] = b"test-only-jwt-key-with-at-least-32-bytes";
+
+pub fn app(pool: &PgPool) -> Router {
+    create_router(AppState::new(pool.clone(), JWT_SECRET).unwrap())
+}
+
+pub async fn create_user(pool: &PgPool, email: &str, password_hash: &str) -> Uuid {
+    sqlx::query_scalar!(
+        "INSERT INTO users (email, password) VALUES ($1, $2) RETURNING id",
+        email,
+        password_hash,
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// The access token of a new user.
+pub async fn sign_in(pool: &PgPool) -> String {
+    let email = format!("{}@example.com", Uuid::new_v4());
+    let claims = Claims {
+        sub: create_user(pool, &email, "unused").await,
+        exp: (Utc::now() + Duration::minutes(5)).timestamp(),
     };
-    use serde_json::{json, Value};
-    use tower::ServiceExt; // for `oneshot`
+    let key = EncodingKey::from_secret(JWT_SECRET).unwrap();
+    encode(&Header::default(), &claims, &key).unwrap()
+}
 
-    use crate::{create_router, AppState};
+pub async fn send(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    token: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 1234))))
+        .body(body.map_or_else(Body::empty, |json| Body::from(json.to_string())))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap_or_default())
+}
 
-    // Needs a PostgreSQL database, so its tests are ignored by default. Run them with
-    // `DATABASE_URL_TEST=... cargo test -- --ignored`
-    async fn test_app() -> (axum::Router, sqlx::PgPool) {
-        let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL_TEST").unwrap())
-            .await
-            .unwrap();
-        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
-        let state = AppState::new(pool.clone(), b"test-only-jwt-key-with-at-least-32-bytes");
-        let app = create_router(state);
-        (app, pool)
-    }
+// tests/api/resources.rs
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+use sqlx::PgPool;
+use uuid::Uuid;
 
-    #[tokio::test]
-    async fn test_create_resource_returns_201() {
-        let (app, _pool) = test_app().await;
-        let token = create_test_jwt(); // helper that mints a valid JWT
+use crate::common::{app, send, sign_in};
 
-        let request = Request::builder()
-            .method(Method::POST)
-            .uri("/api/resources")
-            .header(header::CONTENT_TYPE, "application/json")
-            .header(header::AUTHORIZATION, format!("Bearer {token}"))
-            .body(Body::from(
-                serde_json::to_string(&json!({
-                    "title": "Test Resource",
-                    "description": "Integration test"
-                }))
-                .unwrap(),
-            ))
-            .unwrap();
+#[sqlx::test]
+async fn create_resource_returns_201(pool: PgPool) {
+    let app = app(&pool);
+    let token = sign_in(&pool).await;
 
-        let response = app.oneshot(request).await.unwrap();
+    let (status, body) = send(
+        &app,
+        Method::POST,
+        "/api/resources",
+        &token,
+        Some(json!({ "title": "Test Resource", "description": "Integration test" })),
+    )
+    .await;
 
-        assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(body["title"], "Test Resource");
+    assert!(body["id"].is_string());
+}
 
-        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let json: Value = serde_json::from_slice(&body).unwrap();
+#[sqlx::test]
+async fn get_unknown_resource_returns_404(pool: PgPool) {
+    let app = app(&pool);
+    let token = sign_in(&pool).await;
+    let uri = format!("/api/resources/{}", Uuid::new_v4());
 
-        assert_eq!(json["title"], "Test Resource");
-        assert!(json["id"].is_string());
-    }
+    let (status, _) = send(&app, Method::GET, &uri, &token, None).await;
 
-    #[tokio::test]
-    async fn test_get_resource_not_found_returns_404() {
-        let (app, _pool) = test_app().await;
-        let token = create_test_jwt();
-        let nonexistent_id = uuid::Uuid::new_v4();
-
-        let request = Request::builder()
-            .method(Method::GET)
-            .uri(format!("/api/resources/{nonexistent_id}"))
-            .header(header::AUTHORIZATION, format!("Bearer {token}"))
-            .body(Body::empty())
-            .unwrap();
-
-        let response = app.oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    }
-
-    fn create_test_jwt() -> String {
-        use jsonwebtoken::{encode, EncodingKey, Header};
-        use serde_json::json;
-
-        let claims = json!({
-            "sub": uuid::Uuid::new_v4().to_string(),
-            "exp": (chrono::Utc::now() + chrono::Duration::hours(1)).timestamp(),
-        });
-
-        encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(b"test-only-jwt-key-with-at-least-32-bytes"),
-        )
-        .unwrap()
-    }
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 ```

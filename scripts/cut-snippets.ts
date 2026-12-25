@@ -26,6 +26,10 @@ const TEXTS: Record<string, string[]> = {
     `${BACKEND}/python/snippets.md`,
     `${BACKEND}/python/api-template.py`,
   ],
+  "examples/backend-rust": [
+    `${BACKEND}/rust/snippets.md`,
+    `${BACKEND}/rust/api-template.rs`,
+  ],
 };
 
 const PATH_LINE = /^(?:\/\/|#|--) ([\w@./-]+\.\w+)\n/;

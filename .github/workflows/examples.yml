@@ -12,6 +12,8 @@ on:
       - .agents/skills/oma-backend/variants/node/snippets.md
       - .agents/skills/oma-backend/variants/python/api-template.py
       - .agents/skills/oma-backend/variants/python/snippets.md
+      - .agents/skills/oma-backend/variants/rust/api-template.rs
+      - .agents/skills/oma-backend/variants/rust/snippets.md
       - scripts/cut-snippets.ts
       - .github/workflows/examples.yml
   schedule:
@@ -142,3 +144,62 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+  backend-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/backend-rust
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      JWT_SECRET: only-for-this-job-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+
+      - name: Take the newest releases
+        if: github.event_name != 'pull_request'
+        run: cargo update
+
+      # `query_as!` compares the SQL with these tables while it compiles.
+      - name: Migrate
+        run: |
+          for file in migrations/*.sql; do
+            psql "$DATABASE_URL" --quiet --set ON_ERROR_STOP=1 --file "$file"
+          done
+
+      - name: Format and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      # It applies the migrations itself, so it needs an empty database.
+      - name: Start
+        run: |
+          psql "$DATABASE_URL" --quiet --command 'CREATE DATABASE app'
+          DATABASE_URL="${DATABASE_URL%/*}/app" target/debug/example-backend-rust &
+          status=$(curl --silent --retry 20 --retry-delay 1 --retry-connrefused \
+            --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/resources)
+          test "$status" = 401

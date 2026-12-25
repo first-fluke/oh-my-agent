@@ -7,6 +7,7 @@ so what an agent copies from a skill works. They are not part of the npm package
 |---|---|
 | `backend-node` | `snippets.md` and `api-template.ts` in `.agents/skills/oma-backend/variants/node/` |
 | `backend-python` | `snippets.md` and `api-template.py` in `.agents/skills/oma-backend/variants/python/` |
+| `backend-rust` | `snippets.md` and `api-template.rs` in `.agents/skills/oma-backend/variants/rust/` |
 
 ## Change an example
 
@@ -21,7 +22,7 @@ the script.
 
 ## Run a project
 
-Each one needs PostgreSQL and the two variables of its `.env.example`.
+Each one needs PostgreSQL, `DATABASE_URL` and `JWT_SECRET`.
 
 ```bash
 cd examples/backend-node
@@ -41,4 +42,15 @@ export UV_ENV_FILE=.env
 uv run litestar --app app.main:app database upgrade
 uv run mypy app tests
 uv run pytest
+```
+
+`sqlx` belongs to `sqlx-cli`. The Rust project compiles only when the tables exist.
+
+```bash
+cd examples/backend-rust
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+export JWT_SECRET=at-least-32-random-characters-here
+sqlx migrate run
+cargo clippy --all-targets
+cargo test
 ```
