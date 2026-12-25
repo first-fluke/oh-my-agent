@@ -172,7 +172,7 @@ pub fn of_modules(
         }
     }
     let names = places.iter().map(|at| (&spots[*at], String::new(), "\n"));
-    let ends = write_behind(ty, files, names)?;
+    let ends = write_behind(ty, names)?;
     for ((at, end), led) in places.into_iter().zip(&ends).zip(ty.definitions(&ends)?) {
         if led.as_ref().is_ok_and(|led| !led.is_empty()) {
             (spots[at], answers[at]) = (end.clone(), led);
@@ -201,14 +201,14 @@ pub fn is_of_module(files: &Files, spot: &Spot, led: &[Target]) -> Result<bool, 
 /// stand there.
 pub fn write_behind<'s>(
     ty: &mut Ty,
-    files: &Files,
     names: impl Iterator<Item = (&'s Spot, String, &'static str)>,
 ) -> Result<Vec<Spot>, Refusal> {
     let mut texts = BTreeMap::new();
     let mut ends = Vec::new();
     for (Spot { path, offset }, before, behind) in names {
-        let tokens = files.tokens(path)?;
-        let source = tokens.source().as_str();
+        // What `ty` has got there before stays, like the imports of modules.
+        let source = ty.text(path)?;
+        let source = source.as_str();
         let text = texts.entry(path).or_insert_with(|| format!("{source}\n"));
         text.push_str(&before);
         ends.push(Spot::new(path, text.len()));
@@ -507,6 +507,31 @@ mod tests {
         let known = ["shop.py:1:5", "app.py:4:5", "app.py:4:5", "app.py:8:11"];
         assert_eq!(found[..4], known);
         assert!(found[4].starts_with("~builtins.pyi"), "{found:?}");
+    }
+
+    /// Both are asked about behind the text of the file: what a module has that another file imports, and what a class takes
+    /// from its module.
+    #[test]
+    fn a_class_that_holds_something_of_a_module() {
+        let text = "import shop\n\ndef total(): ...\n\nclass Held:\n    cart = shop.cart.Cart(total)\n    \
+                    load = shop.cart.loads\n    total = total\n";
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            (
+                "shop/cart.py",
+                "from json import loads\n\nclass Cart: ...\n",
+            ),
+            ("app.py", text),
+        ]);
+        let places = [
+            ("app.py", "cart.|Cart"),
+            ("app.py", "(|total)"),
+            ("app.py", "= |total"),
+            ("app.py", "cart.|loads"),
+        ];
+        let found = all_known(&project, &places);
+        assert_eq!(found[..3], ["shop/cart.py:3:7", "app.py:3:5", "app.py:3:5"]);
+        assert!(found[3].starts_with("~__init__.py"), "{found:?}");
     }
 
     #[test]

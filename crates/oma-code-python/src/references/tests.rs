@@ -677,7 +677,7 @@ fn modules_by_their_whole_names() {
             "src/shop/cart.py",
             "class Cart:  # is:Cart\n    total = 1  # is:Cart/total\n",
         ),
-        ("src/shop/order.py", ""),
+        ("src/shop/order.py", "def size(): ...  # is:size\n"),
         ("src/shop/deep/__init__.py", "from .near import close\n"),
         ("src/shop/deep/near.py", "def close(): ...\n"),
         ("src/shop/deep/far.py", "def close(): ...  # is:close\n"),
@@ -690,6 +690,7 @@ import plain.near
 import shop.order
 import shop.deep as other
 from shop import cart, deep as third
+from shop.order import size  # use:size
 
 shop.cart.Cart().total  # use:Cart use:Cart/total
 shop.deep.far.close()  # use:close
@@ -700,6 +701,13 @@ plain.far.close()  # use:close@plain
 def check():
     one = shop.cart.Cart()  # use:Cart
     return one.total  # use:Cart/total
+
+class Held:
+    cart = shop.cart.Cart()  # use:Cart
+    Cart = shop.cart.Cart  # use:Cart
+    total = Cart.total  # use:Cart/total
+    size = size  # use:size
+    more = cart.size
 
 def given(shop):
     shop.cart.Cart()  # open:Cart

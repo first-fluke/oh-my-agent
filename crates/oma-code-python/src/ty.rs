@@ -683,7 +683,7 @@ impl<'c> Ty<'c> {
     }
 
     /// The text of a file as `ty` has it.
-    fn text(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+    pub fn text(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         match self.opened.get(path) {
             Some((text, _)) => Ok(text.clone()),
             None => self.context.read(path),
