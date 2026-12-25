@@ -26,4 +26,4 @@ Include: status, summary, files changed, before/after metric delta, readability 
 
 Read `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md` before you start, unless your prompt already contains them.
 
-Custom agents live in `.github/agents/<name>.md` and skills in `.github/skills/`. Repository instructions come from `AGENTS.md`; oma hooks are registered in `.github/hooks/oma.json`.
+Custom agents live in `.github/agents/<name>.md` and skills in `.agents/skills/`. Repository instructions come from `AGENTS.md`; oma hooks are registered in `.github/hooks/oma.json`.

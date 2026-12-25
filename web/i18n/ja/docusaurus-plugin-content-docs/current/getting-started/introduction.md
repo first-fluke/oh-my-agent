@@ -189,11 +189,11 @@ oh-my-agent は、ネイティブのスキル／プロンプト読み込みま�
 | ツール | 統合方法 | 並列エージェント |
 |---|---|---|
 | **Claude Code** | ネイティブスキル + Agent tool | 真の並列処理には Agent tool |
-| **Antigravity CLI/IDE** | `agy` 用にスキルと MCP 設定を展開 | `oma agent spawn` |
+| **Antigravity CLI/IDE** | スキルを自動読み込み。`agy` 用に MCP 設定を展開 | `oma agent spawn` |
 | **Codex CLI** | スキルを自動読み込み | モデルを介した並列リクエスト |
-| **Cursor** | `.cursor/` 統合経由のスキル | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | スキルを自動読み込み。ルール、フック、エージェントは `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | スキル + インプロセスプラグインブリッジ + 生成されたサブエージェント（`.opencode/agents/`） | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | `~/.kimi-code/` のフックとスキル（HOME への書き込みは同意が必要。SSOT の `.agents/skills/` もネイティブに読む）とプロジェクト単位の `oma-code` MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | スキルを自動読み込み。フックは `~/.kimi-code/`、`oma-code` MCP はプロジェクト単位 | `oma agent spawn --vendor kimi` |
 
 エージェントのスポーン方法は、ベンダー検出と有効な設定に応じて変わります。同じベンダーのランタイムではネイティブサブエージェントを使うことがあり、異なるベンダーでは `oma agent spawn` にフォールバックします。ディスパッチ規則は[並列実行](../core-concepts/parallel-execution.md)を参照してください。
 

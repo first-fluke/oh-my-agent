@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục 
 - `SKILL.md`: Lớp 1, tải khi skill được định tuyến. Chứa identity, định tuyến và quy tắc cốt lõi.
 - `resources/`: Lớp 2, tải theo nhu cầu. Chứa execution protocol, ví dụ, checklist, error playbook, tech stack, snippet và template.
 - Một số skill có thêm thư mục con: `stack/` (variant backend được chọn khi cài đặt, hoặc tham chiếu do `/stack-set` tạo), `variants/` (các tham chiếu stack đi kèm; skill được cài mà không chọn variant vẫn giữ thư mục `variants/` của nó và đọc variant tương ứng) và script/config riêng của skill.
+
+**`{workflow}/`**: Mỗi workflow một thư mục. `SKILL.md` trong đó là link tới `.agents/workflows/{workflow}.md`, để các công cụ đọc `.agents/skills/` liệt kê workflow. Đây không phải là skill.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ Các cài đặt cũ hơn oma 8.43.0 có entry cũ `bun "$CLAUDE_PROJECT_DIR/.cl
 
 ### skills/
 
-Symlink trỏ tới `.agents/skills/`. Cách này giúp IDE đọc từ `.claude/skills/` nhìn thấy skill, đồng thời giữ `.agents/` là nguồn sự thật duy nhất.
+Symlink tới từng skill trong `.agents/skills/` và từng workflow trong `.agents/workflows/`. Claude Code chỉ đọc thư mục này; `.agents/` vẫn là nguồn sự thật duy nhất. Hầu hết các công cụ khác tự đọc `.agents/skills/` nên không cần thư mục như vậy.
 
 ### agents/
 

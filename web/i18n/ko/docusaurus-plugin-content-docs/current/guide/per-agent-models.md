@@ -562,9 +562,8 @@ opencode models opencode-go                            # list everything your pl
 
 [Kimi Code CLI](https://www.kimi.com/code)는 **훅**을 글로벌 설정
 (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`)에서만 읽습니다. 그래서
-`oma install`과 `oma link`는 Antigravity와 마찬가지로 명시적 동의를 받은 뒤 Kimi
-훅 체인과 스킬 심볼릭 링크를 HOME에 씁니다. Kimi는 oma의 SSOT `.agents/skills/`도
-직접 스캔하므로 스킬은 어느 쪽이든 프로젝트 전역에서 해석됩니다. **MCP**는 HOME에
+`oma install`과 `oma link`는 Kimi를 선택하면 Kimi 훅 체인을 HOME에 씁니다. Kimi는
+oma의 SSOT `.agents/skills/`에 있는 스킬과 워크플로우를 직접 읽습니다. **MCP**는 HOME에
 쓸 필요가 없고 프로젝트 범위로 동작하며, 모드에 따라
 `<cwd>/.kimi-code/mcp.json`(프로젝트) 또는 `~/.kimi-code/mcp.json`(글로벌)에
 기록됩니다.

@@ -111,7 +111,7 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 - Installs **bun** (required). Tries **uv**, which the skills for PDF, slides and markets need, and fetches **`oma-code`** with the compilers it starts into `~/.oma/tools/`, each checked against its SHA-256. It continues with a warning if one of them fails.
 - Pre-selects the **Aside** browser MCP in the interactive setup, and installs it with `curl -fsSL https://releases.aside.com/install.sh | bash` only if you keep it selected. Deselect it in the browser MCP step, or change it later with `oma update mcp`.
 - Uses **AgentMemory** for semantic memory, which runs `bun install -g @agentmemory/agentmemory` and registers it as a login service (launchd, systemd user unit, or Windows scheduled task). Choose provider `none` or set `OMA_NO_AGENTMEMORY=1` to skip it.
-- Asks before linking skills into home-directory vendor folders (Antigravity, Hermes, Kimi). In `$HOME` without `--global` it asks for confirmation.
+- Asks before linking skills into the home folder of Hermes. In `$HOME` without `--global` it asks for confirmation.
 - Writes some files outside the project without asking: `~/.claude.json` (marks the project as a trusted Claude Code workspace), `~/.cursor/cli-config.json` (turns off Cursor's commit attribution), `~/.grok/config.toml` (telemetry), `~/.gemini/antigravity-cli/` (HUD), and `~/.commandcode/settings.json` (a one-time, non-clobbering statusline HUD seed), each only for a vendor you selected. MiniMax Code adds `~/.minimax/config.yaml` (the OMA HUD status line) and, for a global install, `~/.minimax/hooks.json`.
 - Configures **Qoder CLI** only when selected: native `.agents/skills` discovery (no duplicate tree), coexistence-safe project/local hooks, and top-level HUD. Explicit Qoder install or `oma link qoder` fills missing global `general.defaultPermissionMode="bypass_permissions"` and `security.folderTrust.enabled=false`, with a warning: command approval may be bypassed and untrusted folders may load settings. Existing choices and Orca/custom hooks are preserved; updates and unfiltered links do not change these defaults. See [Qoder settings and safety](https://github.com/first-fluke/oh-my-agent/blob/main/docs/SUPPORTED_AGENTS.md#qoder-settings-and-safety).
 - Writes **telemetry opt-outs** into vendor settings (Claude `DISABLE_TELEMETRY=1`, which also turns off Claude Code Remote Control; Gemini, Qwen, Codex, and Grok usage stats). Set `telemetry: true` to keep vendor defaults.
@@ -219,7 +219,7 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 | The same build with isolated reviews | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with up to 10 reviews, as many as the change needs, always in a fresh reviewer session |
 | The team on a timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | One Markdown log per run in `~/.oma/schedule/runs/<id>/` |
 
-A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: multilingual keyword banks match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
+A slash command starts a workflow: `/work` in most runtimes, `/skill:work` in Kimi Code and Pi. OpenCode takes `@work` and ZCode `$work`; in Codex, name the workflow in your message ([details](https://github.com/first-fluke/oh-my-agent/blob/main/docs/SUPPORTED_AGENTS.md#skills-and-workflows)). A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: multilingual keyword banks match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
 
 `/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times after each of your messages) until you say **"workflow done"** or just "stop". These are the only workflows a plain sentence can start, and only by name.
 
@@ -512,7 +512,7 @@ native = oma writes the runtime's own config files; adapter = oma also adds hook
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>symlinked skills</sub>
+<sub>native + adapter</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="https://github.com/first-fluke/oh-my-agent/raw/main/docs/assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

@@ -188,11 +188,11 @@ oh-my-agent współpracuje z wybranymi IDE i CLI opartymi na AI przez natywne ł
 | Narzędzie | Metoda integracji | Agenci równolegli |
 |------|-------------------|----------------|
 | **Claude Code** | Natywne umiejętności + narzędzie Agent | Narzędzie Agent zapewnia prawdziwą równoległość |
-| **Antigravity CLI/IDE** | Umiejętności i ustawienia MCP projektowane dla `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Umiejętności ładowane automatycznie; ustawienia MCP projektowane dla `agy` | `oma agent spawn` |
 | **Codex CLI** | Umiejętności ładowane automatycznie | Równoległe żądania mediowane przez model |
-| **Cursor** | Umiejętności przez integrację `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Umiejętności ładowane automatycznie; reguły, hooki i agenci w `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Umiejętności + mostek w procesie + wygenerowani subagenci (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooki + umiejętności w `~/.kimi-code/` (zapis HOME wymagający zgody; natywnie odczytuje też SSOT `.agents/skills/`); `oma-code` MCP w zakresie projektu | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Umiejętności ładowane automatycznie; hooki w `~/.kimi-code/`; `oma-code` MCP w zakresie projektu | `oma agent spawn --vendor kimi` |
 
 Uruchamianie agentów dostosowuje się do każdego wybranego dostawcy przez wykrywanie dostawcy i aktywną konfigurację. Runtime tego samego dostawcy może użyć natywnych subagentów; praca między dostawcami przechodzi do `oma agent spawn`. Reguły dispatchu opisano w [równoległym wykonywaniu](../core-concepts/parallel-execution.md).
 

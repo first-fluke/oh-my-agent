@@ -104,7 +104,7 @@ Damit werden die neun Skills des Frontend-Presets ausgewählt. Der Installer kon
 - Installiert **bun** (erforderlich). Versucht, **uv** zu installieren, das die Skills für PDF, Folien und Märkte brauchen, und lädt **`oma-code`** mit den Compilern, die es startet, nach `~/.oma/tools/`; jeder Download wird mit seiner SHA-256 geprüft. Schlägt eines davon fehl, geht es mit einer Warnung weiter.
 - Wählt im interaktiven Setup das **Aside**-Browser-MCP vor und installiert es mit `curl -fsSL https://releases.aside.com/install.sh | bash` nur, wenn du es ausgewählt lässt. Wähle es im Browser-MCP-Schritt ab oder ändere es später mit `oma update mcp`.
 - Nutzt **AgentMemory** als semantisches Gedächtnis; dabei wird `bun install -g @agentmemory/agentmemory` ausgeführt und AgentMemory als Login-Dienst registriert (launchd, systemd-User-Unit oder geplante Windows-Aufgabe). Wähle den Provider `none` oder setze `OMA_NO_AGENTMEMORY=1`, um das zu überspringen.
-- Fragt nach, bevor es Skills in Vendor-Ordner in deinem Home-Verzeichnis verlinkt (Antigravity, Hermes, Kimi). In `$HOME` ohne `--global` bittet es um Bestätigung.
+- Fragt nach, bevor es Skills in den Ordner von Hermes in deinem Home-Verzeichnis verlinkt. In `$HOME` ohne `--global` bittet es um Bestätigung.
 - Schreibt einige Dateien außerhalb des Projekts, ohne zu fragen: `~/.claude.json` (markiert das Projekt als vertrauenswürdigen Claude-Code-Workspace), `~/.cursor/cli-config.json` (schaltet die Commit-Attribution von Cursor ab), `~/.grok/config.toml` (Telemetrie) und `~/.gemini/antigravity-cli/` (HUD), jeweils nur für einen Vendor, den du ausgewählt hast.
 - Schreibt **Telemetrie-Opt-outs** in die Vendor-Einstellungen (Claude `DISABLE_TELEMETRY=1`, was auch Claude Code Remote Control abschaltet; Nutzungsstatistiken von Gemini, Qwen, Codex und Grok). Setze `telemetry: true`, um die Vendor-Standards beizubehalten.
 - Deaktiviert das **automatische Memory-Speichern von Qwen Code**, indem `memory.enableManagedAutoMemory: false` ergänzt wird, wenn die Einstellung fehlt. Ausdrückliche Präferenzen `true` oder `false` und andere Memory-Einstellungen bleiben erhalten.
@@ -212,7 +212,7 @@ Jeder Schritt übergibt dem nächsten eine Datei. `/brainstorm` speichert ein De
 | Denselben Build mit isolierten Reviews | `/ultrawork` | Fünf Phasen mit Gates (PLAN, IMPL, VERIFY, REFINE, SHIP) und bis zu 10 Reviews, so vielen, wie die Änderung braucht, immer in einer frischen Reviewer-Session |
 | Das Team nach Zeitplan | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Ein Markdown-Log pro Lauf in `~/.oma/schedule/runs/<id>/` |
 
-Ein Slash Command startet einen Workflow. Eine einfache Anfrage tut das nicht, bekommt auf Runtimes mit Prompt-Hook aber trotzdem einen Skill-Hinweis: mehrsprachige Keyword-Sets gleichen den Prompt ab und weisen deinen Agenten auf die passenden Skills hin („run a security audit“ holt `oma-qa` hinzu). Der Hinweis ist unverbindlich, und Keywords in Codeblöcken werden ignoriert.
+Ein Slash Command startet einen Workflow: in den meisten Runtimes `/work`, in Kimi Code und Pi `/skill:work`. OpenCode nimmt `@work` und ZCode `$work`; in Codex nennst du den Workflow in deiner Nachricht ([Details](./SUPPORTED_AGENTS.md#skills-and-workflows)). Eine einfache Anfrage startet keinen, bekommt auf Runtimes mit Prompt-Hook aber trotzdem einen Skill-Hinweis: mehrsprachige Keyword-Sets gleichen den Prompt ab und weisen deinen Agenten auf die passenden Skills hin („run a security audit“ holt `oma-qa` hinzu). Der Hinweis ist unverbindlich, und Keywords in Codeblöcken werden ignoriert.
 
 `/oma-mode`, `/work` und `/ultrawork` sind **persistent**, wenn du sie beim Namen aufrufst, als Slash Command oder im Klartext („ultrawork: add rate limiting“). Der Agent wird dann zurück an die Arbeit geschickt, wenn er zu früh aufhören will (bis zu 5-mal nach jeder deiner Nachrichten), bis du **„workflow done“** oder einfach „stop“ sagst. Nur diese Workflows lassen sich mit einem einfachen Satz starten, und auch das nur beim Namen.
 
@@ -506,7 +506,7 @@ nativ = oma schreibt die eigenen Konfigurationsdateien der Runtime; Adapter = om
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>Skills per Symlink</sub>
+<sub>nativ + Adapter</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

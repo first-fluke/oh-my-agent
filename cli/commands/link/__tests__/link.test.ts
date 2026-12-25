@@ -66,12 +66,9 @@ vi.mock("../../../platform/skills-installer.js", () => ({
     removed: [],
   })),
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
-  createGlobalSkillDiscoveryLinks: vi.fn(() => []),
   detectExistingCliSymlinkDirs: vi.fn(() => []),
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
-  installCopilotWorkflowPrompts: vi.fn(),
-  installPiPromptTemplates: vi.fn(() => []),
   isHookVendor: vi.fn((v: string) =>
     ["claude", "codex", "cursor", "qwen"].includes(v),
   ),
@@ -81,6 +78,15 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   vendorSkillsDir: vi.fn(
     (cli: string, root: string) => `${root}/.${cli}/skills`,
   ),
+}));
+
+// Covered by link-old-entries.test.ts.
+vi.mock("../../../platform/old-host-entries.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../platform/old-host-entries.js")
+  >()),
+  findOldEntries: vi.fn(() => []),
+  moveToSharedFolder: vi.fn(() => ({ removed: [], skipped: [] })),
 }));
 
 vi.mock("../../../platform/vendor-adapter.js", () => ({
@@ -124,6 +130,7 @@ import {
   _resetInstallContext,
   setInstallContext,
 } from "../../../platform/install-context.js";
+import * as oldEntries from "../../../platform/old-host-entries.js";
 import * as piExtension from "../../../platform/pi-extension-composer.js";
 import * as rules from "../../../platform/rules.js";
 import * as skills from "../../../platform/skills-installer.js";
@@ -299,10 +306,6 @@ describe("link kernel", () => {
         expect.stringContaining("oma-link-test-"),
         expect.stringContaining("oma-link-test-"),
       );
-      expect(skills.installPiPromptTemplates).toHaveBeenCalledWith(
-        expect.stringContaining("oma-link-test-"),
-        expect.stringContaining("oma-link-test-"),
-      );
       expect(rules.mergeRulesIndexForVendor).toHaveBeenCalledWith(
         expect.stringContaining("oma-link-test-"),
         "pi",
@@ -455,18 +458,18 @@ describe("link kernel", () => {
       expect(skills.createVendorSymlinks).not.toHaveBeenCalled();
     });
 
-    it("links the skills of every vendor of the run by default", () => {
+    it("links the skills of each host that does not read .agents/skills", () => {
       vi.mocked(skills.getInstalledSkillNames).mockReturnValueOnce([
         "oma-frontend",
       ]);
-      const projectDir = makeProject(["claude", "codex"]);
+      const projectDir = makeProject(["claude", "codex", "kiro"]);
       process.chdir(projectDir);
 
       link({ quiet: true });
 
       expect(skills.createVendorSymlinks).toHaveBeenCalledWith(
         expect.any(String),
-        ["claude", "codex"],
+        ["claude", "kiro"],
         ["oma-frontend"],
       );
     });
@@ -480,7 +483,6 @@ describe("link kernel", () => {
         skipped: [
           ".claude/skills/oma-backend (real dir exists)",
           ".claude/skills/oma-db (already linked)",
-          ".codex/skills/oma-db (native .agents/skills discovery)",
           ".claude/skills/oma-qa (real dir exists)",
         ],
       });
@@ -646,12 +648,12 @@ describe("link kernel", () => {
   // so `oma link --global` from any directory other than $HOME silently
   // reconciled the wrong root (or no-op'd when that root had no .agents/).
   describe("install-root resolution (#658)", () => {
-    it("refreshes common discovery links for a global extension-only installation", () => {
+    it("fills the shared folder for a global extension-only installation", () => {
       const root = makeProject(["pi"]);
       _resetInstallContext();
       setInstallContext({ installRoot: root, mode: "global" });
       link({ quiet: true });
-      expect(skills.createGlobalSkillDiscoveryLinks).toHaveBeenCalledWith(root);
+      expect(oldEntries.moveToSharedFolder).toHaveBeenCalledWith(root);
       expect(piExtension.installPiExtension).toHaveBeenCalledWith(
         root,
         osMock.home,
@@ -935,7 +937,7 @@ describe("link kernel", () => {
       expect(rules.applyCursorRules).not.toHaveBeenCalled();
       expect(rules.mergeRulesIndexForVendor).not.toHaveBeenCalled();
       expect(piExtension.installPiExtension).not.toHaveBeenCalled();
-      expect(skills.installPiPromptTemplates).not.toHaveBeenCalled();
+      expect(oldEntries.moveToSharedFolder).not.toHaveBeenCalled();
       expect(antigravity.installAntigravityHud).not.toHaveBeenCalled();
       expect(safeWrite.safeWriteJson).not.toHaveBeenCalled();
     });

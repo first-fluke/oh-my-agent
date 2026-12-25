@@ -13,6 +13,7 @@ Mặc định, `oma install` giới hạn mọi thứ trong thư mục project h
 | Khía cạnh | Project (`oma install`) | Toàn cục (`oma install --global`, OMA home mặc định) |
 |--------|------------------------|--------------------------------|
 | Vị trí SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Skill và workflow cho các công cụ | `<cwd>/.agents/skills/` | `~/.agents/skills/`, với link tới `~/.oma/.agents/` |
 | Config vendor | `<cwd>/.claude/`, `<cwd>/.codex/`, v.v. | `~/.claude/`, `~/.codex/`, v.v. |
 | File lock | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | Metadata | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ Mặc định, `oma install` giới hạn mọi thứ trong thư mục project h
 
 Hai mode có thể cùng tồn tại. `oma doctor` báo cáo cả hai install nếu có và chỉ ra drift giữa chúng.
 
-Config vendor được ghi vào thư mục mà chính công cụ đó đọc. Khi `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME` trỏ tới một thư mục khác, oma ghi skill, agent, hook, rule và setting vào đó thay vì vào `~/.claude/` hoặc `~/.codex/`. Điều này cũng đúng với `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` và `XDG_CONFIG_HOME` (OpenCode và Kilo). Giá trị trống được coi như chưa đặt. Có một ngoại lệ. Một số chương trình cấp cho mỗi tài khoản một thư mục phản chiếu thư mục mặc định; `skills` trong đó là link tới thư mục mặc định. Khi đó oma ghi vào thư mục mặc định, vì như vậy mọi tài khoản đều nhận được. Nếu sau này bạn đổi biến, bản cài trong thư mục kia vẫn còn, và `oma uninstall --global` gỡ oma khỏi mọi thư mục.
+Hầu hết các công cụ tự đọc skill và workflow trong `~/.agents/skills/`. Claude Code, Hermes và Kiro nhận link tới chúng trong thư mục riêng.
+
+Config vendor được ghi vào thư mục mà chính công cụ đó đọc. Khi `CLAUDE_CONFIG_DIR` hoặc `CODEX_HOME` trỏ tới một thư mục khác, oma ghi agent, hook, rule, setting và các link skill của Claude Code vào đó thay vì vào `~/.claude/` hoặc `~/.codex/`. Điều này cũng đúng với `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` và `XDG_CONFIG_HOME` (OpenCode và Kilo). Giá trị trống được coi như chưa đặt. Có một ngoại lệ. Một số chương trình cấp cho mỗi tài khoản một thư mục phản chiếu thư mục mặc định; `skills` trong đó là link tới thư mục mặc định. Khi đó oma ghi vào thư mục mặc định, vì như vậy mọi tài khoản đều nhận được. Nếu sau này bạn đổi biến, bản cài trong thư mục kia vẫn còn, và `oma uninstall --global` gỡ oma khỏi mọi thư mục.
 
 Sau khi global install thành công, xác minh các file theo user root và profile đã resolve:
 

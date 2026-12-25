@@ -190,11 +190,11 @@ oh-my-agent работает с выбранными IDE и CLI с поддер�
 | Инструмент | Способ интеграции | Параллельные агенты |
 |------|-------------------|----------------|
 | **Claude Code** | Нативные навыки + Agent tool | Agent tool для настоящего параллелизма |
-| **Antigravity CLI/IDE** | Навыки и настройки MCP, спроецированные для `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Навыки загружаются автоматически; настройки MCP, спроецированные для `agy` | `oma agent spawn` |
 | **Codex CLI** | Навыки загружаются автоматически | Параллельные запросы, опосредованные моделью |
-| **Cursor** | Навыки через интеграцию `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Навыки загружаются автоматически; правила, хуки и агенты в `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Навыки + in-process plugin bridge + созданные субагенты (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Хуки + навыки в `~/.kimi-code/` (запись в HOME требует согласия; SSOT `.agents/skills/` также читается нативно); проектный `oma-code` MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Навыки загружаются автоматически; хуки в `~/.kimi-code/`; проектный `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 Запуск агентов адаптируется к каждому выбранному вендору через обнаружение вендора и активную конфигурацию. Runtime того же вендора может использовать нативных субагентов; для работы между вендорами используется `oma agent spawn`. Правила диспетчеризации см. в разделе [параллельного выполнения](../core-concepts/parallel-execution.md).
 

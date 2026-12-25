@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ your-project/
 - `SKILL.md`: 레이어 1이며 스킬 라우팅 시 로드됩니다. 정체성, 라우팅, 핵심 규칙을 담습니다.
 - `resources/`: 레이어 2입니다. 온디맨드로 로드되며 실행 프로토콜, 예제, 체크리스트, 오류 플레이북, 기술 스택, 스니펫, 템플릿을 담습니다.
 - 일부 스킬은 추가 하위 디렉토리를 가집니다: `stack/`(설치 시 선택한 백엔드 변형 또는 `/stack-set`이 생성한 레퍼런스), `variants/`(함께 제공되는 스택 레퍼런스. 변형을 선택하지 않고 설치한 스킬은 `variants/` 디렉토리를 그대로 두고 일치하는 변형을 읽습니다), 스킬별 스크립트와 설정.
+
+**`{workflow}/`**: 워크플로우별 폴더입니다. 그 안의 `SKILL.md`는 `.agents/workflows/{workflow}.md`를 가리키는 링크이며, `.agents/skills/`를 읽는 도구가 워크플로우를 목록에 표시할 수 있게 합니다. 스킬은 아닙니다.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ### skills/
 
-`.agents/skills/`를 가리키는 심볼릭 링크. `.claude/skills/`에서 읽는 IDE에 스킬을 노출하면서 `.agents/`를 단일 진실 원천으로 유지합니다.
+`.agents/skills/`의 각 스킬과 `.agents/workflows/`의 각 워크플로우를 가리키는 심볼릭 링크입니다. Claude Code는 이 폴더만 읽으며, 단일 진실 원천은 그대로 `.agents/`입니다. 다른 도구는 대부분 `.agents/skills/`를 직접 읽으므로 이런 폴더가 필요하지 않습니다.
 
 ### agents/
 

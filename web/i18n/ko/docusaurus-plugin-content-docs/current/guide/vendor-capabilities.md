@@ -6,27 +6,31 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 
 # 벤더 기능과 패키지 {#vendor-capabilities-and-packages}
 
-`cli/constants/vendors.ts`의 `CLI_SKILLS_DIR`는 각 호스트가 스킬을 찾는 위치를 기록하고, 공유 스킬을 직접 읽는 호스트에는 `native`를 표시합니다. 에이전트 디렉토리는 `.agents/agents/variants/`와 `cli/vendors/descriptors.ts`에서, 훅 브리지는 `.agents/hooks/variants/`에서, 패키지 매니페스트는 `cli/platform/emit/`의 에미터에서 정해집니다. 프로젝트 설치와 글로벌 설치는 스킬 경로를 `CLI_SKILLS_DIR`에서 가져오므로 둘 다 기존 대상을 유지합니다.
+`cli/constants/vendors.ts`의 `CLI_SKILLS_DIR`는 각 호스트의 스킬 폴더를 기록하고, 공유 폴더를 읽는 호스트에는 `native`를 표시합니다. 에이전트 디렉토리는 `.agents/agents/variants/`와 `cli/vendors/descriptors.ts`에서, 훅 브리지는 `.agents/hooks/variants/`에서, 패키지 매니페스트는 `cli/platform/emit/`의 에미터에서 정해집니다. 프로젝트 설치와 글로벌 설치 모두 스킬 경로를 `CLI_SKILLS_DIR`에서 가져옵니다.
 
-| 호스트 | 벤더 링크 없는 공유 스킬 | 에이전트 디렉토리 | 훅 브리지 | 패키지 매니페스트 |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | 아니오 | — | 설정 | `antigravity-plugin/plugin.json` |
-| Claude Code | 아니오 | `.claude/agents` | 설정 | `.claude-plugin/plugin.json` |
-| Codex | 아니오 | `.codex/agents` | 설정 | `plugin.json` |
-| Command Code | 아니오 | `.commandcode/agents` | 설정 | `commandcode-mod/package.json` |
-| Copilot CLI | 아니오 | `.github/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
-| Cursor | 아니오 | `.cursor/agents`, `.grok/agents` | 설정 | `.cursor-plugin/plugin.json` |
-| Grok | — | `.grok/agents` | 설정 | `.grok-plugin/plugin.json` |
-| Hermes | 아니오 | — | — | `plugin.json`(Agent Plugins 패키지) |
-| Kilo Code | 예 | `.kilo/agents` | 확장 | `opencode-package/package.json` |
-| Kimi | 예 | — | 설정 | `.kimi-plugin/plugin.json` |
-| Kiro | 아니오 | `.kiro/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
-| OpenCode | 아니오 | `.opencode/agents` | 확장 | `opencode-package/package.json` |
-| Pi | 예 | — | 확장 | `pi-package/package.json` |
-| Qwen Code | 예 | `.qwen/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
-| ZCode | 예 | — | — | `.zcode-plugin/plugin.json` |
+| 호스트 | 스킬과 워크플로우를 읽는 위치 | `work` 시작 방법 | 에이전트 디렉토리 | 훅 브리지 | 패키지 매니페스트 |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | — | 설정 | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | 설정 | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | 이름(아래 참고) | `.codex/agents` | 설정 | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | 설정 | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | 설정 | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | 설정 | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | — | — | `plugin.json`(Agent Plugins 패키지) |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | 확장 | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | — | 설정 | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | 확장 | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | — | 확장 | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
+| ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-"벤더 링크 없이"는 두 설치 모드 모두에서 OMA가 공유 탐색(프로젝트 모드 `.agents/skills`, 글로벌 모드 `~/.agents/skills`)을 쓸 수 있다는 뜻입니다. 훅 브리지나 에이전트 디렉토리가 있다고 해서 서브프로세스 런타임 어댑터가 있는 것은 아닙니다. Gemini는 OMA 벤더가 아니며, Antigravity CLI는 별도의 통합을 갖습니다.
+`.agents/skills`는 공유 폴더입니다. 프로젝트에서는 프로젝트 안의 폴더이고, 글로벌 설치에서는 `~/.agents/skills`입니다. 이 폴더에는 각 스킬과, `<workflow>/SKILL.md` 형태로 각 워크플로우를 가리키는 링크가 있습니다. 공유 폴더를 읽는 호스트의 스킬 폴더에는 OMA가 아무것도 넣지 않습니다. Claude Code는 자체 폴더만 읽고, Hermes는 설정에 적혀 있을 때만 공유 폴더를 읽으며, Kiro IDE 문서에는 `.kiro/skills`만 나옵니다. 그래서 이 세 호스트에는 각 스킬과 워크플로우의 링크를 자체 폴더에 만듭니다.
+
+Codex는 `SKILL.md` 자체가 링크이면 목록에서 뺍니다. 그래서 macOS와 Linux에서는 스킬만 보이고 워크플로우는 보이지 않습니다. "work 워크플로우를 실행해 줘"처럼 메시지에 워크플로우 이름을 적으세요. 링크를 만들 권한이 없는 Windows에서는 실제 파일이 놓이므로 `$work`도 사용할 수 있습니다.
+
+훅 브리지나 에이전트 디렉토리가 있다고 해서 서브프로세스 런타임 어댑터가 있는 것은 아닙니다. Gemini는 OMA 벤더가 아니며, Antigravity CLI는 별도의 통합을 갖습니다.
 
 ## Agent Plugins 패키지 {#agent-plugins-package}
 

@@ -190,11 +190,11 @@ oh-my-agent works with the selected AI-powered IDEs and CLIs through their nativ
 | Tool | Integration Method | Parallel Agents |
 |------|-------------------|----------------|
 | **Claude Code** | Native skills + Agent tool | Agent tool for true parallelism |
-| **Antigravity CLI/IDE** | Skills and MCP settings projected for `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Skills auto-loaded; MCP settings projected for `agy` | `oma agent spawn` |
 | **Codex CLI** | Skills auto-loaded | Model-mediated parallel requests |
-| **Cursor** | Skills via `.cursor/` integration | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Skills auto-loaded; rules, hooks, and agents in `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + in-process plugin bridge + generated subagents (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills in `~/.kimi-code/` (consent-gated HOME write; also reads SSOT `.agents/skills/` natively); project-scoped `oma-code` MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Skills auto-loaded; hooks in `~/.kimi-code/`; project-scoped `oma-code` MCP | `oma agent spawn --vendor kimi` |
 
 Agent spawning adapts to each selected vendor through vendor detection and the active configuration. Same-vendor runtimes may use native subagents; cross-vendor work falls back to `oma agent spawn`. See [Parallel Execution](../core-concepts/parallel-execution.md) for the dispatch rules.
 

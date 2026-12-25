@@ -13,6 +13,7 @@ description: 프로젝트별 설치 대신 OMA 글로벌 홈(~/.oma/)에 oh-my-a
 | 항목 | 프로젝트 (`oma install`) | 글로벌 (`oma install --global`, 기본 OMA 홈) |
 |--------|------------------------|--------------------------------|
 | SSOT 위치 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| 도구가 읽는 스킬과 워크플로우 | `<cwd>/.agents/skills/` | `~/.agents/skills/`(`~/.oma/.agents/`를 가리키는 링크) |
 | 벤더 설정 | `<cwd>/.claude/`, `<cwd>/.codex/` 등 | `~/.claude/`, `~/.codex/` 등 |
 | Lock 파일 | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | 메타데이터 | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ description: 프로젝트별 설치 대신 OMA 글로벌 홈(~/.oma/)에 oh-my-a
 
 두 방식은 공존할 수 있습니다. `oma doctor`는 두 설치가 모두 존재하면 함께 보고하며, 둘 사이의 드리프트가 있을 경우 이를 표시합니다.
 
-벤더 설정은 도구가 직접 읽는 디렉토리에 기록됩니다. `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 다른 디렉토리를 가리키면, oma는 스킬, 에이전트, 훅, 규칙, 설정을 `~/.claude/`나 `~/.codex/` 대신 그 디렉토리에 기록합니다. `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, `XDG_CONFIG_HOME`(OpenCode와 Kilo)도 마찬가지입니다. 빈 값은 설정하지 않은 것으로 봅니다. 예외가 하나 있습니다. 어떤 프로그램은 계정마다 기본 디렉토리를 그대로 비추는 디렉토리를 만들어 주는데, 그 안의 `skills`는 기본 디렉토리로 이어지는 링크입니다. 이때 oma는 기본 디렉토리에 기록합니다. 그래야 모든 계정에 적용되기 때문입니다. 나중에 변수를 바꿔도 다른 디렉토리에 있는 설치는 그대로 남고, `oma uninstall --global`은 모든 디렉토리에서 oma를 제거합니다.
+대부분의 도구는 `~/.agents/skills/`에 있는 스킬과 워크플로우를 직접 읽습니다. Claude Code, Hermes, Kiro에는 자체 폴더에 링크를 만듭니다.
+
+벤더 설정은 도구가 직접 읽는 디렉토리에 기록됩니다. `CLAUDE_CONFIG_DIR`이나 `CODEX_HOME`이 다른 디렉토리를 가리키면, oma는 에이전트, 훅, 규칙, 설정과 Claude Code의 스킬 링크를 `~/.claude/`나 `~/.codex/` 대신 그 디렉토리에 기록합니다. `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, `XDG_CONFIG_HOME`(OpenCode와 Kilo)도 마찬가지입니다. 빈 값은 설정하지 않은 것으로 봅니다. 예외가 하나 있습니다. 어떤 프로그램은 계정마다 기본 디렉토리를 그대로 비추는 디렉토리를 만들어 주는데, 그 안의 `skills`는 기본 디렉토리로 이어지는 링크입니다. 이때 oma는 기본 디렉토리에 기록합니다. 그래야 모든 계정에 적용되기 때문입니다. 나중에 변수를 바꿔도 다른 디렉토리에 있는 설치는 그대로 남고, `oma uninstall --global`은 모든 디렉토리에서 oma를 제거합니다.
 
 글로벌 설치가 성공하면 사용자 기준 파일과 해석된 프로필을 확인합니다.
 

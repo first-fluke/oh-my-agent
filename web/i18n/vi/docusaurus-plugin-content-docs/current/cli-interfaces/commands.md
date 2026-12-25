@@ -118,7 +118,7 @@ Khi bị bỏ qua, `--web-search`, `--code-intelligence` và `--semantic-memory`
 2. Ở chế độ tương tác, phát hiện các công cụ agent khác và hỏi có gỡ chúng không (mặc định: giữ). `--yes`, `OMA_YES` và cài đặt CI giữ chúng; `oma update` không đề nghị gỡ.
 3. Dùng `--preset` khi được cung cấp; nếu không, hỏi skill preset hoặc chọn Custom từng skill ở chế độ tương tác. Thiết lập không giám sát mặc định là `all`.
 4. Nếu chọn backend, hỏi biến thể ngôn ngữ (Python, Node.js, Rust, Other).
-5. Hỏi về symlink cho GitHub Copilot.
+5. Hỏi cần cấu hình những CLI tool nào.
 6. Tải tarball mới nhất từ registry.
 7. Cài đặt tài nguyên dùng chung, workflow, config và các skill đã chọn.
 8. Cài đặt vendor adaptation cho các vendor đã chọn. Xem [tác động của cài đặt](../getting-started/installation.md#what-the-installer-also-does-by-default) cho thay đổi ở project và cấp HOME.
@@ -168,7 +168,8 @@ oma doctor [--json] [--output <format>] [--profile]
   - Mỗi chỗ không khớp được tính vào tổng số issue (`issues` trong JSON)
 - Tệp ngữ cảnh vendor của project (block OMA trong `AGENTS.md` khi đã cài Codex, Qwen hoặc Claude Code ≥ 2.1.277).
 - AgentMemory, tình trạng state/hooks, các ngôn ngữ mà `oma-code` trả lời được và các bộ đếm issue liên quan.
-- Wrapper vendor mất đích (`danglingWrappers` trong JSON): các liên kết và file wrapper được tạo mà oma đã ghi vào thư mục vendor, dù vendor đó có được chọn hay không, nhưng workflow hoặc skill tương ứng không còn tồn tại trong `.agents/`. Host hiển thị mỗi mục như một lệnh đọc một file không tồn tại. Mỗi mục được tính vào tổng số issue, và báo cáo nêu lệnh để xóa chúng (`oma link`).
+- Skill và workflow của các vendor có trong `vendors` (`hostSkills` trong JSON): những gì còn thiếu trong thư mục mà từng vendor đọc, tức là `.agents/skills` với hầu hết vendor và thư mục riêng với Claude Code, Hermes và Kiro. Mỗi thư mục còn thiếu được tính vào tổng số issue, và `oma link` bổ sung phần thiếu.
+- Các mục cũ trong thư mục vendor: link và file mà oma đã ghi, dù vendor đó có được chọn hay không. Những mục có workflow hoặc skill không còn tồn tại trong `.agents/` (`danglingWrappers` trong JSON) mở một file không tồn tại, và mỗi mục được tính vào tổng số issue. Những mục hiển thị một skill hoặc workflow lần thứ hai (`secondEntries` trong JSON) chỉ là thông báo. `oma link` xóa cả hai.
 - Skill đã ngừng phát hành (`retiredSkills` trong JSON): các skill oma đã cài mà bản phát hành này không còn cung cấp. Chúng được giữ lại vì không có gì trên đĩa cho biết bạn đã sửa chúng hay chưa, và báo cáo in lệnh để xóa từng skill. Đây là thông báo, không được tính là issue.
 - Skill bị liệt kê hai lần (`pluginDuplicates` trong JSON): plugin oh-my-agent của Claude Code hoặc Codex đang bật trong khi `oma install` cũng cài các skill đó cho dự án hoặc cho bạn. Báo cáo nêu tên các skill và cách tắt plugin cho dự án này. Không có gì bị tắt, và điều này không tính là vấn đề.
 - Báo cáo trong Codex (`codexReports` trong JSON): dự án dùng Codex, nhưng cấu hình Codex của bạn giữ `.agents/results` và `.agents/state` ở chế độ chỉ đọc. Báo cáo nêu trang có thiết lập đó, [Quyền của Codex](../guide/codex-permissions.md). Điều này không tính là vấn đề.
@@ -293,8 +294,8 @@ Không có `--global`, link nhắm tới `<cwd>/.agents/`; khi có, link nhắm 
 1. Dựng lại các file agent vendor-native từ `.agents/agents/`
 2. Làm mới hook và setting cục bộ cho các vendor đã chọn
 3. Tạo lại block tích hợp `AGENTS.md` cho mọi vendor đã cấu hình, bao gồm cả Claude Code. `CLAUDE.md` và `GEMINI.md` không bao giờ được tạo hoặc nhận block OMA. Claude Code ≥ 2.1.277 hỗ trợ đọc `AGENTS.md` trực tiếp nhưng bỏ qua nó bất cứ khi nào tồn tại `CLAUDE.md`, vì vậy khi có `CLAUDE.md` do user sở hữu, link sẽ thêm một dòng import `@AGENTS.md` duy nhất; `oma update` cũng gỡ block OMA legacy khỏi `CLAUDE.md` khi phát hiện version đó, hoặc khi `vendors` không có `claude`
-4. Liên kết skill và workflow vào thư mục skill của từng vendor và tạo thư mục nếu chưa có; thư mục trong HOME của bạn (Antigravity, Hermes, Kimi) chỉ được tạo cho vendor có trong `vendors`.
-5. Xóa các wrapper mất đích của oma khỏi mọi thư mục vendor, không chỉ những vendor đang được link: liên kết tới `.agents/` và file wrapper được tạo mà workflow hoặc skill không còn tồn tại. File do bạn viết hoặc đã sửa được giữ nguyên. `--dry-run` liệt kê những gì sẽ bị xóa
+4. Liên kết từng workflow vào `.agents/skills`, thư mục mà hầu hết vendor đọc. Claude Code, Hermes và Kiro không đọc thư mục này, nên lệnh đặt link tới các skill và workflow vào thư mục riêng của chúng và tạo thư mục nếu chưa có. Thư mục của Hermes nằm trong HOME của bạn và chỉ được tạo khi `vendors` có Hermes.
+5. Xóa các mục cũ của oma khỏi mọi thư mục vendor, không chỉ những vendor đang được link: link và file được tạo mà workflow hoặc skill không còn tồn tại, và tất cả các mục nếu vendor tự đọc `.agents/skills`. File do bạn viết hoặc đã sửa được giữ nguyên. `--dry-run` liệt kê những gì sẽ bị xóa
 6. Ghi mỗi server có địa chỉ (`url`) trong `.agents/mcp.json` vào file MCP của từng vendor, theo dạng mà vendor đó yêu cầu, và cho biết nơi đăng nhập. Vendor giữ nguyên server đã có cùng tên; Cursor và Antigravity theo file dùng chung. Server mà OMA đã sao chép sang Claude Code, Cursor hoặc Antigravity sẽ bị gỡ khi rời khỏi file dùng chung, trừ khi bạn đã sửa mục của nó. Server có header hoặc địa chỉ chứa khóa hoặc tham chiếu sẽ không được ghi sang vendor nào khác; link nêu tên các vendor chưa có server đó
 
 Dùng lệnh này sau khi sửa `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json` hoặc định nghĩa hook.

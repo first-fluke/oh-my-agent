@@ -337,7 +337,7 @@ agents:
 |---|---|
 | `enforced` | 目标 ID 有效且没有 HOME 副本的受保护 Claude。 |
 | `best-effort` | 没有受保护文本配置档的运行时、无效的目标 ID，或存在 Claude HOME 副本；隔离未经验证。 |
-| `unavailable` | 基于 HOME 的供应商（例如 **antigravity**，它读取 `~/.gemini/antigravity-cli/skills`）；干净的 cwd 无法隐藏它。打印警告，结果标记为低置信度。 |
+| `unavailable` | **hermes**，它从 HOME 读取技能（`~/.hermes/skills/oma`）；干净的 cwd 无法隐藏这些技能。打印警告，结果标记为低置信度。 |
 | n/a | mock 模式，不进行实时调度。 |
 
 其他运行时配置档仍可用于探索性评估。评估供应商遵循 `eval` 智能体角色。Codex 以 `codex exec` 在只读沙箱中运行，使用你自己的登录、模型和提供方。它仍会加载 HOME 中的指令和技能，因此其状态为 `best-effort`。

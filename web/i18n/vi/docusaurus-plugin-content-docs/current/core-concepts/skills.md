@@ -192,7 +192,7 @@ Các tài nguyên này được hoãn tải cho đến khi trigger riêng của 
 
 Có ba đường đưa một skill vào ngữ cảnh. Không đường nào tự nó khởi động workflow hay cho phép ủy quyền.
 
-1. **Khám phá native của host.** Các runtime hỗ trợ skill liệt kê những skill đã cài, và model đọc SKILL.md khớp với kết quả được yêu cầu. Đa số hiển thị `name` và `description` của từng skill. Codex CLI (từ 0.176.0) mặc định bỏ phần mô tả. OMA tắt hành vi này (`omit_skill_descriptions = false` trong `[features]`) ở cấu hình Codex mà nó thiết lập: `.codex/config.toml` của dự án, hoặc của bạn khi cài đặt global. Giá trị do bạn tự đặt được giữ nguyên.
+1. **Khám phá native của host.** Các runtime hỗ trợ skill liệt kê những skill đã cài, và model đọc SKILL.md khớp với kết quả được yêu cầu. Đa số tìm chúng trong `.agents/skills/` (`~/.agents/skills/` khi cài đặt global); Claude Code, Hermes và Kiro tìm chúng qua link trong thư mục riêng. Đa số hiển thị `name` và `description` của từng skill. Codex CLI (từ 0.176.0) mặc định bỏ phần mô tả. OMA tắt hành vi này (`omit_skill_descriptions = false` trong `[features]`) ở cấu hình Codex mà nó thiết lập: `.codex/config.toml` của dự án, hoặc của bạn khi cài đặt global. Giá trị do bạn tự đặt được giữ nguyên.
 2. **Gợi ý từ khóa của OMA.** Ở nơi OMA cài prompt hook, `skill-injector` so khớp prompt với các từ khóa đa ngôn ngữ trong `.agents/hooks/core/triggers.json` và thêm ghi chú tư vấn `[OMA SKILLS DETECTED: ...]` liệt kê tối đa ba đường dẫn SKILL.md. Với “Build a login form with Tailwind CSS”, các từ khóa `login form`, `with tailwind` và `css` khớp, nên ghi chú gợi ý `oma-frontend`.
 3. **Gọi tường minh.** Một slash workflow như `/plan`, `/review` hoặc `/debug`, hoặc nêu tên skill trong prompt.
 

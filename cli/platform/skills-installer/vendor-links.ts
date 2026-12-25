@@ -1,11 +1,16 @@
 import * as fs from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+  isSameFile,
+  linkedPath,
+  showsWorkflow,
+} from "../../../.agents/hooks/core/fs-utils.js";
 import { canonicalPath } from "../../utils/persistent-path.js";
 import { createLink, type LinkKind } from "../fs-link.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { inside } from "./persistent-source.js";
-import { isSameFile, WorkflowLinkLedger } from "./workflow-link-ledger.js";
+import { WorkflowLinkLedger } from "./workflow-link-ledger.js";
 import { generatedWrapperWorkflow } from "./wrapper-ownership.js";
 
 export interface OwnedEntry {
@@ -48,6 +53,27 @@ function linkTarget(folder: string, source: string): string {
     : source;
 }
 
+/**
+ * Git holds a link as text where it makes none. Any other file in that place
+ * would be committed as the path of the link, so only a real link may replace
+ * it. Returns why the text is still there, if it is.
+ */
+function replaceLinkText(
+  path: string,
+  target: string,
+  kind: LinkKind,
+): string | undefined {
+  const text = fs.readFileSync(path);
+  fs.unlinkSync(path);
+  try {
+    fs.symlinkSync(target, path, kind);
+    return undefined;
+  } catch {
+    fs.writeFileSync(path, text);
+    return "Git holds the link as text";
+  }
+}
+
 /** `description` in a workflow file's frontmatter. */
 export function workflowDescription(file: string): string | null {
   let content: string;
@@ -61,11 +87,14 @@ export function workflowDescription(file: string): string | null {
 }
 
 /**
- * The entries oma puts into vendor folders to expose a skill or workflow, and
- * the one answer to "is this entry oma's". It is when it is
- *   - a link into this install's `.agents/`;
- *   - a hardlink of a workflow, or a copy the ledger recorded and nobody edited
- *     (Windows without symlink privileges); or
+ * The entries oma puts into the shared folder and into vendor folders to expose
+ * a skill or workflow, and the one answer to "is this entry oma's". It is when
+ * it is
+ *   - a link into this install's `.agents/`, or the text that Git holds in its
+ *     place;
+ *   - a workflow under another name: a hardlink or a copy (Windows without
+ *     symlink privileges), also an old one that the ledger recorded and nobody
+ *     edited; or
  *   - a file whose whole body oma generated.
  * Anything else belongs to the user and is never changed or removed.
  */
@@ -90,17 +119,12 @@ export class VendorLinks {
 
   /** oma's entry at `path`; `workflow` names the one it would expose. */
   entry(path: string, workflow = ""): OwnedEntry | undefined {
+    const target = linkedPath(path);
+    if (target) return this.owned(target, "link", fs.existsSync(target));
     try {
-      const stat = fs.lstatSync(path);
-      if (stat.isSymbolicLink())
-        return this.owned(
-          resolve(dirname(path), fs.readlinkSync(path)),
-          "link",
-          fs.existsSync(path),
-        );
-      if (!stat.isFile()) return undefined;
+      if (!fs.lstatSync(path).isFile()) return undefined;
       const source = this.workflow(workflow);
-      const mirrored = isSameFile(path, source)
+      const mirrored = showsWorkflow(path, source)
         ? source
         : this.ledger.recordedSource(path);
       if (mirrored) return this.owned(mirrored, "link");
@@ -127,6 +151,12 @@ export class VendorLinks {
     return { source, kind, live: resolves || fs.existsSync(source) };
   }
 
+  /** Whether the folder `name` in `dir` only shows the workflow of that name. */
+  isWorkflow(dir: string, name: string): boolean {
+    const file = join(dir, name, "SKILL.md");
+    return this.entry(file, name)?.source === this.workflow(name);
+  }
+
   /** Remove an entry, and its `container` folder when nothing else is in it. */
   remove(path: string, container?: string): void {
     // unlink, not rm: rmSync throws EISDIR on a Windows junction.
@@ -151,13 +181,17 @@ export class VendorLinks {
     whole = false,
   ): string | undefined {
     const stat = lstat(path);
+    const existing = linkedPath(path);
     if (stat?.isSymbolicLink()) {
-      if (
-        resolve(dirname(path), fs.readlinkSync(path)) === resolve(source) &&
-        fs.existsSync(path)
-      )
+      if (existing === resolve(source) && fs.existsSync(path))
         return "already linked";
+      // Under the name of a workflow, a link to anything else is the user's.
+      const workflow = join(".agents", "workflows", basename(source));
+      if (kind === "file" && !existing?.endsWith(`${sep}${workflow}`))
+        return "another link exists";
       fs.unlinkSync(path);
+    } else if (existing === resolve(source)) {
+      return replaceLinkText(path, linkTarget(dirname(path), source), kind);
     } else if (stat && kind === "dir") {
       return "real dir exists";
     } else if (stat) {

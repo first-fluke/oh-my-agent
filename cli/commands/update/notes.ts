@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
-import type { DanglingWrapper } from "../../platform/skills-installer/dangling-wrappers.js";
+import { oldEntryNotes } from "../../platform/old-host-entries.js";
+import type { HostEntry } from "../../platform/skills-installer/host-entries.js";
 import {
   findUnlistedRoleFiles,
   unlistedRoleFilesMessage,
@@ -111,19 +112,20 @@ export function noteUnlistedRoleFiles(
   if (message) ui.note(message, "Role files");
 }
 
-/** Render the note for vendor wrappers removed because their target is gone. */
-export function noteRemovedWrappers(
+/** Render the note for the old entries that were removed from the hosts. */
+export function noteOldEntries(
   ui: UpdateUI,
-  removed: DanglingWrapper[],
+  root: string,
+  removed: HostEntry[],
 ): void {
   if (removed.length === 0) return;
   ui.note(
-    removed
+    oldEntryNotes(root, removed)
       .map(
-        ({ display, target }) =>
-          `${pc.green("✓")} ${display} ${pc.dim(`(${target} no longer exists)`)}`,
+        ({ label, reason }) =>
+          `${pc.green("✓")} ${label} ${pc.dim(`(${reason})`)}`,
       )
       .join("\n"),
-    "Removed dangling wrappers",
+    "Removed old entries",
   );
 }

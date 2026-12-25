@@ -29,6 +29,7 @@
  */
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isWorkflowFolder } from "../.agents/hooks/core/fs-utils.js";
 
 /** Rough English-markdown ratio. Documented as an estimate, never as exact. */
 const BYTES_PER_TOKEN = 4;
@@ -224,6 +225,7 @@ function listSkills(): string[] {
     .filter((e) => e.isDirectory() && !e.name.startsWith("_"))
     .map((e) => e.name)
     .filter((n) => existsSync(join(SKILLS_DIR, n, "SKILL.md")))
+    .filter((n) => !isWorkflowFolder(SKILLS_DIR, n))
     .sort();
 }
 

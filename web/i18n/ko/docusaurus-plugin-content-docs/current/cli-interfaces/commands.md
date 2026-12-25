@@ -118,7 +118,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 2. 대화형 모드에서는 다른 에이전트 도구를 감지하고 제거할지 묻습니다 (기본값: 유지). `--yes`, `OMA_YES`, CI 설치에서는 유지하며, `oma update`는 제거를 제안하지 않습니다.
 3. `--preset`이 전달되면 그 값을 사용하고, 아니면 대화형 모드에서는 먼저 설치 프리셋을 묻습니다(채워진 스킬은 미세 조정하거나 Custom 선택으로 바꿀 수 있습니다). 비대화형 재설치에서는 저장된 `preset:`을 재사용하며, `--preset` 없는 첫 비대화형 설정은 모든 스킬을 설치합니다.
 4. 백엔드가 선택된 경우 언어 변형을 요청합니다 (Python, Node.js, Rust, Other).
-5. GitHub Copilot 심볼릭 링크에 대해 질문합니다.
+5. 설정할 CLI 도구를 묻습니다.
 6. 레지스트리에서 최신 tarball을 다운로드합니다.
 7. 공유 리소스, 워크플로우, 설정, 선택된 스킬을 설치합니다.
 8. 선택된 벤더에 대한 벤더 적응을 설치합니다. 프로젝트와 HOME 수준 변경 사항은 [설치 효과](../getting-started/installation.md#what-the-installer-also-does-by-default)를 참고하세요.
@@ -168,7 +168,8 @@ oma doctor [--json] [--output <format>] [--profile]
   - 불일치마다 이슈 합계(JSON의 `issues`)에 반영
 - 프로젝트 벤더 컨텍스트 파일 (Codex, Qwen 또는 Claude Code ≥ 2.1.277이 설치된 경우 `AGENTS.md`의 OMA 블록).
 - AgentMemory, state/hooks 상태, `oma-code`가 답할 수 있는 언어 및 관련 이슈 카운터.
-- 대상이 없는 벤더 래퍼(JSON의 `danglingWrappers`): oma가 벤더 폴더에 만든 링크와 생성된 래퍼 파일 중, 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 것. 벤더를 선택했는지와 무관합니다. 호스트는 각각을 없는 파일을 읽는 명령으로 표시합니다. 하나마다 이슈 합계에 포함되며, 보고서에 제거 명령(`oma link`)이 표시됩니다.
+- `vendors`에 적힌 벤더의 스킬과 워크플로우(JSON의 `hostSkills`): 각 벤더가 읽는 폴더에 빠진 것. 대부분은 `.agents/skills`를 읽고, Claude Code, Hermes, Kiro는 자체 폴더를 읽습니다. 빠진 것이 있는 폴더는 하나마다 이슈 합계에 포함되며, `oma link`가 채웁니다.
+- 벤더 폴더의 오래된 항목: oma가 만든 링크와 파일. 벤더를 선택했는지와 무관합니다. 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 항목(JSON의 `danglingWrappers`)은 없는 파일을 열며, 하나마다 이슈 합계에 포함됩니다. 스킬이나 워크플로우를 한 번 더 표시하는 항목(JSON의 `secondEntries`)은 안내만 합니다. `oma link`가 둘 다 제거합니다.
 - 지원이 끝난 스킬(JSON의 `retiredSkills`): oma가 설치했지만 이번 릴리스에는 더 이상 포함되지 않는 스킬. 사용자가 수정했는지 디스크에서 확인할 수 없어서 그대로 두며, 보고서에 각 스킬을 제거하는 명령이 표시됩니다. 안내일 뿐 이슈로 세지 않습니다.
 - 두 번 표시되는 스킬(JSON의 `pluginDuplicates`): Claude Code나 Codex의 oh-my-agent 플러그인이 켜져 있는데 `oma install`도 같은 스킬을 프로젝트나 사용자에게 설치한 경우입니다. 보고서는 해당 스킬 이름과 이 프로젝트에서 플러그인을 끄는 방법을 알려 줍니다. 아무것도 끄지 않으며 이슈로 세지 않습니다.
 - Codex의 보고서(JSON의 `codexReports`): 프로젝트가 Codex를 쓰는데 사용자의 Codex 설정에서는 `.agents/results`와 `.agents/state`가 읽기 전용인 경우입니다. 보고서는 설정을 설명하는 [Codex 권한](../guide/codex-permissions.md) 페이지를 알려 줍니다. 이슈로 세지 않습니다.
@@ -294,8 +295,8 @@ oma link opencode --global
 1. `.agents/agents/`에서 벤더 네이티브 에이전트 파일을 다시 만듭니다
 2. 선택한 벤더의 훅과 로컬 설정을 갱신합니다
 3. Claude Code를 포함해 설정된 모든 벤더의 `AGENTS.md` 통합 블록을 재생성합니다. `CLAUDE.md`와 `GEMINI.md`는 생성하지 않고 OMA 블록도 넣지 않습니다. Claude Code ≥ 2.1.277은 `AGENTS.md`를 직접 읽지만 `CLAUDE.md`가 있으면 `AGENTS.md`를 무시하므로, 사용자가 소유한 `CLAUDE.md`가 있을 때 link는 `@AGENTS.md` import 줄을 하나만 추가합니다. 해당 버전이 감지되거나 `vendors`에 `claude`가 없으면 `oma update`가 `CLAUDE.md`에 남은 레거시 OMA 블록도 제거합니다
-4. 각 벤더의 스킬 폴더에 스킬과 워크플로를 링크하고, 폴더가 없으면 만듭니다. HOME에 있는 폴더(Antigravity, Hermes, Kimi)는 `vendors`에 적힌 벤더일 때만 만듭니다.
-5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 대상이 없는 oma 래퍼를 제거합니다. 워크플로우나 스킬이 더 이상 없는 `.agents/` 링크와 생성된 래퍼 파일이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
+4. 대부분의 벤더가 읽는 폴더인 `.agents/skills`에 각 워크플로우를 링크합니다. Claude Code, Hermes, Kiro는 이 폴더를 읽지 않으므로 스킬과 워크플로우 링크를 각자의 폴더에 만들고, 폴더가 없으면 만듭니다. Hermes의 폴더는 HOME에 있으며 `vendors`에 Hermes가 적혀 있을 때만 만듭니다.
+5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 oma의 오래된 항목을 제거합니다. 워크플로우나 스킬이 더 이상 없는 링크와 생성된 파일이 대상이며, 벤더가 `.agents/skills`를 직접 읽으면 모든 항목이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
 6. `.agents/mcp.json`에 있는 주소(`url`)로 연결하는 서버를 벤더마다 요구하는 형식으로 각 MCP 파일에 쓰고, 어디에서 로그인하는지 알려 줍니다. 같은 이름의 서버가 이미 있는 벤더에서는 그대로 두며, Cursor와 Antigravity는 공용 파일을 따릅니다. OMA가 Claude Code, Cursor 또는 Antigravity에 복사한 서버는 공용 파일에서 사라지면 제거됩니다. 단, 해당 항목을 직접 바꾼 경우에는 남습니다. 헤더나 주소에 키 또는 참조가 들어 있는 서버는 다른 벤더에 쓰지 않으며, link가 그 서버가 없는 벤더를 알려 줍니다
 
 `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, `.agents/mcp.json`, 훅 정의를 수정한 뒤에 실행하세요.

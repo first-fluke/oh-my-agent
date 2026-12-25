@@ -13,6 +13,7 @@ description: 将 oh-my-agent 安装到 OMA 全局主目录（`~/.oma/`），而�
 | 方面 | 项目（`oma install`） | 全局（`oma install --global`，默认 OMA 主目录） |
 |--------|------------------------|--------------------------------|
 | SSOT 位置 | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| 供工具读取的技能和工作流 | `<cwd>/.agents/skills/` | `~/.agents/skills/`，其中是指向 `~/.oma/.agents/` 的链接 |
 | 供应商配置 | `<cwd>/.claude/`、`<cwd>/.codex/` 等 | `~/.claude/`、`~/.codex/` 等 |
 | 锁文件 | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | 元数据 | `<cwd>/.agents/skills/_version.json`（schemaVersion 2） | `~/.oma/.agents/skills/_version.json`（schemaVersion 2） |
@@ -21,7 +22,9 @@ description: 将 oh-my-agent 安装到 OMA 全局主目录（`~/.oma/`），而�
 
 两种模式可以共存。`oma doctor` 会报告两种安装，并标记它们之间的漂移。
 
-供应商配置写入工具自身读取的目录。当 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME` 指向其他目录时，oma 会把技能、智能体、钩子、规则和设置写到那里，而不是 `~/.claude/` 或 `~/.codex/`。`COPILOT_HOME`、`GROK_HOME`、`HERMES_HOME`、`KIMI_CODE_HOME`、`KIRO_HOME`、`MINIMAX_DATA_DIR`、`PI_CODING_AGENT_DIR`、`QODER_CONFIG_DIR`、`QWEN_HOME` 以及 `XDG_CONFIG_HOME`（OpenCode 和 Kilo）也是如此。空值视为未设置。有一个例外。有些程序会为每个账户准备一个镜像默认目录的目录，其中的 `skills` 是指向默认目录的链接。这时 oma 写入默认目录，因为这样对所有账户都有效。以后更改变量时，另一个目录中的安装会保留；`oma uninstall --global` 会从所有目录中移除 oma。
+大多数工具会自己读取 `~/.agents/skills/` 中的技能和工作流。Claude Code、Hermes 和 Kiro 会在各自的文件夹中得到指向它们的链接。
+
+供应商配置写入工具自身读取的目录。当 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME` 指向其他目录时，oma 会把智能体、钩子、规则、设置以及 Claude Code 的技能链接写到那里，而不是 `~/.claude/` 或 `~/.codex/`。`COPILOT_HOME`、`GROK_HOME`、`HERMES_HOME`、`KIMI_CODE_HOME`、`KIRO_HOME`、`MINIMAX_DATA_DIR`、`PI_CODING_AGENT_DIR`、`QODER_CONFIG_DIR`、`QWEN_HOME` 以及 `XDG_CONFIG_HOME`（OpenCode 和 Kilo）也是如此。空值视为未设置。有一个例外。有些程序会为每个账户准备一个镜像默认目录的目录，其中的 `skills` 是指向默认目录的链接。这时 oma 写入默认目录，因为这样对所有账户都有效。以后更改变量时，另一个目录中的安装会保留；`oma uninstall --global` 会从所有目录中移除 oma。
 
 全局安装成功后，验证用户根目录下的文件和解析后的配置：
 

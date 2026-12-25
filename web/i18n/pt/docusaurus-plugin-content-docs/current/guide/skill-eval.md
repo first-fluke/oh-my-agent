@@ -337,7 +337,7 @@ Um diretório de trabalho limpo oculta a descoberta de skills locais do projeto,
 |---|---|
 | `enforced` | Claude protegido com um ID de skill-alvo válido e sem cópia em HOME. |
 | `best-effort` | Um runtime sem perfil de texto protegido, um ID de skill-alvo inválido ou uma cópia em HOME no Claude; o isolamento não é verificado. |
-| `unavailable` | Vendor baseado em HOME (por exemplo, **antigravity**, que lê `~/.gemini/antigravity-cli/skills`); um cwd limpo não consegue ocultá-lo. Um aviso é impresso e o resultado é marcado com baixa confiança. |
+| `unavailable` | **hermes**, que lê as próprias skills no HOME (`~/.hermes/skills/oma`); um cwd limpo não consegue ocultá-las. Um aviso é impresso e o resultado é marcado com baixa confiança. |
 | n/a | Modo mock: não há dispatch live. |
 
 Outros perfis de runtime continuam disponíveis para avaliação exploratória. O vendor da avaliação segue o papel de agente `eval`. O Codex é executado como `codex exec` em seu sandbox somente leitura, com seu login, modelo e provider. Ele ainda carrega instruções e skills de HOME, portanto seu status é `best-effort`.

@@ -10,9 +10,9 @@ import { generateClaudeRules } from "./rules.js";
  * Install vendor-specific agent and workflow adaptations.
  * Hooks are installed from the variants embedded in the CLI.
  *
- * Workflow exposure is NOT handled here: workflows are symlinked directly at
- * `.agents/workflows/<name>.md` by `createVendorWorkflowSymlinks` during symlink
- * reconciliation, so no per-vendor wrapper is generated.
+ * Workflows are NOT handled here: `linkSharedWorkflows` and
+ * `createVendorWorkflowSymlinks` link the files of `.agents/workflows/`, so no
+ * wrapper is generated for a vendor.
  */
 export function installVendorAdaptations(
   sourceDir: string,

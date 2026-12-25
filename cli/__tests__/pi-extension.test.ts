@@ -1,6 +1,5 @@
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -24,7 +23,6 @@ import {
   installPiExtension,
   PI_EXTENSION_DIR,
 } from "../platform/pi-extension-composer.js";
-import { installPiPromptTemplates } from "../platform/skills-installer/workflow-links.js";
 import { writeLauncher } from "../test/launcher.js";
 
 const REPO_ROOT = join(__dirname, "../..");
@@ -70,34 +68,6 @@ describe("installPiExtension", () => {
     installPiExtension(REPO_ROOT, target);
     expect(() => installPiExtension(REPO_ROOT, target)).not.toThrow();
     expect(existsSync(join(target, PI_EXTENSION_DIR, "index.ts"))).toBe(true);
-    rmSync(target, { recursive: true, force: true });
-  });
-});
-
-describe("installPiPromptTemplates", () => {
-  let target: string;
-
-  beforeEach(() => {
-    target = mkdtempSync(join(tmpdir(), "oma-pi-prompts-"));
-  });
-
-  it("materializes workflow slash-command wrappers", () => {
-    const written = installPiPromptTemplates(REPO_ROOT, target);
-    const workPrompt = join(target, ".pi", "prompts", "work.md");
-    expect(written).toContain(join(".pi", "prompts", "work.md"));
-    expect(existsSync(workPrompt)).toBe(true);
-    rmSync(target, { recursive: true, force: true });
-  });
-
-  it("does not overwrite user-authored pi prompts", () => {
-    const promptDir = join(target, ".pi", "prompts");
-    const workPrompt = join(promptDir, "work.md");
-    mkdirSync(promptDir, { recursive: true });
-    writeFileSync(workPrompt, "custom user prompt");
-
-    installPiPromptTemplates(REPO_ROOT, target);
-
-    expect(readFileSync(workPrompt, "utf-8")).toBe("custom user prompt");
     rmSync(target, { recursive: true, force: true });
   });
 });

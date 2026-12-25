@@ -337,7 +337,7 @@ Un directorio de trabajo limpio oculta el descubrimiento de habilidades local de
 |---|---|
 | `enforced` | Claude protegido con un ID de objetivo válido y sin copia HOME. |
 | `best-effort` | Un runtime sin perfil de texto protegido, un ID de objetivo no válido o una copia HOME de Claude; el aislamiento no está verificado. |
-| `unavailable` | Proveedor basado en HOME (por ejemplo, **antigravity**, que lee `~/.gemini/antigravity-cli/skills`); un cwd limpio no puede ocultarlo. Se muestra una advertencia y el resultado queda marcado como de baja confianza. |
+| `unavailable` | **hermes**, que lee sus habilidades en HOME (`~/.hermes/skills/oma`); un cwd limpio no puede ocultarlas. Se muestra una advertencia y el resultado queda marcado como de baja confianza. |
 | n/a | Modo mock: no hay despacho live. |
 
 Otros perfiles de runtime siguen disponibles para la evaluación exploratoria. El proveedor de evaluación sigue el rol de agente `eval`. Codex se ejecuta como `codex exec` en su sandbox de solo lectura con tu inicio de sesión, modelo y proveedor. Sigue cargando las instrucciones y habilidades de HOME, por lo que su estado es `best-effort`.

@@ -13,6 +13,7 @@ By default, `oma install` scopes everything to the current project directory: th
 | Aspect | Project (`oma install`) | Global (`oma install --global`, default OMA home) |
 |--------|------------------------|--------------------------------|
 | SSOT location | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Skills and workflows for the tools | `<cwd>/.agents/skills/` | `~/.agents/skills/`, with links to `~/.oma/.agents/` |
 | Vendor configs | `<cwd>/.claude/`, `<cwd>/.codex/`, etc. | `~/.claude/`, `~/.codex/`, etc. |
 | Lock file | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | Metadata | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ By default, `oma install` scopes everything to the current project directory: th
 
 Both modes can coexist. `oma doctor` reports both installs if present and flags drift between them.
 
-Vendor configs go into the folder that the tool itself reads. When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names another folder, oma writes the skills, agents, hooks, rules, and settings there instead of into `~/.claude/` or `~/.codex/`. The same holds for `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, and `XDG_CONFIG_HOME` (OpenCode and Kilo). A blank value counts as not set. There is one exception. Some programs give each account a folder that mirrors the default one; its `skills` is a link into the default folder. Then oma writes into the default folder, because that reaches every account. If you change a variable later, the install in the other folder stays, and `oma uninstall --global` removes oma from every folder.
+Most tools read the skills and workflows in `~/.agents/skills/` themselves. Claude Code, Hermes, and Kiro get links to them in a folder of their own.
+
+Vendor configs go into the folder that the tool itself reads. When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names another folder, oma writes the agents, hooks, rules, settings, and the skill links of Claude Code there instead of into `~/.claude/` or `~/.codex/`. The same holds for `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME`, and `XDG_CONFIG_HOME` (OpenCode and Kilo). A blank value counts as not set. There is one exception. Some programs give each account a folder that mirrors the default one; its `skills` is a link into the default folder. Then oma writes into the default folder, because that reaches every account. If you change a variable later, the install in the other folder stays, and `oma uninstall --global` removes oma from every folder.
 
 After a successful global install, verify the user-rooted files and resolved profile:
 

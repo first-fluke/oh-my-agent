@@ -103,7 +103,7 @@ To wybiera osiem umiejętności presetu frontend. Instalator nadal konfiguruje r
 - Instaluje **bun** (wymagany). Próbuje zainstalować **uv**, którego potrzebują skille do PDF, slajdów i rynków, oraz pobiera **`oma-code`** z kompilatorami, które on uruchamia, do `~/.oma/tools/` i sprawdza każdy pobrany plik na podstawie SHA-256. Jeśli któraś z tych czynności się nie powiedzie, kontynuuje z ostrzeżeniem.
 - Wstępnie zaznacza browser MCP **Aside** w interaktywnej konfiguracji i instaluje go przez `curl -fsSL https://releases.aside.com/install.sh | bash` tylko wtedy, gdy zostawisz go zaznaczonego. Odznacz go w kroku wyboru browser MCP albo zmień później przez `oma update mcp`.
 - Używa **AgentMemory** jako pamięci semantycznej, co uruchamia `bun install -g @agentmemory/agentmemory` i rejestruje go jako usługę logowania (launchd, jednostka użytkownika systemd albo zaplanowane zadanie Windows). Wybierz dostawcę `none` albo ustaw `OMA_NO_AGENTMEMORY=1`, aby to pominąć.
-- Pyta, zanim podlinkuje umiejętności do folderów dostawców w katalogu domowym (Antigravity, Hermes, Kimi). W `$HOME` bez `--global` prosi o potwierdzenie.
+- Pyta, zanim podlinkuje umiejętności do folderu Hermes w katalogu domowym. W `$HOME` bez `--global` prosi o potwierdzenie.
 - Bez pytania zapisuje kilka plików poza projektem: `~/.claude.json` (oznacza projekt jako zaufany workspace Claude Code), `~/.cursor/cli-config.json` (wyłącza atrybucję commitów w Cursorze), `~/.grok/config.toml` (telemetria) i `~/.gemini/antigravity-cli/` (HUD), każdy tylko dla wybranego przez ciebie dostawcy.
 - Zapisuje **rezygnację z telemetrii** w ustawieniach dostawców (Claude `DISABLE_TELEMETRY=1`, co wyłącza też Claude Code Remote Control; statystyki użycia Gemini, Qwen, Codex i Grok). Ustaw `telemetry: true`, aby zachować domyślne ustawienia dostawców.
 - Wyłącza **automatyczne zapisywanie pamięci Qwen Code**, dodając `memory.enableManagedAutoMemory: false`, gdy ustawienia nie ma. Jawne preferencje `true` albo `false` oraz inne ustawienia pamięci zostają zachowane.
@@ -211,7 +211,7 @@ Każdy krok przekazuje plik następnemu. `/brainstorm` zapisuje projekt, który 
 | Tej samej budowy z odizolowanymi przeglądami | `/ultrawork` | Pięć faz z bramkami (PLAN, IMPL, VERIFY, REFINE, SHIP) i do 10 przeglądów, tyle, ile wymaga zmiana, zawsze w świeżej sesji recenzenta |
 | Zespołu działającego według harmonogramu | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Jeden log Markdown na przebieg w `~/.oma/schedule/runs/<id>/` |
 
-Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środowiskach z prompt hookiem i tak dostaje podpowiedź umiejętności: wielojęzyczne banki słów kluczowych dopasowują prompt i wskazują agentowi pasujące umiejętności („run a security audit” przywołuje `oma-qa`). Podpowiedź ma charakter doradczy, a słowa kluczowe w blokach kodu są ignorowane.
+Workflow uruchamia slash command: `/work` w większości środowisk, `/skill:work` w Kimi Code i Pi. OpenCode używa `@work`, a ZCode `$work`; w Codex podaj nazwę workflowu w wiadomości ([szczegóły](./SUPPORTED_AGENTS.md#skills-and-workflows)). Zwykła prośba go nie uruchamia, ale w środowiskach z prompt hookiem i tak dostaje podpowiedź umiejętności: wielojęzyczne banki słów kluczowych dopasowują prompt i wskazują agentowi pasujące umiejętności („run a security audit” przywołuje `oma-qa`). Podpowiedź ma charakter doradczy, a słowa kluczowe w blokach kodu są ignorowane.
 
 `/oma-mode`, `/work` i `/ultrawork` są **persystentne**, gdy wywołujesz je po nazwie, jako slash command albo zwykłym tekstem („ultrawork: add rate limiting”). Agent jest wtedy odsyłany do pracy, gdy próbuje zatrzymać się zbyt wcześnie (najwyżej 5 razy po każdej Twojej wiadomości), dopóki nie powiesz **„workflow done”** albo po prostu „stop”. Tylko te workflowy można uruchomić zwykłym zdaniem, i to wyłącznie po nazwie.
 
@@ -505,7 +505,7 @@ natywne = oma zapisuje własne pliki konfiguracyjne środowiska; adapter = oma d
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>skills przez symlink</sub>
+<sub>natywne + adapter</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

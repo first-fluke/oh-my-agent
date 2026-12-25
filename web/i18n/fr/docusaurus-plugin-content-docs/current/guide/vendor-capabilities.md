@@ -5,27 +5,31 @@ description: Découverte des compétences, définitions d’agents, hooks et for
 
 # Capacités et paquets des fournisseurs
 
-`CLI_SKILLS_DIR` dans `cli/constants/vendors.ts` enregistre l’endroit où chaque hôte trouve les compétences et marque avec `native` les hôtes qui lisent les compétences partagées. Le répertoire d’agents vient de `.agents/agents/variants/` et de `cli/vendors/descriptors.ts`, le pont de hooks de `.agents/hooks/variants/` et le manifeste de paquet des émetteurs de `cli/platform/emit/`. Les installations de projet et globales prennent leurs chemins de compétences dans `CLI_SKILLS_DIR`, si bien que les deux conservent leurs destinations existantes.
+`CLI_SKILLS_DIR` dans `cli/constants/vendors.ts` enregistre le dossier de compétences de chaque hôte et marque avec `native` les hôtes qui lisent le dossier partagé. Le répertoire d’agents vient de `.agents/agents/variants/` et de `cli/vendors/descriptors.ts`, le pont de hooks de `.agents/hooks/variants/` et le manifeste de paquet des émetteurs de `cli/platform/emit/`. Les installations de projet et les installations globales prennent leurs chemins de compétences dans `CLI_SKILLS_DIR`.
 
-| Hôte | Compétences partagées sans liens fournisseur | Répertoire d’agents | Pont de hooks | Manifeste de paquet |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | Non | — | Paramètres | `antigravity-plugin/plugin.json` |
-| Claude Code | Non | `.claude/agents` | Paramètres | `.claude-plugin/plugin.json` |
-| Codex | Non | `.codex/agents` | Paramètres | `plugin.json` |
-| Command Code | Non | `.commandcode/agents` | Paramètres | `commandcode-mod/package.json` |
-| Copilot CLI | Non | `.github/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
-| Cursor | Non | `.cursor/agents`, `.grok/agents` | Paramètres | `.cursor-plugin/plugin.json` |
-| Grok | — | `.grok/agents` | Paramètres | `.grok-plugin/plugin.json` |
-| Hermes | Non | — | — | `plugin.json` (paquet Agent Plugins) |
-| Kilo Code | Oui | `.kilo/agents` | Extension | `opencode-package/package.json` |
-| Kimi | Oui | — | Paramètres | `.kimi-plugin/plugin.json` |
-| Kiro | Non | `.kiro/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
-| OpenCode | Non | `.opencode/agents` | Extension | `opencode-package/package.json` |
-| Pi | Oui | — | Extension | `pi-package/package.json` |
-| Qwen Code | Oui | `.qwen/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
-| ZCode | Oui | — | — | `.zcode-plugin/plugin.json` |
+| Hôte | Lit les compétences et les workflows dans | Lance `work` avec | Répertoire d’agents | Pont de hooks | Manifeste de paquet |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | — | Paramètres | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Paramètres | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | son nom (voir ci-dessous) | `.codex/agents` | Paramètres | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Paramètres | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Paramètres | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | Paramètres | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | — | — | `plugin.json` (paquet Agent Plugins) |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extension | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | — | Paramètres | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extension | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | — | Extension | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Paramètres | `plugin.json` (paquet Agent Plugins) |
+| ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-« Sans liens fournisseur » signifie qu’OMA peut utiliser la découverte partagée (`.agents/skills` en mode projet et `~/.agents/skills` en mode global) dans les deux modes d’installation. Un pont de hooks ou un répertoire d’agents n’implique pas un adaptateur de runtime en sous-processus. Gemini n’est pas un fournisseur OMA ; Antigravity CLI a sa propre intégration.
+`.agents/skills` est le dossier partagé : celui du projet ou, pour une installation globale, `~/.agents/skills`. Il contient chaque compétence et, sous la forme `<workflow>/SKILL.md`, un lien vers chaque workflow. OMA ne met rien dans le dossier de compétences d’un hôte qui lit le dossier partagé. Claude Code ne lit que ses propres dossiers, Hermes ne lit le dossier partagé que si ses réglages le nomment, et la documentation de l’IDE Kiro ne nomme que `.kiro/skills` ; ces trois hôtes reçoivent dans leur propre dossier un lien vers chaque compétence et chaque workflow.
+
+Codex écarte de sa liste un `SKILL.md` qui est lui-même un lien. Sous macOS et Linux, il affiche donc les compétences et aucun workflow : nommez le workflow dans votre message, par exemple « Exécute le workflow work ». Sous Windows, sans le droit de créer des liens, l’entrée est un vrai fichier et `$work` fonctionne aussi.
+
+Un pont de hooks ou un répertoire d’agents n’implique pas un adaptateur de runtime en sous-processus. Gemini n’est pas un fournisseur OMA ; Antigravity CLI a sa propre intégration.
 
 ## Paquet Agent Plugins {#agent-plugins-package}
 

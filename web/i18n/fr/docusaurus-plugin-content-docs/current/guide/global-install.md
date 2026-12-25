@@ -13,6 +13,7 @@ Par défaut, `oma install` limite tout au répertoire du projet courant : la SSO
 | Aspect | Projet (`oma install`) | Globale (`oma install --global`, répertoire OMA par défaut) |
 |--------|------------------------|--------------------------------|
 | Emplacement de la SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Compétences et workflows pour les outils | `<cwd>/.agents/skills/` | `~/.agents/skills/`, avec des liens vers `~/.oma/.agents/` |
 | Configurations des fournisseurs | `<cwd>/.claude/`, `<cwd>/.codex/`, etc. | `~/.claude/`, `~/.codex/`, etc. |
 | Fichier de verrouillage | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | Métadonnées | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ Par défaut, `oma install` limite tout au répertoire du projet courant : la SSO
 
 Les deux modes peuvent coexister. `oma doctor` signale les deux installations si elles existent et indique les écarts entre elles.
 
-Les configurations des fournisseurs vont dans le répertoire que l'outil lit lui-même. Lorsque `CLAUDE_CONFIG_DIR` ou `CODEX_HOME` désigne un autre répertoire, oma y écrit les compétences, les agents, les hooks, les règles et les paramètres, au lieu de les écrire dans `~/.claude/` ou `~/.codex/`. Il en va de même pour `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` et `XDG_CONFIG_HOME` (OpenCode et Kilo). Une valeur vide compte comme non définie. Il y a une exception. Certains programmes donnent à chaque compte un répertoire qui reflète celui par défaut ; son `skills` est un lien vers le répertoire par défaut. Dans ce cas, oma écrit dans le répertoire par défaut, car il atteint ainsi tous les comptes. Si vous modifiez une variable plus tard, l'installation de l'autre répertoire reste en place, et `oma uninstall --global` retire oma de tous les répertoires.
+La plupart des outils lisent eux-mêmes les compétences et les workflows de `~/.agents/skills/`. Claude Code, Hermes et Kiro reçoivent des liens vers ceux-ci dans un dossier qui leur est propre.
+
+Les configurations des fournisseurs vont dans le répertoire que l'outil lit lui-même. Lorsque `CLAUDE_CONFIG_DIR` ou `CODEX_HOME` désigne un autre répertoire, oma y écrit les agents, les hooks, les règles, les paramètres et les liens de compétences de Claude Code, au lieu de les écrire dans `~/.claude/` ou `~/.codex/`. Il en va de même pour `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` et `XDG_CONFIG_HOME` (OpenCode et Kilo). Une valeur vide compte comme non définie. Il y a une exception. Certains programmes donnent à chaque compte un répertoire qui reflète celui par défaut ; son `skills` est un lien vers le répertoire par défaut. Dans ce cas, oma écrit dans le répertoire par défaut, car il atteint ainsi tous les comptes. Si vous modifiez une variable plus tard, l'installation de l'autre répertoire reste en place, et `oma uninstall --global` retire oma de tous les répertoires.
 
 Après une installation globale réussie, vérifiez les fichiers dans le HOME utilisateur et le profil résolu :
 

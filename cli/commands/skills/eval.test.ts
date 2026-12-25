@@ -2607,11 +2607,10 @@ describe("runSkillsEval — neg-transfer flag (mock mode, no LLM)", () => {
 // --- Skill isolation (plan 013) ---
 
 describe("resolveSkillIsolation", () => {
-  it("returns 'unavailable' for a HOME-based vendor (antigravity)", async () => {
-    // antigravity discovers skills from ~/.gemini/antigravity-cli/skills
-    // (requiresHomeConsent) — a clean cwd cannot isolate it.
+  it("returns 'unavailable' for a vendor that reads only HOME (hermes)", async () => {
+    // A clean cwd cannot isolate what is in ~/.hermes/skills/oma.
     const status: IsolationStatus = resolveSkillIsolation(
-      "antigravity",
+      "hermes",
       "oma-scholar",
     );
     expect(status).toBe("unavailable");
@@ -2628,7 +2627,7 @@ describe("resolveSkillIsolation", () => {
     ).toBe("enforced");
   });
 
-  it.each(["codex", "qwen", "gemini", "cursor", "opencode"])(
+  it.each(["codex", "qwen", "gemini", "cursor", "opencode", "antigravity"])(
     "does not claim enforced isolation for %s without a confinement profile",
     async (vendor) => {
       expect(
@@ -2780,9 +2779,9 @@ describe("setupIsolatedSkillsDir", () => {
   beforeEach(() => {
     workspace = mkdtempSync(join(tmpdir(), "oma-iso-ws-"));
     tmpBase = mkdtempSync(join(tmpdir(), "oma-iso-tmp-"));
-    // Seed a cwd-relative vendor skills dir with three skills (incl. the target).
+    // The folder that Codex reads, with three skills (incl. the target).
     for (const skill of ["skill-a", "skill-b", "target-skill"]) {
-      const dir = join(workspace, ".codex", "skills", skill);
+      const dir = join(workspace, ".agents", "skills", skill);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "SKILL.md"), `# ${skill}\n`);
     }
@@ -2795,7 +2794,7 @@ describe("setupIsolatedSkillsDir", () => {
 
   it("mirrors every installed skill EXCEPT the target into tmpBase", async () => {
     setupIsolatedSkillsDir(tmpBase, "codex", workspace, "target-skill");
-    const dest = join(tmpBase, ".codex", "skills");
+    const dest = join(tmpBase, ".agents", "skills");
     expect(existsSync(join(dest, "skill-a"))).toBe(true);
     expect(existsSync(join(dest, "skill-b"))).toBe(true);
     // The target skill is withheld so the baseline arm cannot auto-load it.
@@ -2804,7 +2803,7 @@ describe("setupIsolatedSkillsDir", () => {
 
   it("does not mutate the source install (target stays installed)", async () => {
     setupIsolatedSkillsDir(tmpBase, "codex", workspace, "target-skill");
-    const src = join(workspace, ".codex", "skills");
+    const src = join(workspace, ".agents", "skills");
     expect(existsSync(join(src, "skill-a"))).toBe(true);
     expect(existsSync(join(src, "target-skill"))).toBe(true);
   });

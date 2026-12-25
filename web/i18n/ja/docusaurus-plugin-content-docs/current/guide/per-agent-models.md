@@ -489,7 +489,7 @@ opencode models opencode-go                            # list everything your pl
 
 ## Kimi Code CLI を介したディスパッチ
 
-[Kimi Code CLI](https://www.kimi.com/code) は、フックをグローバル設定（`~/.kimi-code/config.toml`、`KIMI_CODE_HOME`）からのみ読み込みます。そのため `oma install` と `oma link` は、Antigravity と同様に明示的な同意を得て、HOME に Kimi のフックチェーンとスキルシンボリックリンクを書き込みます。Kimi は oma の SSOT `.agents/skills/` も直接スキャンするため、いずれにせよスキルはプロジェクト全体で解決できます。**MCP** は HOME への書き込みを必要とせず、プロジェクト単位です。プロジェクトでは `<cwd>/.kimi-code/mcp.json` に、グローバルでは `~/.kimi-code/mcp.json` に、モードに応じて書き込みます。
+[Kimi Code CLI](https://www.kimi.com/code) は、フックをグローバル設定（`~/.kimi-code/config.toml`、`KIMI_CODE_HOME`）からのみ読み込みます。そのため `oma install` と `oma link` は、Kimi が選択されている場合に Kimi のフックチェーンを HOME に書き込みます。Kimi は oma の SSOT `.agents/skills/` にあるスキルとワークフローを直接読みます。**MCP** は HOME への書き込みを必要とせず、プロジェクト単位です。プロジェクトでは `<cwd>/.kimi-code/mcp.json` に、グローバルでは `~/.kimi-code/mcp.json` に、モードに応じて書き込みます。
 
 ### 明示的なディスパッチ
 

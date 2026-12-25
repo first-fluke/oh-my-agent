@@ -337,7 +337,7 @@ agents:
 |---|---|
 | `enforced` | 유효한 대상 ID가 있고 HOME 사본이 없는 보호된 Claude입니다. |
 | `best-effort` | 보호된 텍스트 프로필이 없는 런타임, 유효하지 않은 대상 ID, 또는 Claude의 HOME 사본이 있는 경우입니다. 격리가 검증되지 않았습니다. |
-| `unavailable` | HOME 기반 벤더입니다(예: `~/.gemini/antigravity-cli/skills`를 읽는 **antigravity**). 깨끗한 cwd로는 감출 수 없습니다. 경고를 출력하고 결과를 신뢰도 낮음으로 표시합니다. |
+| `unavailable` | HOME에 있는 스킬(`~/.hermes/skills/oma`)을 읽는 **hermes**입니다. 깨끗한 cwd로는 감출 수 없습니다. 경고를 출력하고 결과를 신뢰도 낮음으로 표시합니다. |
 | n/a | mock 모드입니다. 라이브 디스패치가 없습니다. |
 
 다른 런타임 프로필은 탐색용 평가에 계속 쓸 수 있습니다. 평가 벤더는 `eval` 에이전트 역할을 따릅니다. Codex는 읽기 전용 샌드박스에서 `codex exec`로 실행되며, 기존 로그인, 모델, 프로바이더를 사용합니다. HOME의 지시와 스킬은 그대로 불러오므로 상태는 `best-effort`입니다.

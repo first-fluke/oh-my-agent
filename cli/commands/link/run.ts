@@ -21,6 +21,11 @@ import {
   safeGetInstallRoot,
 } from "../../platform/install-context.js";
 import {
+  findOldEntries,
+  moveToSharedFolder,
+  oldEntryNotes,
+} from "../../platform/old-host-entries.js";
+import {
   installOpencodePlugin,
   opencodeFamilyConfigDir,
   opencodeFamilyConfigPath,
@@ -36,19 +41,13 @@ import {
   mergeRulesIndexForVendor,
   vendorDocFile,
 } from "../../platform/rules.js";
+import { sharedSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import {
-  findDanglingVendorWrappers,
-  removeDanglingVendorWrappers,
-} from "../../platform/skills-installer/dangling-wrappers.js";
-import {
-  createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
   detectExistingCliSymlinkDirs,
   getInstalledSkillNames,
   getInstalledWorkflowNames,
-  installPiPromptTemplates,
-  installZcodeWorkflowCommands,
   isExtensionVendor,
   isHookVendor,
   readVendorsFromConfig,
@@ -90,8 +89,9 @@ export interface LinkOptions {
   /** Telemetry opt-in. Read from `oma-config.yaml` when omitted. */
   telemetry?: boolean;
   /**
-   * Link skills and workflows into the skill folders of this run's vendors
-   * (default). `install` and `update` link them with their own vendor list.
+   * Link skills and workflows into the folders of this run's vendors that do
+   * not read the shared one (default). `install` and `update` do it with their
+   * own vendor list.
    */
   refreshSymlinks?: boolean;
   /**
@@ -152,18 +152,12 @@ function refusal(root: string, explicitRoot: boolean): string | undefined {
   return undefined;
 }
 
-/** Skips that need no word: the vendor has the skill all the same. */
-const HARMLESS_SKIPS = new Set([
-  "already linked",
-  "native .agents/skills discovery",
-]);
-
 /** One line for each reason that `<where> (<reason>)` entries give. */
 function skipLines(skipped: readonly string[]): string[] {
   const byReason = new Map<string, string[]>();
   for (const entry of skipped) {
     const [, where = "", reason = ""] = /^(.+?) \((.*)\)$/.exec(entry) ?? [];
-    if (!where || HARMLESS_SKIPS.has(reason)) continue;
+    if (!where || reason === "already linked") continue;
     byReason.set(reason, [...(byReason.get(reason) ?? []), where]);
   }
   return [...byReason].map(
@@ -232,22 +226,17 @@ export function link(opts: LinkOptions = {}): LinkResult {
   const shown = (path: string, local: string): string =>
     global ? tildePath(path) : local;
 
-  // 0. Remove oma's wrappers whose workflow or skill left `.agents/`, in every
-  //    vendor folder: the per-vendor steps below prune only the vendors this
-  //    run reconciles.
-  for (const wrapper of dryRun
-    ? findDanglingVendorWrappers(root, nativeRoot)
-    : removeDanglingVendorWrappers(root, nativeRoot)) {
-    record(wrapper.path, "remove", `${wrapper.target} no longer exists`);
-    done(`removed ${wrapper.display} (${wrapper.target} no longer exists)`);
+  // 0. The shared folder, which most hosts read, and then oma's old entries in
+  //    the folders of every host, selected or not.
+  record(sharedSkillsDir(root), "link", "skills and workflows for every host");
+  const { removed, skipped } = dryRun
+    ? { removed: findOldEntries(root), skipped: [] }
+    : moveToSharedFolder(root);
+  for (const { path, label, reason } of oldEntryNotes(root, removed)) {
+    record(path, "remove", reason);
+    done(`removed ${label} (${reason})`);
   }
-  if (global)
-    step(
-      join(nativeRoot, ".agents", "skills"),
-      "link",
-      "global common skill discovery",
-      () => createGlobalSkillDiscoveryLinks(root),
-    );
+  if (!quiet) skipLines(skipped).forEach(warn);
 
   // 1. Resolve the vendor list.
   const vendors = (opts.vendorFilter ??
@@ -277,8 +266,8 @@ export function link(opts: LinkOptions = {}): LinkResult {
       for (const note of remote.notes) console.log(`${pc.blue("●")} ${note}`);
   };
 
-  // Return only for an empty selection, which means "write nothing here". A
-  // selection without a hook vendor still needs AGENTS.md, `.gitignore` and
+  // Return only for an empty selection, which means "write nothing for a host".
+  // A selection without a hook vendor still needs AGENTS.md, `.gitignore` and
   // the commit hook below.
   if (vendors.length === 0) {
     if (!quiet) warn("No vendors to link.");
@@ -292,11 +281,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     step(join(piDir, "extensions", "oma"), "write", "installPiExtension", () =>
       installPiExtension(root, nativeRoot),
     );
-    step(join(piDir, "prompts"), "write", "installPiPromptTemplates", () =>
-      installPiPromptTemplates(root, nativeRoot),
-    );
-    const dir = shown(piDir, ".pi");
-    done(`pi (${dir}/extensions/oma/, ${dir}/prompts/)`);
+    done(`pi (${shown(piDir, ".pi")}/extensions/oma/)`);
   }
   // The opencode family loads in-process plugins from `<host dir>/plugins/`.
   // The bridge sits in a nested `oma/` folder that their flat auto-discovery
@@ -334,16 +319,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
       );
     else
       done(`${host} (${dir}/plugins/oma/, ${dir}/agents/ — ${agents} agents)`);
-  }
-  if (vendors.includes("zcode")) {
-    const linked = step(
-      join(nativeRoot, ".zcode", "commands"),
-      "link",
-      "installZcodeWorkflowCommands",
-      () => installZcodeWorkflowCommands(root, nativeRoot),
-    );
-    if (linked?.created.length) done("zcode (.zcode/commands/)");
-    if (!quiet) skipLines(linked?.skipped ?? []).forEach(warn);
   }
 
   // 3. Agents, hooks and rules of the hook vendors. Each vendor's output dirs
@@ -426,7 +401,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     if (added) done("CLAUDE.md: added @AGENTS.md import");
   }
 
-  // 6. Skill and workflow links.
+  // 6. Skills and workflows for the hosts that read only their own folder.
   if (opts.refreshSymlinks !== false) {
     const existing = detectExistingCliSymlinkDirs(root);
     // An unfiltered run also refreshes folders of unselected vendors, except
@@ -441,6 +416,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
       : existing;
     const clis = (Object.keys(CLI_SKILLS_DIR) as CliTool[]).filter(
       (cli) =>
+        !CLI_SKILLS_DIR[cli].native &&
         (vendors.includes(cli) || (discover && existing.includes(cli))) &&
         (!vendorRequiresHomeConsent(cli) || consented.includes(cli)),
     );
@@ -450,11 +426,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
       record(
         vendorSkillsDir(cli, root),
         "link",
-        `${
-          CLI_SKILLS_DIR[cli].native
-            ? "native .agents/skills discovery; remove legacy skill links"
-            : `${skills.length} skills`
-        }, ${workflows.length} workflows`,
+        `${skills.length} skills, ${workflows.length} workflows`,
       );
     if (!dryRun && clis.length > 0) {
       const skipped = [

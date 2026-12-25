@@ -158,11 +158,16 @@ export interface DoctorReport {
    */
   configProblems?: string[];
   /**
-   * oma-generated vendor wrappers (links or generated files, in any vendor
-   * folder) whose workflow or skill no longer exists in `.agents/`. Each one
-   * counts in `totalIssues`; `oma link` removes them.
+   * Folders in which the hosts miss a skill or a workflow. Each one counts in
+   * `totalIssues`; `oma link` fills them.
    */
-  danglingWrappers?: import("../../platform/skills-installer/dangling-wrappers.js").DanglingWrapper[];
+  hostSkills?: import("./host-skills.js").HostSkillsGap[];
+  /**
+   * oma's old entries in the folders of the hosts; `oma link` removes them. One
+   * whose target is gone counts in `totalIssues`, a second one of a skill does
+   * not.
+   */
+  oldEntries?: import("../../platform/skills-installer/host-entries.js").HostEntry[];
   /**
    * Skills oma installed that this release no longer ships. They are kept
    * (nothing proves they are unmodified). Advisory only: not counted in

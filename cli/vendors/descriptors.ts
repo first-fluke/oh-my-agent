@@ -213,7 +213,7 @@ For \`kiro-cli chat --no-interactive\`, use the injected claim for writable runs
         agents: {},
       },
       protocolNote:
-        "Custom agents live in `.github/agents/<name>.md` and skills in `.github/skills/`. Repository instructions come from `AGENTS.md`; oma hooks are registered in `.github/hooks/oma.json`.",
+        "Custom agents live in `.github/agents/<name>.md` and skills in `.agents/skills/`. Repository instructions come from `AGENTS.md`; oma hooks are registered in `.github/hooks/oma.json`.",
     },
   };
 

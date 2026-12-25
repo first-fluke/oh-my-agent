@@ -242,7 +242,10 @@ describe("link --dry-run (real project writers)", () => {
     const result = link({ quiet: true, dryRun: true });
 
     expect(result.vendors).toEqual([]);
-    expect(result.plan).toEqual([]);
+    // Hosts that oma does not serve read this folder as well.
+    expect(result.plan.map(({ path }) => path)).toEqual([
+      join(root, ".agents", "skills"),
+    ]);
   });
 
   /** A temp dir standing in for HOME, cleaned up with the fixtures. */

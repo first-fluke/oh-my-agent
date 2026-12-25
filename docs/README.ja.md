@@ -106,7 +106,7 @@ oma install --preset frontend --yes
 - **bun** をインストールします（必須）。PDF、スライド、市場調査のスキルが使う **uv** のインストールも試み、**`oma-code`** とそれが起動するコンパイラーを `~/.oma/tools/` に取得して、それぞれを SHA-256 で検証します。どれかが失敗しても警告を出して続行します。
 - 対話式セットアップでは **Aside** ブラウザ MCP があらかじめ選択されており、選択したままにした場合にのみ `curl -fsSL https://releases.aside.com/install.sh | bash` でインストールします。ブラウザ MCP のステップで選択を外すか、後から `oma update mcp` で変更できます。
 - セマンティックメモリには **AgentMemory** を使います。`bun install -g @agentmemory/agentmemory` を実行し、ログインサービス（launchd、systemd ユーザーユニット、または Windows のスケジュールされたタスク）として登録します。スキップするにはプロバイダーに `none` を選ぶか、`OMA_NO_AGENTMEMORY=1` を設定してください。
-- ホームディレクトリにあるベンダーフォルダー（Antigravity、Hermes、Kimi）にスキルをリンクする前に確認します。`--global` なしで `$HOME` にいる場合も確認を求めます。
+- ホームディレクトリにある Hermes のフォルダーにスキルをリンクする前に確認します。`--global` なしで `$HOME` にいる場合も確認を求めます。
 - プロジェクト外のいくつかのファイルには確認なしで書き込みます。対象は `~/.claude.json`（プロジェクトを信頼済みの Claude Code ワークスペースとしてマーク）、`~/.cursor/cli-config.json`（Cursor のコミット attribution をオフ）、`~/.grok/config.toml`（テレメトリー）、`~/.gemini/antigravity-cli/`（HUD）で、いずれも選択したベンダーの分だけです。
 - ベンダー設定に**テレメトリーのオプトアウト**を書き込みます。Claude には `DISABLE_TELEMETRY=1` を設定し（これで Claude Code の Remote Control もオフになります）、Gemini、Qwen、Codex、Grok では使用統計をオフにします。ベンダーのデフォルトを維持するには `telemetry: true` を設定してください。
 - **Qwen Code の自動メモリ保存**を無効にします。設定がなければ `memory.enableManagedAutoMemory: false` を追加します。明示的な `true` または `false` と、ほかのメモリ設定はそのまま残します。
@@ -214,7 +214,7 @@ oma install --preset frontend --yes
 | 同じ構築に、独立したレビューを加えたもの | `/ultrawork` | ゲート付きの 5 フェーズ（PLAN、IMPL、VERIFY、REFINE、SHIP）と、変更に必要な分だけ、最大 10 個のレビュー。レビューはすべて新しいレビューアーセッションで実行 |
 | タイマーで動くチーム | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 実行ごとに `~/.oma/schedule/runs/<id>/` に Markdown ログを 1 つ |
 
-ワークフローはスラッシュコマンドで始まります。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。多言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。
+ワークフローはスラッシュコマンドで始まります。ほとんどのランタイムでは `/work`、Kimi Code と Pi では `/skill:work` です。OpenCode では `@work`、ZCode では `$work` を使います。Codex ではメッセージにワークフローの名前を書きます（[詳細](./SUPPORTED_AGENTS.md#skills-and-workflows)）。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。多言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。
 
 `/oma-mode`、`/work`、`/ultrawork` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」または単に「stop」と言うまで作業に戻されます（メッセージを送るたびに最大 5 回）。平文で始められるワークフローはこれらだけで、それも名前で呼び出した場合に限ります。
 
@@ -508,7 +508,7 @@ oma install --preset frontend --yes
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>シンボリックリンクのスキル</sub>
+<sub>ネイティブ + アダプター</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

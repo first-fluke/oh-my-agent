@@ -60,11 +60,13 @@ oma
 - **Rust**: Axum/Actix-web
 - **Other / Auto-detect**: 나중에 `/stack-set`으로 설정
 
-### 6. IDE 심볼릭 링크 설정
+### 6. 도구 설정
 
 설치 프로그램은 **CLI tools to configure (deselect all to skip)**:라고 묻고 Claude Code, Codex, Command Code, GitHub Copilot, Cursor, Grok, Kiro CLI, OpenCode, pi (Earendil), Antigravity CLI (agy), Hermes Agent, Kimi Code CLI, Qwen Code, ZCode를 제시합니다. Antigravity CLI, Hermes Agent, Kimi Code CLI는 Windows에서나 `CI`가 설정된 경우에는 제시되지 않습니다.
 
-선택한 도구마다 스킬 심볼릭 링크(예: Claude Code는 `.claude/skills/`)를 만들고 벤더의 네이티브 에이전트 파일, 훅, 설정, 통합 파일을 생성합니다. pi와 OpenCode는 확장 경로입니다. **ZCode**를 선택하면 워크플로우만 `.zcode/commands/*.md` 심볼릭 링크를 통해 슬래시 명령으로 노출합니다(에이전트 파일이나 훅은 없음).
+선택한 도구마다 벤더의 네이티브 에이전트 파일, 훅, 설정, 통합 파일을 생성합니다. pi와 OpenCode는 확장 경로입니다. **ZCode**에는 MCP 서버만 설정합니다.
+
+대부분의 도구는 `.agents/skills/`에 있는 스킬과 워크플로우를 직접 읽습니다. Claude Code, Hermes Agent, Kiro CLI에는 `.claude/skills/` 같은 자체 폴더에 심볼릭 링크를 만듭니다.
 
 ### 7. 권장 전역 git 설정
 
@@ -260,6 +262,9 @@ your-project/
       oma-backend/                  # Backend skill
       oma-qa/                       # QA skill
       ...
+      work/                         # One folder per workflow
+        SKILL.md                    # -> .agents/workflows/work.md
+      ...
     workflows/                      # Workflow definitions
       work.md
       ultrawork.md
@@ -280,11 +285,8 @@ your-project/
   .claude/                          # Claude Code — skill symlinks + generated files
     skills/                         # -> .agents/skills/* and .agents/workflows/*
     agents/                         # generated from .agents/agents/*
-  .github/                          # GitHub Copilot — skill symlinks + prompt wrappers
-    skills/                         # -> .agents/skills/*
-    prompts/                        # generated *.prompt.md -> .agents/workflows/*
-  .zcode/                           # ZCode — workflow commands only (optional)
-    commands/                       # -> .agents/workflows/*
+  .codex/                           # Codex — generated files; it reads .agents/skills/ itself
+    agents/                         # generated from .agents/agents/*
 ```
 
 ### 심볼릭 링크를 사용하는 이유
@@ -322,7 +324,7 @@ rm -rf .agents/
 
 # Remove IDE symlinks
 rm -rf .claude/skills/ .claude/agents/
-rm -rf .github/skills/  # if created
+rm -rf .kiro/skills/  # if created
 ```
 
 또는 git으로 간단히 되돌리기:
@@ -382,13 +384,16 @@ Codex는 훅을 일회성 신뢰 단계 뒤에 두기 때문에, Codex의 `/hook
 
 ### 9. CLI 심볼릭 링크
 
-`createVendorSymlinks()`와 `createVendorWorkflowSymlinks()`가 IDE별 디렉토리에서 SSOT로 심볼릭 링크를 생성합니다:
+`linkSharedWorkflows()`는 `.agents/skills/`를 읽는 도구를 위해 각 워크플로우를 스킬 옆에 표시합니다:
+
+- `.agents/skills/{workflow}/SKILL.md` -> `../../workflows/{workflow}.md`
+
+`createVendorSymlinks()`와 `createVendorWorkflowSymlinks()`는 자체 폴더(`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`)만 읽는 도구를 위해 심볼릭 링크를 생성합니다:
 
 - `.claude/skills/{skill}` -> `../../.agents/skills/{skill}`
 - `.claude/skills/{workflow}/SKILL.md` -> `../../../.agents/workflows/{workflow}.md`
-- `.github/skills/{skill}` -> `../../.agents/skills/{skill}` (Copilot 선택 시)
 
-Qwen은 `.agents/skills/`를 직접 읽으므로 OMA는 `.qwen/skills/oma-*` 링크를 만들지 않습니다. 조정(reconciliation)은 레거시 OMA 스킬 링크를 제거하고 사용자 소유의 항목은 보존합니다. `.qwen/skills/{workflow}/SKILL.md`의 워크플로우 링크는 계속 `.agents/workflows/{workflow}.md`를 가리킵니다.
+OMA가 다른 도구의 폴더에 만든 항목은 제거됩니다. 그 폴더에 있는 사용자의 파일은 그대로 남습니다.
 
 벤더 네이티브 에이전트 파일은 심볼릭 링크가 아니라 `oma link`, `oma install`, `oma update`가 `.agents/agents/`에서 생성합니다.
 

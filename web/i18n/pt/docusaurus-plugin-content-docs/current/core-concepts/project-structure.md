@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Esta lista cobre as chaves mais comuns. Consulte a [referência de configuraçã
 - `SKILL.md`: camada 1, carregada quando a skill é roteada; identidade, roteamento e regras principais.
 - `resources/`: camada 2, carregada sob demanda; protocolos de execução, exemplos, checklists, playbooks de erros, stacks tecnológicos, snippets e templates.
 - Algumas skills têm subdiretórios adicionais: `stack/` (a variante de backend escolhida na instalação ou as referências geradas por `/stack-set`), `variants/` (as referências de stack distribuídas; uma skill instalada sem uma variante escolhida mantém seu diretório `variants/` e lê a variante correspondente) e scripts/configurações específicos da skill.
+
+**`{workflow}/`**: uma pasta por workflow. O `SKILL.md` dela é um link para `.agents/workflows/{workflow}.md`, para que as ferramentas que leem `.agents/skills/` listem o workflow. Não é uma skill.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ Instalações anteriores ao oma 8.43.0 que tenham as entradas antigas `bun "$CLA
 
 ### skills/
 
-Symlinks que apontam para `.agents/skills/`. Isso torna as skills visíveis para IDEs que leem `.claude/skills/`, mantendo `.agents/` como a única fonte de verdade.
+Symlinks para cada skill em `.agents/skills/` e cada workflow em `.agents/workflows/`. O Claude Code lê apenas esta pasta; `.agents/` continua sendo a única fonte de verdade. A maioria das outras ferramentas lê `.agents/skills/` diretamente e não precisa de uma pasta assim.
 
 ### agents/
 

@@ -13,6 +13,7 @@ Domyślnie `oma install` ogranicza wszystko do bieżącego katalogu projektu: SS
 | Aspekt | Projekt (`oma install`) | Globalna (`oma install --global`, domyślny katalog domowy OMA) |
 |--------|------------------------|--------------------------------|
 | Położenie SSOT | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Umiejętności i workflowy dla narzędzi | `<cwd>/.agents/skills/` | `~/.agents/skills/`, z dowiązaniami do `~/.oma/.agents/` |
 | Konfiguracje vendorów | `<cwd>/.claude/`, `<cwd>/.codex/` itd. | `~/.claude/`, `~/.codex/` itd. |
 | Plik blokady | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | Metadane | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ Domyślnie `oma install` ogranicza wszystko do bieżącego katalogu projektu: SS
 
 Oba tryby mogą współistnieć. `oma doctor` zgłasza obie instalacje, jeśli są obecne, i sygnalizuje rozbieżności między nimi.
 
-Konfiguracje vendorów trafiają do katalogu, który czyta samo narzędzie. Gdy `CLAUDE_CONFIG_DIR` lub `CODEX_HOME` wskazuje inny katalog, oma zapisuje umiejętności, agentów, hooki, reguły i ustawienia właśnie tam, a nie w `~/.claude/` lub `~/.codex/`. To samo dotyczy `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` oraz `XDG_CONFIG_HOME` (OpenCode i Kilo). Pusta wartość liczy się jako nieustawiona. Jest jeden wyjątek. Niektóre programy dają każdemu kontu katalog, który odzwierciedla katalog domyślny; jego `skills` to link do katalogu domyślnego. Wtedy oma zapisuje pliki w katalogu domyślnym, bo w ten sposób docierają do wszystkich kont. Jeśli później zmienisz wartość zmiennej, instalacja w drugim katalogu pozostaje, a `oma uninstall --global` usuwa oma ze wszystkich katalogów.
+Większość narzędzi sama czyta umiejętności i workflowy w `~/.agents/skills/`. Claude Code, Hermes i Kiro otrzymują dowiązania do nich we własnym folderze.
+
+Konfiguracje vendorów trafiają do katalogu, który czyta samo narzędzie. Gdy `CLAUDE_CONFIG_DIR` lub `CODEX_HOME` wskazuje inny katalog, oma zapisuje agentów, hooki, reguły, ustawienia i dowiązania umiejętności Claude Code właśnie tam, a nie w `~/.claude/` lub `~/.codex/`. To samo dotyczy `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` oraz `XDG_CONFIG_HOME` (OpenCode i Kilo). Pusta wartość liczy się jako nieustawiona. Jest jeden wyjątek. Niektóre programy dają każdemu kontu katalog, który odzwierciedla katalog domyślny; jego `skills` to link do katalogu domyślnego. Wtedy oma zapisuje pliki w katalogu domyślnym, bo w ten sposób docierają do wszystkich kont. Jeśli później zmienisz wartość zmiennej, instalacja w drugim katalogu pozostaje, a `oma uninstall --global` usuwa oma ze wszystkich katalogów.
 
 Po udanej instalacji globalnej sprawdź pliki zakotwiczone w katalogu użytkownika oraz rozstrzygnięty profil:
 

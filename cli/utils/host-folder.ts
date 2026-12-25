@@ -199,9 +199,11 @@ const fold = (path: string): string =>
     ? path.toLowerCase()
     : path;
 
-/** Whether both paths lead to one folder, through links or not. */
+/** One name for a folder, through whichever links a path leads to it. */
+export const realFolder = (path: string): string => fold(canonicalPath(path));
+
 export function sameFolder(a: string, b: string): boolean {
-  return fold(canonicalPath(a)) === fold(canonicalPath(b));
+  return realFolder(a) === realFolder(b);
 }
 
 function inside(folder: string, path: string): boolean {

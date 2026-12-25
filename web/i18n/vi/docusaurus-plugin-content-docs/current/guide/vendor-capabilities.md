@@ -5,27 +5,31 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 
 # Khả năng của vendor và các package {#vendor-capabilities-and-packages}
 
-`CLI_SKILLS_DIR` trong `cli/constants/vendors.ts` ghi nơi mỗi host tìm skill, và đánh dấu `native` cho những host đọc các skill dùng chung. Thư mục agent lấy từ `.agents/agents/variants/` và `cli/vendors/descriptors.ts`, cầu nối hook lấy từ `.agents/hooks/variants/`, còn manifest package lấy từ các emitter trong `cli/platform/emit/`. Bản cài project và global lấy đường dẫn skill từ `CLI_SKILLS_DIR` nên cả hai giữ nguyên đích hiện có.
+`CLI_SKILLS_DIR` trong `cli/constants/vendors.ts` ghi thư mục skill của mỗi host, và đánh dấu `native` cho những host đọc thư mục dùng chung. Thư mục agent lấy từ `.agents/agents/variants/` và `cli/vendors/descriptors.ts`, cầu nối hook lấy từ `.agents/hooks/variants/`, còn manifest package lấy từ các emitter trong `cli/platform/emit/`. Bản cài project và global đều lấy đường dẫn skill từ `CLI_SKILLS_DIR`.
 
-| Host | Skill dùng chung không có vendor link | Thư mục agent | Cầu nối hook | Manifest package |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | Không | Không có | Settings | `antigravity-plugin/plugin.json` |
-| Claude Code | Không | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | Không | `.codex/agents` | Settings | `plugin.json` |
-| Command Code | Không | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
-| Copilot CLI | Không | `.github/agents` | Settings | `plugin.json` (package Agent Plugins) |
-| Cursor | Không | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
-| Grok | Không có | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
-| Hermes | Không | Không có | Không có | `plugin.json` (package Agent Plugins) |
-| Kilo Code | Có | `.kilo/agents` | Extension | `opencode-package/package.json` |
-| Kimi | Có | Không có | Settings | `.kimi-plugin/plugin.json` |
-| Kiro | Không | `.kiro/agents` | Settings | `plugin.json` (package Agent Plugins) |
-| OpenCode | Không | `.opencode/agents` | Extension | `opencode-package/package.json` |
-| Pi | Có | Không có | Extension | `pi-package/package.json` |
-| Qwen Code | Có | `.qwen/agents` | Settings | `plugin.json` (package Agent Plugins) |
-| ZCode | Có | Không có | Không có | `.zcode-plugin/plugin.json` |
+| Host | Đọc skill và workflow ở | Chạy `work` bằng | Thư mục agent | Cầu nối hook | Manifest package |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | Không có | Settings | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | tên (xem bên dưới) | `.codex/agents` | Settings | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (package Agent Plugins) |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | Không có | Không có | `plugin.json` (package Agent Plugins) |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extension | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | Không có | Settings | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (package Agent Plugins) |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extension | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | Không có | Extension | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (package Agent Plugins) |
+| ZCode | `.agents/skills` | `$work` | Không có | Không có | `.zcode-plugin/plugin.json` |
 
-“Không có vendor link” nghĩa là OMA có thể dùng khám phá dùng chung (`.agents/skills` ở chế độ project và `~/.agents/skills` ở chế độ global) ở cả hai chế độ cài. Một cầu nối hook hoặc một thư mục agent không có nghĩa là đã có adapter runtime dạng subprocess. Gemini không phải vendor OMA; Antigravity CLI có tích hợp riêng.
+`.agents/skills` là thư mục dùng chung: thư mục của project, hoặc `~/.agents/skills` với bản cài global. Thư mục này chứa từng skill và, dưới dạng `<workflow>/SKILL.md`, một link tới từng workflow. OMA không đặt gì vào thư mục skill của một host đọc thư mục dùng chung. Claude Code chỉ đọc các thư mục của riêng nó, Hermes chỉ đọc thư mục dùng chung khi setting của nó có ghi, còn tài liệu của Kiro IDE chỉ nêu `.kiro/skills`; ba host này nhận link tới từng skill và workflow trong thư mục riêng.
+
+Codex bỏ khỏi danh sách một `SKILL.md` mà bản thân nó là link. Vì vậy trên macOS và Linux, Codex hiện các skill nhưng không hiện workflow nào: hãy nêu tên workflow trong tin nhắn, ví dụ “Chạy workflow work”. Trên Windows không có quyền tạo link, mục đó là một file thật và `$work` cũng dùng được.
+
+Một cầu nối hook hoặc một thư mục agent không có nghĩa là đã có adapter runtime dạng subprocess. Gemini không phải vendor OMA; Antigravity CLI có tích hợp riêng.
 
 ## Package Agent Plugins {#agent-plugins-package}
 

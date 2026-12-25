@@ -63,20 +63,16 @@ export type ExtensionVendor = (typeof EXTENSION_VENDORS)[number];
 export const INSTALL_ONLY_VENDORS = ["hermes"] as const;
 
 /**
- * Vendors that receive ONLY workflow slash-commands (no skill symlinks, no
- * hook detection, no runtime adapter). Source of truth for the
- * `WorkflowOnlyVendor` type and the workflow-only tail of `ALL_CLI_VENDORS` /
- * `CliVendor`.
+ * Vendors that need no files of their own from oma: they find the skills and
+ * workflows in the shared folder. Source of truth for the `SharedOnlyVendor`
+ * type and the tail of `ALL_CLI_VENDORS` / `CliVendor`.
  *
- * `zcode` (Z.ai ZCode) reads workspace slash-commands as flat `.md` files under
- * `.zcode/commands/` (user-level: `~/.zcode/commands`), and natively merges
- * `.agents/skills` and `~/.agents/skills` alongside `.zcode/skills`. It is
- * kept OUT of `VENDORS`, `CliTool`, and `CLI_SKILLS_DIR` because it needs no
- * vendor skill symlink projection or hook bridge — only flat command symlinks
- * (`installZcodeWorkflowCommands`).
+ * `zcode` (Z.ai ZCode) reads `.agents/skills` and `~/.agents/skills` beside
+ * `.zcode/skills` and lists every skill in its `/` menu. It gets MCP servers
+ * only (`cli/vendors/host-settings.ts`).
  */
-export const WORKFLOW_ONLY_VENDORS = ["zcode"] as const;
-export type WorkflowOnlyVendor = (typeof WORKFLOW_ONLY_VENDORS)[number];
+export const SHARED_ONLY_VENDORS = ["zcode"] as const;
+export type SharedOnlyVendor = (typeof SHARED_ONLY_VENDORS)[number];
 
 /**
  * Hook vendors that have no skill-symlink target (no `CLI_SKILLS_DIR`
@@ -98,7 +94,7 @@ export const ALL_CLI_VENDORS: CliVendor[] = [
   ...VENDORS,
   ...EXTENSION_VENDORS,
   ...INSTALL_ONLY_VENDORS,
-  ...WORKFLOW_ONLY_VENDORS,
+  ...SHARED_ONLY_VENDORS,
 ].sort() as CliVendor[];
 
 /**
@@ -120,9 +116,8 @@ export interface SkillTargetSpec {
   /** Relative path under the install root when mode === "global". */
   homePath: string;
   /**
-   * When true, this vendor writes outside the project directory even in
-   * project mode (HOME-base). Callers must obtain explicit user consent
-   * before proceeding. Today only `hermes` qualifies.
+   * When true, this folder lies in HOME even in project mode. Callers must
+   * obtain explicit user consent before they write into it.
    */
   requiresHomeConsent?: boolean;
   /**
@@ -131,8 +126,9 @@ export interface SkillTargetSpec {
    */
   optIn?: boolean;
   /**
-   * The host reads `.agents/skills` (project) and `~/.agents/skills` (user)
-   * itself, so oma links nothing here and only retires links it once wrote.
+   * Every program that reads this folder reads `.agents/skills` (project) and
+   * `~/.agents/skills` (user) as well, so oma puts nothing here and only takes
+   * away what it once wrote.
    */
   native?: boolean;
 }
@@ -146,14 +142,22 @@ const skillsAt = (
 export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
   opencode: SkillTargetSpec;
 } = {
+  // Only the CLI reads this folder. The IDE knows `.agents/skills` alone.
   antigravity: skillsAt(".gemini/antigravity-cli/skills", {
     requiresHomeConsent: true,
+    native: true,
   }),
+  // Claude Code reads its own folders only.
   claude: skillsAt(".claude/skills"),
-  codex: skillsAt(".codex/skills"),
-  commandcode: skillsAt(".commandcode/skills", { optIn: true }),
-  copilot: { projectPath: ".github/skills", homePath: ".copilot/skills" },
-  cursor: skillsAt(".cursor/skills"),
+  codex: skillsAt(".codex/skills", { native: true }),
+  commandcode: skillsAt(".commandcode/skills", { optIn: true, native: true }),
+  copilot: {
+    projectPath: ".github/skills",
+    homePath: ".copilot/skills",
+    native: true,
+  },
+  cursor: skillsAt(".cursor/skills", { native: true }),
+  // Hermes reads the shared folder only when its own settings name it.
   hermes: skillsAt(".hermes/skills/oma", { requiresHomeConsent: true }),
   // Kimi's hooks are global-only (~/.kimi-code/config.toml), so selecting it
   // always entails a HOME write. (MCP stays project-scoped: platform/host-mcp.ts.)
@@ -162,9 +166,11 @@ export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
     optIn: true,
     native: true,
   }),
+  // The CLI reads the shared folder, but the documents of the IDE name only
+  // this one.
   kiro: skillsAt(".kiro/skills", { optIn: true }),
   minimax: skillsAt(".minimax/skills", { optIn: true, native: true }),
-  opencode: skillsAt(".opencode/skills"),
+  opencode: skillsAt(".opencode/skills", { native: true }),
   qoder: skillsAt(".qoder/skills", { optIn: true, native: true }),
   qwen: skillsAt(".qwen/skills", { native: true }),
 };

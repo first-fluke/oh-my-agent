@@ -38,8 +38,8 @@ function write(path: string, text: string): void {
 function overlaidLink(): string {
   write(".agents/skills/oma-docs/SKILL.md", "shipped");
   write(`${OVERLAY}/SKILL.md`, "overlay");
-  mkdirSync(join(root, ".cursor/skills"), { recursive: true });
-  const link = join(root, ".cursor/skills/oma-docs");
+  mkdirSync(join(root, ".claude/skills"), { recursive: true });
+  const link = join(root, ".claude/skills/oma-docs");
   symlinkSync(join(root, OVERLAY), link, "junction");
   return link;
 }
@@ -81,20 +81,20 @@ describe("045 remove skill lab", () => {
     const link = overlaidLink();
 
     expect(
-      migrateRemoveSkillLab.up(root, { vendors: ["cursor"] }).map(toPosixPath),
-    ).toEqual([expect.stringContaining(".cursor/skills/oma-docs")]);
+      migrateRemoveSkillLab.up(root, { vendors: ["claude"] }).map(toPosixPath),
+    ).toEqual([expect.stringContaining(".claude/skills/oma-docs")]);
     expect(resolve(link, "..", readlinkSync(link))).toBe(
       join(root, ".agents/skills/oma-docs"),
     );
     expect(readFileSync(join(root, OVERLAY, "SKILL.md"), "utf8")).toBe(
       "overlay",
     );
-    expect(migrateRemoveSkillLab.up(root, { vendors: ["cursor"] })).toEqual([]);
+    expect(migrateRemoveSkillLab.up(root, { vendors: ["claude"] })).toEqual([]);
   });
 
   it("leaves the links of a vendor outside the selection alone", () => {
     const link = overlaidLink();
-    expect(migrateRemoveSkillLab.up(root, { vendors: ["claude"] })).toEqual([]);
+    expect(migrateRemoveSkillLab.up(root, { vendors: ["kiro"] })).toEqual([]);
     expect(readFileSync(join(link, "SKILL.md"), "utf8")).toBe("overlay");
   });
 

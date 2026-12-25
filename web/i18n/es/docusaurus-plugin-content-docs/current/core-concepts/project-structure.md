@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Aquí vive la experiencia de las habilidades. Contiene los directorios de habili
 - `SKILL.md`: capa 1, cargada cuando se enruta la habilidad; identidad, enrutamiento y reglas principales.
 - `resources/`: capa 2, bajo demanda; protocolos de ejecución, ejemplos, listas de comprobación, playbooks de errores, stacks tecnológicos, snippets y plantillas.
 - Algunas habilidades tienen subdirectorios adicionales: `stack/` (la variante de backend elegida durante la instalación o las referencias generadas por `/stack-set`), `variants/` (las referencias de stack incluidas; una habilidad instalada sin una variante elegida conserva su directorio `variants/` y lee la que corresponde) y scripts/configuración propios de la habilidad.
+
+**`{workflow}/`**: una carpeta por flujo de trabajo. Su `SKILL.md` es un enlace a `.agents/workflows/{workflow}.md`, para que las herramientas que leen `.agents/skills/` muestren el flujo de trabajo. No es una habilidad.
 
 ### workflows/
 
@@ -396,7 +401,7 @@ Las instalaciones anteriores a oma 8.43.0 que tengan las entradas antiguas `bun 
 
 ### skills/
 
-Symlinks que apuntan a `.agents/skills/`. Esto hace visibles las habilidades para los IDEs que leen `.claude/skills/`, a la vez que conserva `.agents/` como fuente única de verdad.
+Symlinks a cada habilidad de `.agents/skills/` y a cada flujo de trabajo de `.agents/workflows/`. Claude Code solo lee esta carpeta; `.agents/` sigue siendo la fuente única de verdad. La mayoría de las demás herramientas leen `.agents/skills/` por sí mismas y no necesitan una carpeta así.
 
 ### agents/
 

@@ -615,8 +615,8 @@ describe("skill-injector", () => {
     const ctx = { vendor: "claude" as const, cwd: "/repo", sid: "sess-1" };
 
     it("normalized ContentPart[] and the equivalent string yield identical run() results", async () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
+      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+        (p: string) => !p.includes("workflows"),
       );
       (
         fs.readdirSync as unknown as ReturnType<typeof vi.fn>

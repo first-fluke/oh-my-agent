@@ -13,6 +13,7 @@ Standardmäßig beschränkt `oma install` alles auf das aktuelle Projektverzeich
 | Aspekt | Projekt (`oma install`) | Global (`oma install --global`, Standard-OMA-Home) |
 |--------|------------------------|--------------------------------|
 | SSOT-Speicherort | `<cwd>/.agents/` | `~/.oma/.agents/` |
+| Skills und Workflows für die Werkzeuge | `<cwd>/.agents/skills/` | `~/.agents/skills/`, mit Links auf `~/.oma/.agents/` |
 | Vendor-Konfigurationen | `<cwd>/.claude/`, `<cwd>/.codex/` usw. | `~/.claude/`, `~/.codex/` usw. |
 | Sperrdatei | `<cwd>/.agents/_install.lock` | `~/.oma/.agents/_install.lock` |
 | Metadaten | `<cwd>/.agents/skills/_version.json` (schemaVersion 2) | `~/.oma/.agents/skills/_version.json` (schemaVersion 2) |
@@ -21,7 +22,9 @@ Standardmäßig beschränkt `oma install` alles auf das aktuelle Projektverzeich
 
 Beide Modi können gleichzeitig bestehen. `oma doctor` meldet beide Installationen, sofern vorhanden, und weist auf Abweichungen zwischen ihnen hin.
 
-Vendor-Konfigurationen kommen in das Verzeichnis, das das jeweilige Werkzeug selbst liest. Nennt `CLAUDE_CONFIG_DIR` oder `CODEX_HOME` ein anderes Verzeichnis, schreibt oma Skills, Agenten, Hooks, Regeln und Einstellungen dorthin statt nach `~/.claude/` oder `~/.codex/`. Dasselbe gilt für `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` und `XDG_CONFIG_HOME` (OpenCode und Kilo). Ein leerer Wert zählt als nicht gesetzt. Es gibt eine Ausnahme. Manche Programme geben jedem Konto ein Verzeichnis, das das Standardverzeichnis spiegelt; dessen `skills` ist ein Link in das Standardverzeichnis. Dann schreibt oma in das Standardverzeichnis, weil das alle Konten erreicht. Wenn Sie eine Variable später ändern, bleibt die Installation im anderen Verzeichnis bestehen, und `oma uninstall --global` entfernt oma aus allen Verzeichnissen.
+Die meisten Werkzeuge lesen die Skills und Workflows in `~/.agents/skills/` selbst. Claude Code, Hermes und Kiro erhalten Links darauf in einem eigenen Ordner.
+
+Vendor-Konfigurationen kommen in das Verzeichnis, das das jeweilige Werkzeug selbst liest. Nennt `CLAUDE_CONFIG_DIR` oder `CODEX_HOME` ein anderes Verzeichnis, schreibt oma Agenten, Hooks, Regeln, Einstellungen und die Skill-Links von Claude Code dorthin statt nach `~/.claude/` oder `~/.codex/`. Dasselbe gilt für `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `KIRO_HOME`, `MINIMAX_DATA_DIR`, `PI_CODING_AGENT_DIR`, `QODER_CONFIG_DIR`, `QWEN_HOME` und `XDG_CONFIG_HOME` (OpenCode und Kilo). Ein leerer Wert zählt als nicht gesetzt. Es gibt eine Ausnahme. Manche Programme geben jedem Konto ein Verzeichnis, das das Standardverzeichnis spiegelt; dessen `skills` ist ein Link in das Standardverzeichnis. Dann schreibt oma in das Standardverzeichnis, weil das alle Konten erreicht. Wenn Sie eine Variable später ändern, bleibt die Installation im anderen Verzeichnis bestehen, und `oma uninstall --global` entfernt oma aus allen Verzeichnissen.
 
 Prüfen Sie nach einer erfolgreichen globalen Installation die Dateien im Benutzerkontext und das aufgelöste Profil:
 

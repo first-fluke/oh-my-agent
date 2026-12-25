@@ -1,4 +1,3 @@
-import { dirname } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
@@ -159,12 +158,12 @@ export async function promptVendors(
     {
       value: "commandcode",
       label: "Command Code",
-      hint: "hooks + skills + .commandcode/agents/",
+      hint: "hooks + .commandcode/agents/",
     },
     {
       value: "copilot",
       label: "GitHub Copilot",
-      hint: "skill symlinks + .github/prompts/ wrappers",
+      hint: "hooks + .github/agents/ + project MCP servers",
     },
     {
       value: "cursor",
@@ -229,7 +228,7 @@ export async function promptVendors(
     {
       value: "zcode",
       label: "ZCode",
-      hint: "workflow slash-commands + native .agents/skills + browser MCP",
+      hint: "native .agents/skills + browser MCP",
     },
   ];
 
@@ -380,7 +379,8 @@ export async function selectClisWithConsent(
 
   const selectedClis: CliTool[] = [];
   for (const cli of requestedClis) {
-    if (vendorRequiresHomeConsent(cli)) {
+    // A host that reads `.agents/skills` gets no skills in HOME.
+    if (vendorRequiresHomeConsent(cli) && !CLI_SKILLS_DIR[cli].native) {
       // HOME-base vendors require explicit consent. In non-interactive mode
       // we never auto-approve writes to the user's HOME directory.
       // Hermes is only ever saved after the user agreed, so keep that answer.
@@ -397,12 +397,9 @@ export async function selectClisWithConsent(
         );
         continue;
       }
-      const nativeSkills = CLI_SKILLS_DIR[cli].native === true;
-      const skillsDir = getVendorDisplayPath(cli);
-      const homeTarget = nativeSkills ? dirname(skillsDir) : skillsDir;
       const consent = answered(
         await p.confirm({
-          message: `${cli} ${nativeSkills ? "hooks write" : "export writes"} to HOME (${pc.cyan(homeTarget)}). Proceed?`,
+          message: `${cli} export writes to HOME (${pc.cyan(getVendorDisplayPath(cli))}). Proceed?`,
           initialValue: false,
         }),
         cleanup,

@@ -5,27 +5,31 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 
 # 供应商能力与包
 
-`cli/constants/vendors.ts` 中的 `CLI_SKILLS_DIR` 记录每个宿主查找技能的位置，并用 `native` 标记直接读取共享技能的宿主。智能体目录来自 `.agents/agents/variants/` 和 `cli/vendors/descriptors.ts`，钩子桥接来自 `.agents/hooks/variants/`，包清单来自 `cli/platform/emit/` 中的生成器。项目安装和全局安装都从 `CLI_SKILLS_DIR` 读取技能路径，因此两者仍使用各自已有的目标位置。
+`cli/constants/vendors.ts` 中的 `CLI_SKILLS_DIR` 记录每个宿主的技能文件夹，并用 `native` 标记读取共享文件夹的宿主。智能体目录来自 `.agents/agents/variants/` 和 `cli/vendors/descriptors.ts`，钩子桥接来自 `.agents/hooks/variants/`，包清单来自 `cli/platform/emit/` 中的生成器。项目安装和全局安装都从 `CLI_SKILLS_DIR` 读取技能路径。
 
-| 宿主 | 不经供应商链接的共享技能 | 智能体目录 | 钩子桥接 | 包清单 |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | 否 | — | 设置 | `antigravity-plugin/plugin.json` |
-| Claude Code | 否 | `.claude/agents` | 设置 | `.claude-plugin/plugin.json` |
-| Codex | 否 | `.codex/agents` | 设置 | `plugin.json` |
-| Command Code | 否 | `.commandcode/agents` | 设置 | `commandcode-mod/package.json` |
-| Copilot CLI | 否 | `.github/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
-| Cursor | 否 | `.cursor/agents`, `.grok/agents` | 设置 | `.cursor-plugin/plugin.json` |
-| Grok | — | `.grok/agents` | 设置 | `.grok-plugin/plugin.json` |
-| Hermes | 否 | — | — | `plugin.json`（Agent Plugins 包） |
-| Kilo Code | 是 | `.kilo/agents` | 扩展 | `opencode-package/package.json` |
-| Kimi | 是 | — | 设置 | `.kimi-plugin/plugin.json` |
-| Kiro | 否 | `.kiro/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
-| OpenCode | 否 | `.opencode/agents` | 扩展 | `opencode-package/package.json` |
-| Pi | 是 | — | 扩展 | `pi-package/package.json` |
-| Qwen Code | 是 | `.qwen/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
-| ZCode | 是 | — | — | `.zcode-plugin/plugin.json` |
+| 宿主 | 读取技能和工作流的位置 | 启动 `work` 的方式 | 智能体目录 | 钩子桥接 | 包清单 |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | — | 设置 | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | 设置 | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | 名称（见下文） | `.codex/agents` | 设置 | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | 设置 | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | 设置 | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | 设置 | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | — | — | `plugin.json`（Agent Plugins 包） |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | 扩展 | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | — | 设置 | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | 扩展 | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | — | 扩展 | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
+| ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-“不经供应商链接”表示两种安装模式都可以使用共享发现（项目模式为 `.agents/skills`，全局模式为 `~/.agents/skills`）。有钩子桥接或智能体目录，并不表示有子进程运行时适配器。Gemini 不是 OMA 供应商；Antigravity CLI 有自己的集成。
+`.agents/skills` 是共享文件夹：项目安装时位于项目中，全局安装时为 `~/.agents/skills`。其中有每个技能，还有以 `<workflow>/SKILL.md` 形式指向每个工作流的链接。对于读取共享文件夹的宿主，OMA 不会在它自己的技能文件夹中放任何内容。Claude Code 只读取自己的文件夹；Hermes 只有在设置中写明时才读取共享文件夹；Kiro IDE 的文档只提到 `.kiro/skills`。因此，这三个宿主会在各自的文件夹中得到指向每个技能和工作流的链接。
+
+如果 `SKILL.md` 本身是链接，Codex 不会把它列出来。因此在 macOS 和 Linux 上，它只显示技能，不显示工作流：请在消息中写出工作流的名称，例如“运行 work 工作流”。在没有链接创建权限的 Windows 上，该条目是真实文件，`$work` 也可以使用。
+
+有钩子桥接或智能体目录，并不表示有子进程运行时适配器。Gemini 不是 OMA 供应商；Antigravity CLI 有自己的集成。
 
 ## Agent Plugins 包 {#agent-plugins-package}
 

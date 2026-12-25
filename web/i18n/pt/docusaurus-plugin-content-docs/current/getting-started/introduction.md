@@ -190,11 +190,11 @@ O oh-my-agent funciona com as IDEs e CLIs com IA selecionadas por meio do carreg
 | Ferramenta | Método de integração | Agentes em paralelo |
 |------|-----------------------|---------------------|
 | **Claude Code** | Skills nativas + ferramenta Agent | Ferramenta Agent para paralelismo real |
-| **Antigravity CLI/IDE** | Skills e configurações MCP projetadas para `agy` | `oma agent spawn` |
+| **Antigravity CLI/IDE** | Skills carregadas automaticamente; configurações MCP projetadas para `agy` | `oma agent spawn` |
 | **Codex CLI** | Skills carregadas automaticamente | Solicitações paralelas mediadas pelo modelo |
-| **Cursor** | Skills pela integração `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
+| **Cursor** | Skills carregadas automaticamente; regras, hooks e agentes em `.cursor/` | `Task` (`/agent-name`) + `oma agent spawn` |
 | **OpenCode** | Skills + bridge de plugin em processo + subagentes gerados (`.opencode/agents/`) | `oma agent spawn --vendor opencode` |
-| **Kimi Code CLI** | Hooks + skills em `~/.kimi-code/` (escrita no HOME condicionada a consentimento; também lê `.agents/skills/` nativamente); `oma-code` com escopo de projeto via MCP | `oma agent spawn --vendor kimi` |
+| **Kimi Code CLI** | Skills carregadas automaticamente; hooks em `~/.kimi-code/`; `oma-code` com escopo de projeto via MCP | `oma agent spawn --vendor kimi` |
 
 A criação de agentes se adapta a cada vendor selecionado por meio da detecção de vendor e da configuração ativa. Runtimes do mesmo vendor podem usar subagentes nativos; agentes de outros vendors iniciados pela CLI recorrem a `oma agent spawn`. Veja [Execução paralela](../core-concepts/parallel-execution.md) para as regras de despacho.
 

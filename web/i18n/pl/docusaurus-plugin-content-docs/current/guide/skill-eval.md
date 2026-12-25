@@ -339,7 +339,7 @@ Czysty katalog roboczy ukrywa lokalne dla projektu wykrywanie umiejętności, al
 |---|---|
 | `enforced` | Chroniony Claude z prawidłowym ID umiejętności docelowej i bez kopii w HOME. |
 | `best-effort` | Runtime bez chronionego profilu tekstowego, nieprawidłowe ID umiejętności docelowej albo kopia Claude w HOME; izolacja nie jest zweryfikowana. |
-| `unavailable` | Dostawca oparty na HOME (np. **antigravity**, który odczytuje `~/.gemini/antigravity-cli/skills`); czysty cwd nie może go ukryć. Wypisywane jest ostrzeżenie, a wynik ma niską pewność. |
+| `unavailable` | **hermes**, który odczytuje swoje umiejętności z HOME (`~/.hermes/skills/oma`); czysty cwd nie może ich ukryć. Wypisywane jest ostrzeżenie, a wynik ma niską pewność. |
 | n/a | Tryb mock — brak dispatchu live. |
 
 Inne profile runtime pozostają dostępne do ewaluacji eksploracyjnej. Dostawca ewaluacji podąża za rolą agenta `eval`. Codex działa jako `codex exec` w swoim sandboxie tylko do odczytu, z Twoim logowaniem, modelem i dostawcą. Nadal wczytuje instrukcje i umiejętności z HOME, więc jego status to `best-effort`.

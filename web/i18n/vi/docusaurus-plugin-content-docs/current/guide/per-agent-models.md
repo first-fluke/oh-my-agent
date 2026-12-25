@@ -487,7 +487,7 @@ opencode models opencode-go                            # list everything your pl
 
 ## Dispatch qua Kimi Code CLI
 
-[Kimi Code CLI](https://www.kimi.com/code) chỉ đọc **hook** từ global config (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), nên `oma install`/`oma link` ghi hook chain và symlink skill vào HOME sau consent rõ ràng, giống Antigravity. Kimi cũng quét trực tiếp SSOT `.agents/skills/`, nên skill resolve trên toàn project. **MCP** không cần ghi HOME và có scope project, được ghi theo mode vào `<cwd>/.kimi-code/mcp.json` (project) hoặc `~/.kimi-code/mcp.json` (global).
+[Kimi Code CLI](https://www.kimi.com/code) chỉ đọc **hook** từ global config (`~/.kimi-code/config.toml`, `KIMI_CODE_HOME`), nên `oma install`/`oma link` ghi hook chain vào HOME khi Kimi được chọn. Kimi tự đọc skill và workflow trong SSOT `.agents/skills/` của oma. **MCP** không cần ghi HOME và có scope project, được ghi theo mode vào `<cwd>/.kimi-code/mcp.json` (project) hoặc `~/.kimi-code/mcp.json` (global).
 
 ### Dispatch tường minh
 

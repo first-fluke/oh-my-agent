@@ -14,7 +14,6 @@ import { devNull } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { AGENTS_DIR, AGENTS_RESULTS_DIR } from "../../../constants/paths.js";
-import { CLI_SKILLS_DIR } from "../../../constants/vendors.js";
 import { sha256Hex } from "../../../utils/hash.js";
 
 /** Copied for the agent as it is. */
@@ -25,9 +24,6 @@ const PROJECT_HIDDEN = "hidden";
 const PROJECT_ANSWER = "answer.md";
 /** Runs in the copy before the agent starts, for a state that a folder cannot hold. */
 const PROJECT_SETUP = "setup.sh";
-
-/** Skills lie in the copy too, but they are no part of the agent's change. */
-const SKILL_FOLDERS = [AGENTS_DIR, CLI_SKILLS_DIR.codex.projectPath];
 
 const CHECK_TIMEOUT_MS = 120_000;
 const CHECK_OUTPUT_LIMIT = 8_000;
@@ -116,10 +112,8 @@ export async function prepareProject(
     ["commit", "-q", "-m", "chore: start"],
   ])
     await execute(runDir, "git", args);
-  appendFileSync(
-    join(runDir, ".git", "info", "exclude"),
-    SKILL_FOLDERS.map((folder) => `/${folder}/\n`).join(""),
-  );
+  // Skills lie in the copy too, but they are no part of the agent's change.
+  appendFileSync(join(runDir, ".git", "info", "exclude"), `/${AGENTS_DIR}/\n`);
   const setup = join(project, PROJECT_SETUP);
   if (existsSync(setup)) await execute(runDir, "sh", [setup]);
   return snapshot(runDir);

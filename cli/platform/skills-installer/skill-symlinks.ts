@@ -18,9 +18,9 @@ import { readDir, VendorLinks } from "./vendor-links.js";
 export const SKILL_OVERLAYS_DIR = ".agents/evolution/skills";
 
 /**
- * Link `skillNames` into each vendor's skill folder and remove oma's links
- * that are no longer wanted: dead ones, or all of them for a vendor that reads
- * `.agents/skills` itself. Everything else in the folder is the user's.
+ * Link `skillNames` into the skill folder of each vendor that does not read
+ * `.agents/skills` itself, and remove oma's dead links there. Everything else in
+ * the folder is the user's.
  */
 export function createVendorSymlinks(
   installRoot: string,
@@ -34,9 +34,9 @@ export function createVendorSymlinks(
   const ssotSkillsDir = resolve(installRoot, INSTALLED_SKILLS_DIR);
 
   for (const cli of cliTools) {
+    if (CLI_SKILLS_DIR[cli].native) continue;
     const label = getVendorDisplayPath(cli);
     const dir = vendorSkillsDir(cli, installRoot);
-    const native = CLI_SKILLS_DIR[cli].native === true;
     const whole = readsThroughLink(cli);
     if (
       !canLinkSkills(installRoot, cli, [
@@ -48,21 +48,11 @@ export function createVendorSymlinks(
       continue;
     }
 
-    const managed = native ? readManagedSkills(installRoot) : new Set<string>();
     for (const { name } of readDir(dir).filter((e) => e.isSymbolicLink())) {
       const entry = links.entry(join(dir, name));
-      const retired = native && (name.startsWith("oma-") || managed.has(name));
-      if (!entry || (entry.live && !retired)) continue;
+      if (!entry || entry.live) continue;
       links.remove(join(dir, name));
       removed.push(join(label, name));
-    }
-    if (native) {
-      skipped.push(
-        ...skillNames.map(
-          (name) => `${join(label, name)} (native .agents/skills discovery)`,
-        ),
-      );
-      continue;
     }
     if (!fs.existsSync(ssotSkillsDir)) continue;
 
@@ -81,7 +71,8 @@ export function createVendorSymlinks(
   return { created, skipped, removed };
 }
 
-function sameSkillTree(left: string, right: string): boolean {
+/** Whether both folders hold the same files. */
+export function sameSkillTree(left: string, right: string): boolean {
   const leftStat = fs.lstatSync(left);
   const rightStat = fs.lstatSync(right);
   if (leftStat.isSymbolicLink() || rightStat.isSymbolicLink()) {
@@ -111,15 +102,21 @@ function sameSkillTree(left: string, right: string): boolean {
   );
 }
 
-/** Native shared discovery keeps user-owned skills alongside OMA projections. */
+/**
+ * Link the skills of a global installation, those of the user among them, into
+ * the shared folder. The user's own folders there stay.
+ */
 export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
   const sourceDir = resolve(installRoot, INSTALLED_SKILLS_DIR);
-  const discoveryDir = join(homedir(), ".agents", "skills");
+  const discoveryDir = join(homedir(), INSTALLED_SKILLS_DIR);
   if (resolve(discoveryDir) === sourceDir) return [];
   if (!canProjectSource(installRoot, discoveryDir, sourceDir, true)) return [];
   const legacyOwnership = readManagedSkills(homedir());
   const created: string[] = [];
-  for (const name of readManagedSkills(installRoot)) {
+  for (const name of new Set([
+    ...readManagedSkills(installRoot),
+    ...getInstalledSkillNames(installRoot),
+  ])) {
     const source = join(sourceDir, name);
     if (!fs.existsSync(source)) continue;
     if (!canProjectSource(installRoot, discoveryDir, source, true)) continue;
@@ -178,13 +175,20 @@ export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
   return created;
 }
 
+/** The skills in `.agents/skills`, without the folders that show a workflow. */
 export function getInstalledSkillNames(installRoot: string): string[] {
   const skillsDir = join(installRoot, INSTALLED_SKILLS_DIR);
   if (!fs.existsSync(skillsDir)) return [];
 
+  const links = new VendorLinks(installRoot);
   return fs
     .readdirSync(skillsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith("_"))
+    .filter(
+      (d) =>
+        d.isDirectory() &&
+        !d.name.startsWith("_") &&
+        !links.isWorkflow(skillsDir, d.name),
+    )
     .map((d) => d.name);
 }
 

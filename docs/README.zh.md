@@ -105,7 +105,7 @@ oma install --preset frontend --yes
 - 安装 **bun**（必需）。尝试安装 PDF、幻灯片和市场类技能所需的 **uv**，并将 **`oma-code`** 及其启动的编译器下载到 `~/.oma/tools/`，逐一校验其 SHA-256。其中任何一个失败都会给出警告并继续。
 - 在交互式设置中预先选中 **Aside** 浏览器 MCP，只有保持选中时才会通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 更换。
 - 使用 **AgentMemory** 作为语义记忆，它会运行 `bun install -g @agentmemory/agentmemory`，并将其注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。选择提供商 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 即可跳过。
-- 把技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。在 `$HOME` 中不带 `--global` 运行时会请求确认。
+- 把技能链接到主目录下的 Hermes 文件夹之前会先询问。在 `$HOME` 中不带 `--global` 运行时会请求确认。
 - 不经询问写入项目之外的一些文件：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每个文件只在你选择了对应供应商时写入。
 - 在供应商设置中写入**遥测退出选项**（Claude 使用 `DISABLE_TELEMETRY=1`，这也会关闭 Claude Code Remote Control；Gemini、Qwen、Codex 和 Grok 关闭使用统计）。设置 `telemetry: true` 可保留供应商默认值。
 - 在设置缺失时写入 `memory.enableManagedAutoMemory: false`，从而关闭 **Qwen Code 的自动记忆保存**。已经显式设为 `true` 或 `false` 的偏好，以及其他记忆设置，都会保留。
@@ -213,7 +213,7 @@ oma install --preset frontend --yes
 | 同样的构建，并加入隔离的审查 | `/ultrawork` | 五个带门禁的阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），最多 10 次审查，只做变更需要的审查；每次审查都在全新的审查者会话中进行 |
 | 定时运行的团队 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 每次运行在 `~/.oma/schedule/runs/<id>/` 中留下一份 Markdown 日志 |
 
-斜杠命令会启动工作流。普通请求不会，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：多语言关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。
+斜杠命令会启动工作流：大多数运行时使用 `/work`，Kimi Code 和 Pi 使用 `/skill:work`。OpenCode 使用 `@work`，ZCode 使用 `$work`；在 Codex 中，请在消息里写出工作流的名称（[详情](./SUPPORTED_AGENTS.md#skills-and-workflows)）。普通请求不会启动工作流，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：多语言关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。
 
 `/oma-mode`、`/work` 和 `/ultrawork` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（你每发一条消息后最多 5 次），直到你说 **“workflow done”** 或者直接说“停止”。只有这些工作流能由一句普通的话启动，而且必须点名。
 
@@ -507,7 +507,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>符号链接技能</sub>
+<sub>原生 + 适配器</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

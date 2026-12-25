@@ -34,6 +34,8 @@ Một số workflow là [liên tục](../getting-started/glossary.md#persistent-
 | [`/unslop`](#unslop) | Rà soát hoặc viết lại nội dung giao diện, landing page hay bản nháp | Không |
 | [`/explain`](#explain) | Explainer HTML tương tác cho một thay đổi code hoặc một chủ đề | Không |
 
+Bảng trên ghi dạng mà hầu hết các host dùng. Kimi Code và Pi dùng `/skill:work`, OpenCode dùng `@work`, còn ZCode dùng `$work`. Trong Codex, hãy nêu tên workflow trong tin nhắn: “Chạy workflow work”. Xem từng host ở [Khả năng của vendor](../guide/vendor-capabilities.md).
+
 ---
 
 ## Chọn skill hoặc workflow {#choosing-a-skill-or-workflow}

@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import pMap from "p-map";
+import { isWorkflowFolder } from "../../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../../constants/vendors.js";
 import { parseFrontmatter } from "../../../utils/frontmatter.js";
 import { evalConcurrency } from "./concurrency.js";
@@ -66,7 +67,7 @@ export function loadSkillCatalog(workspace: string): SkillCatalogEntry[] {
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
     const path = join(root, entry.name, "SKILL.md");
-    if (!existsSync(path)) continue;
+    if (!existsSync(path) || isWorkflowFolder(root, entry.name)) continue;
     let content: string;
     try {
       content = readFileSync(path, "utf-8");

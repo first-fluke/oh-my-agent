@@ -544,13 +544,13 @@ describe("createVendorSymlinks", () => {
 
     const result = createVendorSymlinks(
       mockTargetDir,
-      ["claude", "copilot"],
+      ["claude", "kiro"],
       ["oma-frontend"],
     );
 
     expect(fs.symlinkSync).toHaveBeenCalledTimes(2);
     expect(result.created.map(n)).toContain(".claude/skills/oma-frontend");
-    expect(result.created.map(n)).toContain(".github/skills/oma-frontend");
+    expect(result.created.map(n)).toContain(".kiro/skills/oma-frontend");
   });
 
   // --- Hermes (HOME-base) and path-traversal defense ---
@@ -648,41 +648,6 @@ describe("createVendorSymlinks", () => {
     expect(fs.symlinkSync).not.toHaveBeenCalled();
     expect(result.skipped.map(n)).toContain(
       "~/.hermes/skills/oma/oma-frontend (real dir exists)",
-    );
-  });
-});
-
-describe("createVendorSymlinks for a host with native discovery", () => {
-  const mockTargetDir = "/projects/test-project";
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (fs.lstatSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      () => {
-        throw new Error("ENOENT");
-      },
-    );
-    (fs.realpathSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string) => p,
-    );
-    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue([]);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("uses native shared skill discovery for qwen", () => {
-    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      true,
-    );
-
-    const result = createVendorSymlinks(mockTargetDir, ["qwen"], ["oma-test"]);
-
-    expect(fs.symlinkSync).not.toHaveBeenCalled();
-    expect(result.created).toHaveLength(0);
-    expect(result.skipped.map(n)).toContain(
-      ".qwen/skills/oma-test (native .agents/skills discovery)",
     );
   });
 });

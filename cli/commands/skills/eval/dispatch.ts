@@ -274,8 +274,8 @@ export function warnOnErrorEnvelope(output: string): boolean {
  * - `enforced`    — an implemented text-only profile and no HOME copy.
  * - `best-effort` — a HOME copy remains visible, the skill id is unsafe, or the
  *                   vendor lacks an implemented evaluation confinement profile.
- * - `unavailable` — HOME-based vendor (`requiresHomeConsent`, e.g. antigravity)
- *                   where cwd cannot isolate; baseline may be contaminated.
+ * - `unavailable` — the vendor finds oma's skills only in HOME (Hermes), where
+ *                   cwd cannot isolate; baseline may be contaminated.
  */
 export function resolveSkillIsolation(
   vendor: string,
@@ -285,7 +285,7 @@ export function resolveSkillIsolation(
     | SkillTargetSpec
     | undefined;
   if (!spec) return "best-effort"; // unknown vendor — cannot prove isolation
-  if (spec.requiresHomeConsent) return "unavailable"; // HOME-based discovery
+  if (spec.requiresHomeConsent && !spec.native) return "unavailable";
   // Defense-in-depth: never build a filesystem probe path from an unsanitized id.
   // A non-simple id (path separators / "..") cannot name a real installed skill,
   // so we cannot claim enforced isolation — report best-effort without probing.
@@ -320,7 +320,8 @@ export function setupIsolatedSkillsDir(
   const spec = CLI_SKILLS_DIR[vendor as keyof typeof CLI_SKILLS_DIR] as
     | SkillTargetSpec
     | undefined;
-  const subPath = spec?.projectPath ?? INSTALLED_SKILLS_DIR;
+  const subPath =
+    spec && !spec.native ? spec.projectPath : INSTALLED_SKILLS_DIR;
   const vendorSrc = join(workspace, subPath);
   // Prefer the vendor's own skills dir (what that CLI discovers); fall back to the
   // SSOT .agents/skills if the vendor dir is absent.

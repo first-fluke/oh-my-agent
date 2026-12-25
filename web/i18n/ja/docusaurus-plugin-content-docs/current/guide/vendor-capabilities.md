@@ -6,27 +6,31 @@ description: OMA の各ベンダーにおけるスキルの発見、エージェ
 
 # ベンダーの機能とパッケージ
 
-`cli/constants/vendors.ts` の `CLI_SKILLS_DIR` は、各ホストがスキルを見つける場所を記録し、共有スキルを直接読むホストに `native` を付けます。エージェントディレクトリは `.agents/agents/variants/` と `cli/vendors/descriptors.ts` で、フックブリッジは `.agents/hooks/variants/` で、パッケージマニフェストは `cli/platform/emit/` のエミッターで決まります。プロジェクトインストールとグローバルインストールはスキルのパスを `CLI_SKILLS_DIR` から取るため、どちらも既存の配置先を保ちます。
+`cli/constants/vendors.ts` の `CLI_SKILLS_DIR` は、各ホストのスキルフォルダーを記録し、共有フォルダーを読むホストに `native` を付けます。エージェントディレクトリは `.agents/agents/variants/` と `cli/vendors/descriptors.ts` で、フックブリッジは `.agents/hooks/variants/` で、パッケージマニフェストは `cli/platform/emit/` のエミッターで決まります。プロジェクトインストールもグローバルインストールも、スキルのパスを `CLI_SKILLS_DIR` から取ります。
 
-| ホスト | ベンダーリンクなしの共有スキル | エージェントディレクトリ | フックブリッジ | パッケージマニフェスト |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | いいえ | なし | 設定 | `antigravity-plugin/plugin.json` |
-| Claude Code | いいえ | `.claude/agents` | 設定 | `.claude-plugin/plugin.json` |
-| Codex | いいえ | `.codex/agents` | 設定 | `plugin.json` |
-| Command Code | いいえ | `.commandcode/agents` | 設定 | `commandcode-mod/package.json` |
-| Copilot CLI | いいえ | `.github/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
-| Cursor | いいえ | `.cursor/agents`, `.grok/agents` | 設定 | `.cursor-plugin/plugin.json` |
-| Grok | なし | `.grok/agents` | 設定 | `.grok-plugin/plugin.json` |
-| Hermes | いいえ | なし | なし | `plugin.json`（Agent Plugins パッケージ） |
-| Kilo Code | はい | `.kilo/agents` | 拡張 | `opencode-package/package.json` |
-| Kimi | はい | なし | 設定 | `.kimi-plugin/plugin.json` |
-| Kiro | いいえ | `.kiro/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
-| OpenCode | いいえ | `.opencode/agents` | 拡張 | `opencode-package/package.json` |
-| Pi | はい | なし | 拡張 | `pi-package/package.json` |
-| Qwen Code | はい | `.qwen/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
-| ZCode | はい | なし | なし | `.zcode-plugin/plugin.json` |
+| ホスト | スキルとワークフローを読む場所 | `work` の開始方法 | エージェントディレクトリ | フックブリッジ | パッケージマニフェスト |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | なし | 設定 | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | 設定 | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | 名前（下記参照） | `.codex/agents` | 設定 | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | 設定 | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | 設定 | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | 設定 | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | なし | なし | `plugin.json`（Agent Plugins パッケージ） |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | 拡張 | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | なし | 設定 | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | 拡張 | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | なし | 拡張 | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | 設定 | `plugin.json`（Agent Plugins パッケージ） |
+| ZCode | `.agents/skills` | `$work` | なし | なし | `.zcode-plugin/plugin.json` |
 
-「ベンダーリンクなし」は、両方のインストールモードで共有の発見（プロジェクトモードでは `.agents/skills`、グローバルモードでは `~/.agents/skills`）を使えるという意味です。フックブリッジやエージェントディレクトリがあっても、サブプロセスのランタイムアダプターがあることにはなりません。Gemini は OMA のベンダーではありません。Antigravity CLI には独自の統合があります。
+`.agents/skills` は共有フォルダーです。プロジェクトではプロジェクト内のもの、グローバルインストールでは `~/.agents/skills` を指します。各スキルと、`<workflow>/SKILL.md` という形で各ワークフローへのリンクが入っています。共有フォルダーを読むホストのスキルフォルダーには、OMA は何も置きません。Claude Code は自分のフォルダーだけを読みます。Hermes は設定に書かれている場合だけ共有フォルダーを読みます。Kiro IDE のドキュメントには `.kiro/skills` しか書かれていません。この 3 つには、各スキルと各ワークフローへのリンクをそれぞれのフォルダーに作ります。
+
+Codex は、それ自体がリンクである `SKILL.md` を一覧に載せません。そのため macOS と Linux ではスキルだけが表示され、ワークフローは表示されません。「work ワークフローを実行して」のように、メッセージでワークフローの名前を伝えてください。リンクを作る権限がない Windows では実ファイルが置かれるため、`$work` も使えます。
+
+フックブリッジやエージェントディレクトリがあっても、サブプロセスのランタイムアダプターがあることにはなりません。Gemini は OMA のベンダーではありません。Antigravity CLI には独自の統合があります。
 
 ## Agent Plugins パッケージ {#agent-plugins-package}
 

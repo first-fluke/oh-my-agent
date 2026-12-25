@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
+import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.ts";
 
 const REPOSITORY_URL = "https://github.com/first-fluke/oh-my-agent";
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,8 @@ export function parseSkillFrontmatter(content) {
 }
 
 // One row per `.agents/skills/<dir>/SKILL.md`. Directories starting with `_`
-// (shared resources) or `.` and directories without a SKILL.md are skipped.
+// (shared resources) or `.`, directories without a SKILL.md and the ones that
+// `oma link` makes for the workflows are skipped.
 export function collectSkills(skillsDir) {
   const skills = [];
   for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
@@ -31,6 +33,7 @@ export function collectSkills(skillsDir) {
     if (entry.name.startsWith("_") || entry.name.startsWith(".")) continue;
     const skillPath = join(skillsDir, entry.name, "SKILL.md");
     if (!existsSync(skillPath)) continue;
+    if (isWorkflowFolder(skillsDir, entry.name)) continue;
     const frontmatter = parseSkillFrontmatter(readFileSync(skillPath, "utf-8"));
     const name =
       typeof frontmatter.name === "string" && frontmatter.name.trim()

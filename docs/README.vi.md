@@ -106,7 +106,7 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 - Cài **bun** (bắt buộc). Thử cài **uv** mà các skill về PDF, slide và thị trường cần, và tải **`oma-code`** cùng các compiler mà nó khởi chạy vào `~/.oma/tools/`, kiểm tra từng tệp tải về bằng SHA-256 của nó. Vẫn tiếp tục kèm cảnh báo nếu có cái nào thất bại.
 - Chọn sẵn browser MCP **Aside** trong phần thiết lập tương tác, và chỉ cài nó bằng `curl -fsSL https://releases.aside.com/install.sh | bash` nếu bạn giữ lựa chọn đó. Bỏ chọn ở bước browser MCP, hoặc đổi sau bằng `oma update mcp`.
 - Dùng **AgentMemory** cho semantic memory: chạy `bun install -g @agentmemory/agentmemory` và đăng ký nó làm login service (launchd, systemd user unit hoặc Windows scheduled task). Chọn provider `none` hoặc đặt `OMA_NO_AGENTMEMORY=1` để bỏ qua.
-- Hỏi trước khi link skill vào các thư mục vendor trong thư mục home (Antigravity, Hermes, Kimi). Khi ở `$HOME` mà không có `--global`, nó sẽ yêu cầu xác nhận.
+- Hỏi trước khi link skill vào thư mục của Hermes trong thư mục home. Khi ở `$HOME` mà không có `--global`, nó sẽ yêu cầu xác nhận.
 - Ghi một số file bên ngoài project mà không hỏi: `~/.claude.json` (đánh dấu project là workspace Claude Code đáng tin cậy), `~/.cursor/cli-config.json` (tắt commit attribution của Cursor), `~/.grok/config.toml` (telemetry) và `~/.gemini/antigravity-cli/` (HUD), mỗi file chỉ được ghi cho vendor bạn đã chọn.
 - Ghi **opt-out telemetry** vào setting của vendor (Claude `DISABLE_TELEMETRY=1`, cũng tắt luôn Claude Code Remote Control; thống kê sử dụng của Gemini, Qwen, Codex và Grok). Đặt `telemetry: true` để giữ mặc định của vendor.
 - Tắt **lưu memory tự động của Qwen Code** bằng cách thêm `memory.enableManagedAutoMemory: false` khi setting chưa có. Lựa chọn `true` hoặc `false` tường minh và các setting memory khác được giữ nguyên.
@@ -214,7 +214,7 @@ Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu m�
 | Cũng lần build đó nhưng có thêm review cô lập | `/ultrawork` | Năm phase có gate (PLAN, IMPL, VERIFY, REFINE, SHIP) với tối đa 10 lượt review, chỉ những lượt mà thay đổi cần, luôn trong một phiên reviewer mới |
 | Đội ngũ chạy theo lịch | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Một log Markdown cho mỗi lần chạy, trong `~/.oma/schedule/runs/<id>/` |
 
-Slash command khởi động một workflow. Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa đa ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.
+Slash command khởi động một workflow: `/work` trên hầu hết các runtime, `/skill:work` trên Kimi Code và Pi. OpenCode dùng `@work` còn ZCode dùng `$work`; trong Codex, hãy nêu tên workflow trong tin nhắn ([chi tiết](./SUPPORTED_AGENTS.md#skills-and-workflows)). Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa đa ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.
 
 `/oma-mode`, `/work` và `/ultrawork` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần sau mỗi tin nhắn của bạn) cho đến khi bạn nói **"workflow done"** hoặc chỉ cần "stop". Đây là những workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
 
@@ -508,7 +508,7 @@ nguyên bản = oma ghi vào file cấu hình riêng của runtime; adapter = om
 <td align="center">
 <a href="https://github.com/features/copilot"><img src="https://github.com/github.png?size=120" alt="GitHub Copilot" width="48" height="48" /></a><br/>
 <strong>GitHub Copilot</strong><br/>
-<sub>skills qua symlink</sub>
+<sub>nguyên bản + adapter</sub>
 </td>
 <td align="center">
 <a href="https://grok.x.ai"><img src="./assets/agents/grok.png" alt="Grok Build" width="48" height="48" /></a><br/>

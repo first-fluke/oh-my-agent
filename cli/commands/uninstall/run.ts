@@ -22,16 +22,17 @@ import {
 } from "../../platform/managed-skill-ownership.js";
 import {
   HOST_FOLDERS_PATH,
+  hostLayouts,
   otherHostFolders,
 } from "../../platform/other-host-folders.js";
 import { serenaTimers } from "../../platform/serena-retirement.js";
-import { findVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
+import { findHostEntries } from "../../platform/skills-installer/host-entries.js";
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
+import { VendorLinks } from "../../platform/skills-installer/vendor-links.js";
 import type { CliTool } from "../../types/index.js";
 import { displayPath } from "../../utils/display-path.js";
 import {
   type FolderHost,
-  type HostFolders,
   hostFolder,
   hostPath,
 } from "../../utils/host-folder.js";
@@ -72,9 +73,14 @@ function detectKind(entryPath: string): RemovalEntry["kind"] | null {
   }
 }
 
-function hasOmaMarker(file: string): boolean {
+/** Written by a release that did not add a checksum yet. */
+function isOldPrompt(file: string): boolean {
   try {
-    return fs.readFileSync(file, "utf-8").includes("<!-- oma:generated -->");
+    const text = fs.readFileSync(file, "utf-8");
+    return (
+      text.includes("<!-- oma:generated -->") &&
+      !text.includes("<!-- oma:wrapper-sha256=")
+    );
   } catch {
     return false;
   }
@@ -102,10 +108,7 @@ export function buildRemovalPlan(installRoot: string): {
   const userOwned: RemovalEntry[] = [];
   const global = safeGetInstallMode() === "global";
   const nativeRoot = global ? homedir() : installRoot;
-  const layouts: (HostFolders | undefined)[] = [
-    undefined,
-    ...(global ? otherHostFolders(installRoot) : []).map((it) => it.folders),
-  ];
+  const layouts = hostLayouts(installRoot);
   const agents = (...parts: string[]) =>
     path.join(installRoot, ".agents", ...parts);
   // Two layouts share the folders of the hosts that have only one.
@@ -128,7 +131,10 @@ export function buildRemovalPlan(installRoot: string): {
   add(omaOwned, path.join(installRoot, SKILL_OWNERSHIP_PATH), "skill record");
   add(omaOwned, path.join(installRoot, HOST_FOLDERS_PATH), "folder record");
   const skillsDir = path.join(installRoot, INSTALLED_SKILLS_DIR);
+  const links = new VendorLinks(installRoot);
+  const isWorkflow = (name: string) => links.isWorkflow(skillsDir, name);
   for (const name of listDir(skillsDir)) {
+    if (isWorkflow(name)) continue;
     const owned = name === "_version.json" || managedSkills.has(name);
     add(owned ? omaOwned : userOwned, path.join(skillsDir, name), "skill");
   }
@@ -162,38 +168,45 @@ export function buildRemovalPlan(installRoot: string): {
   for (const name of ["oma-config.cue", "oma-config.yaml", "mcp.json"])
     add(userOwned, agents(name), "your settings");
 
-  // ── Links and wrappers in the hosts' skill and command folders ───────────
-  for (const wrapper of layouts.flatMap((folders) =>
-    findVendorWrappers(installRoot, nativeRoot, folders),
-  )) {
-    const skill = /^\.agents\/skills\/([^/]+)/.exec(wrapper.target)?.[1];
-    if (skill && !managedSkills.has(skill)) continue;
-    add(omaOwned, wrapper.path, `opens ${wrapper.target}`);
-    if (
-      wrapper.container &&
-      listDir(wrapper.container).every((name) => name === "SKILL.md")
-    )
-      push(omaOwned, {
-        path: wrapper.container,
-        kind: "dir",
-        reason: "folder, if empty",
-        removeIfEmpty: true,
-      });
-  }
-  // Prompt files of older releases carry the marker around another body.
-  for (const folders of layouts)
-    for (const prompts of [
-      ".github/prompts",
-      ".pi/prompts",
-      ".pi/agent/prompts",
-    ]) {
-      const dir = hostPath(nativeRoot, prompts, global, folders);
-      for (const name of listDir(dir)) {
-        const file = path.join(dir, name);
-        if (name.endsWith(".md") && hasOmaMarker(file))
-          add(omaOwned, file, "generated prompt");
-      }
+  // ── Skills and workflows in the shared folder and in those of the hosts ──
+  const entries = layouts
+    .flatMap((folders) => findHostEntries(installRoot, folders))
+    .filter(({ target }) => {
+      const skill = /^\.agents\/skills\/([^/]+)/.exec(target)?.[1];
+      return !skill || managedSkills.has(skill) || isWorkflow(skill);
+    });
+  for (const { path: file, target } of entries)
+    add(omaOwned, file, `opens ${target}`);
+  // A prompt with a checksum that is not among them was changed by the user.
+  const promptDirs = layouts.flatMap((folders) =>
+    [".github/prompts", ".pi/prompts", ".pi/agent/prompts"].map((dir) =>
+      hostPath(nativeRoot, dir, global, folders),
+    ),
+  );
+  for (const dir of promptDirs)
+    for (const name of listDir(dir)) {
+      const file = path.join(dir, name);
+      if (name.endsWith(".md") && isOldPrompt(file))
+        add(omaOwned, file, "generated prompt");
     }
+  // A folder goes with them when nothing else is in it.
+  const removed = new Set(omaOwned.map((entry) => entry.path));
+  for (const folder of new Set([
+    ...entries.flatMap(({ container }) => container ?? []),
+    ...entries.map((entry) => entry.folder.dir),
+    ...promptDirs,
+  ])) {
+    const files = listDir(folder).map((name) => path.join(folder, name));
+    if (files.length === 0 || !files.every((file) => removed.has(file)))
+      continue;
+    removed.add(folder);
+    push(omaOwned, {
+      path: folder,
+      kind: "dir",
+      reason: "folder, if empty",
+      removeIfEmpty: true,
+    });
+  }
   for (const folders of layouts)
     for (const vendor of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
       const dir = vendorSkillsDir(vendor, installRoot, folders);

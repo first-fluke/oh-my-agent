@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   parseFrontmatter,
   serializeFrontmatter,
@@ -162,7 +163,10 @@ export function transformSkill(
   };
 }
 
-/** Discover skill directories under `.agents/skills/` (excludes `_shared` and dotfiles). */
+/**
+ * Discover skill directories under `.agents/skills/` (excludes `_shared`,
+ * dotfiles and the folders that `oma link` makes for the workflows).
+ */
 export function discoverSkillDirs(repoRoot: string): string[] {
   const dir = join(repoRoot, SKILLS_DIR);
   if (!existsSync(dir)) return [];
@@ -172,7 +176,8 @@ export function discoverSkillDirs(repoRoot: string): string[] {
       (entry) =>
         entry.isDirectory() &&
         !entry.name.startsWith("_") &&
-        !entry.name.startsWith("."),
+        !entry.name.startsWith(".") &&
+        !isWorkflowFolder(dir, entry.name),
     )
     .map((entry) => entry.name)
     .sort();

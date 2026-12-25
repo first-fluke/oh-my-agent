@@ -1,12 +1,5 @@
 import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 
-const digest = (text: string): string => sha256Hex(text);
-
-/** Hash the entire emitted prompt so later cleanup can distinguish edits. */
-export function stampWorkflowWrapper(content: string): string {
-  return `${content}\n<!-- oma:wrapper-sha256=${digest(normalizeLineEndings(content))} -->\n`;
-}
-
 // The two retired aliases also shipped router files with YAML-wrapped descriptions.
 const LEGACY_DESCRIPTIONS = new Map<string, string[]>([
   [
@@ -67,7 +60,7 @@ export function generatedWrapperWorkflow(
     /\n<!-- oma:wrapper-sha256=([a-f0-9]{64}) -->\n$/,
   );
   const text = stamp ? normalized.slice(0, stamp.index) : normalized;
-  if (stamp && digest(text) !== stamp[1]) return undefined;
+  if (stamp && sha256Hex(text) !== stamp[1]) return undefined;
   const frontmatter = text.match(FRONTMATTER_RE)?.[0];
   if (!frontmatter) return undefined;
   const body = text.slice(frontmatter.length).trim();

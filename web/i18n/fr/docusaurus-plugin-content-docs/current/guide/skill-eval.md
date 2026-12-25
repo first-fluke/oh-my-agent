@@ -337,7 +337,7 @@ Un répertoire de travail propre masque la découverte de compétences locale au
 |---|---|
 | `enforced` | Claude protégé avec un ID de cible valide et sans copie HOME. |
 | `best-effort` | Un environnement d’exécution sans profil de texte protégé, un ID de cible invalide ou une copie HOME de Claude ; l’isolation n’est pas vérifiée. |
-| `unavailable` | Fournisseur fondé sur HOME (par exemple **antigravity**, qui lit `~/.gemini/antigravity-cli/skills`) ; un répertoire de travail propre ne peut pas le masquer. Un avertissement est affiché et le résultat est signalé à faible confiance. |
+| `unavailable` | **hermes**, qui lit ses compétences dans HOME (`~/.hermes/skills/oma`) ; un répertoire de travail propre ne peut pas les masquer. Un avertissement est affiché et le résultat est signalé à faible confiance. |
 | n/a | Mode mock — aucune répartition live. |
 
 D’autres profils d’exécution restent disponibles pour l’évaluation exploratoire. Le fournisseur d’évaluation suit le rôle d’agent `eval`. Codex s’exécute via `codex exec` dans son bac à sable en lecture seule, avec votre connexion, votre modèle et votre fournisseur. Il charge toujours les instructions et compétences de HOME ; son statut est donc `best-effort`.

@@ -163,13 +163,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -259,6 +262,8 @@ Tu znajdują się specjalistyczne umiejętności. Zawiera katalogi umiejętnośc
 - `SKILL.md`: warstwa 1 ładowana po routingu umiejętności. Tożsamość, routing i główne reguły.
 - `resources/`: warstwa 2 ładowana na żądanie. Protokoły wykonywania, przykłady, checklisty, podręczniki błędów, stosy technologiczne, fragmenty i szablony.
 - Niektóre umiejętności mają dodatkowe podkatalogi: `stack/` (wariant backendu wybrany podczas instalacji albo referencje wygenerowane przez `/stack-set`), `variants/` (dostarczane referencje stosu; umiejętność zainstalowana bez wybranego wariantu zachowuje swój katalog `variants/` i czyta pasujący wariant) oraz skrypty i konfiguracje właściwe dla umiejętności.
+
+**`{workflow}/`**: jeden folder na workflow. Jego `SKILL.md` to dowiązanie do `.agents/workflows/{workflow}.md`, dzięki czemu narzędzia czytające `.agents/skills/` pokazują ten workflow. Nie jest to umiejętność.
 
 ### workflows/ {#workflows}
 
@@ -396,7 +401,7 @@ Instalacje starsze niż oma 8.43.0 zawierające stare wpisy `bun "$CLAUDE_PROJEC
 
 ### skills/ {#skills-1}
 
-Dowiązania symboliczne prowadzące do `.agents/skills/`. Dzięki temu umiejętności są widoczne dla IDE odczytujących `.claude/skills/`, a `.agents/` pozostaje jedynym źródłem prawdy.
+Dowiązania symboliczne do każdej umiejętności w `.agents/skills/` i każdego workflowu w `.agents/workflows/`. Claude Code czyta tylko ten folder; `.agents/` pozostaje jedynym źródłem prawdy. Większość innych narzędzi sama czyta `.agents/skills/` i nie potrzebuje takiego folderu.
 
 ### agents/ {#agents-1}
 

@@ -51,8 +51,8 @@ import {
   setNeedsReconcile,
   VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
+import { moveToSharedFolder } from "../../platform/old-host-entries.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
-import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import { installConfigs } from "../../platform/skills-installer/ssot-install.js";
 import {
   createGlobalSkillDiscoveryLinks,
@@ -91,7 +91,7 @@ import {
   describeArtifact,
   noteArtifactDiff,
   noteNewSkills,
-  noteRemovedWrappers,
+  noteOldEntries,
   noteUnlistedRoleFiles,
   readArtifacts,
 } from "./notes.js";
@@ -422,10 +422,10 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         "Migration",
       );
     }
-    // Wrappers whose workflow or skill left `.agents/`, in every vendor
-    // folder, selected or not. Runs before the version check so an install
-    // that is already current is cleaned too; repeated after the copy below.
-    noteRemovedWrappers(ui, removeDanglingVendorWrappers(cwd));
+    // Before the version check, so that an install that is already current is
+    // cleaned too, and before the copy below, which changes the workflows: a
+    // copy of one can only be recognized while both are equal.
+    noteOldEntries(ui, cwd, moveToSharedFolder(cwd).removed);
 
     const migrationsDeferred = migrationStatus.deferred.length > 0;
     if (migrationsDeferred) {
@@ -623,7 +623,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // requires changes in cli/commands/link/link.ts.
         const updateVendors = migrationVendors;
         // The copy and post-copy migrations may have retired more workflows.
-        noteRemovedWrappers(ui, removeDanglingVendorWrappers(cwd));
+        noteOldEntries(ui, cwd, moveToSharedFolder(cwd).removed);
         link({
           root: cwd,
           vendorFilter: updateVendors,
@@ -640,7 +640,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
               )
             : { created: [], skipped: [], removed: [] };
 
-        // Workflows are surfaced via direct symlinks at .agents/workflows/*.md.
         if (updateVendors.length > 0) {
           createVendorWorkflowSymlinks(
             cwd,

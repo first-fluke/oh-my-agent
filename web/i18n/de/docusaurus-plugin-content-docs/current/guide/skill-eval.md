@@ -337,7 +337,7 @@ Ein sauberes Arbeitsverzeichnis verbirgt die projektlokale Skill-Erkennung, doch
 |---|---|
 | `enforced` | Geschütztes Claude mit gültiger Ziel-ID und ohne HOME-Kopie. |
 | `best-effort` | Eine Laufzeit ohne geschütztes Textprofil, eine ungültige Ziel-ID oder eine HOME-Kopie bei Claude; die Isolation ist nicht verifiziert. |
-| `unavailable` | HOME-basierter Vendor (z. B. **antigravity**, der `~/.gemini/antigravity-cli/skills` liest); ein sauberes CWD kann ihn nicht verbergen. Es wird eine Warnung ausgegeben, und das Ergebnis wird als wenig verlässlich gekennzeichnet. |
+| `unavailable` | **hermes**, das seine Skills im HOME liest (`~/.hermes/skills/oma`); ein sauberes CWD kann sie nicht verbergen. Es wird eine Warnung ausgegeben, und das Ergebnis wird als wenig verlässlich gekennzeichnet. |
 | n/a | Mock-Modus — kein Live-Dispatch. |
 
 Andere Laufzeitprofile bleiben für die explorative Evaluierung verfügbar. Der Evaluations-Vendor folgt der Agentenrolle `eval`. Codex läuft als `codex exec` in seiner schreibgeschützten Sandbox mit Ihrem Login, Modell und Provider. Es lädt weiterhin Anweisungen und Skills aus HOME, daher ist sein Status `best-effort`.

@@ -14,8 +14,8 @@ import {
   EXTENSION_VENDORS,
   hookAndRoleHosts,
   INSTALL_ONLY_VENDORS,
+  SHARED_ONLY_VENDORS,
   VENDORS,
-  WORKFLOW_ONLY_VENDORS,
 } from "./vendors.js";
 
 // ---------------------------------------------------------------------------
@@ -79,6 +79,14 @@ describe("CLI_SKILLS_DIR", () => {
   it("does not set requiresHomeConsent for opencode", () => {
     expect(CLI_SKILLS_DIR.opencode.requiresHomeConsent).toBeUndefined();
   });
+
+  it("gives a folder of its own only to a host that does not read .agents/skills", () => {
+    expect(
+      Object.entries(CLI_SKILLS_DIR)
+        .filter(([, { native }]) => !native)
+        .map(([vendor]) => vendor),
+    ).toEqual(["claude", "hermes", "kiro"]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -95,7 +103,7 @@ describe("ALL_CLI_VENDORS", () => {
       ...VENDORS,
       ...EXTENSION_VENDORS,
       ...INSTALL_ONLY_VENDORS,
-      ...WORKFLOW_ONLY_VENDORS,
+      ...SHARED_ONLY_VENDORS,
     ];
     expect([...ALL_CLI_VENDORS].sort()).toEqual([...new Set(arms)].sort());
   });

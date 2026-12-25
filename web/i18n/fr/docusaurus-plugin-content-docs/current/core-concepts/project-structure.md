@@ -164,13 +164,16 @@ your-project/
 │   │   │   └── resources/
 │   │   │       └── triz-lite.md
 │   │   │
-│   │   └── oma-scm/
-│   │       ├── SKILL.md
-│   │       └── resources/
-│   │           ├── conventional-commits.md
-│   │           ├── merge-risk.md
-│   │           ├── merge-invariants.md
-│   │           └── ...
+│   │   ├── oma-scm/
+│   │   │   ├── SKILL.md
+│   │   │   └── resources/
+│   │   │       ├── conventional-commits.md
+│   │   │       ├── merge-risk.md
+│   │   │       ├── merge-invariants.md
+│   │   │       └── ...
+│   │   │
+│   │   └── work/                      ← One such folder for each workflow
+│   │       └── SKILL.md -> ../../workflows/work.md
 │   │
 │   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
@@ -260,6 +263,8 @@ C'est ici que se trouve l'expertise des compétences. Il contient les répertoir
 - `SKILL.md` : couche 1, chargée lorsque la compétence est routée ; identité, routage et règles fondamentales
 - `resources/` : couche 2, chargée à la demande ; protocoles d'exécution, exemples, checklists, guides de résolution d'erreurs, stacks techniques, extraits et modèles
 - Certaines compétences ont d'autres sous-répertoires : `stack/` (la variante backend choisie à l'installation, ou les références générées par `/stack-set`), `variants/` (les références de stack livrées ; une compétence installée sans variante choisie conserve son répertoire `variants/` et lit celle qui correspond) et des scripts ou configurations propres à la compétence.
+
+**`{workflow}/`** : un dossier par workflow. Son `SKILL.md` est un lien vers `.agents/workflows/{workflow}.md`, afin que les outils qui lisent `.agents/skills/` affichent le workflow. Ce n'est pas une compétence.
 
 ### workflows/ {#workflows}
 
@@ -397,7 +402,7 @@ Les installations antérieures à oma 8.43.0 qui contiennent les anciennes entr�
 
 ### skills/ {#skills-1}
 
-Symlinks pointant vers `.agents/skills/`. Ils rendent les compétences visibles aux IDE qui lisent `.claude/skills/`, tout en conservant `.agents/` comme source unique de vérité.
+Symlinks vers chaque compétence de `.agents/skills/` et chaque workflow de `.agents/workflows/`. Claude Code ne lit que ce dossier ; `.agents/` reste la source unique de vérité. La plupart des autres outils lisent eux-mêmes `.agents/skills/` et n'ont pas besoin d'un tel dossier.
 
 ### agents/ {#agents-1}
 

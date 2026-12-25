@@ -5,27 +5,31 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 
 # Vendorcapabilities en pakketten
 
-`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` legt vast waar elke host skills vindt, en markeert met `native` de hosts die de gedeelde skills lezen. De agentmap komt uit `.agents/agents/variants/` en `cli/vendors/descriptors.ts`, de hookbrug uit `.agents/hooks/variants/` en het pakketmanifest van de emitters in `cli/platform/emit/`. Project- en globale installaties halen hun skillpaden uit `CLI_SKILLS_DIR`, zodat beide hun bestaande bestemmingen houden.
+`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` legt de skillmap van elke host vast en markeert met `native` de hosts die de gedeelde map lezen. De agentmap komt uit `.agents/agents/variants/` en `cli/vendors/descriptors.ts`, de hookbrug uit `.agents/hooks/variants/` en het pakketmanifest van de emitters in `cli/platform/emit/`. Project- en globale installaties halen hun skillpaden allebei uit `CLI_SKILLS_DIR`.
 
-| Host | Gedeelde skills zonder vendorlinks | Agentmap | Hookbrug | Pakketmanifest |
-| --- | --- | --- | --- | --- |
-| Antigravity CLI | Nee | — | Settings | `antigravity-plugin/plugin.json` |
-| Claude Code | Nee | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | Nee | `.codex/agents` | Settings | `plugin.json` |
-| Command Code | Nee | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
-| Copilot CLI | Nee | `.github/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
-| Cursor | Nee | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
-| Grok | — | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
-| Hermes | Nee | — | — | `plugin.json` (Agent Plugins-pakket) |
-| Kilo Code | Ja | `.kilo/agents` | Extensie | `opencode-package/package.json` |
-| Kimi | Ja | — | Settings | `.kimi-plugin/plugin.json` |
-| Kiro | Nee | `.kiro/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
-| OpenCode | Nee | `.opencode/agents` | Extensie | `opencode-package/package.json` |
-| Pi | Ja | — | Extensie | `pi-package/package.json` |
-| Qwen Code | Ja | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
-| ZCode | Ja | — | — | `.zcode-plugin/plugin.json` |
+| Host | Leest skills en workflows in | Start `work` met | Agentmap | Hookbrug | Pakketmanifest |
+| --- | --- | --- | --- | --- | --- |
+| Antigravity CLI | `.agents/skills` | `/work` | — | Settings | `antigravity-plugin/plugin.json` |
+| Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
+| Codex | `.agents/skills` | de naam (zie hieronder) | `.codex/agents` | Settings | `plugin.json` |
+| Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
+| Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
+| Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
+| Grok | `.agents/skills` | `/work` | `.grok/agents` | Settings | `.grok-plugin/plugin.json` |
+| Hermes | `~/.hermes/skills/oma` | `/work` | — | — | `plugin.json` (Agent Plugins-pakket) |
+| Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extensie | `opencode-package/package.json` |
+| Kimi | `.agents/skills` | `/skill:work` | — | Settings | `.kimi-plugin/plugin.json` |
+| Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
+| OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extensie | `opencode-package/package.json` |
+| Pi | `.agents/skills` | `/skill:work` | — | Extensie | `pi-package/package.json` |
+| Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
+| ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-"Zonder vendorlinks" betekent dat OMA gedeelde ontdekking (`.agents/skills` in projectmodus en `~/.agents/skills` in globale modus) in beide installatiemodi kan gebruiken. Een hookbrug of een agentmap betekent niet dat er een subprocess-runtimeadapter is. Gemini is geen OMA-vendor; Antigravity CLI heeft een eigen integratie.
+`.agents/skills` is de gedeelde map: die van het project en bij een globale installatie `~/.agents/skills`. Daarin staan elke skill en, als `<workflow>/SKILL.md`, een link naar elke workflow. In de skillmap van een host die de gedeelde map leest, zet OMA niets. Claude Code leest alleen zijn eigen mappen, Hermes leest de gedeelde map alleen als zijn instellingen die noemen, en de documentatie van de Kiro IDE noemt alleen `.kiro/skills`; deze drie krijgen in hun eigen map een link naar elke skill en workflow.
+
+Codex laat een `SKILL.md` die zelf een link is weg uit zijn lijst. Op macOS en Linux toont het daarom wel de skills maar geen workflow: noem de workflow in je bericht, bijvoorbeeld "Voer de workflow work uit". Op Windows zonder het recht om links te maken is het item een echt bestand, en werkt `$work` ook.
+
+Een hookbrug of een agentmap betekent niet dat er een subprocess-runtimeadapter is. Gemini is geen OMA-vendor; Antigravity CLI heeft een eigen integratie.
 
 ## Agent Plugins-pakket {#agent-plugins-package}
 

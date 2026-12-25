@@ -34,6 +34,8 @@ Alguns workflows são [persistentes](../getting-started/glossary.md#persistent-w
 | [`/unslop`](#unslop) | Revisar ou reescrever textos de interface, de landing page ou de rascunhos | Não |
 | [`/explain`](#explain) | Um explainer HTML interativo para uma mudança de código ou um tema | Não |
 
+A tabela mostra a forma que a maioria dos hosts usa. Kimi Code e Pi usam `/skill:work`, OpenCode usa `@work` e ZCode usa `$work`. No Codex, cite o workflow na sua mensagem: “Execute o workflow work”. Veja cada host em [Capacidades dos vendors](../guide/vendor-capabilities.md).
+
 ---
 
 ## Escolher uma skill ou um workflow {#choosing-a-skill-or-workflow}

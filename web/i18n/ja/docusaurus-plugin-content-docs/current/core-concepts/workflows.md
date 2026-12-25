@@ -34,6 +34,8 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 | [`/unslop`](#unslop) | UI、ランディングページ、下書きの文章をレビューまたは改稿する | いいえ |
 | [`/explain`](#explain) | コード変更またはトピックのインタラクティブな HTML 解説 | いいえ |
 
+表は、ほとんどのホストで使う形式です。Kimi Code と Pi では `/skill:work`、OpenCode では `@work`、ZCode では `$work` を使います。Codex では「work ワークフローを実行して」のように、メッセージでワークフローの名前を伝えてください。ホストごとの違いは[ベンダーの機能](../guide/vendor-capabilities.md)を参照してください。
+
 ---
 
 ## スキルとワークフローの選び方 {#choosing-a-skill-or-workflow}

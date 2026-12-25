@@ -34,6 +34,8 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 | [`/unslop`](#unslop) | 审阅或改写界面、落地页或草稿中的文案 | 否 |
 | [`/explain`](#explain) | 针对代码变更或主题生成交互式 HTML 讲解 | 否 |
 
+表中是大多数宿主使用的形式。Kimi Code 和 Pi 使用 `/skill:work`，OpenCode 使用 `@work`，ZCode 使用 `$work`。在 Codex 中，请在消息里写出工作流的名称，例如“运行 work 工作流”。各宿主的情况见[供应商能力](../guide/vendor-capabilities.md)。
+
 ---
 
 ## 选择技能或工作流 {#choosing-a-skill-or-workflow}

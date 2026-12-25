@@ -119,7 +119,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 2. 在交互模式下检测其他智能体工具，并询问是否卸载（默认：保留）。`--yes`、`OMA_YES` 和 CI 安装会保留这些工具；`oma update` 不提供移除选项。
 3. 提供 `--preset` 时直接使用该预设；否则在交互模式下提示选择技能预设或逐项 Custom 选择。无人值守安装默认为 `all`。
 4. 如果选择了 Backend，提示选择语言变体（Python、Node.js、Rust、Other）。
-5. 询问是否创建 GitHub Copilot 符号链接。
+5. 询问要配置哪些 CLI 工具。
 6. 从注册表下载最新的 tarball。
 7. 安装共享资源、工作流、配置和选定的技能。
 8. 为选定的供应商安装供应商适配。项目级与 HOME 级变更请参阅[安装效果](../getting-started/installation.md#what-the-installer-also-does-by-default)。
@@ -169,7 +169,8 @@ oma doctor [--json] [--output <format>] [--profile]
   - 每处不一致都会计入问题总数（JSON 中的 `issues`）
 - 项目供应商上下文文件（已安装 Codex、Qwen 或 Claude Code ≥ 2.1.277 时，检查 `AGENTS.md` 中的 OMA 区块）。
 - AgentMemory、状态与钩子的健康情况、`oma-code` 能回答的语言，以及相关的问题计数。
-- 悬空的供应商包装器（JSON 中的 `danglingWrappers`）：oma 写入供应商目录的链接和生成的包装文件，其对应的工作流或技能已不在 `.agents/` 中，无论该供应商是否被选中。宿主会把每一个显示为读取缺失文件的命令。每一个都计入问题总数，报告会给出移除它们的命令（`oma link`）。
+- `vendors` 中所列供应商的技能和工作流（JSON 中的 `hostSkills`）：每个供应商所读取的文件夹里缺少的内容。大多数供应商读取 `.agents/skills`，Claude Code、Hermes 和 Kiro 读取自己的文件夹。每个有缺失的文件夹都计入问题总数，`oma link` 会补齐。
+- 供应商文件夹中的旧条目：oma 写入的链接和文件，无论该供应商是否被选中。对应的工作流或技能已不在 `.agents/` 中的条目（JSON 中的 `danglingWrappers`）会打开缺失的文件，每一个都计入问题总数。让某个技能或工作流重复显示的条目（JSON 中的 `secondEntries`）只作提示。`oma link` 会移除这两类条目。
 - 已停止提供的技能（JSON 中的 `retiredSkills`）：oma 安装过、但本次发布不再提供的技能。由于磁盘上无法判断你是否修改过它们，这些技能会被保留，报告会给出移除每个技能的命令。这只是提示，不计入问题数。
 - 重复列出的技能（JSON 中的 `pluginDuplicates`）：Claude Code 或 Codex 的 oh-my-agent 插件处于启用状态，而 `oma install` 又把相同的技能装给了项目或用户。报告会列出这些技能，并说明如何为当前项目关闭插件。不会关闭任何东西，也不计入问题数。
 - Codex 中的报告（JSON 中的 `codexReports`）：项目使用 Codex，但你的 Codex 配置将 `.agents/results` 和 `.agents/state` 保持为只读。报告会给出说明该设置的页面：[Codex 权限](../guide/codex-permissions.md)。不计入问题数。
@@ -294,8 +295,8 @@ oma link opencode --global
 1. 根据 `.agents/agents/` 重建供应商原生智能体文件
 2. 为所选供应商刷新钩子和本地设置
 3. 为每个已配置的供应商（包括 Claude Code 在内）重新生成 `AGENTS.md` 集成区块。从不创建 `CLAUDE.md` 和 `GEMINI.md`，也不会在其中写入 OMA 区块。Claude Code ≥ 2.1.277 原生读取 `AGENTS.md`，但只要存在 `CLAUDE.md` 就会忽略它，所以当用户自有的 `CLAUDE.md` 存在时，link 会追加一行 `@AGENTS.md` 导入；检测到该版本后，或 `vendors` 中没有 `claude` 时，`oma update` 还会移除 `CLAUDE.md` 中旧版的 OMA 区块
-4. 将技能和工作流链接到每个供应商的技能文件夹，文件夹不存在时会创建；位于 HOME 中的文件夹（Antigravity、Hermes、Kimi）只会为 `vendors` 中列出的供应商创建
-5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的悬空包装器：指向 `.agents/` 的链接，以及工作流或技能已不存在的生成包装文件。你自己编写或修改过的文件会保留。`--dry-run` 会列出将被移除的内容
+4. 将每个工作流链接到 `.agents/skills`，即大多数供应商读取的文件夹。Claude Code、Hermes 和 Kiro 不读取它，因此会把指向技能和工作流的链接放进它们各自的文件夹，文件夹不存在时会创建。Hermes 的文件夹位于 HOME 中，只有 `vendors` 列出 Hermes 时才会创建
+5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的旧条目：工作流或技能已不存在的链接和生成的文件；如果供应商自己读取 `.agents/skills`，则移除全部条目。你自己编写或修改过的文件会保留。`--dry-run` 会列出将被移除的内容
 6. 将 `.agents/mcp.json` 中带地址（`url`）的每个服务器，按各供应商要求的格式写入其 MCP 文件，并提示在哪里登录。供应商已有同名服务器时保持不变；Cursor 和 Antigravity 以共享文件为准。OMA 复制到 Claude Code、Cursor 或 Antigravity 的服务器，在离开共享文件时会被移除，除非你改过它的条目。标头或地址中含有密钥或引用的服务器不会写入其他供应商；link 会列出缺少该服务器的供应商
 
 编辑 `.agents/agents/`、`.agents/workflows/`、`.agents/rules/`、`.agents/mcp.json` 或钩子定义后，运行此命令。

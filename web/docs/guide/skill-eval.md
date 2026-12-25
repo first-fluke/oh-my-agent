@@ -339,7 +339,7 @@ A clean working directory hides project-local skill discovery, but runtime isola
 |---|---|
 | `enforced` | Protected Claude with a valid target ID and no HOME copy. |
 | `best-effort` | A runtime without a protected text profile, invalid target ID, or a Claude HOME copy; isolation is not verified. |
-| `unavailable` | HOME-based vendor (e.g. **antigravity**, which reads `~/.gemini/antigravity-cli/skills`); a clean cwd cannot hide it. A warning is printed and the result is flagged low-confidence. |
+| `unavailable` | **hermes**, which reads its skills in HOME (`~/.hermes/skills/oma`); a clean cwd cannot hide them. A warning is printed and the result is flagged low-confidence. |
 | n/a | mock mode — no live dispatch. |
 
 Other runtime profiles remain available for exploratory evaluation. The eval vendor follows the `eval` agent role. Codex runs as `codex exec` in its read-only sandbox with your login, model, and provider. It still loads HOME instructions and skills, so its status is `best-effort`.

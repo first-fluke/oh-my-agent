@@ -8,7 +8,8 @@ import { displayPath } from "../../utils/display-path.js";
  * `kind` distinguishes plain writes from symlink refreshes because the two
  * have different blast radii: a `write` replaces one generated file, whereas
  * a `link` refresh also prunes dangling symlinks in the target directory.
- * A `remove` is one oma wrapper whose `.agents/` target no longer exists.
+ * A `remove` is one of oma's entries whose target is gone, or all the ones in a
+ * folder that no longer needs any.
  */
 export interface LinkPlanEntry {
   /** Absolute path of the file, or of the directory for symlink refreshes. */
@@ -67,7 +68,7 @@ export function renderLinkPlan(
     ...(removals.length === 0
       ? []
       : [
-          pc.bold("The following dangling oma wrappers would be removed:"),
+          pc.bold("The following old entries of oma would be removed:"),
           ...format(removals, pc.red("-")),
           "",
         ]),
