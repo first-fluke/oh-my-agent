@@ -62,13 +62,13 @@ describe("warnOnErrorEnvelope", () => {
     ).rejects.toThrow("exit 3");
   });
 
-  it("returns the answer text from a successful vendor envelope", async () => {
+  it("returns the answer of a successful vendor envelope and the time that it took", async () => {
     const detailed = await runEvalDispatch(
       {
         command: process.execPath,
         args: [
           "-e",
-          "process.stdout.write(JSON.stringify({type:'result',is_error:false,subagent_stats:{failed:0},result:'the answer',total_cost_usd:0.02,usage:{input_tokens:5,output_tokens:6}}))",
+          "process.stdout.write(JSON.stringify({type:'result',is_error:false,subagent_stats:{failed:0},result:'the answer',total_cost_usd:0.02,duration_ms:0,usage:{input_tokens:5,output_tokens:6}}))",
         ],
         env: process.env,
         outputKind: "vendor-envelope",
@@ -84,10 +84,11 @@ describe("warnOnErrorEnvelope", () => {
         inputTokens: 5,
         outputTokens: 6,
         costUsd: 0.02,
-        durationMs: null,
+        durationMs: expect.any(Number),
         model: null,
       },
     });
+    expect(detailed.usage.durationMs).toBeGreaterThan(0);
   });
 
   it("rejects an API error envelope even when the process exits successfully", async () => {

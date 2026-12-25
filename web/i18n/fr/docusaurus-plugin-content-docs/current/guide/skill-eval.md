@@ -317,6 +317,14 @@ Sans `agents.eval`, le rôle `eval` suit le `model_preset` actif, ou `agents.def
 
 Les tâches de plusieurs domaines ont une colonne par domaine. Le rapport ne choisit aucun texte : un intervalle qui contient zéro signifie que ces tâches ne montrent aucune différence. `No room left` signifie que toutes les tâches réussissent avec la compétence. Un meilleur texte ne peut pas s’y distinguer ; ajoutez donc des tâches plus difficiles.
 
+#### Mesurer un workflow {#measure-a-workflow}
+
+`--skill` accepte aussi le nom d’un workflow, par exemple `review`. Ses tâches se trouvent dans `.agents/eval/<workflow>/`. Le bras de traitement reçoit le texte du workflow et une copie de toutes les compétences, de tous les workflows et de tous les rôles installés. Le bras de référence est un seul agent sans eux.
+
+Dans un [projet](#command), le workflow peut aussi démarrer les rôles de `.agents/agents/`, tous avec le modèle que vous mesurez. Il faut pour cela un modèle Claude et `oma` dans le `PATH`.
+
+Ici, `--against` prend un fichier, pas un dossier. `--routing` ne s’applique pas, car un workflow est lancé par son nom.
+
 #### Mesure du transfert négatif
 
 Avec `--neg-transfer`, chaque tâche voisine sélectionnée s’exécute deux fois : une référence neuve sans le candidat, puis un traitement avec le corps candidat exact injecté. Les tâches voisines sont les tâches d’autres compétences du même `domain`, sauf celles qui ont besoin d’un `project` ou de `replace_in_skill`. Lorsqu’aucune autre compétence ne partage le domaine, un échantillon borné inter-domaines (jusqu’à six tâches, réparties entre les autres compétences) est utilisé à la place et `negativeTransferCoverage.scope` indique `cross-domain` ; l’interférence d’un corps injecté ne se limite pas à son propre domaine, et un domaine unique ne doit pas rendre la vérification impossible. Les deux bras utilisent le même évaluateur et des espaces de travail distincts. Le delta est le score du traitement moins le score de la référence ; une valeur négative signifie que le candidat a nui à cette tâche voisine. L’aperçu live inclut ces répartitions supplémentaires de bras et de juge. `--max-tasks` plafonne aussi l’échantillon de tâches voisines, avec un avertissement lorsque des tâches sont omises.
@@ -383,7 +391,7 @@ Après une exécution live réussie, le rapport contient les comptes de référe
 
 Les bras live, les bras de tâches voisines, les appels de juge et les sondes d’acheminement partagent un même pool de sous-processus dont la taille est fixée par `OMA_SKILL_EVAL_CONCURRENCY` (4 par défaut, 16 au maximum). Les deux bras d’un essai démarrent l’un à la suite de l’autre dans des répertoires distincts, le bras démarré en premier alternant entre les essais, et les résultats conservent l’ordre des tâches ; les enregistrements et les scores sont donc identiques à ceux d’une exécution en série. Définissez la variable à 1 pour exécuter en série.
 
-Chaque bras live et chaque appel de juge est arrêté de force après `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 par défaut). Une répartition ayant dépassé son délai est relancée une fois avant que l’essai soit exclu du rapport, car une réponse lente est une défaillance de transport plutôt qu’une réponse ; un second dépassement exclut l’essai. Augmentez la limite pour les fixtures qui nécessitent légitimement de longues réponses. Une exécution dans un projet dispose de 900000 et d’aucun second essai, car le premier a déjà modifié le projet.
+Chaque bras live et chaque appel de juge est arrêté de force après `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 par défaut). Une répartition ayant dépassé son délai est relancée une fois avant que l’essai soit exclu du rapport, car une réponse lente est une défaillance de transport plutôt qu’une réponse ; un second dépassement exclut l’essai. Augmentez la limite pour les fixtures qui nécessitent légitimement de longues réponses. Une exécution dans un projet dispose de 900000, avec un workflow de 3600000, et d’aucun second essai, car le premier a déjà modifié le projet.
 
 ## Acheminement : la compétence est-elle sélectionnée ?
 

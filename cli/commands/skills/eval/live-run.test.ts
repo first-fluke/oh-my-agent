@@ -156,6 +156,29 @@ describe("runSkillsEval — live runs", () => {
     expect(live).not.toHaveBeenCalled();
   });
 
+  it("measures a workflow like a skill, except for how it is chosen", async () => {
+    rmSync(join(root, ".agents", "skills", "oma-test"), {
+      recursive: true,
+      force: true,
+    });
+    const folder = join(root, ".agents", "workflows");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "oma-test.md"), "Follow these steps.");
+    const live = vi.fn(options._liveDispatchFn);
+    const run = { ...options, live: true, yes: true, _liveDispatchFn: live };
+    await runSkillsEval(false, { ...run, maxTasks: 1 });
+    expect(
+      live.mock.calls
+        .filter(([, prompt]) => prompt.includes("Follow these steps."))
+        .map(([arm]) => arm),
+    ).toEqual(["treatment"]);
+    live.mockClear();
+    await expect(
+      runSkillsEval(false, { ...run, routing: true }),
+    ).rejects.toThrow("--routing");
+    expect(live).not.toHaveBeenCalled();
+  });
+
   it("starts no more models at a time than OMA_SKILL_EVAL_CONCURRENCY says", async () => {
     vi.stubEnv("OMA_SKILL_EVAL_CONCURRENCY", "3");
     let running = 0;

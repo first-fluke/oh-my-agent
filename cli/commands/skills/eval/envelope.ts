@@ -33,6 +33,7 @@ export interface DispatchUsage {
   inputTokens: number;
   outputTokens: number;
   costUsd: number | null;
+  /** From the start of the process to its end. */
   durationMs: number | null;
   /** Model that produced most output tokens, when the vendor reports per-model usage. */
   model: string | null;
@@ -60,7 +61,6 @@ export function parseVendorUsage(text: string): DispatchUsage {
       type?: unknown;
       usage?: Record<string, unknown>;
       total_cost_usd?: unknown;
-      duration_ms?: unknown;
       modelUsage?: Record<string, { outputTokens?: unknown }>;
     };
     if (parsed.type !== "result" || !parsed.usage) return UNKNOWN_USAGE;
@@ -87,8 +87,7 @@ export function parseVendorUsage(text: string): DispatchUsage {
         typeof parsed.total_cost_usd === "number"
           ? parsed.total_cost_usd
           : null,
-      durationMs:
-        typeof parsed.duration_ms === "number" ? parsed.duration_ms : null,
+      durationMs: null,
       model,
     };
   } catch {

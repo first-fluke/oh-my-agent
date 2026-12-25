@@ -2006,7 +2006,7 @@ oma skill eval [--skill <id>] [--mock | --live] [--record] [--yes]
 
 | Flag | Description |
 |:-----|:-----------|
-| `--skill <id>` | Skill ID to evaluate (simple name, no path separators). Defaults to `_all`. |
+| `--skill <id>` | Skill or workflow to evaluate (simple name, no path separators). Defaults to `_all`. |
 | `--mock` | Replay recorded rollouts from `_rollouts/` (default; deterministic, no LLM dispatch). Safe for CI. |
 | `--live` | Live agent dispatch — runs two arms (baseline and treatment) per task through internal dispatch. Prints a cost preview and asks for confirmation unless `--yes`. |
 | `--against <path>` | Also run another `SKILL.md`, or a folder with one, and compare the texts. Needs `--live` and `--skill`. |

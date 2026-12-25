@@ -292,13 +292,19 @@ export interface LoadTaskFixturesResult {
 
 // --- Dispatch function types ---
 
+/**
+ * What an arm may do in its workspace: answer, open files, change them and run
+ * commands, or also start the roles that a workflow needs.
+ */
+export type LiveAccess = "none" | "read" | "work" | "team";
+
 /** Internal dispatch function type — injectable for tests. */
 export type LiveDispatchFn = (
   arm: EvalArm,
   prompt: string,
   workspace: string,
-  /** What the arm may do in its workspace; `read` when absent. */
-  access?: "none" | "read" | "work",
+  /** `read` when absent. */
+  access?: LiveAccess,
 ) => DispatchResult | Promise<DispatchResult>;
 
 /**

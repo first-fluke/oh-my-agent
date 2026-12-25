@@ -16,7 +16,7 @@ import {
   projectDiff,
   projectHash,
 } from "./project.js";
-import { placeSkill, type SkillVersion } from "./skill-version.js";
+import { isWorkflow, placeSkill, type SkillVersion } from "./skill-version.js";
 import {
   type EvalArm,
   JUDGE_DEFAULT_RUBRIC,
@@ -219,8 +219,9 @@ export async function collectLiveRollouts({
     const prompt = version?.body
       ? `${placeSkill(version, runDir, task.replace_in_skill)}\n\n---\n\n${task.prompt}`
       : task.prompt;
+    const work = version && isWorkflow(version) ? "team" : "work";
     const { output, usage } = await awaitDispatchResult(
-      dispatchFn(arm, prompt, runDir, project ? "work" : "read"),
+      dispatchFn(arm, prompt, runDir, project ? work : "read"),
     );
     const entry: RolloutEntry = {
       taskId: task.id,

@@ -317,6 +317,14 @@ Sin `agents.eval`, el rol `eval` sigue el `model_preset` activo, o `agents.defau
 
 Las tareas de varios dominios tienen una columna por dominio. El informe no elige ningún texto: un intervalo que contiene el cero significa que estas tareas no muestran diferencia. `No room left` significa que todas las tareas se aprueban con la habilidad. Un texto mejor no puede notarse ahí, así que añade tareas más difíciles.
 
+#### Medir un flujo de trabajo {#measure-a-workflow}
+
+`--skill` acepta también el nombre de un flujo de trabajo, por ejemplo `review`. Sus tareas están en `.agents/eval/<workflow>/`. El brazo de tratamiento recibe el texto del flujo y una copia de todas las habilidades, flujos y roles instalados. El brazo base es un solo agente sin ellos.
+
+En un [proyecto](#command), el flujo también puede iniciar los roles de `.agents/agents/`, todos con el modelo que mides. Hace falta un modelo de Claude y `oma` en el `PATH`.
+
+Aquí `--against` acepta un archivo, no una carpeta. `--routing` no se aplica, porque un flujo se inicia por su nombre.
+
 #### Medición de la transferencia negativa {#negative-transfer-measurement}
 
 Con `--neg-transfer`, cada tarea vecina seleccionada se ejecuta dos veces: primero una base nueva, sin el candidato, y después un tratamiento con el cuerpo exacto del candidato inyectado. Los vecinos son las tareas de otras habilidades del mismo `domain`, salvo las que necesitan un `project` o `replace_in_skill`. Cuando ninguna otra habilidad comparte el dominio, se usa en su lugar una muestra acotada entre dominios (hasta seis tareas, repartidas entre las demás habilidades) y `negativeTransferCoverage.scope` informa `cross-domain`; la interferencia de un cuerpo inyectado no se limita a su propio dominio, y un dominio único no debe imposibilitar la comprobación. Ambos brazos usan el mismo evaluador y workspaces separados. El delta es la puntuación de tratamiento menos la puntuación base; un valor negativo significa que el candidato perjudicó esa tarea vecina. La vista previa live incluye estos despachos adicionales de brazos y del juez. `--max-tasks` también limita la muestra de vecinos, con una advertencia cuando se omiten tareas.
@@ -383,7 +391,7 @@ Después de una ejecución live correcta, el informe incluye recuentos de base y
 
 Los brazos live, los brazos vecinos, las llamadas al juez y las sondas de enrutamiento comparten un pool de `OMA_SKILL_EVAL_CONCURRENCY` subprocesos (4 de forma predeterminada, 16 como máximo). Los dos brazos de un ensayo se inician uno tras otro en directorios separados, y el brazo que se inicia primero alterna entre ensayos; los resultados conservan el orden de las tareas, de modo que las grabaciones y las puntuaciones son las mismas que en una ejecución en serie. Define la variable en 1 para serializar.
 
-Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir el ensayo del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye el ensayo. Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas. Una ejecución en un proyecto recibe 900000 y ningún segundo intento, porque el primero ya ha modificado el proyecto.
+Cada brazo live y cada llamada al juez se termina a la fuerza tras `OMA_SKILL_EVAL_TIMEOUT_MS` (180000 de forma predeterminada). Un despacho que agota el tiempo de espera se reintenta una vez antes de excluir el ensayo del informe, porque una respuesta lenta es un fallo de transporte, no una respuesta; un segundo tiempo de espera agotado excluye el ensayo. Aumenta el límite para los fixtures que legítimamente necesitan respuestas largas. Una ejecución en un proyecto recibe 900000, con un flujo de trabajo 3600000, y ningún segundo intento, porque el primero ya ha modificado el proyecto.
 
 ## Enrutamiento: ¿se selecciona la habilidad? {#routing-does-the-skill-get-selected}
 

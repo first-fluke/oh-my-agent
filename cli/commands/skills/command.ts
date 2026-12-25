@@ -54,7 +54,7 @@ export function registerSkillsCommand(program: Command): void {
       .description(
         "Measure per-skill utility lift (treatment vs baseline on held-out tasks)",
       )
-      .option("--skill <id>", "Skill ID to evaluate")
+      .option("--skill <id>", "Skill or workflow to evaluate")
       .option("--mock", "Replay recorded rollouts (default; deterministic)")
       .option(
         "--live",

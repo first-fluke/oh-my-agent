@@ -18,7 +18,7 @@ import {
   projectHash,
 } from "./project.js";
 import { collectLiveRollouts } from "./rollouts.js";
-import { skillVersion } from "./skill-version.js";
+import { loadSkill, skillVersion } from "./skill-version.js";
 import type { LiveDispatchFn } from "./types.js";
 
 describe("evaluation tasks with a project", () => {
@@ -123,7 +123,7 @@ describe("evaluation tasks with a project", () => {
     expect((await checkProject(project, run, check, "Done.")).score).toBe(0);
   });
 
-  it("scores what each arm did, and runs the draft as a third arm", async () => {
+  const loadTotal = () => {
     const tasks = join(root, "tasks");
     writeFileSync(
       join(tasks, "total.yaml"),
@@ -137,13 +137,17 @@ describe("evaluation tasks with a project", () => {
         weight: 1,
       }),
     );
+    return loadTaskFixtures(tasks).fixtures;
+  };
+
+  it("scores what each arm did, and runs the draft as a third arm", async () => {
     const dispatchFn = vi.fn<LiveDispatchFn>((arm, _prompt, folder) => {
       if (arm !== "baseline")
         writeFileSync(join(folder, "total.txt"), "right\n");
       return "Done.";
     });
     const { rollouts, cleanupTmp } = await collectLiveRollouts({
-      tasks: loadTaskFixtures(tasks).fixtures,
+      tasks: loadTotal(),
       skill: skillVersion("oma-test", "current"),
       draft: skillVersion("oma-test", "draft"),
       dispatchFn,
@@ -162,6 +166,25 @@ describe("evaluation tasks with a project", () => {
     expect(new Set(dispatchFn.mock.calls.map((call) => call[3]))).toEqual(
       new Set(["work"]),
     );
+  });
+
+  it("gives a workflow its agents and the arm without it a single one", async () => {
+    mkdirSync(join(root, ".agents", "workflows"), { recursive: true });
+    writeFileSync(join(root, ".agents", "workflows", "work.md"), "Together.");
+    const dispatchFn = vi.fn<LiveDispatchFn>(() => "Done.");
+    const { rollouts, cleanupTmp } = await collectLiveRollouts({
+      tasks: loadTotal(),
+      skill: loadSkill("work", root),
+      dispatchFn,
+    });
+    cleanupTmp();
+    expect(rollouts).toHaveLength(2);
+    expect(
+      dispatchFn.mock.calls.map(([arm, , , access]) => [arm, access]).sort(),
+    ).toEqual([
+      ["baseline", "work"],
+      ["treatment", "team"],
+    ]);
   });
 
   it("skips a task whose project is missing or lies elsewhere, or whose command has none", () => {

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  isWorkflow,
   loadDraft,
   loadSkill,
   placeSkill,
@@ -98,5 +99,43 @@ describe("skill versions of an evaluation", () => {
     expect(() => loadDraft(join(root, "missing.md"), installed())).toThrow(
       "--against",
     );
+  });
+
+  it("loads a workflow with all skills and agents when no skill has the name", () => {
+    write(".agents/workflows/oma-test.md", "Not this one.");
+    expect(isWorkflow(installed())).toBe(false);
+
+    write(".agents/workflows/work.md", "Start the agents.");
+    write(".agents/agents/qa-reviewer.md", "You review.");
+    const workflow = loadSkill("work", root);
+    expect(isWorkflow(workflow)).toBe(true);
+
+    const run = join(root, "run");
+    expect(placeSkill(workflow, run)).toBe(
+      `Base directory for this skill: ${join(run, ".agents/workflows")}\n\nStart the agents.`,
+    );
+    for (const file of [
+      "workflows/work.md",
+      "agents/qa-reviewer.md",
+      "skills/oma-other/SKILL.md",
+      "skills/_shared/core/style.md",
+    ])
+      expect(existsSync(join(run, ".agents", file))).toBe(true);
+
+    write(".agents/skills/oma-other/SKILL.md", "Changed.");
+    expect(loadSkill("work", root).hash).not.toBe(workflow.hash);
+  });
+
+  it("takes a file as another text of a workflow, but no folder", () => {
+    write(".agents/workflows/work.md", "Start the agents.");
+    const run = join(root, "run");
+    const workflow = loadSkill("work", root);
+    const draft = loadDraft(write("draft.md", "Do it alone."), workflow);
+    expect(isWorkflow(draft)).toBe(true);
+    placeSkill(draft, run);
+    expect(readFileSync(join(run, ".agents/workflows/work.md"), "utf-8")).toBe(
+      "Do it alone.",
+    );
+    expect(() => loadDraft(root, workflow)).toThrow("not a folder");
   });
 });
