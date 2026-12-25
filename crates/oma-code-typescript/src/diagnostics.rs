@@ -193,13 +193,17 @@ impl<'q> Check<'q> {
             options,
             ..Project::default()
         };
-        self.add(&mut project, reach.speaking());
         for (number, path) in numbers.iter().zip(&paths) {
+            let full = self.disk.full(path);
+            let part = Part::new(path.as_str(), self.sources[number].as_str());
             // The compiler complains about a wrong spelling only when it has the file with the right one, too.
-            let leads = Part::new(path.as_str(), self.sources[number].as_str()).leads;
-            let right = self.ways.misspelled(&self.disk.full(path), &leads);
-            project.others.extend(right);
+            project
+                .others
+                .extend(self.ways.misspelled(&full, &part.leads));
+            reach.remember(&full, &part);
         }
+        self.add(&mut project, &reach.added_to()?);
+        self.add(&mut project, reach.speaking());
         let mut said = ask(compiler, &project, &paths, is_declared)?;
         let more = explaining(self.context, compiler, &said, &mut reach)?;
         if !more.is_empty() {

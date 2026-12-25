@@ -94,6 +94,32 @@ fn earlier_texts_belong_together() {
     assert_eq!(open, [""; 0]);
 }
 
+/// Only another file imports the module, and nothing on the disk adds anything to it.
+#[test]
+fn what_a_new_text_adds_to_a_module() {
+    let shelf = "export interface Shelf { size: 1 }\nexport declare function read(name: keyof Shelf): void;\n";
+    let more = "export {};\ndeclare module '.' { interface Shelf { depth: 1 } }\n";
+    let user = "import { read } from './shelf';\nread('depth');\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", "{}"),
+        ("shelf.ts", shelf),
+        ("index.ts", "export type { Shelf } from './shelf';\n"),
+        ("more.ts", "export {};\n"),
+        ("user.ts", user),
+    ]);
+    let other = format!("{user}read('width');\n");
+    let texts = [
+        ("user.ts", None),
+        ("more.ts", None),
+        ("more.ts", Some(more)),
+        ("user.ts", Some(&other)),
+        ("user.ts", Some(user)),
+    ];
+    let (said, open) = say(&project, &texts);
+    assert_eq!(said, ["2 2345", "", "", "3 2345", ""]);
+    assert_eq!(open, [""; 0]);
+}
+
 /// The compiler here is a 7, but the project has its own, for which a config means something else.
 #[test]
 fn a_project_with_an_older_compiler() {

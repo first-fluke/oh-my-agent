@@ -1107,6 +1107,9 @@ pub struct Part {
     pub types: Vec<String>,
     /// It declares something for files that do not import it, or asks for others that do.
     pub for_everyone: bool,
+    /// The modules to which it adds something without importing them: `declare module "./cart"`. So they do not
+    /// come with it.
+    pub adds_to: Vec<String>,
 }
 
 impl Part {
@@ -1115,6 +1118,10 @@ impl Part {
         let mut before = Before::new(path, text);
         for (spec, front) in quoted(text) {
             part.for_everyone |= front == Front::Module;
+            // Many a comment shows how to add something.
+            if front == Front::Module && before.sort(spec, front).is_some() {
+                part.adds_to.push(spec.to_owned());
+            }
             if front.is_import() && before.sort(spec, front) > Some(Sort::Text) {
                 part.leads.push(spec.to_owned());
             }
@@ -1129,6 +1136,12 @@ impl Part {
             }
         }
         part.for_everyone |= is_for_everyone(path, text);
+        let leads = &part.leads;
+        part.adds_to.retain(|path| !leads.contains(path));
+        if !part.adds_to.is_empty() && !is_module(path, text) {
+            // These are all that anybody knows of the modules.
+            part.adds_to.clear();
+        }
         part
     }
 }
@@ -1335,6 +1348,19 @@ mod tests {
         assert_eq!(leads(text), ["c", "d"]);
         let text = "const a = import(/* b */ 'c');\ntype D = {\n/** e */\n'f'?: 1;\n/** g */\n'h': 1;\n};\n";
         assert_eq!(leads(text), ["c"]);
+        let adds_to = |text: &str| Part::new("a.ts", text).adds_to;
+        let text = "declare module './a' {}\ndeclare module \"b\" {}\n";
+        assert_eq!(adds_to(&format!("export {{}};\n{text}")), ["./a", "b"]);
+        assert_eq!(
+            adds_to(&format!("{text}import type {{}} from 'b';\n")),
+            ["./a"]
+        );
+        let shown = "// declare module 'c' {}\n/**\n * declare module 'd' {}\n */\n";
+        assert_eq!(
+            adds_to(&format!("export {{}};\n{shown}{text}")),
+            ["./a", "b"]
+        );
+        assert_eq!(adds_to(text), [""; 0]);
         let speaks = |text: &str| Part::new("a.ts", text).for_everyone;
         assert!(speaks("/// <reference types='node' />\nexport {};\n"));
         assert!(speaks("export {};\ndeclare global {}\n") && speaks("declare module '*.svg';\n"));

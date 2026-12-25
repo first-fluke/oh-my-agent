@@ -96,6 +96,65 @@ export const theme: Theme = { dark: 1 };
 import { one } from "plain";
 import { two } from "plain"; // error:2305
 export const three: string = one; // error:2322
+##### a module to which a file adds something, and only another one imports it
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "types": []}, "include": ["src"]}
+=== src/context.ts
+export interface Registry { id: string }
+export declare function read(name: keyof Registry): void;
+=== src/index.ts
+export type { Registry } from "./context";
+=== src/deep/extra.ts
+import { read } from "../context";
+declare module ".." { interface Registry { extra: string } }
+declare module "../../apart" { interface Apart { extra: string } } // error:2664
+read("extra");
+read("other"); // error:2345
+=== src/deep/user.ts
+import { read } from "../context";
+read("extra");
+read("other"); // error:2345
+=== apart.ts
+export interface Apart { id: string }
+##### a package that adds something to itself by its own name
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "types": []}, "include": ["src"]}
+=== package.json
+{"name": "shop", "exports": {".": {"types": "./src/index.ts"}}}
+=== src/context.ts
+export interface Registry { id: string }
+export declare function read(name: keyof Registry): void;
+=== src/index.ts
+export type { Registry } from "./context";
+=== src/named.ts
+export {};
+declare module "shop" { interface Registry { more: string } }
+=== src/user.ts
+import { read } from "./context";
+read("more");
+read("other"); // error:2345
+##### packages to which a file adds something without an import
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "types": []}, "include": ["src"]}
+=== node_modules/kit/index.d.ts
+export * from "core";
+=== node_modules/core/index.d.ts
+export interface Registry { id: string }
+export declare function read(name: keyof Registry): void;
+=== node_modules/alone/index.d.ts
+export interface Registry { id: string }
+=== src/kit.ts
+export { read } from "kit";
+=== src/added.ts
+export {};
+declare module "core" { interface Registry { extra: string } }
+declare module "kit" { interface Registry { more: string } }
+declare module "alone" { interface Registry { extra: string } } // error:2664
+=== src/user.ts
+import { read } from "./kit";
+read("extra");
+read("more");
+read("other"); // error:2345
 ##### a project that another one imports
 === tsconfig.json
 {"compilerOptions": {"strict": true}, "include": ["app"]}
