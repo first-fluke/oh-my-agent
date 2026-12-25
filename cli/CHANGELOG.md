@@ -1,5 +1,17 @@
 # Changelog
 
+## [28.7.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.2...cli-v28.7.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **hooks:** allow an outside search beside a heredoc block ([0552840](https://github.com/first-fluke/oh-my-agent/commit/055284055d9e1faa737b030ecae535fa4c9af012))
+* **hooks:** let the background CLI update run again ([df1084c](https://github.com/first-fluke/oh-my-agent/commit/df1084c7aa83e9c28a073791dfc6061c65057dd2))
+* **hooks:** stop what a timed-out hk check started on Windows ([09c373b](https://github.com/first-fluke/oh-my-agent/commit/09c373ba5c109831be21f41b94fe6b8a705893b8))
+* **link:** stop on a host name oma does not know before writing anything ([71e96f5](https://github.com/first-fluke/oh-my-agent/commit/71e96f55ba8e604fe5f893131d3ebbe4bd4971f3))
+* **update:** remove files of older releases from a project ([81c445e](https://github.com/first-fluke/oh-my-agent/commit/81c445e064f7a43f1b0733a23d2aa36f5111af06))
+* **update:** say when role files of a host outside vendors were left behind ([6c083eb](https://github.com/first-fluke/oh-my-agent/commit/6c083eb6abe1d1aac00580a1963e8c49479d22e6))
+
 ## [28.7.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.7.1...cli-v28.7.2) (2026-12-25)
 
 
