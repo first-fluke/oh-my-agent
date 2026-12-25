@@ -276,3 +276,259 @@ def run(order: Order, orders: list[Order]):
 "#,
     )]);
 }
+
+/// A value that comes out of a branch that `ty` takes for unreachable, while its use stands in living code or in a
+/// branch with the same or a differently spelled condition.
+#[test]
+fn a_value_from_a_branch_that_is_decided() {
+    check(&[(
+        "shop.py",
+        r"import sys
+
+class New:
+    def close(self): ...  # is:New/close
+
+class Old:
+    def close(self): ...  # is:Old/close
+
+PY2 = sys.version_info[0] == 2
+
+def ternary_dead():
+    tool = Old() if PY2 else New()
+    if PY2:
+        tool.close()  # use:Old/close
+
+def ternary_negated_dead():
+    tool = New() if not PY2 else Old()
+    if PY2:
+        tool.close()  # use:Old/close
+
+def ternary_live():
+    tool = Old() if PY2 else New()
+    tool.close()  # open:Old/close use:New/close
+
+def branches_live():
+    if PY2:
+        tool = Old()
+    else:
+        tool = New()
+    tool.close()  # open:Old/close use:New/close
+
+def branches_guarded_live():
+    if PY2:
+        tool = Old()
+    else:
+        tool = New()
+    if not PY2:
+        tool.close()  # use:New/close
+
+def assigned():
+    tool = New()
+    if PY2:
+        tool = Old()
+    tool.close()  # open:Old/close use:New/close
+
+def returned():
+    def make():
+        if PY2:
+            return Old()
+        return New()
+    make().close()  # open:Old/close use:New/close
+
+def assigned_return():
+    def make():
+        if PY2:
+            return Old()
+        return New()
+    tool = make()
+    tool.close()  # open:Old/close use:New/close
+
+def versions():
+    if sys.version_info >= (3, 11):
+        tool = New()
+    else:
+        tool = Old()
+    tool.close()  # open:Old/close use:New/close
+
+def versions_other_spelling():
+    if sys.version_info >= (3, 11):
+        tool = New()
+    else:
+        tool = Old()
+    if sys.version_info < (3, 11):
+        tool.close()  # open:Old/close open:New/close
+
+def narrowed_stays_exact(tool: Old | New):
+    if isinstance(tool, New):
+        tool.close()  # use:New/close
+
+def try_in_dead_branch():
+    if PY2:
+        try:
+            tool = Old()
+        except Exception:
+            tool = New()
+    else:
+        tool = New()
+    tool.close()  # open:Old/close use:New/close
+",
+    )]);
+}
+
+/// The same at the top of a module, and when the value comes from another module.
+#[test]
+fn a_value_from_a_branch_at_the_module_and_across_files() {
+    check(&[
+        (
+            "models.py",
+            r"class New:
+    def close(self): ...  # is:New/close
+
+class Old:
+    def close(self): ...  # is:Old/close
+",
+        ),
+        (
+            "compat.py",
+            r"import sys
+from models import New, Old
+
+PY2 = sys.version_info[0] == 2
+
+if sys.version_info >= (3, 11):
+    tool = New()
+else:
+    tool = Old()
+tool.close()  # open:Old/close use:New/close
+
+other = Old() if PY2 else New()
+if PY2:
+    other.close()  # use:Old/close
+
+def make():
+    if PY2:
+        return Old()
+    return New()
+",
+        ),
+        (
+            "app.py",
+            r"from compat import tool, make
+
+tool.close()  # open:Old/close use:New/close
+make().close()  # open:Old/close use:New/close
+",
+        ),
+    ]);
+}
+
+/// Both branches of a conditional import bind the same alias. Neither the imports nor uses in reachable or unreachable
+/// branches should create false places for the wrong target.
+#[test]
+fn the_same_alias_in_both_branches() {
+    check(&[
+        (
+            "old.py",
+            r"class X:  # is:X
+    def close(self): ...  # is:X/close
+
+def old_fn(): ...  # is:old_fn
+",
+        ),
+        (
+            "new.py",
+            r"class Y:  # is:Y
+    def close(self): ...  # is:Y/close
+
+def new_fn(): ...  # is:new_fn
+",
+        ),
+        (
+            "app.py",
+            r"import sys
+
+PY2 = sys.version_info[0] == 2
+
+if PY2:
+    from old import X as T, old_fn as fn  # use:X use:old_fn
+else:
+    from new import Y as T, new_fn as fn  # use:Y use:new_fn
+
+def live():
+    a = T()  # open:X use:Y
+    T().close()  # open:X use:Y open:X/close use:Y/close
+    fn()  # open:old_fn use:new_fn
+
+def dead():
+    if PY2:
+        b = T()  # use:X
+        T().close()  # use:X use:X/close
+        fn()  # use:old_fn
+
+def live_only():
+    if not PY2:
+        c = T()  # use:Y
+        T().close()  # use:Y use:Y/close
+        fn()  # use:new_fn
+
+def runtime(flag: bool):
+    if flag:
+        from old import X as R  # use:X
+    else:
+        from new import Y as R  # use:Y
+    R()  # use:X use:Y
+    R().close()  # use:X use:Y use:X/close use:Y/close
+",
+        ),
+        (
+            "reexport.py",
+            r"from app import T  # open:X use:Y
+
+def use_reexported():
+    T()  # open:X use:Y
+    T().close()  # open:X use:Y open:X/close use:Y/close
+",
+        ),
+        (
+            "type_checking.py",
+            r"from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from old import X as C  # use:X
+else:
+    from new import Y as C  # use:Y
+
+def live():
+    C()  # use:X open:Y
+    C().close()  # use:X open:Y use:X/close open:Y/close
+
+def runtime_only():
+    if not TYPE_CHECKING:
+        C()  # use:Y
+        C().close()  # use:Y use:Y/close
+",
+        ),
+        (
+            "mixed_name.py",
+            r"import sys
+
+PY2 = sys.version_info[0] == 2
+
+if PY2:
+    from old import X  # use:X
+else:
+    from new import Y as X  # use:Y
+
+def dead():
+    if PY2:
+        X()  # use:X
+        X().close()  # use:X use:X/close
+
+def live_only():
+    if not PY2:
+        X()  # use:Y
+        X().close()  # use:Y use:Y/close
+",
+        ),
+    ]);
+}
