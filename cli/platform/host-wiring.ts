@@ -10,6 +10,7 @@ import { OPENCODE_FAMILY_VENDORS } from "../constants/opencode-family.js";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
 import { type HostFolders, hostPath } from "../utils/host-folder.js";
 import { isRecord } from "../utils/type-guards.js";
+import { hostHookFiles } from "../vendors/antigravity/hud.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpTarget,
@@ -202,6 +203,22 @@ export function findHostWiring(
       addFile(wrapper, "hook wrapper");
     const scripts = join(place(dir), "oma");
     addFolder(scripts, "hook scripts", isOwnedScriptDir(scripts));
+  }
+
+  // A global installation copies the core hooks into agy's folder, because its
+  // status line runs from there. The copies that still are oma's go with it;
+  // the ones the user changed, and their own files, stay.
+  if (global) {
+    const dir = place(".gemini/antigravity-cli/hooks");
+    const copies = [...hostHookFiles(root, dir, root)].filter(
+      ([name, text]) => {
+        const path = join(dir, name);
+        return stat(path)?.isFile() && readFileSync(path, "utf-8") === text;
+      },
+    );
+    for (const [name] of copies)
+      addFile(join(dir, name), "hook copy for the status line");
+    if (copies.length > 0) containers.add(dir);
   }
 
   // Kiro runs the hooks through an agent of that name, removed above.
