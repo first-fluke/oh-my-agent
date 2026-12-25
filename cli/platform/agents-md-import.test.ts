@@ -1,4 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -58,5 +66,35 @@ describe("ensureAgentsMdImport / claudeMdShadowsAgentsMd", () => {
 
     expect(ensureAgentsMdImport(root)).toBe(false);
     expect(readFileSync(path, "utf-8")).toBe("# Mine\n\n@AGENTS.md\n");
+  });
+
+  // File symlinks need admin or Developer Mode on Windows.
+  it.each([
+    ["CLAUDE.md", "AGENTS.md"],
+    ["AGENTS.md", "CLAUDE.md"],
+  ])(
+    "leaves %s alone when it is a link to %s",
+    { skip: process.platform === "win32" },
+    (link, file) => {
+      const path = join(root, file);
+      writeFileSync(path, "# Mine\n");
+      symlinkSync(file, join(root, link));
+
+      expect(claudeMdShadowsAgentsMd(root)).toBe(false);
+      expect(ensureAgentsMdImport(root)).toBe(false);
+      expect(readFileSync(path, "utf-8")).toBe("# Mine\n");
+      expect(lstatSync(join(root, link)).isSymbolicLink()).toBe(true);
+    },
+  );
+
+  // File symlinks need admin or Developer Mode on Windows.
+  it("ignores a CLAUDE.md link that leads nowhere", {
+    skip: process.platform === "win32",
+  }, () => {
+    symlinkSync("missing.md", join(root, "CLAUDE.md"));
+
+    expect(claudeMdShadowsAgentsMd(root)).toBe(false);
+    expect(ensureAgentsMdImport(root)).toBe(false);
+    expect(existsSync(join(root, "missing.md"))).toBe(false);
   });
 });
