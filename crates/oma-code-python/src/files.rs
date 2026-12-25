@@ -135,6 +135,14 @@ impl Tree {
         ends.max().flatten() > Some(Module::Folder)
     }
 
+    /// The folders of a package `a.b` that have a module with this name, wherever they lie.
+    pub fn around(&self, package: &[&str], name: &str) -> impl Iterator<Item = &str> {
+        let package = package.join("/");
+        let folders = self.folders.get(name).into_iter().flatten();
+        let folders = folders.filter(move |folder| Path::new(folder).ends_with(&package));
+        folders.map(String::as_str)
+    }
+
     /// Where the search for `a.b` in this folder ends: at the first file or package, also when there is no
     /// `b` in it, or else at a folder `a/b`.
     pub fn end(&self, folder: &ProjectPath, parts: &[&str]) -> Option<Module> {

@@ -668,6 +668,68 @@ fn a_linked_package_with_a_plain_folder() {
     check_in(&project, &files);
 }
 
+/// Another import has loaded the module, and so the package has it.
+#[test]
+fn modules_by_their_whole_names() {
+    check(&[
+        ("src/shop/__init__.py", ""),
+        (
+            "src/shop/cart.py",
+            "class Cart:  # is:Cart\n    total = 1  # is:Cart/total\n",
+        ),
+        ("src/shop/order.py", ""),
+        ("src/shop/deep/__init__.py", "from .near import close\n"),
+        ("src/shop/deep/near.py", "def close(): ...\n"),
+        ("src/shop/deep/far.py", "def close(): ...  # is:close\n"),
+        ("plain/near.py", ""),
+        ("plain/far.py", "def close(): ...  # is:close@plain\n"),
+        (
+            "main.py",
+            r"
+import plain.near
+import shop.order
+import shop.deep as other
+from shop import cart, deep as third
+
+shop.cart.Cart().total  # use:Cart use:Cart/total
+shop.deep.far.close()  # use:close
+other.far.close()  # use:close
+third.far.close()  # use:close
+plain.far.close()  # use:close@plain
+
+def check():
+    one = shop.cart.Cart()  # use:Cart
+    return one.total  # use:Cart/total
+
+def given(shop):
+    shop.cart.Cart()  # open:Cart
+
+def local():
+    shop = load()
+    shop.cart.Cart()  # open:Cart
+",
+        ),
+    ]);
+}
+
+/// The package makes something else of the name, or can do so.
+#[test]
+fn a_module_whose_name_is_taken() {
+    for package in [
+        "cart = load()",
+        "from .prices import cart",
+        "from .prices import *",
+        "def __getattr__(name): return load(name)",
+    ] {
+        check(&[
+            ("shop/__init__.py", package),
+            ("shop/prices.py", "cart = load()\n"),
+            ("shop/cart.py", "class Cart: ...  # is:Cart\n"),
+            ("main.py", "import shop\n\nshop.cart.Cart()  # open:Cart\n"),
+        ]);
+    }
+}
+
 /// The tests of a package have its name, and import it.
 #[test]
 fn tests_with_the_name_of_their_package() {

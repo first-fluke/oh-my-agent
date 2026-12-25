@@ -13,6 +13,7 @@ use crate::environment::{Environments, ROUNDS, next_round};
 use crate::files::Files;
 use crate::influence::Doubts;
 use crate::setup::{Setup, Step};
+use crate::submodules;
 use crate::tokens::{Kind, Role, Tokens, in_name};
 use crate::ty::{Said, Spot, Target, Ty, is_stub};
 use crate::walk::About;
@@ -67,7 +68,7 @@ pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declara
                 None => Ty::start(context, setup.environment.as_deref())?,
             };
             ty.begin(&ProjectPath::root(), setup)?;
-            let mut answers = ty.definitions(&spots)?;
+            let mut answers = submodules::definitions(&mut ty, &files, &spots)?;
             of_modules(&mut ty, &files, &mut spots, &mut answers)?;
             ty.sources(&spots, &mut answers)?;
             let checked = environments.check(&group, ty.seen()?);
@@ -403,6 +404,21 @@ mod tests {
         assert!(text.line(at.line()).unwrap().starts_with("class ABC"));
         let temporary = std::env::temp_dir().canonicalize().unwrap();
         assert!(file.canonicalize().unwrap().starts_with(temporary));
+    }
+
+    /// Another import has loaded the module, and so the package has it.
+    #[test]
+    fn a_module_by_its_whole_name() {
+        let project = Project::new(&[
+            ("shop/__init__.py", ""),
+            ("shop/cart.py", "class Cart: ...\n"),
+            (
+                "main.py",
+                "import shop\nfrom shop import cart\n\nshop.cart.Cart()\n",
+            ),
+        ]);
+        let found = all_known(&project, &[("main.py", "shop.cart.|Cart()")]);
+        assert_eq!(found, ["shop/cart.py:1:7"]);
     }
 
     #[test]

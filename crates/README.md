@@ -251,6 +251,10 @@ A package of the repository can be installed as a link or as a copy, as with `uv
 repository is meant in both cases. For a copy that is the one with the same name and text. When it was changed after the
 copy was made, the place is named as open.
 
+A package has a module as soon as any file has imported it. So `shop.cart.Cart()` is a use of the class in `shop/cart.py`
+also in a file that imports only `shop`. When the `__init__.py` of the package can give the name `cart` to something else,
+the place stays open.
+
 Where Python can take one module or another, every place that depends on it is named as open, with both files:
 
 - one in the sources of a package and one beside them, like `shop/src/config.py` and `shop/config.py`
