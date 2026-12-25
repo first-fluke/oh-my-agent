@@ -344,7 +344,8 @@ export function syncVendorSettings(
     record(hooksPath, "write", "installMiniMaxHooks (merge)");
     if (!dryRun) {
       const hooksResult = installMiniMaxHooks(root, targetDir, { userScope });
-      if (!quiet) {
+      // mcode turns a project hook off when it changes, so a quiet run says it.
+      if (!quiet || (hooksResult.changed && hooksResult.activationRequired)) {
         if (hooksResult.action === "kept-invalid" && hooksResult.reason) {
           console.log(`${pc.yellow("⚠")} minimax hooks: ${hooksResult.reason}`);
         } else if (hooksResult.activationRequired) {
