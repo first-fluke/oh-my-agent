@@ -43,7 +43,7 @@ use crate::pinned::{self, Kind};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
-use crate::walk::{Behind, Lack, Walk};
+use crate::walk::{Behind, Lack, Walk, holds_for_everyone};
 use crate::ways::Ways;
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use place::Places;
@@ -657,24 +657,6 @@ fn stands_in(lead: Lead) -> Reply<bool> {
 /// Is it a name that the library of the language or of the browser has?
 fn is_in_library(lack: &Lack) -> bool {
     matches!(lack, Lack::Global(name) | Lack::Plain(name) if pinned::in_library(name))
-}
-
-/// Can other files add to this declaration without a word about it? Those of an interface and of a namespace are
-/// one when both hold for everyone.
-fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
-    if ![Kind::INTERFACE_DECLARATION, Kind::MODULE_DECLARATION].contains(&declared.kind()) {
-        return Ok(false);
-    }
-    let file = checker.file_by(declared.file())?;
-    let node = file.tree.node(declared.index());
-    let mut above = node.above();
-    let holder = above.find(|outer| outer.kind() != Kind::MODULE_BLOCK);
-    let holder = holder.unwrap_or(node.missing());
-    Ok(match holder.kind() {
-        Kind::SOURCE_FILE => !file.tree.is_module(),
-        Kind::MODULE_DECLARATION => holder.child(pinned::Part::Name).text() == "global",
-        _ => false,
-    })
 }
 
 fn is_package(lack: &Lack) -> bool {

@@ -116,6 +116,7 @@ impl Kind {
     pub const BREAK_STATEMENT: Kind = Kind(253);
     pub const RETURN_STATEMENT: Kind = Kind(254);
     pub const LABELED_STATEMENT: Kind = Kind(257);
+    pub const TRY_STATEMENT: Kind = Kind(259);
     pub const CASE_BLOCK: Kind = Kind(270);
     pub const VARIABLE_DECLARATION: Kind = Kind(261);
     pub const VARIABLE_DECLARATION_LIST: Kind = Kind(262);
@@ -148,6 +149,7 @@ impl Kind {
     pub const JSX_SPREAD_ATTRIBUTE: Kind = Kind(294);
     pub const JSX_EXPRESSION: Kind = Kind(295);
     pub const CASE_CLAUSE: Kind = Kind(297);
+    pub const DEFAULT_CLAUSE: Kind = Kind(298);
     pub const PROPERTY_ASSIGNMENT: Kind = Kind(303);
     pub const SHORTHAND_PROPERTY_ASSIGNMENT: Kind = Kind(304);
     pub const SPREAD_ASSIGNMENT: Kind = Kind(305);
@@ -168,6 +170,7 @@ pub mod types {
     pub const STRING: Flags = Flags(1 << 5);
     pub const NUMBER: Flags = Flags(1 << 6);
     pub const ES_SYMBOL: Flags = Flags(1 << 9);
+    pub const NEVER: Flags = Flags(1 << 18);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);
     pub const OBJECT: Flags = Flags(1 << 20);
     pub const INDEX: Flags = Flags(1 << 21);

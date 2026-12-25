@@ -1,13 +1,15 @@
 //! Calls and tests: which functions can be meant, what decides between them, and what they say about a value.
 
 use super::forms::{CHILDREN, Form, Forms, called, given, parameters};
-use super::{FUNCTIONS, Look, SIGNATURES, TYPES, VALUES, extended, is_script, plain};
+use super::{
+    FUNCTIONS, Look, SIGNATURES, TYPES, VALUES, extended, holds_for_everyone, is_script, plain,
+};
 use crate::class::is_class;
-use crate::pinned::{self, Kind, Part, types};
+use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{asserting, is_constructor, root, way};
+use crate::walk::guards::{By, Test, asserting, is_constructor, owner, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 /// What a declaration is for somebody who calls it.
@@ -17,6 +19,12 @@ enum Callable {
     Value,
     No,
 }
+
+/// The functions of the library that say something about what has them, like `this is S[]`, or about what they are
+/// given, and one that never comes back.
+const SPEAKING: [&str; 6] = [
+    "every", "isArray", "isError", "isView", "matches", "valueOf",
+];
 
 /// What one parameter takes.
 struct Takes {
@@ -89,16 +97,18 @@ impl<'l> Look<'l, '_> {
         self.seen.is_typed |= function.kind() != Kind::IDENTIFIER;
         let mut forms = Forms::default();
         let symbol = self.symbol(function)?;
-        for one in symbol.iter().flat_map(|symbol| &symbol.declarations) {
+        let declarations = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
+        for one in &declarations {
             match self.form(one)? {
                 Callable::Form(form) => forms.all.push(form),
                 Callable::Value => return self.signed(call),
                 Callable::No => {}
             }
         }
-        match symbol {
-            None if !function.is_word() => self.signed(call),
-            _ => Ok(forms),
+        // Nobody declares `first` in a `Record<"first", Load>`.
+        match declarations.is_empty() && !function.is_word() {
+            true => self.signed(call),
+            false => Ok(forms),
         }
     }
 
@@ -200,13 +210,14 @@ impl<'l> Look<'l, '_> {
     }
 
     /// A test that something depends on. As long as something in it is missing, nobody knows what it says.
-    pub fn test(&mut self, test: Node<'l>) -> Reply<()> {
+    pub fn test(&mut self, test: Node<'l>, by: By) -> Reply<()> {
         let is_call = test.kind() != Kind::BINARY_EXPRESSION;
         // `ok(shape instanceof Derived)` says it only when `ok` does.
-        let calls = [is_call.then_some(test), asserting(test)];
+        let outer = asserting(test).map(|call| (call, By::Given));
+        let calls = is_call.then_some((test, by)).into_iter().chain(outer);
         let mut asked = Vec::new();
-        for call in calls.into_iter().flatten() {
-            match self.testing(call)? {
+        for (call, by) in calls {
+            match self.testing(call, by)? {
                 Some(forms) => asked.push((call, forms)),
                 None => {
                     self.seen.is_blind = false;
@@ -215,32 +226,40 @@ impl<'l> Look<'l, '_> {
             }
         }
         self.choose(Choice::Here);
-        if !is_call {
-            self.names(class_of(test));
+        match test.child(Part::Left).kind() {
+            // `#total in cart`: which class around it has this name?
+            Kind::PRIVATE_IDENTIFIER => self.seen.lacks.push(Lack::Unknown),
+            _ if is_call => {}
+            _ => self.names(class_of(test)),
         }
         for (call, forms) in asked {
             if forms.is_empty() {
                 self.seen.lacks.push(Lack::Unknown);
             }
             self.function(called(call));
-            self.names(call.child(Part::TypeArguments));
-            self.takes(&forms);
-            self.given(call, call.missing());
+            let written = call.child(Part::TypeArguments);
+            self.names(written);
+            // Whether it comes back does not depend on what stands for a type parameter.
+            if forms.is_open(written, |form| by != By::End && form.is_echo()) {
+                self.takes(&forms);
+                self.given(call, call.missing());
+            }
         }
         Ok(())
     }
 
-    /// The functions that a call can mean, when it can say something about what it is given. They are empty
-    /// when nobody knows them.
-    fn testing(&mut self, call: Node<'l>) -> Reply<Option<Forms>> {
+    /// The functions that a call can mean, when it can say something in this way. They are empty when nobody knows
+    /// them.
+    fn testing(&mut self, call: Node<'l>, by: By) -> Reply<Option<Forms>> {
         let function = called(call);
         if call.parent().kind() == Kind::EXPRESSION_STATEMENT && !self.is_written(function)? {
             return Ok(None);
         }
         let forms = self.forms(call)?;
         let can_test = match forms.is_empty() {
-            true => !self.is_of_library(function)?,
-            false => forms.can_test(),
+            true => !self.is_of_library(function)? && !self.is_mute(function)?,
+            false if by == By::End => forms.can_end(self.checker)?,
+            false => forms.can_test(by),
         };
         Ok(can_test.then_some(forms))
     }
@@ -261,7 +280,9 @@ impl<'l> Look<'l, '_> {
         // All of them are asked at once.
         let symbols: Vec<_> = symbols.collect();
         for symbol in symbols {
-            for one in symbol?.iter().flat_map(|symbol| &symbol.declarations) {
+            // What an import means is declared elsewhere, also in `const kit = require("kit")`.
+            let symbol = symbol?.filter(|symbol| !symbol.flags.has(symbols::ALIAS));
+            for one in symbol.iter().flat_map(|symbol| &symbol.declarations) {
                 let is_value = VALUES.contains(&one.kind()) || one.kind() == Kind::BINDING_ELEMENT;
                 if !is_value || self.checker.is_library(one.file()) {
                     continue;
@@ -269,10 +290,76 @@ impl<'l> Look<'l, '_> {
                 let file = self.checker.file_by(one.file())?;
                 let value = file.tree.node(one.index());
                 let type_ = value.child(Part::Type);
-                // `for (const check of checks)`, or a comment in JavaScript.
-                let is_told = value.parent().parent().kind() == Kind::FOR_OF_STATEMENT
-                    || is_script(one.file());
+                // `for (const check of checks)`
+                let is_told = value.parent().parent().kind() == Kind::FOR_OF_STATEMENT;
                 if type_.kind() == Kind::ANY_KEYWORD || type_.is_missing() && !is_told {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// `carts.push(cart);`, `canvas.focus();`: nobody knows this function when only the small library is there. But
+    /// it is one of the library, and those say nothing about a value, except for [`SPEAKING`].
+    fn is_mute(&self, function: Node<'l>) -> Reply<bool> {
+        let name = function.child(Part::Name).text();
+        if function.kind() != Kind::PROPERTY_ACCESS_EXPRESSION || SPEAKING.contains(&&*name) {
+            return Ok(false);
+        }
+        let of = function.child(Part::Expression);
+        // Both are asked at once.
+        let (type_, known) = (self.checker.type_at(self.file, of), self.symbol(function));
+        let Some(type_) = type_?.filter(|type_| is_known(Some(type_))) else {
+            return self.is_only_in_library(of);
+        };
+        // `checks.first` of a `Record<"first", Check>` is none of the library.
+        if known?.is_some() || self.checker.makes(&type_, &name)? {
+            return Ok(false);
+        }
+        let Some(symbol) = self.checker.symbol_of(&type_)? else {
+            return Ok(false);
+        };
+        for one in &symbol.declarations {
+            // `interface Window { cart: Cart }` in the repository adds to a type of the library.
+            let adds = || {
+                let is_known = pinned::in_library(&symbol.name);
+                Ok(is_known && holds_for_everyone(self.checker, one)?)
+            };
+            if !self.checker.is_built_in(one.file()) && !adds()? {
+                return Ok(false);
+            }
+        }
+        Ok(!symbol.declarations.is_empty())
+    }
+
+    /// Is this of a type that nobody declares here and the library does, like `canvas: HTMLElement`? What such a
+    /// type has is of one, too: `canvas.style`.
+    fn is_only_in_library(&self, value: Node<'l>) -> Reply<bool> {
+        let mut value = plain(value);
+        let is_declared = |symbol: &Symbol| !symbol.declarations.is_empty();
+        let symbol = loop {
+            if let Some(symbol) = self.symbol(value)?.filter(is_declared) {
+                break symbol;
+            }
+            value = plain(owner(value));
+            if value.is_missing() {
+                return Ok(false);
+            }
+        };
+        for one in &symbol.declarations {
+            let file = self.checker.file_by(one.file())?;
+            let type_ = file.tree.node(one.index()).child(Part::Type);
+            let words = std::iter::once(type_).chain(type_.below());
+            let mut words = words.filter(|word| word.is_word()).peekable();
+            if words.peek().is_none() {
+                return Ok(false);
+            }
+            for word in words {
+                let named = self.checker.symbol_at(&file, word.end() - 1)?;
+                if named.is_some_and(|named| is_declared(&named))
+                    || !pinned::in_library(&word.text())
+                {
                     return Ok(false);
                 }
             }
@@ -296,36 +383,105 @@ impl<'l> Look<'l, '_> {
 
     /// Behind `if (isFull(shelf))` a property can be the one that `Full` declares anew, and in the other branch
     /// everything is missing that is full. When a type has fallen away there, the compiler has compared it.
-    pub fn narrowed(&mut self, value: Node<'l>, name: &str, found: &[Symbol]) -> Reply<()> {
-        let Some(way) = way(value) else {
+    /// `property`: only this one matters, and that is what it means. Without it all of the value matters.
+    pub fn narrowed(&mut self, value: Node<'l>, property: Option<(&str, &[Symbol])>) -> Reply<()> {
+        let tests = self.about(value);
+        let Some(way) = way(value).filter(|_| !tests.is_empty()) else {
             return Ok(());
         };
         let variable = self.variable(root(value))?;
-        let tests = self.tests(&way, value, variable.as_ref(), true)?;
-        if tests.is_empty() {
+        let variable = variable.as_ref();
+        let tests = self.same(tests, variable)?;
+        for test in &tests {
+            self.by_test(test, &way);
+        }
+        let tests = self.saying(tests)?;
+        // All of them are asked at once, here and below.
+        let says = tests
+            .iter()
+            .map(|test| self.says(self.file.tree.node(test.node)));
+        let says: Vec<_> = says.collect();
+        let says: Reply<Vec<_>> = says.into_iter().collect();
+        let says = tests.into_iter().zip(says?);
+        let says = says.filter_map(|(test, says)| Some((test, says?)));
+        let mut says: Vec<_> = says.collect();
+        if says.is_empty() {
             return Ok(());
         }
-        let before = match self.symbol(plain(value))? {
-            Some(symbol) => self.checker.type_of(&symbol)?,
-            None => None,
-        };
-        let is_other = |one: &Symbol| {
-            let mut declared = one.declarations.iter();
-            declared.any(|one| !found.iter().any(|found| found.declarations.contains(one)))
-        };
-        let had = self.checker.declared_in(before.clone(), name)?;
-        let has_lost = had.iter().any(is_other);
-        for test in tests {
-            let Some(says) = self.says(test)? else {
-                continue;
-            };
-            if has_lost || self.checker.property(&says, name)?.iter().any(is_other) {
-                let now = self.checker.type_at(self.file, value)?;
-                let types = before.iter().cloned().chain(now).collect();
-                self.compare(vec![[types, vec![says]]], &[value]);
-            }
+        let before = self.untested(value, variable)?;
+        if let Some((name, found)) = property.filter(|(_, found)| !found.is_empty()) {
+            let had = self.checker.named_in(before.clone(), name)?;
+            let is_shared = says.iter().map(|(_, says)| {
+                let theirs = self.checker.named_in(Some(says.clone()), name)?;
+                self.is_shared(found.iter().chain(&had).chain(&theirs))
+            });
+            let is_shared: Vec<_> = is_shared.collect();
+            let is_shared: Reply<Vec<_>> = is_shared.into_iter().collect();
+            let mut is_shared = is_shared?.into_iter();
+            says.retain(|_| !is_shared.next().unwrap_or_default());
         }
+        if says.is_empty() {
+            return Ok(());
+        }
+        for (test, _) in &says {
+            self.ends(test, value, variable);
+        }
+        if before.is_none() {
+            // Nobody knows what has fallen away.
+            self.seen.guess();
+        }
+        let now = self.checker.type_at(self.file, value)?;
+        let types: Vec<_> = before.into_iter().chain(now).collect();
+        let pairs = says.into_iter();
+        let pairs = pairs.map(|(_, says)| [types.clone(), vec![says]]);
+        self.compare(pairs.collect(), &[value]);
         Ok(())
+    }
+
+    /// The type that a value has where no test says anything about it.
+    fn untested(&self, value: Node<'l>, variable: Option<&Symbol>) -> Reply<Option<Type>> {
+        let symbol = match plain(value) {
+            this if this.kind() == Kind::THIS_KEYWORD => {
+                let Some(class) = this.above().find(|outer| is_class(*outer)) else {
+                    return Ok(None);
+                };
+                let class = self.checker.type_at(self.file, class)?;
+                let class = class.map_or(Ok(None), |class| self.checker.symbol_of(&class))?;
+                return class.map_or(Ok(None), |class| self.checker.declared(&class));
+            }
+            _ if value.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT => variable.cloned(),
+            named => self.symbol(named)?,
+        };
+        match symbol {
+            Some(symbol) => self.checker.type_of(&symbol),
+            None => self.element(plain(value)),
+        }
+    }
+
+    /// What the list in `carts[0]` holds.
+    fn element(&self, value: Node<'l>) -> Reply<Option<Type>> {
+        if value.kind() != Kind::ELEMENT_ACCESS_EXPRESSION {
+            return Ok(None);
+        }
+        let list = self.checker.type_at(self.file, owner(value))?;
+        let indexes = list.map_or(Ok(Vec::new()), |list| self.checker.indexes(&list))?;
+        let index = indexes.into_iter().find(|index| index.fits("0"));
+        Ok(index.map(|index| index.value_type))
+    }
+
+    /// Without calls like `cart.show();`, which only look like a test of what has the function.
+    fn saying<'t>(&mut self, tests: Vec<&'t Test>) -> Reply<Vec<&'t Test>> {
+        let is_blind = self.seen.is_blind;
+        // All of them are asked at once.
+        let tests = tests.into_iter().map(|test| {
+            let node = self.file.tree.node(test.node);
+            let says = test.by != By::Itself || self.testing(node, test.by)?.is_some();
+            Ok(says.then_some(test))
+        });
+        let tests: Vec<_> = tests.collect();
+        self.seen.is_blind = is_blind;
+        let tests: Reply<Vec<_>> = tests.into_iter().collect();
+        Ok(tests?.into_iter().flatten().collect())
     }
 
     /// The compiler compares what a call gives with what the functions take. That is how it chooses one of them,
@@ -486,4 +642,37 @@ fn class_of(test: Node) -> Node {
         true => left,
         false => right,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use oma_code_core::Tool;
+    use oma_code_core::testing::Project;
+
+    use super::*;
+
+    #[test]
+    fn functions_of_the_library_that_speak() {
+        let project = Project::new(&[]);
+        let tsc = project.context().tool(Tool::Tsc).unwrap();
+        let mut found = BTreeSet::new();
+        for file in std::fs::read_dir(tsc.parent().unwrap()).unwrap() {
+            let path = file.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if name.starts_with("lib.") && name.ends_with(".d.ts") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                assert!(!text.contains("): asserts "), "{name}");
+                let speaks = |line: &&str| {
+                    let result = line.rsplit_once("): ").map_or("", |(_, result)| result);
+                    result.contains(" is ") || result == "never;"
+                };
+                let lines = text.lines().filter(speaks);
+                let names = lines.map(|line| line.trim().split(['<', '(']).next().unwrap());
+                found.extend(names.map(str::to_owned));
+            }
+        }
+        assert_eq!(found.into_iter().collect::<Vec<_>>(), SPEAKING);
+    }
 }

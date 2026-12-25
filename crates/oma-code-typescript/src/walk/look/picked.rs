@@ -5,11 +5,11 @@
 //! type extends, it can leave out one too many. It says neither.
 
 use super::{Look, is_single, plain};
-use crate::pinned::{Kind, Part};
+use crate::pinned::{Kind, Part, types};
 use crate::program::{Reply, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{ASSIGNING, asserting, root, way};
+use crate::walk::guards::{ASSIGNING, By, Test, asserting, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 impl<'l> Look<'l, '_> {
@@ -29,29 +29,43 @@ impl<'l> Look<'l, '_> {
         let Some(way) = way(value) else {
             return Ok(());
         };
-        let whole = match self.symbol(plain(value))? {
+        let declared = match self.symbol(plain(value))? {
             Some(symbol) => self.checker.type_of(&symbol)?,
+            None => None,
+        };
+        // `let cart; cart = load();`: here it has the types of what is assigned to it.
+        let is_any = |type_: &Type| type_.flags.has(types::ANY);
+        let is_untold = declared.as_ref().is_some_and(is_any);
+        let whole = match declared.filter(|_| !is_untold) {
+            Some(declared) => Some(declared),
             None => self.checker.type_at(self.file, value)?,
         };
         let parts = self.checker.with_members(whole.as_slice())?;
-        let (Some(whole), 2..) = (whole, parts.len()) else {
+        let Some(whole) = whole.filter(|_| parts.len() > 1) else {
             return Ok(());
         };
         let tests = self.file.guards().picking(&way, value.end() - 1);
         let tests: Vec<_> = tests.collect();
-        let tests = self.same(tests.iter().collect(), self.variable(root(value))?.as_ref())?;
-        let union = Union { way, whole, parts };
+        let variable = self.variable(root(value))?;
+        let tests = self.same(tests.iter().collect(), variable.as_ref())?;
+        let union = Union { way, whole };
         // All of them are asked at once.
-        let looks = tests.into_iter().map(|by| self.picked_by(by, &union));
+        let looks = tests.into_iter().map(|test| {
+            if is_untold || self.picked_by(test, &union)? {
+                self.ends(test, value, variable.as_ref());
+            }
+            Ok(())
+        });
         let looks: Vec<_> = looks.collect();
         looks.into_iter().collect()
     }
 
-    /// Goes on at what decides which parts go with a test, or with what is assigned.
-    fn picked_by(&mut self, by: Node<'l>, union: &Union) -> Reply<()> {
+    /// Goes on at what decides which parts go with a test, or with what is assigned. Does it say anything about them?
+    fn picked_by(&mut self, test: &Test, union: &Union) -> Reply<bool> {
+        let by = self.file.tree.node(test.node);
         if let Some(call) = asserting(by) {
             // `ok(cart.kind === FULL);`
-            self.go(Step::Test, call);
+            self.by(call, By::Given);
         }
         let (outer, left) = (by.parent(), by.child(Part::Left));
         let is_whole = |side: Node| way(side).as_ref() == Some(&union.way);
@@ -68,12 +82,13 @@ impl<'l> Look<'l, '_> {
                 || is_assigned && !is_whole(left) =>
             {
                 self.seen.lacks.push(Lack::Unknown);
-                return Ok(());
+                return Ok(true);
             }
-            // `if (cart.kind !== FULL) { fail(); }`: does it come back?
+            // `check(cart.kind);`: also the type of `kind` in each part decides.
             Kind::CALL_EXPRESSION => {
-                self.go(Step::Test, by);
-                return Ok(());
+                self.by(by, By::Given);
+                self.given(by, by.missing());
+                return Ok(true);
             }
             Kind::VARIABLE_DECLARATION => vec![by.child(Part::Initializer), by.child(Part::Name)],
             Kind::BINARY_EXPRESSION => vec![by.child(Part::Right), left],
@@ -90,8 +105,8 @@ impl<'l> Look<'l, '_> {
             // `cart.id === other.id` says nothing about the cart when both parts have the same.
             let name = member.child(Part::Name).text();
             let found = self.checker.declared_in(Some(union.whole.clone()), &name)?;
-            if is_single(&found) && !self.is_filled(&union.parts)? {
-                return Ok(());
+            if is_single(&found) && self.is_shared_in(&union.whole, &name)? {
+                return Ok(false);
             }
         }
         let types = sides.iter().map(|side| match is_whole(*side) {
@@ -116,19 +131,7 @@ impl<'l> Look<'l, '_> {
         if let Ok(known) = <[_; 2]>::try_from(known) {
             self.compare(vec![known], &sides);
         }
-        Ok(())
-    }
-
-    /// Is something put into one of these types, as into `Box<Cart>`? Then two of them can be the same one.
-    fn is_filled(&self, all: &[Type]) -> Reply<bool> {
-        // All of them are asked at once.
-        let inner: Vec<_> = all.iter().map(|one| self.checker.arguments(one)).collect();
-        for inner in inner {
-            if !inner?.is_empty() {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        Ok(true)
     }
 
     /// Goes on at what these types extend.
@@ -156,5 +159,4 @@ impl<'l> Look<'l, '_> {
 struct Union {
     way: String,
     whole: Type,
-    parts: Vec<Type>,
 }

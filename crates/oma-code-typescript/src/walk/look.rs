@@ -11,9 +11,11 @@ use calculated::is_calculated;
 pub use forms::called;
 use forms::{findings, returned};
 
+use std::slice;
+
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
-use super::guards::{Test, reference};
+use super::guards::{By, Test, member, owner, reference, way};
 use super::{Choice, Lack, Seen, Step, Walk};
 use crate::class::is_class;
 use crate::doubt::is_missing;
@@ -47,7 +49,12 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             let value = checker.shorthand_value(&file, node)?;
             look.tested(name, value.as_ref())?;
             look.pick(name);
+            look.as_whole(name);
             look.leads(value, name, false)?;
+        }
+        Step::Whole(_) => {
+            look.seen.is_typed = true;
+            look.narrowed(node, None)?;
         }
         Step::Module(_) => look.module(node, ALL)?,
         Step::Declared(_) => look.declared(node),
@@ -60,7 +67,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             }
             let lack = look.without(type_.as_ref(), name)?;
             let found = look.property(type_, name, lack)?;
-            look.narrowed(taken_apart(node), name, &found)?;
+            look.narrowed(taken_apart(node), Some((name, &found)))?;
         }
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
@@ -69,7 +76,9 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             }
             let is_expected = type_.is_some();
             // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
-            let found = look.property(type_, name, Some(Lack::Property(name.clone())))?;
+            let lack = Some(Lack::Property(name.clone()));
+            let found = look.property(type_.clone(), name, lack)?;
+            look.parted(node, type_.as_ref(), name, &found)?;
             if is_expected {
                 look.proposed(node, name, &found)?;
             }
@@ -88,7 +97,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             look.go(Step::Around, node);
         }
         Step::Inside(_) => look.names(node),
-        Step::Test(_) => look.test(node)?,
+        Step::Test(_, by) => look.test(node, *by)?,
         Step::Picked(_) => look.picked(node)?,
         Step::Based(_) => {
             look.choose(Choice::Here);
@@ -236,7 +245,7 @@ impl<'l> Look<'l, '_> {
             Role::Property(left) => {
                 self.names(left);
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
-                self.narrowed(left, &name.text(), symbol.as_slice())?;
+                self.narrowed(left, Some((&name.text(), symbol.as_slice())))?;
                 let symbol = self.target(symbol, name)?;
                 if is_by_index(symbol.as_ref()) {
                     self.choose(Choice::Here);
@@ -254,7 +263,7 @@ impl<'l> Look<'l, '_> {
                 let type_ = self.checker.type_at(self.file, pattern)?;
                 self.check(type_.as_ref());
                 let found = self.checker.declared_in(type_, &name.text())?;
-                self.narrowed(taken_apart(pattern), &name.text(), &found)?;
+                self.narrowed(taken_apart(pattern), Some((&name.text(), &found)))?;
                 self.meant_all(&found)?;
             }
             Role::Key(object) => {
@@ -267,7 +276,11 @@ impl<'l> Look<'l, '_> {
                     self.meant_all(&found)?;
                 }
             }
-            Role::Name if name.kind() == Kind::THIS_KEYWORD => self.this(name),
+            Role::Name if name.kind() == Kind::THIS_KEYWORD => {
+                // Here all of it is asked for, whatever is named behind it.
+                self.with_tests(name);
+                self.this(name);
+            }
             Role::Name => {
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
                 if self.target(symbol, name)?.is_some()
@@ -285,20 +298,71 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
-    /// The properties that a key of this object can mean. When they are those of several parts of a union, all
-    /// that stands in the object says which part it is.
+    /// The properties that a key of this object can mean.
     fn keyed(&mut self, object: Node<'l>, name: &str) -> Reply<Vec<Symbol>> {
         let type_ = self.checker.expected_at(self.file, object)?;
         self.check(type_.as_ref());
-        let found = self.checker.declared_in(type_, name)?;
-        if !found.is_empty() && !is_single(&found) {
-            self.names(object);
-            for entry in object.children() {
-                let expected = Step::Expected(self.at(object), key(entry).text().into_owned());
-                self.seen.next.push(expected);
-            }
-        }
+        let found = self.checker.declared_in(type_.clone(), name)?;
+        self.parted(object, type_.as_ref(), name, &found)?;
         Ok(found)
+    }
+
+    /// When a key can mean the properties of several parts of a union, all that stands in the object says which part
+    /// it is.
+    fn parted(
+        &mut self,
+        object: Node<'l>,
+        type_: Option<&Type>,
+        name: &str,
+        found: &[Symbol],
+    ) -> Reply<()> {
+        let is_shared = || type_.map_or(Ok(true), |type_| self.is_shared_in(type_, name));
+        if found.is_empty() || is_single(found) && is_shared()? {
+            return Ok(());
+        }
+        self.names(object);
+        for entry in object.children() {
+            let expected = Step::Expected(self.at(object), key(entry).text().into_owned());
+            self.seen.next.push(expected);
+        }
+        Ok(())
+    }
+
+    /// Have all parts of a type the same property?
+    fn is_shared_in(&self, type_: &Type, name: &str) -> Reply<bool> {
+        if !type_.flags.has(types::UNION) {
+            return Ok(true);
+        }
+        let parts = self.checker.with_members(slice::from_ref(type_))?;
+        // All of them are asked at once.
+        let found = parts.iter().map(|part| self.checker.property(part, name));
+        let found: Vec<_> = found.collect();
+        let found: Reply<Vec<_>> = found.into_iter().collect();
+        self.is_shared(found?.iter().flatten())
+    }
+
+    /// Are these the same property with the same type? What a `Shelf<Full>` has is declared where it is for all
+    /// shelves.
+    fn is_shared<'s>(&self, all: impl Iterator<Item = &'s Symbol>) -> Reply<bool> {
+        let all: Vec<_> = all.collect();
+        let Some(first) = all.first() else {
+            return Ok(true);
+        };
+        if all.iter().any(|one| is_by_index(Some(one))) {
+            return Ok(false);
+        }
+        if all.iter().all(|one| one.is(first)) {
+            return Ok(true);
+        }
+        if all.iter().any(|one| one.declarations != first.declarations) {
+            return Ok(false);
+        }
+        // All of them are asked at once.
+        let types = all.iter().map(|one| self.checker.type_of(one));
+        let types: Vec<_> = types.collect();
+        let types: Reply<Vec<_>> = types.into_iter().collect();
+        let types = types?;
+        Ok(is_known(types[0].as_ref()) && types.iter().all(|one| *one == types[0]))
     }
 
     /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
@@ -373,28 +437,44 @@ impl<'l> Look<'l, '_> {
         let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
         if let Role::Property(left) = Role::of(name) {
             self.seen.is_typed = true;
-            self.narrowed(left, &name.text(), symbol.as_slice())?;
+            self.narrowed(left, Some((&name.text(), symbol.as_slice())))?;
             if is_by_index(symbol.as_ref()) {
                 self.choose(Choice::Here);
                 self.names(left);
             }
-            self.pick(name.parent());
         } else {
             self.tested(name, symbol.as_ref())?;
-            self.pick(name);
         }
+        let value = match Role::of(name) {
+            Role::Property(_) => name.parent(),
+            _ => name,
+        };
+        self.pick(value);
+        self.as_whole(value);
         self.leads(symbol, name, is_called)
     }
 
-    /// What a name or the last name of `shop.Cart` means, through imports.
-    fn symbol(&self, named: Node<'l>) -> Reply<Option<Symbol>> {
-        let name = match named.kind() {
-            Kind::PROPERTY_ACCESS_EXPRESSION => named.child(Part::Name),
-            _ => named,
-        };
-        if !name.is_word() {
-            return Ok(None);
+    /// Goes on at a value when more of it matters than the member that is named behind it.
+    fn as_whole(&mut self, value: Node<'l>) {
+        if is_whole(value) {
+            self.with_tests(value);
         }
+    }
+
+    /// Goes on at all of a value when there are tests about it.
+    fn with_tests(&mut self, value: Node<'l>) {
+        if !self.about(value).is_empty() {
+            self.go(Step::Whole, value);
+        }
+    }
+
+    /// What a name or the last name of `shop.Cart` and `shop["Cart"]` means, through imports.
+    fn symbol(&self, named: Node<'l>) -> Reply<Option<Symbol>> {
+        let name = match Role::of(member(named)) {
+            Role::Property(_) => member(named),
+            _ if named.is_word() => named,
+            _ => return Ok(None),
+        };
         match self.checker.symbol_at(self.file, name.end() - 1)? {
             Some(symbol) if symbol.flags.has(symbols::ALIAS) => self.checker.aliased(&symbol),
             symbol => Ok(symbol),
@@ -726,7 +806,7 @@ impl<'l> Look<'l, '_> {
                 self.seen.lacks.push(Lack::Global("Generator".to_owned()));
             }
             for test in findings(parent) {
-                self.go(Step::Test, test);
+                self.by(test, By::Given);
             }
             if node.kind() == Kind::BLOCK {
                 self.join(node);
@@ -738,8 +818,15 @@ impl<'l> Look<'l, '_> {
         match node.kind() {
             Kind::IDENTIFIER | Kind::PRIVATE_IDENTIFIER => self.word(node),
             Kind::STRING_LITERAL | Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL => self.text(node),
-            Kind::ELEMENT_ACCESS_EXPRESSION => self.pick(node),
-            Kind::THIS_KEYWORD | Kind::SUPER_KEYWORD => self.this(node),
+            Kind::ELEMENT_ACCESS_EXPRESSION => {
+                self.pick(node);
+                self.as_whole(node);
+            }
+            Kind::THIS_KEYWORD => {
+                self.as_whole(node);
+                self.this(node);
+            }
+            Kind::SUPER_KEYWORD => self.this(node),
             Kind::CALL_EXPRESSION | Kind::NEW_EXPRESSION | Kind::TAGGED_TEMPLATE_EXPRESSION => {
                 self.calling(node);
                 return false;
@@ -844,40 +931,73 @@ impl<'l> Look<'l, '_> {
         }
     }
 
-    /// Adds the tests about a value that begins with this variable.
+    /// Adds the tests about a value that begins with this variable. Another function can have a variable with the
+    /// same name, and only the compiler tells them apart.
     fn tested(&mut self, name: Node<'l>, variable: Option<&Symbol>) -> Reply<()> {
-        for test in self.tests(&reference(name), name, variable, false)? {
-            self.go(Step::Test, test);
+        let value = reference(name);
+        let tests = self.file.guards().about(&value, name.end() - 1);
+        for test in self.same(tests.collect(), variable)? {
+            self.by_test(test, &value);
         }
         Ok(())
     }
 
-    /// The tests about a value that begins with this variable, or about a part of the way to it. Another function
-    /// can have a variable with the same name, and only the compiler tells them apart.
-    fn tests(
-        &self,
-        value: &str,
-        at: Node<'l>,
-        variable: Option<&Symbol>,
-        is_whole: bool,
-    ) -> Reply<Vec<Node<'l>>> {
-        let tests = self.file.guards().about(value, at.end() - 1);
-        let tests = tests.filter(|test| !is_whole || test.way == value);
-        self.same(tests.collect(), variable)
+    /// The tests about just this value.
+    fn about(&self, value: Node<'l>) -> Vec<&'l Test> {
+        let Some(way) = way(value) else {
+            return Vec::new();
+        };
+        let tests = self.file.guards().about(&way, value.end() - 1);
+        tests.filter(|test| test.rest(&way) == Some("")).collect()
+    }
+
+    /// Goes on at a test.
+    fn by(&mut self, test: Node<'l>, by: By) {
+        self.go(|at| Step::Test(at, by), test);
+    }
+
+    /// Goes on at a test about the value that is reached in this way.
+    fn by_test(&mut self, test: &Test, way: &str) {
+        let tree = &self.file.tree;
+        self.by(tree.node(test.node), test.by);
+        if way.starts_with(&test.way) {
+            return;
+        }
+        // `isFull(carts[KEY])` is about `carts.first` when the key is this name.
+        let mut tested = tree.node(test.root);
+        while owner(tested.parent()) == tested {
+            tested = tested.parent();
+            let key = member(tested);
+            if !matches!(Role::of(key), Role::Property(_)) {
+                self.names(key);
+            }
+        }
+    }
+
+    /// Goes on at the calls in the branches around a test about this value that may never come back.
+    fn ends(&mut self, test: &Test, value: Node<'l>, variable: Option<&Symbol>) {
+        let tree = &self.file.tree;
+        let declared = variable.and_then(|variable| variable.declarations.first());
+        let declared = declared.filter(|one| one.file() == self.file.key);
+        let declared = declared.map_or(value.missing(), |one| tree.node(one.index()));
+        let guards = self.file.guards();
+        for call in guards.ends(test, tree, value.end() - 1, declared) {
+            self.by(call, By::End);
+        }
     }
 
     /// Those of these tests that are about this variable.
-    fn same(&self, tests: Vec<&Test>, variable: Option<&Symbol>) -> Reply<Vec<Node<'l>>> {
-        let node = |number| self.file.tree.node(number);
+    fn same<'t>(&self, tests: Vec<&'t Test>, variable: Option<&Symbol>) -> Reply<Vec<&'t Test>> {
         // All of them are asked at once.
-        let others = tests.iter().map(|test| self.variable(node(test.root)));
+        let root = |test: &&Test| self.variable(self.file.tree.node(test.root));
+        let others = tests.iter().map(root);
         let others: Vec<_> = others.collect();
         let mut found = Vec::new();
         for (test, other) in tests.into_iter().zip(others) {
             let (one, other) = (variable, other?);
             let both = one.zip(other.as_ref());
             if both.is_none_or(|(one, other)| one.declarations == other.declarations) {
-                found.push(node(test.node));
+                found.push(test);
             }
         }
         Ok(found)
@@ -897,8 +1017,9 @@ impl<'l> Look<'l, '_> {
     }
 
     fn this(&mut self, word: Node<'l>) {
-        for test in self.file.guards().about(&reference(word), word.end() - 1) {
-            self.go(Step::Test, self.file.tree.node(test.node));
+        let value = reference(word);
+        for test in self.file.guards().about(&value, word.end() - 1) {
+            self.by_test(test, &value);
         }
         let mut is_own = false;
         for outer in word.above() {
@@ -1097,6 +1218,17 @@ pub fn plain(node: Node) -> Node {
     inner
 }
 
+/// Does more of a value matter than the member that is named behind it? Nobody names one in `carts[0]`.
+fn is_whole(value: Node) -> bool {
+    let around = [Kind::PARENTHESIZED_EXPRESSION, Kind::NON_NULL_EXPRESSION];
+    let mut above = value.above();
+    let outer = above.find(|outer| !around.contains(&outer.kind()));
+    let outer = outer.unwrap_or(value.missing());
+    let name = member(outer);
+    let is_named = name.is_quoted() || outer.kind() != Kind::ELEMENT_ACCESS_EXPRESSION;
+    name.is_missing() || !is_named || !owner(outer).covers(value)
+}
+
 /// The value that a whole pattern takes apart.
 fn taken_apart(pattern: Node) -> Node {
     match pattern.parent().kind() {
@@ -1123,6 +1255,24 @@ fn is_inline(function: Node) -> bool {
         }
         _ => false,
     }
+}
+
+/// Can other files add to this declaration without a word about it? Those of an interface and of a namespace are
+/// one when both hold for everyone.
+pub fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
+    if ![Kind::INTERFACE_DECLARATION, Kind::MODULE_DECLARATION].contains(&declared.kind()) {
+        return Ok(false);
+    }
+    let file = checker.file_by(declared.file())?;
+    let node = file.tree.node(declared.index());
+    let mut above = node.above();
+    let holder = above.find(|outer| outer.kind() != Kind::MODULE_BLOCK);
+    let holder = holder.unwrap_or(node.missing());
+    Ok(match holder.kind() {
+        Kind::SOURCE_FILE => !file.tree.is_module(),
+        Kind::MODULE_DECLARATION => holder.child(Part::Name).text() == "global",
+        _ => false,
+    })
 }
 
 /// `as const`

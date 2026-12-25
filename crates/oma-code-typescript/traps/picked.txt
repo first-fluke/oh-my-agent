@@ -244,8 +244,28 @@ import type { Broken } from "./broken";
 import type { LeftKind } from "./kinds";
 export declare function isBroken(error: unknown): error is Broken;
 export declare function isLeft(kind: unknown): kind is LeftKind;
+export declare function isOpen(state: unknown): state is "open";
 export declare function assert(ok: unknown): asserts ok;
 export declare function assertLeft(kind: unknown): asserts kind is LeftKind;
+export declare function assertOpen(state: unknown): asserts state is "open";
+=== src/open.ts
+export type Open = "open";
+=== src/closed.ts
+export type Closed = "closed";
+=== src/doors.ts
+import type { Closed } from "./closed";
+import type { Open } from "./open";
+export interface OpenDoor { state: Open; since: number; key: OpenKey; } // is:OpenDoor/since
+export interface ClosedDoor { state: Closed; since: number; key: ClosedKey; } // is:ClosedDoor/since
+export interface OpenKey { teeth: number; } // is:OpenKey/teeth
+export interface ClosedKey { teeth: number; } // is:ClosedKey/teeth
+=== src/doors-uses.ts
+import { assert, assertOpen, isOpen } from "./checks";
+import type { ClosedDoor, OpenDoor } from "./doors";
+export function one(door: OpenDoor | ClosedDoor) { assertOpen(door.state); return door.since; } // use:OpenDoor/since
+export function two({ state, key }: OpenDoor | ClosedDoor) { assertOpen(state); return key.teeth; } // use:OpenKey/teeth
+export function three(door: OpenDoor | ClosedDoor) { assert(door.state === "closed"); return door.since; } // use:ClosedDoor/since
+export const four = (door?: OpenDoor | ClosedDoor) => (isOpen(door?.state) ? door.since : 0); // use:OpenDoor/since
 === src/checks-uses.ts
 import { assert, assertLeft, isLeft } from "./checks";
 import type { In } from "./inner";

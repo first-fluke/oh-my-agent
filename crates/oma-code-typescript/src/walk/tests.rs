@@ -336,8 +336,9 @@ fn say(all: &Outcomes, is_wanted: impl Fn(Level, Outcome, &str) -> bool) -> (Str
     (counts, wanted)
 }
 
-/// `library` is the level with everything that the configs of these files have.
-fn check(text: &str, library: Level) {
+/// `library` is the level with everything that the configs of these files have. Of a hundred names at most `doubted`
+/// may be called open although the walk is right about them: each of them costs a whole project.
+fn check(text: &str, library: Level, doubted: usize) {
     let (folder, _) = write(text);
     let files = sources(&folder.context());
     let asked = truth(folder.context(), &files, |names| names);
@@ -356,6 +357,10 @@ fn check(text: &str, library: Level) {
     let count = |outcome| all.get(&(library, outcome)).map_or(0, Vec::len);
     let known = asked.len() - count(Outcome::Unknown);
     assert!(count(Outcome::Right) * 5 > known * 4, "{counts}");
+    let dear = (library, Outcome::Doubted);
+    let (_, names) = say(&all, |level, outcome, _| (level, outcome) == dear);
+    let is_cheap = count(Outcome::Doubted) * 100 <= known * doubted;
+    assert!(is_cheap, "{counts}{names}");
 }
 
 /// What the walk says about a place besides the files that it wants.
@@ -434,33 +439,63 @@ fn calls_that_stand_alone() {
         ("kit(count(cart));", false),
         // This is another cart.
         ("{ const cart = shop; kit(cart); }", false),
+        // Functions of the library say nothing about a cart, also when the repository adds to their type.
+        ("canvas.after(cart);", false),
+        ("canvas.style.after(cart);", false),
+        ("image.after(cart);", false),
+        // These two only have names of the library.
+        ("blob.after(cart);", true),
+        ("request.after(cart);", true),
+        // What else the function is given does not matter.
+        ("kit(cart, order);", true),
     ];
     let bodies = calls.map(|(call, _)| {
         format!("export function _(cart: Cart) {{ {call} return cart.total; }}\n")
     });
     let app = format!(
         "import type {{ Cart }} from \"./cart\";\n\
-         import {{ type Check, kit }} from \"kit\";\n\
+         import {{ order }} from \"./order\";\n\
+         import {{ type Check, kit, type Request }} from \"kit\";\n\
+         declare global {{ interface ImageData {{ own: number; }} }}\n\
+         interface Blob {{ own: number; }}\n\
          declare const checks: {{ ok: Check }};\n\
          declare const all: Check[];\n\
          declare const shop: any;\n\
+         declare const canvas: HTMLElement;\n\
+         declare const image: ImageData;\n\
+         declare const blob: Blob;\n\
+         declare const request: Request;\n\
          declare function count(cart: Cart): number;\n\
          const made = kit;\n\
          const pair = {{ ok: kit }};\n{}",
+        bodies.concat()
+    );
+    // In JavaScript a comment can say the type, and `kit` has that of the package.
+    let scripts = [
+        ("kit.ok(cart);", true),
+        ("ok(cart);", true),
+        ("told(cart);", true),
+        ("made(cart);", false),
+    ];
+    let bodies = scripts.map(|(call, _)| {
+        let cart = "/** @param {import(\"./cart\").Cart} cart */";
+        format!("{cart}\nfunction _(cart) {{ {call} return cart.total; }}\n")
+    });
+    let old = format!(
+        "const kit = require(\"kit\");\n\
+         const {{ ok }} = require(\"kit\");\n\
+         /** @type {{import(\"kit\").Check}} */\n\
+         const told = kit.ok;\n\
+         const made = kit.ok;\n{}",
         bodies.concat()
     );
     let folder = Folder::new(&[
         ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
         ("tsconfig.json", r#"{"compilerOptions": {"allowJs": true}}"#),
         ("cart.ts", "export interface Cart { total: number; }\n"),
+        ("order.ts", "export const order = { price: 1 };\n"),
         ("app.ts", &app),
-        // In JavaScript the type of `kit` is that of the package.
-        (
-            "old.js",
-            "const kit = require(\"kit\");\n\
-             /** @param {import(\"./cart\").Cart} cart */\n\
-             module.exports = (cart) => { kit.ok(cart); return cart.total; };\n",
-        ),
+        ("old.js", &old),
     ]);
     let paths = ["app.ts", "old.js", "cart.ts"].map(|path| ProjectPath::new(path).unwrap());
     let said = partly(folder.context(), Level::Library, |partial| {
@@ -478,12 +513,14 @@ fn calls_that_stand_alone() {
             let names = names.filter(|name| file.tree.node(name.index()).text() == "total");
             said.extend(names.map(|name| {
                 let (_, walk) = partial.ask(path, &name);
-                !walk.behind(&name).is_certain()
+                let behind = walk.behind(&name);
+                assert!(!behind.files().any(|file| file.ends_with("order.ts")));
+                !behind.is_certain()
             }));
         }
         said
     });
-    let wanted = calls.into_iter().chain([("in JavaScript", true)]);
+    let wanted = calls.into_iter().chain(scripts);
     let (names, wanted): (Vec<_>, Vec<_>) = wanted.unzip();
     let said: Vec<_> = names.iter().zip(said).collect();
     assert_eq!(said, names.iter().zip(wanted).collect::<Vec<_>>());
@@ -492,20 +529,20 @@ fn calls_that_stand_alone() {
 /// The traps for the choices of the compiler.
 #[test]
 fn choices() {
-    check(include_str!("../../traps/chosen.txt"), Level::Library);
-    check(include_str!("../../traps/walk.txt"), Level::Library);
+    check(include_str!("../../traps/chosen.txt"), Level::Library, 1);
+    check(include_str!("../../traps/walk.txt"), Level::Library, 1);
 }
 
 #[test]
 fn tags() {
-    check(include_str!("../../traps/tags.txt"), Level::Browser);
+    check(include_str!("../../traps/tags.txt"), Level::Browser, 15);
 }
 
 /// The traps for types that the compiler compares.
 #[test]
 fn compared_types() {
-    check(include_str!("../../traps/compared.txt"), Level::Library);
-    check(include_str!("../../traps/joined.txt"), Level::Library);
+    check(include_str!("../../traps/compared.txt"), Level::Library, 1);
+    check(include_str!("../../traps/joined.txt"), Level::Library, 1);
 }
 
 /// The traps for types that are alike in two files.
@@ -524,8 +561,8 @@ fn types_that_are_alike() {
 /// The traps for types that the compiler makes out of others.
 #[test]
 fn guessed_types() {
-    check(include_str!("../../traps/guessed.txt"), Level::Library);
-    check(include_str!("../../traps/indexed.txt"), Level::Library);
+    check(include_str!("../../traps/guessed.txt"), Level::Library, 15);
+    check(include_str!("../../traps/indexed.txt"), Level::Library, 20);
 }
 
 /// The walk stops behind so many steps, and in packages behind fewer. It says so.
@@ -594,30 +631,38 @@ fn a_walk_with_limits() {
 /// The traps for values that are one part of a union.
 #[test]
 fn picked_parts() {
-    check(include_str!("../../traps/picked.txt"), Level::Library);
+    check(include_str!("../../traps/picked.txt"), Level::Library, 1);
 }
 
 /// The traps for types that somebody expects of an object.
 #[test]
 fn expected_types() {
-    check(include_str!("../../traps/expected.txt"), Level::Library);
+    check(include_str!("../../traps/expected.txt"), Level::Library, 5);
 }
 
 /// The traps for names that a type seems not to have.
 #[test]
 fn absent_names() {
-    check(include_str!("../../traps/absent.txt"), Level::Library);
+    check(include_str!("../../traps/absent.txt"), Level::Library, 10);
 }
 
 /// The traps for references.
 #[test]
 fn references() {
-    check(include_str!("../../traps/references.txt"), Level::Library);
+    check(
+        include_str!("../../traps/references.txt"),
+        Level::Library,
+        1,
+    );
 }
 
 #[test]
 fn references_in_a_repository() {
-    check(include_str!("../../traps/repository.txt"), Level::Library);
+    check(
+        include_str!("../../traps/repository.txt"),
+        Level::Library,
+        10,
+    );
 }
 
 /// Random names of a real repository, see `random.rs`.
