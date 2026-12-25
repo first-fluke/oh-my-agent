@@ -10,9 +10,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPersistentFixture } from "../test/persistent-fixture.js";
+import { createLink } from "./fs-link.js";
 import { _resetInstallContext, setInstallContext } from "./install-context.js";
 import { recordManagedSkills } from "./managed-skill-ownership.js";
 import { createGlobalSkillDiscoveryLinks } from "./skills-installer/skill-symlinks.js";
@@ -104,6 +105,36 @@ describe("global common skill discovery", () => {
       "original bytes\n",
     );
     expect(existsSync(join(oma, "backup"))).toBe(false);
+  });
+
+  describe("when ~/.agents is a link", () => {
+    let real: string;
+    let shared: string;
+    beforeEach(() => {
+      // The system counts the `..` in a link from here, one folder deeper.
+      real = join(root, "my", "dotfiles", "agents", "skills");
+      shared = join(context.home, ".agents", "skills");
+      mkdirSync(real, { recursive: true });
+      mkdirSync(context.home);
+      createLink(join(real, ".."), join(context.home, ".agents"), "dir");
+    });
+
+    it("makes links that open", () => {
+      skill(oma);
+      expect(createGlobalSkillDiscoveryLinks(oma)).toEqual([
+        join(shared, "oma-test"),
+      ]);
+      for (const dir of [shared, real])
+        expect(existsSync(join(dir, "oma-test", "SKILL.md"))).toBe(true);
+      expect(createGlobalSkillDiscoveryLinks(oma)).toEqual([]);
+    });
+
+    it("repairs a link that opens nothing", () => {
+      const source = skill(oma, "my-skill");
+      createLink(relative(shared, source), join(shared, "my-skill"), "dir");
+      createGlobalSkillDiscoveryLinks(oma);
+      expect(existsSync(join(shared, "my-skill", "SKILL.md"))).toBe(true);
+    });
   });
 
   // File symlinks need admin or Developer Mode on Windows.
