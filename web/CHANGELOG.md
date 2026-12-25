@@ -1,5 +1,13 @@
 # Changelog
 
+## [20.0.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.0.0...web-v20.0.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **cli:** let oma describe take --json like every other JSON command ([d86a25d](https://github.com/first-fluke/oh-my-agent/commit/d86a25d67abc260ea0b44e2441dec79f54fe62ce))
+* **docs:** show bold text in the Korean, Japanese and Chinese docs ([6c67787](https://github.com/first-fluke/oh-my-agent/commit/6c6778705c61b59161f22a236b4500f44279c692))
+
 ## [20.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v19.6.3...web-v20.0.0) (2026-12-25)
 
 
