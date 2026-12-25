@@ -218,6 +218,28 @@ if (result) console.log(JSON.stringify(result));
     rmSync(target, { recursive: true, force: true });
   });
 
+  const skill = `<skill name="plan" location="/p/.agents/skills/plan/SKILL.md">
+References are relative to /p/.agents/skills/plan.
+
+# Review the design
+</skill>`;
+
+  it.each([
+    [`${skill}\n\nadd a page\n\nfor users`, "/plan add a page\n\nfor users"],
+    [skill, "/plan"],
+    [`What is this?\n${skill}`, `What is this?\n${skill}`],
+  ])(
+    "before_agent_start gives the hooks what the user typed (%#)",
+    async (prompt, typed) => {
+      await handlers.before_agent_start(
+        { prompt, systemPrompt: "BASE" },
+        ctx(),
+      );
+      expect(calls()).toMatchObject([{ prompt: typed }]);
+      rmSync(target, { recursive: true, force: true });
+    },
+  );
+
   it("before_agent_start skips injection for its own re-entry turns", async () => {
     const out = await handlers.before_agent_start(
       { prompt: "[OMA PERSISTENT MODE: WORK] continue", systemPrompt: "BASE" },

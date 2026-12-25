@@ -84,3 +84,7 @@ Add `pi` to the `vendors:` block in `.agents/oma-config.yaml`, then run
 `.pi/extensions/oma/` and workflow prompt wrappers are regenerated into
 `.pi/prompts/` on every link. pi picks up extension changes on `/reload` or next
 launch.
+
+pi lists each skill in `.agents/skills` as `/skill:<name>`. It hands a called one
+over as its whole text; the bridge passes the call alone (`/<name> <request>`)
+to the hooks.

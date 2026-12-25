@@ -119,6 +119,18 @@ function sessionIdOf(ctx: unknown): string | undefined {
   }
 }
 
+/**
+ * The prompt as the user typed it. pi hands a called skill over as its whole
+ * text, whose words the hooks would take for those of the user.
+ */
+function asTyped(prompt: string): string {
+  const call =
+    /^<skill name="([^"]+)" [^>]*>\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/.exec(
+      prompt,
+    );
+  return call ? `/${call[1]} ${call[2] ?? ""}`.trimEnd() : prompt;
+}
+
 export default function omaHooks(pi: ExtensionAPI): void {
   if (guard.__OMA_PI_EXT_REGISTERED) return;
   guard.__OMA_PI_EXT_REGISTERED = true;
@@ -140,7 +152,7 @@ export default function omaHooks(pi: ExtensionAPI): void {
     const context = omaHook(
       "UserPromptSubmit",
       {
-        prompt: event.prompt ?? "",
+        prompt: asTyped(event.prompt ?? ""),
         // Without a session id keyword-detector refuses to persist a workflow.
         ...(sessionId ? { sessionId } : {}),
       },
