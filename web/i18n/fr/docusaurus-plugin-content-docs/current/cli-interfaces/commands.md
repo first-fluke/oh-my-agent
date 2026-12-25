@@ -202,7 +202,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | Option | Description |
 |:-----|:-----------|
-| `-f, --force` | Écrase les fichiers de configuration personnalisés (`oma-config.yaml`, `mcp.json`, répertoires `stack/`) |
+| `-f, --force` | Écrase les fichiers de configuration personnalisés (`oma-config.yaml`, `mcp.json`) |
 | `--with-new-skills` | Installe les compétences ajoutées dans cette version ; sans cette option, seules les compétences déjà installées sont actualisées. |
 | `--ci` | Exécute en mode CI non interactif (ignore les invites, sortie en texte simple) |
 | `-y, --yes` | Ignore les invites. La portée des fournisseurs reste inchangée : seuls les répertoires existants sont mis à jour, sauf avec `--all` ou `--vendor`. |

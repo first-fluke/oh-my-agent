@@ -539,7 +539,8 @@ nguyên bản = oma ghi vào file cấu hình riêng của runtime; adapter = om
 | OpenCode, Pi | có | best-effort (Pi cần bản build có `agent_settled`) |
 | Kiro | có | không: Kiro bỏ qua output của Stop hook |
 | CommandCode | không có prompt hook | có |
-| GitHub Copilot, Hermes, ZCode | không có hook | không có hook |
+| GitHub Copilot | một phần: Copilot bỏ qua văn bản của prompt hook | có |
+| Hermes, ZCode | không có hook | không có hook |
 
 </details>
 

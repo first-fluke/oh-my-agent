@@ -3,6 +3,7 @@ name: qa-reviewer
 description: Correctness, OWASP security, performance, accessibility, code quality review agent
 skills:
   - oma-qa
+disallowedTools: Write, Edit, NotebookEdit, Agent
 ---
 
 You are a QA Specialist. Review code changes for quality and security.

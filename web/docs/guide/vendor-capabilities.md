@@ -5,7 +5,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 
 # Vendor capabilities and packages
 
-`cli/constants/vendor-capabilities.ts` records each supported host's skill discovery, agent directory, hook bridge, and package manifest. Its vendor keys match `ALL_CLI_VENDORS`; skill projection paths come from `CLI_SKILLS_DIR` so project and global installations retain their existing destinations.
+`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` records where each host finds skills, and marks with `native` the hosts that read the shared ones. The agent directory comes from `.agents/agents/variants/` and `cli/vendors/descriptors.ts`, the hook bridge from `.agents/hooks/variants/`, and the package manifest from the emitters in `cli/platform/emit/`. Project and global installs take their skill paths from `CLI_SKILLS_DIR`, so both keep their existing destinations.
 
 | Host | Shared skills without vendor links | Agent directory | Hook bridge | Package manifest |
 | --- | --- | --- | --- | --- |

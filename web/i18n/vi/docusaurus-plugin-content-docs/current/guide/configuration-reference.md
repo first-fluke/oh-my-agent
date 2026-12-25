@@ -283,7 +283,7 @@ mcp:
 
 ## Quy tắc cập nhật và sở hữu {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` do người dùng sở hữu. `oma update` giữ nội dung hiện có và có thể thêm các top-level template key mới dưới marker `# Added by oma update`. `oma update --force` có thể thay thế user configuration, MCP configuration và stack directory; chỉ dùng khi chủ động muốn reset các tùy chỉnh đó. Local overlay file vẫn là nơi riêng tư cho giá trị theo máy.
+`.agents/oma-config.yaml` do người dùng sở hữu. `oma update` giữ nội dung hiện có và có thể thêm các top-level template key mới dưới marker `# Added by oma update`. `oma update --force` có thể thay thế user configuration và MCP configuration; chỉ dùng khi chủ động muốn reset các tùy chỉnh đó. Stack directory được giữ lại. Local overlay file vẫn là nơi riêng tư cho giá trị theo máy.
 
 Không đặt API key trong file này. Dùng trường `api_key_env` hoặc `api_key_vault`, giữ credential thực tế trong secret store hoặc environment được tham chiếu.
 

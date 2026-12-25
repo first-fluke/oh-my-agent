@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Option | Court | Description | Valeur par défaut |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Écrase les fichiers de configuration personnalisés pendant la mise à jour. Concerne `oma-config.yaml`, `mcp.json` et les répertoires `stack/`. Sans cette option, ces fichiers sont sauvegardés avant la mise à jour puis restaurés. | `false` |
+| `--force` | `-f` | Écrase les fichiers de configuration personnalisés pendant la mise à jour. Concerne `oma-config.yaml` et `mcp.json`. Sans cette option, ces fichiers restent tels quels. Les répertoires `stack/` sont conservés avec ou sans elle. | `false` |
 | `--with-new-skills` | | Installe les compétences ajoutées au registre depuis l’installation actuelle. | `false` |
 | `--ci` | | Exécute en mode CI non interactif. Ignore toutes les confirmations et utilise une sortie console simple au lieu des spinners et animations. Obligatoire pour les pipelines CI/CD sans stdin. | `false` |
 | `--yes` | `-y` | Ignore les invites. Ne crée pas les répertoires de fournisseurs absents sauf avec `--all` ou `--vendor`. | `false` |

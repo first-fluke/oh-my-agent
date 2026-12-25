@@ -216,7 +216,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | Flag | Description |
 |:-----|:-----------|
-| `-f, --force` | Overwrite user-customized config files (`oma-config.yaml`, `mcp.json`, `stack/` directories) |
+| `-f, --force` | Overwrite user-customized config files (`oma-config.yaml`, `mcp.json`) |
 | `--with-new-skills` | Install skills that are new in this release; without it, the saved install preset decides (`all` keeps new skills, the curated role bundles do not), otherwise only skills already installed are refreshed. |
 | `--ci` | Run in non-interactive CI mode (skip prompts, plain text output) |
 | `-y, --yes` | Skip prompts. Vendor scope is unchanged: only existing vendor directories are updated unless `--all` or `--vendor` is provided. |

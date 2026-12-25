@@ -10,6 +10,8 @@ import { basename, dirname } from "node:path";
 /** Names never copied into an emitted package, at any directory depth. */
 export const EXCLUDED_RESOURCE_NAMES = new Set([
   "node_modules",
+  // Python writes it when a script of a skill runs in the source tree.
+  "__pycache__",
   ".DS_Store",
   ".git",
   "package-lock.json",

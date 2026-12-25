@@ -536,7 +536,8 @@ native = oma schrijft de eigen configuratiebestanden van de runtime; adapter = o
 | OpenCode, Pi | ja | best-effort (Pi heeft een build met `agent_settled` nodig) |
 | Kiro | ja | nee: Kiro negeert de uitvoer van de Stop-hook |
 | CommandCode | geen prompt-hook | ja |
-| GitHub Copilot, Hermes, ZCode | geen hooks | geen hooks |
+| GitHub Copilot | deels: Copilot negeert de tekst van de prompt-hook | ja |
+| Hermes, ZCode | geen hooks | geen hooks |
 
 </details>
 

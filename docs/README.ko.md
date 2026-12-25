@@ -544,7 +544,8 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 | OpenCode, Pi | 예 | 최선 노력(Pi는 `agent_settled`가 있는 빌드 필요) |
 | Kiro | 예 | 아니요: Kiro는 Stop hook 출력을 무시 |
 | CommandCode | 프롬프트 hook 없음 | 예 |
-| GitHub Copilot, Hermes, ZCode | hook 없음 | hook 없음 |
+| GitHub Copilot | 일부: Copilot은 프롬프트 hook의 텍스트를 버림 | 예 |
+| Hermes, ZCode | hook 없음 | hook 없음 |
 
 </details>
 

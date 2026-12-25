@@ -538,7 +538,8 @@ Serena предоставляет навигацию по коду и диагн
 | OpenCode, Pi | да | best-effort (Pi нужна сборка с `agent_settled`) |
 | Kiro | да | нет: Kiro игнорирует вывод Stop-хука |
 | CommandCode | нет prompt-хука | да |
-| GitHub Copilot, Hermes, ZCode | нет hooks | нет hooks |
+| GitHub Copilot | частично: Copilot отбрасывает текст prompt-хука | да |
+| Hermes, ZCode | нет hooks | нет hooks |
 
 </details>
 

@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Flaga | Skrót | Opis | Domyślnie |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Nadpisuje dostosowane przez użytkownika pliki konfiguracji podczas aktualizacji. Dotyczy: `oma-config.yaml`, `mcp.json`, katalogów `stack/`. Bez tej flagi pliki są kopiowane zapasowo przed aktualizacją i przywracane po niej. | `false` |
+| `--force` | `-f` | Nadpisuje dostosowane przez użytkownika pliki konfiguracji podczas aktualizacji. Dotyczy: `oma-config.yaml`, `mcp.json`. Bez tej flagi pliki pozostają bez zmian. Katalogi `stack/` są zachowywane zarówno z flagą, jak i bez niej. | `false` |
 | `--with-new-skills` | | Instaluje umiejętności dodane do rejestru od bieżącej instalacji. | `false` |
 | `--ci` | | Uruchamia nieinteraktywny tryb CI. Pomija wszystkie pytania o potwierdzenie i używa zwykłego wyjścia konsoli zamiast spinnerów i animacji. Wymagane w potokach CI/CD bez stdin. | `false` |
 | `--yes` | `-y` | Pomija pytania. Nie tworzy brakujących katalogów dostawców, chyba że użyto `--all` lub `--vendor`. | `false` |

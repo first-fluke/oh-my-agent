@@ -283,7 +283,7 @@ mcp:
 
 ## Regeln für Updates und Zuständigkeit {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` gehört dem Benutzer. `oma update` bewahrt vorhandene Inhalte und kann neue, ausgelieferte Schlüssel der obersten Ebene unter einer Markierung `# Added by oma update` ergänzen. `oma update --force` kann Benutzerkonfiguration, MCP-Konfiguration und Stack-Verzeichnisse ersetzen. Verwenden Sie es nur, wenn das Zurücksetzen dieser Anpassungen beabsichtigt ist. Lokale Overlay-Dateien bleiben der private Ort für maschinenspezifische Werte.
+`.agents/oma-config.yaml` gehört dem Benutzer. `oma update` bewahrt vorhandene Inhalte und kann neue, ausgelieferte Schlüssel der obersten Ebene unter einer Markierung `# Added by oma update` ergänzen. `oma update --force` kann Benutzerkonfiguration und MCP-Konfiguration ersetzen. Verwenden Sie es nur, wenn das Zurücksetzen dieser Anpassungen beabsichtigt ist. Die Stack-Verzeichnisse bleiben erhalten. Lokale Overlay-Dateien bleiben der private Ort für maschinenspezifische Werte.
 
 Legen Sie keine API-Schlüssel in dieser Datei ab. Verwenden Sie Felder wie `api_key_env` oder `api_key_vault` und bewahren Sie das eigentliche Credential im referenzierten Secret-Store oder in der Umgebung auf.
 

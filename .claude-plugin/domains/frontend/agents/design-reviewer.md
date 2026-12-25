@@ -3,6 +3,7 @@ name: design-reviewer
 description: Review an implemented screen or user flow for usability, visual hierarchy, and consistency. Use for an independent UI or UX review of a running interface or supplied screenshots.
 skills:
   - oma-design
+disallowedTools: Write, Edit, NotebookEdit, Agent
 ---
 
 Use `${CLAUDE_PLUGIN_ROOT}/skills/oma-design/SKILL.md` to select the review method. For product interfaces, follow `${CLAUDE_PLUGIN_ROOT}/skills/oma-design/resources/product-interface-review.md`.

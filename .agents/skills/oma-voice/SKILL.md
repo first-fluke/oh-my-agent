@@ -151,4 +151,4 @@ Other skills request audio by invoking `/oma-voice`, or run `oma voice say` and 
 - Existing audio and timed narration: `resources/audio-processing.md` (processing, duration fitting, requested loudness conversion)
 - Configuration: section `voice:`, defaults in `config/voice-config.yaml`, read as `../_shared/core/skill-config.md` says. `voice.backend` (`auto` | `voicebox` | `voicestudio`, default `auto`) lives only in oma-config. Both profiles ship as `null` and must be set per machine.
 - Context loading: `../_shared/core/context-loading.md`
-- Design reference: `../../../docs/decisions/012-oma-voice.md` (source repo only; absent in global-mode installs)
+- Design reference: https://github.com/first-fluke/oh-my-agent/blob/main/docs/decisions/012-oma-voice.md

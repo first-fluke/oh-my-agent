@@ -89,7 +89,10 @@ try {
     );
   const drift =
     git("diff", "--name-status") +
-    git("ls-files", "--others").replace(/^(?=.)/gm, "A\t");
+    git("ls-files", "--others", "--exclude=__pycache__/").replace(
+      /^(?=.)/gm,
+      "A\t",
+    );
 
   if (drift) {
     console.error(

@@ -283,7 +283,7 @@ mcp:
 
 ## Règles de mise à jour et de propriété {#update-and-ownership-rules}
 
-`.agents/oma-config.yaml` appartient à l’utilisateur. `oma update` conserve le contenu existant et peut ajouter les nouvelles clés de premier niveau du modèle fourni sous un marqueur `# Added by oma update`. `oma update --force` peut remplacer la configuration utilisateur, la configuration MCP et les répertoires de pile ; utilisez-le uniquement lorsque la réinitialisation de ces personnalisations est intentionnelle. Les fichiers de superposition locaux restent l’emplacement privé des valeurs propres à la machine.
+`.agents/oma-config.yaml` appartient à l’utilisateur. `oma update` conserve le contenu existant et peut ajouter les nouvelles clés de premier niveau du modèle fourni sous un marqueur `# Added by oma update`. `oma update --force` peut remplacer la configuration utilisateur et la configuration MCP ; utilisez-le uniquement lorsque la réinitialisation de ces personnalisations est intentionnelle. Il conserve les répertoires de pile. Les fichiers de superposition locaux restent l’emplacement privé des valeurs propres à la machine.
 
 Ne placez pas de clés API dans ce fichier. Utilisez les champs `api_key_env` ou `api_key_vault` et gardez l’identifiant réel dans le coffre de secrets ou l’environnement référencé.
 

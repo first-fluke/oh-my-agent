@@ -539,7 +539,8 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 | OpenCode, Pi | あり | ベストエフォート（Pi は `agent_settled` を含むビルドが必要） |
 | Kiro | あり | なし: Kiro は Stop hook の出力を無視する |
 | CommandCode | プロンプト hook なし | あり |
-| GitHub Copilot, Hermes, ZCode | hook なし | hook なし |
+| GitHub Copilot | 一部: Copilot はプロンプト hook のテキストを破棄する | あり |
+| Hermes, ZCode | hook なし | hook なし |
 
 </details>
 

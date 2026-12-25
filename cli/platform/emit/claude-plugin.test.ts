@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { PRESETS } from "../../constants/index.js";
-
+import { parseFrontmatter } from "../../utils/frontmatter.js";
 import { DOMAIN_PRESETS } from "../domain-presets.js";
 import {
   buildMarketplaceManifest,
@@ -241,5 +241,34 @@ describe("emitClaudePlugin", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-claude-plugin-"));
     emitClaudePlugin(FIXTURES_REPO, outDir);
     expect(readFileSync(rootManifest, "utf-8")).toBe(before);
+  });
+});
+
+describe("the role files of the Claude packages", () => {
+  // The packages ship these definitions, not the files that `oma install`
+  // composes from the Claude variant.
+  const REPO = path.resolve(import.meta.dirname, "../../..");
+
+  it("deny the tools that the installed roles are denied", () => {
+    const variant = JSON.parse(
+      readFileSync(
+        path.join(REPO, ".agents/agents/variants/claude.json"),
+        "utf-8",
+      ),
+    ) as { agents: Record<string, { extra?: { disallowedTools?: string } }> };
+    const installed = Object.entries(variant.agents).flatMap(([role, entry]) =>
+      entry.extra?.disallowedTools ? [[role, entry.extra.disallowedTools]] : [],
+    );
+    const packaged = readdirSync(path.join(REPO, ".agents/agents"))
+      .filter((name) => name.endsWith(".md"))
+      .flatMap((name) => {
+        const denied = parseFrontmatter(
+          readFileSync(path.join(REPO, ".agents/agents", name), "utf-8"),
+        ).frontmatter.disallowedTools;
+        return denied ? [[name.replace(/\.md$/, ""), denied]] : [];
+      });
+
+    expect(installed.length).toBeGreaterThan(0);
+    expect(Object.fromEntries(packaged)).toEqual(Object.fromEntries(installed));
   });
 });

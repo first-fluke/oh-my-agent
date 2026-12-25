@@ -538,7 +538,8 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | OpenCode、Pi | 支持 | 尽力而为（Pi 需要带 `agent_settled` 的版本） |
 | Kiro | 支持 | 不支持：Kiro 会忽略 Stop hook 的输出 |
 | CommandCode | 无 prompt hook | 支持 |
-| GitHub Copilot、Hermes、ZCode | 无 hook | 无 hook |
+| GitHub Copilot | 部分支持：Copilot 会丢弃提示 hook 的文本 | 支持 |
+| Hermes、ZCode | 无 hook | 无 hook |
 
 </details>
 

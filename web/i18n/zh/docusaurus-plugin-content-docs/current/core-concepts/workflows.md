@@ -31,6 +31,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 | [`/stack-set`](#stack-set) | 为领域技能生成技术栈专用参考资料 | 否 |
 | [`/video`](#video) | 通过 `oma-video` 技能生成 MP4 | 否 |
 | [`/schedule`](#schedule) | 按时间重复运行的智能体作业 | 否 |
+| [`/unslop`](#unslop) | 审阅或改写界面、落地页或草稿中的文案 | 否 |
 | [`/explain`](#explain) | 针对代码变更或主题生成交互式 HTML 讲解 | 否 |
 
 ---
@@ -448,6 +449,18 @@ Cloudflare 的 `security-audit` 技能是可选引擎，只使用一个经过审
 
 ---
 
+### /unslop
+
+运行 `/unslop review path/to/landing.md` 可以在不修改文件的情况下得到问题清单。用 `/unslop edit path/to/landing.md` 应用修改，或在 `/unslop` 后面粘贴文本，在对话中得到修改稿。如果页面没有说清目标读者和希望他们做什么，请一并说明。
+
+这一轮先检查页面顺序、导航和重复内容，然后收紧标题、链接文字和辅助文案。必要的告知事项和重要限制会保留在相关操作附近。例如，在常见问题页面上，可以把 `환자가 묻는 순간, 우리 홈페이지가 답합니다` 改成 `환자가 자주 묻는 질문`。介绍 EMR 演示的文案仍需说明员工何时必须自己复制并粘贴草稿。
+
+设计、前端、移动端、QA 和产品本地化工作只要包含文案，都使用同一份指南。安装中包含 `oma-unslop` 时即可使用此工作流，Frontend 和 Content 预设也包含它。如果宿主使用技能选择器，请选择 `unslop`。
+
+在 OMA 源码检出目录中，`oma skill eval --skill oma-unslop --live` 会用配置好的评估智能体运行合成文案用例。CI 在不调用模型的情况下检查 fixture 评分和工作流发现。
+
+---
+
 ## 技能与工作流的区别 {#skills-vs-workflows}
 
 | 方面 | 技能 | 工作流 |
@@ -530,7 +543,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 └── work-state-{sessionId}.json
 ```
 
-`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间、最近活动时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork-{sessionId}.md` 等记忆文件中，不在这里。
+`{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间、最近活动时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork-*.md` 等记忆文件中，不在这里。
 
 ### 强化 {#reinforcement}
 

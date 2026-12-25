@@ -196,7 +196,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 
 | Flag | Kurz | Beschreibung | Standard |
 |:-----|:------|:-----------|:--------|
-| `--force` | `-f` | Überschreibt benutzerdefinierte Konfigurationsdateien während des Updates. Betrifft: `oma-config.yaml`, `mcp.json` und `stack/`-Verzeichnisse. Ohne dieses Flag werden die Dateien vor dem Update gesichert und danach wiederhergestellt. | `false` |
+| `--force` | `-f` | Überschreibt benutzerdefinierte Konfigurationsdateien während des Updates. Betrifft: `oma-config.yaml` und `mcp.json`. Ohne dieses Flag bleiben diese Dateien unverändert. Die `stack/`-Verzeichnisse bleiben mit und ohne Flag erhalten. | `false` |
 | `--with-new-skills` | | Installiert Skills, die seit der aktuellen Installation zur Registry hinzugekommen sind. | `false` |
 | `--ci` | | Führt den nicht-interaktiven CI-Modus aus. Überspringt alle Bestätigungsdialoge und verwendet einfache Konsolenausgabe statt Spinner und Animationen. Für CI/CD-Pipelines ohne verfügbares stdin erforderlich. | `false` |
 | `--yes` | `-y` | Überspringt Nachfragen. Erstellt keine fehlenden Vendor-Verzeichnisse, sofern nicht zusätzlich `--all` oder `--vendor` angegeben ist. | `false` |

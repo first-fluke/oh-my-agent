@@ -6,7 +6,7 @@ description: OMA の各ベンダーにおけるスキルの発見、エージェ
 
 # ベンダーの機能とパッケージ
 
-`cli/constants/vendor-capabilities.ts` は、対応する各ホストのスキル発見、エージェントディレクトリ、フックブリッジ、パッケージマニフェストを記録します。ベンダーキーは `ALL_CLI_VENDORS` と一致します。スキルの投影パスは `CLI_SKILLS_DIR` から取るため、プロジェクトインストールとグローバルインストールは既存の配置先を保ちます。
+`cli/constants/vendors.ts` の `CLI_SKILLS_DIR` は、各ホストがスキルを見つける場所を記録し、共有スキルを直接読むホストに `native` を付けます。エージェントディレクトリは `.agents/agents/variants/` と `cli/vendors/descriptors.ts` で、フックブリッジは `.agents/hooks/variants/` で、パッケージマニフェストは `cli/platform/emit/` のエミッターで決まります。プロジェクトインストールとグローバルインストールはスキルのパスを `CLI_SKILLS_DIR` から取るため、どちらも既存の配置先を保ちます。
 
 | ホスト | ベンダーリンクなしの共有スキル | エージェントディレクトリ | フックブリッジ | パッケージマニフェスト |
 | --- | --- | --- | --- | --- |

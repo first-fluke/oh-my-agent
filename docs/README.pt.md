@@ -536,7 +536,8 @@ nativo = o oma grava os próprios arquivos de configuração do runtime; adaptad
 | OpenCode, Pi | sim | best-effort (o Pi precisa de uma build com `agent_settled`) |
 | Kiro | sim | não: o Kiro ignora a saída do Stop hook |
 | CommandCode | sem prompt hook | sim |
-| GitHub Copilot, Hermes, ZCode | sem hooks | sem hooks |
+| GitHub Copilot | em parte: o Copilot descarta o texto do prompt hook | sim |
+| Hermes, ZCode | sem hooks | sem hooks |
 
 </details>
 

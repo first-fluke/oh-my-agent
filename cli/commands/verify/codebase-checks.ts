@@ -44,27 +44,32 @@ export function checkHardcodedSecrets(workspace: string): VerifyCheck {
       `Could not scan source files: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  return createCheck("Hardcoded Secrets", "pass", "None detected");
+  return createCheck(
+    "Hardcoded Secrets",
+    "pass",
+    "No quoted value assigned to a name ending in password, secret, api_key or token (.py, .ts, .tsx, .js, .dart outside tests and examples)",
+  );
 }
 
 /**
  * In-process line counting replacing the old POSIX `grep -rn ... | grep -v ...
  * | wc -l` pipelines, which silently no-oped on Windows (no grep → null → 0 →
- * false "pass"). Reads the project's files with the given extensions and applies
- * exclude terms with grep -v semantics (matched against the whole
- * path:line:content output line). Unreadable files and symlinks are skipped;
- * node_modules/.git never count.
+ * false "pass"). Counts the matching lines of the project's files with the given
+ * extensions, leaving out the files that `leftOut` names. Unreadable files and
+ * symlinks are skipped; node_modules/.git never count.
  */
 function countSourceMatches(
   workspace: string,
   extensions: string[],
   pattern: RegExp,
-  excludeTerms: string[],
+  leftOut: (file: string) => boolean = () => false,
 ): number {
   let count = 0;
   const skipped = new Set(["node_modules", ".git"]);
   for (const file of projectFiles(workspace, skipped)) {
-    if (!extensions.some((ext) => file.endsWith(ext))) continue;
+    if (!extensions.some((ext) => file.endsWith(ext)) || leftOut(file)) {
+      continue;
+    }
     let content: string;
     try {
       const full = join(workspace, file);
@@ -73,14 +78,7 @@ function countSourceMatches(
     } catch {
       continue;
     }
-    const lines = content.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const text = lines[i] ?? "";
-      if (!pattern.test(text)) continue;
-      const grepLine = `./${file}:${i + 1}:${text}`;
-      if (excludeTerms.some((term) => grepLine.includes(term))) continue;
-      count++;
-    }
+    count += content.split("\n").filter((line) => pattern.test(line)).length;
   }
   return count;
 }
@@ -90,7 +88,7 @@ export function checkTodoComments(workspace: string): VerifyCheck {
     workspace,
     [".py", ".ts", ".tsx", ".js", ".dart"],
     /TODO|FIXME|HACK|XXX/,
-    [".agents/"],
+    (file) => `/${file}`.includes("/.agents/"),
   );
   if (count > 0) {
     return createCheck("TODO/FIXME Comments", "warn", `${count} found`);
@@ -129,12 +127,7 @@ export function checkTypeScript(workspace: string): VerifyCheck {
 }
 
 export function checkInlineStyles(workspace: string): VerifyCheck {
-  const count = countSourceMatches(
-    workspace,
-    [".tsx", ".jsx"],
-    /style=\{\{/,
-    [],
-  );
+  const count = countSourceMatches(workspace, [".tsx", ".jsx"], /style=\{\{/);
   if (count > 0) {
     return createCheck(
       "Inline Styles",
@@ -146,9 +139,12 @@ export function checkInlineStyles(workspace: string): VerifyCheck {
 }
 
 export function checkAnyTypes(workspace: string): VerifyCheck {
-  const count = countSourceMatches(workspace, [".ts", ".tsx"], /: any/, [
-    ".d.ts",
-  ]);
+  const count = countSourceMatches(
+    workspace,
+    [".ts", ".tsx"],
+    /: any/,
+    (file) => file.endsWith(".d.ts"),
+  );
   if (count > 3)
     return createCheck("Any Types", "fail", `${count} found (limit: 3)`);
   if (count > 0) return createCheck("Any Types", "warn", `${count} found`);

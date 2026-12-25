@@ -49,7 +49,7 @@ jobs:
 |:-----|:-----|:-----|:-------|:-----|
 | `mode` | string | 否 | `"pr"` | 如何应用变更。`"pr"` 创建 Pull Request。`"commit"` 直接推送到基础分支。 |
 | `base-branch` | string | 否 | `"main"` | PR 的基础分支（`pr` 模式）或直接提交的目标分支（`commit` 模式）。它不会改变检出的内容；请将 `actions/checkout` 的 `ref:` 设置为同一分支。 |
-| `force` | string | 否 | `"false"` | 传递 `--force` 给 `oma update`。为 `"true"` 时，覆盖用户自定义的配置文件（`oma-config.yaml`、`mcp.json`）和 `stack/` 目录。正常情况下这些会被保留。 |
+| `force` | string | 否 | `"false"` | 传递 `--force` 给 `oma update`。为 `"true"` 时，覆盖用户自定义的配置文件（`oma-config.yaml`、`mcp.json`）。正常情况下这些会被保留。`stack/` 目录始终保留。 |
 | `pr-title` | string | 否 | `"chore(deps): update oh-my-agent skills"` | Pull Request 的自定义标题。仅在 `pr` 模式下使用。 |
 | `pr-labels` | string | 否 | `"dependencies,automated"` | 添加到 PR 的逗号分隔标签。仅在 `pr` 模式下使用。 |
 | `commit-message` | string | 否 | `"chore(deps): update oh-my-agent skills"` | 自定义提交消息。两种模式都使用：作为 PR 提交消息或直接提交消息。 |
@@ -221,7 +221,7 @@ jobs:
           commit-message: "chore(deps): force-update oh-my-agent skills"
 ```
 
-**警告：** 强制模式会覆盖 `oma-config.yaml`、`mcp.json` 和 `stack/` 目录。仅在你想重置所有自定义到默认值时使用。常规更新请省略 `force` 输入。
+**警告：** 强制模式会覆盖 `oma-config.yaml` 和 `mcp.json`。仅在你想把这两个文件重置为默认值时使用。它不会替换 `stack/` 目录。常规更新请省略 `force` 输入。
 
 ---
 
@@ -281,7 +281,7 @@ bun install -g oh-my-agent
 2. 与 `.agents/skills/_version.json` 中的本地版本比较。
 3. 如果版本匹配，以"已是最新"退出。
 4. 否则下载该发布版本的 `agent-skills.tar.gz` 资源，并在解压前校验其校验和。缺少该资源的发布版本会使运行停止。
-5. 保留用户自定义文件（除非 `--force`）：`oma-config.yaml`、`mcp.json` 和 stack 目录。`stack/` 中从未修改过的后端预设文件会替换为当前版本。
+5. 保留用户自定义文件：`oma-config.yaml` 和 `mcp.json`（除非 `--force`），以及 stack 目录（使用 `--force` 时也保留）。`stack/` 中从未修改过的后端预设文件会替换为当前版本。
 6. 将新文件覆盖到现有 `.agents/` 目录。
 7. 恢复保留的文件。
 8. 为配置中 `vendors:` 列表里的供应商更新供应商适配（钩子、设置、智能体定义）（空列表表示不更新任何供应商）。没有 `vendors:` 列表时，只更新项目目录已存在的供应商。

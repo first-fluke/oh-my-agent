@@ -202,7 +202,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 
 | Flag | Beschreibung |
 |:-----|:-----------|
-| `-f, --force` | Benutzerdefinierte Konfigurationsdateien (`oma-config.yaml`, `mcp.json`, `stack/`-Verzeichnisse) überschreiben |
+| `-f, --force` | Benutzerdefinierte Konfigurationsdateien (`oma-config.yaml`, `mcp.json`) überschreiben |
 | `--with-new-skills` | In dieser Version neue Skills installieren; ohne das Flag werden nur bereits installierte Skills aktualisiert. |
 | `--ci` | Nicht-interaktiven CI-Modus ausführen (Nachfragen überspringen, Klartextausgabe) |
 | `-y, --yes` | Nachfragen überspringen. Der Vendor-Geltungsbereich bleibt unverändert: Nur vorhandene Vendor-Verzeichnisse werden aktualisiert, sofern nicht `--all` oder `--vendor` angegeben ist. |

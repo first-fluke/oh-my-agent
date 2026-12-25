@@ -293,7 +293,7 @@ mcp:
 
 ## Update and ownership rules
 
-`.agents/oma-config.yaml` is user-owned. `oma update` preserves existing content and may append newly shipped top-level template keys under an `# Added by oma update` marker. `oma update --force` can replace user configuration, MCP configuration, and stack directories; use it only when resetting those customizations is intended. Local overlay files remain the private place for machine-specific values.
+`.agents/oma-config.yaml` is user-owned. `oma update` preserves existing content and may append newly shipped top-level template keys under an `# Added by oma update` marker. `oma update --force` can replace user configuration and MCP configuration; use it only when resetting those customizations is intended. It keeps the stack directories. Local overlay files remain the private place for machine-specific values.
 
 Do not put API keys in this file. Use `api_key_env` or `api_key_vault` fields and keep the actual credential in the referenced secret store or environment.
 
