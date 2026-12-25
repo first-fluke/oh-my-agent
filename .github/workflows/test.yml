@@ -163,6 +163,8 @@ jobs:
       #     folders with spaces, removed after the merge
       #   - folders of the hosts in a global installation: junctions, and hook
       #     commands with a drive letter and spaces
+      #   - the project of a live evaluation: its programs get USERPROFILE, TEMP
+      #     and SystemRoot on Windows, and nothing else from the session
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -193,6 +195,7 @@ jobs:
           utils/host-folder-win32.test platform/other-host-folders.test
           platform/vendor-adapter.test vendors/host-trust.test
           __tests__/global-host-folders.test.ts
+          commands/skills/eval/project.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

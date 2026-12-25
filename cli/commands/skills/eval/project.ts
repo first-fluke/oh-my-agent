@@ -38,17 +38,36 @@ const DIFF_LIMIT = 40_000;
  * without the repository that a hook hands to everything it starts.
  */
 export const NEUTRAL_GIT = {
-  GIT_CONFIG_GLOBAL: devNull,
+  // Git on Windows cannot open the device path of Node, it wants the name NUL.
+  GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : devNull,
   GIT_DIR: undefined,
   GIT_COMMON_DIR: undefined,
   GIT_WORK_TREE: undefined,
   GIT_INDEX_FILE: undefined,
 };
 
-/** The changed code runs here without the tokens of the calling session. */
+/** The names a program gets. The last ones are what programs on Windows need. */
+const PASSED_VARIABLES = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "LANG",
+  "USERPROFILE",
+  "SYSTEMROOT",
+  "TEMP",
+  "TMP",
+  "PATHEXT",
+  "COMSPEC",
+];
+
+/** The changed code runs here without the tokens of the calling session, and on Windows with what its programs need to start. */
 function commandEnv(): NodeJS.ProcessEnv {
-  const { PATH, HOME, TMPDIR, LANG } = process.env;
-  return { PATH, HOME, TMPDIR, LANG, ...NEUTRAL_GIT };
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of PASSED_VARIABLES) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  return { ...env, ...NEUTRAL_GIT };
 }
 
 /**
