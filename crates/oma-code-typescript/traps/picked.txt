@@ -381,3 +381,90 @@ export function five(part: One | Two) { return part.at === "one/at" ? part.total
 export function six(part: One | Two) { return part.at === "two/at" ? part.total : 0; } // use:Two/total
 declare const big: Big;
 export function seven(part: Big | Small) { part = big; return part.total; } // use:Big/total
+=== src/states.ts
+export const SENT = "sent";
+export const LATE = "late";
+=== src/parcels.ts
+export interface Parcel { id: number; }
+export interface Sent extends Parcel { state: "sent"; total: number; } // is:Sent/total
+export interface Lost extends Parcel { state: "lost"; total: number; } // is:Lost/total
+export interface Late extends Parcel { state: "late"; total: number; } // is:Late/total
+export interface Tagged { state: string; total: number; } // is:Tagged/total
+export interface SentTag extends Tagged { state: "sent"; total: number; } // is:SentTag/total
+export interface LostTag extends Tagged { state: "lost"; total: number; } // is:LostTag/total
+export interface Letter { id: number; letter: true; }
+=== src/parcel-checks.ts
+import type { Late, Lost, LostTag, Parcel, Sent, SentTag } from "./parcels";
+export declare function isTracked(one: Parcel): one is Sent | Lost;
+export declare function isKnown(one: unknown): one is Sent | Lost;
+export declare function isTag(one: unknown): one is SentTag | LostTag;
+export declare function isSome(one: unknown): one is Sent | Lost | Late;
+export declare function sure(one: Parcel): asserts one is Sent | Lost;
+=== src/parcel-uses.ts
+import { isKnown, isTag, isTracked, sure } from "./parcel-checks";
+import type { Letter, Lost, Parcel, Sent, Tagged } from "./parcels";
+import { SENT } from "./states";
+export const one = (one: Parcel) => isTracked(one) && one.state === SENT ? one.total : 0; // use:Sent/total
+export const two = (one: Parcel) => isTracked(one) && one.state !== SENT ? one.total : 0; // use:Lost/total
+export const three = (one: unknown) => isKnown(one) && one.state === SENT ? one.total : 0; // use:Sent/total
+export const four = (box: { one: Parcel }) => isTracked(box.one) && box.one.state === SENT ? box.one.total : 0; // use:Sent/total
+export function five(one: Parcel) { if (!isTracked(one)) { return 0; } if (one.state === SENT) { return one.total; } return 0; } // use:Sent/total
+export function six(one: Parcel) { if (isTracked(one)) { switch (one.state) { case SENT: return one.total; } } return 0; } // use:Sent/total
+export function seven(one: Parcel) { sure(one); return one.state === SENT ? one.total : 0; } // use:Sent/total
+export function eight(one: Parcel) { if (isTracked(one)) { const { state } = one; if (state === SENT) { return one.total; } } return 0; } // use:Sent/total
+export function nine(one: Parcel) { const is = isTracked(one) && one.state === SENT; return is ? one.total : 0; } // use:Sent/total
+export function ten<T extends Parcel>(one: T) { return isTracked(one) && one.state === SENT ? one.total : 0; } // use:Sent/total
+export function eleven(one: Parcel) { if (isTracked(one) && one.state === SENT) { const { total: all } = one; return all; } return 0; } // use:Sent/total
+export const twelve = (one: Tagged | Letter) => isTag(one) && one.state === SENT ? one.total : 0; // use:SentTag/total
+export const thirteen = (one: Tagged) => { const { state } = one; return isTag(one) && state === SENT ? one.total : 0; }; // use:SentTag/total
+export function fourteen(all: (Sent | Lost)[]) { let one; one = all[0]; return one.state === SENT ? one.total : 0; } // use:Sent/total
+export function fifteen(all: (Sent | Lost)[]) { let one; for (one of all) { if (one.state === SENT) { return one.total; } } return 0; } // use:Sent/total
+export function sixteen(all: (Sent | Lost)[]) { let one = null; one = all[0]; return one.state === SENT ? one.total : 0; } // use:Sent/total
+export const seventeen = (box: { one: unknown }) => isKnown(box.one) && box.one.state === SENT ? box.one.total : 0; // use:Sent/total
+=== src/parcel-finds.ts
+import { isSome } from "./parcel-checks";
+import type { Parcel } from "./parcels";
+import { LATE } from "./states";
+export const isTimely = (one: Parcel) => isSome(one) && one.state !== LATE;
+export const isTimelyToo = (one: unknown) => isSome(one) && one.state !== LATE;
+export function isTimelyThen(one: Parcel) { if (!isSome(one)) { throw new Error(); } return one.state !== LATE; }
+=== src/parcel-finds-uses.ts
+import { isSome } from "./parcel-checks";
+import { isTimely, isTimelyThen, isTimelyToo } from "./parcel-finds";
+import type { Parcel } from "./parcels";
+import { LATE } from "./states";
+export const one = (one: Parcel) => isTimely(one) ? one.total : 0; // use:Sent/total use:Lost/total
+export const two = (one: unknown) => isTimelyToo(one) ? one.total : 0; // use:Sent/total use:Lost/total
+export const three = (one: Parcel) => isTimelyThen(one) ? one.total : 0; // use:Sent/total use:Lost/total
+export const four = (all: Parcel[]) => all.find((one) => isSome(one) && one.state !== LATE)?.total; // use:Sent/total use:Lost/total
+export const five = (all: Parcel[]) => all.filter((one) => isSome(one) && one.state !== LATE)[0].total; // use:Sent/total use:Lost/total
+=== src/labelled.ts
+export interface Labelled { label: string; }
+=== src/packed.ts
+import type { Labelled } from "./labelled";
+export interface Bag { label: string; total: number; } // is:Bag/total
+export interface Box extends Labelled { total: number; } // is:Box/total
+export interface Tube { total: number; } // is:Tube/total
+export declare function isPacked(one: unknown): one is Bag | Box | Tube;
+=== src/packed-uses.ts
+import { isPacked } from "./packed";
+export const one = (one: unknown) => isPacked(one) && "label" in one ? one.total : 0; // use:Bag/total use:Box/total
+export const two = (shelf: { one: unknown }) => isPacked(shelf.one) && "label" in shelf.one ? shelf.one.total : 0; // use:Bag/total use:Box/total
+const isLabelled = (one: unknown) => isPacked(one) && "label" in one;
+export const three = (one: unknown) => isLabelled(one) ? one.total : 0; // use:Bag/total use:Box/total
+=== src/sorts.ts
+export const SMALL = "small";
+export const LARGE = "large";
+=== src/stones.ts
+import type { LARGE, SMALL } from "./sorts";
+export interface Stone { sort: typeof SMALL | typeof LARGE; total: number; } // is:Stone/total
+export interface Pebble { sort: typeof SMALL; total: number; } // is:Pebble/total
+export interface Rock { sort: typeof LARGE; total: number; } // is:Rock/total
+export declare function isStone(one: Stone): one is Pebble | Rock;
+=== src/my-sorts.ts
+export const MINE = "small";
+=== src/stones-uses.ts
+import { MINE } from "./my-sorts";
+import { isStone, type Stone } from "./stones";
+export const one = (one: Stone) => isStone(one) && one.sort === MINE ? one.total : 0; // use:Pebble/total
+export const two = (box: { one: Stone }) => isStone(box.one) && box.one.sort === MINE ? box.one.total : 0; // use:Pebble/total

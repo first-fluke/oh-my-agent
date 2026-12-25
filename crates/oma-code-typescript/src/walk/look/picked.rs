@@ -4,13 +4,15 @@
 //! with the other side. When it does not know a type there, it leaves out none, and when it does not know what a
 //! type extends, it can leave out one too many. It says neither.
 
+use std::slice;
+
 use super::{Look, is_single, plain};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Reply, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{ASSIGNING, By, Test, asserting, root, way};
-use crate::walk::{Choice, Lack, Step};
+use crate::walk::guards::{ASSIGNING, By, Test, asserting, is_assigning, root, way};
+use crate::walk::{Choice, Lack, Step, guards};
 
 impl<'l> Look<'l, '_> {
     /// Goes on at a value when something in front of it can say which part of a union it is.
@@ -36,22 +38,23 @@ impl<'l> Look<'l, '_> {
         // `let cart; cart = load();`: here it has the types of what is assigned to it.
         let is_any = |type_: &Type| type_.flags.has(types::ANY);
         let is_untold = declared.as_ref().is_some_and(is_any);
-        let whole = match declared.filter(|_| !is_untold) {
+        let declared = match declared.filter(|_| !is_untold) {
             Some(declared) => Some(declared),
             None => self.checker.type_at(self.file, value)?,
         };
-        let parts = self.checker.with_members(whole.as_slice())?;
-        let Some(whole) = whole.filter(|_| parts.len() > 1) else {
+        let is_union = self.is_union(declared.as_ref())?;
+        let (guards, tree) = (self.file.guards(), &self.file.tree);
+        let mut tests: Vec<_> = guards.picking(&way, value.end() - 1).collect();
+        tests.retain(|test| is_union || guards.is_told(tree, test, &way));
+        if tests.is_empty() {
             return Ok(());
-        };
-        let tests = self.file.guards().picking(&way, value.end() - 1);
-        let tests: Vec<_> = tests.collect();
+        }
         let variable = self.variable(root(value))?;
         let tests = self.same(tests.iter().collect(), variable.as_ref())?;
-        let union = Union { way, whole };
         // All of them are asked at once.
         let looks = tests.into_iter().map(|test| {
-            if is_untold || self.picked_by(test, &union)? {
+            let is_new = is_untold && is_assigning(tree.node(test.node));
+            if is_new || self.picked_by(test, &way, value, declared.as_ref())? {
                 self.ends(test, value, variable.as_ref());
             }
             Ok(())
@@ -60,15 +63,61 @@ impl<'l> Look<'l, '_> {
         looks.into_iter().collect()
     }
 
-    /// Goes on at what decides which parts go with a test, or with what is assigned. Does it say anything about them?
-    fn picked_by(&mut self, test: &Test, union: &Union) -> Reply<bool> {
+    fn is_union(&self, type_: Option<&Type>) -> Reply<bool> {
+        let parts = type_.map(|type_| self.checker.with_members(slice::from_ref(type_)));
+        Ok(parts.transpose()?.is_some_and(|parts| parts.len() > 1))
+    }
+
+    /// The union of which a test picks a part. A test in front of it can have made another one of the value than that
+    /// which is declared: `isCase(cart) && cart.kind === FULL`.
+    fn union(
+        &self,
+        test: &Test,
+        way: &str,
+        value: Node<'l>,
+        declared: Option<&Type>,
+    ) -> Reply<Option<Type>> {
+        let tree = &self.file.tree;
+        let mut types = Vec::new();
+        if self.file.guards().is_told(tree, test, way) {
+            // Both are asked at once.
+            let places = [test.value(tree, way), value];
+            for found in places.map(|place| self.checker.type_at(self.file, place)) {
+                types.extend(found?);
+            }
+        }
+        for one in types.into_iter().chain(declared.cloned()) {
+            if self.is_union(Some(&one))? {
+                return Ok(Some(one));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Goes on at what decides which parts of a union go with a test, or with what is assigned. Does it say anything
+    /// about them? `way`: the one to this value. `declared`: what the value is without a test.
+    pub fn picked_by(
+        &mut self,
+        test: &Test,
+        way: &str,
+        value: Node<'l>,
+        declared: Option<&Type>,
+    ) -> Reply<bool> {
         let by = self.file.tree.node(test.node);
-        if let Some(call) = asserting(by) {
-            // `ok(cart.kind === FULL);`
+        let Some(whole) = self.union(test, way, value, declared)? else {
+            // As soon as somebody knows what the tests in front of it say, it can have parts.
+            for other in self.file.guards().about(way, by.begin()) {
+                self.by_test(other, way);
+            }
+            return Ok(false);
+        };
+        // `ok(cart.kind === FULL);`
+        let conditions = self.file.guards().conditions(&self.file.tree, by);
+        for call in conditions.into_iter().filter_map(asserting) {
             self.by(call, By::Given);
         }
         let (outer, left) = (by.parent(), by.child(Part::Left));
-        let is_whole = |side: Node| way(side).as_ref() == Some(&union.way);
+        let is_whole = |side: Node| guards::way(side).is_some_and(|one| one == way);
         let is_in =
             |kinds: &[Kind]| kinds.contains(&outer.kind()) && outer.child(Part::Expression) == by;
         let is_assigned = ASSIGNING.contains(&by.child(Part::OperatorToken).kind());
@@ -104,13 +153,13 @@ impl<'l> Look<'l, '_> {
         if let Some(member) = sides.iter().copied().find_map(member) {
             // `cart.id === other.id` says nothing about the cart when both parts have the same.
             let name = member.child(Part::Name).text();
-            let found = self.checker.declared_in(Some(union.whole.clone()), &name)?;
-            if is_single(&found) && self.is_shared_in(&union.whole, &name)? {
+            let found = self.checker.declared_in(Some(whole.clone()), &name)?;
+            if is_single(&found) && self.is_shared_in(&whole, &name)? {
                 return Ok(false);
             }
         }
         let types = sides.iter().map(|side| match is_whole(*side) {
-            true => Ok(Some(union.whole.clone())),
+            true => Ok(Some(whole.clone())),
             false => self.checker.type_at(self.file, *side),
         });
         let types: Vec<_> = types.collect();
@@ -153,10 +202,4 @@ impl<'l> Look<'l, '_> {
         }
         Ok(())
     }
-}
-
-/// A value with a type that is a union.
-struct Union {
-    way: String,
-    whole: Type,
 }

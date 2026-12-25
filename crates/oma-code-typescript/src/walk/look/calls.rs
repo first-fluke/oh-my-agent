@@ -214,18 +214,28 @@ impl<'l> Look<'l, '_> {
     /// A test that something depends on. As long as something in it is missing, nobody knows what it says.
     pub fn test(&mut self, test: Node<'l>, by: By) -> Reply<()> {
         let is_call = test.kind() != Kind::BINARY_EXPRESSION;
-        // `ok(shape instanceof Derived)` says it only when `ok` does.
-        let outer = asserting(test).map(|call| (call, By::Given));
-        let calls = is_call.then_some((test, by)).into_iter().chain(outer);
         let mut asked = Vec::new();
-        for (call, by) in calls {
-            match self.testing(call, by)? {
-                Some(forms) => asked.push((call, forms)),
-                None => {
-                    self.seen.is_blind = false;
-                    return Ok(());
-                }
+        if is_call {
+            asked.extend(self.testing(test, by)?.map(|forms| (test, forms)));
+        }
+        let conditions = self.file.guards().conditions(&self.file.tree, test);
+        let is_unknown = asked.iter().any(|(_, forms)| forms.is_empty());
+        let mut says = !is_call || !asked.is_empty();
+        // `const found = find(cart); show(found);`: most functions like `find` are no tests. As long as nobody knows
+        // this one, `show` does not matter.
+        if says && !(is_unknown && conditions != [test]) {
+            // `ok(shape instanceof Derived)` says it only when `ok` does.
+            let outer: Vec<_> = conditions.into_iter().map(asserting).collect();
+            says = outer.contains(&None);
+            for call in outer.into_iter().flatten() {
+                let forms = self.testing(call, By::Given)?;
+                says |= forms.is_some();
+                asked.extend(forms.map(|forms| (call, forms)));
             }
+        }
+        if !says {
+            self.seen.is_blind = false;
+            return Ok(());
         }
         self.choose(Choice::Here);
         match test.child(Part::Left).kind() {
@@ -258,10 +268,12 @@ impl<'l> Look<'l, '_> {
             return Ok(None);
         }
         let forms = self.forms(call)?;
+        // Then types say whether it finds out something.
+        self.seen.is_typed |= !forms.are_written();
         let can_test = match forms.is_empty() {
             true => !self.is_of_library(function)? && !self.is_mute(function)?,
             false if by == By::End => forms.can_end(self.checker)?,
-            false => forms.can_test(by),
+            false => forms.can_test(by, self.checker)?,
         };
         Ok(can_test.then_some(forms))
     }
@@ -428,6 +440,8 @@ impl<'l> Look<'l, '_> {
         for (test, _) in &says {
             self.ends(test, value, variable);
         }
+        // `isCase(cart) && cart.kind === FULL`: what they find can have parts.
+        self.pick(value);
         if before.is_none() {
             // Nobody knows what has fallen away.
             self.seen.guess();
@@ -472,7 +486,7 @@ impl<'l> Look<'l, '_> {
     }
 
     /// Without calls like `cart.show();`, which only look like a test of what has the function.
-    fn saying<'t>(&mut self, tests: Vec<&'t Test>) -> Reply<Vec<&'t Test>> {
+    pub fn saying<'t>(&mut self, tests: Vec<&'t Test>) -> Reply<Vec<&'t Test>> {
         let is_blind = self.seen.is_blind;
         // All of them are asked at once.
         let tests = tests.into_iter().map(|test| {
@@ -618,7 +632,7 @@ impl<'l> Look<'l, '_> {
     }
 
     /// The type that a test finds.
-    fn says(&self, test: Node<'l>) -> Reply<Option<Type>> {
+    pub fn says(&self, test: Node<'l>) -> Reply<Option<Type>> {
         if test.kind() != Kind::BINARY_EXPRESSION {
             let function = self.checker.called_at(self.file, test)?;
             return function.map_or(Ok(None), |function| self.checker.tested(&function));

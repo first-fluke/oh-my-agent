@@ -169,6 +169,7 @@ pub mod types {
     pub const NULL: Flags = Flags(1 << 3);
     pub const STRING: Flags = Flags(1 << 5);
     pub const NUMBER: Flags = Flags(1 << 6);
+    pub const BOOLEAN: Flags = Flags(1 << 8);
     pub const ES_SYMBOL: Flags = Flags(1 << 9);
     pub const NEVER: Flags = Flags(1 << 18);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);

@@ -182,6 +182,45 @@ export function byEither(one: Case, text: Text) { if (!isFullCase(one)) { end(te
 import type { Case } from "./cases";
 import type { FullCase } from "./full-cases";
 export type Check = (one: Case) => one is FullCase;
+export declare function sure(value: unknown): asserts value;
+export declare function note(value: unknown): void;
+export declare function isOf<T extends Case>(one: Case, of: new () => T): one is T;
+export declare function isA<T>(one: unknown): one is T;
+export interface Checking { isFull(one: Case): one is FullCase; }
+export declare function makeChecking(): Checking;
+=== src/told.ts
+import type { Case } from "./cases";
+import { type Check, type Checking, isA, isOf, makeChecking } from "./checks";
+import { FullCase } from "./full-cases";
+declare global { interface Helper extends Checking {} interface Date { isFull: Check; } }
+declare const helper: Helper;
+declare const helped: HelpedByEveryone;
+const checking = makeChecking();
+export const byClass = (one: Case) => isOf(one, FullCase) ? one.label : undefined;
+export const byArgument = (one: Case) => isA<FullCase>(one) ? one.label : undefined;
+export const byResult = (one: Case) => checking.isFull(one) ? one.label : undefined;
+export const byGlobal = (one: Case) => helped.isFull(one) ? one.label : undefined;
+export const byHelper = (one: Case) => helper.isFull(one) ? one.label : undefined;
+export const byAdded = (one: Case, date: Date) => date.isFull(one) ? one.label : undefined;
+=== src/everyone.d.ts
+interface HelpedByEveryone { isFull(one: import("./cases").Case): one is import("./full-cases").FullCase; }
+=== src/middle-cases.ts
+import { FullCase } from "./full-cases";
+export class MiddleCase extends FullCase {}
+=== src/fuller-cases.ts
+import type { Sticker } from "./labels";
+import { MiddleCase } from "./middle-cases";
+export class FullerCase extends MiddleCase { label!: Sticker; }
+=== src/fuller.ts
+import type { Case } from "./cases";
+import * as full from "./full-cases";
+import type { FullerCase } from "./fuller-cases";
+import { type Held, isFullCase, isFullHeld } from "./wholes";
+export const byModule = (one: Case) => one instanceof full.FullCase ? one.label : undefined;
+export const byKeys = (box: { one: Case; two: FullerCase }, key: "one" | "two") => isFullCase(box[key]) ? box[key].label : undefined;
+export const byBoth = (one: Case | FullerCase) => isFullCase(one) ? one.label : undefined;
+export function byTaken(held: Held<Case>) { if (isFullHeld(held)) { const { value } = held; return value.label; } }
+export function byTakenOf(all: Held<Case>[]) { for (const { value } of all.filter(isFullHeld)) { return value.label; } }
 === src/wholes.ts
 import { Case } from "./cases";
 import type { Check } from "./checks";
@@ -238,8 +277,8 @@ export const FULL = "full";
 import type { Label, Sticker } from "./labels";
 import { FULL } from "./marks";
 interface Marked<T> { mark: T; }
-interface FullHalf extends Marked<"full"> { label: Sticker; }
-interface EmptyHalf extends Marked<"empty"> { label: Label; }
+export interface FullHalf extends Marked<"full"> { label: Sticker; }
+export interface EmptyHalf extends Marked<"empty"> { label: Label; }
 interface Kept<K, T> { kind: K; half: T; }
 type Halves = Kept<"full", FullHalf> | Kept<"empty", EmptyHalf>;
 export const byMark = (half: FullHalf | EmptyHalf) => half.mark === FULL ? half.label : undefined;
@@ -252,6 +291,97 @@ type Sides = FullSide | EmptySide;
 declare function isFullSide(side: Sides): side is FullSide;
 export const byPart = (side: Sides) => isFullSide(side) ? side.label : undefined;
 export const inside = (label: Sticker): Sides => ({ half: { label: label, mark: "full" }, label, kind: FULL });
+=== src/stuck.ts
+import type { Sticker } from "./labels";
+export interface Stuck { mark: "stuck"; }
+export interface Labelled { label: Sticker; }
+=== src/based.ts
+import type { Label, Sticker } from "./labels";
+import type { Labelled, Stuck } from "./stuck";
+export interface Loose { mark: "loose"; label: Label; }
+export interface Glued extends Stuck { label: Sticker; }
+export interface Pinned extends Labelled { mark: "stuck"; }
+=== src/glue.ts
+export const STUCK = "stuck";
+=== src/based-uses.ts
+import type { Glued, Loose, Pinned } from "./based";
+import { STUCK } from "./glue";
+import type { Sticker } from "./labels";
+export const byMark = (one: Loose | Glued) => one.mark === STUCK ? one.label : undefined;
+export const made = (label: Sticker): Loose | Pinned => ({ mark: STUCK, label });
+export const madeAnew = (sticker: Sticker): Loose | Pinned => ({ mark: STUCK, label: sticker });
+=== src/sizes.ts
+export interface Sized { size: number; }
+=== src/boxes.ts
+import type { Label, Sticker } from "./labels";
+import type { Sized } from "./sizes";
+export interface Small { label: Label; }
+export interface Large extends Sized { label: Sticker; }
+=== src/sized.ts
+import type { Large, Small } from "./boxes";
+interface Marked { size: number; }
+declare function isMarked(one: unknown): one is Marked;
+export const byPart = (one: Small | Large) => isMarked(one) ? one.label : undefined;
+export const byWhole = (one: Small | Large) => { const marked = isMarked(one) ? one : undefined; return marked?.label; };
+=== src/either.ts
+import type { EmptyHalf, FullHalf } from "./halves";
+export type Either = FullHalf | EmptyHalf;
+=== src/unsaid.ts
+import type { Case } from "./cases";
+import type { Either } from "./either";
+import type { EmptyHalf, FullHalf } from "./halves";
+import { FULL } from "./marks";
+import { isFull, type Shelf } from "./shelves";
+export const isFullShelf = (shelf: Shelf) => isFull(shelf);
+export function isHeldFull(shelf: Shelf) { const is = isFullShelf(shelf); return is; }
+export const isFullItself = (one: Case) => one.isFull();
+export const isFullHalf = (half: FullHalf | EmptyHalf) => half.mark === FULL;
+export const isFullEither = (half: Either) => half.mark === FULL;
+export function isFullMark(half: FullHalf | EmptyHalf) { const { mark } = half; return mark === FULL; }
+export function isFullOf(half: FullHalf | EmptyHalf) { const mark = half.mark; return mark === FULL; }
+=== src/unsaid-uses.ts
+import type { Case } from "./cases";
+import { note, sure } from "./checks";
+import type { EmptyHalf, FullHalf } from "./halves";
+import { FULL } from "./marks";
+import { isFull, type Shelf } from "./shelves";
+import { isFullEither, isFullHalf, isFullItself, isFullMark, isFullOf, isFullShelf, isHeldFull } from "./unsaid";
+export const byShelf = (shelf: Shelf) => isFullShelf(shelf) ? shelf.first : undefined;
+export const byHeld = (shelf: Shelf) => isHeldFull(shelf) ? shelf.first : undefined;
+export const byItself = (one: Case) => isFullItself(one) ? one.label : undefined;
+export const byHalf = (half: FullHalf | EmptyHalf) => isFullHalf(half) ? half.label : undefined;
+export const byEither = (half: FullHalf | EmptyHalf) => isFullEither(half) ? half.label : undefined;
+export const byTakenMark = (half: FullHalf | EmptyHalf) => isFullMark(half) ? half.label : undefined;
+export const byOwnMark = (half: FullHalf | EmptyHalf) => isFullOf(half) ? half.label : undefined;
+export const byFind = (all: Shelf[]) => all.find((one) => isFull(one))?.first;
+export const byEvery = (all: Shelf[]) => all.every((one) => isFull(one)) ? all[0].first : undefined;
+export const byFilter = (all: (FullHalf | EmptyHalf)[]) => all.filter((one) => one.mark === FULL)[0].label;
+export function bySure(one: Case) { const is = one.isFull(); sure(is); return one.label; }
+export function byBoth(one: Case) { const is = one.isFull(); note(is); sure(is); return one.label; }
+=== src/widths.ts
+import type { Label, Sticker } from "./labels";
+export interface Wide { label: Label; }
+export interface Slim { label: Sticker; }
+=== src/width-checks.ts
+import type { Slim, Wide } from "./widths";
+export declare function isWide(one: unknown): one is Wide;
+export declare function isSlim(one: unknown): one is Slim;
+export const isBoth = (one: unknown) => isWide(one) && isSlim(one);
+export const isBack = (one: unknown) => isSlim(one) && isWide(one);
+export function isThen(one: unknown) { if (!isWide(one)) { throw new Error(); } return isSlim(one); }
+=== src/width-uses.ts
+import { isBack, isBoth, isThen } from "./width-checks";
+import type { Slim, Wide } from "./widths";
+export const byBoth = (one: unknown) => isBoth(one) ? one.label : undefined;
+export const byBack = (one: unknown) => isBack(one) ? one.label : undefined;
+export const byThen = (one: unknown) => isThen(one) ? one.label : undefined;
+export const byWide = (one: Wide) => isBoth(one) ? one.label : undefined;
+export const byAny = (one: Slim | Wide) => isBoth(one) ? one.label : undefined;
+=== src/shelved.ts
+import { isFull, type Shelf } from "./shelves";
+export const byAll = (all: Shelf[]) => all.every(isFull) ? all[0].first : undefined;
+export const byPlace = (all: Shelf[]) => isFull(all[0]) ? { one: all[0] }.one.first : undefined;
+export const byKey = (box: { shelf: Shelf }) => isFull(box.shelf) ? { one: box.shelf }.one.first : undefined;
 === src/keys.ts
 export const names = { total: "total" } as const;
 === src/computed.ts
