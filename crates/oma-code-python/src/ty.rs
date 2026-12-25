@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -19,8 +19,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::setup::{Setup, Temporary, written};
+use crate::setup::{Setup, Temporary, unwritable, written};
 use crate::tokens::in_name;
+use crate::typeshed;
 
 /// The memory that `ty` needs for a question as a rule.
 const USUAL_MB: u32 = 50;
@@ -57,7 +58,8 @@ pub enum Target {
     Inside(Spot),
     /// A whole file of the project.
     Module(ProjectPath),
-    /// In a package, or in the standard library.
+    /// In a package, or in the standard library. The files of the library go away with `ty`, and [`Ty::keep`] leads to
+    /// those that stay.
     Outside(PathBuf, Position),
 }
 
@@ -125,9 +127,12 @@ pub struct Ty<'c> {
     /// The files and names that it was asked about.
     asked: BTreeSet<ProjectPath>,
     names: BTreeSet<String>,
-    log: PathBuf,
+    /// It has written a file for the last answers.
+    has_written: bool,
     /// They go when `ty` is gone.
     _temporary: Vec<Temporary>,
+    /// Here are its log and its cache.
+    folder: Temporary,
 }
 
 enum Named {
@@ -200,8 +205,10 @@ impl<'c> Ty<'c> {
         environment: Option<&Path>,
         waiting: usize,
     ) -> Result<Self, Refusal> {
+        let folder = Temporary::new(|_| Ok(()))?;
         let mut command = Command::new(context.tool(Tool::Ty)?);
         command.arg("server").current_dir(context.root().path());
+        command.env(typeshed::CACHE, folder.path());
         match environment {
             Some(folder) => command.env("VIRTUAL_ENV", folder),
             None => command.env_remove("VIRTUAL_ENV"),
@@ -218,8 +225,9 @@ impl<'c> Ty<'c> {
             named: HashMap::new(),
             asked: BTreeSet::new(),
             names: BTreeSet::new(),
-            log: PathBuf::new(),
+            has_written: false,
             _temporary: vec![],
+            folder,
         })
     }
 
@@ -229,10 +237,7 @@ impl<'c> Ty<'c> {
         let root = self.uri(folder);
         let mut options = setup.options;
         self._temporary = setup.temporary;
-        let folder = Temporary::new(|_| Ok(()))?;
-        self.log = folder.path().join("log");
-        self._temporary.push(folder);
-        options["logFile"] = written(&self.log).into();
+        options["logFile"] = written(&self.log()).into();
         options["logLevel"] = "debug".into();
         // `ty` asks for the settings of a file before it follows an import there, and writes down when they are not
         // those of all files. These say the same as without them.
@@ -259,13 +264,17 @@ impl<'c> Ty<'c> {
         self.server.tell("initialized", json!({}))
     }
 
+    fn log(&self) -> PathBuf {
+        self.folder.path().join("log")
+    }
+
     /// What it has looked at for everything that it has answered so far.
     pub fn seen(&self) -> Result<Seen, Refusal> {
         let failed = |why: &str| {
             let message = format!("cannot read what `ty` has written down: {why}");
             Refusal::new(Reason::EngineFailed, message)
         };
-        let log = File::open(&self.log).map_err(|error| failed(&error.to_string()))?;
+        let log = File::open(self.log()).map_err(|error| failed(&error.to_string()))?;
         let mut used = HashSet::new();
         for line in BufReader::new(log).lines() {
             let line = line.map_err(|error| failed(&error.to_string()))?;
@@ -281,6 +290,10 @@ impl<'c> Ty<'c> {
                 }
             }
         }
+        // `ty` does not say when the disk is full. Then places are missing in its answers, and lines in its log.
+        let more = File::options().append(true).open(self.log());
+        more.and_then(|mut log| log.write_all(&vec![0; typeshed::LARGEST]))
+            .map_err(|error| Refusal::new(Reason::EngineFailed, unwritable(&error)))?;
         Ok(Seen {
             asked: self.asked.clone(),
             names: self.names.clone(),
@@ -346,6 +359,26 @@ impl<'c> Ty<'c> {
         all: &mut [Said<Vec<Target>>],
     ) -> Result<(), Refusal> {
         self.go_on(spots, all, |_, target| target.path().is_none())
+    }
+
+    /// Leads to the files with the types of Python that stay when `ty` is gone.
+    pub fn keep(&self, all: &mut [Said<Vec<Target>>]) -> Result<(), Refusal> {
+        let ty = self.context.tool(Tool::Ty)?;
+        let folder = self.folder.path();
+        for said in all {
+            let kept = said.iter_mut().flatten().try_for_each(|target| {
+                if let Target::Outside(file, _) = target
+                    && let Some(own) = typeshed::below(folder, file)
+                {
+                    *file = typeshed::keep(own, folder, &typeshed::lasting(&ty)?)?;
+                }
+                Ok(())
+            });
+            if let Err(error) = kept {
+                *said = Err(unwritable(&error));
+            }
+        }
+        Ok(())
     }
 
     /// Asks a second time where one of the declarations is like this.
@@ -484,8 +517,8 @@ impl<'c> Ty<'c> {
         let item = json!({
             "name": "", "kind": 5, "uri": uri, "range": range, "selectionRange": range,
         });
-        let asked = vec![json!({ "item": item })];
-        let mut said = self.ask_all::<Option<Vec<Above>>>("typeHierarchy/supertypes", asked)?;
+        let asked = [json!({ "item": item })];
+        let mut said = self.ask_all::<Option<Vec<Above>>>("typeHierarchy/supertypes", &asked)?;
         let said = said.pop().expect("one answer for each question");
         Ok(said.and_then(|above| {
             let above = above.unwrap_or_default().into_iter();
@@ -507,8 +540,8 @@ impl<'c> Ty<'c> {
             let document = json!({ "uri": self.uri(path) });
             json!({ "textDocument": document })
         });
-        let questions = questions.collect();
-        let reports = self.ask_all::<Report>("textDocument/diagnostic", questions)?;
+        let questions: Vec<_> = questions.collect();
+        let reports = self.ask_all::<Report>("textDocument/diagnostic", &questions)?;
         let reports = paths.iter().zip(reports).map(|(path, report)| {
             let (text, _) = &self.opened[path];
             let found = report?.items.into_iter().map(|found| finding(text, found));
@@ -546,20 +579,27 @@ impl<'c> Ty<'c> {
                 "context": context,
             })
         });
-        let questions = questions.collect();
-        let answers = self.ask_all::<Option<Vec<Located>>>(method, questions)?;
-        let answers = answers.into_iter().map(|answer| {
-            let places = answer?.unwrap_or_default();
-            places.into_iter().map(|place| self.target(place)).collect()
-        });
-        Ok(answers.collect())
+        let questions: Vec<_> = questions.collect();
+        loop {
+            self.has_written = false;
+            let answers = self.ask_all::<Option<Vec<Located>>>(method, &questions)?;
+            let answers = answers.into_iter().map(|answer| {
+                let places = answer?.unwrap_or_default();
+                places.into_iter().map(|place| self.target(place)).collect()
+            });
+            let answers = answers.collect();
+            // Of two threads that write the same file at once, one leaves out its place. Now the file is there.
+            if !self.has_written {
+                return Ok(answers);
+            }
+        }
     }
 
     /// Asks the same about many things and waits for all answers.
     fn ask_all<T: DeserializeOwned>(
         &mut self,
         method: &str,
-        questions: Vec<Value>,
+        questions: &[Value],
     ) -> Result<Vec<Said<T>>, Refusal> {
         let mut all = Vec::with_capacity(questions.len());
         for questions in questions.chunks(self.waiting) {
@@ -599,7 +639,13 @@ impl<'c> Ty<'c> {
         let at = place.range.start;
         let context = self.context;
         let named = self.named.entry(place.uri);
-        let named = named.or_insert_with_key(|uri| named_by(context, uri));
+        let named = named.or_insert_with_key(|uri| {
+            let named = named_by(context, uri);
+            if let Named::Outside(file) = &named {
+                self.has_written |= typeshed::below(self.folder.path(), file).is_some();
+            }
+            named
+        });
         match named {
             // No name is empty, so this means the file as a module.
             Named::Inside(path) if at == place.range.end => Ok(Target::Module(path.clone())),
@@ -760,6 +806,55 @@ mod tests {
             inside(&uses[0]),
             [("model.py", 4), ("the shop/größe.py", from)]
         );
+    }
+
+    /// Here many threads of `ty` want to write the same files at once.
+    #[test]
+    fn types_that_were_never_written() {
+        let modules = "abc ast bisect calendar cmath code codecs copy csv datetime decimal difflib dis enum \
+                       fractions getpass glob gzip heapq hmac";
+        let lines = modules.split(' ').map(|name| {
+            let uses = format!("{name}; ").repeat(8);
+            format!("import {name}\n{uses}\n")
+        });
+        let text: String = lines.collect();
+        let project = Project::new(&[("a.py", &text)]);
+        let ends = text.match_indices([';', '\n']).map(|(end, _)| end);
+        let ends = ends.filter(|end| text[..*end].ends_with(in_name));
+        let spots: Vec<_> = ends.map(|end| Spot::new(&path("a.py"), end - 1)).collect();
+        assert_eq!(spots.len(), 20 * 9);
+        let ask = || {
+            let context = project.context();
+            let mut ty = begun(&context);
+            let mut found = ty.definitions(&spots).unwrap();
+            ty.seen().unwrap();
+            ty.keep(&mut found).unwrap();
+            found
+        };
+        let found = ask();
+        let lasting = typeshed::lasting(&project.context().tool(Tool::Ty).unwrap()).unwrap();
+        for (spot, found) in spots.iter().zip(&found) {
+            let Ok([Target::Outside(file, _)]) = found.as_deref() else {
+                panic!("{found:?} for {}", &text[..=spot.offset]);
+            };
+            assert!(file.starts_with(&lasting) && file.exists(), "{file:?}");
+        }
+        assert_eq!(ask(), found);
+    }
+
+    #[test]
+    fn a_disk_that_takes_no_more() {
+        let project = Project::new(&[("a.py", "len\n")]);
+        let context = project.context();
+        let mut ty = begun(&context);
+        ty.definitions(&[Spot::new(&path("a.py"), 0)]).unwrap();
+        ty.seen().unwrap();
+        let mut access = ty.log().metadata().unwrap().permissions();
+        access.set_readonly(true);
+        std::fs::set_permissions(ty.log(), access).unwrap();
+        let refusal = ty.seen().unwrap_err();
+        assert_eq!(refusal.reason, Reason::EngineFailed);
+        assert!(refusal.message.starts_with("cannot write into "));
     }
 
     /// The answers are only as good as this list, so another `ty` must not word it otherwise.

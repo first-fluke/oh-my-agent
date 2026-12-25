@@ -7,6 +7,10 @@ mod unix;
 mod windows;
 
 #[cfg(unix)]
-pub(crate) use unix::{Group, nobody_reads, own_folder, own_memory, spawn, total_memory};
+pub use unix::own_folder;
+#[cfg(unix)]
+pub(crate) use unix::{Group, nobody_reads, own_memory, spawn, total_memory};
 #[cfg(windows)]
-pub(crate) use windows::{Group, nobody_reads, own_folder, own_memory, spawn, total_memory};
+pub use windows::own_folder;
+#[cfg(windows)]
+pub(crate) use windows::{Group, nobody_reads, own_memory, spawn, total_memory};

@@ -4,7 +4,8 @@ One small program that answers questions about code: where a symbol is used, whe
 the compiler says about a file, which lines contain a text. It answers for TypeScript, JavaScript, Python
 and Dart, and searches text in every file. A question starts what it needs and ends it again: there is no
 daemon, no index, no cache on disk and no file watcher. Only the analysis server of a Dart SDK keeps a cache of
-its own in `~/.dartServer`, as it does for every editor.
+its own in `~/.dartServer`, as it does for every editor, and the files with the types of Python that an answer names
+stay in the temporary folder.
 
 It is being built and nothing in OMA uses it yet.
 
@@ -94,6 +95,11 @@ program has a locked file in the temporary folder, and the system opens the lock
 
 When the answer is out, its programs give their share back, because others wait for an answer. Only one process
 at a time goes on after that, for work that lasts or that was left for `afterwards`.
+
+`ty` brings the types of Python along, and writes the file of a module into its cache when it names a place there for
+the first time. Without that it leaves the place out and says nothing. So each `ty` gets an empty cache in the temporary
+folder, which goes away with it. A file that an answer names has to stay: it is copied to
+`oma-code-<user>/types/<version>` there, and has the same path in every answer.
 
 ## Ask it
 
