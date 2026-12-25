@@ -432,6 +432,43 @@ function modelRouter(
   };
 }
 
+/** Where `vendor`'s role files go, and the variant that decides it. */
+export interface VendorAgentsTarget {
+  /** Folder of the role files, inside `targetDir`. */
+  dir: string;
+  variant: AgentVariant;
+}
+
+/**
+ * The folder of `vendor`'s role files under `targetDir` with its variant, or
+ * undefined when the host has no variant or no folder in it.
+ */
+export function vendorAgentsTarget(
+  sourceDir: string,
+  targetDir: string,
+  vendor: string,
+): VendorAgentsTarget | undefined {
+  // Variant JSON comes from the (untrusted) working project: a malformed file
+  // must not abort the install, and `destDir` must stay inside the install root.
+  const { variant, rejected } = loadAgentVariant(sourceDir, vendor, (v) => {
+    if (!v?.destDir) return; // missing destDir is a silent skip below
+    assertContainedRelPath(targetDir, v.destDir, "agent dest dir");
+  });
+  if (rejected || !variant?.destDir) return undefined;
+
+  const global = safeGetInstallMode() === "global";
+  let destDir = variant.destDir;
+  if (global && vendor === "copilot" && destDir === ".github/agents")
+    destDir = ".copilot/agents";
+  if (global && isOpencodeFamily(vendor))
+    destDir = join(
+      ".config",
+      OPENCODE_FAMILY_HOSTS[vendor].configDirName,
+      "agents",
+    );
+  return { dir: join(targetDir, destDir), variant };
+}
+
 /**
  * Generate vendor-specific agent files from core definitions and variant config.
  *
@@ -446,26 +483,12 @@ export function installVendorAgents(
   vendor: string,
 ): number {
   if (!existsSync(join(sourceDir, ".agents", "agents"))) return 0;
-  // Variant JSON comes from the (untrusted) working project: a malformed file
-  // must not abort the install, and `destDir` must stay inside the install root.
-  const { variant, rejected } = loadAgentVariant(sourceDir, vendor, (v) => {
-    if (!v?.destDir) return; // missing destDir is a silent skip below
-    assertContainedRelPath(targetDir, v.destDir, "agent dest dir");
-  });
-  if (rejected || !variant?.destDir) return 0;
+  const target = vendorAgentsTarget(sourceDir, targetDir, vendor);
+  if (!target) return 0;
+  const { dir, variant } = target;
+  mkdirSync(dir, { recursive: true });
 
   const global = safeGetInstallMode() === "global";
-  let destDir = variant.destDir;
-  if (global && vendor === "copilot" && destDir === ".github/agents")
-    destDir = ".copilot/agents";
-  if (global && isOpencodeFamily(vendor))
-    destDir = join(
-      ".config",
-      OPENCODE_FAMILY_HOSTS[vendor].configDirName,
-      "agents",
-    );
-  mkdirSync(join(targetDir, destDir), { recursive: true });
-
   const configRoot = global ? sourceDir : targetDir;
   let server: string | undefined;
   try {
@@ -485,6 +508,6 @@ export function installVendorAgents(
     modelRouter(sourceDir, configRoot, vendor, variant),
   );
   for (const { fileName, content } of files)
-    atomicWriteFileSync(join(targetDir, destDir, fileName), content);
+    atomicWriteFileSync(join(dir, fileName), content);
   return files.length;
 }

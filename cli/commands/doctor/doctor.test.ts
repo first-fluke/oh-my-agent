@@ -914,6 +914,37 @@ describe("computeEvalCoverage", () => {
 
     vi.useRealTimers();
   });
+
+  it("keeps role files of unlisted hosts in a JSON field of their own", async () => {
+    vi.useFakeTimers();
+    spawnState.lastProcs.length = 0;
+    vi.clearAllMocks();
+    spawnState.execFileSyncFn.mockReturnValue("");
+    vi.mocked(existsSync).mockReturnValue(false);
+    vi.mocked(readFileSync).mockReturnValue("");
+    vi.mocked(readdirSync).mockReturnValue([]);
+
+    const reportPromise = collectDoctorReport();
+    await vi.advanceTimersByTimeAsync(0);
+    await settleInstalledClis([]);
+
+    const report = await reportPromise;
+    const parsed = JSON.parse(serializeReportAsJson(report)) as Record<
+      string,
+      unknown
+    >;
+
+    expect(report.unlistedRoleFiles).toEqual([]);
+    expect(parsed.unlistedRoleFiles).toEqual({
+      config: ".agents/oma-config.yaml",
+      message: null,
+      items: [],
+    });
+    // A hint only: the issue count is what it was without it.
+    expect(parsed.issues).toBe(report.totalIssues);
+
+    vi.useRealTimers();
+  });
 });
 
 // Regression — #658 (same class as the `oma link` bug): doctor read

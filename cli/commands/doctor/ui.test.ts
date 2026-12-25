@@ -121,6 +121,24 @@ describe("renderDoctorReport", () => {
     expect(notes()).toContain("Fix: oma install");
   });
 
+  it("names role files of hosts that vendors does not list, as a hint only", async () => {
+    await renderDoctorReport({
+      ...report,
+      unlistedRoleFiles: [
+        { host: "claude", folder: ".claude", files: 30 },
+        { host: "codex", folder: ".codex", files: 30 },
+      ],
+    });
+
+    expect(notes()).toContain(
+      ".claude and .codex have role files from an older OMA, but claude and codex are not in `vendors` (.agents/oma-config.yaml), so they were not updated.",
+    );
+    // A hint, not a problem: the count at the end stays as it was.
+    expect(prompts.outro).toHaveBeenCalledWith(
+      expect.stringContaining("Found 2 issue(s)"),
+    );
+  });
+
   it("offers both repairs to a person at a terminal", async () => {
     terminals.add(0).add(1);
 

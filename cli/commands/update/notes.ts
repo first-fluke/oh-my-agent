@@ -2,6 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
 import type { DanglingWrapper } from "../../platform/skills-installer/dangling-wrappers.js";
+import {
+  findUnlistedRoleFiles,
+  unlistedRoleFilesMessage,
+} from "../../platform/unlisted-role-files.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 import type { UpdateUI } from "./ui.js";
 
@@ -88,6 +92,22 @@ export function noteNewSkills(ui: UpdateUI, newSkills: string[]): void {
     ].join("\n"),
     "New skills available",
   );
+}
+
+/**
+ * One note for role files of hosts that `vendors` does not list. No update
+ * touches them, and they can name documents that the update deleted.
+ */
+export function noteUnlistedRoleFiles(
+  ui: UpdateUI,
+  root: string,
+  nativeRoot: string,
+  updatedHosts: readonly string[] = [],
+): void {
+  const message = unlistedRoleFilesMessage(
+    findUnlistedRoleFiles(root, nativeRoot, { updatedHosts }),
+  );
+  if (message) ui.note(message, "Role files");
 }
 
 /** Render the note for vendor wrappers removed because their target is gone. */
