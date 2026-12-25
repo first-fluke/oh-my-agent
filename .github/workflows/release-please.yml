@@ -49,6 +49,8 @@ jobs:
       web_release_created: ${{ steps.release.outputs['web--release_created'] }}
       web_tag_name: ${{ steps.release.outputs['web--tag_name'] }}
       web_version: ${{ steps.release.outputs['web--version'] }}
+      action_release_created: ${{ steps.release.outputs['action--release_created'] }}
+      action_tag_name: ${{ steps.release.outputs['action--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
@@ -365,3 +367,18 @@ jobs:
             bun cli/scripts/verify-npm-publication.ts "$RUNNER_TEMP/oma-emit/$dir/package.json"
           done
 
+  # A release made with GITHUB_TOKEN starts no workflow, so the update action
+  # would never reach its repository by the release event alone.
+  publish-action:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.action_release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch publish-action
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.action_tag_name }}
+        run: gh workflow run publish-action.yml --repo "$GH_REPO" --ref main -f tag="$TAG"
