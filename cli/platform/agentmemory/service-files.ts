@@ -66,6 +66,31 @@ function quotePowerShell(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
+// `agentmemory` starts its engine detached and ends. Only a failure is a reason
+// to run it again, at most once a minute, and what is left in its process group
+// has to stay. An older `agentmemory` that stays in the foreground is started
+// again when it fails.
+export const LAUNCHD_LIFECYCLE = `  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+`;
+
+// The unit stays active once `agentmemory` has ended, or systemd would end the
+// engine with it. The type stays `simple`: an older `agentmemory` never ends,
+// and `oneshot` would wait for that.
+export const SYSTEMD_LIFECYCLE = `Restart=on-failure
+RestartSec=60
+RemainAfterExit=yes
+`;
+
 export function renderLaunchdService(args: {
   homeDir: string;
   port: number;
@@ -93,11 +118,7 @@ ${args.executable ? `    <string>${escapeXml(args.executable)}</string>` : "    
     <key>III_REST_PORT</key>
     <string>${args.port}</string>
   </dict>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>KeepAlive</key>
-  <true/>
-  <key>StandardOutPath</key>
+${LAUNCHD_LIFECYCLE}  <key>StandardOutPath</key>
   <string>/tmp/oma-agentmemory.out.log</string>
   <key>StandardErrorPath</key>
   <string>/tmp/oma-agentmemory.err.log</string>
@@ -123,9 +144,7 @@ WorkingDirectory=${agentMemoryDataHome(args.homeDir)}
 Environment=${args.runtimePath === undefined ? `PATH=${servicePathEnvironment(args.homeDir)}` : quoteSystemd(`PATH=${servicePathEnvironment(args.homeDir, args.runtimePath, "linux")}`)}
 Environment=III_REST_PORT=${args.port}
 ExecStart=${args.executable ? quoteSystemd(args.executable.replaceAll("$", "$$$$")) : "/usr/bin/env agentmemory"}
-Restart=on-failure
-RestartSec=2
-
+${SYSTEMD_LIFECYCLE}
 [Install]
 WantedBy=default.target
 `;
