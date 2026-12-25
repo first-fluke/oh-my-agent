@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
 import { normalizeInput } from "./adapters.js";
 import { renderHookResult, runHookDispatch } from "./dispatch.js";
 import type { HandlerResult, HookInput } from "./types.js";
@@ -18,15 +19,12 @@ function project(): string {
   roots.push(root);
   mkdirSync(join(root, ".git"));
   mkdirSync(join(root, ".agents"));
-  mkdirSync(join(root, ".serena"));
-  writeFileSync(
-    join(root, ".serena/project.yml"),
-    "project_name: copilot-test\n",
-  );
   writeFileSync(
     join(root, ".agents/oma-config.yaml"),
-    "providers:\n  code_intelligence: serena\n  semantic_memory: none\n",
+    "providers:\n  code_intelligence: oma-code\n  semantic_memory: none\n",
   );
+  vi.stubEnv("OMA_HOME", join(root, "oma-home"));
+  placeOmaCode(join(root, "oma-home"));
   return root;
 }
 
@@ -45,7 +43,7 @@ describe("Copilot hook compatibility", () => {
       }),
     });
     expect(JSON.parse(response.output)).toEqual({
-      additionalContext: expect.stringContaining("[OMA SERENA PRIMER]"),
+      additionalContext: expect.stringContaining("[OMA CODE PRIMER]"),
     });
   });
 
@@ -64,7 +62,7 @@ describe("Copilot hook compatibility", () => {
     });
     expect(JSON.parse(response.output)).toEqual({
       permissionDecision: "deny",
-      permissionDecisionReason: expect.stringContaining("Serena"),
+      permissionDecisionReason: expect.stringContaining("oma-code"),
     });
   });
 

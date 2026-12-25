@@ -27,7 +27,7 @@ describe("findConfigProblems", () => {
     const keys = [...template.matchAll(/^# ([a-z_]+):(?: |$)/gm)].map(
       (match) => match[1],
     );
-    expect(keys).toContain("serena_reaper");
+    expect(keys).toContain("timezone");
     const unknown = keys.filter((key) =>
       findConfigProblems({ [String(key)]: "" }).some((problem) =>
         problem.includes("not a setting"),

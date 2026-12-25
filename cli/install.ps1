@@ -72,7 +72,7 @@ if (Test-Command bun) {
   Write-Ok "bun installed"
 }
 
-# ── uv (optional; `oma install` installs Serena with it) ───────────
+# ── uv (optional; some skills run Python tools with it) ────────────
 if (Test-Command uv) {
   Write-Ok "uv found"
 } else {
@@ -84,7 +84,7 @@ if (Test-Command uv) {
   if (Test-Command uv) {
     Write-Ok "uv installed"
   } else {
-    Write-Warn "Continuing without uv; Serena code intelligence needs it. See https://docs.astral.sh/uv"
+    Write-Warn "Continuing without uv; the skills for PDF, slides and markets need it. See https://docs.astral.sh/uv"
   }
 }
 

@@ -71,7 +71,7 @@ const CLI_INVOCATION_SIGNALS = [
 const BRANDS_RE_SOURCE = CLI_INVOCATION_BRANDS.join("|");
 const SIGNALS_RE_SOURCE = CLI_INVOCATION_SIGNALS.join("|");
 // Require a resource and action so conversational mentions of OMA still trigger.
-const OMA_RESOURCE_ACTION = String.raw`oma\s+(?:schedule|memory|model|state|goal|ralph|auth|dashboard|hook|skill|slide|image|video|vault|search|serena)\s+(?:create|list|delete|run|sync|daemon|service|retry|maintain|init|setup|status|import|gc|upgrade|check|probe|propose|get|activate|archive|purge|repair|verify|emit|decisions|inject-log|summary|set|terminal|web|audit|lint|eval|preview|export|asset|style|vendor|provider|api|rss|reaper)(?=\s|$)`;
+const OMA_RESOURCE_ACTION = String.raw`oma\s+(?:schedule|memory|model|state|goal|ralph|auth|dashboard|hook|skill|slide|image|video|vault|search|serena|code)\s+(?:create|install|list|delete|run|sync|daemon|service|retry|maintain|init|setup|status|import|gc|upgrade|check|probe|propose|get|activate|archive|purge|repair|verify|emit|decisions|inject-log|summary|set|terminal|web|audit|lint|eval|preview|export|asset|style|vendor|provider|api|rss|reaper)(?=\s|$)`;
 
 /**
  * Matches CLI invocations at the start of the prompt.

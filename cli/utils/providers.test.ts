@@ -61,14 +61,13 @@ describe("capability provider selection", () => {
     ).toBe(false);
   });
   it("shares defaults with consumers that already loaded the config layers", () => {
-    expect(resolveProviders().code_intelligence).toBe("serena");
-    expect(resolveProviders({ web: "native" }).code_intelligence).toBe(
-      "serena",
-    );
-    for (const code_intelligence of ["gortex", "oma-code"])
-      expect(resolveProviders({ code_intelligence }).code_intelligence).toBe(
-        code_intelligence,
-      );
+    const codeProvider = (providers?: object) =>
+      resolveProviders(providers).code_intelligence;
+    expect(codeProvider()).toBe("oma-code");
+    expect(codeProvider({ web: "native" })).toBe("oma-code");
+    // Older releases have saved this in every project.
+    expect(codeProvider({ code_intelligence: "serena" })).toBe("oma-code");
+    expect(codeProvider({ code_intelligence: "gortex" })).toBe("gortex");
     for (const [value, path] of [
       [null, []],
       [{ code_intelligence: "none" }, ["code_intelligence"]],
@@ -89,7 +88,7 @@ describe("capability provider selection", () => {
     expect(loadProviders(sub)).toEqual({
       docs: "context7",
       web: "native",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       code_intelligence_guard: "block",
       semantic_memory: "agentmemory",
     });
@@ -151,7 +150,7 @@ describe("capability provider selection", () => {
 describe("LLM provider entries under providers:", () => {
   it("accepts named provider objects beside the capability selectors", () => {
     const providers = {
-      code_intelligence: "serena",
+      code_intelligence: "gortex",
       exaone: {
         base_url: "https://api.exaone.ai/v1",
         api_key_env: "EXAONE_API_KEY",
@@ -160,7 +159,7 @@ describe("LLM provider entries under providers:", () => {
       },
     };
     expect(ProvidersSchema.safeParse(providers).success).toBe(true);
-    expect(resolveProviders(providers).code_intelligence).toBe("serena");
+    expect(resolveProviders(providers).code_intelligence).toBe("gortex");
     expect(Object.keys(llmProviderEntries(providers))).toEqual(["exaone"]);
     expect(
       OmaConfigSchema.safeParse({ model_preset: "exaone", providers }).success,
@@ -169,7 +168,7 @@ describe("LLM provider entries under providers:", () => {
 
   it("rejects a misspelled capability key, a secret in the entry, and an unknown transport", () => {
     expect(
-      ProvidersSchema.safeParse({ code_inteligence: "serena" }).success,
+      ProvidersSchema.safeParse({ code_inteligence: "gortex" }).success,
     ).toBe(false);
     expect(
       ProvidersSchema.safeParse({
@@ -202,7 +201,7 @@ describe("LLM provider entries under providers:", () => {
     );
     expect(loadProviders(root)).toMatchObject({
       web: "brave",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
     });
     expect(Object.keys(loadProviders(root))).not.toContain("local");
   });

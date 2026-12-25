@@ -141,7 +141,7 @@ export interface OmaConfig {
     quota_cap?: Record<string, unknown>;
     execution?: { timeout_seconds?: number; deadline?: string };
   };
-  /** Native edit diagnostic deltas from an already running Serena daemon. */
+  /** Which compiler errors an edit has brought. */
   diagnostic_feedback?: {
     enabled?: boolean;
     host_diagnostics?: boolean;

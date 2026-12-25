@@ -8,7 +8,7 @@
  * `enabledMcpjsonServers` for the selected servers, `disabledMcpjsonServers`
  * for the rest. Dismissing that dialog with Esc rejects EVERY pending server,
  * and a rejection outranks any approval, so one keypress on the first launch
- * after `oma install` leaves serena off for good (`claude mcp list` shows
+ * after `oma install` leaves the server off for good (`claude mcp list` shows
  * "Rejected (see disabledMcpjsonServers in settings)").
  *
  * oma still steers the agent to that server — the primer, and the

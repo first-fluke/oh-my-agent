@@ -1,23 +1,28 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
 import { runHookDispatch } from "./dispatch.js";
 
 const roots: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
 
-it.each(["serena", "gortex"])(
+it.each([
+  ["oma-code", "[OMA CODE PRIMER]"],
+  ["gortex", "[OMA GORTEX PRIMER]"],
+])(
   "routes prompt hooks for %s without a conflicting primer",
-  async (provider) => {
+  async (provider, primer) => {
     const root = mkdtempSync(join(tmpdir(), "oma-provider-dispatch-"));
     roots.push(root);
     mkdirSync(join(root, ".agents"));
-    mkdirSync(join(root, ".serena"));
-    writeFileSync(join(root, ".serena/project.yml"), "project_name: test\n");
+    vi.stubEnv("OMA_HOME", join(root, "oma-home"));
+    placeOmaCode(join(root, "oma-home"));
     writeFileSync(
       join(root, ".agents/oma-config.yaml"),
       `providers:\n  code_intelligence: ${provider}\n  semantic_memory: none\n`,
@@ -33,11 +38,7 @@ it.each(["serena", "gortex"])(
       cwd: root,
       sid: "provider-test",
     });
-    expect(result.output.includes("[OMA SERENA PRIMER]")).toBe(
-      provider === "serena",
-    );
-    expect(result.output.includes("[OMA GORTEX PRIMER]")).toBe(
-      provider === "gortex",
-    );
+    const { additionalContext } = JSON.parse(result.output).hookSpecificOutput;
+    expect(additionalContext.match(/\[OMA \w+ PRIMER\]/g)).toEqual([primer]);
   },
 );

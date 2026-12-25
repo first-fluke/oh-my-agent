@@ -217,14 +217,6 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const vendorDocIssues = vendorDocs.filter(
     (d) => d.required && (!d.hasOmaBlock || d.shadowedByClaudeMd === true),
   ).length;
-  // Only an issue when Serena's project config exists; OMA coordination state
-  // alone must not create a Serena dependency.
-  const serenaBinaryIssues =
-    providers.codeIntelligence.provider === "serena" &&
-    hasSerena &&
-    serenaBinary.replCompatible === false
-      ? 1
-      : 0;
 
   const gitStatus = inspectRecommendedGitConfig();
   const gitRecommended: GitRecommendedDoctorCheck = {
@@ -252,7 +244,6 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     serenaDaemons.issues.length +
     serenaAdapter.issues.length +
     state.issues.length +
-    serenaBinaryIssues +
     gitRecommended.issueCount +
     danglingWrappers.length;
 

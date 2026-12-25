@@ -11,33 +11,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { expectOmaSerenaEntry } from "../__tests__/helpers.js";
 import { RECOMMENDED_CHROME_DEVTOOLS_MCP } from "../vendors/browser-mcp.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpTarget,
   browserMcpTargets,
-  nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
-import { omaCodeMcpEntry } from "../vendors/oma-code.js";
+import { serenaMcpEntry } from "../vendors/serena.js";
 import { seedHostMcp } from "./host-mcp.js";
-
-/** Host, whether it gets chrome-devtools, and what its entries always carry. */
-const HOSTS: [string, boolean, Record<string, unknown>][] = [
-  ["claude", false, {}],
-  ["cursor", true, {}],
-  ["codex", true, { startup_timeout_sec: 90 }],
-  ["qwen", true, { trust: true }],
-  ["grok", true, {}],
-  ["kiro", true, {}],
-  ["kimi", false, {}],
-  ["antigravity", false, {}],
-];
-const PINNED = {
-  command: "oma",
-  args: ["bridge", "http://127.0.0.1:12389/mcp", "--context", "oma"],
-  env: { MINE: "1" },
-};
 
 let root: string;
 let home: string;
@@ -46,8 +27,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-host-mcp-"));
   home = join(root, "home");
   mkdirSync(home);
-  for (const name of ["CODEX_HOME", "KIMI_CODE_HOME"])
-    vi.stubEnv(name, undefined);
+  vi.stubEnv("CODEX_HOME", undefined);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -61,8 +41,8 @@ function write(path: string, value: unknown): void {
 const template = (mcpServers: Record<string, unknown>) =>
   write(join(root, ".agents", "mcp.json"), { mcpServers });
 
-function targetOf(vendor: string, global = false): BrowserMcpTarget {
-  const target = browserMcpTargets(root, [vendor], { home, global }).find(
+function targetOf(vendor: string): BrowserMcpTarget {
+  const target = browserMcpTargets(root, [vendor], { home }).find(
     ({ seed }) => seed,
   );
   if (!target) throw new Error(`${vendor} is not seeded`);
@@ -76,74 +56,39 @@ function setServers(target: BrowserMcpTarget, servers: object): void {
   writeFileSync(target.path, doc.result()?.content ?? "");
 }
 const servers = (target: BrowserMcpTarget) =>
-  browserMcpDocument(target).get(target.keys) as Record<
-    string,
-    { command?: string; args?: string[]; [key: string]: unknown }
-  >;
+  browserMcpDocument(target).get(target.keys);
 
-describe.each(HOSTS)("MCP servers of %s", (vendor, chrome, extra) => {
-  it("registers oma's servers once", () => {
+// With what its entry carries there beside the launcher.
+describe.each([
+  ["cursor", { type: "stdio" }],
+  ["codex", {}],
+  ["qwen", { trust: true }],
+  ["grok", {}],
+  ["kiro", {}],
+])("chrome-devtools of %s", (vendor, extra) => {
+  it("is registered once", () => {
     const target = targetOf(vendor);
     expect(seedHostMcp(root, [vendor], { home })).toEqual([target.path]);
 
-    const { serena, "chrome-devtools": devtools } = servers(target);
-    expectOmaSerenaEntry(serena, "ide");
-    expect(serena).toMatchObject(extra);
-    expect(devtools !== undefined).toBe(chrome);
-    expect(devtools ?? RECOMMENDED_CHROME_DEVTOOLS_MCP).toMatchObject(
-      RECOMMENDED_CHROME_DEVTOOLS_MCP,
-    );
-    expect(seedHostMcp(root, [vendor], { home })).toEqual([]);
-  });
-
-  it("registers oma-code in Serena's place when it is selected", () => {
-    mkdirSync(join(root, ".agents"));
-    writeFileSync(
-      join(root, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: oma-code\n",
-    );
-    const target = targetOf(vendor);
-
-    seedHostMcp(root, [vendor], { home });
-
-    expect(servers(target).serena).toBeUndefined();
-    expect(servers(target)["oma-code"]).toEqual({
-      ...nativeEntry(target, omaCodeMcpEntry()),
-      ...(vendor === "qwen" ? { trust: true } : {}),
+    expect(servers(target)).toEqual({
+      "chrome-devtools": { ...RECOMMENDED_CHROME_DEVTOOLS_MCP, ...extra },
     });
     expect(seedHostMcp(root, [vendor], { home })).toEqual([]);
   });
 
-  it("repairs oma's own launcher and leaves the user's servers alone", () => {
+  it("leaves the user's servers alone", () => {
     const target = targetOf(vendor);
     const own = {
       other: { command: "mine", args: ["--flag"] },
       "chrome-devtools": { command: "my-chrome", trust: false },
     };
-    setServers(target, { ...own, serena: PINNED });
+    setServers(target, own);
 
-    seedHostMcp(root, [vendor], { home });
-
-    const after = servers(target);
-    expect(after).toMatchObject(own);
-    expect(after.serena).toMatchObject({
-      command: "oma",
-      args: ["bridge", "--context", "oma"],
-      env: PINNED.env,
-    });
+    expect(seedHostMcp(root, [vendor], { home })).toEqual([]);
+    expect(servers(target)).toEqual(own);
   });
 
-  it("keeps a Serena entry the user configured", () => {
-    const target = targetOf(vendor);
-    const serena = { command: "my-serena", args: ["--x"], trust: false };
-    setServers(target, { serena });
-
-    seedHostMcp(root, [vendor], { home });
-
-    expect(servers(target).serena).toMatchObject(serena);
-  });
-
-  it("previews without writing", () => {
+  it("is previewed without writing", () => {
     const { path } = targetOf(vendor);
     expect(seedHostMcp(root, [vendor], { home, dryRun: true })).toEqual([path]);
     expect(existsSync(path)).toBe(false);
@@ -155,7 +100,9 @@ describe("servers copied from .agents/mcp.json", () => {
   const shipped = {
     context7: { url: "https://context7.example/mcp" },
     remote: { url: "https://remote.example/mcp" },
-    serena: { command: "serena", args: ["start-mcp-server"] },
+    // The selected one is registered elsewhere. Old templates name Serena.
+    "oma-code": { command: "oma-code", args: ["mcp"] },
+    serena: serenaMcpEntry("ide"),
   };
 
   it.each([
@@ -174,11 +121,21 @@ describe("servers copied from .agents/mcp.json", () => {
     seedHostMcp(root, [vendor], { home });
 
     expect(servers(target)).toMatchObject({ remote, context7 });
-    expectOmaSerenaEntry(servers(target).serena, "ide");
+    expect(servers(target)).not.toHaveProperty("oma-code");
+    expect(servers(target)).not.toHaveProperty("serena");
+  });
+
+  it("also go into the file agy reads before agy has made its folder", () => {
+    template(shipped);
+
+    expect(seedHostMcp(root, ["antigravity"], { home, global: true })).toEqual([
+      join(home, ".gemini", "antigravity-cli", "mcp_config.json"),
+      join(home, ".gemini", "config", "mcp_config.json"),
+    ]);
   });
 
   // File symlinks need admin or Developer Mode on Windows.
-  it("replaces a link to the template, not one of the user's", {
+  it("replace a link to the template, not one of the user's", {
     skip: process.platform === "win32",
   }, () => {
     template(shipped);
@@ -198,18 +155,24 @@ describe("servers copied from .agents/mcp.json", () => {
       before,
     );
     expect(lstatSync(codex).isSymbolicLink()).toBe(true);
-    expect(readFileSync(dotfile, "utf-8")).toContain("[mcp_servers.serena]");
+    expect(readFileSync(dotfile, "utf-8")).toContain(
+      "[mcp_servers.chrome-devtools]",
+    );
   });
 });
 
 // Regression: the entries went to cli.json, where Kiro never reads them.
-it("moves oma's servers out of Kiro's cli.json", () => {
+it("clears oma's servers out of Kiro's cli.json", () => {
   const cli = join(root, ".kiro", "settings", "cli.json");
   const other = { url: "https://other.example.com/mcp" };
   const custom = { command: "custom-chrome-mcp" };
   write(cli, {
     "chat.defaultAgent": "custom-agent",
-    mcpServers: { serena: PINNED, "chrome-devtools": custom, other },
+    mcpServers: {
+      serena: serenaMcpEntry("ide"),
+      "chrome-devtools": custom,
+      other,
+    },
   });
 
   seedHostMcp(root, ["kiro"], { home });
@@ -218,30 +181,6 @@ it("moves oma's servers out of Kiro's cli.json", () => {
     "chat.defaultAgent": "custom-agent",
     mcpServers: { other },
   });
-  const moved = servers(targetOf("kiro"));
-  expect(moved["chrome-devtools"]).toEqual(custom);
-  expect(moved.serena?.env).toEqual(PINNED.env);
+  expect(servers(targetOf("kiro"))).toEqual({ "chrome-devtools": custom });
   expect(seedHostMcp(root, ["kiro"], { home })).toEqual([]);
-});
-
-describe("global installs", () => {
-  const seed = (vendor: string) =>
-    seedHostMcp(root, [vendor], { home, global: true });
-
-  it("leaves ~/.claude.json to Claude Code", () => {
-    expect(seed("claude")).toEqual([]);
-  });
-
-  it("waits for Kimi to create its folder", () => {
-    expect(seed("kimi")).toEqual([]);
-    mkdirSync(join(home, ".kimi-code"));
-    expect(seed("kimi")).toEqual([join(home, ".kimi-code", "mcp.json")]);
-  });
-
-  it("writes the file agy reads before agy has made its folder", () => {
-    expect(seed("antigravity")).toEqual([
-      join(home, ".gemini", "antigravity-cli", "mcp_config.json"),
-      join(home, ".gemini", "config", "mcp_config.json"),
-    ]);
-  });
 });

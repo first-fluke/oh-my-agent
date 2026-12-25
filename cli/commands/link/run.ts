@@ -277,14 +277,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
       for (const note of remote.notes) console.log(`${pc.blue("●")} ${note}`);
   };
 
-  // Capture the user's original entries before the vendor writers refresh
-  // Serena. The projector validates every native config before writing.
-  for (const path of syncProviderMcp(root, vendors, {
-    ...scope,
-    prepare: true,
-  }))
-    record(path, "write", "code intelligence provider selection");
-
   // Return only for an empty selection, which means "write nothing here". A
   // selection without a hook vendor still needs AGENTS.md, `.gitignore` and
   // the commit hook below.

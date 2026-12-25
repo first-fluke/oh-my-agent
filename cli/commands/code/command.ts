@@ -40,4 +40,24 @@ export function registerCodeCommands(program: Command): void {
         console.log("oma-code is installed.");
       }),
     );
+
+  registerCheck(code);
+}
+
+export function registerCheck(group: Command): void {
+  group
+    .command("check")
+    .description("Analyze a Dart package with the project's Dart SDK")
+    .option(
+      "--project <path>",
+      "Package relative to the repository root",
+      "apps/mobile",
+    )
+    .option("--dart-sdk <path>", "Take this Dart executable")
+    .option("--timeout <seconds>", "Limit for each question", "60")
+    .option("--staged", "Reject analysis inputs that differ from the Git index")
+    .action(async (options) => {
+      const { checkDart } = await import("./check.js");
+      process.exitCode = await checkDart(options);
+    });
 }

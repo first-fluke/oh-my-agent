@@ -87,7 +87,7 @@ export type HookInput =
       cwd: string;
       /**
        * SessionStart trigger source (claude: startup|resume|clear|compact).
-       * `compact` lets session-once handlers (serena-primer, state-boundary)
+       * `compact` lets session-once handlers (code-intelligence-primer, state-boundary)
        * force re-injection: compaction keeps the session id, so their normal
        * dedup would otherwise skip exactly the turn that lost the context.
        */

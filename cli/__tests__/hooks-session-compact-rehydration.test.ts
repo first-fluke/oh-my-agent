@@ -8,7 +8,7 @@
  * re-injection. These tests drive the real handlers against a temp project.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -36,26 +36,28 @@ describe("SessionStart(source: compact) rehydration", () => {
   }
 
   it("code-intelligence-primer re-injects on compact despite the session-once claim", async () => {
-    mkdirSync(join(projectDir, ".serena"), { recursive: true });
-    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: t\n");
+    const primed = {
+      ...ctx("sess-1"),
+      config: { providers: { code_intelligence: "gortex" } },
+    };
 
     const first = await runPrimer(
       { kind: "prompt", prompt: "hello", cwd: projectDir },
-      ctx("sess-1"),
+      primed,
     );
     expect(first?.type).toBe("context");
 
     // Same session, ordinary prompt — session-once dedup skips.
     const repeat = await runPrimer(
       { kind: "prompt", prompt: "hello again", cwd: projectDir },
-      ctx("sess-1"),
+      primed,
     );
     expect(repeat).toBeNull();
 
     // Same session, post-compaction SessionStart — forced re-injection.
     const compacted = await runPrimer(
       { kind: "prompt", prompt: "", cwd: projectDir, source: "compact" },
-      ctx("sess-1"),
+      primed,
     );
     expect(compacted?.type).toBe("context");
   });

@@ -20,13 +20,11 @@ describe("Grok hook compatibility", () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "oma-grok-dispatch-"));
     mkdirSync(join(root, ".git"));
-    mkdirSync(join(root, ".serena"));
-    writeFileSync(join(root, ".serena/project.yml"), "project_name: grok\n");
     mkdirSync(join(root, ".agents/hooks/core"), { recursive: true });
     writeFileSync(join(root, FILTER), "cat\n");
     writeFileSync(
       join(root, ".agents/oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\n  semantic_memory: none\n",
+      "providers:\n  code_intelligence: gortex\n  semantic_memory: none\n",
     );
     vi.stubEnv("GROK_WORKSPACE_ROOT", root);
     vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
@@ -101,7 +99,7 @@ describe("Grok hook compatibility", () => {
     await fire("UserPromptSubmit", { prompt: "ultrawork: add a login page" });
     const answer = JSON.stringify(await fire("PostToolUse", READ));
     expect(answer).toContain("[OMA WORKFLOW: ULTRAWORK]");
-    expect(answer).not.toContain("[OMA SERENA PRIMER]");
+    expect(answer).not.toContain("[OMA GORTEX PRIMER]");
   });
 
   it("drops the context of a turn that ends without a tool call", async () => {

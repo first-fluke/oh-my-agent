@@ -25,6 +25,10 @@ import {
 import { shouldCopyProjectAsset } from "./run.js";
 import { resolveUpdateVendors } from "./vendors.js";
 
+/** One that no migration has to touch. */
+const MODERN_CONFIG =
+  "language: en\nmodel_preset: claude\nproviders:\n  code_intelligence: oma-code\n";
+
 describe("project asset copy filter", () => {
   it.each([
     "/tmp/release/.agents/skills/_version.json",
@@ -509,7 +513,7 @@ describe("reconcile: migrations trigger full update even when version matches", 
     mkdirSync(join(root, ".agents"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: claude\n",
+      MODERN_CONFIG,
       "utf-8",
     );
 
@@ -750,7 +754,7 @@ describe("persisted needsReconcile flag", () => {
     mkdirSync(join(root, ".agents", "skills"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: claude\n",
+      MODERN_CONFIG,
       "utf-8",
     );
     // Simulates: previous reconcile attempt failed mid-download.
@@ -787,7 +791,7 @@ describe("persisted needsReconcile flag", () => {
     mkdirSync(join(root, ".agents", "skills"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: claude\n",
+      MODERN_CONFIG,
       "utf-8",
     );
     // Seed with mode + schemaVersion=2 so migration 012 is a no-op.

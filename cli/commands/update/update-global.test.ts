@@ -103,11 +103,6 @@ const lockState = vi.hoisted(() => ({
   bindInstallLockRelease: vi.fn((release: () => void) => release),
 }));
 
-const handshakeState = vi.hoisted(() => ({
-  storeSerenaHandshakeDetached: vi.fn(async () => {}),
-}));
-vi.mock("../../platform/serena-handshake.js", () => handshakeState);
-
 const omaCodeState = vi.hoisted(() => ({
   setUpOmaCode: vi.fn(async () => ({ ready: true, notes: [] as string[] })),
   installOmaCodeDetached: vi.fn(),
@@ -117,28 +112,6 @@ vi.mock("../../platform/install-lifecycle.js", async (importOriginal) => ({
     typeof import("../../platform/install-lifecycle.js")
   >()),
   ...omaCodeState,
-}));
-
-const serenaState = vi.hoisted(() => ({
-  ensureSerenaProject: vi.fn(() => ({
-    configured: "unchanged",
-    maxAnswerChars: false,
-    trustedProjects: { changed: false, status: "trusted-by-oma" },
-  })),
-  ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
-  inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  // Detection is exercised in io/serena.test.ts; here it passes the
-  // skill-derived set straight through.
-  deriveSerenaLanguages: vi.fn((_cwd: string, languages: string[]) => ({
-    languages,
-  })),
-}));
-
-const serenaBinaryState = vi.hoisted(() => ({
-  probeSerenaBinary: vi.fn<
-    typeof import("../../io/serena/binary.js").probeSerenaBinary
-  >(() => ({ status: "read", version: "Serena 2.1.0" })),
-  upgradeSerenaBinary: vi.fn(),
 }));
 
 const configState = vi.hoisted(() => ({
@@ -152,10 +125,6 @@ const configState = vi.hoisted(() => ({
       model_preset: "claude",
     }),
   ),
-  loadSerenaConfig: vi.fn(() => ({
-    autoUpdate: false,
-    trustAllProjects: true,
-  })),
 }));
 
 const migrationsState = vi.hoisted(() => ({
@@ -260,11 +229,6 @@ vi.mock("../../io/github.js", () => githubState);
 vi.mock("../../io/self-update.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../io/self-update.js")>()),
   ...selfUpdateState,
-}));
-vi.mock("../../io/serena.js", () => serenaState);
-vi.mock("../../io/serena/binary.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../io/serena/binary.js")>()),
-  ...serenaBinaryState,
 }));
 vi.mock("../../io/tarball.js", () => tarballState);
 vi.mock("../../io/schedule/sync.js", () => ({
@@ -417,14 +381,9 @@ describe("update --global: _install.json lifecycle", () => {
       reason: "disabled",
     });
     selfUpdateState.getInstallationInfo.mockReturnValue({});
-    configState.loadSerenaConfig.mockReturnValue({
-      autoUpdate: false,
-      trustAllProjects: true,
-    });
-    serenaBinaryState.probeSerenaBinary
+    omaCodeState.setUpOmaCode
       .mockReset()
-      .mockReturnValue({ status: "read", version: "Serena 2.1.0" });
-    serenaBinaryState.upgradeSerenaBinary.mockReset();
+      .mockResolvedValue({ ready: true, notes: [] });
     configState.loadOmaConfig.mockReturnValue({
       language: "en",
       model_preset: "claude",
@@ -656,119 +615,60 @@ describe("update --global: _install.json lifecycle", () => {
     ).toBeLessThan(output.mock.invocationCallOrder[completed] ?? 0);
   });
 
-  it("retries a Serena v1 upgrade when OMA assets are current", async () => {
-    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    configState.loadSerenaConfig.mockReturnValue({
-      autoUpdate: true,
-      trustAllProjects: true,
-    });
-    serenaBinaryState.probeSerenaBinary.mockReturnValueOnce({
-      status: "read",
-      version: "Serena 1.8.0",
+  describe("when oma-code cannot be fetched", () => {
+    const reason = "Could not fetch oma-code from github.com (offline).";
+    beforeEach(() => {
+      omaCodeState.setUpOmaCode.mockResolvedValue({
+        ready: false,
+        notes: [reason, "Without oma-code, agents use their own search."],
+      });
     });
 
-    await update({ global: true, ci: true });
-
-    expect(serenaBinaryState.upgradeSerenaBinary).toHaveBeenCalledOnce();
-    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
-  });
-
-  describe("when the Serena check does not finish", () => {
-    const unchecked = {
-      status: "unchecked",
-      timedOut: true,
-      message:
-        "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.",
-    } as const;
-
-    it("says so on an install that is current, and leaves nothing to set up", async () => {
+    it("tries again and says so when OMA assets are current", async () => {
       manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-      serenaBinaryState.probeSerenaBinary.mockReturnValue(unchecked);
       const output = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await update({ global: true, ci: true });
 
+      expect(omaCodeState.setUpOmaCode).toHaveBeenCalledOnce();
+      expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
       const messages = output.mock.calls.flat().join("\n");
-      expect(messages).toContain(unchecked.message);
-      expect(messages).not.toContain("Serena is missing");
-      expect(messages).toContain("OMA assets are already up to date!");
+      expect(messages).toContain(reason);
+      expect(messages).toContain("OMA assets are current.");
     });
 
-    it("says so after the upgrade that made the next start a cold one", async () => {
-      configState.loadSerenaConfig.mockReturnValue({
-        autoUpdate: true,
-        trustAllProjects: true,
-      });
-      serenaBinaryState.probeSerenaBinary
-        .mockReturnValueOnce({ status: "read", version: "Serena 2.1.0" })
-        .mockReturnValueOnce(unchecked);
+    it("updates the rest", async () => {
       const output = vi.spyOn(console, "log").mockImplementation(() => {});
 
       await update({ global: true, force: true, ci: true });
 
-      expect(serenaBinaryState.upgradeSerenaBinary).toHaveBeenCalledOnce();
+      expect(tarballState.downloadAndExtract).toHaveBeenCalled();
+      expect(linkState.link).toHaveBeenCalled();
+      expect(output.mock.calls.flat().join("\n")).toContain(reason);
+    });
+
+    it("names a deferred migration beside it", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      migrationsState.runMigrationsWithStatus.mockReturnValue({
+        actions: [],
+        requiresReconcile: false,
+        deferred: [
+          {
+            name: "039-remove-cue-config",
+            error: "Kept .agents/oma-config.cue. cue is unavailable.",
+          },
+        ],
+      });
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
       const messages = output.mock.calls.flat().join("\n");
-      expect(messages).toContain("Serena upgrade check completed.");
-      expect(messages).toContain(unchecked.message);
-      expect(messages).not.toContain("Serena is missing");
+      expect(messages).toContain("Kept .agents/oma-config.cue");
+      expect(messages).toContain(reason);
+      expect(messages).toContain("OMA assets are current.");
     });
-  });
-
-  it("tells how to install a Serena that is missing", async () => {
-    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    serenaBinaryState.probeSerenaBinary.mockReturnValue({ status: "missing" });
-    const output = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await update({ global: true, ci: true });
-
-    const messages = output.mock.calls.flat().join("\n");
-    expect(messages).toContain(
-      "Serena is missing. Run `uv tool install -p 3.13 serena-agent@latest`.",
-    );
-    expect(messages).toContain("OMA assets are current.");
-  });
-
-  it("does not call a Serena version that it cannot parse outdated", async () => {
-    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    serenaBinaryState.probeSerenaBinary.mockReturnValue({
-      status: "read",
-      version: "unrecognized",
-    });
-    const output = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await update({ global: true, ci: true });
-
-    const messages = output.mock.calls.flat().join("\n");
-    expect(messages).not.toContain("Serena v2 is required");
-    expect(messages).toContain("OMA assets are already up to date!");
-  });
-
-  it("shows both deferred CUE migration and outdated Serena without redownloading assets", async () => {
-    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    serenaBinaryState.probeSerenaBinary.mockReturnValue({
-      status: "read",
-      version: "Serena 1.8.0",
-    });
-    migrationsState.runMigrationsWithStatus.mockReturnValue({
-      actions: [],
-      requiresReconcile: false,
-      deferred: [
-        {
-          name: "039-remove-cue-config",
-          error: "Kept .agents/oma-config.cue. cue is unavailable.",
-        },
-      ],
-    });
-    const output = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await update({ global: true, ci: true });
-
-    expect(serenaBinaryState.upgradeSerenaBinary).not.toHaveBeenCalled();
-    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
-    const messages = output.mock.calls.flat().join("\n");
-    expect(messages).toContain("Kept .agents/oma-config.cue");
-    expect(messages).toContain("uv tool upgrade serena-agent");
-    expect(messages).toContain("OMA assets are current.");
   });
 
   it.each(["none", "honcho"] as const)(
@@ -1128,16 +1028,6 @@ describe("update --global: _install.json lifecycle", () => {
       });
       // The override replaces the guard, not the post-update self-update.
       expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledTimes(1);
-      // The new CLI stores Serena's answers, so it has to be installed first.
-      expect(handshakeState.storeSerenaHandshakeDetached).toHaveBeenCalledWith(
-        expect.any(String),
-        { wait: false },
-      );
-      expect(
-        handshakeState.storeSerenaHandshakeDetached.mock.invocationCallOrder[0],
-      ).toBeGreaterThan(
-        selfUpdateState.maybeSelfUpdate.mock.invocationCallOrder[0] ?? 0,
-      );
     },
   );
 

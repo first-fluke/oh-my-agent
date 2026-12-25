@@ -12,18 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateSerenaToOmaCode } from "./046-oma-code-replaces-serena.js";
 
 const state = vi.hoisted(() => ({
-  provider: "oma-code",
   mode: "project",
   home: "",
   python: undefined as string | undefined,
   retireSerena: vi.fn((): string[] => []),
 }));
 
-vi.mock("../../../.agents/hooks/core/code-provider.js", () => ({
-  get DEFAULT_CODE_PROVIDER() {
-    return state.provider;
-  },
-}));
 vi.mock("../../io/serena-adapter.js", () => ({
   serenaPython: () => state.python,
 }));
@@ -61,28 +55,18 @@ const migrate = () => migrateSerenaToOmaCode.up(root);
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-code-migration-"));
   Object.assign(state, {
-    provider: "oma-code",
     mode: "project",
     home: join(root, "home"),
     python: undefined,
   });
   state.retireSerena.mockReset().mockReturnValue([]);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 describe("046-oma-code-replaces-serena", () => {
-  it("does nothing as long as Serena is the default", () => {
-    state.provider = "serena";
-    write(CONFIG, "providers:\n  code_intelligence: serena\n");
-    write(".claude/settings.json", ALLOWED);
-
-    expect(migrate()).toEqual([]);
-
-    expect(read(CONFIG)).toContain("code_intelligence: serena");
-    expect(JSON.parse(read(".claude/settings.json"))).toEqual(ALLOWED);
-    expect(state.retireSerena).not.toHaveBeenCalled();
-  });
-
   it("saves the new provider and says once what changes", () => {
     write(
       CONFIG,
@@ -118,6 +102,33 @@ describe("046-oma-code-replaces-serena", () => {
 
     expect(migrate()).toEqual([]);
     expect(read(CONFIG)).toBe(gortex);
+  });
+
+  it("replaces OMA's Serena in the servers that the project names", () => {
+    const template = (mcpServers: object) => ({
+      mcpServers,
+      memoryConfig: { basePath: "notes" },
+    });
+    const docs = { url: "https://docs.example/mcp" };
+    // As the template of version 28 had it.
+    const serena = {
+      command: "serena",
+      args: ["start-mcp-server", "--context", "oma", "--project-from-cwd"],
+      available_tools: ["serena_repl"],
+    };
+    write(".agents/mcp.json", template({ serena, docs }));
+
+    expect(migrate()).toHaveLength(1);
+    expect(JSON.parse(read(".agents/mcp.json"))).toEqual(
+      template({ "oma-code": { command: "oma-code", args: ["mcp"] }, docs }),
+    );
+    expect(migrate()).toEqual([]);
+
+    const own = template({ serena: { command: "my-serena" } });
+    write(".agents/mcp.json", own);
+
+    expect(migrate()).toEqual([]);
+    expect(JSON.parse(read(".agents/mcp.json"))).toEqual(own);
   });
 
   it("names the command that removes Serena where uv has installed it", () => {
@@ -189,5 +200,25 @@ describe("046-oma-code-replaces-serena", () => {
     expect(migrate()).toHaveLength(1);
     expect(read("home/.claude/settings.json")).not.toContain("serena");
     expect(read("home/.claude/settings.local.json")).toBe(local);
+  });
+
+  it("looks into every folder that Claude Code has", () => {
+    state.mode = "global";
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(root, "work"));
+    // Older releases wrote only this one, whatever the variable named.
+    write("home/.claude/settings.json", ALLOWED);
+    write("work/settings.json", ALLOWED);
+
+    expect(migrate()).toHaveLength(2);
+    expect(read("home/.claude/settings.json")).not.toContain("serena");
+    expect(read("work/settings.json")).not.toContain("serena");
+
+    // A Serena of the user counts for the folder that has it.
+    write("home/.claude/settings.json", ALLOWED);
+    write("work/settings.json", ALLOWED);
+    write("work/.claude.json", { mcpServers: { serena: { command: "mine" } } });
+    expect(migrate()).toEqual([
+      `${join("~", ".claude", "settings.json")} (removed the permission for Serena)`,
+    ]);
   });
 });

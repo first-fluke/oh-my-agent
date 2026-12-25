@@ -14,12 +14,6 @@ import {
   detectCodeIntelligenceProvider,
   run as runCodeIntelligencePrimer,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
-import {
-  clearCodeIntelligenceUnavailable,
-  isCodeIntelligenceUnavailable,
-  recordCodeIntelligenceUnavailable,
-  UNAVAILABLE_TTL_MS,
-} from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { placeOmaCode } from "./fake-oma-code.js";
@@ -48,34 +42,32 @@ describe("code-intelligence-primer", () => {
     return { vendor: "claude", cwd: projectDir, sid, config: config() };
   }
 
-  it("detects serena provider from .serena/project.yml fallback", () => {
-    mkdirSync(join(projectDir, ".serena"), { recursive: true });
-    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: test\n");
-    expect(detectCodeIntelligenceProvider(projectDir, config())).toBe("serena");
-  });
-
-  it("detects gortex provider from oma-config.yaml", () => {
+  it.each([
+    ["oma-code", "oma-code"],
+    ["serena", "oma-code"],
+    ["gortex", "gortex"],
+  ])("detects for %s in oma-config.yaml: %s", (saved, provider) => {
     writeFileSync(
       join(projectDir, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: gortex\n",
+      `providers:\n  code_intelligence: ${saved}\n`,
     );
-    expect(detectCodeIntelligenceProvider(projectDir, config())).toBe("gortex");
+    expect(detectCodeIntelligenceProvider(config())).toBe(provider);
   });
 
   it("detects gortex provider overlay from oma-config.local.yaml over oma-config.yaml", () => {
     writeFileSync(
       join(projectDir, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\n",
+      "providers:\n  code_intelligence: oma-code\n",
     );
     writeFileSync(
       join(projectDir, ".agents", "oma-config.local.yaml"),
       "providers:\n  code_intelligence: gortex\n",
     );
-    expect(detectCodeIntelligenceProvider(projectDir, config())).toBe("gortex");
+    expect(detectCodeIntelligenceProvider(config())).toBe("gortex");
   });
 
   it("returns null when no code-intelligence provider is configured", () => {
-    expect(detectCodeIntelligenceProvider(projectDir, config())).toBeNull();
+    expect(detectCodeIntelligenceProvider(config())).toBeNull();
   });
 
   it("injects OMA GORTEX PRIMER for gortex provider", async () => {
@@ -94,23 +86,7 @@ describe("code-intelligence-primer", () => {
     expect(result.additionalContext).toContain("[OMA GORTEX PRIMER]");
     expect(result.additionalContext).toContain("Gortex MCP tools");
     expect(result.additionalContext).toContain("ignored paths");
-    expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
-  });
-
-  it("injects OMA SERENA PRIMER for serena provider", async () => {
-    mkdirSync(join(projectDir, ".serena"), { recursive: true });
-    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: test\n");
-
-    const result = await runCodeIntelligencePrimer(
-      { kind: "prompt", prompt: "implement feature", cwd: projectDir },
-      ctx("sess-serena"),
-    );
-
-    expect(result?.type).toBe("context");
-    assert(result?.type === "context");
-    expect(result.additionalContext).toContain("[OMA SERENA PRIMER]");
-    expect(result.additionalContext).toContain("initial_instructions");
-    expect(result.additionalContext).toContain("ignored paths");
+    expect(result.additionalContext).toContain("that search is fine");
     expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
   });
 
@@ -132,8 +108,10 @@ describe("code-intelligence-primer", () => {
     assert(result?.type === "context");
     expect(result.additionalContext).toContain("[OMA CODE PRIMER]");
     expect(result.additionalContext).toContain("`code_search`");
+    expect(result.additionalContext).toContain("ignored paths");
+    expect(result.additionalContext).toContain("that search is fine");
     expect(result.additionalContext).toContain("git ls-files");
-    expect(result.additionalContext).not.toContain("Serena");
+    expect(result.additionalContext).toContain("grep -n");
   });
 
   it("deduplicates within the same session", async () => {
@@ -155,82 +133,21 @@ describe("code-intelligence-primer", () => {
     expect(second).toBeNull();
   });
 
-  it("includes deadlock-free git ls-files and single-file grep fallback in primer text", async () => {
-    mkdirSync(join(projectDir, ".serena"), { recursive: true });
-    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: test\n");
-
-    const result = await runCodeIntelligencePrimer(
-      { kind: "prompt", prompt: "inspect repo", cwd: projectDir },
-      ctx("sess-fallback-text"),
-    );
-
-    expect(result?.type).toBe("context");
-    assert(result?.type === "context");
-    expect(result.additionalContext).toContain("git ls-files");
-    expect(result.additionalContext).toContain("grep -n");
-    expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
-  });
-
-  it("tracks unavailability markers with TTL expiry and clears cleanly", () => {
-    const t0 = Date.now();
-    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
-
-    recordCodeIntelligenceUnavailable(projectDir, "serena", "bridge down", t0);
-    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(true);
-    expect(
-      isCodeIntelligenceUnavailable(
-        projectDir,
-        "serena",
-        t0 + UNAVAILABLE_TTL_MS,
-      ),
-    ).toBe(true);
-    expect(
-      isCodeIntelligenceUnavailable(
-        projectDir,
-        "serena",
-        t0 + UNAVAILABLE_TTL_MS + 1,
-      ),
-    ).toBe(false);
-    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(false);
-
-    recordCodeIntelligenceUnavailable(projectDir, "gortex", "timeout", t0);
-    clearCodeIntelligenceUnavailable(projectDir, "serena");
-    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
-    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(true);
-
-    clearCodeIntelligenceUnavailable(projectDir, "gortex");
-    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(false);
-  });
-
-  it("skips primer injection when provider is marked unavailable or env override is set", async () => {
+  it("stays silent when the environment says that the provider is unavailable", async () => {
     writeFileSync(
       join(projectDir, ".agents", "oma-config.yaml"),
-      "providers:\n  code_intelligence: serena\n",
+      "providers:\n  code_intelligence: gortex\n",
     );
-
-    recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon failed");
-    expect(
-      await runCodeIntelligencePrimer(
-        { kind: "prompt", prompt: "first prompt", cwd: projectDir },
-        ctx("sess-unavail"),
-      ),
-    ).toBeNull();
-
-    // Clearing restores primer injection without having burned the session claim.
-    clearCodeIntelligenceUnavailable(projectDir, "serena");
-    const recovered = await runCodeIntelligencePrimer(
-      { kind: "prompt", prompt: "second prompt", cwd: projectDir },
-      ctx("sess-unavail"),
-    );
-    expect(recovered?.type).toBe("context");
+    const prompt = () =>
+      runCodeIntelligencePrimer(
+        { kind: "prompt", prompt: "implement feature", cwd: projectDir },
+        ctx("sess-unavailable"),
+      );
 
     vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
-    expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
-    expect(
-      await runCodeIntelligencePrimer(
-        { kind: "prompt", prompt: "env prompt", cwd: projectDir },
-        ctx("sess-env-unavail"),
-      ),
-    ).toBeNull();
+    expect(await prompt()).toBeNull();
+    // That has not used up the one primer of the session.
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", undefined);
+    expect((await prompt())?.type).toBe("context");
   });
 });

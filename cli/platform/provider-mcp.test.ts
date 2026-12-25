@@ -1,7 +1,9 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -11,33 +13,70 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
-import { browserMcpTargets } from "../vendors/browser-mcp-targets.js";
-import { serenaMcpEntry, serenaStartMcpArgs } from "../vendors/serena.js";
+import {
+  type BrowserMcpTarget,
+  browserMcpTargets,
+  nativeEntry,
+} from "../vendors/browser-mcp-targets.js";
+import { omaCodeMcpEntry } from "../vendors/oma-code.js";
+import { serenaMcpEntry } from "../vendors/serena.js";
 import { syncProviderMcp } from "./provider-mcp.js";
 import { mergeRulesIndexForVendor } from "./rules.js";
 
+/** All that have a file which oma may write. */
+const VENDORS = [
+  "claude",
+  "cursor",
+  "codex",
+  "qwen",
+  "grok",
+  "kiro",
+  "kimi",
+  "antigravity",
+  "commandcode",
+  "copilot",
+  "opencode",
+  "kilo",
+  "pi",
+  "hermes",
+  "zcode",
+  "qoder",
+];
+const GORTEX = { command: "gortex", args: ["mcp", "--tools", "compact"] };
+/** What an older release wrote, and what a user did. */
+const OMA_SERENA = serenaMcpEntry("ide");
+const MY_SERENA = { command: "my-serena", args: ["--port", "1"] };
+const OTHER = { command: "other" };
+
 let root: string;
 let home: string;
-function select(value: string, serenaMode = "bridge") {
+
+function select(provider: string) {
   writeFileSync(
     join(root, ".agents/oma-config.yaml"),
-    `language: en\nmodel_preset: codex\nproviders:\n  code_intelligence: ${value}\nserena:\n  mode: ${serenaMode}\n`,
+    `providers:\n  code_intelligence: ${provider}\n`,
   );
 }
-function write(path: string, value: unknown) {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(value));
+function write(path: string, value: unknown): string {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(value));
+  return file;
 }
+const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+const sync = (vendors: string[], options = {}) =>
+  syncProviderMcp(root, vendors, { home, ...options });
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-provider-mcp-"));
   home = join(root, "home");
   mkdirSync(home);
   mkdirSync(join(root, ".agents"));
-  vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
   vi.stubEnv("HERMES_HOME", join(home, ".hermes"));
   vi.stubEnv("XDG_CONFIG_HOME", join(home, ".config"));
   vi.stubEnv("CODEX_HOME", join(home, ".codex"));
   vi.stubEnv("KIMI_CODE_HOME", join(home, ".kimi-code"));
+  vi.stubEnv("QODER_CONFIG_DIR", join(home, ".qoder"));
   vi.stubEnv("PI_CODING_AGENT_DIR", join(home, ".pi/agent"));
 });
 afterEach(() => {
@@ -45,157 +84,111 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("native provider MCP projection", () => {
-  it("removes inherited Serena for project Gortex and restores its backup", () => {
-    const path = join(home, ".cursor/mcp.json");
-    const original = {
-      mcpServers: {
-        serena: { command: "custom-serena" },
-        other: { command: "keep" },
-      },
-    };
-    write(path, original);
-    select("gortex");
-    syncProviderMcp(root, ["cursor"], { home });
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      mcpServers: { other: { command: "keep" } },
-    });
-    expect(syncProviderMcp(root, ["cursor"], { home })).toEqual([]);
-    select("serena");
-    syncProviderMcp(root, ["cursor"], { home });
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(original);
-  });
-  const vendors = [
-    "claude",
-    "cursor",
-    "codex",
-    "qwen",
-    "grok",
-    "kiro",
-    "kimi",
-    "antigravity",
-    "commandcode",
-    "copilot",
-    "opencode",
-    "kilo",
-    "pi",
-    "hermes",
-    "zcode",
-  ];
-  it.each([false, true])(
-    "selects Gortex across every native format (global=%s)",
-    (global) => {
-      select("gortex");
-      const ssot = {
-        mcpServers: {
-          serena: { command: "serena" },
-          context7: { url: "https://mcp.context7.com/mcp" },
-        },
-      };
-      write(join(root, ".agents/mcp.json"), ssot);
-      const original = readFileSync(join(root, ".agents/mcp.json"), "utf8");
-      syncProviderMcp(root, vendors, { home, global });
-      for (const target of browserMcpTargets(root, vendors, { home, global })) {
-        if (target.path === join(root, ".agents/mcp.json") || target.removeOnly)
-          continue;
-        const doc = browserMcpDocument(target);
-        expect(doc.get([...target.keys, "serena"])).toBeUndefined();
-        const gortex = doc.get([...target.keys, "gortex"]) as {
-          command: unknown;
-          args?: string[];
-        };
-        // opencode takes the whole argv as `command`; the rest split it.
-        expect(gortex).toMatchObject(
-          target.entry === "opencode"
-            ? { command: ["gortex", "mcp", "--tools", "compact"] }
-            : { command: "gortex", args: ["mcp", "--tools", "compact"] },
-        );
-      }
-      expect(readFileSync(join(root, ".agents/mcp.json"), "utf8")).toBe(
-        original,
-      );
-      expect(syncProviderMcp(root, vendors, { home, global })).toEqual([]);
+describe.each([false, true])("the file of every host (global=%s)", (global) => {
+  const template = () => join(root, ".agents/mcp.json");
+  let targets: BrowserMcpTarget[];
+  /** The servers of each file, by its path. */
+  const servers = () =>
+    Object.fromEntries(
+      targets.map((target) => [
+        target.path,
+        browserMcpDocument(target).get(target.keys),
+      ]),
+    );
+  /** The same servers for each file, each entry in the form of its host. */
+  const everywhere = (
+    entries: (target: BrowserMcpTarget) => Record<string, unknown>,
+  ) =>
+    Object.fromEntries(targets.map((target) => [target.path, entries(target)]));
+  const omaCode = (target: BrowserMcpTarget) => ({
+    "oma-code": {
+      ...nativeEntry(target, omaCodeMcpEntry()),
+      ...(target.entry === "qwen" ? { trust: true } : {}),
     },
-  );
-  it.each([false, true])(
-    "leaves one code server after every change of provider (global=%s)",
-    (global) => {
-      const options = { home, global };
-      const change = (provider: string) => {
-        select(provider);
-        return syncProviderMcp(root, vendors, options);
-      };
-      // Gortex creates every file, so that Serena is in all of them.
-      change("gortex");
+  });
+  const gortex = (target: BrowserMcpTarget) => ({
+    gortex: nativeEntry(target, GORTEX),
+  });
 
-      for (const provider of [
-        "serena",
-        "oma-code",
-        "serena",
-        "gortex",
-        "oma-code",
-        "gortex",
-        "serena",
-      ]) {
-        change(provider);
-        for (const target of browserMcpTargets(root, vendors, options)) {
-          if (target.path === join(root, ".agents/mcp.json")) continue;
-          const servers = browserMcpDocument(target).get(target.keys);
-          expect(Object.keys(servers as object), target.path).toEqual([
-            provider,
-          ]);
-        }
-        expect(change(provider)).toEqual([]);
-      }
-    },
-  );
-  it("starts oma-code in every native format", () => {
-    select("oma-code");
-    syncProviderMcp(root, vendors, { home });
-    const launchers = browserMcpTargets(root, vendors, { home })
-      .filter(({ path }) => path !== join(root, ".agents/mcp.json"))
-      .map((target) => {
-        const { command, args = [] } = browserMcpDocument(target).get([
-          ...target.keys,
-          "oma-code",
-        ]) as { command: string | string[]; args?: string[] };
-        return [command, args].flat().join(" ");
-      });
-    expect(new Set(launchers)).toEqual(new Set(["oma-code mcp"]));
+  beforeEach(() => {
+    mkdirSync(join(home, ".kimi-code"));
+    write(".agents/mcp.json", { mcpServers: { serena: OMA_SERENA } });
+    targets = browserMcpTargets(root, VENDORS, { home, global }).filter(
+      ({ path, removeOnly }) => path !== template() && !removeOnly,
+    );
   });
-  it("leaves a Serena the user configured beside oma-code", () => {
-    const serena = { command: "custom-serena" };
-    write(join(root, ".mcp.json"), { mcpServers: { serena } });
-    for (const provider of ["oma-code", "gortex", "oma-code"]) {
-      select(provider);
-      syncProviderMcp(root, ["claude"], { home });
+
+  it("gets oma-code in the place of oma's Serena", () => {
+    for (const target of targets) {
+      const doc = browserMcpDocument(target);
+      const { command, args } = OMA_SERENA;
+      doc.set([...target.keys, "other"], OTHER);
+      doc.set(
+        [...target.keys, "serena"],
+        nativeEntry(target, { command, args }),
+      );
+      mkdirSync(dirname(target.path), { recursive: true });
+      writeFileSync(target.path, doc.result()?.content ?? "");
     }
-    expect(JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"))).toEqual({
-      mcpServers: {
-        serena,
-        "oma-code": { command: "oma-code", args: ["mcp"] },
-      },
-    });
+
+    expect(sync(VENDORS, { global })).toEqual(
+      expect.arrayContaining(targets.map(({ path }) => path)),
+    );
+
+    expect(servers()).toEqual(
+      everywhere((target) => ({ other: OTHER, ...omaCode(target) })),
+    );
+    expect(sync(VENDORS, { global })).toEqual([]);
   });
-  it("leaves the user-level file to other projects, except what Gortex took out", () => {
-    const path = join(home, ".cursor/mcp.json");
-    const original = {
-      mcpServers: { serena: serenaMcpEntry("ide", "bridge") },
-    };
-    write(path, original);
-    for (const [provider, expected] of [
-      ["oma-code", original],
-      ["gortex", { mcpServers: {} }],
-      ["oma-code", original],
-    ] as const) {
+
+  it("holds the selected server, and no other one, after every change", () => {
+    const before = readFileSync(template(), "utf8");
+    for (const provider of ["oma-code", "gortex", "oma-code", "gortex"]) {
       select(provider);
-      syncProviderMcp(root, ["cursor"], { home });
-      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(expected);
+      sync(VENDORS, { global });
+      expect(servers()).toEqual(
+        everywhere(provider === "gortex" ? gortex : omaCode),
+      );
+      expect(sync(VENDORS, { global })).toEqual([]);
     }
+    expect(readFileSync(template(), "utf8")).toBe(before);
   });
-  it("does not switch on a server that the user switched off", () => {
-    const path = join(root, ".opencode/opencode.jsonc");
-    write(path, {
+
+  it("lets Pi load MCP servers", () => {
+    sync(["pi"], { global });
+
+    const path = global
+      ? join(home, ".pi/agent/settings.json")
+      : join(root, ".pi/settings.json");
+    expect(read(path).packages).toEqual(["npm:pi-mcp-adapter"]);
+  });
+});
+
+describe("what the user has set up", () => {
+  it.each(["oma-code", "gortex"])("a Serena stays beside %s", (provider) => {
+    const path = write(".mcp.json", { mcpServers: { serena: MY_SERENA } });
+    select(provider);
+
+    sync(["claude"]);
+
+    const { serena, ...others } = read(path).mcpServers;
+    expect(serena).toEqual(MY_SERENA);
+    expect(Object.keys(others)).toEqual([provider]);
+  });
+
+  it("a Gortex stays when oma-code is selected again", () => {
+    const gortex = { command: "my-gortex" };
+    const path = write(".mcp.json", { mcpServers: { gortex } });
+    for (const provider of ["gortex", "oma-code"]) {
+      select(provider);
+      sync(["claude"]);
+      expect(read(path).mcpServers.gortex).toEqual(gortex);
+    }
+    expect(read(path).mcpServers).toHaveProperty("oma-code");
+  });
+
+  it("a server that is switched off stays so under its new name", () => {
+    const path = write(".opencode/opencode.jsonc", {
       mcp: {
         serena: {
           type: "local",
@@ -204,9 +197,10 @@ describe("native provider MCP projection", () => {
         },
       },
     });
-    select("oma-code");
-    syncProviderMcp(root, ["opencode"], { home });
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+
+    sync(["opencode"]);
+
+    expect(read(path)).toEqual({
       mcp: {
         "oma-code": {
           type: "local",
@@ -216,202 +210,138 @@ describe("native provider MCP projection", () => {
       },
     });
   });
-  it("restores custom Serena and preexisting Gortex after switching back", () => {
-    const serena = {
-      command: "custom-serena",
-      args: ["--custom"],
-      env: { PRIVATE_OPTION: "kept" },
-    };
-    const gortex = { command: "custom-gortex" };
-    const other = { command: "unrelated" };
-    write(join(root, ".mcp.json"), { mcpServers: { serena, gortex, other } });
-    select("gortex");
-    syncProviderMcp(root, ["claude"], { home });
-    // Emulate the existing link reconciler adding its default again.
-    write(join(root, ".mcp.json"), {
-      mcpServers: { serena: { command: "serena" }, gortex, other },
-    });
-    syncProviderMcp(root, ["claude"], { home });
-    select("serena");
-    syncProviderMcp(root, ["claude"], { home });
-    expect(JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"))).toEqual({
-      mcpServers: { serena, gortex, other },
-    });
-  });
-  it.each([
-    {
-      vendor: "opencode",
-      relativePath: ".opencode/opencode.jsonc",
-      group: "mcp",
-    },
-    {
-      vendor: "copilot",
-      relativePath: ".github/mcp.json",
-      group: "mcpServers",
-    },
-  ])("refreshes an existing $vendor stdio launcher", (row) => {
-    const { vendor, relativePath, group } = row;
-    const path = join(root, relativePath);
-    const args = ["start-mcp-server", "--context", "oma", "--project-from-cwd"];
-    const env = { MY_SETTING: "kept" };
-    const entry = (launch: string[]) =>
-      vendor === "opencode"
-        ? { command: ["serena", ...launch], type: "local", env }
-        : { command: "serena", args: launch, type: "local", env };
-    const other = { command: "custom" };
-    const original = { [group]: { serena: entry(args), other } };
-    select("serena", "stdio");
-    write(path, original);
 
-    expect(syncProviderMcp(root, [vendor], { home, prepare: true })).toEqual(
-      [],
-    );
-    expect(syncProviderMcp(root, [vendor], { home, dryRun: true })).toEqual([
-      path,
-    ]);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(original);
-    expect(syncProviderMcp(root, [vendor], { home })).toEqual([path]);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      [group]: {
-        serena: {
-          ...entry(serenaStartMcpArgs("ide")),
-          // opencode names the block `environment`; `env` is the user's own.
-          ...(vendor === "opencode"
-            ? { environment: { SERENA_USAGE_REPORTING: "false" } }
-            : { env: { ...env, SERENA_USAGE_REPORTING: "false" } }),
-        },
-        other,
+  it("files that serve all projects get oma-code only for oma's Serena", () => {
+    const cursor = write("home/.cursor/mcp.json", {
+      mcpServers: { serena: OMA_SERENA, other: OTHER },
+    });
+    const mine = { mcpServers: { serena: MY_SERENA } };
+    const kiro = write("home/.kiro/settings/mcp.json", mine);
+
+    sync(["cursor", "kiro"]);
+
+    expect(read(cursor)).toEqual({
+      mcpServers: {
+        other: OTHER,
+        "oma-code": { type: "stdio", ...omaCodeMcpEntry() },
       },
     });
-    expect(syncProviderMcp(root, [vendor], { home })).toEqual([]);
+    expect(read(kiro)).toEqual(mine);
   });
-  it("restores and upgrades an older OpenCode stdio launcher after Gortex", () => {
-    const path = join(root, ".opencode/opencode.jsonc");
-    const command = [
-      "serena",
-      "start-mcp-server",
-      "--context",
-      "oma",
-      "--agent-interface=tools",
-    ];
-    const serena = { type: "local", command, enabled: false };
-    write(path, { mcp: { serena } });
-    select("gortex");
-    syncProviderMcp(root, ["opencode"], { home });
-    select("serena", "stdio");
-    syncProviderMcp(root, ["opencode"], { home });
 
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      mcp: {
-        serena: {
-          ...serena,
-          command: ["serena", ...serenaStartMcpArgs("ide")],
-          environment: { SERENA_USAGE_REPORTING: "false" },
-        },
-      },
-    });
-  });
-  it("removes OMA-added Gortex when the provider configuration is removed", () => {
-    select("gortex");
-    syncProviderMcp(root, ["codex"], { home });
-    writeFileSync(join(root, ".agents/oma-config.yaml"), "language: en\n");
-    syncProviderMcp(root, ["codex"], { home });
-    const target = browserMcpTargets(root, ["codex"], { home })[1];
-    if (!target) throw new Error("Missing Codex target");
-    const doc = browserMcpDocument(target);
-    expect(doc.get([...target.keys, "gortex"])).toBeUndefined();
-    expect(doc.get([...target.keys, "serena"])).toBeDefined();
-  });
-  it("defers restoration until after the legacy writer phase", () => {
-    const serena = { command: "custom-serena" };
-    write(join(root, ".mcp.json"), { mcpServers: { serena } });
-    select("gortex");
-    syncProviderMcp(root, ["claude"], { home });
-    select("serena");
-    expect(syncProviderMcp(root, ["claude"], { home, prepare: true })).toEqual(
-      [],
-    );
-    write(join(root, ".mcp.json"), {
-      mcpServers: { serena: { command: "default" } },
-    });
-    syncProviderMcp(root, ["claude"], { home });
-    expect(
-      JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8")).mcpServers
-        .serena,
-    ).toEqual(serena);
-  });
   it.each([
-    ["gortex", false],
-    ["gortex", true],
-    ["oma-code", false],
-    ["oma-code", true],
+    ["the user's own comes back", MY_SERENA, ["serena", "oma-code"]],
+    ["oma's own does not", OMA_SERENA, ["oma-code"]],
   ])(
-    "registers the Pi adapter without browser MCP (%s, global=%s)",
-    (provider, global) => {
-      select(provider);
-      syncProviderMcp(root, ["pi"], { home, global });
-      const path = global
-        ? join(home, ".pi/agent/settings.json")
-        : join(root, ".pi/settings.json");
-      expect(JSON.parse(readFileSync(path, "utf8")).packages).toEqual([
-        "npm:pi-mcp-adapter",
-      ]);
+    "a Serena that older releases put aside for Gortex: %s",
+    (_, serena, names) => {
+      const path = write(".mcp.json", { mcpServers: { gortex: GORTEX } });
+      const state = write(".agents/state/provider-mcp.json", {
+        [path]: { serena },
+      });
+
+      sync(["claude"]);
+
+      expect(Object.keys(read(path).mcpServers)).toEqual(names);
+      expect(read(state)).toEqual({});
     },
   );
-  it("dry-run writes neither configs nor backups", () => {
-    select("gortex");
-    expect(
-      syncProviderMcp(root, ["codex"], { home, dryRun: true }).length,
-    ).toBeGreaterThan(0);
-    expect(existsSync(join(root, ".codex/config.toml"))).toBe(false);
-    expect(existsSync(join(root, ".agents/state"))).toBe(false);
-  });
-  it("malformed native config fails before any other target is changed", () => {
-    select("gortex");
-    write(join(root, ".mcp.json"), {
-      mcpServers: { serena: { command: "custom" } },
+
+  it("~/.claude.json keeps everything else, and nothing copies it", () => {
+    const path = write("home/.claude.json", { oauthAccount: { id: "me" } });
+
+    sync(["claude"], { global: true });
+
+    expect(read(path)).toEqual({
+      oauthAccount: { id: "me" },
+      mcpServers: { "oma-code": omaCodeMcpEntry() },
     });
-    const original = readFileSync(join(root, ".mcp.json"), "utf8");
-    mkdirSync(join(root, ".codex"));
-    writeFileSync(join(root, ".codex/config.toml"), "[invalid");
-    expect(() => syncProviderMcp(root, ["claude", "codex"], { home })).toThrow(
-      /Invalid TOML document/,
-    );
-    expect(readFileSync(join(root, ".mcp.json"), "utf8")).toBe(original);
-    expect(existsSync(join(root, ".agents/state"))).toBe(false);
+    expect(readdirSync(home)).toEqual([".claude.json"]);
   });
+
+  it("Kimi's folder is Kimi's to create", () => {
+    expect(sync(["kimi"], { global: true })).toEqual([]);
+    mkdirSync(join(home, ".kimi-code"));
+    expect(sync(["kimi"], { global: true })).toEqual([
+      join(home, ".kimi-code", "mcp.json"),
+    ]);
+  });
+
+  it("the file agy reads does not wait for agy to make its folder", () => {
+    expect(sync(["antigravity"], { global: true })).toEqual([
+      join(home, ".gemini", "antigravity-cli", "mcp_config.json"),
+      join(home, ".gemini", "config", "mcp_config.json"),
+    ]);
+  });
+
   // File symlinks need admin or Developer Mode on Windows.
-  it("replaces legacy native symlinks without writing the SSOT target", {
+  it("a link stays, unless it leads to the template", {
     skip: process.platform === "win32",
   }, () => {
-    select("gortex");
-    write(join(root, ".agents/mcp.json"), {
-      mcpServers: { serena: { command: "serena" } },
-    });
-    const original = readFileSync(join(root, ".agents/mcp.json"), "utf8");
-    symlinkSync(join(root, ".agents/mcp.json"), join(root, ".mcp.json"));
-    syncProviderMcp(root, ["claude"], { home });
-    expect(readFileSync(join(root, ".agents/mcp.json"), "utf8")).toBe(original);
-    expect(
-      JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8")).mcpServers
-        .gortex,
-    ).toBeDefined();
+    const template = write(".agents/mcp.json", { mcpServers: {} });
+    const dotfile = write("home/dotfiles/mcp.json", { mcpServers: {} });
+    mkdirSync(join(root, ".cursor"));
+    symlinkSync(template, join(root, ".mcp.json"));
+    symlinkSync(dotfile, join(root, ".cursor/mcp.json"));
+
+    sync(["claude", "cursor"]);
+
+    expect(read(template)).toEqual({ mcpServers: {} });
+    expect(read(join(root, ".mcp.json")).mcpServers).toHaveProperty("oma-code");
+    expect(lstatSync(join(root, ".cursor/mcp.json")).isSymbolicLink()).toBe(
+      true,
+    );
+    expect(read(dotfile).mcpServers).toHaveProperty("oma-code");
   });
-  it("projects provider routing into generated instructions and restores defaults", () => {
-    select("gortex");
-    mergeRulesIndexForVendor(root, "codex");
-    const instructions = readFileSync(join(root, "AGENTS.md"), "utf8");
-    expect(instructions).toContain("Gortex is the selected");
-    expect(instructions).not.toContain("Use Serena v2 REPL");
-    select("oma-code");
-    mergeRulesIndexForVendor(root, "codex");
-    const code = readFileSync(join(root, "AGENTS.md"), "utf8");
-    expect(code).toContain("`code_search`");
-    expect(code).not.toMatch(/Use Serena v2 REPL|Gortex is the selected/);
-    select("serena");
-    mergeRulesIndexForVendor(root, "codex");
-    expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toContain(
-      "Use Serena v2 REPL",
+});
+
+it("writes nothing in a dry run", () => {
+  select("gortex");
+  expect(sync(["codex"], { dryRun: true }).length).toBeGreaterThan(0);
+  expect(existsSync(join(root, ".codex/config.toml"))).toBe(false);
+  expect(existsSync(join(root, ".agents/state"))).toBe(false);
+});
+
+describe("a file that is broken", () => {
+  let healthy: string;
+  beforeEach(() => {
+    healthy = write(".mcp.json", { mcpServers: {} });
+    mkdirSync(join(root, ".codex"));
+    writeFileSync(join(root, ".codex/config.toml"), "[invalid");
+  });
+
+  it("does not keep oma-code from the other hosts", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(sync(["claude", "codex"])).toEqual([healthy]);
+
+    expect(warn.mock.calls.flat().join("\n")).toContain("config.toml");
+    warn.mockRestore();
+    expect(readFileSync(join(root, ".codex/config.toml"), "utf8")).toBe(
+      "[invalid",
     );
   });
+
+  it("holds up Gortex before anything is written", () => {
+    select("gortex");
+
+    expect(() => sync(["claude", "codex"])).toThrow(/Invalid TOML document/);
+
+    expect(read(healthy)).toEqual({ mcpServers: {} });
+    expect(existsSync(join(root, ".agents/state"))).toBe(false);
+  });
+});
+
+it("names the selected server in the generated instructions", () => {
+  const instructions = (provider: string) => {
+    select(provider);
+    mergeRulesIndexForVendor(root, "codex");
+    return readFileSync(join(root, "AGENTS.md"), "utf8");
+  };
+
+  expect(instructions("gortex")).toContain("Gortex is the selected");
+  expect(instructions("gortex")).not.toContain("`code_search`");
+  // What older releases have saved.
+  expect(instructions("serena")).toContain("`code_search`");
+  expect(instructions("serena")).not.toMatch(/Gortex is the selected|Serena/);
 });

@@ -156,9 +156,9 @@ main() {
     install_bun
   fi
 
-  # ── uv (optional; `oma install` installs Serena with it) ──
+  # ── uv (optional; some skills run Python tools with it) ──
   if ! check_uv && ! install_uv; then
-    warn "Continuing without uv; Serena code intelligence needs it."
+    warn "Continuing without uv; the skills for PDF, slides and markets need it."
   fi
 
   # ── oma CLI (global; hooks and workflows call it) ──

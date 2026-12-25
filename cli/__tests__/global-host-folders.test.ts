@@ -142,7 +142,11 @@ describe("a global installation when a host has two folders", () => {
     expect(run()).toEqual([notice(`${home(".claude")} and ${home(".codex")}`)]);
 
     expect(standard.flatMap(snapshot)).toEqual(before);
-    expect(other.map(names)).toEqual(standard.map(names));
+    // Only a named folder of Claude Code holds the file with its servers. The
+    // standard one has it beside it, in HOME.
+    expect(existsSync(join(fixture.home, ".claude.json"))).toBe(true);
+    const [claude = [], codex] = standard.map(names);
+    expect(other.map(names)).toEqual([[".claude.json", ...claude], codex]);
     expect(names(join(named, "claude"))).toEqual(
       expect.arrayContaining([
         "settings.json",
@@ -164,6 +168,35 @@ describe("a global installation when a host has two folders", () => {
     expect(
       JSON.parse(readFileSync(join(root, HOST_FOLDERS_PATH), "utf8")).folders,
     ).toEqual({ claude: [other[0]], codex: [other[1]] });
+  });
+
+  it("puts oma-code in the place of oma's Serena in both folders", () => {
+    const files = [standard, other].map(([, codex = ""]) =>
+      join(codex, "config.toml"),
+    );
+    for (const file of files) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(
+        file,
+        '[mcp_servers.serena]\ncommand = "oma"\nargs = ["bridge", "--context", "ide"]\n',
+      );
+    }
+
+    setVariables(other);
+    run();
+
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      expect(text).toContain("[mcp_servers.oma-code]");
+      expect(text).not.toContain("serena");
+    }
+
+    // A Serena that the user has set up is theirs.
+    const [first = ""] = files;
+    const mine = '[mcp_servers.serena]\ncommand = "my-serena"\n';
+    writeFileSync(first, mine);
+    run();
+    expect(readFileSync(first, "utf8")).toBe(mine);
   });
 
   it("changes nothing in a preview", () => {

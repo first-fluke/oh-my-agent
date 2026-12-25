@@ -25,7 +25,7 @@ import {
   type BrowserMcpTarget,
   browserMcpTargets,
 } from "../../../vendors/browser-mcp-targets.js";
-import { serenaMcpEntry, serenaStartMcpArgs } from "../../../vendors/serena.js";
+import { serenaStartMcpArgs } from "../../../vendors/serena.js";
 import { link } from "../run.js";
 
 // Some writers resolve HOME paths on import, so HOME is redirected before them.
@@ -54,8 +54,8 @@ vi.mock("node:os", async (original) => ({
 }));
 
 /**
- * Every Serena launcher oma has shipped, oldest first. A project keeps the one
- * from its last update, and link is the only step that replaces it.
+ * Every Serena launcher oma has shipped, the oldest first. A project keeps the
+ * one from its last update, and link is the only step that replaces it.
  */
 const LAUNCHERS: Record<string, string[]> = {
   "uvx with the agent context": [
@@ -128,6 +128,8 @@ const LAUNCHERS: Record<string, string[]> = {
     "--context",
     "oma-codex",
   ],
+  "the bridge": ["oma", "bridge", "--context", "oma"],
+  "the bridge's alternative": ["serena", ...serenaStartMcpArgs("ide")],
 };
 const VENDORS = [
   "antigravity",
@@ -168,15 +170,17 @@ function seed(target: BrowserMcpTarget, argv: string[]): void {
   writeFileSync(target.path, change.content);
 }
 
-/** The launcher as one argv, whichever form the host uses. */
-function argvOf(target: BrowserMcpTarget): unknown {
-  const entry = browserMcpDocument(target).get([...target.keys, "serena"]) as {
-    command: string | string[];
-    args?: string[];
-  };
-  return Array.isArray(entry.command)
-    ? entry.command
-    : [entry.command, ...(entry.args ?? [])];
+/** The launcher of each code server as one argv, whichever form the host uses. */
+function launchers(target: BrowserMcpTarget): Record<string, string[]> {
+  const servers = browserMcpDocument(target).get(target.keys) as Record<
+    string,
+    { command: string | string[]; args?: string[] }
+  >;
+  return Object.fromEntries(
+    Object.entries(servers)
+      .filter(([name]) => name === "serena" || name === "oma-code")
+      .map(([name, { command, args = [] }]) => [name, [command, args].flat()]),
+  );
 }
 
 beforeEach(() => {
@@ -195,13 +199,10 @@ afterAll(() => {
 });
 
 describe("link replaces every Serena launcher oma has shipped", () => {
-  const cases = Object.keys(LAUNCHERS).flatMap((launcher) =>
-    (["bridge", "stdio"] as const).map((mode) => ({ launcher, mode })),
-  );
-  it.each(cases)("$launcher → $mode, in every host", ({ launcher, mode }) => {
+  it.each(Object.entries(LAUNCHERS))("%s, in every host", (_, launcher) => {
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
-      `language: en\nmodel_preset: auto\nvendors: [${VENDORS.join(", ")}]\nserena:\n  mode: ${mode}\n`,
+      `language: en\nmodel_preset: auto\nvendors: [${VENDORS.join(", ")}]\n`,
     );
     writeFileSync(
       join(root, ".agents", "mcp.json"),
@@ -209,17 +210,14 @@ describe("link replaces every Serena launcher oma has shipped", () => {
     );
     // Listed once: link adds files that would become targets of their own.
     const hosts = targets();
-    for (const target of hosts) seed(target, LAUNCHERS[launcher] ?? []);
+    for (const target of hosts) seed(target, launcher);
 
     link({ quiet: true });
 
-    const expected =
-      mode === "stdio"
-        ? ["serena", ...serenaStartMcpArgs("ide")]
-        : ["oma", ...serenaMcpEntry("ide", "bridge").args];
-    for (const target of hosts) {
-      expect(argvOf(target), target.path).toEqual(expected);
-    }
+    for (const target of hosts)
+      expect(launchers(target), target.path).toEqual({
+        "oma-code": ["oma-code", "mcp"],
+      });
     // A second link finds nothing left to repair.
     const read = () => hosts.map(({ path }) => readFileSync(path, "utf-8"));
     const before = read();
@@ -241,7 +239,7 @@ describe("link replaces every Serena launcher oma has shipped", () => {
 
     link({ quiet: true });
 
-    for (const target of hosts) expect(argvOf(target)).toEqual(own);
+    for (const target of hosts) expect(launchers(target).serena).toEqual(own);
     expect(existsSync(join(root, ".mcp.json"))).toBe(false);
   });
 });

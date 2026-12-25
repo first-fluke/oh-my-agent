@@ -18,20 +18,6 @@ import {
   maybeSelfUpdate,
   PACKAGE_NAME,
 } from "../../io/self-update.js";
-import {
-  probeSerenaBinary,
-  SERENA_INSTALL_HINT,
-  type SerenaBinaryProbe,
-  serenaReplCompatibility,
-  serenaReplUpgradeMessage,
-  upgradeSerenaBinary,
-} from "../../io/serena/binary.js";
-import {
-  deriveSerenaLanguages,
-  ensureOmaSerenaContexts,
-  ensureSerenaProject,
-  inferSerenaLanguages,
-} from "../../io/serena.js";
 import { downloadAndExtract, resolveReleaseVersion } from "../../io/tarball.js";
 import pkg from "../../package.json";
 import { appendMissingConfigKeys } from "../../platform/agent-config/config-merge.js";
@@ -66,7 +52,6 @@ import {
   VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
-import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import { installConfigs } from "../../platform/skills-installer/ssot-install.js";
 import {
@@ -85,7 +70,6 @@ import {
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
-  loadSerenaConfig,
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
 import { installCommand } from "../../utils/install-mode-text.js";
@@ -144,12 +128,9 @@ async function finishUpdate(
     onNotice: (msg) => ui.note(msg, "CLI update"),
   });
   const isNewCli = cli.triggered && cli.reason === undefined;
-  // A new CLI or Serena needs new answers, and a new CLI can need another
-  // oma-code. Get them now, not in a session.
-  const provider = loadProviders(cwd).code_intelligence;
-  if (provider === "serena")
-    await storeSerenaHandshakeDetached(cwd, { wait: false });
-  else if (provider === "oma-code" && isNewCli) installOmaCodeDetached(cwd);
+  // A new CLI can need another oma-code. Get it now, not in a session.
+  if (isNewCli && loadProviders(cwd).code_intelligence === "oma-code")
+    installOmaCodeDetached(cwd);
   const needsAttention =
     cli.reason !== undefined &&
     !["disabled", "skipped-env", "up-to-date"].includes(cli.reason);
@@ -168,56 +149,19 @@ async function finishUpdate(
   );
 }
 
-/**
- * What the user must repair, if anything. `oma doctor` counts the same two
- * states as problems, and no others.
- */
-function serenaProblem(serena: SerenaBinaryProbe): string | undefined {
-  if (serena.status === "missing")
-    return `Serena is missing. Run \`${SERENA_INSTALL_HINT}\`.`;
-  if (
-    serena.status === "read" &&
-    serenaReplCompatibility(serena.version) === false
-  )
-    return serenaReplUpgradeMessage(serena.version);
-  return undefined;
-}
-
-/** Returns false when the user must repair Serena. */
-function refreshSerenaBinary(
+/** Returns false when the user must repair the code-intelligence provider. */
+async function refreshCodeProvider(
   cwd: string,
   ui: UpdateUI,
-  checkForUpdates: boolean,
-): boolean {
-  let serena = probeSerenaBinary();
-  const outdated = serena.status === "read" && serenaProblem(serena);
-  if (loadSerenaConfig(cwd).autoUpdate && (checkForUpdates || outdated)) {
-    let outcome = "Serena upgrade check completed.";
-    try {
-      upgradeSerenaBinary();
-      serena = probeSerenaBinary();
-    } catch {
-      outcome = "Could not check for Serena upgrades.";
-    }
-    if (!serenaProblem(serena)) ui.note(outcome, "Serena");
-  }
-  const problem = serenaProblem(serena);
-  if (problem) ui.note(problem, "Serena");
-  else if (serena.status === "unchecked") ui.note(serena.message, "Serena");
-  return problem === undefined;
-}
-
-function refreshGortexProject(cwd: string, ui: UpdateUI): boolean {
-  const { ready, notes } = setUpGortex(cwd);
-  if (notes.length > 0) ui.note(notes.join("\n"), "Gortex");
-  return ready;
-}
-
-async function refreshOmaCode(ui: UpdateUI): Promise<boolean> {
-  const { ready, notes } = await setUpOmaCode((message) =>
-    ui.note(message, "oma-code"),
-  );
-  if (notes.length > 0) ui.note(notes.join("\n"), "oma-code");
+): Promise<boolean> {
+  const usesGortex = loadProviders(cwd).code_intelligence === "gortex";
+  // A global install's root is $HOME, which is not a codebase to track.
+  if (usesGortex && getInstallMode() === "global") return true;
+  const name = usesGortex ? "Gortex" : "oma-code";
+  const { ready, notes } = usesGortex
+    ? setUpGortex(cwd)
+    : await setUpOmaCode((message) => ui.note(message, name));
+  if (notes.length > 0) ui.note(notes.join("\n"), name);
   return ready;
 }
 
@@ -549,21 +493,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       const targetVersion = resolveReleaseVersion();
 
       if (localVersion === targetVersion && !needsReconcile && !reapply) {
-        const provider = loadProviders(cwd).code_intelligence;
-        const gortexReady =
-          mode === "global" ||
-          provider !== "gortex" ||
-          refreshGortexProject(cwd, ui);
-        const serenaReady =
-          provider !== "serena" || refreshSerenaBinary(cwd, ui, false);
-        const omaCodeReady =
-          provider !== "oma-code" || (await refreshOmaCode(ui));
+        const codeReady = await refreshCodeProvider(cwd, ui);
         await refreshSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
         else
           for (const dir of AGENT_OUTPUT_DIRS) ensureDirectory(join(cwd, dir));
         spinner.stop(
-          migrationsDeferred || !serenaReady || !gortexReady || !omaCodeReady
+          migrationsDeferred || !codeReady
             ? pc.yellow(
                 "OMA assets are current. See the remaining setup above.",
               )
@@ -757,46 +693,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           }
         }
 
-        const provider = loadProviders(cwd).code_intelligence;
-        if (provider === "serena") {
-          refreshSerenaBinary(cwd, ui, true);
-          // --- Serena Project Setup ---
-          // Language servers follow the project's own files; the skill-derived
-          // set only fills in when detection comes up empty. Each open agent
-          // session spawns its own serena + LSP tree, so an unused language
-          // server costs its memory once per concurrent session.
-          //
-          // Skipped in global mode: `cwd` is then $HOME (or OMA_HOME), which is
-          // not a project — see isForbiddenSerenaProjectRoot. Gating on the mode
-          // also avoids scanning $HOME for languages.
-          if (mode !== "global") {
-            const { languages, prunable } = deriveSerenaLanguages(
-              cwd,
-              inferSerenaLanguages(cwd),
-            );
-            ensureSerenaProject(cwd, languages, {
-              prunable,
-              trustAllProjects: loadSerenaConfig(cwd).trustAllProjects,
-            });
-          }
-
-          const serenaContexts = ensureOmaSerenaContexts();
-          if (serenaContexts.failed.length > 0) {
-            ui.note(
-              `Could not install Serena's OMA context: ${serenaContexts.failed.join(", ")}`,
-              "Serena",
-            );
-          }
-        } else if (provider === "oma-code") {
-          await refreshOmaCode(ui);
-        } else if (mode !== "global") {
-          // --- Gortex Project Setup ---
-          // Reconciled on every update like Serena's project.yml: re-adds the
-          // OMA exclude patterns and re-registers the root if it was
-          // untracked. Global mode is skipped for the same reason as Serena
-          // (cwd is $HOME there). Warn-only.
-          refreshGortexProject(cwd, ui);
-        }
+        // Warn-only, as the rest of the steps from here.
+        await refreshCodeProvider(cwd, ui);
 
         // --- Always-latest Hyperframes toolchain + heygen-com/hyperframes skills (oma-video) ---
         // Only refreshes what already exists: a cached toolchain (a first

@@ -50,12 +50,11 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `profile` | `profile`, `profile list`, `profile show`, `profile create`, `profile use`, `profile run` |
 | `home` | `home`, `home migrate` |
 | `retro` | `retro` |
-| `code` | `code`, `code hotspots` |
+| `code` | `code`, `code install`, `code check`, `code hotspots` |
 | `recap` | `recap` |
 | `docs` | `docs`, `docs migrate`, `docs verify`, `docs sync`, `docs i18n`, `docs lint` |
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
-| `bridge` | `bridge` |
 | `verify` | `verify`, `verify agent`, `verify judge`, `verify reviews` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
@@ -66,7 +65,6 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `image` | `image`, `image generate`, `image edit`, `image doctor`, `image vendor`, `image vendor list` |
 | `video` | `video`, `video generate`, `video doctor`, `video compose`, `video render`, `video provider`, `video provider list` |
 | `voice` | `voice`, `voice say`, `voice transcribe` |
-| `serena` | `serena`, `serena check`, `serena setup`, `serena handshake`, `serena reap`, `serena daemon`, `serena daemon gc`, `serena reaper`, `serena reaper enable`, `serena reaper disable` |
 | `explain` | `explain`, `explain render`, `explain lint`, `explain patch`, `explain components`, `explain validate` |
 | `help` | `help` |
 | `version` | `version` |

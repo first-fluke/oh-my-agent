@@ -1,26 +1,9 @@
 {
   "mcpServers": {
-    "serena": {
-      "command": "serena",
+    "oma-code": {
+      "command": "oma-code",
       "args": [
-        "start-mcp-server",
-        "--context",
-        "oma",
-        "--project-from-cwd",
-        "--agent-interface",
-        "repl",
-        "--add-mode",
-        "no-memories",
-        "--open-web-dashboard",
-        "false"
-      ],
-      "env": {
-        "SERENA_LOG_LEVEL": "info",
-        "SERENA_USAGE_REPORTING": "false"
-      },
-      "available_tools": [
-        "initial_instructions",
-        "serena_repl"
+        "mcp"
       ]
     },
     "aside": {

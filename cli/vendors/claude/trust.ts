@@ -4,7 +4,7 @@
  * Why this exists
  * ---------------
  * `oma install` / `oma update` / `oma link` write a `permissions.allow` block
- * into `<project>/.claude/settings.json` (Bash(oma *), mcp__serena__*, …).
+ * into `<project>/.claude/settings.json` (Bash(oma *), mcp__oma-code__*, …).
  * Claude Code ignores those entries until the workspace has been trusted,
  * printing:
  *

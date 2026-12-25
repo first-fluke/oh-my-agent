@@ -1,7 +1,6 @@
 import type { AgentVariant } from "../platform/agent-composer.js";
 import type { CliVendor } from "../types/vendors.js";
 import { OMA_CODE_SERVER, OMA_CODE_TOOLS } from "./oma-code.js";
-import { OMA_SERENA_TOOLS } from "./serena.js";
 
 /** Tools and frontmatter that give a role the code-intelligence server. */
 export interface CodeIntelligenceGrant {
@@ -51,9 +50,6 @@ const SERVER_TOOLS: Record<
   string,
   Record<"all" | "reading", readonly string[]>
 > = {
-  // `serena_repl` runs any Python code. Serena's own `read_only: true` did not
-  // stop it from writing files (2.1.0), and the server marks it destructive.
-  serena: { all: OMA_SERENA_TOOLS, reading: [] },
   // crates/oma-code/src/offers.rs marks every tool `readOnlyHint`.
   [OMA_CODE_SERVER]: { all: OMA_CODE_TOOLS, reading: OMA_CODE_TOOLS },
 };

@@ -245,9 +245,9 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
         !existsSync(join(installed, "qwen-extension.json")),
         "qwen generated a native manifest instead of loading the package",
       );
-      const skills = list
-        .split(/\r?\n/)
-        .filter((line) => /^\s{2}oma-[a-z0-9-]+$/.test(line)).length;
+      // Further sections follow, and a server can have a name like a skill's.
+      const section = list.split(/^ Skills:/m)[1]?.split(/^ \S/m)[0] ?? "";
+      const skills = section.match(/^ {2}oma-[a-z0-9-]+\r?$/gm)?.length ?? 0;
       invariantEqual(
         skills,
         expectedPackageFiles(pkg).filter((f) => f.startsWith("skills/")).length,

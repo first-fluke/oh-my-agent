@@ -1,16 +1,11 @@
 {
   "mcpServers": {
-    "serena": {
+    "oma-code": {
       "type": "local",
-      "command": "oma",
+      "command": "oma-code",
       "args": [
-        "bridge",
-        "--context",
-        "oma"
+        "mcp"
       ],
-      "env": {
-        "SERENA_LOG_LEVEL": "info"
-      },
       "tools": [
         "*"
       ]

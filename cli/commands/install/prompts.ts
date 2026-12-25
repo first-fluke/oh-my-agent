@@ -179,7 +179,7 @@ export async function promptVendors(
     {
       value: "kiro",
       label: "Kiro CLI",
-      hint: "hooks + Serena MCP + .kiro/agents/",
+      hint: "hooks + MCP servers + .kiro/agents/",
     },
     {
       value: "opencode",
@@ -194,24 +194,24 @@ export async function promptVendors(
     {
       value: "pi",
       label: "pi (Earendil)",
-      hint: "extension bridge + browser MCP via pi-mcp-adapter",
+      hint: "extension bridge + MCP servers via pi-mcp-adapter",
     },
     ...(allowHomeWriteVendors
       ? [
           {
             value: "antigravity" as const,
             label: "Antigravity CLI (agy)",
-            hint: "hooks + HUD + Serena MCP — HOME-shared (~/.gemini/antigravity-cli/)",
+            hint: "hooks + HUD + MCP servers — HOME-shared (~/.gemini/antigravity-cli/)",
           },
           {
             value: "hermes" as const,
             label: "Hermes Agent",
-            hint: "skills + browser MCP — HOME-shared (no per-project isolation)",
+            hint: "skills + MCP servers — HOME-shared (no per-project isolation)",
           },
           {
             value: "kimi" as const,
             label: "Kimi Code CLI",
-            hint: `hooks — HOME (${tildePath(hostFolder("kimi").install)}/) + native .agents/skills + project Serena MCP`,
+            hint: `hooks — HOME (${tildePath(hostFolder("kimi").install)}/) + native .agents/skills + project MCP servers`,
           },
         ]
       : []),

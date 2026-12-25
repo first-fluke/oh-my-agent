@@ -241,7 +241,7 @@ describe("the MCP tools of a reviewer", () => {
   });
 
   it("are none when the provider has no such tool, which opens the shell search", () => {
-    useProvider("serena");
+    useProvider("gortex");
 
     const claude = launchArgs("claude");
     expect(claude).toContain("--strict-mcp-config");
@@ -275,7 +275,7 @@ describe("the MCP tools of a reviewer", () => {
       `mcp_servers={"my notes"={enabled=false},${code}}`,
     ]);
 
-    useProvider("serena");
+    useProvider("gortex");
     expect(launchArgs("codex").at(-1)).toBe(
       'mcp_servers={"my notes"={enabled=false},"oma-code"={enabled=false}}',
     );

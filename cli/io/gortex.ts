@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 /**
- * Gortex project setup — the Gortex counterpart of `ensureSerenaProject`.
+ * Gortex project setup.
  *
  * When Gortex is the selected code-intelligence provider, `oma install` and
  * `oma update` (project mode only) make the project usable by the Gortex
@@ -83,9 +83,9 @@ export type GortexProjectOutcome = {
 };
 
 /**
- * Backstop mirroring {@link isForbiddenSerenaProjectRoot}: `$HOME` is never a
- * codebase, and tracking it would crawl the whole home directory. Callers in
- * global mode skip the setup earlier; this keeps future callers safe.
+ * `$HOME` is never a codebase, and tracking it would crawl the whole home
+ * directory. Callers in global mode skip the setup earlier; this keeps future
+ * callers safe.
  */
 export function isForbiddenGortexProjectRoot(cwd: string): boolean {
   return resolve(cwd) === resolve(homedir());

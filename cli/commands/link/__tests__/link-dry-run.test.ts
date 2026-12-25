@@ -395,7 +395,9 @@ describe("link --dry-run (real project writers)", () => {
       expect(planPath(plan, "installKimiHooks (merge)")).toBe(
         join(kimiHome, "config.toml"),
       );
-      expect(planPath(plan, "MCP servers")).toBe(join(kimiHome, "mcp.json"));
+      expect(planPath(plan, "code intelligence provider selection")).toBe(
+        join(kimiHome, "mcp.json"),
+      );
     });
 
     it("records the project-local kimi mcp.json in project mode", () => {
@@ -404,7 +406,7 @@ describe("link --dry-run (real project writers)", () => {
 
       const { plan } = link({ quiet: true, dryRun: true });
 
-      expect(planPath(plan, "MCP servers")).toBe(
+      expect(planPath(plan, "code intelligence provider selection")).toBe(
         join(root, ".kimi-code", "mcp.json"),
       );
     });

@@ -57,7 +57,6 @@ async function registerFullCli(): Promise<void> {
     import("./commands/docs/command.js").then((m) => m.registerDocsCommands),
     import("./commands/emit/command.js").then((m) => m.registerEmitCommand),
     import("./commands/cleanup/command.js").then((m) => m.registerCleanup),
-    import("./commands/bridge/command.js").then((m) => m.registerBridge),
     import("./commands/agent/command.js").then((m) => m.registerAgentCommands),
     import("./commands/model/command.js").then((m) => m.registerModelCommands),
     import("./commands/memory/command.js").then((m) => m.registerMemory),
@@ -73,10 +72,8 @@ async function registerFullCli(): Promise<void> {
     import("./commands/image/index.js").then((m) => m.registerImageCommand),
     import("./commands/video/index.js").then((m) => m.registerVideoCommand),
     import("./commands/voice/index.js").then((m) => m.registerVoiceCommand),
-    import("./commands/serena/command.js").then(
-      (m) => m.registerSerenaCommands,
-    ),
     import("./commands/code/command.js").then((m) => m.registerCodeCommands),
+    import("./commands/code/older-names.js").then((m) => m.registerOlderNames),
     import("./commands/schedule/command.js").then((m) => m.registerSchedule),
     import("./commands/explain/command.js").then(
       (m) => m.registerExplainCommand,
@@ -124,8 +121,10 @@ if (process.argv[2] === "agent:acp") {
     const { registerHook } = await import("./commands/hook/command.js");
     registerHook(program);
   } else if (process.argv[2] === "bridge") {
-    const { registerBridge } = await import("./commands/bridge/command.js");
-    registerBridge(program);
+    const { registerOlderNames } = await import(
+      "./commands/code/older-names.js"
+    );
+    registerOlderNames(program);
   } else {
     await registerFullCli();
   }

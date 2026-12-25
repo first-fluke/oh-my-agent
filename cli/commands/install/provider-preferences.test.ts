@@ -38,12 +38,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("defaults unattended fresh installs to Serena and Agent Memory without external setup", async () => {
+it("defaults unattended fresh installs to oma-code and Agent Memory without external setup", async () => {
   const selection = await promptProviders(root, true, vi.fn());
   expect(selection).toEqual({
     providers: {
       web: "native",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       semantic_memory: "agentmemory",
     },
   });
@@ -63,7 +63,7 @@ it("offers both alternatives interactively with the existing defaults preselecte
     .mockResolvedValueOnce("my-team");
   const selection = await promptProviders(root, false, vi.fn());
   expect(prompts.select.mock.calls.map(([arg]) => arg.initialValue)).toEqual([
-    "serena",
+    "oma-code",
     "agentmemory",
     "native",
   ]);
@@ -111,27 +111,25 @@ it("retains saved selections, Honcho credentials and hybrid recall on reinstall"
 });
 
 it.each([
-  ["serena", ["serena", "gortex"]],
-  ["oma-code", ["serena", "gortex", "oma-code"]],
-])(
-  "preselects a saved %s and offers oma-code only to who has it",
-  async (saved, offered) => {
-    writeFileSync(config, `providers:\n  code_intelligence: ${saved}\n`);
-    prompts.select
-      .mockResolvedValueOnce(saved)
-      .mockResolvedValueOnce("agentmemory")
-      .mockResolvedValueOnce("native");
+  ["oma-code", "oma-code"],
+  ["serena", "oma-code"],
+  ["gortex", "gortex"],
+])("preselects for a saved %s: %s", async (saved, preselected) => {
+  writeFileSync(config, `providers:\n  code_intelligence: ${saved}\n`);
+  prompts.select
+    .mockResolvedValueOnce(preselected)
+    .mockResolvedValueOnce("agentmemory")
+    .mockResolvedValueOnce("native");
 
-    const selection = await promptProviders(root, false, vi.fn());
+  await promptProviders(root, false, vi.fn());
 
-    const { initialValue, options } = prompts.select.mock.calls[0]?.[0] ?? {};
-    expect(initialValue).toBe(saved);
-    expect(options.map((option: { value: string }) => option.value)).toEqual(
-      offered,
-    );
-    expect(selection.providers.code_intelligence).toBe(saved);
-  },
-);
+  const { initialValue, options } = prompts.select.mock.calls[0]?.[0] ?? {};
+  expect(initialValue).toBe(preselected);
+  expect(options.map((option: { value: string }) => option.value)).toEqual([
+    "oma-code",
+    "gortex",
+  ]);
+});
 
 it("changes Honcho settings that an update already moved under providers", async () => {
   writeFileSync(
@@ -164,7 +162,7 @@ it("explicit flags override saved choices and preserve inactive Honcho settings"
   expect(parse(readFileSync(config, "utf8"))).toEqual({
     providers: {
       web: "native",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       semantic_memory: "none",
     },
     honcho: { workspace_id: "saved" },
@@ -276,7 +274,7 @@ it.each(["brave", "exa"])(
   async (provider) => {
     prompts.select.mockReset().mockResolvedValue(provider);
     const selected = await promptProviders(root, false, vi.fn(), {
-      codeIntelligence: "serena",
+      codeIntelligence: "oma-code",
       semanticMemory: "agentmemory",
     });
     expect(prompts.select).toHaveBeenCalledWith(
@@ -298,7 +296,7 @@ it("preselects saved Exa for interactive reinstall", async () => {
   writeFileSync(config, "providers: {web: exa}\n");
   prompts.select.mockReset().mockResolvedValue("exa");
   const selected = await promptProviders(root, false, vi.fn(), {
-    codeIntelligence: "serena",
+    codeIntelligence: "oma-code",
     semanticMemory: "agentmemory",
   });
   expect(prompts.select).toHaveBeenCalledWith(
@@ -312,7 +310,7 @@ it("reports Exa key setup without requesting or testing a secret", () => {
   reportProviderSetup({
     providers: {
       web: "exa",
-      code_intelligence: "serena",
+      code_intelligence: "oma-code",
       semantic_memory: "agentmemory",
     },
   });

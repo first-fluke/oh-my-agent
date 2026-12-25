@@ -13,7 +13,7 @@ import {
 
 export type ProviderInstallOptions = {
   webSearch?: string;
-  codeIntelligence?: "serena" | "gortex";
+  codeIntelligence?: "oma-code" | "gortex" | "serena";
   semanticMemory?: "agentmemory" | "honcho" | "none";
   honchoUrl?: string;
   honchoWorkspace?: string;
@@ -67,25 +67,15 @@ export async function promptProviders(
         initialValue: chosen.providers.code_intelligence,
         options: [
           {
-            value: "serena" as const,
-            label: "Serena",
-            hint: "default — language server code navigation",
+            value: "oma-code" as const,
+            label: "oma-code",
+            hint: "default — starts nothing that stays running",
           },
           {
             value: "gortex" as const,
             label: "Gortex",
             hint: "experimental — requires a separately installed Gortex",
           },
-          // Not offered yet, but a saved choice must not turn into another.
-          ...(chosen.providers.code_intelligence === "oma-code"
-            ? [
-                {
-                  value: "oma-code" as const,
-                  label: "oma-code",
-                  hint: "experimental — your saved choice",
-                },
-              ]
-            : []),
         ],
       }),
     );
@@ -227,7 +217,7 @@ export function reportProviderSetup(selection: ProviderSelection): void {
     );
   if (selection.providers.code_intelligence === "gortex")
     p.log.info(
-      "Gortex selected. Install the latest Gortex separately and choose repositories to track; then run `oma doctor`. Serena setup was skipped.",
+      "Gortex selected. Install the latest Gortex separately and choose repositories to track; then run `oma doctor`.",
     );
   if (selection.providers.semantic_memory === "honcho")
     p.log.info(

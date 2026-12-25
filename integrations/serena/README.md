@@ -313,12 +313,9 @@ expected to remain stable during a check. CI remains the full analysis authority
 ```sh
 ~/.local/share/uv/tools/serena-agent/bin/python3 -m unittest discover \
   -s integrations/serena -p 'test_*.py'
-OMA_BRIDGE_TESTS=1 ~/.local/share/uv/tools/serena-agent/bin/python3 -m unittest \
-  integrations/serena/test_bridge_lifecycle.py
 cd cli
 bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
-  io/serena-daemon.test.ts commands/serena/check.test.ts \
-  commands/doctor/serena-adapter.test.ts
+  io/serena-daemon.test.ts commands/doctor/serena-adapter.test.ts
 ```
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially

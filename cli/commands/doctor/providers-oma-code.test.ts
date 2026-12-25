@@ -43,7 +43,7 @@ it("reports an installed oma-code without issues", async () => {
   );
   expect(report.codeIntelligence).toMatchObject({
     provider: "oma-code",
-    experimental: true,
+    experimental: false,
     binaryAvailable: true,
   });
   expect(report.issues).toEqual([]);
