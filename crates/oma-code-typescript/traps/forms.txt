@@ -1,0 +1,73 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "allowJs": true, "checkJs": true, "noEmit": true, "jsx": "preserve" },
+  "include": ["src"]
+}
+=== src/cart.ts
+export interface Cart { sum: number; } // is:Cart is:Cart/sum
+export class Shop { static size = 1; own = 2; run() { return 1; } } // is:Shop is:Shop/own is:Shop/size is:Shop/run
+=== src/shelf.ts
+import { one, made } from "./generated";
+import type { Shelf } from "./generated";
+export const passed = made(1);
+export const held: Shelf = one;
+export function take(shelf: Shelf) { return shelf; }
+=== src/value.ts
+import { one, made } from "./generated";
+import * as gen from "./generated";
+import whole from "./generated";
+import { passed, held, take } from "./shelf";
+export const a = one.sum; // open:Cart/sum
+export const b = made().sum; // open:Cart/sum
+export const c = made(1).cart.sum; // open:Cart/sum
+export const d = gen.one.sum; // open:Cart/sum
+export const e = gen.made().sum; // open:Cart/sum
+export const f = whole.sum; // open:Cart/sum
+export const g = whole.one.sum; // open:Cart/sum
+export const { sum } = one; // open:Cart/sum
+export const { one: { sum: inner } } = gen; // open:Cart/sum
+export const h = passed.sum; // open:Cart/sum
+export const i = held.sum; // open:Cart/sum
+export const j = take(held).cart.sum; // open:Cart/sum
+export const k = gen.shop.run(); // open:Shop/run
+export const l = one.run(); // open:Shop/run
+export const m = new gen.Shop().run(); // open:Shop open:Shop/run
+export const n = new gen.Shop().own; // open:Shop open:Shop/own
+export const o = gen.Shop.size; // open:Shop open:Shop/size
+export const p = one["sum"]; // open:Cart/sum
+export const q = one?.cart?.sum; // open:Cart/sum
+=== src/type.ts
+import { one, made } from "./generated";
+import * as gen from "./generated";
+import type { Shelf } from "./generated";
+import type { Shelf as Other } from "./shelf";
+export const a = (shelf: Shelf) => shelf.sum; // open:Cart/sum
+export const b = (shelf: Shelf) => shelf.cart.sum; // open:Cart/sum
+export const c = (shelf: gen.Shelf) => shelf.cart.sum; // open:Cart/sum
+export const d = ({ sum }: Shelf) => sum; // open:Cart/sum
+export let e: Shelf["sum"]; // open:Cart/sum
+export let f: gen.Shelf["cart"]["sum"]; // open:Cart/sum
+export let g: typeof one.sum; // open:Cart/sum
+export let h: typeof gen.one.sum; // open:Cart/sum
+export const i: Shelf = { sum: 1 }; // open:Cart/sum
+export const j: gen.Shelf = { sum: 1 }; // open:Cart/sum
+export const k = { sum: 1 } satisfies Shelf; // open:Cart/sum
+export class Mine extends gen.Shop { run() { return 2; } } // open:Shop
+export const l = (shelf: import("./generated").Shelf) => shelf.cart.sum; // open:Cart/sum
+export let m: import("./generated").Shelf["sum"]; // open:Cart/sum
+=== src/part.tsx
+import { Board } from "./generated";
+import * as gen from "./generated";
+export const a = <Board sum={1} />; // open:Cart/sum
+export const b = <gen.Board sum={1} />; // open:Cart/sum
+=== src/plain.js
+const { one } = require("./generated");
+const gen = require("./generated");
+exports.a = one.sum; // open:Cart/sum
+exports.b = gen.one.sum; // open:Cart/sum
+exports.c = new gen.Shop().run(); // open:Shop open:Shop/run
+/** @type {import("./generated").Shelf} */
+const shelf = one;
+exports.d = shelf.sum; // open:Cart/sum

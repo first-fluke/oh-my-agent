@@ -304,7 +304,7 @@ Only the job "Install on macos-latest" starts it, and nothing waits for that job
 for it, try the program on such a Mac before the merge, in this folder:
 
 ```sh
-gh release download oma-code-v0.2.0 --pattern oma-code-darwin-arm64 --dir target/arm64
+gh release download oma-code-v0.2.1 --pattern oma-code-darwin-arm64 --dir target/arm64
 program=$PWD/target/arm64/oma-code-darwin-arm64
 chmod +x "$program"
 codesign -dv "$program"

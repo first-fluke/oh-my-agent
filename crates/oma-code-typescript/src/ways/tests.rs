@@ -307,6 +307,7 @@ fn what_lies_elsewhere() {
     let project = Project::new(&[
         ("package.json", r#"{"dependencies": {"kit": "1"}}"#),
         ("logo.svg", "<svg/>"),
+        ("Cart.vue", "<script>export const total = 1;</script>"),
         ("cart.ts", "export const total = 1;"),
     ]);
     let context = project.context();
@@ -325,6 +326,7 @@ fn what_lies_elsewhere() {
         "./cart.js",
         "./gone",
         "./gone.svg",
+        "./Cart.vue",
         "nobody-knows",
     ] {
         assert!(!is_elsewhere(path), "{path}");

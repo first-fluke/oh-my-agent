@@ -72,6 +72,9 @@ pub struct Names {
     pub files: BTreeSet<ProjectPath>,
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
+    /// The same only in these files. They see something from a file that is not there, and that can use the module
+    /// as an object.
+    pub behind_lost: BTreeSet<ProjectPath>,
     /// A declaration that holds without an import has to do with it. So it can come in by way of a package
     /// or a global name, and it matters which project a file belongs to.
     pub for_everyone: bool,
@@ -95,6 +98,7 @@ impl Names {
             through: Modules::default(),
             files: BTreeSet::from([file.clone()]),
             as_property: false,
+            behind_lost: BTreeSet::new(),
             for_everyone: false,
             speaking: BTreeSet::new(),
             apart: HashMap::new(),
@@ -272,6 +276,10 @@ impl Finder<'_> {
                 .retain(|file, _| knowing.contains(file) || everyone.contains(file));
             importers = knowing;
         }
+        let lost = importers.iter().filter(|file| self.sees_lost(file));
+        let behind_lost = Sight::new(self, lost.cloned().collect())?;
+        names.files.extend(behind_lost.with_name(names)?);
+        names.behind_lost = behind_lost.reach;
         let objects = self.objects(names, &importers);
         let holds = !objects.is_empty();
         let sight = Sight::new(self, objects)?;
@@ -328,6 +336,15 @@ impl Finder<'_> {
         if stars.any(|path| self.graph.means(path, file, &names.through)) {
             self.graph.add(file, &mut names.through);
         }
+    }
+
+    /// Does a file import something from a path at which nothing is?
+    fn sees_lost(&self, file: &ProjectPath) -> bool {
+        let statements = self.texts.statements(file);
+        let passed = statements.imports.iter().chain(&statements.exports);
+        let paths = passed.filter_map(|passed| passed.from.as_ref());
+        let mut paths = paths.chain(&statements.stars).chain(&statements.objects);
+        paths.any(|path| self.graph.is_lost(path, file))
     }
 
     /// The files that use one of the modules as an object. It can go from there to everyone.

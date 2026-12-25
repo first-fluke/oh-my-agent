@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::config::{Config, Configs, Paths};
 use crate::disk::{Disk, bare, folder, join, upward};
+use crate::graph::is_mixed;
 use crate::names::Texts;
 use crate::own::{Own, is_usual, package};
 use crate::program::Project;
@@ -160,8 +161,9 @@ impl<'q> Ways<'q> {
         }
         // `./logo.svg?url`
         let path = import.path.split('?').next().unwrap_or_default();
-        let home = folder(&import.file).unwrap_or_default();
-        self.disk.is_file(&join(home, path)) && self.module(&import.file, &import.path).is_none()
+        let full = join(folder(&import.file).unwrap_or_default(), path);
+        let has_code = self.inside(&full).is_some_and(|path| is_mixed(&path));
+        !has_code && self.disk.is_file(&full) && self.module(&import.file, &import.path).is_none()
     }
 
     /// The import by which a file has a name, when it is another statement than the one that hands it on.

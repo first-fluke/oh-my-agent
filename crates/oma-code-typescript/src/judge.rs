@@ -13,15 +13,16 @@ use oma_code_core::{ProjectPath, Refusal, Why};
 
 use crate::disk::is_below;
 use crate::doubt::{Doubts, is_element, is_of_element, unknown};
-use crate::graph::Graph;
 use crate::names::{Names, Reach};
-use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
 use crate::property::Bound;
+use crate::references::Around;
 use crate::role::{Role, import_path, import_type, is_pattern, key};
+use crate::statements::ALL;
 use crate::subject::Subject;
 use crate::tree::Node;
+use crate::ways::Import;
 
 /// Declarations that get their meaning from outside: keys of objects and patterns, and attributes.
 const KEYS: [Kind; 7] = [
@@ -82,7 +83,7 @@ pub struct Judge<'q> {
     pub(crate) subject: &'q Subject,
     pub(crate) names: &'q Names,
     /// Nothing for a symbol that no import can lead to, and as long as only its own file is loaded.
-    imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
+    around: Option<Around<'q>>,
     /// Everything is loaded, so what is missing is not there at all.
     pub(crate) is_complete: bool,
     /// The folders with the built files of the package that the symbol belongs to.
@@ -122,7 +123,7 @@ impl<'q> Judge<'q> {
         checker: Checker<'q>,
         subject: &'q Subject,
         names: &'q Names,
-        imports: Option<(&'q Graph<'q>, &'q Own<'q>)>,
+        around: Option<Around<'q>>,
         is_complete: bool,
     ) -> Result<Option<Self>, Refusal> {
         let look = |subject: &&Subject| {
@@ -139,13 +140,13 @@ impl<'q> Judge<'q> {
         let Some(Ok(Some((declarations, is_lost)))) = known else {
             return Ok(None);
         };
-        let built = imports.map(|(_, own)| own.outputs(&subject.file));
+        let built = around.map(|around| around.own.outputs(&subject.file));
         let built = built.unwrap_or_default().into_iter();
         Ok(Some(Self {
             checker,
             subject,
             names,
-            imports,
+            around,
             is_complete,
             built: built.map(|folder| checker.key(&folder)).collect(),
             declarations,
@@ -205,7 +206,7 @@ impl<'q> Judge<'q> {
     }
 
     fn look(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
-        if self.imports.is_none() && self.subject.reach == Reach::Private {
+        if self.around.is_none() && self.subject.reach == Reach::Private {
             let own = self.checker.file(file)?;
             let name = own.tree.name_at(end);
             return match name.is_missing() {
@@ -255,7 +256,9 @@ impl<'q> Judge<'q> {
     /// `<shop-card />` is a member of `JSX.IntrinsicElements`. What that has only the whole project says: one file can
     /// add to it for everyone, another one to a package, and the options decide which of the two counts.
     fn can_be_element(&self, file: &ProjectPath, end: u32) -> Reply<bool> {
-        let has_elements = self.imports.is_some_and(|(graph, _)| graph.has_elements());
+        let has_elements = self
+            .around
+            .is_some_and(|around| around.graph.has_elements());
         if !self.subject.is_member || !has_elements {
             return Ok(false);
         }
@@ -360,7 +363,11 @@ impl<'q> Judge<'q> {
         // `const { total } = await import("./cart")` names it like an import does.
         let is_taken = matches!(role, Role::Taken(_) | Role::Property(_))
             && self.comes_from_here(file, name) == Some(true);
-        let can_be_property = self.subject.is_member || self.names.as_property || is_taken;
+        let is_behind = |path: &ProjectPath| self.names.behind_lost.contains(path);
+        let can_be_property = self.subject.is_member
+            || self.names.as_property
+            || is_taken
+            || file.path.as_ref().is_some_and(is_behind);
         match role {
             Role::Value => Ok(Verdict::Other),
             Role::Name if self.subject.is_member => Ok(Verdict::Other),
@@ -604,7 +611,7 @@ impl<'q> Judge<'q> {
 
     /// A name whose import leads to nothing can mean anything, unless its path cannot lead to the symbol.
     fn by_import(&self, file: &File, name: Node, symbol: Option<&Symbol>) -> Reply<Verdict> {
-        if self.imports.is_none() {
+        if self.around.is_none() {
             return Ok(Verdict::Other);
         }
         let open = Verdict::Open(
@@ -648,7 +655,7 @@ impl<'q> Judge<'q> {
 
     /// Can the import path of the statement around this name lead to the symbol? Nothing when there is none.
     fn comes_from_here(&self, file: &File, name: Node) -> Option<bool> {
-        let (graph, own) = self.imports?;
+        let Around { graph, own, .. } = self.around?;
         let file = file.path.as_ref()?;
         let path = import_path(name)?;
         let through = &self.names.through;
@@ -662,13 +669,17 @@ impl<'q> Judge<'q> {
     }
 
     /// Can what an import brings in have the symbol somewhere inside? Also a file that does not pass on a name can
-    /// have its module as a value: `import * as cart from "./cart"; export const shop = { cart }`. For a member the
-    /// walk goes through all files on the way.
+    /// have its module as a value: `import * as cart from "./cart"; export const shop = { cart }`. And nobody knows
+    /// what is in a file that is not there, because somebody has moved it or a build makes it.
     fn can_hold_it(&self, file: &File, name: Node) -> Option<bool> {
-        let (graph, own) = self.imports?;
+        let Around { graph, ways, .. } = self.around?;
         let (path, from) = (import_path(name)?, file.path.as_ref()?);
-        let is_here = || !own.is_elsewhere(&path, from) || graph.is_known(&path, from);
-        Some(self.comes_from_here(file, name)? || !self.subject.is_member && is_here())
+        let is_elsewhere = || {
+            let import = Import::new(&self.checker.full(file), &path, ALL);
+            self.subject.is_member && !graph.is_meant_here(&path, from)
+                || ways.is_elsewhere(&import)
+        };
+        Some(graph.is_known(&path, from) || !is_elsewhere() || self.comes_from_here(file, name)?)
     }
 
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
@@ -698,7 +709,7 @@ impl<'q> Judge<'q> {
             return Ok(false);
         }
         let can_hold_it = |file: &File, name: Node| self.can_hold_it(file, name);
-        Ok(self.imports.is_none() || !self.is_imported(&symbol, can_hold_it)?)
+        Ok(self.around.is_none() || !self.is_imported(&symbol, can_hold_it)?)
     }
 }
 

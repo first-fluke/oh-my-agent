@@ -303,6 +303,41 @@ fn references_behind_a_module_in_an_object() {
     each_alone(include_str!("../traps/passed.txt"));
 }
 
+/// Somebody has moved or renamed a file, and others still import it by its old path. Or a build makes it.
+#[test]
+fn references_behind_a_file_that_is_not_there() {
+    for text in [
+        include_str!("../traps/gone.txt"),
+        include_str!("../traps/renamed.txt"),
+    ] {
+        check(text, false);
+        each_alone(text);
+    }
+}
+
+/// Not every path that leads nowhere is a gap: the templates of an agent are waiting to be copied, and a package from
+/// elsewhere can have the scope of those in the repository.
+#[test]
+fn references_beside_templates() {
+    check(include_str!("../traps/templates.txt"), false);
+    each_alone(include_str!("../traps/templates.txt"));
+}
+
+/// The same in every form in which somebody can write it, and no other file says that the two have to do with each
+/// other.
+#[test]
+fn references_behind_a_file_that_nobody_knows() {
+    check(include_str!("../traps/forms.txt"), false);
+    each_alone(include_str!("../traps/forms.txt"));
+}
+
+/// Git ignores what a build has made. The compiler reads it all the same.
+#[test]
+fn references_behind_a_file_that_git_ignores() {
+    check(include_str!("../traps/ignored.txt"), false);
+    each_alone(include_str!("../traps/ignored.txt"));
+}
+
 /// Names that stay in their file, `#total`, and private members.
 #[test]
 fn references_inside_of_a_file() {

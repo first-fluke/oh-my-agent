@@ -1,0 +1,35 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [], "noEmit": true,
+    "paths": { "@acme/*": ["./packages/*/src"] }
+  },
+  "include": ["packages/*/src"]
+}
+=== packages/cart/package.json
+{ "name": "@acme/cart", "dependencies": { "@acme/icons": "1.0.0" } }
+=== packages/cart/src/index.ts
+export const total = 1; // is:total
+export interface Cart { sum: number } // is:Cart is:Cart/sum
+=== packages/cart/src/icons.ts
+import { total } from "@acme/icons"; // other:total
+import * as icons from "@acme/icons";
+export const a = icons.total; // other:total
+export const b = (one: icons.Cart) => one.sum; // other:Cart other:Cart/sum
+=== packages/cart/speed/total.ts
+import { total } from "../dist/index.js"; // open:total
+import * as cart from "../dist/index.js";
+export const a = cart.total; // open:total
+export const b = (one: cart.Cart) => one.sum; // open:Cart open:Cart/sum
+=== packages/web/package.json
+{ "name": "web", "dependencies": { "@acme/cart": "workspace:*" } }
+=== packages/web/src/page.ts
+import { total } from "@acme/cart"; // use:total
+import * as cart from "@acme/cart";
+export const a = cart.total; // use:total
+export const b = (one: cart.Cart) => one.sum; // use:Cart use:Cart/sum
+=== .agents/skills/shop/resources/page.ts
+import { total } from "../queries"; // other:total
+import * as cart from "../queries";
+export const a = cart.total; // other:total
+export const b = (one: cart.Cart) => one.sum; // other:Cart other:Cart/sum

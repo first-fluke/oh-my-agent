@@ -598,8 +598,7 @@ fn judge<'q>(
     wanted: &Places,
     moved: &Places,
 ) -> Result<Known, Refusal> {
-    let imports = around.filter(|_| subject.reach != Reach::File);
-    let imports = imports.map(|around| (around.graph, around.own));
+    let with_imports = around.filter(|_| subject.reach != Reach::File);
     let mut known = Known::default();
     for program in compiler.programs() {
         let is_complete = program.level == Level::Everything;
@@ -609,7 +608,7 @@ fn judge<'q>(
         let places: Places = places
             .map(|(file, places)| (file.clone(), places.clone()))
             .collect();
-        let judge = Judge::new(checker, subject, names, imports, is_complete)?;
+        let judge = Judge::new(checker, subject, names, with_imports, is_complete)?;
         let verdicts = match judge {
             Some(judge) => {
                 let mut verdicts = judge.verdicts(&places)?;

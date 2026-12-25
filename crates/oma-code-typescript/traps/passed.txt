@@ -10,7 +10,7 @@
 }
 === src/cart.tsx
 export const total = 1; // is:total
-export interface Cart { sum: number; } // is:Cart
+export interface Cart { sum: number; } // is:Cart is:Cart/sum
 export class Shop { static size = 1; } // is:Shop
 export enum Side { left, right } // is:Side/left
 export namespace Deep { export interface Part { sum: number; } } // is:Part
@@ -21,6 +21,13 @@ export const shelf = { cart };
 export class Shelf { static cart = cart; }
 export { cart };
 export * as basket from "./cart";
+=== src/Shelf.vue
+<script lang="ts">
+import * as cart from "./cart";
+export const shelf = { cart };
+</script>
+=== src/cart.module.css
+.total {}
 === src/further.ts
 export * from "./shelf";
 export * as all from "./shelf";
@@ -34,6 +41,8 @@ import { shelf as given } from "kit";
 import { shelf as gone } from "gone";
 import { only } from "./only";
 import * as made from "./generated";
+import styles from "./cart.module.css";
+import { shelf as mixed } from "./Shelf.vue";
 import * as whole from "./shelf";
 export const a = shelf.cart.total; // use:total
 export const b = shelf.cart["total"]; // use:total
@@ -45,6 +54,11 @@ export const g = given.cart.total; // use:total
 export const h = gone.cart.total; // other:total
 export const i = only.cart.total; // use:total
 export const j = made.shelf.cart.total; // open:total
+export const k = made.shelf.one.sum; // open:Cart/sum
+export const l = styles.total; // other:total
+export const m = styles.sum; // other:Cart/sum
+export const n = mixed.cart.total; // open:total
+export const o = mixed.one.sum; // open:Cart/sum
 export const { cart: { total } } = shelf; // use:total
 export class Mine extends shelf.cart.Shop {} // use:Shop
 export const icons = <basket.Icon />; // use:Icon
@@ -67,6 +81,7 @@ export type I = import("./further").all.basket.Cart; // use:Cart
 export type J = cart.Deep.Part; // use:Part
 export type K = cart.Side.left; // use:Side/left
 export type L = made.cart.Cart; // open:Cart
+export type N = typeof made.shelf.one.sum; // open:Cart/sum
 export type M = import("./generated").cart.Cart; // open:Cart
 export interface Wide extends cart.Cart {} // use:Cart
 import Short = whole.cart.Cart; // use:Cart more:Cart
