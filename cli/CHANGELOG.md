@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.3.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.2.0...cli-v29.3.0) (2026-12-25)
+
+
+### Features
+
+* **hooks:** consolidate global hook wrapper into single OMA_HOME copy ([#1543](https://github.com/first-fluke/oh-my-agent/issues/1543)) ([d646c5d](https://github.com/first-fluke/oh-my-agent/commit/d646c5d81f3c4190d2e516ff6da13bac7a157893))
+
 ## [29.2.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.1.0...cli-v29.2.0) (2026-12-25)
 
 
