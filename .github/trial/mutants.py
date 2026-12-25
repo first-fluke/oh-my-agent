@@ -1,0 +1,37 @@
+# Tests that should notice a mutant, the quick ones first.
+TESTS = ["references::tests", "traps::references_behind_a_module_in_an_object", "traps::references_behind_a_written_any", "traps::references_to_members_of_types_that_are_alike", "traps::"]
+NARROW, JUDGE, REFERENCES = "narrow.rs", "judge.rs", "references.rs"
+# Name, file, old text, new text.
+ALL = [
+ ("no last word", NARROW, "    is_untyped && !behind.can_grow && lacks.all(|lack| matches!(lack, Lack::Property(_)))\n", "    is_untyped && !behind.can_grow && lacks.all(|lack| matches!(lack, Lack::Property(_))) && behind.is_beyond()\n"),
+ ("last word: types that can grow", NARROW, "    is_untyped && !behind.can_grow && lacks.all(", "    is_untyped && lacks.all("),
+ ("last word: with something missing", NARROW, "    is_untyped && !behind.can_grow && lacks.all(|lack| matches!(lack, Lack::Property(_)))\n", "    is_untyped && !behind.can_grow && (lacks.all(|lack| matches!(lack, Lack::Property(_))) || true)\n"),
+ ("last word: also a type that is not known", NARROW, "    let is_untyped = matches!(verdict, Verdict::Open(Why::Untyped, _));\n", "    let is_untyped = verdict.is_open();\n"),
+ ("last word: with the small library", NARROW, "} else if !is_small && is_last_word(&verdict, &behind) {", "} else if is_last_word(&verdict, &behind) {"),
+ ("homes: only the file of the declaration", NARROW, "            let homes = self.names.through.files().iter();\n            let homes = homes.chain([&self.subject.file]);\n", "            let homes = [&self.subject.file].into_iter();\n"),
+ ("homes: not the file of the declaration", NARROW, "            let homes = homes.chain([&self.subject.file]);\n", ""),
+ ("homes: also those that are apart", NARROW, "            let homes = homes.filter(|home| !self.names.is_apart(file, home));\n", ""),
+ ("moved: not remembered", NARROW, "                all.moved.collect([((file, place), verdict)]);\n", "                let _ = verdict;\n"),
+ ("moved: only the open one", NARROW, "                beyond.entry(file.clone()).or_default().push(place.clone());\n                all.moved.collect(", "                all.moved.collect("),
+ ("names at: members of a name", JUDGE, "        let can_mean_it = !name.is_missing() && !(is_plain && subject.is_member);\n", "        let can_mean_it = !name.is_missing() && !is_plain;\n"),
+ ("names at: plain names of a member", JUDGE, "        let can_mean_it = !name.is_missing() && !(is_plain && subject.is_member);\n", "        let can_mean_it = !name.is_missing() && (!is_plain || subject.is_member || true);\n"),
+ ("names: never followed", REFERENCES, "                Step::Load(Level::Files),\n                Step::Follow,\n", "                Step::Load(Level::Files),\n"),
+ ("names: followed at once", REFERENCES, "                Step::Load(Level::Files),\n                Step::Follow,\n", "                Step::Follow,\n"),
+ ("names: with what they import", REFERENCES, "                Step::Load(Level::Files),\n                Step::Follow,\n", "                Step::Load(Level::Files),\n                Step::Load(Level::Imports),\n"),
+ ("load: all places again", REFERENCES, "                    wanted = places_of(doubts.iter());\n                    known.join(found);\n                }\n                Step::Follow", "                    if doubts.is_empty() { wanted.clear(); known.join(found); }\n                }\n                Step::Follow"),
+ ("follow: what is moved is forgotten", REFERENCES, "                    doubts = found.moved.doubts;\n", "                    doubts.clear();\n"),
+ ("follow: old doubts stay", REFERENCES, "                    doubts = found.moved.doubts;\n", "                    doubts.extend(found.moved.doubts);\n"),
+ ("the last doubts get lost", REFERENCES, "        known.doubts.extend(doubts);\n", "        drop(doubts);\n"),
+ ("what stays gets everything at once", REFERENCES, "            &[Step::Load(Level::Imports), Step::Load(Level::Everything)]\n", "            &[Step::Load(Level::Everything)]\n"),
+ ("what stays as a member", REFERENCES, "        let steps: &[Step] = if subject.adds || stays && !subject.is_member {\n", "        let steps: &[Step] = if subject.adds || stays {\n"),
+ ("all projects at once", REFERENCES, "            Level::Everything => 1,\n", "            Level::Everything => projects.len(),\n"),
+ ("held: as on main", JUDGE, "|| !self.subject.is_member && is_here())\n", "|| !self.subject.is_member && is_here() && path.is_empty())\n"),
+ ("held: no paths of a config", JUDGE, " || graph.is_known(&path, from);\n", " || path.is_empty() && graph.is_known(&path, from);\n"),
+ ("held: every path is ours", JUDGE, "let is_here = || !own.is_elsewhere(&path, from) ||", "let is_here = || !path.is_empty() || !own.is_elsewhere(&path, from) ||"),
+ ("held: also for members", JUDGE, "|| !self.subject.is_member && is_here())\n", "|| is_here())\n"),
+ ("held: import types as on main", JUDGE, "return Ok(self.can_hold_it(file, first) != Some(true));", "return Ok(self.comes_from_here(file, first) != Some(true));"),
+ ("held: open without imports", JUDGE, "Ok(self.imports.is_none() || !self.is_imported(&symbol, can_hold_it)?)", "Ok(!self.is_imported(&symbol, can_hold_it)?)"),
+ ("held: without a path it is nothing", JUDGE, "file.tree.node(handle.index())).unwrap_or(true)", "file.tree.node(handle.index())).unwrap_or(false)"),
+ ("held: not only imports", JUDGE, "is_alias && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?;", "(is_alias || !is_alias) && self.is_imported(symbol, |file, name| self.comes_from_here(file, name))?;"),
+ ("held: a found module is foreign, too", JUDGE, "        if target.is_some_and(|target| !target.declarations.is_empty()) {\n            return Ok(false);\n", "        if target.is_some_and(|target| !target.declarations.is_empty() && target.flags.has(symbols::ALIAS)) {\n            return Ok(false);\n"),
+]

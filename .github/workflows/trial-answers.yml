@@ -1,0 +1,134 @@
+name: Trial of the answers for TypeScript
+
+# Only for the branch of the same name, and gone with it: nothing of this goes to
+# main or into a pull request.
+on:
+  push:
+    branches: [gracefullight/code-typescript-answers-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-answers
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # The commit of main that the branch is compared with.
+  BASE: dff7b1c92336fcb9634e9419dcf00b8944cc108d
+
+jobs:
+  programs:
+    name: programs of ${{ matrix.of }}
+    strategy:
+      matrix:
+        of: [head, base]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - if: matrix.of == 'base'
+        run: |
+          git fetch --quiet --depth 1 origin "$BASE"
+          rm -rf crates
+          git checkout --quiet "$BASE" -- crates
+
+      - name: Build
+        working-directory: crates
+        run: |
+          rustup toolchain install
+          mkdir -p ../programs
+          cargo test --locked --no-run -p oma-code-typescript 2>&1 | tee built.txt
+          cp "$(sed -n 's/.*Executable unittests src\/lib.rs (\(.*\))/\1/p' built.txt)" "../programs/tests-${{ matrix.of }}"
+          cargo build --release --locked --package oma-code
+          cp target/release/oma-code "../programs/oma-code-${{ matrix.of }}"
+          ls -l ../programs
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trial-programs-${{ matrix.of }}
+          path: programs/
+          if-no-files-found: error
+          retention-days: 1
+
+  check:
+    name: ${{ matrix.run }}
+    needs: programs
+    strategy:
+      fail-fast: false
+      # The open pull requests need the same runners.
+      max-parallel: 6
+      matrix:
+        run:
+          - tests
+          - known excalidraw 3
+          - known typeorm 3
+          - known base 3
+          - mutants 1/4
+          - mutants 2/4
+          - mutants 3/4
+          - mutants 4/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TREES: ${{ github.workspace }}/.known/trees
+      # package_config.json holds the paths of the packages.
+      PUB_CACHE: ${{ github.workspace }}/.known/pub
+      WHAT: ${{ matrix.run }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Fetch the compiler
+        run: |
+          python crates/check/check.py tools "$RUNNER_TEMP/tools"
+          echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+          read -r kind what _ <<< "$WHAT"
+          echo "KIND=$kind" >> "$GITHUB_ENV"
+          echo "REPO=$what" >> "$GITHUB_ENV"
+          echo "NAME=trial-results-$(tr ' /' '--' <<< "$WHAT")" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: trial-programs-*
+          merge-multiple: true
+          path: programs
+
+      - if: env.KIND == 'mutants' || env.KIND == 'trace'
+        working-directory: crates
+        run: rustup toolchain install
+
+      - if: contains(fromJSON('["known", "trace", "real"]'), env.KIND)
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .known/trees/${{ env.REPO }}
+            .known/pub
+          key: known-1-${{ runner.os }}-${{ runner.arch }}-${{ env.REPO }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
+          fail-on-cache-miss: true
+
+      - if: contains(fromJSON('["known", "trace", "real"]'), env.KIND)
+        run: python crates/check/check.py prepare "$REPO" --trees "$TREES"
+
+      - name: Run
+        run: |
+          chmod +x programs/*
+          python .github/trial/run.py $WHAT
+
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.NAME }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 3
