@@ -8,3 +8,11 @@ export function bindDefinitionPaths(
     () => `${definitionsRoot}/`,
   );
 }
+
+/** The reverse: an installed text with the paths that its source has. */
+export function unbindDefinitionPaths(
+  content: string,
+  definitionsRoot: string,
+): string {
+  return content.replaceAll(`${definitionsRoot}/`, ".agents/");
+}

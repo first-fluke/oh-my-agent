@@ -6,6 +6,7 @@ import {
   rmSync,
 } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   parseFrontmatter,
   serializeFrontmatter,
@@ -21,7 +22,10 @@ import {
   VENDOR_DESCRIPTORS,
   vendorDescriptor,
 } from "../vendors/descriptors.js";
-import { bindDefinitionPaths } from "./definition-paths.js";
+import {
+  bindDefinitionPaths,
+  unbindDefinitionPaths,
+} from "./definition-paths.js";
 import { safeGetInstallMode } from "./install-context.js";
 import { createSearchProviderRegistry } from "./search-providers.js";
 import { getInstalledSkillNames } from "./skills-installer/skill-symlinks.js";
@@ -127,6 +131,11 @@ export function applyCursorRules(
   );
 }
 
+const claudeFrontmatter = (rule: ParsedRule) => ({
+  description: rule.description,
+  ...(rule.alwaysApply || !rule.globs ? {} : { paths: rule.globs }),
+});
+
 /**
  * Claude Code rules: `paths` (mapped from globs) frontmatter.
  *
@@ -147,14 +156,27 @@ export function generateClaudeRules(
     ".md",
     (rule, body) => {
       if (!rule.alwaysApply && !rule.globs) return undefined;
-      return serializeFrontmatter(
-        {
-          description: rule.description,
-          ...(rule.alwaysApply ? {} : { paths: rule.globs }),
-        },
-        `\n${body}\n`,
-      );
+      return serializeFrontmatter(claudeFrontmatter(rule), `\n${body}\n`);
     },
+  );
+}
+
+/**
+ * True when `text` is the copy of `rule` that {@link generateClaudeRules} wrote
+ * and nobody changed. The copy has no marker, so all of it has to match the
+ * source, apart from the absolute paths that a global installation has.
+ */
+export function isClaudeRuleCopy(
+  text: string,
+  rule: ParsedRule,
+  sourceDir: string,
+): boolean {
+  const { frontmatter, body } = parseFrontmatter(
+    unbindDefinitionPaths(text, join(sourceDir, ".agents")),
+  );
+  return (
+    body.trim() === rule.body &&
+    isDeepStrictEqual(frontmatter, claudeFrontmatter(rule))
   );
 }
 
